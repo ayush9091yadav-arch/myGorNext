@@ -199,6 +199,13 @@ describe('POST /v1/test-probe/write', () => {
   });
 
   it('any Cookie header counts as cookies: it needs an allowed Origin', async () => {
+    const before = probeWrites;
+    for (const cookie of ['other=1', ''])
+      expect403(await post({ cookie, [CSRF_HEADER]: '1', 'user-agent': CHROME_UA }));
+    expect(probeWrites).toBe(before);
+  });
+
+  it('bearer plus any cookie is 400 ambiguous_credentials on a guarded route', async () => {
     const bearer = await loginAs(app, {
       personId: person,
       firmId: firm,
@@ -206,9 +213,50 @@ describe('POST /v1/test-probe/write', () => {
       kind: 'phone',
       transport: 'bearer',
     });
+    const tdid = `__Host-tdid=${'t'.repeat(43)}`;
     const before = probeWrites;
-    for (const cookie of ['other=1', ''])
-      expect403(await post({ authorization: bearer, cookie, [CSRF_HEADER]: '1' }));
+    for (const cookie of [tdid, 'other=1', '']) {
+      const res = await post({ authorization: bearer, cookie, [CSRF_HEADER]: '1', origin: ORIGIN });
+      expect(res.statusCode).toBe(400);
+      expect(ApiErrorBody.parse(res.json()).error.code).toBe('ambiguous_credentials');
+    }
     expect(probeWrites).toBe(before);
+    const get = await app.inject({
+      method: 'GET',
+      url: '/v1/home/credit',
+      headers: { authorization: bearer, cookie: tdid },
+    });
+    expect(get.statusCode).toBe(400);
+    expect(ApiErrorBody.parse(get.json()).error.code).toBe('ambiguous_credentials');
+  });
+
+  it('bearer plus any cookie is 400 ambiguous_credentials on a public route', async () => {
+    const tdid = `__Host-tdid=${'t'.repeat(43)}`;
+    for (const method of ['GET', 'POST'] as const) {
+      const res = await app.inject({
+        method,
+        url: '/v1/health',
+        headers: { authorization: `Bearer ${'b'.repeat(43)}`, cookie: tdid, [CSRF_HEADER]: '1' },
+      });
+      expect(res.statusCode).toBe(400);
+      const body = ApiErrorBody.parse(res.json());
+      expect(body.error.code).toBe('ambiguous_credentials');
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers['x-request-id']).toBe(body.error.requestId);
+    }
+    // each one alone is fine on the public route
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/health', headers: { cookie: tdid } }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/v1/health',
+          headers: { authorization: 'Bearer x' },
+        })
+      ).statusCode,
+    ).toBe(200);
   });
 });
