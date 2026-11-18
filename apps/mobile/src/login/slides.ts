@@ -43,3 +43,11 @@ export function useLoginSlides(): readonly Slide[] {
   }, []);
   return slides;
 }
+
+/** A served slide's picture URL (the key for 12c M2's fallback); null for a bundled picture. */
+export function slideKey(s: Slide): string | null {
+  const src = s.source;
+  if (typeof src !== 'object' || src === null || Array.isArray(src)) return null;
+  const uri = (src as { uri?: unknown }).uri;
+  return typeof uri === 'string' ? uri : null;
+}

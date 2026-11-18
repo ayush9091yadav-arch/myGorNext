@@ -527,6 +527,31 @@ describe('layout and motion', () => {
     ]);
   });
 
+  it('12c M2: a server picture that fails to load shows the bundled slide in its place', async () => {
+    api({
+      '/public/login-slides': [
+        ok({
+          slides: [
+            { image: 'https://cdn.example.test/s/1.webp', alt: 'First', order: 1 },
+            { image: 'https://cdn.example.test/s/2.webp', alt: 'Second', order: 2 },
+          ],
+        }),
+      ],
+    });
+    render(<LoginPage onDone={() => undefined} />);
+    const imgs = () => Array.from(document.querySelectorAll<HTMLImageElement>('.hero .slide img'));
+    await waitFor(() => expect(imgs().map((i) => i.alt)).toEqual(['First', 'Second']));
+    fireEvent.error(imgs()[1] as HTMLImageElement);
+    // Picture and alt come from the bundled slide 2 together, so the alt still matches.
+    await waitFor(() =>
+      expect(imgs().map((i) => i.alt)).toEqual(['First', 'Live offers and cashback']),
+    );
+    expect(imgs()[1]?.getAttribute('src')).not.toContain('cdn.example.test');
+    expect(imgs()[0]?.getAttribute('src')).toBe('https://cdn.example.test/s/1.webp');
+    // Still two slides and two dots.
+    expect(document.querySelectorAll('.hero .dots button')).toHaveLength(2);
+  });
+
   it('no WhatsApp buttons, links or icons; Help is a plain call link', async () => {
     render(<LoginPage onDone={() => undefined} />);
     const check = () => {

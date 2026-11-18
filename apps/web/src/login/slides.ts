@@ -41,3 +41,13 @@ export function useLoginSlides(): readonly LoginSlide[] {
   }, []);
   return slides;
 }
+
+/**
+ * 12c review M2: the slide shown at position `i`. A server picture that failed to load gives way
+ * to the bundled slide at that position, picture and alt together, so the alt matches what shows.
+ */
+export function shownSlide(s: LoginSlide, i: number, failed: ReadonlySet<string>): LoginSlide {
+  if (!failed.has(s.image)) return s;
+  const b = BUNDLED_SLIDES[i % BUNDLED_SLIDES.length] as LoginSlide;
+  return { ...b, order: s.order };
+}

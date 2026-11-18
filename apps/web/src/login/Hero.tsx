@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import logoOnDark from '../assets/gronext-logo-on-dark.png';
 import { callUrl } from './contact';
-import { useLoginSlides } from './slides';
+import { BUNDLED_SLIDES, shownSlide, useLoginSlides } from './slides';
 
 /** How far a swipe must travel before it changes the slide (design: 60 px or 15% of the width). */
 const SWIPE_PX = 60;
@@ -13,6 +13,12 @@ const SWIPE_PX = 60;
  */
 export function Hero() {
   const slides = useLoginSlides();
+  /** Server pictures that failed to load (12c M2): their position shows the bundled slide. */
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const fail = (image: string) => {
+    if (BUNDLED_SLIDES.some((b) => b.image === image)) return; // never loop on the fallback
+    setFailed((f) => (f.has(image) ? f : new Set(f).add(image)));
+  };
   const [index, setIndex] = useState(0);
   const [enter, setEnter] = useState(1);
   const [dragX, setDragX] = useState<number | null>(null);
@@ -84,29 +90,33 @@ export function Hero() {
       <a className="help-pill" href={callUrl()}>
         Help
       </a>
-      {slides.map((s, i) => (
-        <div
-          key={`${s.order}-${s.image}`}
-          className={`slide${i === current ? ' on' : ''}`}
-          role="group"
-          aria-roledescription="slide"
-          aria-label={`${i + 1} of ${slides.length}`}
-          aria-hidden={i !== current}
-          style={
-            i === current && dragX !== null
-              ? { transform: `translate3d(${dragX}px,0,0)` }
-              : undefined
-          }
-        >
-          <img
-            src={s.image}
-            alt={s.alt}
-            loading={i === 0 ? 'eager' : 'lazy'}
-            decoding="async"
-            draggable={false}
-          />
-        </div>
-      ))}
+      {slides.map((server, i) => {
+        const s = shownSlide(server, i, failed);
+        return (
+          <div
+            key={`${server.order}-${server.image}`}
+            className={`slide${i === current ? ' on' : ''}`}
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${i + 1} of ${slides.length}`}
+            aria-hidden={i !== current}
+            style={
+              i === current && dragX !== null
+                ? { transform: `translate3d(${dragX}px,0,0)` }
+                : undefined
+            }
+          >
+            <img
+              src={s.image}
+              alt={s.alt}
+              loading={i === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              draggable={false}
+              onError={() => fail(s.image)}
+            />
+          </div>
+        );
+      })}
       <div className="dots" role="group" aria-label="Choose a slide">
         {slides.map((s, i) => (
           <button

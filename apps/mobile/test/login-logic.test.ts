@@ -5,6 +5,7 @@ import {
   allowTurnstileLoad,
   parseBridgeMessage,
   serverSlides,
+  shownSlide,
   swipeResult,
   turnstilePageUrl,
 } from '../src/login/logic';
@@ -95,5 +96,28 @@ describe('Turnstile bridge', () => {
     expect(allowTurnstileLoad('https://evil.example/', false, o)).toBe(false);
     expect(allowTurnstileLoad('about:blank', false, o)).toBe(true);
     expect(allowTurnstileLoad('tel:123', true, o)).toBe(false);
+  });
+});
+
+describe('12c M2: a server picture that fails to load', () => {
+  type S = { source: { uri: string } | number; alt: string };
+  const bundled: S[] = [1, 2, 3, 4, 5].map((n) => ({ source: n, alt: `Bundled ${n}` }));
+  const server: S = { source: { uri: 'https://cdn.example/2.webp' }, alt: 'Server 2' };
+  const key = (x: S) => (typeof x.source === 'number' ? null : x.source.uri);
+
+  it('shows the bundled slide at its position, picture and alt together', () => {
+    expect(shownSlide(server, 1, new Set(), bundled, key)).toBe(server);
+    expect(shownSlide(server, 1, new Set(['https://cdn.example/2.webp']), bundled, key)).toEqual({
+      source: 2,
+      alt: 'Bundled 2',
+    });
+    // Positions past the bundled set wrap round.
+    expect(shownSlide(server, 6, new Set(['https://cdn.example/2.webp']), bundled, key)).toEqual(
+      bundled[1],
+    );
+  });
+
+  it('a bundled picture is never replaced (no fallback loop)', () => {
+    expect(shownSlide(bundled[0] as S, 0, new Set(['x']), bundled, key)).toBe(bundled[0]);
   });
 });

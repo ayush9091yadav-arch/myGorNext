@@ -21,6 +21,23 @@ export function serverSlides(slides: readonly LoginSlide[], origin: string): Sli
     });
 }
 
+/**
+ * 12c review M2: the slide shown at position `i`. A server picture that failed to load (its key
+ * is in `failed`) gives way to the bundled slide at that position, picture and alt together. A
+ * bundled slide has no key (`key` returns null) and is never replaced, so there is no loop.
+ */
+export function shownSlide<T>(
+  slide: T,
+  i: number,
+  failed: ReadonlySet<string>,
+  bundled: readonly T[],
+  key: (s: T) => string | null,
+): T {
+  const k = key(slide);
+  if (k === null || !failed.has(k) || bundled.length === 0) return slide;
+  return bundled[i % bundled.length] as T;
+}
+
 /** The slide follows the finger at 0.6x, and 0.25x when dragged past either end. */
 export function dragFactor(dx: number, index: number, count: number): number {
   const pastStart = index === 0 && dx > 0;

@@ -16,9 +16,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callUrl } from '@mygronext/shared';
 import logoOnDark from '../../assets/gronext-logo-on-dark.png';
 import { fontFamily, ink, TARGET } from '../theme';
-import { dragFactor, swipeResult } from './logic';
+import { dragFactor, shownSlide, swipeResult } from './logic';
 import { easeOutExpo } from './motion';
-import { useLoginSlides } from './slides';
+import { BUNDLED_SLIDES, slideKey, useLoginSlides } from './slides';
 
 /**
  * The number step's hero on phones (direction F): black ground with a yellow glow, the
@@ -34,6 +34,8 @@ export function Hero({ reduced }: { reduced: boolean }) {
   // The slide box, and the picture's aspect ratio (bundled: from the asset; served: on load).
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [ratios, setRatios] = useState<Record<number, number>>({});
+  /** Served pictures that failed to load (12c M2): their position shows the bundled slide. */
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const x = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;
   const state = useRef({ index: 0, count: slides.length, reduced });
@@ -87,7 +89,9 @@ export function Hero({ reduced }: { reduced: boolean }) {
     [],
   );
 
-  const current = slides[Math.min(index, slides.length - 1)];
+  const at = Math.min(index, slides.length - 1);
+  const served = slides[at];
+  const current = served && shownSlide(served, at, failed, BUNDLED_SLIDES, slideKey);
   const headTop = Math.max(76, insets.top + 66);
 
   return (
@@ -138,6 +142,10 @@ export function Hero({ reduced }: { reduced: boolean }) {
                 const src = e.nativeEvent.source;
                 if (src?.width && src.height)
                   setRatios((r) => ({ ...r, [index]: src.width / src.height }));
+              }}
+              onError={() => {
+                const k = slideKey(current);
+                if (k !== null) setFailed((f) => (f.has(k) ? f : new Set(f).add(k)));
               }}
               accessibilityIgnoresInvertColors
             />
