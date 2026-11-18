@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { loadConfig } from '../src/config.js';
 
 const base = {
@@ -123,4 +124,49 @@ describe('loadConfig login settings', () => {
       );
     },
   );
+});
+
+describe('loadConfig empty values', () => {
+  it('infra/dev/.env.example as shipped loads in fake mode', () => {
+    const env: Record<string, string> = {};
+    const file = new URL('../../../infra/dev/.env.example', import.meta.url);
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+      const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+      if (m?.[1] !== undefined && m[2] !== undefined) env[m[1]] = m[2];
+    }
+    expect(env['TURNSTILE_SECRET']).toBe('');
+    expect(env['TURNSTILE_MODE']).toBe('fake');
+    const c = loadConfig(env);
+    expect(c.turnstile).toEqual({ mode: 'fake', secret: undefined, hostnames: ['my.gronext.in'] });
+  });
+
+  it.each(['TRUST_PROXY_HEADER', 'COUNTRY_HEADER', 'CITY_HEADER', 'TURNSTILE_SECRET'])(
+    'an empty %s counts as unset',
+    (key) => {
+      const env = { ...base, PORTAL_ORIGINS: 'https://my.gronext.in', NODE_ENV: 'test' };
+      const c = loadConfig({ ...env, TURNSTILE_MODE: 'fake', [key]: '' });
+      const value = {
+        TRUST_PROXY_HEADER: c.trustProxyHeader,
+        COUNTRY_HEADER: c.countryHeader,
+        CITY_HEADER: c.cityHeader,
+        TURNSTILE_SECRET: c.turnstile.secret,
+      }[key];
+      expect(value).toBeUndefined();
+    },
+  );
+
+  it('an empty value for a key production requires gets the "required" message', () => {
+    expect(() =>
+      loadConfig({
+        ...base,
+        PORTAL_ORIGINS: 'https://my.gronext.in',
+        NODE_ENV: 'production',
+        TRUST_PROXY_HEADER: 'cf-connecting-ip',
+        COUNTRY_HEADER: '',
+      }),
+    ).toThrow(/COUNTRY_HEADER is required in production/);
+    expect(() =>
+      loadConfig({ ...base, PORTAL_ORIGINS: 'https://my.gronext.in', TURNSTILE_SECRET: '' }),
+    ).toThrow(/TURNSTILE_SECRET is required when TURNSTILE_MODE is cloudflare/);
+  });
 });

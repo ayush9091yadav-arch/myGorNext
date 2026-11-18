@@ -11,6 +11,12 @@ const origins = z
   )
   .refine((a) => a.length > 0, 'at least one origin');
 
+/** An optional text key: empty or blank (as `.env.example` ships owner TODOs) counts as unset. */
+const optionalText = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.string().min(1).optional(),
+);
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** An exact origin (scheme://host[:port], nothing more), https only; http://localhost in dev/test. */
@@ -35,13 +41,13 @@ const Env = z.object({
   DATABASE_URL_AUTH: z.string().min(1),
   REDIS_URL: z.string().min(1),
   /** Header carrying the client IP behind the proxy (e.g. cf-connecting-ip). Required in production. */
-  TRUST_PROXY_HEADER: z.string().min(1).optional(),
+  TRUST_PROXY_HEADER: optionalText,
   /** Edge header with the client's ISO country (e.g. cf-ipcountry). Required in production. */
-  COUNTRY_HEADER: z.string().min(1).optional(),
+  COUNTRY_HEADER: optionalText,
   /** Edge header with the client's city, for the device list (e.g. cf-ipcity). */
-  CITY_HEADER: z.string().min(1).optional(),
+  CITY_HEADER: optionalText,
   TURNSTILE_MODE: z.enum(['cloudflare', 'fake']).default('cloudflare'),
-  TURNSTILE_SECRET: z.string().min(1).optional(),
+  TURNSTILE_SECRET: optionalText,
   TURNSTILE_HOSTNAMES: z
     .string()
     .optional()
