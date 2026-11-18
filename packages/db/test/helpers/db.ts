@@ -1,0 +1,109 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { bootstrap } from '../../src/bootstrap.js';
+import { migrate } from '../../src/migrate.js';
+
+/** Dev values live in infra/dev/.env (git-ignored); fall back to the committed example. */
+export function devEnv(): Record<string, string> {
+  const dir = new URL('../../../../infra/dev/', import.meta.url);
+  const file = existsSync(new URL('.env', dir))
+    ? new URL('.env', dir)
+    : new URL('.env.example', dir);
+  const out: Record<string, string> = {};
+  for (const line of readFileSync(fileURLToPath(file), 'utf8').split('\n')) {
+    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+    if (m?.[1] !== undefined && m[2] !== undefined) out[m[1]] = m[2];
+  }
+  return { ...out, ...(process.env as Record<string, string>) };
+}
+
+export type RoleKey = 'ADMIN' | 'OWNER' | 'API' | 'AUTH' | 'SYNC';
+
+/** A connected client for one database role. */
+export async function connectAs(role: RoleKey): Promise<pg.Client> {
+  const c = new pg.Client({ connectionString: devEnv()[`DATABASE_URL_${role}`] ?? '' });
+  await c.connect();
+  return c;
+}
+
+/** Bootstrap the roles and apply every migration to the dev database. */
+export async function prepare(): Promise<void> {
+  const env = devEnv();
+  // bootstrap() reads the role passwords from process.env
+  for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
+  await bootstrap(env['DATABASE_URL_ADMIN'] ?? '');
+  await migrate(env['DATABASE_URL_OWNER'] ?? '');
+}
+
+/**
+ * Seeds test rows as portal_sync (BYPASSRLS) and removes them in close(). Mobiles are unique
+ * per run, so a crashed run cannot break the next one.
+ */
+export class Seeder {
+  readonly run = randomUUID().slice(0, 8);
+  private n = 0;
+  private readonly firms: string[] = [];
+  private readonly persons: string[] = [];
+
+  private constructor(
+    readonly sync: pg.Client,
+    readonly admin: pg.Client,
+  ) {}
+
+  static async open(): Promise<Seeder> {
+    await prepare();
+    return new Seeder(await connectAs('SYNC'), await connectAs('ADMIN'));
+  }
+
+  /** A fresh E.164 test mobile, never a real number (+9100 prefix is unassigned). */
+  mobile(): string {
+    return `+9100${this.run}${String(++this.n).padStart(3, '0')}`;
+  }
+
+  async firm(active = true): Promise<string> {
+    const id = randomUUID();
+    this.firms.push(id);
+    await this.sync.query(
+      `INSERT INTO core.firm (id, card_code, name, group_key, active)
+       VALUES ($1, $2, 'Test Firm', 'g-test', $3)`,
+      [id, `TST-${this.run}-${++this.n}`, active],
+    );
+    return id;
+  }
+
+  async person(status: 'active' | 'blocked' = 'active', mobile = this.mobile()): Promise<string> {
+    const id = randomUUID();
+    this.persons.push(id);
+    await this.sync.query(
+      `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1, $2, 'Test', $3)`,
+      [id, mobile, status],
+    );
+    return id;
+  }
+
+  async membership(
+    personId: string,
+    firmId: string,
+    role = 'owner',
+    status: 'active' | 'blocked' = 'active',
+  ): Promise<void> {
+    await this.sync.query(
+      `INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1, $2, $3, $4)`,
+      [personId, firmId, role, status],
+    );
+  }
+
+  async close(): Promise<void> {
+    try {
+      await this.sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [
+        this.persons,
+      ]);
+      await this.sync.query('DELETE FROM auth.person WHERE id = ANY($1)', [this.persons]);
+      await this.sync.query('DELETE FROM core.firm WHERE id = ANY($1)', [this.firms]);
+    } finally {
+      await Promise.all([this.sync.end(), this.admin.end()]);
+    }
+  }
+}

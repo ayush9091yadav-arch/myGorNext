@@ -325,8 +325,13 @@ describe('grants', () => {
         WHERE n.nspname IN ('core','dealer','auth') AND c.relkind = 'r'`,
     );
     expect(r.rows.length).toBeGreaterThan(0);
+    // Login tables from migration 002 that sync only reads and marks (see login-schema.test.ts).
+    const readMark: Record<string, string[]> = {
+      'auth.login_control': ['SELECT', 'UPDATE'],
+      'auth.message_outbox': ['SELECT', 'UPDATE'],
+    };
     for (const row of r.rows) {
-      const want = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].includes(row.priv);
+      const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);
       expect(row.ok, `${row.t} ${row.priv}`).toBe(want);
     }
   });
@@ -387,8 +392,15 @@ describe('person_changed notification', () => {
   it('person update notifies with the person id', async () => {
     const got = await listen(async () => {
       await sync.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
-      await sync.query(`UPDATE auth.person SET status = 'blocked' WHERE id = $1`, [personId]);
-      await sync.query(`UPDATE auth.person SET status = 'active' WHERE id = $1`, [personId]);
+      // A status change must also raise version (person_guard, migration 002).
+      await sync.query(
+        `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
+        [personId],
+      );
+      await sync.query(
+        `UPDATE auth.person SET status = 'active', version = version + 1 WHERE id = $1`,
+        [personId],
+      );
     });
     expect(got).toEqual([personId, personId, personId]);
   });
