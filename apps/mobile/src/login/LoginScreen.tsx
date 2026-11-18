@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { StatusBar } from 'expo-status-bar';
 import {
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -17,9 +19,7 @@ import {
   PRIVACY_NOTICE,
   type FirmChoice,
   type LoginCompleteBody,
-  type PrivacyNotice,
 } from '@mygronext/shared';
-import { ApiError } from '../api/client';
 import { complete as completeLogin, resetFlow, type ScreenStep } from '../auth/login-api';
 import { fontFamily, ink, TARGET } from '../theme';
 import { Bar } from './Bar';
@@ -29,17 +29,10 @@ import { FirmStep } from './FirmStep';
 import { Hero } from './Hero';
 import { useEntrance, useReducedMotion } from './motion';
 import { LockedStep } from './LockedStep';
-import { hintOf, PhoneStep } from './PhoneStep';
+import { completeFailure, INITIAL_LOGIN, loginReducer } from './logic';
+import { PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
 import { TurnstileToken, type TurnstileHandle } from './TurnstileToken';
-
-type State =
-  | { step: 'phone'; hint?: string }
-  | { step: 'code' }
-  | { step: 'locked' }
-  | { step: 'privacy'; privacy: PrivacyNotice }
-  | { step: 'pick_firm'; firms: FirmChoice[] }
-  | { step: 'done'; firm: FirmChoice };
 
 /** A step's content, rising in when it appears (the screen change; native driver). */
 function Enter({ reduced, children }: { reduced: boolean; children: ReactNode }) {
@@ -57,32 +50,52 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
   const side = width < 375 ? 16 : 20;
   const reduced = useReducedMotion();
   const turnstile = useRef<TurnstileHandle>(null);
-  const [state, setState] = useState<State>({ step: 'phone' });
-  const [mobile, setMobile] = useState('');
+  // Code I2: the transitions are logic.ts's loginReducer, tested without React Native.
+  const [state, dispatch] = useReducer(loginReducer, INITIAL_LOGIN);
+  const mobile = state.mobile;
   const [accepted, setAccepted] = useState<string | undefined>();
   const [error, setError] = useState('');
   const [showPrivacy, setShowPrivacy] = useState(false);
 
+  const [keyboardUp, setKeyboardUp] = useState(false);
+
   useEffect(() => () => resetFlow(), []);
+
+  // Design C1: the hero gives its room to the sheet while the keyboard is up, so "Get code"
+  // stays above the number pad (iOS's number pad has no return key).
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => setKeyboardUp(true),
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboardUp(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const next = useCallback((s: ScreenStep) => {
     setError('');
-    if (s.next === 'privacy') setState({ step: 'privacy', privacy: s.privacy });
-    else if (s.next === 'pick_firm') setState({ step: 'pick_firm', firms: s.firms });
-    else setState({ step: 'done', firm: s.firm });
+    dispatch({ type: 'step', step: s });
   }, []);
 
   const back = useCallback((hint?: string) => {
     resetFlow();
-    setState({ step: 'phone', hint });
+    dispatch(hint === undefined ? { type: 'back' } : { type: 'back', hint });
   }, []);
+  const locked = useCallback(() => dispatch({ type: 'locked' }), []);
 
   const complete = async (body: LoginCompleteBody) => {
     try {
       next(await completeLogin(body));
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'login_ticket_missing') back(hintOf(err));
-      else setError(hintOf(err));
+      const f = completeFailure(err);
+      if (f.kind === 'phone') back(f.hint);
+      else setError(f.text);
     }
   };
 
@@ -99,11 +112,8 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
           initialMobile={mobile}
           initialHint={state.hint}
           turnstile={turnstile}
-          onSent={(m) => {
-            setMobile(m);
-            setState({ step: 'code' });
-          }}
-          onLocked={() => setState({ step: 'locked' })}
+          onSent={(m) => dispatch({ type: 'sent', mobile: m })}
+          onLocked={locked}
         />
       );
       break;
@@ -115,19 +125,12 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
           turnstile={turnstile}
           onBack={back}
           onStep={next}
-          onLocked={() => setState({ step: 'locked' })}
+          onLocked={locked}
         />
       );
       break;
     case 'locked':
-      step = (
-        <LockedStep
-          onOther={() => {
-            setMobile('');
-            setState({ step: 'phone' });
-          }}
-        />
-      );
+      step = <LockedStep onOther={() => dispatch({ type: 'other' })} />;
       break;
     case 'privacy':
       step = (
@@ -168,26 +171,46 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
     // Phones: the hero first, then the sheet over it (16pt overlap, 16 radius, soft shadow).
     return (
       <View style={s.black}>
+        {/* Design I2: light clock and battery over the black hero. */}
+        <StatusBar style="light" />
         <KeyboardAvoidingView
           style={s.fill}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={[s.fill, { minHeight: height <= 700 ? 240 : 280 }]}>
-            <Hero reduced={reduced} />
-          </View>
-          <View
-            style={[
-              s.sheet,
-              {
-                paddingTop: side === 16 ? 20 : 24,
-                paddingBottom: 20 + insets.bottom,
-                paddingLeft: side + insets.left,
-                paddingRight: side + insets.right,
-              },
-            ]}
+          {/* Design C1: the step scrolls, and taps reach "Get code" with the keyboard up. */}
+          <ScrollView
+            style={s.fill}
+            contentContainerStyle={s.grow}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            bounces={false}
           >
-            {content}
-          </View>
+            {/* Tapping the hero puts the keyboard away; it collapses while the keyboard is up. */}
+            <Pressable
+              accessible={false}
+              onPress={Keyboard.dismiss}
+              style={
+                keyboardUp ? s.heroCollapsed : [s.fill, { minHeight: height <= 700 ? 240 : 280 }]
+              }
+            >
+              {!keyboardUp && <Hero reduced={reduced} side={side} />}
+            </Pressable>
+            <View
+              style={[
+                s.sheet,
+                // Full height under the status bar while the hero is collapsed.
+                keyboardUp && s.sheetAlone,
+                {
+                  paddingTop: keyboardUp ? insets.top + 12 : side === 16 ? 20 : 24,
+                  paddingBottom: 20 + insets.bottom,
+                  paddingLeft: side + insets.left,
+                  paddingRight: side + insets.right,
+                },
+              ]}
+            >
+              {content}
+            </View>
+          </ScrollView>
         </KeyboardAvoidingView>
         <TurnstileToken ref={turnstile} />
       </View>
@@ -197,6 +220,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
   const year = new Date().getFullYear();
   return (
     <View style={s.white}>
+      <StatusBar style="dark" />
       <Bar
         back={state.step === 'done' ? undefined : state.step === 'code' ? 'Change number' : 'Back'}
         onBack={() => back()}
@@ -212,7 +236,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
         >
           {content}
           {showPrivacy && (
-            <View style={s.notice} accessibilityLabel="Privacy notice">
+            <View style={s.notice} accessible>
               {PRIVACY_NOTICE.en.split('\n\n').map((p) => (
                 <Text key={p} style={s.noticeText}>
                   {p}
@@ -253,6 +277,8 @@ const s = StyleSheet.create({
   grow: { flexGrow: 1 },
   black: { flex: 1, backgroundColor: ink.heroBg },
   white: { flex: 1, backgroundColor: ink.white },
+  heroCollapsed: { height: 0 },
+  sheetAlone: { flexGrow: 1, marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   sheet: {
     backgroundColor: ink.white,
     borderTopLeftRadius: 16,

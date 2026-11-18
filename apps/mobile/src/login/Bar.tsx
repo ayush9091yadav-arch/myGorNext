@@ -42,7 +42,14 @@ export function Bar({ back, onBack }: Props) {
       ) : (
         <View style={styles.backSpace} />
       )}
-      <Image source={logo} style={styles.logo} accessibilityLabel="GroNext" resizeMode="contain" />
+      <Image
+        source={logo}
+        style={styles.logo}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel="GroNext"
+        resizeMode="contain"
+      />
       <View style={styles.grow} />
       <Pressable
         accessibilityRole="link"

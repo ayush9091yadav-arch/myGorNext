@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isTurnstileCancel, turnstileCancelled } from '../src/login/logic';
+import { isTurnstileCancel, resendFailure, turnstileCancelled } from '../src/login/logic';
 
 const src = (f: string) => readFileSync(join(import.meta.dirname, '..', 'src', 'login', f), 'utf8');
 
@@ -21,10 +21,11 @@ describe('Turnstile sheet Cancel', () => {
     expect(s).toMatch(/BackHandler\.addEventListener\('hardwareBackPress'/);
   });
 
-  it('after a cancel both steps stay as they were: no error hint', () => {
-    expect(src('PhoneStep.tsx')).toMatch(
-      /if \(isTurnstileCancel\(err\)\) return;|isTurnstileCancel\(err\)\) \{\s*\/\//,
-    );
-    expect(src('CodeStep.tsx')).toMatch(/isTurnstileCancel\(err\)/);
+  it('after a cancel on resend nothing changes: no message (behaviour)', () => {
+    expect(resendFailure(turnstileCancelled())).toEqual({ kind: 'quiet' });
+  });
+
+  it('wiring check only (not behaviour): Get code returns quietly on a cancel', () => {
+    expect(src('PhoneStep.tsx')).toMatch(/if \(isTurnstileCancel\(err\)\) return;/);
   });
 });

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NUMBER_LOCKED_COPY, NUMBER_LOCKED_TITLE } from '@mygronext/shared';
-import { isNumberLocked } from '../src/login/logic';
+import { isNumberLocked, loginReducer, resendFailure, verifyFailure } from '../src/login/logic';
 
 const src = (f: string) => readFileSync(join(import.meta.dirname, '..', 'src', 'login', f), 'utf8');
 
@@ -34,9 +34,16 @@ describe('number lock (Ruling 57)', () => {
     expect(s).toContain('label="Use another number"');
   });
 
-  it('Get code, Sign in and Resend all route login_locked to the locked screen', () => {
+  it('Sign in and Resend route login_locked to the locked screen (behaviour)', () => {
+    expect(verifyFailure(apiError('login_locked'))).toEqual({ kind: 'locked' });
+    expect(resendFailure(apiError('login_locked'))).toEqual({ kind: 'locked' });
+    expect(loginReducer({ step: 'code', mobile: '9825000000' }, { type: 'locked' })).toEqual({
+      step: 'locked',
+      mobile: '9825000000',
+    });
+  });
+
+  it('wiring check only (not behaviour): Get code sends login_locked to the locked screen', () => {
     expect(src('PhoneStep.tsx')).toMatch(/isNumberLocked\(err\)\) onLocked\(\)/);
-    expect(src('CodeStep.tsx').match(/isNumberLocked\((err|e)\)\) onLocked\(\)/g)).toHaveLength(2);
-    expect(src('LoginScreen.tsx')).toMatch(/case 'locked':/);
   });
 });

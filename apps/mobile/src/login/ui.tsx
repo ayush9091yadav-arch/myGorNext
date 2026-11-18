@@ -1,15 +1,46 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  findNodeHandle,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { fontFamily, ink, TARGET } from '../theme';
 import { AlertIcon } from './icons';
 
 /** The sign-in screens' type and controls (docs/design/login-values.md). */
 
-export const Title = ({ children, small }: { children: ReactNode; small?: boolean }) => (
-  <Text accessibilityRole="header" style={[t.title, small && t.titleSmall]}>
-    {children}
-  </Text>
-);
+/**
+ * A step's title. Design I1: when a step appears, screen-reader focus moves to its title, so
+ * the new screen is read (each step mounts afresh, keyed by step in LoginScreen).
+ */
+export function Title({ children, small }: { children: ReactNode; small?: boolean }) {
+  const ref = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => {
+    const node = findNodeHandle(ref.current);
+    if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
+  }, []);
+  return (
+    <Text ref={ref} accessibilityRole="header" style={[t.title, small && t.titleSmall]}>
+      {children}
+    </Text>
+  );
+}
+
+/**
+ * Design I3: iOS speaks neither live regions nor role "alert" on its own, so a new message is
+ * announced there; Android already reads the live region.
+ */
+function useSpoken(text: string): void {
+  useEffect(() => {
+    if (text && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+}
 
 export const Lede = ({ children }: { children: ReactNode }) => (
   <Text style={t.lede}>{children}</Text>
@@ -80,12 +111,21 @@ export const LinkButton = ({
   label,
   onPress,
   role = 'button',
+  expanded,
 }: {
   label: string;
   onPress: () => void;
   role?: 'button' | 'link';
+  /** For a link that shows or hides something below it. */
+  expanded?: boolean;
 }) => (
-  <Pressable accessibilityRole={role} onPress={onPress} style={t.link} hitSlop={4}>
+  <Pressable
+    accessibilityRole={role}
+    {...(expanded !== undefined && { accessibilityState: { expanded } })}
+    onPress={onPress}
+    style={t.link}
+    hitSlop={4}
+  >
     <Text style={t.linkText}>{label}</Text>
   </Pressable>
 );
@@ -107,6 +147,7 @@ export function Msg({
   reserve?: boolean;
   style?: ViewStyle;
 }) {
+  useSpoken(text);
   if (!text && !reserve) return null;
   return (
     <View accessibilityLiveRegion="polite" style={[t.line, style]}>
@@ -124,6 +165,7 @@ export function Msg({
 
 /** The boxed notice (web `.alert`): red for errors, tone for "No internet" and "No code yet?". */
 export function Alert({ text, bad, title }: { text: string; bad?: boolean; title?: string }) {
+  useSpoken(title ? `${title} ${text}` : text);
   return (
     <View
       accessibilityRole={bad ? 'alert' : 'text'}

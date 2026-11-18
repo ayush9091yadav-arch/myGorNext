@@ -33,8 +33,10 @@ interface Pending {
  * a sheet, and hides again when that is over. Every other screen is native. In development the
  * API runs Turnstile in fake mode, so `get()` answers `fake-pass` without a WebView.
  *
- * Rendered once at the root of the login screen, so the WebView never remounts when it turns
- * visible (it changes style, not place).
+ * The WebView does not remount when it turns visible (it changes style, not place). It does
+ * remount when the screen leaves the number step, since LoginScreen renders it in two trees;
+ * no check is pending across that change except Back during a resend, which is rejected
+ * quietly (final review code M8).
  */
 export function TurnstileToken({ ref }: { ref: Ref<TurnstileHandle> }) {
   const insets = useSafeAreaInsets();

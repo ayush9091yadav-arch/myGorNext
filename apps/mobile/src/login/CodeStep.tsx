@@ -19,15 +19,12 @@ import {
   OTP_LENGTH,
   OTP_RESEND_SECONDS,
   OTP_TTL_SECONDS,
-  wrongCodeMessage,
 } from '@mygronext/shared';
-import { ApiError } from '../api/client';
 import { requestOtp, verifyOtp, type ScreenStep } from '../auth/login-api';
 import { fontFamily, ink } from '../theme';
 import { CallIcon, ShieldIcon } from './icons';
-import { isNumberLocked, isTurnstileCancel } from './logic';
+import { codeAction, EXPIRED_COPY, resendFailure, verifyFailure, type CodeOutcome } from './logic';
 import { shake } from './motion';
-import { hintOf } from './PhoneStep';
 import type { TurnstileHandle } from './TurnstileToken';
 import { Alert, Button, LinkButton, Msg, t, Title } from './ui';
 
@@ -97,9 +94,35 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
   }, []);
 
   useEffect(() => {
-    if (validLeft === 0 && mode === 'code' && !busyRef.current)
-      needNew('This code has expired. Send a new code to continue.');
+    if (validLeft === 0 && mode === 'code' && !busyRef.current) needNew(EXPIRED_COPY);
   }, [validLeft, mode, needNew]);
+
+  /** Applies what logic.ts decided for a failed Sign in or resend. */
+  const apply = useCallback(
+    (o: CodeOutcome) => {
+      switch (o.kind) {
+        case 'locked':
+          onLocked();
+          return;
+        case 'new':
+          needNew(o.text);
+          return;
+        case 'wrong':
+          setNote({ text: o.text, kind: 'bad' });
+          setCode('');
+          shake(shakeX, reduced);
+          input.current?.focus();
+          return;
+        case 'note':
+          setNote({ text: o.text, kind: 'bad' });
+          setCode('');
+          return;
+        case 'quiet':
+          return;
+      }
+    },
+    [needNew, onLocked, reduced, shakeX],
+  );
 
   const verify = useCallback(
     async (value: string) => {
@@ -109,31 +132,13 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
       try {
         onStep(await verifyOtp(mobile, value));
       } catch (err) {
-        const e = err instanceof ApiError ? err : null;
-        if (isNumberLocked(err)) onLocked();
-        else if (e?.code === 'otp_wrong') {
-          const tries = e.details?.triesLeft ?? 0;
-          if (tries <= 0) needNew(wrongCodeMessage(0));
-          else {
-            setNote({ text: wrongCodeMessage(tries), kind: 'bad' });
-            setCode('');
-            shake(shakeX, reduced);
-            input.current?.focus();
-          }
-        } else if (e?.code === 'otp_expired') {
-          needNew('This code has expired. Send a new code to continue.');
-        } else if (e?.code === 'login_ticket_missing') {
-          onBack(hintOf(e));
-        } else {
-          setNote({ text: hintOf(err), kind: 'bad' });
-          setCode('');
-        }
+        apply(verifyFailure(err));
       } finally {
         busyRef.current = false;
         setBusy(false);
       }
     },
-    [mobile, needNew, onBack, onStep, onLocked, reduced, shakeX],
+    [apply, mobile, onStep],
   );
 
   // The 8th digit submits, once per code.
@@ -161,10 +166,8 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
       setNote({ text: 'New code sent.', kind: 'good' });
       input.current?.focus();
     } catch (err) {
-      // The partner closed the security check: the step stays as it was, no error.
-      if (isTurnstileCancel(err)) return;
-      if (isNumberLocked(err)) onLocked();
-      else setNote({ text: hintOf(err), kind: 'bad' });
+      // A closed security check is 'quiet': the step stays as it was, no error.
+      apply(resendFailure(err));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -172,6 +175,8 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
   };
 
   const off = mode === 'new';
+  const main = codeAction(mode, resendLeft, code.length, false);
+  const masked = maskMobileForCode(mobile);
   const cur = Math.min(code.length, OTP_LENGTH - 1);
   const bad = note.kind === 'bad';
   const isCur = (i: number) => !off && focused && i === cur;
@@ -198,8 +203,12 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
   return (
     <View>
       <Title small>Enter the 8-digit code</Title>
-      <Text style={[t.lede, s.sent]}>
-        Sent on WhatsApp to <Text style={s.bold}>{maskMobileForCode(mobile)}</Text>.
+      <Text
+        style={[t.lede, s.sent]}
+        // Design M3: "ending in 0", not "bullet bullet bullet bullet".
+        accessibilityLabel={`Sent on WhatsApp to +91 ${mobile.slice(0, 5)}, ending in ${mobile.slice(-1)}.`}
+      >
+        Sent on WhatsApp to <Text style={s.bold}>{masked}</Text>.
       </Text>
       <View style={s.change}>
         <LinkButton label="Change number" onPress={() => onBack()} />
@@ -232,6 +241,13 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
             contextMenuHidden={false}
             accessibilityLabel="8-digit code"
             accessibilityHint={NEVER_ASK_COPY}
+            // Design M3: digit by digit, not as one large number.
+            accessibilityValue={{
+              text:
+                code === ''
+                  ? `0 of ${OTP_LENGTH} digits`
+                  : `${code.split('').join(' ')}, ${code.length} of ${OTP_LENGTH} digits`,
+            }}
           />
         </Animated.View>
       </Pressable>
@@ -244,10 +260,13 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
 
       <Button
         style={s.signIn}
-        label={off ? 'Send a new code' : 'Sign in'}
+        label={main.label}
         busy={busy}
-        disabled={!off && code.length < OTP_LENGTH}
-        onPress={() => (off ? void resend() : void verify(code))}
+        disabled={main.disabled}
+        onPress={() => {
+          if (main.action === 'resend') void resend();
+          else if (main.action === 'verify') void verify(code);
+        }}
       />
 
       {!off && (

@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import {
   formatMobileDisplay,
-  loginHint,
   normaliseMobile,
   phoneProblem,
   PRIVACY_NOTICE,
@@ -19,8 +18,8 @@ import { requestOtp } from '../auth/login-api';
 import { fontFamily, ink } from '../theme';
 import type { TurnstileHandle } from './TurnstileToken';
 import { FlagIN } from './icons';
-import { isNumberLocked, isTurnstileCancel } from './logic';
-import { Alert, Button, Label, Lede, Msg, Title } from './ui';
+import { hintFor, isNumberLocked, isTurnstileCancel } from './logic';
+import { Alert, Button, Label, Lede, LinkButton, Msg, Title } from './ui';
 
 interface Props {
   initialMobile: string;
@@ -33,10 +32,8 @@ interface Props {
 }
 
 /** The hint for a failed "Get code": the API's code, or the security check that did not finish. */
-export function hintOf(err: unknown): string {
-  if (err instanceof ApiError) return loginHint(err.code, err.details?.retryAfterSeconds);
-  return loginHint('turnstile');
-}
+/** One plain sentence for a failed request (logic.ts, shared with the code step). */
+export const hintOf = hintFor;
 
 /** The number. "Get code" is always enabled and checks the number when tapped. */
 export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLocked }: Props) {
@@ -111,7 +108,9 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
           textContentType="telephoneNumber"
           autoComplete="tel"
           returnKeyType="go"
-          maxLength={11}
+          // Design I4: room for a pasted or autofilled +91 98765 43210 (normaliseMobile trims it);
+          // 11 cut such a number into a wrong one before it was read.
+          maxLength={16}
           placeholder="10-digit mobile number"
           placeholderTextColor={ink.placeholder}
           accessibilityLabelledBy="phone-label"
@@ -132,19 +131,20 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
         onPress={() => void submit()}
       />
       <Text style={s.legal}>
-        By continuing, you agree to GroNext&apos;s Terms of use and{' '}
-        <Text
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showNotice }}
-          style={s.legalLink}
-          onPress={() => setShowNotice((v) => !v)}
-        >
-          Privacy notice
-        </Text>
-        .
+        By continuing, you agree to GroNext&apos;s Terms of use and Privacy notice.
       </Text>
+      {/* Design I6: its own 44pt control, reachable with VoiceOver (a link nested in the
+          sentence was not). */}
+      <View style={s.legalAct}>
+        <LinkButton
+          label="Privacy notice"
+          expanded={showNotice}
+          onPress={() => setShowNotice((v) => !v)}
+        />
+      </View>
       {showNotice && (
-        <View style={s.notice} accessibilityLabel="Privacy notice">
+        // Design M5: one element, read as a whole (a label without `accessible` did nothing).
+        <View style={s.notice} accessible>
           {PRIVACY_NOTICE.en.split('\n\n').map((p) => (
             <Text key={p} style={s.noticeText}>
               {p}
@@ -199,7 +199,7 @@ const s = StyleSheet.create({
     color: ink.ink2,
     marginTop: 20,
   },
-  legalLink: { color: ink.ink, textDecorationLine: 'underline' },
+  legalAct: { alignSelf: 'flex-start' },
   notice: { marginTop: 12, padding: 14, gap: 10, borderRadius: 8, backgroundColor: ink.tone },
   noticeText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: ink.ink2 },
   help: {

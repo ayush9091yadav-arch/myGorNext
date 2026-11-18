@@ -26,7 +26,8 @@ import { BUNDLED_SLIDES, slideKey, useLoginSlides } from './slides';
  * swipes (the slide follows at 0.6x, 0.25x past either end) or taps a dot. A new slide enters
  * 48pt from the side and fades in (native driver); with reduced motion it just changes.
  */
-export function Hero({ reduced }: { reduced: boolean }) {
+/** `side`: the sheet's gutter (16 below 375pt, else 20), so the logo lines up with it (design M6). */
+export function Hero({ reduced, side = 20 }: { reduced: boolean; side?: number }) {
   const insets = useSafeAreaInsets();
   const slides = useLoginSlides();
   const [index, setIndex] = useState(0);
@@ -170,8 +171,10 @@ export function Hero({ reduced }: { reduced: boolean }) {
 
       <Image
         source={logoOnDark}
-        style={[s.logo, { top: Math.max(20, insets.top + 10), left: 20 + insets.left }]}
+        style={[s.logo, { top: Math.max(20, insets.top + 10), left: side + insets.left }]}
         resizeMode="contain"
+        accessible
+        accessibilityRole="image"
         accessibilityLabel="GroNext"
       />
       <Pressable

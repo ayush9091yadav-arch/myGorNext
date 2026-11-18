@@ -1,4 +1,11 @@
-import type { LoginSlide } from '@mygronext/shared';
+import {
+  type FirmChoice,
+  type LoginSlide,
+  loginHint,
+  type PrivacyNotice,
+  wrongCodeMessage,
+} from '@mygronext/shared';
+import type { ScreenStep } from '../auth/login-api';
 
 /** Pure pieces of the sign-in screens, kept apart from React Native so they can be tested. */
 
@@ -119,4 +126,127 @@ export function isNumberLocked(err: unknown): boolean {
     err.name === 'ApiError' &&
     (err as Error & { code?: unknown }).code === 'login_locked'
   );
+}
+
+/* ------------------------------------------------------------------ step transitions (code I2) */
+
+/** The sign-in screen's state. `mobile` is the number typed, kept across Back. */
+export type LoginState =
+  | { step: 'phone'; mobile: string; hint?: string }
+  | { step: 'code'; mobile: string }
+  | { step: 'locked'; mobile: string }
+  | { step: 'privacy'; mobile: string; privacy: PrivacyNotice }
+  | { step: 'pick_firm'; mobile: string; firms: FirmChoice[] }
+  | { step: 'done'; mobile: string; firm: FirmChoice };
+
+export type LoginEvent =
+  | { type: 'sent'; mobile: string }
+  | { type: 'step'; step: ScreenStep }
+  | { type: 'locked' }
+  | { type: 'back'; hint?: string }
+  /** "Use another number" on the locked screen. */
+  | { type: 'other' };
+
+export const INITIAL_LOGIN: LoginState = { step: 'phone', mobile: '' };
+
+export function loginReducer(s: LoginState, e: LoginEvent): LoginState {
+  switch (e.type) {
+    case 'sent':
+      return { step: 'code', mobile: e.mobile };
+    case 'step':
+      if (e.step.next === 'privacy')
+        return { step: 'privacy', mobile: s.mobile, privacy: e.step.privacy };
+      if (e.step.next === 'pick_firm')
+        return { step: 'pick_firm', mobile: s.mobile, firms: e.step.firms };
+      return { step: 'done', mobile: s.mobile, firm: e.step.firm };
+    case 'locked':
+      return { step: 'locked', mobile: s.mobile };
+    case 'back':
+      return e.hint === undefined
+        ? { step: 'phone', mobile: s.mobile }
+        : { step: 'phone', mobile: s.mobile, hint: e.hint };
+    case 'other':
+      return { step: 'phone', mobile: '' };
+  }
+}
+
+/** The API error code and details, duck-typed on api/client's ApiError (no Expo here). */
+function apiErrorOf(
+  err: unknown,
+): { code: string; details?: { triesLeft?: number; retryAfterSeconds?: number } } | null {
+  if (!(err instanceof Error) || err.name !== 'ApiError') return null;
+  const e = err as Error & { code?: unknown; details?: unknown };
+  if (typeof e.code !== 'string') return null;
+  return { code: e.code, details: (e.details ?? undefined) as never };
+}
+
+/** One plain sentence for any failure (a non-API error is a security check that did not finish). */
+export function hintFor(err: unknown): string {
+  const e = apiErrorOf(err);
+  return e === null ? loginHint('turnstile') : loginHint(e.code, e.details?.retryAfterSeconds);
+}
+
+export const EXPIRED_COPY = 'This code has expired. Send a new code to continue.';
+
+export type CodeOutcome =
+  | { kind: 'locked' }
+  /** Shake, say the tries left, clear and refocus. */
+  | { kind: 'wrong'; text: string }
+  /** The boxes close; a new code is offered. */
+  | { kind: 'new'; text: string }
+  /** A message; the boxes clear. */
+  | { kind: 'note'; text: string }
+  /** Nothing changes (the partner closed the security check). */
+  | { kind: 'quiet' };
+
+/** What a failed Sign in does. */
+export function verifyFailure(err: unknown): CodeOutcome {
+  if (isNumberLocked(err)) return { kind: 'locked' };
+  const e = apiErrorOf(err);
+  if (e?.code === 'otp_wrong') {
+    const tries = e.details?.triesLeft ?? 0;
+    return tries <= 0
+      ? { kind: 'new', text: wrongCodeMessage(0) }
+      : { kind: 'wrong', text: wrongCodeMessage(tries) };
+  }
+  if (e?.code === 'otp_expired') return { kind: 'new', text: EXPIRED_COPY };
+  return { kind: 'note', text: hintFor(err) };
+}
+
+/** What a failed resend does. */
+export function resendFailure(err: unknown): CodeOutcome {
+  if (isTurnstileCancel(err)) return { kind: 'quiet' };
+  if (isNumberLocked(err)) return { kind: 'locked' };
+  return { kind: 'note', text: hintFor(err) };
+}
+
+/** What a failed privacy or firm step does. */
+export function completeFailure(
+  err: unknown,
+): { kind: 'phone'; hint: string } | { kind: 'error'; text: string } {
+  return apiErrorOf(err)?.code === 'login_ticket_missing'
+    ? { kind: 'phone', hint: hintFor(err) }
+    : { kind: 'error', text: hintFor(err) };
+}
+
+/**
+ * The code step's main button. Code I1: with every code used up, the server still allows one
+ * code a minute per number, so "Send a new code" waits, showing the countdown.
+ */
+export function codeAction(
+  mode: 'code' | 'new',
+  resendLeft: number,
+  digits: number,
+  busy: boolean,
+): { label: string; disabled: boolean; action: 'verify' | 'resend' | 'none' } {
+  if (mode === 'code') return { label: 'Sign in', disabled: digits < 8 || busy, action: 'verify' };
+  if (resendLeft > 0) {
+    const s = Math.max(0, Math.floor(resendLeft));
+    return {
+      label: `Send a new code in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
+      disabled: true,
+      action: 'none',
+    };
+  }
+  return { label: 'Send a new code', disabled: busy, action: 'resend' };
 }
