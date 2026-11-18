@@ -13,3 +13,14 @@ Dealer portal for GroNext (my.gronext.in): a TypeScript monorepo with API, sync 
 - `pnpm typecheck`
 - `pnpm test`
 - `pnpm build`
+
+## Local database
+
+```
+cp infra/dev/.env.example infra/dev/.env   # dev-only placeholder values, git-ignored
+pnpm db:up                                 # Postgres 17 + Redis 7 on 127.0.0.1
+pnpm --filter @mygronext/db migrate        # bootstrap (admin: roles, passwords) then migrate (as portal_owner)
+pnpm db:down
+```
+
+Export the variables in `infra/dev/.env` into your shell before running `migrate`.

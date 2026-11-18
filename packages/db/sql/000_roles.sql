@@ -1,36 +1,41 @@
--- The four myGroNext database roles. Idempotent. No passwords here:
--- migrate() sets them from env (PORTAL_*_PASSWORD) with ALTER ROLE.
+-- The four myGroNext database roles. Re-run by bootstrap() on every deploy (not recorded
+-- in schema_migrations), so it must stay idempotent and it repairs drift.
+-- No passwords here: bootstrap() sets them afterwards as SCRAM verifiers computed in Node.
 -- All four are LOGIN roles; which host may use which role is pg_hba at deploy time.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'portal_owner') THEN
-    CREATE ROLE portal_owner LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    CREATE ROLE portal_owner LOGIN;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'portal_api') THEN
-    CREATE ROLE portal_api LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    CREATE ROLE portal_api LOGIN;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'portal_auth') THEN
-    CREATE ROLE portal_auth LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    CREATE ROLE portal_auth LOGIN;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'portal_sync') THEN
-    CREATE ROLE portal_sync LOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE;
+    CREATE ROLE portal_sync LOGIN;
   END IF;
 END
 $$;
 
--- Re-assert the attributes so reruns repair drift.
-ALTER ROLE portal_owner LOGIN NOSUPERUSER NOBYPASSRLS;
-ALTER ROLE portal_api   LOGIN NOSUPERUSER NOBYPASSRLS;
-ALTER ROLE portal_auth  LOGIN NOSUPERUSER NOBYPASSRLS;
-ALTER ROLE portal_sync  LOGIN NOSUPERUSER BYPASSRLS;
+-- Re-assert every attribute so a rerun repairs drift. BYPASSRLS only on portal_sync.
+ALTER ROLE portal_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE portal_api   LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE portal_auth  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE portal_sync  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
 
 ALTER ROLE portal_api SET statement_timeout = '5s';
 
--- The owner creates schemas/tables in this database (later files run as portal_owner).
+-- Database privileges: nobody gets CONNECT/TEMP through PUBLIC.
+-- TEMP only for portal_owner and portal_sync, never for api/auth.
 DO $$
 BEGIN
-  EXECUTE format('GRANT CREATE, CONNECT ON DATABASE %I TO portal_owner', current_database());
-  EXECUTE format('GRANT CONNECT ON DATABASE %I TO portal_api, portal_auth, portal_sync', current_database());
+  EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
+  EXECUTE format('REVOKE ALL ON DATABASE %I FROM portal_owner, portal_api, portal_auth, portal_sync', current_database());
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO portal_owner, portal_api, portal_auth, portal_sync', current_database());
+  EXECUTE format('GRANT CREATE, TEMP ON DATABASE %I TO portal_owner', current_database());
+  EXECUTE format('GRANT TEMP ON DATABASE %I TO portal_sync', current_database());
 END
 $$;
 GRANT USAGE, CREATE ON SCHEMA public TO portal_owner;
