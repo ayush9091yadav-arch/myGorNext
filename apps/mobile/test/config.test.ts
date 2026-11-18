@@ -32,6 +32,13 @@ describe('app.config', () => {
     expect(cfg.userInterfaceStyle).toBe('light');
   });
 
+  it('secure store keeps tokens out of Android backups and asks for no Face ID', () => {
+    expect(cfg.plugins).toContainEqual([
+      'expo-secure-store',
+      { faceIDPermission: false, configureAndroidBackup: true },
+    ]);
+  });
+
   it('has no fake EAS project id yet', () => {
     expect(cfg.extra?.eas).toBeUndefined();
   });

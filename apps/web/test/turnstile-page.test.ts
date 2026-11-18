@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const token = vi.fn<(slot: HTMLElement) => Promise<string>>();
+type Hooks = { onInteractive?: () => void; onInteractiveDone?: () => void };
+const token = vi.fn<(slot: HTMLElement, hooks?: Hooks) => Promise<string>>();
 vi.mock('../src/login/turnstile', () => ({
-  getTurnstileToken: (slot: HTMLElement) => token(slot),
+  getTurnstileToken: (slot: HTMLElement, hooks?: Hooks) => token(slot, hooks),
 }));
 
 afterEach(() => {
@@ -51,6 +52,22 @@ describe('the app token page (turnstile.html)', () => {
     expect(JSON.parse(postMessage.mock.calls[0]?.[0] as string)).toEqual({
       type: 'turnstile-error',
     });
+  });
+
+  it('tells the app to show the page while Cloudflare needs the partner', async () => {
+    const postMessage = vi.fn();
+    (window as { ReactNativeWebView?: unknown }).ReactNativeWebView = { postMessage };
+    token.mockImplementation((_slot, hooks) => {
+      hooks?.onInteractive?.();
+      hooks?.onInteractiveDone?.();
+      return Promise.resolve('tok-3');
+    });
+    await run();
+    expect(postMessage.mock.calls.map((c) => JSON.parse(c[0] as string))).toEqual([
+      { type: 'turnstile-interactive' },
+      { type: 'turnstile-interactive-done' },
+      { type: 'turnstile', token: 'tok-3' },
+    ]);
   });
 
   it('does nothing outside the app', async () => {

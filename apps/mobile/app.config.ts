@@ -13,6 +13,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   runtimeVersion: { policy: 'appVersion' },
   ios: { bundleIdentifier: 'in.gronext.my' },
   android: { package: 'in.gronext.my' },
+  // expo-secure-store (tokens only, Ruling 43): keep its Android backup rules, so the keystore
+  // tokens are never in a cloud backup; no Face ID text, because the app does not use biometrics.
+  plugins: [['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }]],
   updates: {
     codeSigningCertificate: './certs/ota-certificate.pem',
     codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },

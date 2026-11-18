@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import Constants from 'expo-constants';
-import { ApiErrorBody } from '@mygronext/shared';
+import { ApiErrorBody, CSRF_HEADER } from '@mygronext/shared';
+import { tokenStore } from '../auth/token-store';
 
 /** React Native sets the global __DEV__ in development builds only. */
-const isDev = (): boolean => (globalThis as { __DEV__?: unknown }).__DEV__ === true;
+export const isDev = (): boolean => (globalThis as { __DEV__?: unknown }).__DEV__ === true;
 
 function resolveBase(raw: unknown): string {
   let url: URL;
@@ -23,6 +24,8 @@ function resolveBase(raw: unknown): string {
 }
 
 const BASE = resolveBase(Constants.expoConfig?.extra?.['apiBaseUrl']);
+/** The portal's origin: the Turnstile token page and the web-only pages live there. */
+export const PORTAL_ORIGIN = new URL(BASE).origin;
 
 /** Programmer-error guard: paths are fixed strings in code, never user input. */
 function assertApiPath(path: string): void {
@@ -43,21 +46,49 @@ export class ApiError extends Error {
     readonly status: number,
     readonly requestId?: string,
     message?: string,
+    readonly details?: { triesLeft?: number; retryAfterSeconds?: number },
   ) {
     super(message ?? code);
     this.name = 'ApiError';
   }
 }
 
+let onUnauthenticated: (() => void) | null = null;
+
+/** Register the hook called once for every 401 response (pass null to clear). */
+export function setOnUnauthenticated(fn: (() => void) | null): void {
+  onUnauthenticated = fn;
+}
+
+type Method = 'GET' | 'POST' | 'DELETE';
+
 /**
- * GET a /v1 path and validate the response. No credentials are attached yet:
- * token transport arrives with plan 2. Error codes match the web client.
+ * One /v1 call with bearer transport: `Authorization: Bearer <sid>` when signed in, never
+ * cookies, and `X-Portal-CSRF: 1` on every non-GET (the API asks it of every client).
+ * `extra` adds the login headers (X-Login-Flow, X-Device-Token). Any 401 ends the session on
+ * this phone (the trusted-device token stays) and calls the hook. Error codes match the web.
  */
-export async function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+export async function request<T>(
+  method: Method,
+  path: string,
+  schema: z.ZodType<T>,
+  body?: unknown,
+  extra?: Record<string, string>,
+): Promise<T> {
   assertApiPath(path);
+  const headers = new Headers({ accept: 'application/json', ...extra });
+  const sid = await tokenStore.getSession();
+  if (sid) headers.set('authorization', `Bearer ${sid}`);
+  const init: RequestInit = { method, headers, credentials: 'omit' };
+  if (method !== 'GET') headers.set(CSRF_HEADER, '1');
+  if (method === 'POST') {
+    headers.set('content-type', 'application/json');
+    init.body = JSON.stringify(body ?? {});
+  }
+
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, { method: 'GET', headers: { accept: 'application/json' } });
+    res = await fetch(`${BASE}${path}`, init);
   } catch {
     throw new ApiError('network', 0);
   }
@@ -65,10 +96,14 @@ export async function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> 
   const payload: unknown = await res.json().catch(() => undefined);
 
   if (!res.ok) {
+    if (res.status === 401) {
+      await tokenStore.clear().catch(() => undefined);
+      onUnauthenticated?.();
+    }
     const env = ApiErrorBody.safeParse(payload);
     if (env.success) {
-      const { code, message, requestId } = env.data.error;
-      throw new ApiError(code, res.status, requestId, message);
+      const { code, message, requestId, details } = env.data.error;
+      throw new ApiError(code, res.status, requestId, message, details);
     }
     throw new ApiError(`http_${res.status}`, res.status);
   }
@@ -77,3 +112,14 @@ export async function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> 
   if (!parsed.success) throw new ApiError('bad_response', res.status);
   return parsed.data;
 }
+
+export const apiGet = <T>(path: string, schema: z.ZodType<T>): Promise<T> =>
+  request('GET', path, schema);
+
+export const apiPost = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
+  request('POST', path, schema, body);
+
+/** DELETE answers 204 with no body. */
+export const apiDelete = async (path: string): Promise<void> => {
+  await request('DELETE', path, z.unknown());
+};

@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { LOGIN_SLIDES_PATH, LoginSlides, type LoginSlide } from '@mygronext/shared';
+import {
+  BUNDLED_SLIDE_ALTS,
+  LOGIN_SLIDES_PATH,
+  LoginSlides,
+  type LoginSlide,
+} from '@mygronext/shared';
 import { apiGet } from '../api/client';
 import slide1 from '../assets/slides/slide-1.webp';
 import slide2 from '../assets/slides/slide-2.webp';
@@ -12,13 +17,9 @@ import slide5 from '../assets/slides/slide-5.webp';
  * fails. Ruling 58: they promise only what the read-only pilot has (no ordering or tracking).
  * Rendered from the approved design (direction F hero, 1080 wide WebP, black ground). Public: no prices, no amounts.
  */
-export const BUNDLED_SLIDES: readonly LoginSlide[] = [
-  { image: slide1, alt: 'All our brands, one partner', order: 1 },
-  { image: slide2, alt: 'Live offers and cashback', order: 2 },
-  { image: slide3, alt: 'New launches as they land', order: 3 },
-  { image: slide4, alt: 'Your ledger and invoices, anytime', order: 4 },
-  { image: slide5, alt: 'Your GroNext team, one call away', order: 5 },
-];
+export const BUNDLED_SLIDES: readonly LoginSlide[] = [slide1, slide2, slide3, slide4, slide5].map(
+  (image, i) => ({ image, alt: BUNDLED_SLIDE_ALTS[i] ?? '', order: i + 1 }),
+);
 
 /** Only same-origin paths or https URLs (the CSP decides which hosts actually load). */
 const safeImage = (src: string): boolean => /^\/(?!\/)/.test(src) || /^https:\/\//.test(src);

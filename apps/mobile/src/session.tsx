@@ -1,0 +1,86 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { Me } from '@mygronext/shared';
+import { ApiError, apiGet, setOnUnauthenticated } from './api/client';
+import { logout as logoutCall } from './auth/login-api';
+import { tokenStore } from './auth/token-store';
+
+type State =
+  | { status: 'loading' }
+  | { status: 'unreachable' }
+  | { status: 'signed_out' }
+  | { status: 'signed_in'; me: Me };
+
+interface Session {
+  state: State;
+  /** Bumped on every sign-out, so the signed-in tree remounts and drops what it held. */
+  epoch: number;
+  reload(): Promise<void>;
+  /** True when logged out; false when the server could not be told (the session stays). */
+  logout(): Promise<boolean>;
+}
+
+const Ctx = createContext<Session | null>(null);
+
+/**
+ * Who is signed in. With no session token: the login screen. With one: GET /v1/me decides.
+ * Any 401 while signed in (the client already dropped the token) shows the login screen and
+ * drops all in-memory state. On the login screen a 401 is normal (a wrong code), so the hook
+ * ignores it there.
+ */
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>({ status: 'loading' });
+  const [epoch, setEpoch] = useState(0);
+  const signedInRef = useRef(false);
+  signedInRef.current = state.status === 'signed_in';
+
+  const signedOut = useCallback(() => {
+    setState({ status: 'signed_out' });
+    setEpoch((e) => e + 1);
+  }, []);
+
+  const reload = useCallback(async () => {
+    if (!(await tokenStore.getSession())) {
+      signedOut();
+      return;
+    }
+    try {
+      setState({ status: 'signed_in', me: await apiGet('/me', Me) });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) signedOut();
+      // Not a 401: the session may be fine, so do not send them to the login screen for it.
+      else if (!signedInRef.current) setState({ status: 'unreachable' });
+    }
+  }, [signedOut]);
+
+  const logout = useCallback(async () => {
+    const out = await logoutCall();
+    if (out) signedOut();
+    return out;
+  }, [signedOut]);
+
+  useEffect(() => {
+    setOnUnauthenticated(() => {
+      if (signedInRef.current) signedOut();
+    });
+    void reload();
+    return () => setOnUnauthenticated(null);
+  }, [reload, signedOut]);
+
+  const value = useMemo(() => ({ state, epoch, reload, logout }), [state, epoch, reload, logout]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSession(): Session {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useSession outside SessionProvider');
+  return s;
+}

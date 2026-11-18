@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Opts = { callback: (t: string) => void; sitekey: string; action: string };
+type Opts = {
+  callback: (t: string) => void;
+  sitekey: string;
+  action: string;
+  'before-interactive-callback'?: () => void;
+  'after-interactive-callback'?: () => void;
+};
 let rendered: { el: HTMLElement; opts: Opts }[] = [];
 const remove = vi.fn();
 
@@ -85,5 +91,21 @@ describe('getTurnstileToken', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(rendered).toHaveLength(0);
     expect(slot.childElementCount).toBe(0);
+  });
+
+  it('tells the caller when Cloudflare asks for interaction, and when that is over', async () => {
+    const { getTurnstileToken } = await load();
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    const onInteractive = vi.fn();
+    const onInteractiveDone = vi.fn();
+    const p = getTurnstileToken(slot, { onInteractive, onInteractiveDone });
+    await vi.waitFor(() => expect(rendered).toHaveLength(1));
+    rendered[0]?.opts['before-interactive-callback']?.();
+    expect(onInteractive).toHaveBeenCalledTimes(1);
+    rendered[0]?.opts['after-interactive-callback']?.();
+    expect(onInteractiveDone).toHaveBeenCalledTimes(1);
+    rendered[0]?.opts.callback('tok-8');
+    await expect(p).resolves.toBe('tok-8');
   });
 });

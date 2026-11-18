@@ -36,3 +36,49 @@ export function formatResendTimer(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `Resend code in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/** The number check on tap (the "Get code" button is always enabled); '' when the number is fine. */
+export function phoneProblem(d: string): string {
+  if (d.length === 0) return 'Enter your 10-digit mobile number.';
+  if (!/^[6-9]/.test(d)) return 'Indian mobile numbers start with 6, 7, 8 or 9.';
+  if (d.length < 10) return 'Enter all 10 digits of your mobile number.';
+  return '';
+}
+
+/** `2 minutes`, `1 minute`, `45 seconds`. */
+export function duration(seconds: number | undefined): string {
+  const s = Math.max(1, Math.round(seconds ?? 0));
+  if (s < 60) return `${s} ${s === 1 ? 'second' : 'seconds'}`;
+  const m = Math.ceil(s / 60);
+  return `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+}
+
+const later = (s: number | undefined) =>
+  s === undefined ? 'Try again later.' : `Try again in ${duration(s)}.`;
+
+/**
+ * One plain sentence for a sign-in error code, in the design's voice. `turnstile` stands for a
+ * security check that did not finish (not an API code).
+ */
+export function loginHint(code: string, retryAfterSeconds?: number): string {
+  switch (code) {
+    case 'turnstile':
+      return 'The security check did not finish. Try again.';
+    case 'rate_limited':
+      return `Too many requests from this connection. ${later(retryAfterSeconds)}`;
+    case 'login_locked':
+      return `Too many tries, so sign-in is paused for this number. ${later(retryAfterSeconds)}`;
+    case 'login_paused':
+      return `Sign-in is paused for now. ${later(retryAfterSeconds)}`;
+    case 'region_blocked':
+      return 'Sign-in to the partner portal works only from India.';
+    case 'turnstile_failed':
+      return 'The security check did not pass. Try again.';
+    case 'login_ticket_missing':
+      return 'This sign-in has timed out. Enter your number again.';
+    case 'network':
+      return 'No internet connection. Nothing was sent. Check your connection and try again.';
+    default:
+      return 'Something went wrong on our side. Try again.';
+  }
+}

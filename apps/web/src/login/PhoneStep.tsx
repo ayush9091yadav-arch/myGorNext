@@ -1,5 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { formatMobileDisplay, normaliseMobile, OtpRequestResponse } from '@mygronext/shared';
+import {
+  formatMobileDisplay,
+  normaliseMobile,
+  OtpRequestResponse,
+  phoneProblem,
+} from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { hintFor } from './messages';
 import { getTurnstileToken } from './turnstile';
@@ -12,12 +17,7 @@ interface Props {
   onSent(mobile: string): void;
 }
 
-function check(d: string): string {
-  if (d.length === 0) return 'Enter your 10-digit mobile number.';
-  if (!/^[6-9]/.test(d)) return 'Indian mobile numbers start with 6, 7, 8 or 9.';
-  if (d.length < 10) return 'Enter all 10 digits of your mobile number.';
-  return '';
-}
+const check = phoneProblem;
 
 /** The number. The button is always enabled; the number is checked on tap (design change 1). */
 export function PhoneStep({ initialMobile, initialHint, onSent }: Props) {

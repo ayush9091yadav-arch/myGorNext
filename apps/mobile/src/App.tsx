@@ -3,56 +3,60 @@ import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BRAND } from '@mygronext/shared';
-import { fontFamily, fontSize, light as colors, space } from './theme';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Home } from './Home';
+import { LoginScreen } from './login/LoginScreen';
+import { Button } from './login/ui';
+import { SessionProvider, useSession } from './session';
+import { fontFamily, ink } from './theme';
 
-function Home() {
-  const insets = useSafeAreaInsets();
+function Root() {
+  const { state, epoch, reload } = useSession();
   const [fontsLoaded] = useFonts({
     [fontFamily.regular]: Inter_400Regular,
     [fontFamily.medium]: Inter_500Medium,
     [fontFamily.semibold]: Inter_600SemiBold,
   });
-  return (
-    <View
-      style={[
-        styles.screen,
-        {
-          backgroundColor: colors.bg,
-          paddingTop: insets.top + space[6],
-          paddingBottom: insets.bottom + space[6],
-          paddingLeft: insets.left + space[5],
-          paddingRight: insets.right + space[5],
-        },
-      ]}
-    >
-      <Text
-        accessibilityRole="header"
-        style={[
-          styles.title,
-          { color: colors.text },
-          fontsLoaded ? { fontFamily: fontFamily.semibold } : styles.titleFallback,
-        ]}
-      >
-        {BRAND.name}
-      </Text>
-    </View>
-  );
+  if (!fontsLoaded || state.status === 'loading')
+    return (
+      <View style={s.boot}>
+        <ActivityIndicator color={ink.ink} />
+      </View>
+    );
+  if (state.status === 'unreachable')
+    return (
+      <View style={s.boot}>
+        <Text style={s.bootText}>
+          The partner portal could not be reached. Check your connection.
+        </Text>
+        <Button label="Try again" onPress={() => void reload()} />
+      </View>
+    );
+  // `epoch` remounts each tree after a sign-out, so nothing from the last session survives.
+  if (state.status === 'signed_out')
+    return <LoginScreen key={epoch} onSignedIn={() => void reload()} />;
+  return <Home key={`${epoch}-${state.me.firm.id}`} me={state.me} />;
 }
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <Home />
+      <SessionProvider>
+        <Root />
+      </SessionProvider>
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'flex-start' },
-  titleFallback: { fontWeight: '600' },
-  title: { fontSize: fontSize['2xl'], lineHeight: fontSize['2xl'] * 1.2 },
+const s = StyleSheet.create({
+  boot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: ink.white,
+  },
+  bootText: { fontFamily: fontFamily.regular, fontSize: 15, color: ink.ink2, textAlign: 'center' },
 });

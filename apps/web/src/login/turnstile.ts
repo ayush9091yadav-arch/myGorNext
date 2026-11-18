@@ -15,6 +15,8 @@ interface TurnstileApi {
       callback: (token: string) => void;
       'error-callback': () => void;
       'expired-callback': () => void;
+      'before-interactive-callback'?: () => void;
+      'after-interactive-callback'?: () => void;
     },
   ): string;
   remove(id: string): void;
@@ -54,7 +56,16 @@ export const TURNSTILE_TIMEOUT_MS = 30_000;
  * Cloudflare asks for interaction the partner sees it where they are looking. After
  * TURNSTILE_TIMEOUT_MS it rejects (the step shows its security-check hint) and the widget goes.
  */
-export async function getTurnstileToken(slot: HTMLElement): Promise<string> {
+export interface TurnstileHooks {
+  /** Cloudflare needs the partner (a visible challenge); the app shows its token page. */
+  onInteractive?: () => void;
+  onInteractiveDone?: () => void;
+}
+
+export async function getTurnstileToken(
+  slot: HTMLElement,
+  hooks: TurnstileHooks = {},
+): Promise<string> {
   const key = import.meta.env['VITE_TURNSTILE_SITE_KEY'] as string | undefined;
   if (!key) {
     if (import.meta.env.DEV) return 'fake-pass';
@@ -94,6 +105,8 @@ export async function getTurnstileToken(slot: HTMLElement): Promise<string> {
           callback: resolve,
           'error-callback': () => reject(new Error('turnstile')),
           'expired-callback': () => reject(new Error('turnstile')),
+          'before-interactive-callback': () => hooks.onInteractive?.(),
+          'after-interactive-callback': () => hooks.onInteractiveDone?.(),
         });
       }),
   );

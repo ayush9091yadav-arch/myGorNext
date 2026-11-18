@@ -159,6 +159,17 @@ export const PRIVACY_NOTICE: PrivacyNotice = {
  * prices or cashback amounts. Images are 1200x675 (16:9), WebP, under 150 KB.
  */
 export const LOGIN_SLIDES_PATH = '/public/login-slides';
+/**
+ * The alt texts (and headlines) of the five bundled slides, in order (Ruling 58). The web and
+ * the app ship the same five pictures with these words; they promise only what the pilot has.
+ */
+export const BUNDLED_SLIDE_ALTS = [
+  'All our brands, one partner',
+  'Live offers and cashback',
+  'New launches as they land',
+  'Your ledger and invoices, anytime',
+  'Your GroNext team, one call away',
+] as const;
 export const LoginSlide = z.strictObject({
   image: z.string().min(1).max(2048),
   alt: z.string().min(1).max(200),

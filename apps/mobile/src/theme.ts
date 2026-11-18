@@ -50,3 +50,33 @@ export const light: Palette = {
   danger: '#D92D20',
   focus: '#8A5A00',
 };
+
+/**
+ * The sign-in screens' values (docs/design/login-values.md, direction F), shared with the web's
+ * login.css. Light theme only; every touch target is at least 44pt.
+ */
+export const ink = {
+  ink: '#000000',
+  ink2: '#3D3D3D',
+  mute: '#5C5C5C',
+  tone: '#F4F4F2',
+  field: '#888888',
+  line: '#DADAD6',
+  lineBar: '#E6E6E2',
+  lineSoft: '#E2E2DE',
+  yellow: '#FECC00',
+  yellowSoft: '#FFF6CC',
+  error: '#B42318',
+  errorBg: '#FEF3F2',
+  success: '#0B6B3A',
+  disabledBg: '#ECECEA',
+  disabledText: '#595959',
+  placeholder: '#767676',
+  white: '#FFFFFF',
+  heroBg: '#000000',
+  pill: '#1C1C1C',
+} as const;
+
+export const TARGET = 44;
+/** ease-out-expo, as in the web's transitions. */
+export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;

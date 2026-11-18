@@ -24,10 +24,19 @@ describe('no on-device persistence of partner data', () => {
     expect(banned.test("import { View } from 'react-native'")).toBe(false);
   });
 
-  it('src never references device storage', () => {
-    const files = walk(join(import.meta.dirname, '../src'));
+  // Ruling 43: tokens only, and only through this one file.
+  const TOKEN_STORE = join('src', 'auth', 'token-store.ts');
+
+  it('SecureStore is imported only by token-store.ts', () => {
+    const src = join(import.meta.dirname, '../src');
+    const files = walk(src);
     expect(files.length).toBeGreaterThan(0);
-    const offenders = files.filter((f) => banned.test(readFileSync(f, 'utf8')));
+    const offenders = files
+      .filter((f) => !f.endsWith(TOKEN_STORE))
+      .filter((f) => banned.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
+    const store = readFileSync(join(import.meta.dirname, '..', TOKEN_STORE), 'utf8');
+    // The one exception may use SecureStore, and nothing else on the list.
+    expect(store.replace(/expo-secure-store|\bSecureStore\b/g, '')).not.toMatch(banned);
   });
 });

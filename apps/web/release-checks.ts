@@ -27,7 +27,7 @@ export function turnstileKeyProblem(mode: string, key: string | undefined): stri
 }
 
 /**
- * The Help / "Call sales team" number (src/login/contact.ts). A release build refuses the
+ * The Help / "Call sales team" number (packages/shared/src/contact.ts). A release build refuses the
  * placeholder, so the portal never ships a help number nobody answers.
  */
 export function contactProblem(mode: string, phone: string): string | null {
@@ -35,8 +35,8 @@ export function contactProblem(mode: string, phone: string): string | null {
   const digits = phone.replace(/[^\d+]/g, '');
   if (!/^\+91[1-9]\d{9}$/.test(digits))
     return /^\+910+$/.test(digits)
-      ? 'CONTACT.phone is still the placeholder; set the real help number in src/login/contact.ts.'
-      : 'CONTACT.phone must be an Indian number in +91 form (src/login/contact.ts).';
+      ? 'CONTACT.phone is still the placeholder; set the real help number in packages/shared/src/contact.ts.'
+      : 'CONTACT.phone must be an Indian number in +91 form (packages/shared/src/contact.ts).';
   return null;
 }
 

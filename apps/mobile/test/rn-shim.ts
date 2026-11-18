@@ -1,0 +1,36 @@
+/**
+ * A minimal stand-in for react-native in node tests: host components are plain strings, so a
+ * component without state can be called as a function and its element tree read directly.
+ */
+import { vi } from 'vitest';
+
+type Style = Record<string, unknown> | Style[] | null | undefined | false;
+const flatten = (s: Style): Record<string, unknown> =>
+  Array.isArray(s) ? Object.assign({}, ...s.map(flatten)) : s ? { ...s } : {};
+
+export const rnMock = () => ({
+  View: 'View',
+  Text: 'Text',
+  Image: 'Image',
+  Pressable: 'Pressable',
+  StyleSheet: { create: <T>(x: T): T => x, flatten, hairlineWidth: 1 },
+  Linking: { openURL: vi.fn(() => Promise.resolve()) },
+  Platform: { OS: 'ios', select: <T>(o: { ios?: T; default?: T }) => o.ios ?? o.default },
+});
+
+export { flatten };
+
+interface El {
+  type: unknown;
+  props: Record<string, unknown> & { children?: unknown };
+}
+/** Every element in a tree (host and composite), depth first. */
+export function walk(node: unknown, out: El[] = []): El[] {
+  if (Array.isArray(node)) node.forEach((n) => walk(n, out));
+  else if (node && typeof node === 'object' && 'props' in node) {
+    const el = node as El;
+    out.push(el);
+    walk(el.props.children, out);
+  }
+  return out;
+}
