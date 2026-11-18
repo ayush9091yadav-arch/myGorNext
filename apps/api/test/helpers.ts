@@ -18,6 +18,9 @@ export function devEnv(): Record<string, string> {
 export function testConfig(over: Record<string, string> = {}): AppConfig {
   const e = devEnv();
   return loadConfig({
+    // Tests never call Cloudflare: the fake verifier, which config allows only in test/dev.
+    NODE_ENV: 'test',
+    TURNSTILE_MODE: 'fake',
     PORTAL_ORIGINS: `${ORIGIN},https://other.gronext.in`,
     DATABASE_URL_API: e['DATABASE_URL_API'],
     DATABASE_URL_AUTH: e['DATABASE_URL_AUTH'],

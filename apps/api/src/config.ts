@@ -89,7 +89,6 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       const required = [
         ['TRUST_PROXY_HEADER', v.TRUST_PROXY_HEADER],
         ['COUNTRY_HEADER', v.COUNTRY_HEADER],
-        ['TURNSTILE_SECRET', v.TURNSTILE_SECRET],
       ] as const;
       for (const [key, value] of required)
         if (value === undefined)
@@ -98,11 +97,20 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
             path: [key],
             message: `${key} is required in production`,
           });
+    }
+    // The Cloudflare verifier cannot work without these, in any environment: fail at start-up.
+    if (v.TURNSTILE_MODE === 'cloudflare') {
+      if (v.TURNSTILE_SECRET === undefined)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TURNSTILE_SECRET'],
+          message: 'TURNSTILE_SECRET is required when TURNSTILE_MODE is cloudflare',
+        });
       if (v.TURNSTILE_HOSTNAMES.length === 0)
         ctx.addIssue({
           code: 'custom',
           path: ['TURNSTILE_HOSTNAMES'],
-          message: 'TURNSTILE_HOSTNAMES is required in production',
+          message: 'TURNSTILE_HOSTNAMES is required when TURNSTILE_MODE is cloudflare',
         });
     }
   }).parse(env);

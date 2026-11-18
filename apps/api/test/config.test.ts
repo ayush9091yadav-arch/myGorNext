@@ -5,6 +5,8 @@ const base = {
   DATABASE_URL_API: 'postgres://a@h/d',
   DATABASE_URL_AUTH: 'postgres://b@h/d',
   REDIS_URL: 'redis://h:6379',
+  TURNSTILE_SECRET: 'turnstile-secret',
+  TURNSTILE_HOSTNAMES: 'my.gronext.in',
 };
 const load = (PORTAL_ORIGINS: string, NODE_ENV?: string) =>
   loadConfig({ ...base, PORTAL_ORIGINS, NODE_ENV });
@@ -106,8 +108,19 @@ describe('loadConfig login settings', () => {
     });
     expect(c.turnstile).toEqual({
       mode: 'cloudflare',
-      secret: undefined,
+      secret: 'turnstile-secret',
       hostnames: ['my.gronext.in', 'x.gronext.in'],
     });
   });
+
+  it.each(['development', 'test', undefined])(
+    'cloudflare mode needs a secret and hostnames in any environment (%s)',
+    (NODE_ENV) => {
+      const env = { ...base, PORTAL_ORIGINS: 'https://my.gronext.in', NODE_ENV };
+      expect(() => loadConfig({ ...env, TURNSTILE_SECRET: undefined })).toThrow(/TURNSTILE_SECRET/);
+      expect(() => loadConfig({ ...env, TURNSTILE_HOSTNAMES: ' , ' })).toThrow(
+        /TURNSTILE_HOSTNAMES/,
+      );
+    },
+  );
 });
