@@ -1,3 +1,4 @@
+import type { DestinationStream } from 'pino';
 import { readFileSync } from 'node:fs';
 import { buildApp } from '../src/app.js';
 import { type AppConfig, loadConfig } from '../src/config.js';
@@ -25,9 +26,10 @@ export function testConfig(over: Record<string, string> = {}): AppConfig {
   });
 }
 
-export const makeApp = async (over: Record<string, string> = {}) => {
-  const app = await buildApp(testConfig(over), {
-    logDestination: { write: () => undefined },
-  });
+export const makeApp = async (
+  over: Record<string, string> = {},
+  logDestination: DestinationStream = { write: () => undefined },
+) => {
+  const app = await buildApp(testConfig(over), { logDestination });
   return app;
 };

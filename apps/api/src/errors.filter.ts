@@ -47,6 +47,8 @@ export function sendError(
     log.error({ err, requestId: String(req.id) }, 'unhandled error');
   void reply
     .code(status)
+    .header('cache-control', 'no-store')
+    .header('x-request-id', String(req.id))
     .header('content-type', 'application/json; charset=utf-8')
     .send({ error: { ...body, requestId: String(req.id) } });
 }

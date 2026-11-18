@@ -42,6 +42,25 @@ describe('security', () => {
   it('csrf: POST with header but missing Origin is 403', async () => {
     const res = await app.inject({ method: 'POST', url: '/v1/x', headers: { [CSRF_HEADER]: '1' } });
     expect(res.statusCode).toBe(403);
+    expect(ApiErrorBody.parse(res.json()).error.code).toBe('csrf_failed');
+  });
+
+  it.each(['/%761/health', '/v%31/health', '/health'])(
+    'csrf: POST %s with no header or Origin is 403 (encoded path cannot bypass)',
+    async (url) => {
+      const res = await app.inject({ method: 'POST', url });
+      expect(res.statusCode).toBe(403);
+      expect(ApiErrorBody.parse(res.json()).error.code).toBe('csrf_failed');
+    },
+  );
+
+  it('framework errors (bad URL) return the envelope with no-store and request id', async () => {
+    const res = await app.inject({ method: 'GET', url: '/v1/health%' });
+    expect(res.statusCode).toBe(400);
+    const body = ApiErrorBody.parse(res.json());
+    expect(body.error.code).toBe('bad_request');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-request-id']).toBe(body.error.requestId);
   });
 
   it('csrf: POST with header and allowed Origin reaches the route', async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeApp } from './helpers.js';
 import { createLogger } from '../src/logger.js';
 
 function capture() {
@@ -41,5 +42,70 @@ describe('logger', () => {
     expect(out).not.toContain('9876543210');
     expect(out).not.toContain('k=v');
     expect(out).toContain('/v1/a');
+  });
+
+  it('masks email/phone/msisdn and redacts token-like keys at any depth, case-insensitive', () => {
+    const { lines, stream } = capture();
+    createLogger(stream).info({
+      user: { Email: 'someone@example.com', Phone: '9876543210', MSISDN: '9123456789' },
+      a: { b: { c: { otp: '5550001', refreshToken: 'rt-secret-1', password: 'pw-1' } } },
+      x: { accessToken: 'at-1', clientSecret: 'cs-1', Cookie: 'ck-1', authorization: 'au-1' },
+      otpCode: '424242',
+    });
+    const out = lines.join('');
+    for (const s of [
+      'someone',
+      '9876543210',
+      '9123456789',
+      '5550001',
+      'rt-secret-1',
+      'pw-1',
+      'at-1',
+      'cs-1',
+      'ck-1',
+      'au-1',
+      '424242',
+    ])
+      expect(out).not.toContain(s);
+    expect(out).toContain('******.com');
+    expect(out).toContain('******3210');
+    expect(out).toContain('******6789');
+  });
+
+  it('keeps err.code but redacts code under body', () => {
+    const { lines, stream } = capture();
+    const err = Object.assign(new Error('x'), { code: 'ECONNREFUSED' });
+    createLogger(stream).info({
+      err,
+      req: { body: { code: 'secretcode1' } },
+      body: { code: 'secretcode2' },
+    });
+    const out = lines.join('');
+    expect(out).toContain('ECONNREFUSED');
+    expect(out).not.toContain('secretcode');
+  });
+
+  it('logs Error objects with message and stack', () => {
+    const { lines, stream } = capture();
+    createLogger(stream).error({ err: new Error('boom') }, 'failed');
+    const rec = JSON.parse(lines.join('')) as { err: { message: string; stack: string } };
+    expect(rec.err.message).toBe('boom');
+    expect(rec.err.stack).toContain('boom');
+  });
+
+  it('request log lines keep method, url and statusCode', async () => {
+    const { lines, stream } = capture();
+    const app = await makeApp({}, stream);
+    try {
+      await app.inject({ method: 'GET', url: '/v1/health?mobile=9876543210' });
+    } finally {
+      await app.close();
+    }
+    const recs = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+    const inc = recs.find((r) => r['msg'] === 'incoming request');
+    const done = recs.find((r) => r['msg'] === 'request completed');
+    expect(inc?.['req']).toMatchObject({ method: 'GET', url: '/v1/health' });
+    expect(done?.['res']).toMatchObject({ statusCode: 200 });
+    expect(lines.join('')).not.toContain('9876543210');
   });
 });

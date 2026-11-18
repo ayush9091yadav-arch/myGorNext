@@ -2,10 +2,11 @@ import 'reflect-metadata';
 import helmet from '@fastify/helmet';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import type { DestinationStream } from 'pino';
 import { AppModule } from './app.module.js';
 import type { AppConfig } from './config.js';
-import { ErrorsFilter } from './errors.filter.js';
+import { ErrorsFilter, sendError } from './errors.filter.js';
 import { createLogger } from './logger.js';
 import { resolveRequestId } from './request-id.js';
 import { registerSecurityHooks } from './security.hooks.js';
@@ -18,6 +19,9 @@ export async function buildApp(
   const adapter = new FastifyAdapter({
     loggerInstance: log,
     bodyLimit: 1_048_576,
+    // Bad URL / bad content type are raised before hooks run: keep the envelope.
+    frameworkErrors: (err: FastifyError, req: FastifyRequest, reply: FastifyReply) =>
+      sendError(err, req, reply, log),
     genReqId: (req: { headers: Record<string, string | string[] | undefined> }) =>
       resolveRequestId(req.headers['x-request-id']),
   });
