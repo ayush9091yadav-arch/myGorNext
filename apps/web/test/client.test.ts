@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { CSRF_HEADER } from '@mygronext/shared';
+import { ApiError, apiGet, apiPost, setOnUnauthenticated } from '../src/api/client';
+
+const Schema = z.object({ ok: z.boolean() });
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const envelope = (code: string) => ({ error: { code, message: 'm', requestId: 'req-1' } });
+
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  setOnUnauthenticated(null);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('api client', () => {
+  it('POST sends CSRF header, credentials include, JSON body, /v1 base', async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true }));
+    await expect(apiPost('/auth/x', { a: 1 }, Schema)).resolves.toEqual({ ok: true });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/v1/auth/x');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(new Headers(init.headers).get(CSRF_HEADER)).toBe('1');
+    expect(new Headers(init.headers).get('content-type')).toBe('application/json');
+    expect(init.body).toBe('{"a":1}');
+  });
+
+  it('GET uses credentials include and no CSRF header', async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true }));
+    await apiGet('/home/credit', Schema);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/v1/home/credit');
+    expect(init.credentials).toBe('include');
+    expect(new Headers(init.headers).has(CSRF_HEADER)).toBe(false);
+  });
+
+  it('maps an error envelope to ApiError', async () => {
+    fetchMock.mockResolvedValue(json(403, envelope('forbidden')));
+    const err = await apiGet('/x', Schema).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ code: 'forbidden', status: 403, requestId: 'req-1' });
+  });
+
+  it('non-envelope error body gives http_<status>', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>', { status: 502 }));
+    const err = await apiGet('/x', Schema).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'http_502', status: 502, requestId: undefined });
+  });
+
+  it('schema mismatch on 2xx gives bad_response', async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: 'yes' }));
+    const err = await apiGet('/x', Schema).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'bad_response', status: 200 });
+  });
+
+  it('network failure gives code network, status 0', async () => {
+    fetchMock.mockRejectedValue(new TypeError('failed'));
+    const err = await apiGet('/x', Schema).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ code: 'network', status: 0 });
+  });
+
+  it('401 calls the hook once, then still throws', async () => {
+    const hook = vi.fn();
+    setOnUnauthenticated(hook);
+    fetchMock.mockResolvedValue(json(401, envelope('unauthenticated')));
+    const err = await apiGet('/x', Schema).catch((e: unknown) => e);
+    expect(hook).toHaveBeenCalledTimes(1);
+    expect(err).toMatchObject({ code: 'unauthenticated', status: 401 });
+  });
+
+  it('non-401 errors do not call the hook', async () => {
+    const hook = vi.fn();
+    setOnUnauthenticated(hook);
+    fetchMock.mockResolvedValue(json(403, envelope('forbidden')));
+    await apiGet('/x', Schema).catch(() => undefined);
+    expect(hook).not.toHaveBeenCalled();
+  });
+});
