@@ -64,22 +64,29 @@ CREATE POLICY dealer_scope ON dealer.credit_snapshot
   USING (firm_id = nullif(pg_catalog.current_setting('app.dealer_id', true), '')::uuid);
 
 -- ---------------------------------------------------------------- revocation notify
--- SECURITY INVOKER: pg_notify needs no privilege, so the updating role (portal_auth / portal_sync) suffices.
+-- Fires on every change that can alter a person's access: person update/delete, membership
+-- insert/update/delete. SECURITY INVOKER: pg_notify needs no privilege, so the writing role suffices.
+-- A membership update that moves it to another person notifies both.
 CREATE FUNCTION auth.notify_person_changed() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   IF TG_TABLE_NAME = 'membership' THEN
-    PERFORM pg_catalog.pg_notify('person_changed', NEW.person_id::text);
+    IF TG_OP <> 'DELETE' THEN
+      PERFORM pg_catalog.pg_notify('person_changed', NEW.person_id::text);
+    END IF;
+    IF TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND OLD.person_id IS DISTINCT FROM NEW.person_id) THEN
+      PERFORM pg_catalog.pg_notify('person_changed', OLD.person_id::text);
+    END IF;
   ELSE
-    PERFORM pg_catalog.pg_notify('person_changed', NEW.id::text);
+    PERFORM pg_catalog.pg_notify('person_changed', (CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END)::text);
   END IF;
   RETURN NULL;
 END
 $$;
 
-CREATE TRIGGER person_changed AFTER UPDATE ON auth.person
+CREATE TRIGGER person_changed AFTER UPDATE OR DELETE ON auth.person
   FOR EACH ROW EXECUTE FUNCTION auth.notify_person_changed();
-CREATE TRIGGER person_changed AFTER UPDATE ON auth.membership
+CREATE TRIGGER person_changed AFTER INSERT OR UPDATE OR DELETE ON auth.membership
   FOR EACH ROW EXECUTE FUNCTION auth.notify_person_changed();
 
 -- ---------------------------------------------------------------- grants
@@ -94,9 +101,11 @@ GRANT SELECT ON ALL TABLES IN SCHEMA dealer TO portal_api;
 GRANT INSERT ON audit.event TO portal_api, portal_auth;
 GRANT USAGE ON SEQUENCE audit.event_id_seq TO portal_api, portal_auth;
 
--- portal_auth: auth schema + firm names; no dealer tables
-GRANT SELECT, UPDATE ON ALL TABLES IN SCHEMA auth TO portal_auth;
+-- portal_auth: read-only on auth (it must not change memberships or person status/version;
+-- login-time column grants come later) + firm names; no dealer tables
+GRANT SELECT ON ALL TABLES IN SCHEMA auth TO portal_auth;
 GRANT SELECT ON core.firm TO portal_auth;
 
 -- portal_sync: writes core, dealer and auth (BYPASSRLS), never audit
-GRANT ALL ON ALL TABLES IN SCHEMA core, dealer, auth TO portal_sync;
+-- (no sequences in these schemas, so no sequence grants; no TRUNCATE/REFERENCES/TRIGGER)
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA core, dealer, auth TO portal_sync;

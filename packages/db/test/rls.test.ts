@@ -25,6 +25,8 @@ for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
 const firmA = randomUUID();
 const firmB = randomUUID();
 const personId = randomUUID();
+const run = randomUUID().slice(0, 8); // unique per run so a crashed run cannot break the next
+const mobile = (n: number) => `+9100${run}${n}`;
 
 const mk = (key: string) => new pg.Client({ connectionString: env[key] ?? '' });
 const admin = mk('DATABASE_URL_ADMIN');
@@ -40,7 +42,8 @@ async function asApi<T extends pg.QueryResultRow>(
 ): Promise<T[]> {
   await api.query('BEGIN');
   try {
-    if (dealerId !== null) await api.query(`SELECT set_config('app.dealer_id', $1, true)`, [dealerId]);
+    if (dealerId !== null)
+      await api.query(`SELECT set_config('app.dealer_id', $1, true)`, [dealerId]);
     return (await api.query<T>(sql)).rows;
   } finally {
     await api.query('ROLLBACK');
@@ -53,8 +56,8 @@ beforeAll(async () => {
   await Promise.all([admin, sync, api, auth, owner].map((c) => c.connect()));
   await sync.query(
     `INSERT INTO core.firm (id, card_code, name, group_key, active) VALUES
-       ($1, 'TST-A', 'Test Firm A', 'g-a', true), ($2, 'TST-B', 'Test Firm B', 'g-b', true)`,
-    [firmA, firmB],
+       ($1, 'TST-A-' || $3::text, 'Test Firm A', 'g-a', true), ($2, 'TST-B-' || $3::text, 'Test Firm B', 'g-b', true)`,
+    [firmA, firmB, run],
   );
   await sync.query(
     `INSERT INTO dealer.credit_snapshot (firm_id, credit_limit, outstanding, overdue, synced_at)
@@ -62,8 +65,8 @@ beforeAll(async () => {
     [firmA, firmB],
   );
   await sync.query(
-    `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1, '+910000000001', 'Test', 'active')`,
-    [personId],
+    `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1, $2, 'Test', 'active')`,
+    [personId, mobile(1)],
   );
 });
 
@@ -86,7 +89,10 @@ describe('row-level security on dealer.*', () => {
   });
 
   it('returns only the scoped firm', async () => {
-    const rows = await asApi<{ firm_id: string }>(firmA, 'SELECT firm_id FROM dealer.credit_snapshot');
+    const rows = await asApi<{ firm_id: string }>(
+      firmA,
+      'SELECT firm_id FROM dealer.credit_snapshot',
+    );
     expect(rows.map((r) => r.firm_id)).toEqual([firmA]);
     const b = await asApi<{ firm_id: string }>(firmB, 'SELECT firm_id FROM dealer.credit_snapshot');
     expect(b.map((r) => r.firm_id)).toEqual([firmB]);
@@ -141,6 +147,93 @@ describe('row-level security on dealer.*', () => {
   });
 });
 
+describe('dealer catalog guard', () => {
+  const CANONICAL = `firm_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid`;
+  const norm = (e: string) =>
+    e
+      .replace(/[\s()]/g, '')
+      .replace(/::text/g, '')
+      .toLowerCase();
+
+  async function problems(c: pg.Client): Promise<string[]> {
+    const out: string[] = [];
+    const rels = await c.query<{
+      oid: string;
+      relname: string;
+      relkind: string;
+      opts: string[] | null;
+    }>(
+      `SELECT c.oid::text, c.relname, c.relkind, c.reloptions AS opts
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'dealer' AND c.relkind IN ('r','p','v','m','f')`,
+    );
+    for (const r of rels.rows) {
+      if (r.relkind === 'm') out.push(`${r.relname}: materialized views bypass RLS`);
+      if (r.relkind === 'f') out.push(`${r.relname}: foreign tables are not allowed`);
+      if (r.relkind === 'v' && !(r.opts ?? []).some((o) => /^security_invoker=(true|on)$/.test(o)))
+        out.push(`${r.relname}: view must be security_invoker=true`);
+      if (r.relkind === 'r' || r.relkind === 'p') {
+        const pol = await c.query<{
+          polcmd: string;
+          polpermissive: boolean;
+          roles: string[];
+          qual: string | null;
+          chk: string | null;
+        }>(
+          `SELECT polcmd, polpermissive, polroles::oid[]::text[] AS roles,
+                  pg_get_expr(polqual, polrelid) AS qual, pg_get_expr(polwithcheck, polrelid) AS chk
+             FROM pg_policy WHERE polrelid = $1::oid`,
+          [r.oid],
+        );
+        const p = pol.rows[0];
+        if (pol.rows.length !== 1 || p === undefined) {
+          out.push(`${r.relname}: expected exactly one policy, found ${pol.rows.length}`);
+        } else {
+          if (p.polcmd !== '*') out.push(`${r.relname}: policy must be FOR ALL`);
+          if (!p.polpermissive) out.push(`${r.relname}: policy must be permissive`);
+          if (p.roles.join() !== '0') out.push(`${r.relname}: policy must not restrict roles`);
+          if (p.qual === null || norm(p.qual) !== norm(CANONICAL))
+            out.push(`${r.relname}: policy qual is not the canonical key: ${p.qual}`);
+          if (p.chk !== null && norm(p.chk) !== norm(CANONICAL))
+            out.push(`${r.relname}: policy with-check is not the canonical key: ${p.chk}`);
+        }
+      }
+    }
+    return out;
+  }
+
+  it('dealer schema has only canonical RLS tables (no matviews, unsafe views, extra policies)', async () => {
+    expect(await problems(admin)).toEqual([]);
+  });
+
+  it('the guard detects an extra USING (true) policy, a matview and an invoker-less view', async () => {
+    const c = mk('DATABASE_URL_OWNER');
+    await c.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('CREATE POLICY leak ON dealer.credit_snapshot USING (true)');
+      expect((await problems(c)).join('\n')).toMatch(/exactly one policy/);
+      await c.query('ROLLBACK');
+
+      await c.query('BEGIN');
+      await c.query('DROP POLICY dealer_scope ON dealer.credit_snapshot');
+      await c.query('CREATE POLICY dealer_scope ON dealer.credit_snapshot USING (true)');
+      expect((await problems(c)).join('\n')).toMatch(/not the canonical key/);
+      await c.query('ROLLBACK');
+
+      await c.query('BEGIN');
+      await c.query('CREATE MATERIALIZED VIEW dealer.mv AS SELECT * FROM dealer.credit_snapshot');
+      await c.query('CREATE VIEW dealer.v AS SELECT * FROM dealer.credit_snapshot');
+      const p = (await problems(c)).join('\n');
+      expect(p).toMatch(/materialized views/);
+      expect(p).toMatch(/security_invoker/);
+      await c.query('ROLLBACK');
+    } finally {
+      await c.end();
+    }
+  });
+});
+
 describe('grants', () => {
   it('api cannot read auth or core, or update audit', async () => {
     await expect(api.query('select * from auth.person')).rejects.toThrow(/permission denied/);
@@ -158,10 +251,9 @@ describe('grants', () => {
 
   it('api cannot write dealer.credit_snapshot', async () => {
     await expect(
-      api.query(
-        `INSERT INTO dealer.credit_snapshot (firm_id, synced_at) VALUES ($1, now())`,
-        [randomUUID()],
-      ),
+      api.query(`INSERT INTO dealer.credit_snapshot (firm_id, synced_at) VALUES ($1, now())`, [
+        randomUUID(),
+      ]),
     ).rejects.toThrow(/permission denied/);
     await expect(api.query('UPDATE dealer.credit_snapshot SET overdue = 0')).rejects.toThrow(
       /permission denied/,
@@ -193,18 +285,53 @@ describe('grants', () => {
     );
   });
 
-  it('auth role can read/update auth.*, read core.firm, insert audit; not write core.firm', async () => {
+  it('auth role reads auth.* and core.firm, inserts audit; writes nothing else', async () => {
     await auth.query('SELECT * FROM auth.person');
     await auth.query('SELECT * FROM auth.membership');
     await auth.query('SELECT * FROM core.firm');
-    await auth.query(`UPDATE auth.person SET display_name = 'Test' WHERE id = $1`, [personId]);
     await auth.query(`INSERT INTO audit.event (action) VALUES ('rls-test-auth')`);
-    await expect(auth.query(`UPDATE core.firm SET name = 'x'`)).rejects.toThrow(/permission denied/);
+    await expect(auth.query(`UPDATE core.firm SET name = 'x'`)).rejects.toThrow(
+      /permission denied/,
+    );
     await expect(auth.query(`DELETE FROM auth.person`)).rejects.toThrow(/permission denied/);
     await expect(auth.query(`select * from audit.event`)).rejects.toThrow(/permission denied/);
   });
 
-  it('sync can read audit? no: it has no audit access', async () => {
+  it('auth role cannot change persons or memberships', async () => {
+    for (const col of ['status', 'version', 'display_name', 'mobile']) {
+      await expect(auth.query(`UPDATE auth.person SET ${col} = ${col}`)).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+    for (const col of ['firm_id', 'role', 'status', 'person_id']) {
+      await expect(auth.query(`UPDATE auth.membership SET ${col} = ${col}`)).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+    await expect(
+      auth.query(
+        `INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1,$2,'owner','active')`,
+        [personId, firmB],
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(auth.query('DELETE FROM auth.membership')).rejects.toThrow(/permission denied/);
+  });
+
+  it('sync has only SELECT/INSERT/UPDATE/DELETE (no TRUNCATE) on core, dealer, auth tables', async () => {
+    const r = await admin.query<{ t: string; priv: string; ok: boolean }>(
+      `SELECT c.oid::regclass::text AS t, p AS priv, has_table_privilege('portal_sync', c.oid, p) AS ok
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace,
+              unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
+        WHERE n.nspname IN ('core','dealer','auth') AND c.relkind = 'r'`,
+    );
+    expect(r.rows.length).toBeGreaterThan(0);
+    for (const row of r.rows) {
+      const want = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].includes(row.priv);
+      expect(row.ok, `${row.t} ${row.priv}`).toBe(want);
+    }
+  });
+
+  it('sync has no audit access', async () => {
     await expect(sync.query('select * from audit.event')).rejects.toThrow(/permission denied/);
   });
 
@@ -254,38 +381,88 @@ describe('person_changed notification', () => {
     return got;
   }
 
-  it('person update notifies with the person id (as portal_auth and portal_sync)', async () => {
-    const viaAuth = await listen(async () => {
-      await auth.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
-    });
-    expect(viaAuth).toEqual([personId]);
-    const viaSync = await listen(async () => {
+  it('person update notifies with the person id', async () => {
+    const got = await listen(async () => {
+      await sync.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
       await sync.query(`UPDATE auth.person SET status = 'blocked' WHERE id = $1`, [personId]);
       await sync.query(`UPDATE auth.person SET status = 'active' WHERE id = $1`, [personId]);
     });
-    expect(viaSync).toEqual([personId, personId]);
+    expect(got).toEqual([personId, personId, personId]);
   });
 
-  it('membership update notifies with the person id', async () => {
+  it('person delete notifies with the old id', async () => {
+    const id = randomUUID();
     await sync.query(
-      `INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1, $2, 'viewer', 'active')`,
-      [personId, firmA],
+      `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1,$2,'T','active')`,
+      [id, mobile(3)],
     );
     const got = await listen(async () => {
-      await auth.query(`UPDATE auth.membership SET status = 'blocked' WHERE person_id = $1`, [personId]);
+      await sync.query('DELETE FROM auth.person WHERE id = $1', [id]);
     });
-    expect(got).toEqual([personId]);
+    expect(got).toEqual([id]);
   });
 
-  it('notify functions are SECURITY INVOKER or pin search_path', async () => {
-    const r = await admin.query<{ proname: string; prosecdef: boolean; proconfig: string[] | null }>(
+  it('membership insert, update and delete each notify', async () => {
+    const ins = await listen(async () => {
+      await sync.query(
+        `INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1, $2, 'viewer', 'active')`,
+        [personId, firmA],
+      );
+    });
+    expect(ins).toEqual([personId]);
+    const upd = await listen(async () => {
+      await sync.query(`UPDATE auth.membership SET status = 'blocked' WHERE person_id = $1`, [
+        personId,
+      ]);
+    });
+    expect(upd).toEqual([personId]);
+    const del = await listen(async () => {
+      await sync.query('DELETE FROM auth.membership WHERE person_id = $1', [personId]);
+    });
+    expect(del).toEqual([personId]);
+  });
+
+  it('moving a membership to another person notifies both', async () => {
+    const other = randomUUID();
+    await sync.query(
+      `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1,$2,'T','active')`,
+      [other, mobile(4)],
+    );
+    await sync.query(
+      `INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1,$2,'viewer','active')`,
+      [personId, firmA],
+    );
+    try {
+      const got = await listen(async () => {
+        await sync.query('UPDATE auth.membership SET person_id = $1 WHERE person_id = $2', [
+          other,
+          personId,
+        ]);
+      });
+      expect([...got].sort()).toEqual([other, personId].sort());
+    } finally {
+      await sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [
+        [other, personId],
+      ]);
+      await sync.query('DELETE FROM auth.person WHERE id = $1', [other]);
+    }
+  });
+
+  it('notify function is SECURITY INVOKER; any SECURITY DEFINER function pins search_path', async () => {
+    const r = await admin.query<{
+      proname: string;
+      prosecdef: boolean;
+      proconfig: string[] | null;
+    }>(
       `SELECT p.proname, p.prosecdef, p.proconfig FROM pg_proc p
          JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname IN ('auth','core','dealer','audit')`,
     );
-    expect(r.rows.length).toBeGreaterThan(0);
+    const notify = r.rows.find((f) => f.proname === 'notify_person_changed');
+    expect(notify?.prosecdef).toBe(false);
     for (const f of r.rows) {
-      if (f.prosecdef) expect(f.proconfig?.join(',') ?? '', f.proname).toMatch(/search_path=pg_catalog, pg_temp/);
+      if (f.prosecdef)
+        expect(f.proconfig?.join(',') ?? '', f.proname).toMatch(/search_path=pg_catalog, pg_temp/);
     }
   });
 });
@@ -293,13 +470,15 @@ describe('person_changed notification', () => {
 describe('check constraints', () => {
   it('rejects bad status and role values', async () => {
     await expect(
-      sync.query(`INSERT INTO auth.person (mobile, display_name, status) VALUES ('+910000000002','x','weird')`),
+      sync.query(`INSERT INTO auth.person (mobile, display_name, status) VALUES ($1,'x','weird')`, [
+        mobile(2),
+      ]),
     ).rejects.toThrow(/check constraint/);
     await expect(
-      sync.query(`INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1,$2,'admin','active')`, [
-        personId,
-        firmB,
-      ]),
+      sync.query(
+        `INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1,$2,'admin','active')`,
+        [personId, firmB],
+      ),
     ).rejects.toThrow(/check constraint/);
   });
 });
