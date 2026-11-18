@@ -36,6 +36,11 @@ export interface ProvisioningNoticeParams {
   toPerson: boolean;
   /** When a held change applies; null when it applied at once. */
   effectiveAt: string | null;
+  /**
+   * Further persons told whatever their status, e.g. Owners of the firm blocked in the last
+   * 30 days when a new Owner is held (so blocking the Owners first cannot hide the change).
+   */
+  notifyPersonIds?: string[];
 }
 
 interface Recipient {
@@ -209,10 +214,15 @@ export class MessageDispatcher {
     const label = NOTICE_LABELS[p.change as NoticeChange] ?? 'Account change';
     const when = p.effectiveAt ? formatIst(new Date(p.effectiveAt)) : 'now';
     const phone = this.deps.backofficePhone;
-    const recipients = this.merge(
-      p.toPerson === true ? person : null,
-      await this.owners(p.firmIds ?? []),
-    );
+    const named: Recipient[] = [];
+    for (const id of p.notifyPersonIds ?? []) {
+      const n = await this.person(id);
+      if (n !== null) named.push({ ...n, self: false });
+    }
+    const recipients = this.merge(p.toPerson === true ? person : null, [
+      ...(await this.owners(p.firmIds ?? [])),
+      ...named,
+    ]);
     return {
       recipients,
       params: [label, person.name, when, phone],

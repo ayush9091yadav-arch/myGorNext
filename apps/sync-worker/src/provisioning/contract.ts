@@ -69,3 +69,14 @@ export type ProvisioningEvent = z.infer<typeof ProvisioningEvent>;
 
 /** Every outcome is a 2xx body `{ outcome, reason? }`. */
 export type Outcome = 'applied' | 'held' | 'quarantined' | 'rejected' | 'duplicate';
+
+/** The fixed quarantine reason codes (codes, never personal data: alert emails may carry them). */
+export const QUARANTINE_REASONS = [
+  'firm_not_activated',
+  'firm_groups_differ',
+  'second_approval_required',
+  'mobile_in_use',
+  'new_user_cap',
+  'contact_change_cap',
+] as const;
+export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];

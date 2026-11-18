@@ -129,6 +129,21 @@ describe('provisioning config', () => {
     expect(() =>
       loadConfig({ ...prov, PROVISIONING_KEYS: `dev:${DEV_PROVISIONING_KEY_B64}` }),
     ).toThrow(/dev key/);
+    // Outside development and test too (a staging run), not only in production.
+    const staging = {
+      ...fakes,
+      NODE_ENV: 'development',
+      PROVISIONING_KEYS: `dev:${DEV_PROVISIONING_KEY_B64}`,
+    };
+    expect(loadConfig(staging).provisioning.keys.size).toBe(1);
+    expect(loadConfig({ ...staging, NODE_ENV: 'test' }).provisioning.keys.size).toBe(1);
+    expect(() =>
+      loadConfig({
+        ...real,
+        NODE_ENV: 'staging',
+        PROVISIONING_KEYS: `dev:${DEV_PROVISIONING_KEY_B64}`,
+      }),
+    ).toThrow(/dev key/);
     expect(() =>
       loadConfig({ ...prov, PROVISIONING_KEYS: `k1:${Buffer.alloc(16).toString('base64')}` }),
     ).toThrow(/32 bytes/);

@@ -1,6 +1,7 @@
 import { BRAND } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
+import { QUARANTINE_REASONS } from '../provisioning/contract.js';
 import type { Mailer } from './mailer.js';
 import { formatIst } from './message-dispatcher.js';
 import { reasonOf } from './otp-dispatcher.js';
@@ -29,6 +30,8 @@ interface AlertRow {
 const BATCH = 50;
 /** Detail keys that are ids or references; nothing else from detail leaves the database. */
 const ID_KEY = /(Id|Ids|Ref)$/;
+/** Fixed reason codes that may appear too (they are codes, never personal data). */
+const REASON_CODES = new Set<string>(QUARANTINE_REASONS);
 
 /**
  * Sends unsent `audit.alert` rows to the security team: WhatsApp template `security_alert`
@@ -60,7 +63,7 @@ export class AlertDispatcher {
           ]);
         if (emails.length > 0) {
           const ids = Object.entries(a.detail ?? {})
-            .filter(([k]) => ID_KEY.test(k))
+            .filter(([k, v]) => ID_KEY.test(k) || (k === 'reason' && REASON_CODES.has(String(v))))
             .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`);
           await this.deps.mailer.send(
             emails,

@@ -180,12 +180,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     } catch (err) {
       issue('PROVISIONING_KEYS', err instanceof Error ? err.message : 'invalid');
     }
-    if (v.NODE_ENV === 'production') {
-      if (keys.size === 0)
-        issue('PROVISIONING_KEYS', 'PROVISIONING_KEYS is required in production');
+    // The shipped dev key is public: development and test only.
+    if (!devOrTest)
       for (const [id, key] of keys)
         if (key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')))
           issue('PROVISIONING_KEYS', `PROVISIONING_KEYS: ${id} is the shipped dev key`);
+    if (v.NODE_ENV === 'production') {
+      if (keys.size === 0)
+        issue('PROVISIONING_KEYS', 'PROVISIONING_KEYS is required in production');
       if (v.PROVISIONING_ALLOWED_IPS.length === 0)
         issue('PROVISIONING_ALLOWED_IPS', 'PROVISIONING_ALLOWED_IPS is required in production');
       if (v.BACKOFFICE_PHONE === undefined)

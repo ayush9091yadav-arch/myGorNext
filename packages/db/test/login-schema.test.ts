@@ -100,6 +100,28 @@ describe('auth.person', () => {
     expect(r.rowCount).toBe(1);
   });
 
+  it('a display name change needs no version bump (Ruling 49)', async () => {
+    const before = await seed.sync.query<{ version: number }>(
+      'SELECT version FROM auth.person WHERE id = $1',
+      [personId],
+    );
+    await seed.sync.query(`UPDATE auth.person SET display_name = 'Renamed' WHERE id = $1`, [
+      personId,
+    ]);
+    const after = await seed.sync.query<{ version: number; display_name: string }>(
+      'SELECT version, display_name FROM auth.person WHERE id = $1',
+      [personId],
+    );
+    expect(after.rows[0]).toEqual({ version: before.rows[0]?.version, display_name: 'Renamed' });
+    // Anything else together with the name still needs the bump.
+    await expect(
+      seed.sync.query(
+        `UPDATE auth.person SET display_name = 'X', status = 'blocked' WHERE id = $1`,
+        [personId],
+      ),
+    ).rejects.toThrow(/version must increase/);
+  });
+
   it('person change without version bump fails', async () => {
     await expect(
       seed.sync.query(`UPDATE auth.person SET mobile = $2 WHERE id = $1`, [
@@ -232,6 +254,17 @@ describe('grants on the new tables', () => {
         portal_api: [],
         portal_auth: [],
         portal_sync: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+      },
+      // 007 (Ruling 49): the seq per person, and the provisioning block log.
+      'provisioning.person_seq': {
+        portal_api: [],
+        portal_auth: [],
+        portal_sync: ['SELECT', 'INSERT', 'UPDATE'],
+      },
+      'provisioning.membership_block': {
+        portal_api: [],
+        portal_auth: [],
+        portal_sync: ['SELECT', 'INSERT'],
       },
       'provisioning.quarantine': {
         portal_api: [],

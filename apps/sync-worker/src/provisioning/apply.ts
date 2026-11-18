@@ -2,6 +2,7 @@ import type pg from 'pg';
 import type { NoticeChange, ProvisioningNoticeParams } from '../notify/message-dispatcher.js';
 import type {
   Outcome,
+  QuarantineReason,
   ProvisioningEvent,
   StatusList,
   UserLogoutAll,
@@ -57,7 +58,8 @@ interface PersonRow {
   email: string | null;
   status: 'active' | 'blocked';
   display_name: string;
-  provision_seq: string;
+  /** The last applied seq (provisioning.person_seq), 0 if none. */
+  seq: number;
 }
 
 interface FirmRow {
@@ -97,10 +99,17 @@ class Run {
     firmIds: string[],
     toPerson: boolean,
     held: boolean,
+    notifyPersonIds: string[] = [],
   ) {
     this.notices.push({
       personId,
-      params: { change, firmIds, toPerson, effectiveAt: held ? this.effectiveAt : null },
+      params: {
+        change,
+        firmIds,
+        toPerson,
+        effectiveAt: held ? this.effectiveAt : null,
+        ...(notifyPersonIds.length > 0 && { notifyPersonIds }),
+      },
     });
   }
 
@@ -129,7 +138,7 @@ class Run {
   }
 }
 
-const quarantine = (reason: string, personRef: string): Result => ({
+const quarantine = (reason: QuarantineReason, personRef: string): Result => ({
   outcome: 'quarantined',
   reason,
   changes: [],
@@ -237,27 +246,61 @@ async function massBlockCheck(run: Run): Promise<void> {
 }
 
 async function lockPerson(db: Db, personRef: string): Promise<PersonRow | undefined> {
-  const r = await db.query<PersonRow>(
-    `SELECT id, mobile, email, status, display_name, provision_seq
-       FROM auth.person WHERE ext_ref = $1 FOR UPDATE`,
+  const r = await db.query<Omit<PersonRow, 'seq'> & { seq: string }>(
+    `SELECT p.id, p.mobile, p.email, p.status, p.display_name, coalesce(s.seq, 0) AS seq
+       FROM auth.person p LEFT JOIN provisioning.person_seq s ON s.person_ref = p.ext_ref
+      WHERE p.ext_ref = $1 FOR UPDATE OF p`,
     [personRef],
   );
-  return r.rows[0];
+  const row = r.rows[0];
+  return row === undefined ? undefined : { ...row, seq: Number(row.seq) };
 }
 
-/** Someone other than `personId` is an active user (active person, active membership) of the firm. */
-async function firmHasOtherUsers(
-  db: Db,
-  firmId: string,
-  personId: string | null,
-): Promise<boolean> {
-  const r = await db.query(
-    `SELECT 1 FROM auth.membership m JOIN auth.person p ON p.id = m.person_id
-      WHERE m.firm_id = $1 AND m.status = 'active' AND p.status = 'active'
-        AND ($2::uuid IS NULL OR m.person_id <> $2) LIMIT 1`,
-    [firmId, personId],
+/** Ruling 49: the seq is kept apart from auth.person, so storing it never signs anyone out. */
+async function setSeq(db: Db, personRef: string, seq: number): Promise<void> {
+  await db.query(
+    `INSERT INTO provisioning.person_seq (person_ref, seq) VALUES ($1, $2)
+     ON CONFLICT (person_ref) DO UPDATE SET seq = EXCLUDED.seq`,
+    [personRef, seq],
   );
-  return (r.rowCount ?? 0) > 0;
+}
+
+/**
+ * Ruling 43, narrowed by review Task 10 I2: a firm is new only if it has never had a membership,
+ * in any status, and no Owner change for it is pending. A firm whose users were all blocked is
+ * not new, so blocking the Owners first cannot turn an Owner replacement into an immediate one.
+ */
+async function firmIsNew(db: Db, firmId: string): Promise<boolean> {
+  const r = await db.query(
+    `SELECT 1 FROM auth.membership WHERE firm_id = $1
+     UNION ALL
+     SELECT 1 FROM provisioning.held_change
+      WHERE change->>'kind' = 'membership' AND change->>'firmId' = $1::text
+        AND applied_at IS NULL AND cancelled_at IS NULL
+     LIMIT 1`,
+    [firmId],
+  );
+  return (r.rowCount ?? 0) === 0;
+}
+
+const TELL_BLOCKED_OWNERS_DAYS = 30;
+
+/** Owners of the firm whom provisioning blocked in the last 30 days: they hear of an Owner change. */
+async function recentlyBlockedOwners(run: Run, firmId: string): Promise<string[]> {
+  const r = await run.db.query<{ person_id: string }>(
+    `SELECT DISTINCT person_id FROM provisioning.membership_block
+      WHERE firm_id = $1 AND role = 'owner' AND at > $2::timestamptz - make_interval(days => $3)
+      ORDER BY person_id`,
+    [firmId, run.now, TELL_BLOCKED_OWNERS_DAYS],
+  );
+  return r.rows.map((x) => x.person_id);
+}
+
+async function logBlock(run: Run, personId: string, firmId: string, role: string): Promise<void> {
+  await run.db.query(
+    'INSERT INTO provisioning.membership_block (person_id, firm_id, role, at) VALUES ($1, $2, $3, $4)',
+    [personId, firmId, role, run.now],
+  );
 }
 
 async function pendingHolds(db: Db, personRef: string): Promise<PendingHold[]> {
@@ -272,7 +315,7 @@ async function pendingHolds(db: Db, personRef: string): Promise<PendingHold[]> {
 async function upsert(run: Run, ev: UserUpsert): Promise<Result> {
   const { db } = run;
   const p = await lockPerson(db, ev.personRef);
-  if (p !== undefined && ev.seq <= Number(p.provision_seq)) return rejected('stale', ev.personRef);
+  if (p !== undefined && ev.seq <= p.seq) return rejected('stale', ev.personRef);
 
   // Firm rules (security design §5, §7): activated on portal-core, one group, more than 3 needs a
   // second approval. Checked on the whole event before anything changes.
@@ -328,17 +371,19 @@ async function createPerson(
     return quarantine('new_user_cap', ev.personRef);
 
   const ins = await db.query<{ id: string }>(
-    `INSERT INTO auth.person (ext_ref, mobile, display_name, status, email, provision_seq)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-    [ev.personRef, ev.mobile, ev.displayName, ev.status, ev.email, ev.seq],
+    `INSERT INTO auth.person (ext_ref, mobile, display_name, status, email)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [ev.personRef, ev.mobile, ev.displayName, ev.status, ev.email],
   );
   const id = ins.rows[0]?.id as string;
+  await setSeq(db, ev.personRef, ev.seq);
   const changes = ['new_user'];
   let held = 0;
   for (const m of ev.memberships) {
     const f = firmOf(m.cardCode);
-    // Ruling 43: the first Owner of a firm with no users applies at once; any other Owner waits.
-    if (m.status === 'active' && m.role === 'owner' && (await firmHasOtherUsers(db, f.id, id))) {
+    // Ruling 43: the first Owner of a firm that never had a user applies at once; any other waits.
+    if (m.status === 'active' && m.role === 'owner' && !(await firmIsNew(db, f.id))) {
+      const told = await recentlyBlockedOwners(run, f.id);
       await hold(run, ev.personRef, {
         kind: 'membership',
         firmId: f.id,
@@ -346,7 +391,7 @@ async function createPerson(
         role: m.role,
         status: 'active',
       });
-      run.notice(id, 'owner_change', [f.id], true, true);
+      run.notice(id, 'owner_change', [f.id], true, true, told);
       changes.push('owner_change');
       held++;
     } else {
@@ -383,6 +428,8 @@ async function updatePerson(
   const newHolds: { change: HeldChange; notice: () => void }[] = [];
   const now: (() => Promise<void>)[] = [];
   const changes: string[] = [];
+  /** Blocks to record in provisioning.membership_block: [firmId, role]. */
+  const blockLog: [string, string][] = [];
   let blocks = 0;
 
   /** Keeps an identical pending hold (its 24 h clock runs on), or plans a new one. */
@@ -451,13 +498,17 @@ async function updatePerson(
     if (m.status === 'blocked') {
       if (c === undefined || c.status !== 'blocked' || c.role !== m.role)
         setMembership(f.id, m.role, 'blocked');
-      if (c?.status === 'active') blocks++;
+      if (c?.status === 'active') {
+        blocks++;
+        blockLog.push([f.id, c.role]);
+      }
       continue;
     }
     const unblocking = c?.status === 'blocked';
     const becomingOwner = m.role === 'owner' && !(c?.role === 'owner' && c.status === 'active');
-    if (unblocking || (becomingOwner && (await firmHasOtherUsers(db, f.id, p.id)))) {
+    if (unblocking || (becomingOwner && !(await firmIsNew(db, f.id)))) {
       const kind: NoticeChange = unblocking ? 'unblock' : 'owner_change';
+      const told = kind === 'owner_change' ? await recentlyBlockedOwners(run, f.id) : [];
       const change: HeldChange = {
         kind: 'membership',
         firmId: f.id,
@@ -465,7 +516,7 @@ async function updatePerson(
         role: m.role,
         status: 'active',
       };
-      if (want(change, () => run.notice(p.id, kind, [f.id], true, true))) changes.push(kind);
+      if (want(change, () => run.notice(p.id, kind, [f.id], true, true, told))) changes.push(kind);
     } else if (c === undefined) {
       setMembership(f.id, m.role, 'active');
       run.notice(p.id, 'firm_added', [f.id], false, false);
@@ -479,7 +530,11 @@ async function updatePerson(
     if (!seen.has(firmId) && c.status === 'active') {
       setMembership(firmId, c.role, 'blocked');
       blocks++;
+      blockLog.push([firmId, c.role]);
     }
+  // A person block cuts every firm the person is active on.
+  if (status === 'blocked' && p.status === 'active')
+    for (const [firmId, c] of cur) if (c.status === 'active') blockLog.push([firmId, c.role]);
   if (ev.displayName !== p.display_name) changes.push('name');
 
   // Nothing above has written yet: now apply.
@@ -495,11 +550,16 @@ async function updatePerson(
     await hold(run, ev.personRef, h.change);
     h.notice();
   }
+  for (const [firmId, role] of blockLog) await logBlock(run, p.id, firmId, role);
+  // Ruling 49: only an access change signs the person out: status, a membership written now, or
+  // the start of a contact-change hold. A name change, an identical resend or a held-only change
+  // keeps the sessions.
+  const accessChanged = status !== p.status || now.length > 0 || contactChange;
   await db.query(
-    `UPDATE auth.person SET display_name = $2, status = $3, provision_seq = $4, version = version + 1
-      WHERE id = $1`,
-    [p.id, ev.displayName, status, ev.seq],
+    'UPDATE auth.person SET display_name = $2, status = $3, version = version + $4 WHERE id = $1',
+    [p.id, ev.displayName, status, accessChanged ? 1 : 0],
   );
+  await setSeq(db, ev.personRef, ev.seq);
   await run.audit('provisioning.user_upsert', {
     personRef: ev.personRef,
     personId: p.id,
@@ -517,11 +577,9 @@ async function updatePerson(
 async function logoutAll(run: Run, ev: UserLogoutAll): Promise<Result> {
   const p = await lockPerson(run.db, ev.personRef);
   if (p === undefined) return rejected('unknown_person', ev.personRef);
-  if (ev.seq <= Number(p.provision_seq)) return rejected('stale', ev.personRef);
-  await run.db.query(
-    'UPDATE auth.person SET provision_seq = $2, version = version + 1 WHERE id = $1',
-    [p.id, ev.seq],
-  );
+  if (ev.seq <= p.seq) return rejected('stale', ev.personRef);
+  await run.db.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [p.id]);
+  await setSeq(run.db, ev.personRef, ev.seq);
   await run.audit('provisioning.logout_all', { personRef: ev.personRef, personId: p.id });
   return { outcome: 'applied', changes: ['logout_all'], blocks: 0, personRef: ev.personRef };
 }
@@ -536,7 +594,7 @@ async function statusList(run: Run, ev: StatusList): Promise<Result> {
   for (const u of ev.users) {
     if (u.status !== 'blocked') continue;
     const p = await lockPerson(run.db, u.personRef);
-    if (p === undefined || p.status !== 'active' || u.seq < Number(p.provision_seq)) continue;
+    if (p === undefined || p.status !== 'active' || u.seq < p.seq) continue;
     await run.db.query(
       `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
       [p.id],
@@ -546,6 +604,11 @@ async function statusList(run: Run, ev: StatusList): Promise<Result> {
         WHERE person_ref = $1 AND change->>'kind' = 'unblock' AND applied_at IS NULL AND cancelled_at IS NULL`,
       [u.personRef, run.now],
     );
+    const active = await run.db.query<{ firm_id: string; role: string }>(
+      `SELECT firm_id, role FROM auth.membership WHERE person_id = $1 AND status = 'active'`,
+      [p.id],
+    );
+    for (const m of active.rows) await logBlock(run, p.id, m.firm_id, m.role);
     blocked.push(p.id);
   }
   await run.audit('provisioning.status_list', {

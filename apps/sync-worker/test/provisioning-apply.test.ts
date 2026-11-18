@@ -89,6 +89,24 @@ async function person(personRef: string): Promise<PersonRow | undefined> {
   ]);
   return r.rows[0];
 }
+async function seqOf(personRef: string): Promise<number | undefined> {
+  const r = await admin.query<{ seq: string }>(
+    'SELECT seq FROM provisioning.person_seq WHERE person_ref = $1',
+    [personRef],
+  );
+  return r.rows[0] === undefined ? undefined : Number(r.rows[0].seq);
+}
+async function addDevice(personId: string | undefined): Promise<void> {
+  await sync.query(
+    `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family)
+     VALUES ($1, $2, 'Chrome on Windows', 'chrome')`,
+    [personId, randomBytes(32)],
+  );
+}
+async function deviceCount(personId: string | undefined): Promise<number> {
+  const r = await admin.query('SELECT 1 FROM auth.trusted_device WHERE person_id = $1', [personId]);
+  return r.rowCount ?? 0;
+}
 async function memberships(personRef: string) {
   const r = await admin.query<{ card_code: string; role: string; status: string }>(
     `SELECT f.card_code, m.role, m.status FROM auth.membership m
@@ -152,9 +170,11 @@ describe('applyEvent: new users', () => {
       email: 'new@example.com',
       status: 'active',
       version: 1,
-      provision_seq: '1',
       display_name: 'New Person',
     });
+    // Ruling 49: the seq lives in provisioning.person_seq, not on auth.person.
+    expect(await seqOf(r)).toBe(1);
+    expect(p?.provision_seq).toBe('0');
     expect(await memberships(r)).toEqual([{ card_code: f, role: 'viewer', status: 'active' }]);
     const firmId = (
       await admin.query<{ id: string }>('SELECT id FROM core.firm WHERE card_code = $1', [f])
@@ -204,6 +224,74 @@ describe('applyEvent: new users', () => {
     expect(await jobs().applyDueChanges(new Date(now.getTime() + 23 * HOUR))).toBe(0);
     expect(await jobs().applyDueChanges(new Date(now.getTime() + 24 * HOUR + 60_000))).toBe(1);
     expect(await memberships(r)).toEqual([{ card_code: f, role: 'owner', status: 'active' }]);
+  });
+
+  it('blocking the Owners first cannot make a new Owner apply at once (takeover is held and told)', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    const oId = (await person(o.ref))?.id;
+    // Step 1: the only Owner is blocked (at once, as blocks are).
+    expect(
+      (
+        await apply(
+          upsert(o.ref, 2, {
+            mobile: o.mobile,
+            status: 'blocked',
+            memberships: [{ cardCode: f, role: 'owner', status: 'active' }],
+          }),
+        )
+      ).outcome,
+    ).toBe('applied');
+    // Step 2: a new Owner for the now user-less firm: held, not applied.
+    const r = ref();
+    const t0 = new Date();
+    const res = await apply(
+      upsert(r, 1, { memberships: [{ cardCode: f, role: 'owner', status: 'active' }] }),
+      { now: t0 },
+    );
+    expect(res.outcome).toBe('held');
+    expect(await memberships(r)).toEqual([]);
+    // The blocked Owner is told, by name of person id, although no active Owner is left.
+    const firmId = (
+      await admin.query<{ id: string }>('SELECT id FROM core.firm WHERE card_code = $1', [f])
+    ).rows[0]?.id;
+    const notice = (await outbox()).find((m) => m.params['change'] === 'owner_change');
+    expect(notice?.params).toMatchObject({
+      firmIds: [firmId],
+      notifyPersonIds: [oId],
+      effectiveAt: new Date(t0.getTime() + 24 * HOUR).toISOString(),
+    });
+  });
+
+  it('a membership-level block of the Owner is told too, and a firm that ever had a user holds', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    const oId = (await person(o.ref))?.id;
+    await apply(
+      upsert(o.ref, 2, {
+        mobile: o.mobile,
+        memberships: [{ cardCode: f, role: 'owner', status: 'blocked' }],
+      }),
+    );
+    // An existing person (on another, new firm) becoming Owner of f.
+    const g = await firm();
+    const r = ref();
+    const mobile = testMobile();
+    await apply(
+      upsert(r, 1, { mobile, memberships: [{ cardCode: g, role: 'owner', status: 'active' }] }),
+    );
+    const res = await apply(
+      upsert(r, 2, {
+        mobile,
+        memberships: [
+          { cardCode: g, role: 'owner', status: 'active' },
+          { cardCode: f, role: 'owner', status: 'active' },
+        ],
+      }),
+    );
+    expect(res.outcome).toBe('held');
+    const notice = (await outbox()).find((m) => m.params['change'] === 'owner_change');
+    expect(notice?.params['notifyPersonIds']).toEqual([oId]);
   });
 
   it('11th new user in a day is quarantined with an alert', async () => {
@@ -490,19 +578,27 @@ describe('applyEvent: blocks, holds and version', () => {
     expect((await person(r4))?.version).toBe(before?.version);
   });
 
-  it('every applied change raises person.version', async () => {
+  it('every access change raises person.version; a name change does not (Ruling 49)', async () => {
     const f = await firm();
     const g = await firm();
     const o = await owner(f);
-    const versions = [(await person(o.ref))?.version ?? 0];
+    const v0 = (await person(o.ref))?.version ?? 0;
+    // A name change: applied, no sign-out.
+    expect(
+      (
+        await apply(
+          upsert(o.ref, 2, {
+            mobile: o.mobile,
+            displayName: 'Renamed',
+            memberships: [{ cardCode: f, role: 'owner', status: 'active' }],
+          }),
+        )
+      ).outcome,
+    ).toBe('applied');
+    expect(await person(o.ref)).toMatchObject({ display_name: 'Renamed', version: v0 });
+    const versions = [v0];
     const steps: UserUpsert[] = [
-      // display name
-      upsert(o.ref, 2, {
-        mobile: o.mobile,
-        displayName: 'Renamed',
-        memberships: [{ cardCode: f, role: 'owner', status: 'active' }],
-      }),
-      // a second firm (this person is its first Owner)
+      // a second firm, which has never had a user: its first Owner applies at once
       upsert(o.ref, 3, {
         mobile: o.mobile,
         displayName: 'Renamed',
@@ -530,16 +626,59 @@ describe('applyEvent: blocks, holds and version', () => {
     );
     versions.push((await person(o.ref))?.version ?? 0);
     for (let i = 1; i < versions.length; i++) expect(versions[i]).toBe((versions[i - 1] ?? 0) + 1);
+    expect(await seqOf(o.ref)).toBe(5);
     expect(await memberships(o.ref)).toEqual(
       [
         { card_code: f, role: 'owner', status: 'active' },
         { card_code: g, role: 'viewer', status: 'active' },
       ].sort((a, b) => a.card_code.localeCompare(b.card_code)),
     );
-    // The Task 2 trigger: a change without a version bump is refused outright.
+    // The Task 2 trigger still refuses an access change without a version bump.
     await expect(
-      sync.query(`UPDATE auth.person SET display_name = 'x' WHERE ext_ref = $1`, [o.ref]),
+      sync.query(`UPDATE auth.person SET status = 'blocked' WHERE ext_ref = $1`, [o.ref]),
     ).rejects.toThrow(/version must increase/);
+  });
+
+  it('an identical resend is applied and keeps sessions (Ruling 49)', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    const p0 = await person(o.ref);
+    await addDevice(p0?.id);
+    const same = upsert(o.ref, 2, {
+      mobile: o.mobile,
+      memberships: [{ cardCode: f, role: 'owner', status: 'active' }],
+    });
+    expect(await apply(same)).toEqual({ outcome: 'applied' });
+    expect((await person(o.ref))?.version).toBe(p0?.version);
+    expect(await deviceCount(p0?.id)).toBe(1);
+    // The seq still moved: the same event again is stale.
+    expect(await seqOf(o.ref)).toBe(2);
+    expect(await apply(same)).toEqual({ outcome: 'rejected', reason: 'stale' });
+  });
+
+  it('a held Owner change keeps sessions until it applies (Ruling 49)', async () => {
+    const f = await firm();
+    await owner(f);
+    const r = ref();
+    const mobile = testMobile();
+    await apply(
+      upsert(r, 1, { mobile, memberships: [{ cardCode: f, role: 'viewer', status: 'active' }] }),
+    );
+    const v0 = (await person(r))?.version ?? 0;
+    const t0 = new Date();
+    expect(
+      (
+        await apply(
+          upsert(r, 2, { mobile, memberships: [{ cardCode: f, role: 'owner', status: 'active' }] }),
+          { now: t0 },
+        )
+      ).outcome,
+    ).toBe('held');
+    expect((await person(r))?.version).toBe(v0);
+    expect(await memberships(r)).toEqual([{ card_code: f, role: 'viewer', status: 'active' }]);
+    expect(await jobs().applyDueChanges(new Date(t0.getTime() + 24 * HOUR + 1000))).toBe(1);
+    expect((await person(r))?.version).toBe(v0 + 1);
+    expect(await memberships(r)).toEqual([{ card_code: f, role: 'owner', status: 'active' }]);
   });
 
   it('more than 10 blocks in an hour raise one severity-1 alert', async () => {

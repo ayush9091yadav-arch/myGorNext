@@ -187,6 +187,33 @@ describe('MessageDispatcher', () => {
   });
 });
 
+describe('MessageDispatcher: provisioning notices to named persons', () => {
+  it('notifyPersonIds reaches a blocked former Owner', async () => {
+    const f = await seed.firm();
+    const blocked = await seed.person({ status: 'blocked', email: 'old-owner@example.com' });
+    const user = await seed.person({ name: 'Incoming Owner' });
+    await seed.membership(blocked.id, f, 'owner', 'blocked');
+    await admin.query(
+      `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('provisioning_notice', $1, $2)`,
+      [
+        user.id,
+        {
+          change: 'owner_change',
+          firmIds: [f],
+          toPerson: true,
+          effectiveAt: AT,
+          notifyPersonIds: [blocked.id],
+        },
+      ],
+    );
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    await dispatcher(wa, mail).runOnce();
+    expect(wa.messages.map((m) => m.to).sort()).toEqual([blocked.mobile, user.mobile].sort());
+    expect(mail.sent.map((m) => m.to[0])).toEqual(['old-owner@example.com']);
+  });
+});
+
 describe('AlertDispatcher', () => {
   it('sends unsent alerts to the alert mobiles and emails, with ids and codes only', async () => {
     const personId = randomUUID();
@@ -223,6 +250,28 @@ describe('AlertDispatcher', () => {
     );
     expect(row.rows[0]?.sent_at).toBeInstanceOf(Date);
     expect(await d.runOnce()).toBe(0);
+  });
+
+  it('a quarantine alert email carries its fixed reason code, and nothing free-form', async () => {
+    await admin.query(
+      `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'provisioning_quarantined', $1)`,
+      [{ eventId: 'e-1', personRef: 'PU-1', reason: 'new_user_cap' }],
+    );
+    await admin.query(`INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'x_test', $1)`, [
+      { reason: 'free text +919876543210' },
+    ]);
+    const mail = new FakeMailer();
+    await new AlertDispatcher({
+      pool: sync,
+      whatsapp: new FakeWhatsAppSender(),
+      mailer: mail,
+      log,
+      mobiles: [],
+      emails: ['sec@example.com'],
+    }).runOnce();
+    const texts = mail.sent.map((m) => m.text).join('\n');
+    expect(texts).toContain('reason: new_user_cap');
+    expect(texts).not.toContain('9876543210');
   });
 
   it('a failed send leaves the alert for the next run', async () => {

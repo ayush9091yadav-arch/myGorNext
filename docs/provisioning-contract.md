@@ -73,7 +73,8 @@ All objects are strict: an unknown field makes the event invalid.
 
 - `personRef`: the Partner User name (1-64 characters). It never changes.
 - `seq`: a positive integer that must increase for each person.
-- `mobile`: `+91` followed by 10 digits starting 6-9. `email`: an address or `null`.
+- `mobile`: `+91` followed by 10 digits starting 6-9. `email`: an address or `null`. An absent email is sent as
+  `null` (Python `None`), never `""`: an empty string breaks the contract and is a final `400`.
 - `status` and each membership `status`: `active` or `blocked`.
 - `role`: `owner`, `accounts`, `purchaser` or `viewer`.
 - At most 10 memberships, each `cardCode` once. A firm missing from the list is treated as blocked.
@@ -113,6 +114,10 @@ It ends every session of the person. Trusted devices stay.
 | `400`, `401`, `403`, `413`                    | Invalid body or event id, bad signature, wrong source, too large. Final.         | Failed, notify; never retried.                               |
 | `5xx` or network failure                      | The portal did not finish.                                                       | Retry with backoff, the same event id and a fresh timestamp. |
 
+- `401` and `403` are final **for that event** even when their cause is passing (clock skew gives `401 stale`, a
+  changed source address gives `403`). Do not make them retryable. A lost Block is still landed by the backstop: the
+  `status.list` every 15 minutes carries the person as `blocked` and the portal applies it once the cause is fixed,
+  and the portal's 2-hour watchdog alerts while no list gets through.
 - Every 2xx carries the outcome in its JSON body. A 2xx whose body is not JSON or has an unknown outcome is retried.
 - A signed body that breaks this contract is recorded as `rejected` (`invalid_event`) and answered `400`.
 - A quarantined event does not use up the `seq`. To release a quarantine, staff fix the cause (for example the firm is
@@ -121,22 +126,24 @@ It ends every session of the person. Trusted devices stay.
 
 ## Rules applied by portal-core
 
-| Change                                                                        | Effect                                                                                                                                                                                                                 |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New person                                                                    | Applied at once and announced to the Owners of the person's firms (WhatsApp, and email when on record). Over **10 new users in 24 h**: quarantined (`new_user_cap`).                                                   |
-| Firm not on the activated list, or in group 109/110                           | Quarantined (`firm_not_activated`).                                                                                                                                                                                    |
-| Firms from different groups                                                   | Quarantined (`firm_groups_differ`).                                                                                                                                                                                    |
-| More than 3 active firms without `secondApprovalForMoreThan3Firms`            | Quarantined (`second_approval_required`).                                                                                                                                                                              |
-| Mobile already on another person (or waiting in another person's held change) | Quarantined (`mobile_in_use`).                                                                                                                                                                                         |
-| Mobile or email change                                                        | Over **3 in 24 h**: quarantined (`contact_change_cap`). Otherwise every trusted device is removed and every session ends **now**, and the new contact applies after **24 h**, with notice to the old mobile and email. |
-| Person or membership blocked                                                  | Applied at once. More than 10 blocks in 1 hour raises a severity-1 alert. A block cancels a pending unblock.                                                                                                           |
-| Unblock (person or membership)                                                | Held 24 h, with notice to the person and the firm Owners.                                                                                                                                                              |
-| Owner added or a role changed to Owner                                        | Held 24 h with notice, unless the firm has no active users yet: the first Owner of a firm applies at once (Ruling 43).                                                                                                 |
-| Other role changes, a new non-Owner firm, a name change                       | Applied at once.                                                                                                                                                                                                       |
-| `user.logout_all`                                                             | Every session ends at once.                                                                                                                                                                                            |
+| Change                                                                        | Effect                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New person                                                                    | Applied at once and announced to the Owners of the person's firms (WhatsApp, and email when on record). Over **10 new users in 24 h**: quarantined (`new_user_cap`).                                                                                                                               |
+| Firm not on the activated list, or in group 109/110                           | Quarantined (`firm_not_activated`).                                                                                                                                                                                                                                                                |
+| Firms from different groups                                                   | Quarantined (`firm_groups_differ`).                                                                                                                                                                                                                                                                |
+| More than 3 active firms without `secondApprovalForMoreThan3Firms`            | Quarantined (`second_approval_required`).                                                                                                                                                                                                                                                          |
+| Mobile already on another person (or waiting in another person's held change) | Quarantined (`mobile_in_use`).                                                                                                                                                                                                                                                                     |
+| Mobile or email change                                                        | Over **3 in 24 h**: quarantined (`contact_change_cap`). Otherwise every trusted device is removed and every session ends **now**, and the new contact applies after **24 h**, with notice to the old mobile and email.                                                                             |
+| Person or membership blocked                                                  | Applied at once. More than 10 blocks in 1 hour raises a severity-1 alert. A block cancels a pending unblock.                                                                                                                                                                                       |
+| Unblock (person or membership)                                                | Held 24 h, with notice to the person and the firm Owners.                                                                                                                                                                                                                                          |
+| Owner added or a role changed to Owner                                        | Held 24 h with notice, unless the firm has never had a membership in any status and has no pending Owner change: only that first Owner applies at once (Ruling 43). The notice also goes to the firm's Owners blocked in the last 30 days, so blocking the Owners first cannot hide a replacement. |
+| Other role changes, a new non-Owner firm, a name change                       | Applied at once.                                                                                                                                                                                                                                                                                   |
+| `user.logout_all`                                                             | Every session ends at once.                                                                                                                                                                                                                                                                        |
 
-- Every accepted event (applied or held) raises the person's `version`, so the person's sessions end and they sign in
-  again (a trusted device only needs its OTP).
+- Ruling 49: an event signs the person out (raises `version`) only when access changes now: the person's status,
+  a membership added or changed in role or status, the start of a contact-change hold, `user.logout_all`, or a
+  status-list block. An identical resend, a name change or a change that is only held keeps the sessions; a held
+  change signs the person out when it applies. The last applied `seq` is kept in `provisioning.person_seq`.
 - A newer event replaces an older pending hold that it no longer asks for. An identical pending hold keeps its
   original 24 h clock.
 - Every quarantine stores the event and raises a severity-2 alert. Every applied change writes an audit event with ids

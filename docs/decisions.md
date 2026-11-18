@@ -54,6 +54,15 @@ Rulings and owner decisions made while building the foundation (plan 1, November
 38. ioredis is aligned on ^5 in both apps, because bullmq pins ioredis 5.11.1.
 39. The logger redacts every key ending in "code" (except `statusCode` and an error's own `code`). This also hides business codes such as `cardCode` and `itemCode` in logs; when debugging sync, log them under another key name.
 40. Local API runs need `NODE_ENV=development` (or `test`) to allow an `http://localhost` origin in `PORTAL_ORIGINS`; otherwise origins must be exact https origins.
+41. Every admin and provisioning action writes an audit event. `portal_sync` may insert into `audit.event` but not read it.
+42. The app sends its session as `Authorization: Bearer` and never as a cookie. A request without cookies carries no ambient authority, and the `X-Portal-CSRF` header forces a CORS preflight that the API never grants, so a page on another site cannot use the app's session.
+43. The owner's open questions 1-8 were taken as the plan's recommendations: people are provisioned only through the Sales Connect maker-checker contract (no back door); a factual tagline; the privacy texts are the owner's to write; the first Owner of a firm that has never had a user applies at once; OTPs come from a dedicated WhatsApp number on a new WhatsApp Business account; the app uses a hidden WebView only to get the Turnstile token; a 4th trusted device drops the least recently used one with an alert; Inter 400/500/600 with the token radii, unless the owner approves an exception.
+44. The login screens (UI tasks 12-15) wait until the owner picks the login design. The backend tasks go ahead.
+45. A stranger who knows a mobile number cannot void a login challenge that is tied to a trusted device. The security design overrides the task brief here.
+46. The login slides (image, two-line headline, order, active from and to) come from the portal through a public pre-login endpoint, with at most 5 slides; uploads are PNG, WebP or JPEG only and are resized and re-encoded. The app and web ship a bundled default set for when the fetch fails. The editing screen comes later, in Sales Connect with maker-checker.
+47. A login flow and a trusted-device token are bound to the client type (web or app), so a device token stolen from the web cannot be used as the app.
+48. Only the portal's own `__Host-` cookies count for the "ambiguous credentials" and CSRF cookie rules. Other cookies, such as Cloudflare's `__cf_bm`, never break app login.
+49. A provisioning event signs a person out only when the person's access changes now: the person's status, a membership added or changed in role or status, the start of a contact-change hold, "log out all", or a block from the status list. An identical resend, a name change or a change that is only held keeps the sessions; a held change signs the person out when it applies. To make that possible, the per-person provisioning `seq` moves from `auth.person` to `provisioning.person_seq` (migration 007), and `display_name` no longer needs a version bump. This replaces the global-constraint line "any change to an `auth.person` row other than `privacy_*` or `last_login_at` must raise `version`": `display_name` is now also exempt.
 
 ## Carried to later plans
 
@@ -64,7 +73,7 @@ Rulings and owner decisions made while building the foundation (plan 1, November
 - A test that a real POST handler never runs when the CSRF check fails (only 404 paths are probed today).
 - `destroyAllForPerson` is not atomic: fix it before "log out all devices".
 - Login must not use the 15-second negative cache.
-- Provisioning must bump `auth.person.version` (and `updated_at`); no trigger maintains them.
+- Provisioning must bump `auth.person.version` on access changes (Ruling 49); `updated_at` is set by trigger.
 - Column-level grants for `portal_auth` (Ruling 11).
 - The login mock shows a 6-digit SMS OTP; the security spec says 8-digit WhatsApp. Fix the login design.
 
