@@ -19,6 +19,11 @@ export const LoginTicket = z.strictObject({
   kind: z.enum(['phone', 'pc']),
   city: z.string().nullable(),
   label: z.string(),
+  /**
+   * auth.person.version at verify (security I1, final review): complete and finish refuse the
+   * ticket when it has changed, so a number change or block in between ends this login.
+   */
+  version: z.number().int(),
 });
 export type LoginTicket = z.infer<typeof LoginTicket>;
 

@@ -15,6 +15,8 @@ interface Entry {
   loadedAt: number;
   person: { active: boolean; version: number } | null;
   firms: Map<string, MembershipRow>;
+  /** The person's trusted devices (security M2): a session on any other device is dead. */
+  devices: Set<string>;
 }
 interface Row {
   status: string;
@@ -67,17 +69,26 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
     firmId: string,
     version: number,
     role: Role,
+    deviceId: string,
   ): Promise<AccessVerdict> {
     const e = await this.entry(personId);
     if (e.person === null || !e.person.active) return 'revoke_person';
     if (e.person.version !== version) return 'revoke_session';
+    // Security M2: a removed or evicted device ends its sessions even if the Redis step was lost.
+    if (!e.devices.has(deviceId)) return 'revoke_session';
     const m = e.firms.get(firmId);
     if (m === undefined || !m.active || m.role !== role) return 'revoke_session';
     return 'ok';
   }
 
-  async check(personId: string, firmId: string, version: number, role: Role): Promise<boolean> {
-    return (await this.verdict(personId, firmId, version, role)) === 'ok';
+  async check(
+    personId: string,
+    firmId: string,
+    version: number,
+    role: Role,
+    deviceId: string,
+  ): Promise<boolean> {
+    return (await this.verdict(personId, firmId, version, role, deviceId)) === 'ok';
   }
 
   /** Stops LISTEN for good (shutdown; tests simulating a lost notification). */
@@ -143,6 +154,10 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
         WHERE p.id = $1`,
       [personId],
     );
+    const dev = await this.infra.authPool.query<{ id: string }>(
+      'SELECT id FROM auth.trusted_device WHERE person_id = $1',
+      [personId],
+    );
     const first = rows[0];
     const firms = new Map<string, MembershipRow>();
     for (const r of rows) {
@@ -156,6 +171,7 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
       loadedAt: now,
       person: first ? { active: first.status === 'active', version: first.version } : null,
       firms,
+      devices: new Set(dev.rows.map((d) => d.id)),
     };
   }
 

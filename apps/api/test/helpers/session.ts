@@ -38,13 +38,21 @@ export async function loginAs(
     ]);
   const personVersion = rows[0]?.version ?? 1;
   const transport = s.transport ?? 'cookie';
+  // The guard refuses a session whose trusted device is gone (security M2): give it a real one.
+  const deviceId = s.deviceId ?? randomUUID();
+  await app.get(Infra).authPool.query(
+    `INSERT INTO auth.trusted_device (id, person_id, token_hash, label, ua_family)
+     VALUES ($1, $2, decode(md5(random()::text), 'hex'), 'Chrome on Windows', $3)
+     ON CONFLICT (id) DO NOTHING`,
+    [deviceId, s.personId, transport === 'bearer' ? 'app' : 'chrome'],
+  );
   const sid = await app.get(SessionStore).create({
     personId: s.personId,
     firmId: s.firmId,
     role: s.role,
     kind: s.kind,
     personVersion,
-    deviceId: s.deviceId ?? randomUUID(),
+    deviceId,
     uaFamily: s.uaFamily ?? (transport === 'bearer' ? 'app' : 'chrome'),
     country: s.country === undefined ? 'IN' : s.country,
     transport,

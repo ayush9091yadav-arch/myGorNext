@@ -102,7 +102,13 @@ export class SessionGuard implements CanActivate {
         HttpStatus.TOO_MANY_REQUESTS,
       );
 
-    const verdict = await this.access.verdict(s.personId, s.firmId, s.personVersion, s.role);
+    const verdict = await this.access.verdict(
+      s.personId,
+      s.firmId,
+      s.personVersion,
+      s.role,
+      s.deviceId,
+    );
     if (verdict !== 'ok') {
       if (verdict === 'revoke_person') await this.sessions.destroyAllForPerson(s.personId);
       await this.sessions.destroy(sid);

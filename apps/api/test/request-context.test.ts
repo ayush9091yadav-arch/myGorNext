@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isDeviceLabel } from '@mygronext/shared';
 import {
   browserFamily,
   city,
@@ -75,6 +76,17 @@ describe('request context', () => {
     expect(browserFamily(ua)).toBe(family);
   });
 
+  it('every label is in the shared vocabulary the worker checks (security I2)', () => {
+    for (const ua of [
+      ...Object.values(UA),
+      undefined,
+      '',
+      'curl/8.0',
+      'Mozilla/5.0 (X11; Linux x86_64)',
+    ])
+      expect(isDeviceLabel(deviceLabel(ua)), String(ua)).toBe(true);
+  });
+
   it('deviceLabel names the browser and the OS', () => {
     expect(deviceLabel(UA.chrome130)).toBe('Chrome on Windows');
     expect(deviceLabel(UA.chromeAndroid)).toBe('Chrome on Android');
@@ -110,11 +122,18 @@ describe('request context', () => {
     expect(country(req({ 'cf-ipcountry': ['IN', 'US'] }), 'cf-ipcountry')).toBeNull();
   });
 
-  it('city: trimmed header text, bounded, else null', () => {
+  it('city (security M3): plain letters, spaces, dots and hyphens, at most 40, else null', () => {
     expect(city(req({ 'cf-ipcity': ' Ahmedabad ' }), 'cf-ipcity')).toBe('Ahmedabad');
+    expect(city(req({ 'cf-ipcity': 'Pimpri-Chinchwad' }), 'cf-ipcity')).toBe('Pimpri-Chinchwad');
     expect(city(req({ 'cf-ipcity': '' }), 'cf-ipcity')).toBeNull();
     expect(city(req({ 'cf-ipcity': 'Surat' }), undefined)).toBeNull();
-    expect(city(req({ 'cf-ipcity': 'a\u0000b' }), 'cf-ipcity')).toBe('ab');
-    expect(city(req({ 'cf-ipcity': 'x'.repeat(500) }), 'cf-ipcity')?.length).toBe(100);
+    for (const bad of [
+      'a\u0000b',
+      'x'.repeat(41),
+      'Call 9000000000 now',
+      'Surat; urgent',
+      '<b>Surat</b>',
+    ])
+      expect(city(req({ 'cf-ipcity': bad }), 'cf-ipcity'), bad).toBeNull();
   });
 });

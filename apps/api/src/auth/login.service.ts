@@ -214,6 +214,8 @@ export class LoginService {
     if (personId === null) throw expired();
     const fresh = await this.identity.loadFresh(personId);
     if (fresh === null || fresh.firms.length === 0) throw expired();
+    // Security I1: the number changed between verify_otp and this read (014 covers the rest).
+    if (fresh.person.mobile !== toE164(body.mobile)) throw expired();
     const ticket: LoginTicket = {
       personId,
       // The lane fixed when the code was requested, never the token sent now.
@@ -224,6 +226,7 @@ export class LoginService {
       kind: sessionKindFor(ctx.userAgent, transportOf(body.client)),
       city: ctx.city,
       label: deviceLabel(ctx.userAgent),
+      version: fresh.person.version,
     };
     await this.tickets.put(flowSecret, ticket);
     return this.advance(flowSecret, fresh, undefined, false, deviceToken, ctx);
@@ -245,7 +248,8 @@ export class LoginService {
     const ticket = await this.tickets.peek(flowSecret);
     if (ticket === null || ticket.client !== source) throw ticketMissing();
     const fresh = await this.identity.loadFresh(ticket.personId);
-    if (fresh === null || fresh.firms.length === 0) {
+    // Security I1: a person changed since verify (new number, block, role) starts again.
+    if (fresh === null || fresh.firms.length === 0 || fresh.person.version !== ticket.version) {
       await this.tickets.take(flowSecret);
       throw ticketMissing();
     }
@@ -312,7 +316,11 @@ export class LoginService {
     try {
       await db.query('BEGIN');
       fresh = await this.identity.loadFresh(ticket.personId, db);
-      if (fresh === null || !fresh.firms.some((f) => f.id === firmId)) {
+      if (
+        fresh === null ||
+        fresh.person.version !== ticket.version ||
+        !fresh.firms.some((f) => f.id === firmId)
+      ) {
         await db.query('ROLLBACK');
         throw ticketMissing();
       }
@@ -329,17 +337,13 @@ export class LoginService {
         deviceId = d.id;
         newToken = d.token;
         evicted = d.evicted;
-        await db.query(
-          `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('login_alert', $1, $2)`,
-          [
-            ticket.personId,
-            {
-              deviceLabel: ticket.label,
-              city: ticket.city,
-              at: new Date(this.clock.now()).toISOString(),
-            },
-          ],
-        );
+        // Security I2: through the capped, sanitising function (014); no plain outbox INSERT.
+        await db.query('SELECT auth.queue_login_alert($1, $2, $3, $4)', [
+          ticket.personId,
+          ticket.label,
+          ticket.city,
+          new Date(this.clock.now()).toISOString(),
+        ]);
         for (const old of evicted) {
           await this.audit(db, ticket.personId, firmId, 'device.evicted', { deviceId: old }, ctx);
           // Ruling 43: the 4th trusted device drops the least recently used one, with an alert.

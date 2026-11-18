@@ -61,7 +61,8 @@ export function sendError(
   if (status >= 500 && body.code === 'internal_error')
     log.error({ err, requestId: String(req.id) }, 'unhandled error');
   const retry = body.details?.retryAfterSeconds;
-  if (status === 429 && retry !== undefined) void reply.header('retry-after', String(retry));
+  if ((status === 429 || status === 503) && retry !== undefined)
+    void reply.header('retry-after', String(retry));
   void reply
     .code(status)
     .header('cache-control', 'no-store')

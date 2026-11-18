@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { DEVICE_BROWSERS, DEVICE_OSES, plainCity, UNKNOWN_DEVICE } from '@mygronext/shared';
 import type { SessionKind } from './session.store.js';
 
 /** Browser family a session is bound to (security design §4). Bearer (app) sessions are `app`. */
@@ -117,7 +118,8 @@ export function browserFamily(ua?: string): UaFamily {
   return 'other';
 }
 
-const FAMILY_NAME: Record<UaFamily, string | null> = {
+/** Typed to the shared vocabulary, which the worker checks again before an alert goes out. */
+const FAMILY_NAME: Record<UaFamily, (typeof DEVICE_BROWSERS)[number] | null> = {
   chrome: 'Chrome',
   edge: 'Edge',
   firefox: 'Firefox',
@@ -128,7 +130,7 @@ const FAMILY_NAME: Record<UaFamily, string | null> = {
   other: null,
 };
 
-const OS_RULES: readonly [RegExp, string][] = [
+const OS_RULES: readonly [RegExp, (typeof DEVICE_OSES)[number]][] = [
   [/\biPhone\b/, 'iPhone'],
   [/\biPad\b/, 'iPad'],
   [/\bAndroid\b/, 'Android'],
@@ -140,13 +142,13 @@ const OS_RULES: readonly [RegExp, string][] = [
 
 /** A short label for the device list, e.g. `Chrome on Windows`. */
 export function deviceLabel(ua?: string): string {
-  if (ua === undefined) return 'Unknown device';
+  if (ua === undefined) return UNKNOWN_DEVICE;
   const browser = FAMILY_NAME[browserFamily(ua)];
   const os = OS_RULES.find(([re]) => re.test(ua))?.[1] ?? null;
   if (browser !== null && os !== null) return `${browser} on ${os}`;
   if (browser !== null) return browser;
   if (os !== null) return `Browser on ${os}`;
-  return 'Unknown device';
+  return UNKNOWN_DEVICE;
 }
 
 const MOBILE_UA = /\b(Mobi|Android|iPhone|iPad|iPod)\b/;
@@ -164,15 +166,11 @@ export function country(req: Pick<RequestLike, 'headers'>, header?: string): str
   return v !== undefined && /^[A-Z]{2}$/.test(v) ? v : null;
 }
 
-const CITY_MAX = 100;
-
-/** City from the configured edge header, control characters removed, at most 100 chars. */
+/**
+ * City from the configured edge header: plain letters, spaces, dots and hyphens, at most 40,
+ * else null (security M3). It goes into a WhatsApp alert, so nothing else may get through.
+ */
 export function city(req: Pick<RequestLike, 'headers'>, header?: string): string | null {
   if (header === undefined) return null;
-  const v = single(req.headers[header])
-    // eslint-disable-next-line no-control-regex
-    ?.replace(/[\u0000-\u001f\u007f]/g, '')
-    .trim()
-    .slice(0, CITY_MAX);
-  return v === undefined || v === '' ? null : v;
+  return plainCity(single(req.headers[header]));
 }

@@ -332,7 +332,7 @@ describe('login', () => {
     const isolated = await makeApp(OVER);
     try {
       const stale = isolated.get(PersonVersionCache);
-      expect(await stale.verdict(personId, firmA, 1, 'owner')).toBe('revoke_person');
+      expect(await stale.verdict(personId, firmA, 1, 'owner', randomUUID())).toBe('revoke_person');
       await stale.stopListening();
       const mobile = testMobile();
       seed.track(personId);
@@ -447,6 +447,8 @@ describe('login', () => {
     const paused = await login.request(mobile);
     expect(paused.statusCode).toBe(503);
     expect(errorOf(paused).code).toBe('login_paused');
+    // Code M2: the header too, not only the body.
+    expect(Number(paused.headers['retry-after'])).toBeGreaterThan(0);
     await resetOtpState(seed.admin);
     await seed.admin.query(
       `INSERT INTO otp.number_lock (mobile, locked_until) VALUES ($1, now() + interval '1 hour')`,
@@ -461,6 +463,64 @@ describe('login', () => {
     const res = await login.request('12345');
     expect(res.statusCode).toBe(400);
     expect(await countRows('SELECT count(*) AS n FROM otp.request_log', [])).toBe(0);
+  });
+
+  /** What the worker's held contact change does (apps/sync-worker/src/provisioning/jobs.ts). */
+  async function changeNumber(personId: string): Promise<void> {
+    await seed.admin.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [personId]);
+    await seed.admin.query(
+      'UPDATE auth.person SET mobile = $2, version = version + 1 WHERE id = $1',
+      [personId, toE164(testMobile())],
+    );
+  }
+
+  it('security I1: a ticket verified before a number change cannot finish after it (privacy)', async () => {
+    const { mobile, personId } = await partner();
+    const req = await login.request(mobile);
+    const cookie = `${LOGIN_COOKIE}=${cookieOf(req, LOGIN_COOKIE) ?? ''}`;
+    const v = await login.verify(mobile, await readIssuedCode(mobile), { cookie });
+    expect(LoginStep.parse(v.json()).next).toBe('privacy');
+    await changeNumber(personId);
+    const res = await login.complete({ acceptPrivacyVersion: PRIVACY_NOTICE.version }, { cookie });
+    expect(res.statusCode).toBe(401);
+    expect(errorOf(res).code).toBe('login_ticket_missing');
+    expect(cookieOf(res, SESSION_COOKIE)).toBeUndefined();
+    const dev = await countRows(
+      'SELECT count(*) AS n FROM auth.trusted_device WHERE person_id = $1',
+      [personId],
+    );
+    expect(dev).toBe(0);
+  });
+
+  it('security I1: a ticket verified before a number change cannot finish after it (firm choice)', async () => {
+    const { mobile, personId } = await partner({ privacy: true, firms: [firmA, firmB] });
+    const req = await login.request(mobile);
+    const cookie = `${LOGIN_COOKIE}=${cookieOf(req, LOGIN_COOKIE) ?? ''}`;
+    const v = await login.verify(mobile, await readIssuedCode(mobile), { cookie });
+    expect(LoginStep.parse(v.json()).next).toBe('pick_firm');
+    await changeNumber(personId);
+    const res = await login.complete({ firmId: firmA }, { cookie });
+    expect(res.statusCode).toBe(401);
+    expect(errorOf(res).code).toBe('login_ticket_missing');
+    expect(cookieOf(res, SESSION_COOKIE)).toBeUndefined();
+  });
+
+  it('code M3: verify renews the login cookie for the steps that follow', async () => {
+    const { mobile } = await partner();
+    const req = await login.request(mobile);
+    const flow = cookieOf(req, LOGIN_COOKIE) ?? '';
+    const v = await login.verify(mobile, await readIssuedCode(mobile), {
+      cookie: `${LOGIN_COOKIE}=${flow}`,
+    });
+    expect(LoginStep.parse(v.json()).next).toBe('privacy');
+    expect(v.cookies.find((c) => c.name === LOGIN_COOKIE)).toMatchObject({
+      value: flow,
+      maxAge: 600,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Strict',
+      path: '/',
+    });
   });
 
   it('complete without a ticket is 401 login_ticket_missing', async () => {

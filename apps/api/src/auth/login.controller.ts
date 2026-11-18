@@ -103,12 +103,17 @@ export class LoginController {
     @Body() raw: unknown,
   ): Promise<LoginStep> {
     const body = parse(OtpVerifyBody, raw);
+    const flow = flowSecretOf(req, body.client);
     const result = await this.login.verifyOtp(
       body,
-      flowSecretOf(req, body.client),
+      flow,
       deviceTokenOf(req, body.client),
       this.ctx(req),
     );
+    // Code M3: the ticket was just written with a fresh 10 minutes; the cookie gets the same,
+    // so a slow privacy or firm step does not lose the cookie before the ticket.
+    if (!result.done && body.client === 'web' && flow !== undefined)
+      void reply.setCookie(LOGIN_COOKIE, flow, { ...HOST_COOKIE, maxAge: LOGIN_TICKET_TTL_S });
     return this.answer(result, req, reply);
   }
 

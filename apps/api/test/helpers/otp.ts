@@ -57,6 +57,8 @@ export async function resetOtpState(admin: pg.Client): Promise<void> {
     'TRUNCATE otp.request_log, otp.fail_log, otp.challenge, otp.number_lock, otp.burnt_code, audit.alert',
   );
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
+  // The daily login-alert caps (014) count this isolated database's earlier runs too.
+  await admin.query(`DELETE FROM auth.message_outbox WHERE kind = 'login_alert'`);
 }
 
 type Inject = NestFastifyApplication['inject'];

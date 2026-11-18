@@ -73,6 +73,16 @@ describe('sessions and revocation', () => {
     return personId;
   }
 
+  /** A trusted device row for direct cache checks (the guard needs one, security M2). */
+  async function deviceOf(personId: string): Promise<string> {
+    const r = await seed.sync.query<{ id: string }>(
+      `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family)
+       VALUES ($1, decode(md5(random()::text), 'hex'), 'Chrome on Windows', 'chrome') RETURNING id`,
+      [personId],
+    );
+    return r.rows[0]?.id ?? '';
+  }
+
   it('no cookie → 401 unauthenticated', async () => {
     expect401(await get());
   });
@@ -297,7 +307,8 @@ describe('sessions and revocation', () => {
   it('listener connection loss clears the whole cache and the listener reconnects', async () => {
     const cache = app.get(PersonVersionCache);
     const personId = await activePerson();
-    expect(await cache.check(personId, firmA, 1, 'viewer')).toBe(true);
+    const dev = await deviceOf(personId);
+    expect(await cache.check(personId, firmA, 1, 'viewer', dev)).toBe(true);
     expect(cache.size()).toBeGreaterThan(0);
     const pid = cache.listenerPid();
     expect(pid).not.toBeNull();
@@ -311,10 +322,10 @@ describe('sessions and revocation', () => {
       { timeout: 5000, interval: 50 },
     );
     // the new listener works: a notify evicts again
-    expect(await cache.check(personId, firmA, 1, 'viewer')).toBe(true);
+    expect(await cache.check(personId, firmA, 1, 'viewer', dev)).toBe(true);
     await seed.sync.query(`UPDATE auth.person SET version = version + 1 WHERE id = $1`, [personId]);
     await vi.waitFor(
-      async () => expect(await cache.check(personId, firmA, 1, 'viewer')).toBe(false),
+      async () => expect(await cache.check(personId, firmA, 1, 'viewer', dev)).toBe(false),
       { timeout: 3000, interval: 50 },
     );
   });
@@ -450,15 +461,25 @@ describe('sessions and revocation', () => {
     await expect(store().rotate(sidOf(old), {})).rejects.toThrow();
   });
 
+  it('security M2: a session whose trusted device is gone is refused, even from a warm cache', async () => {
+    const personId = await activePerson();
+    const cookie = await loginAs(app, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+    expect((await get(cookie)).statusCode).toBe(200); // the cache now holds this person
+    // The row goes, but the Redis step never ran (a crash between the two, or a racing login).
+    await seed.admin.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [personId]);
+    expect401(await get(cookie));
+  });
+
   it('PersonVersionCache.evict drops one person at once', async () => {
     const cache = app.get(PersonVersionCache);
     const personId = await activePerson();
-    expect(await cache.check(personId, firmA, 1, 'viewer')).toBe(true);
+    const dev = await deviceOf(personId);
+    expect(await cache.check(personId, firmA, 1, 'viewer', dev)).toBe(true);
     await seed.sync.query(`UPDATE auth.membership SET role = 'owner' WHERE person_id = $1`, [
       personId,
     ]);
     cache.evict(personId);
-    expect(await cache.check(personId, firmA, 1, 'viewer')).toBe(false);
+    expect(await cache.check(personId, firmA, 1, 'viewer', dev)).toBe(false);
   });
 
   it('401 clears the session cookie', async () => {
