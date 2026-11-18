@@ -1,0 +1,5 @@
+{
+  "extends": "@mygronext/config/tsconfig.base.json",
+  "compilerOptions": { "noEmit": true, "types": ["node"] },
+  "include": ["src", "test", "*.ts"]
+}

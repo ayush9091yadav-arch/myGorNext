@@ -2,8 +2,15 @@
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "lint": {},
-    "typecheck": {},
-    "test": {},
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", ".next/**"] }
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**"]
+    }
   }
 }
