@@ -4,7 +4,7 @@ import type { Logger } from 'pino';
 import { maskMobile } from '../logger.js';
 import type { Mailer } from '../notify/mailer.js';
 import { formatIst } from '../notify/message-dispatcher.js';
-import type { HeldChange } from './apply.js';
+import { adminBlocked, type HeldChange } from './apply.js';
 
 const LOCK = 'mygronext.provisioning';
 const WATCHDOG_MS = 2 * 3_600_000;
@@ -88,7 +88,7 @@ export class ProvisioningJobs {
         [p.id, c.mobile, c.email],
       );
     } else if (c.kind === 'unblock') {
-      if (p.status !== 'blocked') return false;
+      if (p.status !== 'blocked' || (await adminBlocked(db, p.id))) return false;
       await db.query(
         `UPDATE auth.person SET status = 'active', version = version + 1 WHERE id = $1`,
         [p.id],

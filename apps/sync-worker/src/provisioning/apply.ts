@@ -256,6 +256,14 @@ async function lockPerson(db: Db, personRef: string): Promise<PersonRow | undefi
   return row === undefined ? undefined : { ...row, seq: Number(row.seq) };
 }
 
+/** The person carries a portal-side block (admin CLI `person:block`, migration 010). */
+export async function adminBlocked(db: Db, personId: string): Promise<boolean> {
+  const r = await db.query('SELECT 1 FROM provisioning.admin_block WHERE person_id = $1', [
+    personId,
+  ]);
+  return (r.rowCount ?? 0) > 0;
+}
+
 /** Ruling 49: the seq is kept apart from auth.person, so storing it never signs anyone out. */
 async function setSeq(db: Db, personRef: string, seq: number): Promise<void> {
   await db.query(
@@ -475,6 +483,16 @@ async function updatePerson(
   if (ev.status === 'blocked' && p.status === 'active') {
     status = 'blocked';
     blocks++;
+  } else if (ev.status === 'active' && p.status === 'blocked' && (await adminBlocked(db, p.id))) {
+    // Kill switch 4 (review Task 11 I1): a portal-side block outlives Sales Connect. The person
+    // stays blocked (no unblock hold; a pending one is cancelled below), the rest applies.
+    changes.push('admin_block_kept');
+    await run.alert(2, 'provisioning_admin_block_kept', {
+      eventId: run.eventId,
+      personRef: ev.personRef,
+      personId: p.id,
+      reason: 'admin_block_kept',
+    });
   } else if (ev.status === 'active' && p.status === 'blocked') {
     const activeFirms = ev.memberships
       .filter((m) => m.status === 'active')

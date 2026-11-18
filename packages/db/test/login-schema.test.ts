@@ -267,6 +267,12 @@ describe('grants on the new tables', () => {
         portal_auth: [],
         portal_sync: ['SELECT', 'INSERT', 'DELETE'],
       },
+      // 010: the portal-side block that Sales Connect cannot lift.
+      'provisioning.admin_block': {
+        portal_api: [],
+        portal_auth: [],
+        portal_sync: ['SELECT', 'INSERT', 'DELETE'],
+      },
       'provisioning.quarantine': {
         portal_api: [],
         portal_auth: [],

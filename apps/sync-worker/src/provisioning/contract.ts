@@ -80,3 +80,6 @@ export const QUARANTINE_REASONS = [
   'contact_change_cap',
 ] as const;
 export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
+
+/** Fixed alert reason codes that may appear in an alert email: the quarantine reasons and more. */
+export const ALERT_REASON_CODES = [...QUARANTINE_REASONS, 'admin_block_kept'] as const;

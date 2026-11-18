@@ -11,6 +11,7 @@ let admin: pg.Pool;
 let seed: Seeder;
 let release: () => Promise<void>;
 let lines: string[] = [];
+let errOut: string[] = [];
 const log = createLogger({ write: (s: string) => void lines.push(s) }, 'debug');
 
 /** SAP stand-in: records every query, never connects anywhere. */
@@ -26,7 +27,7 @@ class FakeSap implements AdminSap {
 
 const NOW = new Date('2026-11-18T08:00:00.000Z');
 const run = (argv: string[], sap: AdminSap = new FakeSap({})) =>
-  runAdmin(argv, { db: sync, sap, log, now: () => NOW });
+  runAdmin(argv, { db: sync, sap, log, now: () => NOW, stderr: (t) => void errOut.push(t) });
 
 beforeAll(async () => {
   const db = await useIsolatedDatabase('worker_admin');
@@ -44,10 +45,12 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await admin.query(
-    `TRUNCATE audit.event, provisioning.membership_block, otp.request_log, otp.challenge, otp.number_lock`,
+    `TRUNCATE audit.event, provisioning.membership_block, provisioning.admin_block, otp.request_log,
+       otp.challenge, otp.number_lock`,
   );
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
   lines = [];
+  errOut = [];
 });
 
 async function audits(action: string) {
@@ -124,6 +127,29 @@ describe('firm:activate', () => {
       cardCode: c,
       reason: 'unknown_card_code',
     });
+  });
+
+  it('a changed group key on an existing firm needs --force, and both values are audited', async () => {
+    const c = code();
+    await seed.firm({ cardCode: c, group: 'grp-old' });
+    const sap = new FakeSap({ [c]: { GroupCode: 101, CardName: 'Shree Traders' } });
+    expect(await run(['firm:activate', c, '--group', 'grp-new'], sap)).toBe(1);
+    expect((await firmRow(c))?.group_key).toBe('grp-old');
+    expect((await audits('admin.firm_activate_refused'))[0]?.detail).toMatchObject({
+      cardCode: c,
+      reason: 'group_changed',
+      oldGroupKey: 'grp-old',
+      groupKey: 'grp-new',
+    });
+    expect(await run(['firm:activate', c, '--group', 'grp-new', '--force'], sap)).toBe(0);
+    expect((await firmRow(c))?.group_key).toBe('grp-new');
+    expect((await audits('admin.firm_activate'))[0]?.detail).toMatchObject({
+      oldGroupKey: 'grp-old',
+      groupKey: 'grp-new',
+      forced: true,
+    });
+    // The same group again needs no --force.
+    expect(await run(['firm:activate', c, '--group', 'grp-new'], sap)).toBe(0);
   });
 
   it('needs --group', async () => {
@@ -205,6 +231,31 @@ describe('person:block (kill switch 4)', () => {
 
   it('an unknown person exits 1', async () => {
     expect(await run(['person:block', 'PU-NOPE'])).toBe(1);
+    expect(await run(['person:unblock', 'PU-NOPE'])).toBe(1);
+  });
+
+  it('records the admin block, also on a person already blocked; person:unblock lifts only that', async () => {
+    const p = await seed.person({ status: 'blocked' });
+    const ref = `PU-T-${randomUUID().slice(0, 8)}`;
+    await sync.query('UPDATE auth.person SET ext_ref = $2, version = version + 1 WHERE id = $1', [
+      p.id,
+      ref,
+    ]);
+    expect(await run(['person:block', ref])).toBe(0);
+    const ab = await admin.query<{ person_id: string; at: Date }>(
+      'SELECT person_id, at FROM provisioning.admin_block',
+    );
+    expect(ab.rows).toEqual([{ person_id: p.id, at: NOW }]);
+    const v = (await personRow(p.id))?.version;
+    expect(await run(['person:unblock', ref])).toBe(0);
+    expect((await admin.query('SELECT 1 FROM provisioning.admin_block')).rowCount).toBe(0);
+    // Only the admin block goes: the status is Sales Connect's to change.
+    expect(await personRow(p.id)).toEqual({ status: 'blocked', version: v });
+    expect((await audits('admin.person_unblock'))[0]?.detail).toMatchObject({
+      personRef: ref,
+      personId: p.id,
+      hadAdminBlock: true,
+    });
   });
 });
 
@@ -244,6 +295,22 @@ describe('otp:pause and otp:resume (kill switch 1)', () => {
     expect((await audits('admin.otp_pause'))[0]?.detail).toMatchObject({ minutes: 30 });
   });
 
+  it('--minutes never shortens a longer running pause', async () => {
+    expect(await run(['otp:pause'])).toBe(0);
+    const before = await admin.query<{ otp_paused_until: Date }>(
+      'SELECT otp_paused_until FROM auth.login_control',
+    );
+    expect(await run(['otp:pause', '--minutes', '5'])).toBe(0);
+    const after = await admin.query<{ otp_paused_until: Date }>(
+      'SELECT otp_paused_until FROM auth.login_control',
+    );
+    expect(after.rows[0]?.otp_paused_until).toEqual(before.rows[0]?.otp_paused_until);
+    expect((await audits('admin.otp_pause'))[1]?.detail).toMatchObject({
+      minutes: 5,
+      keptLongerPause: true,
+    });
+  });
+
   it('rejects a bad --minutes', async () => {
     for (const m of ['0', '-5', 'x', '1.5'])
       expect(await run(['otp:pause', '--minutes', m])).toBe(2);
@@ -274,6 +341,11 @@ describe('usage', () => {
     expect(await run(['firm:deactivate'])).toBe(2);
     const r = await admin.query('SELECT 1 FROM audit.event');
     expect(r.rowCount).toBe(0);
+    // Plain text on stderr for a person at a console, not pino JSON.
+    expect(errOut.join('')).toContain('admin person:unblock <personRef>');
+    expect(errOut.join('')).toContain('unknown command nope');
+    expect(errOut.join('')).not.toContain('{"');
+    expect(lines.join('')).not.toContain('usage');
   });
 
   it('logs never carry a mobile', async () => {

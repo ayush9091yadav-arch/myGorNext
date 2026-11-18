@@ -145,6 +145,9 @@ It ends every session of the person. Trusted devices stay.
   a membership added or changed in role or status, the start of a contact-change hold, `user.logout_all`, or a
   status-list block. An identical resend, a name change or a change that is only held keeps the sessions; a held
   change signs the person out when it applies. The last applied `seq` is kept in `provisioning.person_seq`.
+- A person blocked on the portal side (admin CLI `person:block`, kill switch 4) stays blocked whatever Sales Connect
+  sends: the rest of the event applies, no unblock is planned, and an `admin_block_kept` alert is raised. Only the
+  portal's `person:unblock` lifts it; after that a Sales Connect `active` takes the usual 24 h unblock.
 - A newer event replaces an older pending hold that it no longer asks for. An identical pending hold keeps its
   original 24 h clock.
 - Every quarantine stores the event and raises a severity-2 alert. Every applied change writes an audit event with ids

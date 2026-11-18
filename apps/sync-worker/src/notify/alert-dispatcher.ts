@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { BRAND } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
-import { QUARANTINE_REASONS } from '../provisioning/contract.js';
+import { ALERT_REASON_CODES } from '../provisioning/contract.js';
 import type { Mailer } from './mailer.js';
 import { formatIst } from './message-dispatcher.js';
 import { reasonOf } from './otp-dispatcher.js';
@@ -43,7 +43,7 @@ export const ALERT_MAX_ATTEMPTS = 5;
 /** Detail keys that are ids or references; nothing else from detail leaves the database. */
 const ID_KEY = /(Id|Ids|Ref)$/;
 /** Fixed reason codes that may appear too (they are codes, never personal data). */
-const REASON_CODES = new Set<string>(QUARANTINE_REASONS);
+const REASON_CODES = new Set<string>(ALERT_REASON_CODES);
 
 /** A recipient is stored as a hash, never as the number or address. */
 const keyOf = (channel: 'whatsapp' | 'email', to: string): string =>

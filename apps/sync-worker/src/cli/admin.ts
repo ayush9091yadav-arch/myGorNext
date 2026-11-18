@@ -7,15 +7,16 @@ import type { SapParam } from '../sap/sap-reader.js';
  * Admin CLI on the core VM (security design: activated firms and the login kill switches 1, 2
  * and 4). Runs as portal_sync inside the sync-worker container:
  *
- *   pnpm admin firm:activate <CardCode> --group <key>
+ *   pnpm admin firm:activate <CardCode> --group <key> [--force]
  *   pnpm admin firm:deactivate <CardCode>
  *   pnpm admin person:block <personRef>              kill switch 4
+ *   pnpm admin person:unblock <personRef>            lifts the kill-switch-4 block only
  *   pnpm admin otp:pause [--minutes N]               kill switch 1
  *   pnpm admin otp:resume
  *   pnpm admin sessions:logout-everyone              kill switch 2
  *
  * Every command writes an `admin.*` audit event (ids and codes only). Exit codes: 0 done,
- * 1 refused (unknown firm or person, internal group), 2 usage.
+ * 1 refused (unknown firm or person, internal group, changed group key), 2 usage.
  */
 
 /** The SAP read for firm:activate (SELECT only; the SapReader guard checks it again). */
@@ -39,25 +40,35 @@ export interface AdminDeps {
   sap: AdminSap;
   log: Logger;
   now: () => Date;
+  /** Usage text goes here as plain text (default: process.stderr). */
+  stderr?: (text: string) => void;
 }
 
+/** The provisioning receiver's advisory lock: a CLI block never interleaves with an event. */
+const PROVISIONING_LOCK = 'mygronext.provisioning';
+
 const USAGE = `usage:
-  admin firm:activate <CardCode> --group <key>
+  admin firm:activate <CardCode> --group <key> [--force]
   admin firm:deactivate <CardCode>
   admin person:block <personRef>
+  admin person:unblock <personRef>
   admin otp:pause [--minutes N]
   admin otp:resume
   admin sessions:logout-everyone`;
 
 class UsageError extends Error {}
 
-/** `[positional args, --flags]`; a flag always takes the next argument as its value. */
+/** Flags that take no value. */
+const SWITCHES = new Set(['--force']);
+
+/** `[positional args, --flags]`; a flag takes the next argument as its value, a switch none. */
 function parse(args: string[]): { pos: string[]; flags: Map<string, string> } {
   const pos: string[] = [];
   const flags = new Map<string, string>();
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
-    if (a.startsWith('--')) {
+    if (SWITCHES.has(a)) flags.set(a.slice(2), 'true');
+    else if (a.startsWith('--')) {
       const v = args[i + 1];
       if (v === undefined) throw new UsageError(`${a} needs a value`);
       flags.set(a.slice(2), v);
@@ -88,20 +99,27 @@ async function audit(tx: Tx, now: Date, action: string, detail: Record<string, u
 
 export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number> {
   const [cmd, ...rest] = argv;
-  const { log } = deps;
   try {
     const p = parse(rest);
     switch (cmd) {
       case 'firm:activate':
-        only(p, 1, ['group']);
+        only(p, 1, ['group', 'force']);
         if (!p.flags.get('group')) throw new UsageError('--group is required');
-        return await firmActivate(deps, p.pos[0] as string, p.flags.get('group') as string);
+        return await firmActivate(
+          deps,
+          p.pos[0] as string,
+          p.flags.get('group') as string,
+          p.flags.has('force'),
+        );
       case 'firm:deactivate':
         only(p, 1);
         return await firmDeactivate(deps, p.pos[0] as string);
       case 'person:block':
         only(p, 1);
         return await personBlock(deps, p.pos[0] as string);
+      case 'person:unblock':
+        only(p, 1);
+        return await personUnblock(deps, p.pos[0] as string);
       case 'otp:pause': {
         only(p, 0, ['minutes']);
         const m = p.flags.get('minutes');
@@ -120,7 +138,8 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
     }
   } catch (err) {
     if (err instanceof UsageError) {
-      log.error({ command: cmd, problem: err.message }, USAGE);
+      const write = deps.stderr ?? ((t: string) => void process.stderr.write(t));
+      write(`admin: ${err.message}\n${USAGE}\n`);
       return 2;
     }
     throw err;
@@ -143,7 +162,12 @@ async function inTx<T>(db: pg.Pool, fn: (tx: Tx) => Promise<T>): Promise<T> {
   }
 }
 
-async function firmActivate(deps: AdminDeps, cardCode: string, groupKey: string): Promise<number> {
+async function firmActivate(
+  deps: AdminDeps,
+  cardCode: string,
+  groupKey: string,
+  force: boolean,
+): Promise<number> {
   const now = deps.now();
   const refuse = async (reason: string, extra: Record<string, unknown> = {}) => {
     await inTx(deps.db, (tx) =>
@@ -161,6 +185,15 @@ async function firmActivate(deps: AdminDeps, cardCode: string, groupKey: string)
   if (bp === undefined) return refuse('unknown_card_code');
   if (INTERNAL_GROUPS.has(String(bp.GroupCode)))
     return refuse('internal_group', { sapGroup: bp.GroupCode });
+  // A changed group key can leave the firm's users across groups (firm_groups_differ is checked
+  // only on provisioning events), so it needs --force, and both values are audited.
+  const cur = await deps.db.query<{ group_key: string }>(
+    'SELECT group_key FROM core.firm WHERE card_code = $1',
+    [cardCode],
+  );
+  const oldGroupKey = cur.rows[0]?.group_key;
+  const changed = oldGroupKey !== undefined && oldGroupKey !== groupKey;
+  if (changed && !force) return refuse('group_changed', { oldGroupKey });
   const firmId = await inTx(deps.db, async (tx) => {
     const r = await tx.query<{ id: string }>(
       `INSERT INTO core.firm (card_code, name, group_key, active) VALUES ($1, $2, $3, true)
@@ -175,6 +208,7 @@ async function firmActivate(deps: AdminDeps, cardCode: string, groupKey: string)
       firmId: id,
       groupKey,
       sapGroup: bp.GroupCode,
+      ...(changed && { oldGroupKey, forced: true }),
     });
     return id;
   });
@@ -214,12 +248,18 @@ async function firmDeactivate(deps: AdminDeps, cardCode: string): Promise<number
 async function personBlock(deps: AdminDeps, personRef: string): Promise<number> {
   const now = deps.now();
   const result = await inTx(deps.db, async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [PROVISIONING_LOCK]);
     const r = await tx.query<{ id: string; status: string }>(
       'SELECT id, status FROM auth.person WHERE ext_ref = $1 FOR UPDATE',
       [personRef],
     );
     const p = r.rows[0];
     if (p === undefined) return undefined;
+    // Recorded even when already blocked: Sales Connect can no longer lift it (migration 010).
+    await tx.query(
+      'INSERT INTO provisioning.admin_block (person_id, at) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [p.id, now],
+    );
     const changed = p.status !== 'blocked';
     if (changed) {
       await tx.query(
@@ -250,16 +290,58 @@ async function personBlock(deps: AdminDeps, personRef: string): Promise<number> 
   return 0;
 }
 
+/**
+ * Lifts the kill-switch-4 block only. The person's status is Sales Connect's: a person still
+ * blocked stays blocked until Sales Connect sends active, which takes the usual 24 h unblock.
+ */
+async function personUnblock(deps: AdminDeps, personRef: string): Promise<number> {
+  const now = deps.now();
+  const result = await inTx(deps.db, async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [PROVISIONING_LOCK]);
+    const r = await tx.query<{ id: string }>('SELECT id FROM auth.person WHERE ext_ref = $1', [
+      personRef,
+    ]);
+    const p = r.rows[0];
+    if (p === undefined) return undefined;
+    const d = await tx.query('DELETE FROM provisioning.admin_block WHERE person_id = $1', [p.id]);
+    const hadAdminBlock = (d.rowCount ?? 0) > 0;
+    await audit(tx, now, 'admin.person_unblock', { personRef, personId: p.id, hadAdminBlock });
+    return { id: p.id, hadAdminBlock };
+  });
+  if (result === undefined) {
+    deps.log.error({ personRef }, 'person:unblock: no such person');
+    return 1;
+  }
+  deps.log.info(
+    { personRef, personId: result.id, hadAdminBlock: result.hadAdminBlock },
+    'admin block lifted; Sales Connect status applies',
+  );
+  return 0;
+}
+
 /** Kill switch 1: new devices get `paused` from request_otp; trusted devices still sign in. */
 async function otpPause(deps: AdminDeps, minutes: number | null): Promise<number> {
   const now = deps.now();
-  const until = new Date(now.getTime() + (minutes === null ? FAR_FUTURE_MS : minutes * 60_000));
-  await inTx(deps.db, async (tx) => {
-    await tx.query(
-      `UPDATE auth.login_control SET otp_paused_until = $1, pause_reason = 'admin' WHERE id = 1`,
-      [until],
+  const wanted = new Date(now.getTime() + (minutes === null ? FAR_FUTURE_MS : minutes * 60_000));
+  // Never shortens a longer pause already running (an earlier admin pause or the breaker's).
+  const until = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ until: Date | null }>(
+      'SELECT otp_paused_until AS until FROM auth.login_control WHERE id = 1 FOR UPDATE',
     );
-    await audit(tx, now, 'admin.otp_pause', { minutes, until: until.toISOString() });
+    const running = r.rows[0]?.until ?? null;
+    const keep = running !== null && running > wanted;
+    if (!keep)
+      await tx.query(
+        `UPDATE auth.login_control SET otp_paused_until = $1, pause_reason = 'admin' WHERE id = 1`,
+        [wanted],
+      );
+    const u = keep ? (running as Date) : wanted;
+    await audit(tx, now, 'admin.otp_pause', {
+      minutes,
+      until: u.toISOString(),
+      ...(keep && { keptLongerPause: true }),
+    });
+    return u;
   });
   deps.log.warn({ until: until.toISOString() }, 'OTP sends paused');
   return 0;

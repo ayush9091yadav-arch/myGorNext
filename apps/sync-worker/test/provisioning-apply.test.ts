@@ -3,6 +3,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../src/logger.js';
 import { FakeMailer } from '../src/notify/mailer.js';
+import { runAdmin } from '../src/cli/admin.js';
 import { applyEvent, type ApplyResult } from '../src/provisioning/apply.js';
 import type { ProvisioningEvent, UserUpsert } from '../src/provisioning/contract.js';
 import { ProvisioningJobs } from '../src/provisioning/jobs.js';
@@ -540,6 +541,82 @@ describe('applyEvent: blocks, holds and version', () => {
     const p = await person(o.ref);
     expect(p?.status).toBe('active');
     expect(p?.version).toBe(v + 1);
+  });
+
+  it('an admin block (kill switch 4) survives Sales Connect: no unblock, rest applied, alert', async () => {
+    const f = await firm();
+    const g = await firm();
+    const o = await owner(f);
+    const cli = (argv: string[]) =>
+      runAdmin(argv, {
+        db: sync,
+        sap: { query: () => Promise.reject(new Error('no SAP here')) },
+        log,
+        now: () => new Date(),
+        stderr: () => undefined,
+      });
+    expect(await cli(['person:block', o.ref])).toBe(0);
+    const v = (await person(o.ref))?.version ?? 0;
+    // Sales Connect does not know: its next upsert says active, renames, adds a firm.
+    const res = await apply(
+      upsert(o.ref, 2, {
+        mobile: o.mobile,
+        displayName: 'Renamed',
+        memberships: [
+          { cardCode: f, role: 'owner', status: 'active' },
+          { cardCode: g, role: 'viewer', status: 'active' },
+        ],
+      }),
+    );
+    expect(res).toEqual({ outcome: 'applied' });
+    const p = await person(o.ref);
+    expect(p).toMatchObject({ status: 'blocked', display_name: 'Renamed', version: v + 1 });
+    expect(await memberships(o.ref)).toHaveLength(2);
+    const holds = await admin.query(
+      `SELECT 1 FROM provisioning.held_change WHERE person_ref = $1 AND change->>'kind' = 'unblock'
+          AND cancelled_at IS NULL AND applied_at IS NULL`,
+      [o.ref],
+    );
+    expect(holds.rowCount).toBe(0);
+    expect((await outbox()).filter((m) => m.params['change'] === 'unblock')).toEqual([]);
+    expect((await alerts()).map((a) => [a.code, a.detail['reason']])).toContainEqual([
+      'provisioning_admin_block_kept',
+      'admin_block_kept',
+    ]);
+    const audit = await admin.query<{ detail: { changes: string[] } }>(
+      `SELECT detail FROM audit.event WHERE action = 'provisioning.user_upsert'
+          AND detail->>'personRef' = $1 ORDER BY id DESC LIMIT 1`,
+      [o.ref],
+    );
+    expect(audit.rows[0]?.detail.changes).toContain('admin_block_kept');
+    // An unblock hold that is somehow pending never applies while the admin block stands.
+    await sync.query(
+      `INSERT INTO provisioning.held_change (person_ref, change, apply_after)
+       VALUES ($1, '{"kind":"unblock"}', now())`,
+      [o.ref],
+    );
+    expect(await jobs().applyDueChanges(new Date(Date.now() + 60_000))).toBe(0);
+    expect((await person(o.ref))?.status).toBe('blocked');
+
+    // person:unblock lifts only the admin block: the person stays blocked until Sales Connect
+    // says active, which then takes the normal 24 h unblock path.
+    expect(await cli(['person:unblock', o.ref])).toBe(0);
+    expect((await person(o.ref))?.status).toBe('blocked');
+    const t0 = new Date();
+    const again = await apply(
+      upsert(o.ref, 3, {
+        mobile: o.mobile,
+        displayName: 'Renamed',
+        memberships: [
+          { cardCode: f, role: 'owner', status: 'active' },
+          { cardCode: g, role: 'viewer', status: 'active' },
+        ],
+      }),
+      { now: t0 },
+    );
+    expect(again.outcome).toBe('held');
+    expect(await jobs().applyDueChanges(new Date(t0.getTime() + 24 * HOUR + 1000))).toBe(1);
+    expect((await person(o.ref))?.status).toBe('active');
   });
 
   it('a later block cancels a pending unblock', async () => {
