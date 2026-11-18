@@ -45,7 +45,7 @@ describe('security', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/v1/x',
-      headers: { [CSRF_HEADER]: '1', cookie: 'a=1' },
+      headers: { [CSRF_HEADER]: '1', cookie: `__Host-sid=${'s'.repeat(43)}` },
     });
     expect(res.statusCode).toBe(403);
     expect(ApiErrorBody.parse(res.json()).error.code).toBe('csrf_failed');
@@ -198,14 +198,56 @@ describe('POST /v1/test-probe/write', () => {
     expect(probeWrites).toBe(before);
   });
 
-  it('any Cookie header counts as cookies: it needs an allowed Origin', async () => {
+  it('any portal __Host- cookie counts as cookies: it needs an allowed Origin', async () => {
     const before = probeWrites;
-    for (const cookie of ['other=1', ''])
+    for (const cookie of [
+      `__Host-sid=${'s'.repeat(43)}`,
+      '__Host-login=x',
+      '__cf_bm=abc; __Host-tdid=x',
+      '__host-tdid=x',
+    ])
       expect403(await post({ cookie, [CSRF_HEADER]: '1', 'user-agent': CHROME_UA }));
     expect(probeWrites).toBe(before);
   });
 
-  it('bearer plus any cookie is 400 ambiguous_credentials on a guarded route', async () => {
+  it('a foreign cookie alone (__cf_bm) follows the cookie-less CSRF rules (Ruling 48)', async () => {
+    const before = probeWrites;
+    const cf = '__cf_bm=abc.def-123; _ga=1';
+    // no header: refused, as for any cookie-less request
+    expect403(await post({ cookie: cf }));
+    expect403(await post({ cookie: cf, origin: ORIGIN }));
+    // a foreign Origin is still refused
+    expect403(await post({ cookie: cf, [CSRF_HEADER]: '1', origin: 'https://evil.example' }));
+    // header and no Origin passes the hook; with no session the guard answers 401
+    const anon = await post({ cookie: cf, [CSRF_HEADER]: '1' });
+    expect(anon.statusCode).toBe(401);
+    expect(probeWrites).toBe(before);
+  });
+
+  it('bearer plus a foreign cookie (__cf_bm) is served (Ruling 48)', async () => {
+    const bearer = await loginAs(app, {
+      personId: person,
+      firmId: firm,
+      role: 'viewer',
+      kind: 'phone',
+      transport: 'bearer',
+    });
+    const before = probeWrites;
+    for (const cookie of ['__cf_bm=abc.def-123', 'other=1', '']) {
+      const res = await post({ authorization: bearer, cookie, [CSRF_HEADER]: '1' });
+      expect([200, 201], cookie).toContain(res.statusCode);
+    }
+    expect(probeWrites).toBe(before + 3);
+    const get = await app.inject({
+      method: 'GET',
+      url: '/v1/home/credit',
+      headers: { authorization: bearer, cookie: '__cf_bm=abc' },
+    });
+    expect(get.statusCode).not.toBe(400);
+    expect([200, 404]).toContain(get.statusCode);
+  });
+
+  it('bearer plus a portal cookie is 400 ambiguous_credentials on a guarded route', async () => {
     const bearer = await loginAs(app, {
       personId: person,
       firmId: firm,
@@ -215,7 +257,7 @@ describe('POST /v1/test-probe/write', () => {
     });
     const tdid = `__Host-tdid=${'t'.repeat(43)}`;
     const before = probeWrites;
-    for (const cookie of [tdid, 'other=1', '']) {
+    for (const cookie of [tdid, '__cf_bm=abc; __Host-login=x', `__Host-sid=${'s'.repeat(43)}`]) {
       const res = await post({ authorization: bearer, cookie, [CSRF_HEADER]: '1', origin: ORIGIN });
       expect(res.statusCode).toBe(400);
       expect(ApiErrorBody.parse(res.json()).error.code).toBe('ambiguous_credentials');
@@ -230,7 +272,7 @@ describe('POST /v1/test-probe/write', () => {
     expect(ApiErrorBody.parse(get.json()).error.code).toBe('ambiguous_credentials');
   });
 
-  it('bearer plus any cookie is 400 ambiguous_credentials on a public route', async () => {
+  it('bearer plus a portal cookie is 400 ambiguous_credentials on a public route', async () => {
     const tdid = `__Host-tdid=${'t'.repeat(43)}`;
     for (const method of ['GET', 'POST'] as const) {
       const res = await app.inject({
