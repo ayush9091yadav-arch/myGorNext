@@ -1,0 +1,114 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  # Throwaway CI-only values for the ephemeral service containers. Not secrets.
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: ci_admin_pw
+  POSTGRES_DB: mygronext
+  PORTAL_OWNER_PASSWORD: ci_owner_pw
+  PORTAL_API_PASSWORD: ci_api_pw
+  PORTAL_AUTH_PASSWORD: ci_auth_pw
+  PORTAL_SYNC_PASSWORD: ci_sync_pw
+  DATABASE_URL_ADMIN: postgres://postgres:ci_admin_pw@127.0.0.1:5432/mygronext
+  DATABASE_URL_OWNER: postgres://portal_owner:ci_owner_pw@127.0.0.1:5432/mygronext
+  DATABASE_URL_API: postgres://portal_api:ci_api_pw@127.0.0.1:5432/mygronext
+  DATABASE_URL_AUTH: postgres://portal_auth:ci_auth_pw@127.0.0.1:5432/mygronext
+  DATABASE_URL_SYNC: postgres://portal_sync:ci_sync_pw@127.0.0.1:5432/mygronext
+  REDIS_URL: redis://127.0.0.1:6379
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ${{ env.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mygronext"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+    steps:
+      - name: Check out (full history for the secret scan)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Write dev env file (the api tests read infra/dev/.env)
+        run: |
+          {
+            for v in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
+              PORTAL_OWNER_PASSWORD PORTAL_API_PASSWORD PORTAL_AUTH_PASSWORD PORTAL_SYNC_PASSWORD \
+              DATABASE_URL_ADMIN DATABASE_URL_OWNER DATABASE_URL_API DATABASE_URL_AUTH DATABASE_URL_SYNC \
+              REDIS_URL; do
+              printf '%s=%s\n' "$v" "${!v}"
+            done
+          } > infra/dev/.env
+
+      - name: Bootstrap roles and run migrations
+        run: pnpm --filter @mygronext/db migrate
+
+      - name: Lint, typecheck, test, build
+        run: pnpm exec turbo run lint typecheck test build
+
+      - name: Secret scan (gitleaks, full history)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" \
+            zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            detect --source /repo --config /repo/.gitleaks.toml --redact --verbose --exit-code 1
+
+      - name: Code scan (semgrep)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src \
+            semgrep/semgrep@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d \
+            semgrep scan --config p/typescript --config p/nodejs --config p/secrets \
+            --error --metrics=off
+
+      - name: Dependency audit (production, high and above)
+        run: pnpm audit --prod --audit-level=high
