@@ -10,6 +10,7 @@ import { ProvisioningJobs } from '../src/provisioning/jobs.js';
 import { Seeder, testMobile, useIsolatedDatabase } from './helpers/db.js';
 
 let sync: pg.Pool;
+let auth: pg.Pool;
 let admin: pg.Pool;
 let seed: Seeder;
 let release: () => Promise<void>;
@@ -20,12 +21,13 @@ beforeAll(async () => {
   const db = await useIsolatedDatabase('worker_prov');
   release = db.release;
   sync = new pg.Pool({ connectionString: db.urls.SYNC, max: 3 });
+  auth = new pg.Pool({ connectionString: db.urls.AUTH, max: 1 });
   admin = new pg.Pool({ connectionString: db.urls.ADMIN, max: 1 });
   seed = new Seeder(sync);
 });
 
 afterAll(async () => {
-  await Promise.all([sync.end(), admin.end()]);
+  await Promise.all([sync.end(), admin.end(), auth.end()]);
   await release();
 });
 
@@ -677,6 +679,50 @@ describe('applyEvent: blocks, holds and version', () => {
     expect(p2?.mobile).toBe(newMobile);
     expect(p2?.email).toBe('changed@example.com');
     expect(p2?.version).toBe((p1?.version ?? 0) + 1);
+  });
+
+  it('security I1: a code sent to the old number during the hold dies when applyDueChanges moves it', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    const t0 = new Date();
+    expect(
+      (
+        await apply(
+          upsert(o.ref, 2, {
+            mobile: testMobile(),
+            memberships: [{ cardCode: f, role: 'owner', status: 'active' }],
+          }),
+          { now: t0 },
+        )
+      ).outcome,
+    ).toBe('held');
+    // During the hold the old number still logs in: a live code is issued to it.
+    const binding = randomBytes(32);
+    const req = await auth.query<{ outcome: string }>(
+      'SELECT outcome FROM auth.request_otp($1, $2, $3, $4, NULL)',
+      [o.mobile, `ip-${randomUUID()}`, `net-${randomUUID()}`, binding],
+    );
+    expect(req.rows[0]?.outcome).toBe('accepted');
+    const claimed = await sync.query<{ challenge_id: string; mobile: string }>(
+      'SELECT * FROM auth.claim_otp_sends(100)',
+    );
+    const mine = claimed.rows.find((c) => c.mobile === o.mobile);
+    expect(mine).toBeDefined();
+    const code = '24681357';
+    await sync.query('SELECT auth.set_otp_code($1, $2)', [mine?.challenge_id, code]);
+
+    expect(await jobs().applyDueChanges(new Date(t0.getTime() + 24 * HOUR + 1000))).toBe(1);
+
+    const v = await auth.query<{ outcome: string; person_id: string | null }>(
+      'SELECT outcome, person_id FROM auth.verify_otp($1, $2, $3, NULL)',
+      [o.mobile, binding, code],
+    );
+    expect(v.rows[0]).toEqual({ outcome: 'expired', person_id: null });
+    const ch = await admin.query<{ status: string }>(
+      'SELECT status FROM otp.challenge WHERE id = $1',
+      [mine?.challenge_id],
+    );
+    expect(ch.rows[0]?.status).toBe('void');
   });
 
   it('4th contact change is quarantined', async () => {

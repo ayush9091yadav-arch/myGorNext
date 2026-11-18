@@ -386,6 +386,12 @@ async function numberUnlock(deps: AdminDeps, mobile: string): Promise<number> {
     { mobileLast4, wasLocked: r.was_locked, burnt: r.burnt },
     r.was_locked ? 'number unlocked' : 'number was not locked',
   );
+  // Code M5: the unlock clears the lock, not the request limits (otp.request_log).
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  write(
+    `${r.was_locked ? 'Number unlocked.' : 'The number was not locked.'} ` +
+      'The request limits (3 codes in 15 minutes, 5 in 24 hours) still apply for up to 24 hours.\n',
+  );
   return 0;
 }
 

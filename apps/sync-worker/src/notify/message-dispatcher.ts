@@ -1,4 +1,4 @@
-import { BRAND } from '@mygronext/shared';
+import { BRAND, isDeviceLabel, plainCity } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import type { Mailer } from './mailer.js';
@@ -79,6 +79,21 @@ export interface MessageDispatcherDeps {
  * and an email still goes while WhatsApp is down. A row with a failure is retried; after 5
  * runs with a failure it is left unsent and raises one alert.
  */
+/** The label is one deviceLabel() can make, the city plain text (≤ 40) or empty, `at` a time. */
+export function loginAlertParamsOk(params: unknown): boolean {
+  if (typeof params !== 'object' || params === null) return false;
+  const p = params as Record<string, unknown>;
+  if (typeof p['deviceLabel'] !== 'string' || !isDeviceLabel(p['deviceLabel'])) return false;
+  const city = p['city'];
+  if (!(
+    city === null ||
+    city === undefined ||
+    (typeof city === 'string' && plainCity(city) === city)
+  ))
+    return false;
+  return typeof p['at'] === 'string' && !Number.isNaN(Date.parse(p['at']));
+}
+
 export class MessageDispatcher {
   constructor(private readonly deps: MessageDispatcherDeps) {}
 
@@ -102,6 +117,10 @@ export class MessageDispatcher {
           `UPDATE auth.message_outbox SET sent_at = now(), last_error = 'no_recipients' WHERE id = $1`,
           [row.id],
         );
+        return;
+      }
+      if (row.kind === 'login_alert' && !loginAlertParamsOk(row.params)) {
+        await this.refuse(row);
         return;
       }
       const msg =
@@ -231,6 +250,22 @@ export class MessageDispatcher {
     if (person) out.set(person.id, person);
     for (const o of others) if (!out.has(o.id)) out.set(o.id, o);
     return [...out.values()];
+  }
+
+  /**
+   * Security I2: a login alert whose words are not ours is never sent. It is closed with
+   * bad_params and raises a severity-1 alert carrying the row id only, never the text.
+   */
+  private async refuse(row: OutboxRow): Promise<void> {
+    await this.deps.pool.query(
+      `UPDATE auth.message_outbox SET sent_at = now(), last_error = 'bad_params' WHERE id = $1`,
+      [row.id],
+    );
+    await this.deps.pool.query(
+      `INSERT INTO audit.alert (severity, code, detail) VALUES (1, 'login_alert_refused', $1)`,
+      [{ outboxId: row.id }],
+    );
+    this.deps.log.error({ outboxId: row.id }, 'login alert refused: params outside the vocabulary');
   }
 
   private async loginAlert(row: OutboxRow, person: Recipient & { name: string }) {

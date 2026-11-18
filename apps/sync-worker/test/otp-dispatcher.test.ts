@@ -104,7 +104,7 @@ describe('OtpDispatcher', () => {
     expect(fake.messages).toHaveLength(0);
   });
 
-  it('send failure voids the challenge', async () => {
+  it('security M1: a failed send marks the challenge failed but keeps it live; a guess is just wrong', async () => {
     const mobile = await partner();
     const binding = await request(mobile);
     const fake = new FakeWhatsAppSender();
@@ -116,8 +116,9 @@ describe('OtpDispatcher', () => {
       'SELECT send_state, status FROM otp.challenge WHERE mobile = $1',
       [mobile],
     );
-    expect(c.rows).toEqual([{ send_state: 'failed', status: 'void' }]);
-    expect(await verify(mobile, binding, '12345678')).toBe('expired');
+    // Voiding it would answer 'expired' for registered numbers only (an enumeration oracle).
+    expect(c.rows).toEqual([{ send_state: 'failed', status: 'live' }]);
+    expect(await verify(mobile, binding, '12345678')).toBe('wrong');
   });
 
   it('codes are never logged', async () => {

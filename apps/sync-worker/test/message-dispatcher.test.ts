@@ -39,12 +39,14 @@ beforeEach(async () => {
 
 const AT = '2026-11-18T08:35:00.000Z'; // 14:05 IST
 
-/** Writes the row exactly as the API does (portal_auth, Task 7). */
+/** Queues the row exactly as the API does (portal_auth, auth.queue_login_alert, 014). */
 async function loginAlert(personId: string, city: string | null = 'Ahmedabad'): Promise<number> {
-  await auth.query(
-    `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('login_alert', $1, $2)`,
-    [personId, { deviceLabel: 'Chrome on Windows', city, at: AT }],
-  );
+  await auth.query('SELECT auth.queue_login_alert($1, $2, $3, $4)', [
+    personId,
+    'Chrome on Windows',
+    city,
+    AT,
+  ]);
   const r = await admin.query<{ id: string }>(
     'SELECT max(id) AS id FROM auth.message_outbox WHERE person_id = $1',
     [personId],
@@ -134,6 +136,42 @@ describe('MessageDispatcher', () => {
     await dispatcher(wa, new FakeMailer()).runOnce();
     expect(wa.messages).toHaveLength(1);
     expect(wa.messages[0]?.params?.[1]).toBe('');
+  });
+
+  it('security I2: a label or city outside the vocabulary is never sent; one severity-1 alert', async () => {
+    const f = await seed.firm();
+    const owner = await seed.person();
+    await seed.membership(owner.id, f, 'owner');
+    // Rows that did not come through queue_login_alert (an older API, a bypass).
+    const bad = [
+      { deviceLabel: 'URGENT call 9000000000 now', city: 'Ahmedabad', at: AT },
+      { deviceLabel: 'Chrome on Windows', city: 'Call 9000000000', at: AT },
+      { deviceLabel: 'Chrome on Windows', city: 'x'.repeat(41), at: AT },
+      { deviceLabel: 'Chrome on Windows', city: null, at: 'not a date' },
+    ];
+    for (const p of bad)
+      await admin.query(
+        `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('login_alert', $1, $2)`,
+        [owner.id, p],
+      );
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    await dispatcher(wa, mail).runOnce();
+    expect(wa.messages).toHaveLength(0);
+    expect(mail.sent).toHaveLength(0);
+    const rows = await admin.query<{ sent_at: Date | null; last_error: string | null }>(
+      `SELECT sent_at, last_error FROM auth.message_outbox WHERE person_id = $1`,
+      [owner.id],
+    );
+    for (const r of rows.rows) {
+      expect(r.sent_at).not.toBeNull();
+      expect(r.last_error).toBe('bad_params');
+    }
+    const alerts = await admin.query<{ severity: number; code: string }>(
+      `SELECT severity, code FROM audit.alert WHERE code = 'login_alert_refused'`,
+    );
+    expect(alerts.rows).toHaveLength(bad.length);
+    expect(alerts.rows.every((a) => a.severity === 1)).toBe(true);
   });
 
   it('retries up to 5 attempts, then raises one alert and stops', async () => {
