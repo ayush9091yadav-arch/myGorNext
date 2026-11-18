@@ -84,9 +84,6 @@ export class SessionGuard implements CanActivate {
     const { sid, transport } = cred;
     const s = await this.sessions.get(sid);
     if (s === null) throw unauthenticated();
-    // A sid works only on the transport it was issued for (no cookie↔bearer replay).
-    if (s.transport !== transport) throw unauthenticated();
-
     const reason = this.bindingBroken(req, s, transport);
     if (reason !== null) {
       await this.sessions.destroy(sid);
@@ -114,12 +111,16 @@ export class SessionGuard implements CanActivate {
     return s;
   }
 
-  /** Browser family (bearer = app) and, when the edge supplies it, the country must hold. */
+  /**
+   * Transport (a sid on the other transport has left its container: theft), browser family
+   * (bearer = app) and, when the edge supplies it, the country must hold.
+   */
   private bindingBroken(
     req: FastifyRequest,
     s: SessionData,
     transport: Transport,
-  ): 'ua_family' | 'country' | null {
+  ): 'transport' | 'ua_family' | 'country' | null {
+    if (s.transport !== transport) return 'transport';
     const family: UaFamily =
       transport === 'bearer' ? 'app' : browserFamily(req.headers['user-agent']);
     if (family !== s.uaFamily) return 'ua_family';

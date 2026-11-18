@@ -560,15 +560,30 @@ describe('sessions and revocation', () => {
     expect(both.statusCode).toBe(400);
     expect(ApiErrorBody.parse(both.json()).error.code).toBe('ambiguous_credentials');
 
+    // A sid on the wrong transport means it left its container: kill it and alert.
     const asCookie = await get(`${SESSION_COOKIE}=${sidOf(bearer)}`);
     expect401(asCookie);
-    // and a cookie session cannot be replayed as a bearer token
+    expect(asCookie.headers['set-cookie']).toBe(CLEAR_SID);
+    expect(await redis().exists(redisKeyOf(`${SESSION_COOKIE}=${sidOf(bearer)}`))).toBe(0);
+    let alerts = await alertsFor(personId);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({
+      severity: 1,
+      code: 'session_binding_killed',
+      detail: { reason: 'transport' },
+    });
+    // and a cookie session replayed as a bearer token dies the same way
     const cookieAsBearer = await app.inject({
       method: 'GET',
       url: URL_CREDIT,
       headers: { authorization: `Bearer ${sidOf(cookie)}` },
     });
     expect401(cookieAsBearer);
+    expect(await exists(cookie)).toBe(false);
+    expect401(await get(cookie));
+    alerts = await alertsFor(personId);
+    expect(alerts).toHaveLength(2);
+    expect(alerts.map((a) => a.detail['reason'])).toEqual(['transport', 'transport']);
     for (const bad of [
       'Bearer',
       'Bearer abc',
@@ -629,6 +644,14 @@ describe('sessions and revocation', () => {
         });
       expect((await send({ authorization: b })).statusCode).toBe(200);
       expect((await send({ authorization: b, cookie: c })).statusCode).toBe(400);
+      // 429: one bearer session past its 120-per-minute budget
+      for (let i = 1; i < 120; i++) await send({ authorization: b });
+      const limited = await send({ authorization: b });
+      expect(limited.statusCode).toBe(429);
+      const wait = ApiErrorBody.parse(limited.json()).error.details?.retryAfterSeconds ?? -1;
+      expect(wait).toBeGreaterThanOrEqual(1);
+      expect(wait).toBeLessThanOrEqual(60);
+      expect(limited.headers['retry-after']).toBe(String(wait));
       expect((await send({ cookie: c, 'user-agent': UA.firefox })).statusCode).toBe(401);
       expect(lines.join('')).toContain('session_binding_killed');
       for (const secret of [sidOf(c), sidOf(b), SessionStore.hashOf(sidOf(c))])

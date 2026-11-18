@@ -47,6 +47,8 @@ declare module 'ioredis' {
  * One atomic step: a session created concurrently is either deleted here or indexed after
  * the set is gone (its own MULTI re-creates the set), never orphaned. Each member's JSON is
  * read so the session also leaves its other index (person or device) set.
+ * Single-node Redis only: this script and ROTATE_SESSION touch keys not passed in KEYS (the
+ * members and their other index set), which Redis Cluster does not allow.
  */
 const DESTROY_SESSION_SET = `
 local members = redis.call('SMEMBERS', KEYS[1])

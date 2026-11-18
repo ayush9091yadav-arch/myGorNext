@@ -6,8 +6,9 @@ export const SESSION_RATE_LIMIT = 120;
 const WINDOW_SECONDS = 60;
 
 /**
- * Per-session request budget: a Redis counter that starts with a 60 s expiry on the first
- * request of a window. Keyed by sha256(sid), never the raw sid.
+ * Per-session request budget over a fixed 60 s window (not sliding): a Redis counter that
+ * starts with a 60 s expiry on the first request of the window. Worst case ~240 requests
+ * across a window boundary; the edge's per-IP limit still applies. Keyed by sha256(sid), never the raw sid.
  */
 @Injectable()
 export class SessionRate {
