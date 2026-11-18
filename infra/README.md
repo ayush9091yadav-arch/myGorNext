@@ -2,16 +2,16 @@
 
 Deploy skeleton for myGroNext. Nothing here is applied to a live server by the repo; run it by hand after review.
 
-| Path | What |
-| --- | --- |
-| `dev/compose.yml` | Local Postgres 17 + Redis 7 (`pnpm db:up`) |
-| `compose/dmz.yml` | DMZ VM: nginx, `api` (4 replicas), Redis. No SAP settings. |
-| `compose/core.yml` | Core VM: Postgres (TLS only), `sync-worker` (the only SAP client) |
-| `nginx/portal.conf` | Static web build, `/v1` proxy, CSP, HSTS, 1 MB body limit |
-| `postgres/pg_hba.conf.template` | Per-role `hostssl` rules (API roles from `DMZ_CIDR`, sync/owner from `CORE_CIDR`), rest rejected, IPv6 refused |
-| `cloudflared/config.example.yml` | Tunnel template: `my.gronext.in` to `http://localhost:80`, else 404 |
-| `backup/pg-backup.sh` | `pg_dump -Fc` piped to `age`, file `portal-YYYYMMDD-HHMMSS.dump.age` |
-| `backup/restore-test.sh` | Decrypt into a throwaway `postgres:17`, `pg_restore`, count `core.firm` |
+| Path                             | What                                                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `dev/compose.yml`                | Local Postgres 17.12 + Redis 7 (`pnpm db:up`)                                                                  |
+| `compose/dmz.yml`                | DMZ VM: nginx, `api` (4 replicas), Redis. No SAP settings.                                                     |
+| `compose/core.yml`               | Core VM: Postgres (TLS only), `sync-worker` (the only SAP client)                                              |
+| `nginx/portal.conf`              | Static web build, `/v1` proxy (`/v1/ready` hidden), CSP, HSTS, 1 MB body limit                                 |
+| `postgres/pg_hba.conf.template`  | Per-role `hostssl` rules (API roles from `DMZ_CIDR`, sync/owner from `CORE_CIDR`), rest rejected, IPv6 refused |
+| `cloudflared/config.example.yml` | Tunnel template: `my.gronext.in` to `http://localhost:80`, else 404                                            |
+| `backup/pg-backup.sh`            | `pg_dump -Fc` piped to `age`, file `portal-YYYYMMDD-HHMMSS.dump.age`                                           |
+| `backup/restore-test.sh`         | Decrypt into a throwaway `postgres:17`, `pg_restore`, count `core.firm`                                        |
 
 ## Images
 
@@ -32,12 +32,16 @@ Variables marked `:?` in the compose files are required; compose refuses to star
 
 The sync worker's health server binds `127.0.0.1` inside its container only, so its healthcheck runs in-container. The nginx and API containers run read-only with `/tmp` on tmpfs and all capabilities dropped.
 
-Render the Postgres access rules before the first start (the output is git-ignored):
+**Render the Postgres access rules before the first `docker compose up`** (the output is git-ignored). If `infra/postgres/pg_hba.conf` does not exist, Docker creates an empty directory in its place for the bind mount and Postgres will not start; delete that directory, render the file, then start.
 
 ```sh
 DMZ_CIDR=10.0.1.0/24 CORE_CIDR=10.0.2.0/24 \
   envsubst '${DMZ_CIDR} ${CORE_CIDR}' < infra/postgres/pg_hba.conf.template > infra/postgres/pg_hba.conf
 ```
+
+`CORE_CIDR` is the core VM's LAN range, but the sync worker reaches Postgres over the compose bridge network, so Postgres sees the **docker bridge IP** (for example `172.18.0.x`), not an address in `CORE_CIDR`. Before go-live, check the address Postgres actually sees (`docker compose logs postgres` on a refused login, or `pg_stat_activity.client_addr`) and add that bridge subnet for `portal_sync`/`portal_owner`, or pin the compose network's subnet; otherwise the worker is rejected. Plan 5 settles this.
+
+Production database URLs must use `sslmode=verify-full` with the private CA (`sslrootcert=...`); mounting the CA into the containers and a `loadConfig` check that refuses anything weaker come in plan 5.
 
 ## Backups
 
@@ -48,11 +52,13 @@ infra/backup/restore-test.sh /backups/portal-20261118-020000.dump.age ~/age-iden
 
 The URL must not embed a password (the script refuses it); use `PGPASSFILE` or `PGPASSWORD`. The restore drill proves decrypt and restore only; it does not test the role grants or RLS posture.
 
+**Backup identity.** The dump must read every table, including `dealer.*` under forced RLS, so it needs a role that bypasses RLS. Two options: run `pg_dump` through the in-container socket as `postgres` (`docker exec ... pg_dump -U postgres`, which the `local ... postgres trust` rule allows and which never leaves the VM), or create a dedicated `mygronext_backup` role (`LOGIN BYPASSRLS`, `SELECT` only, `hostssl` from the backup host only). Do not grant a `portal_*` role to the backup role: `bootstrap()` refuses to run while any `portal_*` role has role memberships. The full design (role, schedule, where the identity lives) is plan 5.
+
 Keep the age identity (private key) off the database host. A restore drill should run on a schedule; a backup never restored is not a backup.
 
 ## Tests
 
 ```sh
 infra/test/compose.test.sh          # needs the two images built
-infra/test/backup-roundtrip.sh      # needs the dev DB up and `age` on PATH
+infra/test/backup-roundtrip.sh      # needs the dev DB up and migrated, and `age` on PATH; seeds its own core.firm row
 ```

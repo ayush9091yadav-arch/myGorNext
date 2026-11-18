@@ -7,3 +7,6 @@
 .superpowers
 infra
 docs
+apps/mobile
+**/*.key
+**/.test-results

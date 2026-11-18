@@ -2,7 +2,7 @@ name: mygronext-dev
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
