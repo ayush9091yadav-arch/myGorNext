@@ -1,0 +1,139 @@
+import { z } from 'zod';
+import { Role } from './roles.js';
+
+/** OTP parameters (security design §3). The code goes out on WhatsApp only. */
+export const OTP_LENGTH = 8;
+export const OTP_TTL_SECONDS = 300;
+export const OTP_RESEND_SECONDS = 60;
+export const OTP_TRIES_PER_CODE = 3;
+
+/** A 10-digit Indian mobile, without +91. */
+export const IndianMobile = z.string().regex(/^[6-9]\d{9}$/);
+export type IndianMobile = z.infer<typeof IndianMobile>;
+
+export function toE164(m: string): string {
+  return '+91' + m;
+}
+
+export const OtpCode = z.string().regex(/^\d{8}$/);
+export const LoginClient = z.enum(['web', 'app']);
+export type LoginClient = z.infer<typeof LoginClient>;
+
+export const OtpRequestBody = z.strictObject({
+  mobile: IndianMobile,
+  turnstileToken: z.string().min(1).max(2048),
+  client: LoginClient,
+});
+export type OtpRequestBody = z.infer<typeof OtpRequestBody>;
+
+/** The same body for every number, registered or not. `flowToken` is for the app only. */
+export const OtpRequestResponse = z.strictObject({
+  resendAfterSeconds: z.literal(60),
+  codeLength: z.literal(8),
+  flowToken: z.string().optional(),
+});
+export type OtpRequestResponse = z.infer<typeof OtpRequestResponse>;
+
+export const OtpVerifyBody = z.strictObject({
+  mobile: IndianMobile,
+  code: OtpCode,
+  client: LoginClient,
+});
+export type OtpVerifyBody = z.infer<typeof OtpVerifyBody>;
+
+export const FirmChoice = z.strictObject({ id: z.uuid(), name: z.string() });
+export type FirmChoice = z.infer<typeof FirmChoice>;
+
+export const PrivacyNotice = z.strictObject({
+  version: z.string(),
+  en: z.string(),
+  gu: z.string(),
+  hi: z.string(),
+  dataContact: z.string(),
+});
+export type PrivacyNotice = z.infer<typeof PrivacyNotice>;
+
+export const LoginStep = z.discriminatedUnion('next', [
+  z.strictObject({ next: z.literal('privacy'), privacy: PrivacyNotice }),
+  z.strictObject({ next: z.literal('pick_firm'), firms: z.array(FirmChoice).min(2) }),
+  z.strictObject({
+    next: z.literal('done'),
+    firm: FirmChoice,
+    token: z.string().optional(),
+    deviceToken: z.string().optional(),
+  }),
+]);
+export type LoginStep = z.infer<typeof LoginStep>;
+
+export const LoginCompleteBody = z.strictObject({
+  acceptPrivacyVersion: z.string().optional(),
+  firmId: z.uuid().optional(),
+});
+export type LoginCompleteBody = z.infer<typeof LoginCompleteBody>;
+
+export const Me = z.strictObject({
+  displayName: z.string(),
+  mobileLast4: z.string().length(4),
+  firm: FirmChoice,
+  role: Role,
+  firms: z.array(FirmChoice.extend({ role: Role })),
+  newDevice: z.strictObject({ id: z.uuid(), label: z.string(), at: z.iso.datetime() }).nullable(),
+});
+export type Me = z.infer<typeof Me>;
+
+export const Device = z.strictObject({
+  id: z.uuid(),
+  label: z.string(),
+  city: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime(),
+  current: z.boolean(),
+});
+export type Device = z.infer<typeof Device>;
+
+export const DeviceList = z.strictObject({ devices: z.array(Device) });
+export type DeviceList = z.infer<typeof DeviceList>;
+
+export const SwitchFirmBody = z.strictObject({ firmId: z.uuid() });
+export type SwitchFirmBody = z.infer<typeof SwitchFirmBody>;
+
+export const AuthErrorCode = z.enum([
+  'turnstile_failed',
+  'rate_limited',
+  'login_locked',
+  'login_paused',
+  'region_blocked',
+  'otp_wrong',
+  'otp_expired',
+  'login_ticket_missing',
+  'privacy_required',
+  'firm_required',
+  'ambiguous_credentials',
+]);
+export type AuthErrorCode = z.infer<typeof AuthErrorCode>;
+
+/** Security copy: the design may style these but must not reword them. */
+export const ANTI_ENUM_COPY = 'If this number is registered, a code has been sent on WhatsApp';
+export const NEVER_ASK_COPY = 'GroNext will never call or message you to ask for this code.';
+
+/**
+ * Privacy notice shown at each user's first login (security design §10).
+ * OWNER: the final texts come from the owner (open question 3) and a lawyer confirms them.
+ * `en` is a draft built from the §10 facts; `gu` and `hi` are empty until supplied, and
+ * `test/pilot-ready.test.ts` fails until then, so the pilot cannot ship without them.
+ * OWNER: `dataContact` (the named data contact) is empty until the owner names one; the
+ * pilot-readiness test checks it too.
+ */
+export const PRIVACY_NOTICE: PrivacyNotice = {
+  version: 'pilot-1',
+  en: [
+    'We hold your name, mobile number, email, role, and device and login records, and your firm’s account data. We do not hold Aadhaar, PAN copies or consumer data.',
+    'We use them to let you sign in to the partner portal and to show your firm’s account. Login codes and alerts are part of the service; we send promotional messages only if you opt in, and you can reply STOP at any time.',
+    'We keep login codes for 24 hours, device records for 90 days after last use, and your details for 180 days after your access ends. Security logs are kept for 1 year and the audit log for 3 years.',
+    'Our service providers are the WhatsApp provider, the email provider and Cloudflare.',
+    'To correct or erase your data, or to raise a grievance, write to the data contact below. We answer within 15 days.',
+  ].join('\n\n'),
+  gu: '',
+  hi: '',
+  dataContact: '',
+};

@@ -5,3 +5,5 @@ export * from './asof.js';
 export * from './doc-types.js';
 export * from './home.js';
 export * from './constants.js';
+export * from './auth.js';
+export * from './login-input.js';
