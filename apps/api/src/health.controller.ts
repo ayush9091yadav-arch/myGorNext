@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { Infra } from './infra.js';
+import { Public } from './scope/permission.decorator.js';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   let t: NodeJS.Timeout;
@@ -9,6 +10,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, timeout]).finally(() => clearTimeout(t));
 }
 
+@Public()
 @Controller()
 export class HealthController {
   constructor(@Inject(Infra) private readonly infra: Infra) {}

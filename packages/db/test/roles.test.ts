@@ -155,6 +155,9 @@ describe('database roles', () => {
   });
 
   it('bootstrap is idempotent and repairs drift', async () => {
+    // Other packages' tests (apps/api) hold this lock shared while they use the dev DB:
+    // portal_api must never be BYPASSRLS while they run. Released when `admin` ends.
+    await admin.query('SELECT pg_advisory_lock(hashtext($1))', ['mygronext_role_drift']);
     await admin.query('ALTER ROLE portal_api BYPASSRLS CREATEROLE CREATEDB REPLICATION');
     await admin.query('ALTER ROLE portal_sync NOBYPASSRLS');
     await admin.query(
@@ -176,6 +179,7 @@ describe('database roles', () => {
         /permission denied/,
       );
     });
+    await admin.query('SELECT pg_advisory_unlock(hashtext($1))', ['mygronext_role_drift']);
   });
 
   it('bootstrap refuses when a portal role has memberships', async () => {

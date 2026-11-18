@@ -1,19 +1,30 @@
 import 'reflect-metadata';
+import fastifyCookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
+import type { ModuleMetadata } from '@nestjs/common';
 import type { DestinationStream } from 'pino';
 import { AppModule } from './app.module.js';
 import type { AppConfig } from './config.js';
 import { ErrorsFilter, sendError } from './errors.filter.js';
+import { systemClock, type Clock } from './infra.js';
 import { createLogger } from './logger.js';
 import { resolveRequestId } from './request-id.js';
 import { registerSecurityHooks } from './security.hooks.js';
 
+export interface BuildOptions {
+  logDestination?: DestinationStream;
+  /** Time source for session/cache expiry; defaults to Date.now. */
+  clock?: Clock;
+  /** Extra Nest modules (tests register probe routes here). */
+  imports?: ModuleMetadata['imports'];
+}
+
 export async function buildApp(
   cfg: AppConfig,
-  opts: { logDestination?: DestinationStream } = {},
+  opts: BuildOptions = {},
 ): Promise<NestFastifyApplication> {
   const log = createLogger(opts.logDestination, process.env['LOG_LEVEL'] ?? 'info');
   const adapter = new FastifyAdapter({
@@ -26,7 +37,7 @@ export async function buildApp(
       resolveRequestId(req.headers['x-request-id']),
   });
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.register(cfg, log),
+    AppModule.register(cfg, log, opts.clock ?? systemClock, opts.imports),
     adapter,
     { logger: false },
   );
@@ -45,6 +56,8 @@ export async function buildApp(
     },
   });
   registerSecurityHooks(fastify, cfg.portalOrigins);
+  // Parses the Cookie header for SessionGuard; no secret: the sid is unsigned random bits.
+  await fastify.register(fastifyCookie);
 
   await app.init();
   await fastify.ready();

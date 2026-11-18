@@ -366,11 +366,14 @@ describe('grants', () => {
 });
 
 describe('person_changed notification', () => {
-  async function listen(fn: () => Promise<void>): Promise<string[]> {
+  /** Notifications for this file's persons only: other test packages write auth.* concurrently. */
+  async function listen(fn: () => Promise<void>, ids: string[] = [personId]): Promise<string[]> {
     const l = mk('DATABASE_URL_AUTH');
     await l.connect();
     const got: string[] = [];
-    l.on('notification', (m) => got.push(m.payload ?? ''));
+    l.on('notification', (m) => {
+      if (ids.includes(m.payload ?? '')) got.push(m.payload ?? '');
+    });
     await l.query('LISTEN person_changed');
     try {
       await fn();
@@ -398,7 +401,7 @@ describe('person_changed notification', () => {
     );
     const got = await listen(async () => {
       await sync.query('DELETE FROM auth.person WHERE id = $1', [id]);
-    });
+    }, [id, personId]);
     expect(got).toEqual([id]);
   });
 
@@ -438,7 +441,7 @@ describe('person_changed notification', () => {
           other,
           personId,
         ]);
-      });
+      }, [other, personId]);
       expect([...got].sort()).toEqual([other, personId].sort());
     } finally {
       await sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [

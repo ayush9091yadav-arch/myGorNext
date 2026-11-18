@@ -1,11 +1,11 @@
 import type { DestinationStream } from 'pino';
 import { readFileSync } from 'node:fs';
-import { buildApp } from '../src/app.js';
+import { buildApp, type BuildOptions } from '../src/app.js';
 import { type AppConfig, loadConfig } from '../src/config.js';
 
 export const ORIGIN = 'https://my.gronext.in';
 
-function devEnv(): Record<string, string> {
+export function devEnv(): Record<string, string> {
   const out: Record<string, string> = {};
   const file = new URL('../../../infra/dev/.env', import.meta.url);
   for (const line of readFileSync(file, 'utf8').split('\n')) {
@@ -29,7 +29,8 @@ export function testConfig(over: Record<string, string> = {}): AppConfig {
 export const makeApp = async (
   over: Record<string, string> = {},
   logDestination: DestinationStream = { write: () => undefined },
+  opts: Omit<BuildOptions, 'logDestination'> = {},
 ) => {
-  const app = await buildApp(testConfig(over), { logDestination });
+  const app = await buildApp(testConfig(over), { logDestination, ...opts });
   return app;
 };

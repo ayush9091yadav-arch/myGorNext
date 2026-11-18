@@ -6,6 +6,13 @@ import type { AppConfig } from './config.js';
 
 export const CONFIG = Symbol('CONFIG');
 export const LOGGER = Symbol('LOGGER');
+export const CLOCK = Symbol('CLOCK');
+
+/** Injectable time source (ms since epoch) so expiry logic is testable with fake timers. */
+export interface Clock {
+  now(): number;
+}
+export const systemClock: Clock = { now: () => Date.now() };
 
 /** Shared connections: one pool per DB role, plus Redis. Later tasks reuse these. */
 @Injectable()
