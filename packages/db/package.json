@@ -33,6 +33,7 @@
   },
   "devDependencies": {
     "@mygronext/config": "workspace:*",
+    "@mygronext/shared": "workspace:*",
     "@types/pg": "^8.11.0"
   }
 }

@@ -6,6 +6,13 @@ export const OTP_LENGTH = 8;
 export const OTP_TTL_SECONDS = 300;
 export const OTP_RESEND_SECONDS = 60;
 export const OTP_TRIES_PER_CODE = 3;
+/**
+ * Ruling 57: a number whose codes are used up by wrong tries OTP_BURNT_CODES_LOCK times within
+ * 24 h is locked for OTP_LOCK_SECONDS (`login_locked`); an admin can unlock it (number:unlock).
+ * Kept in step with migration 011 (auth.otp_burn_lock).
+ */
+export const OTP_BURNT_CODES_LOCK = 3;
+export const OTP_LOCK_SECONDS = 86_400;
 
 /** A 10-digit Indian mobile, without +91. */
 export const IndianMobile = z.string().regex(/^[6-9]\d{9}$/);
@@ -129,6 +136,11 @@ export type AuthErrorCode = z.infer<typeof AuthErrorCode>;
 export const ANTI_ENUM_COPY = 'If this number is registered, a code has been sent on WhatsApp';
 /** The trust line under the code boxes (Ruling 55). */
 export const NEVER_ASK_COPY = 'GroNext will never ask for this code on a call.';
+
+/** The design's locked screen (F, state=locked), web and app: `login_locked` (Ruling 57). */
+export const NUMBER_LOCKED_TITLE = 'Number locked';
+export const NUMBER_LOCKED_COPY =
+  'Too many wrong tries. This number is locked for 24\u00a0hours. Call the sales team to unlock.';
 
 /**
  * Privacy notice shown at each user's first login (security design §10).

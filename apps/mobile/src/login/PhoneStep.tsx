@@ -19,6 +19,7 @@ import { requestOtp } from '../auth/login-api';
 import { fontFamily, ink } from '../theme';
 import type { TurnstileHandle } from './TurnstileToken';
 import { FlagIN } from './icons';
+import { isNumberLocked } from './logic';
 import { Alert, Button, Label, Lede, Msg, Title } from './ui';
 
 interface Props {
@@ -27,6 +28,8 @@ interface Props {
   initialHint?: string;
   turnstile: RefObject<TurnstileHandle | null>;
   onSent(mobile: string): void;
+  /** `login_locked`: the number is locked (Ruling 57). */
+  onLocked(): void;
 }
 
 /** The hint for a failed "Get code": the API's code, or the security check that did not finish. */
@@ -36,7 +39,7 @@ export function hintOf(err: unknown): string {
 }
 
 /** The number. "Get code" is always enabled and checks the number when tapped. */
-export function PhoneStep({ initialMobile, initialHint, turnstile, onSent }: Props) {
+export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLocked }: Props) {
   const [digits, setDigits] = useState(initialMobile);
   const [invalid, setInvalid] = useState('');
   const [hint, setHint] = useState(initialHint ?? '');
@@ -73,6 +76,7 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent }: Pro
       onSent(digits);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'network') setOffline(true);
+      else if (isNumberLocked(err)) onLocked();
       else setHint(hintOf(err));
     } finally {
       busyRef.current = false;

@@ -4,6 +4,9 @@ import {
   DEVICE_COOKIE,
   LOGIN_COOKIE,
   LoginStep,
+  OTP_BURNT_CODES_LOCK,
+  OTP_LOCK_SECONDS,
+  OTP_TRIES_PER_CODE,
   OtpRequestResponse,
   PRIVACY_NOTICE,
   SESSION_COOKIE,
@@ -714,6 +717,28 @@ describe('login hardening (Ruling 47, review minors)', () => {
     const pe = errorOf(paused);
     expect(pe.code).toBe('login_paused');
     expect(pe.details?.retryAfterSeconds).toBeGreaterThan(500);
+  });
+
+  it('Ruling 57: three codes used up by wrong tries lock the number for 24 h (login_locked)', async () => {
+    const { mobile } = await partner();
+    for (let n = 0; n < OTP_BURNT_CODES_LOCK; n++) {
+      const req = await login.request(mobile);
+      expect(req.statusCode).toBe(202);
+      const cookie = asWebCookie(cookieOf(req, LOGIN_COOKIE) ?? '');
+      const code = await readIssuedCode(mobile);
+      for (let i = 0; i < OTP_TRIES_PER_CODE; i++)
+        expect((await login.verify(mobile, wrongCode(code), { cookie })).statusCode).toBe(401);
+      await seed.admin.query(
+        `UPDATE otp.request_log SET at = at - interval '61 seconds' WHERE mobile = $1`,
+        [toE164(mobile)],
+      );
+    }
+    const locked = await login.request(mobile);
+    expect(locked.statusCode).toBe(429);
+    const le = errorOf(locked);
+    expect(le.code).toBe('login_locked');
+    expect(le.details?.retryAfterSeconds).toBeGreaterThan(OTP_LOCK_SECONDS - 3600);
+    expect(locked.headers['retry-after']).toBe(String(le.details?.retryAfterSeconds));
   });
 
   it('app login works when the client also sends a Cloudflare __cf_bm cookie (Ruling 48)', async () => {

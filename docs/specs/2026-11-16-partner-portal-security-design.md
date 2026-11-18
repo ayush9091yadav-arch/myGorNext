@@ -64,7 +64,7 @@ Words: a **trusted device** is a browser or app the user enrolled through the fu
 | Binding | Verifiable only from the browser session that requested it; purpose-bound (login ≠ step-up). |
 | Send limit per mobile (login) | 1 per 60 s · 3 per 15 min · 5 per day. |
 | Send limit, trusted device or step-up | Separate quota: 5 per day. A stranger requesting codes cannot lock a signed-in dealer out. |
-| Wrong-guess cap per mobile | 6 per day → new-device login for that number locked 24 h; trusted devices keep working; alert. |
+| Wrong-guess cap per mobile | Ruling 57 (migration 011): 3 codes used up by wrong tries (3 × 3 guesses) within 24 h → that lane of the number locked 24 h (`login_locked`, Retry-After); alert. New-device burns lock new-device login only, so trusted devices keep working; a trusted device that burns 3 of its own codes locks its own lane. Admin CLI `number:unlock` lifts it. (Was: 6 wrong guesses per day.) |
 | Per IP (IPv6: per /64) | 10 sends per hour, 30 per day, max 5 different numbers per day. |
 | Per IPv4 /24 (IPv6 /48) | 30 sends per hour, 100 per day. |
 | Global send cap | Pilot: 200 per day. Rollout: 3× the 7-day average (floor 500) and a daily rupee cap. On trip: new-device OTP pauses, passkey and existing sessions continue, alert. |

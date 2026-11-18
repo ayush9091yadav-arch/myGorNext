@@ -363,6 +363,7 @@ describe('functions', () => {
     'auth.set_otp_code': ['portal_sync'],
     'auth.fail_otp_send': ['portal_sync'],
     'auth.purge_login_records': ['portal_sync'],
+    'auth.unlock_number': ['portal_sync'],
   };
 
   it('each OTP function is executable by exactly its role', async () => {

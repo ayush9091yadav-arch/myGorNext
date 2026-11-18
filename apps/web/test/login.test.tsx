@@ -96,6 +96,20 @@ afterEach(() => {
 const mobileInput = () => screen.getByLabelText('Mobile number');
 const getCode = () => screen.getByRole('button', { name: 'Get code' });
 const codeInput = () => screen.getByRole('textbox', { name: 'Enter the 8-digit code' });
+
+/** The design's locked screen (F, state=locked): copy, call link, no hint line. */
+async function expectLocked() {
+  expect(await screen.findByRole('heading', { name: 'Number locked' })).toBeInTheDocument();
+  // The design's copy, with its no-break space in "24 hours" (Testing Library's text match
+  // would fold it into a plain space, so compare the text itself).
+  expect(document.querySelector('.step-locked .lede')?.textContent).toBe(
+    'Too many wrong tries. This number is locked for 24\u00a0hours. Call the sales team to unlock.',
+  );
+  expect(screen.getByRole('link', { name: 'Call sales team' }).getAttribute('href')).toMatch(
+    /^tel:\+91\d{10}$/,
+  );
+  expect(screen.queryByRole('heading', { name: 'Welcome, partner' })).toBeNull();
+}
 const cells = () =>
   Array.from(document.querySelectorAll('.otp .c')).map((c) => c.textContent ?? '');
 
@@ -167,7 +181,6 @@ describe('phone step', () => {
       '/auth/otp/request': [
         err(429, 'rate_limited', { retryAfterSeconds: 120 }),
         err(503, 'login_paused', { retryAfterSeconds: 900 }),
-        err(429, 'login_locked', { retryAfterSeconds: 60 }),
         err(403, 'region_blocked'),
       ],
     });
@@ -181,9 +194,6 @@ describe('phone step', () => {
     };
     await expectHint('Too many requests from this connection. Try again in 2 minutes.');
     await expectHint('Sign-in is paused for now. Try again in 15 minutes.');
-    await expectHint(
-      'Too many tries, so sign-in is paused for this number. Try again in 1 minute.',
-    );
     await expectHint('Sign-in to the partner portal works only from India.');
   });
 
@@ -223,6 +233,26 @@ describe('code step', () => {
     expect(codeInput()).toHaveAttribute('autocomplete', 'one-time-code');
     expect(codeInput()).toHaveAttribute('inputmode', 'numeric');
     expect(cells()).toHaveLength(8);
+  });
+
+  it('Ruling 57: a locked number gets the "Number locked" screen from Get code', async () => {
+    const user = userEvent.setup();
+    api({ '/auth/otp/request': [err(429, 'login_locked', { retryAfterSeconds: 86_000 })] });
+    render(<LoginPage onDone={() => undefined} />);
+    await user.type(mobileInput(), '9825000000');
+    await user.click(getCode());
+    await expectLocked();
+    // "Use another number": back to an empty number step.
+    await user.click(screen.getByRole('button', { name: 'Use another number' }));
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(mobileInput()).toHaveValue('');
+  });
+
+  it('a locked answer to a code also shows "Number locked"', async () => {
+    const user = await toCodeStep();
+    api({ '/auth/otp/verify': [err(429, 'login_locked', { retryAfterSeconds: 3600 })] });
+    await user.type(codeInput(), '12345678');
+    await expectLocked();
   });
 
   it('pasting a code fills all 8 boxes and submits once', async () => {

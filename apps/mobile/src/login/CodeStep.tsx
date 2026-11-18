@@ -25,6 +25,7 @@ import { ApiError } from '../api/client';
 import { requestOtp, verifyOtp, type ScreenStep } from '../auth/login-api';
 import { fontFamily, ink } from '../theme';
 import { CallIcon, ShieldIcon } from './icons';
+import { isNumberLocked } from './logic';
 import { shake } from './motion';
 import { hintOf } from './PhoneStep';
 import type { TurnstileHandle } from './TurnstileToken';
@@ -36,6 +37,8 @@ interface Props {
   turnstile: RefObject<TurnstileHandle | null>;
   onBack(hint?: string): void;
   onStep(step: ScreenStep): void;
+  /** `login_locked` from Sign in or Resend (Ruling 57). */
+  onLocked(): void;
 }
 
 type Note = { text: string; kind: '' | 'bad' | 'good' };
@@ -52,7 +55,7 @@ const left = (from: number, total: number) =>
  * 4 + 4 cells. The 8th digit submits; a wrong code shakes, says how many tries are left and
  * clears. One timer: "Resend code in 0:59", then "Resend code" and the "No code yet?" help.
  */
-export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) {
+export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked }: Props) {
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'code' | 'new'>('code');
   const [note, setNote] = useState<Note>(NONE);
@@ -107,7 +110,8 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
         onStep(await verifyOtp(mobile, value));
       } catch (err) {
         const e = err instanceof ApiError ? err : null;
-        if (e?.code === 'otp_wrong') {
+        if (isNumberLocked(err)) onLocked();
+        else if (e?.code === 'otp_wrong') {
           const tries = e.details?.triesLeft ?? 0;
           if (tries <= 0) needNew(wrongCodeMessage(0));
           else {
@@ -129,7 +133,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
         setBusy(false);
       }
     },
-    [mobile, needNew, onBack, onStep, reduced, shakeX],
+    [mobile, needNew, onBack, onStep, onLocked, reduced, shakeX],
   );
 
   // The 8th digit submits, once per code.
@@ -157,7 +161,8 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
       setNote({ text: 'New code sent.', kind: 'good' });
       input.current?.focus();
     } catch (err) {
-      setNote({ text: hintOf(err), kind: 'bad' });
+      if (isNumberLocked(err)) onLocked();
+      else setNote({ text: hintOf(err), kind: 'bad' });
     } finally {
       busyRef.current = false;
       setBusy(false);

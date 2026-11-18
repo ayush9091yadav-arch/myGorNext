@@ -28,6 +28,7 @@ import { DoneStep } from './DoneStep';
 import { FirmStep } from './FirmStep';
 import { Hero } from './Hero';
 import { useEntrance, useReducedMotion } from './motion';
+import { LockedStep } from './LockedStep';
 import { hintOf, PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
 import { TurnstileToken, type TurnstileHandle } from './TurnstileToken';
@@ -35,6 +36,7 @@ import { TurnstileToken, type TurnstileHandle } from './TurnstileToken';
 type State =
   | { step: 'phone'; hint?: string }
   | { step: 'code' }
+  | { step: 'locked' }
   | { step: 'privacy'; privacy: PrivacyNotice }
   | { step: 'pick_firm'; firms: FirmChoice[] }
   | { step: 'done'; firm: FirmChoice };
@@ -101,6 +103,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
             setMobile(m);
             setState({ step: 'code' });
           }}
+          onLocked={() => setState({ step: 'locked' })}
         />
       );
       break;
@@ -112,6 +115,17 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
           turnstile={turnstile}
           onBack={back}
           onStep={next}
+          onLocked={() => setState({ step: 'locked' })}
+        />
+      );
+      break;
+    case 'locked':
+      step = (
+        <LockedStep
+          onOther={() => {
+            setMobile('');
+            setState({ step: 'phone' });
+          }}
         />
       );
       break;
@@ -252,6 +266,7 @@ const s = StyleSheet.create({
   foot: { alignItems: 'center', paddingTop: 18 },
   footLinks: { flexDirection: 'row', gap: 28 },
   footLink: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'center' },
+  // As in the design: 13pt, "Privacy" regular and "Help" (the call link) medium.
   footText: {
     fontFamily: fontFamily.regular,
     fontSize: 13,

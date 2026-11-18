@@ -15,12 +15,14 @@ interface Props {
   /** A hint carried back from a later step (e.g. the sign-in timed out). */
   initialHint?: string;
   onSent(mobile: string): void;
+  /** `login_locked`: the number is locked (Ruling 57). */
+  onLocked(): void;
 }
 
 const check = phoneProblem;
 
 /** The number. The button is always enabled; the number is checked on tap (design change 1). */
-export function PhoneStep({ initialMobile, initialHint, onSent }: Props) {
+export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Props) {
   const [digits, setDigits] = useState(initialMobile);
   const [invalid, setInvalid] = useState('');
   const [hint, setHint] = useState(initialHint ?? '');
@@ -64,6 +66,7 @@ export function PhoneStep({ initialMobile, initialHint, onSent }: Props) {
     } catch (err) {
       setTs('idle');
       if (err instanceof ApiError && err.code === 'network') setOffline(true);
+      else if (err instanceof ApiError && err.code === 'login_locked') onLocked();
       else setHint(hintFor(err));
     } finally {
       busyRef.current = false;

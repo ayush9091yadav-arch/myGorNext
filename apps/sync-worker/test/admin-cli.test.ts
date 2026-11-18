@@ -46,7 +46,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await admin.query(
     `TRUNCATE audit.event, provisioning.membership_block, provisioning.admin_block, otp.request_log,
-       otp.challenge, otp.number_lock`,
+       otp.challenge, otp.number_lock, otp.burnt_code`,
   );
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
   lines = [];
@@ -256,6 +256,70 @@ describe('person:block (kill switch 4)', () => {
       personId: p.id,
       hadAdminBlock: true,
     });
+  });
+});
+
+describe('number:unlock (Ruling 57)', () => {
+  /** Both lanes locked, with burnt codes, as verify_otp leaves a number after 3 burns. */
+  async function lock(mobile: string) {
+    await admin.query(
+      `INSERT INTO otp.number_lock (mobile, trusted, locked_until)
+       VALUES ($1, false, now() + interval '20 hours'), ($1, true, now() + interval '2 hours')`,
+      [mobile],
+    );
+    await admin.query(
+      `INSERT INTO otp.burnt_code (challenge_id, at, mobile, trusted)
+       SELECT gen_random_uuid(), now(), $1, g % 2 = 0 FROM generate_series(1, 4) g`,
+      [mobile],
+    );
+  }
+  async function requestOtp(mobile: string): Promise<string | undefined> {
+    const r = await auth.query<{ outcome: string }>(
+      'SELECT outcome FROM auth.request_otp($1, $2, $3, $4, NULL)',
+      [mobile, `ip-${randomUUID()}`, `net-${randomUUID()}`, randomBytes(32)],
+    );
+    return r.rows[0]?.outcome;
+  }
+
+  it('clears the lock and the burnt codes, and audits the last 4 digits only', async () => {
+    const mobile = testMobile();
+    await lock(mobile);
+    expect(await requestOtp(mobile)).toBe('locked');
+    // Typed as a person would: 10 digits with a space.
+    const typed = `${mobile.slice(3, 8)} ${mobile.slice(8)}`;
+    expect(await run(['number:unlock', typed])).toBe(0);
+    expect(
+      (await admin.query('SELECT 1 FROM otp.number_lock WHERE mobile = $1', [mobile])).rowCount,
+    ).toBe(0);
+    expect(
+      (await admin.query('SELECT 1 FROM otp.burnt_code WHERE mobile = $1', [mobile])).rowCount,
+    ).toBe(0);
+    expect(await requestOtp(mobile)).toBe('accepted');
+    expect((await audits('admin.number_unlock'))[0]?.detail).toEqual({
+      mobileLast4: mobile.slice(-4),
+      wasLocked: true,
+      burnt: 4,
+    });
+    expect(lines.join('\n')).not.toContain(mobile.slice(3));
+  });
+
+  it('accepts +91 and a leading 0; a number not locked is a no-op that is still audited', async () => {
+    const mobile = testMobile();
+    expect(await run(['number:unlock', mobile])).toBe(0);
+    expect(await run(['number:unlock', `0${mobile.slice(3)}`])).toBe(0);
+    expect((await audits('admin.number_unlock')).map((a) => a.detail)).toEqual([
+      { mobileLast4: mobile.slice(-4), wasLocked: false, burnt: 0 },
+      { mobileLast4: mobile.slice(-4), wasLocked: false, burnt: 0 },
+    ]);
+  });
+
+  it('refuses anything that is not an Indian mobile (exit 2, nothing written)', async () => {
+    for (const bad of ['12345', '5876543210', 'abc', '+1 415 555 0100']) {
+      expect(await run(['number:unlock', bad])).toBe(2);
+    }
+    expect(await run(['number:unlock'])).toBe(2);
+    expect((await admin.query('SELECT 1 FROM audit.event')).rowCount).toBe(0);
+    expect(errOut.join('')).toContain('admin number:unlock <mobile>');
   });
 });
 

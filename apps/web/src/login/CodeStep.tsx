@@ -21,6 +21,8 @@ interface Props {
   mobile: string;
   onBack(hint?: string): void;
   onStep(step: LoginStep): void;
+  /** `login_locked` from a verify or a resend (Ruling 57). */
+  onLocked(): void;
 }
 
 type Msg = { text: string; kind: '' | 'bad' | 'good' };
@@ -37,7 +39,7 @@ const coarsePointer = () =>
  * cells. The 8th digit submits; paste anywhere fills it; one resend timer; a wrong code shakes,
  * says how many tries are left, clears and refocuses.
  */
-export function CodeStep({ mobile, onBack, onStep }: Props) {
+export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'code' | 'new'>('code');
   const [msg, setMsg] = useState<Msg>(NONE);
@@ -103,6 +105,8 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
           needNew('This code has expired. Send a new code to continue.');
         } else if (e?.code === 'login_ticket_missing') {
           onBack(hintFor(e));
+        } else if (e?.code === 'login_locked') {
+          onLocked();
         } else {
           setMsg({ text: hintFor(err), kind: 'bad' });
           setCode('');
@@ -112,7 +116,7 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
         setBusy(false);
       }
     },
-    [mobile, needNew, onBack, onStep],
+    [mobile, needNew, onBack, onStep, onLocked],
   );
 
   // The 8th digit submits, once per code.
@@ -195,7 +199,8 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
       setMsg({ text: 'New code sent.', kind: 'good' });
       input.current?.focus({ preventScroll: true });
     } catch (err) {
-      setMsg({ text: hintFor(err), kind: 'bad' });
+      if (err instanceof ApiError && err.code === 'login_locked') onLocked();
+      else setMsg({ text: hintFor(err), kind: 'bad' });
     } finally {
       busyRef.current = false;
       setBusy(false);

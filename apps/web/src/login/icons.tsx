@@ -79,3 +79,16 @@ export const BackIcon = () => (
     />
   </svg>
 );
+
+/** The locked screen's padlock (design: state=locked). */
+export const LockIcon = () => (
+  <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+    <rect x="6" y="14" width="20" height="14" rx="3" fill="currentColor" />
+    <path
+      d="M10.5 14v-3.5a5.5 5.5 0 0 1 11 0V14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+    />
+  </svg>
+);

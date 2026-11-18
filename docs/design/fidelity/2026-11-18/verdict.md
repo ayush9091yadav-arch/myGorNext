@@ -21,6 +21,8 @@ Every other difference the check found is listed below. Each one is either fixed
 | Number step, all widths | The gap between the field and "Get code" was 8px smaller than the design. The empty message line kept only 12px, where the design keeps 20px. | Removed `#phone-msg:empty { min-height: 12px }`. The 20px line now stays, as in the design.    |
 | Code steps, 360         | Every step after the number step sat 8px higher than the design. The 374px rule cut their card top to 20px.                                   | Only the number step's card tightens below 375px. The later steps keep 28px, as in the design. |
 | Legal line copy         | The build used ’ in "GroNext’s"; the design uses '.                                                                                           | Same character as the design.                                                                  |
+| Footer, all widths      | "Privacy" and "Help" were both 500. The design has "Privacy" at 400 and "Help" (the call link) at 500. (Ruling 60, after review.)             | Same weights as the design.                                                                    |
+| Locked (Task 12b)       | The call button sat 16px high: the design's `.btn.act.wide` has 24px above it.                                                                | `.btn.act.wide { margin-top: 24px }`, as in the design.                                        |
 
 ## Web: state × width
 
@@ -33,6 +35,7 @@ Every other difference the check found is listed below. Each one is either fixed
 | code                | Match, except d       | Match, except d       | Match, except d      | Match, except d       |
 | code-wrong          | Match, except d       | Match, except d       | Match, except d      | —                     |
 | not-registered      | Accepted (e)          | Accepted (e)          | Accepted (e)         | —                     |
+| locked (Task 12b)   | Match                 | Match                 | Match                | —                     |
 | done (success)      | Match, except f       | Match, except f       | Match, except f      | Match, except f       |
 | privacy             | No design screen (g)  | No design screen (g)  | No design screen (g) | —                     |
 
@@ -95,6 +98,15 @@ All the fixes are in `apps/mobile/src/login/*`:
 - The card top is 28pt on later steps and 24pt (20pt below 375pt) on the number step.
 - The footer top is 18pt.
 
+**After review (Ruling 60)**
+
+- The current slide dot is the design's stretched oval (the round dot at `scaleX(2.6)`), not a wider rounded bar.
+- The footer matches the design: 13pt, 28pt apart, "Privacy" regular and "Help" medium.
+
+**Locked screen (Task 12b)**
+
+- Added with the same copy as the web (shared). The call button has 24pt above it, as the design's `.btn.act.wide` (8 + 16, since React Native does not collapse margins). "Use another number" is centred.
+
 ### State verdict
 
 | State          | 390 (app)                                                |
@@ -104,6 +116,7 @@ All the fixes are in `apps/mobile/src/login/*`:
 | code           | Match, except d                                          |
 | code-wrong     | Match, except d                                          |
 | not-registered | Accepted (e)                                             |
+| locked         | Match                                                    |
 | done           | Match, except f                                          |
 | privacy        | No design screen (g). Same look as the web privacy step. |
 

@@ -8,7 +8,7 @@ The spec lives at `apps/web/e2e/login-fidelity.spec.ts`.
 
 1. It builds and serves the web app with `vite preview` (`--mode check`), and mocks every `/v1` call in the browser. No test reaches a server.
 2. It opens the design file with `?ui=0&shot=1&hold=1&state=<state>`.
-3. It shoots each state at 390, 360 and 1440 wide, plus a notch run at 390. The states are phone, phone-ready, code, code-wrong, not-registered, done and privacy.
+3. It shoots each state at 390, 360 and 1440 wide, plus a notch run at 390. The states are phone, phone-ready, code, code-wrong, not-registered, locked, done and privacy.
 4. For each state it writes `<state>-<width>-built.png`, `-design.png` and `-side-by-side.png`.
 5. It records `motion-390` and `motion-1440` videos of the flow, from the number step to done.
 

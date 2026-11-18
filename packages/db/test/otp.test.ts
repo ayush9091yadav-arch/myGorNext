@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { connectAs, Seeder, useIsolatedDatabase } from './helpers/db.js';
+import { OTP_BURNT_CODES_LOCK, OTP_LOCK_SECONDS, OTP_TRIES_PER_CODE } from '@mygronext/shared';
 import { backdate, backdateAll, OtpDriver, sha256, wrongCode } from './helpers/otp.js';
 
 let seed: Seeder;
@@ -22,7 +23,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   testStart = new Date();
   await seed.admin.query(
-    'TRUNCATE otp.request_log, otp.fail_log, otp.challenge, otp.number_lock, audit.alert',
+    'TRUNCATE otp.request_log, otp.fail_log, otp.challenge, otp.number_lock, otp.burnt_code, audit.alert',
   );
   await seed.admin.query(
     'UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL',
@@ -216,9 +217,10 @@ describe('trust is fixed when the code is requested', () => {
   it('wrong guesses on a new-device challenge count toward the lock whatever token is sent', async () => {
     const { mobile, personId } = await registered();
     const device = await trust(personId);
-    for (let round = 0; round < 2; round++) {
+    for (let round = 0; round < OTP_BURNT_CODES_LOCK; round++) {
       const { code, binding } = await otp.issue(mobile);
-      for (let i = 0; i < 3; i++) await otp.verify(mobile, binding, wrongCode(code), device);
+      for (let i = 0; i < OTP_TRIES_PER_CODE; i++)
+        await otp.verify(mobile, binding, wrongCode(code), device);
       await backdateAll(seed.admin, mobile, 61);
     }
     expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
@@ -421,29 +423,134 @@ describe('send limits', () => {
 });
 
 describe('locks, breakers and caps', () => {
-  it('six wrong guesses lock new-device login for 24h; trusted device still works', async () => {
+  /** More than 10 failed verifies in 10 min trip the spray breaker: start these tests clean. */
+  async function resetBreaker() {
+    await seed.admin.query('TRUNCATE otp.fail_log');
+    await seed.admin.query(
+      'UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL',
+    );
+  }
+
+  /** Request a new-device code (or a trusted one with `device`) and spend all its tries. */
+  async function burn(mobile: string, o: { device?: Buffer; registered?: boolean } = {}) {
+    const known = o.registered ?? true;
+    const req = known
+      ? await otp.issue(mobile, o.device === undefined ? {} : { device: o.device })
+      : { ...(await otp.request(mobile)), code: '12345678' };
+    if ('outcome' in req && req.outcome !== 'accepted') throw new Error(`request: ${req.outcome}`);
+    let last = '';
+    for (let i = 0; i < OTP_TRIES_PER_CODE; i++)
+      last = (await otp.verify(mobile, req.binding, wrongCode(req.code), o.device ?? null)).outcome;
+    // Next request clears the 60 s per-mobile gap.
+    await backdate(seed.admin, 'otp.request_log', mobile, 61);
+    return last;
+  }
+
+  it('Ruling 57: two burnt codes do not lock; the third locks new-device login for 24 h', async () => {
     const { mobile, personId } = await registered();
     const device = await trust(personId);
-    for (let round = 0; round < 2; round++) {
-      const { code, binding } = await otp.issue(mobile);
-      for (let i = 0; i < 3; i++) await otp.verify(mobile, binding, wrongCode(code));
-      await backdateAll(seed.admin, mobile, 61);
-    }
+    for (let i = 1; i < OTP_BURNT_CODES_LOCK; i++) expect(await burn(mobile)).toBe('wrong');
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([]);
+    const free = await otp.request(mobile);
+    expect(free.outcome).toBe('accepted');
+    // The third code: its tries carry over, so it burns after the same 3 wrong guesses.
+    for (let i = 0; i < OTP_TRIES_PER_CODE; i++) await otp.verify(mobile, free.binding, '00000000');
     expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
+
     const locked = await otp.request(mobile);
     expect(locked.outcome).toBe('locked');
-    expect(locked.retry_after_s).toBeGreaterThan(23 * 3600);
+    expect(locked.retry_after_s).toBeGreaterThan(OTP_LOCK_SECONDS - 3600);
+    expect(locked.retry_after_s).toBeLessThanOrEqual(OTP_LOCK_SECONDS);
     expect((await otp.verify(mobile, locked.binding, '12345678')).outcome).toBe('locked');
 
+    // A stranger's wrong guesses never lock out the partner's trusted device (Ruling 45).
     const { code, binding } = await otp.issue(mobile, { device });
     expect(await otp.verify(mobile, binding, code, device)).toMatchObject({
       outcome: 'ok',
       person_id: personId,
     });
 
-    await backdate(seed.admin, 'otp.number_lock', mobile, 24 * 3600 + 1);
-    await backdateAll(seed.admin, mobile, 61);
-    expect((await otp.request(mobile)).outcome).not.toBe('locked');
+    await backdateAll(seed.admin, mobile, OTP_LOCK_SECONDS + 1);
+    expect((await otp.request(mobile)).outcome).toBe('accepted');
+  });
+
+  it('wrong guesses that do not use up a code do not count toward the lock', async () => {
+    const { mobile } = await registered();
+    for (let round = 0; round < OTP_BURNT_CODES_LOCK; round++) {
+      const { code, binding } = await otp.issue(mobile);
+      for (let i = 1; i < OTP_TRIES_PER_CODE; i++)
+        expect((await otp.verify(mobile, binding, wrongCode(code))).outcome).toBe('wrong');
+      expect((await otp.verify(mobile, binding, code)).outcome).toBe('ok');
+      await backdateAll(seed.admin, mobile, 16 * 60);
+    }
+    const n = await seed.admin.query('SELECT 1 FROM otp.burnt_code WHERE mobile = $1', [mobile]);
+    expect(n.rowCount).toBe(0);
+    expect((await otp.request(mobile)).outcome).toBe('accepted');
+  });
+
+  it('burns older than 24 h do not count', async () => {
+    const { mobile } = await registered();
+    for (let i = 1; i < OTP_BURNT_CODES_LOCK; i++) await burn(mobile);
+    await backdateAll(seed.admin, mobile, OTP_LOCK_SECONDS + 1);
+    await burn(mobile);
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([]);
+    expect((await otp.request(mobile)).outcome).toBe('accepted');
+  });
+
+  it('a trusted device that burns three codes locks its own lane only', async () => {
+    const { mobile, personId } = await registered();
+    const device = await trust(personId);
+    for (let i = 0; i < OTP_BURNT_CODES_LOCK; i++) await burn(mobile, { device });
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
+    const locked = await otp.request(mobile, { device });
+    expect(locked.outcome).toBe('locked');
+    expect(locked.retry_after_s).toBeGreaterThan(OTP_LOCK_SECONDS - 3600);
+    // The new-device lane counts its own burns.
+    expect((await otp.request(mobile)).outcome).toBe('accepted');
+  });
+
+  it('an unregistered number is locked the same way (anti-enumeration)', async () => {
+    const unknown = seed.mobile();
+    const { mobile } = await registered();
+    for (const m of [unknown, mobile]) {
+      const outcomes: string[] = [];
+      for (let i = 0; i < OTP_BURNT_CODES_LOCK; i++)
+        outcomes.push(await burn(m, { registered: m === mobile }));
+      expect(outcomes).toEqual(['wrong', 'wrong', 'wrong']);
+      await resetBreaker();
+      const locked = await otp.request(m);
+      expect(locked.outcome).toBe('locked');
+      expect(locked.retry_after_s).toBeGreaterThan(OTP_LOCK_SECONDS - 3600);
+    }
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }, { severity: 2 }]);
+  });
+
+  it('auth.unlock_number (portal_sync) clears the lock and the burns', async () => {
+    const { mobile } = await registered();
+    for (let i = 0; i < OTP_BURNT_CODES_LOCK; i++) await burn(mobile);
+    expect((await otp.request(mobile)).outcome).toBe('locked');
+
+    const r = await seed.sync.query<{ was_locked: boolean; burnt: number }>(
+      'SELECT * FROM auth.unlock_number($1)',
+      [mobile],
+    );
+    expect(r.rows).toEqual([{ was_locked: true, burnt: OTP_BURNT_CODES_LOCK }]);
+    // Free again, and the burns went with the lock: one more burn does not lock at once.
+    await backdate(seed.admin, 'otp.request_log', mobile, 16 * 60);
+    await resetBreaker();
+    expect(await burn(mobile)).toBe('wrong');
+    const live = await seed.admin.query(
+      'SELECT 1 FROM otp.number_lock WHERE mobile = $1 AND locked_until > now()',
+      [mobile],
+    );
+    expect(live.rowCount).toBe(0);
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
+
+    const again = await seed.sync.query('SELECT * FROM auth.unlock_number($1)', [mobile]);
+    expect(again.rows).toEqual([{ was_locked: false, burnt: 1 }]);
+    await expect(auth.query('SELECT * FROM auth.unlock_number($1)', [mobile])).rejects.toThrow(
+      /permission denied/,
+    );
   });
 
   it('wrong guesses from a trusted device do not lock the number', async () => {
@@ -724,6 +831,12 @@ describe('purge', () => {
     await backdate(seed.admin, 'otp.fail_log', old.mobile, 24 * 3600 + 1);
     await backdate(seed.admin, 'otp.challenge', old.mobile, 24 * 3600 + 1);
     await seed.admin.query(
+      `INSERT INTO otp.burnt_code (challenge_id, at, mobile, trusted)
+       VALUES (gen_random_uuid(), now() - interval '24 hours 1 second', $1, false),
+              (gen_random_uuid(), now(), $2, false)`,
+      [old.mobile, fresh.mobile],
+    );
+    await seed.admin.query(
       `UPDATE auth.trusted_device SET last_used_at = now() - interval '90 days 1 second'
         WHERE token_hash = $1`,
       [oldDevice],
@@ -739,7 +852,13 @@ describe('purge', () => {
 
     await seed.sync.query('SELECT auth.purge_login_records()');
 
-    for (const t of ['otp.request_log', 'otp.fail_log', 'otp.challenge', 'otp.number_lock']) {
+    for (const t of [
+      'otp.request_log',
+      'otp.fail_log',
+      'otp.challenge',
+      'otp.number_lock',
+      'otp.burnt_code',
+    ]) {
       const r = await seed.admin.query<{ mobile: string }>(
         `SELECT DISTINCT mobile FROM ${t} WHERE mobile = ANY($1)`,
         [[old.mobile, fresh.mobile]],

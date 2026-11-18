@@ -85,3 +85,15 @@ export function allowTurnstileLoad(url: string, isTopFrame: boolean, origin: str
   }
   return url === 'about:blank' || url.startsWith(CLOUDFLARE);
 }
+
+/**
+ * `login_locked` from the API (Ruling 57): the number is locked, so the locked screen shows.
+ * Duck-typed on api/client's ApiError (name and code) to keep this file free of Expo.
+ */
+export function isNumberLocked(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    err.name === 'ApiError' &&
+    (err as Error & { code?: unknown }).code === 'login_locked'
+  );
+}

@@ -9,6 +9,7 @@ const TIME_COLUMNS: Record<string, string[]> = {
   'otp.fail_log': ['at'],
   'otp.challenge': ['created_at', 'expires_at'],
   'otp.number_lock': ['locked_until'],
+  'otp.burnt_code': ['at'],
 };
 
 /**
@@ -26,7 +27,7 @@ export async function backdate(
   await admin.query(`UPDATE ${table} SET ${set} WHERE mobile = $1`, [mobile, seconds]);
 }
 
-/** Every otp table at once (request_log, fail_log, challenge, number_lock). */
+/** Every otp table at once (request_log, fail_log, challenge, number_lock, burnt_code). */
 export async function backdateAll(admin: pg.Client, mobile: string, seconds: number) {
   for (const t of Object.keys(TIME_COLUMNS)) await backdate(admin, t, mobile, seconds);
 }

@@ -93,7 +93,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 ## Where the build differs from the mock, and why
 
 1. **Not registered.** The mock shows "This number is not registered with GroNext" on the number step. The API never says whether a number is registered (anti-enumeration), so the build shows "No code yet? This number may not be registered…" with "Call sales team" on the code step once the resend timer ends.
-2. **Locked number.** The mock has a "Number locked" screen for the 24-hour lock. That lock is Task 12b (Ruling 57). Until then, `login_locked` shows a hint on the number step.
+2. **Locked number.** Built as in the mock (Task 12b, Ruling 57): `login_locked` from Get code, Sign in or Resend opens the "Number locked" screen, with "Call sales team" (a call, never WhatsApp) and "Use another number" (back to an empty number step). The lock is kept per lane, so a stranger's wrong guesses never lock out a partner's trusted device; `number:unlock` (admin CLI) lifts it.
 3. **Masked number.** The mock shows the full number in "Sent on WhatsApp to …". The build masks it (`+91 98250 ••••0`), as the security brief asks. This is one helper call.
 4. **Paste offer on phones only.** The offer appears on phones (coarse pointer) only. On a computer the code is on the phone, and reading the clipboard would show a permission prompt.
 5. **Slides are pictures.** The mock's slides are live HTML (headline, products on a pedestal, floating tiles). The build shows them as pictures, because Ruling 46 sends `{image, alt, order}`. The bundled pictures are rendered from the mock.

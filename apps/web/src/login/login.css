@@ -496,6 +496,9 @@
   font-size: 16px;
   text-decoration: none;
 }
+.btn.act.wide {
+  margin-top: 24px;
+}
 .btn.act:hover {
   background: var(--color-tone);
 }
@@ -760,6 +763,11 @@
   border-radius: 50%;
   background: var(--color-yellow);
   animation: pop 0.5s var(--ease-out-expo) 0.15s both;
+}
+/* The locked screen's padlock sits on the tone disc, without the pop (design: state=locked). */
+.state-ic.lock {
+  background: var(--color-tone);
+  animation: none;
 }
 @keyframes pop {
   from {

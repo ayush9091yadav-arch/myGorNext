@@ -25,7 +25,14 @@ const RIGHT = '12345678';
 const MOBILE = '9876543210';
 
 type State =
-  'phone' | 'phone-ready' | 'code' | 'code-wrong' | 'not-registered' | 'done' | 'privacy';
+  | 'phone'
+  | 'phone-ready'
+  | 'code'
+  | 'code-wrong'
+  | 'not-registered'
+  | 'locked'
+  | 'done'
+  | 'privacy';
 /** The design's own state switch (?state=…) for each state; privacy has no design screen. */
 const DESIGN_STATE: Record<State, string | null> = {
   phone: 'phone',
@@ -33,6 +40,7 @@ const DESIGN_STATE: Record<State, string | null> = {
   code: 'code',
   'code-wrong': 'wrong',
   'not-registered': 'notreg',
+  locked: 'locked',
   done: 'success',
   privacy: null,
 };
@@ -47,6 +55,7 @@ const STATES: State[] = [
   'code',
   'code-wrong',
   'not-registered',
+  'locked',
   'done',
   'privacy',
 ];
@@ -73,7 +82,12 @@ const err = (code: string, details?: object) => ({
   error: { code, message: code, requestId: 'r', ...(details && { details }) },
 });
 
-async function mockApi(page: Page, afterCode: 'done' | 'privacy') {
+type Mode = 'done' | 'privacy' | 'locked';
+/** What the mocked API answers: privacy after the code, or login_locked (Ruling 57) to Get code. */
+const modeOf = (state: State): Mode =>
+  state === 'privacy' ? 'privacy' : state === 'locked' ? 'locked' : 'done';
+
+async function mockApi(page: Page, afterCode: Mode) {
   await page.route('https://challenges.cloudflare.com/**', (r) =>
     r.fulfill({
       contentType: 'text/javascript',
@@ -87,7 +101,9 @@ async function mockApi(page: Page, afterCode: 'done' | 'privacy') {
     if (path === '/me') return json(route, 401, err('unauthenticated'));
     if (path === '/public/login-slides') return json(route, 404, err('not_found'));
     if (path === '/auth/otp/request')
-      return json(route, 202, { resendAfterSeconds: 60, codeLength: 8 });
+      return afterCode === 'locked'
+        ? json(route, 429, err('login_locked', { retryAfterSeconds: 86_400 }))
+        : json(route, 202, { resendAfterSeconds: 60, codeLength: 8 });
     if (path === '/auth/otp/verify') {
       const body = req.postDataJSON() as { code: string };
       if (body.code === WRONG) return json(route, 401, err('otp_wrong', { triesLeft: 2 }));
@@ -126,6 +142,7 @@ async function builtTo(page: Page, state: State) {
     return;
   }
   await page.getByRole('button', { name: 'Get code' }).click();
+  if (state === 'locked') return page.getByText('Number locked').waitFor();
   await page.locator('.step-code').waitFor();
   // The API's timer starts at 60, the design's at 59: one tick so both read "0:59".
   await page.clock.fastForward(1000);
@@ -189,7 +206,7 @@ async function still(
 
   const b = await browser.newPage(ctx);
   await b.clock.install();
-  await mockApi(b, state === 'privacy' ? 'privacy' : 'done');
+  await mockApi(b, modeOf(state));
   if (notch)
     await b.addInitScript((css) => {
       document.addEventListener('DOMContentLoaded', () => {
@@ -294,6 +311,7 @@ async function appTo(page: Page, state: State) {
   await phone.fill(MOBILE);
   if (state === 'phone-ready') return phone.blur();
   await page.getByRole('button', { name: 'Get code' }).click();
+  if (state === 'locked') return page.getByText('Number locked').waitFor();
   const code = page.getByLabel('8-digit code');
   await code.waitFor();
   await page.clock.fastForward(1000);
@@ -318,7 +336,7 @@ test('mobile (web export) at 390', async ({ browser }) => {
       reducedMotion: 'reduce',
     });
     await a.clock.install();
-    await mockApi(a, state === 'privacy' ? 'privacy' : 'done');
+    await mockApi(a, modeOf(state));
     await appTo(a, state);
     await settle(a);
     const app = await a.screenshot({ path: resolve(OUT, `${tag}-app.png`) });

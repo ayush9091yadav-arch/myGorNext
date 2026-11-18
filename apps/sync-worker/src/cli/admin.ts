@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
+import { IndianMobile, normaliseMobile, toE164 } from '@mygronext/shared';
 import type { Logger } from 'pino';
 import type { SapParam } from '../sap/sap-reader.js';
 
@@ -11,6 +12,7 @@ import type { SapParam } from '../sap/sap-reader.js';
  *   pnpm admin firm:deactivate <CardCode>
  *   pnpm admin person:block <personRef>              kill switch 4
  *   pnpm admin person:unblock <personRef>            lifts the kill-switch-4 block only
+ *   pnpm admin number:unlock <mobile>                lifts the 24 h number lock (Ruling 57)
  *   pnpm admin otp:pause [--minutes N]               kill switch 1
  *   pnpm admin otp:resume
  *   pnpm admin sessions:logout-everyone              kill switch 2
@@ -52,6 +54,7 @@ const USAGE = `usage:
   admin firm:deactivate <CardCode>
   admin person:block <personRef>
   admin person:unblock <personRef>
+  admin number:unlock <mobile>
   admin otp:pause [--minutes N]
   admin otp:resume
   admin sessions:logout-everyone`;
@@ -120,6 +123,16 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
       case 'person:unblock':
         only(p, 1);
         return await personUnblock(deps, p.pos[0] as string);
+      case 'number:unlock': {
+        only(p, 1);
+        const digits = normaliseMobile(p.pos[0] as string);
+        // normaliseMobile keeps the first 10 digits: a longer or foreign number is refused.
+        const all = (p.pos[0] as string).replace(/\D/g, '');
+        const known = [digits, `91${digits}`, `0${digits}`].includes(all);
+        if (!known || !IndianMobile.safeParse(digits).success)
+          throw new UsageError('number:unlock needs a 10-digit Indian mobile');
+        return await numberUnlock(deps, toE164(digits));
+      }
       case 'otp:pause': {
         only(p, 0, ['minutes']);
         const m = p.flags.get('minutes');
@@ -315,6 +328,34 @@ async function personUnblock(deps: AdminDeps, personRef: string): Promise<number
   deps.log.info(
     { personRef, personId: result.id, hadAdminBlock: result.hadAdminBlock },
     'admin block lifted; Sales Connect status applies',
+  );
+  return 0;
+}
+
+/**
+ * Lifts the 24 h number lock (both lanes) and forgets the burnt codes behind it, through
+ * auth.unlock_number (portal_sync has no access to otp.*). Unlocking a number that is not
+ * locked changes nothing and is still audited. Audit and logs carry the last 4 digits only.
+ */
+async function numberUnlock(deps: AdminDeps, mobile: string): Promise<number> {
+  const now = deps.now();
+  const mobileLast4 = mobile.slice(-4);
+  const r = await inTx(deps.db, async (tx) => {
+    const u = await tx.query<{ was_locked: boolean; burnt: number }>(
+      'SELECT was_locked, burnt FROM auth.unlock_number($1)',
+      [mobile],
+    );
+    const row = u.rows[0] ?? { was_locked: false, burnt: 0 };
+    await audit(tx, now, 'admin.number_unlock', {
+      mobileLast4,
+      wasLocked: row.was_locked,
+      burnt: row.burnt,
+    });
+    return row;
+  });
+  deps.log.warn(
+    { mobileLast4, wasLocked: r.was_locked, burnt: r.burnt },
+    r.was_locked ? 'number unlocked' : 'number was not locked',
   );
   return 0;
 }

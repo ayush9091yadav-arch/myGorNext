@@ -8,6 +8,7 @@ import { DoneStep } from './DoneStep';
 import { FirmStep } from './FirmStep';
 import { Hero } from './Hero';
 import { BackIcon } from './icons';
+import { LockedStep } from './LockedStep';
 import { hintFor } from './messages';
 import { PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
@@ -20,6 +21,7 @@ export interface LoginDone {
 type State =
   | { step: 'phone'; hint?: string }
   | { step: 'code' }
+  | { step: 'locked' }
   | { step: 'privacy'; privacy: PrivacyNotice }
   | { step: 'pick_firm'; firms: FirmChoice[] }
   | { step: 'done'; firm: FirmChoice };
@@ -71,6 +73,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
   };
 
   const back = useCallback((hint?: string) => setState({ step: 'phone', hint }), []);
+  const locked = useCallback(() => setState({ step: 'locked' }), []);
   const firm = state.step === 'done' ? state.firm : null;
   const open = useCallback(() => {
     if (firm) onDone({ firm });
@@ -87,11 +90,22 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
             setMobile(m);
             setState({ step: 'code' });
           }}
+          onLocked={locked}
         />
       );
       break;
     case 'code':
-      step = <CodeStep mobile={mobile} onBack={back} onStep={next} />;
+      step = <CodeStep mobile={mobile} onBack={back} onStep={next} onLocked={locked} />;
+      break;
+    case 'locked':
+      step = (
+        <LockedStep
+          onOther={() => {
+            setMobile('');
+            setState({ step: 'phone' });
+          }}
+        />
+      );
       break;
     case 'privacy':
       step = (
