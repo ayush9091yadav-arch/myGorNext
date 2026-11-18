@@ -25,3 +25,12 @@ pnpm db:down
 ```
 
 Export the variables in `infra/dev/.env` into your shell before running `migrate`.
+
+## CI audit exception
+
+`pnpm audit --prod --audit-level=high` runs in CI. One advisory is ignored via `pnpm.auditConfig.ignoreGhsas` in the root `package.json`:
+
+- GHSA-fc5q-39xc-vjpf (picomatch ReDoS, no patched release). Reached only via `apps/mobile > expo > @expo/cli`: build tooling, not shipped runtime code.
+- Review by 2027-01-31: drop the ignore if a fixed picomatch is available, otherwise re-justify.
+
+Nothing else is ignored.
