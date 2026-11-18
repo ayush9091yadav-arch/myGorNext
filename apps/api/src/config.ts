@@ -11,7 +11,24 @@ const origins = z
   )
   .refine((a) => a.length > 0, 'at least one origin');
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** An exact origin (scheme://host[:port], nothing more), https only; http://localhost in dev/test. */
+function originProblem(o: string, devOrTest: boolean): string | null {
+  let u: URL;
+  try {
+    u = new URL(o);
+  } catch {
+    return `not a URL: ${o}`;
+  }
+  if (u.origin !== o) return `not an exact origin (no path, slash, query or credentials): ${o}`;
+  if (u.protocol === 'https:') return null;
+  if (u.protocol === 'http:' && devOrTest && LOCAL_HOSTS.has(u.hostname)) return null;
+  return `must use https: ${o}`;
+}
+
 const Env = z.object({
+  NODE_ENV: z.string().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   PORTAL_ORIGINS: origins,
   DATABASE_URL_API: z.string().min(1),
@@ -31,7 +48,14 @@ export interface AppConfig {
 }
 
 export function loadConfig(env: Record<string, string | undefined>): AppConfig {
-  const e = Env.parse(env);
+  const e = Env.superRefine((v, ctx) => {
+    const devOrTest = v.NODE_ENV === 'development' || v.NODE_ENV === 'test';
+    for (const o of v.PORTAL_ORIGINS) {
+      const problem = originProblem(o, devOrTest);
+      if (problem !== null)
+        ctx.addIssue({ code: 'custom', path: ['PORTAL_ORIGINS'], message: problem });
+    }
+  }).parse(env);
   return {
     port: e.PORT,
     portalOrigins: e.PORTAL_ORIGINS,

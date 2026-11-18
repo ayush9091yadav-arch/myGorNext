@@ -40,6 +40,25 @@ describe('base URL validation', () => {
   );
 });
 
+describe('https outside development', () => {
+  it('rejects an http base URL in a release build', async () => {
+    vi.stubGlobal('__DEV__', false);
+    await expect(load('http://my.gronext.in')).rejects.toThrow('https outside development');
+  });
+
+  it('rejects an http base URL when __DEV__ is not set', async () => {
+    await expect(load('http://192.168.1.5:3000')).rejects.toThrow('https outside development');
+  });
+
+  it('allows an http base URL in a development build', async () => {
+    vi.stubGlobal('__DEV__', true);
+    const { apiGet } = await load('http://192.168.1.5:3000');
+    fetchMock.mockResolvedValue(json(200, { ok: true }));
+    await apiGet('/home/credit', Schema);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://192.168.1.5:3000/v1/home/credit');
+  });
+});
+
 describe('apiGet', () => {
   it.each(['https://evil/x', '//evil/x', '/../x', '/a/../x', 'foo'])(
     'rejects path %s without calling fetch',

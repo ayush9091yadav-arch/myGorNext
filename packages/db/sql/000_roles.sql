@@ -25,7 +25,10 @@ ALTER ROLE portal_api   LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION 
 ALTER ROLE portal_auth  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE portal_sync  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
 
-ALTER ROLE portal_api SET statement_timeout = '5s';
+ALTER ROLE portal_api  SET statement_timeout = '5s';
+-- A stuck transaction must not hold an api connection (and its RLS key) open.
+ALTER ROLE portal_api  SET idle_in_transaction_session_timeout = '10s';
+ALTER ROLE portal_auth SET statement_timeout = '5s';
 
 -- Database privileges: nobody gets CONNECT/TEMP through PUBLIC.
 -- TEMP only for portal_owner and portal_sync, never for api/auth.

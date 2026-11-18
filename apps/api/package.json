@@ -14,13 +14,12 @@
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.0",
-    "@mygronext/db": "workspace:*",
     "@mygronext/shared": "workspace:*",
     "@nestjs/common": "^11.2.10",
     "@nestjs/core": "^11.2.10",
     "@nestjs/platform-fastify": "^11.2.10",
     "fastify": "^5.12.8",
-    "ioredis": "^6.0.0",
+    "ioredis": "^5.11.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2.2",
@@ -29,6 +28,7 @@
   },
   "devDependencies": {
     "@mygronext/config": "workspace:*",
+    "@mygronext/db": "workspace:*",
     "@nestjs/testing": "^11.2.10",
     "@swc/core": "^1.16.22",
     "@types/pg": "^8.11.0",

@@ -42,6 +42,10 @@ export async function bootstrap(adminUrl: string): Promise<void> {
     for (const [role, envName] of Object.entries(PASSWORD_ENV)) {
       const password = process.env[envName];
       if (password === undefined || password === '') continue;
+      // Node's SCRAM and libpq's SASLprep normalise non-ASCII differently: refuse, never guess.
+      if (/[^\x20-\x7e]/.test(password)) {
+        throw new BootstrapError(`${envName} must be printable ASCII only`);
+      }
       const res = await client.query<{ stmt: string }>(
         `SELECT format('ALTER ROLE %I PASSWORD %L', $1::text, $2::text) AS stmt`,
         [role, scramVerifier(password)],

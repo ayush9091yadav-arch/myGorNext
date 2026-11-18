@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { makeApp } from './helpers.js';
 import { Readable } from 'node:stream';
@@ -251,5 +253,57 @@ describe('logger', () => {
     const out = lines.join('');
     expect(out.length).toBeGreaterThan(0);
     for (const s of ['123456', '9876543210', 'a@b.com', 'LEAKTOK']) expect(out).not.toContain(s);
+  });
+
+  it.each([
+    'otp_code',
+    'loginOtp',
+    'whatsappOtp',
+    'verificationCode',
+    'sid',
+    'sessionId',
+    'session_id',
+    'apiKey',
+    'api_key',
+    'signature',
+    'hmac',
+    'pin',
+    'login_pin',
+    'loginPin',
+    'passcode',
+    'cardCode',
+  ])('redacts %s at the top level and nested', (key) => {
+    const { lines, stream } = capture();
+    createLogger(stream).info({ [key]: 'LEAK-1', nest: { deeper: { [key]: 'LEAK-2' } } });
+    const out = lines.join('');
+    expect(out).not.toContain('LEAK-1');
+    expect(out).not.toContain('LEAK-2');
+    expect(out).toContain('[Redacted]');
+  });
+
+  it('keeps statusCode, err.code and harmless look-alikes', () => {
+    const { lines, stream } = capture();
+    createLogger(stream).info({
+      statusCode: 404,
+      err: Object.assign(new Error('x'), { code: 'ECONNREFUSED', details: [{ code: 'inner-c' }] }),
+      sides: 'two',
+      spinner: 'on',
+    });
+    const rec = JSON.parse(lines.join('')) as Record<string, unknown> & {
+      err: { code: string };
+    };
+    expect(rec['statusCode']).toBe(404);
+    expect(rec.err.code).toBe('ECONNREFUSED');
+    expect(rec['sides']).toBe('two');
+    expect(rec['spinner']).toBe('on');
+    expect(lines.join('')).not.toContain('inner-c');
+  });
+
+  it('api and sync-worker logger files are byte-identical', () => {
+    const root = join(import.meta.dirname, '../..');
+    const api = readFileSync(join(root, 'api/src/logger.ts'));
+    const worker = readFileSync(join(root, 'sync-worker/src/logger.ts'));
+    expect(api.length).toBeGreaterThan(0);
+    expect(api.equals(worker)).toBe(true);
   });
 });

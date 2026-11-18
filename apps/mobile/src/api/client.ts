@@ -2,6 +2,9 @@ import { z } from 'zod';
 import Constants from 'expo-constants';
 import { ApiErrorBody } from '@mygronext/shared';
 
+/** React Native sets the global __DEV__ in development builds only. */
+const isDev = (): boolean => (globalThis as { __DEV__?: unknown }).__DEV__ === true;
+
 function resolveBase(raw: unknown): string {
   let url: URL;
   try {
@@ -11,6 +14,10 @@ function resolveBase(raw: unknown): string {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('extra.apiBaseUrl must be an absolute http(s) URL');
+  }
+  // Plain http is for a local dev server only; every other build talks https.
+  if (url.protocol === 'http:' && !isDev()) {
+    throw new Error('extra.apiBaseUrl must use https outside development');
   }
   return `${url.origin}${url.pathname.replace(/\/+$/, '')}/v1`;
 }

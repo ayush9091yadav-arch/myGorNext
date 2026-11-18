@@ -117,6 +117,33 @@ describe('database roles', () => {
     }
   });
 
+  it('portal_api has a 10s idle-in-transaction timeout; portal_auth a 5s statement_timeout', () => {
+    expect(rows.get('portal_api')?.rolconfig).toContain('idle_in_transaction_session_timeout=10s');
+    expect(rows.get('portal_auth')?.rolconfig).toContain('statement_timeout=5s');
+  });
+
+  it('portal_auth sessions get the 5s statement_timeout', async () => {
+    await withClient(env['DATABASE_URL_AUTH'] ?? '', async (c) => {
+      const res = await c.query<{ statement_timeout: string }>('SHOW statement_timeout');
+      expect(res.rows[0]?.statement_timeout).toBe('5s');
+    });
+  });
+
+  it.each(['pässwort', 'pw\u00a0x', 'pw\nx', 'пароль'])(
+    'bootstrap rejects a non-ASCII or control-character password (%j)',
+    async (bad) => {
+      const old = process.env['PORTAL_API_PASSWORD'];
+      process.env['PORTAL_API_PASSWORD'] = bad;
+      try {
+        await expect(bootstrap(adminUrl)).rejects.toThrow(
+          'PORTAL_API_PASSWORD must be printable ASCII only',
+        );
+      } finally {
+        process.env['PORTAL_API_PASSWORD'] = old;
+      }
+    },
+  );
+
   it('portal_api sessions get the 5s statement_timeout', async () => {
     await withClient(env['DATABASE_URL_API'] ?? '', async (c) => {
       const res = await c.query<{ statement_timeout: string }>('SHOW statement_timeout');

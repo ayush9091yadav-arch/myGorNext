@@ -14,13 +14,23 @@ function maskTail(v: unknown): string {
 
 const PHONE_KEY = /mobile|phone|msisdn/i;
 const EMAIL_KEY = /email/i;
-const SECRET_KEY = /^(otp|otpcode)$|token|secret|password|cookie|authorization/i;
+/** Redacted wherever they appear: any otp, session ids, PINs/passcodes, keys and signatures. */
+const SECRET_KEY =
+  /otp|^sid$|session_?id|passcode|(^|_)pin$|api_?key|signature|hmac|token|secret|password|cookie|authorization/i;
+const CAMEL_PIN_KEY = /[a-z0-9]Pin$/;
+/** Keys ending in "code" are redacted too (verification codes), except statusCode and err.code. */
+const CODE_KEY = /code$/i;
+const isSecretKey = (k: string, inError: boolean): boolean =>
+  SECRET_KEY.test(k) ||
+  CAMEL_PIN_KEY.test(k) ||
+  (CODE_KEY.test(k) && k !== 'statusCode' && !(inError && k === 'code'));
 const MAX_DEPTH = 8;
 
 type Sensitive = 'phone' | 'email' | null;
 
 interface Walk {
-  inBody: boolean;
+  /** The object being walked is a serialized Error, whose own `code` (e.g. ECONNREFUSED) is kept. */
+  inError: boolean;
   depth: number;
   seen: WeakSet<object>;
   sensitive: Sensitive;
@@ -40,7 +50,8 @@ function isHttpObject(v: unknown): boolean {
 }
 
 function walk(value: unknown, w: Walk): unknown {
-  if (w.sensitive && isScalar(value)) return w.sensitive === 'phone' ? maskMobile(value) : maskTail(value);
+  if (w.sensitive && isScalar(value))
+    return w.sensitive === 'phone' ? maskMobile(value) : maskTail(value);
   if (value === null || typeof value !== 'object') return value;
   if (value instanceof Date || Buffer.isBuffer(value)) return value;
   // Never walk into sockets/streams (huge, cyclic, may hold request data).
@@ -51,22 +62,22 @@ function walk(value: unknown, w: Walk): unknown {
   const next = (v: unknown, over: Partial<Walk> = {}) =>
     walk(v, { ...w, depth: w.depth + 1, ...over });
   // std err serializer keeps type (class name), message, stack, code and own props.
-  if (value instanceof Error) return next(pino.stdSerializers.err(value));
-  if (Array.isArray(value)) return value.map((v) => next(v));
+  if (value instanceof Error) return next(pino.stdSerializers.err(value), { inError: true });
+  if (Array.isArray(value)) return value.map((v) => next(v, { inError: false }));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
     if (v == null || typeof v === 'boolean') out[k] = v;
-    else if (SECRET_KEY.test(k) || (w.inBody && k === 'code')) out[k] = '[Redacted]';
-    else if (PHONE_KEY.test(k)) out[k] = next(v, { sensitive: 'phone' });
-    else if (EMAIL_KEY.test(k)) out[k] = next(v, { sensitive: 'email' });
-    else out[k] = next(v, { inBody: w.inBody || k === 'body' });
+    else if (isSecretKey(k, w.inError)) out[k] = '[Redacted]';
+    else if (PHONE_KEY.test(k)) out[k] = next(v, { sensitive: 'phone', inError: false });
+    else if (EMAIL_KEY.test(k)) out[k] = next(v, { sensitive: 'email', inError: false });
+    else out[k] = next(v, { inError: false });
   }
   return out;
 }
 
 /** Mask any value (nested objects, arrays, Errors, class instances). */
 export function maskDeep(value: unknown): unknown {
-  return walk(value, { inBody: false, depth: 0, seen: new WeakSet(), sensitive: null });
+  return walk(value, { inError: false, depth: 0, seen: new WeakSet(), sensitive: null });
 }
 
 /** Mask a log record or bindings object; only top-level req/res http objects pass through. */
@@ -94,11 +105,7 @@ export const REDACT_PATHS = [
  * Object.create(parent), so they inherit these and pino's own logic runs on the right
  * instance (parent bindings and child options kept).
  */
-type ChildFn = (
-  this: Logger,
-  bindings: pino.Bindings,
-  options?: pino.ChildLoggerOptions,
-) => Logger;
+type ChildFn = (this: Logger, bindings: pino.Bindings, options?: pino.ChildLoggerOptions) => Logger;
 
 function maskBindingsAtEveryLevel(log: Logger): Logger {
   const child = log.child as unknown as ChildFn;
