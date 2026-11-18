@@ -822,6 +822,31 @@ describe('who gets a code', () => {
   });
 });
 
+describe('isolation (015, re-review O1)', () => {
+  it('request_otp refuses a REPEATABLE READ caller, so a stale snapshot cannot beat the limits', async () => {
+    const { mobile } = await registered();
+    const a = await connectAs('AUTH');
+    const call = (c: pg.Client) =>
+      c.query<{ outcome: string }>('SELECT outcome FROM auth.request_otp($1, $2, $3, $4, NULL)', [
+        mobile,
+        otp.key('ip'),
+        otp.key('net'),
+        randomBytes(32),
+      ]);
+    try {
+      await a.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await a.query('SELECT 1');
+      expect((await otp.request(mobile)).outcome).toBe('accepted');
+      await expect(call(a)).rejects.toThrow(/read committed/);
+      await a.query('ROLLBACK');
+      // The default level sees the first request: one code a minute per number.
+      expect((await call(a)).rows[0]?.outcome).toBe('limited');
+    } finally {
+      await a.end();
+    }
+  });
+});
+
 describe('send side', () => {
   it('set_otp_code refuses a non-sending challenge and a 7-digit code', async () => {
     const { mobile } = await registered();

@@ -411,6 +411,35 @@ describe('auth.queue_login_alert (014, security I2)', () => {
       )
       .then((r) => r.rows);
 
+  it('re-review R1: a REPEATABLE READ caller is refused, so a stale snapshot cannot beat the cap', async () => {
+    const who = await seed.person('active', seed.mobile());
+    const a = await connectAs('AUTH');
+    try {
+      // A: snapshot fixed before B fills the cap.
+      await a.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await a.query('SELECT 1');
+      for (let i = 0; i < 10; i++) expect(await queue('Chrome on Windows', null, who)).toBe(true);
+      await expect(
+        a.query('SELECT auth.queue_login_alert($1, $2, NULL, $3)', [who, 'Chrome on Windows', NOW]),
+      ).rejects.toThrow(/read committed/);
+      await a.query('ROLLBACK');
+      // SERIALIZABLE is refused too; READ COMMITTED (the default) sees the cap.
+      await a.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      await expect(
+        a.query('SELECT auth.queue_login_alert($1, $2, NULL, $3)', [who, 'Chrome on Windows', NOW]),
+      ).rejects.toThrow(/read committed/);
+      await a.query('ROLLBACK');
+      const rc = await a.query<{ q: boolean }>(
+        'SELECT auth.queue_login_alert($1, $2, NULL, $3) AS q',
+        [who, 'Chrome on Windows', NOW],
+      );
+      expect(rc.rows[0]?.q).toBe(false);
+    } finally {
+      await a.end();
+    }
+    expect(await rows(who)).toHaveLength(10);
+  });
+
   it('queues only a login alert, with a plain label and city', async () => {
     const who = await seed.person('active', seed.mobile());
     expect(await queue('Chrome on Windows', 'Ahmedabad', who)).toBe(true);
