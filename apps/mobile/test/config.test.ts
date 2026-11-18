@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '@mygronext/shared';
 import type { ConfigContext } from 'expo/config';
-import createConfig from '../app.config';
+import createConfig, { appReleaseProblem } from '../app.config';
 
 const root = join(import.meta.dirname, '../../..');
 const ctx: ConfigContext = {
@@ -75,5 +75,44 @@ describe('eas.json', () => {
   };
   it.each(['staging', 'production'])('profile %s maps to the same-named channel', (p) => {
     expect(eas.build[p]?.channel).toBe(p);
+  });
+});
+
+/** Task 14 Minor 1: the app's release guard, mirroring the web's build:release guard. */
+describe('release guard (production profile)', () => {
+  const full = { version: 'v', en: 'e', gu: 'g', hi: 'h', dataContact: 'privacy@gronext.in' };
+  const realPhone = '+917926000000';
+
+  it('a production build refuses the placeholder help number', () => {
+    expect(appReleaseProblem('production', '+910000000000', full)).toMatch(/placeholder/);
+    expect(appReleaseProblem('production', realPhone, full)).toBeNull();
+  });
+
+  it('a production build refuses an empty data contact and missing gu or hi texts', () => {
+    expect(appReleaseProblem('production', realPhone, { ...full, dataContact: ' ' })).toMatch(
+      /dataContact/,
+    );
+    expect(appReleaseProblem('production', realPhone, { ...full, gu: '' })).toMatch(/Gujarati/);
+    expect(appReleaseProblem('production', realPhone, { ...full, hi: '' })).toMatch(/Hindi/);
+  });
+
+  it('staging, development and local runs allow the placeholders', () => {
+    for (const profile of ['staging', 'development', undefined])
+      expect(
+        appReleaseProblem(profile, '+910000000000', { ...full, gu: '', dataContact: '' }),
+      ).toBeNull();
+  });
+
+  it('app.config stops a production EAS build while the shipped values are placeholders', () => {
+    const before = process.env['EAS_BUILD_PROFILE'];
+    try {
+      process.env['EAS_BUILD_PROFILE'] = 'production';
+      expect(() => createConfig(ctx)).toThrow(/release build refused: .*placeholder/);
+      process.env['EAS_BUILD_PROFILE'] = 'staging';
+      expect(() => createConfig(ctx)).not.toThrow();
+    } finally {
+      if (before === undefined) delete process.env['EAS_BUILD_PROFILE'];
+      else process.env['EAS_BUILD_PROFILE'] = before;
+    }
   });
 });
