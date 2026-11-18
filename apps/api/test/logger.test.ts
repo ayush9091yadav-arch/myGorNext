@@ -108,4 +108,51 @@ describe('logger', () => {
     expect(done?.['res']).toMatchObject({ statusCode: 200 });
     expect(lines.join('')).not.toContain('9876543210');
   });
+
+  it('masks class instances (DTOs) too', () => {
+    class Dto {
+      mobile = '9876543210';
+      email = 'someone@example.com';
+      otp = '777888';
+      nested = { phone: '9123456789' };
+    }
+    const { lines, stream } = capture();
+    createLogger(stream).info({ dto: new Dto() });
+    const out = lines.join('');
+    for (const s of ['9876543210', 'someone', '777888', '9123456789']) expect(out).not.toContain(s);
+    expect(out).toContain('******3210');
+  });
+
+  it('masks Error own properties but keeps message, stack and code', () => {
+    const err = Object.assign(new Error('upstream failed'), {
+      code: 'ECONNREFUSED',
+      email: 'someone@example.com',
+      config: { headers: { authorization: 'Bearer abc999' } },
+    });
+    const { lines, stream } = capture();
+    createLogger(stream).error({ err }, 'failed');
+    const out = lines.join('');
+    expect(out).not.toContain('someone');
+    expect(out).not.toContain('abc999');
+    const rec = JSON.parse(out) as { err: { message: string; stack: string; code: string } };
+    expect(rec.err.message).toBe('upstream failed');
+    expect(rec.err.stack).toContain('upstream failed');
+    expect(rec.err.code).toBe('ECONNREFUSED');
+  });
+
+  it('leaves booleans alone and masks keys containing phone anywhere', () => {
+    const { lines, stream } = capture();
+    createLogger(stream).info({ mobileVerified: false, userPhone: '9876543210' });
+    const rec = JSON.parse(lines.join('')) as Record<string, unknown>;
+    expect(rec['mobileVerified']).toBe(false);
+    expect(rec['userPhone']).toBe('******3210');
+  });
+
+  it('survives cycles', () => {
+    const a: Record<string, unknown> = { mobile: '9876543210' };
+    a['self'] = a;
+    const { lines, stream } = capture();
+    createLogger(stream).info({ a });
+    expect(lines.join('')).not.toContain('9876543210');
+  });
 });

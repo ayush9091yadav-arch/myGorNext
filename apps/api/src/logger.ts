@@ -1,3 +1,4 @@
+import { IncomingMessage, ServerResponse } from 'node:http';
 import { pino, type DestinationStream, type Logger } from 'pino';
 
 /** Keep only the last 4 digits of a mobile number. */
@@ -10,27 +11,41 @@ function maskTail(v: unknown): string {
   return `******${String(v).slice(-4)}`;
 }
 
-const PHONE_KEY = /^(mobile|phone|msisdn)/i;
+const PHONE_KEY = /mobile|phone|msisdn/i;
 const EMAIL_KEY = /email/i;
 const SECRET_KEY = /^(otp|otpcode)$|token|secret|password|cookie|authorization/i;
+const MAX_DEPTH = 8;
 
-/** Only plain objects and arrays are walked: Errors, requests and replies pass through untouched. */
-function isPlain(v: object): boolean {
-  const proto: unknown = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
+/** Objects we must not copy: they have their own serializers or meaning. */
+function isOpaque(v: object): boolean {
+  if (v instanceof Error || v instanceof Date || v instanceof IncomingMessage) return true;
+  if (v instanceof ServerResponse || Buffer.isBuffer(v)) return true;
+  // Fastify request / reply wrappers.
+  return 'raw' in v && 'log' in v;
 }
 
-function maskDeep(value: unknown, inBody = false, depth = 0): unknown {
-  if (depth > 10 || value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((v) => maskDeep(v, inBody, depth + 1));
-  if (!isPlain(value)) return value;
+const isScalar = (v: unknown): v is string | number =>
+  typeof v === 'string' || typeof v === 'number';
+
+function maskDeep(
+  value: unknown,
+  inBody = false,
+  depth = 0,
+  seen = new WeakSet<object>(),
+): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  if (isOpaque(value)) return value;
+  if (depth >= MAX_DEPTH) return '[Truncated]';
+  if (seen.has(value)) return '[Circular]';
+  seen.add(value);
+  if (Array.isArray(value)) return value.map((v) => maskDeep(v, inBody, depth + 1, seen));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
-    if (v == null) out[k] = v;
+    if (v == null || typeof v === 'boolean') out[k] = v;
     else if (SECRET_KEY.test(k) || (inBody && k === 'code')) out[k] = '[Redacted]';
-    else if (PHONE_KEY.test(k)) out[k] = maskMobile(v);
-    else if (EMAIL_KEY.test(k)) out[k] = maskTail(v);
-    else out[k] = maskDeep(v, inBody || k === 'body', depth + 1);
+    else if (PHONE_KEY.test(k) && isScalar(v)) out[k] = maskMobile(v);
+    else if (EMAIL_KEY.test(k) && isScalar(v)) out[k] = maskTail(v);
+    else out[k] = maskDeep(v, inBody || k === 'body', depth + 1, seen);
   }
   return out;
 }
@@ -50,7 +65,8 @@ export function createLogger(dest?: DestinationStream, level = 'info'): Logger {
       redact: { paths: REDACT_PATHS, censor: '[Redacted]' },
       formatters: { log: (obj) => maskDeep(obj) as Record<string, unknown> },
       serializers: {
-        err: pino.stdSerializers.err,
+        // Serializers run after formatters.log, so mask the Error's own properties here.
+        err: (e: Error) => maskDeep(pino.stdSerializers.err(e)),
         // Method and path only: no headers, no query string, never the body.
         req: (req: { method?: string; url?: string; id?: string }) => ({
           method: req.method,
