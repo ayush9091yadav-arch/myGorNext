@@ -28,8 +28,11 @@ describe.skipIf(!url)('SapReader against a throwaway SQL Server', () => {
     return r;
   };
   afterAll(async () => {
-    await Promise.all(readers.map((r) => r.close()));
-  });
+    // Always attempt to close every pool, but never hang the run on one that will not close.
+    const bounded = (p: Promise<void>) =>
+      Promise.race([p.catch(() => undefined), new Promise<void>((res) => setTimeout(res, 3000))]);
+    await Promise.all(readers.map((r) => bounded(r.close())));
+  }, 10_000);
 
   it('returns rows and reuses a healthy connection', async () => {
     const r = make(() => connectPinnedPool(config()));
@@ -37,6 +40,12 @@ describe.skipIf(!url)('SapReader against a throwaway SQL Server', () => {
     const a = await r.query<{ spid: number }>('SELECT @@SPID AS spid');
     const b = await r.query<{ spid: number }>('SELECT @@SPID AS spid');
     expect(b[0]?.spid).toBe(a[0]?.spid);
+  });
+
+  it('keeps XACT_ABORT on for the query itself (session SET survives, via batch)', async () => {
+    const r = make(() => connectPinnedPool(config()));
+    const rows = await r.query<{ on: number }>('SELECT @@OPTIONS & 16384 AS [on]');
+    expect(rows[0]?.on).toBe(16384);
   });
 
   it('destroys a connection left in an open transaction; the next one has trancount 0', async () => {
@@ -49,7 +58,7 @@ describe.skipIf(!url)('SapReader against a throwaway SQL Server', () => {
           const conn = await pool.acquire();
           if (first) {
             first = false;
-            await conn.request().query('BEGIN TRAN'); // simulates a leak the guard should prevent
+            await conn.request().batch('BEGIN TRAN'); // simulates a leak the guard should prevent
           }
           return conn;
         },
@@ -64,9 +73,10 @@ describe.skipIf(!url)('SapReader against a throwaway SQL Server', () => {
     const r = make(() => connectPinnedPool(config(500)));
     await expect(
       r.query(
-        'SELECT COUNT_BIG(*) FROM sys.all_objects a CROSS JOIN sys.all_objects b CROSS JOIN sys.all_objects c',
+        'WITH n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 100000000) ' +
+          'SELECT COUNT_BIG(*) AS c FROM n OPTION (MAXRECURSION 0)',
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/timeout/i);
     expect(await r.query('SELECT 1 AS ok')).toEqual([{ ok: 1 }]);
-  });
+  }, 20_000);
 });

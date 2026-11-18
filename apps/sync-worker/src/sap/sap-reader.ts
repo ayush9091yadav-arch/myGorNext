@@ -8,6 +8,8 @@ export type SapParam = string | number | Date;
 export interface SqlRequest {
   input(name: string, type: unknown, value: unknown): SqlRequest;
   query(text: string): Promise<{ recordset: unknown[] }>;
+  /** Plain batch (no sp_executesql): needed for session-level SET statements. */
+  batch(text: string): Promise<{ recordset: unknown[] }>;
 }
 /** One pinned connection: every request made on it runs on the same TDS session. */
 export interface SqlConnection {
@@ -89,16 +91,17 @@ export class SapReader {
 
   /**
    * Runs on one pinned connection: SET XACT_ABORT ON, the guarded query, then a
-   * @@TRANCOUNT check. Separate requests (not one concatenated batch), so the user SQL is
-   * never edited. mssql does not reset pooled connections, so a connection that errored,
-   * timed out or still has an open transaction is destroyed rather than reused.
+   * @@TRANCOUNT check, as separate requests so the user SQL is never edited. The SET goes
+   * through batch(): mssql's query() wraps text in sp_executesql, and a SET inside it is
+   * undone when it returns. mssql does not reset pooled connections, so a connection that
+   * errored, timed out or still has an open transaction is destroyed rather than reused.
    */
   async query<T>(text: string, params: Record<string, SapParam> = {}): Promise<T[]> {
     assertReadOnlySql(text);
     const conn = await (await this.getPool()).acquire();
     let healthy = false;
     try {
-      await conn.request().query('SET XACT_ABORT ON');
+      await conn.request().batch('SET XACT_ABORT ON');
       const request = conn.request();
       for (const [name, value] of Object.entries(params)) bind(request, name, value);
       const result = await request.query(text);

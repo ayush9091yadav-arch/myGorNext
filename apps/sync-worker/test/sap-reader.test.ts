@@ -24,6 +24,9 @@ function fakePool(opts: FakeOpts = {}) {
               inputs.push([`${name}=`, value]);
               return req;
             },
+            async batch(text: string) {
+              return req.query(text);
+            },
             async query(text: string) {
               calls.push({ sql: text, inputs });
               if (opts.failOn?.test(text)) throw new Error('boom');

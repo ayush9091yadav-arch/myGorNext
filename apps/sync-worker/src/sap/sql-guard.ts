@@ -29,6 +29,7 @@ const FORBIDDEN_WORDS = new Set([
   'RETURN', 'BREAK', 'CONTINUE', 'THROW', 'RAISERROR', 'PRINT', 'CHECKPOINT', 'RECEIVE', 'SEND',
   'CONVERSATION', 'WRITETEXT', 'UPDATETEXT', 'READTEXT', 'ENABLE', 'DISABLE', 'TRIGGER', 'OPEN',
   'CLOSE', 'DEALLOCATE', 'REVERT', 'SETUSER', 'DUMP', 'LOAD', 'CURSOR', 'SIGNATURE',
+  'ADD', 'RENAME', 'CLASSIFICATION', 'SENSITIVITY',
   // lock hints that can hold locks (NOLOCK / READUNCOMMITTED stay allowed)
   'TABLOCK', 'TABLOCKX', 'XLOCK', 'UPDLOCK', 'HOLDLOCK', 'SERIALIZABLE', 'REPEATABLEREAD',
   'PAGLOCK', 'ROWLOCK',
@@ -142,6 +143,13 @@ const upper = (tok: Token | undefined): string =>
   tok?.t === 'word' ? tok.v.toUpperCase() : '';
 const isOp = (tok: Token | undefined, v: string): boolean => tok?.t === 'op' && tok.v === v;
 
+/** Words after which a parenthesised subquery `(SELECT ...)` is legitimate at the top level. */
+const SUBQUERY_LEAD = new Set([
+  'IN', 'EXISTS', 'ANY', 'ALL', 'SOME', 'AS', 'UNION', 'EXCEPT', 'INTERSECT', 'FROM', 'JOIN',
+  'APPLY', 'ON', 'WHERE', 'AND', 'OR', 'NOT', 'WHEN', 'THEN', 'ELSE', 'BETWEEN', 'HAVING', 'BY',
+  'SELECT', 'DISTINCT', 'CASE', 'LIKE',
+]);
+
 export function assertReadOnlySql(sql: string): void {
   const v = (reason: string): never => {
     throw new ReadOnlyViolation(reason, sql);
@@ -169,7 +177,18 @@ export function assertReadOnlySql(sql: string): void {
     const word = upper(tok);
 
     if (tok.t === 'op') {
-      if (tok.v === '(') depth++;
+      if (tok.v === '(') {
+        // `SELECT 1 (SELECT 2)` / `SELECT 1 x (SELECT 2)` would run as a second statement.
+        if (depth === 0 && i > 0) {
+          const complete =
+            prev?.t === 'number' || prev?.t === 'string' || isOp(prev, ')');
+          const aliasLike = prev?.t === 'ident' || (prev?.t === 'word' && !SUBQUERY_LEAD.has(upper(prev)));
+          if (complete || (aliasLike && upper(toks[i + 1]) === 'SELECT')) {
+            v('parenthesis after a complete expression');
+          }
+        }
+        depth++;
+      }
       else if (tok.v === ')' && --depth < 0) v('unbalanced parentheses');
       else if (tok.v === ':') v('label');
     }
