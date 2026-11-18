@@ -171,8 +171,9 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
     // Phones: the hero first, then the sheet over it (16pt overlap, 16 radius, soft shadow).
     return (
       <View style={s.black}>
-        {/* Design I2: light clock and battery over the black hero. */}
-        <StatusBar style="light" />
+        {/* Design I2: light clock and battery over the black hero; dark over the white sheet
+            while the keyboard is up and the hero is collapsed (re-review R2). */}
+        <StatusBar style={keyboardUp ? 'dark' : 'light'} />
         <KeyboardAvoidingView
           style={s.fill}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
