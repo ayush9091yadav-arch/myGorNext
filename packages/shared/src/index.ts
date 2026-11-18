@@ -10,3 +10,4 @@ export * from './login-input.js';
 export * from './contact.js';
 export * from './slides.js';
 export * from './release.js';
+export * from './device-label.js';
