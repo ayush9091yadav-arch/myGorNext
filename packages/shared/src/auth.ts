@@ -9,9 +9,15 @@ export const OTP_TRIES_PER_CODE = 3;
 /**
  * Ruling 57: a number whose codes are used up by wrong tries OTP_BURNT_CODES_LOCK times within
  * 24 h is locked for OTP_LOCK_SECONDS (`login_locked`); an admin can unlock it (number:unlock).
- * Kept in step with migration 011 (auth.otp_burn_lock).
+ * Kept in step with migration 011 (auth.verify_otp).
  */
 export const OTP_BURNT_CODES_LOCK = 3;
+/**
+ * Ruling 62: the new-device lane also locks at OTP_WRONG_GUESSES_LOCK wrong guesses within 24 h
+ * (otp.fail_log), so guessing and letting codes expire cannot dodge the burnt-code count.
+ * Kept in step with migration 013.
+ */
+export const OTP_WRONG_GUESSES_LOCK = 9;
 export const OTP_LOCK_SECONDS = 86_400;
 
 /** A 10-digit Indian mobile, without +91. */

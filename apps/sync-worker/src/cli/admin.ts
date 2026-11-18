@@ -361,7 +361,8 @@ async function personUnblock(deps: AdminDeps, personRef: string): Promise<number
 }
 
 /**
- * Lifts the 24 h number lock (both lanes) and forgets the burnt codes behind it, through
+ * Lifts the 24 h number lock (both lanes) and forgets the burnt codes and new-device wrong
+ * guesses behind it (Ruling 62), through
  * auth.unlock_number (portal_sync has no access to otp.*). Unlocking a number that is not
  * locked changes nothing and is still audited. Audit and logs carry the last 4 digits only.
  */

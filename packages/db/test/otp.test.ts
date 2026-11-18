@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { connectAs, Seeder, useIsolatedDatabase } from './helpers/db.js';
-import { OTP_BURNT_CODES_LOCK, OTP_LOCK_SECONDS, OTP_TRIES_PER_CODE } from '@mygronext/shared';
+import {
+  OTP_BURNT_CODES_LOCK,
+  OTP_LOCK_SECONDS,
+  OTP_TRIES_PER_CODE,
+  OTP_WRONG_GUESSES_LOCK,
+} from '@mygronext/shared';
 import { backdate, backdateAll, OtpDriver, sha256, wrongCode } from './helpers/otp.js';
 
 let seed: Seeder;
@@ -495,6 +500,82 @@ describe('locks, breakers and caps', () => {
     await burn(mobile);
     expect(await alerts('otp_wrong_guess_lock')).toEqual([]);
     expect((await otp.request(mobile)).outcome).toBe('accepted');
+  });
+
+  /**
+   * Guess twice on each new-device code and let it expire (16 min later: the code is dead and the
+   * 15-minute request window is free again). Codes never burn, so only Ruling 62's backstop can
+   * lock. Returns the outcome of every guess.
+   */
+  async function guessAndExpire(mobile: string, guesses: number): Promise<string[]> {
+    const out: string[] = [];
+    while (out.length < guesses) {
+      const { code, binding } = await otp.issue(mobile);
+      for (let i = 0; i < OTP_TRIES_PER_CODE - 1 && out.length < guesses; i++)
+        out.push((await otp.verify(mobile, binding, wrongCode(code))).outcome);
+      await backdateAll(seed.admin, mobile, 16 * 60);
+    }
+    return out;
+  }
+
+  it('Ruling 62: 9 new-device wrong guesses across expiring codes lock the number; 8 do not', async () => {
+    const { mobile } = await registered();
+    expect(await guessAndExpire(mobile, OTP_WRONG_GUESSES_LOCK - 1)).toEqual(
+      Array(OTP_WRONG_GUESSES_LOCK - 1).fill('wrong'),
+    );
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([]);
+    const burnt = await seed.admin.query('SELECT 1 FROM otp.burnt_code WHERE mobile = $1', [
+      mobile,
+    ]);
+    expect(burnt.rowCount).toBe(0);
+
+    // The 9th guess (on the day's 5th code) is still answered `wrong`, and locks.
+    const { code, binding } = await otp.issue(mobile);
+    expect((await otp.verify(mobile, binding, wrongCode(code))).outcome).toBe('wrong');
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
+    expect((await otp.verify(mobile, binding, code)).outcome).toBe('locked');
+    await backdate(seed.admin, 'otp.request_log', mobile, OTP_LOCK_SECONDS + 1);
+    const locked = await otp.request(mobile);
+    expect(locked.outcome).toBe('locked');
+    expect(locked.retry_after_s).toBeGreaterThan(OTP_LOCK_SECONDS - 3600);
+  });
+
+  it('Ruling 62: wrong guesses older than 24 h, or from a trusted device, do not count', async () => {
+    const { mobile, personId } = await registered();
+    const device = await trust(personId);
+    await guessAndExpire(mobile, OTP_WRONG_GUESSES_LOCK - 1);
+    await backdateAll(seed.admin, mobile, OTP_LOCK_SECONDS + 1);
+    // Trusted-lane guesses that never burn a code do not count either.
+    for (let round = 0; round < 2; round++) {
+      const t = await otp.issue(mobile, { device });
+      for (let i = 0; i < OTP_TRIES_PER_CODE - 1; i++)
+        await otp.verify(mobile, t.binding, wrongCode(t.code), device);
+      await backdateAll(seed.admin, mobile, 16 * 60);
+    }
+    expect(await guessAndExpire(mobile, 1)).toEqual(['wrong']);
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([]);
+    expect((await otp.request(mobile)).outcome).toBe('accepted');
+  });
+
+  it('Ruling 62 (M2): an unlocked number does not re-lock on its next wrong guess', async () => {
+    const { mobile } = await registered();
+    await guessAndExpire(mobile, OTP_WRONG_GUESSES_LOCK);
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
+
+    const r = await seed.sync.query('SELECT * FROM auth.unlock_number($1)', [mobile]);
+    expect(r.rows).toEqual([{ was_locked: true, burnt: 0 }]);
+    const left = await seed.admin.query(
+      'SELECT 1 FROM otp.fail_log WHERE mobile = $1 AND NOT trusted',
+      [mobile],
+    );
+    expect(left.rowCount).toBe(0);
+
+    // Only the day's request budget is moved on; the guesses stay as unlock left them.
+    await backdate(seed.admin, 'otp.request_log', mobile, OTP_LOCK_SECONDS + 1);
+    const { code, binding } = await otp.issue(mobile);
+    expect((await otp.verify(mobile, binding, wrongCode(code))).outcome).toBe('wrong');
+    expect((await otp.verify(mobile, binding, code)).outcome).toBe('ok');
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
   });
 
   it('a trusted device that burns three codes locks its own lane only', async () => {
