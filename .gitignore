@@ -9,3 +9,5 @@ coverage
 !.env.example
 apps/mobile/certs/*.key
 .superpowers/
+
+.test-results

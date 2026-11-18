@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listRoutes } from '../src/app.js';
 import { createRouteRecorder } from '../src/routes.js';
 import { makeApp } from './helpers.js';
-import { checkRouteCoverage, checkRuntimeCoverage } from './route-coverage.js';
+import { checkRouteCoverage } from './route-coverage.js';
+import { checkRuntimeCoverage } from './runtime-coverage.js';
 import { ROUTE_TESTS, type RouteTests } from './route-registry.js';
 
 const testDir = new URL('.', import.meta.url);
