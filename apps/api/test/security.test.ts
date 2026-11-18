@@ -2,6 +2,8 @@ import { ApiErrorBody, CSRF_HEADER } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeApp, ORIGIN } from './helpers.js';
+import { ProbeModule, probeWrites } from './helpers/probe.js';
+import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
 
 describe('security', () => {
   let app: NestFastifyApplication;
@@ -39,8 +41,12 @@ describe('security', () => {
     expect(ApiErrorBody.parse(res.json()).error.code).toBe('csrf_failed');
   });
 
-  it('csrf: POST with header but missing Origin is 403', async () => {
-    const res = await app.inject({ method: 'POST', url: '/v1/x', headers: { [CSRF_HEADER]: '1' } });
+  it('csrf: POST with a cookie and header but missing Origin is 403', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/x',
+      headers: { [CSRF_HEADER]: '1', cookie: 'a=1' },
+    });
     expect(res.statusCode).toBe(403);
     expect(ApiErrorBody.parse(res.json()).error.code).toBe('csrf_failed');
   });
@@ -97,5 +103,112 @@ describe('security', () => {
     expect(res.headers['content-security-policy']).toBe(
       "default-src 'none';frame-ancestors 'none'",
     );
+  });
+});
+
+// Ruling 42: the app sends `Authorization: Bearer` with no cookie; X-Portal-CSRF forces a CORS
+// preflight the API never grants, so a cookie-less request carries no ambient authority.
+describe('POST /v1/test-probe/write', () => {
+  let app: NestFastifyApplication;
+  let seed: Seeder;
+  let firm: string;
+  let person: string;
+  const URL_WRITE = '/v1/test-probe/write';
+  const post = (headers: Record<string, string>) =>
+    app.inject({ method: 'POST', url: URL_WRITE, headers });
+  const expect403 = (res: { statusCode: number; json: () => unknown }) => {
+    expect(res.statusCode).toBe(403);
+    expect(ApiErrorBody.parse(res.json()).error.code).toBe('csrf_failed');
+  };
+
+  beforeAll(async () => {
+    seed = await Seeder.open();
+    app = await makeApp({}, undefined, { imports: [ProbeModule] });
+    firm = await seed.firm();
+    person = await seed.person();
+    await seed.membership(person, firm, 'viewer');
+  });
+  afterAll(async () => {
+    await app.close();
+    await seed.close();
+  });
+
+  it('csrf: a real POST handler never runs when the check fails', async () => {
+    const cookie = await loginAs(app, {
+      personId: person,
+      firmId: firm,
+      role: 'viewer',
+      kind: 'pc',
+    });
+    const base = { cookie, 'user-agent': CHROME_UA };
+    const before = probeWrites;
+    expect403(await post({ ...base, origin: ORIGIN })); // (a) no header
+    expect403(await post({ ...base, [CSRF_HEADER]: '1', origin: 'https://evil.example' })); // (b)
+    expect403(await post({ ...base, [CSRF_HEADER]: '1' })); // (c) no Origin
+    expect(probeWrites).toBe(before);
+    const ok = await post({ ...base, [CSRF_HEADER]: '1', origin: ORIGIN });
+    expect([200, 201]).toContain(ok.statusCode);
+    expect(probeWrites).toBe(before + 1);
+  });
+
+  it('cookie-less POST with header and no Origin passes the CSRF hook', async () => {
+    const bearer = await loginAs(app, {
+      personId: person,
+      firmId: firm,
+      role: 'viewer',
+      kind: 'phone',
+      transport: 'bearer',
+    });
+    const before = probeWrites;
+    const ok = await post({ authorization: bearer, [CSRF_HEADER]: '1' });
+    expect([200, 201]).toContain(ok.statusCode);
+    expect(probeWrites).toBe(before + 1);
+    // with an allowed Origin it passes too
+    const withOrigin = await post({ authorization: bearer, [CSRF_HEADER]: '1', origin: ORIGIN });
+    expect([200, 201]).toContain(withOrigin.statusCode);
+    expect(probeWrites).toBe(before + 2);
+  });
+
+  it('cookie-less POST without header is 403', async () => {
+    const bearer = await loginAs(app, {
+      personId: person,
+      firmId: firm,
+      role: 'viewer',
+      kind: 'phone',
+      transport: 'bearer',
+    });
+    const before = probeWrites;
+    expect403(await post({ authorization: bearer }));
+    expect403(await post({ authorization: bearer, [CSRF_HEADER]: '0' }));
+    expect403(await post({ authorization: bearer, origin: ORIGIN }));
+    expect(probeWrites).toBe(before);
+  });
+
+  it('cookie-less POST with foreign Origin is 403', async () => {
+    const bearer = await loginAs(app, {
+      personId: person,
+      firmId: firm,
+      role: 'viewer',
+      kind: 'phone',
+      transport: 'bearer',
+    });
+    const before = probeWrites;
+    for (const origin of ['https://evil.example', 'null', 'https://my.gronext.in.evil.example'])
+      expect403(await post({ authorization: bearer, [CSRF_HEADER]: '1', origin }));
+    expect(probeWrites).toBe(before);
+  });
+
+  it('any Cookie header counts as cookies: it needs an allowed Origin', async () => {
+    const bearer = await loginAs(app, {
+      personId: person,
+      firmId: firm,
+      role: 'viewer',
+      kind: 'phone',
+      transport: 'bearer',
+    });
+    const before = probeWrites;
+    for (const cookie of ['other=1', ''])
+      expect403(await post({ authorization: bearer, cookie, [CSRF_HEADER]: '1' }));
+    expect(probeWrites).toBe(before);
   });
 });
