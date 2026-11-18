@@ -39,3 +39,6 @@ BEGIN
 END
 $$;
 GRANT USAGE, CREATE ON SCHEMA public TO portal_owner;
+
+-- Nobody but the owner creates objects in public (already the default on PG15+; repairs drift).
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;

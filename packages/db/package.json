@@ -24,6 +24,7 @@
     "migrate": "tsc -p tsconfig.build.json && node dist/cli.js"
   },
   "dependencies": {
+    "drizzle-orm": "^0.45.4",
     "pg": "^8.13.0"
   },
   "devDependencies": {
