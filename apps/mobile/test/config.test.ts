@@ -28,6 +28,10 @@ describe('app.config', () => {
     expect(cfg.updates?.codeSigningMetadata).toEqual({ keyid: 'main', alg: 'rsa-v1_5-sha256' });
   });
 
+  it('is light mode only (owner decision: no dark mode at launch)', () => {
+    expect(cfg.userInterfaceStyle).toBe('light');
+  });
+
   it('has no fake EAS project id yet', () => {
     expect(cfg.extra?.eas).toBeUndefined();
   });

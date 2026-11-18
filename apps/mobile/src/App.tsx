@@ -1,24 +1,19 @@
-import {
-  Montserrat_400Regular,
-  Montserrat_500Medium,
-  Montserrat_600SemiBold,
-  Montserrat_700Bold,
-  useFonts,
-} from '@expo-google-fonts/montserrat';
+import { useFonts } from 'expo-font';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BRAND } from '@mygronext/shared';
-import { fontFamily, fontSize, palette, space } from './theme';
+import { fontFamily, fontSize, light as colors, space } from './theme';
 
 function Home() {
   const insets = useSafeAreaInsets();
-  const colors = palette(useColorScheme());
   const [fontsLoaded] = useFonts({
-    [fontFamily.regular]: Montserrat_400Regular,
-    [fontFamily.medium]: Montserrat_500Medium,
-    [fontFamily.semibold]: Montserrat_600SemiBold,
-    [fontFamily.bold]: Montserrat_700Bold,
+    [fontFamily.regular]: Inter_400Regular,
+    [fontFamily.medium]: Inter_500Medium,
+    [fontFamily.semibold]: Inter_600SemiBold,
   });
   return (
     <View
@@ -28,8 +23,8 @@ function Home() {
           backgroundColor: colors.bg,
           paddingTop: insets.top + space[6],
           paddingBottom: insets.bottom + space[6],
-          paddingLeft: insets.left + space[4],
-          paddingRight: insets.right + space[4],
+          paddingLeft: insets.left + space[5],
+          paddingRight: insets.right + space[5],
         },
       ]}
     >
@@ -38,7 +33,7 @@ function Home() {
         style={[
           styles.title,
           { color: colors.text },
-          fontsLoaded ? { fontFamily: fontFamily.bold } : styles.titleFallback,
+          fontsLoaded ? { fontFamily: fontFamily.semibold } : styles.titleFallback,
         ]}
       >
         {BRAND.name}
@@ -51,13 +46,13 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <Home />
-      <StatusBar style="auto" />
+      <StatusBar style="dark" />
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'flex-start' },
-  titleFallback: { fontWeight: '700' },
-  title: { fontSize: fontSize['2xl'], lineHeight: fontSize['2xl'] * 1.15 },
+  titleFallback: { fontWeight: '600' },
+  title: { fontSize: fontSize['2xl'], lineHeight: fontSize['2xl'] * 1.2 },
 });

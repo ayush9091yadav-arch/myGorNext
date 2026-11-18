@@ -41,6 +41,22 @@ a {
   color: var(--color-on-accent);
 }
 
+/* Form inputs stay at 16px on phones so iOS Safari does not zoom on focus. */
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: var(--text-input);
+}
+
+@media (min-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: var(--text-base);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -61,8 +77,8 @@ a {
 .shell__title {
   margin: 0;
   font-size: var(--text-3xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
