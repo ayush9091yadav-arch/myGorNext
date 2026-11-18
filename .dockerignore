@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.turbo
+.git
+**/.env*
+!**/.env.example
+.superpowers
+infra
+docs
+apps/mobile
+**/*.key
+**/.test-results

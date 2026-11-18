@@ -1,0 +1,258 @@
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { bootstrap } from '../src/bootstrap.js';
+import { migrate } from '../src/migrate.js';
+
+// Dev values live in infra/dev/.env (git-ignored); fall back to the committed example.
+function loadDevEnv(): Record<string, string> {
+  const dir = new URL('../../../infra/dev/', import.meta.url);
+  const file = existsSync(new URL('.env', dir))
+    ? new URL('.env', dir)
+    : new URL('.env.example', dir);
+  const out: Record<string, string> = {};
+  for (const line of readFileSync(fileURLToPath(file), 'utf8').split('\n')) {
+    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+    if (m?.[1] !== undefined && m[2] !== undefined) out[m[1]] = m[2];
+  }
+  return { ...out, ...(process.env as Record<string, string>) };
+}
+
+const env = loadDevEnv();
+// bootstrap() reads the role passwords from process.env
+for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
+const adminUrl = env['DATABASE_URL_ADMIN'] ?? '';
+const ownerUrl = env['DATABASE_URL_OWNER'] ?? '';
+const ROLES = ['portal_owner', 'portal_api', 'portal_auth', 'portal_sync'] as const;
+
+interface RoleRow {
+  rolname: string;
+  rolsuper: boolean;
+  rolcanlogin: boolean;
+  rolbypassrls: boolean;
+  rolcreaterole: boolean;
+  rolcreatedb: boolean;
+  rolreplication: boolean;
+  rolconfig: string[] | null;
+  rolpassword: string | null;
+}
+
+async function withClient<T>(url: string, fn: (c: pg.Client) => Promise<T>): Promise<T> {
+  const c = new pg.Client({ connectionString: url });
+  await c.connect();
+  try {
+    return await fn(c);
+  } finally {
+    await c.end();
+  }
+}
+
+async function loadRoles(admin: pg.Client): Promise<Map<string, RoleRow>> {
+  const res = await admin.query<RoleRow>(
+    `SELECT r.rolname, r.rolsuper, r.rolcanlogin, r.rolbypassrls, r.rolcreaterole,
+            r.rolcreatedb, r.rolreplication, r.rolconfig, a.rolpassword
+       FROM pg_roles r JOIN pg_authid a ON a.oid = r.oid
+      WHERE r.rolname = ANY($1)`,
+    [[...ROLES]],
+  );
+  return new Map(res.rows.map((r) => [r.rolname, r]));
+}
+
+describe('database roles', () => {
+  const admin = new pg.Client({ connectionString: adminUrl });
+  let rows = new Map<string, RoleRow>();
+
+  beforeAll(async () => {
+    await bootstrap(adminUrl);
+    await admin.connect();
+    rows = await loadRoles(admin);
+  });
+  afterAll(async () => {
+    await admin.end();
+  });
+
+  it('creates all four roles, none a superuser, all able to log in', () => {
+    for (const name of ROLES) {
+      const r = rows.get(name);
+      expect(r, name).toBeDefined();
+      expect(r?.rolsuper, `${name} superuser`).toBe(false);
+      expect(r?.rolcanlogin, `${name} login`).toBe(true);
+      expect(r?.rolcreaterole, `${name} createrole`).toBe(false);
+      expect(r?.rolcreatedb, `${name} createdb`).toBe(false);
+      expect(r?.rolreplication, `${name} replication`).toBe(false);
+    }
+  });
+
+  it('portal_api is NOBYPASSRLS with a 5s statement_timeout', () => {
+    expect(rows.get('portal_api')?.rolbypassrls).toBe(false);
+    expect(rows.get('portal_api')?.rolconfig).toContain('statement_timeout=5s');
+  });
+
+  it('portal_sync bypasses RLS; owner and auth do not', () => {
+    expect(rows.get('portal_sync')?.rolbypassrls).toBe(true);
+    expect(rows.get('portal_owner')?.rolbypassrls).toBe(false);
+    expect(rows.get('portal_auth')?.rolbypassrls).toBe(false);
+  });
+
+  it('stores SCRAM verifiers, never plaintext', () => {
+    for (const name of ROLES) {
+      expect(rows.get(name)?.rolpassword, name).toMatch(/^SCRAM-SHA-256\$4096:/);
+    }
+  });
+
+  it('each role logs in with its own password', async () => {
+    for (const [name, key] of [
+      ['portal_owner', 'DATABASE_URL_OWNER'],
+      ['portal_api', 'DATABASE_URL_API'],
+      ['portal_auth', 'DATABASE_URL_AUTH'],
+      ['portal_sync', 'DATABASE_URL_SYNC'],
+    ] as const) {
+      await withClient(env[key] ?? '', async (c) => {
+        const res = await c.query<{ current_user: string }>('SELECT current_user');
+        expect(res.rows[0]?.current_user).toBe(name);
+      });
+    }
+  });
+
+  it('portal_api has a 10s idle-in-transaction timeout; portal_auth a 5s statement_timeout', () => {
+    expect(rows.get('portal_api')?.rolconfig).toContain('idle_in_transaction_session_timeout=10s');
+    expect(rows.get('portal_auth')?.rolconfig).toContain('statement_timeout=5s');
+  });
+
+  it('portal_auth sessions get the 5s statement_timeout', async () => {
+    await withClient(env['DATABASE_URL_AUTH'] ?? '', async (c) => {
+      const res = await c.query<{ statement_timeout: string }>('SHOW statement_timeout');
+      expect(res.rows[0]?.statement_timeout).toBe('5s');
+    });
+  });
+
+  it.each(['pässwort', 'pw\u00a0x', 'pw\nx', 'пароль'])(
+    'bootstrap rejects a non-ASCII or control-character password (%j)',
+    async (bad) => {
+      const old = process.env['PORTAL_API_PASSWORD'];
+      process.env['PORTAL_API_PASSWORD'] = bad;
+      try {
+        await expect(bootstrap(adminUrl)).rejects.toThrow(
+          'PORTAL_API_PASSWORD must be printable ASCII only',
+        );
+      } finally {
+        process.env['PORTAL_API_PASSWORD'] = old;
+      }
+    },
+  );
+
+  it('portal_api sessions get the 5s statement_timeout', async () => {
+    await withClient(env['DATABASE_URL_API'] ?? '', async (c) => {
+      const res = await c.query<{ statement_timeout: string }>('SHOW statement_timeout');
+      expect(res.rows[0]?.statement_timeout).toBe('5s');
+    });
+  });
+
+  it('no portal_* role has memberships', async () => {
+    const res = await admin.query<{ n: string }>(
+      `SELECT count(*) AS n FROM pg_auth_members m JOIN pg_roles r ON r.oid IN (m.roleid, m.member)
+        WHERE r.rolname LIKE 'portal\\_%'`,
+    );
+    expect(res.rows[0]?.n).toBe('0');
+  });
+
+  it('portal_api and portal_auth cannot create temp tables; owner and sync can', async () => {
+    for (const key of ['DATABASE_URL_API', 'DATABASE_URL_AUTH'] as const) {
+      await withClient(env[key] ?? '', async (c) => {
+        await expect(c.query('CREATE TEMP TABLE t_probe (i int)')).rejects.toThrow(
+          /permission denied/,
+        );
+      });
+    }
+    for (const key of ['DATABASE_URL_OWNER', 'DATABASE_URL_SYNC'] as const) {
+      await withClient(env[key] ?? '', async (c) => {
+        await expect(c.query('CREATE TEMP TABLE t_probe (i int)')).resolves.toBeDefined();
+      });
+    }
+  });
+
+  it('PUBLIC cannot connect to the database', async () => {
+    const res = await admin.query<{ ok: boolean }>(
+      `SELECT has_database_privilege('public', current_database(), 'CONNECT') AS ok`,
+    );
+    expect(res.rows[0]?.ok).toBe(false);
+  });
+
+  it('bootstrap is idempotent and repairs drift', async () => {
+    // Other packages' tests (apps/api) hold this lock shared while they use the dev DB:
+    // portal_api must never be BYPASSRLS while they run. Released when `admin` ends.
+    await admin.query('SELECT pg_advisory_lock(hashtext($1))', ['mygronext_role_drift']);
+    await admin.query('ALTER ROLE portal_api BYPASSRLS CREATEROLE CREATEDB REPLICATION');
+    await admin.query('ALTER ROLE portal_sync NOBYPASSRLS');
+    await admin.query(
+      `DO $$ BEGIN EXECUTE format('GRANT TEMP, CONNECT ON DATABASE %I TO PUBLIC', current_database()); END $$`,
+    );
+    await expect(bootstrap(adminUrl)).resolves.toBeUndefined();
+    const after = await loadRoles(admin);
+    expect(after.get('portal_api')?.rolbypassrls).toBe(false);
+    expect(after.get('portal_api')?.rolcreaterole).toBe(false);
+    expect(after.get('portal_api')?.rolcreatedb).toBe(false);
+    expect(after.get('portal_api')?.rolreplication).toBe(false);
+    expect(after.get('portal_sync')?.rolbypassrls).toBe(true);
+    const pub = await admin.query<{ ok: boolean }>(
+      `SELECT has_database_privilege('public', current_database(), 'CONNECT') AS ok`,
+    );
+    expect(pub.rows[0]?.ok).toBe(false);
+    await withClient(env['DATABASE_URL_API'] ?? '', async (c) => {
+      await expect(c.query('CREATE TEMP TABLE t_probe (i int)')).rejects.toThrow(
+        /permission denied/,
+      );
+    });
+    await admin.query('SELECT pg_advisory_unlock(hashtext($1))', ['mygronext_role_drift']);
+  });
+
+  it('bootstrap refuses when a portal role has memberships', async () => {
+    await admin.query('CREATE ROLE tmp_grp_probe NOLOGIN');
+    try {
+      await admin.query('GRANT tmp_grp_probe TO portal_api');
+      await expect(bootstrap(adminUrl)).rejects.toThrow(/memberships/);
+    } finally {
+      await admin.query('DROP ROLE tmp_grp_probe');
+    }
+  });
+});
+
+describe('migrate (owner connection)', () => {
+  const admin = new pg.Client({ connectionString: adminUrl });
+  beforeAll(async () => {
+    await bootstrap(adminUrl);
+    await admin.connect();
+  });
+  afterAll(async () => {
+    await admin.query('DROP TABLE IF EXISTS public.mig_probe');
+    await admin.query(`DELETE FROM public.schema_migrations WHERE name = '001_probe.sql'`);
+    await admin.end();
+  });
+
+  it('runs migrations as portal_owner even if the file tries RESET ROLE', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mig-'));
+    writeFileSync(
+      join(dir, '001_probe.sql'),
+      'RESET ROLE; CREATE TABLE public.mig_probe (id int);',
+    );
+    await migrate(ownerUrl, dir);
+    const t = await admin.query<{ tableowner: string }>(
+      `SELECT tableowner FROM pg_tables WHERE tablename = 'mig_probe'`,
+    );
+    expect(t.rows[0]?.tableowner).toBe('portal_owner');
+    const s = await admin.query<{ tableowner: string }>(
+      `SELECT tableowner FROM pg_tables WHERE tablename = 'schema_migrations'`,
+    );
+    expect(s.rows[0]?.tableowner).toBe('portal_owner');
+  });
+
+  it('is idempotent', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mig-'));
+    writeFileSync(join(dir, '001_probe.sql'), 'CREATE TABLE public.mig_probe (id int);');
+    await expect(migrate(ownerUrl, dir)).resolves.toBeUndefined();
+    await expect(migrate(ownerUrl)).resolves.toBeUndefined();
+  });
+});

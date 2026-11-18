@@ -1,0 +1,77 @@
+import 'reflect-metadata';
+import fastifyCookie from '@fastify/cookie';
+import helmet from '@fastify/helmet';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
+import type { ModuleMetadata } from '@nestjs/common';
+import type { DestinationStream } from 'pino';
+import { AppModule } from './app.module.js';
+import type { AppConfig } from './config.js';
+import { ErrorsFilter, sendError } from './errors.filter.js';
+import { systemClock, type Clock } from './infra.js';
+import { createLogger } from './logger.js';
+import { createRouteRecorder } from './routes.js';
+import { resolveRequestId } from './request-id.js';
+import { registerSecurityHooks } from './security.hooks.js';
+
+export interface BuildOptions {
+  logDestination?: DestinationStream;
+  /** Time source for session/cache expiry; defaults to Date.now. */
+  clock?: Clock;
+  /** Extra Nest modules (tests register probe routes here). */
+  imports?: ModuleMetadata['imports'];
+}
+
+const routesByApp = new WeakMap<object, string[]>();
+
+/** Every `METHOD /url` the app registered (HEAD/OPTIONS dropped), sorted. */
+export function listRoutes(app: NestFastifyApplication): string[] {
+  return [...(routesByApp.get(app) ?? [])].sort();
+}
+
+export async function buildApp(
+  cfg: AppConfig,
+  opts: BuildOptions = {},
+): Promise<NestFastifyApplication> {
+  const log = createLogger(opts.logDestination, process.env['LOG_LEVEL'] ?? 'info');
+  const adapter = new FastifyAdapter({
+    loggerInstance: log,
+    bodyLimit: 1_048_576,
+    // Bad URL / bad content type are raised before hooks run: keep the envelope.
+    frameworkErrors: (err: FastifyError, req: FastifyRequest, reply: FastifyReply) =>
+      sendError(err, req, reply, log),
+    genReqId: (req: { headers: Record<string, string | string[] | undefined> }) =>
+      resolveRequestId(req.headers['x-request-id']),
+  });
+  // Must be registered before Nest registers its routes (during app.init()).
+  const recorder = createRouteRecorder();
+  adapter.getInstance().addHook('onRoute', recorder.onRoute);
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule.register(cfg, log, opts.clock ?? systemClock, opts.imports),
+    adapter,
+    { logger: false },
+  );
+  routesByApp.set(app, recorder.routes);
+  app.setGlobalPrefix('v1');
+  app.useGlobalFilters(new ErrorsFilter(log));
+
+  const fastify = adapter.getInstance();
+  await fastify.register(helmet, {
+    global: true,
+    hsts: { maxAge: 31536000, includeSubDomains: true },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'no-referrer' },
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    },
+  });
+  registerSecurityHooks(fastify, cfg.portalOrigins);
+  // Parses the Cookie header for SessionGuard; no secret: the sid is unsigned random bits.
+  await fastify.register(fastifyCookie);
+
+  await app.init();
+  await fastify.ready();
+  return app;
+}

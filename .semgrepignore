@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+.turbo/
+.next/
+coverage/
+.test-results/
+pnpm-lock.yaml
+*.lock
+.superpowers/

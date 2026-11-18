@@ -1,0 +1,215 @@
+import type { Role } from '@mygronext/shared';
+import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import type pg from 'pg';
+import type { Logger } from 'pino';
+import { type Clock, CLOCK, Infra, LOGGER } from '../infra.js';
+
+/** ok; revoke_session = this session only; revoke_person = every session of the person. */
+export type AccessVerdict = 'ok' | 'revoke_session' | 'revoke_person';
+
+interface MembershipRow {
+  role: string;
+  active: boolean; // membership active AND firm active
+}
+interface Entry {
+  loadedAt: number;
+  person: { active: boolean; version: number } | null;
+  firms: Map<string, MembershipRow>;
+}
+interface Row {
+  status: string;
+  version: number;
+  firm_id: string | null;
+  role: string | null;
+  membership_status: string | null;
+  firm_active: boolean | null;
+}
+
+const CHANNEL = 'person_changed';
+const MAX_ENTRIES = 10_000;
+const BACKOFF_MIN_MS = 100;
+const BACKOFF_MAX_MS = 5_000;
+
+/**
+ * Per-person access facts (status, version, memberships, firm active), cached ≤ 15 s.
+ * A dedicated auth-pool connection LISTENs on person_changed and evicts at once. If that
+ * connection fails, the whole cache is cleared and it reconnects with backoff; the TTL still
+ * caps staleness while it is down.
+ */
+@Injectable()
+export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
+  static readonly TTL_MS = 15_000;
+
+  private readonly entries = new Map<string, Entry>();
+  /** Bumped on every eviction: a load that raced with one is used but not cached. */
+  private generation = 0;
+  private listener: { client: pg.PoolClient; pid: number } | null = null;
+  private stopped = false;
+  private retry: NodeJS.Timeout | null = null;
+  private backoff = BACKOFF_MIN_MS;
+
+  constructor(
+    @Inject(Infra) private readonly infra: Infra,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(LOGGER) private readonly log: Logger,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.listen();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.stopListening();
+  }
+
+  async verdict(
+    personId: string,
+    firmId: string,
+    version: number,
+    role: Role,
+  ): Promise<AccessVerdict> {
+    const e = await this.entry(personId);
+    if (e.person === null || !e.person.active) return 'revoke_person';
+    if (e.person.version !== version) return 'revoke_session';
+    const m = e.firms.get(firmId);
+    if (m === undefined || !m.active || m.role !== role) return 'revoke_session';
+    return 'ok';
+  }
+
+  async check(personId: string, firmId: string, version: number, role: Role): Promise<boolean> {
+    return (await this.verdict(personId, firmId, version, role)) === 'ok';
+  }
+
+  /** Stops LISTEN for good (shutdown; tests simulating a lost notification). */
+  async stopListening(): Promise<void> {
+    this.stopped = true;
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
+    const l = this.listener;
+    this.listener = null;
+    // Destroy rather than return to the pool: the connection is still LISTENing.
+    l?.client.release(true);
+  }
+
+  size(): number {
+    return this.entries.size;
+  }
+
+  isListening(): boolean {
+    return this.listener !== null;
+  }
+
+  listenerPid(): number | null {
+    return this.listener?.pid ?? null;
+  }
+
+  private evict(personId: string): void {
+    this.generation++;
+    this.entries.delete(personId);
+  }
+
+  private clear(): void {
+    this.generation++;
+    this.entries.clear();
+  }
+
+  private async entry(personId: string): Promise<Entry> {
+    const now = this.clock.now();
+    const hit = this.entries.get(personId);
+    if (hit && now - hit.loadedAt < PersonVersionCache.TTL_MS) return hit;
+    const gen = this.generation;
+    const e = await this.load(personId, now);
+    if (gen === this.generation) {
+      if (this.entries.size >= MAX_ENTRIES) this.sweep(now);
+      this.entries.set(personId, e);
+    }
+    return e;
+  }
+
+  private sweep(now: number): void {
+    for (const [k, v] of this.entries)
+      if (now - v.loadedAt >= PersonVersionCache.TTL_MS) this.entries.delete(k);
+    if (this.entries.size >= MAX_ENTRIES) this.entries.clear();
+  }
+
+  private async load(personId: string, now: number): Promise<Entry> {
+    const { rows } = await this.infra.authPool.query<Row>(
+      `SELECT p.status, p.version, m.firm_id, m.role, m.status AS membership_status,
+              f.active AS firm_active
+         FROM auth.person p
+         LEFT JOIN auth.membership m ON m.person_id = p.id
+         LEFT JOIN core.firm f ON f.id = m.firm_id
+        WHERE p.id = $1`,
+      [personId],
+    );
+    const first = rows[0];
+    const firms = new Map<string, MembershipRow>();
+    for (const r of rows) {
+      if (r.firm_id === null || r.role === null) continue;
+      firms.set(r.firm_id, {
+        role: r.role,
+        active: r.membership_status === 'active' && r.firm_active === true,
+      });
+    }
+    return {
+      loadedAt: now,
+      person: first ? { active: first.status === 'active', version: first.version } : null,
+      firms,
+    };
+  }
+
+  private async listen(): Promise<void> {
+    if (this.stopped) return;
+    let client: pg.PoolClient | undefined;
+    let lost = false;
+    const onLost = (err?: Error) => {
+      // stopped: the client was destroyed on purpose (its 'end' event lands here too).
+      if (lost || this.stopped || client === undefined) return;
+      lost = true;
+      const wasActive = this.listener?.client === client;
+      if (wasActive) this.listener = null;
+      this.clear();
+      this.log.warn({ err }, 'revocation listener lost; cache cleared, reconnecting');
+      client.release(true);
+      if (wasActive) this.scheduleListen();
+    };
+    try {
+      client = await this.infra.authPool.connect();
+      client.on('notification', (msg: pg.Notification) => {
+        if (msg.channel === CHANNEL && msg.payload) this.evict(msg.payload);
+      });
+      client.on('error', onLost);
+      client.on('end', () => onLost());
+      await client.query(`LISTEN ${CHANNEL}`);
+      const { rows } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      if (this.stopped || lost) {
+        if (!lost) client.release(true);
+        if (!this.stopped) this.scheduleListen();
+        return;
+      }
+      this.listener = { client, pid: rows[0]?.pid ?? -1 };
+      this.backoff = BACKOFF_MIN_MS;
+      // Anything that changed while not listening was missed.
+      this.clear();
+    } catch (err) {
+      this.log.warn({ err }, 'revocation listener could not connect; retrying');
+      if (client !== undefined && !lost) {
+        lost = true;
+        client.release(true);
+      }
+      this.clear();
+      this.scheduleListen();
+    }
+  }
+
+  private scheduleListen(): void {
+    if (this.stopped || this.retry) return;
+    const wait = this.backoff;
+    this.backoff = Math.min(this.backoff * 2, BACKOFF_MAX_MS);
+    this.retry = setTimeout(() => {
+      this.retry = null;
+      void this.listen();
+    }, wait);
+    this.retry.unref();
+  }
+}

@@ -1,0 +1,39 @@
+import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import type { Logger } from 'pino';
+import { PersonVersionCache } from './auth/person-version.cache.js';
+import { SessionGuard } from './auth/session.guard.js';
+import { SessionStore } from './auth/session.store.js';
+import type { AppConfig } from './config.js';
+import { HealthController } from './health.controller.js';
+import { HomeController } from './home/home.controller.js';
+import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from './infra.js';
+import { DealerDb } from './scope/dealer-db.service.js';
+
+@Module({})
+export class AppModule {
+  static register(
+    cfg: AppConfig,
+    log: Logger,
+    clock: Clock,
+    imports: ModuleMetadata['imports'] = [],
+  ): DynamicModule {
+    return {
+      module: AppModule,
+      global: true,
+      imports,
+      controllers: [HealthController, HomeController],
+      providers: [
+        { provide: CONFIG, useValue: cfg },
+        { provide: LOGGER, useValue: log },
+        { provide: CLOCK, useValue: clock },
+        Infra,
+        SessionStore,
+        PersonVersionCache,
+        DealerDb,
+        { provide: APP_GUARD, useClass: SessionGuard },
+      ],
+      exports: [CONFIG, LOGGER, CLOCK, Infra, SessionStore, PersonVersionCache, DealerDb],
+    };
+  }
+}

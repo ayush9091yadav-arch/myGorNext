@@ -1,0 +1,27 @@
+# Security-sensitive paths need the owner's review.
+# (Branch protection needs GitHub Team on a private repo; until then this documents ownership.)
+
+# Database: roles, schema, migrations, RLS
+packages/db/sql/** @agrawalshubham01
+packages/db/src/** @agrawalshubham01
+packages/db/migrations/** @agrawalshubham01
+
+# API security surface
+apps/api/src/app.ts @agrawalshubham01
+apps/api/src/security.hooks.ts @agrawalshubham01
+apps/api/src/auth/** @agrawalshubham01
+apps/api/src/scope/** @agrawalshubham01
+apps/api/src/logger.ts @agrawalshubham01
+apps/sync-worker/src/logger.ts @agrawalshubham01
+
+# Route test gate
+apps/api/scripts/test-gate.mjs @agrawalshubham01
+apps/api/test/route-registry.ts @agrawalshubham01
+
+# Partner API contract
+packages/shared/src/** @agrawalshubham01
+
+# CI, ownership and deploy
+.github/** @agrawalshubham01
+CODEOWNERS @agrawalshubham01
+infra/** @agrawalshubham01

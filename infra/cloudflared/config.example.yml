@@ -1,0 +1,7 @@
+# Copy to config.yml on the DMZ VM; tunnel id and credentials file come from `cloudflared tunnel create`.
+tunnel: 00000000-0000-0000-0000-000000000000
+credentials-file: /etc/cloudflared/00000000-0000-0000-0000-000000000000.json
+ingress:
+  - hostname: my.gronext.in
+    service: http://localhost:80
+  - service: http_status:404
