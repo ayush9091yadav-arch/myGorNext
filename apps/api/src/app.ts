@@ -11,6 +11,7 @@ import type { AppConfig } from './config.js';
 import { ErrorsFilter, sendError } from './errors.filter.js';
 import { systemClock, type Clock } from './infra.js';
 import { createLogger } from './logger.js';
+import { createRouteRecorder } from './routes.js';
 import { resolveRequestId } from './request-id.js';
 import { registerSecurityHooks } from './security.hooks.js';
 
@@ -44,19 +45,14 @@ export async function buildApp(
       resolveRequestId(req.headers['x-request-id']),
   });
   // Must be registered before Nest registers its routes (during app.init()).
-  const routes: string[] = [];
-  adapter.getInstance().addHook('onRoute', (route) => {
-    const methods = Array.isArray(route.method) ? route.method : [route.method];
-    for (const m of methods) {
-      if (m !== 'HEAD' && m !== 'OPTIONS') routes.push(`${m} ${route.url}`);
-    }
-  });
+  const recorder = createRouteRecorder();
+  adapter.getInstance().addHook('onRoute', recorder.onRoute);
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(cfg, log, opts.clock ?? systemClock, opts.imports),
     adapter,
     { logger: false },
   );
-  routesByApp.set(app, routes);
+  routesByApp.set(app, recorder.routes);
   app.setGlobalPrefix('v1');
   app.useGlobalFilters(new ErrorsFilter(log));
 

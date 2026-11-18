@@ -4,8 +4,7 @@
  * Titles are matched against `it(...)`/`test(...)` calls in test/**\/*.test.ts.
  */
 export type RouteTests =
-  | { public: true }
-  | { public?: undefined; leakTest: string; roleTest: string };
+  { public: true } | { public?: undefined; leakTest: string; roleTest: string };
 
 export const ROUTE_TESTS: Record<string, RouteTests> = {
   'GET /v1/health': { public: true },
