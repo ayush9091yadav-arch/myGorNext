@@ -1,0 +1,63 @@
+# Core VM: Postgres (TLS only) and the SAP sync worker. Never exposed to the internet.
+# Required env (see infra/README.md): CORE_VM_ADDR, POSTGRES_PASSWORD, DATABASE_URL_SYNC,
+# REDIS_URL (the DMZ Redis, over the private link), SAP_SQL_*; TLS cert/key in infra/compose/tls/.
+name: mygronext-core
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-mygronext}
+    ports:
+      - '${CORE_VM_ADDR:?set CORE_VM_ADDR}:5432:5432' # the core VM address, never 0.0.0.0
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/tls/server.crt
+      - -c
+      - ssl_key_file=/tls/server.key
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - listen_addresses=*
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./tls:/tls:ro # server.crt + server.key (key mode 0600, owned by uid 999)
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  sync-worker:
+    image: mygronext-sync-worker:latest # docker build -f apps/sync-worker/Dockerfile -t mygronext-sync-worker .
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      DATABASE_URL_SYNC: ${DATABASE_URL_SYNC:?set DATABASE_URL_SYNC}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      SYNC_HEALTH_PORT: '3001'
+      SAP_SQL_HOST: ${SAP_SQL_HOST:?set SAP_SQL_HOST}
+      SAP_SQL_DB: ${SAP_SQL_DB:?set SAP_SQL_DB}
+      SAP_SQL_USER: ${SAP_SQL_USER:?set SAP_SQL_USER}
+      SAP_SQL_PASSWORD: ${SAP_SQL_PASSWORD:?set SAP_SQL_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3001/health']
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  pgdata:

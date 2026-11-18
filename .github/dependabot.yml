@@ -5,7 +5,11 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directory: /
+    directory: /apps/api
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /apps/sync-worker
     schedule:
       interval: weekly
   - package-ecosystem: docker-compose
