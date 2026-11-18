@@ -45,12 +45,14 @@ export function phoneProblem(d: string): string {
   return '';
 }
 
-/** `2 minutes`, `1 minute`, `45 seconds`. */
+/** `45 seconds`, `1 minute`, `2 minutes` up to 60 minutes, then whole hours (`24 hours`). */
 export function duration(seconds: number | undefined): string {
   const s = Math.max(1, Math.round(seconds ?? 0));
   if (s < 60) return `${s} ${s === 1 ? 'second' : 'seconds'}`;
   const m = Math.ceil(s / 60);
-  return `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+  if (m <= 60) return `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+  const h = Math.ceil(s / 3600);
+  return `${h} ${h === 1 ? 'hour' : 'hours'}`;
 }
 
 const later = (s: number | undefined) =>
@@ -65,7 +67,8 @@ export function loginHint(code: string, retryAfterSeconds?: number): string {
     case 'turnstile':
       return 'The security check did not finish. Try again.';
     case 'rate_limited':
-      return `Too many requests from this connection. ${later(retryAfterSeconds)}`;
+      // The per-number and per-connection limits answer alike (code I1).
+      return `Too many code requests for now. ${later(retryAfterSeconds)}`;
     case 'login_locked':
       return `Too many tries, so sign-in is paused for this number. ${later(retryAfterSeconds)}`;
     case 'login_paused':

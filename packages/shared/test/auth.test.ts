@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import {
-  ANTI_ENUM_COPY,
   ApiErrorBody,
   AuthErrorCode,
   can,
@@ -59,16 +58,27 @@ describe('login contracts', () => {
     expect(OtpVerifyBody.safeParse({ ...ver, flow: 'x' }).success).toBe(false);
   });
 
-  test('OtpRequestResponse fixes resend and length', () => {
-    expect(OtpRequestResponse.safeParse({ resendAfterSeconds: 60, codeLength: 8 }).success).toBe(
-      true,
-    );
-    expect(OtpRequestResponse.safeParse({ resendAfterSeconds: 30, codeLength: 8 }).success).toBe(
+  test('code I4: responses tolerate a new server field or value; installed apps keep working', () => {
+    expect(OtpRequestResponse.parse({ resendAfterSeconds: 90, codeLength: 8, hint: 'x' })).toEqual({
+      resendAfterSeconds: 90,
+      codeLength: 8,
+    });
+    expect(OtpRequestResponse.safeParse({ resendAfterSeconds: 0, codeLength: 8 }).success).toBe(
       false,
     );
-    expect(OtpRequestResponse.safeParse({ resendAfterSeconds: 60, codeLength: 6 }).success).toBe(
-      false,
-    );
+    const me = {
+      displayName: 'Partner',
+      mobileLast4: '0000',
+      firm: firmA,
+      role: 'owner',
+      firms: [{ ...firmA, role: 'owner' }],
+      newDevice: null,
+    };
+    expect(Me.parse({ ...me, avatar: 'x', firm: { ...firmA, city: 'Surat' } })).toEqual(me);
+    expect(LoginStep.parse({ next: 'done', firm: firmA, extra: 1 })).toEqual({
+      next: 'done',
+      firm: firmA,
+    });
   });
 
   test('LoginStep pick_firm needs two or more firms', () => {
@@ -76,13 +86,11 @@ describe('login contracts', () => {
     expect(LoginStep.safeParse({ next: 'pick_firm', firms: [firmA, firmB] }).success).toBe(true);
   });
 
-  test('LoginStep members are strict', () => {
+  test('LoginStep members drop unknown keys (code I4); the tag still decides', () => {
     expect(LoginStep.safeParse({ next: 'done', firm: firmA }).success).toBe(true);
-    expect(LoginStep.safeParse({ next: 'done', firm: firmA, sid: 'x' }).success).toBe(false);
+    expect(LoginStep.parse({ next: 'done', firm: firmA, sid: 'x' })).not.toHaveProperty('sid');
     expect(LoginStep.safeParse({ next: 'privacy', privacy: PRIVACY_NOTICE }).success).toBe(true);
-    expect(
-      LoginStep.safeParse({ next: 'privacy', privacy: PRIVACY_NOTICE, firms: [] }).success,
-    ).toBe(false);
+    expect(LoginStep.safeParse({ next: 'nope' }).success).toBe(false);
   });
 
   test('LoginCompleteBody fields are optional and strict', () => {
@@ -102,7 +110,8 @@ describe('login contracts', () => {
     };
     expect(Me.safeParse(me).success).toBe(true);
     expect(Me.safeParse({ ...me, mobileLast4: '00000' }).success).toBe(false);
-    expect(Me.safeParse({ ...me, mobile: '9825000000' }).success).toBe(false);
+    // The API sends Me through Me.parse, so a full mobile can never go out (stripped, code I4).
+    expect(Me.parse({ ...me, mobile: '9825000000' })).not.toHaveProperty('mobile');
   });
 
   test('AuthErrorCode lists the login errors', () => {
@@ -125,7 +134,6 @@ describe('login contracts', () => {
   });
 
   test('security copy is exact', () => {
-    expect(ANTI_ENUM_COPY).toBe('If this number is registered, a code has been sent on WhatsApp');
     expect(NEVER_ASK_COPY).toBe('GroNext will never ask for this code on a call.');
   });
 
@@ -139,12 +147,13 @@ describe('login contracts', () => {
     for (const r of Role.options) expect(can(r, 'self.manage')).toBe(true);
   });
 
-  test('login slides: at most 5, strict', () => {
+  test('login slides: at most 5, order 1 to 5 (code M7)', () => {
     expect(LOGIN_SLIDES_PATH).toBe('/public/login-slides');
     const one = { image: '/slides/a.webp', alt: 'New launches', order: 1 };
     expect(LoginSlides.safeParse({ slides: [one] }).success).toBe(true);
     expect(LoginSlides.safeParse({ slides: Array(6).fill(one) }).success).toBe(false);
-    expect(LoginSlides.safeParse({ slides: [{ ...one, price: 10 }] }).success).toBe(false);
+    expect(LoginSlides.safeParse({ slides: [{ ...one, order: 0 }] }).success).toBe(false);
+    expect(LoginSlides.safeParse({ slides: [{ ...one, order: 6 }] }).success).toBe(false);
     expect(LoginSlides.safeParse({ slides: [{ ...one, alt: '' }] }).success).toBe(false);
   });
 });

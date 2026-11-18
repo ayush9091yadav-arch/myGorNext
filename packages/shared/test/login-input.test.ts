@@ -62,8 +62,13 @@ describe('phoneProblem and loginHint (shared by the web and the app)', () => {
   });
 
   it('one plain sentence per error code', () => {
+    // Code I1: one sentence for the per-number and per-connection limits alike (the API cannot
+    // say which without telling a stranger about the number).
     expect(loginHint('rate_limited', 120)).toBe(
-      'Too many requests from this connection. Try again in 2 minutes.',
+      'Too many code requests for now. Try again in 2 minutes.',
+    );
+    expect(loginHint('rate_limited', 86_400)).toBe(
+      'Too many code requests for now. Try again in 24 hours.',
     );
     expect(loginHint('login_locked')).toBe(
       'Too many tries, so sign-in is paused for this number. Try again later.',
@@ -75,5 +80,10 @@ describe('phoneProblem and loginHint (shared by the web and the app)', () => {
     expect(loginHint('whatever')).toBe('Something went wrong on our side. Try again.');
     expect(duration(45)).toBe('45 seconds');
     expect(duration(61)).toBe('2 minutes');
+    expect(duration(3600)).toBe('60 minutes');
+    expect(duration(3601)).toBe('2 hours');
+    expect(duration(5400)).toBe('2 hours');
+    expect(duration(7200)).toBe('2 hours');
+    expect(duration(86_400)).toBe('24 hours');
   });
 });

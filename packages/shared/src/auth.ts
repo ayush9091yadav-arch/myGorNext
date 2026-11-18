@@ -39,10 +39,16 @@ export const OtpRequestBody = z.strictObject({
 });
 export type OtpRequestBody = z.infer<typeof OtpRequestBody>;
 
+/*
+ * Code I4 (final review): request bodies stay strict (the API refuses anything extra), but
+ * response schemas are plain objects that drop unknown keys, and carry numbers, not literals,
+ * so a server that adds a field or changes a value never breaks an app already installed.
+ */
+
 /** The same body for every number, registered or not. `flowToken` is for the app only. */
-export const OtpRequestResponse = z.strictObject({
-  resendAfterSeconds: z.literal(60),
-  codeLength: z.literal(8),
+export const OtpRequestResponse = z.object({
+  resendAfterSeconds: z.number().int().positive(),
+  codeLength: z.number().int().positive(),
   flowToken: z.string().optional(),
 });
 export type OtpRequestResponse = z.infer<typeof OtpRequestResponse>;
@@ -54,10 +60,10 @@ export const OtpVerifyBody = z.strictObject({
 });
 export type OtpVerifyBody = z.infer<typeof OtpVerifyBody>;
 
-export const FirmChoice = z.strictObject({ id: z.uuid(), name: z.string() });
+export const FirmChoice = z.object({ id: z.uuid(), name: z.string() });
 export type FirmChoice = z.infer<typeof FirmChoice>;
 
-export const PrivacyNotice = z.strictObject({
+export const PrivacyNotice = z.object({
   version: z.string(),
   en: z.string(),
   gu: z.string(),
@@ -67,9 +73,9 @@ export const PrivacyNotice = z.strictObject({
 export type PrivacyNotice = z.infer<typeof PrivacyNotice>;
 
 export const LoginStep = z.discriminatedUnion('next', [
-  z.strictObject({ next: z.literal('privacy'), privacy: PrivacyNotice }),
-  z.strictObject({ next: z.literal('pick_firm'), firms: z.array(FirmChoice).min(2) }),
-  z.strictObject({
+  z.object({ next: z.literal('privacy'), privacy: PrivacyNotice }),
+  z.object({ next: z.literal('pick_firm'), firms: z.array(FirmChoice).min(2) }),
+  z.object({
     next: z.literal('done'),
     firm: FirmChoice,
     token: z.string().optional(),
@@ -84,17 +90,17 @@ export const LoginCompleteBody = z.strictObject({
 });
 export type LoginCompleteBody = z.infer<typeof LoginCompleteBody>;
 
-export const Me = z.strictObject({
+export const Me = z.object({
   displayName: z.string(),
   mobileLast4: z.string().length(4),
   firm: FirmChoice,
   role: Role,
   firms: z.array(FirmChoice.extend({ role: Role })),
-  newDevice: z.strictObject({ id: z.uuid(), label: z.string(), at: z.iso.datetime() }).nullable(),
+  newDevice: z.object({ id: z.uuid(), label: z.string(), at: z.iso.datetime() }).nullable(),
 });
 export type Me = z.infer<typeof Me>;
 
-export const Device = z.strictObject({
+export const Device = z.object({
   id: z.uuid(),
   label: z.string(),
   city: z.string().nullable(),
@@ -104,14 +110,14 @@ export const Device = z.strictObject({
 });
 export type Device = z.infer<typeof Device>;
 
-export const DeviceList = z.strictObject({ devices: z.array(Device) });
+export const DeviceList = z.object({ devices: z.array(Device) });
 export type DeviceList = z.infer<typeof DeviceList>;
 
 export const SwitchFirmBody = z.strictObject({ firmId: z.uuid() });
 export type SwitchFirmBody = z.infer<typeof SwitchFirmBody>;
 
 /** POST /v1/me/firm: the new firm and role; bearer clients also get the rotated `token`. */
-export const SwitchFirmResponse = z.strictObject({
+export const SwitchFirmResponse = z.object({
   firm: FirmChoice,
   role: Role,
   token: z.string().optional(),
@@ -133,13 +139,6 @@ export const AuthErrorCode = z.enum([
 ]);
 export type AuthErrorCode = z.infer<typeof AuthErrorCode>;
 
-/**
- * The original anti-enumeration line. The web no longer shows it: after the owner's change of
- * 18-11-2026 the code step says "Sent on WhatsApp to +91 98250 ••••0." (masked), and the
- * not-registered help appears for everyone once the resend timer ends, so nothing reveals
- * whether a number is registered. Kept for the app (Task 14); retire it if the app follows the web.
- */
-export const ANTI_ENUM_COPY = 'If this number is registered, a code has been sent on WhatsApp';
 /** The trust line under the code boxes (Ruling 55). */
 export const NEVER_ASK_COPY = 'GroNext will never ask for this code on a call.';
 
@@ -188,11 +187,12 @@ export const BUNDLED_SLIDE_ALTS = [
   'Your ledger and invoices, anytime',
   'Your GroNext team, one call away',
 ] as const;
-export const LoginSlide = z.strictObject({
+export const LoginSlide = z.object({
   image: z.string().min(1).max(2048),
   alt: z.string().min(1).max(200),
-  order: z.number().int().min(0),
+  /** 1 to 5, as content.login_slide and slideProblem() (code M7). */
+  order: z.number().int().min(1).max(5),
 });
 export type LoginSlide = z.infer<typeof LoginSlide>;
-export const LoginSlides = z.strictObject({ slides: z.array(LoginSlide).max(5) });
+export const LoginSlides = z.object({ slides: z.array(LoginSlide).max(5) });
 export type LoginSlides = z.infer<typeof LoginSlides>;
