@@ -1,11 +1,10 @@
 import {
   DEVICE_COOKIE,
   type DeviceList,
-  type FirmChoice,
   Me,
-  type Role,
   SESSION_COOKIE,
   SwitchFirmBody,
+  SwitchFirmResponse,
 } from '@mygronext/shared';
 import {
   BadRequestException,
@@ -26,7 +25,7 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { IdentityRepo } from '../auth/identity.repo.js';
-import { CurrentSession, requestSid } from '../auth/session.guard.js';
+import { CLEAR_SESSION_COOKIE, CurrentSession, requestSid } from '../auth/session.guard.js';
 import { SESSION_COOKIE_OPTIONS, type SessionData, SessionStore } from '../auth/session.store.js';
 import { TrustedDeviceRepo } from '../auth/trusted-device.repo.js';
 import { Infra } from '../infra.js';
@@ -51,10 +50,21 @@ export class MeController {
 
   @Get()
   @RequirePermission('self.manage')
-  async me(@CurrentSession() s: SessionData): Promise<Me> {
+  async me(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Me> {
     const fresh = await this.identity.loadFresh(s.personId);
     const firm = fresh?.firms.find((f) => f.id === s.firmId);
-    if (fresh === null || firm === undefined) throw unauthenticated();
+    if (fresh === null || firm === undefined) {
+      // The guard's cache can lag by up to 15 s (a firm deactivation does not notify it):
+      // end this session now, like any guard 401.
+      const cred = requestSid(req);
+      if (cred !== null) await this.sessions.destroy(cred.sid);
+      void reply.header('set-cookie', CLEAR_SESSION_COOKIE);
+      throw unauthenticated();
+    }
     const banner = await this.devices.newestUnacknowledged(s.personId, s.deviceId);
     return Me.parse({
       displayName: fresh.person.displayName,
@@ -78,7 +88,7 @@ export class MeController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Body() raw: unknown,
-  ): Promise<{ firm: FirmChoice; role: Role; token?: string }> {
+  ): Promise<SwitchFirmResponse> {
     const body = SwitchFirmBody.safeParse(raw);
     if (!body.success)
       throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
@@ -87,9 +97,13 @@ export class MeController {
     if (firm === undefined) throw forbidden();
     const cred = requestSid(req);
     if (cred === null) throw unauthenticated();
-    const sid = await this.sessions.rotate(cred.sid, { firmId: firm.id, role: firm.role });
+    // Audit first: if the insert fails, the old sid still works and nothing was rotated.
     await this.audit(s, 'firm.switch', { fromFirmId: s.firmId, toFirmId: firm.id }, req);
-    const out = { firm: { id: firm.id, name: firm.name }, role: firm.role };
+    const sid = await this.sessions.rotate(cred.sid, { firmId: firm.id, role: firm.role });
+    const out = SwitchFirmResponse.parse({
+      firm: { id: firm.id, name: firm.name },
+      role: firm.role,
+    });
     if (cred.transport === 'bearer') return { ...out, token: sid };
     void reply.setCookie(SESSION_COOKIE, sid, SESSION_COOKIE_OPTIONS);
     return out;
@@ -136,7 +150,7 @@ export class MeController {
   @HttpCode(204)
   async acknowledge(@CurrentSession() s: SessionData, @Param('id') id: string): Promise<void> {
     if (!DeviceId.safeParse(id).success) throw notFound();
-    if (!(await this.devices.acknowledge(s.personId, id))) throw notFound();
+    if (!(await this.devices.acknowledge(s.personId, id, s.deviceId))) throw notFound();
   }
 
   /** Ends every session of the person; trusted devices stay. */

@@ -143,14 +143,26 @@ export class LoginDriver {
    */
   async web(
     mobile: string,
-    o: { tdid?: string; firmId?: string; userAgent?: string; ip?: string } = {},
+    o: {
+      tdid?: string;
+      firmId?: string;
+      userAgent?: string;
+      ip?: string;
+      /** Extra Cookie pairs sent with every step (e.g. an old `__Host-sid`). */
+      extraCookie?: string;
+    } = {},
   ): Promise<{ sid: string; tdid: string; cookie: string; code: string; flow: string }> {
     const base: LoginOpts = {
       ...(o.userAgent !== undefined && { userAgent: o.userAgent }),
       ip: o.ip ?? freshIp(),
     };
-    const tdidPair = o.tdid !== undefined ? `${DEVICE_COOKIE}=${o.tdid}` : undefined;
-    const req = await this.request(mobile, { ...base, ...(tdidPair && { cookie: tdidPair }) });
+    const tdidPair = [o.tdid !== undefined && `${DEVICE_COOKIE}=${o.tdid}`, o.extraCookie]
+      .filter(Boolean)
+      .join('; ');
+    const req = await this.request(mobile, {
+      ...base,
+      ...(tdidPair !== '' && { cookie: tdidPair }),
+    });
     if (req.statusCode !== 202) throw new Error(`request: ${req.statusCode} ${req.body}`);
     const flow = cookieOf(req, LOGIN_COOKIE) ?? '';
     const cookie = [`${LOGIN_COOKIE}=${flow}`, tdidPair].filter(Boolean).join('; ');

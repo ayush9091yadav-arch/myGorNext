@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   ApiErrorBody,
   DEVICE_COOKIE,
@@ -7,10 +7,12 @@ import {
   Me,
   type Role,
   SESSION_COOKIE,
+  SwitchFirmResponse,
   toE164,
 } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Infra } from '../src/infra.js';
 import { makeApp, ORIGIN } from './helpers.js';
 import { cookieOf, LoginDriver, readIssuedCode, resetOtpState, testMobile } from './helpers/otp.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
@@ -401,5 +403,86 @@ describe('POST /v1/me/logout-all', () => {
       p,
     ]);
     expect(left.rowCount).toBe(2);
+  });
+});
+
+describe('me review fixes', () => {
+  it('a newer device can ack neither itself nor an older new device; the older one still sees the banner', async () => {
+    const p = await person();
+    const old = await device(p, { hoursAgo: 24 * 10 });
+    const n1 = await device(p, { hoursAgo: 2, label: 'Safari on iPhone' });
+    const n2 = await device(p, { hoursAgo: 1, label: 'Firefox on Linux' });
+    const onN2 = await session(p, n2);
+    // acking its own current device would silence the "New login, Block?" banner
+    expect((await call('POST', `/v1/me/devices/${n2}/ack`, onN2)).statusCode).toBe(404);
+    // n1 is newer than the old device but enrolled before n2: n2 may not ack it either
+    expect((await call('POST', `/v1/me/devices/${n1}/ack`, onN2)).statusCode).toBe(404);
+    const acked = await seed.admin.query<{ n: string }>(
+      'SELECT count(*) AS n FROM auth.trusted_device WHERE person_id = $1 AND acknowledged_at IS NOT NULL',
+      [p],
+    );
+    expect(acked.rows[0]?.n).toBe('0');
+    const onOld = await session(p, old);
+    expect(Me.parse((await call('GET', '/v1/me', onOld)).json()).newDevice).toMatchObject({
+      id: n2,
+    });
+    // a device enrolled before the acked one may ack it
+    const onN1 = await session(p, n1);
+    expect((await call('POST', `/v1/me/devices/${n2}/ack`, onN1)).statusCode).toBe(204);
+    // n1 itself is still news on the old device
+    expect(Me.parse((await call('GET', '/v1/me', onOld)).json()).newDevice).toMatchObject({
+      id: n1,
+    });
+  });
+
+  it('GET /v1/me with a firm gone destroys the session and clears the cookie', async () => {
+    const firm = await seed.firm();
+    const p = await person('owner', [firm]);
+    const s = await session(p, await device(p), { firmId: firm });
+    expect((await call('GET', '/v1/me', s)).statusCode).toBe(200);
+    // a firm deactivation does not notify the cache, so the guard still passes for up to 15 s
+    await seed.sync.query('UPDATE core.firm SET active = false WHERE id = $1', [firm]);
+    const res = await call('GET', '/v1/me', s);
+    expect(res.statusCode).toBe(401);
+    expect(res.cookies.find((c) => c.name === SESSION_COOKIE)).toMatchObject({
+      value: '',
+      maxAge: 0,
+    });
+    const key = `sess:${createHash('sha256')
+      .update(s.slice(SESSION_COOKIE.length + 1))
+      .digest('hex')}`;
+    expect(await app.get(Infra).redis.exists(key)).toBe(0);
+  });
+
+  it('a failed firm.switch audit leaves the user signed in on the old firm', async () => {
+    const p = await person('owner', [firmA, firmB]);
+    const s = await session(p, await device(p));
+    const pool = app.get(Infra).authPool;
+    const real = pool.query.bind(pool) as (...a: unknown[]) => Promise<unknown>;
+    const spy = vi.spyOn(pool, 'query').mockImplementation(((...args: unknown[]) => {
+      const sql = typeof args[0] === 'string' ? args[0] : '';
+      if (sql.includes('audit.event')) return Promise.reject(new Error('audit down'));
+      return real(...args);
+    }) as typeof pool.query);
+    try {
+      const res = await call('POST', '/v1/me/firm', s, { firmId: firmB });
+      expect(res.statusCode).toBe(500);
+      expect(res.headers['set-cookie']).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
+    const c = await credit(s);
+    expect(c.statusCode).toBe(200);
+    expect(c.json()).toMatchObject({ data: { outstanding: 100 } });
+  });
+
+  it('the firm switch response matches the shared contract', async () => {
+    const p = await person('viewer', [firmA, firmB]);
+    const s = await session(p, await device(p), { role: 'viewer' });
+    const res = await call('POST', '/v1/me/firm', s, { firmId: firmB });
+    expect(SwitchFirmResponse.parse(res.json())).toEqual({
+      firm: { id: firmB, name: 'Test Firm' },
+      role: 'viewer',
+    });
   });
 });

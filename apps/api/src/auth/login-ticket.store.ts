@@ -25,8 +25,9 @@ export type LoginTicket = z.infer<typeof LoginTicket>;
 /** A ticket lives as long as the login-flow cookie (Max-Age 600). */
 export const LOGIN_TICKET_TTL_S = 600;
 
-const keyOf = (flowSecret: string) =>
-  `login-ticket:${createHash('sha256').update(flowSecret).digest('hex')}`;
+const hashHex = (flowSecret: string) => createHash('sha256').update(flowSecret).digest('hex');
+const keyOf = (flowSecret: string) => `login-ticket:${hashHex(flowSecret)}`;
+const flowKeyOf = (flowSecret: string) => `login-flow:${hashHex(flowSecret)}`;
 
 /**
  * Redis `login-ticket:<sha256(flowSecret)>`, 600 s. Only the hash of the flow secret is
@@ -35,6 +36,19 @@ const keyOf = (flowSecret: string) =>
 @Injectable()
 export class LoginTicketStore {
   constructor(@Inject(Infra) private readonly infra: Infra) {}
+
+  /**
+   * Ruling 47: which client type (web/app) asked for this flow. Verify and complete refuse the
+   * secret when it arrives through the other transport.
+   */
+  async recordFlow(flowSecret: string, client: LoginClient): Promise<void> {
+    await this.infra.redis.set(flowKeyOf(flowSecret), client, 'EX', LOGIN_TICKET_TTL_S);
+  }
+
+  async flowClient(flowSecret: string): Promise<LoginClient | null> {
+    const r = LoginClient.safeParse(await this.infra.redis.get(flowKeyOf(flowSecret)));
+    return r.success ? r.data : null;
+  }
 
   async put(flowSecret: string, t: LoginTicket): Promise<void> {
     await this.infra.redis.set(

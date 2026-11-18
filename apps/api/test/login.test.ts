@@ -567,3 +567,173 @@ describe('POST /v1/auth/logout', () => {
     expect(anon.statusCode).toBe(401);
   });
 });
+
+describe('login hardening (Ruling 47, review minors)', () => {
+  const asWebCookie = (flow: string) => `${LOGIN_COOKIE}=${flow}`;
+
+  it('verify refuses a flow secret sent through the other client type', async () => {
+    const { mobile } = await partner({ privacy: true });
+    // web request, secret replayed as an app header
+    const web = await login.request(mobile);
+    const webFlow = cookieOf(web, LOGIN_COOKIE) ?? '';
+    const code = await readIssuedCode(mobile);
+    const asApp = await login.verify(mobile, code, { client: 'app', flow: webFlow });
+    expect(asApp.statusCode).toBe(401);
+    expect(errorOf(asApp).code).toBe('otp_expired');
+    // no try was spent: the right browser still gets in with the same code
+    const ok = await login.verify(mobile, code, { cookie: asWebCookie(webFlow) });
+    expect(ok.statusCode).toBe(200);
+
+    // app request, flowToken replayed as the web cookie
+    await seed.admin.query(
+      `UPDATE otp.request_log SET at = at - interval '61 seconds' WHERE mobile = $1`,
+      [toE164(mobile)],
+    );
+    const app2 = await login.request(mobile, { client: 'app' });
+    const appFlow = OtpRequestResponse.parse(app2.json()).flowToken ?? '';
+    const code2 = await readIssuedCode(mobile);
+    const asWeb = await login.verify(mobile, code2, { cookie: asWebCookie(appFlow) });
+    expect(asWeb.statusCode).toBe(401);
+    expect(errorOf(asWeb).code).toBe('otp_expired');
+    const appOk = await login.verify(mobile, code2, { client: 'app', flow: appFlow });
+    expect(LoginStep.parse(appOk.json()).next).toBe('done');
+  });
+
+  it('a trusted-device token from the other client type is treated as no device', async () => {
+    const { mobile, personId } = await partner({ privacy: true });
+    const web = await login.web(mobile);
+    await seed.admin.query(
+      `UPDATE otp.request_log SET at = at - interval '61 seconds' WHERE mobile = $1`,
+      [toE164(mobile)],
+    );
+    // the web __Host-tdid value sent as X-Device-Token on an app login
+    const req = await login.request(mobile, { client: 'app', deviceToken: web.tdid });
+    expect(req.statusCode).toBe(202);
+    const flow = OtpRequestResponse.parse(req.json()).flowToken ?? '';
+    const code = await readIssuedCode(mobile);
+    const ver = await login.verify(mobile, code, {
+      client: 'app',
+      flow,
+      deviceToken: web.tdid,
+    });
+    const step = LoginStep.parse(ver.json());
+    if (step.next !== 'done') throw new Error(`expected done, got ${step.next}`);
+    expect(step.deviceToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const lanes = await seed.admin.query<{ trusted: boolean }>(
+      'SELECT trusted FROM otp.request_log WHERE mobile = $1 ORDER BY at',
+      [toE164(mobile)],
+    );
+    expect(lanes.rows.map((r) => r.trusted)).toEqual([false, false]);
+    const actions = await seed.admin.query<{ action: string }>(
+      `SELECT action FROM audit.event WHERE actor_person_id = $1 AND action LIKE 'login.%' ORDER BY id`,
+      [personId],
+    );
+    expect(actions.rows.map((r) => r.action)).toEqual(['login.new_device', 'login.new_device']);
+
+    // and the reverse: the app's device token sent as the web cookie
+    await seed.admin.query(
+      `UPDATE otp.request_log SET at = at - interval '61 seconds' WHERE mobile = $1`,
+      [toE164(mobile)],
+    );
+    const back = await login.web(mobile, { tdid: step.deviceToken ?? '' });
+    expect((await credit(back.cookie)).statusCode).toBe(200);
+    const lanes2 = await seed.admin.query<{ trusted: boolean }>(
+      'SELECT trusted FROM otp.request_log WHERE mobile = $1 ORDER BY at',
+      [toE164(mobile)],
+    );
+    expect(lanes2.rows.map((r) => r.trusted)).toEqual([false, false, false]);
+    expect(
+      await countRows(
+        `SELECT count(*) AS n FROM auth.message_outbox WHERE person_id = $1 AND kind = 'login_alert'`,
+        [personId],
+      ),
+    ).toBe(3);
+  });
+
+  it('the ticket device comes from the code lane, not from the token sent at verify', async () => {
+    const { mobile, personId } = await partner({ privacy: true });
+    const first = await login.web(mobile);
+    await seed.admin.query(
+      `UPDATE otp.request_log SET at = at - interval '61 seconds' WHERE mobile = $1`,
+      [toE164(mobile)],
+    );
+    // a new-device code, then verified with a valid trusted-device cookie
+    const req = await login.request(mobile);
+    const flow = cookieOf(req, LOGIN_COOKIE) ?? '';
+    const code = await readIssuedCode(mobile);
+    const ver = await login.verify(mobile, code, {
+      cookie: `${asWebCookie(flow)}; ${DEVICE_COOKIE}=${first.tdid}`,
+    });
+    expect(LoginStep.parse(ver.json()).next).toBe('done');
+    const actions = await seed.admin.query<{ action: string }>(
+      `SELECT action FROM audit.event WHERE actor_person_id = $1 AND action LIKE 'login.%' ORDER BY id`,
+      [personId],
+    );
+    expect(actions.rows.map((r) => r.action)).toEqual(['login.new_device', 'login.new_device']);
+    expect(
+      await countRows(
+        `SELECT count(*) AS n FROM auth.message_outbox WHERE person_id = $1 AND kind = 'login_alert'`,
+        [personId],
+      ),
+    ).toBe(2);
+  });
+
+  it('a successful login ends the session presented in __Host-sid', async () => {
+    const { mobile } = await partner({ privacy: true });
+    const first = await login.web(mobile);
+    const second = await login.web(mobile, {
+      tdid: first.tdid,
+      extraCookie: `${SESSION_COOKIE}=${first.sid}`,
+    });
+    expect(second.sid).not.toBe(first.sid);
+    expect((await credit(first.cookie)).statusCode).toBe(401);
+    expect((await credit(second.cookie)).statusCode).toBe(200);
+  });
+
+  it('a locked or paused verify carries retryAfterSeconds', async () => {
+    const { mobile } = await partner();
+    const req = await login.request(mobile);
+    const cookie = asWebCookie(cookieOf(req, LOGIN_COOKIE) ?? '');
+    const code = await readIssuedCode(mobile);
+    await seed.admin.query(
+      `INSERT INTO otp.number_lock (mobile, locked_until) VALUES ($1, now() + interval '1 hour')`,
+      [toE164(mobile)],
+    );
+    const locked = await login.verify(mobile, code, { cookie });
+    expect(locked.statusCode).toBe(429);
+    const le = errorOf(locked);
+    expect(le.code).toBe('login_locked');
+    expect(le.details?.retryAfterSeconds).toBeGreaterThan(3500);
+    expect(locked.headers['retry-after']).toBe(String(le.details?.retryAfterSeconds));
+    await seed.admin.query('DELETE FROM otp.number_lock WHERE mobile = $1', [toE164(mobile)]);
+    await seed.admin.query(
+      `UPDATE auth.login_control SET otp_paused_until = now() + interval '10 minutes'`,
+    );
+    const paused = await login.verify(mobile, code, { cookie });
+    expect(paused.statusCode).toBe(503);
+    const pe = errorOf(paused);
+    expect(pe.code).toBe('login_paused');
+    expect(pe.details?.retryAfterSeconds).toBeGreaterThan(500);
+  });
+
+  it('app login works when the client also sends a Cloudflare __cf_bm cookie (Ruling 48)', async () => {
+    const { mobile } = await partner({ privacy: true });
+    const cf = { cookie: '__cf_bm=abc.def-123' };
+    const req = await login.request(mobile, { client: 'app', ...cf });
+    expect(req.statusCode).toBe(202);
+    const flow = OtpRequestResponse.parse(req.json()).flowToken ?? '';
+    const ver = await login.verify(mobile, await readIssuedCode(mobile), {
+      client: 'app',
+      flow,
+      ...cf,
+    });
+    const step = LoginStep.parse(ver.json());
+    if (step.next !== 'done') throw new Error(`expected done, got ${step.next}`);
+    const res = await app.inject({
+      method: 'GET',
+      url: CREDIT,
+      headers: { authorization: `Bearer ${step.token ?? ''}`, ...cf },
+    });
+    expect(res.statusCode).toBe(200);
+  });
+});

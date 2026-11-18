@@ -37,6 +37,15 @@ export class TrustedDeviceRepo {
     return tx ?? this.infra.authPool;
   }
 
+  /** The bound browser family (`app` for the app) of the device behind a token hash, or null. */
+  async familyOf(tokenHash: Buffer): Promise<string | null> {
+    const r = await this.db().query<{ ua_family: string }>(
+      'SELECT ua_family FROM auth.trusted_device WHERE token_hash = $1',
+      [tokenHash],
+    );
+    return r.rows[0]?.ua_family ?? null;
+  }
+
   /** The person's device behind this token hash, if used within 90 days. */
   async findByToken(personId: string, tokenHash: Buffer, tx?: Queryable): Promise<string | null> {
     const r = await this.db(tx).query<{ id: string }>(
@@ -147,12 +156,18 @@ export class TrustedDeviceRepo {
     return r.rowCount === 1;
   }
 
-  /** Stamps acknowledged_at once (the "New login on ..." banner); false if not theirs. */
-  async acknowledge(personId: string, id: string): Promise<boolean> {
+  /**
+   * Stamps acknowledged_at once (the "New login on ..." banner). Only a device enrolled
+   * before the acked one may ack it (the banner's own rule), so a new device can never
+   * silence the banner about itself. False if not theirs or not allowed.
+   */
+  async acknowledge(personId: string, id: string, currentDeviceId: string): Promise<boolean> {
     const r = await this.db().query(
-      `UPDATE auth.trusted_device SET acknowledged_at = coalesce(acknowledged_at, now())
-        WHERE person_id = $1 AND id = $2`,
-      [personId, id],
+      `UPDATE auth.trusted_device d SET acknowledged_at = coalesce(d.acknowledged_at, now())
+        WHERE d.person_id = $1 AND d.id = $2 AND d.id <> $3
+          AND d.created_at > (SELECT c.created_at FROM auth.trusted_device c
+                               WHERE c.id = $3 AND c.person_id = $1)`,
+      [personId, id, currentDeviceId],
     );
     return r.rowCount === 1;
   }

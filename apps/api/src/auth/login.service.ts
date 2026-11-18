@@ -87,6 +87,7 @@ const privacyRequired = () =>
   loginError(HttpStatus.BAD_REQUEST, 'privacy_required', 'Accept the current privacy notice');
 
 const transportOf = (c: LoginClient): Transport => (c === 'app' ? 'bearer' : 'cookie');
+const isAppFamily = (family: string): boolean => family === 'app';
 
 /**
  * OTP login: request, verify, then privacy acceptance and firm choice, then a session.
@@ -113,6 +114,22 @@ export class LoginService {
   }
 
   /**
+   * sha256 of the device token, only when it belongs to a device of the same client type
+   * (Ruling 47): a web `__Host-tdid` sent as X-Device-Token, or an app token sent as the
+   * cookie, counts as no device and goes on the new-device lane.
+   */
+  private async deviceHashFor(
+    token: string | undefined,
+    client: LoginClient,
+  ): Promise<Buffer | null> {
+    const hash = deviceTokenHash(token);
+    if (hash === null) return null;
+    const family = await this.devices.familyOf(hash);
+    if (family === null) return null;
+    return isAppFamily(family) === (client === 'app') ? hash : null;
+  }
+
+  /**
    * India check, then Turnstile, then request_otp. Every number, registered or not, gets the
    * same outcome here; returns the new login-flow secret.
    */
@@ -128,11 +145,18 @@ export class LoginService {
     const { ipKey, netKey } = ipKeys(ctx.ip);
     const r = await this.infra.authPool.query<{ outcome: string; retry_after_s: number | null }>(
       'SELECT outcome, retry_after_s FROM auth.request_otp($1, $2, $3, $4, $5)',
-      [toE164(body.mobile), ipKey, netKey, sha256(flowSecret), deviceTokenHash(deviceToken)],
+      [
+        toE164(body.mobile),
+        ipKey,
+        netKey,
+        sha256(flowSecret),
+        await this.deviceHashFor(deviceToken, body.client),
+      ],
     );
     const row = r.rows[0];
     switch (row?.outcome) {
       case 'accepted':
+        await this.tickets.recordFlow(flowSecret, body.client);
         return flowSecret;
       case 'limited':
         throw rateLimited(row.retry_after_s);
@@ -155,17 +179,20 @@ export class LoginService {
     this.assertRegion(ctx);
     // No flow secret: no challenge can match, the same answer verify_otp would give.
     if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw expired();
-    const deviceHash = deviceTokenHash(deviceToken);
+    // Ruling 47: the secret must come back through the transport of the client that asked.
+    if ((await this.tickets.flowClient(flowSecret)) !== body.client) throw expired();
+    const deviceHash = await this.deviceHashFor(deviceToken, body.client);
     const r = await this.infra.authPool.query<{
       outcome: string;
       person_id: string | null;
       tries_left: number | null;
-    }>('SELECT outcome, person_id, tries_left FROM auth.verify_otp($1, $2, $3, $4)', [
-      toE164(body.mobile),
-      sha256(flowSecret),
-      body.code,
-      deviceHash,
-    ]);
+      device_id: string | null;
+      retry_after_s: number | null;
+    }>(
+      `SELECT outcome, person_id, tries_left, device_id, retry_after_s
+         FROM auth.verify_otp_login($1, $2, $3, $4)`,
+      [toE164(body.mobile), sha256(flowSecret), body.code, deviceHash],
+    );
     const row = r.rows[0];
     switch (row?.outcome) {
       case 'ok':
@@ -177,9 +204,9 @@ export class LoginService {
       case 'expired':
         throw expired();
       case 'locked':
-        throw locked();
+        throw locked(row.retry_after_s);
       case 'paused':
-        throw paused();
+        throw paused(row.retry_after_s);
       default:
         throw new Error('verify_otp returned an unknown outcome');
     }
@@ -189,7 +216,8 @@ export class LoginService {
     if (fresh === null || fresh.firms.length === 0) throw expired();
     const ticket: LoginTicket = {
       personId,
-      deviceId: deviceHash === null ? null : await this.devices.findByToken(personId, deviceHash),
+      // The lane fixed when the code was requested, never the token sent now.
+      deviceId: row.device_id,
       client: body.client,
       uaFamily: body.client === 'app' ? 'app' : browserFamily(ctx.userAgent),
       country: ctx.country,
@@ -357,7 +385,7 @@ export class LoginService {
     });
     // Renew the trusted-device cookie only with the token that really is this device's.
     let renew: string | null = null;
-    const presented = deviceTokenHash(presentedDeviceToken);
+    const presented = await this.deviceHashFor(presentedDeviceToken, ticket.client);
     if (newToken === null && presented !== null && presentedDeviceToken !== undefined) {
       const owner = await this.devices.findByToken(ticket.personId, presented);
       if (owner === deviceId) renew = presentedDeviceToken;

@@ -109,7 +109,7 @@ export class LoginController {
       deviceTokenOf(req, body.client),
       this.ctx(req),
     );
-    return this.answer(result, reply);
+    return this.answer(result, req, reply);
   }
 
   @Post('complete')
@@ -130,7 +130,7 @@ export class LoginController {
       deviceTokenOf(req, source),
       this.ctx(req),
     );
-    return this.answer(result, reply);
+    return this.answer(result, req, reply);
   }
 
   @Post('logout')
@@ -147,8 +147,15 @@ export class LoginController {
   }
 
   /** Web: credentials as __Host- cookies, never in the body. App: in the body, no cookies. */
-  private answer(r: LoginResult, reply: FastifyReply): LoginStep {
+  private async answer(
+    r: LoginResult,
+    req: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<LoginStep> {
     if (!r.done) return r.step;
+    // The sid rotates at login (§4): a session this browser still presents ends now.
+    const old = req.cookies[SESSION_COOKIE];
+    if (old !== undefined) await this.sessions.destroy(old);
     if (r.client === 'app')
       return {
         next: 'done',

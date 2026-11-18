@@ -97,6 +97,14 @@ export type DeviceList = z.infer<typeof DeviceList>;
 export const SwitchFirmBody = z.strictObject({ firmId: z.uuid() });
 export type SwitchFirmBody = z.infer<typeof SwitchFirmBody>;
 
+/** POST /v1/me/firm: the new firm and role; bearer clients also get the rotated `token`. */
+export const SwitchFirmResponse = z.strictObject({
+  firm: FirmChoice,
+  role: Role,
+  token: z.string().optional(),
+});
+export type SwitchFirmResponse = z.infer<typeof SwitchFirmResponse>;
+
 export const AuthErrorCode = z.enum([
   'turnstile_failed',
   'rate_limited',

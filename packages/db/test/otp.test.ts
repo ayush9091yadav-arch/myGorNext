@@ -875,6 +875,76 @@ describe('device deletion (004)', () => {
   });
 });
 
+describe('verify_otp_login (005)', () => {
+  const login = async (
+    mobile: string,
+    binding: Buffer,
+    code: string,
+    device: Buffer | null = null,
+  ) =>
+    (
+      await auth.query<{
+        outcome: string;
+        person_id: string | null;
+        tries_left: number | null;
+        device_id: string | null;
+        retry_after_s: number | null;
+      }>('SELECT * FROM auth.verify_otp_login($1, $2, $3, $4)', [mobile, binding, code, device])
+    ).rows[0];
+
+  it('returns the lane device of the verified code, never the token sent now', async () => {
+    const { mobile, personId } = await registered();
+    const device = await trust(personId);
+    const id = (
+      await seed.admin.query<{ id: string }>(
+        'SELECT id FROM auth.trusted_device WHERE token_hash = $1',
+        [device],
+      )
+    ).rows[0]?.id;
+    const trusted = await otp.issue(mobile, { device });
+    expect(await login(mobile, trusted.binding, trusted.code, device)).toMatchObject({
+      outcome: 'ok',
+      person_id: personId,
+      device_id: id,
+    });
+    // a new-device code verified with a valid token still has no lane device
+    const fresh = await otp.issue(mobile);
+    expect(await login(mobile, fresh.binding, fresh.code, device)).toMatchObject({
+      outcome: 'ok',
+      device_id: null,
+    });
+  });
+
+  it('locked and paused carry retry_after_s', async () => {
+    const { mobile } = await registered();
+    const c = await otp.issue(mobile);
+    await seed.admin.query(
+      `INSERT INTO otp.number_lock (mobile, locked_until) VALUES ($1, now() + interval '1 hour')`,
+      [mobile],
+    );
+    const locked = await login(mobile, c.binding, c.code);
+    expect(locked?.outcome).toBe('locked');
+    expect(locked?.retry_after_s).toBeGreaterThan(3500);
+    await seed.admin.query('DELETE FROM otp.number_lock WHERE mobile = $1', [mobile]);
+    await seed.admin.query(
+      `UPDATE auth.login_control SET otp_paused_until = now() + interval '10 minutes'`,
+    );
+    const paused = await login(mobile, c.binding, c.code);
+    expect(paused?.outcome).toBe('paused');
+    expect(paused?.retry_after_s).toBeGreaterThan(500);
+  });
+
+  it('only portal_auth may call it', async () => {
+    for (const role of ['portal_api', 'portal_auth', 'portal_sync']) {
+      const can = await seed.admin.query<{ ok: boolean }>(
+        `SELECT has_function_privilege($1, 'auth.verify_otp_login(text, bytea, text, bytea)', 'EXECUTE') AS ok`,
+        [role],
+      );
+      expect(can.rows[0]?.ok, role).toBe(role === 'portal_auth');
+    }
+  });
+});
+
 describe('migration 003', () => {
   it('fails with a clear message when pgcrypto is not in schema otp', async () => {
     const sql = readFileSync(
