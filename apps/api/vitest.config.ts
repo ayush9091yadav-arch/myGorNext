@@ -1,5 +1,6 @@
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
+import RouteCoverageReporter from './test/route-coverage.reporter.js';
 
 // esbuild does not emit decorator metadata, which Nest constructor injection needs: use SWC.
 export default defineConfig({
@@ -13,5 +14,9 @@ export default defineConfig({
       },
     }),
   ],
-  test: { name: 'api', include: ['test/**/*.test.ts'] },
+  test: {
+    name: 'api',
+    include: ['test/**/*.test.ts'],
+    reporters: ['default', new RouteCoverageReporter()],
+  },
 });

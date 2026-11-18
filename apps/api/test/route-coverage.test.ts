@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listRoutes } from '../src/app.js';
 import { createRouteRecorder } from '../src/routes.js';
 import { makeApp } from './helpers.js';
-import { checkRouteCoverage } from './route-coverage.js';
+import { checkRouteCoverage, checkRuntimeCoverage } from './route-coverage.js';
 import { ROUTE_TESTS, type RouteTests } from './route-registry.js';
 
 const testDir = new URL('.', import.meta.url);
@@ -141,6 +141,66 @@ describe('checkRouteCoverage', () => {
     missing(wrap(`if (false) {\n${both}\n}`));
     missing(wrap(`const f = () => {\n${both}\n};`));
     missing(wrap(`false && it('${leak}', () => {});\ntrue ? it('${role}', () => {}) : 0;`));
+  });
+
+  it('stops at an early return or if inside a describe body', () => {
+    missing(wrap(`return;\n${both}`));
+    missing(wrap(`if (process.env.X) return;\n${both}`));
+    missing(wrap(`if (true) {}\n${both}`));
+    missing(wrap(`throw new Error('x');\n${both}`));
+  });
+  it('still counts tests after plain declarations and hooks', () => {
+    const src = wrap(
+      `let a = 1;\nconst f = () => a;\nfunction g() {}\nbeforeAll(() => {});\n${both}`,
+    );
+    expect(checkRouteCoverage(routes, reg, [src])).toEqual([]);
+  });
+  it('ignores files that rebind it, test or describe', () => {
+    missing(wrap(both, "const it = test.skip;\ndescribe('GET /v1/a', () => {"));
+    missing(`const test = test_.skip;\n${good}`);
+    missing(`import { it } from './fake';\n${good}`);
+    missing(`import it from 'vitest-fake';\n${good}`);
+    missing(`import { test as it } from 'vitest';\n${good}`);
+    missing(`function describe(a: string, b: () => void) {}\n${good}`);
+    missing(wrap(`const f = (it: unknown) => it;\n${both}`));
+    missing(wrap(`const { it } = fake;\n${both}`));
+  });
+  it('accepts it, test and describe imported from vitest', () => {
+    const src = `import { describe, it, test } from 'vitest';\n${good}`;
+    expect(checkRouteCoverage(routes, reg, [src])).toEqual([]);
+  });
+  it('rejects extra arguments and non-function bodies', () => {
+    missing(wrap(`it('${leak}', () => {}, { skip: true });\nit('${role}', () => {}, 5000);`));
+    missing(wrap(`it('${leak}', fn);\nit('${role}');`));
+    missing(wrap(`it('${leak}', { skip: true }, () => {});\nit('${role}', () => {}, {});`));
+    missing(`describe('GET /v1/a', fn);`);
+    missing(`describe('GET /v1/a', () => {\n${both}\n}, { skip: true });`);
+  });
+});
+
+describe('checkRuntimeCoverage', () => {
+  const leak = 'two-dealer leak: x';
+  const role = 'role: y';
+  const reg: Record<string, RouteTests> = {
+    'GET /v1/a': { leakTest: leak, roleTest: role },
+    'GET /v1/p': { public: true },
+  };
+  const ran = (state: string, title = leak) => ({ describes: ['GET /v1/a'], title, state });
+  const passing = [ran('passed'), ran('passed', role)];
+
+  it('passes when both tests ran and passed', () => {
+    expect(checkRuntimeCoverage(reg, passing)).toEqual([]);
+  });
+  it.each(['skipped', 'pending', 'failed'])('fails when the leak test is %s', (state) => {
+    const p = checkRuntimeCoverage(reg, [ran(state), ran('passed', role)]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain(leak);
+    expect(p[0]).toContain('GET /v1/a');
+  });
+  it('fails when a test was not collected or sits in another describe', () => {
+    expect(checkRuntimeCoverage(reg, [ran('passed')])).toHaveLength(1);
+    const moved = { describes: ['GET /v1/z'], title: role, state: 'passed' };
+    expect(checkRuntimeCoverage(reg, [ran('passed'), moved])).toHaveLength(1);
   });
 });
 
