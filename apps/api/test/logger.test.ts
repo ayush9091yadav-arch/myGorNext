@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeApp } from './helpers.js';
+import { Readable } from 'node:stream';
+import { pino } from 'pino';
 import { createLogger } from '../src/logger.js';
 
 function capture() {
@@ -154,6 +156,77 @@ describe('logger', () => {
     const { lines, stream } = capture();
     createLogger(stream).info({ a });
     expect(lines.join('')).not.toContain('9876543210');
+  });
+
+  const recs = (lines: string[]) => lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+
+  it('grandchildren keep every ancestor binding, masked, like plain pino', () => {
+    const run = (log: pino.Logger) => {
+      log
+        .child({ a: 1, mobile: '9876543210' })
+        .child({ b: 2 })
+        .child({ c: 3, email: 'someone@example.com' })
+        .info('deep');
+    };
+    const plain = capture();
+    run(pino({}, plain.stream));
+    const ours = capture();
+    run(createLogger(ours.stream));
+    const p = recs(plain.lines)[0] ?? {};
+    const o = recs(ours.lines)[0] ?? {};
+    expect(Object.keys(o).sort()).toEqual(Object.keys(p).sort());
+    expect(o).toMatchObject({ a: 1, b: 2, c: 3, mobile: '******3210', email: '******.com' });
+    expect(ours.lines.join('')).not.toContain('9876543210');
+    expect(ours.lines.join('')).not.toContain('someone');
+  });
+
+  it('child of a reqId child keeps reqId and honours per-child level', () => {
+    const { lines, stream } = capture();
+    const reqLog = createLogger(stream).child({ reqId: 'req-1' });
+    const dbg = reqLog.child({ step: 'x' }, { level: 'debug' });
+    dbg.debug('visible');
+    reqLog.child({ step: 'y' }).debug('hidden');
+    const r = recs(lines);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ reqId: 'req-1', step: 'x', msg: 'visible' });
+  });
+
+  it('keeps the real error class name in err.type', () => {
+    const { lines, stream } = capture();
+    const log = createLogger(stream);
+    log.error({ err: new TypeError('bad') }, 'a');
+    log.error({ err: new Error('plain') }, 'b');
+    log.child({ err: new RangeError('r') }).info('c');
+    const r = recs(lines) as { err: { type: string; message: string } }[];
+    expect(r.map((x) => x.err.type)).toEqual(['TypeError', 'Error', 'RangeError']);
+    expect(r[0]?.err.message).toBe('bad');
+  });
+
+  it('masks bindings passed to setBindings', () => {
+    const { lines, stream } = capture();
+    const log = createLogger(stream);
+    log.setBindings({ mobile: '9876543210' });
+    const c = log.child({ x: 1 });
+    c.setBindings({ email: 'someone@example.com' });
+    log.info('root');
+    c.info('child');
+    const out = lines.join('');
+    expect(out).not.toContain('9876543210');
+    expect(out).not.toContain('someone');
+    expect(out).toContain('******3210');
+  });
+
+  it('walks internal objects whose raw is a stream', () => {
+    const { lines, stream } = capture();
+    const raw = new Readable({ read() {} });
+    createLogger(stream).info({
+      wrap: { raw, mobile: '9876543210' },
+      req: { raw, mobile: '9123456789', method: 'GET', url: '/x' },
+    });
+    const out = lines.join('');
+    expect(out).not.toContain('9876543210');
+    expect(out).not.toContain('9123456789');
+    expect(out).toContain('******3210');
   });
 
   class Holder {

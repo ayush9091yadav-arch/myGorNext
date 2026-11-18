@@ -17,50 +17,67 @@ const EMAIL_KEY = /email/i;
 const SECRET_KEY = /^(otp|otpcode)$|token|secret|password|cookie|authorization/i;
 const MAX_DEPTH = 8;
 
-/** Node http objects (and Fastify wrappers around them) have their own serializers. */
-function isHttpObject(v: object): boolean {
-  if (v instanceof IncomingMessage || v instanceof ServerResponse) return true;
-  // Wrapper whose `raw` is a real stream: client JSON can never produce one.
-  return (v as { raw?: unknown }).raw instanceof Stream;
+type Sensitive = 'phone' | 'email' | null;
+
+interface Walk {
+  inBody: boolean;
+  depth: number;
+  seen: WeakSet<object>;
+  sensitive: Sensitive;
 }
 
 const isScalar = (v: unknown): v is string | number =>
   typeof v === 'string' || typeof v === 'number';
 
-type Sensitive = 'phone' | 'email' | null;
-
-function maskLeaf(v: string | number, kind: Exclude<Sensitive, null>): string {
-  return kind === 'phone' ? maskMobile(v) : maskTail(v);
+/**
+ * A real Node or Fastify request/reply, logged by Fastify under top-level `req`/`res`.
+ * Those go to the whitelisting req/res serializers untouched. A Stream cannot come from
+ * client JSON, so a body can never qualify.
+ */
+function isHttpObject(v: unknown): boolean {
+  if (v instanceof IncomingMessage || v instanceof ServerResponse) return true;
+  return typeof v === 'object' && v !== null && (v as { raw?: unknown }).raw instanceof Stream;
 }
 
-function maskDeep(
-  value: unknown,
-  inBody = false,
-  depth = 0,
-  seen = new WeakSet<object>(),
-  sensitive: Sensitive = null,
-): unknown {
-  if (sensitive && isScalar(value)) return maskLeaf(value, sensitive);
+function walk(value: unknown, w: Walk): unknown {
+  if (w.sensitive && isScalar(value)) return w.sensitive === 'phone' ? maskMobile(value) : maskTail(value);
   if (value === null || typeof value !== 'object') return value;
-  if (value instanceof Date || Buffer.isBuffer(value) || isHttpObject(value)) return value;
-  if (depth >= MAX_DEPTH) return '[Truncated]';
-  if (seen.has(value)) return '[Circular]';
-  seen.add(value);
-  if (value instanceof Error) {
-    return maskDeep(pino.stdSerializers.err(value), inBody, depth + 1, seen, sensitive);
-  }
-  if (Array.isArray(value)) {
-    return value.map((v) => maskDeep(v, inBody, depth + 1, seen, sensitive));
-  }
+  if (value instanceof Date || Buffer.isBuffer(value)) return value;
+  // Never walk into sockets/streams (huge, cyclic, may hold request data).
+  if (value instanceof Stream) return '[Stream]';
+  if (w.depth >= MAX_DEPTH) return '[Truncated]';
+  if (w.seen.has(value)) return '[Circular]';
+  w.seen.add(value);
+  const next = (v: unknown, over: Partial<Walk> = {}) =>
+    walk(v, { ...w, depth: w.depth + 1, ...over });
+  // std err serializer keeps type (class name), message, stack, code and own props.
+  if (value instanceof Error) return next(pino.stdSerializers.err(value));
+  if (Array.isArray(value)) return value.map((v) => next(v));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
     if (v == null || typeof v === 'boolean') out[k] = v;
-    else if (SECRET_KEY.test(k) || (inBody && k === 'code')) out[k] = '[Redacted]';
-    else if (PHONE_KEY.test(k)) out[k] = maskDeep(v, inBody, depth + 1, seen, 'phone');
-    else if (EMAIL_KEY.test(k)) out[k] = maskDeep(v, inBody, depth + 1, seen, 'email');
-    else out[k] = maskDeep(v, inBody || k === 'body', depth + 1, seen, sensitive);
+    else if (SECRET_KEY.test(k) || (w.inBody && k === 'code')) out[k] = '[Redacted]';
+    else if (PHONE_KEY.test(k)) out[k] = next(v, { sensitive: 'phone' });
+    else if (EMAIL_KEY.test(k)) out[k] = next(v, { sensitive: 'email' });
+    else out[k] = next(v, { inBody: w.inBody || k === 'body' });
   }
   return out;
+}
+
+/** Mask any value (nested objects, arrays, Errors, class instances). */
+export function maskDeep(value: unknown): unknown {
+  return walk(value, { inBody: false, depth: 0, seen: new WeakSet(), sensitive: null });
+}
+
+/** Mask a log record or bindings object; only top-level req/res http objects pass through. */
+function maskRecord(obj: Record<string, unknown>): Record<string, unknown> {
+  const pass: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if ((k === 'req' || k === 'res') && isHttpObject(v)) pass[k] = v;
+    else rest[k] = v;
+  }
+  return { ...(maskDeep(rest) as Record<string, unknown>), ...pass };
 }
 
 export const REDACT_PATHS = [
@@ -71,29 +88,45 @@ export const REDACT_PATHS = [
   'code',
 ];
 
-/** pino applies formatters.bindings to the root logger only, so mask child bindings here. */
-function maskChildBindings(log: Logger): Logger {
-  const child = log.child.bind(log) as Logger['child'];
-  log.child = ((bindings: pino.Bindings, options?: pino.ChildLoggerOptions) =>
-    maskChildBindings(
-      child(maskDeep(bindings) as pino.Bindings, options),
-    )) as unknown as Logger['child'];
+/**
+ * pino runs formatters.bindings on the root only, so child() and setBindings() mask too.
+ * Overridden once on the root with `this`-based functions: children are
+ * Object.create(parent), so they inherit these and pino's own logic runs on the right
+ * instance (parent bindings and child options kept).
+ */
+type ChildFn = (
+  this: Logger,
+  bindings: pino.Bindings,
+  options?: pino.ChildLoggerOptions,
+) => Logger;
+
+function maskBindingsAtEveryLevel(log: Logger): Logger {
+  const child = log.child as unknown as ChildFn;
+  const setBindings = log.setBindings;
+  const maskedChild: ChildFn = function (bindings, options) {
+    return child.call(this, maskRecord(bindings), options);
+  };
+  log.child = maskedChild as unknown as Logger['child'];
+  log.setBindings = function (this: Logger, bindings: pino.Bindings) {
+    setBindings.call(this, maskRecord(bindings));
+  };
   return log;
 }
 
 export function createLogger(dest?: DestinationStream, level = 'info'): Logger {
-  return maskChildBindings(
+  return maskBindingsAtEveryLevel(
     pino(
       {
         level,
         redact: { paths: REDACT_PATHS, censor: '[Redacted]' },
         formatters: {
-          bindings: (b) => maskDeep(b) as Record<string, unknown>,
-          log: (obj) => maskDeep(obj) as Record<string, unknown>,
+          bindings: (b) => maskRecord(b),
+          log: (obj) => maskRecord(obj),
         },
         serializers: {
-          // Serializers run after formatters.log, so mask the Error's own properties here.
-          err: (e: Error) => maskDeep(pino.stdSerializers.err(e)),
+          // Serializers run after formatters.log / child masking: err is already a masked
+          // plain object with its real `type`; mask again only if an Error slips through.
+          err: (e: unknown) => (e instanceof Error ? maskDeep(e) : e),
           // Method and path only: no headers, no query string, never the body.
           req: (req: { method?: string; url?: string; id?: string }) => ({
             method: req.method,
