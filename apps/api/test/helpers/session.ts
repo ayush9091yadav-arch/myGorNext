@@ -117,12 +117,12 @@ export class Seeder {
 
   async snapshot(
     firmId: string,
-    v: { creditLimit: string; outstanding: string; overdue: string; syncedAt: string },
+    v: { outstanding: string; overdue: string; syncedAt: string },
   ): Promise<void> {
     await this.sync.query(
-      `INSERT INTO dealer.credit_snapshot (firm_id, credit_limit, outstanding, overdue, synced_at)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [firmId, v.creditLimit, v.outstanding, v.overdue, v.syncedAt],
+      `INSERT INTO dealer.credit_snapshot (firm_id, outstanding, overdue, synced_at)
+       VALUES ($1, $2, $3, $4)`,
+      [firmId, v.outstanding, v.overdue, v.syncedAt],
     );
   }
 

@@ -1,4 +1,4 @@
-import { ApiErrorBody, HomeCreditResponse } from '@mygronext/shared';
+import { ApiErrorBody } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DealerDb } from '../src/scope/dealer-db.service.js';
@@ -7,6 +7,11 @@ import { Infra } from '../src/infra.js';
 import { makeApp } from './helpers.js';
 import { ProbeModule } from './helpers/probe.js';
 import { loginAs, Seeder } from './helpers/session.js';
+
+/** Only these keys may reach a partner: never a credit limit or available credit. */
+const CREDIT_KEYS = ['outstanding', 'overdue'];
+const rawBody = (res: { json: () => unknown }): Record<string, unknown> =>
+  res.json() as Record<string, unknown>;
 
 describe('GET /v1/home/credit', () => {
   let app: NestFastifyApplication;
@@ -25,13 +30,11 @@ describe('GET /v1/home/credit', () => {
     firmA = await seed.firm();
     firmB = await seed.firm();
     await seed.snapshot(firmA, {
-      creditLimit: '500000.00',
       outstanding: '123456.78',
       overdue: '0.50',
       syncedAt: asOfA,
     });
     await seed.snapshot(firmB, {
-      creditLimit: '900000.00',
       outstanding: '765432.10',
       overdue: '99999.99',
       syncedAt: asOfB,
@@ -50,21 +53,28 @@ describe('GET /v1/home/credit', () => {
     const a = await loginAs(app, { personId: pa, firmId: firmA, role: 'owner', kind: 'pc' });
     const b = await loginAs(app, { personId: pb, firmId: firmB, role: 'owner', kind: 'phone' });
 
+    // Raw body, not zod-parsed: a parse could strip or hide an extra (leaked) key.
     const ra = await get(a);
     expect(ra.statusCode).toBe(200);
-    expect(HomeCreditResponse.parse(ra.json())).toEqual({
-      data: { creditLimit: 500000, outstanding: 123456.78, overdue: 0.5 },
+    const bodyA = rawBody(ra);
+    expect(bodyA).toEqual({
+      data: { outstanding: 123456.78, overdue: 0.5 },
       asOf: asOfA,
     });
+    expect(Object.keys(bodyA).sort()).toEqual(['asOf', 'data']);
+    expect(Object.keys(bodyA['data'] as object).sort()).toEqual(CREDIT_KEYS);
     const rb = await get(b);
-    expect(HomeCreditResponse.parse(rb.json())).toEqual({
-      data: { creditLimit: 900000, outstanding: 765432.1, overdue: 99999.99 },
+    const bodyB = rawBody(rb);
+    expect(bodyB).toEqual({
+      data: { outstanding: 765432.1, overdue: 99999.99 },
       asOf: asOfB,
     });
+    expect(Object.keys(bodyB).sort()).toEqual(['asOf', 'data']);
+    expect(Object.keys(bodyB['data'] as object).sort()).toEqual(CREDIT_KEYS);
     // a client-supplied firm id is ignored
     for (const q of [`?firmId=${firmB}`, `?dealer_id=${firmB}`, `?firm=${firmB}`]) {
       const r = await get(a, `/v1/home/credit${q}`);
-      expect(HomeCreditResponse.parse(r.json()).asOf).toBe(asOfA);
+      expect(rawBody(r)).toEqual(bodyA);
     }
   });
 
@@ -74,8 +84,14 @@ describe('GET /v1/home/credit', () => {
     await seed.membership(p, firmB, 'viewer');
     const a = await loginAs(app, { personId: p, firmId: firmA, role: 'accounts', kind: 'pc' });
     const b = await loginAs(app, { personId: p, firmId: firmB, role: 'viewer', kind: 'pc' });
-    expect(HomeCreditResponse.parse((await get(a)).json()).asOf).toBe(asOfA);
-    expect(HomeCreditResponse.parse((await get(b)).json()).asOf).toBe(asOfB);
+    expect(rawBody(await get(a))).toEqual({
+      data: { outstanding: 123456.78, overdue: 0.5 },
+      asOf: asOfA,
+    });
+    expect(rawBody(await get(b))).toEqual({
+      data: { outstanding: 765432.1, overdue: 99999.99 },
+      asOf: asOfB,
+    });
   });
 
   it('viewer can read credit, purchaser cannot read a ledger.view-only probe route', async () => {

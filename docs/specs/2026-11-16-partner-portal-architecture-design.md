@@ -5,7 +5,7 @@ Supersedes the hosting and stack sections of `research/partner-portal-blueprint-
 
 ## 1. Intent
 
-GroNext is a distributor: we sell to retailers (dealers), who sell to consumers. The partner portal gives **our dealers** a self-service website and mobile app to see their account with us (credit, ledger, invoices, deliveries) and later our stock, prices and ordering — so they stop calling sales/back office for routine questions and order from us instead of from JioMart Digital / other channels.
+GroNext is a distributor: we sell to retailers (dealers), who sell to consumers. The partner portal gives **our dealers** a self-service website and mobile app to see their account with us (outstanding, ledger, invoices, deliveries) and later our catalogue, GST-inclusive prices and ordering (partners never see stock quantities or warehouses) — so they stop calling sales/back office for routine questions and order from us instead of from JioMart Digital / other channels.
 
 Xcelerate (Frappe, Sales Connect) stays the **internal** system for our own team. The portal is a fully separate system.
 
@@ -116,10 +116,10 @@ Document terms follow Sales Connect standard: IN / CN / GR / RCT / JE / PS / DT.
 
 **SAP → portal (sync worker, read-only)**
 - Scope: only dealers that are **activated** in the portal (and never customer groups 109/110 internal transfers).
-- Every 5–10 min: incremental pull by `UpdateDate`/`DocEntry` of open balance, credit limit, invoices (OINV), credit notes (ORIN), incoming payments (ORCT), journal lines for the ledger, deliveries (ODLN) for activated dealers.
+- Every 5–10 min: incremental pull by `UpdateDate`/`DocEntry` of open balance (outstanding, overdue), invoices (OINV), credit notes (ORIN), incoming payments (ORCT), journal lines for the ledger, deliveries (ODLN) for activated dealers.
 - Each table stores `synced_at`; API returns `as_of` = oldest relevant `synced_at`. If older than a threshold (e.g. 60 min), the UI shows a "data may be old" banner; past a hard limit (e.g. 24 h) the affected figure is hidden ("fail closed").
 - Nightly: full reconciliation of each activated dealer's closing balance vs SAP; mismatches logged and alerted, not silently fixed.
-- Business rules carried over: negative stock = incoming/over-committed (later, catalogue); partner_nlc 0 = "price on request".
+- Business rules carried over: partners never see stock (no quantity, no warehouse; sync never copies stock into partner-readable tables); every partner-facing price is GST-inclusive and its field is named `*_incl_gst`; partner_nlc 0 = "price on request". Credit limit and available credit are never synced to the portal or shown to partners.
 
 **Xcelerate → portal (dealer users)**
 - Xcelerate (Sales Connect) gets a **Partner User** record: firm (SAP CardCode), person, mobile, role (Owner / Accounts / Purchaser / Viewer), status, requested_by, approved_by.
@@ -144,7 +144,7 @@ Document terms follow Sales Connect standard: IN / CN / GR / RCT / JE / PS / DT.
 
 Website only, read-only, 10–15 dealers of one branch:
 1. OTP login, device list, logout.
-2. Home: credit limit, outstanding, overdue, last payment, "as of".
+2. Home: outstanding, overdue, last payment, "as of" (never credit limit or available credit).
 3. Ledger with date range, download as PDF.
 4. Invoice and CN list with PDF download.
 5. Deliveries: dispatched / delivered status for recent invoices.

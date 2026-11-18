@@ -13,24 +13,34 @@ import {
 
 describe('contracts', () => {
   test('HomeCreditResponse requires asOf', () => {
-    expect(
-      HomeCreditResponse.safeParse({ data: { creditLimit: 1, outstanding: 0, overdue: 0 } })
-        .success,
-    ).toBe(false);
+    expect(HomeCreditResponse.safeParse({ data: { outstanding: 0, overdue: 0 } }).success).toBe(
+      false,
+    );
   });
 
   test('HomeCreditResponse accepts data with ISO asOf', () => {
     const ok = HomeCreditResponse.safeParse({
-      data: { creditLimit: 100, outstanding: 40, overdue: 5 },
+      data: { outstanding: 40, overdue: 5 },
       asOf: '2026-11-18T10:00:00.000Z',
     });
     expect(ok.success).toBe(true);
     expect(
       HomeCreditResponse.safeParse({
-        data: { creditLimit: 1, outstanding: 0, overdue: 0 },
+        data: { outstanding: 0, overdue: 0 },
         asOf: 'yesterday',
       }).success,
     ).toBe(false);
+  });
+
+  test('HomeCreditResponse rejects a credit limit or available credit (never sent to partners)', () => {
+    for (const extra of [{ creditLimit: 1 }, { availableCredit: 1 }, { credit_limit: 1 }]) {
+      expect(
+        HomeCreditResponse.safeParse({
+          data: { outstanding: 0, overdue: 0, ...extra },
+          asOf: '2026-11-18T10:00:00.000Z',
+        }).success,
+      ).toBe(false);
+    }
   });
 
   test('withAsOf wraps any schema', () => {

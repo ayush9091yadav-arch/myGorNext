@@ -54,9 +54,8 @@ export const creditSnapshot = dealer.table('credit_snapshot', {
   firmId: uuid('firm_id')
     .primaryKey()
     .references(() => firm.id),
-  creditLimit: numeric('credit_limit', { precision: 14, scale: 2 }),
-  outstanding: numeric('outstanding', { precision: 14, scale: 2 }),
-  overdue: numeric('overdue', { precision: 14, scale: 2 }),
+  outstanding: numeric('outstanding', { precision: 14, scale: 2 }).notNull(),
+  overdue: numeric('overdue', { precision: 14, scale: 2 }).notNull(),
   syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
 });
 

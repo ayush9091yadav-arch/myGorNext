@@ -251,7 +251,7 @@ If time runs short, cut in this order: Block banner on trusted devices → devic
 - [ ] Device-bound app keys, rotating refresh tokens with reuse detection, Play Integrity / App Attest; rooted devices limited to view-only.
 - [ ] New device needs mobile OTP + second check (trusted-device approval / email OTP / back-office call-back).
 - [ ] Passkey step-up for orders above a value, payments, ledger export in bulk, user changes; passkey mandatory for Purchaser.
-- [ ] Read-only switch covers orders and payments; price and stock scraping budgets; second penetration test covering the app and payment flow.
+- [ ] Read-only switch covers orders and payments; price and catalogue scraping budgets (partners never see stock); second penetration test covering the app and payment flow.
 
 ## 12. Risks we knowingly accept
 

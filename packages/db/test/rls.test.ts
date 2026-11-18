@@ -60,8 +60,8 @@ beforeAll(async () => {
     [firmA, firmB, run],
   );
   await sync.query(
-    `INSERT INTO dealer.credit_snapshot (firm_id, credit_limit, outstanding, overdue, synced_at)
-     VALUES ($1, 100, 10, 1, now()), ($2, 200, 20, 2, now())`,
+    `INSERT INTO dealer.credit_snapshot (firm_id, outstanding, overdue, synced_at)
+     VALUES ($1, 10, 1, now()), ($2, 20, 2, now())`,
     [firmA, firmB],
   );
   await sync.query(

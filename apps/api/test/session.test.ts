@@ -37,13 +37,11 @@ describe('sessions and revocation', () => {
     firmB = await seed.firm();
     const at = '2026-11-18T06:30:00.000Z';
     await seed.snapshot(firmA, {
-      creditLimit: '1000',
       outstanding: '100',
       overdue: '10',
       syncedAt: at,
     });
     await seed.snapshot(firmB, {
-      creditLimit: '2000',
       outstanding: '200',
       overdue: '20',
       syncedAt: at,

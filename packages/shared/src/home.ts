@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { withAsOf } from './asof.js';
 
-export const HomeCredit = z.object({
-  creditLimit: z.number(),
+/** Partners never see a credit limit or available credit (owner decision). Strict: unknown keys fail. */
+export const HomeCredit = z.strictObject({
   outstanding: z.number(),
   overdue: z.number(),
 });

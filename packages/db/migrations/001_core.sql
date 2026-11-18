@@ -38,12 +38,12 @@ CREATE TABLE auth.membership (
   PRIMARY KEY (person_id, firm_id)
 );
 
+-- Partners never see a credit limit or available credit (owner decision), so the column does not exist.
 CREATE TABLE dealer.credit_snapshot (
-  firm_id      uuid PRIMARY KEY REFERENCES core.firm (id),
-  credit_limit numeric(14, 2),
-  outstanding  numeric(14, 2),
-  overdue      numeric(14, 2),
-  synced_at    timestamptz NOT NULL
+  firm_id     uuid PRIMARY KEY REFERENCES core.firm (id),
+  outstanding numeric(14, 2) NOT NULL,
+  overdue     numeric(14, 2) NOT NULL,
+  synced_at   timestamptz NOT NULL
 );
 
 CREATE TABLE audit.event (
