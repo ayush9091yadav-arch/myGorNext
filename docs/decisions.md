@@ -107,6 +107,7 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
     - Login alerts go only through `auth.queue_login_alert`: a fixed device-label vocabulary, a plain city of up to 40 letters, at most 10 per person and 500 overall a day, with one severity-1 alert. The worker refuses any other label or city (security I2, M3).
     - A session whose trusted device is gone is refused by the guard; adding or removing a device notifies `person_changed` (security M2, code M11).
     - Response schemas drop unknown keys and carry numbers; request bodies stay strict (code I4).
+    - Migration 015 (re-review R1, O1): `auth.queue_login_alert` and `auth.request_otp` raise unless the transaction is READ COMMITTED, so a caller with an older snapshot cannot count past the caps and limits. The API and worker use the default level.
 73. Accepted risks and owner calls from the final review (19-11-2026):
     - **Session lifetime follows the client's own claim** (security M4): any client that says `app` or sends a phone user agent gets the phone lifetimes (7 days idle, 30 days absolute). Accepted until app attestation in P3.
     - **Code comparison** (security M9): not literally constant time (bytea `=`), but not exploitable (keyed HMAC, 3 tries, a global lock). Optional to change.
@@ -177,6 +178,7 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 - An empty role password is skipped today (the role then cannot log in); make it a hard failure.
 - Owner: `eas init` and the production OTA signing key.
 - **Code I3, compose settings:** `dmz.yml` (api) and `core.yml` (sync-worker) do not pass the settings the production config requires, so both containers would refuse to start. Add `COUNTRY_HEADER`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES` to the API, and `OTP_SENDER`, `MAILER`, the `WA_*` and SMTP values, `PROVISIONING_KEYS`, `PROVISIONING_ALLOWED_IPS`, `BACKOFFICE_PHONE` and an alert recipient to the worker (`${VAR:?}` for the required ones); publish the provisioning port on the core network; have `compose.test.sh` assert they are present.
+- **City header (re-review R4):** turn on Cloudflare's visitor location headers transform (it adds `cf-ipcity`) before setting `CITY_HEADER`. Do not trust the header until the transform is on and nginx passes only the value Cloudflare sets. Whatever arrives is still limited to plain letters by `plainCity` and `queue_login_alert`.
 - **Security M7, `NODE_ENV`:** the production checks apply only when `NODE_ENV` is exactly `production`. Make them apply to everything that is not `development` or `test`.
 - Postgres statement and parameter logging must stay off in production (`log_statement = none`, no `log_min_duration_statement` with parameters): codes and mobiles pass through function arguments (Ruling 64).
 
