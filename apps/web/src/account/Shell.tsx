@@ -21,6 +21,8 @@ export function Shell() {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [logoutError, setLogoutError] = useState('');
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     const on = () => setPage(pageFromHash());
@@ -32,6 +34,17 @@ export function Shell() {
     e.preventDefault();
     window.history.replaceState(null, '', p === 'home' ? '#' : `#${p}`);
     setPage(p);
+  };
+
+  const doLogout = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    setLogoutError('');
+    const out = await logout();
+    if (!out) {
+      setLogoutError('You were not logged out. Try again.');
+      setLeaving(false);
+    }
   };
 
   const others = me.firms.filter((f) => f.id !== me.firm.id);
@@ -68,10 +81,22 @@ export function Shell() {
             </button>
           )}
         </div>
-        <button type="button" className="link app-logout" onClick={() => void logout()}>
+        <button
+          type="button"
+          className="link app-logout"
+          aria-busy={leaving ? 'true' : undefined}
+          onClick={() => void doLogout()}
+        >
           Log out
         </button>
       </header>
+      <div className="app-alert" aria-live="assertive">
+        {logoutError && (
+          <p className="msg bad" role="alert">
+            {logoutError}
+          </p>
+        )}
+      </div>
       {picking && (
         <div className="firm-pick" id="firm-pick">
           <p className="label">Open another firm</p>

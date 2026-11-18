@@ -135,6 +135,49 @@ describe('session', () => {
   });
 });
 
+describe('log out', () => {
+  const NOT_OUT = 'You were not logged out. Try again.';
+
+  it('a 401 from logout counts as logged out', async () => {
+    const user = await signedIn();
+    api({ 'POST /auth/logout': [unauth] });
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+  });
+
+  it('a 5xx keeps them in the portal and says so', async () => {
+    const user = await signedIn();
+    api({
+      'POST /auth/logout': [
+        { status: 503, body: { error: { code: 'unavailable', message: 'x', requestId: 'r' } } },
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_OUT);
+    expect(screen.getByRole('banner')).toHaveTextContent('Shree Traders');
+    expect(screen.queryByRole('heading', { name: 'Welcome, partner' })).toBeNull();
+  });
+
+  it('a network failure keeps them in the portal and says so; a retry logs out', async () => {
+    const user = await signedIn();
+    const real = globalThis.fetch;
+    let offline = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        offline ? Promise.reject(new TypeError('offline')) : real(url, init),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_OUT);
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    offline = false;
+    api({ 'POST /auth/logout': [noContent] });
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+  });
+});
+
 describe('login steps', () => {
   const privacy = {
     version: 'pilot-1',
@@ -264,6 +307,64 @@ describe('devices', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
     expect(sent('POST', '/me/logout-all')).toHaveLength(1);
+  });
+});
+
+describe('devices, edge cases', () => {
+  const one = (id: string, current: boolean) => ({
+    id,
+    label: current ? 'Chrome on Windows' : 'Safari on iPhone',
+    city: null,
+    createdAt: '2026-11-01T04:30:00.000Z',
+    lastUsedAt: '2026-11-18T08:35:00.000Z',
+    current,
+  });
+
+  it('a device that is already gone (404) just refreshes the list', async () => {
+    const user = await signedIn();
+    api({
+      'GET /me/devices': [
+        ok({ devices: [one(THIS_DEVICE, true), one(NEW_DEVICE, false)] }),
+        ok({ devices: [one(THIS_DEVICE, true)] }),
+      ],
+      [`DELETE /me/devices/${NEW_DEVICE}`]: [
+        { status: 404, body: { error: { code: 'not_found', message: 'x', requestId: 'r' } } },
+      ],
+    });
+    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    const items = await screen.findAllByRole('listitem');
+    await user.click(
+      within(items[1] as HTMLElement).getByRole('button', { name: 'Log out this device' }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('the log-out-all confirm keeps focus inside, closes on Escape and returns focus', async () => {
+    const user = await signedIn();
+    api({ 'GET /me/devices': [ok({ devices: [one(THIS_DEVICE, true)] })] });
+    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await screen.findAllByRole('listitem');
+    const trigger = screen.getByRole('button', { name: 'Log out all devices' });
+    await user.click(trigger);
+    const dialog = screen.getByRole('alertdialog');
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    const go = within(dialog).getByRole('button', { name: 'Log out everywhere' });
+    expect(cancel).toHaveFocus();
+    await user.tab();
+    expect(go).toHaveFocus();
+    await user.tab();
+    expect(cancel).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(go).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(screen.getByRole('button', { name: 'Log out all devices' })).toHaveFocus();
   });
 });
 

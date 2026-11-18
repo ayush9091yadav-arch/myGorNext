@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { DeviceList, type Device } from '@mygronext/shared';
 import { z } from 'zod';
-import { apiDelete, apiGet, apiPost } from '../api/client';
+import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { useSession } from '../session';
 import { formatWhen } from './format';
 
@@ -12,6 +12,39 @@ export function Devices() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [confirmAll, setConfirmAll] = useState(false);
+  const allBtn = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+
+  const wasOpen = useRef(false);
+  const closeConfirm = () => setConfirmAll(false);
+  // Once the box is gone, focus goes back to the button that opened it.
+  useEffect(() => {
+    if (wasOpen.current && !confirmAll) allBtn.current?.focus();
+    wasOpen.current = confirmAll;
+  }, [confirmAll]);
+
+  /** Tab and Shift+Tab stay inside the confirm box; Escape cancels it. */
+  const onDialogKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeConfirm();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = Array.from(
+      dialog.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? [],
+    );
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -36,8 +69,10 @@ export function Devices() {
         return;
       }
       await load();
-    } catch {
-      setError('That device was not logged out. Try again.');
+    } catch (err) {
+      // 404: it was already logged out (another tab or device). Show the list as it is now.
+      if (err instanceof ApiError && err.status === 404 && !d.current) await load();
+      else setError('That device was not logged out. Try again.');
     } finally {
       setBusy('');
     }
@@ -51,7 +86,7 @@ export function Devices() {
     } catch {
       setError('You were not logged out everywhere. Try again.');
       setBusy('');
-      setConfirmAll(false);
+      closeConfirm();
     }
   };
 
@@ -98,6 +133,7 @@ export function Devices() {
         </ul>
       )}
       <button
+        ref={allBtn}
         type="button"
         className="btn act danger"
         disabled={busy !== ''}
@@ -107,8 +143,11 @@ export function Devices() {
       </button>
       {confirmAll && (
         <div
+          ref={dialog}
           className="confirm"
           role="alertdialog"
+          aria-modal="true"
+          onKeyDown={onDialogKey}
           aria-labelledby="confirm-t"
           aria-describedby="confirm-d"
         >
@@ -128,12 +167,7 @@ export function Devices() {
             >
               Log out everywhere
             </button>
-            <button
-              type="button"
-              className="btn act"
-              autoFocus
-              onClick={() => setConfirmAll(false)}
-            >
+            <button type="button" className="btn act" autoFocus onClick={closeConfirm}>
               Cancel
             </button>
           </div>

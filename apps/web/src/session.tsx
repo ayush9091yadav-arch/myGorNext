@@ -24,8 +24,11 @@ interface Session {
   epoch: number;
   /** GET /v1/me again (after sign-in, a firm switch or a banner action). */
   reload(): Promise<void>;
-  /** POST /v1/auth/logout, then the login page. */
-  logout(): Promise<void>;
+  /**
+   * POST /v1/auth/logout. Signed out (the login page) only on success or a 401; otherwise it
+   * returns false and they stay in, because the session cookie may still be valid.
+   */
+  logout(): Promise<boolean>;
   /** The server already ended the session (log out everywhere, this device removed). */
   signedOut(): void;
 }
@@ -60,8 +63,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [signedOut]);
 
   const logout = useCallback(async () => {
-    await apiPost('/auth/logout', {}, z.unknown()).catch(() => undefined);
+    try {
+      await apiPost('/auth/logout', {}, z.unknown());
+    } catch (err) {
+      // A 401 means the session is already gone. A network error, 5xx or CSRF refusal means
+      // the server may still honour the cookie: showing the login page would be a lie.
+      if (!(err instanceof ApiError && err.status === 401)) return false;
+    }
     signedOut();
+    return true;
   }, [signedOut]);
 
   useEffect(() => {
