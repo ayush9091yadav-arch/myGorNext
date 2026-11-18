@@ -13,24 +13,31 @@ command -v age >/dev/null && command -v age-keygen >/dev/null || fail "age and a
 
 if ! command -v pg_dump >/dev/null; then
   mkdir "$work/bin"
-  printf '#!/usr/bin/env bash\nexec docker run --rm -i --network host postgres:17 pg_dump "$@"\n' > "$work/bin/pg_dump"
+  printf '#!/usr/bin/env bash\nexec docker run --rm -i --network host -e PGPASSWORD postgres:17.12 pg_dump "$@"\n' > "$work/bin/pg_dump"
   chmod +x "$work/bin/pg_dump"
   export PATH="$work/bin:$PATH"
 fi
 
 set -a; . "$repo/infra/dev/.env"; set +a
-export BACKUP_DATABASE_URL="$DATABASE_URL_ADMIN"
+# Split the password out of the dev URL: the script refuses URLs that embed one.
+export PGPASSWORD="$(printf '%s' "$DATABASE_URL_ADMIN" | sed -E 's#^[a-z]+://[^:]+:([^@]*)@.*#\1#')"
+export BACKUP_DATABASE_URL="$(printf '%s' "$DATABASE_URL_ADMIN" | sed -E 's#^([a-z]+://[^:]+):[^@]*@#\1@#')"
 
 age-keygen -o "$work/id.txt" 2>/dev/null
 export BACKUP_AGE_PUBKEY="$(age-keygen -y "$work/id.txt")"
 
 out="$("$here/../backup/pg-backup.sh" "$work/out")"
-[[ "$out" =~ portal-[0-9]{8}-[0-9]{4}\.dump\.age$ ]] || fail "unexpected file name: $out"
+[[ "$out" =~ portal-[0-9]{8}-[0-9]{6}\.dump\.age$ ]] || fail "unexpected file name: $out"
 [ -s "$out" ] || fail "backup file empty"
 head -c 20 "$out" | grep -q 'age-encryption.org' || fail "output is not age-encrypted"
 
 "$here/../backup/restore-test.sh" "$out" "$work/id.txt" | tee "$work/restore.log"
 grep -q 'restore ok' "$work/restore.log" || fail "restore did not report ok"
+
+# An URL that embeds a password is refused.
+if BACKUP_DATABASE_URL='postgres://u:secret@127.0.0.1:1/x' "$here/../backup/pg-backup.sh" "$work/bad" >/dev/null 2>&1; then
+  fail "URL with embedded password should be refused"
+fi
 
 # A failing dump must fail the script and leave no backup behind.
 if BACKUP_DATABASE_URL='postgres://nobody@127.0.0.1:1/none' "$here/../backup/pg-backup.sh" "$work/bad" >/dev/null 2>&1; then

@@ -13,3 +13,6 @@ apps/mobile/certs/*.key
 .test-results
 apps/mobile/certs/*private*
 apps/mobile/dist/
+
+infra/postgres/pg_hba.conf
+infra/compose/tls/

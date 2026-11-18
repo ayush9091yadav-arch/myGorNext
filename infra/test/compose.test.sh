@@ -17,6 +17,22 @@ docker compose -f infra/compose/core.yml config -q || fail "core.yml invalid"
 if grep -nE 'SAP_|XCELERATE' infra/compose/dmz.yml; then fail "dmz.yml mentions SAP_/XCELERATE"; fi
 grep -q 'replicas: 4' infra/compose/dmz.yml || fail "api must run 4 replicas"
 
+# Hardening on every service of both files (postgres is exempt from read_only: it writes its data dir).
+for f in dmz core; do
+  docker compose -f "infra/compose/$f.yml" config --format json | python3 -I -c '
+import json, sys
+f = sys.argv[1]
+bad = []
+for name, s in json.load(sys.stdin)["services"].items():
+    if "healthcheck" not in s: bad.append(name + ": healthcheck")
+    if name == "postgres": continue
+    if s.get("read_only") is not True: bad.append(name + ": read_only")
+    if not any(t.get("target") == "/tmp" for t in s.get("volumes", []) if t.get("type") == "tmpfs") and "/tmp" not in s.get("tmpfs", []): bad.append(name + ": tmpfs /tmp")
+    if s.get("cap_drop") != ["ALL"]: bad.append(name + ": cap_drop ALL")
+if bad: print("FAIL " + f + ": " + ", ".join(bad), file=sys.stderr); sys.exit(1)
+' "$f" || exit 1
+done
+
 for img in mygronext-api mygronext-sync-worker; do
   user=$(docker image inspect "$img:latest" --format '{{.Config.User}}')
   [ "$user" = "node" ] || fail "$img runs as '$user', expected node"

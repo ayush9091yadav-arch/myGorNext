@@ -1,11 +1,11 @@
 # Core VM: Postgres (TLS only) and the SAP sync worker. Never exposed to the internet.
 # Required env (see infra/README.md): CORE_VM_ADDR, POSTGRES_PASSWORD, DATABASE_URL_SYNC,
-# REDIS_URL (the DMZ Redis, over the private link), SAP_SQL_*; TLS cert/key in infra/compose/tls/.
+# REDIS_PASSWORD (core-local Redis for the worker queue), SAP_SQL_*; TLS cert/key in infra/compose/tls/.
 name: mygronext-core
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -35,6 +35,27 @@ services:
       timeout: 3s
       retries: 5
 
+  # Worker-private queue; the API never enqueues jobs, so nothing crosses the VM boundary. No published port.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    user: '999:999'
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    entrypoint: ['sh', '-c', 'umask 077; printf "requirepass %s\n" "$$REDIS_PASSWORD" > /tmp/redis.conf; exec redis-server /tmp/redis.conf --appendonly yes']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   sync-worker:
     image: mygronext-sync-worker:latest # docker build -f apps/sync-worker/Dockerfile -t mygronext-sync-worker .
     restart: unless-stopped
@@ -44,7 +65,7 @@ services:
     security_opt: ['no-new-privileges:true']
     environment:
       DATABASE_URL_SYNC: ${DATABASE_URL_SYNC:?set DATABASE_URL_SYNC}
-      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
       SYNC_HEALTH_PORT: '3001'
       SAP_SQL_HOST: ${SAP_SQL_HOST:?set SAP_SQL_HOST}
       SAP_SQL_DB: ${SAP_SQL_DB:?set SAP_SQL_DB}
@@ -52,6 +73,8 @@ services:
       SAP_SQL_PASSWORD: ${SAP_SQL_PASSWORD:?set SAP_SQL_PASSWORD}
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3001/health']
@@ -61,3 +84,4 @@ services:
 
 volumes:
   pgdata:
+  redisdata:

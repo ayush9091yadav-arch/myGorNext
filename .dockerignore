@@ -2,8 +2,8 @@
 **/dist
 **/.turbo
 .git
-.env*
-!.env.example
+**/.env*
+!**/.env.example
 .superpowers
 infra
 docs
