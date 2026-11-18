@@ -23,7 +23,7 @@ export interface OtpDispatcherDeps {
  * Sends the partner portal login codes. The API (portal_auth) marks a challenge `pending` and
  * notifies `otp_send`; this claims it, makes the code, stores only its HMAC (set_otp_code),
  * then sends it. The plaintext code exists only here, in memory, and in the WhatsApp call: it
- * is never logged. A failed send voids the challenge, so the partner asks for a new code.
+ * is never logged. A failed send marks the challenge failed but keeps it live (014, security M1): voiding it would answer "expired" only for registered numbers. The partner asks for a new code when none arrives.
  */
 export class OtpDispatcher {
   private running: Promise<void> | null = null;
