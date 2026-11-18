@@ -51,6 +51,9 @@ Rulings and owner decisions made while building the foundation (plan 1, November
 35. The `credit_limit` column is dropped from `dealer.credit_snapshot` by editing migration 001 in place (nothing was deployed). After merge, migrations are immutable.
 36. Inter comes from maintained packages (`@fontsource/inter`, `@expo-google-fonts/inter`) rather than copies of the Sales Connect font files; glyphs may differ slightly from Inter v3.12.
 37. The items below are carried to later plans, not done in plan 1.
+38. ioredis is aligned on ^5 in both apps, because bullmq pins ioredis 5.11.1.
+39. The logger redacts every key ending in "code" (except `statusCode` and an error's own `code`). This also hides business codes such as `cardCode` and `itemCode` in logs; when debugging sync, log them under another key name.
+40. Local API runs need `NODE_ENV=development` (or `test`) to allow an `http://localhost` origin in `PORTAL_ORIGINS`; otherwise origins must be exact https origins.
 
 ## Carried to later plans
 
