@@ -1,0 +1,45 @@
+import { z } from 'zod';
+import Constants from 'expo-constants';
+import { ApiErrorBody } from '@mygronext/shared';
+
+const BASE = `${String(Constants.expoConfig?.extra?.['apiBaseUrl'] ?? '')}/v1`;
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+    readonly requestId?: string,
+    message?: string,
+  ) {
+    super(message ?? code);
+    this.name = 'ApiError';
+  }
+}
+
+/**
+ * GET a /v1 path and validate the response. No credentials are attached yet:
+ * token transport arrives with plan 2. Error codes match the web client.
+ */
+export async function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, { method: 'GET', headers: { accept: 'application/json' } });
+  } catch {
+    throw new ApiError('network', 0);
+  }
+
+  const payload: unknown = await res.json().catch(() => undefined);
+
+  if (!res.ok) {
+    const env = ApiErrorBody.safeParse(payload);
+    if (env.success) {
+      const { code, message, requestId } = env.data.error;
+      throw new ApiError(code, res.status, requestId, message);
+    }
+    throw new ApiError(`http_${res.status}`, res.status);
+  }
+
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) throw new ApiError('bad_response', res.status);
+  return parsed.data;
+}

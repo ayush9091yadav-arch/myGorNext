@@ -11,3 +11,5 @@ apps/mobile/certs/*.key
 .superpowers/
 
 .test-results
+apps/mobile/certs/*private*
+apps/mobile/dist/
