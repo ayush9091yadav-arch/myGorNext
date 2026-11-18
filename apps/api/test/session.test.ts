@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { RedisKey } from 'ioredis';
 import { fastifyCookie } from '@fastify/cookie';
 import { ApiErrorBody, SESSION_COOKIE } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -310,6 +311,20 @@ describe('sessions and revocation', () => {
     const res = await get(s, '/v1/test-probe/undeclared');
     expect(res.statusCode).toBe(403);
     expect(ApiErrorBody.parse(res.json()).error.code).toBe('forbidden');
+  });
+
+  it('get returns null when the session is destroyed between read and touch', async () => {
+    const personId = await activePerson();
+    const s = await loginAs(app, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+    const redis = app.get(Infra).redis;
+    const realGet = redis.get.bind(redis);
+    vi.spyOn(redis, 'get').mockImplementationOnce(async (key: RedisKey) => {
+      const v = await realGet(key);
+      await app.get(SessionStore).destroy(s.split('=')[1] ?? ''); // concurrent logout/revoke
+      return v;
+    });
+    expect(await app.get(SessionStore).get(s.split('=')[1] ?? '')).toBeNull();
+    expect(await exists(s)).toBe(false);
   });
 
   it('destroy removes the session and its person index entry', async () => {

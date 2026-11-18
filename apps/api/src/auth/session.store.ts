@@ -100,15 +100,15 @@ export class SessionStore {
       return null;
     }
     const touched: SessionData = { ...s, lastSeenAt: now };
-    // XX: never resurrect a session destroyed meanwhile.
-    await this.redis().set(
+    // XX: never resurrect a session destroyed meanwhile; if it was, the session is gone.
+    const kept = await this.redis().set(
       key,
       JSON.stringify(touched),
       'PX',
       Math.min(life.idle, absoluteLeft),
       'XX',
     );
-    return touched;
+    return kept === null ? null : touched;
   }
 
   async destroy(sid: string): Promise<void> {

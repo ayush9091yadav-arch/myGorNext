@@ -130,6 +130,40 @@ describe('GET /v1/home/credit', () => {
     }
   });
 
+  it('DealerDb.run destroys a client whose callback set the key session-level', async () => {
+    const db = app.get(DealerDb);
+    const s: SessionData = {
+      personId: '00000000-0000-4000-8000-000000000000',
+      firmId: firmA,
+      role: 'viewer',
+      personVersion: 1,
+      kind: 'pc',
+      createdAt: 0,
+      lastSeenAt: 0,
+    };
+    for (const scope of ['set_config', 'SET'] as const) {
+      await db.run(s, async (tx) => {
+        if (scope === 'set_config')
+          await tx.query(`SELECT set_config('app.dealer_id', $1, false)`, [firmA]);
+        else await tx.query(`SET app.dealer_id = '${firmA}'`);
+      });
+      const { apiPool } = app.get(Infra);
+      const clients = await Promise.all(Array.from({ length: 10 }, () => apiPool.connect()));
+      try {
+        for (const c of clients) {
+          const r = await c.query<{ k: string | null; n: number }>(
+            `SELECT current_setting('app.dealer_id', true) AS k,
+                    (SELECT count(*)::int FROM dealer.credit_snapshot) AS n`,
+          );
+          expect(r.rows[0]?.n).toBe(0);
+          expect(r.rows[0]?.k ?? '').toBe('');
+        }
+      } finally {
+        for (const c of clients) c.release();
+      }
+    }
+  });
+
   it('DealerDb.run scopes even an unfiltered query to the session firm, transaction-local', async () => {
     const db = app.get(DealerDb);
     const s: SessionData = {

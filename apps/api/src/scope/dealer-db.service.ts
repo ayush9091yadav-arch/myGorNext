@@ -23,15 +23,28 @@ export class DealerDb {
       out = await fn(client);
       await client.query('COMMIT');
     } catch (err) {
-      // A client that cannot roll back may still hold the key: destroy it, never reuse it.
-      const destroy = await client.query('ROLLBACK').then(
-        () => false,
+      const ok = await client.query('ROLLBACK').then(
         () => true,
+        () => false,
       );
-      client.release(destroy);
+      client.release(!(ok && (await keyCleared(client))));
       throw err;
     }
-    client.release();
+    client.release(!(await keyCleared(client)));
     return out;
   }
+}
+
+/**
+ * True when the connection carries no RLS key after the transaction. A callback that set it
+ * session-level (SET, or set_config(..., false)) would leak it to the next borrower: such a
+ * client, or one that cannot answer, is destroyed instead of returned to the pool.
+ */
+async function keyCleared(client: pg.PoolClient): Promise<boolean> {
+  return client
+    .query<{ k: string | null }>(`SELECT current_setting('app.dealer_id', true) AS k`)
+    .then(
+      (r) => (r.rows[0]?.k ?? '') === '',
+      () => false,
+    );
 }
