@@ -124,3 +124,18 @@ All the fixes are in `apps/mobile/src/login/*`:
 
 - **Fonts.** The export draws text with the app's bundled Inter, so letter shapes can differ by a pixel from the browser's Inter. This is not a layout difference.
 - **Phones.** Checking safe-area insets and the keyboard on a real iPhone and Android phone is still to do. The export cannot show either.
+
+## Final review fix wave (19-11-2026)
+
+**Web.** `fidelity:docker` was re-run after the fix wave; the shots in this folder are the new ones. Every state reads as in the table above. The changes that matter for accessibility leave the pixels alone:
+
+- the inline "Privacy notice" link has a taller hit area (padding with a negative margin);
+- the help line may wrap with large text (one line at normal sizes);
+- screen-reader-only text was added for the masked number, the digit count and the end of the resend timer.
+
+One test change: the "No code yet?" wait now matches the exact text, because the new screen-reader line also starts with those words.
+
+**App (not re-shot).** The app export was not re-taken in this wave. Two changes differ from what is described above:
+
+- **Number step, "Privacy notice".** It is no longer a link inside the legal sentence. It is its own 44pt link under the sentence (design review I6: VoiceOver could not reach the nested one). The sentence now ends "…Terms of use and Privacy notice." as plain text. Re-shoot `phone` and `phone-ready` at 390 and mark the difference, or accept it as an accessibility reason.
+- **Keyboard (design review C1).** While the keyboard is up, the hero collapses and the sheet fills the screen, so "Get code" stays above the number pad. The export cannot show the keyboard. Check this on a real iPhone SE or 13 mini, with large text.

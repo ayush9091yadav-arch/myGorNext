@@ -149,7 +149,7 @@ async function builtTo(page: Page, state: State) {
   if (state === 'code') return;
   if (state === 'not-registered') {
     await page.clock.fastForward(60_000);
-    await page.getByText('No code yet?').waitFor();
+    await page.getByText('No code yet?', { exact: true }).waitFor();
     return;
   }
   await page.locator('#code').fill(state === 'code-wrong' ? WRONG : RIGHT);
