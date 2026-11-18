@@ -66,4 +66,24 @@ describe('getTurnstileToken', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(await caught).toBeInstanceOf(Error);
   });
+
+  it('a script that loads after the timeout never renders into the removed slot', async () => {
+    vi.useFakeTimers();
+    const api = window.turnstile;
+    delete window.turnstile;
+    const { getTurnstileToken } = await load();
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    const caught = getTurnstileToken(slot).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await caught).toBeInstanceOf(Error);
+    // Now the slow script arrives.
+    window.turnstile = api;
+    document.head
+      .querySelector('script[src*="challenges.cloudflare.com"]')
+      ?.dispatchEvent(new Event('load'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rendered).toHaveLength(0);
+    expect(slot.childElementCount).toBe(0);
+  });
 });

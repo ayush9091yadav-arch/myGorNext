@@ -66,7 +66,11 @@ export async function getTurnstileToken(slot: HTMLElement): Promise<string> {
   let id = '';
   let api: TurnstileApi | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Set once the attempt is over (token, error or timeout): a script that arrives later must
+  // not render into the removed slot.
+  let over = false;
   const cleanup = () => {
+    over = true;
     if (timer !== undefined) clearTimeout(timer);
     // Tokens are single use: drop the widget so the next request gets a fresh one.
     if (api && id) api.remove(id);
@@ -78,6 +82,10 @@ export async function getTurnstileToken(slot: HTMLElement): Promise<string> {
   const token = load().then(
     (ts) =>
       new Promise<string>((resolve, reject) => {
+        if (over) {
+          reject(new Error('turnstile timeout'));
+          return;
+        }
         api = ts;
         id = ts.render(host, {
           sitekey: key,
