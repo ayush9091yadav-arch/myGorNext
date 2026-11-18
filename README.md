@@ -12,7 +12,7 @@ Partner portal for GroNext (my.gronext.in): a TypeScript monorepo with API, sync
 - `pnpm lint`
 - `pnpm typecheck`
 - `pnpm test`
-- `pnpm --filter @mygronext/api test:focus [file or -t pattern]` is plain `vitest` for focused local work. `pnpm test` in `apps/api` also enforces the route coverage gate (every non-public route's leak and role test must run and pass), so filtered, sharded or skipped runs fail there by design.
+- `pnpm --filter @mygronext/api test:focus [file or -t pattern]` is plain `vitest` for focused local work. `pnpm test` in `apps/api` also enforces the route coverage gate (every non-public route's leak and role test must run and pass), plus the three "route coverage gate" tests; it rejects `-t`/`--testNamePattern`, and filtered, sharded or skipped runs fail there by design.
 - `pnpm build`
 
 ## Local database
