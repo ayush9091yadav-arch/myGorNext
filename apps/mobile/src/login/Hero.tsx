@@ -247,5 +247,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: 'rgba(255,255,255,0.55)' },
-  dotOn: { width: 7 * 2.6, backgroundColor: ink.white },
+  // The design stretches the round dot (scaleX 2.6), so the current one is an oval pill.
+  dotOn: { backgroundColor: ink.white, transform: [{ scaleX: 2.6 }] },
 });

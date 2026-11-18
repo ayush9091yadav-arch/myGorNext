@@ -222,7 +222,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
                 onPress={() => void Linking.openURL(callUrl())}
                 style={s.footLink}
               >
-                <Text style={s.footText}>Help</Text>
+                <Text style={[s.footText, s.footHelp]}>Help</Text>
               </Pressable>
             </View>
             <Text style={s.copy}>© {year} GroNext Future Private Limited</Text>
@@ -250,13 +250,14 @@ const s = StyleSheet.create({
   notice: { marginTop: 20, padding: 14, borderRadius: 8, backgroundColor: ink.tone, gap: 10 },
   noticeText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: ink.ink2 },
   foot: { alignItems: 'center', paddingTop: 18 },
-  footLinks: { flexDirection: 'row', gap: 24 },
+  footLinks: { flexDirection: 'row', gap: 28 },
   footLink: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'center' },
   footText: {
-    fontFamily: fontFamily.medium,
-    fontSize: 14,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
     color: ink.ink,
     textDecorationLine: 'underline',
   },
+  footHelp: { fontFamily: fontFamily.medium },
   copy: { fontFamily: fontFamily.regular, fontSize: 12, color: ink.mute, marginTop: 4 },
 });

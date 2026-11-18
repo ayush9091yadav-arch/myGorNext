@@ -816,6 +816,10 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  font-weight: 400;
+}
+/* As in the design: "Privacy" regular, "Help" (the call link) medium. */
+.foot nav a[href^='tel:'] {
   font-weight: 500;
 }
 .foot p {
