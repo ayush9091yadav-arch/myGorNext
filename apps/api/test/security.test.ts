@@ -235,16 +235,22 @@ describe('POST /v1/test-probe/write', () => {
     const before = probeWrites;
     for (const cookie of ['__cf_bm=abc.def-123', 'other=1', '']) {
       const res = await post({ authorization: bearer, cookie, [CSRF_HEADER]: '1' });
-      expect([200, 201], cookie).toContain(res.statusCode);
+      // Nest answers a served POST with 201.
+      expect(res.statusCode, cookie).toBe(201);
     }
     expect(probeWrites).toBe(before + 3);
+    // With data on record, the GET is served: exactly 200 (a 404 would hide a routing regression).
+    await seed.snapshot(firm, {
+      outstanding: '100.00',
+      overdue: '0.00',
+      syncedAt: new Date().toISOString(),
+    });
     const get = await app.inject({
       method: 'GET',
       url: '/v1/home/credit',
       headers: { authorization: bearer, cookie: '__cf_bm=abc' },
     });
-    expect(get.statusCode).not.toBe(400);
-    expect([200, 404]).toContain(get.statusCode);
+    expect(get.statusCode).toBe(200);
   });
 
   it('bearer plus a portal cookie is 400 ambiguous_credentials on a guarded route', async () => {

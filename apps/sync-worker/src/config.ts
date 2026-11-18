@@ -5,7 +5,27 @@ const bool = z
   .default('false')
   .transform((v) => v === 'true' || v === '1');
 
+/** An optional text key: empty or blank (as `.env.example` ships owner TODOs) counts as unset. */
+const optionalText = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.string().min(1).optional(),
+);
+
+/** A comma-separated list; empty means none. */
+const list = z
+  .string()
+  .optional()
+  .transform((v) =>
+    (v ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+
+const E164 = /^\+[1-9]\d{9,14}$/;
+
 const Env = z.object({
+  NODE_ENV: optionalText,
   DATABASE_URL_SYNC: z.string().min(1),
   REDIS_URL: z.string().min(1),
   SYNC_HEALTH_PORT: z.coerce.number().int().min(1).max(65535),
@@ -17,9 +37,56 @@ const Env = z.object({
   SAP_SQL_PASSWORD: z.string().min(1),
   SAP_SQL_TRUST_SERVER_CERT: bool,
   LOG_LEVEL: z.string().default('info'),
+  // Providers: the real ones by default, so a missing setting can never fall back to a fake.
+  OTP_SENDER: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['fake', 'whatsapp']).default('whatsapp'),
+  ),
+  MAILER: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['fake', 'smtp']).default('smtp')),
+  WA_PHONE_NUMBER_ID: optionalText,
+  WA_ACCESS_TOKEN: optionalText,
+  WA_API_VERSION: optionalText,
+  WA_TEMPLATE_OTP: optionalText,
+  WA_TEMPLATE_LOGIN_ALERT: optionalText,
+  WA_TEMPLATE_PROVISIONING: optionalText,
+  WA_TEMPLATE_SECURITY_ALERT: optionalText,
+  WA_LANGUAGE: optionalText,
+  SMTP_URL: optionalText,
+  MAIL_FROM: optionalText,
+  ALERT_MOBILES: list,
+  ALERT_EMAILS: list,
+  BACKOFFICE_PHONE: optionalText,
 });
 
+/** An env key that looks like a login back door; its mere presence refuses start-up. */
+const BYPASS_KEY = /BYPASS|FIXED_OTP|TEST_OTP|OTP_OVERRIDE/i;
+
+const WA_KEYS = [
+  'WA_PHONE_NUMBER_ID',
+  'WA_ACCESS_TOKEN',
+  'WA_API_VERSION',
+  'WA_TEMPLATE_OTP',
+  'WA_TEMPLATE_LOGIN_ALERT',
+  'WA_TEMPLATE_PROVISIONING',
+  'WA_TEMPLATE_SECURITY_ALERT',
+  'WA_LANGUAGE',
+] as const;
+
+export interface WhatsAppConfig {
+  phoneNumberId: string;
+  accessToken: string;
+  apiVersion: string;
+  templates: {
+    otp: string;
+    login_alert: string;
+    provisioning_notice: string;
+    security_alert: string;
+  };
+  language: string;
+}
+
 export interface SyncConfig {
+  nodeEnv: string | undefined;
   databaseUrl: string;
   redisUrl: string;
   healthHost: '127.0.0.1';
@@ -32,11 +99,47 @@ export interface SyncConfig {
     password: string;
     trustServerCertificate: boolean;
   };
+  otpSender: 'fake' | 'whatsapp';
+  mailer: 'fake' | 'smtp';
+  /** Set when otpSender is `whatsapp`. */
+  whatsapp?: WhatsAppConfig;
+  /** Set when mailer is `smtp`. */
+  smtp?: { url: string; from: string };
+  alertMobiles: string[];
+  alertEmails: string[];
+  /** The number partners call when a notice was not them; empty only outside production. */
+  backofficePhone: string;
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
-  const e = Env.parse(env);
+  const bypass = Object.keys(env).filter((k) => BYPASS_KEY.test(k));
+  if (bypass.length > 0)
+    throw new Error(`refusing to start: bypass-looking env key(s) present: ${bypass.join(', ')}`);
+  const e = Env.superRefine((v, ctx) => {
+    const devOrTest = v.NODE_ENV === 'development' || v.NODE_ENV === 'test';
+    const issue = (key: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [key], message });
+    if (v.OTP_SENDER === 'fake' && !devOrTest)
+      issue('OTP_SENDER', 'the fake WhatsApp sender is allowed only in development or test');
+    if (v.MAILER === 'fake' && !devOrTest)
+      issue('MAILER', 'the fake mailer is allowed only in development or test');
+    if (v.OTP_SENDER === 'whatsapp')
+      for (const key of WA_KEYS)
+        if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
+    if (v.MAILER === 'smtp')
+      for (const key of ['SMTP_URL', 'MAIL_FROM'] as const)
+        if (v[key] === undefined) issue(key, `${key} is required when MAILER is smtp`);
+    for (const m of v.ALERT_MOBILES)
+      if (!E164.test(m)) issue('ALERT_MOBILES', 'ALERT_MOBILES must be E.164 numbers (+91...)');
+    if (v.NODE_ENV === 'production') {
+      if (v.BACKOFFICE_PHONE === undefined)
+        issue('BACKOFFICE_PHONE', 'BACKOFFICE_PHONE is required in production');
+      if (v.ALERT_MOBILES.length === 0 && v.ALERT_EMAILS.length === 0)
+        issue('ALERT_MOBILES', 'ALERT_MOBILES or ALERT_EMAILS is required in production');
+    }
+  }).parse(env);
   return {
+    nodeEnv: e.NODE_ENV,
     databaseUrl: e.DATABASE_URL_SYNC,
     redisUrl: e.REDIS_URL,
     healthHost: e.SYNC_HEALTH_HOST,
@@ -49,5 +152,25 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       password: e.SAP_SQL_PASSWORD,
       trustServerCertificate: e.SAP_SQL_TRUST_SERVER_CERT,
     },
+    otpSender: e.OTP_SENDER,
+    mailer: e.MAILER,
+    ...(e.OTP_SENDER === 'whatsapp' && {
+      whatsapp: {
+        phoneNumberId: e.WA_PHONE_NUMBER_ID ?? '',
+        accessToken: e.WA_ACCESS_TOKEN ?? '',
+        apiVersion: e.WA_API_VERSION ?? '',
+        templates: {
+          otp: e.WA_TEMPLATE_OTP ?? '',
+          login_alert: e.WA_TEMPLATE_LOGIN_ALERT ?? '',
+          provisioning_notice: e.WA_TEMPLATE_PROVISIONING ?? '',
+          security_alert: e.WA_TEMPLATE_SECURITY_ALERT ?? '',
+        },
+        language: e.WA_LANGUAGE ?? '',
+      },
+    }),
+    ...(e.MAILER === 'smtp' && { smtp: { url: e.SMTP_URL ?? '', from: e.MAIL_FROM ?? '' } }),
+    alertMobiles: e.ALERT_MOBILES,
+    alertEmails: e.ALERT_EMAILS,
+    backofficePhone: e.BACKOFFICE_PHONE ?? '',
   };
 }

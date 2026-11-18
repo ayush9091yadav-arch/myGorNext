@@ -1,0 +1,227 @@
+import { BRAND } from '@mygronext/shared';
+import type pg from 'pg';
+import type { Logger } from 'pino';
+import type { Mailer } from './mailer.js';
+import { reasonOf } from './otp-dispatcher.js';
+import type { WhatsAppSender } from './whatsapp.js';
+
+const IST_OFFSET_MS = 330 * 60_000; // India has no daylight saving
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** `dd-mm-yyyy HH:mm` in India Standard Time. */
+export function formatIst(d: Date): string {
+  const t = new Date(d.getTime() + IST_OFFSET_MS);
+  return `${pad(t.getUTCDate())}-${pad(t.getUTCMonth() + 1)}-${t.getUTCFullYear()} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`;
+}
+
+export const MAX_ATTEMPTS = 5;
+const BATCH = 20;
+
+/** Provisioning notice kinds (written by the provisioning receiver) and their wording. */
+export const NOTICE_LABELS = {
+  user_added: 'New user added',
+  firm_added: 'Firm added to a user',
+  contact_change: 'Mobile or email change',
+  unblock: 'Unblock',
+  owner_change: 'Owner added or changed',
+} as const;
+export type NoticeChange = keyof typeof NOTICE_LABELS;
+
+/** `params` of a `provisioning_notice` row. */
+export interface ProvisioningNoticeParams {
+  change: NoticeChange;
+  /** The Owners of these firms are told. */
+  firmIds: string[];
+  /** The person's own contacts (the old ones, for a held contact change) are told too. */
+  toPerson: boolean;
+  /** When a held change applies; null when it applied at once. */
+  effectiveAt: string | null;
+}
+
+interface Recipient {
+  id: string;
+  mobile: string;
+  email: string | null;
+  /** The person the row is about (gets the "you" wording). */
+  self: boolean;
+}
+
+interface OutboxRow {
+  id: string;
+  kind: 'login_alert' | 'provisioning_notice';
+  person_id: string | null;
+  params: Record<string, unknown>;
+  attempts: number;
+}
+
+export interface MessageDispatcherDeps {
+  /** portal_sync */
+  pool: pg.Pool;
+  whatsapp: WhatsAppSender;
+  mailer: Mailer;
+  log: Logger;
+  backofficePhone: string;
+}
+
+/**
+ * Sends `auth.message_outbox`. A login alert goes to the person and to every Owner of the
+ * person's active firms (security design decision 3: the real dealer can spot a takeover),
+ * each once, on WhatsApp, with an email copy where an email is on record. A row that fails 5
+ * times is left unsent and raises one alert. A retry resends to every recipient of the row.
+ */
+export class MessageDispatcher {
+  constructor(private readonly deps: MessageDispatcherDeps) {}
+
+  /** Sends up to 20 due rows; returns how many were tried. */
+  async runOnce(): Promise<number> {
+    const { rows } = await this.deps.pool.query<OutboxRow>(
+      `SELECT id, kind, person_id, params, attempts FROM auth.message_outbox
+        WHERE sent_at IS NULL AND attempts < $1
+        ORDER BY created_at, id LIMIT $2`,
+      [MAX_ATTEMPTS, BATCH],
+    );
+    for (const row of rows) await this.dispatch(row);
+    return rows.length;
+  }
+
+  private async dispatch(row: OutboxRow): Promise<void> {
+    try {
+      const person = await this.person(row.person_id);
+      if (person === null) {
+        await this.deps.pool.query(
+          `UPDATE auth.message_outbox SET sent_at = now(), last_error = 'no_recipients' WHERE id = $1`,
+          [row.id],
+        );
+        return;
+      }
+      const msg =
+        row.kind === 'login_alert'
+          ? await this.loginAlert(row, person)
+          : await this.provisioningNotice(row, person);
+      for (const r of msg.recipients)
+        await this.deps.whatsapp.sendTemplate(r.mobile, row.kind, msg.params);
+      for (const r of msg.recipients)
+        if (r.email !== null) {
+          const m = msg.mail(r);
+          await this.deps.mailer.send([r.email], m.subject, m.text);
+        }
+      await this.deps.pool.query('UPDATE auth.message_outbox SET sent_at = now() WHERE id = $1', [
+        row.id,
+      ]);
+      this.deps.log.info(
+        { outboxId: row.id, kind: row.kind, recipients: msg.recipients.length },
+        'message sent',
+      );
+    } catch (err) {
+      await this.failed(row, reasonOf(err));
+    }
+  }
+
+  private async failed(row: OutboxRow, reason: string): Promise<void> {
+    const attempts = row.attempts + 1;
+    this.deps.log.warn(
+      { outboxId: row.id, kind: row.kind, attempts, reason },
+      'message send failed',
+    );
+    await this.deps.pool.query(
+      'UPDATE auth.message_outbox SET attempts = $2, last_error = $3 WHERE id = $1',
+      [row.id, attempts, reason],
+    );
+    if (attempts >= MAX_ATTEMPTS)
+      await this.deps.pool.query(
+        `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'message_send_failed', $1)`,
+        [{ outboxId: Number(row.id), kind: row.kind }],
+      );
+  }
+
+  private async person(id: string | null): Promise<(Recipient & { name: string }) | null> {
+    if (id === null) return null;
+    const { rows } = await this.deps.pool.query<{
+      id: string;
+      mobile: string;
+      email: string | null;
+      display_name: string;
+    }>('SELECT id, mobile, email, display_name FROM auth.person WHERE id = $1', [id]);
+    const p = rows[0];
+    return p === undefined
+      ? null
+      : { id: p.id, mobile: p.mobile, email: p.email, name: p.display_name, self: true };
+  }
+
+  /** Active Owners (active person, active Owner membership) of the given active firms. */
+  private async owners(firmIds: string[]): Promise<Recipient[]> {
+    const { rows } = await this.deps.pool.query<{
+      id: string;
+      mobile: string;
+      email: string | null;
+    }>(
+      `SELECT DISTINCT o.id, o.mobile, o.email
+         FROM auth.membership om
+         JOIN core.firm f ON f.id = om.firm_id AND f.active
+         JOIN auth.person o ON o.id = om.person_id AND o.status = 'active'
+        WHERE om.firm_id = ANY($1) AND om.role = 'owner' AND om.status = 'active'`,
+      [firmIds],
+    );
+    return rows.map((r) => ({ ...r, self: false }));
+  }
+
+  /** The person's active memberships on active firms. */
+  private async activeFirms(personId: string): Promise<string[]> {
+    const { rows } = await this.deps.pool.query<{ firm_id: string }>(
+      `SELECT m.firm_id FROM auth.membership m JOIN core.firm f ON f.id = m.firm_id AND f.active
+        WHERE m.person_id = $1 AND m.status = 'active'`,
+      [personId],
+    );
+    return rows.map((r) => r.firm_id);
+  }
+
+  private merge(person: Recipient | null, others: Recipient[]): Recipient[] {
+    const out = new Map<string, Recipient>();
+    if (person) out.set(person.id, person);
+    for (const o of others) if (!out.has(o.id)) out.set(o.id, o);
+    return [...out.values()];
+  }
+
+  private async loginAlert(row: OutboxRow, person: Recipient & { name: string }) {
+    const p = row.params as { deviceLabel?: string; city?: string | null; at?: string };
+    const device = String(p.deviceLabel ?? '');
+    const city = p.city ?? '';
+    const at = formatIst(new Date(String(p.at)));
+    const phone = this.deps.backofficePhone;
+    const recipients = this.merge(person, await this.owners(await this.activeFirms(person.id)));
+    const where = city === '' ? '' : `, ${city}`;
+    return {
+      recipients,
+      params: [device, city, at, phone],
+      mail: (r: Recipient) => ({
+        subject: `${BRAND.name}: new login`,
+        text: r.self
+          ? `New login to your ${BRAND.name} partner portal account: ${device}${where}, ${at} IST.\n` +
+            `Not you? Call ${phone}.`
+          : `New login by ${person.name} to your firm's ${BRAND.name} partner portal: ${device}${where}, ${at} IST.\n` +
+            `Not expected? Call ${phone}.`,
+      }),
+    };
+  }
+
+  private async provisioningNotice(row: OutboxRow, person: Recipient & { name: string }) {
+    const p = row.params as Partial<ProvisioningNoticeParams>;
+    const label = NOTICE_LABELS[p.change as NoticeChange] ?? 'Account change';
+    const when = p.effectiveAt ? formatIst(new Date(p.effectiveAt)) : 'now';
+    const phone = this.deps.backofficePhone;
+    const recipients = this.merge(
+      p.toPerson === true ? person : null,
+      await this.owners(p.firmIds ?? []),
+    );
+    return {
+      recipients,
+      params: [label, person.name, when, phone],
+      mail: () => ({
+        subject: `${BRAND.name}: partner portal account change`,
+        text:
+          `${label} for ${person.name} on the ${BRAND.name} partner portal. ` +
+          `Takes effect: ${when}${p.effectiveAt ? ' IST' : ''}.\nNot expected? Call ${phone}.`,
+      }),
+    };
+  }
+}

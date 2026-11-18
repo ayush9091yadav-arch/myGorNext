@@ -1,0 +1,248 @@
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createLogger } from '../src/logger.js';
+import { AlertDispatcher } from '../src/notify/alert-dispatcher.js';
+import { FakeMailer } from '../src/notify/mailer.js';
+import { formatIst, MessageDispatcher } from '../src/notify/message-dispatcher.js';
+import { FakeWhatsAppSender, SendFailed } from '../src/notify/whatsapp.js';
+import { Seeder, useIsolatedDatabase } from './helpers/db.js';
+
+const BACKOFFICE = '+919000000099';
+let auth: pg.Pool;
+let sync: pg.Pool;
+let admin: pg.Pool;
+let seed: Seeder;
+let release: () => Promise<void>;
+let lines: string[] = [];
+const log = createLogger({ write: (s: string) => void lines.push(s) }, 'debug');
+
+beforeAll(async () => {
+  const db = await useIsolatedDatabase('worker_msg');
+  release = db.release;
+  auth = new pg.Pool({ connectionString: db.urls.AUTH, max: 1 });
+  sync = new pg.Pool({ connectionString: db.urls.SYNC, max: 2 });
+  admin = new pg.Pool({ connectionString: db.urls.ADMIN, max: 1 });
+  seed = new Seeder(sync);
+});
+
+afterAll(async () => {
+  await seed.close();
+  await Promise.all([auth.end(), sync.end(), admin.end()]);
+  await release();
+});
+
+beforeEach(async () => {
+  await admin.query('TRUNCATE auth.message_outbox, audit.alert');
+  lines = [];
+});
+
+const AT = '2026-11-18T08:35:00.000Z'; // 14:05 IST
+
+/** Writes the row exactly as the API does (portal_auth, Task 7). */
+async function loginAlert(personId: string, city: string | null = 'Ahmedabad'): Promise<number> {
+  await auth.query(
+    `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('login_alert', $1, $2)`,
+    [personId, { deviceLabel: 'Chrome on Windows', city, at: AT }],
+  );
+  const r = await admin.query<{ id: string }>(
+    'SELECT max(id) AS id FROM auth.message_outbox WHERE person_id = $1',
+    [personId],
+  );
+  return Number(r.rows[0]?.id);
+}
+
+function dispatcher(wa: FakeWhatsAppSender, mail: FakeMailer) {
+  return new MessageDispatcher({
+    pool: sync,
+    whatsapp: wa,
+    mailer: mail,
+    log,
+    backofficePhone: BACKOFFICE,
+  });
+}
+
+describe('formatIst', () => {
+  it('formats a UTC instant as dd-mm-yyyy HH:mm in IST', () => {
+    expect(formatIst(new Date(AT))).toBe('18-11-2026 14:05');
+    expect(formatIst(new Date('2026-12-31T20:00:00Z'))).toBe('01-01-2027 01:30');
+  });
+});
+
+describe('MessageDispatcher', () => {
+  it('login alert goes to the user and each firm Owner once, with email copy when on record', async () => {
+    const a = await seed.firm();
+    const b = await seed.firm();
+    const inactive = await seed.firm({ active: false });
+    const blockedLink = await seed.firm();
+    const user = await seed.person({ email: 'user@example.com', name: 'Staff One' });
+    const o1 = await seed.person({ email: 'owner1@example.com' }); // Owner of both firms
+    const o2 = await seed.person(); // no email on record
+    const o3 = await seed.person({ status: 'blocked', email: 'blocked@example.com' });
+    const o4 = await seed.person({ email: 'inactive@example.com' });
+    const o5 = await seed.person({ email: 'notmine@example.com' });
+    const o6 = await seed.person({ email: 'removed@example.com' });
+    await seed.membership(user.id, a, 'viewer');
+    await seed.membership(user.id, b, 'accounts');
+    await seed.membership(user.id, inactive, 'viewer');
+    await seed.membership(user.id, blockedLink, 'viewer', 'blocked');
+    await seed.membership(o1.id, a, 'owner');
+    await seed.membership(o1.id, b, 'owner');
+    await seed.membership(o2.id, b, 'owner');
+    await seed.membership(o3.id, a, 'owner'); // blocked person
+    await seed.membership(o4.id, inactive, 'owner'); // firm not active
+    await seed.membership(o5.id, blockedLink, 'owner'); // the user's link to it is blocked
+    await seed.membership(o6.id, a, 'owner', 'blocked'); // blocked Owner membership
+    const id = await loginAlert(user.id);
+
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    expect(await dispatcher(wa, mail).runOnce()).toBe(1);
+
+    const params = ['Chrome on Windows', 'Ahmedabad', '18-11-2026 14:05', BACKOFFICE];
+    expect(wa.messages.map((m) => m.to).sort()).toEqual([user.mobile, o1.mobile, o2.mobile].sort());
+    for (const m of wa.messages) {
+      expect(m.kind).toBe('template');
+      expect(m.template).toBe('login_alert');
+      expect(m.params).toEqual(params);
+    }
+    expect(mail.sent.map((m) => m.to)).toEqual(
+      expect.arrayContaining([['user@example.com'], ['owner1@example.com']]),
+    );
+    expect(mail.sent).toHaveLength(2);
+    const ownerMail = mail.sent.find((m) => m.to[0] === 'owner1@example.com');
+    expect(ownerMail?.text).toContain('Staff One');
+    expect(ownerMail?.text).toContain('Chrome on Windows');
+    expect(ownerMail?.text).toContain('18-11-2026 14:05');
+    expect(ownerMail?.text).toContain(BACKOFFICE);
+    const row = await admin.query<{ sent_at: Date | null; attempts: number }>(
+      'SELECT sent_at, attempts FROM auth.message_outbox WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]?.sent_at).toBeInstanceOf(Date);
+    // Sent once: a second run sends nothing.
+    expect(await dispatcher(wa, mail).runOnce()).toBe(0);
+    expect(wa.messages).toHaveLength(3);
+  });
+
+  it('an Owner who logs in gets one alert, not two; a missing city is empty', async () => {
+    const f = await seed.firm();
+    const owner = await seed.person();
+    await seed.membership(owner.id, f, 'owner');
+    await loginAlert(owner.id, null);
+    const wa = new FakeWhatsAppSender();
+    await dispatcher(wa, new FakeMailer()).runOnce();
+    expect(wa.messages).toHaveLength(1);
+    expect(wa.messages[0]?.params?.[1]).toBe('');
+  });
+
+  it('retries up to 5 attempts, then raises one alert and stops', async () => {
+    const f = await seed.firm();
+    const p = await seed.person();
+    await seed.membership(p.id, f, 'owner');
+    const id = await loginAlert(p.id);
+    const wa = new FakeWhatsAppSender();
+    wa.failWith(new SendFailed(503));
+    const d = dispatcher(wa, new FakeMailer());
+    for (let i = 0; i < 7; i++) await d.runOnce();
+    const row = await admin.query<{ attempts: number; sent_at: Date | null; last_error: string }>(
+      'SELECT attempts, sent_at, last_error FROM auth.message_outbox WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]).toEqual({ attempts: 5, sent_at: null, last_error: 'SendFailed: HTTP 503' });
+    const alerts = await admin.query<{ severity: number; code: string; detail: unknown }>(
+      'SELECT severity, code, detail FROM audit.alert',
+    );
+    expect(alerts.rows).toEqual([
+      { severity: 2, code: 'message_send_failed', detail: { outboxId: id, kind: 'login_alert' } },
+    ]);
+    const text = lines.join('\n');
+    expect(text).not.toContain(p.mobile.slice(1));
+  });
+
+  it('a provisioning notice goes to the named firms Owners and, when asked, the person', async () => {
+    const f = await seed.firm();
+    const owner = await seed.person({ email: 'own@example.com' });
+    const user = await seed.person({ name: 'New Person', email: 'new@example.com' });
+    await seed.membership(owner.id, f, 'owner');
+    await seed.membership(user.id, f, 'viewer');
+    await admin.query(
+      `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('provisioning_notice', $1, $2)`,
+      [user.id, { change: 'contact_change', firmIds: [f], toPerson: true, effectiveAt: AT }],
+    );
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    await dispatcher(wa, mail).runOnce();
+    expect(wa.messages.map((m) => m.to).sort()).toEqual([owner.mobile, user.mobile].sort());
+    for (const m of wa.messages) {
+      expect(m.template).toBe('provisioning_notice');
+      expect(m.params).toEqual([
+        'Mobile or email change',
+        'New Person',
+        '18-11-2026 14:05',
+        BACKOFFICE,
+      ]);
+    }
+    expect(mail.sent.map((m) => m.to[0]).sort()).toEqual(['new@example.com', 'own@example.com']);
+  });
+});
+
+describe('AlertDispatcher', () => {
+  it('sends unsent alerts to the alert mobiles and emails, with ids and codes only', async () => {
+    const personId = randomUUID();
+    const r = await admin.query<{ id: string }>(
+      `INSERT INTO audit.alert (severity, code, detail, at)
+       VALUES (1, 'otp_spray_breaker', $1, $2) RETURNING id`,
+      [{ personId, mobileLast4: '4321', fails10m: 11 }, AT],
+    );
+    const id = r.rows[0]?.id ?? '';
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    const d = new AlertDispatcher({
+      pool: sync,
+      whatsapp: wa,
+      mailer: mail,
+      log,
+      mobiles: ['+919000000001', '+919000000002'],
+      emails: ['sec@example.com'],
+    });
+    expect(await d.runOnce()).toBe(1);
+    expect(wa.messages.map((m) => m.to)).toEqual(['+919000000001', '+919000000002']);
+    for (const m of wa.messages) {
+      expect(m.template).toBe('security_alert');
+      expect(m.params).toEqual([id, 'otp_spray_breaker', 'severity 1', '18-11-2026 14:05']);
+    }
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]?.to).toEqual(['sec@example.com']);
+    expect(mail.sent[0]?.subject).toContain('otp_spray_breaker');
+    expect(mail.sent[0]?.text).toContain(personId);
+    expect(mail.sent[0]?.text).not.toContain('4321');
+    const row = await admin.query<{ sent_at: Date | null }>(
+      'SELECT sent_at FROM audit.alert WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]?.sent_at).toBeInstanceOf(Date);
+    expect(await d.runOnce()).toBe(0);
+  });
+
+  it('a failed send leaves the alert for the next run', async () => {
+    await admin.query(`INSERT INTO audit.alert (severity, code) VALUES (2, 'x_test')`);
+    const wa = new FakeWhatsAppSender();
+    wa.failWith(new SendFailed(500));
+    const d = new AlertDispatcher({
+      pool: sync,
+      whatsapp: wa,
+      mailer: new FakeMailer(),
+      log,
+      mobiles: ['+919000000001'],
+      emails: [],
+    });
+    await d.runOnce();
+    const row = await admin.query<{ n: string }>(
+      'SELECT count(*) AS n FROM audit.alert WHERE sent_at IS NULL',
+    );
+    expect(row.rows[0]?.n).toBe('1');
+    wa.failWith(null);
+    expect(await d.runOnce()).toBe(1);
+  });
+});

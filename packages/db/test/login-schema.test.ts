@@ -207,15 +207,16 @@ describe('grants on the new tables', () => {
         portal_auth: ['SELECT'],
         portal_sync: ['SELECT', 'UPDATE'],
       },
+      // 006: the worker raises alerts and provisioning writes notices.
       'auth.message_outbox': {
         portal_api: [],
         portal_auth: ['INSERT'],
-        portal_sync: ['SELECT', 'UPDATE'],
+        portal_sync: ['SELECT', 'INSERT', 'UPDATE'],
       },
       'audit.alert': {
         portal_api: ['INSERT'],
         portal_auth: ['INSERT'],
-        portal_sync: ['SELECT', 'UPDATE'],
+        portal_sync: ['SELECT', 'INSERT', 'UPDATE'],
       },
       'audit.event': {
         portal_api: ['INSERT'],
@@ -287,6 +288,22 @@ describe('grants on the new tables', () => {
     await expect(
       auth.query(`INSERT INTO audit.alert (severity, code) VALUES (3, 'login-schema-test-x')`),
     ).rejects.toThrow(/check constraint/);
+  });
+
+  it('portal_sync can insert an outbox row and an alert (006), but never delete them', async () => {
+    await seed.sync.query(
+      `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('provisioning_notice', $1, $2)`,
+      [personId, { test: seed.run }],
+    );
+    await seed.sync.query(
+      `INSERT INTO audit.alert (severity, code) VALUES (2, 'login-schema-test-sync')`,
+    );
+    await expect(seed.sync.query(`DELETE FROM audit.alert WHERE false`)).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(seed.sync.query(`DELETE FROM auth.message_outbox WHERE false`)).rejects.toThrow(
+      /permission denied/,
+    );
   });
 
   it('login_control is a single row', async () => {

@@ -1,0 +1,122 @@
+/**
+ * WhatsApp delivery for the partner portal (portal-core only; the DMZ holds no provider
+ * credentials). Tests and local development use FakeWhatsAppSender; nothing here is called
+ * by a test against the real Meta API.
+ */
+export type TemplateKind = 'login_alert' | 'provisioning_notice' | 'security_alert';
+
+export interface WhatsAppSender {
+  sendAuthCode(toE164: string, code: string): Promise<void>;
+  sendTemplate(toE164: string, template: TemplateKind, params: string[]): Promise<void>;
+}
+
+/**
+ * A send that did not go through. The message never carries the request or the provider's
+ * response body (either can hold the code, the number or the token): only the HTTP status.
+ */
+export class SendFailed extends Error {
+  override readonly name = 'SendFailed';
+
+  constructor(readonly status: number | null) {
+    super(status === null ? 'network' : `HTTP ${status}`);
+  }
+}
+
+export interface MetaCloudOptions {
+  phoneNumberId: string;
+  accessToken: string;
+  apiVersion: string;
+  templates: Record<'otp' | TemplateKind, string>;
+  language: string;
+  fetch?: typeof globalThis.fetch;
+}
+
+const TIMEOUT_MS = 10_000;
+
+/** Meta refuses an empty text parameter: an empty value goes out as a dash. */
+const text = (t: string) => ({ type: 'text', text: t === '' ? '-' : t });
+
+/** WhatsApp Cloud API: `POST https://graph.facebook.com/<version>/<phone number id>/messages`. */
+export class MetaCloudWhatsAppSender implements WhatsAppSender {
+  private readonly fetch: typeof globalThis.fetch;
+
+  constructor(private readonly opts: MetaCloudOptions) {
+    this.fetch = opts.fetch ?? globalThis.fetch;
+  }
+
+  /** The authentication template: the code is its body parameter and its copy-code button. */
+  async sendAuthCode(toE164: string, code: string): Promise<void> {
+    await this.post(toE164, this.opts.templates.otp, [
+      { type: 'body', parameters: [text(code)] },
+      { type: 'button', sub_type: 'url', index: '0', parameters: [text(code)] },
+    ]);
+  }
+
+  async sendTemplate(toE164: string, template: TemplateKind, params: string[]): Promise<void> {
+    await this.post(toE164, this.opts.templates[template], [
+      { type: 'body', parameters: params.map(text) },
+    ]);
+  }
+
+  private async post(toE164: string, name: string, components: unknown[]): Promise<void> {
+    const url = `https://graph.facebook.com/${this.opts.apiVersion}/${this.opts.phoneNumberId}/messages`;
+    let res: Response;
+    try {
+      res = await this.fetch(url, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.opts.accessToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: toE164.replace(/^\+/, ''),
+          type: 'template',
+          template: { name, language: { code: this.opts.language }, components },
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      // The underlying error may quote the request; it is dropped on purpose.
+      throw new SendFailed(null);
+    }
+    // Drain the body so the connection is reused; its content is never kept.
+    await res.arrayBuffer().catch(() => undefined);
+    if (!res.ok) throw new SendFailed(res.status);
+  }
+}
+
+export interface FakeMessage {
+  to: string;
+  kind: 'auth_code' | 'template';
+  template?: TemplateKind;
+  params?: string[];
+  code?: string;
+}
+
+/** In-memory sender for tests and local development (never allowed in production). */
+export class FakeWhatsAppSender implements WhatsAppSender {
+  readonly messages: FakeMessage[] = [];
+  private failure: Error | null = null;
+
+  /** Every later send throws `err` (null: sends work again). */
+  failWith(err: Error | null): void {
+    this.failure = err;
+  }
+
+  /** The last `n` messages, oldest first. */
+  recent(n = 20): FakeMessage[] {
+    return this.messages.slice(-n);
+  }
+
+  async sendAuthCode(toE164: string, code: string): Promise<void> {
+    if (this.failure) throw this.failure;
+    this.messages.push({ to: toE164, kind: 'auth_code', code });
+  }
+
+  async sendTemplate(toE164: string, template: TemplateKind, params: string[]): Promise<void> {
+    if (this.failure) throw this.failure;
+    this.messages.push({ to: toE164, kind: 'template', template, params: [...params] });
+  }
+}

@@ -325,10 +325,11 @@ describe('grants', () => {
         WHERE n.nspname IN ('core','dealer','auth') AND c.relkind = 'r'`,
     );
     expect(r.rows.length).toBeGreaterThan(0);
-    // Login tables from migration 002 that sync only reads and marks (see login-schema.test.ts).
+    // Login tables from migration 002 that sync only reads and marks; 006 lets it add outbox
+    // rows (provisioning notices), never delete them (see login-schema.test.ts).
     const readMark: Record<string, string[]> = {
       'auth.login_control': ['SELECT', 'UPDATE'],
-      'auth.message_outbox': ['SELECT', 'UPDATE'],
+      'auth.message_outbox': ['SELECT', 'INSERT', 'UPDATE'],
     };
     for (const row of r.rows) {
       const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);
