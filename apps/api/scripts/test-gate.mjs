@@ -1,3 +1,4 @@
+/* global process */
 // `pnpm test` for the api: runs vitest, then enforces the route coverage gate
 // (security design section 5) from the JSON results file, independent of any
 // reporter configuration. Fail-closed: a missing/unreadable results file, a run
