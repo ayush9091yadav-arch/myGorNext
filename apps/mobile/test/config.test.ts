@@ -1,11 +1,19 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '@mygronext/shared';
+import type { ConfigContext } from 'expo/config';
 import createConfig from '../app.config';
 
 const root = join(import.meta.dirname, '../../..');
-const cfg = createConfig({ config: {} } as never);
+const ctx: ConfigContext = {
+  projectRoot: root,
+  staticConfigPath: null,
+  packageJsonPath: null,
+  config: {},
+};
+const cfg = createConfig(ctx);
 
 describe('app.config', () => {
   it('uses the brand name and the permanent app id', () => {
@@ -25,7 +33,10 @@ describe('app.config', () => {
   });
 
   it('exposes the API base URL via extra', () => {
-    expect(typeof cfg.extra?.apiBaseUrl).toBe('string');
+    const base: unknown = cfg.extra?.['apiBaseUrl'];
+    expect(typeof base).toBe('string');
+    expect(() => new URL(base as string)).not.toThrow();
+    expect(['http:', 'https:']).toContain(new URL(base as string).protocol);
   });
 });
 
@@ -33,6 +44,11 @@ describe('signing material', () => {
   it('.gitignore ignores private keys', () => {
     const gi = readFileSync(join(root, '.gitignore'), 'utf8').split('\n');
     expect(gi).toContain('apps/mobile/certs/*.key');
+  });
+
+  it.each(['ota-private.key', 'private-key.pem'])('%s is git-ignored', (name) => {
+    const target = join('apps/mobile/certs', name);
+    expect(() => execFileSync('git', ['check-ignore', '-q', target], { cwd: root })).not.toThrow();
   });
 
   it('the committed certificate is a public certificate only', () => {

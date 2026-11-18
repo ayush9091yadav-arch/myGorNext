@@ -15,6 +15,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Programmer-error guard: paths are fixed strings in code, never user input. */
+function assertApiPath(path: string): void {
+  if (
+    !path.startsWith('/') ||
+    path.startsWith('//') ||
+    path.includes('://') ||
+    path.includes('\\') ||
+    path.split(/[/?#]/).includes('..')
+  ) {
+    throw new Error(`Invalid API path: ${path}`);
+  }
+}
+
 let onUnauthenticated: (() => void) | null = null;
 
 /** Register the hook called once for every 401 response (pass null to clear). */
@@ -28,6 +41,7 @@ async function request<T>(
   schema: z.ZodType<T>,
   body?: unknown,
 ): Promise<T> {
+  assertApiPath(path);
   const headers = new Headers({ accept: 'application/json' });
   const init: RequestInit = { method, credentials: 'include', headers };
   if (method === 'POST') {

@@ -81,3 +81,19 @@ describe('api client', () => {
     expect(hook).not.toHaveBeenCalled();
   });
 });
+
+describe('api path guard', () => {
+  it.each(['https://evil/x', '//evil/x', '/../x', '/a/../x', 'foo', '/a?b=../c/..'])(
+    'rejects %s without calling fetch',
+    async (path) => {
+      await expect(apiGet(path, Schema)).rejects.toThrow('Invalid API path');
+      await expect(apiPost(path, {}, Schema)).rejects.toThrow('Invalid API path');
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('accepts a normal path with a query', async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true }));
+    await expect(apiGet('/documents?type=IN&page=2', Schema)).resolves.toEqual({ ok: true });
+  });
+});

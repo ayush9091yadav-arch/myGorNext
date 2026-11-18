@@ -2,7 +2,33 @@ import { z } from 'zod';
 import Constants from 'expo-constants';
 import { ApiErrorBody } from '@mygronext/shared';
 
-const BASE = `${String(Constants.expoConfig?.extra?.['apiBaseUrl'] ?? '')}/v1`;
+function resolveBase(raw: unknown): string {
+  let url: URL;
+  try {
+    url = new URL(typeof raw === 'string' ? raw : '');
+  } catch {
+    throw new Error('extra.apiBaseUrl must be an absolute http(s) URL');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('extra.apiBaseUrl must be an absolute http(s) URL');
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}/v1`;
+}
+
+const BASE = resolveBase(Constants.expoConfig?.extra?.['apiBaseUrl']);
+
+/** Programmer-error guard: paths are fixed strings in code, never user input. */
+function assertApiPath(path: string): void {
+  if (
+    !path.startsWith('/') ||
+    path.startsWith('//') ||
+    path.includes('://') ||
+    path.includes('\\') ||
+    path.split(/[/?#]/).includes('..')
+  ) {
+    throw new Error(`Invalid API path: ${path}`);
+  }
+}
 
 export class ApiError extends Error {
   constructor(
@@ -21,6 +47,7 @@ export class ApiError extends Error {
  * token transport arrives with plan 2. Error codes match the web client.
  */
 export async function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+  assertApiPath(path);
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, { method: 'GET', headers: { accept: 'application/json' } });
