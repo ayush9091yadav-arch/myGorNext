@@ -1,6 +1,6 @@
 # myGroNext
 
-Dealer portal for GroNext (my.gronext.in): a TypeScript monorepo with API, sync worker, web and mobile apps.
+Partner portal for GroNext (my.gronext.in): a TypeScript monorepo with API, sync worker, web and mobile apps.
 
 ## Prerequisites
 
