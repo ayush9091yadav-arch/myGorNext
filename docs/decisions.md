@@ -101,6 +101,17 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 69. Local web sign-in runs the vite dev server on https (`DEV_TLS_CERT`, `DEV_TLS_KEY`), because Chromium does not keep the API's `__Host-` cookies on `http://localhost` (found in the Task 16 end-to-end run). The cookie rules are unchanged.
 70. The app's production EAS build refuses the placeholder help number, an empty privacy data contact, and missing Gujarati or Hindi texts, as the web's `build:release` does. The checks live in `@mygronext/shared` (`release.ts`).
 71. The plan 2 brief numbered its own rulings 41-48. Here they are 41, 42, 63 (SecureStore), 64 (code in worker memory), 65 (inherited tries), 43 (fourth device and hidden WebView), 66 (app lifetimes) and 43 again. The numbers above are the ones that count.
+72. Final review fix wave (19-11-2026, migration 014):
+    - A code sent to a number that is no longer the person's answers `expired` and is voided; the login ticket carries the person's version, so a number change or block between verify and the last step ends that login (security I1).
+    - A failed WhatsApp send leaves the code live (`send_state` failed), so a stranger's guess on a registered and an unregistered number both answer `wrong` (security M1).
+    - Login alerts go only through `auth.queue_login_alert`: a fixed device-label vocabulary, a plain city of up to 40 letters, at most 10 per person and 500 overall a day, with one severity-1 alert. The worker refuses any other label or city (security I2, M3).
+    - A session whose trusted device is gone is refused by the guard; adding or removing a device notifies `person_changed` (security M2, code M11).
+    - Response schemas drop unknown keys and carry numbers; request bodies stay strict (code I4).
+73. Accepted risks and owner calls from the final review (19-11-2026):
+    - **Session lifetime follows the client's own claim** (security M4): any client that says `app` or sends a phone user agent gets the phone lifetimes (7 days idle, 30 days absolute). Accepted until app attestation in P3.
+    - **Code comparison** (security M9): not literally constant time (bytea `=`), but not exploitable (keyed HMAC, 3 tries, a global lock). Optional to change.
+    - **Unlock and the request limits** (code M5): `number:unlock` clears the lock, burnt codes and wrong guesses, not `otp.request_log`; the CLI now says the request limits (3 in 15 minutes, 5 in 24 hours) still apply for up to 24 hours. Owner call whether unlock should also clear that number's requests.
+    - **Bundled slide 3** (design M8): its bag tile suggests ordering, which the read-only pilot does not have. Owner call; the fix is a one-icon re-render of the web and app picture.
 
 ## Carried to later plans
 
@@ -114,6 +125,8 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 - Provisioning raises `auth.person.version` on access changes (Ruling 49).
 - Column-level grants for `portal_auth` (migration 002).
 - The login design is 8-digit WhatsApp (owner decision 10).
+
+- Carried minors from the final review: `__Host-sid` has no Max-Age, so it is a browser-session cookie while a phone session lasts 7 days idle on the server; this matches the spec and is a question for the owner (code M12). Evicted devices' sessions now also end through the guard's device check (code M11, closed by Ruling 72).
 
 ### Carried to plan 2b (passkeys)
 
@@ -137,8 +150,12 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
   - There is no separate message when a device is evicted; the new-login alert covers it.
   - In the pilot, a new device may remove older devices and log out everywhere (the spec allows it).
   - Whether one lock for both lanes is wanted instead of Ruling 61.
+  - Whether `number:unlock` also clears the number's request limits (Ruling 73).
+  - Slide 3's bag tile (Ruling 73).
+- **Before rollout beyond the pilot:** the spray breaker counts raw failures, so 11 wrong verifies in 10 minutes pause new-device login for everyone for 15 minutes, and that can be done on purpose. Count distinct numbers or IPs instead (security M8).
 - **Checks:**
   - Real-device smoke tests of the app on Android and iOS (the Turnstile sheet, the Privacy toggle, the locked screen, safe areas).
+  - On an iPhone SE or 13 mini with large text: "Get code" stays reachable with the number pad up (the hero collapses; design C1), VoiceOver reads each new step's title and the messages (design I1, I3), and the status bar is light over the hero (design I2).
   - Re-run `pnpm --filter @mygronext/web fidelity:docker` after any login UI change.
 - **Human review:** the security spec's line-by-line human review of `apps/api/src/auth/**`, `packages/db/migrations/00{2,3}_*.sql` (and 011, 013) and `apps/sync-worker/src/provisioning/**` (CODEOWNERS). The automated reviews do not replace it.
 
@@ -159,6 +176,9 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 - SOPS for secrets, firewall tests, Cloudflare setup, and not bootstrapping as superuser in production (PG16+ CREATEROLE rules).
 - An empty role password is skipped today (the role then cannot log in); make it a hard failure.
 - Owner: `eas init` and the production OTA signing key.
+- **Code I3, compose settings:** `dmz.yml` (api) and `core.yml` (sync-worker) do not pass the settings the production config requires, so both containers would refuse to start. Add `COUNTRY_HEADER`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES` to the API, and `OTP_SENDER`, `MAILER`, the `WA_*` and SMTP values, `PROVISIONING_KEYS`, `PROVISIONING_ALLOWED_IPS`, `BACKOFFICE_PHONE` and an alert recipient to the worker (`${VAR:?}` for the required ones); publish the provisioning port on the core network; have `compose.test.sh` assert they are present.
+- **Security M7, `NODE_ENV`:** the production checks apply only when `NODE_ENV` is exactly `production`. Make them apply to everything that is not `development` or `test`.
+- Postgres statement and parameter logging must stay off in production (`log_statement = none`, no `log_min_duration_statement` with parameters): codes and mobiles pass through function arguments (Ruling 64).
 
 ### Not in any plan yet
 
