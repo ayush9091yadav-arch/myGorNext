@@ -1,0 +1,5 @@
+# Placeholder team: confirm the real owner handle at GitHub repo creation.
+packages/db/migrations/** @gronext/portal-owners
+apps/api/src/auth/** @gronext/portal-owners
+apps/api/src/scope/** @gronext/portal-owners
+infra/** @gronext/portal-owners
