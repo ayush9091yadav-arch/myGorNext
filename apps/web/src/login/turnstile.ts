@@ -46,33 +46,53 @@ function load(): Promise<TurnstileApi> {
   return loading;
 }
 
-export async function getTurnstileToken(): Promise<string> {
+/** How long a check may take, interaction included, before the page stops waiting. */
+export const TURNSTILE_TIMEOUT_MS = 30_000;
+
+/**
+ * One fresh token. The widget renders inside `slot` (the form's security-check line), so when
+ * Cloudflare asks for interaction the partner sees it where they are looking. After
+ * TURNSTILE_TIMEOUT_MS it rejects (the step shows its security-check hint) and the widget goes.
+ */
+export async function getTurnstileToken(slot: HTMLElement): Promise<string> {
   const key = import.meta.env['VITE_TURNSTILE_SITE_KEY'] as string | undefined;
   if (!key) {
     if (import.meta.env.DEV) return 'fake-pass';
     throw new Error('turnstile site key missing');
   }
-  const ts = await load();
   const host = document.createElement('div');
   host.className = 'ts-host';
-  document.body.appendChild(host);
-  return new Promise<string>((resolve, reject) => {
-    let id = '';
-    const done = (fn: () => void) => {
-      fn();
-      // Tokens are single use: drop the widget so the next request gets a fresh one.
-      queueMicrotask(() => {
-        if (id) ts.remove(id);
-        host.remove();
-      });
-    };
-    id = ts.render(host, {
-      sitekey: key,
-      action: 'otp_request',
-      appearance: 'interaction-only',
-      callback: (token) => done(() => resolve(token)),
-      'error-callback': () => done(() => reject(new Error('turnstile'))),
-      'expired-callback': () => done(() => reject(new Error('turnstile'))),
-    });
+  slot.appendChild(host);
+  let id = '';
+  let api: TurnstileApi | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cleanup = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    // Tokens are single use: drop the widget so the next request gets a fresh one.
+    if (api && id) api.remove(id);
+    host.remove();
+  };
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('turnstile timeout')), TURNSTILE_TIMEOUT_MS);
   });
+  const token = load().then(
+    (ts) =>
+      new Promise<string>((resolve, reject) => {
+        api = ts;
+        id = ts.render(host, {
+          sitekey: key,
+          action: 'otp_request',
+          appearance: 'interaction-only',
+          callback: resolve,
+          'error-callback': () => reject(new Error('turnstile')),
+          'expired-callback': () => reject(new Error('turnstile')),
+        });
+      }),
+  );
+  token.catch(() => undefined); // a late failure after the timeout is not news
+  try {
+    return await Promise.race([token, timeout]);
+  } finally {
+    cleanup();
+  }
 }

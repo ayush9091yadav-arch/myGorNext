@@ -1,18 +1,19 @@
 import { resolve } from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { turnstileKeyProblem } from './turnstile-key';
+import { CONTACT } from './src/login/contact';
+import { contactProblem, turnstileKeyProblem } from './release-checks';
 
 // The API listens on PORT (default 3000) and serves everything under /v1.
 const apiTarget = process.env['API_PROXY_TARGET'] ?? 'http://localhost:3000';
 
-/** Stops a build whose Turnstile site key does not fit the mode (see turnstile-key.ts). */
-function turnstileKeyGuard(mode: string, key: string | undefined): Plugin {
+/** Stops a build that is not fit for its mode (see release-checks.ts). */
+function releaseGuard(mode: string, key: string | undefined): Plugin {
   return {
-    name: 'mygronext-turnstile-key',
+    name: 'mygronext-release-checks',
     apply: 'build',
     buildStart() {
-      const problem = turnstileKeyProblem(mode, key);
+      const problem = turnstileKeyProblem(mode, key) ?? contactProblem(mode, CONTACT.phone);
       if (problem) this.error(problem);
     },
   };
@@ -21,7 +22,7 @@ function turnstileKeyGuard(mode: string, key: string | undefined): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
-    plugins: [react(), turnstileKeyGuard(mode, env['VITE_TURNSTILE_SITE_KEY'])],
+    plugins: [react(), releaseGuard(mode, env['VITE_TURNSTILE_SITE_KEY'])],
     server: { proxy: { '/v1': { target: apiTarget, changeOrigin: false } } },
     // Two pages: the portal, and the app's Turnstile token page (/turnstile.html).
     build: {

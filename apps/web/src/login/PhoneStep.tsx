@@ -29,6 +29,7 @@ export function PhoneStep({ initialMobile, initialHint, onSent }: Props) {
   const [ts, setTs] = useState<'idle' | 'run' | 'done'>('idle');
   const busyRef = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
 
   const onChange = (raw: string) => {
     setDigits(normaliseMobile(raw));
@@ -52,7 +53,7 @@ export function PhoneStep({ initialMobile, initialHint, onSent }: Props) {
     setOffline(false);
     setTs('run');
     try {
-      const turnstileToken = await getTurnstileToken();
+      const turnstileToken = await getTurnstileToken(slot.current ?? document.body);
       setTs('done');
       await apiPost(
         '/auth/otp/request',
@@ -126,6 +127,8 @@ export function PhoneStep({ initialMobile, initialHint, onSent }: Props) {
           <span className="btn-label">{offline ? 'Try again' : 'Get code'}</span>
           <span className="spin" aria-hidden="true" />
         </button>
+        {/* Cloudflare shows a challenge here only when it needs the partner (interaction-only). */}
+        <div className="ts-slot" ref={slot} />
         <p className={`ts ${ts}`} aria-live="polite">
           {ts !== 'idle' && (
             <>

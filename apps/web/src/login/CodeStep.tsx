@@ -49,6 +49,7 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
   const busyRef = useRef(false);
   const sentFor = useRef('');
   const input = useRef<HTMLInputElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
   const codeRef = useRef('');
   codeRef.current = code;
 
@@ -180,7 +181,7 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
     busyRef.current = true;
     setBusy(true);
     try {
-      const turnstileToken = await getTurnstileToken();
+      const turnstileToken = await getTurnstileToken(slot.current ?? document.body);
       await apiPost(
         '/auth/otp/request',
         { mobile, turnstileToken, client: 'web' },
@@ -288,6 +289,7 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
             <span className="spin" aria-hidden="true" />
           </button>
         )}
+        <div className="ts-slot" ref={slot} />
         {!off && (
           <div className="meta">
             <button

@@ -1,5 +1,7 @@
 /**
- * Build-time check of the Cloudflare Turnstile site key (security design §2), used by
+ * Release checks run by vite.config.ts at build time.
+ *
+ * The Cloudflare Turnstile site key (security design §2), used by
  * vite.config.ts. Fails closed:
  * - `production` (pnpm build:release): a real key is required, and Cloudflare's test keys are
  *   refused, because they pass every visitor;
@@ -21,5 +23,19 @@ export function turnstileKeyProblem(mode: string, key: string | undefined): stri
       return 'The check build must use a Cloudflare test key (apps/web/.env.check).';
     return null;
   }
+  return null;
+}
+
+/**
+ * The Help / "Call sales team" number (src/login/contact.ts). A release build refuses the
+ * placeholder, so the portal never ships a help number nobody answers.
+ */
+export function contactProblem(mode: string, phone: string): string | null {
+  if (mode !== 'production') return null;
+  const digits = phone.replace(/[^\d+]/g, '');
+  if (!/^\+91[1-9]\d{9}$/.test(digits))
+    return /^\+910+$/.test(digits)
+      ? 'CONTACT.phone is still the placeholder; set the real help number in src/login/contact.ts.'
+      : 'CONTACT.phone must be an Indian number in +91 form (src/login/contact.ts).';
   return null;
 }

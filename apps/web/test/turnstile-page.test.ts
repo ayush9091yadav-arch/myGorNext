@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const token = vi.fn<() => Promise<string>>();
-vi.mock('../src/login/turnstile', () => ({ getTurnstileToken: () => token() }));
+const token = vi.fn<(slot: HTMLElement) => Promise<string>>();
+vi.mock('../src/login/turnstile', () => ({
+  getTurnstileToken: (slot: HTMLElement) => token(slot),
+}));
 
 afterEach(() => {
   vi.resetModules();
@@ -33,6 +35,19 @@ describe('the app token page (turnstile.html)', () => {
     (window as { ReactNativeWebView?: unknown }).ReactNativeWebView = { postMessage };
     token.mockRejectedValue(new Error('turnstile'));
     await run();
+    expect(JSON.parse(postMessage.mock.calls[0]?.[0] as string)).toEqual({
+      type: 'turnstile-error',
+    });
+  });
+
+  it('renders the check in the page slot, and a check that times out posts an error', async () => {
+    document.body.innerHTML = '<div id="ts"></div>';
+    const postMessage = vi.fn();
+    (window as { ReactNativeWebView?: unknown }).ReactNativeWebView = { postMessage };
+    token.mockRejectedValue(new Error('turnstile timeout'));
+    await run();
+    expect(token.mock.calls[0]?.[0]).toBe(document.getElementById('ts'));
+    expect(postMessage).toHaveBeenCalledTimes(1);
     expect(JSON.parse(postMessage.mock.calls[0]?.[0] as string)).toEqual({
       type: 'turnstile-error',
     });

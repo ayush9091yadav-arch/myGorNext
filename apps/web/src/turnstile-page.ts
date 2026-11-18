@@ -13,7 +13,8 @@ export async function runTurnstilePage(): Promise<void> {
   const bridge = (window as { ReactNativeWebView?: Bridge }).ReactNativeWebView;
   if (!bridge) return;
   try {
-    const token = await getTurnstileToken();
+    // Rendered in #ts; after TURNSTILE_TIMEOUT_MS the check gives up and the app gets an error.
+    const token = await getTurnstileToken(document.getElementById('ts') ?? document.body);
     bridge.postMessage(JSON.stringify({ type: 'turnstile', token }));
   } catch {
     bridge.postMessage(JSON.stringify({ type: 'turnstile-error' }));

@@ -211,17 +211,18 @@
   align-items: center;
   justify-content: center;
   height: 24px;
-  padding: 0 6px;
+  padding: 0;
   border-radius: 12px;
   transform: translateX(-50%);
   background: rgba(0, 0, 0, 0.42);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
+/* 44 x 44 px hit area per dot (the pill stays 24px tall; the drawn dot is 7px) */
 .dots button {
   display: grid;
   place-items: center;
-  width: 16px;
+  width: 44px;
   height: 44px;
   margin: -10px 0;
   padding: 0;
@@ -237,9 +238,6 @@
   transition:
     transform 0.3s var(--ease-out-expo),
     background-color 0.3s;
-}
-.dots button[aria-current='true'] {
-  width: 28px;
 }
 .dots button[aria-current='true']::before {
   background: #fff;
@@ -542,6 +540,10 @@
 /* security check line under the button */
 .phone-form {
   position: relative;
+}
+.ts-slot {
+  display: flex;
+  justify-content: center;
 }
 .ts {
   position: absolute;

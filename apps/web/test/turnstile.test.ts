@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Opts = { callback: (t: string) => void; sitekey: string; action: string };
+let rendered: { el: HTMLElement; opts: Opts }[] = [];
+const remove = vi.fn();
+
+beforeEach(() => {
+  rendered = [];
+  remove.mockReset();
+  vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '1x00000000000000000000AA');
+  window.turnstile = {
+    render: (el: HTMLElement, opts: Opts) => {
+      rendered.push({ el, opts });
+      return 'w1';
+    },
+    remove,
+  } as never;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  delete window.turnstile;
+  document.body.innerHTML = '';
+  vi.resetModules();
+});
+
+const load = () => import('../src/login/turnstile');
+
+describe('getTurnstileToken', () => {
+  it('renders the widget inside the given slot, so a challenge is visible in the form', async () => {
+    const { getTurnstileToken } = await load();
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    const p = getTurnstileToken(slot);
+    await vi.waitFor(() => expect(rendered).toHaveLength(1));
+    expect(slot.contains(rendered[0]?.el as HTMLElement)).toBe(true);
+    expect(rendered[0]?.opts.action).toBe('otp_request');
+    rendered[0]?.opts.callback('tok-7');
+    await expect(p).resolves.toBe('tok-7');
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledWith('w1'));
+    expect(slot.childElementCount).toBe(0);
+  });
+
+  it('gives up after 30 s: rejects and removes the widget', async () => {
+    vi.useFakeTimers();
+    const { getTurnstileToken, TURNSTILE_TIMEOUT_MS } = await load();
+    expect(TURNSTILE_TIMEOUT_MS).toBe(30_000);
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    const p = getTurnstileToken(slot);
+    const caught = p.catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(remove).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await caught).toBeInstanceOf(Error);
+    expect(remove).toHaveBeenCalledWith('w1');
+    expect(slot.childElementCount).toBe(0);
+  });
+
+  it('also gives up when the Cloudflare script never loads', async () => {
+    vi.useFakeTimers();
+    delete window.turnstile;
+    const { getTurnstileToken } = await load();
+    const caught = getTurnstileToken(document.body).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await caught).toBeInstanceOf(Error);
+  });
+});

@@ -8,7 +8,12 @@ import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 import '../src/login/login.css';
 
-vi.mock('../src/login/turnstile', () => ({ getTurnstileToken: () => Promise.resolve('tok-1') }));
+const turnstile = vi.hoisted(() => ({
+  token: vi.fn<(slot: HTMLElement) => Promise<string>>(),
+}));
+vi.mock('../src/login/turnstile', () => ({
+  getTurnstileToken: (slot: HTMLElement) => turnstile.token(slot),
+}));
 
 const FIRM = { id: '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b', name: 'Shree Traders' };
 
@@ -77,6 +82,8 @@ function stubMatchMedia(reduce: boolean, coarse = false) {
 const posts = (path: string) => calls.filter((c) => c.method === 'POST' && c.url === path);
 
 beforeEach(() => {
+  turnstile.token.mockReset();
+  turnstile.token.mockResolvedValue('tok-1');
   installFetch();
   stubMatchMedia(false);
 });
@@ -178,6 +185,22 @@ describe('phone step', () => {
       'Too many tries, so sign-in is paused for this number. Try again in 1 minute.',
     );
     await expectHint('Sign-in to the partner portal works only from India.');
+  });
+
+  it('the security check renders in the form, and a check that never finishes stops the spinner', async () => {
+    const user = userEvent.setup();
+    turnstile.token.mockRejectedValue(new Error('turnstile timeout'));
+    render(<LoginPage onDone={() => undefined} />);
+    await user.type(mobileInput(), '9825000000');
+    await user.click(getCode());
+    expect(
+      await screen.findByText('The security check did not finish. Try again.'),
+    ).toBeInTheDocument();
+    expect(getCode()).not.toHaveAttribute('aria-busy', 'true');
+    const slot = turnstile.token.mock.calls[0]?.[0];
+    expect(slot).toHaveClass('ts-slot');
+    expect(slot?.closest('form')).toContainElement(getCode());
+    expect(posts('/auth/otp/request')).toHaveLength(0);
   });
 
   it('no stock wording in the login page', async () => {
@@ -310,6 +333,20 @@ describe('code step', () => {
     );
   });
 
+  it('resend runs the security check in the code form too', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await toCodeStep(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    await act(async () => vi.advanceTimersByTime(60_000));
+    turnstile.token.mockRejectedValueOnce(new Error('turnstile timeout'));
+    fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
+    expect(
+      await screen.findByText('The security check did not finish. Try again.'),
+    ).toBeInTheDocument();
+    const slot = turnstile.token.mock.calls.at(-1)?.[0];
+    expect(slot).toHaveClass('ts-slot');
+    expect(slot?.closest('.step-code')).not.toBeNull();
+  });
+
   it('401 from verify never stores anything client-side', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const cookie = vi.spyOn(document, 'cookie', 'set');
@@ -405,6 +442,11 @@ describe('layout and motion', () => {
         .getAllByRole('button', { name: /^Slide \d of 5$/, hidden: true })
         .findIndex((b) => b.getAttribute('aria-current') === 'true');
     expect(current()).toBe(0);
+    // Every dot has a 44 x 44 px hit area; the drawn dot stays small.
+    for (const dot of screen.getAllByRole('button', { name: /^Slide \d of 5$/, hidden: true })) {
+      expect(getComputedStyle(dot).width).toBe('44px');
+      expect(getComputedStyle(dot).height).toBe('44px');
+    }
     await act(async () => vi.advanceTimersByTime(30_000));
     expect(current()).toBe(0);
     // Swipe left: the next slide.
@@ -447,11 +489,11 @@ describe('layout and motion', () => {
     render(<LoginPage onDone={() => undefined} />);
     await waitFor(() => expect(calls.some((c) => c.url === '/public/login-slides')).toBe(true));
     expect(alts()).toEqual([
-      'All our brands in one cart',
+      'All our brands, one partner',
       'Live offers and cashback',
       'New launches as they land',
-      'Order right from your phone',
-      'Track orders to your door',
+      'Your ledger and invoices, anytime',
+      'Your GroNext team, one call away',
     ]);
   });
 

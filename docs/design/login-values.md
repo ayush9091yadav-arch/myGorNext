@@ -29,7 +29,8 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 - **Help pill:** a `tel:` link, 44px tall, 22px radius, #1C1C1C (#2A2A2A on hover), white 15px/600 text, 0 20px padding.
 - **Slides** are pictures from `GET /v1/public/login-slides` (Ruling 46: `{image, alt, order}`, at most 5).
   - They show sorted by `order`. Only same-origin paths or `https:` images are accepted.
-  - If the request fails, the five bundled slides show instead (`src/assets/slides/slide-1..5.webp`, 1080px wide, rendered from the design).
+  - If the request fails, the five bundled slides show instead (`src/assets/slides/slide-1..5.webp`, 1080px wide, rendered from the design's hero art).
+  - Ruling 58: the bundled slides promise only what the read-only pilot has. Their headlines (and alts) are "All our brands, one partner", "Live offers and cashback", "New launches as they land", "Your ledger and invoices, anytime" and "Your GroNext team, one call away". Slides 1, 4 and 5 were re-rendered with these headlines and pilot-true tile icons (star and catalogue; document and book; call and team). A test keeps order, cart and tracking wording out of them.
   - Slides are public, so they never show prices or cashback amounts.
   - Each picture is `object-fit: contain`, anchored to the bottom. Its side edges fade to black (6%), so a short or wide hero shows no seam.
 - **Motion:**
@@ -37,7 +38,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
   - **Swipe:** the slide follows the finger at 0.6x (0.25x past either end). It changes when the swipe goes past 60px or 15% of the width; otherwise it springs back.
   - **Taps and keys:** tapping a dot or pressing ArrowLeft/ArrowRight also changes the slide.
   - **Transition:** the new slide enters from 48px to the side and fades in over 0.45 to 0.55s with the ease-out-expo curve.
-- **Dots:** a pill at the bottom (24px from the edge) on `rgba(0,0,0,.42)` with a 6px blur. Each dot is a 7px button with a 44px tap height. The current dot is 28px wide, white and stretched 2.6x; the others are white at 55%.
+- **Dots:** a pill at the bottom (24px from the edge) on `rgba(0,0,0,.42)` with a 6px blur. Each dot button is a 44 x 44px hit area around a 7px drawn dot. The current dot is white and stretched 2.6x; the others are white at 55%.
 
 ### White bar (phones, after the number step)
 
@@ -65,6 +66,12 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 | Legal       | 12px: "By continuing, you agree to GroNext's Terms of use and Privacy notice."                                                                                                                                                                                                    |
 | Help line   | 13px (14px on desktop, with a 1px #E2E2DE line above): "New partner? Ask your GroNext sales contact."                                                                                                                                                                             |
 | Footer      | Privacy and Help (44px targets), "© {year} GroNext Future Private Limited". On phones it is hidden on the number step.                                                                                                                                                            |
+
+## Security check (Turnstile)
+
+- The widget renders in the form, in a slot under the main button (`.ts-slot`) on the number step and under Sign in on the code step (for Resend). It is `interaction-only`, so it shows only when Cloudflare needs the partner.
+- After 30 s (`TURNSTILE_TIMEOUT_MS`) the check gives up: the widget is removed, the spinner stops, and the step shows "The security check did not finish. Try again."
+- The app's token page (`/turnstile.html`) renders in `#ts`. After the same timeout it posts `{type: 'turnstile-error'}`.
 
 ## Copy
 

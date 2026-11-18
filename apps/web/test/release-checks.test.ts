@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { turnstileKeyProblem } from '../turnstile-key';
+import { contactProblem, turnstileKeyProblem } from '../release-checks';
 
 const TEST_KEY = '1x00000000000000000000AA';
 const REAL = '0x4AAAAAAABkMYinukE8nzYS';
@@ -22,5 +22,22 @@ describe('turnstile site key at build time', () => {
   it('dev and test runs need nothing', () => {
     expect(turnstileKeyProblem('development', undefined)).toBeNull();
     expect(turnstileKeyProblem('test', undefined)).toBeNull();
+  });
+});
+
+describe('help number at build time', () => {
+  it('a release build refuses the placeholder number', () => {
+    expect(contactProblem('production', '+910000000000')).toMatch(/placeholder/);
+    expect(contactProblem('production', '+91 00000 00000')).toMatch(/placeholder/);
+    expect(contactProblem('production', '+917926000000')).toBeNull();
+  });
+
+  it('a release build needs a real Indian number', () => {
+    expect(contactProblem('production', '12345')).toMatch(/\+91/);
+  });
+
+  it('check, dev and test builds allow the placeholder', () => {
+    expect(contactProblem('check', '+910000000000')).toBeNull();
+    expect(contactProblem('development', '+910000000000')).toBeNull();
   });
 });

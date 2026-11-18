@@ -120,7 +120,12 @@ export const AuthErrorCode = z.enum([
 ]);
 export type AuthErrorCode = z.infer<typeof AuthErrorCode>;
 
-/** Security copy: the design may style these but must not reword them. */
+/**
+ * The original anti-enumeration line. The web no longer shows it: after the owner's change of
+ * 18-11-2026 the code step says "Sent on WhatsApp to +91 98250 ••••0." (masked), and the
+ * not-registered help appears for everyone once the resend timer ends, so nothing reveals
+ * whether a number is registered. Kept for the app (Task 14); retire it if the app follows the web.
+ */
 export const ANTI_ENUM_COPY = 'If this number is registered, a code has been sent on WhatsApp';
 /** The trust line under the code boxes (Ruling 55). */
 export const NEVER_ASK_COPY = 'GroNext will never ask for this code on a call.';
