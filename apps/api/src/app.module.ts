@@ -1,10 +1,15 @@
 import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { Logger } from 'pino';
+import { IdentityRepo } from './auth/identity.repo.js';
+import { LoginTicketStore } from './auth/login-ticket.store.js';
+import { LoginController } from './auth/login.controller.js';
+import { LoginService } from './auth/login.service.js';
 import { PersonVersionCache } from './auth/person-version.cache.js';
 import { SessionRate } from './auth/session-rate.js';
 import { SessionGuard } from './auth/session.guard.js';
 import { SessionStore } from './auth/session.store.js';
+import { TrustedDeviceRepo } from './auth/trusted-device.repo.js';
 import {
   CloudflareTurnstileVerifier,
   FakeTurnstileVerifier,
@@ -29,7 +34,7 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports,
-      controllers: [HealthController, HomeController],
+      controllers: [HealthController, HomeController, LoginController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: LOGGER, useValue: log },
@@ -39,6 +44,10 @@ export class AppModule {
         SessionRate,
         PersonVersionCache,
         DealerDb,
+        IdentityRepo,
+        LoginTicketStore,
+        TrustedDeviceRepo,
+        LoginService,
         { provide: TURNSTILE, useValue: turnstileFor(cfg, log) },
         { provide: APP_GUARD, useClass: SessionGuard },
       ],

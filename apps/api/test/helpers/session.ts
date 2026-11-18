@@ -6,7 +6,7 @@ import pg from 'pg';
 import type { UaFamily } from '../../src/auth/request-context.js';
 import { type SessionKind, SessionStore } from '../../src/auth/session.store.js';
 import { Infra } from '../../src/infra.js';
-import { devEnv } from '../helpers.js';
+import { devEnv, setDatabaseOverrides } from '../helpers.js';
 import { UA } from './ua.js';
 
 /** The UA that matches loginAs's default `uaFamily: 'chrome'`; requests must send it. */
@@ -60,6 +60,48 @@ export const redisKeyOf = (cookie: string): string =>
 /** Shared by every test file using the dev DB; the db package's role-drift test takes it exclusively. */
 export const ROLE_DRIFT_LOCK = 'mygronext_role_drift';
 
+const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'SYNC'].map((r) => `DATABASE_URL_${r}`);
+
+/**
+ * Points every DATABASE_URL_* of this test file at its own database, `mygronext_test_<name>`
+ * (created and bootstrapped if needed). Use it for tests that call request_otp/verify_otp:
+ * their counters (global send cap, spray breaker, per-IP limits) are shared by every mobile,
+ * so these tests may reset them freely without touching the shared dev database. Vitest runs
+ * each file in its own worker, so the override stays inside the file. Call before
+ * Seeder.open() and makeApp().
+ */
+export async function useIsolatedDatabase(name: string): Promise<string> {
+  if (!/^[a-z0-9_]{1,30}$/.test(name)) throw new Error('bad test database name');
+  const env = devEnv();
+  const db = `mygronext_test_${name}`;
+  const over: Record<string, string> = {};
+  for (const key of URL_KEYS) {
+    const url = new URL(env[key] ?? '');
+    url.pathname = `/${db}`;
+    over[key] = url.toString();
+  }
+  for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
+  const admin = new pg.Client({ connectionString: env['DATABASE_URL_ADMIN'] ?? '' });
+  await admin.connect();
+  try {
+    const found = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [db]);
+    if (found.rowCount === 0) {
+      try {
+        await admin.query(`CREATE DATABASE ${db}`);
+      } catch (err) {
+        // another worker created it first
+        if ((err as { code?: string }).code !== '42P04') throw err;
+      }
+    }
+    // Per-database grants (CONNECT, CREATE for the owner): bootstrap the new database itself.
+    await bootstrapLocked(admin, over['DATABASE_URL_ADMIN'] ?? '');
+  } finally {
+    await admin.end();
+  }
+  setDatabaseOverrides(over);
+  return db;
+}
+
 /**
  * bootstrap only when the roles cannot log in yet (fresh DB): bootstrap from parallel test
  * files races on role updates, so it runs under a lock with retries. migrate has its own lock.
@@ -71,23 +113,26 @@ async function prepareDatabase(admin: pg.Client, env: Record<string, string>): P
     () => false,
   );
   await probe.end().catch(() => undefined);
-  if (!ready) {
-    await admin.query('SELECT pg_advisory_lock(hashtext($1))', ['mygronext_test_bootstrap']);
-    try {
-      for (let attempt = 1; ; attempt++) {
-        try {
-          await bootstrap(env['DATABASE_URL_ADMIN'] ?? '');
-          break;
-        } catch (err) {
-          if (attempt >= 5) throw err;
-          await new Promise((r) => setTimeout(r, 100 * attempt));
-        }
-      }
-    } finally {
-      await admin.query('SELECT pg_advisory_unlock(hashtext($1))', ['mygronext_test_bootstrap']);
-    }
-  }
+  if (!ready) await bootstrapLocked(admin, env['DATABASE_URL_ADMIN'] ?? '');
   await migrate(env['DATABASE_URL_OWNER'] ?? '');
+}
+
+/** bootstrap(adminUrl) under the shared test lock (held on `lockOn`), with retries. */
+async function bootstrapLocked(lockOn: pg.Client, adminUrl: string): Promise<void> {
+  await lockOn.query('SELECT pg_advisory_lock(hashtext($1))', ['mygronext_test_bootstrap']);
+  try {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await bootstrap(adminUrl);
+        break;
+      } catch (err) {
+        if (attempt >= 5) throw err;
+        await new Promise((r) => setTimeout(r, 100 * attempt));
+      }
+    }
+  } finally {
+    await lockOn.query('SELECT pg_advisory_unlock(hashtext($1))', ['mygronext_test_bootstrap']);
+  }
 }
 
 /**
@@ -129,14 +174,20 @@ export class Seeder {
     return id;
   }
 
-  async person(status: 'active' | 'blocked' = 'active'): Promise<string> {
+  /** `mobile` in E.164; defaults to an unassigned +9100 number (not a valid login mobile). */
+  async person(status: 'active' | 'blocked' = 'active', mobile?: string): Promise<string> {
     const id = randomUUID();
     this.persons.push(id);
     await this.sync.query(
       `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1, $2, 'Test', $3)`,
-      [id, `+9100${this.run}${String(++this.n).padStart(3, '0')}`, status],
+      [id, mobile ?? `+9100${this.run}${String(++this.n).padStart(3, '0')}`, status],
     );
     return id;
+  }
+
+  /** Registers an id for cleanup when a test inserts the person itself. */
+  track(personId: string): void {
+    this.persons.push(personId);
   }
 
   async membership(personId: string, firmId: string, role: Role, status = 'active'): Promise<void> {

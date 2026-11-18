@@ -2,12 +2,17 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { RedisKey } from 'ioredis';
 import { fastifyCookie } from '@fastify/cookie';
 import { ApiErrorBody, SESSION_COOKIE } from '@mygronext/shared';
+import { BadRequestException, type ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { pino } from 'pino';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PersonVersionCache } from '../src/auth/person-version.cache.js';
+import { SessionRate } from '../src/auth/session-rate.js';
+import { SessionGuard } from '../src/auth/session.guard.js';
 import { SESSION_COOKIE_OPTIONS, SessionStore } from '../src/auth/session.store.js';
 import { Infra } from '../src/infra.js';
-import { makeApp } from './helpers.js';
+import { makeApp, testConfig } from './helpers.js';
 import { ProbeModule } from './helpers/probe.js';
 import { CHROME_UA, loginAs, redisKeyOf, Seeder, sidOf } from './helpers/session.js';
 import { UA } from './helpers/ua.js';
@@ -659,5 +664,51 @@ describe('sessions and revocation', () => {
     } finally {
       await logged.close();
     }
+  });
+});
+
+describe('SessionGuard credential check', () => {
+  // The onRequest hook refuses cookie + Authorization before any guard runs, so no HTTP test
+  // reaches the guard's own check. Drive the guard directly: the defence in depth must hold.
+  it("the guard's own ambiguous_credentials check refuses a session cookie plus a bearer", async () => {
+    const reached: string[] = [];
+    const never = new Proxy(
+      {},
+      {
+        get: (_t, k) => () => {
+          reached.push(String(k));
+          throw new Error(`dependency reached: ${String(k)}`);
+        },
+      },
+    );
+    const guard = new SessionGuard(
+      new Reflector(),
+      never as SessionStore,
+      never as PersonVersionCache,
+      never as SessionRate,
+      never as Infra,
+      testConfig(),
+      pino({ enabled: false }),
+    );
+    const req = {
+      cookies: { [SESSION_COOKIE]: randomBytes(32).toString('base64url') },
+      headers: { authorization: `Bearer ${randomBytes(32).toString('base64url')}` },
+    };
+    const reply = { header: vi.fn() };
+    const ctx = {
+      getHandler: () => function handler() {},
+      getClass: () => class Ctl {},
+      switchToHttp: () => ({ getRequest: () => req, getResponse: () => reply }),
+    } as unknown as ExecutionContext;
+    const err: unknown = await guard.canActivate(ctx).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect((err as BadRequestException).getResponse()).toMatchObject({
+      code: 'ambiguous_credentials',
+    });
+    expect(reached).toEqual([]);
+    expect(reply.header).not.toHaveBeenCalled();
   });
 });

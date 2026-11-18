@@ -163,6 +163,12 @@ function credentialOf(req: FastifyRequest): Credential {
     : 'malformed';
 }
 
+/** The raw sid and its transport on a request the guard already accepted, else null. */
+export function requestSid(req: FastifyRequest): { sid: string; transport: Transport } | null {
+  const cred = credentialOf(req);
+  return typeof cred === 'object' ? cred : null;
+}
+
 /** The guarded request's session; only valid on routes behind SessionGuard. */
 export const CurrentSession = createParamDecorator((_: unknown, ctx: ExecutionContext) => {
   const s = ctx.switchToHttp().getRequest<FastifyRequest>().session;

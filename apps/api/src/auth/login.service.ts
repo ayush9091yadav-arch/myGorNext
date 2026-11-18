@@ -1,0 +1,390 @@
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  type AuthErrorCode,
+  type FirmChoice,
+  type LoginClient,
+  type LoginCompleteBody,
+  type LoginStep,
+  type OtpRequestBody,
+  type OtpVerifyBody,
+  PRIVACY_NOTICE,
+  toE164,
+} from '@mygronext/shared';
+import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import type { AppConfig } from '../config.js';
+import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
+import { type FreshIdentity, IdentityRepo } from './identity.repo.js';
+import { type LoginTicket, LoginTicketStore } from './login-ticket.store.js';
+import { PersonVersionCache } from './person-version.cache.js';
+import {
+  browserFamily,
+  deviceLabel,
+  ipKeys,
+  sessionKindFor,
+  type Transport,
+} from './request-context.js';
+import { SessionStore } from './session.store.js';
+import { deviceTokenHash, TrustedDeviceRepo } from './trusted-device.repo.js';
+import { TURNSTILE, type TurnstileVerifier } from './turnstile.js';
+
+/** Facts about the HTTP request a login step runs in (filled by the controller). */
+export interface LoginContext {
+  ip: string;
+  /** From the configured edge header; null when none is configured or sent. */
+  country: string | null;
+  city: string | null;
+  userAgent: string | undefined;
+  requestId: string;
+}
+
+/** A step to show next, or a finished login with the credentials to hand over. */
+export type LoginResult =
+  | { done: false; step: Extract<LoginStep, { next: 'privacy' | 'pick_firm' }> }
+  | {
+      done: true;
+      firm: FirmChoice;
+      client: LoginClient;
+      sid: string;
+      /** New token for a new device, the presented one to renew for a trusted device, or null. */
+      deviceToken: string | null;
+      newDevice: boolean;
+    };
+
+/** The only country login may run from (security design §4). */
+const ALLOWED_COUNTRY = 'IN';
+const FLOW_FORMAT = /^[A-Za-z0-9_-]{43}$/;
+
+const sha256 = (s: string): Buffer => createHash('sha256').update(s).digest();
+
+export function loginError(
+  status: number,
+  code: AuthErrorCode,
+  message: string,
+  details?: { triesLeft?: number; retryAfterSeconds?: number },
+): HttpException {
+  return new HttpException({ code, message, ...(details !== undefined && { details }) }, status);
+}
+
+const retry = (s: number | null) => (s === null ? undefined : { retryAfterSeconds: s });
+const rateLimited = (s: number | null) =>
+  loginError(HttpStatus.TOO_MANY_REQUESTS, 'rate_limited', 'Too many requests', retry(s));
+const locked = (s: number | null = null) =>
+  loginError(
+    HttpStatus.TOO_MANY_REQUESTS,
+    'login_locked',
+    'Login is locked for this number for now',
+    retry(s),
+  );
+const paused = (s: number | null = null) =>
+  loginError(HttpStatus.SERVICE_UNAVAILABLE, 'login_paused', 'Login is paused for now', retry(s));
+const expired = () =>
+  loginError(HttpStatus.UNAUTHORIZED, 'otp_expired', 'The code has expired; ask for a new one');
+const ticketMissing = () =>
+  loginError(HttpStatus.UNAUTHORIZED, 'login_ticket_missing', 'Start the login again');
+const firmRequired = () =>
+  loginError(HttpStatus.BAD_REQUEST, 'firm_required', 'Choose one of your firms');
+const privacyRequired = () =>
+  loginError(HttpStatus.BAD_REQUEST, 'privacy_required', 'Accept the current privacy notice');
+
+const transportOf = (c: LoginClient): Transport => (c === 'app' ? 'bearer' : 'cookie');
+
+/**
+ * OTP login: request, verify, then privacy acceptance and firm choice, then a session.
+ * Never logs or stores a code, flow secret, sid or device token; the DB sees only hashes.
+ */
+@Injectable()
+export class LoginService {
+  constructor(
+    @Inject(Infra) private readonly infra: Infra,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(IdentityRepo) private readonly identity: IdentityRepo,
+    @Inject(LoginTicketStore) private readonly tickets: LoginTicketStore,
+    @Inject(TrustedDeviceRepo) private readonly devices: TrustedDeviceRepo,
+    @Inject(SessionStore) private readonly sessions: SessionStore,
+    @Inject(PersonVersionCache) private readonly cache: PersonVersionCache,
+    @Inject(TURNSTILE) private readonly turnstile: TurnstileVerifier,
+  ) {}
+
+  /** India only, when the edge supplies a country (production always does). */
+  private assertRegion(ctx: LoginContext): void {
+    if (this.cfg.countryHeader !== undefined && ctx.country !== ALLOWED_COUNTRY)
+      throw loginError(HttpStatus.FORBIDDEN, 'region_blocked', 'Login is available in India only');
+  }
+
+  /**
+   * India check, then Turnstile, then request_otp. Every number, registered or not, gets the
+   * same outcome here; returns the new login-flow secret.
+   */
+  async requestOtp(
+    body: OtpRequestBody,
+    deviceToken: string | undefined,
+    ctx: LoginContext,
+  ): Promise<string> {
+    this.assertRegion(ctx);
+    if (!(await this.turnstile.verify(body.turnstileToken, ctx.ip)))
+      throw loginError(HttpStatus.FORBIDDEN, 'turnstile_failed', 'The security check failed');
+    const flowSecret = randomBytes(32).toString('base64url');
+    const { ipKey, netKey } = ipKeys(ctx.ip);
+    const r = await this.infra.authPool.query<{ outcome: string; retry_after_s: number | null }>(
+      'SELECT outcome, retry_after_s FROM auth.request_otp($1, $2, $3, $4, $5)',
+      [toE164(body.mobile), ipKey, netKey, sha256(flowSecret), deviceTokenHash(deviceToken)],
+    );
+    const row = r.rows[0];
+    switch (row?.outcome) {
+      case 'accepted':
+        return flowSecret;
+      case 'limited':
+        throw rateLimited(row.retry_after_s);
+      case 'locked':
+        throw locked(row.retry_after_s);
+      case 'paused':
+        throw paused(row.retry_after_s);
+      default:
+        throw new Error('request_otp returned an unknown outcome');
+    }
+  }
+
+  /** verify_otp with the flow secret of the same browser or app; on success, the next step. */
+  async verifyOtp(
+    body: OtpVerifyBody,
+    flowSecret: string | undefined,
+    deviceToken: string | undefined,
+    ctx: LoginContext,
+  ): Promise<LoginResult> {
+    this.assertRegion(ctx);
+    // No flow secret: no challenge can match, the same answer verify_otp would give.
+    if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw expired();
+    const deviceHash = deviceTokenHash(deviceToken);
+    const r = await this.infra.authPool.query<{
+      outcome: string;
+      person_id: string | null;
+      tries_left: number | null;
+    }>('SELECT outcome, person_id, tries_left FROM auth.verify_otp($1, $2, $3, $4)', [
+      toE164(body.mobile),
+      sha256(flowSecret),
+      body.code,
+      deviceHash,
+    ]);
+    const row = r.rows[0];
+    switch (row?.outcome) {
+      case 'ok':
+        break;
+      case 'wrong':
+        throw loginError(HttpStatus.UNAUTHORIZED, 'otp_wrong', 'Wrong code', {
+          triesLeft: row.tries_left ?? 0,
+        });
+      case 'expired':
+        throw expired();
+      case 'locked':
+        throw locked();
+      case 'paused':
+        throw paused();
+      default:
+        throw new Error('verify_otp returned an unknown outcome');
+    }
+    const personId = row.person_id;
+    if (personId === null) throw expired();
+    const fresh = await this.identity.loadFresh(personId);
+    if (fresh === null || fresh.firms.length === 0) throw expired();
+    const ticket: LoginTicket = {
+      personId,
+      deviceId: deviceHash === null ? null : await this.devices.findByToken(personId, deviceHash),
+      client: body.client,
+      uaFamily: body.client === 'app' ? 'app' : browserFamily(ctx.userAgent),
+      country: ctx.country,
+      kind: sessionKindFor(ctx.userAgent, transportOf(body.client)),
+      city: ctx.city,
+      label: deviceLabel(ctx.userAgent),
+    };
+    await this.tickets.put(flowSecret, ticket);
+    return this.advance(flowSecret, fresh, undefined, false, deviceToken, ctx);
+  }
+
+  /**
+   * Accepts privacy and/or a firm for a verified login. `source` is where the flow secret
+   * came from (cookie = web, header = app); it must match the client that verified.
+   */
+  async complete(
+    body: LoginCompleteBody,
+    flowSecret: string | undefined,
+    source: LoginClient,
+    deviceToken: string | undefined,
+    ctx: LoginContext,
+  ): Promise<LoginResult> {
+    this.assertRegion(ctx);
+    if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw ticketMissing();
+    const ticket = await this.tickets.peek(flowSecret);
+    if (ticket === null || ticket.client !== source) throw ticketMissing();
+    const fresh = await this.identity.loadFresh(ticket.personId);
+    if (fresh === null || fresh.firms.length === 0) {
+      await this.tickets.take(flowSecret);
+      throw ticketMissing();
+    }
+    const accept = body.acceptPrivacyVersion;
+    if (accept !== undefined) {
+      if (accept !== PRIVACY_NOTICE.version) throw privacyRequired();
+      if (fresh.person.privacyVersion !== accept) {
+        await this.infra.authPool.query(
+          `UPDATE auth.person SET privacy_version = $2, privacy_accepted_at = now() WHERE id = $1`,
+          [ticket.personId, accept],
+        );
+        fresh.person.privacyVersion = accept;
+      }
+    } else if (fresh.person.privacyVersion !== PRIVACY_NOTICE.version) {
+      throw privacyRequired();
+    }
+    // A call that only accepted privacy may get pick_firm next; one that did not must name a firm.
+    return this.advance(flowSecret, fresh, body.firmId, accept === undefined, deviceToken, ctx);
+  }
+
+  private async advance(
+    flowSecret: string,
+    fresh: FreshIdentity,
+    firmId: string | undefined,
+    mustNameFirm: boolean,
+    deviceToken: string | undefined,
+    ctx: LoginContext,
+  ): Promise<LoginResult> {
+    if (fresh.person.privacyVersion !== PRIVACY_NOTICE.version)
+      return { done: false, step: { next: 'privacy', privacy: PRIVACY_NOTICE } };
+    let firm = fresh.firms[0];
+    if (firmId !== undefined) {
+      firm = fresh.firms.find((f) => f.id === firmId);
+      if (firm === undefined) throw firmRequired();
+    } else if (fresh.firms.length >= 2) {
+      if (mustNameFirm) throw firmRequired();
+      return {
+        done: false,
+        step: { next: 'pick_firm', firms: fresh.firms.map(({ id, name }) => ({ id, name })) },
+      };
+    }
+    if (firm === undefined) throw ticketMissing();
+    // Single use: a second complete with the same flow secret finds no ticket.
+    const ticket = await this.tickets.take(flowSecret);
+    if (ticket === null) throw ticketMissing();
+    return this.finish(ticket, firm.id, deviceToken, ctx);
+  }
+
+  /**
+   * Ends a verified login: enrols a new device (keeping at most 3) with a login alert, audits,
+   * stamps last_login_at, then creates the session from a fresh read of person and firm.
+   */
+  async finish(
+    ticket: LoginTicket,
+    firmId: string,
+    presentedDeviceToken: string | undefined,
+    ctx: LoginContext,
+  ): Promise<LoginResult> {
+    const db = await this.infra.authPool.connect();
+    let fresh: FreshIdentity | null;
+    let deviceId = ticket.deviceId;
+    let newToken: string | null = null;
+    let evicted: string[] = [];
+    try {
+      await db.query('BEGIN');
+      fresh = await this.identity.loadFresh(ticket.personId, db);
+      if (fresh === null || !fresh.firms.some((f) => f.id === firmId)) {
+        await db.query('ROLLBACK');
+        throw ticketMissing();
+      }
+      // A trusted device removed since the code was verified is enrolled afresh.
+      if (deviceId !== null && !(await this.devices.touch(deviceId, db))) deviceId = null;
+      if (deviceId === null) {
+        const d = await this.devices.enrol(
+          ticket.personId,
+          ticket.label,
+          ticket.uaFamily,
+          ticket.city,
+          db,
+        );
+        deviceId = d.id;
+        newToken = d.token;
+        evicted = d.evicted;
+        await db.query(
+          `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('login_alert', $1, $2)`,
+          [
+            ticket.personId,
+            {
+              deviceLabel: ticket.label,
+              city: ticket.city,
+              at: new Date(this.clock.now()).toISOString(),
+            },
+          ],
+        );
+        for (const old of evicted) {
+          await this.audit(db, ticket.personId, firmId, 'device.evicted', { deviceId: old }, ctx);
+          // Ruling 43: the 4th trusted device drops the least recently used one, with an alert.
+          await db.query(
+            `INSERT INTO audit.alert (severity, code, detail)
+             VALUES (2, 'trusted_device_evicted', $1)`,
+            [{ personId: ticket.personId, deviceId: old }],
+          );
+        }
+      }
+      await this.audit(
+        db,
+        ticket.personId,
+        firmId,
+        newToken === null ? 'login.ok' : 'login.new_device',
+        { deviceId },
+        ctx,
+      );
+      await db.query('UPDATE auth.person SET last_login_at = now() WHERE id = $1', [
+        ticket.personId,
+      ]);
+      await db.query('COMMIT');
+    } catch (err) {
+      await db.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      db.release();
+    }
+    for (const old of evicted) await this.sessions.destroyAllForDevice(old);
+    const firm = fresh.firms.find((f) => f.id === firmId);
+    if (firm === undefined) throw ticketMissing();
+    this.cache.evict(ticket.personId);
+    const sid = await this.sessions.create({
+      personId: ticket.personId,
+      firmId,
+      role: firm.role,
+      personVersion: fresh.person.version,
+      kind: ticket.kind,
+      deviceId,
+      uaFamily: ticket.uaFamily,
+      country: ticket.country,
+      transport: transportOf(ticket.client),
+    });
+    // Renew the trusted-device cookie only with the token that really is this device's.
+    let renew: string | null = null;
+    const presented = deviceTokenHash(presentedDeviceToken);
+    if (newToken === null && presented !== null && presentedDeviceToken !== undefined) {
+      const owner = await this.devices.findByToken(ticket.personId, presented);
+      if (owner === deviceId) renew = presentedDeviceToken;
+    }
+    return {
+      done: true,
+      firm: { id: firm.id, name: firm.name },
+      client: ticket.client,
+      sid,
+      deviceToken: newToken ?? renew,
+      newDevice: newToken !== null,
+    };
+  }
+
+  /** audit.event with ids only (never a mobile, code, token or label). */
+  private async audit(
+    db: { query: (sql: string, args: unknown[]) => Promise<unknown> },
+    personId: string,
+    firmId: string,
+    action: string,
+    detail: Record<string, string | null>,
+    ctx: LoginContext,
+  ): Promise<void> {
+    await db.query(
+      `INSERT INTO audit.event (actor_person_id, firm_id, action, detail, request_id)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [personId, firmId, action, detail, ctx.requestId],
+    );
+  }
+}
