@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type FirmChoice, LoginStep, PRIVACY_NOTICE, type PrivacyNotice } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import logo from '../assets/gronext-logo.png';
@@ -73,6 +73,32 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
   };
 
   const back = useCallback((hint?: string) => setState({ step: 'phone', hint }), []);
+
+  // Design I1: focus follows the step, so a screen reader hears the new screen. The number
+  // field takes focus on a computer (fine pointer); elsewhere the title does, as the design's
+  // setStep(). The code step focuses its own field. Not on first load: the page opens as is.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (state.step === 'code') return;
+    const fine =
+      typeof window.matchMedia === 'function' && !window.matchMedia('(pointer: coarse)').matches;
+    const target =
+      state.step === 'phone' && fine
+        ? document.getElementById('phone')
+        : document.querySelector<HTMLElement>('.login .step .title');
+    target?.focus({ preventScroll: true });
+    if (typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo(0, 0);
+      } catch {
+        // jsdom has no scrolling.
+      }
+    }
+  }, [state.step]);
   const locked = useCallback(() => setState({ step: 'locked' }), []);
   const firm = state.step === 'done' ? state.firm : null;
   const open = useCallback(() => {

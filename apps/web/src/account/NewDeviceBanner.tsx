@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { z } from 'zod';
-import { apiDelete, apiPost } from '../api/client';
+import { ApiError, apiDelete, apiPost } from '../api/client';
 import { useMe, useSession } from '../session';
 
 /**
@@ -24,8 +24,12 @@ export function NewDeviceBanner() {
       await fn();
       setGone(nd.id);
       await reload();
-    } catch {
-      setError('That did not go through. Try again.');
+    } catch (err) {
+      // Code M9: 404 means the device is already gone (another tab or device): just refresh.
+      if (err instanceof ApiError && err.status === 404) {
+        setGone(nd.id);
+        await reload();
+      } else setError('That did not go through. Try again.');
     } finally {
       setBusy(false);
     }

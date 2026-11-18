@@ -535,6 +535,9 @@
   min-height: 0;
   font-weight: 400;
   text-decoration-thickness: 1px;
+  /* Design M1: a 44 px tall hit area on phones without moving the line. */
+  padding-block: 13px;
+  margin-block: -13px;
 }
 
 /* security check line under the button */
@@ -802,7 +805,8 @@
   margin-top: 6px;
   font-size: 13px;
   line-height: 1.4;
-  white-space: nowrap;
+  /* Design M2: wraps with large text instead of being cut (one line at normal sizes). */
+  text-wrap: balance;
 }
 .help strong {
   font-weight: 600;
@@ -1024,4 +1028,14 @@
   color: var(--color-ink);
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--color-ink);
+}
+
+/* Read by screen readers only. */
+.login .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

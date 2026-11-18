@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { formatResendTimer, NEVER_ASK_COPY, wrongCodeMessage } from '@mygronext/shared';
+import {
+  formatResendTimer,
+  NEVER_ASK_COPY,
+  OTP_TTL_SECONDS,
+  wrongCodeMessage,
+} from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage } from '../src/login/LoginPage';
 import '../src/styles/tokens.css';
@@ -110,6 +115,18 @@ async function expectLocked() {
   );
   expect(screen.queryByRole('heading', { name: 'Welcome, partner' })).toBeNull();
 }
+/** Text a sighted user sees: screen-reader-only text left out. */
+function visibleText(el: Element | null): string {
+  if (el === null) return '';
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('.sr-only').forEach((n) => n.remove());
+  return copy.textContent ?? '';
+}
+const EXPIRED = 'This code has expired. Send a new code to continue.';
+const NO_CODE_YET = 'No code yet? You can resend the code or call our sales team.';
+/** The one polite region that speaks when the resend timer ends (design I5). */
+const timerNews = () => document.querySelector('.step-code .timer-news');
+
 const cells = () =>
   Array.from(document.querySelectorAll('.otp .c')).map((c) => c.textContent ?? '');
 
@@ -175,6 +192,17 @@ describe('phone step', () => {
     expect(mobileInput()).toHaveValue('98250 00000');
   });
 
+  it('design M4: a server hint marks the field invalid, not only red', async () => {
+    const user = userEvent.setup();
+    api({ '/auth/otp/request': [err(403, 'region_blocked')] });
+    render(<LoginPage onDone={() => undefined} />);
+    await user.type(mobileInput(), '9825000000');
+    expect(mobileInput()).toHaveAttribute('aria-invalid', 'false');
+    await user.click(getCode());
+    await screen.findByText('Sign-in to the partner portal works only from India.');
+    expect(mobileInput()).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('rate limited and paused show a message and keep the user on the step', async () => {
     const user = userEvent.setup();
     api({
@@ -192,7 +220,7 @@ describe('phone step', () => {
       expect(screen.getByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
       expect(getCode()).not.toHaveAttribute('aria-busy', 'true');
     };
-    await expectHint('Too many requests from this connection. Try again in 2 minutes.');
+    await expectHint('Too many code requests for now. Try again in 2 minutes.');
     await expectHint('Sign-in is paused for now. Try again in 15 minutes.');
     await expectHint('Sign-in to the partner portal works only from India.');
   });
@@ -225,9 +253,13 @@ describe('phone step', () => {
 describe('code step', () => {
   it('says where the code went (masked number) and shows the never-ask line', async () => {
     await toCodeStep();
-    expect(document.querySelector('.step-code .sent')?.textContent).toBe(
+    expect(visibleText(document.querySelector('.step-code .sent'))).toBe(
       'Sent on WhatsApp to +91 98250 ••••0.',
     );
+    // Design M3: the dots are hidden from screen readers, which hear "ending in 0".
+    const sent = document.querySelector('.step-code .sent');
+    expect(sent?.querySelector('[aria-hidden="true"]')?.textContent).toBe('+91 98250 ••••0');
+    expect(sent?.querySelector('.sr-only')?.textContent).toBe('+91 98250, ending in 0');
     expect(screen.getByText(NEVER_ASK_COPY)).toBeInTheDocument();
     expect(NEVER_ASK_COPY).toBe('GroNext will never ask for this code on a call.');
     expect(codeInput()).toHaveAttribute('autocomplete', 'one-time-code');
@@ -269,7 +301,8 @@ describe('code step', () => {
       code: '12345678',
       client: 'web',
     });
-    await screen.findByRole('heading', { name: 'You are signed in' });
+    const done = await screen.findByRole('heading', { name: 'You are signed in' });
+    await waitFor(() => expect(done).toHaveFocus()); // design I1
     await user.click(document.body);
     expect(posts('/auth/otp/verify')).toHaveLength(1);
   });
@@ -336,13 +369,107 @@ describe('code step', () => {
     expect(codeInput()).toHaveFocus();
   });
 
-  it('0 tries shows the resend message', async () => {
-    const user = await toCodeStep();
-    api({ '/auth/otp/verify': [err(401, 'otp_wrong', { triesLeft: 0 })] });
+  it('code I1: codes used up inside the minute: "Send a new code" waits for the timer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = await toCodeStep(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    api({
+      '/auth/otp/verify': [err(401, 'otp_wrong', { triesLeft: 0 })],
+      '/auth/otp/request': [ACCEPTED],
+    });
     await user.type(codeInput(), '11112222');
     expect(await screen.findByText(wrongCodeMessage(0))).toBeInTheDocument();
     expect(codeInput()).toBeDisabled();
+    // The server holds one code a minute per number: the button says how long, and waits.
+    const waiting = screen.getByRole('button', { name: /^Send a new code in [01]:\d\d$/ });
+    expect(waiting).toBeDisabled();
+    await act(async () => vi.advanceTimersByTime(60_000));
+    const now = screen.getByRole('button', { name: 'Send a new code' });
+    expect(now).toBeEnabled();
+    await user.click(now);
+    expect(await screen.findByText('New code sent.')).toBeInTheDocument();
+    expect(codeInput()).toBeEnabled();
+    expect(posts('/auth/otp/request')).toHaveLength(2);
+  });
+
+  it('code I2: a resend that works brings back the boxes, restarts the timer and says so', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = await toCodeStep(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    await user.type(codeInput(), '1234');
+    await act(async () => vi.advanceTimersByTime(60_000));
+    api({ '/auth/otp/request': [ACCEPTED] });
+    await user.click(screen.getByRole('button', { name: 'Resend code' }));
+    expect(await screen.findByText('New code sent.')).toBeInTheDocument();
+    expect(posts('/auth/otp/request')).toHaveLength(2);
+    expect(codeInput()).toHaveValue('');
+    expect(codeInput()).toHaveFocus();
+    expect(screen.getByRole('button', { name: formatResendTimer(60) })).toBeDisabled();
+    expect(screen.queryByText(/may not be registered with GroNext/)).toBeNull();
+    // The expiry restarted too: 4 more minutes do not expire the new code.
+    await act(async () => vi.advanceTimersByTime(4 * 60_000));
+    expect(screen.queryByText(EXPIRED)).toBeNull();
+  });
+
+  it('code I2: the code expires after 5 minutes; the boxes close and a new code is offered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await toCodeStep(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    await act(async () => vi.advanceTimersByTime(OTP_TTL_SECONDS * 1000 - 1000));
+    expect(screen.queryByText(EXPIRED)).toBeNull();
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(screen.getByText(EXPIRED)).toBeInTheDocument();
+    expect(codeInput()).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Send a new code' })).toBeEnabled();
+  });
+
+  it('code I2: otp_expired from the server closes the boxes the same way', async () => {
+    const user = await toCodeStep();
+    api({ '/auth/otp/verify': [err(401, 'otp_expired')] });
+    await user.type(codeInput(), '11112222');
+    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+    expect(codeInput()).toBeDisabled();
+  });
+
+  it('code I2: a rate-limited resend says when to try again and keeps the step', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = await toCodeStep(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    await act(async () => vi.advanceTimersByTime(60_000));
+    api({ '/auth/otp/request': [err(429, 'rate_limited', { retryAfterSeconds: 7200 })] });
+    await user.click(screen.getByRole('button', { name: 'Resend code' }));
+    expect(
+      await screen.findByText('Too many code requests for now. Try again in 2 hours.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Enter the 8-digit code' })).toBeInTheDocument();
+    expect(codeInput()).toBeEnabled();
+  });
+
+  it('code M1: the timers follow the clock, not the ticks (a phone pauses timers)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await toCodeStep(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    // 30 s in WhatsApp with this tab's timers paused, then one tick.
+    vi.setSystemTime(Date.now() + 30_000);
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole('button', { name: formatResendTimer(29) })).toBeDisabled();
+    vi.setSystemTime(Date.now() + OTP_TTL_SECONDS * 1000);
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(screen.getByText(EXPIRED)).toBeInTheDocument();
+  });
+
+  it('design M3: a screen reader hears how many digits are in', async () => {
+    const user = await toCodeStep();
+    await user.type(codeInput(), '1234');
+    const ids = (codeInput().getAttribute('aria-describedby') ?? '').split(' ');
+    const said = ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    expect(said).toContain('4 of 8 digits');
+  });
+
+  it('design M4: the same message twice is spoken twice (a new node each time)', async () => {
+    const user = await toCodeStep();
+    api({ '/auth/otp/verify': [err(500, 'internal_error')] });
+    await user.type(codeInput(), '11112222');
+    const first = await screen.findByText('Something went wrong on our side. Try again.');
+    await user.type(codeInput(), '11112222');
+    await waitFor(() => expect(posts('/auth/otp/verify')).toHaveLength(2));
+    const second = await screen.findByText('Something went wrong on our side. Try again.');
+    expect(second).not.toBe(first);
   });
 
   it('resend timer starts at 1:00', async () => {
@@ -352,8 +479,12 @@ describe('code step', () => {
     expect(formatResendTimer(60)).toBe('Resend code in 1:00');
     await act(async () => vi.advanceTimersByTime(1000));
     expect(screen.getByRole('button', { name: formatResendTimer(59) })).toBeDisabled();
+    expect(timerNews()?.textContent).toBe('');
     await act(async () => vi.advanceTimersByTime(59_000));
     expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled();
+    // Design I5: the end of the timer is spoken once.
+    expect(timerNews()).toHaveAttribute('aria-live', 'polite');
+    expect(timerNews()?.textContent).toBe(NO_CODE_YET);
     // The code did not come: help for a number that may not be registered (anti-enumeration:
     // the portal never says whether a number is registered).
     expect(screen.getByText(/may not be registered with GroNext/)).toBeInTheDocument();
@@ -392,6 +523,49 @@ describe('code step', () => {
 });
 
 describe('after the code', () => {
+  it('code I2: login_ticket_missing on complete goes back to the number, with the reason', async () => {
+    const user = await toCodeStep();
+    api({
+      '/auth/otp/verify': [
+        ok({
+          next: 'privacy',
+          privacy: {
+            version: 'pilot-1',
+            en: 'We hold your name.',
+            gu: '',
+            hi: '',
+            dataContact: '',
+          },
+        }),
+      ],
+      '/auth/complete': [err(401, 'login_ticket_missing')],
+    });
+    await user.type(codeInput(), '12345678');
+    // Design I1: the new step's title takes focus.
+    const title = await screen.findByRole('heading', { name: 'Before you start' });
+    await waitFor(() => expect(title).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'I agree' }));
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(
+      screen.getByText('This sign-in has timed out. Enter your number again.'),
+    ).toBeInTheDocument();
+    expect(mobileInput()).toHaveValue('98250 00000');
+    // A fine pointer (a computer): back on the number, the field takes focus.
+    await waitFor(() => expect(mobileInput()).toHaveFocus());
+  });
+
+  it('design I1: the locked screen takes focus at its title', async () => {
+    const user = userEvent.setup();
+    api({ '/auth/otp/request': [err(429, 'login_locked', { retryAfterSeconds: 86_000 })] });
+    render(<LoginPage onDone={() => undefined} />);
+    await user.type(mobileInput(), '9825000000');
+    await user.click(getCode());
+    await expectLocked();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Number locked' })).toHaveFocus(),
+    );
+  });
+
   it('privacy then firm choice, then done opens the app', async () => {
     const onDone = vi.fn();
     const user = userEvent.setup();

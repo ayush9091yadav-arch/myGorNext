@@ -105,7 +105,7 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
             placeholder="10-digit mobile number"
             maxLength={16}
             value={formatMobileDisplay(digits)}
-            aria-invalid={invalid ? 'true' : 'false'}
+            aria-invalid={message ? 'true' : 'false'}
             aria-describedby="phone-msg"
             onChange={(e) => onChange(e.target.value)}
           />

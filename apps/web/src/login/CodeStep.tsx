@@ -25,8 +25,18 @@ interface Props {
   onLocked(): void;
 }
 
-type Msg = { text: string; kind: '' | 'bad' | 'good' };
+/** `n` makes a new node per message, so the same text twice is spoken twice (design M4). */
+type Msg = { text: string; kind: '' | 'bad' | 'good'; n?: number };
 const NONE: Msg = { text: '', kind: '' };
+let msgN = 0;
+const say = (text: string, kind: Msg['kind']): Msg => ({ text, kind, n: ++msgN });
+const EXPIRED = 'This code has expired. Send a new code to continue.';
+/** Spoken once when the resend timer ends (design I5). */
+const NO_CODE_YET = 'No code yet? You can resend the code or call our sales team.';
+const secondsLeft = (total: number, since: number, now: number) =>
+  Math.max(0, total - Math.floor((now - since) / 1000));
+/** `0:23`. */
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** The pause after the 8th digit before the code goes (design: 160 ms). */
 const AUTO_SUBMIT_MS = 160;
 const SHAKE_MS = 400;
@@ -45,8 +55,12 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
   const [msg, setMsg] = useState<Msg>(NONE);
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
-  const [resendLeft, setResendLeft] = useState(OTP_RESEND_SECONDS);
-  const [validLeft, setValidLeft] = useState(OTP_TTL_SECONDS);
+  // Code M1: counted from when the code was sent, by the clock, so a phone that paused this
+  // tab's timers (the partner was in WhatsApp) shows the right time on return.
+  const sentAt = useRef(Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const resendLeft = secondsLeft(OTP_RESEND_SECONDS, sentAt.current, now);
+  const validLeft = secondsLeft(OTP_TTL_SECONDS, sentAt.current, now);
   const [offer, setOffer] = useState('');
   const busyRef = useRef(false);
   const sentFor = useRef('');
@@ -58,22 +72,23 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
   // One timer on screen: "Resend in 0:59" turns into "Resend code". Expiry is only shown when
   // it happens (design change 9).
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setResendLeft((s) => Math.max(0, s - 1));
-      setValidLeft((s) => Math.max(0, s - 1));
-    }, 1000);
-    return () => window.clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const id = window.setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, []);
 
   const needNew = useCallback((text: string) => {
     setMode('new');
     setCode('');
-    setMsg({ text, kind: 'bad' });
+    setMsg(say(text, 'bad'));
   }, []);
 
   useEffect(() => {
-    if (validLeft === 0 && mode === 'code' && !busyRef.current)
-      needNew('This code has expired. Send a new code to continue.');
+    if (validLeft === 0 && mode === 'code' && !busyRef.current) needNew(EXPIRED);
   }, [validLeft, mode, needNew]);
 
   useEffect(() => {
@@ -95,20 +110,18 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
           const left = e.details?.triesLeft ?? 0;
           if (left <= 0) needNew(wrongCodeMessage(0));
           else {
-            setMsg({ text: wrongCodeMessage(left), kind: 'bad' });
+            setMsg(say(wrongCodeMessage(left), 'bad'));
             setCode('');
             setShake(true);
             window.setTimeout(() => setShake(false), SHAKE_MS);
             input.current?.focus({ preventScroll: true });
           }
         } else if (e?.code === 'otp_expired') {
-          needNew('This code has expired. Send a new code to continue.');
-        } else if (e?.code === 'login_ticket_missing') {
-          onBack(hintFor(e));
+          needNew(EXPIRED);
         } else if (e?.code === 'login_locked') {
           onLocked();
         } else {
-          setMsg({ text: hintFor(err), kind: 'bad' });
+          setMsg(say(hintFor(err), 'bad'));
           setCode('');
         }
       } finally {
@@ -116,7 +129,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
         setBusy(false);
       }
     },
-    [mobile, needNew, onBack, onStep, onLocked],
+    [mobile, needNew, onStep, onLocked],
   );
 
   // The 8th digit submits, once per code.
@@ -194,13 +207,13 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
       setMode('code');
       setCode('');
       setOffer('');
-      setResendLeft(OTP_RESEND_SECONDS);
-      setValidLeft(OTP_TTL_SECONDS);
-      setMsg({ text: 'New code sent.', kind: 'good' });
+      sentAt.current = Date.now();
+      setNow(sentAt.current);
+      setMsg(say('New code sent.', 'good'));
       input.current?.focus({ preventScroll: true });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'login_locked') onLocked();
-      else setMsg({ text: hintFor(err), kind: 'bad' });
+      else setMsg(say(hintFor(err), 'bad'));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -209,19 +222,29 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (mode === 'new') void resend();
-    else void verify(code);
+    if (mode === 'new') {
+      if (resendLeft === 0) void resend();
+    } else void verify(code);
   };
 
   const cur = Math.min(code.length, OTP_LENGTH - 1);
   const off = mode === 'new';
+  // Code I1: the server allows one code a minute per number; in mode `new` the button waits.
+  const wait = off && resendLeft > 0;
+  const masked = maskMobileForCode(mobile);
   return (
     <section className="step step-code" aria-labelledby="t-code">
       <h1 id="t-code" className="title" tabIndex={-1}>
         Enter the <span className="nw">8-digit</span> code
       </h1>
       <p className="lede sent">
-        Sent on WhatsApp to <b>{maskMobileForCode(mobile)}</b>.
+        Sent on WhatsApp to{' '}
+        <b>
+          <span aria-hidden="true">{masked}</span>
+          {/* Design M3: "ending in 0", not "bullet bullet bullet bullet". */}
+          <span className="sr-only">{`+91 ${mobile.slice(0, 5)}, ending in ${mobile.slice(-1)}`}</span>
+        </b>
+        .
       </p>
       <button type="button" className="link change" onClick={() => onBack()}>
         Change number
@@ -242,7 +265,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
             maxLength={OTP_LENGTH}
             spellCheck={false}
             aria-labelledby="t-code"
-            aria-describedby="code-msg trust"
+            aria-describedby="code-count code-msg trust"
             disabled={off}
             value={code}
             onChange={(e) => {
@@ -262,7 +285,10 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
             ))}
           </div>
         </div>
-        <p className={`msg ${msg.kind}`} id="code-msg" aria-live="polite">
+        <p className="sr-only" id="code-count">
+          {`${code.length} of ${OTP_LENGTH} digits`}
+        </p>
+        <p key={msg.n ?? 0} className={`msg ${msg.kind}`} id="code-msg" aria-live="polite">
           {msg.text}
         </p>
         <p className="trust" id="trust">
@@ -287,10 +313,16 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
           <button
             className={`btn primary${busy ? ' busy' : ''}`}
             type="submit"
-            disabled={!off && (code.length < OTP_LENGTH || busy)}
+            disabled={wait || (!off && (code.length < OTP_LENGTH || busy))}
             aria-busy={busy ? 'true' : undefined}
           >
-            <span className="btn-label">{off ? 'Send a new code' : 'Sign in'}</span>
+            <span className="btn-label">
+              {wait
+                ? `Send a new code in ${clock(resendLeft)}`
+                : off
+                  ? 'Send a new code'
+                  : 'Sign in'}
+            </span>
             <span className="spin" aria-hidden="true" />
           </button>
         )}
@@ -307,6 +339,9 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
             </button>
           </div>
         )}
+        <p className="sr-only timer-news" aria-live="polite">
+          {!off && resendLeft === 0 ? NO_CODE_YET : ''}
+        </p>
         {!off && resendLeft === 0 && (
           <>
             <div className="alert" data-kind="help" role="note">

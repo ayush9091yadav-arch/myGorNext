@@ -393,6 +393,21 @@ describe('new-login banner', () => {
     expect(sent('POST', `/me/devices/${NEW_DEVICE}/ack`)).toHaveLength(1);
   });
 
+  it('code M9: "Not you?" on a device that is already gone (404) just refreshes', async () => {
+    const user = await signedIn(me({ newDevice: banner }));
+    const region = screen.getByRole('region', { name: 'New login' });
+    api({
+      [`DELETE /me/devices/${NEW_DEVICE}`]: [
+        { status: 404, body: { error: { code: 'not_found', message: 'x', requestId: 'r' } } },
+      ],
+      'GET /me': [ok(me())],
+    });
+    await user.click(within(region).getByRole('button', { name: 'Not you? Log it out' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'New login' })).toBeNull());
+    expect(screen.queryByText('That did not go through. Try again.')).toBeNull();
+    expect(sent('GET', '/me').length).toBeGreaterThan(1);
+  });
+
   it('no WhatsApp, stock or credit wording in the signed-in shell', async () => {
     await signedIn(me({ newDevice: banner }));
     await act(async () => undefined);
