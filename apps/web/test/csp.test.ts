@@ -32,6 +32,8 @@ describe('web CSP (nginx template, Task 12c)', () => {
     expect(d).toContain("script-src 'self' https://challenges.cloudflare.com");
     expect(d).toContain("object-src 'none'");
     expect(d).toContain("frame-ancestors 'none'");
+    // Security M6 (final review): forms post to the portal only.
+    expect(d).toContain("form-action 'self'");
   });
 
   it('without a CDN origin, pictures load from the portal only, and nothing is left unfilled', () => {
@@ -78,6 +80,11 @@ describe('SLIDES_CDN_ORIGIN check before substitution (nginx entrypoint step 15)
       'https://CDN.gronext.in',
       'https://',
       '*',
+      // Security M5 (final review): a second line could break out of the quoted header.
+      `https://cdn.gronext.in\n'unsafe-inline' *";`,
+      'https://cdn.gronext.in\n',
+      '\nhttps://cdn.gronext.in',
+      'https://cdn.gronext.in\rx',
     ]) {
       const r = check(bad);
       expect(r.status, bad).not.toBe(0);

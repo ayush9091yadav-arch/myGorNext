@@ -6,6 +6,15 @@
 set -eu
 origin="${SLIDES_CDN_ORIGIN:-}"
 [ -z "$origin" ] && exit 0
+# grep -x matches line by line, so a second line must be refused first (final review M5).
+nl='
+'
+case "$origin" in
+*"$nl"*)
+  echo "$0: SLIDES_CDN_ORIGIN must be one line; refusing to start" >&2
+  exit 1
+  ;;
+esac
 if printf '%s' "$origin" |
   grep -Eqx 'https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?'; then
   exit 0
