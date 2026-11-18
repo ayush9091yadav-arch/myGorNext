@@ -35,13 +35,24 @@ export interface FakeMail {
 export class FakeMailer implements Mailer {
   readonly sent: FakeMail[] = [];
   private failure: Error | null = null;
+  private readonly failures = new Map<string, Error>();
 
   failWith(err: Error | null): void {
     this.failure = err;
   }
 
+  /** Mail to `to` throws `err` (null: it works again). */
+  failFor(to: string, err: Error | null): void {
+    if (err === null) this.failures.delete(to);
+    else this.failures.set(to, err);
+  }
+
   async send(to: string[], subject: string, text: string): Promise<void> {
     if (this.failure) throw this.failure;
+    for (const t of to) {
+      const f = this.failures.get(t);
+      if (f) throw f;
+    }
     this.sent.push({ to: [...to], subject, text });
   }
 }

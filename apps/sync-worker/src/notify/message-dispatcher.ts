@@ -57,6 +57,8 @@ interface OutboxRow {
   person_id: string | null;
   params: Record<string, unknown>;
   attempts: number;
+  /** `{"<channel>:<person id>": iso}` for each copy already delivered (migration 008). */
+  delivered: Record<string, string>;
 }
 
 export interface MessageDispatcherDeps {
@@ -71,8 +73,10 @@ export interface MessageDispatcherDeps {
 /**
  * Sends `auth.message_outbox`. A login alert goes to the person and to every Owner of the
  * person's active firms (security design decision 3: the real dealer can spot a takeover),
- * each once, on WhatsApp, with an email copy where an email is on record. A row that fails 5
- * times is left unsent and raises one alert. A retry resends to every recipient of the row.
+ * each once, on WhatsApp, with an email copy where an email is on record. Each recipient and
+ * channel is tried on its own and remembered once delivered, so a retry sends only what failed
+ * and an email still goes while WhatsApp is down. A row with a failure is retried; after 5
+ * runs with a failure it is left unsent and raises one alert.
  */
 export class MessageDispatcher {
   constructor(private readonly deps: MessageDispatcherDeps) {}
@@ -80,7 +84,7 @@ export class MessageDispatcher {
   /** Sends up to 20 due rows; returns how many were tried. */
   async runOnce(): Promise<number> {
     const { rows } = await this.deps.pool.query<OutboxRow>(
-      `SELECT id, kind, person_id, params, attempts FROM auth.message_outbox
+      `SELECT id, kind, person_id, params, attempts, delivered FROM auth.message_outbox
         WHERE sent_at IS NULL AND attempts < $1
         ORDER BY created_at, id LIMIT $2`,
       [MAX_ATTEMPTS, BATCH],
@@ -103,16 +107,42 @@ export class MessageDispatcher {
         row.kind === 'login_alert'
           ? await this.loginAlert(row, person)
           : await this.provisioningNotice(row, person);
+      const delivered: Record<string, string> = { ...(row.delivered ?? {}) };
+      const sends: { key: string; send: () => Promise<void> }[] = [];
       for (const r of msg.recipients)
-        await this.deps.whatsapp.sendTemplate(r.mobile, row.kind, msg.params);
+        sends.push({
+          key: `whatsapp:${r.id}`,
+          send: () => this.deps.whatsapp.sendTemplate(r.mobile, row.kind, msg.params),
+        });
       for (const r of msg.recipients)
         if (r.email !== null) {
-          const m = msg.mail(r);
-          await this.deps.mailer.send([r.email], m.subject, m.text);
+          const email = r.email;
+          sends.push({
+            key: `email:${r.id}`,
+            send: async () => {
+              const m = msg.mail(r);
+              await this.deps.mailer.send([email], m.subject, m.text);
+            },
+          });
         }
-      await this.deps.pool.query('UPDATE auth.message_outbox SET sent_at = now() WHERE id = $1', [
-        row.id,
-      ]);
+      let failure: string | null = null;
+      for (const { key, send } of sends) {
+        if (delivered[key] !== undefined) continue;
+        try {
+          await send();
+          delivered[key] = new Date().toISOString();
+        } catch (err) {
+          failure ??= reasonOf(err);
+        }
+      }
+      if (failure !== null) {
+        await this.failed(row, failure, delivered);
+        return;
+      }
+      await this.deps.pool.query(
+        'UPDATE auth.message_outbox SET sent_at = now(), delivered = $2 WHERE id = $1',
+        [row.id, delivered],
+      );
       this.deps.log.info(
         { outboxId: row.id, kind: row.kind, recipients: msg.recipients.length },
         'message sent',
@@ -122,15 +152,19 @@ export class MessageDispatcher {
     }
   }
 
-  private async failed(row: OutboxRow, reason: string): Promise<void> {
+  private async failed(
+    row: OutboxRow,
+    reason: string,
+    delivered: Record<string, string> = row.delivered ?? {},
+  ): Promise<void> {
     const attempts = row.attempts + 1;
     this.deps.log.warn(
       { outboxId: row.id, kind: row.kind, attempts, reason },
       'message send failed',
     );
     await this.deps.pool.query(
-      'UPDATE auth.message_outbox SET attempts = $2, last_error = $3 WHERE id = $1',
-      [row.id, attempts, reason],
+      'UPDATE auth.message_outbox SET attempts = $2, last_error = $3, delivered = $4 WHERE id = $1',
+      [row.id, attempts, reason, delivered],
     );
     if (attempts >= MAX_ATTEMPTS)
       await this.deps.pool.query(

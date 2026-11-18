@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { BRAND } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
@@ -19,73 +20,122 @@ export interface AlertDispatcherDeps {
   emails: string[];
 }
 
+interface Delivery {
+  attempts: number;
+  /** ISO time it was delivered; null while not. */
+  at: string | null;
+  error?: string;
+}
+
 interface AlertRow {
   id: string;
   at: Date;
   severity: number;
   code: string;
   detail: Record<string, unknown>;
+  delivery: Record<string, Delivery>;
+  sent_at: Date | null;
 }
 
 const BATCH = 50;
+/** Tries per recipient and channel; after that the recipient is given up for that alert. */
+export const ALERT_MAX_ATTEMPTS = 5;
 /** Detail keys that are ids or references; nothing else from detail leaves the database. */
 const ID_KEY = /(Id|Ids|Ref)$/;
 /** Fixed reason codes that may appear too (they are codes, never personal data). */
 const REASON_CODES = new Set<string>(QUARANTINE_REASONS);
 
+/** A recipient is stored as a hash, never as the number or address. */
+const keyOf = (channel: 'whatsapp' | 'email', to: string): string =>
+  `${channel}:${createHash('sha256').update(to).digest('hex').slice(0, 16)}`;
+
 /**
- * Sends unsent `audit.alert` rows to the security team: WhatsApp template `security_alert`
- * to ALERT_MOBILES and an email to ALERT_EMAILS. Messages carry ids and codes only. A failed
- * send leaves the alert unsent for the next run.
+ * Sends `audit.alert` rows to the security team: WhatsApp template `security_alert` to each
+ * ALERT_MOBILES number and one email to each ALERT_EMAILS address. Messages carry ids and codes
+ * only. Each recipient and channel is tracked on its own (review Task 9 I1): one that got the
+ * alert is never sent it again, one that fails is retried up to 5 times, and an email is still
+ * tried while WhatsApp is down. `sent_at` marks the first delivery on any channel; `done_at`
+ * ends the work once every recipient has it or has used its tries.
  */
 export class AlertDispatcher {
   constructor(private readonly deps: AlertDispatcherDeps) {}
 
-  /** Sends up to 50 unsent alerts; returns how many went out. */
+  /** Works up to 50 pending alerts; returns how many were delivered for the first time. */
   async runOnce(): Promise<number> {
     const { mobiles, emails } = this.deps;
     if (mobiles.length === 0 && emails.length === 0) return 0;
     const { rows } = await this.deps.pool.query<AlertRow>(
-      `SELECT id, at, severity, code, detail FROM audit.alert
-        WHERE sent_at IS NULL ORDER BY at, id LIMIT $1`,
+      `SELECT id, at, severity, code, detail, delivery, sent_at FROM audit.alert
+        WHERE done_at IS NULL ORDER BY at, id LIMIT $1`,
       [BATCH],
     );
-    let sent = 0;
-    for (const a of rows) {
-      try {
-        const when = formatIst(a.at);
-        for (const m of mobiles)
-          await this.deps.whatsapp.sendTemplate(m, 'security_alert', [
+    let delivered = 0;
+    for (const a of rows) if (await this.dispatch(a)) delivered++;
+    return delivered;
+  }
+
+  /** True when this run delivered the alert for the first time. */
+  private async dispatch(a: AlertRow): Promise<boolean> {
+    const { mobiles, emails } = this.deps;
+    const when = formatIst(a.at);
+    const state: Record<string, Delivery> = { ...(a.delivery ?? {}) };
+    const sends: { key: string; send: () => Promise<void> }[] = [
+      ...mobiles.map((m) => ({
+        key: keyOf('whatsapp', m),
+        send: () =>
+          this.deps.whatsapp.sendTemplate(m, 'security_alert', [
             String(a.id),
             a.code,
             `severity ${a.severity}`,
             when,
-          ]);
-        if (emails.length > 0) {
-          const ids = Object.entries(a.detail ?? {})
-            .filter(([k, v]) => ID_KEY.test(k) || (k === 'reason' && REASON_CODES.has(String(v))))
-            .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`);
-          await this.deps.mailer.send(
-            emails,
-            `[${BRAND.name}] severity ${a.severity} alert ${a.code} #${a.id}`,
-            [
-              `Alert #${a.id}`,
-              `Code: ${a.code}`,
-              `Severity: ${a.severity}`,
-              `At: ${when} IST`,
-              ...ids,
-            ].join('\n'),
-          );
-        }
-        await this.deps.pool.query('UPDATE audit.alert SET sent_at = now() WHERE id = $1', [a.id]);
-        sent++;
+          ]),
+      })),
+      ...emails.map((e) => ({ key: keyOf('email', e), send: () => this.email(a, when, e) })),
+    ];
+    for (const { key, send } of sends) {
+      const st = state[key] ?? { attempts: 0, at: null };
+      if (st.at !== null || st.attempts >= ALERT_MAX_ATTEMPTS) continue;
+      try {
+        await send();
+        state[key] = { attempts: st.attempts + 1, at: new Date().toISOString() };
       } catch (err) {
+        const reason = reasonOf(err);
+        state[key] = { attempts: st.attempts + 1, at: null, error: reason };
         this.deps.log.warn(
-          { alertId: a.id, code: a.code, reason: reasonOf(err) },
+          { alertId: a.id, code: a.code, channel: key.split(':')[0], reason },
           'alert send failed',
         );
       }
     }
-    return sent;
+    const results = sends.map((s) => state[s.key] as Delivery);
+    const any = results.some((r) => r.at !== null);
+    const done = results.every((r) => r.at !== null || r.attempts >= ALERT_MAX_ATTEMPTS);
+    if (done && !any)
+      this.deps.log.error({ alertId: a.id, code: a.code }, 'alert could not be delivered');
+    await this.deps.pool.query(
+      `UPDATE audit.alert SET delivery = $2,
+              sent_at = CASE WHEN $3 THEN coalesce(sent_at, now()) ELSE sent_at END,
+              done_at = CASE WHEN $4 THEN now() END
+        WHERE id = $1`,
+      [a.id, state, any, done],
+    );
+    return any && a.sent_at === null;
+  }
+
+  private async email(a: AlertRow, when: string, to: string): Promise<void> {
+    const ids = Object.entries(a.detail ?? {})
+      .filter(([k, v]) => ID_KEY.test(k) || (k === 'reason' && REASON_CODES.has(String(v))))
+      .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`);
+    await this.deps.mailer.send(
+      [to],
+      `[${BRAND.name}] severity ${a.severity} alert ${a.code} #${a.id}`,
+      [
+        `Alert #${a.id}`,
+        `Code: ${a.code}`,
+        `Severity: ${a.severity}`,
+        `At: ${when} IST`,
+        ...ids,
+      ].join('\n'),
+    );
   }
 }

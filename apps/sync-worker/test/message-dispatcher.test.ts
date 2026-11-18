@@ -160,6 +160,49 @@ describe('MessageDispatcher', () => {
     expect(text).not.toContain(p.mobile.slice(1));
   });
 
+  it('each recipient and channel is sent once: a retry resends only what failed', async () => {
+    const f = await seed.firm();
+    const p = await seed.person({ email: 'user@example.com' });
+    const o = await seed.person({ email: 'owner@example.com' });
+    await seed.membership(p.id, f, 'viewer');
+    await seed.membership(o.id, f, 'owner');
+    const id = await loginAlert(p.id);
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    wa.failFor(o.mobile, new SendFailed(500));
+    mail.failFor('user@example.com', new SendFailed(500));
+    const d = dispatcher(wa, mail);
+    await d.runOnce();
+    // The Owner's WhatsApp failed, the user's email failed; the rest went out once.
+    expect(wa.messages.map((m) => m.to)).toEqual([p.mobile]);
+    expect(mail.sent.map((m) => m.to[0])).toEqual(['owner@example.com']);
+    wa.failFor(o.mobile, null);
+    mail.failFor('user@example.com', null);
+    await d.runOnce();
+    expect(wa.messages.map((m) => m.to)).toEqual([p.mobile, o.mobile]);
+    expect(mail.sent.map((m) => m.to[0])).toEqual(['owner@example.com', 'user@example.com']);
+    const row = await admin.query<{ attempts: number; sent: boolean }>(
+      'SELECT attempts, sent_at IS NOT NULL AS sent FROM auth.message_outbox WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]).toEqual({ attempts: 1, sent: true });
+    await d.runOnce();
+    expect(wa.messages).toHaveLength(2);
+    expect(mail.sent).toHaveLength(2);
+  });
+
+  it('a WhatsApp outage still sends the email copies', async () => {
+    const f = await seed.firm();
+    const p = await seed.person({ email: 'user@example.com' });
+    await seed.membership(p.id, f, 'owner');
+    await loginAlert(p.id);
+    const wa = new FakeWhatsAppSender();
+    wa.failWith(new SendFailed(503));
+    const mail = new FakeMailer();
+    await dispatcher(wa, mail).runOnce();
+    expect(mail.sent.map((m) => m.to[0])).toEqual(['user@example.com']);
+  });
+
   it('a provisioning notice goes to the named firms Owners and, when asked, the person', async () => {
     const f = await seed.firm();
     const owner = await seed.person({ email: 'own@example.com' });
@@ -272,6 +315,74 @@ describe('AlertDispatcher', () => {
     const texts = mail.sent.map((m) => m.text).join('\n');
     expect(texts).toContain('reason: new_user_cap');
     expect(texts).not.toContain('9876543210');
+  });
+
+  it('a failing second mobile never resends to the first; the alert counts as delivered', async () => {
+    await admin.query(`INSERT INTO audit.alert (severity, code) VALUES (1, 'x_test')`);
+    const wa = new FakeWhatsAppSender();
+    wa.failFor('+919000000002', new SendFailed(500));
+    const d = new AlertDispatcher({
+      pool: sync,
+      whatsapp: wa,
+      mailer: new FakeMailer(),
+      log,
+      mobiles: ['+919000000001', '+919000000002'],
+      emails: [],
+    });
+    expect(await d.runOnce()).toBe(1);
+    const sent = await admin.query<{ sent: boolean }>(
+      'SELECT sent_at IS NOT NULL AS sent FROM audit.alert',
+    );
+    expect(sent.rows).toEqual([{ sent: true }]);
+    for (let i = 0; i < 3; i++) await d.runOnce();
+    expect(wa.messages.map((m) => m.to)).toEqual(['+919000000001']);
+    wa.failFor('+919000000002', null);
+    await d.runOnce();
+    await d.runOnce();
+    expect(wa.messages.map((m) => m.to)).toEqual(['+919000000001', '+919000000002']);
+  });
+
+  it('a WhatsApp outage still sends the alert email; each recipient is capped at 5 tries', async () => {
+    await admin.query(`INSERT INTO audit.alert (severity, code) VALUES (1, 'x_test')`);
+    const wa = new FakeWhatsAppSender();
+    wa.failWith(new SendFailed(503));
+    const mail = new FakeMailer();
+    const d = new AlertDispatcher({
+      pool: sync,
+      whatsapp: wa,
+      mailer: mail,
+      log,
+      mobiles: ['+919000000001'],
+      emails: ['a@example.com', 'b@example.com'],
+    });
+    await d.runOnce();
+    expect(mail.sent.map((m) => m.to)).toEqual([['a@example.com'], ['b@example.com']]);
+    for (let i = 0; i < 8; i++) await d.runOnce();
+    const state = await admin.query<{
+      delivery: Record<string, { attempts: number; at: string | null }>;
+      sent: boolean;
+      done: boolean;
+    }>(
+      'SELECT delivery, sent_at IS NOT NULL AS sent, done_at IS NOT NULL AS done FROM audit.alert',
+    );
+    expect(state.rows[0]).toMatchObject({ sent: true, done: true });
+    const tries = Object.entries(state.rows[0]?.delivery ?? {})
+      .map(([k, v]) => ({
+        channel: k.split(':')[0],
+        attempts: v.attempts,
+        delivered: v.at !== null,
+      }))
+      .sort((a, b) => `${a.channel}${a.attempts}`.localeCompare(`${b.channel}${b.attempts}`));
+    expect(tries).toEqual([
+      { channel: 'email', attempts: 1, delivered: true },
+      { channel: 'email', attempts: 1, delivered: true },
+      { channel: 'whatsapp', attempts: 5, delivered: false },
+    ]);
+    // Recipients are kept as hashes, never as numbers or addresses.
+    expect(JSON.stringify(state.rows)).not.toMatch(/9000000001|example\.com/);
+    wa.failWith(null);
+    await d.runOnce();
+    expect(wa.messages).toHaveLength(0);
   });
 
   it('a failed send leaves the alert for the next run', async () => {

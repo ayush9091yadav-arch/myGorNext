@@ -99,10 +99,23 @@ export interface FakeMessage {
 export class FakeWhatsAppSender implements WhatsAppSender {
   readonly messages: FakeMessage[] = [];
   private failure: Error | null = null;
+  private readonly failures = new Map<string, Error>();
 
   /** Every later send throws `err` (null: sends work again). */
   failWith(err: Error | null): void {
     this.failure = err;
+  }
+
+  /** Sends to `to` throw `err` (null: they work again). */
+  failFor(to: string, err: Error | null): void {
+    if (err === null) this.failures.delete(to);
+    else this.failures.set(to, err);
+  }
+
+  private check(to: string): void {
+    if (this.failure) throw this.failure;
+    const f = this.failures.get(to);
+    if (f) throw f;
   }
 
   /** The last `n` messages, oldest first. */
@@ -111,12 +124,12 @@ export class FakeWhatsAppSender implements WhatsAppSender {
   }
 
   async sendAuthCode(toE164: string, code: string): Promise<void> {
-    if (this.failure) throw this.failure;
+    this.check(toE164);
     this.messages.push({ to: toE164, kind: 'auth_code', code });
   }
 
   async sendTemplate(toE164: string, template: TemplateKind, params: string[]): Promise<void> {
-    if (this.failure) throw this.failure;
+    this.check(toE164);
     this.messages.push({ to: toE164, kind: 'template', template, params: [...params] });
   }
 }
