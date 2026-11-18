@@ -56,6 +56,23 @@ The URL must not embed a password (the script refuses it); use `PGPASSFILE` or `
 
 Keep the age identity (private key) off the database host. A restore drill should run on a schedule; a backup never restored is not a backup.
 
+## Admin CLI (core VM)
+
+Runs as `portal_sync` inside the sync-worker container, with the worker's own environment. Every command writes an `admin.*` audit event. Exit code 0 = done, 1 = refused (unknown firm or person, internal group), 2 = usage.
+
+```sh
+docker compose -f infra/compose/core.yml exec sync-worker node dist/cli/admin.js <command>
+```
+
+| Command                                  | What it does                                                                                                                                                                                          |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `firm:activate <CardCode> --group <key>` | Reads the customer from SAP (one SELECT on OCRD, `CardType = 'C'`), refuses SAP groups 109/110 and an unknown CardCode, then adds or re-activates the firm in the partner portal with that group key. |
+| `firm:deactivate <CardCode>`             | Sets the firm inactive. Its partners lose that firm within 15 seconds (Ruling 15); their other firms stay.                                                                                            |
+| `person:block <personRef>`               | Kill switch 4. Blocks the person and ends every session now; logs the person's lost firms (Owners included, for the 30-day Owner-change notices) and cancels a pending unblock.                       |
+| `otp:pause [--minutes N]`                | Kill switch 1. New devices get "paused" when asking for an OTP; trusted devices still sign in. Without `--minutes` the pause lasts until `otp:resume` (10 years).                                     |
+| `otp:resume`                             | Ends any OTP pause, including one set by the spray breaker.                                                                                                                                           |
+| `sessions:logout-everyone`               | Kill switch 2. Raises every person's version, so every session everywhere ends; trusted devices only need a new OTP.                                                                                  |
+
 ## Tests
 
 ```sh
