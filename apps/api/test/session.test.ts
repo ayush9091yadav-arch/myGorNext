@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { RedisKey } from 'ioredis';
 import { fastifyCookie } from '@fastify/cookie';
 import { ApiErrorBody, SESSION_COOKIE } from '@mygronext/shared';
@@ -9,9 +9,11 @@ import { SESSION_COOKIE_OPTIONS, SessionStore } from '../src/auth/session.store.
 import { Infra } from '../src/infra.js';
 import { makeApp } from './helpers.js';
 import { ProbeModule } from './helpers/probe.js';
-import { loginAs, redisKeyOf, Seeder } from './helpers/session.js';
+import { CHROME_UA, loginAs, redisKeyOf, Seeder, sidOf } from './helpers/session.js';
+import { UA } from './helpers/ua.js';
 
 const URL_CREDIT = '/v1/home/credit';
+const CLEAR_SID = '__Host-sid=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict';
 const H = 3_600_000;
 const D = 24 * H;
 
@@ -21,8 +23,12 @@ describe('sessions and revocation', () => {
   let firmA: string;
   let firmB: string;
 
-  const get = (cookie?: string, url = URL_CREDIT) =>
-    app.inject({ method: 'GET', url, headers: cookie ? { cookie } : {} });
+  const get = (cookie?: string, url = URL_CREDIT, ua: string = CHROME_UA) =>
+    app.inject({
+      method: 'GET',
+      url,
+      headers: cookie ? { cookie, 'user-agent': ua } : { 'user-agent': ua },
+    });
   const exists = async (cookie: string) =>
     (await app.get(Infra).redis.exists(redisKeyOf(cookie))) === 1;
   const expect401 = (res: { statusCode: number; json: () => unknown }) => {
@@ -93,7 +99,7 @@ describe('sessions and revocation', () => {
     expect(res.headers['set-cookie']).toBeUndefined();
     const denied = await get();
     expect(denied.headers['cache-control']).toBe('no-store');
-    expect(denied.headers['set-cookie']).toBeUndefined();
+    expect(denied.headers['set-cookie']).toBe(CLEAR_SID);
   });
 
   it('redis keeps only the sid hash, never the raw sid', async () => {
@@ -264,7 +270,12 @@ describe('sessions and revocation', () => {
       const t0 = Date.now();
       const personId = await activePerson();
       const s = await loginAs(solo, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
-      const req = () => solo.inject({ method: 'GET', url: URL_CREDIT, headers: { cookie: s } });
+      const req = () =>
+        solo.inject({
+          method: 'GET',
+          url: URL_CREDIT,
+          headers: { cookie: s, 'user-agent': CHROME_UA },
+        });
       expect((await req()).statusCode).toBe(200);
       await seed.sync.query(`UPDATE auth.person SET version = version + 1 WHERE id = $1`, [
         personId,
@@ -332,5 +343,298 @@ describe('sessions and revocation', () => {
     expect(await exists(s)).toBe(false);
     expect(await app.get(Infra).redis.smembers(`person-sess:${personId}`)).toEqual([]);
     expect401(await get(s));
+  });
+
+  // ------------------------------------------------------------ Task 4: hardening
+  const store = () => app.get(SessionStore);
+  const redis = () => app.get(Infra).redis;
+  const alertsFor = async (personId: string) =>
+    (
+      await seed.sync.query<{ severity: number; code: string; detail: Record<string, unknown> }>(
+        `SELECT severity, code, detail FROM audit.alert WHERE detail->>'personId' = $1`,
+        [personId],
+      )
+    ).rows;
+
+  it('destroyAllForPerson is one atomic script', async () => {
+    const personId = await activePerson();
+    const login = () => loginAs(app, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+    const before = [await login(), await login(), await login()];
+    const smembers = vi.spyOn(redis(), 'smembers');
+    const [, ...during] = await Promise.all([
+      store().destroyAllForPerson(personId),
+      login(),
+      login(),
+    ]);
+    expect(smembers).not.toHaveBeenCalled();
+    smembers.mockRestore();
+    for (const c of before) expect(await exists(c)).toBe(false);
+    // A session created during the teardown either died with it or is still indexed:
+    // never a live session missing from the person's set (it could not be revoked).
+    const members = await redis().smembers(`person-sess:${personId}`);
+    for (const c of during)
+      if (await exists(c)) expect(members).toContain(redisKeyOf(c));
+      else expect(members).not.toContain(redisKeyOf(c));
+    for (const m of members) expect(await redis().exists(m)).toBe(1);
+    for (const c of before) expect(members).not.toContain(redisKeyOf(c));
+  });
+
+  it('destroyAllForDevice ends only that device’s sessions', async () => {
+    const personId = await activePerson('viewer', [firmA, firmB]);
+    const phone = randomUUID();
+    const pc = randomUUID();
+    const p1 = await loginAs(app, {
+      personId,
+      firmId: firmA,
+      role: 'viewer',
+      kind: 'pc',
+      deviceId: phone,
+    });
+    const p2 = await loginAs(app, {
+      personId,
+      firmId: firmB,
+      role: 'viewer',
+      kind: 'pc',
+      deviceId: phone,
+    });
+    const other = await loginAs(app, {
+      personId,
+      firmId: firmA,
+      role: 'viewer',
+      kind: 'pc',
+      deviceId: pc,
+    });
+    expect((await redis().smembers(`device-sess:${phone}`)).sort()).toEqual(
+      [redisKeyOf(p1), redisKeyOf(p2)].sort(),
+    );
+    const smembers = vi.spyOn(redis(), 'smembers');
+    await store().destroyAllForDevice(phone);
+    expect(smembers).not.toHaveBeenCalled();
+    smembers.mockRestore();
+    expect(await exists(p1)).toBe(false);
+    expect(await exists(p2)).toBe(false);
+    expect(await redis().exists(`device-sess:${phone}`)).toBe(0);
+    expect((await get(other)).statusCode).toBe(200);
+    // the person index keeps only the surviving session
+    expect(await redis().smembers(`person-sess:${personId}`)).toEqual([redisKeyOf(other)]);
+    expect(await redis().smembers(`device-sess:${pc}`)).toEqual([redisKeyOf(other)]);
+  });
+
+  it('rotate replaces the sid, keeps the indexes and applies the patch', async () => {
+    const personId = await activePerson('viewer', [firmA, firmB]);
+    const deviceId = randomUUID();
+    const old = await loginAs(app, {
+      personId,
+      firmId: firmA,
+      role: 'viewer',
+      kind: 'pc',
+      deviceId,
+    });
+    const before = await store().get(sidOf(old));
+    const sid = await store().rotate(sidOf(old), { firmId: firmB });
+    expect(sid).not.toBe(sidOf(old));
+    expect(await exists(old)).toBe(false);
+    const cookie = `${SESSION_COOKIE}=${sid}`;
+    expect(await redis().smembers(`person-sess:${personId}`)).toEqual([redisKeyOf(cookie)]);
+    expect(await redis().smembers(`device-sess:${deviceId}`)).toEqual([redisKeyOf(cookie)]);
+    const after = await store().get(sid);
+    expect(after).toMatchObject({ firmId: firmB, deviceId, uaFamily: 'chrome', country: 'IN' });
+    expect(after?.createdAt).toBe(before?.createdAt); // rotation never extends the absolute life
+    expect((await get(cookie)).statusCode).toBe(200);
+    expect401(await get(old));
+    await expect(store().rotate(sidOf(old), {})).rejects.toThrow();
+  });
+
+  it('PersonVersionCache.evict drops one person at once', async () => {
+    const cache = app.get(PersonVersionCache);
+    const personId = await activePerson();
+    expect(await cache.check(personId, firmA, 1, 'viewer')).toBe(true);
+    await seed.sync.query(`UPDATE auth.membership SET role = 'owner' WHERE person_id = $1`, [
+      personId,
+    ]);
+    cache.evict(personId);
+    expect(await cache.check(personId, firmA, 1, 'viewer')).toBe(false);
+  });
+
+  it('401 clears the session cookie', async () => {
+    const res = await get(`${SESSION_COOKIE}=${randomBytes(32).toString('base64url')}`);
+    expect401(res);
+    expect(res.headers['set-cookie']).toBe(CLEAR_SID);
+    expect(String(res.headers['set-cookie'])).toContain('__Host-sid=;');
+    expect(String(res.headers['set-cookie'])).toContain('Max-Age=0');
+  });
+
+  it('browser family change kills the session and raises an alert', async () => {
+    const personId = await activePerson();
+    const s = await loginAs(app, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+    expect((await get(s)).statusCode).toBe(200);
+    const res = await get(s, URL_CREDIT, UA.firefox);
+    expect401(res);
+    expect(res.headers['set-cookie']).toBe(CLEAR_SID);
+    expect(await exists(s)).toBe(false);
+    expect401(await get(s)); // dead for the original browser too
+    const alerts = await alertsFor(personId);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({ severity: 1, code: 'session_binding_killed' });
+    expect(Object.keys(alerts[0]?.detail ?? {}).sort()).toEqual(
+      ['deviceId', 'firmId', 'personId', 'reason'].sort(),
+    );
+    expect(JSON.stringify(alerts[0])).not.toContain(sidOf(s));
+  });
+
+  it('browser update within the same family keeps the session', async () => {
+    const personId = await activePerson();
+    const s = await loginAs(app, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+    expect((await get(s, URL_CREDIT, UA.chrome130)).statusCode).toBe(200);
+    expect((await get(s, URL_CREDIT, UA.chrome131)).statusCode).toBe(200);
+    expect(await alertsFor(personId)).toEqual([]);
+  });
+
+  describe('with COUNTRY_HEADER configured', () => {
+    let geo: NestFastifyApplication;
+    beforeAll(async () => {
+      geo = await makeApp({ COUNTRY_HEADER: 'cf-ipcountry' }, undefined, {
+        imports: [ProbeModule],
+      });
+    });
+    afterAll(async () => {
+      await geo.close();
+    });
+    const geoGet = (cookie: string, c?: string) =>
+      geo.inject({
+        method: 'GET',
+        url: URL_CREDIT,
+        headers: { cookie, 'user-agent': CHROME_UA, ...(c ? { 'cf-ipcountry': c } : {}) },
+      });
+
+    it('non-India country kills the session', async () => {
+      const personId = await activePerson();
+      const s = await loginAs(geo, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+      expect((await geoGet(s, 'IN')).statusCode).toBe(200);
+      const res = await geoGet(s, 'US');
+      expect401(res);
+      expect(res.headers['set-cookie']).toBe(CLEAR_SID);
+      expect(await exists(s)).toBe(false);
+      expect401(await geoGet(s, 'IN'));
+      const alerts = await alertsFor(personId);
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toMatchObject({
+        severity: 1,
+        code: 'session_binding_killed',
+        detail: { reason: 'country' },
+      });
+    });
+
+    it('missing country header with header configured kills the session', async () => {
+      const personId = await activePerson();
+      const s = await loginAs(geo, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+      expect((await geoGet(s, 'IN')).statusCode).toBe(200);
+      expect401(await geoGet(s));
+      expect(await exists(s)).toBe(false);
+      expect(await alertsFor(personId)).toHaveLength(1);
+    });
+  });
+
+  it('bearer token works without cookie; cookie+bearer is 400; bearer sid sent as cookie is 401', async () => {
+    const personId = await activePerson();
+    const bearer = await loginAs(app, {
+      personId,
+      firmId: firmA,
+      role: 'viewer',
+      kind: 'phone',
+      transport: 'bearer',
+    });
+    const asBearer = await app.inject({
+      method: 'GET',
+      url: URL_CREDIT,
+      headers: { authorization: bearer },
+    });
+    expect(asBearer.statusCode).toBe(200);
+
+    const cookie = await loginAs(app, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+    const both = await app.inject({
+      method: 'GET',
+      url: URL_CREDIT,
+      headers: { authorization: bearer, cookie, 'user-agent': CHROME_UA },
+    });
+    expect(both.statusCode).toBe(400);
+    expect(ApiErrorBody.parse(both.json()).error.code).toBe('ambiguous_credentials');
+
+    const asCookie = await get(`${SESSION_COOKIE}=${sidOf(bearer)}`);
+    expect401(asCookie);
+    // and a cookie session cannot be replayed as a bearer token
+    const cookieAsBearer = await app.inject({
+      method: 'GET',
+      url: URL_CREDIT,
+      headers: { authorization: `Bearer ${sidOf(cookie)}` },
+    });
+    expect401(cookieAsBearer);
+    for (const bad of [
+      'Bearer',
+      'Bearer abc',
+      `Basic ${sidOf(bearer)}`,
+      `bearer  ${sidOf(bearer)}`,
+    ]) {
+      const r = await app.inject({
+        method: 'GET',
+        url: URL_CREDIT,
+        headers: { authorization: bad },
+      });
+      expect401(r);
+    }
+  });
+
+  it('121st request in a minute is 429 with retryAfterSeconds', async () => {
+    const personId = await activePerson();
+    const s = await loginAs(app, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+    for (let i = 0; i < 120; i++) expect((await get(s)).statusCode).toBe(200);
+    const res = await get(s);
+    expect(res.statusCode).toBe(429);
+    const body = ApiErrorBody.parse(res.json());
+    expect(body.error.code).toBe('rate_limited');
+    const wait = body.error.details?.retryAfterSeconds ?? -1;
+    expect(wait).toBeGreaterThanOrEqual(1);
+    expect(wait).toBeLessThanOrEqual(60);
+    expect(res.headers['retry-after']).toBe(String(wait));
+    // another session of the same person has its own budget
+    const other = await loginAs(app, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+    expect((await get(other)).statusCode).toBe(200);
+  });
+
+  it('guard logs never contain a sid (bearer, cookie, binding kill, 429)', async () => {
+    const lines: string[] = [];
+    const logged = await makeApp(
+      { COUNTRY_HEADER: 'cf-ipcountry' },
+      {
+        write: (l: string) => void lines.push(l),
+      },
+    );
+    try {
+      // the alert insert fails here, so the guard logs its error path too
+      vi.spyOn(logged.get(Infra).apiPool, 'query').mockRejectedValueOnce(new Error('db down'));
+      const personId = await activePerson();
+      const c = await loginAs(logged, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+      const b = await loginAs(logged, {
+        personId,
+        firmId: firmA,
+        role: 'viewer',
+        kind: 'phone',
+        transport: 'bearer',
+      });
+      const send = (headers: Record<string, string>) =>
+        logged.inject({
+          method: 'GET',
+          url: URL_CREDIT,
+          headers: { 'cf-ipcountry': 'IN', ...headers },
+        });
+      expect((await send({ authorization: b })).statusCode).toBe(200);
+      expect((await send({ authorization: b, cookie: c })).statusCode).toBe(400);
+      expect((await send({ cookie: c, 'user-agent': UA.firefox })).statusCode).toBe(401);
+      expect(lines.join('')).toContain('session_binding_killed');
+      for (const secret of [sidOf(c), sidOf(b), SessionStore.hashOf(sidOf(c))])
+        expect(lines.join('')).not.toContain(secret);
+    } finally {
+      await logged.close();
+    }
   });
 });

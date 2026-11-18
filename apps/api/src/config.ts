@@ -34,9 +34,27 @@ const Env = z.object({
   DATABASE_URL_API: z.string().min(1),
   DATABASE_URL_AUTH: z.string().min(1),
   REDIS_URL: z.string().min(1),
-  /** Header carrying the client IP behind the proxy (e.g. cf-connecting-ip). Used by later tasks. */
+  /** Header carrying the client IP behind the proxy (e.g. cf-connecting-ip). Required in production. */
   TRUST_PROXY_HEADER: z.string().min(1).optional(),
+  /** Edge header with the client's ISO country (e.g. cf-ipcountry). Required in production. */
+  COUNTRY_HEADER: z.string().min(1).optional(),
+  /** Edge header with the client's city, for the device list (e.g. cf-ipcity). */
+  CITY_HEADER: z.string().min(1).optional(),
+  TURNSTILE_MODE: z.enum(['cloudflare', 'fake']).default('cloudflare'),
+  TURNSTILE_SECRET: z.string().min(1).optional(),
+  TURNSTILE_HOSTNAMES: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    ),
 });
+
+/** An env key that looks like a login back door; its mere presence refuses start-up. */
+const BYPASS_KEY = /BYPASS|FIXED_OTP|TEST_OTP|OTP_OVERRIDE/i;
 
 export interface AppConfig {
   port: number;
@@ -45,15 +63,47 @@ export interface AppConfig {
   databaseUrlAuth: string;
   redisUrl: string;
   trustProxyHeader: string | undefined;
+  countryHeader?: string;
+  cityHeader?: string;
+  turnstile: { mode: 'cloudflare' | 'fake'; secret?: string; hostnames: string[] };
 }
 
 export function loadConfig(env: Record<string, string | undefined>): AppConfig {
+  const bypass = Object.keys(env).filter((k) => BYPASS_KEY.test(k));
+  if (bypass.length > 0)
+    throw new Error(`refusing to start: bypass-looking env key(s) present: ${bypass.join(', ')}`);
   const e = Env.superRefine((v, ctx) => {
     const devOrTest = v.NODE_ENV === 'development' || v.NODE_ENV === 'test';
     for (const o of v.PORTAL_ORIGINS) {
       const problem = originProblem(o, devOrTest);
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['PORTAL_ORIGINS'], message: problem });
+    }
+    if (v.TURNSTILE_MODE === 'fake' && !devOrTest)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TURNSTILE_MODE'],
+        message: 'the fake Turnstile verifier is allowed only in development or test',
+      });
+    if (v.NODE_ENV === 'production') {
+      const required = [
+        ['TRUST_PROXY_HEADER', v.TRUST_PROXY_HEADER],
+        ['COUNTRY_HEADER', v.COUNTRY_HEADER],
+        ['TURNSTILE_SECRET', v.TURNSTILE_SECRET],
+      ] as const;
+      for (const [key, value] of required)
+        if (value === undefined)
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required in production`,
+          });
+      if (v.TURNSTILE_HOSTNAMES.length === 0)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TURNSTILE_HOSTNAMES'],
+          message: 'TURNSTILE_HOSTNAMES is required in production',
+        });
     }
   }).parse(env);
   return {
@@ -63,5 +113,12 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     databaseUrlAuth: e.DATABASE_URL_AUTH,
     redisUrl: e.REDIS_URL,
     trustProxyHeader: e.TRUST_PROXY_HEADER?.toLowerCase(),
+    ...(e.COUNTRY_HEADER !== undefined && { countryHeader: e.COUNTRY_HEADER.toLowerCase() }),
+    ...(e.CITY_HEADER !== undefined && { cityHeader: e.CITY_HEADER.toLowerCase() }),
+    turnstile: {
+      mode: e.TURNSTILE_MODE,
+      secret: e.TURNSTILE_SECRET,
+      hostnames: e.TURNSTILE_HOSTNAMES,
+    },
   };
 }

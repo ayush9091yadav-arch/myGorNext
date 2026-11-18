@@ -3,14 +3,32 @@ import { bootstrap, migrate } from '@mygronext/db';
 import { type Role, SESSION_COOKIE } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import pg from 'pg';
+import type { UaFamily } from '../../src/auth/request-context.js';
 import { type SessionKind, SessionStore } from '../../src/auth/session.store.js';
 import { Infra } from '../../src/infra.js';
 import { devEnv } from '../helpers.js';
+import { UA } from './ua.js';
 
-/** Creates a session directly (the real OTP login arrives in plan 2) and returns the Cookie header. */
+/** The UA that matches loginAs's default `uaFamily: 'chrome'`; requests must send it. */
+export const CHROME_UA = UA.chrome130;
+
+/**
+ * Creates a session directly (the real OTP login arrives later in plan 2) and returns the
+ * Cookie header, or `Bearer <sid>` when `transport` is `bearer`. Defaults: a random device id,
+ * Chrome, India, cookie transport.
+ */
 export async function loginAs(
   app: NestFastifyApplication,
-  s: { personId: string; firmId: string; role: Role; kind: SessionKind },
+  s: {
+    personId: string;
+    firmId: string;
+    role: Role;
+    kind: SessionKind;
+    deviceId?: string;
+    uaFamily?: UaFamily;
+    country?: string | null;
+    transport?: 'cookie' | 'bearer';
+  },
 ): Promise<string> {
   const { rows } = await app
     .get(Infra)
@@ -18,11 +36,24 @@ export async function loginAs(
       s.personId,
     ]);
   const personVersion = rows[0]?.version ?? 1;
-  const sid = await app.get(SessionStore).create({ ...s, personVersion });
-  return `${SESSION_COOKIE}=${sid}`;
+  const transport = s.transport ?? 'cookie';
+  const sid = await app.get(SessionStore).create({
+    personId: s.personId,
+    firmId: s.firmId,
+    role: s.role,
+    kind: s.kind,
+    personVersion,
+    deviceId: s.deviceId ?? randomUUID(),
+    uaFamily: s.uaFamily ?? (transport === 'bearer' ? 'app' : 'chrome'),
+    country: s.country === undefined ? 'IN' : s.country,
+    transport,
+  });
+  return transport === 'bearer' ? `Bearer ${sid}` : `${SESSION_COOKIE}=${sid}`;
 }
 
-export const sidOf = (cookie: string): string => cookie.slice(SESSION_COOKIE.length + 1);
+/** The raw sid from a loginAs result (Cookie header or `Bearer <sid>`). */
+export const sidOf = (cred: string): string =>
+  cred.startsWith('Bearer ') ? cred.slice('Bearer '.length) : cred.slice(SESSION_COOKIE.length + 1);
 export const redisKeyOf = (cookie: string): string =>
   `sess:${createHash('sha256').update(sidOf(cookie)).digest('hex')}`;
 
@@ -128,6 +159,10 @@ export class Seeder {
 
   async close(): Promise<void> {
     const q = (sql: string, ids: string[]) => this.sync.query(sql, [ids]);
+    // portal_sync may not delete alerts; the admin connection removes this run's own.
+    await this.admin.query(`DELETE FROM audit.alert WHERE detail->>'personId' = ANY($1)`, [
+      this.persons,
+    ]);
     await q('DELETE FROM auth.membership WHERE person_id = ANY($1)', this.persons);
     await q('DELETE FROM auth.membership WHERE firm_id = ANY($1)', this.firms);
     await q('DELETE FROM auth.person WHERE id = ANY($1)', this.persons);

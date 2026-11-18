@@ -103,7 +103,8 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
     return this.listener?.pid ?? null;
   }
 
-  private evict(personId: string): void {
+  /** Drops one person at once; login calls it after reading person and memberships fresh. */
+  evict(personId: string): void {
     this.generation++;
     this.entries.delete(personId);
   }

@@ -2,6 +2,7 @@ import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core';
 import type { Logger } from 'pino';
 import { PersonVersionCache } from './auth/person-version.cache.js';
+import { SessionRate } from './auth/session-rate.js';
 import { SessionGuard } from './auth/session.guard.js';
 import { SessionStore } from './auth/session.store.js';
 import type { AppConfig } from './config.js';
@@ -29,6 +30,7 @@ export class AppModule {
         { provide: CLOCK, useValue: clock },
         Infra,
         SessionStore,
+        SessionRate,
         PersonVersionCache,
         DealerDb,
         { provide: APP_GUARD, useClass: SessionGuard },

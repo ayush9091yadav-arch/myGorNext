@@ -1,17 +1,25 @@
 import { can, type Permission, SESSION_COOKIE } from '@mygronext/shared';
 import {
+  BadRequestException,
   type CanActivate,
   createParamDecorator,
   type ExecutionContext,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Logger } from 'pino';
+import type { AppConfig } from '../config.js';
+import { CONFIG, Infra, LOGGER } from '../infra.js';
 import { PERMISSION_KEY, PUBLIC_KEY } from '../scope/permission.decorator.js';
 import { PersonVersionCache } from './person-version.cache.js';
+import { browserFamily, country, type Transport, type UaFamily } from './request-context.js';
+import { SessionRate } from './session-rate.js';
 import { type SessionData, SessionStore } from './session.store.js';
 
 declare module 'fastify' {
@@ -20,12 +28,21 @@ declare module 'fastify' {
   }
 }
 
+/** Sent with every 401 the guard raises: the browser drops a dead or stolen sid at once. */
+export const CLEAR_SESSION_COOKIE = `${SESSION_COOKIE}=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict`;
+
+/** The only country a session may be used from (security design §4). */
+const ALLOWED_COUNTRY = 'IN';
+const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
+
 const unauthenticated = () =>
   new UnauthorizedException({ code: 'unauthenticated', message: 'Authentication required' });
 
+type Credential = { sid: string; transport: Transport } | 'none' | 'malformed';
+
 /**
- * Global guard: session → revocation check → permission. Deny by default: a non-public
- * route must declare @RequirePermission.
+ * Global guard: credential → session → transport and binding → rate limit → revocation
+ * check → permission. Deny by default: a non-public route must declare @RequirePermission.
  */
 @Injectable()
 export class SessionGuard implements CanActivate {
@@ -33,17 +50,60 @@ export class SessionGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(SessionStore) private readonly sessions: SessionStore,
     @Inject(PersonVersionCache) private readonly access: PersonVersionCache,
+    @Inject(SessionRate) private readonly rate: SessionRate,
+    @Inject(Infra) private readonly infra: Infra,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(LOGGER) private readonly log: Logger,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const targets = [ctx.getHandler(), ctx.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, targets)) return true;
 
-    const req = ctx.switchToHttp().getRequest<FastifyRequest>();
-    const sid = req.cookies[SESSION_COOKIE];
-    if (sid === undefined || !SessionStore.isWellFormed(sid)) throw unauthenticated();
+    const http = ctx.switchToHttp();
+    const req = http.getRequest<FastifyRequest>();
+    try {
+      req.session = await this.authenticate(req);
+    } catch (err) {
+      if (err instanceof UnauthorizedException)
+        void http.getResponse<FastifyReply>().header('set-cookie', CLEAR_SESSION_COOKIE);
+      throw err;
+    }
+
+    const p = this.reflector.getAllAndOverride<Permission | undefined>(PERMISSION_KEY, targets);
+    if (p === undefined || !can(req.session.role, p)) {
+      req.session = undefined;
+      throw new ForbiddenException({ code: 'forbidden', message: 'Forbidden' });
+    }
+    return true;
+  }
+
+  private async authenticate(req: FastifyRequest): Promise<SessionData> {
+    const cred = credentialOf(req);
+    if (cred === 'none' || cred === 'malformed') throw unauthenticated();
+    const { sid, transport } = cred;
     const s = await this.sessions.get(sid);
     if (s === null) throw unauthenticated();
+    // A sid works only on the transport it was issued for (no cookie↔bearer replay).
+    if (s.transport !== transport) throw unauthenticated();
+
+    const reason = this.bindingBroken(req, s, transport);
+    if (reason !== null) {
+      await this.sessions.destroy(sid);
+      await this.alertBindingKilled(s, reason);
+      throw unauthenticated();
+    }
+
+    const hit = await this.rate.hit(SessionStore.hashOf(sid));
+    if (!hit.ok)
+      throw new HttpException(
+        {
+          code: 'rate_limited',
+          message: 'Too many requests',
+          details: { retryAfterSeconds: hit.retryAfterSeconds },
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
 
     const verdict = await this.access.verdict(s.personId, s.firmId, s.personVersion, s.role);
     if (verdict !== 'ok') {
@@ -51,13 +111,55 @@ export class SessionGuard implements CanActivate {
       await this.sessions.destroy(sid);
       throw unauthenticated();
     }
-
-    const p = this.reflector.getAllAndOverride<Permission | undefined>(PERMISSION_KEY, targets);
-    if (p === undefined || !can(s.role, p))
-      throw new ForbiddenException({ code: 'forbidden', message: 'Forbidden' });
-    req.session = s;
-    return true;
+    return s;
   }
+
+  /** Browser family (bearer = app) and, when the edge supplies it, the country must hold. */
+  private bindingBroken(
+    req: FastifyRequest,
+    s: SessionData,
+    transport: Transport,
+  ): 'ua_family' | 'country' | null {
+    const family: UaFamily =
+      transport === 'bearer' ? 'app' : browserFamily(req.headers['user-agent']);
+    if (family !== s.uaFamily) return 'ua_family';
+    if (this.cfg.countryHeader !== undefined) {
+      const c = country(req, this.cfg.countryHeader);
+      if (c !== ALLOWED_COUNTRY || (s.country !== null && s.country !== c)) return 'country';
+    }
+    return null;
+  }
+
+  /** Severity 1, ids only: never a sid, its hash, a mobile or a header value. */
+  private async alertBindingKilled(s: SessionData, reason: string): Promise<void> {
+    try {
+      await this.infra.apiPool.query(
+        `INSERT INTO audit.alert (severity, code, detail) VALUES (1, 'session_binding_killed', $1)`,
+        [{ personId: s.personId, firmId: s.firmId, deviceId: s.deviceId, reason }],
+      );
+    } catch (err) {
+      // The session is already dead; a lost alert must not turn the 401 into a 500.
+      this.log.error({ err, reason }, 'could not record session_binding_killed alert');
+    }
+  }
+}
+
+function credentialOf(req: FastifyRequest): Credential {
+  const cookieSid = req.cookies[SESSION_COOKIE];
+  const auth = req.headers.authorization;
+  if (cookieSid !== undefined && auth !== undefined)
+    throw new BadRequestException({
+      code: 'ambiguous_credentials',
+      message: 'Send either the session cookie or a bearer token, not both',
+    });
+  if (auth !== undefined) {
+    const m = BEARER.exec(auth);
+    return m?.[1] !== undefined ? { sid: m[1], transport: 'bearer' } : 'malformed';
+  }
+  if (cookieSid === undefined) return 'none';
+  return SessionStore.isWellFormed(cookieSid)
+    ? { sid: cookieSid, transport: 'cookie' }
+    : 'malformed';
 }
 
 /** The guarded request's session; only valid on routes behind SessionGuard. */
