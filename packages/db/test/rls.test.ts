@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
-import { bootstrap } from '../src/bootstrap.js';
 import { migrate } from '../src/migrate.js';
+import { bootstrapLocked, ROLE_DRIFT_LOCK } from '../src/testing.js';
 
 function loadDevEnv(): Record<string, string> {
   const dir = new URL('../../../infra/dev/', import.meta.url);
@@ -51,9 +51,13 @@ async function asApi<T extends pg.QueryResultRow>(
 }
 
 beforeAll(async () => {
-  await bootstrap(env['DATABASE_URL_ADMIN'] ?? '');
+  // Like every suite on the dev database: hold ROLE_DRIFT_LOCK shared until afterAll (admin
+  // ends) and bootstrap under the shared test locks (@mygronext/db/testing).
+  await admin.connect();
+  await admin.query('SELECT pg_advisory_lock_shared(hashtext($1))', [ROLE_DRIFT_LOCK]);
+  await bootstrapLocked(admin, env['DATABASE_URL_ADMIN'] ?? '');
   await migrate(env['DATABASE_URL_OWNER'] ?? '');
-  await Promise.all([admin, sync, api, auth, owner].map((c) => c.connect()));
+  await Promise.all([sync, api, auth, owner].map((c) => c.connect()));
   await sync.query(
     `INSERT INTO core.firm (id, card_code, name, group_key, active) VALUES
        ($1, 'TST-A-' || $3::text, 'Test Firm A', 'g-a', true), ($2, 'TST-B-' || $3::text, 'Test Firm B', 'g-b', true)`,

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { bootstrap, migrate } from '@mygronext/db';
+import { migrate } from '@mygronext/db';
+import { bootstrapLocked, ROLE_DRIFT_LOCK } from '@mygronext/db/testing';
 import { type Role, SESSION_COOKIE } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import pg from 'pg';
@@ -57,8 +58,8 @@ export const sidOf = (cred: string): string =>
 export const redisKeyOf = (cookie: string): string =>
   `sess:${createHash('sha256').update(sidOf(cookie)).digest('hex')}`;
 
-/** Shared by every test file using the dev DB; the db package's role-drift test takes it exclusively. */
-export const ROLE_DRIFT_LOCK = 'mygronext_role_drift';
+/** Shared by every test file using the dev DB; the db package's roles test takes it exclusively. */
+export { ROLE_DRIFT_LOCK };
 
 const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'SYNC'].map((r) => `DATABASE_URL_${r}`);
 
@@ -103,8 +104,8 @@ export async function useIsolatedDatabase(name: string): Promise<string> {
 }
 
 /**
- * bootstrap only when the roles cannot log in yet (fresh DB): bootstrap from parallel test
- * files races on role updates, so it runs under a lock with retries. migrate has its own lock.
+ * bootstrap only when the roles cannot log in yet (fresh DB), through the shared
+ * bootstrapLocked (locks and retries, @mygronext/db/testing). migrate has its own lock.
  */
 async function prepareDatabase(admin: pg.Client, env: Record<string, string>): Promise<void> {
   const probe = new pg.Client({ connectionString: env['DATABASE_URL_SYNC'] ?? '' });
@@ -115,24 +116,6 @@ async function prepareDatabase(admin: pg.Client, env: Record<string, string>): P
   await probe.end().catch(() => undefined);
   if (!ready) await bootstrapLocked(admin, env['DATABASE_URL_ADMIN'] ?? '');
   await migrate(env['DATABASE_URL_OWNER'] ?? '');
-}
-
-/** bootstrap(adminUrl) under the shared test lock (held on `lockOn`), with retries. */
-async function bootstrapLocked(lockOn: pg.Client, adminUrl: string): Promise<void> {
-  await lockOn.query('SELECT pg_advisory_lock(hashtext($1))', ['mygronext_test_bootstrap']);
-  try {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await bootstrap(adminUrl);
-        break;
-      } catch (err) {
-        if (attempt >= 5) throw err;
-        await new Promise((r) => setTimeout(r, 100 * attempt));
-      }
-    }
-  } finally {
-    await lockOn.query('SELECT pg_advisory_unlock(hashtext($1))', ['mygronext_test_bootstrap']);
-  }
 }
 
 /**

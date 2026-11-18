@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { bootstrap } from '../../src/bootstrap.js';
 import { migrate } from '../../src/migrate.js';
+import { bootstrapLocked, ROLE_DRIFT_LOCK } from '../../src/testing.js';
 
 /** Dev values live in infra/dev/.env (git-ignored); fall back to the committed example. */
 export function devEnv(): Record<string, string> {
@@ -64,12 +64,15 @@ export async function useIsolatedDatabase(name: string): Promise<string> {
   return db;
 }
 
-/** Bootstrap the roles and apply every migration to the dev database. */
-export async function prepare(): Promise<void> {
+/**
+ * Bootstrap the roles (under the shared test locks, with retries) and apply every migration.
+ * `admin` must already hold ROLE_DRIFT_LOCK shared (Seeder.open does).
+ */
+export async function prepare(admin: pg.Client): Promise<void> {
   const env = devEnv();
   // bootstrap() reads the role passwords from process.env
   for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-  await bootstrap(env['DATABASE_URL_ADMIN'] ?? '');
+  await bootstrapLocked(admin, env['DATABASE_URL_ADMIN'] ?? '');
   await migrate(env['DATABASE_URL_OWNER'] ?? '');
 }
 
@@ -88,9 +91,15 @@ export class Seeder {
     readonly admin: pg.Client,
   ) {}
 
+  /**
+   * The admin connection holds ROLE_DRIFT_LOCK (shared) until close(), as the api and
+   * sync-worker suites do, so the roles test never changes roles under these tests.
+   */
   static async open(): Promise<Seeder> {
-    await prepare();
-    return new Seeder(await connectAs('SYNC'), await connectAs('ADMIN'));
+    const admin = await connectAs('ADMIN');
+    await admin.query('SELECT pg_advisory_lock_shared(hashtext($1))', [ROLE_DRIFT_LOCK]);
+    await prepare(admin);
+    return new Seeder(await connectAs('SYNC'), admin);
   }
 
   /** A fresh E.164 test mobile, never a real number (+9100 prefix is unassigned). */

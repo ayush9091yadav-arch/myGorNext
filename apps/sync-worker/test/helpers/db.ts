@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { bootstrap, migrate } from '@mygronext/db';
+import { migrate } from '@mygronext/db';
+import { bootstrapLocked, ROLE_DRIFT_LOCK } from '@mygronext/db/testing';
 import pg from 'pg';
 
 /** Dev values live in infra/dev/.env (git-ignored); fall back to the committed example. */
@@ -20,10 +21,6 @@ export function devEnv(): Record<string, string> {
 
 export type RoleKey = 'ADMIN' | 'OWNER' | 'API' | 'AUTH' | 'SYNC';
 export type DbUrls = Record<RoleKey, string>;
-
-/** Shared with the db and api suites: the db package's role-drift test takes it exclusively. */
-const ROLE_DRIFT_LOCK = 'mygronext_role_drift';
-const BOOTSTRAP_LOCK = 'mygronext_test_bootstrap';
 
 /**
  * A database of this test file's own, `mygronext_test_<name>`, created, bootstrapped and
@@ -58,20 +55,7 @@ export async function useIsolatedDatabase(
       if ((err as { code?: string }).code !== '42P04') throw err;
     }
   }
-  await admin.query('SELECT pg_advisory_lock(hashtext($1))', [BOOTSTRAP_LOCK]);
-  try {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await bootstrap(urls.ADMIN);
-        break;
-      } catch (err) {
-        if (attempt >= 5) throw err;
-        await new Promise((r) => setTimeout(r, 100 * attempt));
-      }
-    }
-  } finally {
-    await admin.query('SELECT pg_advisory_unlock(hashtext($1))', [BOOTSTRAP_LOCK]);
-  }
+  await bootstrapLocked(admin, urls.ADMIN);
   await migrate(urls.OWNER);
   return { urls, release: () => admin.end() };
 }
