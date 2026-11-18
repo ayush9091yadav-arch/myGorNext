@@ -847,6 +847,42 @@ describe('isolation (015, re-review O1)', () => {
   });
 });
 
+describe('verify isolation (016, Ruling 65)', () => {
+  it('verify_otp and verify_otp_login refuse a REPEATABLE READ caller; tries still count in READ COMMITTED', async () => {
+    const { mobile } = await registered();
+    const sent = await otp.issue(mobile);
+    const wrong = wrongCode(sent.code);
+    const a = await connectAs('AUTH');
+    try {
+      // A's snapshot is fixed before B's wrong guess uses a try.
+      await a.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await a.query('SELECT 1');
+      expect((await otp.verify(mobile, sent.binding, wrong)).outcome).toBe('wrong');
+      await expect(
+        a.query('SELECT * FROM auth.verify_otp($1, $2, $3, NULL)', [mobile, sent.binding, wrong]),
+      ).rejects.toThrow(/read committed/);
+      await a.query('ROLLBACK');
+      await a.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await expect(
+        a.query('SELECT * FROM auth.verify_otp_login($1, $2, $3, NULL)', [
+          mobile,
+          sent.binding,
+          wrong,
+        ]),
+      ).rejects.toThrow(/read committed/);
+      await a.query('ROLLBACK');
+      // The default level sees B's guess: one try was used, one more leaves the last.
+      const rc = await a.query<{ outcome: string; tries_left: number }>(
+        'SELECT outcome, tries_left FROM auth.verify_otp($1, $2, $3, NULL)',
+        [mobile, sent.binding, wrong],
+      );
+      expect(rc.rows[0]).toEqual({ outcome: 'wrong', tries_left: 1 });
+    } finally {
+      await a.end();
+    }
+  });
+});
+
 describe('send side', () => {
   it('set_otp_code refuses a non-sending challenge and a 7-digit code', async () => {
     const { mobile } = await registered();
