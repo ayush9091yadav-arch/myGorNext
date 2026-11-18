@@ -145,3 +145,18 @@ export const PRIVACY_NOTICE: PrivacyNotice = {
   hi: '',
   dataContact: '',
 };
+
+/**
+ * Login banner slides (Ruling 46): a public, pre-login list the app and web show on phones,
+ * with a bundled default set when the fetch fails. Public, so a slide never carries dealer
+ * prices or cashback amounts. Images are 1200x675 (16:9), WebP, under 150 KB.
+ */
+export const LOGIN_SLIDES_PATH = '/public/login-slides';
+export const LoginSlide = z.strictObject({
+  image: z.string().min(1).max(2048),
+  alt: z.string().min(1).max(200),
+  order: z.number().int().min(0),
+});
+export type LoginSlide = z.infer<typeof LoginSlide>;
+export const LoginSlides = z.strictObject({ slides: z.array(LoginSlide).max(5) });
+export type LoginSlides = z.infer<typeof LoginSlides>;

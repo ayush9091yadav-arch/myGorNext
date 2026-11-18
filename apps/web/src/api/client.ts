@@ -9,6 +9,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly requestId?: string,
     message?: string,
+    /** From the error envelope, e.g. `triesLeft` after a wrong code. */
+    readonly details?: { triesLeft?: number; retryAfterSeconds?: number },
   ) {
     super(message ?? code);
     this.name = 'ApiError';
@@ -36,7 +38,7 @@ export function setOnUnauthenticated(fn: (() => void) | null): void {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   path: string,
   schema: z.ZodType<T>,
   body?: unknown,
@@ -44,8 +46,8 @@ async function request<T>(
   assertApiPath(path);
   const headers = new Headers({ accept: 'application/json' });
   const init: RequestInit = { method, credentials: 'include', headers };
+  if (method !== 'GET') headers.set(CSRF_HEADER, '1');
   if (method === 'POST') {
-    headers.set(CSRF_HEADER, '1');
     headers.set('content-type', 'application/json');
     init.body = JSON.stringify(body ?? {});
   }
@@ -63,8 +65,8 @@ async function request<T>(
     if (res.status === 401) onUnauthenticated?.();
     const env = ApiErrorBody.safeParse(payload);
     if (env.success) {
-      const { code, message, requestId } = env.data.error;
-      throw new ApiError(code, res.status, requestId, message);
+      const { code, message, requestId, details } = env.data.error;
+      throw new ApiError(code, res.status, requestId, message, details);
     }
     throw new ApiError(`http_${res.status}`, res.status);
   }
@@ -79,3 +81,8 @@ export const apiGet = <T>(path: string, schema: z.ZodType<T>): Promise<T> =>
 
 export const apiPost = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
   request('POST', path, schema, body);
+
+/** DELETE answers 204 with no body. */
+export const apiDelete = async (path: string): Promise<void> => {
+  await request('DELETE', path, z.unknown());
+};

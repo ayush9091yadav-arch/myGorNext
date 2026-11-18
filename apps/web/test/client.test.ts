@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { CSRF_HEADER } from '@mygronext/shared';
-import { ApiError, apiGet, apiPost, setOnUnauthenticated } from '../src/api/client';
+import { ApiError, apiDelete, apiGet, apiPost, setOnUnauthenticated } from '../src/api/client';
 
 const Schema = z.object({ ok: z.boolean() });
 const json = (status: number, body: unknown) =>
@@ -27,6 +27,28 @@ describe('api client', () => {
     expect(new Headers(init.headers).get(CSRF_HEADER)).toBe('1');
     expect(new Headers(init.headers).get('content-type')).toBe('application/json');
     expect(init.body).toBe('{"a":1}');
+  });
+
+  it('DELETE sends the CSRF header, no body, and accepts 204', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(apiDelete('/me/devices/abc')).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/v1/me/devices/abc');
+    expect(init.method).toBe('DELETE');
+    expect(init.credentials).toBe('include');
+    expect(new Headers(init.headers).get(CSRF_HEADER)).toBe('1');
+    expect(init.body).toBeUndefined();
+    await expect(apiDelete('//evil/x')).rejects.toThrow('Invalid API path');
+  });
+
+  it('an error envelope keeps its details (tries left, retry after)', async () => {
+    fetchMock.mockResolvedValue(
+      json(401, {
+        error: { code: 'otp_wrong', message: 'm', requestId: 'r', details: { triesLeft: 2 } },
+      }),
+    );
+    const err = await apiPost('/auth/otp/verify', {}, Schema).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'otp_wrong', status: 401, details: { triesLeft: 2 } });
   });
 
   it('GET uses credentials include and no CSRF header', async () => {

@@ -4,7 +4,9 @@ import {
   ApiErrorBody,
   AuthErrorCode,
   can,
+  LOGIN_SLIDES_PATH,
   LoginCompleteBody,
+  LoginSlides,
   LoginStep,
   Me,
   NEVER_ASK_COPY,
@@ -135,5 +137,14 @@ describe('login contracts', () => {
 
   test('self.manage is held by every role', () => {
     for (const r of Role.options) expect(can(r, 'self.manage')).toBe(true);
+  });
+
+  test('login slides: at most 5, strict', () => {
+    expect(LOGIN_SLIDES_PATH).toBe('/public/login-slides');
+    const one = { image: '/slides/a.webp', alt: 'New launches', order: 1 };
+    expect(LoginSlides.safeParse({ slides: [one] }).success).toBe(true);
+    expect(LoginSlides.safeParse({ slides: Array(6).fill(one) }).success).toBe(false);
+    expect(LoginSlides.safeParse({ slides: [{ ...one, price: 10 }] }).success).toBe(false);
+    expect(LoginSlides.safeParse({ slides: [{ ...one, alt: '' }] }).success).toBe(false);
   });
 });
