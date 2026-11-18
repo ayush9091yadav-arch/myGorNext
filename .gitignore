@@ -16,3 +16,4 @@ apps/mobile/dist/
 
 infra/postgres/pg_hba.conf
 infra/compose/tls/
+!apps/web/.env.check

@@ -126,7 +126,7 @@ describe('login contracts', () => {
 
   test('security copy is exact', () => {
     expect(ANTI_ENUM_COPY).toBe('If this number is registered, a code has been sent on WhatsApp');
-    expect(NEVER_ASK_COPY).toBe('GroNext will never call or message you to ask for this code.');
+    expect(NEVER_ASK_COPY).toBe('GroNext will never ask for this code on a call.');
   });
 
   test('privacy notice is versioned and parses', () => {

@@ -24,19 +24,19 @@
   --color-brand-grey: #888888;
   --color-brand-white: #ffffff;
 
-  /* login screens (docs/design/login.html, option E; values in docs/design/login-values.md) */
+  /* login screens (docs/design/login.html, direction F; values in docs/design/login-values.md) */
   --color-ink: #000000;
   --color-ink-2: #3d3d3d;
   --color-tone: #f4f4f2;
-  --color-yellow: #fecc00; /* the main button and the bar's 3px line only */
+  --color-yellow: #fecc00; /* the main button, the bar's 3px line and the hero pedestal */
   --color-yellow-hover: #f7a70b;
   --color-yellow-soft: #fff7d1;
   --color-yellow-soft-hover: #ffefa8;
   --color-error: #b42318;
   --color-error-bg: #fef3f2;
   --color-success: #0b6b3a;
-  --color-whatsapp: #128c4b;
-  --color-whatsapp-bright: #25d366;
+  --color-mute: #5c5c5c;
+  --color-cream: #fff7e0;
   --color-field-edge: #888888;
   --color-line-soft: #dadad6;
   --color-line-bar: #e6e6e2;
@@ -44,7 +44,6 @@
   --color-disabled-bg: #ececea;
   --color-disabled-text: #595959;
   --color-placeholder: #767676;
-  --color-dot: #b5b5b0;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* type: self-hosted Inter, system stack as fallback */

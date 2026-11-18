@@ -1,12 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  ANTI_ENUM_COPY,
-  formatResendTimer,
-  NEVER_ASK_COPY,
-  wrongCodeMessage,
-} from '@mygronext/shared';
+import { formatResendTimer, NEVER_ASK_COPY, wrongCodeMessage } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage } from '../src/login/LoginPage';
 import '../src/styles/tokens.css';
@@ -61,11 +56,13 @@ function installFetch() {
   );
 }
 
-function stubMatchMedia(reduce: boolean) {
+function stubMatchMedia(reduce: boolean, coarse = false) {
   vi.stubGlobal(
     'matchMedia',
     vi.fn((q: string) => ({
-      matches: reduce && q.includes('prefers-reduced-motion: reduce'),
+      matches:
+        (reduce && q.includes('prefers-reduced-motion: reduce')) ||
+        (coarse && q.includes('pointer: coarse')),
       media: q,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -193,12 +190,13 @@ describe('phone step', () => {
 });
 
 describe('code step', () => {
-  it('shows the anti-enumeration copy with the masked number, and the never-ask copy', async () => {
+  it('says where the code went (masked number) and shows the never-ask line', async () => {
     await toCodeStep();
-    expect(document.querySelector('.step-code .lede')?.textContent).toContain(
-      `${ANTI_ENUM_COPY} to +91 98250 ••••0.`,
+    expect(document.querySelector('.step-code .sent')?.textContent).toBe(
+      'Sent on WhatsApp to +91 98250 ••••0.',
     );
-    expect(screen.getByText(NEVER_ASK_COPY, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(NEVER_ASK_COPY)).toBeInTheDocument();
+    expect(NEVER_ASK_COPY).toBe('GroNext will never ask for this code on a call.');
     expect(codeInput()).toHaveAttribute('autocomplete', 'one-time-code');
     expect(codeInput()).toHaveAttribute('inputmode', 'numeric');
     expect(cells()).toHaveLength(8);
@@ -221,6 +219,46 @@ describe('code step', () => {
     await screen.findByRole('heading', { name: 'You are signed in' });
     await user.click(document.body);
     expect(posts('/auth/otp/verify')).toHaveLength(1);
+  });
+
+  it('the back chevron and the Change number link both go back with the number kept', async () => {
+    const user = await toCodeStep();
+    // The bar shows on phones only (jsdom lays out at 1024px), so count hidden ones too.
+    const both = screen.getAllByRole('button', { name: 'Change number', hidden: true });
+    expect(both).toHaveLength(2);
+    expect(both[0]?.closest('.bar')).not.toBeNull();
+    await user.click(both[0] as HTMLElement);
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(mobileInput()).toHaveValue('98250 00000');
+    expect(document.querySelector('.bar')).toBeNull();
+    await user.click(getCode());
+    await screen.findByRole('heading', { name: 'Enter the 8-digit code' });
+    await user.click(screen.getByText('Change number', { selector: '.card button' }));
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+  });
+
+  it('back from the chat app: "Paste 1234 5678" takes the Sign in button\'s place', async () => {
+    stubMatchMedia(false, true);
+    // jsdom reports the page as hidden; the browser does not once they are back.
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const user = await toCodeStep();
+    // After setup: user-event installs its own clipboard on navigator.
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { readText: () => Promise.resolve('Code: 1234 5678') },
+    });
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+    api({ '/auth/otp/verify': [ok({ next: 'done', firm: FIRM })] });
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    const paste = await screen.findByRole('button', { name: 'Paste code 1 2 3 4 5 6 7 8' });
+    expect(paste).toHaveTextContent('Paste 1234 5678');
+    expect(paste).toHaveClass('primary');
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    await user.click(paste);
+    await waitFor(() => expect(posts('/auth/otp/verify')).toHaveLength(1));
+    expect(posts('/auth/otp/verify')[0]?.body).toMatchObject({ code: '12345678' });
   });
 
   it('typing the 8th digit submits', async () => {
@@ -258,7 +296,7 @@ describe('code step', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await toCodeStep(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
     expect(screen.getByRole('button', { name: formatResendTimer(60) })).toBeDisabled();
-    expect(formatResendTimer(60)).toBe('Resend in 1:00');
+    expect(formatResendTimer(60)).toBe('Resend code in 1:00');
     await act(async () => vi.advanceTimersByTime(1000));
     expect(screen.getByRole('button', { name: formatResendTimer(59) })).toBeDisabled();
     await act(async () => vi.advanceTimersByTime(59_000));
@@ -346,17 +384,47 @@ describe('layout and motion', () => {
     await screen.findByText(wrongCodeMessage(2));
     expect(document.querySelector('.otp')).toHaveClass('shake');
     const otp = document.querySelector('.otp') as Element;
-    const banner = document.querySelector('.banner') as Element | null;
     expect(getComputedStyle(otp).animationName).toBe('none');
-    if (banner) expect(getComputedStyle(banner).animationName).toBe('none');
     cleanup();
     render(<LoginPage onDone={() => undefined} />);
-    const b = document.querySelector('.banner') as Element;
-    expect(getComputedStyle(b).animationName).toBe('none');
+    const slide = document.querySelector('.hero .slide.on') as Element;
+    expect(getComputedStyle(slide).animationName).toBe('none');
+    expect(getComputedStyle(document.querySelector('.sheet') as Element).animationName).toBe(
+      'none',
+    );
     expect(getComputedStyle(document.querySelector('.step') as Element).animationName).toBe('none');
   });
 
-  it('the banner uses the server slides, or the bundled set when the fetch fails', async () => {
+  it('hero slides: swipe or dots, no auto-rotate; Help pill calls', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<LoginPage onDone={() => undefined} />);
+    const hero = screen.getByRole('region', { name: 'What you can do on myGroNext', hidden: true });
+    expect(hero).toHaveAttribute('aria-roledescription', 'carousel');
+    const current = () =>
+      screen
+        .getAllByRole('button', { name: /^Slide \d of 5$/, hidden: true })
+        .findIndex((b) => b.getAttribute('aria-current') === 'true');
+    expect(current()).toBe(0);
+    await act(async () => vi.advanceTimersByTime(30_000));
+    expect(current()).toBe(0);
+    // Swipe left: the next slide.
+    fireEvent.pointerDown(hero, { clientX: 300, clientY: 100, pointerType: 'touch' });
+    fireEvent.pointerMove(hero, { clientX: 180, clientY: 104, pointerType: 'touch' });
+    fireEvent.pointerUp(hero, { clientX: 180, clientY: 104, pointerType: 'touch' });
+    expect(current()).toBe(1);
+    // A small drag springs back.
+    fireEvent.pointerDown(hero, { clientX: 300, clientY: 100, pointerType: 'touch' });
+    fireEvent.pointerMove(hero, { clientX: 290, clientY: 100, pointerType: 'touch' });
+    fireEvent.pointerUp(hero, { clientX: 290, clientY: 100, pointerType: 'touch' });
+    expect(current()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Slide 4 of 5', hidden: true }));
+    expect(current()).toBe(3);
+    fireEvent.keyDown(hero, { key: 'ArrowLeft' });
+    expect(current()).toBe(2);
+    expect(document.querySelector('.hero .help-pill')).toHaveAttribute('href', 'tel:+910000000000');
+  });
+
+  it('the hero uses the server slides, or the bundled set when the fetch fails', async () => {
     api({
       '/public/login-slides': [
         ok({
@@ -369,18 +437,22 @@ describe('layout and motion', () => {
       ],
     });
     render(<LoginPage onDone={() => undefined} />);
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole('img', { name: /First|Second/ }).map((i) => i.getAttribute('alt')),
-      ).toEqual(['First', 'Second']),
-    );
-    expect(screen.queryByRole('img', { name: 'Bad' })).toBeNull();
+    // Slides off screen are visibility:hidden, so read the alts from the markup.
+    const alts = () =>
+      Array.from(document.querySelectorAll('.hero .slide img')).map((i) => i.getAttribute('alt'));
+    await waitFor(() => expect(alts()).toEqual(['First', 'Second']));
+    expect(screen.getByRole('img', { name: 'First' })).toBeInTheDocument();
     cleanup();
     api({});
     render(<LoginPage onDone={() => undefined} />);
-    expect(
-      await screen.findAllByRole('img', { name: /in one cart|offers|launches|order|track/i }),
-    ).toHaveLength(5);
+    await waitFor(() => expect(calls.some((c) => c.url === '/public/login-slides')).toBe(true));
+    expect(alts()).toEqual([
+      'All our brands in one cart',
+      'Live offers and cashback',
+      'New launches as they land',
+      'Order right from your phone',
+      'Track orders to your door',
+    ]);
   });
 
   it('no WhatsApp buttons, links or icons; Help is a plain call link', async () => {
@@ -400,5 +472,8 @@ describe('layout and motion', () => {
     cleanup();
     await toCodeStep();
     check();
+    // Later steps: the white bar has its own Help, and no hero.
+    expect(document.querySelector('.bar a[href="tel:+910000000000"]')).toHaveTextContent('Help');
+    expect(document.querySelector('.hero')).toBeNull();
   });
 });

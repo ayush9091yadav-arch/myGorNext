@@ -20,8 +20,10 @@ Build from the repo root; each image holds only its workspace's production depen
 ```sh
 docker build -f apps/api/Dockerfile -t mygronext-api .
 docker build -f apps/sync-worker/Dockerfile -t mygronext-sync-worker .
-pnpm --filter @mygronext/web build   # nginx serves apps/web/dist
+VITE_TURNSTILE_SITE_KEY=<real site key> pnpm --filter @mygronext/web build:release   # nginx serves apps/web/dist
 ```
+
+`build:release` stops without the real Turnstile site key and refuses Cloudflare's test keys. Plain `pnpm build` (the gate) builds with the test key from `apps/web/.env.check`; never deploy that `dist`.
 
 ## Compose
 

@@ -122,7 +122,8 @@ export type AuthErrorCode = z.infer<typeof AuthErrorCode>;
 
 /** Security copy: the design may style these but must not reword them. */
 export const ANTI_ENUM_COPY = 'If this number is registered, a code has been sent on WhatsApp';
-export const NEVER_ASK_COPY = 'GroNext will never call or message you to ask for this code.';
+/** The trust line under the code boxes (Ruling 55). */
+export const NEVER_ASK_COPY = 'GroNext will never ask for this code on a call.';
 
 /**
  * Privacy notice shown at each user's first login (security design §10).

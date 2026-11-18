@@ -14,7 +14,7 @@ services:
       - '127.0.0.1:80:8080' # only cloudflared (same host) reaches this
     volumes:
       - ../nginx/portal.conf:/etc/nginx/conf.d/default.conf:ro
-      - ../../apps/web/dist:/usr/share/nginx/html:ro # `pnpm --filter @mygronext/web build`
+      - ../../apps/web/dist:/usr/share/nginx/html:ro # `VITE_TURNSTILE_SITE_KEY=... pnpm --filter @mygronext/web build:release`
     depends_on: [api]
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/nginx-health']

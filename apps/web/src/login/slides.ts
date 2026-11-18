@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { LOGIN_SLIDES_PATH, LoginSlides, type LoginSlide } from '@mygronext/shared';
 import { apiGet } from '../api/client';
-import slide1 from '../assets/banners/slide-1.webp';
-import slide2 from '../assets/banners/slide-2.webp';
-import slide3 from '../assets/banners/slide-3.webp';
-import slide4 from '../assets/banners/slide-4.webp';
-import slide5 from '../assets/banners/slide-5.webp';
+import slide1 from '../assets/slides/slide-1.webp';
+import slide2 from '../assets/slides/slide-2.webp';
+import slide3 from '../assets/slides/slide-3.webp';
+import slide4 from '../assets/slides/slide-4.webp';
+import slide5 from '../assets/slides/slide-5.webp';
 
 /**
  * The bundled default slides (Ruling 46), shown until the portal's list arrives and whenever it
- * fails. Rendered from the approved design at 1200x675 WebP. Public: no prices, no amounts.
+ * fails. Rendered from the approved design (direction F hero, 1080 wide WebP, black ground). Public: no prices, no amounts.
  */
 export const BUNDLED_SLIDES: readonly LoginSlide[] = [
   { image: slide1, alt: 'All our brands in one cart', order: 1 },

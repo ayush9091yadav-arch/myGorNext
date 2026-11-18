@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { type FirmChoice, LoginStep, PRIVACY_NOTICE, type PrivacyNotice } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import logo from '../assets/gronext-logo.png';
-import { Banner } from './Banner';
 import { CodeStep } from './CodeStep';
 import { callUrl } from './contact';
 import { DoneStep } from './DoneStep';
 import { FirmStep } from './FirmStep';
+import { Hero } from './Hero';
+import { BackIcon } from './icons';
 import { hintFor } from './messages';
 import { PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
@@ -49,6 +50,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
   const [mobile, setMobile] = useState('');
   const [accepted, setAccepted] = useState<string | undefined>();
   const [error, setError] = useState('');
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const reduced = useReducedMotion();
 
   const next = useCallback((s: LoginStep) => {
@@ -120,55 +122,91 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
   }
 
   const year = new Date().getFullYear();
+  const onPhone = state.step === 'phone';
+  const togglePrivacy = () => setShowPrivacy((v) => !v);
   return (
     <div className={`login${reduced ? ' reduced-motion' : ''}`} data-step={state.step}>
-      <main className="sheet">
-        <header className="bar">
-          <img className="bar-logo" src={logo} alt="GroNext" width={122} height={30} />
-          <a className="help-btn" href={callUrl()}>
-            Help
-          </a>
-        </header>
-        <div className="inner">
-          <img className="logo-top" src={logo} alt="GroNext" width={420} height={103} />
-          <div className="card">
-            <div className="steps" key={state.step}>
-              {step}
+      <div className="page">
+        {onPhone && <Hero />}
+        <main className="sheet">
+          {!onPhone && (
+            <header className="bar">
+              {state.step !== 'done' && (
+                <button
+                  type="button"
+                  className="bar-back"
+                  aria-label={state.step === 'code' ? 'Change number' : 'Back'}
+                  onClick={() => back()}
+                >
+                  <BackIcon />
+                </button>
+              )}
+              <img className="bar-logo" src={logo} alt="GroNext" width={122} height={30} />
+              <a className="help-link" href={callUrl()}>
+                Help
+              </a>
+            </header>
+          )}
+          <div className="inner">
+            <img className="logo-top" src={logo} alt="GroNext" width={420} height={103} />
+            <div className="card">
+              <div className="steps" key={state.step}>
+                {step}
+              </div>
+              {onPhone && (
+                <>
+                  <p className="legal">
+                    By continuing, you agree to GroNext&rsquo;s Terms of use and{' '}
+                    <button
+                      type="button"
+                      className="link inline"
+                      aria-expanded={showPrivacy}
+                      aria-controls="privacy-notice"
+                      onClick={togglePrivacy}
+                    >
+                      Privacy notice
+                    </button>
+                    .
+                  </p>
+                  <p className="help">
+                    <strong>New partner?</strong> Ask your GroNext sales contact.
+                  </p>
+                </>
+              )}
+              {showPrivacy && (
+                <section className="notice" id="privacy-notice" aria-label="Privacy notice">
+                  {PRIVACY_NOTICE.en.split('\n\n').map((para) => (
+                    <p key={para}>{para}</p>
+                  ))}
+                  {PRIVACY_NOTICE.dataContact && (
+                    <p>
+                      Data contact:{' '}
+                      <a href={`mailto:${PRIVACY_NOTICE.dataContact}`}>
+                        {PRIVACY_NOTICE.dataContact}
+                      </a>
+                    </p>
+                  )}
+                </section>
+              )}
             </div>
-            {state.step === 'phone' && (
-              <>
-                <Banner />
-                <p className="legal">
-                  By continuing, you agree to GroNext&rsquo;s Terms of use and{' '}
-                  <a href="#privacy-notice">Privacy notice</a>.
-                </p>
-                <p className="help">
-                  <strong>New partner?</strong> Ask your GroNext sales contact.
-                </p>
-              </>
-            )}
           </div>
-        </div>
-        <footer className="foot">
-          <nav aria-label="Footer">
-            <a href="#privacy-notice">Privacy</a>
-            <a href={callUrl()}>Help</a>
-          </nav>
-          <details className="privacy" id="privacy-notice">
-            <summary>Privacy notice</summary>
-            {PRIVACY_NOTICE.en.split('\n\n').map((para) => (
-              <p key={para}>{para}</p>
-            ))}
-            {PRIVACY_NOTICE.dataContact && (
-              <p>
-                Data contact:{' '}
-                <a href={`mailto:${PRIVACY_NOTICE.dataContact}`}>{PRIVACY_NOTICE.dataContact}</a>
-              </p>
-            )}
-          </details>
-          <p>&copy; {year} GroNext Future Private Limited</p>
-        </footer>
-      </main>
+          <footer className="foot">
+            <nav aria-label="Footer">
+              <button
+                type="button"
+                className="link"
+                aria-expanded={showPrivacy}
+                aria-controls="privacy-notice"
+                onClick={togglePrivacy}
+              >
+                Privacy
+              </button>
+              <a href={callUrl()}>Help</a>
+            </nav>
+            <p>&copy; {year} GroNext Future Private Limited</p>
+          </footer>
+        </main>
+      </div>
     </div>
   );
 }

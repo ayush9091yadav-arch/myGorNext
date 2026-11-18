@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  ANTI_ENUM_COPY,
   codeDigitsFromPaste,
   formatResendTimer,
   LoginStep,
@@ -14,7 +13,7 @@ import {
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { callUrl } from './contact';
-import { AlertIcon, CallIcon, HandsetIcon, ShieldIcon } from './icons';
+import { AlertIcon, CallIcon, PasteIcon, ShieldIcon } from './icons';
 import { hintFor } from './messages';
 import { getTurnstileToken } from './turnstile';
 
@@ -50,6 +49,8 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
   const busyRef = useRef(false);
   const sentFor = useRef('');
   const input = useRef<HTMLInputElement>(null);
+  const codeRef = useRef('');
+  codeRef.current = code;
 
   // One timer on screen: "Resend in 0:59" turns into "Resend code". Expiry is only shown when
   // it happens (design change 9).
@@ -151,11 +152,13 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
     return () => document.removeEventListener('paste', onPaste);
   }, [fill]);
 
-  // Back from WhatsApp on a phone: offer the code when the clipboard holds exactly 8 digits.
+  // Back from the chat app on a phone: offer the code when the clipboard holds exactly 8 digits.
+  // Phones only: on a computer the code is on the phone, and reading the clipboard would prompt.
   useEffect(() => {
     if (!coarsePointer()) return;
     const look = () => {
       if (document.hidden || mode !== 'code' || !navigator.clipboard?.readText) return;
+      if (codeRef.current.length === OTP_LENGTH) return;
       navigator.clipboard.readText().then(
         (t) => {
           const d = (t || '').replace(/\D/g, '');
@@ -211,27 +214,13 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
       <h1 id="t-code" className="title" tabIndex={-1}>
         Enter the <span className="nw">8-digit</span> code
       </h1>
-      <p className="lede">
-        {ANTI_ENUM_COPY} to <b>{maskMobileForCode(mobile)}</b>.{' '}
-        <button type="button" className="link" onClick={() => onBack()}>
-          Change number
-        </button>
+      <p className="lede sent">
+        Sent on WhatsApp to <b>{maskMobileForCode(mobile)}</b>.
       </p>
+      <button type="button" className="link change" onClick={() => onBack()}>
+        Change number
+      </button>
       <form noValidate onSubmit={onSubmit}>
-        <p className="check-phone">
-          <HandsetIcon />
-          Check WhatsApp on your phone
-        </p>
-        {offer && mode === 'code' && (
-          <button
-            type="button"
-            className="chip"
-            aria-label={`Paste code ${offer.split('').join(' ')}`}
-            onClick={() => fill(offer)}
-          >
-            Paste <span className="nw">{`${offer.slice(0, 4)} ${offer.slice(4)}`}</span>
-          </button>
-        )}
         <div
           className={`otp${shake ? ' shake' : ''}${msg.kind === 'bad' ? ' bad' : ''}${off ? ' off' : ''}`}
           onClick={() => input.current?.focus()}
@@ -272,19 +261,33 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
         </p>
         <p className="trust" id="trust">
           <ShieldIcon />
-          <span>
-            The code comes from GroNext&rsquo;s verified WhatsApp account. {NEVER_ASK_COPY}
-          </span>
+          <span>{NEVER_ASK_COPY}</span>
         </p>
-        <button
-          className={`btn primary${busy ? ' busy' : ''}`}
-          type="submit"
-          disabled={!off && (code.length < OTP_LENGTH || busy)}
-          aria-busy={busy ? 'true' : undefined}
-        >
-          <span className="btn-label">{off ? 'Send a new code' : 'Sign in'}</span>
-          <span className="spin" aria-hidden="true" />
-        </button>
+        {offer && !off ? (
+          // The code is in the clipboard: "Paste 1234 5678" takes the Sign in button's place
+          // (same size, so nothing moves).
+          <button
+            type="button"
+            className="btn primary chip"
+            aria-label={`Paste code ${offer.split('').join(' ')}`}
+            onClick={() => fill(offer)}
+          >
+            <span className="btn-label">
+              <PasteIcon />
+              Paste <span className="nw">{`${offer.slice(0, 4)} ${offer.slice(4)}`}</span>
+            </span>
+          </button>
+        ) : (
+          <button
+            className={`btn primary${busy ? ' busy' : ''}`}
+            type="submit"
+            disabled={!off && (code.length < OTP_LENGTH || busy)}
+            aria-busy={busy ? 'true' : undefined}
+          >
+            <span className="btn-label">{off ? 'Send a new code' : 'Sign in'}</span>
+            <span className="spin" aria-hidden="true" />
+          </button>
+        )}
         {!off && (
           <div className="meta">
             <button
@@ -298,21 +301,21 @@ export function CodeStep({ mobile, onBack, onStep }: Props) {
           </div>
         )}
         {!off && resendLeft === 0 && (
-          <div className="alert" data-kind="help" role="note">
-            <AlertIcon />
-            <div>
-              <strong>No code yet?</strong>
-              <span>
-                This number may not be registered with GroNext. Call our sales team to get access.
-              </span>
-              <div className="acts">
-                <a className="btn act" href={callUrl()}>
-                  <CallIcon />
-                  Call sales team
-                </a>
+          <>
+            <div className="alert" data-kind="help" role="note">
+              <AlertIcon />
+              <div>
+                <strong>No code yet?</strong>
+                <span>
+                  This number may not be registered with GroNext. Call our sales team to get access.
+                </span>
               </div>
             </div>
-          </div>
+            <a className="btn act" href={callUrl()}>
+              <CallIcon />
+              Call sales team
+            </a>
+          </>
         )}
       </form>
     </section>

@@ -31,19 +31,25 @@ export const CallIcon = () => (
   </svg>
 );
 
-export const HandsetIcon = () => (
+export const PasteIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
     <rect
-      x="6.5"
-      y="2.5"
-      width="11"
-      height="19"
-      rx="2.5"
+      x="5.5"
+      y="4.5"
+      width="13"
+      height="16"
+      rx="2"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
     />
-    <path d="M10.5 18.5h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <path
+      d="M9 4.5V3.5h6v1M9 11h6M9 15h4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    />
   </svg>
 );
 
@@ -55,6 +61,19 @@ export const TickIcon = () => (
       fill="none"
       stroke="currentColor"
       strokeWidth="3.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const BackIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path
+      d="M15 5l-7 7 7 7"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
     />

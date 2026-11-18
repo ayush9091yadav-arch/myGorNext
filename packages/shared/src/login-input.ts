@@ -1,4 +1,5 @@
 /** Input helpers for the partner portal login screens (web and app). Display and parsing only. */
+import { OTP_TRIES_PER_CODE } from './auth.js';
 
 /** Strip non-digits; drop a leading 91 from 12 digits or a leading 0 from 11; keep the first 10. */
 export function normaliseMobile(raw: string): string {
@@ -23,13 +24,15 @@ export function codeDigitsFromPaste(text: string): string[] {
   return [...text.replace(/\D/g, '')].slice(0, 8);
 }
 
+/** The design's wording (direction F); the main button then reads "Send a new code". */
 export function wrongCodeMessage(triesLeft: number): string {
-  if (triesLeft <= 0) return 'This code no longer works. Tap Resend code for a new one.';
-  return `That code is not right. ${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} left on this code.`;
+  if (triesLeft <= 0)
+    return `${OTP_TRIES_PER_CODE} wrong tries, so this code no longer works. Send a new code to continue.`;
+  return `That code is not right. ${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} left.`;
 }
 
-/** `Resend in 1:00`, `Resend in 0:09`. */
+/** `Resend code in 1:00`, `Resend code in 0:09` (Ruling 56). */
 export function formatResendTimer(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
-  return `Resend in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return `Resend code in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
