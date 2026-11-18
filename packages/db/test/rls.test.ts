@@ -336,7 +336,7 @@ describe('grants', () => {
     }
   });
 
-  it('sync has no audit access', async () => {
+  it('sync cannot read audit.event', async () => {
     await expect(sync.query('select * from audit.event')).rejects.toThrow(/permission denied/);
   });
 

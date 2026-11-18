@@ -28,6 +28,42 @@ export async function connectAs(role: RoleKey): Promise<pg.Client> {
   return c;
 }
 
+const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'SYNC'].map((r) => `DATABASE_URL_${r}`);
+
+/**
+ * Point every DATABASE_URL_* of this test file at its own database, `mygronext_test_<name>`,
+ * creating it if needed. Use it for tests that touch global state (the OTP global send cap,
+ * the spray breaker, login_control): other suites on the shared dev database then cannot see
+ * those counters, and these tests may reset them freely. Vitest runs each file in its own
+ * worker, so the process.env change stays inside the file. Call before Seeder.open().
+ */
+export async function useIsolatedDatabase(name: string): Promise<string> {
+  if (!/^[a-z0-9_]{1,30}$/.test(name)) throw new Error('bad test database name');
+  const env = devEnv();
+  const db = `mygronext_test_${name}`;
+  const admin = new pg.Client({ connectionString: env['DATABASE_URL_ADMIN'] ?? '' });
+  await admin.connect();
+  try {
+    const found = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [db]);
+    if (found.rowCount === 0) {
+      try {
+        await admin.query(`CREATE DATABASE ${db}`);
+      } catch (err) {
+        // another worker created it first
+        if ((err as { code?: string }).code !== '42P04') throw err;
+      }
+    }
+  } finally {
+    await admin.end();
+  }
+  for (const key of URL_KEYS) {
+    const url = new URL(env[key] ?? '');
+    url.pathname = `/${db}`;
+    process.env[key] = url.toString();
+  }
+  return db;
+}
+
 /** Bootstrap the roles and apply every migration to the dev database. */
 export async function prepare(): Promise<void> {
   const env = devEnv();

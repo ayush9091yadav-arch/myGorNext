@@ -7,6 +7,28 @@
 -- Trusted-device requests count only against their own quota (5 per 24 h); the per-mobile, per-IP
 -- and per-subnet limits count only new-device requests, so a stranger cannot lock a dealer out.
 -- Mobiles in alert details are cut to their last 4 digits.
+--
+-- Trust is fixed when the code is requested (challenge.device_id), never by what a verify call
+-- presents. Trusted-device and new-device codes are separate lanes (Ruling 45): a request voids
+-- and inherits tries only from live codes of its own lane, so a stranger's new-device request
+-- cannot cancel a signed-in partner's trusted-device code or spend its tries.
+-- request_otp and verify_otp take one global transaction lock, so the per-IP, per-subnet,
+-- global-cap and spray counts are exact under concurrency (fine at pilot volume).
+
+-- guard:pgcrypto
+-- 002 installs pgcrypto WITH SCHEMA otp, but IF NOT EXISTS is silent when it already lives in
+-- another schema; every call below is otp-qualified, so fail here with a clear message instead.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_extension e
+                   JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
+                  WHERE e.extname = 'pgcrypto' AND n.nspname = 'otp') THEN
+    RAISE EXCEPTION 'pgcrypto must be installed in schema otp (found elsewhere or missing); '
+                    'drop it or move it with ALTER EXTENSION pgcrypto SET SCHEMA otp, then re-run';
+  END IF;
+END
+$$;
+-- end guard:pgcrypto
 
 -- Seconds until `oldest` leaves a window of `win`, at least 1.
 CREATE FUNCTION auth.otp_retry_after(oldest timestamptz, win interval) RETURNS int
@@ -45,7 +67,7 @@ DECLARE
   v_oldest  timestamptz;
   v_until   timestamptz;
 BEGIN
-  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(p_mobile));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('mygronext.otp'));
 
   -- 1. Trusted?
   v_device  := auth.otp_trusted_device(p_mobile, p_device_hash);
@@ -55,7 +77,7 @@ BEGIN
     -- 2. Paused? (spray breaker or manual pause, then the global daily send cap)
     SELECT lc.otp_paused_until INTO v_until FROM auth.login_control lc WHERE lc.id = 1;
     IF v_until > v_now THEN
-      RETURN QUERY SELECT 'paused'::text, auth.otp_retry_after(v_now, v_until - v_now);
+      RETURN QUERY SELECT 'paused'::text, auth.otp_retry_after(v_until, interval '0');
       RETURN;
     END IF;
     SELECT count(*), min(r.at) INTO v_n, v_oldest
@@ -73,7 +95,7 @@ BEGIN
     -- 3. Locked?
     SELECT nl.locked_until INTO v_until FROM otp.number_lock nl WHERE nl.mobile = p_mobile;
     IF v_until > v_now THEN
-      RETURN QUERY SELECT 'locked'::text, auth.otp_retry_after(v_now, v_until - v_now);
+      RETURN QUERY SELECT 'locked'::text, auth.otp_retry_after(v_until, interval '0');
       RETURN;
     END IF;
   END IF;
@@ -163,10 +185,12 @@ BEGIN
   INSERT INTO otp.request_log (at, mobile, ip_key, net_key, trusted, real)
   VALUES (v_now, p_mobile, p_ip_key, p_net_key, v_trusted, v_real);
 
-  -- A new code cancels the old one but inherits its remaining tries (3 if void or expired).
+  -- A new code cancels the old one of the same lane and inherits its remaining tries
+  -- (3 if void or expired). The other lane is left alone (Ruling 45).
   WITH old AS (
     UPDATE otp.challenge c SET status = 'void'
      WHERE c.mobile = p_mobile AND c.status = 'live'
+       AND c.device_id IS NOT DISTINCT FROM v_device
     RETURNING c.tries_left, c.expires_at)
   SELECT min(o.tries_left) INTO v_tries FROM old o WHERE o.expires_at > v_now;
 
@@ -191,15 +215,34 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_now     timestamptz := pg_catalog.now();
   v_trusted boolean;
+  v_device  uuid;
+  v_found   boolean;
   v_until   timestamptz;
   v_ch      otp.challenge%ROWTYPE;
   v_key     bytea;
   v_n       bigint;
 BEGIN
-  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(p_mobile));
-  v_trusted := auth.otp_trusted_device(p_mobile, p_device_hash) IS NOT NULL;
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('mygronext.otp'));
+  v_device := auth.otp_trusted_device(p_mobile, p_device_hash);
 
-  IF NOT v_trusted THEN
+  SELECT * INTO v_ch FROM otp.challenge c
+   WHERE c.mobile = p_mobile AND c.status = 'live' AND c.expires_at > v_now
+     AND c.binding_hash = p_binding
+   ORDER BY c.created_at DESC LIMIT 1
+   FOR UPDATE;
+  v_found := FOUND;
+
+  -- The lane was fixed at request time. A trusted-device code needs that same device now; a
+  -- new-device code is verified as new-device whatever token is presented.
+  IF v_found AND v_ch.device_id IS NOT NULL AND v_ch.device_id IS DISTINCT FROM v_device THEN
+    RETURN QUERY SELECT 'expired'::text, NULL::uuid, NULL::int;
+    RETURN;
+  END IF;
+  v_trusted := v_found AND v_ch.device_id IS NOT NULL;
+
+  -- Pause and lock apply to the new-device lane (and to a call with no code to check, unless it
+  -- comes from a trusted device, which must not see a lock meant for strangers).
+  IF NOT v_trusted AND (v_found OR v_device IS NULL) THEN
     SELECT lc.otp_paused_until INTO v_until FROM auth.login_control lc WHERE lc.id = 1;
     IF v_until > v_now THEN
       RETURN QUERY SELECT 'paused'::text, NULL::uuid, NULL::int;
@@ -212,12 +255,7 @@ BEGIN
     END IF;
   END IF;
 
-  SELECT * INTO v_ch FROM otp.challenge c
-   WHERE c.mobile = p_mobile AND c.status = 'live' AND c.expires_at > v_now
-     AND c.binding_hash = p_binding
-   ORDER BY c.created_at DESC LIMIT 1
-   FOR UPDATE;
-  IF NOT FOUND THEN
+  IF NOT v_found THEN
     RETURN QUERY SELECT 'expired'::text, NULL::uuid, NULL::int;
     RETURN;
   END IF;
