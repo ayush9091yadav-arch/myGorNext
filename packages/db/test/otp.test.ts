@@ -767,6 +767,114 @@ describe('purge', () => {
   });
 });
 
+describe('device deletion (004)', () => {
+  /** A trusted device plus a live trusted-lane code and a live new-device code. */
+  async function twoLiveCodes() {
+    const { mobile, personId } = await registered();
+    const device = await trust(personId);
+    const trusted = await otp.issue(mobile, { device });
+    const stranger = await otp.issue(mobile);
+    const id = await seed.admin.query<{ id: string }>(
+      'SELECT id FROM auth.trusted_device WHERE token_hash = $1',
+      [device],
+    );
+    return { mobile, personId, device, deviceId: id.rows[0]?.id ?? '', trusted, stranger };
+  }
+
+  it('deleting a device voids its live trusted codes in the same transaction', async () => {
+    const c = await twoLiveCodes();
+    // what the API does on "log out this device" and on the 4th-device eviction
+    const auth2 = await connectAs('AUTH');
+    try {
+      await auth2.query('BEGIN');
+      await auth2.query('DELETE FROM auth.trusted_device WHERE person_id = $1 AND id = $2', [
+        c.personId,
+        c.deviceId,
+      ]);
+      const inTx = await auth2.query<{ n: string }>(
+        `SELECT count(*) AS n FROM auth.trusted_device WHERE id = $1`,
+        [c.deviceId],
+      );
+      expect(inTx.rows[0]?.n).toBe('0');
+      await auth2.query('ROLLBACK');
+    } finally {
+      await auth2.end();
+    }
+    // rolled back: the trusted code is still live and still needs its device
+    expect(await otp.verify(c.mobile, c.trusted.binding, c.trusted.code)).toMatchObject({
+      outcome: 'expired',
+    });
+    await auth.query('DELETE FROM auth.trusted_device WHERE person_id = $1 AND id = $2', [
+      c.personId,
+      c.deviceId,
+    ]);
+    // The FK sets device_id to NULL; without the void this would now verify as a new-device code.
+    expect(await otp.verify(c.mobile, c.trusted.binding, c.trusted.code)).toMatchObject({
+      outcome: 'expired',
+    });
+    const rows = await seed.admin.query<{ status: string; device_id: string | null }>(
+      'SELECT status, device_id FROM otp.challenge WHERE id = $1',
+      [c.trusted.challengeId],
+    );
+    expect(rows.rows[0]).toEqual({ status: 'void', device_id: null });
+    // the other lane is untouched
+    expect(await otp.verify(c.mobile, c.stranger.binding, c.stranger.code)).toMatchObject({
+      outcome: 'ok',
+      person_id: c.personId,
+    });
+  });
+
+  it('the 90-day purge voids the purged device live trusted codes', async () => {
+    const c = await twoLiveCodes();
+    await seed.admin.query(
+      `UPDATE auth.trusted_device SET last_used_at = now() - interval '90 days 1 second'
+        WHERE id = $1`,
+      [c.deviceId],
+    );
+    await seed.sync.query('SELECT auth.purge_login_records()');
+    const rows = await seed.admin.query<{ status: string }>(
+      'SELECT status FROM otp.challenge WHERE id = ANY($1) ORDER BY created_at',
+      [[c.trusted.challengeId, c.stranger.challengeId]],
+    );
+    expect(rows.rows.map((r) => r.status)).toEqual(['void', 'live']);
+    expect((await otp.verify(c.mobile, c.trusted.binding, c.trusted.code)).outcome).toBe('expired');
+  });
+
+  it('a used or already void code is left as it is', async () => {
+    const c = await twoLiveCodes();
+    expect((await otp.verify(c.mobile, c.trusted.binding, c.trusted.code, c.device)).outcome).toBe(
+      'ok',
+    );
+    await auth.query('DELETE FROM auth.trusted_device WHERE id = $1', [c.deviceId]);
+    const rows = await seed.admin.query<{ status: string }>(
+      'SELECT status FROM otp.challenge WHERE id = $1',
+      [c.trusted.challengeId],
+    );
+    expect(rows.rows[0]?.status).toBe('used');
+  });
+
+  it('the void trigger function is SECURITY DEFINER, pinned and not callable by anyone', async () => {
+    const r = await seed.admin.query<{
+      secdef: boolean;
+      config: string[] | null;
+      acl: string | null;
+    }>(
+      `SELECT p.prosecdef AS secdef, p.proconfig AS config, p.proacl::text AS acl
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'auth' AND p.proname = 'void_device_otp'`,
+    );
+    expect(r.rows[0]?.secdef).toBe(true);
+    expect(r.rows[0]?.config).toEqual(['search_path=pg_catalog, pg_temp']);
+    for (const role of ['portal_api', 'portal_auth', 'portal_sync']) {
+      const can = await seed.admin.query<{ ok: boolean }>(
+        `SELECT has_function_privilege($1, 'auth.void_device_otp()', 'EXECUTE') AS ok`,
+        [role],
+      );
+      expect(can.rows[0]?.ok, role).toBe(false);
+    }
+  });
+});
+
 describe('migration 003', () => {
   it('fails with a clear message when pgcrypto is not in schema otp', async () => {
     const sql = readFileSync(

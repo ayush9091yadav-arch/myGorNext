@@ -113,6 +113,31 @@ export class TrustedDeviceRepo {
     }));
   }
 
+  /**
+   * The "New login on <device>" banner (security design §2A step 7): the newest of the
+   * person's other devices enrolled after the current one, in the last 72 h, not yet
+   * acknowledged. The newer device itself is never told about an older one.
+   */
+  async newestUnacknowledged(
+    personId: string,
+    currentDeviceId: string,
+  ): Promise<{ id: string; label: string; createdAt: Date } | null> {
+    const r = await this.db().query<{ id: string; label: string; created_at: Date }>(
+      `SELECT d.id, d.label, d.created_at
+         FROM auth.trusted_device d
+        WHERE d.person_id = $1 AND d.id <> $2
+          AND d.acknowledged_at IS NULL
+          AND d.created_at > now() - interval '72 hours'
+          AND d.created_at > (SELECT c.created_at FROM auth.trusted_device c
+                               WHERE c.id = $2 AND c.person_id = $1)
+        ORDER BY d.created_at DESC
+        LIMIT 1`,
+      [personId, currentDeviceId],
+    );
+    const row = r.rows[0];
+    return row === undefined ? null : { id: row.id, label: row.label, createdAt: row.created_at };
+  }
+
   /** Deletes the person's device; false if it is not theirs (or gone). */
   async remove(personId: string, id: string, tx?: Queryable): Promise<boolean> {
     const r = await this.db(tx).query(

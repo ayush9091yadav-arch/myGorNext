@@ -16,6 +16,30 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-person leak: logout ends only the caller session',
     roleTest: 'role: every role can log out; no session is 401',
   },
+  'GET /v1/me': {
+    leakTest: "two-person leak: me never shows another person's devices",
+    roleTest: 'role: every role can read me',
+  },
+  'GET /v1/me/devices': {
+    leakTest: "two-person leak: devices never shows another person's devices",
+    roleTest: 'role: every role can read devices',
+  },
+  'DELETE /v1/me/devices/:id': {
+    leakTest: "two-person leak: a person cannot delete another person's device",
+    roleTest: 'role: every role can delete its own device',
+  },
+  'POST /v1/me/devices/:id/ack': {
+    leakTest: "two-person leak: a person cannot ack another person's device",
+    roleTest: 'role: every role can ack its own device',
+  },
+  'POST /v1/me/firm': {
+    leakTest: 'two-firm user: switch rotates the session and refuses foreign firms',
+    roleTest: 'role: every role can switch to its own other firm',
+  },
+  'POST /v1/me/logout-all': {
+    leakTest: "two-person leak: logout-all ends only the caller's sessions",
+    roleTest: 'role: every role can log out all devices',
+  },
   'GET /v1/home/credit': {
     leakTest: 'two-dealer leak: firm A session never sees firm B',
     roleTest: 'viewer can read credit, purchaser cannot read a ledger.view-only probe route',
