@@ -1,11 +1,33 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
+import { parseKeys } from './provisioning/signature.js';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
   .default('false')
   .transform((v) => v === 'true' || v === '1');
 
+/** An optional text key: empty or blank (as `.env.example` ships owner TODOs) counts as unset. */
+const optionalText = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.string().min(1).optional(),
+);
+
+/** A comma-separated list; empty means none. */
+const list = z
+  .string()
+  .optional()
+  .transform((v) =>
+    (v ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+
+const E164 = /^\+[1-9]\d{9,14}$/;
+
 const Env = z.object({
+  NODE_ENV: optionalText,
   DATABASE_URL_SYNC: z.string().min(1),
   REDIS_URL: z.string().min(1),
   SYNC_HEALTH_PORT: z.coerce.number().int().min(1).max(65535),
@@ -17,9 +39,89 @@ const Env = z.object({
   SAP_SQL_PASSWORD: z.string().min(1),
   SAP_SQL_TRUST_SERVER_CERT: bool,
   LOG_LEVEL: z.string().default('info'),
+  // Providers: the real ones by default, so a missing setting can never fall back to a fake.
+  OTP_SENDER: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['fake', 'whatsapp']).default('whatsapp'),
+  ),
+  MAILER: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['fake', 'smtp']).default('smtp')),
+  WA_PHONE_NUMBER_ID: optionalText,
+  WA_ACCESS_TOKEN: optionalText,
+  WA_API_VERSION: optionalText,
+  WA_TEMPLATE_OTP: optionalText,
+  WA_TEMPLATE_LOGIN_ALERT: optionalText,
+  WA_TEMPLATE_PROVISIONING: optionalText,
+  WA_TEMPLATE_SECURITY_ALERT: optionalText,
+  WA_LANGUAGE: optionalText,
+  SMTP_URL: optionalText,
+  MAIL_FROM: optionalText,
+  ALERT_MOBILES: list,
+  ALERT_EMAILS: list,
+  BACKOFFICE_PHONE: optionalText,
+  /** Task 12c: the only origin login-slide pictures may come from (admin CLI slides:set). */
+  SLIDES_CDN_ORIGIN: optionalText,
+  /** Ruling 58: while true, slide alt text may not promise ordering, carts, tracking or payment. */
+  PILOT_READ_ONLY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('true'),
+  ),
+  // Provisioning receiver: the core VM address, never published through Cloudflare.
+  PROVISIONING_HOST: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().default('127.0.0.1'),
+  ),
+  PROVISIONING_PORT: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(65535).default(4102),
+  ),
+  PROVISIONING_ALLOWED_IPS: list,
+  PROVISIONING_KEYS: z.string().optional(),
+  PROVISIONING_DAILY_NEW_USERS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(0).default(10),
+  ),
+  PROVISIONING_DAILY_CONTACT_CHANGES: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(0).default(3),
+  ),
+  DIGEST_EMAILS: list,
 });
 
+/**
+ * The development provisioning key shipped in `.env.example` (key id `dev`) and used by
+ * scripts/dev-seed.ts. Public, so production refuses it.
+ */
+export const DEV_PROVISIONING_KEY_B64 = 'bXlncm9uZXh0LWRldi1wcm92aXNpb25pbmcta2V5ISE=';
+
+/** An env key that looks like a login back door; its mere presence refuses start-up. */
+const BYPASS_KEY = /BYPASS|FIXED_OTP|TEST_OTP|OTP_OVERRIDE/i;
+
+const WA_KEYS = [
+  'WA_PHONE_NUMBER_ID',
+  'WA_ACCESS_TOKEN',
+  'WA_API_VERSION',
+  'WA_TEMPLATE_OTP',
+  'WA_TEMPLATE_LOGIN_ALERT',
+  'WA_TEMPLATE_PROVISIONING',
+  'WA_TEMPLATE_SECURITY_ALERT',
+  'WA_LANGUAGE',
+] as const;
+
+export interface WhatsAppConfig {
+  phoneNumberId: string;
+  accessToken: string;
+  apiVersion: string;
+  templates: {
+    otp: string;
+    login_alert: string;
+    provisioning_notice: string;
+    security_alert: string;
+  };
+  language: string;
+}
+
 export interface SyncConfig {
+  nodeEnv: string | undefined;
   databaseUrl: string;
   redisUrl: string;
   healthHost: '127.0.0.1';
@@ -32,11 +134,89 @@ export interface SyncConfig {
     password: string;
     trustServerCertificate: boolean;
   };
+  otpSender: 'fake' | 'whatsapp';
+  mailer: 'fake' | 'smtp';
+  /** Set when otpSender is `whatsapp`. */
+  whatsapp?: WhatsAppConfig;
+  /** Set when mailer is `smtp`. */
+  smtp?: { url: string; from: string };
+  alertMobiles: string[];
+  alertEmails: string[];
+  /** The number partners call when a notice was not them; empty only outside production. */
+  backofficePhone: string;
+  provisioning: {
+    host: string;
+    port: number;
+    allowedIps: string[];
+    keys: Map<string, Buffer>;
+    dailyNewUsers: number;
+    dailyContactChanges: number;
+  };
+  /** Daily provisioning digest (security owner and business owner). */
+  digestEmails: string[];
+  /** Login slides (Task 12c): the same rules as the API's public route. */
+  slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
-  const e = Env.parse(env);
+  const bypass = Object.keys(env).filter((k) => BYPASS_KEY.test(k));
+  if (bypass.length > 0)
+    throw new Error(`refusing to start: bypass-looking env key(s) present: ${bypass.join(', ')}`);
+  const e = Env.superRefine((v, ctx) => {
+    const devOrTest = v.NODE_ENV === 'development' || v.NODE_ENV === 'test';
+    const issue = (key: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [key], message });
+    if (v.OTP_SENDER === 'fake' && !devOrTest)
+      issue('OTP_SENDER', 'the fake WhatsApp sender is allowed only in development or test');
+    if (v.MAILER === 'fake' && !devOrTest)
+      issue('MAILER', 'the fake mailer is allowed only in development or test');
+    if (v.OTP_SENDER === 'whatsapp')
+      for (const key of WA_KEYS)
+        if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
+    if (v.MAILER === 'smtp')
+      for (const key of ['SMTP_URL', 'MAIL_FROM'] as const)
+        if (v[key] === undefined) issue(key, `${key} is required when MAILER is smtp`);
+    for (const m of v.ALERT_MOBILES)
+      if (!E164.test(m)) issue('ALERT_MOBILES', 'ALERT_MOBILES must be E.164 numbers (+91...)');
+    if (v.SLIDES_CDN_ORIGIN !== undefined) {
+      let ok = false;
+      try {
+        const u = new URL(v.SLIDES_CDN_ORIGIN);
+        ok = u.protocol === 'https:' && u.origin === v.SLIDES_CDN_ORIGIN;
+      } catch {
+        ok = false;
+      }
+      if (!ok) issue('SLIDES_CDN_ORIGIN', 'SLIDES_CDN_ORIGIN must be an exact https origin');
+    }
+    if (isIP(v.PROVISIONING_HOST) === 0 || ['0.0.0.0', '::'].includes(v.PROVISIONING_HOST))
+      issue('PROVISIONING_HOST', 'PROVISIONING_HOST must be one IP address of this host');
+    for (const ip of v.PROVISIONING_ALLOWED_IPS)
+      if (isIP(ip) === 0)
+        issue('PROVISIONING_ALLOWED_IPS', 'PROVISIONING_ALLOWED_IPS must be IP addresses');
+    let keys = new Map<string, Buffer>();
+    try {
+      keys = parseKeys(v.PROVISIONING_KEYS ?? '');
+    } catch (err) {
+      issue('PROVISIONING_KEYS', err instanceof Error ? err.message : 'invalid');
+    }
+    // The shipped dev key is public: development and test only.
+    if (!devOrTest)
+      for (const [id, key] of keys)
+        if (key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')))
+          issue('PROVISIONING_KEYS', `PROVISIONING_KEYS: ${id} is the shipped dev key`);
+    if (v.NODE_ENV === 'production') {
+      if (keys.size === 0)
+        issue('PROVISIONING_KEYS', 'PROVISIONING_KEYS is required in production');
+      if (v.PROVISIONING_ALLOWED_IPS.length === 0)
+        issue('PROVISIONING_ALLOWED_IPS', 'PROVISIONING_ALLOWED_IPS is required in production');
+      if (v.BACKOFFICE_PHONE === undefined)
+        issue('BACKOFFICE_PHONE', 'BACKOFFICE_PHONE is required in production');
+      if (v.ALERT_MOBILES.length === 0 && v.ALERT_EMAILS.length === 0)
+        issue('ALERT_MOBILES', 'ALERT_MOBILES or ALERT_EMAILS is required in production');
+    }
+  }).parse(env);
   return {
+    nodeEnv: e.NODE_ENV,
     databaseUrl: e.DATABASE_URL_SYNC,
     redisUrl: e.REDIS_URL,
     healthHost: e.SYNC_HEALTH_HOST,
@@ -49,5 +229,35 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       password: e.SAP_SQL_PASSWORD,
       trustServerCertificate: e.SAP_SQL_TRUST_SERVER_CERT,
     },
+    otpSender: e.OTP_SENDER,
+    mailer: e.MAILER,
+    ...(e.OTP_SENDER === 'whatsapp' && {
+      whatsapp: {
+        phoneNumberId: e.WA_PHONE_NUMBER_ID ?? '',
+        accessToken: e.WA_ACCESS_TOKEN ?? '',
+        apiVersion: e.WA_API_VERSION ?? '',
+        templates: {
+          otp: e.WA_TEMPLATE_OTP ?? '',
+          login_alert: e.WA_TEMPLATE_LOGIN_ALERT ?? '',
+          provisioning_notice: e.WA_TEMPLATE_PROVISIONING ?? '',
+          security_alert: e.WA_TEMPLATE_SECURITY_ALERT ?? '',
+        },
+        language: e.WA_LANGUAGE ?? '',
+      },
+    }),
+    ...(e.MAILER === 'smtp' && { smtp: { url: e.SMTP_URL ?? '', from: e.MAIL_FROM ?? '' } }),
+    alertMobiles: e.ALERT_MOBILES,
+    alertEmails: e.ALERT_EMAILS,
+    backofficePhone: e.BACKOFFICE_PHONE ?? '',
+    slides: { cdnOrigin: e.SLIDES_CDN_ORIGIN, pilotReadOnly: e.PILOT_READ_ONLY === 'true' },
+    provisioning: {
+      host: e.PROVISIONING_HOST,
+      port: e.PROVISIONING_PORT,
+      allowedIps: e.PROVISIONING_ALLOWED_IPS,
+      keys: parseKeys(e.PROVISIONING_KEYS ?? ''),
+      dailyNewUsers: e.PROVISIONING_DAILY_NEW_USERS,
+      dailyContactChanges: e.PROVISIONING_DAILY_CONTACT_CHANGES,
+    },
+    digestEmails: e.DIGEST_EMAILS,
   };
 }

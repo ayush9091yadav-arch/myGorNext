@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Role } from '@mygronext/shared';
 import { Inject, Injectable } from '@nestjs/common';
+import type { Redis, Result } from 'ioredis';
 import { z } from 'zod';
 import { type Clock, CLOCK, Infra } from '../infra.js';
+import { type Transport, UA_FAMILIES, type UaFamily } from './request-context.js';
 
 export type SessionKind = 'phone' | 'pc';
 
@@ -12,8 +14,76 @@ export interface SessionData {
   role: Role;
   personVersion: number;
   kind: SessionKind;
+  /** The device record this login belongs to; indexes `device-sess:<deviceId>`. */
+  deviceId: string;
+  /** Bound browser family (`app` for bearer); a change kills the session. */
+  uaFamily: UaFamily;
+  /** Country at login when the edge supplies one; must stay `IN`. */
+  country: string | null;
+  /** How the sid travels; a sid is only accepted on its own transport. */
+  transport: Transport;
   createdAt: number;
   lastSeenAt: number;
+}
+
+declare module 'ioredis' {
+  interface RedisCommander<Context> {
+    /** Deletes every session listed in the set KEYS[1], their other index entries, and the set. */
+    destroySessionSet(setKey: string): Result<number, Context>;
+    /** Replaces session KEYS[1] by KEYS[2] (data ARGV[1], PX ARGV[2]); 0 if KEYS[1] is gone. */
+    rotateSession(
+      oldKey: string,
+      newKey: string,
+      personSet: string,
+      deviceSet: string,
+      data: string,
+      px: number,
+      setPx: number,
+    ): Result<number, Context>;
+  }
+}
+
+/**
+ * One atomic step: a session created concurrently is either deleted here or indexed after
+ * the set is gone (its own MULTI re-creates the set), never orphaned. Each member's JSON is
+ * read so the session also leaves its other index (person or device) set.
+ * Single-node Redis only: this script and ROTATE_SESSION touch keys not passed in KEYS (the
+ * members and their other index set), which Redis Cluster does not allow.
+ */
+const DESTROY_SESSION_SET = `
+local members = redis.call('SMEMBERS', KEYS[1])
+for _, key in ipairs(members) do
+  local raw = redis.call('GET', key)
+  if raw then
+    local ok, s = pcall(cjson.decode, raw)
+    if ok and type(s) == 'table' then
+      if type(s.personId) == 'string' then redis.call('SREM', 'person-sess:' .. s.personId, key) end
+      if type(s.deviceId) == 'string' then redis.call('SREM', 'device-sess:' .. s.deviceId, key) end
+    end
+    redis.call('DEL', key)
+  end
+end
+redis.call('DEL', KEYS[1])
+return #members
+`;
+
+const ROTATE_SESSION = `
+if redis.call('DEL', KEYS[1]) == 0 then return 0 end
+redis.call('SREM', KEYS[3], KEYS[1])
+redis.call('SREM', KEYS[4], KEYS[1])
+redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[2])
+redis.call('SADD', KEYS[3], KEYS[2])
+redis.call('PEXPIRE', KEYS[3], ARGV[3])
+redis.call('SADD', KEYS[4], KEYS[2])
+redis.call('PEXPIRE', KEYS[4], ARGV[3])
+return 1
+`;
+
+function defineScripts(redis: Redis): void {
+  if (typeof (redis as Partial<Redis>).destroySessionSet !== 'function')
+    redis.defineCommand('destroySessionSet', { numberOfKeys: 1, lua: DESTROY_SESSION_SET });
+  if (typeof (redis as Partial<Redis>).rotateSession !== 'function')
+    redis.defineCommand('rotateSession', { numberOfKeys: 4, lua: ROTATE_SESSION });
 }
 
 const H = 3_600_000;
@@ -42,12 +112,21 @@ const Stored = z.object({
   role: Role,
   personVersion: z.number().int(),
   kind: z.enum(['phone', 'pc']),
+  deviceId: z.uuid(),
+  uaFamily: z.enum(UA_FAMILIES),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullable(),
+  transport: z.enum(['cookie', 'bearer']),
   createdAt: z.number(),
   lastSeenAt: z.number(),
 });
 
-const keyOf = (sid: string) => `sess:${createHash('sha256').update(sid).digest('hex')}`;
+const hashOf = (sid: string) => createHash('sha256').update(sid).digest('hex');
+const keyOf = (sid: string) => `sess:${hashOf(sid)}`;
 const personKey = (personId: string) => `person-sess:${personId}`;
+const deviceKey = (deviceId: string) => `device-sess:${deviceId}`;
 
 /**
  * Sessions in Redis. Only sha256(sid) is ever stored; the raw sid lives in the cookie alone.
@@ -59,10 +138,17 @@ export class SessionStore {
   constructor(
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CLOCK) private readonly clock: Clock,
-  ) {}
+  ) {
+    defineScripts(infra.redis);
+  }
 
   static isWellFormed(sid: string): boolean {
     return SID_FORMAT.test(sid);
+  }
+
+  /** sha256(sid) in hex: the only form of a sid that may be stored or used as a key. */
+  static hashOf(sid: string): string {
+    return hashOf(sid);
   }
 
   async create(d: Omit<SessionData, 'createdAt' | 'lastSeenAt'>): Promise<string> {
@@ -75,9 +161,37 @@ export class SessionStore {
       .set(key, JSON.stringify(data), 'PX', SESSION_LIFETIME[d.kind].idle)
       .sadd(personKey(d.personId), key)
       .pexpire(personKey(d.personId), LONGEST_ABSOLUTE)
+      .sadd(deviceKey(d.deviceId), key)
+      .pexpire(deviceKey(d.deviceId), LONGEST_ABSOLUTE)
       .exec()
       .then(failOnError);
     return sid;
+  }
+
+  /**
+   * Replaces the sid (login, firm switch): the old one stops working in the same atomic step
+   * the new one starts. createdAt is kept, so rotation never extends the absolute lifetime.
+   * Throws if the old session is gone.
+   */
+  async rotate(sid: string, patch: Partial<Pick<SessionData, 'firmId' | 'role'>>): Promise<string> {
+    const s = await this.get(sid);
+    if (s === null) throw new Error('session to rotate is gone');
+    const next = randomBytes(32).toString('base64url');
+    const now = this.clock.now();
+    const data: SessionData = { ...s, ...patch, lastSeenAt: now };
+    const life = SESSION_LIFETIME[s.kind];
+    const ttl = Math.min(life.idle, s.createdAt + life.absolute - now);
+    const done = await this.redis().rotateSession(
+      keyOf(sid),
+      keyOf(next),
+      personKey(s.personId),
+      deviceKey(s.deviceId),
+      JSON.stringify(data),
+      Math.max(ttl, 1),
+      LONGEST_ABSOLUTE,
+    );
+    if (done !== 1) throw new Error('session to rotate is gone');
+    return next;
   }
 
   /** Returns the live session and extends its idle window, or null (and deletes it if expired). */
@@ -96,7 +210,7 @@ export class SessionStore {
     const now = this.clock.now();
     const absoluteLeft = s.createdAt + life.absolute - now;
     if (now - s.lastSeenAt >= life.idle || absoluteLeft <= 0) {
-      await this.destroyKey(key, s.personId);
+      await this.destroyKey(key, s);
       return null;
     }
     const touched: SessionData = { ...s, lastSeenAt: now };
@@ -115,22 +229,25 @@ export class SessionStore {
     if (!SessionStore.isWellFormed(sid)) return;
     const key = keyOf(sid);
     const parsed = Stored.safeParse(safeJson(await this.redis().get(key)));
-    await this.destroyKey(key, parsed.success ? parsed.data.personId : undefined);
+    await this.destroyKey(key, parsed.success ? parsed.data : undefined);
   }
 
+  /** Every session of the person, atomically (one Lua script). */
   async destroyAllForPerson(personId: string): Promise<void> {
-    const pk = personKey(personId);
-    const keys = await this.redis().smembers(pk);
-    await this.redis()
-      .multi()
-      .del(pk, ...keys)
-      .exec()
-      .then(failOnError);
+    await this.redis().destroySessionSet(personKey(personId));
   }
 
-  private async destroyKey(key: string, personId: string | undefined): Promise<void> {
+  /** Every session of one device (logout this device, eviction, purge), atomically. */
+  async destroyAllForDevice(deviceId: string): Promise<void> {
+    await this.redis().destroySessionSet(deviceKey(deviceId));
+  }
+
+  private async destroyKey(
+    key: string,
+    s: Pick<SessionData, 'personId' | 'deviceId'> | undefined,
+  ): Promise<void> {
     const m = this.redis().multi().del(key);
-    if (personId !== undefined) m.srem(personKey(personId), key);
+    if (s !== undefined) m.srem(personKey(s.personId), key).srem(deviceKey(s.deviceId), key);
     await m.exec().then(failOnError);
   }
 

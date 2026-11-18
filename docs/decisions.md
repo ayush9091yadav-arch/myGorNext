@@ -1,6 +1,6 @@
 # myGroNext decisions
 
-Rulings and owner decisions made while building the foundation (plan 1, November 2026), in plain words. Later plans add to this file; a decision is changed only by a new numbered entry that says what it replaces.
+Rulings and owner decisions made while building the foundation (plan 1) and login (plan 2), November 2026, in plain words. Later plans add to this file; a decision is changed only by a new numbered entry that says what it replaces.
 
 ## Owner decisions (18-11-2026)
 
@@ -11,6 +11,12 @@ Rulings and owner decisions made while building the foundation (plan 1, November
 5. **Font is Inter** (as in Sales Connect), self-hosted: `@fontsource/inter` on web and `@expo-google-fonts/inter` in the app, weights 400/500/600 only (Ruling 36).
 6. **Partners never see stock**: no quantity, no warehouse, no on-hand. The sync must not copy stock into partner-readable tables, and no API contract has a stock field. `packages/shared/test/no-stock-fields.test.ts` fails if an exported schema gains one.
 7. **Every partner-facing price includes GST.** API price fields are GST-inclusive and named `*_incl_gst`. A `partner_nlc` of 0 means "price on request", never ₹0 (`PRICE_ON_REQUEST_NLC` in `packages/shared/src/constants.ts`).
+
+## Owner decisions on the login (18-11-2026)
+
+8. **Phone login is design D**: the hero slides first, the sign-in sheet below; swipe and dots, no auto-rotate. On a computer the login is a simple card (logo, one card, footer) with no slides (`docs/design/login.html`, Rulings 51-54).
+9. **No WhatsApp in the interface.** No WhatsApp buttons, links or icons anywhere. The code is still delivered on WhatsApp, and one plain line says "Sent on WhatsApp to +91 …". Help is a phone call (`tel:`), and "Not registered" offers "Call sales team".
+10. **The code stays 8 digits** (6 was offered and declined), and **a number locks for 24 hours** after wrong tries use up 3 codes in a day. An admin can unlock it (`number:unlock`). See Rulings 57, 61 and 62.
 
 ## Rulings
 
@@ -54,19 +60,105 @@ Rulings and owner decisions made while building the foundation (plan 1, November
 38. ioredis is aligned on ^5 in both apps, because bullmq pins ioredis 5.11.1.
 39. The logger redacts every key ending in "code" (except `statusCode` and an error's own `code`). This also hides business codes such as `cardCode` and `itemCode` in logs; when debugging sync, log them under another key name.
 40. Local API runs need `NODE_ENV=development` (or `test`) to allow an `http://localhost` origin in `PORTAL_ORIGINS`; otherwise origins must be exact https origins.
+41. Every admin and provisioning action writes an audit event. `portal_sync` may insert into `audit.event` but not read it.
+42. The app sends its session as `Authorization: Bearer` and never as a cookie. A request without cookies carries no ambient authority, and the `X-Portal-CSRF` header forces a CORS preflight that the API never grants, so a page on another site cannot use the app's session.
+43. The owner's open questions 1-8 were taken as the plan's recommendations: people are provisioned only through the Sales Connect maker-checker contract (no back door); a factual tagline; the privacy texts are the owner's to write; the first Owner of a firm that has never had a user applies at once; OTPs come from a dedicated WhatsApp number on a new WhatsApp Business account; the app uses a hidden WebView only to get the Turnstile token; a 4th trusted device drops the least recently used one with an alert; Inter 400/500/600 with the token radii, unless the owner approves an exception.
+44. The login screens (UI tasks 12-15) wait until the owner picks the login design. The backend tasks go ahead.
+45. A stranger who knows a mobile number cannot void a login challenge that is tied to a trusted device. The security design overrides the task brief here.
+46. The login slides (image, two-line headline, order, active from and to) come from the portal through a public pre-login endpoint, with at most 5 slides; uploads are PNG, WebP or JPEG only and are resized and re-encoded. The app and web ship a bundled default set for when the fetch fails. The editing screen comes later, in Sales Connect with maker-checker.
+47. A login flow and a trusted-device token are bound to the client type (web or app), so a device token stolen from the web cannot be used as the app.
+48. Only the portal's own `__Host-` cookies count for the "ambiguous credentials" and CSRF cookie rules. Other cookies, such as Cloudflare's `__cf_bm`, never break app login.
+49. A provisioning event signs a person out only when the person's access changes now: the person's status, a membership added or changed in role or status, the start of a contact-change hold, "log out all", or a block from the status list. An identical resend, a name change or a change that is only held keeps the sessions; a held change signs the person out when it applies. To make that possible, the per-person provisioning `seq` moves from `auth.person` to `provisioning.person_seq` (migration 007), and `display_name` no longer needs a version bump. This replaces the global-constraint line "any change to an `auth.person` row other than `privacy_*` or `last_login_at` must raise `version`": `display_name` is now also exempt.
+50. Login slide pictures, and later product pictures, are stored in AWS S3 behind CloudFront in Mumbai (ap-south-1): a private bucket reached only through CloudFront, with uploads re-encoded on the server. The bucket and its infrastructure code come in plan 5; no AWS resources exist yet.
+51. The code stays 8 digits on WhatsApp (owner decision 10). On a computer the login is a simple card with no slides; phones keep the slides.
+52. The owner delegated the phone layout. Option E was chosen first and then replaced by D (Ruling 54).
+53. The Fable design review of the login was accepted in full; the build follows it (`login-design-changes.md` in the plan folder).
+54. The owner picked design D for phones and removed the WhatsApp interface (owner decisions 8 and 9).
+55. The trust line under the code is "GroNext will never ask for this code on a call." It has no WhatsApp wording; "Sent on WhatsApp to +91 …" is the only mention.
+56. The resend text is "Resend code in 0:59", as in the design.
+57. A number locks for 24 hours after wrong tries use up 3 codes within 24 hours (`login_locked`, with Retry-After and an alert). The admin CLI `number:unlock` lifts it (migration 011). This replaced "6 wrong guesses a day".
+58. The bundled fallback slides promise only what the read-only pilot has: "All our brands, one partner", "Live offers and cashback", "New launches as they land", "Your ledger and invoices, anytime", "Your GroNext team, one call away". Server slides (Ruling 46) can change later.
+59. Two tasks were added before the final one: 12b (the 24-hour number lock) and 12c (the public login-slides route).
+60. The test suites share one locked, retried database bootstrap (`@mygronext/db/testing`), and `roles.test.ts` holds the role-drift lock for the whole file, so the gate does not fail on its first run.
+61. The number lock is kept per lane. Wrong guesses from new devices lock only new-device sign-in, so a stranger cannot lock out a partner's trusted device; a trusted device that uses up 3 of its own codes locks only its own lane.
+62. The new-device lane also locks after 9 new-device wrong guesses within 24 hours (counted from `otp.fail_log`), so guessing twice per code and letting it expire cannot get around Ruling 57 (migration 013). `number:unlock` also clears that number's new-device wrong guesses. Two used-up codes still do not lock.
+63. In the app, SecureStore holds the session and device tokens only (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`, kept out of Android backups). Nothing else is stored on the device, and one file may import SecureStore (`test/no-device-storage.test.ts`).
+64. The login code is made in the sync worker's memory (`randomInt`) and sent on WhatsApp. The database keeps only its HMAC. No runtime role has USAGE on the `otp` schema: the API reaches it only through SECURITY DEFINER functions. Statement and parameter logging in Postgres must stay off (plan 5), because the code passes through a function argument.
+65. A new code for the same lane cancels the live one and inherits its remaining tries, so asking for a new code never buys more guesses (migration 003).
+66. App sessions use the phone lifetimes (7 days idle, 30 days absolute) until plan 3 decides otherwise; a computer's session has 2 hours idle and 12 hours absolute.
+67. Where the built login differs from the design mock, the security rules win. The reasons are listed in `docs/design/login-values.md`:
+    - "Not registered" is never said on the number step (anti-enumeration).
+    - The number is masked in "Sent on WhatsApp to".
+    - The paste offer appears on phones only.
+    - Slides are pictures (`{image, alt, order}`).
+    - The privacy notice opens in place.
+    - The done step names the firm.
+68. Login slides (Task 12c) are served at `GET /v1/public/login-slides` (public, no cookies, `Cache-Control: public, max-age=300`) from `content.login_slide` (migration 012). The admin CLI sets them with `slides:set`, `slides:disable` and `slides:list`.
+    - Pictures must be https PNG, WebP or JPEG on `SLIDES_CDN_ORIGIN`.
+    - While `PILOT_READ_ONLY` is on, alt text may not mention ordering, carts, tracking, delivery, payment or shopping.
+    - The API re-checks every row when serving it. An empty or invalid table returns no slides, and the web and app show the bundled set; a picture that fails to load shows the bundled one in its place.
+    - The web CSP's `img-src` allows that origin (an nginx template), and nginx refuses to start if the value is unsafe.
+69. Local web sign-in runs the vite dev server on https (`DEV_TLS_CERT`, `DEV_TLS_KEY`), because Chromium does not keep the API's `__Host-` cookies on `http://localhost` (found in the Task 16 end-to-end run). The cookie rules are unchanged.
+70. The app's production EAS build refuses the placeholder help number, an empty privacy data contact, and missing Gujarati or Hindi texts, as the web's `build:release` does. The checks live in `@mygronext/shared` (`release.ts`).
+71. The plan 2 brief numbered its own rulings 41-48. Here they are 41, 42, 63 (SecureStore), 64 (code in worker memory), 65 (inherited tries), 43 (fourth device and hidden WebView), 66 (app lifetimes) and 43 again. The numbers above are the ones that count.
+72. Final review fix wave (19-11-2026, migration 014):
+    - A code sent to a number that is no longer the person's answers `expired` and is voided; the login ticket carries the person's version, so a number change or block between verify and the last step ends that login (security I1).
+    - A failed WhatsApp send leaves the code live (`send_state` failed), so a stranger's guess on a registered and an unregistered number both answer `wrong` (security M1).
+    - Login alerts go only through `auth.queue_login_alert`: a fixed device-label vocabulary, a plain city of up to 40 letters, at most 10 per person and 500 overall a day, with one severity-1 alert. The worker refuses any other label or city (security I2, M3).
+    - A session whose trusted device is gone is refused by the guard; adding or removing a device notifies `person_changed` (security M2, code M11).
+    - Response schemas drop unknown keys and carry numbers; request bodies stay strict (code I4).
+    - Migration 015 (re-review R1, O1): `auth.queue_login_alert` and `auth.request_otp` raise unless the transaction is READ COMMITTED, so a caller with an older snapshot cannot count past the caps and limits. The API and worker use the default level.
+73. Accepted risks and owner calls from the final review (19-11-2026):
+    - **Session lifetime follows the client's own claim** (security M4): any client that says `app` or sends a phone user agent gets the phone lifetimes (7 days idle, 30 days absolute). Accepted until app attestation in P3.
+    - **Code comparison** (security M9): not literally constant time (bytea `=`), but not exploitable (keyed HMAC, 3 tries, a global lock). Optional to change.
+    - **Unlock and the request limits** (code M5): `number:unlock` clears the lock, burnt codes and wrong guesses, not `otp.request_log`; the CLI now says the request limits (3 in 15 minutes, 5 in 24 hours) still apply for up to 24 hours. Owner call whether unlock should also clear that number's requests.
+    - **Bundled slide 3** (design M8): its bag tile suggests ordering, which the read-only pilot does not have. Owner call; the fix is a one-icon re-render of the web and app picture.
 
 ## Carried to later plans
 
-### Plan 2 (login and sessions)
+### Plan 2 (login and sessions): done
 
-- OTP (8-digit, WhatsApp), Turnstile, rate limits (120/min per session), device list, passkeys, binding a session to its browser and to India, clearing the cookie on a 401.
-- CSRF needs an `Origin` header, which the mobile app will not send: design the app's token transport.
-- A test that a real POST handler never runs when the CSRF check fails (only 404 paths are probed today).
-- `destroyAllForPerson` is not atomic: fix it before "log out all devices".
-- Login must not use the 15-second negative cache.
-- Provisioning must bump `auth.person.version` (and `updated_at`); no trigger maintains them.
-- Column-level grants for `portal_auth` (Ruling 11).
-- The login mock shows a 6-digit SMS OTP; the security spec says 8-digit WhatsApp. Fix the login design.
+- OTP (8-digit, WhatsApp, made in the worker), Turnstile, the per-number, per-IP and per-network limits, the 24-hour number lock, 120 requests a minute per session, the device list, binding a session to its transport and to India, and clearing the cookie on a 401.
+- The app's token transport: bearer, no cookies, plus the CSRF header (Ruling 42).
+- A test that a real POST handler never runs when the CSRF check fails (`apps/api/test/security.test.ts`).
+- `destroyAllForPerson` is atomic (one Lua script).
+- Login reads the database and evicts the person-version cache; it never uses the 15-second negative cache.
+- Provisioning raises `auth.person.version` on access changes (Ruling 49).
+- Column-level grants for `portal_auth` (migration 002).
+- The login design is 8-digit WhatsApp (owner decision 10).
+
+- Carried minors from the final review: `__Host-sid` has no Max-Age, so it is a browser-session cookie while a phone session lasts 7 days idle on the server; this matches the spec and is a question for the owner (code M12). Evicted devices' sessions now also end through the guard's device check (code M11, closed by Ruling 72).
+
+### Carried to plan 2b (passkeys)
+
+- Passkeys (WebAuthn) as a second way to sign in on trusted devices.
+- An Owner removing a staff member's device (security design §2C). In plan 2 a person manages only their own devices.
+- The app's new-login notice cannot be answered in the app yet: add "It was me" and "Not you?", as on the web.
+
+### Before the pilot (owner to-do and checks)
+
+- **Owner texts:**
+  - The privacy notice in English, Gujarati and Hindi, and the named data contact. The pilot config check and both release builds refuse it until these are given.
+  - The terms of use page.
+  - The real help number (`packages/shared/src/contact.ts`).
+- **Owner accounts:**
+  - The Cloudflare Turnstile site key and secret for `my.gronext.in`.
+  - A dedicated WhatsApp number on a new WhatsApp Business account, with the approved templates (authentication, `login_alert`, `provisioning_notice`, `security_alert`), then the `WA_*` values.
+  - SMTP and `MAIL_FROM`.
+  - The alert and digest recipients, and the back-office phone.
+- **Owner data:** the pilot CardCodes and their business-group keys, for `firm:activate`.
+- **Owner calls:**
+  - There is no separate message when a device is evicted; the new-login alert covers it.
+  - In the pilot, a new device may remove older devices and log out everywhere (the spec allows it).
+  - Whether one lock for both lanes is wanted instead of Ruling 61.
+  - Whether `number:unlock` also clears the number's request limits (Ruling 73).
+  - Slide 3's bag tile (Ruling 73).
+- **Before rollout beyond the pilot:** the spray breaker counts raw failures, so 11 wrong verifies in 10 minutes pause new-device login for everyone for 15 minutes, and that can be done on purpose. Count distinct numbers or IPs instead (security M8).
+- **Checks:**
+  - Real-device smoke tests of the app on Android and iOS (the Turnstile sheet, the Privacy toggle, the locked screen, safe areas).
+  - On an iPhone SE or 13 mini with large text: "Get code" stays reachable with the number pad up (the hero collapses; design C1), VoiceOver reads each new step's title and the messages (design I1, I3), and the status bar is light over the hero (design I2).
+  - Re-run `pnpm --filter @mygronext/web fidelity:docker` after any login UI change.
+- **Human review:** the security spec's line-by-line human review of `apps/api/src/auth/**`, `packages/db/migrations/00{2,3}_*.sql` (and 011, 013) and `apps/sync-worker/src/provisioning/**` (CODEOWNERS). The automated reviews do not replace it.
 
 ### Plan 3 and 4 (SAP sync and data)
 
@@ -85,6 +177,10 @@ Rulings and owner decisions made while building the foundation (plan 1, November
 - SOPS for secrets, firewall tests, Cloudflare setup, and not bootstrapping as superuser in production (PG16+ CREATEROLE rules).
 - An empty role password is skipped today (the role then cannot log in); make it a hard failure.
 - Owner: `eas init` and the production OTA signing key.
+- **Code I3, compose settings:** `dmz.yml` (api) and `core.yml` (sync-worker) do not pass the settings the production config requires, so both containers would refuse to start. Add `COUNTRY_HEADER`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES` to the API, and `OTP_SENDER`, `MAILER`, the `WA_*` and SMTP values, `PROVISIONING_KEYS`, `PROVISIONING_ALLOWED_IPS`, `BACKOFFICE_PHONE` and an alert recipient to the worker (`${VAR:?}` for the required ones); publish the provisioning port on the core network; have `compose.test.sh` assert they are present.
+- **City header (re-review R4):** turn on Cloudflare's visitor location headers transform (it adds `cf-ipcity`) before setting `CITY_HEADER`. Do not trust the header until the transform is on and nginx passes only the value Cloudflare sets. Whatever arrives is still limited to plain letters by `plainCity` and `queue_login_alert`.
+- **Security M7, `NODE_ENV`:** the production checks apply only when `NODE_ENV` is exactly `production`. Make them apply to everything that is not `development` or `test`.
+- Postgres statement and parameter logging must stay off in production (`log_statement = none`, no `log_min_duration_statement` with parameters): codes and mobiles pass through function arguments (Ruling 64).
 
 ### Not in any plan yet
 

@@ -1,0 +1,102 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * The web CSP lives in the nginx template (Task 12c): `img-src` must allow the configured
+ * SLIDES_CDN_ORIGIN, filled in by the nginx image's envsubst step at start-up. This renders the
+ * template the way that step does (only the variables NGINX_ENVSUBST_FILTER lets through).
+ */
+const root = new URL('../../../', import.meta.url);
+const template = readFileSync(new URL('infra/nginx/portal.conf.template', root), 'utf8');
+const dmz = readFileSync(new URL('infra/compose/dmz.yml', root), 'utf8');
+
+function render(env: Record<string, string>): string {
+  return template.replace(/\$\{([A-Z0-9_]+)\}/g, (m, name: string) =>
+    /^SLIDES_CDN_ORIGIN$/.test(name) && name in env ? (env[name] ?? '') : m,
+  );
+}
+const csp = (conf: string) =>
+  /add_header Content-Security-Policy "([^"]+)"/
+    .exec(conf)?.[1]
+    ?.split(';')
+    .map((d) => d.trim());
+
+describe('web CSP (nginx template, Task 12c)', () => {
+  it('img-src allows the slides CDN origin from config', () => {
+    const d = csp(render({ SLIDES_CDN_ORIGIN: 'https://cdn.gronext.in' }));
+    expect(d).toContain("img-src 'self' https://cdn.gronext.in");
+    // The rest of the policy is unchanged.
+    expect(d).toContain("default-src 'self'");
+    expect(d).toContain("script-src 'self' https://challenges.cloudflare.com");
+    expect(d).toContain("object-src 'none'");
+    expect(d).toContain("frame-ancestors 'none'");
+    // Security M6 (final review): forms post to the portal only.
+    expect(d).toContain("form-action 'self'");
+  });
+
+  it('without a CDN origin, pictures load from the portal only, and nothing is left unfilled', () => {
+    const conf = render({ SLIDES_CDN_ORIGIN: '' });
+    expect(csp(conf)).toContain("img-src 'self'");
+    expect(conf).not.toContain('${');
+  });
+
+  it('nginx variables are never substituted, and compose passes the origin with a filter', () => {
+    expect(template).toContain('$http_cf_connecting_ip');
+    expect(template).toContain('$request_id');
+    expect(dmz).toContain(
+      '../nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro',
+    );
+    expect(dmz).toMatch(/NGINX_ENVSUBST_FILTER: '\^SLIDES_CDN_ORIGIN\$'/);
+    expect(dmz).toMatch(/SLIDES_CDN_ORIGIN: \$\{SLIDES_CDN_ORIGIN:-\}/);
+  });
+});
+
+/** 12c review M3: the origin is checked before nginx substitutes it into the CSP. */
+describe('SLIDES_CDN_ORIGIN check before substitution (nginx entrypoint step 15)', () => {
+  const script = fileURLToPath(new URL('infra/nginx/15-check-slides-origin.sh', root));
+  const check = (origin: string | undefined) => {
+    const env: Record<string, string> = { PATH: process.env.PATH ?? '/usr/bin:/bin' };
+    if (origin !== undefined) env.SLIDES_CDN_ORIGIN = origin;
+    return spawnSync('sh', [script], { env, encoding: 'utf8' });
+  };
+
+  it('accepts an exact https origin, or none', () => {
+    for (const ok of [undefined, '', 'https://cdn.gronext.in', 'https://cdn-1.example.test:8443'])
+      expect(check(ok).status, String(ok)).toBe(0);
+  });
+
+  it('refuses anything that could change the policy, and says why', () => {
+    for (const bad of [
+      'http://cdn.gronext.in',
+      'https://cdn.gronext.in/',
+      'https://cdn.gronext.in/s',
+      "https://cdn.gronext.in; script-src 'unsafe-inline'",
+      'https://cdn.gronext.in https://evil.example',
+      'https://cdn.gronext.in"',
+      "https://cdn.gronext.in'",
+      'https://user@cdn.gronext.in',
+      'https://CDN.gronext.in',
+      'https://',
+      '*',
+      // Security M5 (final review): a second line could break out of the quoted header.
+      `https://cdn.gronext.in\n'unsafe-inline' *";`,
+      'https://cdn.gronext.in\n',
+      '\nhttps://cdn.gronext.in',
+      'https://cdn.gronext.in\rx',
+    ]) {
+      const r = check(bad);
+      expect(r.status, bad).not.toBe(0);
+      expect(r.stderr, bad).toMatch(/SLIDES_CDN_ORIGIN/);
+    }
+  });
+
+  it('compose mounts the check as an executable entrypoint step before envsubst (20)', () => {
+    expect(dmz).toContain(
+      '../nginx/15-check-slides-origin.sh:/docker-entrypoint.d/15-check-slides-origin.sh:ro',
+    );
+    const mode = spawnSync('git', ['ls-files', '-s', script], { encoding: 'utf8' }).stdout;
+    expect(mode.startsWith('100755')).toBe(true);
+  });
+});

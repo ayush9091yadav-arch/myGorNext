@@ -1,10 +1,32 @@
 import { Redis } from 'ioredis';
 import pg from 'pg';
-import { loadConfig } from './config.js';
+import { loadConfig, type SyncConfig } from './config.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
+import { AlertDispatcher } from './notify/alert-dispatcher.js';
+import { devInboxSource } from './notify/dev-inbox.js';
+import { FakeMailer, type Mailer, SmtpMailer } from './notify/mailer.js';
+import { MessageDispatcher } from './notify/message-dispatcher.js';
+import { OtpDispatcher } from './notify/otp-dispatcher.js';
+import {
+  FakeWhatsAppSender,
+  MetaCloudWhatsAppSender,
+  type WhatsAppSender,
+} from './notify/whatsapp.js';
+import { ProvisioningJobs } from './provisioning/jobs.js';
+import { buildProvisioningServer } from './provisioning/server.js';
 import { createSyncQueue } from './queues.js';
 import { SapReader } from './sap/sap-reader.js';
+import { dailyAtIst, every, type Stoppable } from './schedule.js';
+
+function providers(config: SyncConfig): { whatsapp: WhatsAppSender; mailer: Mailer } {
+  // loadConfig allows the fakes only in development or test, and requires the real settings.
+  const whatsapp = config.whatsapp
+    ? new MetaCloudWhatsAppSender(config.whatsapp)
+    : new FakeWhatsAppSender();
+  const mailer = config.smtp ? new SmtpMailer(config.smtp) : new FakeMailer();
+  return { whatsapp, mailer };
+}
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -18,21 +40,101 @@ async function main(): Promise<void> {
     maxRetriesPerRequest: 1,
   });
   healthRedis.on('error', () => undefined);
-  const db = new pg.Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 2000 });
+  const db = new pg.Pool({
+    connectionString: config.databaseUrl,
+    max: 4,
+    connectionTimeoutMillis: 2000,
+  });
   db.on('error', (err) => log.warn({ err }, 'postgres pool error'));
   const syncQueue = createSyncQueue(redis);
   // Lazy: connects to SAP on first query. The only SAP client in the whole system.
   const sap = SapReader.fromConfig(config.sap, log);
 
-  const health = buildHealthServer({
-    checkRedis: async () => (await healthRedis.ping()) === 'PONG',
-    checkDb: async () => {
-      await db.query('SELECT 1');
-      return true;
+  const { whatsapp, mailer } = providers(config);
+  const otp = new OtpDispatcher({ pool: db, sender: whatsapp, log });
+  await otp.start(new pg.Client({ connectionString: config.databaseUrl }));
+  const messages = new MessageDispatcher({
+    pool: db,
+    whatsapp,
+    mailer,
+    log,
+    backofficePhone: config.backofficePhone,
+  });
+  const alerts = new AlertDispatcher({
+    pool: db,
+    whatsapp,
+    mailer,
+    log,
+    mobiles: config.alertMobiles,
+    emails: config.alertEmails,
+  });
+  const jobs: Stoppable[] = [
+    every('message_outbox', 5000, () => messages.runOnce(), log),
+    every('alerts', 10_000, () => alerts.runOnce(), log),
+  ];
+
+  // Provisioning receiver (Xcelerate -> portal-core) and its jobs.
+  const provisioning = buildProvisioningServer({
+    pool: db,
+    keys: config.provisioning.keys,
+    allowedIps: config.provisioning.allowedIps,
+    log,
+    limits: {
+      dailyNewUsers: config.provisioning.dailyNewUsers,
+      dailyContactChanges: config.provisioning.dailyContactChanges,
     },
   });
+  await provisioning.listen({ host: config.provisioning.host, port: config.provisioning.port });
+  const provisioningJobs = new ProvisioningJobs({
+    pool: db,
+    log,
+    mailer,
+    digestEmails: config.digestEmails,
+  });
+  jobs.push(
+    // Retention (security design §10): OTP records 24 h, devices 90 days, sent outbox 30 days,
+    // the Owner-loss log 30 days.
+    dailyAtIst(
+      'purge_login_records',
+      3,
+      0,
+      async () => {
+        await db.query('SELECT auth.purge_login_records()');
+        await provisioningJobs.purgeOwnerLossLog(new Date());
+      },
+      log,
+    ),
+    every('held_changes', 60_000, () => provisioningJobs.applyDueChanges(new Date()), log),
+    every(
+      'status_list_watchdog',
+      5 * 60_000,
+      () => provisioningJobs.statusListWatchdog(new Date()),
+      log,
+    ),
+    dailyAtIst(
+      'provisioning_digest',
+      8,
+      0,
+      () => provisioningJobs.sendDailyDigest(new Date()),
+      log,
+    ),
+  );
+
+  const health = buildHealthServer(
+    {
+      checkRedis: async () => (await healthRedis.ping()) === 'PONG',
+      checkDb: async () => {
+        await db.query('SELECT 1');
+        return true;
+      },
+    },
+    devInboxSource(config, whatsapp),
+  );
   await health.listen({ host: config.healthHost, port: config.healthPort });
-  log.info({ port: config.healthPort }, 'sync-worker started');
+  log.info(
+    { port: config.healthPort, sender: config.otpSender, mailer: config.mailer },
+    'sync-worker started',
+  );
 
   let stopping = false;
   const shutdown = async (signal: string): Promise<void> => {
@@ -40,9 +142,13 @@ async function main(): Promise<void> {
     stopping = true;
     log.info({ signal }, 'sync-worker stopping');
     try {
+      for (const j of jobs) j.stop();
+      await otp.stop();
+      await provisioning.close();
       await health.close();
       await syncQueue.close();
       await sap.close();
+      if (mailer instanceof SmtpMailer) mailer.close();
       await db.end();
       redis.disconnect();
       healthRedis.disconnect();

@@ -21,8 +21,14 @@ describe('roles and permissions', () => {
       'deliveries.view',
       'documents.list',
       'documents.pdf',
+      'self.manage',
     ]);
-    expect(PERMISSIONS.viewer).toEqual(['credit.view', 'deliveries.view', 'documents.list']);
+    expect(PERMISSIONS.viewer).toEqual([
+      'credit.view',
+      'deliveries.view',
+      'documents.list',
+      'self.manage',
+    ]);
     expect(can('viewer', 'ledger.pdf')).toBe(false);
   });
 });

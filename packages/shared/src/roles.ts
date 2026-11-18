@@ -10,6 +10,7 @@ export const Permission = z.enum([
   'documents.pdf',
   'ledger.view',
   'ledger.pdf',
+  'self.manage',
 ]);
 export type Permission = z.infer<typeof Permission>;
 
@@ -18,8 +19,8 @@ const ALL: readonly Permission[] = Permission.options;
 export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   owner: ALL,
   accounts: ALL,
-  purchaser: ['credit.view', 'deliveries.view', 'documents.list', 'documents.pdf'],
-  viewer: ['credit.view', 'deliveries.view', 'documents.list'],
+  purchaser: ['credit.view', 'deliveries.view', 'documents.list', 'documents.pdf', 'self.manage'],
+  viewer: ['credit.view', 'deliveries.view', 'documents.list', 'self.manage'],
 };
 
 export function can(role: Role, p: Permission): boolean {

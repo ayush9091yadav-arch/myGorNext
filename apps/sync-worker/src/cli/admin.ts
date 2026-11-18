@@ -1,0 +1,572 @@
+import { pathToFileURL } from 'node:url';
+import pg from 'pg';
+import {
+  IndianMobile,
+  MAX_LOGIN_SLIDES,
+  normaliseMobile,
+  slideProblem,
+  type SlideRules,
+  toE164,
+} from '@mygronext/shared';
+import type { Logger } from 'pino';
+import type { SapParam } from '../sap/sap-reader.js';
+
+/**
+ * Admin CLI on the core VM (security design: activated firms and the login kill switches 1, 2
+ * and 4). Runs as portal_sync inside the sync-worker container:
+ *
+ *   pnpm admin firm:activate <CardCode> --group <key> [--force]
+ *   pnpm admin firm:deactivate <CardCode>
+ *   pnpm admin person:block <personRef>              kill switch 4
+ *   pnpm admin person:unblock <personRef>            lifts the kill-switch-4 block only
+ *   pnpm admin number:unlock <mobile>                lifts the 24 h number lock (Ruling 57)
+ *   pnpm admin slides:list                           login slides, and why any would be left out
+ *   pnpm admin slides:set <order> <image_url> <alt>  sets login slide 1-5 (Task 12c)
+ *   pnpm admin slides:disable <order>                hides a login slide (the row stays)
+ *   pnpm admin otp:pause [--minutes N]               kill switch 1
+ *   pnpm admin otp:resume
+ *   pnpm admin sessions:logout-everyone              kill switch 2
+ *
+ * Every command writes an `admin.*` audit event (ids and codes only). Exit codes: 0 done,
+ * 1 refused (unknown firm or person, internal group, changed group key), 2 usage.
+ */
+
+/** The SAP read for firm:activate (SELECT only; the SapReader guard checks it again). */
+export const FIRM_SQL = `SELECT T0."CardCode", T0."CardName", T0."GroupCode" FROM OCRD T0 WHERE T0."CardCode" = @c AND T0."CardType" = 'C'`;
+
+/** SAP business-partner groups for GroNext's own accounts; never a partner firm. */
+const INTERNAL_GROUPS = new Set(['109', '110']);
+
+/** "Far future" for otp:pause without --minutes. 10 years keeps request_otp's retry_after_s
+ * (an int of seconds) in range. */
+const FAR_FUTURE_MS = 10 * 365 * 86_400_000;
+
+/** The part of SapReader the CLI uses (a fake in tests). */
+export interface AdminSap {
+  query<T>(text: string, params?: Record<string, SapParam>): Promise<T[]>;
+}
+
+export interface AdminDeps {
+  /** portal_sync */
+  db: pg.Pool;
+  sap: AdminSap;
+  log: Logger;
+  now: () => Date;
+  /** Usage text goes here as plain text (default: process.stderr). */
+  stderr?: (text: string) => void;
+  /** slides:list output (default: process.stdout). */
+  stdout?: (text: string) => void;
+  /** Login slide rules (config SLIDES_CDN_ORIGIN, PILOT_READ_ONLY); none: no picture allowed. */
+  slides?: SlideRules;
+}
+
+/** The provisioning receiver's advisory lock: a CLI block never interleaves with an event. */
+const PROVISIONING_LOCK = 'mygronext.provisioning';
+
+const USAGE = `usage:
+  admin firm:activate <CardCode> --group <key> [--force]
+  admin firm:deactivate <CardCode>
+  admin person:block <personRef>
+  admin person:unblock <personRef>
+  admin number:unlock <mobile>
+  admin slides:list
+  admin slides:set <order> <image_url> <alt>
+  admin slides:disable <order>
+  admin otp:pause [--minutes N]
+  admin otp:resume
+  admin sessions:logout-everyone`;
+
+class UsageError extends Error {}
+
+/** Flags that take no value. */
+const SWITCHES = new Set(['--force']);
+
+/** `[positional args, --flags]`; a flag takes the next argument as its value, a switch none. */
+function parse(args: string[]): { pos: string[]; flags: Map<string, string> } {
+  const pos: string[] = [];
+  const flags = new Map<string, string>();
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (SWITCHES.has(a)) flags.set(a.slice(2), 'true');
+    else if (a.startsWith('--')) {
+      const v = args[i + 1];
+      if (v === undefined) throw new UsageError(`${a} needs a value`);
+      flags.set(a.slice(2), v);
+      i++;
+    } else pos.push(a);
+  }
+  return { pos, flags };
+}
+
+function only(
+  p: { pos: string[]; flags: Map<string, string> },
+  nPos: number,
+  allowed: string[] = [],
+): void {
+  if (p.pos.length !== nPos) throw new UsageError('wrong number of arguments');
+  for (const k of p.flags.keys()) if (!allowed.includes(k)) throw new UsageError(`--${k}?`);
+}
+
+type Tx = pg.PoolClient;
+
+async function audit(tx: Tx, now: Date, action: string, detail: Record<string, unknown>) {
+  await tx.query('INSERT INTO audit.event (at, action, detail) VALUES ($1, $2, $3)', [
+    now,
+    action,
+    detail,
+  ]);
+}
+
+export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number> {
+  const [cmd, ...rest] = argv;
+  try {
+    const p = parse(rest);
+    switch (cmd) {
+      case 'firm:activate':
+        only(p, 1, ['group', 'force']);
+        if (!p.flags.get('group')) throw new UsageError('--group is required');
+        return await firmActivate(
+          deps,
+          p.pos[0] as string,
+          p.flags.get('group') as string,
+          p.flags.has('force'),
+        );
+      case 'firm:deactivate':
+        only(p, 1);
+        return await firmDeactivate(deps, p.pos[0] as string);
+      case 'person:block':
+        only(p, 1);
+        return await personBlock(deps, p.pos[0] as string);
+      case 'person:unblock':
+        only(p, 1);
+        return await personUnblock(deps, p.pos[0] as string);
+      case 'number:unlock': {
+        only(p, 1);
+        const digits = normaliseMobile(p.pos[0] as string);
+        // normaliseMobile keeps the first 10 digits: a longer or foreign number is refused.
+        const all = (p.pos[0] as string).replace(/\D/g, '');
+        const known = [digits, `91${digits}`, `0${digits}`].includes(all);
+        if (!known || !IndianMobile.safeParse(digits).success)
+          throw new UsageError('number:unlock needs a 10-digit Indian mobile');
+        return await numberUnlock(deps, toE164(digits));
+      }
+      case 'slides:list':
+        only(p, 0);
+        return await slidesList(deps);
+      case 'slides:set': {
+        only(p, 3);
+        const [order, url, alt] = p.pos as [string, string, string];
+        return await slidesSet(deps, slideOrder(order), url, alt);
+      }
+      case 'slides:disable':
+        only(p, 1);
+        return await slidesDisable(deps, slideOrder(p.pos[0] as string));
+      case 'otp:pause': {
+        only(p, 0, ['minutes']);
+        const m = p.flags.get('minutes');
+        if (m !== undefined && !/^[1-9]\d{0,6}$/.test(m))
+          throw new UsageError('--minutes must be a whole number above 0');
+        return await otpPause(deps, m === undefined ? null : Number(m));
+      }
+      case 'otp:resume':
+        only(p, 0);
+        return await otpResume(deps);
+      case 'sessions:logout-everyone':
+        only(p, 0);
+        return await logoutEveryone(deps);
+      default:
+        throw new UsageError(cmd === undefined ? 'no command' : `unknown command ${cmd}`);
+    }
+  } catch (err) {
+    if (err instanceof UsageError) {
+      const write = deps.stderr ?? ((t: string) => void process.stderr.write(t));
+      write(`admin: ${err.message}\n${USAGE}\n`);
+      return 2;
+    }
+    throw err;
+  }
+}
+
+/** Runs `fn` in one transaction (the audit row commits with the change, or neither does). */
+async function inTx<T>(db: pg.Pool, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const tx = await db.connect();
+  try {
+    await tx.query('BEGIN');
+    const out = await fn(tx);
+    await tx.query('COMMIT');
+    return out;
+  } catch (err) {
+    await tx.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    tx.release();
+  }
+}
+
+async function firmActivate(
+  deps: AdminDeps,
+  cardCode: string,
+  groupKey: string,
+  force: boolean,
+): Promise<number> {
+  const now = deps.now();
+  const refuse = async (reason: string, extra: Record<string, unknown> = {}) => {
+    await inTx(deps.db, (tx) =>
+      audit(tx, now, 'admin.firm_activate_refused', { cardCode, groupKey, reason, ...extra }),
+    );
+    deps.log.error({ firm: cardCode, reason }, 'firm:activate refused');
+    return 1;
+  };
+  if (INTERNAL_GROUPS.has(groupKey)) return refuse('internal_group');
+  const rows = await deps.sap.query<{ CardCode: string; CardName: string; GroupCode: number }>(
+    FIRM_SQL,
+    { c: cardCode },
+  );
+  const bp = rows[0];
+  if (bp === undefined) return refuse('unknown_card_code');
+  if (INTERNAL_GROUPS.has(String(bp.GroupCode)))
+    return refuse('internal_group', { sapGroup: bp.GroupCode });
+  // A changed group key can leave the firm's users across groups (firm_groups_differ is checked
+  // only on provisioning events), so it needs --force, and both values are audited.
+  const cur = await deps.db.query<{ group_key: string }>(
+    'SELECT group_key FROM core.firm WHERE card_code = $1',
+    [cardCode],
+  );
+  const oldGroupKey = cur.rows[0]?.group_key;
+  const changed = oldGroupKey !== undefined && oldGroupKey !== groupKey;
+  if (changed && !force) return refuse('group_changed', { oldGroupKey });
+  const firmId = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ id: string }>(
+      `INSERT INTO core.firm (card_code, name, group_key, active) VALUES ($1, $2, $3, true)
+       ON CONFLICT (card_code) DO UPDATE
+         SET name = EXCLUDED.name, group_key = EXCLUDED.group_key, active = true
+       RETURNING id`,
+      [cardCode, bp.CardName, groupKey],
+    );
+    const id = r.rows[0]?.id as string;
+    await audit(tx, now, 'admin.firm_activate', {
+      cardCode,
+      firmId: id,
+      groupKey,
+      sapGroup: bp.GroupCode,
+      ...(changed && { oldGroupKey, forced: true }),
+    });
+    return id;
+  });
+  deps.log.info({ firm: cardCode, firmId }, 'firm activated');
+  return 0;
+}
+
+/**
+ * Partners of the firm lose it within the API's 15-second access cache (Ruling 15): the cache
+ * reads `core.firm.active` with each membership. No version bump: their other firms stay.
+ */
+async function firmDeactivate(deps: AdminDeps, cardCode: string): Promise<number> {
+  const now = deps.now();
+  const firmId = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ id: string }>(
+      'UPDATE core.firm SET active = false WHERE card_code = $1 RETURNING id',
+      [cardCode],
+    );
+    const id = r.rows[0]?.id;
+    if (id !== undefined) await audit(tx, now, 'admin.firm_deactivate', { cardCode, firmId: id });
+    return id;
+  });
+  if (firmId === undefined) {
+    deps.log.error({ firm: cardCode }, 'firm:deactivate: no such firm');
+    return 1;
+  }
+  deps.log.info({ firm: cardCode, firmId }, 'firm deactivated');
+  return 0;
+}
+
+/**
+ * Kill switch 4. An access change (Ruling 49): status blocked and a version bump, so every
+ * session ends. Each active membership is logged in provisioning.membership_block (reason
+ * block), so a later Owner change for those firms is told to a blocked Owner; a pending
+ * unblock is cancelled, as a provisioning block does.
+ */
+async function personBlock(deps: AdminDeps, personRef: string): Promise<number> {
+  const now = deps.now();
+  const result = await inTx(deps.db, async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [PROVISIONING_LOCK]);
+    const r = await tx.query<{ id: string; status: string }>(
+      'SELECT id, status FROM auth.person WHERE ext_ref = $1 FOR UPDATE',
+      [personRef],
+    );
+    const p = r.rows[0];
+    if (p === undefined) return undefined;
+    // Recorded even when already blocked: Sales Connect can no longer lift it (migration 010).
+    await tx.query(
+      'INSERT INTO provisioning.admin_block (person_id, at) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [p.id, now],
+    );
+    const changed = p.status !== 'blocked';
+    if (changed) {
+      await tx.query(
+        `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
+        [p.id],
+      );
+      await tx.query(
+        `INSERT INTO provisioning.membership_block (person_id, firm_id, role, at, reason)
+         SELECT person_id, firm_id, role, $2, 'block' FROM auth.membership
+          WHERE person_id = $1 AND status = 'active'`,
+        [p.id, now],
+      );
+      await tx.query(
+        `UPDATE provisioning.held_change SET cancelled_at = $2
+          WHERE person_ref = $1 AND change->>'kind' = 'unblock'
+            AND applied_at IS NULL AND cancelled_at IS NULL`,
+        [personRef, now],
+      );
+    }
+    await audit(tx, now, 'admin.person_block', { personRef, personId: p.id, changed });
+    return { id: p.id, changed };
+  });
+  if (result === undefined) {
+    deps.log.error({ personRef }, 'person:block: no such person');
+    return 1;
+  }
+  deps.log.info({ personRef, personId: result.id, changed: result.changed }, 'person blocked');
+  return 0;
+}
+
+/**
+ * Lifts the kill-switch-4 block only. The person's status is Sales Connect's: a person still
+ * blocked stays blocked until Sales Connect sends active, which takes the usual 24 h unblock.
+ */
+async function personUnblock(deps: AdminDeps, personRef: string): Promise<number> {
+  const now = deps.now();
+  const result = await inTx(deps.db, async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [PROVISIONING_LOCK]);
+    const r = await tx.query<{ id: string }>('SELECT id FROM auth.person WHERE ext_ref = $1', [
+      personRef,
+    ]);
+    const p = r.rows[0];
+    if (p === undefined) return undefined;
+    const d = await tx.query('DELETE FROM provisioning.admin_block WHERE person_id = $1', [p.id]);
+    const hadAdminBlock = (d.rowCount ?? 0) > 0;
+    await audit(tx, now, 'admin.person_unblock', { personRef, personId: p.id, hadAdminBlock });
+    return { id: p.id, hadAdminBlock };
+  });
+  if (result === undefined) {
+    deps.log.error({ personRef }, 'person:unblock: no such person');
+    return 1;
+  }
+  deps.log.info(
+    { personRef, personId: result.id, hadAdminBlock: result.hadAdminBlock },
+    'admin block lifted; Sales Connect status applies',
+  );
+  return 0;
+}
+
+/**
+ * Lifts the 24 h number lock (both lanes) and forgets the burnt codes and new-device wrong
+ * guesses behind it (Ruling 62), through
+ * auth.unlock_number (portal_sync has no access to otp.*). Unlocking a number that is not
+ * locked changes nothing and is still audited. Audit and logs carry the last 4 digits only.
+ */
+async function numberUnlock(deps: AdminDeps, mobile: string): Promise<number> {
+  const now = deps.now();
+  const mobileLast4 = mobile.slice(-4);
+  const r = await inTx(deps.db, async (tx) => {
+    const u = await tx.query<{ was_locked: boolean; burnt: number }>(
+      'SELECT was_locked, burnt FROM auth.unlock_number($1)',
+      [mobile],
+    );
+    const row = u.rows[0] ?? { was_locked: false, burnt: 0 };
+    await audit(tx, now, 'admin.number_unlock', {
+      mobileLast4,
+      wasLocked: row.was_locked,
+      burnt: row.burnt,
+    });
+    return row;
+  });
+  deps.log.warn(
+    { mobileLast4, wasLocked: r.was_locked, burnt: r.burnt },
+    r.was_locked ? 'number unlocked' : 'number was not locked',
+  );
+  // Code M5: the unlock clears the lock, not the request limits (otp.request_log).
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  write(
+    `${r.was_locked ? 'Number unlocked.' : 'The number was not locked.'} ` +
+      'The request limits (3 codes in 15 minutes, 5 in 24 hours) still apply for up to 24 hours.\n',
+  );
+  return 0;
+}
+
+/** A slide order argument: 1 to MAX_LOGIN_SLIDES, else a usage error. */
+function slideOrder(arg: string): number {
+  if (!/^[1-9]$/.test(arg) || Number(arg) > MAX_LOGIN_SLIDES)
+    throw new UsageError(`the order must be a whole number from 1 to ${MAX_LOGIN_SLIDES}`);
+  return Number(arg);
+}
+
+const NO_SLIDE_RULES: SlideRules = { cdnOrigin: undefined, pilotReadOnly: true };
+
+/**
+ * Sets login slide `order` (active), replacing what was there, after the same checks the
+ * public route applies (https on SLIDES_CDN_ORIGIN, PNG/WebP/JPEG, the pilot's alt-text rule).
+ * A refusal changes nothing and is audited, as firm:activate refusals are.
+ */
+async function slidesSet(deps: AdminDeps, order: number, imageUrl: string, alt: string) {
+  const now = deps.now();
+  const reason = slideProblem({ image: imageUrl, alt, order }, deps.slides ?? NO_SLIDE_RULES);
+  if (reason !== null) {
+    await inTx(deps.db, (tx) =>
+      audit(tx, now, 'admin.slides_set_refused', { order, imageUrl, alt, reason }),
+    );
+    deps.log.error({ order, reason }, 'slides:set refused');
+    return 1;
+  }
+  const replaced = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ replaced: boolean }>(
+      `INSERT INTO content.login_slide AS s (sort_order, image_url, alt, active, updated_at)
+       VALUES ($1, $2, $3, true, $4)
+       ON CONFLICT (sort_order) DO UPDATE
+         SET image_url = EXCLUDED.image_url, alt = EXCLUDED.alt, active = true,
+             updated_at = EXCLUDED.updated_at
+       RETURNING (xmax <> 0) AS replaced`,
+      [order, imageUrl, alt, now],
+    );
+    const was = r.rows[0]?.replaced ?? false;
+    await audit(tx, now, 'admin.slides_set', { order, imageUrl, alt, replaced: was });
+    return was;
+  });
+  deps.log.info({ order, replaced }, 'login slide set');
+  return 0;
+}
+
+/** Hides login slide `order`; the row stays as history. No slide there: refused (exit 1). */
+async function slidesDisable(deps: AdminDeps, order: number): Promise<number> {
+  const now = deps.now();
+  const found = await inTx(deps.db, async (tx) => {
+    const r = await tx.query(
+      'UPDATE content.login_slide SET active = false, updated_at = $2 WHERE sort_order = $1',
+      [order, now],
+    );
+    if ((r.rowCount ?? 0) === 0) return false;
+    await audit(tx, now, 'admin.slides_disable', { order });
+    return true;
+  });
+  if (!found) {
+    deps.log.error({ order }, 'slides:disable: no slide with that order');
+    return 1;
+  }
+  deps.log.info({ order }, 'login slide disabled');
+  return 0;
+}
+
+/** Every slide row, active or not, with the reason the public route would leave one out. */
+async function slidesList(deps: AdminDeps): Promise<number> {
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  const r = await deps.db.query<{
+    sort_order: number;
+    image_url: string;
+    alt: string;
+    active: boolean;
+  }>('SELECT sort_order, image_url, alt, active FROM content.login_slide ORDER BY sort_order');
+  if (r.rows.length === 0) write('no login slides: the web and app show the bundled set\n');
+  for (const row of r.rows) {
+    write(
+      `${row.sort_order}  ${row.active ? 'active  ' : 'disabled'}  ${row.alt}  ${row.image_url}\n`,
+    );
+    const why = slideProblem(
+      { image: row.image_url, alt: row.alt, order: row.sort_order },
+      deps.slides ?? NO_SLIDE_RULES,
+    );
+    if (row.active && why !== null) write(`   left out: ${why}\n`);
+  }
+  return 0;
+}
+
+/** Kill switch 1: new devices get `paused` from request_otp; trusted devices still sign in. */
+async function otpPause(deps: AdminDeps, minutes: number | null): Promise<number> {
+  const now = deps.now();
+  const wanted = new Date(now.getTime() + (minutes === null ? FAR_FUTURE_MS : minutes * 60_000));
+  // Never shortens a longer pause already running (an earlier admin pause or the breaker's).
+  const until = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ until: Date | null }>(
+      'SELECT otp_paused_until AS until FROM auth.login_control WHERE id = 1 FOR UPDATE',
+    );
+    const running = r.rows[0]?.until ?? null;
+    const keep = running !== null && running > wanted;
+    if (!keep)
+      await tx.query(
+        `UPDATE auth.login_control SET otp_paused_until = $1, pause_reason = 'admin' WHERE id = 1`,
+        [wanted],
+      );
+    const u = keep ? (running as Date) : wanted;
+    await audit(tx, now, 'admin.otp_pause', {
+      minutes,
+      until: u.toISOString(),
+      ...(keep && { keptLongerPause: true }),
+    });
+    return u;
+  });
+  deps.log.warn({ until: until.toISOString() }, 'OTP sends paused');
+  return 0;
+}
+
+/** Also clears a spray-breaker pause: resuming is the admin's call. */
+async function otpResume(deps: AdminDeps): Promise<number> {
+  const now = deps.now();
+  await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ until: Date | null; reason: string | null }>(
+      `SELECT otp_paused_until AS until, pause_reason AS reason FROM auth.login_control
+        WHERE id = 1 FOR UPDATE`,
+    );
+    await tx.query(
+      'UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL WHERE id = 1',
+    );
+    await audit(tx, now, 'admin.otp_resume', {
+      wasPausedUntil: r.rows[0]?.until?.toISOString() ?? null,
+      wasReason: r.rows[0]?.reason ?? null,
+    });
+  });
+  deps.log.warn('OTP sends resumed');
+  return 0;
+}
+
+/** Kill switch 2: every person's version rises, so every session everywhere ends. */
+async function logoutEveryone(deps: AdminDeps): Promise<number> {
+  const now = deps.now();
+  const n = await inTx(deps.db, async (tx) => {
+    const r = await tx.query('UPDATE auth.person SET version = version + 1');
+    await audit(tx, now, 'admin.logout_everyone', { persons: r.rowCount ?? 0 });
+    return r.rowCount ?? 0;
+  });
+  deps.log.warn({ persons: n }, 'every session ended');
+  return 0;
+}
+
+/* c8 ignore start: the process entry, exercised by hand (runbook in infra/README.md). */
+async function main(): Promise<void> {
+  const { loadConfig } = await import('../config.js');
+  const { createLogger } = await import('../logger.js');
+  const { SapReader } = await import('../sap/sap-reader.js');
+  const config = loadConfig();
+  const log = createLogger(undefined, config.logLevel);
+  const db = new pg.Pool({ connectionString: config.databaseUrl, max: 1 });
+  // Lazy: connects to SAP only if the command reads it (firm:activate).
+  const sap = SapReader.fromConfig(config.sap, log);
+  try {
+    process.exitCode = await runAdmin(process.argv.slice(2), {
+      db,
+      sap,
+      log,
+      now: () => new Date(),
+      slides: config.slides,
+    });
+  } catch (err) {
+    log.error({ err }, 'admin command failed');
+    process.exitCode = 1;
+  } finally {
+    await sap.close();
+    await db.end();
+  }
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href)
+  void main();
+/* c8 ignore stop */

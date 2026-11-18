@@ -10,6 +10,9 @@ const baseEnv = {
   SAP_SQL_DB: 'db',
   SAP_SQL_USER: 'u',
   SAP_SQL_PASSWORD: 'p',
+  NODE_ENV: 'test',
+  OTP_SENDER: 'fake',
+  MAILER: 'fake',
 };
 
 describe('GET /health', () => {

@@ -1,0 +1,183 @@
+import {
+  DEVICE_COOKIE,
+  type DeviceList,
+  Me,
+  SESSION_COOKIE,
+  SwitchFirmBody,
+  SwitchFirmResponse,
+} from '@mygronext/shared';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { IdentityRepo } from '../auth/identity.repo.js';
+import { CLEAR_SESSION_COOKIE, CurrentSession, requestSid } from '../auth/session.guard.js';
+import { SESSION_COOKIE_OPTIONS, type SessionData, SessionStore } from '../auth/session.store.js';
+import { TrustedDeviceRepo } from '../auth/trusted-device.repo.js';
+import { Infra } from '../infra.js';
+import { RequirePermission } from '../scope/permission.decorator.js';
+
+const DeviceId = z.uuid();
+const notFound = () => new NotFoundException({ code: 'not_found', message: 'Not found' });
+const forbidden = () => new ForbiddenException({ code: 'forbidden', message: 'Forbidden' });
+const unauthenticated = () =>
+  new UnauthorizedException({ code: 'unauthenticated', message: 'Authentication required' });
+const CLEARED = { ...SESSION_COOKIE_OPTIONS, maxAge: 0 } as const;
+
+/** The signed-in partner's own account: profile, devices, firm switch, log out everywhere. */
+@Controller('me')
+export class MeController {
+  constructor(
+    @Inject(IdentityRepo) private readonly identity: IdentityRepo,
+    @Inject(TrustedDeviceRepo) private readonly devices: TrustedDeviceRepo,
+    @Inject(SessionStore) private readonly sessions: SessionStore,
+    @Inject(Infra) private readonly infra: Infra,
+  ) {}
+
+  @Get()
+  @RequirePermission('self.manage')
+  async me(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Me> {
+    const fresh = await this.identity.loadFresh(s.personId);
+    const firm = fresh?.firms.find((f) => f.id === s.firmId);
+    if (fresh === null || firm === undefined) {
+      // The guard's cache can lag by up to 15 s (a firm deactivation does not notify it):
+      // end this session now, like any guard 401.
+      const cred = requestSid(req);
+      if (cred !== null) await this.sessions.destroy(cred.sid);
+      void reply.header('set-cookie', CLEAR_SESSION_COOKIE);
+      throw unauthenticated();
+    }
+    const banner = await this.devices.newestUnacknowledged(s.personId, s.deviceId);
+    return Me.parse({
+      displayName: fresh.person.displayName,
+      mobileLast4: fresh.person.mobile.slice(-4),
+      firm: { id: firm.id, name: firm.name },
+      role: firm.role,
+      firms: fresh.firms,
+      newDevice:
+        banner === null
+          ? null
+          : { id: banner.id, label: banner.label, at: banner.createdAt.toISOString() },
+    });
+  }
+
+  /** Rotates the sid: the old one stops working in the same step. */
+  @Post('firm')
+  @RequirePermission('self.manage')
+  @HttpCode(200)
+  async switchFirm(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Body() raw: unknown,
+  ): Promise<SwitchFirmResponse> {
+    const body = SwitchFirmBody.safeParse(raw);
+    if (!body.success)
+      throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
+    const fresh = await this.identity.loadFresh(s.personId);
+    const firm = fresh?.firms.find((f) => f.id === body.data.firmId);
+    if (firm === undefined) throw forbidden();
+    const cred = requestSid(req);
+    if (cred === null) throw unauthenticated();
+    // Audit first: if the insert fails, the old sid still works and nothing was rotated.
+    await this.audit(s, 'firm.switch', { fromFirmId: s.firmId, toFirmId: firm.id }, req);
+    const sid = await this.sessions.rotate(cred.sid, { firmId: firm.id, role: firm.role });
+    const out = SwitchFirmResponse.parse({
+      firm: { id: firm.id, name: firm.name },
+      role: firm.role,
+    });
+    if (cred.transport === 'bearer') return { ...out, token: sid };
+    void reply.setCookie(SESSION_COOKIE, sid, SESSION_COOKIE_OPTIONS);
+    return out;
+  }
+
+  @Get('devices')
+  @RequirePermission('self.manage')
+  async list(@CurrentSession() s: SessionData): Promise<DeviceList> {
+    const rows = await this.devices.list(s.personId);
+    return {
+      devices: rows.map((d) => ({
+        id: d.id,
+        label: d.label,
+        city: d.city,
+        createdAt: d.createdAt.toISOString(),
+        lastUsedAt: d.lastUsedAt.toISOString(),
+        current: d.id === s.deviceId,
+      })),
+    };
+  }
+
+  /** "Log out this device": forgets it and ends its sessions; its live codes are voided (004). */
+  @Delete('devices/:id')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async remove(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    if (!DeviceId.safeParse(id).success) throw notFound();
+    if (!(await this.devices.remove(s.personId, id))) throw notFound();
+    await this.sessions.destroyAllForDevice(id);
+    await this.audit(s, 'device.removed', { deviceId: id }, req);
+    if (id === s.deviceId && s.transport === 'cookie') {
+      void reply.setCookie(SESSION_COOKIE, '', CLEARED);
+      void reply.setCookie(DEVICE_COOKIE, '', CLEARED);
+    }
+  }
+
+  @Post('devices/:id/ack')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async acknowledge(@CurrentSession() s: SessionData, @Param('id') id: string): Promise<void> {
+    if (!DeviceId.safeParse(id).success) throw notFound();
+    if (!(await this.devices.acknowledge(s.personId, id, s.deviceId))) throw notFound();
+  }
+
+  /** Ends every session of the person; trusted devices stay. */
+  @Post('logout-all')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async logoutAll(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    await this.sessions.destroyAllForPerson(s.personId);
+    await this.audit(s, 'sessions.logout_all', {}, req);
+    if (s.transport === 'cookie') void reply.setCookie(SESSION_COOKIE, '', CLEARED);
+  }
+
+  /** audit.event with ids only. */
+  private async audit(
+    s: SessionData,
+    action: string,
+    detail: Record<string, string>,
+    req: FastifyRequest,
+  ): Promise<void> {
+    await this.infra.authPool.query(
+      `INSERT INTO audit.event (actor_person_id, firm_id, action, detail, request_id)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [s.personId, s.firmId, action, { ...detail, sessionDeviceId: s.deviceId }, String(req.id)],
+    );
+  }
+}

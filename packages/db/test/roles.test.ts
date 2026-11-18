@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { bootstrap } from '../src/bootstrap.js';
 import { migrate } from '../src/migrate.js';
+import { ROLE_DRIFT_LOCK } from '../src/testing.js';
 
 // Dev values live in infra/dev/.env (git-ignored); fall back to the committed example.
 function loadDevEnv(): Record<string, string> {
@@ -27,6 +28,19 @@ for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
 const adminUrl = env['DATABASE_URL_ADMIN'] ?? '';
 const ownerUrl = env['DATABASE_URL_OWNER'] ?? '';
 const ROLES = ['portal_owner', 'portal_api', 'portal_auth', 'portal_sync'] as const;
+
+// This file changes role attributes and memberships on purpose. Every other suite on the dev
+// database holds ROLE_DRIFT_LOCK shared (and bootstraps under it), so holding it exclusively
+// for the whole file means no other test runs or bootstraps while roles are off. Waiting for
+// other packages' files to finish can take a while, hence the long hook timeout.
+const drift = new pg.Client({ connectionString: adminUrl });
+beforeAll(async () => {
+  await drift.connect();
+  await drift.query('SELECT pg_advisory_lock(hashtext($1))', [ROLE_DRIFT_LOCK]);
+}, 600_000);
+afterAll(async () => {
+  await drift.end();
+});
 
 interface RoleRow {
   rolname: string;
@@ -182,9 +196,7 @@ describe('database roles', () => {
   });
 
   it('bootstrap is idempotent and repairs drift', async () => {
-    // Other packages' tests (apps/api) hold this lock shared while they use the dev DB:
-    // portal_api must never be BYPASSRLS while they run. Released when `admin` ends.
-    await admin.query('SELECT pg_advisory_lock(hashtext($1))', ['mygronext_role_drift']);
+    // ROLE_DRIFT_LOCK is held exclusively for this file (above): no other suite runs now.
     await admin.query('ALTER ROLE portal_api BYPASSRLS CREATEROLE CREATEDB REPLICATION');
     await admin.query('ALTER ROLE portal_sync NOBYPASSRLS');
     await admin.query(
@@ -206,7 +218,6 @@ describe('database roles', () => {
         /permission denied/,
       );
     });
-    await admin.query('SELECT pg_advisory_unlock(hashtext($1))', ['mygronext_role_drift']);
   });
 
   it('bootstrap refuses when a portal role has memberships', async () => {

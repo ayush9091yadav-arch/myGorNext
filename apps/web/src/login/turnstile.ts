@@ -1,0 +1,119 @@
+/**
+ * Cloudflare Turnstile for the OTP request (security design §2): one fresh, single-use token per
+ * request, action `otp_request`. The site key comes from VITE_TURNSTILE_SITE_KEY; a production
+ * build without it fails (vite.config.ts). In development with no key the API runs Turnstile in
+ * fake mode, so the page sends `fake-pass`.
+ */
+
+interface TurnstileApi {
+  render(
+    el: HTMLElement,
+    opts: {
+      sitekey: string;
+      action: string;
+      appearance: 'interaction-only';
+      callback: (token: string) => void;
+      'error-callback': () => void;
+      'expired-callback': () => void;
+      'before-interactive-callback'?: () => void;
+      'after-interactive-callback'?: () => void;
+    },
+  ): string;
+  remove(id: string): void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+let loading: Promise<TurnstileApi> | null = null;
+
+function load(): Promise<TurnstileApi> {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  loading ??= new Promise<TurnstileApi>((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = SCRIPT;
+    s.async = true;
+    s.onload = () =>
+      window.turnstile ? resolve(window.turnstile) : reject(new Error('turnstile'));
+    s.onerror = () => {
+      loading = null;
+      reject(new Error('turnstile'));
+    };
+    document.head.appendChild(s);
+  });
+  return loading;
+}
+
+/** How long a check may take, interaction included, before the page stops waiting. */
+export const TURNSTILE_TIMEOUT_MS = 30_000;
+
+/**
+ * One fresh token. The widget renders inside `slot` (the form's security-check line), so when
+ * Cloudflare asks for interaction the partner sees it where they are looking. After
+ * TURNSTILE_TIMEOUT_MS it rejects (the step shows its security-check hint) and the widget goes.
+ */
+export interface TurnstileHooks {
+  /** Cloudflare needs the partner (a visible challenge); the app shows its token page. */
+  onInteractive?: () => void;
+  onInteractiveDone?: () => void;
+}
+
+export async function getTurnstileToken(
+  slot: HTMLElement,
+  hooks: TurnstileHooks = {},
+): Promise<string> {
+  const key = import.meta.env['VITE_TURNSTILE_SITE_KEY'] as string | undefined;
+  if (!key) {
+    if (import.meta.env.DEV) return 'fake-pass';
+    throw new Error('turnstile site key missing');
+  }
+  const host = document.createElement('div');
+  host.className = 'ts-host';
+  slot.appendChild(host);
+  let id = '';
+  let api: TurnstileApi | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Set once the attempt is over (token, error or timeout): a script that arrives later must
+  // not render into the removed slot.
+  let over = false;
+  const cleanup = () => {
+    over = true;
+    if (timer !== undefined) clearTimeout(timer);
+    // Tokens are single use: drop the widget so the next request gets a fresh one.
+    if (api && id) api.remove(id);
+    host.remove();
+  };
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('turnstile timeout')), TURNSTILE_TIMEOUT_MS);
+  });
+  const token = load().then(
+    (ts) =>
+      new Promise<string>((resolve, reject) => {
+        if (over) {
+          reject(new Error('turnstile timeout'));
+          return;
+        }
+        api = ts;
+        id = ts.render(host, {
+          sitekey: key,
+          action: 'otp_request',
+          appearance: 'interaction-only',
+          callback: resolve,
+          'error-callback': () => reject(new Error('turnstile')),
+          'expired-callback': () => reject(new Error('turnstile')),
+          'before-interactive-callback': () => hooks.onInteractive?.(),
+          'after-interactive-callback': () => hooks.onInteractiveDone?.(),
+        });
+      }),
+  );
+  token.catch(() => undefined); // a late failure after the timeout is not news
+  try {
+    return await Promise.race([token, timeout]);
+  } finally {
+    cleanup();
+  }
+}

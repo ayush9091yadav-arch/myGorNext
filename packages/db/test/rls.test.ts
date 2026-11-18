@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
-import { bootstrap } from '../src/bootstrap.js';
 import { migrate } from '../src/migrate.js';
+import { bootstrapLocked, ROLE_DRIFT_LOCK } from '../src/testing.js';
+import { waitUntil } from './helpers/db.js';
 
 function loadDevEnv(): Record<string, string> {
   const dir = new URL('../../../infra/dev/', import.meta.url);
@@ -51,9 +52,13 @@ async function asApi<T extends pg.QueryResultRow>(
 }
 
 beforeAll(async () => {
-  await bootstrap(env['DATABASE_URL_ADMIN'] ?? '');
+  // Like every suite on the dev database: hold ROLE_DRIFT_LOCK shared until afterAll (admin
+  // ends) and bootstrap under the shared test locks (@mygronext/db/testing).
+  await admin.connect();
+  await admin.query('SELECT pg_advisory_lock_shared(hashtext($1))', [ROLE_DRIFT_LOCK]);
+  await bootstrapLocked(admin, env['DATABASE_URL_ADMIN'] ?? '');
   await migrate(env['DATABASE_URL_OWNER'] ?? '');
-  await Promise.all([admin, sync, api, auth, owner].map((c) => c.connect()));
+  await Promise.all([sync, api, auth, owner].map((c) => c.connect()));
   await sync.query(
     `INSERT INTO core.firm (id, card_code, name, group_key, active) VALUES
        ($1, 'TST-A-' || $3::text, 'Test Firm A', 'g-a', true), ($2, 'TST-B-' || $3::text, 'Test Firm B', 'g-b', true)`,
@@ -325,13 +330,19 @@ describe('grants', () => {
         WHERE n.nspname IN ('core','dealer','auth') AND c.relkind = 'r'`,
     );
     expect(r.rows.length).toBeGreaterThan(0);
+    // Login tables from migration 002 that sync only reads and marks; 006 lets it add outbox
+    // rows (provisioning notices), never delete them (see login-schema.test.ts).
+    const readMark: Record<string, string[]> = {
+      'auth.login_control': ['SELECT', 'UPDATE'],
+      'auth.message_outbox': ['SELECT', 'INSERT', 'UPDATE'],
+    };
     for (const row of r.rows) {
-      const want = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].includes(row.priv);
+      const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);
       expect(row.ok, `${row.t} ${row.priv}`).toBe(want);
     }
   });
 
-  it('sync has no audit access', async () => {
+  it('sync cannot read audit.event', async () => {
     await expect(sync.query('select * from audit.event')).rejects.toThrow(/permission denied/);
   });
 
@@ -367,7 +378,12 @@ describe('grants', () => {
 
 describe('person_changed notification', () => {
   /** Notifications for this file's persons only: other test packages write auth.* concurrently. */
-  async function listen(fn: () => Promise<void>, ids: string[] = [personId]): Promise<string[]> {
+  /** Waits for `expected` notifications (5 s deadline), then 50 ms more to catch any extra. */
+  async function listen(
+    fn: () => Promise<void>,
+    ids: string[] = [personId],
+    expected = 1,
+  ): Promise<string[]> {
     const l = mk('DATABASE_URL_AUTH');
     await l.connect();
     const got: string[] = [];
@@ -377,7 +393,8 @@ describe('person_changed notification', () => {
     await l.query('LISTEN person_changed');
     try {
       await fn();
-      await new Promise((r) => setTimeout(r, 300));
+      await waitUntil(() => got.length >= expected);
+      await new Promise((r) => setTimeout(r, 50));
     } finally {
       await l.end();
     }
@@ -385,11 +402,22 @@ describe('person_changed notification', () => {
   }
 
   it('person update notifies with the person id', async () => {
-    const got = await listen(async () => {
-      await sync.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
-      await sync.query(`UPDATE auth.person SET status = 'blocked' WHERE id = $1`, [personId]);
-      await sync.query(`UPDATE auth.person SET status = 'active' WHERE id = $1`, [personId]);
-    });
+    const got = await listen(
+      async () => {
+        await sync.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
+        // A status change must also raise version (person_guard, migration 002).
+        await sync.query(
+          `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
+          [personId],
+        );
+        await sync.query(
+          `UPDATE auth.person SET status = 'active', version = version + 1 WHERE id = $1`,
+          [personId],
+        );
+      },
+      [personId],
+      3,
+    );
     expect(got).toEqual([personId, personId, personId]);
   });
 
@@ -436,12 +464,16 @@ describe('person_changed notification', () => {
       [personId, firmA],
     );
     try {
-      const got = await listen(async () => {
-        await sync.query('UPDATE auth.membership SET person_id = $1 WHERE person_id = $2', [
-          other,
-          personId,
-        ]);
-      }, [other, personId]);
+      const got = await listen(
+        async () => {
+          await sync.query('UPDATE auth.membership SET person_id = $1 WHERE person_id = $2', [
+            other,
+            personId,
+          ]);
+        },
+        [other, personId],
+        2,
+      );
       expect([...got].sort()).toEqual([other, personId].sort());
     } finally {
       await sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [

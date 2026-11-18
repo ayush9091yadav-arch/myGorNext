@@ -6,7 +6,7 @@ import type { SessionData } from '../src/auth/session.store.js';
 import { Infra } from '../src/infra.js';
 import { makeApp } from './helpers.js';
 import { ProbeModule } from './helpers/probe.js';
-import { loginAs, Seeder } from './helpers/session.js';
+import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
 
 /** Only these keys may reach a partner: never a credit limit or available credit. */
 const CREDIT_KEYS = ['outstanding', 'overdue'];
@@ -22,7 +22,7 @@ describe('GET /v1/home/credit', () => {
   const asOfB = '2026-11-17T22:15:45.000Z';
 
   const get = (cookie: string, url = '/v1/home/credit') =>
-    app.inject({ method: 'GET', url, headers: { cookie } });
+    app.inject({ method: 'GET', url, headers: { cookie, 'user-agent': CHROME_UA } });
 
   beforeAll(async () => {
     seed = await Seeder.open();
@@ -154,6 +154,10 @@ describe('GET /v1/home/credit', () => {
       role: 'viewer',
       personVersion: 1,
       kind: 'pc',
+      deviceId: '00000000-0000-4000-8000-000000000001',
+      uaFamily: 'chrome',
+      country: 'IN',
+      transport: 'cookie',
       createdAt: 0,
       lastSeenAt: 0,
     };
@@ -188,6 +192,10 @@ describe('GET /v1/home/credit', () => {
       role: 'viewer',
       personVersion: 1,
       kind: 'pc',
+      deviceId: '00000000-0000-4000-8000-000000000001',
+      uaFamily: 'chrome',
+      country: 'IN',
+      transport: 'cookie',
       createdAt: 0,
       lastSeenAt: 0,
     };

@@ -26,6 +26,33 @@ pnpm db:down
 
 Export the variables in `infra/dev/.env` into your shell before running `migrate`.
 
+## Local login
+
+A full sign-in on your machine, with no real provider: the WhatsApp sender, the mailer and Turnstile are fakes, and SAP is an `.invalid` host that is never reached.
+
+```
+cp infra/dev/.env.example infra/dev/.env
+pnpm db:up && pnpm build
+set -a; . infra/dev/.env; set +a
+pnpm --filter @mygronext/db migrate
+
+# a local certificate for the https dev server (Chromium keeps no __Host- cookies on http://localhost)
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost \
+  -addext subjectAltName=DNS:localhost -keyout /tmp/dev-key.pem -out /tmp/dev-cert.pem
+
+(cd apps/sync-worker && node dist/main.js)          # terminal 1: worker, /dev/inbox on 127.0.0.1:4101
+(cd apps/api && node dist/main.js)                  # terminal 2: API on :3000 (TURNSTILE_MODE=fake)
+DEV_TLS_CERT=/tmp/dev-cert.pem DEV_TLS_KEY=/tmp/dev-key.pem pnpm --filter @mygronext/web dev   # terminal 3
+(cd apps/sync-worker && node scripts/dev-seed.ts --mobile 9876500001 --role owner)  # a test partner
+```
+
+Open https://localhost:5173 and accept the local certificate. Enter the test number, and read the code from `curl -s http://127.0.0.1:4101/dev/inbox` (codes are never logged). Then accept the privacy notice to reach home.
+
+Things to know:
+
+- New-device codes are limited per number (one a minute, 3 in 15 minutes, 5 a day) and per IP (10 requests an hour, 5 different numbers a day). A local run that probes many numbers will hit them. Recreate the database, or wait.
+- `dev-seed` adds an Owner. A second Owner on the same firm is held for 24 hours by design, so seed more partners with `--role viewer`.
+
 ## CI audit exception
 
 `pnpm audit --prod --audit-level=high` runs in CI. One advisory is ignored via `pnpm.auditConfig.ignoreGhsas` in the root `package.json`:
