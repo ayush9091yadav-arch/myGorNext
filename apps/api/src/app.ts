@@ -22,6 +22,13 @@ export interface BuildOptions {
   imports?: ModuleMetadata['imports'];
 }
 
+const routesByApp = new WeakMap<object, string[]>();
+
+/** Every `METHOD /url` the app registered (HEAD/OPTIONS dropped), sorted. */
+export function listRoutes(app: NestFastifyApplication): string[] {
+  return [...(routesByApp.get(app) ?? [])].sort();
+}
+
 export async function buildApp(
   cfg: AppConfig,
   opts: BuildOptions = {},
@@ -36,11 +43,20 @@ export async function buildApp(
     genReqId: (req: { headers: Record<string, string | string[] | undefined> }) =>
       resolveRequestId(req.headers['x-request-id']),
   });
+  // Must be registered before Nest registers its routes (during app.init()).
+  const routes: string[] = [];
+  adapter.getInstance().addHook('onRoute', (route) => {
+    const methods = Array.isArray(route.method) ? route.method : [route.method];
+    for (const m of methods) {
+      if (m !== 'HEAD' && m !== 'OPTIONS') routes.push(`${m} ${route.url}`);
+    }
+  });
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(cfg, log, opts.clock ?? systemClock, opts.imports),
     adapter,
     { logger: false },
   );
+  routesByApp.set(app, routes);
   app.setGlobalPrefix('v1');
   app.useGlobalFilters(new ErrorsFilter(log));
 
