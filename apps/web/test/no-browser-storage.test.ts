@@ -10,7 +10,8 @@ const walk = (dir: string): string[] =>
 
 describe('no client-side persistence of dealer data', () => {
   it('src never references localStorage, sessionStorage, indexedDB or document.cookie', () => {
-    const banned = /\b(localStorage|sessionStorage|indexedDB|openDatabase|caches)\b|document\.cookie/;
+    const banned =
+      /\b(localStorage|sessionStorage|indexedDB|openDatabase|caches)\b|document\.cookie/;
     const offenders = walk(join(import.meta.dirname, '../src')).filter((f) =>
       banned.test(readFileSync(f, 'utf8')),
     );
