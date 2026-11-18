@@ -28,7 +28,7 @@ const FORBIDDEN_WORDS = new Set([
   'BEGIN', 'COMMIT', 'ROLLBACK', 'SAVE', 'TRAN', 'TRANSACTION', 'SET', 'IF', 'WHILE', 'GOTO',
   'RETURN', 'BREAK', 'CONTINUE', 'THROW', 'RAISERROR', 'PRINT', 'CHECKPOINT', 'RECEIVE', 'SEND',
   'CONVERSATION', 'WRITETEXT', 'UPDATETEXT', 'READTEXT', 'ENABLE', 'DISABLE', 'TRIGGER', 'OPEN',
-  'CLOSE', 'DEALLOCATE', 'REVERT', 'SETUSER', 'DUMP', 'LOAD', 'CURSOR',
+  'CLOSE', 'DEALLOCATE', 'REVERT', 'SETUSER', 'DUMP', 'LOAD', 'CURSOR', 'SIGNATURE',
   // lock hints that can hold locks (NOLOCK / READUNCOMMITTED stay allowed)
   'TABLOCK', 'TABLOCKX', 'XLOCK', 'UPDLOCK', 'HOLDLOCK', 'SERIALIZABLE', 'REPEATABLEREAD',
   'PAGLOCK', 'ROWLOCK',
@@ -36,28 +36,57 @@ const FORBIDDEN_WORDS = new Set([
 
 const FORBIDDEN_PREFIXES = ['XP_', 'SP_'];
 
+type TokenType = 'word' | 'ident' | 'string' | 'number' | 'var' | 'op';
+interface Token {
+  t: TokenType;
+  v: string;
+}
+
+const WORD = /[\p{L}_][\p{L}\p{N}_@$#]*/uy;
+const VAR = /[@#][\p{L}\p{N}_@$#]*/uy;
+const HEX = /0[xX][0-9A-Fa-f]*/y;
+const DEC = /\d+(?:\.\d*)?(?:[eE][+-]?\d*)?/y;
+const FRAC = /\.\d+(?:[eE][+-]?\d*)?/y;
+const MONEY = /\$\d+(?:\.\d*)?/y;
+const SPACE = /\s/u;
+
+function match(re: RegExp, sql: string, at: number): string | undefined {
+  re.lastIndex = at;
+  return re.exec(sql)?.[0];
+}
+
 /**
- * Blank out comments (-- and nestable block comments) and the contents of string literals
- * and quoted identifiers, so keyword scanning sees only real SQL. Throws on anything unterminated.
+ * One pass over the original text. Comments (nestable) and whitespace are dropped; strings
+ * and delimited identifiers become single tokens, so nothing hidden in them is ever scanned
+ * as SQL, and nothing can glue onto a neighbour. Unterminated input is a violation.
  */
-function stripNonCode(sql: string): { code: string; identifiers: string[] } {
-  let out = '';
-  const identifiers: string[] = [];
-  let i = 0;
-  const n = sql.length;
+function tokenize(sql: string): Token[] {
+  const out: Token[] = [];
   const fail = (reason: string): never => {
     throw new ReadOnlyViolation(reason, sql);
   };
-  while (i < n) {
+  const quoted = (at: number, close: string): number => {
+    let i = at + 1;
+    while (i < sql.length) {
+      if (sql[i] === close) {
+        if (sql[i + 1] === close) i += 2; // '' , "" and ]] are escapes
+        else return i;
+      } else i++;
+    }
+    return fail('unterminated literal or identifier');
+  };
+  let i = 0;
+  while (i < sql.length) {
     const c = sql[i]!;
     const next = sql[i + 1];
-    if (c === '-' && next === '-') {
-      while (i < n && sql[i] !== '\n' && sql[i] !== '\r') i++;
-      out += ' ';
+    if (SPACE.test(c)) {
+      i++;
+    } else if (c === '-' && next === '-') {
+      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i++;
     } else if (c === '/' && next === '*') {
       let depth = 1;
       i += 2;
-      while (i < n && depth > 0) {
+      while (i < sql.length && depth > 0) {
         if (sql[i] === '/' && sql[i + 1] === '*') {
           depth++;
           i += 2;
@@ -67,92 +96,127 @@ function stripNonCode(sql: string): { code: string; identifiers: string[] } {
         } else i++;
       }
       if (depth > 0) fail('unterminated comment');
-      out += ' ';
-    } else if (c === "'" || c === '"' || c === '[') {
-      // N'..' is covered: the N is an ordinary word char before the quote.
-      const close = c === '[' ? ']' : c;
-      i++;
-      const start = i;
-      let closed = false;
-      while (i < n) {
-        if (sql[i] === close) {
-          if (sql[i + 1] === close) {
-            i += 2; // '' , "" and ]] are escapes
-            continue;
-          }
-          closed = true;
-          if (c !== "'") identifiers.push(sql.slice(start, i));
-          i++;
-          break;
-        }
+    } else if (c === "'" || ((c === 'N' || c === 'n') && next === "'")) {
+      const open = c === "'" ? i : i + 1;
+      const end = quoted(open, "'");
+      out.push({ t: 'string', v: sql.slice(open + 1, end) });
+      i = end + 1;
+    } else if (c === '[' || c === '"') {
+      const end = quoted(i, c === '[' ? ']' : '"');
+      out.push({ t: 'ident', v: sql.slice(i + 1, end) });
+      i = end + 1;
+    } else if (/\d/.test(c) || (c === '.' && /\d/.test(next ?? '')) || c === '$') {
+      const num =
+        match(HEX, sql, i) ?? match(DEC, sql, i) ?? match(FRAC, sql, i) ?? match(MONEY, sql, i);
+      if (num === undefined) {
+        out.push({ t: 'op', v: c });
+        i++;
+      } else {
+        i += num.length;
+        // A letter glued to a number is ambiguous between parsers (0xKILL, 1eDROP): refuse.
+        if (/[\p{L}_]/u.test(sql[i] ?? '')) fail('letters glued to a number');
+        out.push({ t: 'number', v: num });
+      }
+    } else if (c === '@' || c === '#') {
+      const v = match(VAR, sql, i) ?? c;
+      out.push({ t: 'var', v });
+      i += v.length;
+    } else {
+      const w = match(WORD, sql, i);
+      if (w !== undefined) {
+        out.push({ t: 'word', v: w });
+        i += w.length;
+      } else if (c === ':' && next === ':') {
+        out.push({ t: 'op', v: '::' });
+        i += 2;
+      } else {
+        out.push({ t: 'op', v: c });
         i++;
       }
-      if (!closed) fail('unterminated literal or identifier');
-      out += c === "'" ? "''" : '_q_';
-    } else {
-      out += c;
-      i++;
     }
   }
-  return { code: out, identifiers };
+  return out;
 }
 
-/** `ROWS FETCH NEXT|FIRST n ROWS ONLY` (paging) is the only allowed use of FETCH. */
-const FETCH_PAGING = /\bROWS?\s+FETCH\s+(?:NEXT|FIRST)\s+[\w@\s]*?\bROWS?\s+ONLY\b/gi;
-
-/** A WITH statement must lead to a SELECT at the top level (not to DML). */
-function hasTopLevelSelect(body: string): boolean {
-  let depth = 0;
-  let top = '';
-  for (const ch of body) {
-    if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (depth === 0) top += ch;
-    if (depth > 0 && ch !== ')') top += ' ';
-  }
-  return /\bSELECT\b/i.test(top);
-}
+const upper = (tok: Token | undefined): string =>
+  tok?.t === 'word' ? tok.v.toUpperCase() : '';
+const isOp = (tok: Token | undefined, v: string): boolean => tok?.t === 'op' && tok.v === v;
 
 export function assertReadOnlySql(sql: string): void {
-  const stripped = stripNonCode(sql);
-  const code = stripped.code.trim();
-  if (code === '') throw new ReadOnlyViolation('empty statement', sql);
+  const v = (reason: string): never => {
+    throw new ReadOnlyViolation(reason, sql);
+  };
+  const toks = tokenize(sql);
+  if (toks.length === 0) v('empty statement');
 
-  const semi = code.indexOf(';');
-  if (semi !== -1 && semi !== code.length - 1) {
-    throw new ReadOnlyViolation('multiple statements', sql);
-  }
-  const body = semi === -1 ? code : code.slice(0, -1);
-  if (body.includes(';')) throw new ReadOnlyViolation('multiple statements', sql);
+  // Exactly one statement: `;` only as the final token.
+  const last = toks.length - 1;
+  toks.forEach((tok, i) => {
+    if (isOp(tok, ';') && i !== last) v('multiple statements');
+  });
+  if (isOp(toks[last], ';')) toks.pop();
 
-  const words = body.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
-  const first = words[0]?.toUpperCase();
-  if (!/^(SELECT|WITH)\b/i.test(body) || (first !== 'SELECT' && first !== 'WITH')) {
-    throw new ReadOnlyViolation('must start with SELECT or WITH', sql);
-  }
-  if (first === 'WITH' && !hasTopLevelSelect(body)) {
-    throw new ReadOnlyViolation('WITH must lead to a SELECT', sql);
-  }
-  if (/\bNEXT\s+VALUE\s+FOR\b/i.test(body)) throw new ReadOnlyViolation('NEXT VALUE FOR', sql);
-  if (body.replace(FETCH_PAGING, ' ').search(/\bFETCH\b/i) !== -1) {
-    throw new ReadOnlyViolation('FETCH outside OFFSET paging', sql);
-  }
-  // Linked-server style names (4+ parts, or db..table) are refused.
-  if (/\.\s*\./.test(body) || /[A-Za-z_#@][\w$#@]*(?:\s*\.\s*[A-Za-z_][\w$#@]*){3,}/.test(body)) {
-    throw new ReadOnlyViolation('more than 3 name parts', sql);
-  }
-  // Quoted identifiers are blanked above: check their text for the procedure prefixes too.
-  for (const id of stripped.identifiers) {
-    const u = id.trim().toUpperCase();
-    if (FORBIDDEN_PREFIXES.some((p) => u.startsWith(p))) {
-      throw new ReadOnlyViolation('forbidden procedure prefix in quoted identifier', sql);
+  const first = upper(toks[0]);
+  if (first !== 'SELECT' && first !== 'WITH') v('must start with SELECT or WITH');
+
+  let depth = 0;
+  let topSelects = 0;
+  let cteSelectUsed = false;
+  let nameParts = 1;
+  for (let i = 0; i < toks.length; i++) {
+    const tok = toks[i]!;
+    const prev = toks[i - 1];
+    const word = upper(tok);
+
+    if (tok.t === 'op') {
+      if (tok.v === '(') depth++;
+      else if (tok.v === ')' && --depth < 0) v('unbalanced parentheses');
+      else if (tok.v === ':') v('label');
+    }
+
+    // Names: at most 3 dotted parts, and no `a..b` shorthand.
+    if (isOp(tok, '.') && isOp(toks[i + 1], '.')) v('more than 3 name parts');
+    if (tok.t === 'word' || tok.t === 'ident') {
+      const chained = isOp(prev, '.') && (toks[i - 2]?.t === 'word' || toks[i - 2]?.t === 'ident');
+      nameParts = chained ? nameParts + 1 : 1;
+      if (nameParts > 3) v('more than 3 name parts');
+    }
+
+    // Procedure prefixes on plain words and on delimited identifiers.
+    if (tok.t === 'word' || tok.t === 'ident') {
+      const u = tok.v.trim().toUpperCase();
+      if (FORBIDDEN_PREFIXES.some((p) => u.startsWith(p))) v(`forbidden procedure prefix in ${u}`);
+    }
+    if (tok.t !== 'word') continue;
+
+    if (FORBIDDEN_WORDS.has(word)) v(`forbidden keyword ${word}`);
+
+    if (word === 'NEXT' && upper(toks[i + 1]) === 'VALUE' && upper(toks[i + 2]) === 'FOR') {
+      v('NEXT VALUE FOR');
+    }
+    if (word === 'FETCH') {
+      const ok =
+        /^ROWS?$/.test(upper(prev)) &&
+        /^(NEXT|FIRST)$/.test(upper(toks[i + 1])) &&
+        (toks[i + 2]?.t === 'number' || toks[i + 2]?.t === 'var') &&
+        /^ROWS?$/.test(upper(toks[i + 3])) &&
+        upper(toks[i + 4]) === 'ONLY';
+      if (!ok) v('FETCH outside OFFSET paging');
+    }
+
+    // A second top-level SELECT would be a second statement.
+    if (word === 'SELECT' && depth === 0) {
+      const p = upper(prev);
+      const pp = upper(toks[i - 2]);
+      const setOp = /^(UNION|EXCEPT|INTERSECT)$/.test(p) || (p === 'ALL' && pp === 'UNION');
+      const cteFinal = first === 'WITH' && isOp(prev, ')') && !cteSelectUsed;
+      if (i === 0 || setOp) topSelects++;
+      else if (cteFinal) {
+        cteSelectUsed = true;
+        topSelects++;
+      } else v('second statement');
     }
   }
-  for (const w of words) {
-    const u = w.toUpperCase();
-    if (FORBIDDEN_WORDS.has(u)) throw new ReadOnlyViolation(`forbidden keyword ${u}`, sql);
-    if (FORBIDDEN_PREFIXES.some((p) => u.startsWith(p))) {
-      throw new ReadOnlyViolation(`forbidden procedure prefix in ${u}`, sql);
-    }
-  }
+  if (depth !== 0) v('unbalanced parentheses');
+  if (topSelects === 0) v('WITH must lead to a SELECT');
 }

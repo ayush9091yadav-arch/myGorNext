@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   db.on('error', (err) => log.warn({ err }, 'postgres pool error'));
   const syncQueue = createSyncQueue(redis);
   // Lazy: connects to SAP on first query. The only SAP client in the whole system.
-  const sap = SapReader.fromConfig(config.sap);
+  const sap = SapReader.fromConfig(config.sap, log);
 
   const health = buildHealthServer({
     checkRedis: async () => (await healthRedis.ping()) === 'PONG',

@@ -1,4 +1,5 @@
 import sql from 'mssql';
+import type { Logger } from 'pino';
 import { describe, expect, it } from 'vitest';
 import { SapReader, sapPoolConfig, type SqlPool } from '../src/sap/sap-reader.js';
 import { ReadOnlyViolation } from '../src/sap/sql-guard.js';
@@ -75,6 +76,21 @@ describe('SapReader', () => {
     const { pool, events } = fakePool({ failOn: /^SELECT 1$/ });
     await expect(new SapReader(async () => pool).query('SELECT 1', {})).rejects.toThrow('boom');
     expect(events).toEqual(['destroy']);
+  });
+
+  it('keeps the original error when destroy throws, and logs the failure', async () => {
+    const { pool } = fakePool({ failOn: /^SELECT 1$/ });
+    const acquire = pool.acquire.bind(pool);
+    pool.acquire = async () => ({
+      ...(await acquire()),
+      destroy() {
+        throw new Error('destroy failed');
+      },
+    });
+    const logged: unknown[] = [];
+    const log = { error: (...a: unknown[]) => void logged.push(a) } as unknown as Logger;
+    await expect(new SapReader(async () => pool, log).query('SELECT 1', {})).rejects.toThrow('boom');
+    expect(logged).toHaveLength(1);
   });
 
   it('never acquires a connection when the SQL is not read-only', async () => {

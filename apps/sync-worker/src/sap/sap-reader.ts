@@ -1,4 +1,5 @@
 import sql from 'mssql';
+import type { Logger } from 'pino';
 import { assertReadOnlySql } from './sql-guard.js';
 
 export type SapParam = string | number | Date;
@@ -77,14 +78,13 @@ function bind(req: SqlRequest, name: string, value: unknown): void {
 export class SapReader {
   private pool: Promise<SqlPool> | undefined;
 
-  constructor(private readonly poolFactory: () => Promise<SqlPool>) {}
+  constructor(
+    private readonly poolFactory: () => Promise<SqlPool>,
+    private readonly log?: Logger,
+  ) {}
 
-  static fromConfig(c: SapConnectionConfig): SapReader {
-    return new SapReader(async () => {
-      const pool = new sql.ConnectionPool(sapPoolConfig(c));
-      await pool.connect();
-      return pinnedPool(pool);
-    });
+  static fromConfig(c: SapConnectionConfig, log?: Logger): SapReader {
+    return new SapReader(() => connectPinnedPool(sapPoolConfig(c)), log);
   }
 
   /**
@@ -109,8 +109,13 @@ export class SapReader {
       healthy = true;
       return result.recordset as T[];
     } finally {
-      if (healthy) conn.release();
-      else conn.destroy();
+      // A failing destroy/release must never replace the query's own error.
+      try {
+        if (healthy) conn.release();
+        else conn.destroy();
+      } catch (err) {
+        this.log?.error({ err, healthy }, 'SAP connection cleanup failed');
+      }
     }
   }
 
@@ -143,6 +148,12 @@ interface PoolInternals {
   config: unknown;
   acquire(requester: unknown): Promise<TdsConnection>;
   release(c: TdsConnection): void;
+}
+
+export async function connectPinnedPool(config: sql.config): Promise<SqlPool> {
+  const pool = new sql.ConnectionPool(config);
+  await pool.connect();
+  return pinnedPool(pool);
 }
 
 function pinnedPool(realPool: sql.ConnectionPool): SqlPool {
