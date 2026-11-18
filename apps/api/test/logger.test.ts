@@ -155,4 +155,28 @@ describe('logger', () => {
     createLogger(stream).info({ a });
     expect(lines.join('')).not.toContain('9876543210');
   });
+
+  class Holder {
+    mobile = '9876543210';
+  }
+  const leakErr = () =>
+    Object.assign(new Error('e'), { email: 'a@b.com', headers: { authorization: 'LEAKTOK' } });
+  const cases: [string, (log: ReturnType<typeof createLogger>) => void][] = [
+    [
+      'body with raw/log keys',
+      (l) => l.info({ body: { raw: 1, log: 1, otp: '123456', mobile: '9876543210' } }),
+    ],
+    ['phones array', (l) => l.info({ phones: ['9876543210'] })],
+    ['email object', (l) => l.info({ email: { primary: 'a@b.com' } })],
+    ['error under other key', (l) => l.info({ error: leakErr() })],
+    ['nested ctx.err', (l) => l.info({ ctx: { err: leakErr() } })],
+    ['child bindings', (l) => l.child({ mobile: '9876543210', user: new Holder() }).info('x')],
+  ];
+  it.each(cases)('no leaks: %s', (_name, run) => {
+    const { lines, stream } = capture();
+    run(createLogger(stream));
+    const out = lines.join('');
+    expect(out.length).toBeGreaterThan(0);
+    for (const s of ['123456', '9876543210', 'a@b.com', 'LEAKTOK']) expect(out).not.toContain(s);
+  });
 });
