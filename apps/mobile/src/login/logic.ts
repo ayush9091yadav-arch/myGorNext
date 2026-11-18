@@ -83,6 +83,12 @@ export function parseBridgeMessage(data: string): BridgeMessage | null {
   }
 }
 
+/** Task 14 Minor 2: the partner closed the security check sheet (not a failed check). */
+const CANCELLED = 'turnstile cancelled';
+export const turnstileCancelled = (): Error => new Error(CANCELLED);
+export const isTurnstileCancel = (err: unknown): boolean =>
+  err instanceof Error && err.message === CANCELLED;
+
 export const turnstilePageUrl = (origin: string): string => `${origin}/turnstile.html`;
 
 const CLOUDFLARE = 'https://challenges.cloudflare.com/';

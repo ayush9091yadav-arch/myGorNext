@@ -19,7 +19,7 @@ import { requestOtp } from '../auth/login-api';
 import { fontFamily, ink } from '../theme';
 import type { TurnstileHandle } from './TurnstileToken';
 import { FlagIN } from './icons';
-import { isNumberLocked } from './logic';
+import { isNumberLocked, isTurnstileCancel } from './logic';
 import { Alert, Button, Label, Lede, Msg, Title } from './ui';
 
 interface Props {
@@ -75,6 +75,8 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
       await requestOtp(digits, token);
       onSent(digits);
     } catch (err) {
+      // The partner closed the security check: stay on the number, no error.
+      if (isTurnstileCancel(err)) return;
       if (err instanceof ApiError && err.code === 'network') setOffline(true);
       else if (isNumberLocked(err)) onLocked();
       else setHint(hintOf(err));

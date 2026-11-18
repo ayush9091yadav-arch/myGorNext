@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { isDev, PORTAL_ORIGIN } from '../api/client';
 import { fontFamily, ink } from '../theme';
-import { allowTurnstileLoad, parseBridgeMessage, turnstilePageUrl } from './logic';
+import {
+  allowTurnstileLoad,
+  parseBridgeMessage,
+  turnstileCancelled,
+  turnstilePageUrl,
+} from './logic';
+import { LinkButton } from './ui';
 
 export interface TurnstileHandle {
   /** One fresh, single-use token for the OTP request; rejects when the check does not finish. */
@@ -69,6 +75,17 @@ export function TurnstileToken({ ref }: { ref: Ref<TurnstileHandle> }) {
 
   useEffect(() => () => finish({ error: new Error('turnstile') }), [finish]);
 
+  // Task 14 Minor 2: the partner may close the sheet (Cancel, or Android back while it shows).
+  const cancel = useCallback(() => finish({ error: turnstileCancelled() }), [finish]);
+  useEffect(() => {
+    if (!interactive) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      cancel();
+      return true;
+    });
+    return () => sub.remove();
+  }, [interactive, cancel]);
+
   const onMessage = (e: WebViewMessageEvent) => {
     // Only the portal's own page may answer.
     if (!allowTurnstileLoad(e.nativeEvent.url, true, PORTAL_ORIGIN)) return;
@@ -113,6 +130,11 @@ export function TurnstileToken({ ref }: { ref: Ref<TurnstileHandle> }) {
           style={s.web}
         />
       </View>
+      {interactive && (
+        <View style={s.foot}>
+          <LinkButton label="Cancel" onPress={cancel} />
+        </View>
+      )}
     </View>
   );
 }
@@ -136,4 +158,5 @@ const s = StyleSheet.create({
   lede: { fontFamily: fontFamily.regular, fontSize: 15, color: ink.ink2, marginTop: 4 },
   sheetWeb: { height: 260, backgroundColor: ink.white, paddingHorizontal: 12 },
   web: { flex: 1, backgroundColor: 'transparent' },
+  foot: { backgroundColor: ink.white, alignItems: 'center', paddingTop: 4 },
 });

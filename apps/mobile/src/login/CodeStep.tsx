@@ -25,7 +25,7 @@ import { ApiError } from '../api/client';
 import { requestOtp, verifyOtp, type ScreenStep } from '../auth/login-api';
 import { fontFamily, ink } from '../theme';
 import { CallIcon, ShieldIcon } from './icons';
-import { isNumberLocked } from './logic';
+import { isNumberLocked, isTurnstileCancel } from './logic';
 import { shake } from './motion';
 import { hintOf } from './PhoneStep';
 import type { TurnstileHandle } from './TurnstileToken';
@@ -161,6 +161,8 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
       setNote({ text: 'New code sent.', kind: 'good' });
       input.current?.focus();
     } catch (err) {
+      // The partner closed the security check: the step stays as it was, no error.
+      if (isTurnstileCancel(err)) return;
       if (isNumberLocked(err)) onLocked();
       else setNote({ text: hintOf(err), kind: 'bad' });
     } finally {
