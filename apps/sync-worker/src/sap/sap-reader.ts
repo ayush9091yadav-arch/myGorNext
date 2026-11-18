@@ -8,8 +8,16 @@ export interface SqlRequest {
   input(name: string, type: unknown, value: unknown): SqlRequest;
   query(text: string): Promise<{ recordset: unknown[] }>;
 }
-export interface SqlPool {
+/** One pinned connection: every request made on it runs on the same TDS session. */
+export interface SqlConnection {
   request(): SqlRequest;
+  /** Healthy: return to the pool. */
+  release(): void;
+  /** Suspect (error, timeout, open transaction): close it so the pool never reuses it. */
+  destroy(): void;
+}
+export interface SqlPool {
+  acquire(): Promise<SqlConnection>;
   close(): Promise<void>;
 }
 
@@ -75,16 +83,35 @@ export class SapReader {
     return new SapReader(async () => {
       const pool = new sql.ConnectionPool(sapPoolConfig(c));
       await pool.connect();
-      return pool as unknown as SqlPool;
+      return pinnedPool(pool);
     });
   }
 
+  /**
+   * Runs on one pinned connection: SET XACT_ABORT ON, the guarded query, then a
+   * @@TRANCOUNT check. Separate requests (not one concatenated batch), so the user SQL is
+   * never edited. mssql does not reset pooled connections, so a connection that errored,
+   * timed out or still has an open transaction is destroyed rather than reused.
+   */
   async query<T>(text: string, params: Record<string, SapParam> = {}): Promise<T[]> {
     assertReadOnlySql(text);
-    const request = (await this.getPool()).request();
-    for (const [name, value] of Object.entries(params)) bind(request, name, value);
-    const result = await request.query(text);
-    return result.recordset as T[];
+    const conn = await (await this.getPool()).acquire();
+    let healthy = false;
+    try {
+      await conn.request().query('SET XACT_ABORT ON');
+      const request = conn.request();
+      for (const [name, value] of Object.entries(params)) bind(request, name, value);
+      const result = await request.query(text);
+      const tc = (await conn.request().query('SELECT @@TRANCOUNT AS tc')).recordset[0] as
+        | { tc?: number }
+        | undefined;
+      if (tc?.tc !== 0) throw new Error('SAP connection left an open transaction; discarded');
+      healthy = true;
+      return result.recordset as T[];
+    } finally {
+      if (healthy) conn.release();
+      else conn.destroy();
+    }
   }
 
   async close(): Promise<void> {
@@ -100,4 +127,48 @@ export class SapReader {
     });
     return this.pool;
   }
+}
+
+/**
+ * Adapts an mssql ConnectionPool to SqlPool with real connection pinning. mssql's own
+ * Request takes a connection per call and cannot destroy it, so each request gets a thin
+ * parent that always hands out the one acquired TDS connection. Destroying closes the TDS
+ * connection; the pool's validate step then drops it instead of reusing it.
+ */
+interface TdsConnection {
+  close(): void;
+}
+/** mssql's runtime ConnectionPool has acquire/release/config that its typings omit. */
+interface PoolInternals {
+  config: unknown;
+  acquire(requester: unknown): Promise<TdsConnection>;
+  release(c: TdsConnection): void;
+}
+
+function pinnedPool(realPool: sql.ConnectionPool): SqlPool {
+  const pool = realPool as unknown as sql.ConnectionPool & PoolInternals;
+  return {
+    async acquire() {
+      const tds = await pool.acquire(pool);
+      const pinned = Object.create(pool, {
+        acquire: {
+          value: (_r: unknown, cb?: (e: Error | null, c: unknown, cfg: unknown) => void) =>
+            cb ? cb(null, tds, pool.config) : Promise.resolve(tds),
+        },
+        release: { value: () => undefined },
+      }) as sql.ConnectionPool;
+      return {
+        request: () => new sql.Request(pinned) as unknown as SqlRequest,
+        release: () => pool.release(tds),
+        destroy: () => {
+          try {
+            tds.close();
+          } finally {
+            pool.release(tds);
+          }
+        },
+      };
+    },
+    close: () => pool.close(),
+  };
 }

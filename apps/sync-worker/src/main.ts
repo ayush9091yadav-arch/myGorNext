@@ -12,14 +12,20 @@ async function main(): Promise<void> {
 
   const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
   redis.on('error', (err: Error) => log.warn({ err }, 'redis error'));
-  const db = new pg.Pool({ connectionString: config.databaseUrl, max: 2 });
+  // Own client for the health PING: fails fast while Redis is down instead of queueing.
+  const healthRedis = new Redis(config.redisUrl, {
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: 1,
+  });
+  healthRedis.on('error', () => undefined);
+  const db = new pg.Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 2000 });
   db.on('error', (err) => log.warn({ err }, 'postgres pool error'));
   const syncQueue = createSyncQueue(redis);
   // Lazy: connects to SAP on first query. The only SAP client in the whole system.
   const sap = SapReader.fromConfig(config.sap);
 
   const health = buildHealthServer({
-    checkRedis: async () => (await redis.ping()) === 'PONG',
+    checkRedis: async () => (await healthRedis.ping()) === 'PONG',
     checkDb: async () => {
       await db.query('SELECT 1');
       return true;
@@ -39,6 +45,7 @@ async function main(): Promise<void> {
       await sap.close();
       await db.end();
       redis.disconnect();
+      healthRedis.disconnect();
     } catch (err) {
       log.error({ err }, 'error during shutdown');
       process.exitCode = 1;
