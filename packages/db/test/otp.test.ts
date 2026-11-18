@@ -1,0 +1,636 @@
+import { randomBytes } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { connectAs, Seeder } from './helpers/db.js';
+import { backdate, backdateAll, OtpDriver, sha256, wrongCode } from './helpers/otp.js';
+
+let seed: Seeder;
+let auth: pg.Client;
+let otp: OtpDriver;
+let testStart: Date;
+
+beforeAll(async () => {
+  seed = await Seeder.open();
+  auth = await connectAs('AUTH');
+  otp = new OtpDriver(auth, seed.sync, seed.run);
+});
+
+beforeEach(async () => {
+  testStart = new Date();
+  await seed.admin.query(
+    'UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL',
+  );
+});
+
+/** Every test row uses this run's mobiles (and keys), so cleanup cannot touch anything else. */
+afterEach(async () => {
+  const like = `+9100${seed.run}%`;
+  for (const t of ['otp.request_log', 'otp.fail_log', 'otp.challenge', 'otp.number_lock'])
+    await seed.admin.query(`DELETE FROM ${t} WHERE mobile LIKE $1`, [like]);
+  await seed.admin.query(`DELETE FROM audit.alert WHERE code LIKE 'otp_%' AND at >= $1`, [
+    testStart,
+  ]);
+  await seed.admin.query(
+    'UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL',
+  );
+});
+
+afterAll(async () => {
+  await auth.end();
+  await seed.close();
+});
+
+/** An active person with an active membership on an active firm. Returns the mobile. */
+async function registered(): Promise<{ mobile: string; personId: string }> {
+  const mobile = seed.mobile();
+  const personId = await seed.person('active', mobile);
+  await seed.membership(personId, await seed.firm(true));
+  return { mobile, personId };
+}
+
+/** A trusted device for the person; returns the device-token hash the API would pass. */
+async function trust(personId: string): Promise<Buffer> {
+  const hash = sha256(randomBytes(32));
+  await seed.sync.query(
+    `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family)
+     VALUES ($1, $2, 'Test device', 'chrome')`,
+    [personId, hash],
+  );
+  return hash;
+}
+
+/** Insert history straight into request_log (as admin), `ago` seconds in the past. */
+async function seedLog(
+  n: number,
+  o: {
+    mobile?: (i: number) => string;
+    ip?: (i: number) => string;
+    net?: string;
+    ago: number;
+    real?: boolean;
+  },
+): Promise<void> {
+  for (let i = 0; i < n; i++) {
+    await seed.admin.query(
+      `INSERT INTO otp.request_log (at, mobile, ip_key, net_key, trusted, real)
+       VALUES (now() - make_interval(secs => $1), $2, $3, $4, false, $5)`,
+      [
+        o.ago,
+        o.mobile?.(i) ?? seed.mobile(),
+        o.ip?.(i) ?? otp.key('ip'),
+        o.net ?? otp.key('net'),
+        o.real ?? false,
+      ],
+    );
+  }
+}
+
+async function challenges(mobile: string) {
+  return (
+    await seed.admin.query<{ status: string; send_state: string; tries_left: number }>(
+      'SELECT status, send_state, tries_left FROM otp.challenge WHERE mobile = $1 ORDER BY created_at',
+      [mobile],
+    )
+  ).rows;
+}
+
+async function alerts(code: string): Promise<{ severity: number }[]> {
+  return (
+    await seed.admin.query<{ severity: number }>(
+      'SELECT severity FROM audit.alert WHERE code = $1 AND at >= $2',
+      [code, testStart],
+    )
+  ).rows;
+}
+
+describe('codes', () => {
+  it('a code can be verified once', async () => {
+    const { mobile, personId } = await registered();
+    const { code, binding } = await otp.issue(mobile);
+    expect(await otp.verify(mobile, binding, code)).toEqual({
+      outcome: 'ok',
+      person_id: personId,
+      tries_left: 3,
+    });
+    expect((await otp.verify(mobile, binding, code)).outcome).toBe('expired');
+  });
+
+  it('three wrong tries void the code', async () => {
+    const { mobile } = await registered();
+    const { code, binding } = await otp.issue(mobile);
+    const bad = wrongCode(code);
+    for (const left of [2, 1, 0]) {
+      expect(await otp.verify(mobile, binding, bad)).toEqual({
+        outcome: 'wrong',
+        person_id: null,
+        tries_left: left,
+      });
+    }
+    expect((await otp.verify(mobile, binding, code)).outcome).toBe('expired');
+    expect((await challenges(mobile)).map((c) => c.status)).toEqual(['void']);
+  });
+
+  it('a new code cancels the old one', async () => {
+    const { mobile } = await registered();
+    const first = await otp.issue(mobile);
+    await backdateAll(seed.admin, mobile, 61);
+    const second = await otp.issue(mobile, { binding: first.binding });
+    expect((await challenges(mobile)).map((c) => c.status)).toEqual(['void', 'live']);
+    expect((await otp.verify(mobile, first.binding, first.code)).outcome).toBe('wrong');
+    expect((await otp.verify(mobile, second.binding, second.code)).outcome).toBe('ok');
+  });
+
+  it('resend keeps the tries left', async () => {
+    const { mobile } = await registered();
+    const { code, binding } = await otp.issue(mobile);
+    expect((await otp.verify(mobile, binding, wrongCode(code))).tries_left).toBe(2);
+    await backdateAll(seed.admin, mobile, 61);
+    await otp.issue(mobile);
+    expect((await challenges(mobile)).map((c) => [c.status, c.tries_left])).toEqual([
+      ['void', 2],
+      ['live', 2],
+    ]);
+  });
+
+  it('a resend after the old code was void or expired gets 3 tries', async () => {
+    const { mobile } = await registered();
+    const { code, binding } = await otp.issue(mobile);
+    for (let i = 0; i < 3; i++) await otp.verify(mobile, binding, wrongCode(code));
+    await backdateAll(seed.admin, mobile, 61);
+    await otp.issue(mobile);
+    expect((await challenges(mobile)).at(-1)?.tries_left).toBe(3);
+    await backdateAll(seed.admin, mobile, 301);
+    await otp.issue(mobile);
+    expect((await challenges(mobile)).at(-1)?.tries_left).toBe(3);
+  });
+
+  it('code expires after 5 minutes', async () => {
+    const { mobile } = await registered();
+    const { code, binding } = await otp.issue(mobile);
+    await backdate(seed.admin, 'otp.challenge', mobile, 299);
+    await backdate(seed.admin, 'otp.challenge', mobile, 2);
+    expect((await otp.verify(mobile, binding, code)).outcome).toBe('expired');
+  });
+
+  it('wrong binding is expired and costs no try', async () => {
+    const { mobile } = await registered();
+    const { code, binding } = await otp.issue(mobile);
+    expect(await otp.verify(mobile, sha256(randomBytes(32)), code)).toEqual({
+      outcome: 'expired',
+      person_id: null,
+      tries_left: null,
+    });
+    expect((await otp.verify(mobile, binding, wrongCode(code))).tries_left).toBe(2);
+    expect((await otp.verify(mobile, binding, code)).outcome).toBe('ok');
+  });
+
+  it('a malformed code costs a try and never matches', async () => {
+    const { mobile } = await registered();
+    const { code, binding } = await otp.issue(mobile);
+    expect(await otp.verify(mobile, binding, code.slice(0, 7))).toMatchObject({
+      outcome: 'wrong',
+      tries_left: 2,
+    });
+  });
+});
+
+describe('send limits', () => {
+  it('mobile limits: 60s, 3 per 15 min, 5 per day', async () => {
+    const { mobile } = await registered();
+    const step = async (back: number) => {
+      await backdate(seed.admin, 'otp.request_log', mobile, back);
+      return otp.request(mobile);
+    };
+    expect((await otp.request(mobile)).outcome).toBe('accepted');
+    const soon = await otp.request(mobile);
+    expect(soon.outcome).toBe('limited');
+    expect(soon.retry_after_s).toBeGreaterThan(0);
+    expect(soon.retry_after_s).toBeLessThanOrEqual(60);
+    expect((await step(61)).outcome).toBe('accepted');
+    expect((await step(61)).outcome).toBe('accepted');
+    const fifteen = await step(61);
+    expect(fifteen.outcome).toBe('limited');
+    expect(fifteen.retry_after_s).toBeGreaterThan(60);
+    expect(fifteen.retry_after_s).toBeLessThanOrEqual(15 * 60);
+    expect((await step(15 * 60)).outcome).toBe('accepted');
+    expect((await step(61)).outcome).toBe('accepted');
+    const day = await step(61);
+    expect(day.outcome).toBe('limited');
+    expect(day.retry_after_s).toBeGreaterThan(15 * 60);
+    expect(day.retry_after_s).toBeLessThanOrEqual(24 * 3600);
+  });
+
+  it('ip limits: 10/h, 30/day, 5 numbers/day', async () => {
+    // 10 per hour: five numbers, two requests each, from one IP
+    const ip = otp.key('ip');
+    const nums = Array.from({ length: 5 }, () => seed.mobile());
+    for (const m of nums) {
+      expect((await otp.request(m, { ip })).outcome).toBe('accepted');
+      await backdate(seed.admin, 'otp.request_log', m, 61);
+      expect((await otp.request(m, { ip })).outcome).toBe('accepted');
+      await backdate(seed.admin, 'otp.request_log', m, 61);
+    }
+    const hour = await otp.request(nums[0] ?? '', { ip });
+    expect(hour.outcome).toBe('limited');
+    expect(hour.retry_after_s).toBeGreaterThan(0);
+    expect(hour.retry_after_s).toBeLessThanOrEqual(3600);
+
+    // 30 per day (older than an hour), from four numbers; a fifth number asks
+    const ip2 = otp.key('ip');
+    const four = Array.from({ length: 4 }, () => seed.mobile());
+    await seedLog(30, { mobile: (i) => four[i % 4] ?? '', ip: () => ip2, ago: 2 * 3600 });
+    const day = await otp.request(seed.mobile(), { ip: ip2 });
+    expect(day.outcome).toBe('limited');
+    expect(day.retry_after_s).toBeGreaterThan(3600);
+    const ip2b = otp.key('ip');
+    await seedLog(29, { mobile: (i) => four[i % 4] ?? '', ip: () => ip2b, ago: 2 * 3600 });
+    expect((await otp.request(seed.mobile(), { ip: ip2b })).outcome).toBe('accepted');
+
+    // at most 5 different numbers per day: a 6th is refused, a known one is not
+    const ip3 = otp.key('ip');
+    const known = Array.from({ length: 5 }, () => seed.mobile());
+    await seedLog(5, { mobile: (i) => known[i] ?? '', ip: () => ip3, ago: 2 * 3600 });
+    const sixth = await otp.request(seed.mobile(), { ip: ip3 });
+    expect(sixth.outcome).toBe('limited');
+    expect(sixth.retry_after_s).toBeGreaterThan(3600);
+    expect((await otp.request(known[0] ?? '', { ip: ip3 })).outcome).toBe('accepted');
+  });
+
+  it('subnet limits: 30/h, 100/day', async () => {
+    const net = otp.key('net');
+    await seedLog(30, { net, ago: 600 });
+    const hour = await otp.request(seed.mobile(), { net });
+    expect(hour.outcome).toBe('limited');
+    expect(hour.retry_after_s).toBeGreaterThan(0);
+    expect(hour.retry_after_s).toBeLessThanOrEqual(3600);
+
+    const net2 = otp.key('net');
+    await seedLog(100, { net: net2, ago: 2 * 3600 });
+    const day = await otp.request(seed.mobile(), { net: net2 });
+    expect(day.outcome).toBe('limited');
+    expect(day.retry_after_s).toBeGreaterThan(3600);
+
+    const net3 = otp.key('net');
+    await seedLog(29, { net: net3, ago: 600 });
+    expect((await otp.request(seed.mobile(), { net: net3 })).outcome).toBe('accepted');
+  });
+
+  it('a limited request is not logged and sends nothing', async () => {
+    const { mobile } = await registered();
+    await otp.request(mobile);
+    await otp.request(mobile);
+    const n = await seed.admin.query<{ n: string }>(
+      'SELECT count(*) AS n FROM otp.request_log WHERE mobile = $1',
+      [mobile],
+    );
+    expect(n.rows[0]?.n).toBe('1');
+    expect(await challenges(mobile)).toHaveLength(1);
+  });
+});
+
+describe('locks, breakers and caps', () => {
+  it('six wrong guesses lock new-device login for 24h; trusted device still works', async () => {
+    const { mobile, personId } = await registered();
+    const device = await trust(personId);
+    for (let round = 0; round < 2; round++) {
+      const { code, binding } = await otp.issue(mobile);
+      for (let i = 0; i < 3; i++) await otp.verify(mobile, binding, wrongCode(code));
+      await backdateAll(seed.admin, mobile, 61);
+    }
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
+    const locked = await otp.request(mobile);
+    expect(locked.outcome).toBe('locked');
+    expect(locked.retry_after_s).toBeGreaterThan(23 * 3600);
+    expect((await otp.verify(mobile, locked.binding, '12345678')).outcome).toBe('locked');
+
+    const { code, binding } = await otp.issue(mobile, { device });
+    expect(await otp.verify(mobile, binding, code, device)).toMatchObject({
+      outcome: 'ok',
+      person_id: personId,
+    });
+
+    await backdate(seed.admin, 'otp.number_lock', mobile, 24 * 3600 + 1);
+    await backdateAll(seed.admin, mobile, 61);
+    expect((await otp.request(mobile)).outcome).not.toBe('locked');
+  });
+
+  it('wrong guesses from a trusted device do not lock the number', async () => {
+    const { mobile, personId } = await registered();
+    const device = await trust(personId);
+    for (let round = 0; round < 2; round++) {
+      const { code, binding } = await otp.issue(mobile, { device });
+      for (let i = 0; i < 3; i++) await otp.verify(mobile, binding, wrongCode(code), device);
+    }
+    // one new-device wrong guess: 1 counted failure, not 7
+    const r = await otp.request(mobile);
+    expect(r.outcome).toBe('accepted');
+    expect((await otp.verify(mobile, r.binding, '12345678')).outcome).toBe('wrong');
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([]);
+    await backdate(seed.admin, 'otp.request_log', mobile, 61);
+    expect((await otp.request(mobile)).outcome).toBe('accepted');
+  });
+
+  it('spray breaker pauses new-device login 15 min after 11 failures in 10 min', async () => {
+    for (let i = 0; i < 11; i++) {
+      const m = seed.mobile();
+      const r = await otp.request(m);
+      expect(r.outcome).toBe('accepted');
+      await otp.verify(m, r.binding, '12345678');
+    }
+    expect(await alerts('otp_spray_breaker')).toEqual([{ severity: 1 }]);
+    const paused = await otp.request(seed.mobile());
+    expect(paused.outcome).toBe('paused');
+    expect(paused.retry_after_s).toBeGreaterThan(14 * 60);
+    expect(paused.retry_after_s).toBeLessThanOrEqual(15 * 60);
+    expect((await otp.verify(seed.mobile(), paused.binding, '12345678')).outcome).toBe('paused');
+
+    const { mobile, personId } = await registered();
+    const device = await trust(personId);
+    const { code, binding } = await otp.issue(mobile, { device });
+    expect((await otp.verify(mobile, binding, code, device)).outcome).toBe('ok');
+  });
+
+  it('ten failures in 10 min do not trip the spray breaker', async () => {
+    for (let i = 0; i < 10; i++) {
+      const m = seed.mobile();
+      const r = await otp.request(m);
+      await otp.verify(m, r.binding, '12345678');
+    }
+    expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
+  });
+
+  it('global cap 200 pauses new-device requests; trusted continues', async () => {
+    await seedLog(200, { real: true, ago: 3600 });
+    const { mobile, personId } = await registered();
+    expect((await otp.request(mobile)).outcome).toBe('paused');
+    expect((await otp.request(seed.mobile())).outcome).toBe('paused');
+    expect(await alerts('otp_global_cap')).toEqual([{ severity: 1 }]);
+    const device = await trust(personId);
+    const { code, binding } = await otp.issue(mobile, { device });
+    expect((await otp.verify(mobile, binding, code, device)).outcome).toBe('ok');
+  });
+
+  it('trusted quota is separate: 5 per day, unaffected by a stranger', async () => {
+    const { mobile, personId } = await registered();
+    const device = await trust(personId);
+    // a stranger uses up the new-device quota for this number
+    for (let i = 0; i < 5; i++) {
+      await otp.request(mobile);
+      await backdate(seed.admin, 'otp.request_log', mobile, 16 * 60);
+    }
+    expect((await otp.request(mobile)).outcome).toBe('limited');
+    for (let i = 0; i < 5; i++)
+      expect((await otp.request(mobile, { device })).outcome).toBe('accepted');
+    const sixth = await otp.request(mobile, { device });
+    expect(sixth.outcome).toBe('limited');
+    expect(sixth.retry_after_s).toBeGreaterThan(0);
+  });
+
+  it('a device of another person, or of a blocked person, is not trusted', async () => {
+    const a = await registered();
+    const b = await registered();
+    const deviceB = await trust(b.personId);
+    await seed.admin.query(
+      "INSERT INTO otp.number_lock (mobile, locked_until) VALUES ($1, now() + interval '1 hour')",
+      [a.mobile],
+    );
+    expect((await otp.request(a.mobile, { device: deviceB })).outcome).toBe('locked');
+
+    const c = await registered();
+    const deviceC = await trust(c.personId);
+    await seed.sync.query(
+      `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
+      [c.personId],
+    );
+    await seed.admin.query(
+      `INSERT INTO otp.number_lock (mobile, locked_until) VALUES ($1, now() + interval '1 hour')`,
+      [c.mobile],
+    );
+    expect((await otp.request(c.mobile, { device: deviceC })).outcome).toBe('locked');
+  });
+});
+
+describe('who gets a code', () => {
+  /** request, wrong, wrong, resend inside 60 s, request after 61 s */
+  async function script(mobile: string) {
+    const out: unknown[] = [];
+    const r = await otp.request(mobile);
+    out.push([r.outcome, r.retry_after_s]);
+    for (let i = 0; i < 2; i++) {
+      const v = await otp.verify(mobile, r.binding, '12345678');
+      out.push([v.outcome, v.person_id, v.tries_left]);
+    }
+    await backdateAll(seed.admin, mobile, 30);
+    const again = await otp.request(mobile);
+    out.push([again.outcome, again.retry_after_s]);
+    await backdateAll(seed.admin, mobile, 31);
+    const later = await otp.request(mobile);
+    out.push([later.outcome, later.retry_after_s]);
+    out.push((await challenges(mobile)).map((c) => [c.status, c.tries_left]));
+    return out;
+  }
+
+  it('unknown number gets identical outcomes and counters', async () => {
+    const { mobile } = await registered();
+    const unknown = seed.mobile();
+    const a = await script(mobile);
+    const b = await script(unknown);
+    expect(b).toEqual(a);
+    expect(a[3]).toEqual(['limited', 30]);
+    const pending = await seed.admin.query<{ send_state: string }>(
+      'SELECT DISTINCT send_state FROM otp.challenge WHERE mobile = $1',
+      [unknown],
+    );
+    expect(pending.rows.map((r) => r.send_state)).toEqual(['none']);
+    const real = await seed.admin.query<{ real: boolean }>(
+      'SELECT DISTINCT real FROM otp.request_log WHERE mobile = ANY($1) ORDER BY real',
+      [[mobile, unknown]],
+    );
+    expect(real.rows.map((r) => r.real)).toEqual([false, true]);
+  });
+
+  it('blocked person and person without an active firm get no send', async () => {
+    const blocked = seed.mobile();
+    await seed.membership(await seed.person('blocked', blocked), await seed.firm(true));
+    const inactiveFirm = seed.mobile();
+    await seed.membership(await seed.person('active', inactiveFirm), await seed.firm(false));
+    const blockedMembership = seed.mobile();
+    await seed.membership(
+      await seed.person('active', blockedMembership),
+      await seed.firm(true),
+      'owner',
+      'blocked',
+    );
+    const noFirm = seed.mobile();
+    await seed.person('active', noFirm);
+    const notYet = await registered();
+    await seed.sync.query(
+      `UPDATE auth.person SET login_not_before = now() + interval '1 day', version = version + 1
+        WHERE id = $1`,
+      [notYet.personId],
+    );
+    for (const m of [blocked, inactiveFirm, blockedMembership, noFirm, notYet.mobile]) {
+      expect((await otp.request(m)).outcome, m).toBe('accepted');
+      expect(
+        (await challenges(m)).map((c) => c.send_state),
+        m,
+      ).toEqual(['none']);
+    }
+    const ok = await registered();
+    await otp.request(ok.mobile);
+    expect((await challenges(ok.mobile)).map((c) => c.send_state)).toEqual(['pending']);
+  });
+
+  it('a real request notifies otp_send; an unknown one does not', async () => {
+    const l = await connectAs('SYNC');
+    let n = 0;
+    try {
+      l.on('notification', (m) => {
+        if (m.channel === 'otp_send') n++;
+      });
+      await l.query('LISTEN otp_send');
+      await otp.request(seed.mobile());
+      await new Promise((r) => setTimeout(r, 200));
+      expect(n).toBe(0);
+      await otp.request((await registered()).mobile);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(n).toBe(1);
+    } finally {
+      await l.end();
+    }
+  });
+});
+
+describe('send side', () => {
+  it('set_otp_code refuses a non-sending challenge and a 7-digit code', async () => {
+    const { mobile } = await registered();
+    await otp.request(mobile);
+    const id = (
+      await seed.admin.query<{ id: string }>('SELECT id FROM otp.challenge WHERE mobile = $1', [
+        mobile,
+      ])
+    ).rows[0]?.id;
+    const set = async (code: string) =>
+      (await seed.sync.query<{ ok: boolean }>('SELECT auth.set_otp_code($1, $2) AS ok', [id, code]))
+        .rows[0]?.ok;
+    expect(await set('12345678')).toBe(false); // still pending
+    const claimed = await seed.sync.query<{ challenge_id: string }>(
+      'SELECT * FROM auth.claim_otp_sends(1000)',
+    );
+    expect(claimed.rows.map((r) => r.challenge_id)).toContain(id);
+    expect(await set('1234567')).toBe(false);
+    expect(await set('1234567a')).toBe(false);
+    expect(await set('12345678')).toBe(true);
+    expect(await set('87654321')).toBe(false); // already sent
+    const row = await seed.admin.query<{ code_hmac: Buffer; send_state: string }>(
+      'SELECT code_hmac, send_state FROM otp.challenge WHERE id = $1',
+      [id],
+    );
+    expect(row.rows[0]?.send_state).toBe('sent');
+    expect(row.rows[0]?.code_hmac.toString('utf8')).not.toContain('12345678');
+    expect(row.rows[0]?.code_hmac).toHaveLength(32);
+  });
+
+  it('claim skips expired and void challenges, and claims each send once', async () => {
+    const a = await registered();
+    const b = await registered();
+    await otp.request(a.mobile);
+    await otp.request(b.mobile);
+    await backdate(seed.admin, 'otp.challenge', a.mobile, 301);
+    const first = await seed.sync.query<{ mobile: string }>(
+      'SELECT * FROM auth.claim_otp_sends(1000)',
+    );
+    expect(first.rows.map((r) => r.mobile)).toContain(b.mobile);
+    expect(first.rows.map((r) => r.mobile)).not.toContain(a.mobile);
+    const again = await seed.sync.query<{ mobile: string }>(
+      'SELECT * FROM auth.claim_otp_sends(1000)',
+    );
+    expect(again.rows.map((r) => r.mobile)).not.toContain(b.mobile);
+  });
+
+  it('fail_otp_send voids the challenge', async () => {
+    const { mobile } = await registered();
+    const r = await otp.request(mobile);
+    const { challengeId, code } = await otp.deliver(mobile);
+    await seed.sync.query('SELECT auth.fail_otp_send($1)', [challengeId]);
+    expect(await challenges(mobile)).toEqual([
+      { status: 'void', send_state: 'failed', tries_left: 3 },
+    ]);
+    expect((await otp.verify(mobile, r.binding, code)).outcome).toBe('expired');
+  });
+
+  it('runtime roles cannot call the other side', async () => {
+    await expect(
+      seed.sync.query('SELECT * FROM auth.verify_otp($1, $2, $3, NULL)', [
+        '+910000000000',
+        Buffer.alloc(32),
+        '12345678',
+      ]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(auth.query('SELECT * FROM auth.claim_otp_sends(1)')).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});
+
+describe('purge', () => {
+  it('purge removes otp rows older than 24h and devices unused 90 days', async () => {
+    const old = await registered();
+    const fresh = await registered();
+    const oldDevice = await trust(old.personId);
+    const freshDevice = await trust(fresh.personId);
+    for (const m of [old.mobile, fresh.mobile]) {
+      const r = await otp.request(m);
+      await otp.verify(m, r.binding, '12345678');
+    }
+    await seed.admin.query(
+      `INSERT INTO otp.number_lock (mobile, locked_until) VALUES ($1, now() - interval '1 second'),
+              ($2, now() + interval '1 hour')`,
+      [old.mobile, fresh.mobile],
+    );
+    await backdate(seed.admin, 'otp.request_log', old.mobile, 24 * 3600 + 1);
+    await backdate(seed.admin, 'otp.fail_log', old.mobile, 24 * 3600 + 1);
+    await backdate(seed.admin, 'otp.challenge', old.mobile, 24 * 3600 + 1);
+    await seed.admin.query(
+      `UPDATE auth.trusted_device SET last_used_at = now() - interval '90 days 1 second'
+        WHERE token_hash = $1`,
+      [oldDevice],
+    );
+    const outbox = await seed.admin.query<{ id: string }>(
+      `INSERT INTO auth.message_outbox (kind, params, sent_at) VALUES
+         ('login_alert', $1, now() - interval '31 days'),
+         ('login_alert', $1, now() - interval '29 days'),
+         ('login_alert', $1, NULL)
+       RETURNING id`,
+      [{ test: seed.run }],
+    );
+
+    await seed.sync.query('SELECT auth.purge_login_records()');
+
+    for (const t of ['otp.request_log', 'otp.fail_log', 'otp.challenge', 'otp.number_lock']) {
+      const r = await seed.admin.query<{ mobile: string }>(
+        `SELECT DISTINCT mobile FROM ${t} WHERE mobile = ANY($1)`,
+        [[old.mobile, fresh.mobile]],
+      );
+      expect(
+        r.rows.map((x) => x.mobile),
+        t,
+      ).toEqual([fresh.mobile]);
+    }
+    const devices = await seed.admin.query<{ token_hash: Buffer }>(
+      'SELECT token_hash FROM auth.trusted_device WHERE token_hash = ANY($1)',
+      [[oldDevice, freshDevice]],
+    );
+    expect(devices.rows.map((d) => d.token_hash.toString('hex'))).toEqual([
+      freshDevice.toString('hex'),
+    ]);
+    const left = await seed.admin.query<{ id: string }>(
+      'SELECT id FROM auth.message_outbox WHERE id = ANY($1) ORDER BY id',
+      [outbox.rows.map((r) => r.id)],
+    );
+    expect(left.rows.map((r) => r.id)).toEqual(outbox.rows.slice(1).map((r) => r.id));
+    await seed.admin.query('DELETE FROM auth.message_outbox WHERE id = ANY($1)', [
+      outbox.rows.map((r) => r.id),
+    ]);
+  });
+});
