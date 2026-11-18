@@ -71,14 +71,6 @@ async function main(): Promise<void> {
   const jobs: Stoppable[] = [
     every('message_outbox', 5000, () => messages.runOnce(), log),
     every('alerts', 10_000, () => alerts.runOnce(), log),
-    // Retention (security design §10): OTP records 24 h, devices 90 days, sent outbox 30 days.
-    dailyAtIst(
-      'purge_login_records',
-      3,
-      0,
-      () => db.query('SELECT auth.purge_login_records()'),
-      log,
-    ),
   ];
 
   // Provisioning receiver (Xcelerate -> portal-core) and its jobs.
@@ -100,6 +92,18 @@ async function main(): Promise<void> {
     digestEmails: config.digestEmails,
   });
   jobs.push(
+    // Retention (security design §10): OTP records 24 h, devices 90 days, sent outbox 30 days,
+    // the Owner-loss log 30 days.
+    dailyAtIst(
+      'purge_login_records',
+      3,
+      0,
+      async () => {
+        await db.query('SELECT auth.purge_login_records()');
+        await provisioningJobs.purgeOwnerLossLog(new Date());
+      },
+      log,
+    ),
     every('held_changes', 60_000, () => provisioningJobs.applyDueChanges(new Date()), log),
     every(
       'status_list_watchdog',

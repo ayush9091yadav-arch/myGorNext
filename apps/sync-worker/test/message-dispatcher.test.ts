@@ -191,6 +191,45 @@ describe('MessageDispatcher', () => {
     expect(mail.sent).toHaveLength(2);
   });
 
+  it('copies delivered before a failed final update are not resent', async () => {
+    const f = await seed.firm();
+    const p = await seed.person({ email: 'user@example.com' });
+    await seed.membership(p.id, f, 'owner');
+    await loginAlert(p.id);
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    // A pool whose "mark sent" update fails once, after every copy went out.
+    let broken = true;
+    const flaky = new Proxy(sync, {
+      get(target, prop, receiver) {
+        if (prop !== 'query') return Reflect.get(target, prop, receiver);
+        return (sql: string, params?: unknown[]) => {
+          if (broken && typeof sql === 'string' && sql.includes('sent_at = now()')) {
+            broken = false;
+            return Promise.reject(new Error('connection lost'));
+          }
+          return target.query(sql, params);
+        };
+      },
+    }) as pg.Pool;
+    await new MessageDispatcher({
+      pool: flaky,
+      whatsapp: wa,
+      mailer: mail,
+      log,
+      backofficePhone: BACKOFFICE,
+    }).runOnce();
+    expect(wa.messages).toHaveLength(1);
+    expect(mail.sent).toHaveLength(1);
+    await dispatcher(wa, mail).runOnce();
+    expect(wa.messages).toHaveLength(1);
+    expect(mail.sent).toHaveLength(1);
+    const row = await admin.query<{ sent: boolean }>(
+      'SELECT sent_at IS NOT NULL AS sent FROM auth.message_outbox',
+    );
+    expect(row.rows).toEqual([{ sent: true }]);
+  });
+
   it('a WhatsApp outage still sends the email copies', async () => {
     const f = await seed.firm();
     const p = await seed.person({ email: 'user@example.com' });

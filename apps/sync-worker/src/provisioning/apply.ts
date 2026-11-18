@@ -285,7 +285,10 @@ async function firmIsNew(db: Db, firmId: string): Promise<boolean> {
 
 const TELL_BLOCKED_OWNERS_DAYS = 30;
 
-/** Owners of the firm whom provisioning blocked in the last 30 days: they hear of an Owner change. */
+/**
+ * Owners of the firm who lost the Owner role through provisioning (blocked or demoted) in the
+ * last 30 days: they hear of an Owner change, so removing the real Owner first cannot hide it.
+ */
 async function recentlyBlockedOwners(run: Run, firmId: string): Promise<string[]> {
   const r = await run.db.query<{ person_id: string }>(
     `SELECT DISTINCT person_id FROM provisioning.membership_block
@@ -296,10 +299,17 @@ async function recentlyBlockedOwners(run: Run, firmId: string): Promise<string[]
   return r.rows.map((x) => x.person_id);
 }
 
-async function logBlock(run: Run, personId: string, firmId: string, role: string): Promise<void> {
+async function logBlock(
+  run: Run,
+  personId: string,
+  firmId: string,
+  role: string,
+  reason: 'block' | 'demote' = 'block',
+): Promise<void> {
   await run.db.query(
-    'INSERT INTO provisioning.membership_block (person_id, firm_id, role, at) VALUES ($1, $2, $3, $4)',
-    [personId, firmId, role, run.now],
+    `INSERT INTO provisioning.membership_block (person_id, firm_id, role, at, reason)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [personId, firmId, role, run.now, reason],
   );
 }
 
@@ -428,8 +438,8 @@ async function updatePerson(
   const newHolds: { change: HeldChange; notice: () => void }[] = [];
   const now: (() => Promise<void>)[] = [];
   const changes: string[] = [];
-  /** Blocks to record in provisioning.membership_block: [firmId, role]. */
-  const blockLog: [string, string][] = [];
+  /** Losses to record in provisioning.membership_block: [firmId, role, reason]. */
+  const blockLog: [string, string, 'block' | 'demote'][] = [];
   let blocks = 0;
 
   /** Keeps an identical pending hold (its 24 h clock runs on), or plans a new one. */
@@ -500,7 +510,7 @@ async function updatePerson(
         setMembership(f.id, m.role, 'blocked');
       if (c?.status === 'active') {
         blocks++;
-        blockLog.push([f.id, c.role]);
+        blockLog.push([f.id, c.role, 'block']);
       }
       continue;
     }
@@ -524,17 +534,24 @@ async function updatePerson(
     } else if (c.role !== m.role) {
       setMembership(f.id, m.role, 'active');
       changes.push('role_change');
+      // Losing the Owner role is logged like a block and told to the person and the firm Owners.
+      if (c.role === 'owner' && c.status === 'active') {
+        blockLog.push([f.id, 'owner', 'demote']);
+        run.notice(p.id, 'owner_removed', [f.id], true, false);
+        changes.push('owner_removed');
+      }
     }
   }
   for (const [firmId, c] of cur)
     if (!seen.has(firmId) && c.status === 'active') {
       setMembership(firmId, c.role, 'blocked');
       blocks++;
-      blockLog.push([firmId, c.role]);
+      blockLog.push([firmId, c.role, 'block']);
     }
   // A person block cuts every firm the person is active on.
   if (status === 'blocked' && p.status === 'active')
-    for (const [firmId, c] of cur) if (c.status === 'active') blockLog.push([firmId, c.role]);
+    for (const [firmId, c] of cur)
+      if (c.status === 'active') blockLog.push([firmId, c.role, 'block']);
   if (ev.displayName !== p.display_name) changes.push('name');
 
   // Nothing above has written yet: now apply.
@@ -550,7 +567,7 @@ async function updatePerson(
     await hold(run, ev.personRef, h.change);
     h.notice();
   }
-  for (const [firmId, role] of blockLog) await logBlock(run, p.id, firmId, role);
+  for (const [firmId, role, reason] of blockLog) await logBlock(run, p.id, firmId, role, reason);
   // Ruling 49: only an access change signs the person out: status, a membership written now, or
   // the start of a contact-change hold. A name change, an identical resend or a held-only change
   // keeps the sessions.

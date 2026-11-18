@@ -261,10 +261,11 @@ describe('grants on the new tables', () => {
         portal_auth: [],
         portal_sync: ['SELECT', 'INSERT', 'UPDATE'],
       },
+      // 009: the worker purges the Owner-loss log after 30 days.
       'provisioning.membership_block': {
         portal_api: [],
         portal_auth: [],
-        portal_sync: ['SELECT', 'INSERT'],
+        portal_sync: ['SELECT', 'INSERT', 'DELETE'],
       },
       'provisioning.quarantine': {
         portal_api: [],

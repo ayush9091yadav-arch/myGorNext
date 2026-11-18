@@ -115,6 +115,15 @@ export class ProvisioningJobs {
    * Every 5 min: a severity-2 alert when no status list arrived for 2 h (Sales Connect sends
    * one every 15 min), at most once per 2 h. Silent until the first provisioning event ever.
    */
+  /** Deletes Owner-loss log rows older than 30 days (they matter for 30 days only). */
+  async purgeOwnerLossLog(now: Date): Promise<number> {
+    const r = await this.deps.pool.query(
+      `DELETE FROM provisioning.membership_block WHERE at < $1::timestamptz - interval '30 days'`,
+      [now],
+    );
+    return r.rowCount ?? 0;
+  }
+
   async statusListWatchdog(now: Date): Promise<boolean> {
     const r = await this.deps.pool.query<{ last: Date | null; n: string }>(
       `SELECT max(received_at) FILTER (WHERE type = 'status.list' AND outcome = 'applied') AS last,

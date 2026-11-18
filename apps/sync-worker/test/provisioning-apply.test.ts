@@ -294,6 +294,51 @@ describe('applyEvent: new users', () => {
     expect(notice?.params['notifyPersonIds']).toEqual([oId]);
   });
 
+  it('demoting the Owner first is logged and told; the next Owner is held and the demoted Owner told', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    const oId = (await person(o.ref))?.id;
+    const firmId = (
+      await admin.query<{ id: string }>('SELECT id FROM core.firm WHERE card_code = $1', [f])
+    ).rows[0]?.id;
+    // Step 1: the Owner is demoted to viewer (applies at once, as other role changes do).
+    expect(
+      (
+        await apply(
+          upsert(o.ref, 2, {
+            mobile: o.mobile,
+            memberships: [{ cardCode: f, role: 'viewer', status: 'active' }],
+          }),
+        )
+      ).outcome,
+    ).toBe('applied');
+    expect(await memberships(o.ref)).toEqual([{ card_code: f, role: 'viewer', status: 'active' }]);
+    const log = await admin.query<{ person_id: string; role: string; reason: string }>(
+      'SELECT person_id, role, reason FROM provisioning.membership_block',
+    );
+    expect(log.rows).toEqual([{ person_id: oId, role: 'owner', reason: 'demote' }]);
+    // The demoted Owner is told at once.
+    expect((await outbox()).map((m) => [m.person_id, m.params])).toContainEqual([
+      oId,
+      { change: 'owner_removed', firmIds: [firmId], toPerson: true, effectiveAt: null },
+    ]);
+    // Step 2: a new Owner is held 24 h, and the demoted Owner is told.
+    const r = ref();
+    const t0 = new Date();
+    const res = await apply(
+      upsert(r, 1, { memberships: [{ cardCode: f, role: 'owner', status: 'active' }] }),
+      { now: t0 },
+    );
+    expect(res.outcome).toBe('held');
+    expect(await memberships(r)).toEqual([]);
+    const notice = (await outbox()).find((m) => m.params['change'] === 'owner_change');
+    expect(notice?.params).toMatchObject({
+      firmIds: [firmId],
+      notifyPersonIds: [oId],
+      effectiveAt: new Date(t0.getTime() + 24 * HOUR).toISOString(),
+    });
+  });
+
   it('11th new user in a day is quarantined with an alert', async () => {
     const f = await firm();
     for (let i = 0; i < 10; i++)
@@ -754,6 +799,25 @@ describe('applyEvent: status list', () => {
 });
 
 describe('jobs', () => {
+  it('the Owner-loss log is purged after 30 days', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    const oId = (await person(o.ref))?.id;
+    const firmId = (
+      await admin.query<{ id: string }>('SELECT id FROM core.firm WHERE card_code = $1', [f])
+    ).rows[0]?.id;
+    const now = new Date();
+    for (const days of [31, 29])
+      await admin.query(
+        `INSERT INTO provisioning.membership_block (person_id, firm_id, role, at, reason)
+         VALUES ($1, $2, 'owner', $3, 'block')`,
+        [oId, firmId, new Date(now.getTime() - days * 24 * HOUR)],
+      );
+    expect(await jobs().purgeOwnerLossLog(now)).toBe(1);
+    const left = await admin.query('SELECT 1 FROM provisioning.membership_block');
+    expect(left.rowCount).toBe(1);
+  });
+
   it('watchdog alerts once when no status list for 2h', async () => {
     const t0 = new Date();
     await apply({ type: 'status.list', generatedAt: t0.toISOString(), users: [] }, { now: t0 });

@@ -24,6 +24,7 @@ export const NOTICE_LABELS = {
   contact_change: 'Mobile or email change',
   unblock: 'Unblock',
   owner_change: 'Owner added or changed',
+  owner_removed: 'Owner role removed',
 } as const;
 export type NoticeChange = keyof typeof NOTICE_LABELS;
 
@@ -130,7 +131,17 @@ export class MessageDispatcher {
         if (delivered[key] !== undefined) continue;
         try {
           await send();
-          delivered[key] = new Date().toISOString();
+        } catch (err) {
+          failure ??= reasonOf(err);
+          continue;
+        }
+        delivered[key] = new Date().toISOString();
+        // Saved at once, so a failure later in this run cannot cause this copy to be resent.
+        try {
+          await this.deps.pool.query(
+            'UPDATE auth.message_outbox SET delivered = delivered || $2 WHERE id = $1',
+            [row.id, { [key]: delivered[key] }],
+          );
         } catch (err) {
           failure ??= reasonOf(err);
         }
@@ -163,7 +174,8 @@ export class MessageDispatcher {
       'message send failed',
     );
     await this.deps.pool.query(
-      'UPDATE auth.message_outbox SET attempts = $2, last_error = $3, delivered = $4 WHERE id = $1',
+      `UPDATE auth.message_outbox SET attempts = $2, last_error = $3, delivered = delivered || $4
+        WHERE id = $1`,
       [row.id, attempts, reason, delivered],
     );
     if (attempts >= MAX_ATTEMPTS)
