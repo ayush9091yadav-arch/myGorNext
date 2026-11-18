@@ -42,6 +42,7 @@ csp_of() {
     --tmpfs '/etc/nginx/conf.d:uid=101,gid=101,mode=0755' --cap-drop ALL \
     -e SLIDES_CDN_ORIGIN="$1" -e NGINX_ENVSUBST_FILTER='^SLIDES_CDN_ORIGIN$' \
     -v "$PWD/infra/nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+    -v "$PWD/infra/nginx/15-check-slides-origin.sh:/docker-entrypoint.d/15-check-slides-origin.sh:ro" \
     nginxinc/nginx-unprivileged:1.27-alpine >/dev/null
   sleep 2
   docker exec mygronext-csp-check wget -qS -O /dev/null http://127.0.0.1:8080/nginx-health 2>&1 |
@@ -51,6 +52,17 @@ csp_of() {
 csp_of https://cdn.example.test | grep -q "img-src 'self' https://cdn.example.test;" ||
   fail "CSP img-src must allow SLIDES_CDN_ORIGIN"
 csp_of '' | grep -q "img-src 'self' ;" || fail "CSP img-src without a CDN must be 'self' only"
+# 12c review M3: a bad origin stops nginx before the template is rendered.
+docker rm -f mygronext-csp-bad >/dev/null 2>&1 || true
+if docker run --rm --name mygronext-csp-bad --read-only --tmpfs /tmp \
+  --tmpfs '/etc/nginx/conf.d:uid=101,gid=101,mode=0755' --cap-drop ALL \
+  -e "SLIDES_CDN_ORIGIN=https://cdn.example.test; script-src *" \
+  -e NGINX_ENVSUBST_FILTER='^SLIDES_CDN_ORIGIN$' \
+  -v "$PWD/infra/nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+  -v "$PWD/infra/nginx/15-check-slides-origin.sh:/docker-entrypoint.d/15-check-slides-origin.sh:ro" \
+  nginxinc/nginx-unprivileged:1.27-alpine nginx -t >/dev/null 2>&1; then
+  fail "nginx must refuse to start with a bad SLIDES_CDN_ORIGIN"
+fi
 
 for img in mygronext-api mygronext-sync-worker; do
   user=$(docker image inspect "$img:latest" --format '{{.Config.User}}')

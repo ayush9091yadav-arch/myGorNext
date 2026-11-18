@@ -20,6 +20,8 @@ services:
       NGINX_ENVSUBST_FILTER: '^SLIDES_CDN_ORIGIN$'
     volumes:
       - ../nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro
+      # Checks SLIDES_CDN_ORIGIN before the template is rendered (stops nginx if it is unsafe).
+      - ../nginx/15-check-slides-origin.sh:/docker-entrypoint.d/15-check-slides-origin.sh:ro
       - ../../apps/web/dist:/usr/share/nginx/html:ro # `VITE_TURNSTILE_SITE_KEY=... pnpm --filter @mygronext/web build:release`
     depends_on: [api]
     healthcheck:
