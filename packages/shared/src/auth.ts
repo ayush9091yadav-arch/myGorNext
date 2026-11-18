@@ -129,7 +129,7 @@ export const PRIVACY_NOTICE: PrivacyNotice = {
   en: [
     'We hold your name, mobile number, email, role, and device and login records, and your firm’s account data. We do not hold Aadhaar, PAN copies or consumer data.',
     'We use them to let you sign in to the partner portal and to show your firm’s account. Login codes and alerts are part of the service; we send promotional messages only if you opt in, and you can reply STOP at any time.',
-    'We keep login codes for 24 hours, device records for 90 days after last use, and your details for 180 days after your access ends. Security logs are kept for 1 year and the audit log for 3 years.',
+    'We keep login codes for 24 hours, device records for 90 days after last use, your details for 180 days after your access ends, and your firm\u2019s data for 30 days after the firm is deactivated. Security logs are kept for 1 year and the audit log for 3 years.',
     'Our service providers are the WhatsApp provider, the email provider and Cloudflare.',
     'To correct or erase your data, or to raise a grievance, write to the data contact below. We answer within 15 days.',
   ].join('\n\n'),
