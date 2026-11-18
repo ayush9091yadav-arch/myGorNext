@@ -1,0 +1,90 @@
+# myGroNext decisions
+
+Rulings and owner decisions made while building the foundation (plan 1, November 2026), in plain words. Later plans add to this file; a decision is changed only by a new numbered entry that says what it replaces.
+
+## Owner decisions (18-11-2026)
+
+1. **Brand grey is #888888**, the logo grey (the website's #7C7C7C differs slightly). It is a brand token only; body text stays #5C5C5C.
+2. **Formal, compact look.** Radius 3/4/6 px, 14 px body text, 12-13 px for tables and labels, 1 px lines, no shadows, denser spacing, 2 px focus ring. Amber (#F8A90D) only for the primary button and the active nav item. Form inputs stay 16 px on phones so iOS Safari does not zoom on focus.
+3. **Light mode only for launch.** Web sets `color-scheme: light`; the app sets `userInterfaceStyle: 'light'` and a dark status bar. Token names are kept so a dark theme can return later.
+4. **Partners never see a credit limit or available credit.** The API sends only outstanding, overdue and as-of. The `credit_limit` column was dropped from `dealer.credit_snapshot` (Ruling 35), so the portal database never holds it.
+5. **Font is Inter** (as in Sales Connect), self-hosted: `@fontsource/inter` on web and `@expo-google-fonts/inter` in the app, weights 400/500/600 only (Ruling 36).
+6. **Partners never see stock**: no quantity, no warehouse, no on-hand. The sync must not copy stock into partner-readable tables, and no API contract has a stock field. `packages/shared/test/no-stock-fields.test.ts` fails if an exported schema gains one.
+7. **Every partner-facing price includes GST.** API price fields are GST-inclusive and named `*_incl_gst`. A `partner_nlc` of 0 means "price on request", never ₹0 (`PRICE_ON_REQUEST_NLC` in `packages/shared/src/constants.ts`).
+
+## Rulings
+
+1. All four database roles (`portal_owner`, `portal_api`, `portal_auth`, `portal_sync`) can log in, each with its own password, and none is a superuser. Which host may use which role is enforced by `pg_hba` at deploy (plan 5).
+2. `portal_auth` may read `core.firm`, because the firm picker needs firm names and `core.firm` holds no dealer financial data.
+3. The twelve foundation tasks ran one after another, never in parallel, to avoid lockfile conflicts.
+4. Commits use the owner's identity with no AI attribution lines.
+5. Work happens on the `feat/foundation` branch, not on `main`.
+6. `asOf` is always sent as a UTC ISO time (`toISOString`), because the contract rejects offsets.
+7. Any task whose package uses another workspace package makes `test` and `typecheck` depend on `^build`, so the consumer sees the built `dist`.
+8. Bootstrap runs `000_roles.sql` as the database superuser (creating roles needs that); every later migration runs as `portal_owner`, which owns the tables.
+9. Roles SQL re-asserts NOCREATEDB, NOCREATEROLE and NOREPLICATION, refuses any role membership for `portal_*`, revokes everything on the database from PUBLIC, and gives TEMP to no API or auth role.
+10. The `person_changed` notification fires on every insert, update or delete of a membership and on every update or delete of a person, so a revocation clears the cache at once.
+11. In plan 1 `portal_auth` only reads `auth.person` and `auth.membership`. Plan 2 adds column-level grants for OTP and device needs.
+12. A catalog guard test enforces: no materialised views in `dealer`, the exact RLS policy expression, no extra permissive policy; `portal_sync` gets SELECT/INSERT/UPDATE/DELETE, not ALL.
+13. "`portal_sync` core only" means it runs on the core VM; it still writes the core, dealer and auth schemas.
+14. The logger masks child-logger bindings too, not only log records.
+15. A blocked firm loses access within the 15-second cache time (no `core.firm` trigger). Blocking a person or a membership is instant.
+16. The permission check takes the role as its fourth argument; the role from the database wins.
+17. `DealerDb` checks that `app.dealer_id` is empty before a connection goes back to the pool, and destroys the connection otherwise. A session read returns nothing when the idle-touch fails.
+18. Route test coverage is checked at run time: the run fails unless every required route test actually ran and passed. The static check stays as a fast pre-check.
+19. The API test gate fails closed: `pnpm test` cleans the results file, runs vitest with a JSON report, and a script checks the report; a missing, partial or filtered run fails. Focused local runs use `vitest` directly.
+20. The gate also fails on any skipped, pending or todo test, rejects `-t` filters, and requires the route-coverage gate tests to be present and passing.
+21. The logger is copied into the sync worker rather than shared, for now. A test keeps the two files byte-identical; a later plan may move it into a shared package.
+22. The SAP SQL guard allows exactly one `SELECT` (or `WITH ... SELECT`) statement and rejects every other statement keyword, lock hint, `NEXT VALUE FOR` and names with more than three parts. The reader sets `XACT_ABORT ON`, checks `@@TRANCOUNT` after each query, and destroys the connection on any open transaction, error or timeout.
+23. GroNext brand colours from the logo and gronext.in: amber #F8A90D (fills, with black text), logo gold #FFCC00, black #171717; light theme background #F5F5F4, surface #FFFFFF, text #171717, muted #5C5C5C, lines #E2E2E2, links #8A5A00, danger #D92D20. (The dark palette and Montserrat in the original ruling were later replaced by owner decisions 3 and 5.)
+24. Brand grey is the logo's #888888 (owner decision 1).
+25. Formal, compact look (owner decision 2).
+26. Light mode only for launch (owner decision 3).
+27. Never show a credit limit or available credit to partners (owner decision 4).
+28. CI runs `semgrep scan --error --metrics=off` instead of `semgrep ci`; it gates the same rules without an account token.
+29. The audit gate stays strict. Only GHSA-fc5q-39xc-vjpf (picomatch, used by Expo build tooling, not shipped at run time) is ignored, with a review date of 31-01-2027.
+30. Branch protection is not available on the GitHub Free plan for a private repo. It needs GitHub Team; until then, "merge only on green" and owner review are not enforced by GitHub.
+31. Font is Inter, replacing Montserrat (owner decision 5).
+32. Partners never see stock (owner decision 6).
+33. Partner prices include GST (owner decision 7).
+34. No Redis traffic crosses the VM boundary: the sync worker has its own Redis on the core VM, and the DMZ Redis is private to the API (the API never enqueues to the worker).
+35. The `credit_limit` column is dropped from `dealer.credit_snapshot` by editing migration 001 in place (nothing was deployed). After merge, migrations are immutable.
+36. Inter comes from maintained packages (`@fontsource/inter`, `@expo-google-fonts/inter`) rather than copies of the Sales Connect font files; glyphs may differ slightly from Inter v3.12.
+37. The items below are carried to later plans, not done in plan 1.
+
+## Carried to later plans
+
+### Plan 2 (login and sessions)
+
+- OTP (8-digit, WhatsApp), Turnstile, rate limits (120/min per session), device list, passkeys, binding a session to its browser and to India, clearing the cookie on a 401.
+- CSRF needs an `Origin` header, which the mobile app will not send: design the app's token transport.
+- A test that a real POST handler never runs when the CSRF check fails (only 404 paths are probed today).
+- `destroyAllForPerson` is not atomic: fix it before "log out all devices".
+- Login must not use the 15-second negative cache.
+- Provisioning must bump `auth.person.version` (and `updated_at`); no trigger maintains them.
+- Column-level grants for `portal_auth` (Ruling 11).
+- The login mock shows a 6-digit SMS OTP; the security spec says 8-digit WhatsApp. Fix the login design.
+
+### Plan 3 and 4 (SAP sync and data)
+
+- The as-of stale banner and hiding data older than 24 hours; SAP read isolation and locking; the exact SAP queries.
+- SAP SQL guard extras (all read-only; the SAP login is the real control): `USE` is over-blocked; `readOnlyIntent`; a read-only second `SELECT` through `x ((SELECT 2))`, `@@SPID (...)` or `APPLY (...)`; `LINENO`.
+- Owner: confirm the SAP read login is `db_datareader` only before plan 3.
+
+### Plan 5 (deploy)
+
+- **I7, TLS to Postgres:** production database URLs must use `sslmode=verify-full` with the private CA. Mount the CA into the API and worker containers, and make `loadConfig` refuse a production URL without `sslmode=verify-full`.
+- **I8, CI for infra:** add a CI job that builds both images and runs `infra/test/compose.test.sh` and `infra/test/backup-roundtrip.sh`; add an mssql service for the sync worker's `test:integration` (its pinned pool uses undocumented mssql internals), or pin `mssql` exactly.
+- Image tags: replace `:latest` (`infra/compose/dmz.yml`, `infra/compose/core.yml`) with per-release tags, and pin base images by digest.
+- Postgres in `core.yml` has no `cap_drop` or `no-new-privileges`.
+- The backup identity: the in-container socket as `postgres`, or a dedicated backup role; schedule and where the age identity lives (see `infra/README.md`).
+- `pg_hba`: the database and user names are hard-coded while compose allows overrides (a mismatch fails closed); the docker bridge IP the worker connects from is not in `CORE_CIDR`.
+- SOPS for secrets, firewall tests, Cloudflare setup, and not bootstrapping as superuser in production (PG16+ CREATEROLE rules).
+- An empty role password is skipped today (the role then cannot log in); make it a hard failure.
+- Owner: `eas init` and the production OTA signing key.
+
+### Not in any plan yet
+
+- Tailwind, TanStack Query, OpenAPI, OpenTelemetry and a shared `packages/ui` from the architecture stack. Design tokens are duplicated between web and mobile; a shared package would stop them drifting.
+- The security spec's line-by-line human review of auth, RLS and migrations must happen before the pilot; the automated reviews do not replace it.
+- The commerce-first direction and the 01-12 schedule are the owner's call.
