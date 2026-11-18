@@ -13,7 +13,7 @@ const IMAGE_PATH = /\.(png|webp|jpe?g)$/i;
  * their usual forms), so "Borderless" or "Cartier" pass and "Reorder" does not.
  */
 const PILOT_WORDS =
-  /\b(?:re)?(?:order(?:s|ed|ing)?|carts?|baskets?|track(?:s|ed|ing)?|buy(?:s|ing)?|check-?out|check\s+out|deliver(?:y|ies|s|ed|ing)?|payments?)\b/i;
+  /\b(?:re)?(?:order(?:s|ed|ing)?|carts?|baskets?|track(?:s|ed|ing)?|buy(?:s|ing)?|check-?out|check\s+out|deliver(?:y|ies|s|ed|ing)?|payments?|pa(?:y|ys|id|ying)|purchas(?:e|es|ed|ing)|shop(?:s|ped|ping)?)\b/i;
 
 /** Why `url` cannot be a slide picture, or null. Only https PNG, WebP or JPEG on `cdnOrigin`. */
 export function slideImageProblem(url: string, cdnOrigin: string | undefined): string | null {
@@ -39,7 +39,7 @@ export function slideAltProblem(alt: string, pilotReadOnly: boolean): string | n
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(alt)) return 'the alt text must be one plain line';
   if (pilotReadOnly && PILOT_WORDS.test(alt))
-    return 'the pilot is read-only: the alt text may not promise ordering, carts, tracking, delivery or payment (Ruling 58)';
+    return 'the pilot is read-only: the alt text may not promise ordering, carts, tracking, delivery, payment or shopping (Ruling 58)';
   return null;
 }
 

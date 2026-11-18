@@ -56,6 +56,15 @@ describe('login slide rules (Ruling 46/58, Task 12c)', () => {
       'Payments made simple',
       'Reorder your bestsellers',
       'ORDERS ARRIVE FAST',
+      // 12c review M4
+      'Pay in one tap',
+      'Paid on time, every time',
+      'Pays later',
+      'Purchase direct from brands',
+      'Purchases made easy',
+      'Shop the new range',
+      'Shopping made simple',
+      'Visit our shops',
     ];
     for (const a of banned) expect(slideAltProblem(a, true), a).toMatch(/pilot/);
     // After the pilot, the same words are fine.
@@ -67,6 +76,9 @@ describe('login slide rules (Ruling 46/58, Task 12c)', () => {
       'Your ledger and invoices, anytime',
       'Borderless brands',
       'Cartier-style displays',
+      'Payroll-ready reports',
+      'Workshop gallery',
+      'Bishop & sons partners',
     ])
       expect(slideAltProblem(a, true), a).toBeNull();
   });
