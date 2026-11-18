@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { migrate } from '../src/migrate.js';
 import { bootstrapLocked, ROLE_DRIFT_LOCK } from '../src/testing.js';
+import { waitUntil } from './helpers/db.js';
 
 function loadDevEnv(): Record<string, string> {
   const dir = new URL('../../../infra/dev/', import.meta.url);
@@ -377,7 +378,12 @@ describe('grants', () => {
 
 describe('person_changed notification', () => {
   /** Notifications for this file's persons only: other test packages write auth.* concurrently. */
-  async function listen(fn: () => Promise<void>, ids: string[] = [personId]): Promise<string[]> {
+  /** Waits for `expected` notifications (5 s deadline), then 50 ms more to catch any extra. */
+  async function listen(
+    fn: () => Promise<void>,
+    ids: string[] = [personId],
+    expected = 1,
+  ): Promise<string[]> {
     const l = mk('DATABASE_URL_AUTH');
     await l.connect();
     const got: string[] = [];
@@ -387,7 +393,8 @@ describe('person_changed notification', () => {
     await l.query('LISTEN person_changed');
     try {
       await fn();
-      await new Promise((r) => setTimeout(r, 300));
+      await waitUntil(() => got.length >= expected);
+      await new Promise((r) => setTimeout(r, 50));
     } finally {
       await l.end();
     }
@@ -395,18 +402,22 @@ describe('person_changed notification', () => {
   }
 
   it('person update notifies with the person id', async () => {
-    const got = await listen(async () => {
-      await sync.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
-      // A status change must also raise version (person_guard, migration 002).
-      await sync.query(
-        `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
-        [personId],
-      );
-      await sync.query(
-        `UPDATE auth.person SET status = 'active', version = version + 1 WHERE id = $1`,
-        [personId],
-      );
-    });
+    const got = await listen(
+      async () => {
+        await sync.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
+        // A status change must also raise version (person_guard, migration 002).
+        await sync.query(
+          `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
+          [personId],
+        );
+        await sync.query(
+          `UPDATE auth.person SET status = 'active', version = version + 1 WHERE id = $1`,
+          [personId],
+        );
+      },
+      [personId],
+      3,
+    );
     expect(got).toEqual([personId, personId, personId]);
   });
 
@@ -453,12 +464,16 @@ describe('person_changed notification', () => {
       [personId, firmA],
     );
     try {
-      const got = await listen(async () => {
-        await sync.query('UPDATE auth.membership SET person_id = $1 WHERE person_id = $2', [
-          other,
-          personId,
-        ]);
-      }, [other, personId]);
+      const got = await listen(
+        async () => {
+          await sync.query('UPDATE auth.membership SET person_id = $1 WHERE person_id = $2', [
+            other,
+            personId,
+          ]);
+        },
+        [other, personId],
+        2,
+      );
       expect([...got].sort()).toEqual([other, personId].sort());
     } finally {
       await sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [

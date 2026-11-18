@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type pg from 'pg';
-import { connectAs, Seeder, useIsolatedDatabase } from './helpers/db.js';
+import { connectAs, Seeder, useIsolatedDatabase, waitUntil } from './helpers/db.js';
 import {
   OTP_BURNT_CODES_LOCK,
   OTP_LOCK_SECONDS,
@@ -809,11 +809,12 @@ describe('who gets a code', () => {
         if (m.channel === 'otp_send') n++;
       });
       await l.query('LISTEN otp_send');
+      // Notifications arrive in commit order: once the registered one is in, an unknown
+      // number's would have arrived before it.
       await otp.request(seed.mobile());
-      await new Promise((r) => setTimeout(r, 200));
-      expect(n).toBe(0);
       await otp.request((await registered()).mobile);
-      await new Promise((r) => setTimeout(r, 200));
+      await waitUntil(() => n >= 1);
+      await new Promise((r) => setTimeout(r, 50));
       expect(n).toBe(1);
     } finally {
       await l.end();
@@ -868,15 +869,41 @@ describe('send side', () => {
     expect(again.rows.map((r) => r.mobile)).not.toContain(b.mobile);
   });
 
-  it('fail_otp_send voids the challenge', async () => {
+  it('security M1 (014): a failed send keeps the code live, so a registered number answers like an unregistered one', async () => {
+    const { mobile } = await registered();
+    const r = await otp.request(mobile);
+    const { challengeId } = await otp.deliver(mobile);
+    await seed.sync.query('SELECT auth.fail_otp_send($1)', [challengeId]);
+    expect(await challenges(mobile)).toEqual([
+      { status: 'live', send_state: 'failed', tries_left: 3 },
+    ]);
+    // The delivered code never reached the partner; any guess is `wrong`, as for an unknown number.
+    const unknown = seed.mobile();
+    const u = await otp.request(unknown);
+    expect((await otp.verify(mobile, r.binding, '12345678')).outcome).toBe('wrong');
+    expect((await otp.verify(unknown, u.binding, '12345678')).outcome).toBe('wrong');
+  });
+
+  it('code M4 (014): fail_otp_send leaves a used or void code as it is', async () => {
     const { mobile } = await registered();
     const r = await otp.request(mobile);
     const { challengeId, code } = await otp.deliver(mobile);
+    expect((await otp.verify(mobile, r.binding, code)).outcome).toBe('ok');
     await seed.sync.query('SELECT auth.fail_otp_send($1)', [challengeId]);
-    expect(await challenges(mobile)).toEqual([
-      { status: 'void', send_state: 'failed', tries_left: 3 },
-    ]);
+    expect((await challenges(mobile)).map((c) => c.status)).toEqual(['used']);
+  });
+
+  it('security I1 (014): a code asked for on the old number is void once the number changes', async () => {
+    const { mobile, personId } = await registered();
+    const r = await otp.request(mobile);
+    const { code } = await otp.deliver(mobile);
+    // What the worker's held contact change does (jobs.ts applyOne).
+    await seed.admin.query(
+      'UPDATE auth.person SET mobile = $2, version = version + 1 WHERE id = $1',
+      [personId, seed.mobile()],
+    );
     expect((await otp.verify(mobile, r.binding, code)).outcome).toBe('expired');
+    expect((await challenges(mobile)).map((c) => c.status)).toEqual(['void']);
   });
 
   it('runtime roles cannot call the other side', async () => {

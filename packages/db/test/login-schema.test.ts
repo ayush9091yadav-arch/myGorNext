@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
-import { connectAs, Seeder } from './helpers/db.js';
+import { connectAs, Seeder, waitUntil } from './helpers/db.js';
 
 let seed: Seeder;
 let api: pg.Client;
@@ -197,11 +197,35 @@ describe('auth.person', () => {
       });
       await l.query('LISTEN person_changed');
       id = await seed.person();
-      await new Promise((r) => setTimeout(r, 300));
+      await waitUntil(() => got.includes(id));
     } finally {
       await l.end();
     }
     expect(got).toContain(id);
+  });
+});
+
+describe('trusted device changes notify (014, security M2)', () => {
+  it('adding or removing a trusted device notifies person_changed with the person id', async () => {
+    const l = await connectAs('AUTH');
+    const got: string[] = [];
+    try {
+      l.on('notification', (m) => {
+        if (m.channel === 'person_changed' && m.payload === personId) got.push(m.payload);
+      });
+      await l.query('LISTEN person_changed');
+      const d = await seed.sync.query<{ id: string }>(
+        `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family)
+         VALUES ($1, decode(md5(random()::text), 'hex'), 'Chrome on Windows', 'chrome') RETURNING id`,
+        [personId],
+      );
+      await waitUntil(() => got.length >= 1);
+      await seed.sync.query('DELETE FROM auth.trusted_device WHERE id = $1', [d.rows[0]?.id]);
+      await waitUntil(() => got.length >= 2);
+    } finally {
+      await l.end();
+    }
+    expect(got).toEqual([personId, personId]);
   });
 });
 
@@ -230,9 +254,10 @@ describe('grants on the new tables', () => {
         portal_sync: ['SELECT', 'UPDATE'],
       },
       // 006: the worker raises alerts and provisioning writes notices.
+      // 014 (security I2): portal_auth queues login alerts only through auth.queue_login_alert.
       'auth.message_outbox': {
         portal_api: [],
-        portal_auth: ['INSERT'],
+        portal_auth: [],
         portal_sync: ['SELECT', 'INSERT', 'UPDATE'],
       },
       'audit.alert': {
@@ -320,17 +345,16 @@ describe('grants on the new tables', () => {
     );
   });
 
-  it('portal_auth can insert an outbox row and an alert', async () => {
-    await auth.query(
-      `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('login_alert', $1, $2)`,
-      [personId, { test: seed.run }],
-    );
+  it('portal_auth cannot write the outbox directly (014), but can insert an alert', async () => {
+    await expect(
+      auth.query(
+        `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('login_alert', $1, $2)`,
+        [personId, { test: seed.run }],
+      ),
+    ).rejects.toThrow(/permission denied/);
     await auth.query(
       `INSERT INTO audit.alert (severity, code) VALUES (2, 'login-schema-test-auth')`,
     );
-    await expect(
-      auth.query(`INSERT INTO auth.message_outbox (kind, params) VALUES ('promo', '{}')`),
-    ).rejects.toThrow(/check constraint/);
     await expect(
       auth.query(`INSERT INTO audit.alert (severity, code) VALUES (3, 'login-schema-test-x')`),
     ).rejects.toThrow(/check constraint/);
@@ -361,6 +385,92 @@ describe('grants on the new tables', () => {
   });
 });
 
+describe('auth.queue_login_alert (014, security I2)', () => {
+  const NOW = new Date('2026-11-19T10:00:00Z');
+  const queue = (label: string, city: string | null, who = personId) =>
+    auth
+      .query<{ queued: boolean }>('SELECT auth.queue_login_alert($1, $2, $3, $4) AS queued', [
+        who,
+        label,
+        city,
+        NOW,
+      ])
+      .then((r) => r.rows[0]?.queued);
+  const rows = (who: string) =>
+    seed.admin
+      .query<{ kind: string; params: Record<string, unknown> }>(
+        'SELECT kind, params FROM auth.message_outbox WHERE person_id = $1 ORDER BY id',
+        [who],
+      )
+      .then((r) => r.rows);
+  const capAlerts = (who: string) =>
+    seed.admin
+      .query<{ severity: number }>(
+        `SELECT severity FROM audit.alert WHERE code = 'login_alert_cap' AND detail->>'personId' = $1`,
+        [who],
+      )
+      .then((r) => r.rows);
+
+  it('queues only a login alert, with a plain label and city', async () => {
+    const who = await seed.person('active', seed.mobile());
+    expect(await queue('Chrome on Windows', 'Ahmedabad', who)).toBe(true);
+    // Anything else is replaced, never passed on as text.
+    expect(await queue('URGENT call 9000000000 to keep your account', 'x;y<z>', who)).toBe(true);
+    expect(await queue('Safari on iPhone', 'A'.repeat(41), who)).toBe(true);
+    expect(await rows(who)).toEqual([
+      {
+        kind: 'login_alert',
+        params: { deviceLabel: 'Chrome on Windows', city: 'Ahmedabad', at: NOW.toISOString() },
+      },
+      {
+        kind: 'login_alert',
+        params: { deviceLabel: 'Unknown device', city: null, at: NOW.toISOString() },
+      },
+      {
+        kind: 'login_alert',
+        params: { deviceLabel: 'Safari on iPhone', city: null, at: NOW.toISOString() },
+      },
+    ]);
+  });
+
+  it('caps a person at 10 alerts a day, with one severity-1 alert', async () => {
+    const who = await seed.person('active', seed.mobile());
+    for (let i = 0; i < 10; i++) expect(await queue('Chrome on Windows', null, who)).toBe(true);
+    expect(await queue('Chrome on Windows', null, who)).toBe(false);
+    expect(await queue('Chrome on Windows', null, who)).toBe(false);
+    expect(await rows(who)).toHaveLength(10);
+    expect(await capAlerts(who)).toEqual([{ severity: 1 }]);
+  });
+
+  it('caps all alerts at 500 a day, with one severity-1 alert', async () => {
+    const n = await seed.admin.query<{ n: string }>(
+      `SELECT count(*) AS n FROM auth.message_outbox
+        WHERE kind = 'login_alert' AND created_at > now() - interval '24 hours'`,
+    );
+    const fill = Math.max(0, 500 - Number(n.rows[0]?.n));
+    await seed.admin.query(
+      `INSERT INTO auth.message_outbox (kind, params, sent_at)
+       SELECT 'login_alert', jsonb_build_object('test', $2::text), now() FROM generate_series(1, $1)`,
+      [fill, seed.run],
+    );
+    // An earlier run's overall alert would keep this one from being raised (one per 24 h).
+    await seed.admin.query(
+      `DELETE FROM audit.alert WHERE code = 'login_alert_cap' AND detail->>'scope' = 'all'`,
+    );
+    const who = await seed.person('active', seed.mobile());
+    expect(await queue('Chrome on Windows', null, who)).toBe(false);
+    expect(await queue('Chrome on Windows', null, who)).toBe(false);
+    const g = await seed.admin.query<{ severity: number }>(
+      `SELECT severity FROM audit.alert WHERE code = 'login_alert_cap' AND detail->>'scope' = 'all'
+         AND at > now() - interval '1 minute'`,
+    );
+    expect(g.rows).toEqual([{ severity: 1 }]);
+    await seed.admin.query(`DELETE FROM auth.message_outbox WHERE params->>'test' = $1`, [
+      seed.run,
+    ]);
+  });
+});
+
 describe('functions', () => {
   const EXEC: Record<string, (typeof RUNTIME)[number][]> = {
     'auth.request_otp': ['portal_auth'],
@@ -370,6 +480,7 @@ describe('functions', () => {
     'auth.fail_otp_send': ['portal_sync'],
     'auth.purge_login_records': ['portal_sync'],
     'auth.unlock_number': ['portal_sync'],
+    'auth.queue_login_alert': ['portal_auth'],
   };
 
   it('each OTP function is executable by exactly its role', async () => {

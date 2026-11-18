@@ -152,3 +152,15 @@ export class Seeder {
     }
   }
 }
+
+/**
+ * Code M10 (final review): waits until `done()` holds, polling every 20 ms, and fails after
+ * `timeoutMs`. Replaces fixed sleeps before asserting that a notification arrived.
+ */
+export async function waitUntil(done: () => boolean, timeoutMs = 5_000): Promise<void> {
+  const end = Date.now() + timeoutMs;
+  while (!done()) {
+    if (Date.now() > end) throw new Error(`condition not met within ${timeoutMs} ms`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
