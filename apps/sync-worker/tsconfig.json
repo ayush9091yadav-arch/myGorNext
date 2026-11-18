@@ -1,5 +1,5 @@
 {
   "extends": "@mygronext/config/tsconfig.base.json",
-  "compilerOptions": { "noEmit": true, "types": ["node"] },
-  "include": ["src", "test", "test-integration", "*.ts"]
+  "compilerOptions": { "noEmit": true, "types": ["node"], "allowImportingTsExtensions": true },
+  "include": ["src", "test", "test-integration", "scripts", "*.ts"]
 }

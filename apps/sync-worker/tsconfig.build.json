@@ -6,6 +6,7 @@
     "rootDir": "src",
     "declaration": false,
     "sourceMap": true,
+    "allowImportingTsExtensions": false,
     "types": ["node"]
   },
   "include": ["src"]

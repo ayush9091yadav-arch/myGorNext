@@ -1,4 +1,6 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
+import { parseKeys } from './provisioning/signature.js';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -56,7 +58,33 @@ const Env = z.object({
   ALERT_MOBILES: list,
   ALERT_EMAILS: list,
   BACKOFFICE_PHONE: optionalText,
+  // Provisioning receiver: the core VM address, never published through Cloudflare.
+  PROVISIONING_HOST: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().default('127.0.0.1'),
+  ),
+  PROVISIONING_PORT: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(65535).default(4102),
+  ),
+  PROVISIONING_ALLOWED_IPS: list,
+  PROVISIONING_KEYS: z.string().optional(),
+  PROVISIONING_DAILY_NEW_USERS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(0).default(10),
+  ),
+  PROVISIONING_DAILY_CONTACT_CHANGES: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(0).default(3),
+  ),
+  DIGEST_EMAILS: list,
 });
+
+/**
+ * The development provisioning key shipped in `.env.example` (key id `dev`) and used by
+ * scripts/dev-seed.ts. Public, so production refuses it.
+ */
+export const DEV_PROVISIONING_KEY_B64 = 'bXlncm9uZXh0LWRldi1wcm92aXNpb25pbmcta2V5ISE=';
 
 /** An env key that looks like a login back door; its mere presence refuses start-up. */
 const BYPASS_KEY = /BYPASS|FIXED_OTP|TEST_OTP|OTP_OVERRIDE/i;
@@ -109,6 +137,16 @@ export interface SyncConfig {
   alertEmails: string[];
   /** The number partners call when a notice was not them; empty only outside production. */
   backofficePhone: string;
+  provisioning: {
+    host: string;
+    port: number;
+    allowedIps: string[];
+    keys: Map<string, Buffer>;
+    dailyNewUsers: number;
+    dailyContactChanges: number;
+  };
+  /** Daily provisioning digest (security owner and business owner). */
+  digestEmails: string[];
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
@@ -131,7 +169,25 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         if (v[key] === undefined) issue(key, `${key} is required when MAILER is smtp`);
     for (const m of v.ALERT_MOBILES)
       if (!E164.test(m)) issue('ALERT_MOBILES', 'ALERT_MOBILES must be E.164 numbers (+91...)');
+    if (isIP(v.PROVISIONING_HOST) === 0 || ['0.0.0.0', '::'].includes(v.PROVISIONING_HOST))
+      issue('PROVISIONING_HOST', 'PROVISIONING_HOST must be one IP address of this host');
+    for (const ip of v.PROVISIONING_ALLOWED_IPS)
+      if (isIP(ip) === 0)
+        issue('PROVISIONING_ALLOWED_IPS', 'PROVISIONING_ALLOWED_IPS must be IP addresses');
+    let keys = new Map<string, Buffer>();
+    try {
+      keys = parseKeys(v.PROVISIONING_KEYS ?? '');
+    } catch (err) {
+      issue('PROVISIONING_KEYS', err instanceof Error ? err.message : 'invalid');
+    }
     if (v.NODE_ENV === 'production') {
+      if (keys.size === 0)
+        issue('PROVISIONING_KEYS', 'PROVISIONING_KEYS is required in production');
+      for (const [id, key] of keys)
+        if (key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')))
+          issue('PROVISIONING_KEYS', `PROVISIONING_KEYS: ${id} is the shipped dev key`);
+      if (v.PROVISIONING_ALLOWED_IPS.length === 0)
+        issue('PROVISIONING_ALLOWED_IPS', 'PROVISIONING_ALLOWED_IPS is required in production');
       if (v.BACKOFFICE_PHONE === undefined)
         issue('BACKOFFICE_PHONE', 'BACKOFFICE_PHONE is required in production');
       if (v.ALERT_MOBILES.length === 0 && v.ALERT_EMAILS.length === 0)
@@ -172,5 +228,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     alertMobiles: e.ALERT_MOBILES,
     alertEmails: e.ALERT_EMAILS,
     backofficePhone: e.BACKOFFICE_PHONE ?? '',
+    provisioning: {
+      host: e.PROVISIONING_HOST,
+      port: e.PROVISIONING_PORT,
+      allowedIps: e.PROVISIONING_ALLOWED_IPS,
+      keys: parseKeys(e.PROVISIONING_KEYS ?? ''),
+      dailyNewUsers: e.PROVISIONING_DAILY_NEW_USERS,
+      dailyContactChanges: e.PROVISIONING_DAILY_CONTACT_CHANGES,
+    },
+    digestEmails: e.DIGEST_EMAILS,
   };
 }

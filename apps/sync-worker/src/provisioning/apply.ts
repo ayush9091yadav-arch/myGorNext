@@ -1,0 +1,556 @@
+import type pg from 'pg';
+import type { NoticeChange, ProvisioningNoticeParams } from '../notify/message-dispatcher.js';
+import type {
+  Outcome,
+  ProvisioningEvent,
+  StatusList,
+  UserLogoutAll,
+  UserUpsert,
+} from './contract.js';
+
+/**
+ * Applies one signed provisioning event from Xcelerate (Sales Connect) in one transaction,
+ * and records it in provisioning.event. What a push can and cannot do is security design §7:
+ * blocks apply at once; a new user is capped and announced to the firm Owners; contact
+ * changes, unblocks and new Owners on a firm that already has users are held 24 h with
+ * notice; anything outside the rules is quarantined with an alert. A quarantine never uses
+ * up the person's seq, so Sales Connect's "Resend current state" (a new event) can apply
+ * once the cause is fixed. There is no portal-side release of a quarantine.
+ *
+ * Every accepted (applied or held) event raises auth.person.version, which ends the person's
+ * sessions: provision_seq lives on the person row, and the Task 2 trigger requires a version
+ * bump for any change to it.
+ */
+
+export const HOLD_MS = 24 * 3_600_000;
+const LOCK = 'mygronext.provisioning';
+const MASS_BLOCKS_PER_HOUR = 10;
+/** Internal groups (SAP 109/110) are never partner firms, whatever core.firm says. */
+const INTERNAL_GROUPS = new Set(['109', '110']);
+
+export interface ApplyOptions {
+  keyId: string;
+  dailyNewUsers?: number;
+  dailyContactChanges?: number;
+}
+
+export interface ApplyResult {
+  outcome: Outcome;
+  /** Only for `quarantined` and `rejected`. */
+  reason?: string;
+}
+
+type Db = pg.PoolClient;
+
+interface Result {
+  outcome: Exclude<Outcome, 'duplicate'>;
+  reason?: string;
+  /** Change codes recorded in provisioning.event.reason for accepted events. */
+  changes: string[];
+  blocks: number;
+  personRef: string | null;
+}
+
+interface PersonRow {
+  id: string;
+  mobile: string;
+  email: string | null;
+  status: 'active' | 'blocked';
+  display_name: string;
+  provision_seq: string;
+}
+
+interface FirmRow {
+  id: string;
+  card_code: string;
+  group_key: string;
+  active: boolean;
+}
+
+export type HeldChange =
+  | { kind: 'contact'; mobile: string; email: string | null }
+  | { kind: 'unblock' }
+  | { kind: 'membership'; firmId: string; cardCode: string; role: string; status: 'active' };
+
+interface PendingHold {
+  id: string;
+  change: HeldChange;
+}
+
+class Run {
+  readonly notices: { personId: string; params: ProvisioningNoticeParams }[] = [];
+
+  constructor(
+    readonly db: Db,
+    readonly eventId: string,
+    readonly now: Date,
+    readonly opts: Required<ApplyOptions>,
+  ) {}
+
+  get effectiveAt(): string {
+    return new Date(this.now.getTime() + HOLD_MS).toISOString();
+  }
+
+  notice(
+    personId: string,
+    change: NoticeChange,
+    firmIds: string[],
+    toPerson: boolean,
+    held: boolean,
+  ) {
+    this.notices.push({
+      personId,
+      params: { change, firmIds, toPerson, effectiveAt: held ? this.effectiveAt : null },
+    });
+  }
+
+  async flushNotices(): Promise<void> {
+    for (const n of this.notices)
+      await this.db.query(
+        `INSERT INTO auth.message_outbox (kind, person_id, params, created_at)
+         VALUES ('provisioning_notice', $1, $2, $3)`,
+        [n.personId, n.params, this.now],
+      );
+  }
+
+  async audit(action: string, detail: Record<string, unknown>): Promise<void> {
+    await this.db.query('INSERT INTO audit.event (at, action, detail) VALUES ($1, $2, $3)', [
+      this.now,
+      action,
+      { eventId: this.eventId, ...detail },
+    ]);
+  }
+
+  async alert(severity: 1 | 2, code: string, detail: Record<string, unknown>): Promise<void> {
+    await this.db.query(
+      'INSERT INTO audit.alert (at, severity, code, detail) VALUES ($1, $2, $3, $4)',
+      [this.now, severity, code, detail],
+    );
+  }
+}
+
+const quarantine = (reason: string, personRef: string): Result => ({
+  outcome: 'quarantined',
+  reason,
+  changes: [],
+  blocks: 0,
+  personRef,
+});
+const rejected = (reason: string, personRef: string | null): Result => ({
+  outcome: 'rejected',
+  reason,
+  changes: [],
+  blocks: 0,
+  personRef,
+});
+
+export async function applyEvent(
+  db: Db,
+  eventId: string,
+  ev: ProvisioningEvent,
+  now: Date,
+  opts: ApplyOptions,
+): Promise<ApplyResult> {
+  const run = new Run(db, eventId, now, {
+    dailyNewUsers: 10,
+    dailyContactChanges: 3,
+    ...opts,
+  });
+  await db.query('BEGIN');
+  try {
+    await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [LOCK]);
+    const seen = await db.query('SELECT 1 FROM provisioning.event WHERE event_id = $1', [eventId]);
+    if ((seen.rowCount ?? 0) > 0) {
+      await db.query('ROLLBACK');
+      return { outcome: 'duplicate' };
+    }
+    const r =
+      ev.type === 'user.upsert'
+        ? await upsert(run, ev)
+        : ev.type === 'user.logout_all'
+          ? await logoutAll(run, ev)
+          : await statusList(run, ev);
+
+    if (r.outcome === 'quarantined') {
+      await db.query(
+        'INSERT INTO provisioning.quarantine (event_id, reason, body, at) VALUES ($1, $2, $3, $4)',
+        [eventId, r.reason, ev, now],
+      );
+      await run.alert(2, 'provisioning_quarantined', {
+        eventId,
+        personRef: r.personRef,
+        reason: r.reason,
+      });
+    }
+    const recorded =
+      r.outcome === 'applied' || r.outcome === 'held'
+        ? [...(r.blocks > 0 ? [`block:${r.blocks}`] : []), ...r.changes].join(',') || null
+        : (r.reason ?? null);
+    await db.query(
+      `INSERT INTO provisioning.event (event_id, key_id, received_at, type, person_ref, outcome, reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [eventId, run.opts.keyId, now, ev.type, r.personRef, r.outcome, recorded],
+    );
+    if (r.blocks > 0) await massBlockCheck(run);
+    await run.flushNotices();
+    await db.query('COMMIT');
+    return r.outcome === 'quarantined' || r.outcome === 'rejected'
+      ? { outcome: r.outcome, reason: r.reason ?? '' }
+      : { outcome: r.outcome };
+  } catch (err) {
+    await db.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  }
+}
+
+/** A signed event whose body breaks the contract: recorded as rejected. False if the id was seen. */
+export async function recordInvalidEvent(
+  db: pg.Pool | Db,
+  eventId: string,
+  keyId: string,
+  now: Date,
+): Promise<boolean> {
+  const r = await db.query(
+    `INSERT INTO provisioning.event (event_id, key_id, received_at, type, outcome, reason)
+     VALUES ($1, $2, $3, 'invalid', 'rejected', 'invalid_event') ON CONFLICT (event_id) DO NOTHING`,
+    [eventId, keyId, now],
+  );
+  return (r.rowCount ?? 0) > 0;
+}
+
+async function massBlockCheck(run: Run): Promise<void> {
+  const r = await run.db.query<{ n: string }>(
+    `SELECT coalesce(sum(substring(reason FROM 'block:(\\d+)')::int), 0) AS n
+       FROM provisioning.event
+      WHERE outcome IN ('applied', 'held') AND received_at > $1::timestamptz - interval '1 hour'
+        AND received_at <= $1`,
+    [run.now],
+  );
+  const n = Number(r.rows[0]?.n ?? 0);
+  if (n <= MASS_BLOCKS_PER_HOUR) return;
+  const recent = await run.db.query(
+    `SELECT 1 FROM audit.alert WHERE code = 'provisioning_mass_block'
+        AND at > $1::timestamptz - interval '1 hour' AND at <= $1`,
+    [run.now],
+  );
+  if ((recent.rowCount ?? 0) === 0) await run.alert(1, 'provisioning_mass_block', { blocks1h: n });
+}
+
+async function lockPerson(db: Db, personRef: string): Promise<PersonRow | undefined> {
+  const r = await db.query<PersonRow>(
+    `SELECT id, mobile, email, status, display_name, provision_seq
+       FROM auth.person WHERE ext_ref = $1 FOR UPDATE`,
+    [personRef],
+  );
+  return r.rows[0];
+}
+
+/** Someone other than `personId` is an active user (active person, active membership) of the firm. */
+async function firmHasOtherUsers(
+  db: Db,
+  firmId: string,
+  personId: string | null,
+): Promise<boolean> {
+  const r = await db.query(
+    `SELECT 1 FROM auth.membership m JOIN auth.person p ON p.id = m.person_id
+      WHERE m.firm_id = $1 AND m.status = 'active' AND p.status = 'active'
+        AND ($2::uuid IS NULL OR m.person_id <> $2) LIMIT 1`,
+    [firmId, personId],
+  );
+  return (r.rowCount ?? 0) > 0;
+}
+
+async function pendingHolds(db: Db, personRef: string): Promise<PendingHold[]> {
+  const r = await db.query<PendingHold>(
+    `SELECT id, change FROM provisioning.held_change
+      WHERE person_ref = $1 AND applied_at IS NULL AND cancelled_at IS NULL ORDER BY id`,
+    [personRef],
+  );
+  return r.rows;
+}
+
+async function upsert(run: Run, ev: UserUpsert): Promise<Result> {
+  const { db } = run;
+  const p = await lockPerson(db, ev.personRef);
+  if (p !== undefined && ev.seq <= Number(p.provision_seq)) return rejected('stale', ev.personRef);
+
+  // Firm rules (security design §5, §7): activated on portal-core, one group, more than 3 needs a
+  // second approval. Checked on the whole event before anything changes.
+  const codes = ev.memberships.map((m) => m.cardCode);
+  const fr = await db.query<FirmRow>(
+    'SELECT id, card_code, group_key, active FROM core.firm WHERE card_code = ANY($1)',
+    [codes],
+  );
+  const firms = new Map(fr.rows.map((f) => [f.card_code, f]));
+  for (const code of codes) {
+    const f = firms.get(code);
+    if (f === undefined || !f.active || INTERNAL_GROUPS.has(f.group_key))
+      return quarantine('firm_not_activated', ev.personRef);
+  }
+  if (new Set(fr.rows.map((f) => f.group_key)).size > 1)
+    return quarantine('firm_groups_differ', ev.personRef);
+  if (
+    ev.memberships.filter((m) => m.status === 'active').length > 3 &&
+    !ev.secondApprovalForMoreThan3Firms
+  )
+    return quarantine('second_approval_required', ev.personRef);
+
+  // A mobile belongs to one person, including one waiting in another person's held change.
+  if (p === undefined || ev.mobile !== p.mobile) {
+    const taken = await db.query(
+      `SELECT 1 FROM auth.person WHERE mobile = $1 AND ($2::uuid IS NULL OR id <> $2)
+       UNION ALL
+       SELECT 1 FROM provisioning.held_change
+        WHERE change->>'kind' = 'contact' AND change->>'mobile' = $1 AND person_ref <> $3
+          AND applied_at IS NULL AND cancelled_at IS NULL`,
+      [ev.mobile, p?.id ?? null, ev.personRef],
+    );
+    if ((taken.rowCount ?? 0) > 0) return quarantine('mobile_in_use', ev.personRef);
+  }
+
+  const firmOf = (code: string): FirmRow => firms.get(code) as FirmRow;
+  return p === undefined ? createPerson(run, ev, firmOf) : updatePerson(run, ev, p, firmOf);
+}
+
+async function createPerson(
+  run: Run,
+  ev: UserUpsert,
+  firmOf: (c: string) => FirmRow,
+): Promise<Result> {
+  const { db } = run;
+  const n = await db.query<{ n: string }>(
+    `SELECT count(*) AS n FROM provisioning.event
+      WHERE outcome IN ('applied', 'held') AND reason ~ '(^|,)new_user(,|$)'
+        AND received_at > $1::timestamptz - interval '24 hours' AND received_at <= $1`,
+    [run.now],
+  );
+  if (Number(n.rows[0]?.n ?? 0) >= run.opts.dailyNewUsers)
+    return quarantine('new_user_cap', ev.personRef);
+
+  const ins = await db.query<{ id: string }>(
+    `INSERT INTO auth.person (ext_ref, mobile, display_name, status, email, provision_seq)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [ev.personRef, ev.mobile, ev.displayName, ev.status, ev.email, ev.seq],
+  );
+  const id = ins.rows[0]?.id as string;
+  const changes = ['new_user'];
+  let held = 0;
+  for (const m of ev.memberships) {
+    const f = firmOf(m.cardCode);
+    // Ruling 43: the first Owner of a firm with no users applies at once; any other Owner waits.
+    if (m.status === 'active' && m.role === 'owner' && (await firmHasOtherUsers(db, f.id, id))) {
+      await hold(run, ev.personRef, {
+        kind: 'membership',
+        firmId: f.id,
+        cardCode: f.card_code,
+        role: m.role,
+        status: 'active',
+      });
+      run.notice(id, 'owner_change', [f.id], true, true);
+      changes.push('owner_change');
+      held++;
+    } else {
+      await db.query(
+        'INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1, $2, $3, $4)',
+        [id, f.id, m.role, m.status],
+      );
+    }
+  }
+  const firmIds = ev.memberships.map((m) => firmOf(m.cardCode).id);
+  if (firmIds.length > 0) run.notice(id, 'user_added', firmIds, false, false);
+  await run.audit('provisioning.user_upsert', { personRef: ev.personRef, personId: id, changes });
+  return { outcome: held > 0 ? 'held' : 'applied', changes, blocks: 0, personRef: ev.personRef };
+}
+
+async function hold(run: Run, personRef: string, change: HeldChange): Promise<void> {
+  await run.db.query(
+    'INSERT INTO provisioning.held_change (person_ref, change, apply_after) VALUES ($1, $2, $3)',
+    [personRef, change, run.effectiveAt],
+  );
+}
+
+const sameHold = (a: HeldChange, b: HeldChange): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+async function updatePerson(
+  run: Run,
+  ev: UserUpsert,
+  p: PersonRow,
+  firmOf: (c: string) => FirmRow,
+): Promise<Result> {
+  const { db } = run;
+  const pending = await pendingHolds(db, ev.personRef);
+  const keep = new Set<string>();
+  const newHolds: { change: HeldChange; notice: () => void }[] = [];
+  const now: (() => Promise<void>)[] = [];
+  const changes: string[] = [];
+  let blocks = 0;
+
+  /** Keeps an identical pending hold (its 24 h clock runs on), or plans a new one. */
+  const want = (change: HeldChange, notice: () => void): boolean => {
+    const same = pending.find((h) => sameHold(h.change, change));
+    if (same) {
+      keep.add(same.id);
+      return false;
+    }
+    newHolds.push({ change, notice });
+    return true;
+  };
+
+  // Contact: held 24 h; devices and sessions end now (security design flow F).
+  let contactChange = false;
+  if (ev.mobile !== p.mobile || ev.email !== p.email)
+    contactChange = want({ kind: 'contact', mobile: ev.mobile, email: ev.email }, () =>
+      run.notice(p.id, 'contact_change', [], true, true),
+    );
+  if (contactChange) {
+    const n = await db.query<{ n: string }>(
+      `SELECT count(*) AS n FROM provisioning.held_change
+        WHERE change->>'kind' = 'contact' AND apply_after > $1 AND apply_after <= $1::timestamptz + interval '24 hours'`,
+      [run.now],
+    );
+    if (Number(n.rows[0]?.n ?? 0) >= run.opts.dailyContactChanges)
+      return quarantine('contact_change_cap', ev.personRef);
+    changes.push('contact_change');
+  }
+
+  // Person status: a block applies now (and cancels a pending unblock); an unblock is held.
+  let status = p.status;
+  if (ev.status === 'blocked' && p.status === 'active') {
+    status = 'blocked';
+    blocks++;
+  } else if (ev.status === 'active' && p.status === 'blocked') {
+    const activeFirms = ev.memberships
+      .filter((m) => m.status === 'active')
+      .map((m) => firmOf(m.cardCode).id);
+    if (want({ kind: 'unblock' }, () => run.notice(p.id, 'unblock', activeFirms, true, true)))
+      changes.push('unblock');
+  }
+
+  // Memberships (full state: a firm missing from the event is blocked).
+  const cur = new Map(
+    (
+      await db.query<{ firm_id: string; role: string; status: string }>(
+        'SELECT firm_id, role, status FROM auth.membership WHERE person_id = $1',
+        [p.id],
+      )
+    ).rows.map((m) => [m.firm_id, m]),
+  );
+  const setMembership = (firmId: string, role: string, st: string) =>
+    now.push(async () => {
+      await db.query(
+        `INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (person_id, firm_id) DO UPDATE SET role = EXCLUDED.role, status = EXCLUDED.status`,
+        [p.id, firmId, role, st],
+      );
+    });
+  const seen = new Set<string>();
+  for (const m of ev.memberships) {
+    const f = firmOf(m.cardCode);
+    seen.add(f.id);
+    const c = cur.get(f.id);
+    if (m.status === 'blocked') {
+      if (c === undefined || c.status !== 'blocked' || c.role !== m.role)
+        setMembership(f.id, m.role, 'blocked');
+      if (c?.status === 'active') blocks++;
+      continue;
+    }
+    const unblocking = c?.status === 'blocked';
+    const becomingOwner = m.role === 'owner' && !(c?.role === 'owner' && c.status === 'active');
+    if (unblocking || (becomingOwner && (await firmHasOtherUsers(db, f.id, p.id)))) {
+      const kind: NoticeChange = unblocking ? 'unblock' : 'owner_change';
+      const change: HeldChange = {
+        kind: 'membership',
+        firmId: f.id,
+        cardCode: f.card_code,
+        role: m.role,
+        status: 'active',
+      };
+      if (want(change, () => run.notice(p.id, kind, [f.id], true, true))) changes.push(kind);
+    } else if (c === undefined) {
+      setMembership(f.id, m.role, 'active');
+      run.notice(p.id, 'firm_added', [f.id], false, false);
+      changes.push('firm_added');
+    } else if (c.role !== m.role) {
+      setMembership(f.id, m.role, 'active');
+      changes.push('role_change');
+    }
+  }
+  for (const [firmId, c] of cur)
+    if (!seen.has(firmId) && c.status === 'active') {
+      setMembership(firmId, c.role, 'blocked');
+      blocks++;
+    }
+  if (ev.displayName !== p.display_name) changes.push('name');
+
+  // Nothing above has written yet: now apply.
+  const cancel = pending.filter((h) => !keep.has(h.id)).map((h) => h.id);
+  if (cancel.length > 0)
+    await db.query('UPDATE provisioning.held_change SET cancelled_at = $2 WHERE id = ANY($1)', [
+      cancel,
+      run.now,
+    ]);
+  if (contactChange) await db.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [p.id]);
+  for (const step of now) await step();
+  for (const h of newHolds) {
+    await hold(run, ev.personRef, h.change);
+    h.notice();
+  }
+  await db.query(
+    `UPDATE auth.person SET display_name = $2, status = $3, provision_seq = $4, version = version + 1
+      WHERE id = $1`,
+    [p.id, ev.displayName, status, ev.seq],
+  );
+  await run.audit('provisioning.user_upsert', {
+    personRef: ev.personRef,
+    personId: p.id,
+    changes: [...(blocks > 0 ? ['block'] : []), ...changes],
+    heldChanges: newHolds.length + keep.size,
+  });
+  return {
+    outcome: newHolds.length + keep.size > 0 ? 'held' : 'applied',
+    changes,
+    blocks,
+    personRef: ev.personRef,
+  };
+}
+
+async function logoutAll(run: Run, ev: UserLogoutAll): Promise<Result> {
+  const p = await lockPerson(run.db, ev.personRef);
+  if (p === undefined) return rejected('unknown_person', ev.personRef);
+  if (ev.seq <= Number(p.provision_seq)) return rejected('stale', ev.personRef);
+  await run.db.query(
+    'UPDATE auth.person SET provision_seq = $2, version = version + 1 WHERE id = $1',
+    [p.id, ev.seq],
+  );
+  await run.audit('provisioning.logout_all', { personRef: ev.personRef, personId: p.id });
+  return { outcome: 'applied', changes: ['logout_all'], blocks: 0, personRef: ev.personRef };
+}
+
+/**
+ * The 15-minute list of every provisioned user. Only `blocked` entries act (a block lost in
+ * transit still lands); it never unblocks or creates. An entry older than what the portal
+ * last applied (lower seq) is ignored. Receipt feeds the 2-hour watchdog.
+ */
+async function statusList(run: Run, ev: StatusList): Promise<Result> {
+  const blocked: string[] = [];
+  for (const u of ev.users) {
+    if (u.status !== 'blocked') continue;
+    const p = await lockPerson(run.db, u.personRef);
+    if (p === undefined || p.status !== 'active' || u.seq < Number(p.provision_seq)) continue;
+    await run.db.query(
+      `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
+      [p.id],
+    );
+    await run.db.query(
+      `UPDATE provisioning.held_change SET cancelled_at = $2
+        WHERE person_ref = $1 AND change->>'kind' = 'unblock' AND applied_at IS NULL AND cancelled_at IS NULL`,
+      [u.personRef, run.now],
+    );
+    blocked.push(p.id);
+  }
+  await run.audit('provisioning.status_list', {
+    users: ev.users.length,
+    blockedPersonIds: blocked,
+  });
+  return { outcome: 'applied', changes: [], blocks: blocked.length, personRef: null };
+}

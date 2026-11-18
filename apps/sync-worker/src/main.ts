@@ -13,6 +13,8 @@ import {
   MetaCloudWhatsAppSender,
   type WhatsAppSender,
 } from './notify/whatsapp.js';
+import { ProvisioningJobs } from './provisioning/jobs.js';
+import { buildProvisioningServer } from './provisioning/server.js';
 import { createSyncQueue } from './queues.js';
 import { SapReader } from './sap/sap-reader.js';
 import { dailyAtIst, every, type Stoppable } from './schedule.js';
@@ -79,6 +81,41 @@ async function main(): Promise<void> {
     ),
   ];
 
+  // Provisioning receiver (Xcelerate -> portal-core) and its jobs.
+  const provisioning = buildProvisioningServer({
+    pool: db,
+    keys: config.provisioning.keys,
+    allowedIps: config.provisioning.allowedIps,
+    log,
+    limits: {
+      dailyNewUsers: config.provisioning.dailyNewUsers,
+      dailyContactChanges: config.provisioning.dailyContactChanges,
+    },
+  });
+  await provisioning.listen({ host: config.provisioning.host, port: config.provisioning.port });
+  const provisioningJobs = new ProvisioningJobs({
+    pool: db,
+    log,
+    mailer,
+    digestEmails: config.digestEmails,
+  });
+  jobs.push(
+    every('held_changes', 60_000, () => provisioningJobs.applyDueChanges(new Date()), log),
+    every(
+      'status_list_watchdog',
+      5 * 60_000,
+      () => provisioningJobs.statusListWatchdog(new Date()),
+      log,
+    ),
+    dailyAtIst(
+      'provisioning_digest',
+      8,
+      0,
+      () => provisioningJobs.sendDailyDigest(new Date()),
+      log,
+    ),
+  );
+
   const health = buildHealthServer(
     {
       checkRedis: async () => (await healthRedis.ping()) === 'PONG',
@@ -91,7 +128,7 @@ async function main(): Promise<void> {
   );
   await health.listen({ host: config.healthHost, port: config.healthPort });
   log.info(
-    { port: config.healthPort, otpSender: config.otpSender, mailer: config.mailer },
+    { port: config.healthPort, sender: config.otpSender, mailer: config.mailer },
     'sync-worker started',
   );
 
@@ -103,6 +140,7 @@ async function main(): Promise<void> {
     try {
       for (const j of jobs) j.stop();
       await otp.stop();
+      await provisioning.close();
       await health.close();
       await syncQueue.close();
       await sap.close();

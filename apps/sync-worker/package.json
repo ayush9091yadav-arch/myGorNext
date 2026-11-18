@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "start": "node dist/main.js",
+    "dev:seed": "node --env-file=.env scripts/dev-seed.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {

@@ -1,0 +1,152 @@
+# Provisioning contract: Xcelerate (Sales Connect) to the partner portal
+
+This is the wire contract between the Sales Connect sender (the Partner User module) and the receiver on
+portal-core (`apps/sync-worker/src/provisioning/`). When this file and a plan disagree on a wire detail, this file wins.
+The code that enforces it is `contract.ts` and `signature.ts`; `test/provisioning-signature.test.ts` reads the golden
+vector below from this file, so the two cannot drift apart.
+
+The only source of who may log in, with which mobile, for which firm, is an approved Partner User in Xcelerate. SAP
+contact fields never create or change a login, and the portal never writes to SAP. The list of activated firms is kept on
+portal-core, so a push cannot add a firm.
+
+## Transport
+
+- `POST https://<portal-core address>:<PROVISIONING_PORT>/provisioning/v1/events`, on the internal network only. It is
+  never published through Cloudflare.
+- The source IP must be on `PROVISIONING_ALLOWED_IPS`. Any other address gets `403` before the body is read.
+- `Content-Type: application/json`. The body is at most 256 KB (larger is `413`).
+- Sales Connect encodes the body as `json.dumps(event, separators=(",", ":"), sort_keys=True, ensure_ascii=False)`.
+  The receiver verifies the exact bytes it received; it does not re-encode them.
+
+## Headers
+
+| Header                     | Value                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `X-Provisioning-Key-Id`    | The id of the key used, for example `k1`.                                                                       |
+| `X-Provisioning-Timestamp` | Unix seconds as a decimal string, set fresh on every attempt. It must be within ±300 s of the receiver's clock. |
+| `X-Provisioning-Event-Id`  | A UUID (v4) chosen once per event and kept unchanged across retries.                                            |
+| `X-Provisioning-Signature` | base64 of HMAC-SHA256 over the signing string below.                                                            |
+
+## Signing
+
+Signing string: `keyId + "\n" + timestamp + "\n" + eventId + "\n" + rawBody` (the body bytes as sent).
+
+- The key is at least 32 random bytes, kept as base64. Each direction has its own key.
+- `PROVISIONING_KEYS` on portal-core is `keyId:base64[,keyId:base64]`. Two keys are allowed during a rotation: add the
+  new key, switch Sales Connect to it, then remove the old one.
+- Comparison is constant-time. A missing or unknown key id, a stale timestamp or a wrong signature is `401` and nothing
+  is recorded.
+- The key and the signature are never logged, stored in an event row or put in an error message, on either side.
+
+### Golden vector
+
+Both sides test against this vector.
+
+- Key (base64): `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=`
+- Key id: `k1`
+- Timestamp: `1795000000`
+- Event id: `00000000-0000-4000-8000-000000000001`
+- Body: `{"personRef":"PU-00001","seq":7,"type":"user.logout_all"}`
+- Signature: `+hXr0IhC7qcjBy0dAauZDcAjyn1an+JTraDWZbgGDac=`
+
+The key is the 32 bytes `00 01 02 … 1f`. The body is `encode_body(user_logout_all("PU-00001", 7))`.
+
+## Events
+
+All objects are strict: an unknown field makes the event invalid.
+
+### `user.upsert` (full current state of one person)
+
+```json
+{
+  "type": "user.upsert",
+  "personRef": "PU-00001",
+  "seq": 1,
+  "displayName": "Person Name",
+  "mobile": "+919000000001",
+  "email": "person@example.com",
+  "status": "active",
+  "memberships": [{ "cardCode": "C-0001", "role": "owner", "status": "active" }],
+  "secondApprovalForMoreThan3Firms": false
+}
+```
+
+- `personRef`: the Partner User name (1-64 characters). It never changes.
+- `seq`: a positive integer that must increase for each person.
+- `mobile`: `+91` followed by 10 digits starting 6-9. `email`: an address or `null`.
+- `status` and each membership `status`: `active` or `blocked`.
+- `role`: `owner`, `accounts`, `purchaser` or `viewer`.
+- At most 10 memberships, each `cardCode` once. A firm missing from the list is treated as blocked.
+
+### `user.logout_all`
+
+```json
+{ "type": "user.logout_all", "personRef": "PU-00001", "seq": 2 }
+```
+
+It ends every session of the person. Trusted devices stay.
+
+### `status.list` (every 15 minutes)
+
+```json
+{
+  "type": "status.list",
+  "generatedAt": "2026-11-18T08:30:00Z",
+  "users": [{ "personRef": "PU-00001", "seq": 2, "status": "active" }]
+}
+```
+
+- At most 1000 users per event; Sales Connect sends larger lists in chunks, each a new event id.
+- Only `blocked` entries act. They block an active person whose last applied `seq` is not newer than the entry. A list
+  never unblocks or creates anyone.
+- If no list arrives for 2 hours, portal-core raises a severity-2 alert, at most once every 2 hours.
+
+## Responses and retries
+
+| Response                                      | Meaning                                                                          | Sales Connect                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `200 {"outcome":"applied"}`                   | Applied now.                                                                     | Delivered.                                                   |
+| `200 {"outcome":"held"}`                      | Accepted; part of it waits 24 h (see Holds).                                     | Delivered, shown as held.                                    |
+| `200 {"outcome":"duplicate"}`                 | This event id was already handled.                                               | Delivered (a retry of an applied event).                     |
+| `200 {"outcome":"quarantined","reason":"…"}`  | Refused by a rule; staff fix the cause.                                          | Quarantined, notify.                                         |
+| `200 {"outcome":"rejected","reason":"stale"}` | `seq` is not newer than the last applied one (or `unknown_person` for a logout). | Rejected, notify.                                            |
+| `400`, `401`, `403`, `413`                    | Invalid body or event id, bad signature, wrong source, too large. Final.         | Failed, notify; never retried.                               |
+| `5xx` or network failure                      | The portal did not finish.                                                       | Retry with backoff, the same event id and a fresh timestamp. |
+
+- Every 2xx carries the outcome in its JSON body. A 2xx whose body is not JSON or has an unknown outcome is retried.
+- A signed body that breaks this contract is recorded as `rejected` (`invalid_event`) and answered `400`.
+- A quarantined event does not use up the `seq`. To release a quarantine, staff fix the cause (for example the firm is
+  activated on portal-core, or a new day resets a cap) and use **Resend current state** in Sales Connect, which sends a new
+  event with the next `seq`. There is no release on the portal side.
+
+## Rules applied by portal-core
+
+| Change                                                                        | Effect                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New person                                                                    | Applied at once and announced to the Owners of the person's firms (WhatsApp, and email when on record). Over **10 new users in 24 h**: quarantined (`new_user_cap`).                                                   |
+| Firm not on the activated list, or in group 109/110                           | Quarantined (`firm_not_activated`).                                                                                                                                                                                    |
+| Firms from different groups                                                   | Quarantined (`firm_groups_differ`).                                                                                                                                                                                    |
+| More than 3 active firms without `secondApprovalForMoreThan3Firms`            | Quarantined (`second_approval_required`).                                                                                                                                                                              |
+| Mobile already on another person (or waiting in another person's held change) | Quarantined (`mobile_in_use`).                                                                                                                                                                                         |
+| Mobile or email change                                                        | Over **3 in 24 h**: quarantined (`contact_change_cap`). Otherwise every trusted device is removed and every session ends **now**, and the new contact applies after **24 h**, with notice to the old mobile and email. |
+| Person or membership blocked                                                  | Applied at once. More than 10 blocks in 1 hour raises a severity-1 alert. A block cancels a pending unblock.                                                                                                           |
+| Unblock (person or membership)                                                | Held 24 h, with notice to the person and the firm Owners.                                                                                                                                                              |
+| Owner added or a role changed to Owner                                        | Held 24 h with notice, unless the firm has no active users yet: the first Owner of a firm applies at once (Ruling 43).                                                                                                 |
+| Other role changes, a new non-Owner firm, a name change                       | Applied at once.                                                                                                                                                                                                       |
+| `user.logout_all`                                                             | Every session ends at once.                                                                                                                                                                                            |
+
+- Every accepted event (applied or held) raises the person's `version`, so the person's sessions end and they sign in
+  again (a trusted device only needs its OTP).
+- A newer event replaces an older pending hold that it no longer asks for. An identical pending hold keeps its
+  original 24 h clock.
+- Every quarantine stores the event and raises a severity-2 alert. Every applied change writes an audit event with ids
+  only.
+- At 08:00 IST portal-core emails a digest of the last 24 hours of events (counts by type and outcome, each event with
+  its `personRef` and the mobile masked to the last 4 digits) to `DIGEST_EMAILS`.
+
+## Local development
+
+`apps/sync-worker/.env.example` ships a development key with id `dev`. Production refuses that key.
+`pnpm --filter @mygronext/sync-worker dev:seed --mobile <10 digits> --role owner` (reads `apps/sync-worker/.env`;
+only with `NODE_ENV=development`) creates the test firm `C-DEV-0001` "Sample Electronics" (group `dev`) and posts a signed
+`user.upsert` to the local receiver.

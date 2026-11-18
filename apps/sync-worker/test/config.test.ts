@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config.js';
+import { DEV_PROVISIONING_KEY_B64, loadConfig } from '../src/config.js';
 import { buildHealthServer } from '../src/health.js';
 import { devInboxSource } from '../src/notify/dev-inbox.js';
 import { FakeWhatsAppSender } from '../src/notify/whatsapp.js';
@@ -33,6 +33,8 @@ const real = {
   ALERT_MOBILES: '+919000000001,+919000000002',
   ALERT_EMAILS: 'sec@example.invalid',
   BACKOFFICE_PHONE: '+919000000003',
+  PROVISIONING_ALLOWED_IPS: '10.1.0.9',
+  PROVISIONING_KEYS: `k1:${Buffer.alloc(32, 4).toString('base64')}`,
 };
 
 describe('worker config', () => {
@@ -89,6 +91,47 @@ describe('worker config', () => {
     const c = loadConfig(env);
     expect(c.otpSender).toBe('fake');
     expect(c.nodeEnv).toBe('development');
+  });
+});
+
+describe('provisioning config', () => {
+  const key = Buffer.alloc(32, 5).toString('base64');
+  const prov = {
+    ...real,
+    PROVISIONING_HOST: '10.1.0.5',
+    PROVISIONING_PORT: '4102',
+    PROVISIONING_ALLOWED_IPS: '10.1.0.9, 10.1.0.10',
+    PROVISIONING_KEYS: `k1:${key}`,
+    DIGEST_EMAILS: 'sec@example.invalid,owner@example.invalid',
+  };
+
+  it('reads the receiver settings with the pilot caps as defaults', () => {
+    const c = loadConfig(prov);
+    expect(c.provisioning).toMatchObject({
+      host: '10.1.0.5',
+      port: 4102,
+      allowedIps: ['10.1.0.9', '10.1.0.10'],
+      dailyNewUsers: 10,
+      dailyContactChanges: 3,
+    });
+    expect(c.provisioning.keys.get('k1')).toEqual(Buffer.alloc(32, 5));
+    expect(c.digestEmails).toEqual(['sec@example.invalid', 'owner@example.invalid']);
+  });
+
+  it('production needs keys and an allow-list, and never the shipped dev key', () => {
+    expect(() => loadConfig({ ...prov, PROVISIONING_KEYS: '' })).toThrow(/PROVISIONING_KEYS/);
+    expect(() => loadConfig({ ...prov, PROVISIONING_ALLOWED_IPS: '' })).toThrow(
+      /PROVISIONING_ALLOWED_IPS/,
+    );
+    expect(() => loadConfig({ ...prov, PROVISIONING_HOST: '0.0.0.0' })).toThrow(
+      /PROVISIONING_HOST/,
+    );
+    expect(() =>
+      loadConfig({ ...prov, PROVISIONING_KEYS: `dev:${DEV_PROVISIONING_KEY_B64}` }),
+    ).toThrow(/dev key/);
+    expect(() =>
+      loadConfig({ ...prov, PROVISIONING_KEYS: `k1:${Buffer.alloc(16).toString('base64')}` }),
+    ).toThrow(/32 bytes/);
   });
 });
 
