@@ -1,0 +1,93 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { Me } from '@mygronext/shared';
+import { ApiError, apiGet, apiPost, setOnUnauthenticated } from './api/client';
+import { z } from 'zod';
+
+type State =
+  | { status: 'loading' }
+  | { status: 'unreachable' }
+  | { status: 'signed_out' }
+  | { status: 'signed_in'; me: Me };
+
+interface Session {
+  state: State;
+  /** Bumped on every sign-out, so the signed-in tree remounts and drops what it held. */
+  epoch: number;
+  /** GET /v1/me again (after sign-in, a firm switch or a banner action). */
+  reload(): Promise<void>;
+  /** POST /v1/auth/logout, then the login page. */
+  logout(): Promise<void>;
+  /** The server already ended the session (log out everywhere, this device removed). */
+  signedOut(): void;
+}
+
+const Ctx = createContext<Session | null>(null);
+
+/**
+ * Who is signed in. On mount GET /v1/me decides: the shell, or the login page on 401.
+ * Any 401 from any call while signed in drops all in-memory state and shows the login page.
+ * On the login page itself a 401 is normal (a wrong code), so the hook ignores it there.
+ */
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>({ status: 'loading' });
+  const [epoch, setEpoch] = useState(0);
+  const signedInRef = useRef(false);
+  signedInRef.current = state.status === 'signed_in';
+
+  const signedOut = useCallback(() => {
+    setState({ status: 'signed_out' });
+    setEpoch((e) => e + 1);
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const me = await apiGet('/me', Me);
+      setState({ status: 'signed_in', me });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) signedOut();
+      // Not a 401: the session may be fine, so do not send them to the login page for it.
+      else if (!signedInRef.current) setState({ status: 'unreachable' });
+    }
+  }, [signedOut]);
+
+  const logout = useCallback(async () => {
+    await apiPost('/auth/logout', {}, z.unknown()).catch(() => undefined);
+    signedOut();
+  }, [signedOut]);
+
+  useEffect(() => {
+    setOnUnauthenticated(() => {
+      if (signedInRef.current) signedOut();
+    });
+    void reload();
+    return () => setOnUnauthenticated(null);
+  }, [reload, signedOut]);
+
+  const value = useMemo(
+    () => ({ state, epoch, reload, logout, signedOut }),
+    [state, epoch, reload, logout, signedOut],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSession(): Session {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useSession outside SessionProvider');
+  return s;
+}
+
+/** The signed-in partner; only inside the shell. */
+export function useMe(): Me {
+  const { state } = useSession();
+  if (state.status !== 'signed_in') throw new Error('useMe while signed out');
+  return state.me;
+}

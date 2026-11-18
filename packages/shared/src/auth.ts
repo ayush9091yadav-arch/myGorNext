@@ -136,7 +136,8 @@ export const NEVER_ASK_COPY = 'GroNext will never ask for this code on a call.';
  * `en` is a draft built from the §10 facts; `gu` and `hi` are empty until supplied, and
  * `test/pilot-ready.test.ts` fails until then, so the pilot cannot ship without them.
  * OWNER: `dataContact` (the named data contact) is empty until the owner names one; the
- * pilot-readiness test checks it too.
+ * pilot-readiness test checks it too, and the web's `build:release` refuses an empty
+ * `dataContact`, `gu` or `hi` (apps/web/release-checks.ts). This is the one place to set them.
  */
 export const PRIVACY_NOTICE: PrivacyNotice = {
   version: 'pilot-1',

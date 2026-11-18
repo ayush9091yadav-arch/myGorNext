@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contactProblem, turnstileKeyProblem } from '../release-checks';
+import { contactProblem, privacyProblem, turnstileKeyProblem } from '../release-checks';
 
 const TEST_KEY = '1x00000000000000000000AA';
 const REAL = '0x4AAAAAAABkMYinukE8nzYS';
@@ -39,5 +39,24 @@ describe('help number at build time', () => {
   it('check, dev and test builds allow the placeholder', () => {
     expect(contactProblem('check', '+910000000000')).toBeNull();
     expect(contactProblem('development', '+910000000000')).toBeNull();
+  });
+});
+
+describe('privacy notice at build time', () => {
+  const full = { version: 'v', en: 'e', gu: 'g', hi: 'h', dataContact: 'privacy@gronext.in' };
+
+  it('a release build refuses a notice without the named data contact', () => {
+    expect(privacyProblem('production', { ...full, dataContact: '' })).toMatch(/dataContact/);
+    expect(privacyProblem('production', { ...full, dataContact: '  ' })).toMatch(/dataContact/);
+  });
+
+  it('a release build refuses a notice missing its Gujarati or Hindi text', () => {
+    expect(privacyProblem('production', { ...full, gu: '' })).toMatch(/gu/);
+    expect(privacyProblem('production', { ...full, hi: '' })).toMatch(/hi/);
+  });
+
+  it('a complete notice passes; check and dev builds allow the placeholders', () => {
+    expect(privacyProblem('production', full)).toBeNull();
+    expect(privacyProblem('check', { ...full, dataContact: '', gu: '' })).toBeNull();
   });
 });

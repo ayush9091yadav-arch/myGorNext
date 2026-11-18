@@ -387,7 +387,7 @@ describe('after the code', () => {
       '/auth/complete': [ok({ next: 'pick_firm', firms }), ok({ next: 'done', firm: FIRM })],
     });
     await user.type(codeInput(), '12345678');
-    await user.click(await screen.findByRole('button', { name: 'Accept and continue' }));
+    await user.click(await screen.findByRole('button', { name: 'I agree' }));
     expect(posts('/auth/complete')[0]?.body).toEqual({ acceptPrivacyVersion: 'pilot-1' });
     await user.click(await screen.findByRole('radio', { name: 'Shree Traders' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));

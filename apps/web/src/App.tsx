@@ -1,19 +1,28 @@
-import { useState } from 'react';
-import { BRAND } from '@mygronext/shared';
-import { LoginPage, type LoginDone } from './login/LoginPage';
+import { LoginPage } from './login/LoginPage';
+import { Shell } from './account/Shell';
+import { SessionProvider, useSession } from './session';
 
-/**
- * Sign-in first; the signed-in shell is a placeholder until the home screen task.
- * The client's 401 hook is not wired to this page: a wrong code is a 401 too, and the login
- * page must not be remounted by it.
- */
+function Root() {
+  const { state, epoch, reload } = useSession();
+  if (state.status === 'loading') return <div className="boot" aria-busy="true" />;
+  if (state.status === 'unreachable')
+    return (
+      <main className="boot">
+        <p>The partner portal could not be reached. Check your connection.</p>
+        <button type="button" className="btn primary" onClick={() => void reload()}>
+          Try again
+        </button>
+      </main>
+    );
+  // `epoch` remounts each tree after a sign-out, so nothing from the last session survives.
+  if (state.status === 'signed_out') return <LoginPage key={epoch} onDone={() => void reload()} />;
+  return <Shell key={`${epoch}-${state.me.firm.id}`} />;
+}
+
 export function App() {
-  const [done, setDone] = useState<LoginDone | null>(null);
-  if (!done) return <LoginPage onDone={setDone} />;
   return (
-    <main className="shell">
-      <h1 className="shell__title">{BRAND.name}</h1>
-      <p>Signed in for {done.firm.name}.</p>
-    </main>
+    <SessionProvider>
+      <Root />
+    </SessionProvider>
   );
 }

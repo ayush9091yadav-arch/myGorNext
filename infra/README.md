@@ -23,7 +23,7 @@ docker build -f apps/sync-worker/Dockerfile -t mygronext-sync-worker .
 VITE_TURNSTILE_SITE_KEY=<real site key> pnpm --filter @mygronext/web build:release   # nginx serves apps/web/dist
 ```
 
-`build:release` stops without the real Turnstile site key, refuses Cloudflare's test keys, and refuses the placeholder help number in `apps/web/src/login/contact.ts`. Plain `pnpm build` (the gate) builds with the test key from `apps/web/.env.check`; never deploy that `dist`.
+`build:release` stops without the real Turnstile site key, refuses Cloudflare's test keys, refuses the placeholder help number in `apps/web/src/login/contact.ts`, and refuses a privacy notice without its data contact or its Gujarati and Hindi texts (`PRIVACY_NOTICE` in `packages/shared/src/auth.ts`). Plain `pnpm build` (the gate) builds with the test key from `apps/web/.env.check`; never deploy that `dist`.
 
 ## Compose
 

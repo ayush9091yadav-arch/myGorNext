@@ -1,0 +1,244 @@
+/* The signed-in frame, in the sign-in screens' language (docs/design/login.html, direction F):
+   white bar with the yellow inset line, Inter, ink on white, 44px targets, safe areas. */
+
+.app {
+  --gut: 20px;
+  --sa-top: env(safe-area-inset-top, 0px);
+  --sa-bot: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  min-height: 100svh;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+:where(.app) :where(h1, h2, p) {
+  margin: 0;
+}
+:where(.app) :where(button) {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.app :focus-visible {
+  outline: 2px solid var(--color-yellow);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: calc(60px + var(--sa-top));
+  padding: var(--sa-top) calc(8px + var(--sa-r)) 3px calc(16px + var(--sa-l));
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-line-bar);
+  box-shadow: inset 0 -3px 0 var(--color-yellow);
+}
+/* Phones: logo and Log out on the first row, the firm (and Switch firm) on its own row,
+   so a long firm name is never cut to a few letters. */
+@media (max-width: 599px) {
+  .app-bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'logo out' 'firm firm';
+    row-gap: 0;
+    padding-bottom: 7px;
+  }
+  .app-bar .bar-logo {
+    grid-area: logo;
+    margin-top: 8px;
+  }
+  .app-logout {
+    grid-area: out;
+    min-height: 44px;
+  }
+  .app-firm {
+    grid-area: firm;
+  }
+}
+.app-firm {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+.app-firm-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-firm .link,
+.app-logout {
+  flex: none;
+  padding: 0 8px;
+  font-size: 15px;
+}
+.firm-pick {
+  display: grid;
+  gap: 8px;
+  padding: 16px calc(var(--gut) + var(--sa-r)) 16px calc(var(--gut) + var(--sa-l));
+  border-bottom: 1px solid var(--color-line-faint);
+  background: var(--color-tone);
+}
+.app-nav {
+  display: flex;
+  gap: 24px;
+  padding: 0 calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  border-bottom: 1px solid var(--color-line-faint);
+}
+.app-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-ink-2);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: inset 0 -2px 0 transparent;
+}
+.app-nav a[aria-current='page'] {
+  color: var(--color-ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--color-ink);
+}
+.app-main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px calc(var(--gut) + var(--sa-r)) calc(32px + var(--sa-bot))
+    calc(var(--gut) + var(--sa-l));
+}
+
+/* new-login banner */
+.new-login {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--color-yellow-soft);
+  box-shadow: inset 3px 0 0 var(--color-yellow);
+  font-size: 15px;
+}
+.new-login b {
+  font-weight: 600;
+}
+.new-login-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+.new-login-acts .btn.act {
+  width: auto;
+}
+
+/* devices */
+.devices {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.device {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 8px;
+}
+.device-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.device-meta {
+  font-size: 14px;
+  color: var(--color-mute);
+}
+.tag {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--color-yellow-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.device .btn.act {
+  width: auto;
+  justify-self: start;
+  margin: 0;
+}
+.btn.act.danger {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+.confirm {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-ink);
+  border-radius: 8px;
+}
+.confirm-title {
+  font-weight: 600;
+}
+.confirm-acts {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.boot {
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  min-height: 100svh;
+  padding: 24px;
+  text-align: center;
+}
+@media (min-width: 600px) {
+  .device {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .confirm-acts {
+    grid-template-columns: auto auto;
+    justify-content: start;
+  }
+  .confirm-acts .btn {
+    width: auto;
+    padding: 0 24px;
+  }
+}
+@media (min-width: 600px) {
+  .firm-pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .firm-pick .label {
+    flex-basis: 100%;
+  }
+  .firm-pick .btn.act {
+    width: auto;
+    margin: 0;
+    padding: 0 24px;
+  }
+}

@@ -1,0 +1,300 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Me } from '@mygronext/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../src/App';
+import { PrivacyStep } from '../src/login/PrivacyStep';
+import { FirmStep } from '../src/login/FirmStep';
+import '../src/styles/tokens.css';
+import '../src/styles/base.css';
+
+vi.mock('../src/login/turnstile', () => ({ getTurnstileToken: () => Promise.resolve('tok-1') }));
+
+const FIRM_A = { id: '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b', name: 'Shree Traders' };
+const FIRM_B = { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Shree Agencies' };
+const NEW_DEVICE = 'a1b2c3d4-0000-4000-8000-000000000001';
+const THIS_DEVICE = 'a1b2c3d4-0000-4000-8000-000000000002';
+
+const me = (over: Partial<Me> = {}): Me => ({
+  displayName: 'Partner One',
+  mobileLast4: '0000',
+  firm: FIRM_A,
+  role: 'owner',
+  firms: [{ ...FIRM_A, role: 'owner' }],
+  newDevice: null,
+  ...over,
+});
+
+type Reply = { status: number; body?: unknown };
+interface Call {
+  url: string;
+  method: string;
+  body: unknown;
+}
+let calls: Call[] = [];
+let routes: Record<string, Reply[]> = {};
+const ok = (body: unknown, status = 200): Reply => ({ status, body });
+const noContent: Reply = { status: 204 };
+const unauth: Reply = {
+  status: 401,
+  body: { error: { code: 'unauthenticated', message: 'x', requestId: 'r' } },
+};
+
+/** Routes are `METHOD path`; each call takes the next queued reply and the last one repeats. */
+function api(r: Record<string, Reply[]>) {
+  routes = { ...routes, ...r };
+}
+
+beforeEach(() => {
+  calls = [];
+  routes = {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      const method = init.method ?? 'GET';
+      const path = url.replace(/^\/v1/, '');
+      calls.push({
+        url: path,
+        method,
+        body: init.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      const q = routes[`${method} ${path}`];
+      if (!q || q.length === 0) return new Response('', { status: 404 });
+      const reply = (q.length > 1 ? q.shift() : q[0]) as Reply;
+      return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
+        status: reply.status,
+        headers: { 'content-type': 'application/json' },
+      });
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/'); // the shell keeps the page in the hash
+});
+
+const sent = (method: string, path: string) =>
+  calls.filter((c) => c.method === method && c.url === path);
+
+async function signedIn(m: Me = me()) {
+  api({ 'GET /me': [ok(m)] });
+  render(<App />);
+  await screen.findByRole('banner');
+  return userEvent.setup();
+}
+
+describe('session', () => {
+  it('401 on any call returns to login and clears state', async () => {
+    const user = await signedIn();
+    expect(screen.getByRole('banner')).toHaveTextContent('Shree Traders');
+    api({ 'GET /me/devices': [unauth] });
+    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(screen.queryByText('Shree Traders')).toBeNull();
+    expect(screen.queryByRole('banner')).toBeNull();
+  });
+
+  it('starts at login when GET /me answers 401', async () => {
+    api({ 'GET /me': [unauth] });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+  });
+
+  it('when the portal cannot be reached it says so and retries, without sending them to login', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    api({ 'GET /me': [ok(me())] });
+    const real = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        fail ? Promise.reject(new TypeError('offline')) : real(url, init),
+      ),
+    );
+    render(<App />);
+    expect(await screen.findByText(/could not be reached/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Welcome, partner' })).toBeNull();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('banner')).toHaveTextContent('Shree Traders');
+  });
+
+  it('log out is reachable from every page', async () => {
+    const user = await signedIn();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
+    api({ 'GET /me/devices': [ok({ devices: [] })] });
+    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await screen.findByRole('heading', { name: 'Your devices' });
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
+    api({ 'POST /auth/logout': [noContent] });
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(sent('POST', '/auth/logout')).toHaveLength(1);
+  });
+});
+
+describe('login steps', () => {
+  const privacy = {
+    version: 'pilot-1',
+    en: 'We hold your name.',
+    gu: 'અમે તમારું નામ રાખીએ છીએ.',
+    hi: 'हम आपका नाम रखते हैं।',
+    dataContact: 'privacy@gronext.in',
+  };
+
+  it('privacy step needs agreement before continuing', async () => {
+    const onAccept = vi.fn(() => Promise.resolve());
+    const user = userEvent.setup();
+    render(<PrivacyStep privacy={privacy} error="" onAccept={onAccept} />);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['English', 'ગુજરાતી', 'हिन्दी']);
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('We hold your name.');
+    await user.click(screen.getByRole('tab', { name: 'ગુજરાતી' }));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('અમે તમારું નામ રાખીએ છીએ.');
+    expect(screen.getByRole('tab', { name: 'ગુજરાતી' })).toHaveAttribute('aria-selected', 'true');
+    // Reading or switching language does not agree; only "I agree" does.
+    expect(onAccept).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'privacy@gronext.in' })).toHaveAttribute(
+      'href',
+      'mailto:privacy@gronext.in',
+    );
+    expect(screen.queryByRole('button', { name: /skip|later|continue/i })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'I agree' }));
+    expect(onAccept).toHaveBeenCalledWith('pilot-1');
+  });
+
+  it('firm picker lists firms and completes with the chosen id', async () => {
+    const onPick = vi.fn(() => Promise.resolve());
+    const user = userEvent.setup();
+    render(<FirmStep firms={[FIRM_A, FIRM_B]} error="" onPick={onPick} />);
+    expect(screen.getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
+      'Shree Traders',
+      'Shree Agencies',
+    ]);
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'Shree Agencies' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(onPick).toHaveBeenCalledWith(FIRM_B.id);
+  });
+});
+
+describe('shell', () => {
+  it('switch firm is hidden for single-firm users', async () => {
+    await signedIn();
+    expect(screen.queryByRole('button', { name: 'Switch firm' })).toBeNull();
+  });
+
+  it('switch firm lists the other firms and reloads me', async () => {
+    const two = me({
+      firms: [
+        { ...FIRM_A, role: 'owner' },
+        { ...FIRM_B, role: 'viewer' },
+      ],
+    });
+    const user = await signedIn(two);
+    api({
+      'POST /me/firm': [ok({ firm: FIRM_B, role: 'viewer' })],
+      'GET /me': [ok({ ...two, firm: FIRM_B, role: 'viewer' })],
+    });
+    await user.click(screen.getByRole('button', { name: 'Switch firm' }));
+    await user.click(screen.getByRole('button', { name: 'Shree Agencies' }));
+    await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent('Shree Agencies'));
+    expect(sent('POST', '/me/firm')[0]?.body).toEqual({ firmId: FIRM_B.id });
+    expect(sent('GET', '/me')).toHaveLength(2);
+  });
+});
+
+describe('devices', () => {
+  const devices = [
+    {
+      id: THIS_DEVICE,
+      label: 'Chrome on Windows',
+      city: 'Ahmedabad',
+      createdAt: '2026-11-01T04:30:00.000Z',
+      lastUsedAt: '2026-11-18T08:35:00.000Z',
+      current: true,
+    },
+    {
+      id: NEW_DEVICE,
+      label: 'Safari on iPhone',
+      city: null,
+      createdAt: '2026-11-17T04:30:00.000Z',
+      lastUsedAt: '2026-11-17T10:00:00.000Z',
+      current: false,
+    },
+  ];
+
+  it('device list marks this device and logs out another', async () => {
+    const user = await signedIn();
+    api({
+      'GET /me/devices': [ok({ devices }), ok({ devices: [devices[0]] })],
+      [`DELETE /me/devices/${NEW_DEVICE}`]: [noContent],
+    });
+    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await screen.findByRole('heading', { name: 'Your devices' });
+    const items = await screen.findAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    const mine = within(items[0] as HTMLElement);
+    expect(mine.getByText('Chrome on Windows')).toBeInTheDocument();
+    expect(mine.getByText('This device')).toBeInTheDocument();
+    expect(items[0]).toHaveTextContent('Ahmedabad');
+    expect(items[0]).toHaveTextContent('Last used 18 Nov 2026, 2:05 pm');
+    const other = within(items[1] as HTMLElement);
+    expect(other.queryByText('This device')).toBeNull();
+    await user.click(other.getByRole('button', { name: 'Log out this device' }));
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+    expect(sent('DELETE', `/me/devices/${NEW_DEVICE}`)).toHaveLength(1);
+  });
+
+  it('log out all devices asks first', async () => {
+    const user = await signedIn();
+    api({ 'GET /me/devices': [ok({ devices })], 'POST /me/logout-all': [noContent] });
+    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await screen.findAllByRole('listitem');
+    await user.click(screen.getByRole('button', { name: 'Log out all devices' }));
+    expect(sent('POST', '/me/logout-all')).toHaveLength(0);
+    const dialog = screen.getByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Log out all devices' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Log out everywhere' }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(sent('POST', '/me/logout-all')).toHaveLength(1);
+  });
+});
+
+describe('new-login banner', () => {
+  const banner = { id: NEW_DEVICE, label: 'Safari on iPhone', at: '2026-11-18T08:35:00.000Z' };
+
+  it('banner logs out the new device or acknowledges it', async () => {
+    const user = await signedIn(me({ newDevice: banner }));
+    const region = screen.getByRole('region', { name: 'New login' });
+    expect(region).toHaveTextContent('New login on Safari on iPhone.');
+    api({
+      [`DELETE /me/devices/${NEW_DEVICE}`]: [noContent],
+      'GET /me': [ok(me())],
+    });
+    await user.click(within(region).getByRole('button', { name: 'Not you? Log it out' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'New login' })).toBeNull());
+    expect(sent('DELETE', `/me/devices/${NEW_DEVICE}`)).toHaveLength(1);
+
+    cleanup();
+    calls = [];
+    routes = {};
+    const user2 = await signedIn(me({ newDevice: banner }));
+    api({ [`POST /me/devices/${NEW_DEVICE}/ack`]: [noContent] });
+    await user2.click(screen.getByRole('button', { name: 'It was me' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'New login' })).toBeNull());
+    expect(sent('POST', `/me/devices/${NEW_DEVICE}/ack`)).toHaveLength(1);
+  });
+
+  it('no WhatsApp, stock or credit wording in the signed-in shell', async () => {
+    await signedIn(me({ newDevice: banner }));
+    await act(async () => undefined);
+    expect(document.body.textContent).not.toMatch(/whatsapp|stock|credit/i);
+  });
+});
