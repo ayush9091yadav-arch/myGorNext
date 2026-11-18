@@ -12,6 +12,8 @@ let seed: Seeder;
 let release: () => Promise<void>;
 let lines: string[] = [];
 let errOut: string[] = [];
+let stdOut: string[] = [];
+const CDN = 'https://cdn.gronext.example';
 const log = createLogger({ write: (s: string) => void lines.push(s) }, 'debug');
 
 /** SAP stand-in: records every query, never connects anywhere. */
@@ -27,7 +29,15 @@ class FakeSap implements AdminSap {
 
 const NOW = new Date('2026-11-18T08:00:00.000Z');
 const run = (argv: string[], sap: AdminSap = new FakeSap({})) =>
-  runAdmin(argv, { db: sync, sap, log, now: () => NOW, stderr: (t) => void errOut.push(t) });
+  runAdmin(argv, {
+    db: sync,
+    sap,
+    log,
+    now: () => NOW,
+    stderr: (t) => void errOut.push(t),
+    stdout: (t) => void stdOut.push(t),
+    slides: { cdnOrigin: CDN, pilotReadOnly: true },
+  });
 
 beforeAll(async () => {
   const db = await useIsolatedDatabase('worker_admin');
@@ -48,9 +58,11 @@ beforeEach(async () => {
     `TRUNCATE audit.event, provisioning.membership_block, provisioning.admin_block, otp.request_log,
        otp.challenge, otp.number_lock, otp.burnt_code`,
   );
+  await admin.query('DELETE FROM content.login_slide');
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
   lines = [];
   errOut = [];
+  stdOut = [];
 });
 
 async function audits(action: string) {
@@ -320,6 +332,93 @@ describe('number:unlock (Ruling 57)', () => {
     expect(await run(['number:unlock'])).toBe(2);
     expect((await admin.query('SELECT 1 FROM audit.event')).rowCount).toBe(0);
     expect(errOut.join('')).toContain('admin number:unlock <mobile>');
+  });
+});
+
+describe('slides:set, slides:disable, slides:list (Task 12c)', () => {
+  async function slideRows() {
+    const r = await admin.query<{
+      sort_order: number;
+      image_url: string;
+      alt: string;
+      active: boolean;
+    }>('SELECT sort_order, image_url, alt, active FROM content.login_slide ORDER BY sort_order');
+    return r.rows;
+  }
+
+  it('set stores an active slide and audits it; setting the same order again replaces it', async () => {
+    expect(await run(['slides:set', '2', `${CDN}/s/2.webp`, 'Live offers and cashback'])).toBe(0);
+    expect(await run(['slides:disable', '2'])).toBe(0);
+    expect(await run(['slides:set', '2', `${CDN}/s/2b.webp`, 'New launches as they land'])).toBe(0);
+    expect(await slideRows()).toEqual([
+      {
+        sort_order: 2,
+        image_url: `${CDN}/s/2b.webp`,
+        alt: 'New launches as they land',
+        active: true,
+      },
+    ]);
+    expect((await audits('admin.slides_set')).map((a) => a.detail)).toEqual([
+      { order: 2, imageUrl: `${CDN}/s/2.webp`, alt: 'Live offers and cashback', replaced: false },
+      { order: 2, imageUrl: `${CDN}/s/2b.webp`, alt: 'New launches as they land', replaced: true },
+    ]);
+  });
+
+  it('set refuses another host, http, another file type, a pilot word or no CDN (exit 1, audited)', async () => {
+    const bad: [string, string][] = [
+      ['https://evil.example/s/1.png', 'All our brands, one partner'],
+      ['http://cdn.gronext.example/s/1.png', 'All our brands, one partner'],
+      [`${CDN}/s/1.svg`, 'All our brands, one partner'],
+      [`${CDN}/s/1.png`, 'Order in one tap'],
+      [`${CDN}/s/1.png`, '  '],
+    ];
+    for (const [url, alt] of bad)
+      expect(await run(['slides:set', '1', url, alt]), url + alt).toBe(1);
+    const none = await runAdmin(['slides:set', '1', `${CDN}/s/1.png`, 'Live offers'], {
+      db: sync,
+      sap: new FakeSap({}),
+      log,
+      now: () => NOW,
+      slides: { cdnOrigin: undefined, pilotReadOnly: true },
+    });
+    expect(none).toBe(1);
+    expect(await slideRows()).toEqual([]);
+    const refused = await audits('admin.slides_set_refused');
+    expect(refused).toHaveLength(bad.length + 1);
+    expect(refused[3]?.detail).toMatchObject({ order: 1, reason: expect.stringMatching(/pilot/) });
+  });
+
+  it('order must be 1 to 5; missing arguments are usage errors (exit 2)', async () => {
+    for (const o of ['0', '6', 'x', '1.5'])
+      expect(await run(['slides:set', o, `${CDN}/s/1.png`, 'Live offers'])).toBe(2);
+    expect(await run(['slides:set', '1', `${CDN}/s/1.png`])).toBe(2);
+    expect(await run(['slides:disable'])).toBe(2);
+    expect(errOut.join('')).toContain('admin slides:set <order> <image_url> <alt>');
+    expect(await slideRows()).toEqual([]);
+  });
+
+  it('disable keeps the row (history) and refuses an order with no slide', async () => {
+    await run(['slides:set', '1', `${CDN}/s/1.png`, 'All our brands, one partner']);
+    expect(await run(['slides:disable', '1'])).toBe(0);
+    expect((await slideRows())[0]?.active).toBe(false);
+    expect((await audits('admin.slides_disable'))[0]?.detail).toEqual({ order: 1 });
+    expect(await run(['slides:disable', '4'])).toBe(1);
+  });
+
+  it('list prints every slide, active or not, and flags rows the API would leave out', async () => {
+    await run(['slides:set', '1', `${CDN}/s/1.png`, 'All our brands, one partner']);
+    await run(['slides:set', '3', `${CDN}/s/3.webp`, 'New launches as they land']);
+    await run(['slides:disable', '3']);
+    // Written before the pilot rule existed (or by hand): the API leaves it out.
+    await admin.query(
+      `INSERT INTO content.login_slide (sort_order, image_url, alt) VALUES (5, $1, 'Track orders')`,
+      [`${CDN}/s/5.png`],
+    );
+    expect(await run(['slides:list'])).toBe(0);
+    const out = stdOut.join('');
+    expect(out).toContain(`1  active    All our brands, one partner  ${CDN}/s/1.png`);
+    expect(out).toContain(`3  disabled  New launches as they land  ${CDN}/s/3.webp`);
+    expect(out).toMatch(/5 {2}active {4}Track orders .*\n {3}left out: the pilot is read-only/);
   });
 });
 

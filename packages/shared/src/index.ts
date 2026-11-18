@@ -8,3 +8,4 @@ export * from './constants.js';
 export * from './auth.js';
 export * from './login-input.js';
 export * from './contact.js';
+export * from './slides.js';

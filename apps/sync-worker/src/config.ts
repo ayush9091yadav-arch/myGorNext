@@ -58,6 +58,13 @@ const Env = z.object({
   ALERT_MOBILES: list,
   ALERT_EMAILS: list,
   BACKOFFICE_PHONE: optionalText,
+  /** Task 12c: the only origin login-slide pictures may come from (admin CLI slides:set). */
+  SLIDES_CDN_ORIGIN: optionalText,
+  /** Ruling 58: while true, slide alt text may not promise ordering, carts, tracking or payment. */
+  PILOT_READ_ONLY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('true'),
+  ),
   // Provisioning receiver: the core VM address, never published through Cloudflare.
   PROVISIONING_HOST: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -147,6 +154,8 @@ export interface SyncConfig {
   };
   /** Daily provisioning digest (security owner and business owner). */
   digestEmails: string[];
+  /** Login slides (Task 12c): the same rules as the API's public route. */
+  slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
@@ -169,6 +178,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         if (v[key] === undefined) issue(key, `${key} is required when MAILER is smtp`);
     for (const m of v.ALERT_MOBILES)
       if (!E164.test(m)) issue('ALERT_MOBILES', 'ALERT_MOBILES must be E.164 numbers (+91...)');
+    if (v.SLIDES_CDN_ORIGIN !== undefined) {
+      let ok = false;
+      try {
+        const u = new URL(v.SLIDES_CDN_ORIGIN);
+        ok = u.protocol === 'https:' && u.origin === v.SLIDES_CDN_ORIGIN;
+      } catch {
+        ok = false;
+      }
+      if (!ok) issue('SLIDES_CDN_ORIGIN', 'SLIDES_CDN_ORIGIN must be an exact https origin');
+    }
     if (isIP(v.PROVISIONING_HOST) === 0 || ['0.0.0.0', '::'].includes(v.PROVISIONING_HOST))
       issue('PROVISIONING_HOST', 'PROVISIONING_HOST must be one IP address of this host');
     for (const ip of v.PROVISIONING_ALLOWED_IPS)
@@ -230,6 +249,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     alertMobiles: e.ALERT_MOBILES,
     alertEmails: e.ALERT_EMAILS,
     backofficePhone: e.BACKOFFICE_PHONE ?? '',
+    slides: { cdnOrigin: e.SLIDES_CDN_ORIGIN, pilotReadOnly: e.PILOT_READ_ONLY === 'true' },
     provisioning: {
       host: e.PROVISIONING_HOST,
       port: e.PROVISIONING_PORT,

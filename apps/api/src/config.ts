@@ -48,6 +48,13 @@ const Env = z.object({
   CITY_HEADER: optionalText,
   TURNSTILE_MODE: z.enum(['cloudflare', 'fake']).default('cloudflare'),
   TURNSTILE_SECRET: optionalText,
+  /** Task 12c: the only origin login-slide pictures may come from (unset: no server slides). */
+  SLIDES_CDN_ORIGIN: optionalText,
+  /** Ruling 58: while true, slide alt text may not promise ordering, carts, tracking or payment. */
+  PILOT_READ_ONLY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('true'),
+  ),
   TURNSTILE_HOSTNAMES: z
     .string()
     .optional()
@@ -72,6 +79,7 @@ export interface AppConfig {
   countryHeader?: string;
   cityHeader?: string;
   turnstile: { mode: 'cloudflare' | 'fake'; secret?: string; hostnames: string[] };
+  slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
 }
 
 export function loadConfig(env: Record<string, string | undefined>): AppConfig {
@@ -84,6 +92,12 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       const problem = originProblem(o, devOrTest);
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['PORTAL_ORIGINS'], message: problem });
+    }
+    if (v.SLIDES_CDN_ORIGIN !== undefined) {
+      // Pictures load in partners' browsers: https only, even in development.
+      const problem = originProblem(v.SLIDES_CDN_ORIGIN, false);
+      if (problem !== null)
+        ctx.addIssue({ code: 'custom', path: ['SLIDES_CDN_ORIGIN'], message: problem });
     }
     if (v.TURNSTILE_MODE === 'fake' && !devOrTest)
       ctx.addIssue({
@@ -134,5 +148,6 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       secret: e.TURNSTILE_SECRET,
       hostnames: e.TURNSTILE_HOSTNAMES,
     },
+    slides: { cdnOrigin: e.SLIDES_CDN_ORIGIN, pilotReadOnly: e.PILOT_READ_ONLY === 'true' },
   };
 }

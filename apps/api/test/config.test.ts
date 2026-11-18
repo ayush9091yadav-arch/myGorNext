@@ -170,3 +170,29 @@ describe('loadConfig empty values', () => {
     ).toThrow(/TURNSTILE_SECRET is required when TURNSTILE_MODE is cloudflare/);
   });
 });
+
+describe('loadConfig login slides (Task 12c)', () => {
+  const prod = { ...base, PORTAL_ORIGINS: 'https://my.gronext.in' };
+  it('SLIDES_CDN_ORIGIN is optional; when set it must be an exact https origin', () => {
+    expect(loadConfig(prod).slides.cdnOrigin).toBeUndefined();
+    expect(loadConfig({ ...prod, SLIDES_CDN_ORIGIN: '' }).slides.cdnOrigin).toBeUndefined();
+    expect(
+      loadConfig({ ...prod, SLIDES_CDN_ORIGIN: 'https://cdn.gronext.in' }).slides.cdnOrigin,
+    ).toBe('https://cdn.gronext.in');
+    for (const bad of [
+      'http://cdn.gronext.in',
+      'https://cdn.gronext.in/',
+      'https://cdn.gronext.in/s',
+    ])
+      expect(() => loadConfig({ ...prod, SLIDES_CDN_ORIGIN: bad }), bad).toThrow(
+        /SLIDES_CDN_ORIGIN/,
+      );
+  });
+
+  it('PILOT_READ_ONLY defaults to true and takes only true or false', () => {
+    expect(loadConfig(prod).slides.pilotReadOnly).toBe(true);
+    expect(loadConfig({ ...prod, PILOT_READ_ONLY: 'false' }).slides.pilotReadOnly).toBe(false);
+    expect(loadConfig({ ...prod, PILOT_READ_ONLY: 'true' }).slides.pilotReadOnly).toBe(true);
+    expect(() => loadConfig({ ...prod, PILOT_READ_ONLY: 'no' })).toThrow(/PILOT_READ_ONLY/);
+  });
+});

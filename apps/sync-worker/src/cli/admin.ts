@@ -1,6 +1,13 @@
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
-import { IndianMobile, normaliseMobile, toE164 } from '@mygronext/shared';
+import {
+  IndianMobile,
+  MAX_LOGIN_SLIDES,
+  normaliseMobile,
+  slideProblem,
+  type SlideRules,
+  toE164,
+} from '@mygronext/shared';
 import type { Logger } from 'pino';
 import type { SapParam } from '../sap/sap-reader.js';
 
@@ -13,6 +20,9 @@ import type { SapParam } from '../sap/sap-reader.js';
  *   pnpm admin person:block <personRef>              kill switch 4
  *   pnpm admin person:unblock <personRef>            lifts the kill-switch-4 block only
  *   pnpm admin number:unlock <mobile>                lifts the 24 h number lock (Ruling 57)
+ *   pnpm admin slides:list                           login slides, and why any would be left out
+ *   pnpm admin slides:set <order> <image_url> <alt>  sets login slide 1-5 (Task 12c)
+ *   pnpm admin slides:disable <order>                hides a login slide (the row stays)
  *   pnpm admin otp:pause [--minutes N]               kill switch 1
  *   pnpm admin otp:resume
  *   pnpm admin sessions:logout-everyone              kill switch 2
@@ -44,6 +54,10 @@ export interface AdminDeps {
   now: () => Date;
   /** Usage text goes here as plain text (default: process.stderr). */
   stderr?: (text: string) => void;
+  /** slides:list output (default: process.stdout). */
+  stdout?: (text: string) => void;
+  /** Login slide rules (config SLIDES_CDN_ORIGIN, PILOT_READ_ONLY); none: no picture allowed. */
+  slides?: SlideRules;
 }
 
 /** The provisioning receiver's advisory lock: a CLI block never interleaves with an event. */
@@ -55,6 +69,9 @@ const USAGE = `usage:
   admin person:block <personRef>
   admin person:unblock <personRef>
   admin number:unlock <mobile>
+  admin slides:list
+  admin slides:set <order> <image_url> <alt>
+  admin slides:disable <order>
   admin otp:pause [--minutes N]
   admin otp:resume
   admin sessions:logout-everyone`;
@@ -133,6 +150,17 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
           throw new UsageError('number:unlock needs a 10-digit Indian mobile');
         return await numberUnlock(deps, toE164(digits));
       }
+      case 'slides:list':
+        only(p, 0);
+        return await slidesList(deps);
+      case 'slides:set': {
+        only(p, 3);
+        const [order, url, alt] = p.pos as [string, string, string];
+        return await slidesSet(deps, slideOrder(order), url, alt);
+      }
+      case 'slides:disable':
+        only(p, 1);
+        return await slidesDisable(deps, slideOrder(p.pos[0] as string));
       case 'otp:pause': {
         only(p, 0, ['minutes']);
         const m = p.flags.get('minutes');
@@ -360,6 +388,91 @@ async function numberUnlock(deps: AdminDeps, mobile: string): Promise<number> {
   return 0;
 }
 
+/** A slide order argument: 1 to MAX_LOGIN_SLIDES, else a usage error. */
+function slideOrder(arg: string): number {
+  if (!/^[1-9]$/.test(arg) || Number(arg) > MAX_LOGIN_SLIDES)
+    throw new UsageError(`the order must be a whole number from 1 to ${MAX_LOGIN_SLIDES}`);
+  return Number(arg);
+}
+
+const NO_SLIDE_RULES: SlideRules = { cdnOrigin: undefined, pilotReadOnly: true };
+
+/**
+ * Sets login slide `order` (active), replacing what was there, after the same checks the
+ * public route applies (https on SLIDES_CDN_ORIGIN, PNG/WebP/JPEG, the pilot's alt-text rule).
+ * A refusal changes nothing and is audited, as firm:activate refusals are.
+ */
+async function slidesSet(deps: AdminDeps, order: number, imageUrl: string, alt: string) {
+  const now = deps.now();
+  const reason = slideProblem({ image: imageUrl, alt, order }, deps.slides ?? NO_SLIDE_RULES);
+  if (reason !== null) {
+    await inTx(deps.db, (tx) =>
+      audit(tx, now, 'admin.slides_set_refused', { order, imageUrl, alt, reason }),
+    );
+    deps.log.error({ order, reason }, 'slides:set refused');
+    return 1;
+  }
+  const replaced = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ replaced: boolean }>(
+      `INSERT INTO content.login_slide AS s (sort_order, image_url, alt, active, updated_at)
+       VALUES ($1, $2, $3, true, $4)
+       ON CONFLICT (sort_order) DO UPDATE
+         SET image_url = EXCLUDED.image_url, alt = EXCLUDED.alt, active = true,
+             updated_at = EXCLUDED.updated_at
+       RETURNING (xmax <> 0) AS replaced`,
+      [order, imageUrl, alt, now],
+    );
+    const was = r.rows[0]?.replaced ?? false;
+    await audit(tx, now, 'admin.slides_set', { order, imageUrl, alt, replaced: was });
+    return was;
+  });
+  deps.log.info({ order, replaced }, 'login slide set');
+  return 0;
+}
+
+/** Hides login slide `order`; the row stays as history. No slide there: refused (exit 1). */
+async function slidesDisable(deps: AdminDeps, order: number): Promise<number> {
+  const now = deps.now();
+  const found = await inTx(deps.db, async (tx) => {
+    const r = await tx.query(
+      'UPDATE content.login_slide SET active = false, updated_at = $2 WHERE sort_order = $1',
+      [order, now],
+    );
+    if ((r.rowCount ?? 0) === 0) return false;
+    await audit(tx, now, 'admin.slides_disable', { order });
+    return true;
+  });
+  if (!found) {
+    deps.log.error({ order }, 'slides:disable: no slide with that order');
+    return 1;
+  }
+  deps.log.info({ order }, 'login slide disabled');
+  return 0;
+}
+
+/** Every slide row, active or not, with the reason the public route would leave one out. */
+async function slidesList(deps: AdminDeps): Promise<number> {
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  const r = await deps.db.query<{
+    sort_order: number;
+    image_url: string;
+    alt: string;
+    active: boolean;
+  }>('SELECT sort_order, image_url, alt, active FROM content.login_slide ORDER BY sort_order');
+  if (r.rows.length === 0) write('no login slides: the web and app show the bundled set\n');
+  for (const row of r.rows) {
+    write(
+      `${row.sort_order}  ${row.active ? 'active  ' : 'disabled'}  ${row.alt}  ${row.image_url}\n`,
+    );
+    const why = slideProblem(
+      { image: row.image_url, alt: row.alt, order: row.sort_order },
+      deps.slides ?? NO_SLIDE_RULES,
+    );
+    if (row.active && why !== null) write(`   left out: ${why}\n`);
+  }
+  return 0;
+}
+
 /** Kill switch 1: new devices get `paused` from request_otp; trusted devices still sign in. */
 async function otpPause(deps: AdminDeps, minutes: number | null): Promise<number> {
   const now = deps.now();
@@ -436,6 +549,7 @@ async function main(): Promise<void> {
       sap,
       log,
       now: () => new Date(),
+      slides: config.slides,
     });
   } catch (err) {
     log.error({ err }, 'admin command failed');

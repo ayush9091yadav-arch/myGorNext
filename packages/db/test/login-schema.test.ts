@@ -278,6 +278,12 @@ describe('grants on the new tables', () => {
         portal_auth: [],
         portal_sync: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
       },
+      // 012 (Task 12c): the public route reads, the admin CLI writes; rows are disabled, never deleted.
+      'content.login_slide': {
+        portal_api: ['SELECT'],
+        portal_auth: [],
+        portal_sync: ['SELECT', 'INSERT', 'UPDATE'],
+      },
     };
     const PRIVS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
     const got: string[] = [];

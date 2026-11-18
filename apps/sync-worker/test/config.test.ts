@@ -187,3 +187,21 @@ describe('dev inbox', () => {
     expect(body.messages[19]?.code).toBe('00000024');
   });
 });
+
+describe('worker config: login slides (Task 12c)', () => {
+  it('SLIDES_CDN_ORIGIN is optional and an exact https origin; PILOT_READ_ONLY defaults to true', () => {
+    expect(loadConfig(fakes).slides).toEqual({ cdnOrigin: undefined, pilotReadOnly: true });
+    expect(
+      loadConfig({
+        ...fakes,
+        SLIDES_CDN_ORIGIN: 'https://cdn.gronext.in',
+        PILOT_READ_ONLY: 'false',
+      }).slides,
+    ).toEqual({ cdnOrigin: 'https://cdn.gronext.in', pilotReadOnly: false });
+    for (const bad of ['http://cdn.gronext.in', 'https://cdn.gronext.in/x'])
+      expect(() => loadConfig({ ...fakes, SLIDES_CDN_ORIGIN: bad }), bad).toThrow(
+        /SLIDES_CDN_ORIGIN/,
+      );
+    expect(() => loadConfig({ ...fakes, PILOT_READ_ONLY: 'yes' })).toThrow(/PILOT_READ_ONLY/);
+  });
+});

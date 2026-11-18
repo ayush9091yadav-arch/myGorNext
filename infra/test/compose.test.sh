@@ -16,7 +16,7 @@ docker compose -f infra/compose/core.yml config -q || fail "core.yml invalid"
 
 if grep -nE 'SAP_|XCELERATE' infra/compose/dmz.yml; then fail "dmz.yml mentions SAP_/XCELERATE"; fi
 grep -q 'replicas: 4' infra/compose/dmz.yml || fail "api must run 4 replicas"
-grep -qE 'location = /v1/ready \{' infra/nginx/portal.conf || fail "nginx must hide /v1/ready"
+grep -qE 'location = /v1/ready \{' infra/nginx/portal.conf.template || fail "nginx must hide /v1/ready"
 
 # Hardening on every service of both files (postgres is exempt from read_only: it writes its data dir).
 for f in dmz core; do
@@ -33,6 +33,24 @@ for name, s in json.load(sys.stdin)["services"].items():
 if bad: print("FAIL " + f + ": " + ", ".join(bad), file=sys.stderr); sys.exit(1)
 ' "$f" || exit 1
 done
+
+# Task 12c: the rendered CSP allows the slides CDN, with the nginx container as hardened as in
+# dmz.yml (read-only, conf.d on tmpfs for the rendered template).
+csp_of() {
+  docker rm -f mygronext-csp-check >/dev/null 2>&1 || true
+  docker run -d --name mygronext-csp-check --read-only --tmpfs /tmp \
+    --tmpfs '/etc/nginx/conf.d:uid=101,gid=101,mode=0755' --cap-drop ALL \
+    -e SLIDES_CDN_ORIGIN="$1" -e NGINX_ENVSUBST_FILTER='^SLIDES_CDN_ORIGIN$' \
+    -v "$PWD/infra/nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+    nginxinc/nginx-unprivileged:1.27-alpine >/dev/null
+  sleep 2
+  docker exec mygronext-csp-check wget -qS -O /dev/null http://127.0.0.1:8080/nginx-health 2>&1 |
+    grep -i 'content-security-policy' || true
+  docker rm -f mygronext-csp-check >/dev/null
+}
+csp_of https://cdn.example.test | grep -q "img-src 'self' https://cdn.example.test;" ||
+  fail "CSP img-src must allow SLIDES_CDN_ORIGIN"
+csp_of '' | grep -q "img-src 'self' ;" || fail "CSP img-src without a CDN must be 'self' only"
 
 for img in mygronext-api mygronext-sync-worker; do
   user=$(docker image inspect "$img:latest" --format '{{.Config.User}}')
