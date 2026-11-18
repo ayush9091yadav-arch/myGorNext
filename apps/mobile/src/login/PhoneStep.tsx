@@ -1,11 +1,25 @@
 import { useRef, useState, type RefObject } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
-import { formatMobileDisplay, normaliseMobile, phoneProblem, loginHint } from '@mygronext/shared';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type TextInputInstance,
+} from 'react-native';
+import {
+  formatMobileDisplay,
+  loginHint,
+  normaliseMobile,
+  phoneProblem,
+  PRIVACY_NOTICE,
+} from '@mygronext/shared';
 import { ApiError } from '../api/client';
 import { requestOtp } from '../auth/login-api';
 import { fontFamily, ink } from '../theme';
 import type { TurnstileHandle } from './TurnstileToken';
-import { Button, Label, Lede, Msg, Title } from './ui';
+import { FlagIN } from './icons';
+import { Alert, Button, Label, Lede, Msg, Title } from './ui';
 
 interface Props {
   initialMobile: string;
@@ -29,6 +43,8 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent }: Pro
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [showNotice, setShowNotice] = useState(false);
+  const narrow = useWindowDimensions().width < 375;
   const busyRef = useRef(false);
   const input = useRef<TextInputInstance>(null);
 
@@ -67,11 +83,13 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent }: Pro
   return (
     <View>
       <Title>Welcome, partner</Title>
-      <Lede>Sign in with your registered mobile number.</Lede>
+      <View style={{ marginBottom: narrow ? 8 : 12 }}>
+        <Lede>Sign in with your registered mobile number.</Lede>
+      </View>
       <Label nativeID="phone-label">Mobile number</Label>
       <View style={[s.field, focused && s.fieldFocus, invalid !== '' && s.fieldBad]}>
         <View style={s.cc} accessible accessibilityLabel="India, plus 91">
-          <Text style={s.flag}>🇮🇳</Text>
+          <FlagIN />
           <Text style={s.ccText}>+91</Text>
         </View>
         <TextInput
@@ -88,17 +106,16 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent }: Pro
           autoComplete="tel"
           returnKeyType="go"
           maxLength={11}
-          placeholder="98250 00000"
+          placeholder="10-digit mobile number"
           placeholderTextColor={ink.placeholder}
           accessibilityLabelledBy="phone-label"
           accessibilityLabel="Mobile number"
           accessibilityHint={invalid || undefined}
         />
       </View>
-      <Msg text={invalid || hint} bad />
+      <Msg text={invalid || hint} bad reserve />
       {offline && (
-        <Msg
-          bad
+        <Alert
           title="No internet connection"
           text="Nothing was sent. Check your connection and try again."
         />
@@ -109,9 +126,29 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent }: Pro
         onPress={() => void submit()}
       />
       <Text style={s.legal}>
-        By continuing, you agree to GroNext&apos;s Terms of use and Privacy notice.
+        By continuing, you agree to GroNext&apos;s Terms of use and{' '}
+        <Text
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showNotice }}
+          style={s.legalLink}
+          onPress={() => setShowNotice((v) => !v)}
+        >
+          Privacy notice
+        </Text>
+        .
       </Text>
-      <Text style={s.help}>New partner? Ask your GroNext sales contact.</Text>
+      {showNotice && (
+        <View style={s.notice} accessibilityLabel="Privacy notice">
+          {PRIVACY_NOTICE.en.split('\n\n').map((p) => (
+            <Text key={p} style={s.noticeText}>
+              {p}
+            </Text>
+          ))}
+        </View>
+      )}
+      <Text style={[s.help, narrow && s.helpNarrow]}>
+        <Text style={s.helpStrong}>New partner?</Text> Ask your GroNext sales contact.
+      </Text>
     </View>
   );
 }
@@ -120,7 +157,9 @@ const s = StyleSheet.create({
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 52,
+    height: 52,
+    paddingHorizontal: 14,
+    gap: 10,
     borderWidth: 1,
     borderColor: ink.field,
     borderRadius: 8,
@@ -131,28 +170,39 @@ const s = StyleSheet.create({
   cc: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
+    gap: 8,
+    height: 28,
+    paddingRight: 12,
     borderRightWidth: 1,
-    borderRightColor: ink.line,
-    alignSelf: 'stretch',
+    borderRightColor: ink.lineSoft,
   },
-  flag: { fontSize: 17 },
   ccText: { fontFamily: fontFamily.medium, fontSize: 17, color: ink.ink },
   input: {
     flex: 1,
-    minHeight: 50,
-    paddingHorizontal: 12,
+    height: 50,
+    padding: 0,
     fontFamily: fontFamily.medium,
     fontSize: 18,
     color: ink.ink,
+    outlineWidth: 0,
   },
   legal: {
     fontFamily: fontFamily.regular,
     fontSize: 12,
-    lineHeight: 17,
-    color: ink.mute,
-    marginTop: 14,
+    lineHeight: 18,
+    color: ink.ink2,
+    marginTop: 20,
   },
-  help: { fontFamily: fontFamily.regular, fontSize: 13, color: ink.ink2, marginTop: 10 },
+  legalLink: { color: ink.ink, textDecorationLine: 'underline' },
+  notice: { marginTop: 12, padding: 14, gap: 10, borderRadius: 8, backgroundColor: ink.tone },
+  noticeText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: ink.ink2 },
+  help: {
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: ink.ink,
+    marginTop: 6,
+  },
+  helpNarrow: { fontSize: 12 },
+  helpStrong: { fontFamily: fontFamily.semibold },
 });

@@ -393,9 +393,6 @@
   line-height: 20px;
   color: var(--color-mute);
 }
-#phone-msg:empty {
-  min-height: 12px;
-}
 .msg.bad {
   color: var(--color-error);
 }
@@ -863,8 +860,8 @@
   .step-code .title {
     font-size: 22px;
   }
-  .card,
-  .login:not([data-step='phone']) .card {
+  /* Only the number step's card tightens; later steps keep 28px, as in the design. */
+  .card {
     padding-top: 20px;
   }
   .step-phone .lede {

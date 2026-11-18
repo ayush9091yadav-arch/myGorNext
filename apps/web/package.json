@@ -9,7 +9,9 @@
     "build:release": "tsc --noEmit && vite build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fidelity": "playwright test e2e/login-fidelity.spec.ts",
+    "fidelity:docker": "bash e2e/run-in-docker.sh"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
@@ -20,6 +22,7 @@
   },
   "devDependencies": {
     "@mygronext/config": "workspace:*",
+    "@playwright/test": "1.49.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.10.0",
     "@testing-library/react": "16.3.3",

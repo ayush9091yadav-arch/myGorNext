@@ -156,7 +156,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
               {onPhone && (
                 <>
                   <p className="legal">
-                    By continuing, you agree to GroNext&rsquo;s Terms of use and{' '}
+                    By continuing, you agree to GroNext&apos;s Terms of use and{' '}
                     <button
                       type="button"
                       className="link inline"

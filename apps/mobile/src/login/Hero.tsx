@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ImageSourcePropType,
   type LayoutChangeEvent,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -30,6 +31,9 @@ export function Hero({ reduced }: { reduced: boolean }) {
   const slides = useLoginSlides();
   const [index, setIndex] = useState(0);
   const width = useRef(0);
+  // The slide box, and the picture's aspect ratio (bundled: from the asset; served: on load).
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const [ratios, setRatios] = useState<Record<number, number>>({});
   const x = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;
   const state = useRef({ index: 0, count: slides.length, reduced });
@@ -118,11 +122,23 @@ export function Hero({ reduced }: { reduced: boolean }) {
         }}
       >
         {current && (
-          <Animated.View style={[s.slide, { opacity, transform: [{ translateX: x }] }]}>
+          <Animated.View
+            style={[s.slide, { opacity, transform: [{ translateX: x }] }]}
+            onLayout={(e: LayoutChangeEvent) => {
+              const { width: w, height: h } = e.nativeEvent.layout;
+              setBox({ w, h });
+            }}
+          >
+            {/* contain, anchored to the bottom (web: object-position 50% 100%). */}
             <Image
               source={current.source}
-              style={s.picture}
+              style={pictureSize(box, ratios[index] ?? assetRatio(current.source))}
               resizeMode="contain"
+              onLoad={(e) => {
+                const src = e.nativeEvent.source;
+                if (src?.width && src.height)
+                  setRatios((r) => ({ ...r, [index]: src.width / src.height }));
+              }}
               accessibilityIgnoresInvertColors
             />
           </Animated.View>
@@ -183,11 +199,24 @@ export function Hero({ reduced }: { reduced: boolean }) {
   );
 }
 
+/** width / height of a bundled picture; served pictures report theirs on load. */
+function assetRatio(source: ImageSourcePropType): number {
+  const a = typeof source === 'number' ? Image.resolveAssetSource(source) : null;
+  return a && a.width && a.height ? a.width / a.height : 1080 / 1194;
+}
+
+/** The largest picture of that ratio that fits the box: contain, without letterbox space. */
+function pictureSize(box: { w: number; h: number }, ratio: number) {
+  if (box.w === 0 || box.h === 0) return { width: '100%' as const, height: '100%' as const };
+  const width = Math.min(box.w, box.h * ratio);
+  return { width, height: width / ratio };
+}
+
 const s = StyleSheet.create({
   hero: { flex: 1, backgroundColor: ink.heroBg, overflow: 'hidden' },
-  slides: { position: 'absolute', left: 0, right: 0, bottom: 16 },
-  slide: { flex: 1, justifyContent: 'flex-end' },
-  picture: { width: '100%', height: '100%' },
+  // To the hero's bottom edge, as on the web; the sheet's 16pt overlap covers the foot.
+  slides: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  slide: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
   logo: { position: 'absolute', width: 112, height: 28 },
   pill: {
     position: 'absolute',
@@ -204,11 +233,19 @@ const s = StyleSheet.create({
     bottom: 24,
     alignSelf: 'center',
     flexDirection: 'row',
-    borderRadius: 22,
+    alignItems: 'center',
+    height: 24,
+    borderRadius: 12,
     backgroundColor: 'rgba(0,0,0,0.42)',
-    paddingHorizontal: 4,
   },
-  dotHit: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  // 44pt targets that overhang the 24pt pill, as on the web (margin -10px 0).
+  dotHit: {
+    width: TARGET,
+    height: TARGET,
+    marginVertical: -10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: 'rgba(255,255,255,0.55)' },
   dotOn: { width: 7 * 2.6, backgroundColor: ink.white },
 });

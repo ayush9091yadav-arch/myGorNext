@@ -90,19 +90,50 @@ export const LinkButton = ({
   </Pressable>
 );
 
-/** The hint line: red with an alert icon when `bad`, announced either way. */
-export function Msg({ text, bad, title }: { text: string; bad?: boolean; title?: string }) {
-  if (!text) return null;
+/**
+ * The message line under a field (web `.msg`: 13/20, red when `bad`). `reserve` keeps its
+ * 20pt line when empty (the number step), so nothing moves when a message appears.
+ */
+export function Msg({
+  text,
+  bad,
+  good,
+  reserve,
+  style,
+}: {
+  text: string;
+  bad?: boolean;
+  good?: boolean;
+  reserve?: boolean;
+  style?: ViewStyle;
+}) {
+  if (!text && !reserve) return null;
+  return (
+    <View accessibilityLiveRegion="polite" style={[t.line, style]}>
+      {text ? (
+        <Text
+          accessibilityRole={bad ? 'alert' : 'text'}
+          style={[t.lineText, bad && t.bad, good && t.good]}
+        >
+          {text}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** The boxed notice (web `.alert`): red for errors, tone for "No internet" and "No code yet?". */
+export function Alert({ text, bad, title }: { text: string; bad?: boolean; title?: string }) {
   return (
     <View
       accessibilityRole={bad ? 'alert' : 'text'}
       accessibilityLiveRegion="polite"
-      style={[t.msg, bad && t.msgBad]}
+      style={[t.alert, bad ? t.alertBad : t.alertNote]}
     >
-      {bad && <AlertIcon />}
-      <View style={t.msgBody}>
-        {title ? <Text style={[t.msgTitle, bad && t.bad]}>{title}</Text> : null}
-        <Text style={[t.msgText, bad && t.bad]}>{text}</Text>
+      <AlertIcon color={bad ? ink.error : ink.ink2} />
+      <View style={t.alertBody}>
+        {title ? <Text style={t.alertTitle}>{title}</Text> : null}
+        <Text style={t.alertText}>{text}</Text>
       </View>
     </View>
   );
@@ -117,13 +148,13 @@ export const t = StyleSheet.create({
     color: ink.ink,
     marginBottom: 6,
   },
-  titleSmall: { fontSize: 24, lineHeight: 29 },
+  titleSmall: { fontSize: 24, lineHeight: 29, marginBottom: 8 },
   lede: {
     fontFamily: fontFamily.regular,
     fontSize: 15,
     lineHeight: 22,
     color: ink.ink2,
-    marginBottom: 20,
+    marginBottom: 8,
   },
   label: {
     fontFamily: fontFamily.semibold,
@@ -139,7 +170,7 @@ export const t = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
-    marginTop: 16,
+    marginTop: 8,
   },
   primaryPressed: { backgroundColor: '#F7A70B' },
   primaryText: { fontFamily: fontFamily.semibold, fontSize: 17, color: ink.ink },
@@ -151,14 +182,14 @@ export const t = StyleSheet.create({
     backgroundColor: ink.white,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    marginTop: 12,
+    paddingHorizontal: 18,
+    marginTop: 8,
   },
   actPressed: { backgroundColor: ink.tone },
   actText: { fontFamily: fontFamily.semibold, fontSize: 16, color: ink.ink },
   disabled: { backgroundColor: ink.disabledBg, borderColor: ink.disabledBg },
   disabledText: { color: ink.disabledText },
-  btnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  btnRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   link: { minHeight: TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
   linkText: {
     fontFamily: fontFamily.semibold,
@@ -166,10 +197,22 @@ export const t = StyleSheet.create({
     color: ink.ink,
     textDecorationLine: 'underline',
   },
-  msg: { flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'flex-start' },
-  msgBad: { backgroundColor: ink.errorBg, borderRadius: 8, padding: 12 },
-  msgBody: { flex: 1 },
-  msgTitle: { fontFamily: fontFamily.semibold, fontSize: 15, color: ink.ink, marginBottom: 2 },
-  msgText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: ink.ink2 },
+  line: { marginTop: 6, minHeight: 20 },
+  lineText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 20, color: ink.mute },
+  alert: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'flex-start',
+    marginTop: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  alertBad: { backgroundColor: ink.errorBg },
+  alertNote: { backgroundColor: ink.tone },
+  alertBody: { flex: 1 },
+  alertTitle: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 22, color: ink.ink },
+  alertText: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: ink.ink2 },
   bad: { color: ink.error },
+  good: { color: ink.success },
 });

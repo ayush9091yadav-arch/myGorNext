@@ -165,6 +165,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
             style={[
               s.sheet,
               {
+                paddingTop: side === 16 ? 20 : 24,
                 paddingBottom: 20 + insets.bottom,
                 paddingLeft: side + insets.left,
                 paddingRight: side + insets.right,
@@ -243,13 +244,12 @@ const s = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     marginTop: -16,
-    paddingTop: 24,
     boxShadow: '0 -8px 24px rgba(0,0,0,0.18)',
   },
-  card: { flexGrow: 1, paddingTop: 24 },
+  card: { flexGrow: 1, paddingTop: 28 },
   notice: { marginTop: 20, padding: 14, borderRadius: 8, backgroundColor: ink.tone, gap: 10 },
   noticeText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: ink.ink2 },
-  foot: { alignItems: 'center', paddingTop: 24 },
+  foot: { alignItems: 'center', paddingTop: 18 },
   footLinks: { flexDirection: 'row', gap: 24 },
   footLink: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'center' },
   footText: {

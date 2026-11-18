@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type TextInputInstance,
 } from 'react-native';
@@ -27,7 +28,7 @@ import { CallIcon, ShieldIcon } from './icons';
 import { shake } from './motion';
 import { hintOf } from './PhoneStep';
 import type { TurnstileHandle } from './TurnstileToken';
-import { Button, LinkButton, Msg, t, Title } from './ui';
+import { Alert, Button, LinkButton, Msg, t, Title } from './ui';
 
 interface Props {
   mobile: string;
@@ -62,6 +63,22 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
   const sentFor = useRef('');
   const input = useRef<TextInputInstance>(null);
   const shakeX = useRef(new Animated.Value(0)).current;
+  const caret = useRef(new Animated.Value(1)).current;
+  const [focused, setFocused] = useState(false);
+  const narrow = useWindowDimensions().width < 375;
+
+  // The blinking caret in the current empty cell (1 s, steps); still with reduced motion.
+  useEffect(() => {
+    if (reduced) return;
+    const blink = Animated.loop(
+      Animated.sequence([
+        Animated.timing(caret, { toValue: 0, duration: 0, delay: 500, useNativeDriver: true }),
+        Animated.timing(caret, { toValue: 1, duration: 0, delay: 500, useNativeDriver: true }),
+      ]),
+    );
+    blink.start();
+    return () => blink.stop();
+  }, [caret, reduced]);
 
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 1000);
@@ -150,25 +167,31 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
   const off = mode === 'new';
   const cur = Math.min(code.length, OTP_LENGTH - 1);
   const bad = note.kind === 'bad';
+  const isCur = (i: number) => !off && focused && i === cur;
   const cell = (i: number) => (
     <View
       key={i}
       style={[
+        i === 4 && { marginLeft: narrow ? 8 : 12 },
         s.cell,
         code[i] !== undefined && s.cellFilled,
-        !off && i === cur && s.cellCur,
+        isCur(i) && s.cellCur,
         bad && s.cellBad,
         off && s.cellOff,
       ]}
     >
-      <Text style={s.cellText}>{code[i] ?? ''}</Text>
+      {code[i] !== undefined ? (
+        <Text style={[s.cellText, off && s.cellTextOff]}>{code[i]}</Text>
+      ) : isCur(i) ? (
+        <Animated.View style={[s.caret, { opacity: caret }]} />
+      ) : null}
     </View>
   );
 
   return (
     <View>
       <Title small>Enter the 8-digit code</Title>
-      <Text style={t.lede}>
+      <Text style={[t.lede, s.sent]}>
         Sent on WhatsApp to <Text style={s.bold}>{maskMobileForCode(mobile)}</Text>.
       </Text>
       <View style={s.change}>
@@ -176,9 +199,10 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
       </View>
 
       <Pressable onPress={() => input.current?.focus()} accessible={false}>
-        <Animated.View style={[s.otp, { transform: [{ translateX: shakeX }] }]}>
-          <View style={s.group}>{[0, 1, 2, 3].map(cell)}</View>
-          <View style={s.group}>{[4, 5, 6, 7].map(cell)}</View>
+        <Animated.View
+          style={[s.otp, { gap: narrow ? 5 : 6, transform: [{ translateX: shakeX }] }]}
+        >
+          {[0, 1, 2, 3, 4, 5, 6, 7].map(cell)}
           {/* The one real field, over the cells: autofill, paste and screen readers use it. */}
           <TextInput
             ref={input}
@@ -186,6 +210,8 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
             value={code}
             editable={!off}
             autoFocus
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             onChangeText={(v) => {
               setCode(codeDigitsFromPaste(v).join(''));
               if (bad && mode === 'code') setNote(NONE);
@@ -203,19 +229,14 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
         </Animated.View>
       </Pressable>
 
-      {note.kind === 'good' ? (
-        <Text accessibilityLiveRegion="polite" style={s.good}>
-          {note.text}
-        </Text>
-      ) : (
-        <Msg text={note.text} bad={bad} />
-      )}
+      <Msg text={note.text} bad={bad} good={note.kind === 'good'} reserve style={s.msg} />
       <View style={s.trust}>
         <ShieldIcon />
         <Text style={s.trustText}>{NEVER_ASK_COPY}</Text>
       </View>
 
       <Button
+        style={s.signIn}
         label={off ? 'Send a new code' : 'Sign in'}
         busy={busy}
         disabled={!off && code.length < OTP_LENGTH}
@@ -238,7 +259,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
 
       {!off && resendLeft === 0 && (
         <>
-          <Msg
+          <Alert
             title="No code yet?"
             text="This number may not be registered with GroNext. Call our sales team to get access."
           />
@@ -256,9 +277,10 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep }: Props) 
 
 const s = StyleSheet.create({
   bold: { fontFamily: fontFamily.semibold, color: ink.ink },
-  change: { marginTop: -12, marginBottom: 8 },
-  otp: { flexDirection: 'row', gap: 12 },
-  group: { flex: 1, flexDirection: 'row', gap: 6 },
+  sent: { marginBottom: 0 },
+  signIn: { marginTop: 16 },
+  change: { marginBottom: 12 },
+  otp: { flexDirection: 'row' },
   cell: {
     flex: 1,
     height: 56,
@@ -272,18 +294,27 @@ const s = StyleSheet.create({
   cellFilled: { borderColor: ink.ink },
   cellCur: { borderColor: ink.ink, boxShadow: '0 0 0 2px #FECC00, 0 0 0 3.5px #000' },
   cellBad: { borderColor: ink.error, backgroundColor: ink.errorBg },
-  cellOff: { backgroundColor: ink.disabledBg, borderColor: ink.disabledBg },
-  cellText: { fontFamily: fontFamily.semibold, fontSize: 24, color: ink.ink },
+  cellOff: { backgroundColor: ink.tone },
+  cellText: { fontFamily: fontFamily.semibold, fontSize: 24, lineHeight: 28, color: ink.ink },
+  cellTextOff: { color: ink.mute },
+  caret: { width: 2, height: 26, backgroundColor: ink.ink },
+  msg: { marginTop: 8, marginBottom: 2 },
   hiddenInput: {
     ...StyleSheet.absoluteFill,
     color: 'transparent',
     backgroundColor: 'transparent',
     fontSize: 1,
+    outlineWidth: 0,
   },
-  good: { fontFamily: fontFamily.medium, fontSize: 14, color: ink.success, marginTop: 12 },
-  trust: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
-  trustText: { fontFamily: fontFamily.regular, fontSize: 13, color: ink.ink2, flex: 1 },
-  resend: { minHeight: 44, justifyContent: 'center', alignSelf: 'center', marginTop: 8 },
+  trust: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  trustText: {
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: ink.ink2,
+    flex: 1,
+  },
+  resend: { minHeight: 44, justifyContent: 'center', alignSelf: 'center', marginTop: 6 },
   resendText: {
     fontFamily: fontFamily.semibold,
     fontSize: 15,
