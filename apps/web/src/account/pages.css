@@ -1,0 +1,265 @@
+/* Account pages (Home, Outstanding; Ledger and Documents next): a bank-statement look.
+   Ink on white, 1px lines, tabular figures right-aligned, no cards inside cards. */
+
+.app-main.app-main-wide {
+  max-width: 1040px;
+}
+
+.acct {
+  display: grid;
+  gap: 16px;
+}
+.acct-title {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.acct-title:focus {
+  outline: none;
+}
+.acct a {
+  color: var(--color-accent);
+}
+
+/* sync state */
+.acct-loading,
+.acct-notice,
+.acct-empty {
+  font-size: 15px;
+  color: var(--color-ink-2);
+}
+.acct-notice {
+  padding: 12px 16px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--color-tone);
+}
+.acct-notice.bad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  border-color: var(--color-error);
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+.acct-notice.bad .link {
+  min-height: 44px;
+  color: var(--color-ink);
+}
+.acct-empty {
+  padding: 24px 0;
+  border-top: 1px solid var(--color-line-faint);
+  border-bottom: 1px solid var(--color-line-faint);
+}
+
+/* "Updated …" */
+.asof {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-mute);
+  font-variant-numeric: tabular-nums;
+}
+.asof-notice {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-yellow-soft);
+  color: var(--color-ink);
+  font-size: 14px;
+}
+
+/* Figures: one ruled strip, cells split by 1px lines. Phone: label left, amount right. */
+.figs,
+.buckets {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-lg);
+}
+.fig,
+.bucket {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.fig + .fig,
+.bucket + .bucket {
+  border-top: 1px solid var(--color-line-faint);
+}
+.figs dt,
+.buckets dt {
+  font-size: 14px;
+  color: var(--color-ink-2);
+}
+.figs dd,
+.buckets dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.fig-lead dd,
+.bucket-total dd {
+  font-size: 19px;
+}
+.bucket-total {
+  background: var(--color-tone);
+}
+.bucket-total dt {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+@media (min-width: 640px) {
+  .figs {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .buckets {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .fig,
+  .bucket {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 14px 18px;
+  }
+  .fig + .fig,
+  .bucket + .bucket {
+    border-top: 0;
+    border-left: 1px solid var(--color-line-faint);
+  }
+  .figs dd,
+  .buckets dd {
+    text-align: left;
+    font-size: 19px;
+  }
+  .fig-lead dd,
+  .bucket-total dd {
+    font-size: 22px;
+  }
+  .bucket-total {
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  }
+}
+@media (max-width: 639px) {
+  .bucket-total {
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+}
+
+/* links under the figures */
+.acct-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acct-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Statement tables: desktop rows; phone stacked label/value rows, never a sideways scroll. */
+.stmt {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.stmt caption {
+  padding-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+.stmt th {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-ink);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  text-align: left;
+  white-space: nowrap;
+}
+.stmt td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--color-line-faint);
+  vertical-align: baseline;
+}
+.stmt th:first-child,
+.stmt td:first-child {
+  padding-left: 0;
+}
+.stmt th:last-child,
+.stmt td:last-child {
+  padding-right: 0;
+}
+.stmt .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.stmt .doc,
+.stmt .strong {
+  font-weight: 600;
+}
+.stmt .late {
+  color: var(--color-error);
+}
+
+@media (max-width: 639px) {
+  .stmt,
+  .stmt tbody,
+  .stmt tr,
+  .stmt td {
+    display: block;
+  }
+  .stmt thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stmt caption {
+    display: block;
+  }
+  .stmt tr {
+    padding: 8px 0;
+    border-top: 1px solid var(--color-line-soft);
+  }
+  .stmt tr:last-child {
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+  .stmt td,
+  .stmt td:first-child,
+  .stmt td:last-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 3px 0;
+    border: 0;
+    text-align: right;
+  }
+  .stmt td::before {
+    content: attr(data-label);
+    font-weight: 400;
+    color: var(--color-mute);
+    text-align: left;
+  }
+}
