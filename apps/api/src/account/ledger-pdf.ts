@@ -112,9 +112,19 @@ function widthOf(doc: Doc, text: string, size: number, weight: Weight): number {
 /** Cuts text to fit `width`, ending in an ellipsis when cut. */
 function fit(doc: Doc, text: string, width: number, size: number, weight: Weight): string {
   if (widthOf(doc, text, size, weight) <= width) return text;
+  // Width grows with the prefix length: binary-search the longest prefix + "…" that fits,
+  // O(log n) measurements instead of one per dropped character.
   const chars = [...text];
-  while (chars.length > 0 && widthOf(doc, `${chars.join('')}…`, size, weight) > width) chars.pop();
-  return `${chars.join('').trimEnd()}…`;
+  const fits = (n: number): boolean =>
+    widthOf(doc, `${chars.slice(0, n).join('')}…`, size, weight) <= width;
+  let lo = 0;
+  let hi = chars.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (fits(mid)) lo = mid;
+    else hi = mid - 1;
+  }
+  return `${chars.slice(0, lo).join('').trimEnd()}…`;
 }
 
 /** One line of text at (x, y), never wrapped and never starting a page. */

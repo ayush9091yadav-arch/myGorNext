@@ -1,7 +1,10 @@
 import { ApiErrorBody, type Role } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DocumentsController } from '../src/account/documents.controller.js';
+import { LedgerController } from '../src/account/ledger.controller.js';
 import { renderLedgerPdf } from '../src/account/ledger-pdf.js';
+import { PERMISSION_KEY } from '../src/scope/permission.decorator.js';
 import { makeApp } from './helpers.js';
 import { readPdf } from './helpers/pdf.js';
 import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
@@ -196,4 +199,50 @@ describe('GET /v1/ledger/pdf', () => {
     expect(n.statusCode).toBe(404);
     expect(ApiErrorBody.parse(n.json()).error.code).toBe('not_synced');
   });
+
+  it('each download route requires its own permission', () => {
+    // ledger.pdf and ledger.view map to the same roles today: only the metadata tells them apart
+    const perm = (handler: object) => Reflect.getMetadata(PERMISSION_KEY, handler) as unknown;
+    expect(perm(LedgerController.prototype.pdf)).toBe('ledger.pdf');
+    expect(perm(LedgerController.prototype.ledger)).toBe('ledger.view');
+    expect(perm(DocumentsController.prototype.pdf)).toBe('documents.pdf');
+    expect(perm(DocumentsController.prototype.list)).toBe('documents.list');
+  });
+
+  it('a 2,000-line ledger PDF with long narrations renders in under 3 s', async () => {
+    const narration = `Synthetic receipt against invoices ${'and a long SAP narration '.repeat(8)}`;
+    const statement = {
+      from: '2025-04-01',
+      to: '2026-11-20',
+      windowStart: '2025-04-01',
+      opening: '0.00',
+      debit: '2000.00',
+      credit: '0.00',
+      closing: '2000.00',
+      lines: Array.from({ length: 2000 }, (_, i) => ({
+        date: '2026-06-01',
+        code: 'IN' as const,
+        number: `IN-${10000 + i}`,
+        narration: `${narration}${i}`,
+        debit: '1.00',
+        credit: '0.00',
+        balance: `${i + 1}.00`,
+        cancelled: false,
+      })),
+    };
+    const t0 = performance.now();
+    const pdf = await renderLedgerPdf(statement, {
+      firmName: NAME_A,
+      cardCode: 'C-TEST',
+      gstin: null,
+      asOf: new Date(ASOF),
+    });
+    const ms = performance.now() - t0;
+    expect(ms).toBeLessThan(3000);
+    const { pages, text } = await readPdf(pdf);
+    expect(pages.at(-1)?.text).toContain('Closing balance');
+    expect(text).toContain('IN-11999');
+    // cut to one line, ending in an ellipsis
+    expect(text).toContain('…');
+  }, 20_000);
 });

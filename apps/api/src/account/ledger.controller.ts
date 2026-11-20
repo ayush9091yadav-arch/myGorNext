@@ -51,7 +51,7 @@ export class LedgerController {
    * check, then the download limit and the audit. Rendered after the transaction ends.
    */
   @Get('pdf')
-  @RequirePermission('ledger.view')
+  @RequirePermission('ledger.pdf')
   async pdf(
     @CurrentSession() s: SessionData,
     @Query() raw: Record<string, unknown>,

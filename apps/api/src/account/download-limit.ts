@@ -3,7 +3,7 @@ import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { SessionData } from '../auth/session.store.js';
 import { type Clock, CLOCK, Infra } from '../infra.js';
 
-/** PDF downloads (documents and the ledger statement) per person per clock hour. */
+/** PDF downloads (documents and the ledger statement) per person per UTC clock hour (hh:30 IST). */
 export const DOWNLOADS_PER_PERSON_HOUR = 60;
 /** PDF downloads per firm per IST day. */
 export const DOWNLOADS_PER_FIRM_DAY = 300;
