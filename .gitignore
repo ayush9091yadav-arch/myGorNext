@@ -9,6 +9,7 @@ coverage
 !.env.example
 apps/mobile/certs/*.key
 .superpowers/
+.dev-data/
 
 .test-results
 apps/mobile/certs/*private*
