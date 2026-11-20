@@ -57,4 +57,16 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: ledger never shows firm B',
     roleTest: 'role: purchaser and viewer cannot read the ledger',
   },
+  'GET /v1/ledger/pdf': {
+    leakTest: 'two-dealer leak: ledger PDF shows only firm A',
+    roleTest: 'role: purchaser and viewer cannot download the ledger PDF',
+  },
+  'GET /v1/documents': {
+    leakTest: 'two-dealer leak: documents never list firm B',
+    roleTest: 'role: every role can list documents; owner, accounts and purchaser can download',
+  },
+  'GET /v1/documents/:id/pdf': {
+    leakTest: "two-dealer leak: firm A cannot fetch firm B's PDF by id",
+    roleTest: 'role: viewer lists documents but cannot download a PDF',
+  },
 };

@@ -1,9 +1,13 @@
-import { LedgerQuery, LedgerResponse } from '@mygronext/shared';
-import { BadRequestException, Controller, Get, Inject, Query } from '@nestjs/common';
+import { LedgerQuery, LedgerResponse, LedgerStatement } from '@mygronext/shared';
+import { BadRequestException, Controller, Get, Inject, Query, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { AccountRepo } from './account.repo.js';
+import { fileToken } from './documents.controller.js';
+import { DownloadLimit } from './download-limit.js';
+import { renderLedgerPdf } from './ledger-pdf.js';
 
 /**
  * The validated `from`/`to` of a ledger request: both ISO dates, from <= to, else 400
@@ -22,7 +26,10 @@ export function parseLedgerRange(raw: Record<string, unknown> | undefined): Ledg
 /** Ledger statement: lines and running balance only, no overdue or ageing. */
 @Controller('ledger')
 export class LedgerController {
-  constructor(@Inject(AccountRepo) private readonly repo: AccountRepo) {}
+  constructor(
+    @Inject(AccountRepo) private readonly repo: AccountRepo,
+    @Inject(DownloadLimit) private readonly limit: DownloadLimit,
+  ) {}
 
   @Get()
   @RequirePermission('ledger.view')
@@ -37,5 +44,41 @@ export class LedgerController {
         asOf: asOf.toISOString(),
       }),
     );
+  }
+
+  /**
+   * The same statement as GET /v1/ledger, as an A4 PDF: same snapshot read and freshness
+   * check, then the download limit and the audit. Rendered after the transaction ends.
+   */
+  @Get('pdf')
+  @RequirePermission('ledger.view')
+  async pdf(
+    @CurrentSession() s: SessionData,
+    @Query() raw: Record<string, unknown>,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Buffer> {
+    const range = parseLedgerRange(raw);
+    const { statement, header } = await this.repo.read(s, async (tx, { asOf, today }) => {
+      const st = LedgerStatement.parse(await this.repo.buildLedger(tx, s.firmId, range, today));
+      const h = await this.repo.ledgerHeader(tx, s.firmId);
+      await this.limit.take(s.personId, s.firmId);
+      return { statement: st, header: { ...h, asOf } };
+    });
+    await this.limit.audit(
+      s,
+      'ledger.pdf',
+      { from: statement.from, to: statement.to },
+      String(req.id),
+    );
+    const bytes = await renderLedgerPdf(statement, header);
+    void reply
+      .header('content-type', 'application/pdf')
+      .header(
+        'content-disposition',
+        `attachment; filename="ledger-${fileToken(header.cardCode)}-${statement.from}-${statement.to}.pdf"`,
+      )
+      .header('cache-control', 'no-store');
+    return bytes;
   }
 }

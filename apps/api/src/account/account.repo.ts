@@ -1,6 +1,7 @@
 import {
   type AccountSummary,
   bucketOpenItems,
+  type DocumentRow,
   istToday,
   type LedgerQuery,
   type LedgerStatement,
@@ -48,6 +49,25 @@ interface LedgerTotalsRow {
   debit: string;
   credit: string;
   closing: string;
+}
+
+/** Documents page size (GET /v1/documents). */
+export const DOCUMENTS_PAGE = 50;
+
+/** A validated documents filter; `after` is the decoded keyset cursor. */
+export interface DocumentsFilter {
+  type?: 'IN' | 'CN' | 'GR' | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  q?: string | undefined;
+  after?: { d: string; n: string; id: string } | undefined;
+}
+
+/** The ledger PDF letterhead fields, from the RLS-protected account row. */
+export interface LedgerHeader {
+  firmName: string;
+  cardCode: string;
+  gstin: string | null;
 }
 
 const iso = (sql: string, as: string) => `to_char(${sql}, 'YYYY-MM-DD') AS ${as}`;
@@ -207,6 +227,109 @@ export class AccountRepo {
       closing: totals.closing,
       lines: lines.rows,
     };
+  }
+
+  /**
+   * One page of invoices / credit notes, newest first (doc_date DESC, number DESC, id DESC;
+   * numbers in byte order, COLLATE "C", so the cursor compares exactly as the sort),
+   * keyset-paged. `q` is a number prefix (case-insensitive). doc_entry / sap_type are never
+   * selected. One row more than the page tells whether a next page exists.
+   */
+  async documents(
+    tx: DealerTx,
+    firmId: string,
+    f: DocumentsFilter,
+  ): Promise<{ items: DocumentRow[]; last: { d: string; n: string; id: string } | null }> {
+    const r = await tx.query<{
+      id: string;
+      code: DocumentRow['code'];
+      number: string;
+      date: string;
+      due_on: string | null;
+      total: string;
+      cancelled: boolean;
+      pdf: boolean;
+    }>(
+      `SELECT d.id, d.code, d.number, ${iso('d.doc_date', '"date"')}, ${iso('d.due_on', 'due_on')},
+              d.total::text AS total, d.cancelled,
+              EXISTS (SELECT 1 FROM dealer.document_pdf p
+                       WHERE p.document_id = d.id AND p.firm_id = d.firm_id) AS pdf
+         FROM dealer.document d
+        WHERE d.firm_id = $1
+          AND ($2::text IS NULL OR d.code = $2)
+          AND ($3::date IS NULL OR d.doc_date >= $3::date)
+          AND ($4::date IS NULL OR d.doc_date <= $4::date)
+          AND ($5::text IS NULL OR starts_with(upper(d.number), upper($5)))
+          AND ($6::date IS NULL OR (d.doc_date, d.number COLLATE "C", d.id)
+                                     < ($6::date, $7::text COLLATE "C", $8::uuid))
+        ORDER BY d.doc_date DESC, d.number COLLATE "C" DESC, d.id DESC
+        LIMIT $9`,
+      [
+        firmId,
+        f.type ?? null,
+        f.from ?? null,
+        f.to ?? null,
+        f.q ?? null,
+        f.after?.d ?? null,
+        f.after?.n ?? null,
+        f.after?.id ?? null,
+        DOCUMENTS_PAGE + 1,
+      ],
+    );
+    const rows = r.rows.slice(0, DOCUMENTS_PAGE);
+    const tail = rows.at(-1);
+    return {
+      items: rows.map((d) => ({
+        id: d.id,
+        code: d.code,
+        number: d.number,
+        date: d.date,
+        dueOn: d.due_on,
+        total: d.total,
+        cancelled: d.cancelled,
+        pdf: d.pdf,
+      })),
+      last:
+        r.rows.length > DOCUMENTS_PAGE && tail !== undefined
+          ? { d: tail.date, n: tail.number, id: tail.id }
+          : null,
+    };
+  }
+
+  /** The document's code and number when it is the session firm's AND has a PDF, else null. */
+  async documentWithPdf(
+    tx: DealerTx,
+    firmId: string,
+    id: string,
+  ): Promise<{ code: string; number: string } | null> {
+    const r = await tx.query<{ code: string; number: string }>(
+      `SELECT d.code, d.number
+         FROM dealer.document d
+         JOIN dealer.document_pdf p ON p.document_id = d.id AND p.firm_id = d.firm_id
+        WHERE d.id = $1 AND d.firm_id = $2`,
+      [id, firmId],
+    );
+    return r.rows[0] ?? null;
+  }
+
+  /** The stored PDF bytes of the session firm's document (after documentWithPdf). */
+  async documentPdfBytes(tx: DealerTx, firmId: string, id: string): Promise<Buffer | null> {
+    const r = await tx.query<{ bytes: Buffer }>(
+      `SELECT bytes FROM dealer.document_pdf WHERE document_id = $1 AND firm_id = $2`,
+      [id, firmId],
+    );
+    return r.rows[0]?.bytes ?? null;
+  }
+
+  async ledgerHeader(tx: DealerTx, firmId: string): Promise<LedgerHeader> {
+    const r = await tx.query<{ card_name: string; card_code: string; gstin: string | null }>(
+      `SELECT card_name, card_code, gstin FROM dealer.account WHERE firm_id = $1`,
+      [firmId],
+    );
+    const a = r.rows[0];
+    if (a === undefined)
+      throw new NotFoundException({ code: 'not_synced', message: 'Account data not synced yet' });
+    return { firmName: a.card_name, cardCode: a.card_code, gstin: a.gstin };
   }
 
   private async bucketRows(tx: DealerTx, firmId: string) {
