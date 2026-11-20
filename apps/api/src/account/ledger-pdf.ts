@@ -155,6 +155,7 @@ function widthOf(doc: Doc, text: string, size: number, weight: Weight): number {
   let w = 0;
   for (const r of runs(text))
     w += doc.font(fontOf(weight, r.ext)).fontSize(size).widthOfString(r.t, featuresOf(text));
+  // Measured with the same features `put` draws with: featuresOf(whole text).
   return w;
 }
 
@@ -242,10 +243,13 @@ function put(doc: Doc, text: string, x: number, y: number, o: TextOpts = {}): vo
   if (o.width !== undefined && o.align === 'right') cx = x + o.width - tw;
   if (o.width !== undefined && o.align === 'center') cx = x + (o.width - tw) / 2;
   doc.fillColor(o.color ?? INK);
+  // Draw with exactly the features the text was measured (and wrapped) with: tnum only for
+  // figure-only strings, else narrations would be drawn wider than measured.
+  const feat = featuresOf(t);
   for (const r of runs(t)) {
     doc.font(fontOf(weight, r.ext)).fontSize(size);
-    doc.text(r.t, cx, y, { lineBreak: false, features: FEATURES });
-    cx += doc.widthOfString(r.t, featuresOf(text));
+    doc.text(r.t, cx, y, { lineBreak: false, ...feat });
+    cx += doc.widthOfString(r.t, feat);
   }
 }
 
@@ -271,6 +275,8 @@ type ColKey = (typeof COLS)[number]['key'];
 const GAP = 6;
 const PART_W = W - COLS.reduce((s, c) => s + c.w, 0) - GAP * (COLS.length - 1);
 const colW = (c: (typeof COLS)[number]): number => (c.key === 'part' ? PART_W : c.w);
+/** Layout facts for tests (the Particulars column width in points). */
+export const LEDGER_PDF_LAYOUT = { particularsWidth: PART_W } as const;
 
 /** The Particulars text of a row as its wrapped lines (one line for every other cell). */
 const partLines = (doc: Doc, text: string | undefined, weight: Weight = 'regular'): string[] =>

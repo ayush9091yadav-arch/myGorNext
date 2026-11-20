@@ -75,11 +75,9 @@ export function financialYearStart(isoDate: string): string {
 export const DATA_START = '2026-04-01';
 
 /**
- * Sync window start: the previous financial year's 1 April (Ruling 78), but never before
- * DATA_START.
+ * Sync window start: fixed at DATA_START (owner decision 20-11-2026; replaces Ruling 78's
+ * rolling "previous FY" window, so the rolled opening label always matches).
  */
-export function windowStart(today: string): string {
-  const [y] = parseIso(financialYearStart(today));
-  const prev = `${y - 1}-04-01`;
-  return prev < DATA_START ? DATA_START : prev;
+export function windowStart(): string {
+  return DATA_START;
 }

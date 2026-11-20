@@ -4,7 +4,7 @@ import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DocumentsController } from '../src/account/documents.controller.js';
 import { LedgerController } from '../src/account/ledger.controller.js';
-import { renderLedgerPdf } from '../src/account/ledger-pdf.js';
+import { LEDGER_PDF_LAYOUT, renderLedgerPdf } from '../src/account/ledger-pdf.js';
 import { PERMISSION_KEY } from '../src/scope/permission.decorator.js';
 import { makeApp } from './helpers.js';
 import { readPdf } from './helpers/pdf.js';
@@ -21,7 +21,7 @@ const NAME_B = 'Synthetic Retail Beta';
 const GSTIN_A = '24ABCDE1234F1Z5';
 
 /** Each text item of page 1 with its drawn width (points). */
-async function textItems(bytes: Buffer): Promise<{ str: string; width: number }[]> {
+async function textItems(bytes: Buffer): Promise<{ str: string; width: number; x: number }[]> {
   const task = getDocument({
     data: new Uint8Array(bytes),
     disableFontFace: true,
@@ -34,7 +34,7 @@ async function textItems(bytes: Buffer): Promise<{ str: string; width: number }[
   try {
     const page = await (await task.promise).getPage(1);
     const c = await page.getTextContent();
-    return c.items.flatMap((i) => ('str' in i ? [{ str: i.str, width: i.width }] : []));
+    return c.items.flatMap((i) => ('str' in i ? [{ str: i.str, width: i.width, x: i.transform[4] as number }] : []));
   } finally {
     await task.destroy();
   }
@@ -272,6 +272,44 @@ describe('GET /v1/ledger/pdf', () => {
     const { text } = await readPdf(pdf);
     for (const n of narrations) expect(text).toContain(n);
     expect(text).not.toContain('…');
+  });
+
+  it('ledger PDF draws digit-heavy particulars inside the Particulars column', async () => {
+    const narrations = [
+      'Receipt · Cheque 111111 · HDFC · 11-11-2026',
+      'Credit note · Against IN 2511111, IN 2511119',
+      'Receipt · Bank transfer · UTR0000111111111111',
+      // Fills wrapped lines close to the column width: tabular digits would overflow it.
+      'Credit note · Against IN 2511111, IN 2511119, IN 2511118, IN 2511117, IN 2511116',
+      '11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11',
+      // Words of every length near the column width: one of them sits just under it.
+      ...Array.from({ length: 14 }, (_, k) => `Ref A${'1'.repeat(20 + k)}`),
+    ];
+    const statement = {
+      from: '2026-04-01',
+      to: '2026-11-20',
+      windowStart: '2026-04-01',
+      opening: '0.00',
+      debit: '0.00',
+      credit: `${narrations.length}.00`,
+      closing: `-${narrations.length}.00`,
+      lines: narrations.map(line),
+    };
+    const items = await textItems(
+      await renderLedgerPdf(statement, {
+        firmName: NAME_A,
+        cardCode: 'C-TEST',
+        gstin: null,
+        asOf: new Date(ASOF),
+      }),
+    );
+    const part = items.find((i) => i.str === 'Particulars');
+    expect(part).toBeDefined();
+    const left = part?.x ?? 0;
+    const right = left + LEDGER_PDF_LAYOUT.particularsWidth;
+    const inPart = items.filter((i) => i.str.trim() !== '' && i.x >= left - 0.5 && i.x < right);
+    expect(inPart.length).toBeGreaterThan(narrations.length);
+    for (const i of inPart) expect(i.x + i.width).toBeLessThanOrEqual(right + 0.5);
   });
 
   it('ledger PDF amounts use tabular figures (equal widths for equal digit counts)', async () => {

@@ -87,7 +87,7 @@ export class AccountSync {
   async runFirm(firmId: string): Promise<FirmOutcome> {
     const now = this.now();
     const today = istToday(now);
-    const start = windowStart(today);
+    const start = windowStart();
     const { log, pool } = this.deps;
 
     const firm = (

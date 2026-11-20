@@ -43,12 +43,8 @@ describe('money formatting', () => {
     expect(financialYearStart('2026-04-01')).toBe('2026-04-01');
   });
 
-  test('window starts at the previous FY, never before DATA_START (owner, 20-11-2026)', () => {
+  test('window is fixed at DATA_START (owner, 20-11-2026)', () => {
     expect(DATA_START).toBe('2026-04-01');
-    expect(windowStart('2026-11-20')).toBe(DATA_START);
-    expect(windowStart('2027-03-31')).toBe(DATA_START);
-    expect(windowStart('2027-04-01')).toBe(DATA_START);
-    expect(windowStart('2028-03-31')).toBe(DATA_START);
-    expect(windowStart('2028-04-01')).toBe('2027-04-01');
+    expect(windowStart()).toBe(DATA_START);
   });
 });

@@ -127,7 +127,7 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 82. Expo: not in this plan.
 83. Display: money `numeric(14,2)`, sent as strings with 2 decimals; shown with Indian grouping and `Dr`/`Cr`; a credit balance reads "₹x Cr" and overdue is 0. Dates `dd-MM-yyyy`; "today" in IST. Empty states "No transactions in this period", "Nothing outstanding", "No documents found". Firm switch clears every cached query. No CSV/Excel.
 
-84. **Owner decision 20-11-2026: data starts 01-04-2026.** Everything a partner sees starts on `DATA_START` (`packages/shared/src/money.ts`, the only copy): the sync window is the previous FY start but never earlier than `DATA_START`, and rows dated before it are dropped by the next full refresh; the ledger opening as on 01-04-2026 is carried from SAP (all-time balance before it) and the gate is unchanged; a ledger or ledger PDF range starting earlier is 400 `bad_range` and the picker starts there; older open amounts are one "Opening balance (before 1-Apr-2026)" line, counted overdue, so the total still equals SAP; documents and their PDFs dated earlier are never listed, served or published. Why: owner rule. Undo: change the constant and resync.
+84. **Owner decision 20-11-2026: data starts 01-04-2026.** Everything a partner sees starts on `DATA_START` (`packages/shared/src/money.ts`, the only copy): the sync window starts at `DATA_START` and stays fixed (it does not roll forward each year; ruling 87.1), and rows dated before it are dropped by the next full refresh; the ledger opening as on 01-04-2026 is carried from SAP (all-time balance before it) and the gate is unchanged; a ledger or ledger PDF range starting earlier is 400 `bad_range` and the picker starts there; older open amounts are one "Opening balance (before 1-Apr-2026)" line, counted overdue, so the total still equals SAP; documents and their PDFs dated earlier are never listed, served or published. Why: owner rule. Undo: change the constant and resync.
 85. Controller rulings during plan 3 (each: why; cost if wrong):
     - P1: the sync stores ledger lines from the window start with no end date; the API cuts at IST today, so post-dated lines are stored but shown only from their date. Why: keeps the gate exact. Cost: one query parameter.
     - P2: money formatters throw on a string that is not a 2-decimal amount. Why: the plan says invalid. Cost: none.
@@ -149,6 +149,16 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
     - R16 (on the owner's behalf): the ledger defaults to this FY on all sizes; a phone shows the latest 25 lines with "Load more"; the table has Opening balance first and Total + Closing balance last, as the PDF. Why: the screen ties to the PDF. Undo: trivial.
     - R17 (on the owner's behalf): the Home H1 is "Account summary"; the firm name stays in the bar. Undo: nil.
 86. Live check (read-only, via the existing read-only SAP login, three external partners, nothing kept in git): every account query ran on real SAP; opening + lines equalled the all-time balance for all three; open-item rows and buckets equalled Sales Connect's outstanding for all three.
+
+87. Re-review rulings (decided for the owner, 20-11-2026; each: why; undo):
+    1. The sync window stays fixed at `DATA_START`, also after April 2028. Why: the owner said data starts 01-04-2026, and a rolling window would hide data and make the rolled opening label wrong. Undo: bring back the rolling previous-FY window in `windowStart`.
+    2. The documents list leaves out older documents without an error, while a ledger range starting too early is 400. Why: leaving rows out of a list is safe; a statement must never quietly change the range that was asked for. Undo: add a 400 in `parseDocumentsQuery`.
+    3. The rolled "Opening balance (before 1-Apr-2026)" line always counts as overdue. Why: it is at least seven months old, and overdue is the conservative reading. Undo: give it a due date in `build.ts`.
+    4. The firm switcher shows each firm's name and role, without the card code. Why: not worth changing the login/me contract now; add `cardCode` the next time that contract changes. Undo: nil.
+    5. On the phone ledger, "Load more" sits above the latest 25 lines. Why: the list stays in date order and matches the PDF. Undo: move one row.
+    6. `sync_failed` alerts keep the `firm_id` key even though the alert dispatcher drops it from the message. Why: de-duplication depends on it. Undo: revert the regex.
+    7. A `synced_at` time in the future still counts as fresh. Why: same rule as the account routes, only the sync writes it, and clock skew is small. Undo: add an upper bound in both places.
+    8. PDFs dated before 01-04-2026 are never published. Why: owner decision 84, and it means less data is held. Undo: change the constant and resync.
 
 ## Carried to later plans
 
@@ -197,6 +207,8 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 - **Human review:** the security spec's line-by-line human review of `apps/api/src/auth/**`, `packages/db/migrations/00{2,3}_*.sql` (and 011, 013) and `apps/sync-worker/src/provisioning/**` (CODEOWNERS). The automated reviews do not replace it.
 
 ### Plan 3 and 4 (SAP sync and data)
+
+- Re-review follow-ups: add "Outstanding total minus cheques in hand = ledger closing" to the live check for the three partners (post-dated receipts are left out of the open-items query, so live data could differ); test the rolled opening line end to end (sync, then DB, then API, then web) and hide a zero-sum roll line; show "Overdue" in the rolled line's due cell; let the alert dispatcher pass `_id`/`_ids` keys; date-filter cheque-in-hand rows dated before `DATA_START`.
 
 - **Carried from plan 3, before the pilot:**
   - Check the PDF text match on real Crystal PDFs (the store tonight is a filesystem fake).

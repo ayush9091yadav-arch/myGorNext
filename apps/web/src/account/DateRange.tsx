@@ -16,7 +16,7 @@ const clamp = (d: string, lo: string, hi: string) => (d < lo ? lo : d > hi ? hi 
 /** The sync window: from windowStart (never before DATA_START) to today (India time). */
 export function rangeBounds(now: Date = new Date()): { min: string; max: string } {
   const max = istToday(now);
-  return { min: windowStart(max), max };
+  return { min: windowStart(), max };
 }
 
 /** Default period: this financial year so far. */
