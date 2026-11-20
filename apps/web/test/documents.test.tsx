@@ -8,6 +8,17 @@ import { fakeApi, me, ok, type Reply } from './helpers/fake-api';
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 
+// Lets a test make the download helper itself throw (try/finally around it).
+const throwOnDownload = vi.hoisted(() => ({ on: false }));
+vi.mock('../src/account/download', async (orig) => {
+  const real = await orig<typeof import('../src/account/download')>();
+  return {
+    ...real,
+    downloadPdf: (...a: Parameters<typeof real.downloadPdf>) =>
+      throwOnDownload.on ? Promise.reject(new Error('boom')) : real.downloadPdf(...a),
+  };
+});
+
 const NOW = new Date('2026-11-20T06:00:00.000Z');
 const FRESH = '2026-11-20T05:45:00.000Z';
 const BASE = '/documents?from=2026-04-01&to=2026-11-20';
@@ -39,6 +50,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/#documents');
 });
 afterEach(() => {
+  throwOnDownload.on = false;
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -68,7 +80,7 @@ describe('documents', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Date', 'Document', 'Due date', 'Total (incl. GST)', 'Status', 'PDF']);
+    ).toEqual(['Date', 'Document', 'Due date', 'Status', 'Total (incl. GST)', 'PDF']);
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows[0]).toHaveTextContent('03-10-2026');
     expect(rows[0]).toHaveTextContent('IN 1234');
@@ -95,8 +107,18 @@ describe('documents', () => {
     expect(
       within(types)
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((b) => b.getAttribute('aria-label')),
     ).toEqual(['All', 'Invoices (IN)', 'Credit notes (CN)', 'Goods returns (GR)']);
+    // phone labels are the codes; the full name stays the accessible name and the title
+    expect(
+      within(types)
+        .getAllByRole('button')
+        .map((b) => b.querySelector('.seg-short')?.textContent),
+    ).toEqual(['All', 'IN', 'CN', 'GR']);
+    expect(within(types).getByRole('button', { name: 'Invoices (IN)' })).toHaveAttribute(
+      'title',
+      'Invoices (IN)',
+    );
     expect(within(types).getByRole('button', { name: 'All' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -148,5 +170,60 @@ describe('documents', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Too many downloads. Try again later.',
     );
+  });
+
+  it('a row without a PDF keeps the amount column and says so on line 2', async () => {
+    await open('owner', { [`GET ${BASE}`]: [page([row(), row({ number: '1300', pdf: false })])] });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    const [withPdf, without] = within(table).getAllByRole('row').slice(1) as HTMLElement[];
+    expect(withPdf?.className).not.toContain('no-file');
+    expect(without?.className).toContain('no-file');
+    const last = within(without as HTMLElement)
+      .getAllByRole('cell')
+      .at(-1);
+    expect(last).toHaveTextContent('PDF not available yet');
+    expect(last?.className).toContain('row-sub');
+  });
+
+  it('a count line shows when a type or a search narrows the list', async () => {
+    const user = await open('owner', {
+      [`GET ${BASE}`]: [page([row(), row()])],
+      [`GET /documents?type=IN&from=2026-04-01&to=2026-11-20`]: [page([row(), row()], 'c-9')],
+      [`GET /documents?type=GR&from=2026-04-01&to=2026-11-20`]: [page([row({ code: 'GR' })])],
+    });
+    await screen.findByRole('table', { name: /Documents/ });
+    expect(screen.queryByRole('status')).toBeNull();
+    const types = screen.getByRole('group', { name: 'Document type' });
+    await user.click(within(types).getByRole('button', { name: 'Invoices (IN)' }));
+    expect(await screen.findByText('2 documents shown, more to load')).toBeInTheDocument();
+    await user.click(within(types).getByRole('button', { name: 'Goods returns (GR)' }));
+    expect(await screen.findByText('1 document')).toBeInTheDocument();
+  });
+
+  it('the search clear button empties the search', async () => {
+    const user = await open('owner', {
+      [`GET ${BASE}`]: [page([row()]), page([row()])],
+      [`GET ${BASE}&q=12`]: [page([])],
+    });
+    await screen.findByRole('table', { name: /Documents/ });
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+    const box = screen.getByRole('searchbox', { name: 'Search by number' });
+    await user.type(box, '12');
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(box).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+  });
+
+  it('a download that throws never leaves the PDF buttons busy', async () => {
+    const r = row({ number: '1234' });
+    const user = await open('owner', { [`GET ${BASE}`]: [page([r])] });
+    throwOnDownload.on = true;
+    const btn = await screen.findByRole('button', { name: 'Download PDF of IN 1234' });
+    await user.click(btn);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The PDF could not be downloaded. Try again.',
+    );
+    expect(btn).not.toBeDisabled();
+    expect(btn).not.toHaveAttribute('aria-busy');
   });
 });

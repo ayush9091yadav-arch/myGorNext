@@ -174,6 +174,63 @@
   text-underline-offset: 3px;
 }
 
+.acct-links .chev {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Phone: the links are full-width rows with a chevron. */
+@media (max-width: 639px) {
+  .acct-links {
+    flex-direction: column;
+    border-top: 1px solid var(--color-line-faint);
+  }
+  .acct-links li {
+    border-bottom: 1px solid var(--color-line-faint);
+  }
+  .acct-links a {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 48px;
+    color: var(--color-ink);
+    text-decoration: none;
+  }
+  .acct-links .chev {
+    display: block;
+    color: var(--color-mute);
+  }
+}
+
+/* A figure's Dr/Cr slot: the same width with or without the suffix (phone: right-aligned). */
+.sfx {
+  display: inline-block;
+  min-width: 1.75em;
+  text-align: left;
+  white-space: pre;
+}
+@media (min-width: 640px) {
+  .figs .sfx,
+  .buckets .sfx {
+    min-width: 0;
+  }
+}
+
+/* Under the buckets: total less cheques in hand = the ledger balance (Ruling R15). */
+.recon {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--color-ink-2);
+}
+.recon-fig {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* Statement tables: desktop rows. Phone: two lines per row, never a sideways scroll. */
 .stmt {
   width: 100%;
@@ -329,7 +386,7 @@
   gap: 10px;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   font-size: 15px;
   white-space: nowrap;
@@ -391,7 +448,7 @@
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--color-line-soft);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   font-size: 14px;
   font-weight: 500;
@@ -412,6 +469,11 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+.range-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
 .range-dates label {
   display: grid;
   gap: 4px;
@@ -426,7 +488,7 @@
   min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--color-field-edge);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
@@ -434,6 +496,12 @@
 .range-dates input:focus-visible,
 .doc-search input:focus-visible {
   border-color: var(--color-ink);
+}
+.range-dmy {
+  min-height: 1.2em;
+  font-size: 13px;
+  color: var(--color-mute);
+  font-variant-numeric: tabular-nums;
 }
 .range-hint {
   font-size: 13px;
@@ -457,7 +525,7 @@
   min-height: 44px;
   padding: 0 22px;
   border: 0;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   background: var(--color-yellow);
   font-size: 15px;
   font-weight: 600;
@@ -505,6 +573,18 @@
 .ledger .l-bal {
   font-weight: 600;
 }
+/* Opening first, totals and Closing last, as the PDF prints them. */
+.ledger tr.l-edge td {
+  background: var(--color-tone);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ledger tfoot tr.l-total td {
+  border-top: 1px solid var(--color-ink);
+}
+.ledger tr.l-more td {
+  padding: 8px 0;
+}
 
 /* Documents */
 .doc-filters {
@@ -519,6 +599,13 @@
 .seg button {
   min-height: 40px;
   padding: 0 14px;
+}
+/* Phone and touch: 44px targets. */
+@media (max-width: 639px), (pointer: coarse) {
+  .seg button,
+  .range-preset {
+    min-height: 44px;
+  }
 }
 .doc-search {
   position: relative;
@@ -538,6 +625,45 @@
 .doc-search input::placeholder {
   color: var(--color-placeholder);
 }
+/* The browser's own clear icon is blue in Chrome: hidden, replaced by a muted one. */
+.doc-search input::-webkit-search-cancel-button {
+  display: none;
+  -webkit-appearance: none;
+}
+.doc-search input {
+  padding-right: 40px;
+}
+.doc-clear {
+  position: absolute;
+  right: 2px;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--color-mute);
+}
+.doc-clear:hover {
+  color: var(--color-ink);
+}
+.doc-clear svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.doc-count {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-mute);
+}
+/* Type chips: full names on wider screens, codes on a phone (full name stays the label). */
+.seg-short {
+  display: none;
+}
 .docs td.row-sub:first-child {
   white-space: nowrap;
 }
@@ -547,10 +673,10 @@
   border: 1px solid var(--color-line-soft);
 }
 .pdf-btn {
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 14px;
   border: 1px solid var(--color-ink);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   font-size: 13px;
   font-weight: 600;
@@ -570,9 +696,33 @@
   color: var(--color-mute);
   white-space: nowrap;
 }
-.stmt .d-pdf {
-  padding-top: 5px;
-  padding-bottom: 5px;
+/* Documents, desktop: fixed columns (they never move between filters) and one row height. */
+@media (min-width: 640px) {
+  .stmt.docs {
+    table-layout: fixed;
+  }
+  .stmt.docs col.c-date,
+  .stmt.docs col.c-due {
+    width: 120px;
+  }
+  .stmt.docs col.c-doc {
+    width: 150px;
+  }
+  .stmt.docs col.c-total {
+    width: 160px;
+  }
+  .stmt.docs col.c-pdf {
+    width: 170px;
+  }
+  .stmt.docs td {
+    height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+    vertical-align: middle;
+  }
+  .stmt.docs td.d-pdf {
+    text-align: right;
+  }
 }
 .more-btn {
   justify-self: start;
@@ -633,18 +783,87 @@
     color: var(--color-mute);
   }
 
-  /* Documents, phone: the PDF button sits after the total on line 1. */
+  /* Ledger, phone: opening, totals and closing are one line each (label left, figure right). */
+  .stmt.ledger tbody,
+  .stmt.ledger tfoot {
+    display: block;
+  }
+  .stmt.ledger tr.l-edge {
+    padding-inline: 8px;
+    background: var(--color-tone);
+  }
+  .stmt.ledger tr.l-edge td {
+    background: none;
+  }
+  .stmt.ledger tr.l-edge td.l-date {
+    order: 1;
+    margin-right: 8px;
+  }
+  .stmt.ledger tr.l-edge td.l-text {
+    order: 1;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    margin-top: 0;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .stmt.ledger tfoot tr.l-total td {
+    border-top: 0;
+  }
+  .stmt.ledger tr.l-edge td.l-bal,
+  .stmt.ledger tr.l-edge td.l-amt {
+    order: 1;
+    margin-top: 0;
+  }
+  .stmt.ledger tr.l-edge::after {
+    content: none;
+  }
+  .stmt.ledger tr.l-edge td[data-prefix]::before {
+    content: none;
+  }
+  .stmt.ledger tr.l-total td.l-amt + td.l-amt {
+    margin-left: 12px;
+  }
+  .stmt.ledger tr.l-total td.l-amt[data-prefix]::before {
+    content: attr(data-prefix);
+  }
+  .stmt.ledger tr.l-more {
+    border-top: 0;
+  }
+
+  /* Documents, phone: one amount column for every row. The PDF button (56px) closes line 1;
+     a row without a file keeps that slot empty and says so on line 2, under the amount. */
   .stmt.docs td.d-pdf {
     order: 2;
-    flex: none;
+    flex: 0 0 56px;
     padding: 0;
+    text-align: right;
+  }
+  .stmt.docs tr.no-file td.lead {
+    margin-right: 68px;
   }
   .stmt.docs td.d-pdf.row-sub {
     order: 4;
+    flex: none;
   }
   .stmt.docs .pdf-btn {
-    min-height: 36px;
-    margin-block: -6px;
+    min-height: 44px;
+    min-width: 56px;
+    margin-block: -10px;
+  }
+  .seg {
+    flex-wrap: nowrap;
+  }
+  .seg button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .seg-full {
+    display: none;
+  }
+  .seg-short {
+    display: inline;
   }
   .stmt.docs td.d-status {
     align-self: center;

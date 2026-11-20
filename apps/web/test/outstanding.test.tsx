@@ -95,7 +95,11 @@ describe('outstanding', () => {
     expect(row('Due in 7 days')).toHaveTextContent('₹8,000.00');
     expect(row('Due later')).toHaveTextContent('₹12,000.00');
     expect(row('Cheques in hand')).toHaveTextContent('₹15,000.00 Cr');
-    expect(row('Total')).toHaveTextContent('₹35,000.00 Dr');
+    expect(row('Total outstanding (incl. cheques in hand)')).toHaveTextContent('₹35,000.00 Dr');
+    // Ruling R15: one line ties the total to the ledger (total − cheques in hand)
+    expect(within(buckets).getByText(/^Less cheques in hand/)).toHaveTextContent(
+      'Less cheques in hand, already credited in ledger: ₹15,000.00 Cr = Ledger balance ₹50,000.00 Dr',
+    );
 
     const docs = screen.getByRole('table', { name: 'Open documents' });
     expect(

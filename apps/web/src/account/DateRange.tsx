@@ -13,7 +13,7 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
 const parts = (d: string) => d.split('-').map(Number) as [number, number, number];
 const clamp = (d: string, lo: string, hi: string) => (d < lo ? lo : d > hi ? hi : d);
 
-/** The sync window: from the previous financial year's 1 April to today (India time). */
+/** The sync window: from windowStart (never before DATA_START) to today (India time). */
 export function rangeBounds(now: Date = new Date()): { min: string; max: string } {
   const max = istToday(now);
   return { min: windowStart(max), max };
@@ -150,41 +150,52 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
           onKeyDown={onKey}
         >
           <div className="range-presets">
-            {presets(max).map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className="range-preset"
-                aria-pressed={
-                  from === clamp(p.range.from, min, max) && to === clamp(p.range.to, min, max)
-                }
-                onClick={() => pick(p.range)}
-              >
-                {p.label}
-              </button>
-            ))}
+            {/* a preset wholly before the data start is not offered; others start at it */}
+            {presets(max)
+              .filter((p) => p.range.to >= min)
+              .map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  className="range-preset"
+                  aria-pressed={
+                    from === clamp(p.range.from, min, max) && to === clamp(p.range.to, min, max)
+                  }
+                  onClick={() => pick(p.range)}
+                >
+                  {p.label}
+                </button>
+              ))}
           </div>
           <div className="range-dates">
-            <label>
-              <span>From</span>
-              <input
-                type="date"
-                value={from}
-                min={min}
-                max={max}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </label>
-            <label>
-              <span>To</span>
-              <input
-                type="date"
-                value={to}
-                min={min}
-                max={max}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </label>
+            <div className="range-field">
+              <label>
+                <span>From</span>
+                <input
+                  type="date"
+                  value={from}
+                  min={min}
+                  max={max}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </label>
+              {/* the chosen day as dd-MM-yyyy: a phone's date field may show another order */}
+              <span className="range-dmy">{from ? formatDmy(from) : ''}</span>
+            </div>
+            <div className="range-field">
+              <label>
+                <span>To</span>
+                <input
+                  type="date"
+                  value={to}
+                  min={min}
+                  max={max}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </label>
+              {/* the chosen day as dd-MM-yyyy: a phone's date field may show another order */}
+              <span className="range-dmy">{to ? formatDmy(to) : ''}</span>
+            </div>
           </div>
           <p className="range-hint">Dates go back to {formatDmy(min)}.</p>
           {error && (

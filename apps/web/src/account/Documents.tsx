@@ -9,11 +9,12 @@ import { formatAmount, formatDmy } from './format';
 import { useAccountQuery } from './useAccountQuery';
 
 type DocType = 'IN' | 'CN' | 'GR';
-const TYPES: readonly { value: DocType | null; label: string }[] = [
-  { value: null, label: 'All' },
-  { value: 'IN', label: 'Invoices (IN)' },
-  { value: 'CN', label: 'Credit notes (CN)' },
-  { value: 'GR', label: 'Goods returns (GR)' },
+/** `label` is the full name (desktop, accessible name); `short` fits one row on a phone. */
+const TYPES: readonly { value: DocType | null; label: string; short: string }[] = [
+  { value: null, label: 'All', short: 'All' },
+  { value: 'IN', label: 'Invoices (IN)', short: 'IN' },
+  { value: 'CN', label: 'Credit notes (CN)', short: 'CN' },
+  { value: 'GR', label: 'Goods returns (GR)', short: 'GR' },
 ];
 /** What the API accepts for `q` (DocumentsQuery). */
 const NUMBER_RE = /^[0-9A-Za-z/-]{1,20}$/;
@@ -101,11 +102,24 @@ export function Documents() {
     if (busyId) return;
     setBusyId(d.id);
     setDlError('');
-    const r = await downloadPdf(`/documents/${d.id}/pdf`, `${d.code}-${d.number}.pdf`);
-    setBusyId(null);
-    if (r === 'rate_limited') setDlError(TOO_MANY_DOWNLOADS);
-    else if (r === 'failed') setDlError(DOWNLOAD_FAILED);
+    try {
+      const r = await downloadPdf(`/documents/${d.id}/pdf`, `${d.code}-${d.number}.pdf`);
+      if (r === 'rate_limited') setDlError(TOO_MANY_DOWNLOADS);
+      else if (r === 'failed') setDlError(DOWNLOAD_FAILED);
+    } catch {
+      setDlError(DOWNLOAD_FAILED);
+    } finally {
+      setBusyId(null);
+    }
   };
+
+  // "N documents" when the list is narrowed by a type or a search (the period is always set).
+  const narrowed = type !== null || search !== '';
+  const countLine = next
+    ? `${items.length} documents shown, more to load`
+    : items.length === 1
+      ? '1 document'
+      : `${items.length} documents`;
 
   return (
     <section className="page-sec acct" aria-labelledby="t-documents">
@@ -119,9 +133,16 @@ export function Documents() {
               key={t.label}
               type="button"
               aria-pressed={type === t.value}
+              aria-label={t.label}
+              title={t.label}
               onClick={() => setType(t.value)}
             >
-              {t.label}
+              <span className="seg-full" aria-hidden="true">
+                {t.label}
+              </span>
+              <span className="seg-short" aria-hidden="true">
+                {t.short}
+              </span>
             </button>
           ))}
         </div>
@@ -147,6 +168,18 @@ export function Documents() {
               aria-describedby={termOk ? undefined : 'doc-q-err'}
               onChange={(e) => setText(e.target.value)}
             />
+            {text !== '' && (
+              <button
+                type="button"
+                className="doc-clear"
+                aria-label="Clear search"
+                onClick={() => setText('')}
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16">
+                  <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
+                </svg>
+              </button>
+            )}
           </div>
         </div>
         {!termOk && (
@@ -164,11 +197,24 @@ export function Documents() {
       {first && q.asOf && (
         <>
           <AsOf asOf={q.asOf} />
+          {narrowed && items.length > 0 && (
+            <p className="doc-count" role="status">
+              {countLine}
+            </p>
+          )}
           {items.length === 0 ? (
             <p className="acct-empty">No documents found</p>
           ) : (
             <table className={cx('stmt docs', !mayPdf && 'no-pdf')} role="table">
               <caption className="sr-only">Documents</caption>
+              <colgroup>
+                <col className="c-date" />
+                <col className="c-doc" />
+                <col className="c-due" />
+                <col className="c-status" />
+                <col className="c-total" />
+                {mayPdf && <col className="c-pdf" />}
+              </colgroup>
               <thead role="rowgroup">
                 <tr role="row">
                   <th scope="col" role="columnheader">
@@ -180,11 +226,11 @@ export function Documents() {
                   <th scope="col" role="columnheader">
                     Due date
                   </th>
-                  <th scope="col" role="columnheader" className="num">
-                    Total (incl. GST)
-                  </th>
                   <th scope="col" role="columnheader">
                     <span className="sr-only">Status</span>
+                  </th>
+                  <th scope="col" role="columnheader" className="num">
+                    Total (incl. GST)
                   </th>
                   {mayPdf && (
                     <th scope="col" role="columnheader" className="num">
@@ -197,7 +243,11 @@ export function Documents() {
                 {items.map((d) => {
                   const label = `${d.code} ${d.number}`;
                   return (
-                    <tr key={d.id} role="row" className={cx(d.cancelled && 'void')}>
+                    <tr
+                      key={d.id}
+                      role="row"
+                      className={cx(d.cancelled && 'void', mayPdf && !d.pdf && 'no-file')}
+                    >
                       <td role="cell" className="row-sub">
                         {formatDmy(d.date)}
                       </td>
@@ -211,11 +261,11 @@ export function Documents() {
                       >
                         {d.dueOn ? formatDmy(d.dueOn) : NONE}
                       </td>
-                      <td role="cell" className="num lead">
-                        {formatAmount(d.total)}
-                      </td>
                       <td role="cell" className={cx('row-sub d-status', !d.cancelled && 'ph-none')}>
                         {d.cancelled && <span className="tag tag-void">Cancelled</span>}
+                      </td>
+                      <td role="cell" className="num lead">
+                        {formatAmount(d.total)}
                       </td>
                       {mayPdf && (
                         <td role="cell" className={cx('num d-pdf', !d.pdf && 'row-sub ph-end')}>

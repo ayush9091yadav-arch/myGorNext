@@ -36,7 +36,7 @@ const statement = (over: Record<string, unknown> = {}) =>
     data: {
       from: '2026-04-01',
       to: '2026-11-20',
-      windowStart: '2025-04-01',
+      windowStart: '2026-04-01',
       opening: '10000.00',
       debit: '50000.00',
       credit: '20000.00',
@@ -91,21 +91,22 @@ async function open(routes: Record<string, Reply[]> = { [`GET ${THIS_FY}`]: [sta
 }
 
 describe('ledger', () => {
-  it('date range is clamped to the window and today', async () => {
+  it('date range starts at DATA_START and is clamped to today', async () => {
     const user = await open({
-      [`GET ${THIS_FY}`]: [statement()],
-      'GET /ledger?from=2025-04-01&to=2026-03-31': [statement()],
-      'GET /ledger?from=2025-04-01&to=2026-11-20': [statement()],
+      [`GET ${THIS_FY}`]: [statement(), statement()],
+      'GET /ledger?from=2026-10-01&to=2026-11-20': [statement()],
     });
     const trigger = screen.getByRole('button', { name: /01-04-2026 – 20-11-2026/ });
     await user.click(trigger);
     const pop = screen.getByRole('dialog', { name: 'Choose dates' });
     const from = within(pop).getByLabelText('From');
     const to = within(pop).getByLabelText('To');
-    expect(from).toHaveAttribute('min', '2025-04-01');
+    // owner decision 20-11-2026: nothing before 01-04-2026
+    expect(from).toHaveAttribute('min', '2026-04-01');
     expect(from).toHaveAttribute('max', '2026-11-20');
-    expect(to).toHaveAttribute('min', '2025-04-01');
+    expect(to).toHaveAttribute('min', '2026-04-01');
     expect(to).toHaveAttribute('max', '2026-11-20');
+    // "Last financial year" ends before the data start: not offered
     expect(
       within(pop)
         .getAllByRole('button')
@@ -115,40 +116,42 @@ describe('ledger', () => {
       'Last month',
       'This quarter',
       'This financial year',
-      'Last financial year',
       'Cancel',
       'Apply',
     ]);
+    expect(within(pop).getByText('Dates go back to 01-04-2026.')).toBeInTheDocument();
 
     // Escape closes and gives focus back to the trigger.
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(trigger).toHaveFocus();
 
-    // A preset fills the two dates; Apply loads that period.
+    // A preset fills the two dates (also shown as dd-MM-yyyy); Apply loads that period.
     await user.click(trigger);
-    await user.click(screen.getByRole('button', { name: 'Last financial year' }));
-    expect(screen.getByLabelText('From')).toHaveValue('2025-04-01');
-    expect(screen.getByLabelText('To')).toHaveValue('2026-03-31');
+    await user.click(screen.getByRole('button', { name: 'This quarter' }));
+    expect(screen.getByLabelText('From')).toHaveValue('2026-10-01');
+    expect(screen.getByLabelText('To')).toHaveValue('2026-11-20');
+    const dmy = [...screen.getByRole('dialog').querySelectorAll('.range-dmy')].map(
+      (e) => e.textContent,
+    );
+    expect(dmy).toEqual(['01-10-2026', '20-11-2026']);
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     await waitFor(() =>
-      expect(f.sent('GET', '/ledger?from=2025-04-01&to=2026-03-31')).toHaveLength(1),
+      expect(f.sent('GET', '/ledger?from=2026-10-01&to=2026-11-20')).toHaveLength(1),
     );
-    expect(screen.getByRole('button', { name: /01-04-2025 – 31-03-2026/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /01-10-2026 – 20-11-2026/ })).toBeInTheDocument();
 
-    // Dates typed outside the window or after today are pulled back inside it.
-    await user.click(screen.getByRole('button', { name: /01-04-2025 – 31-03-2026/ }));
+    // Dates typed before the data start or after today are pulled back inside.
+    await user.click(screen.getByRole('button', { name: /01-10-2026 – 20-11-2026/ }));
     const f2 = screen.getByLabelText('From');
     const t2 = screen.getByLabelText('To');
     await user.clear(f2);
-    await user.type(f2, '2024-01-15');
+    await user.type(f2, '2025-01-15');
     await user.clear(t2);
     await user.type(t2, '2027-01-01');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
-    await waitFor(() =>
-      expect(f.sent('GET', '/ledger?from=2025-04-01&to=2026-11-20')).toHaveLength(1),
-    );
-    expect(f.sent('GET', '/ledger?from=2024-01-15&to=2027-01-01')).toHaveLength(0);
+    await waitFor(() => expect(f.sent('GET', THIS_FY)).toHaveLength(2));
+    expect(f.sent('GET', '/ledger?from=2025-01-15&to=2027-01-01')).toHaveLength(0);
   });
 
   it('a start after the end is not applied', async () => {
@@ -181,8 +184,17 @@ describe('ledger', () => {
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
     ).toEqual(['Date', 'Document', 'Particulars', 'Debit', 'Credit', 'Balance']);
-    const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(3);
+    const all = within(table).getAllByRole('row').slice(1);
+    // Ruling R16: Opening balance first, then the lines, then totals and Closing (as the PDF)
+    expect(all).toHaveLength(6);
+    const cells = (r: HTMLElement | undefined) =>
+      within(r as HTMLElement)
+        .getAllByRole('cell')
+        .map((c) => c.textContent);
+    expect(cells(all[0])).toEqual(['01-04-2026', '', 'Opening balance', '', '', '₹10,000.00 Dr']);
+    expect(cells(all[4])).toEqual(['', '', 'Total', '₹50,000.00', '₹20,000.00', '']);
+    expect(cells(all[5])).toEqual(['20-11-2026', '', 'Closing balance', '', '', '₹40,000.00 Dr']);
+    const rows = all.slice(1, 4);
     expect(
       within(rows[0] as HTMLElement)
         .getAllByRole('cell')
@@ -197,6 +209,45 @@ describe('ledger', () => {
     expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/overdue|due|ageing|aging/i);
     expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
+  });
+
+  it('phone shows the latest 25 lines and loads the earlier ones on request', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q === '(max-width: 639px)',
+      media: q,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const many = Array.from({ length: 30 }, (_, i) =>
+      line({ number: String(5000 + i), date: '2026-06-01' }),
+    );
+    const user = await open({ [`GET ${THIS_FY}`]: [statement({ lines: many })] });
+    const table = await screen.findByRole('table', { name: /Transactions/ });
+    const numbers = () =>
+      within(table)
+        .queryAllByText(/^IN 50\d\d$/)
+        .map((c) => c.textContent);
+    expect(numbers()).toHaveLength(25);
+    expect(numbers()[0]).toBe('IN 5005');
+    expect(numbers().at(-1)).toBe('IN 5029');
+    // opening still first, closing still last
+    const rows = within(table).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Opening balance');
+    expect(rows.at(-1)).toHaveTextContent('Closing balance');
+    await user.click(screen.getByRole('button', { name: 'Load more (5 earlier)' }));
+    expect(numbers()).toHaveLength(30);
+    expect(numbers()[0]).toBe('IN 5000');
+    expect(screen.queryByRole('button', { name: /Load more/ })).toBeNull();
+  });
+
+  it('desktop shows every line', async () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      line({ number: String(5000 + i), date: '2026-06-01' }),
+    );
+    await open({ [`GET ${THIS_FY}`]: [statement({ lines: many })] });
+    const table = await screen.findByRole('table', { name: /Transactions/ });
+    expect(within(table).queryAllByText(/^IN 50\d\d$/)).toHaveLength(30);
+    expect(screen.queryByRole('button', { name: /Load more/ })).toBeNull();
   });
 
   it('a period with no lines says so', async () => {

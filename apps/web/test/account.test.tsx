@@ -90,7 +90,7 @@ describe('session', () => {
     const user = await signedIn();
     expect(screen.getByRole('banner')).toHaveTextContent('Shree Traders');
     api({ 'GET /me/devices': [unauth] });
-    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await user.click(screen.getByRole('link', { name: 'Devices' }));
     expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
     expect(screen.queryByText('Shree Traders')).toBeNull();
     expect(screen.queryByRole('banner')).toBeNull();
@@ -125,7 +125,7 @@ describe('session', () => {
     const user = await signedIn();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
     api({ 'GET /me/devices': [ok({ devices: [] })] });
-    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await user.click(screen.getByRole('link', { name: 'Devices' }));
     await screen.findByRole('heading', { name: 'Your devices' });
     expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
     api({ 'POST /auth/logout': [noContent] });
@@ -275,7 +275,7 @@ describe('devices', () => {
       'GET /me/devices': [ok({ devices }), ok({ devices: [devices[0]] })],
       [`DELETE /me/devices/${NEW_DEVICE}`]: [noContent],
     });
-    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await user.click(screen.getByRole('link', { name: 'Devices' }));
     await screen.findByRole('heading', { name: 'Your devices' });
     const items = await screen.findAllByRole('listitem');
     expect(items).toHaveLength(2);
@@ -294,7 +294,7 @@ describe('devices', () => {
   it('log out all devices asks first', async () => {
     const user = await signedIn();
     api({ 'GET /me/devices': [ok({ devices })], 'POST /me/logout-all': [noContent] });
-    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await user.click(screen.getByRole('link', { name: 'Devices' }));
     await screen.findAllByRole('listitem');
     await user.click(screen.getByRole('button', { name: 'Log out all devices' }));
     expect(sent('POST', '/me/logout-all')).toHaveLength(0);
@@ -331,7 +331,7 @@ describe('devices, edge cases', () => {
         { status: 404, body: { error: { code: 'not_found', message: 'x', requestId: 'r' } } },
       ],
     });
-    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await user.click(screen.getByRole('link', { name: 'Devices' }));
     const items = await screen.findAllByRole('listitem');
     await user.click(
       within(items[1] as HTMLElement).getByRole('button', { name: 'Log out this device' }),
@@ -343,7 +343,7 @@ describe('devices, edge cases', () => {
   it('the log-out-all confirm keeps focus inside, closes on Escape and returns focus', async () => {
     const user = await signedIn();
     api({ 'GET /me/devices': [ok({ devices: [one(THIS_DEVICE, true)] })] });
-    await user.click(screen.getByRole('link', { name: 'Your devices' }));
+    await user.click(screen.getByRole('link', { name: 'Devices' }));
     await screen.findAllByRole('listitem');
     const trigger = screen.getByRole('button', { name: 'Log out all devices' });
     await user.click(trigger);

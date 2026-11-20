@@ -54,7 +54,7 @@ async function signedIn(m: Me = me()) {
   return userEvent.setup();
 }
 
-const figures = () => screen.getByRole('region', { name: 'Account summary' });
+const figures = () => screen.getByRole('region', { name: 'Account figures' });
 
 describe('home', () => {
   it('home shows outstanding, overdue and due in 7 days only', async () => {
@@ -62,7 +62,9 @@ describe('home', () => {
     await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     const box = figures();
-    expect(within(box).getByText('Outstanding')).toBeInTheDocument();
+    expect(within(box).getByText('Total outstanding (incl. cheques in hand)')).toBeInTheDocument();
+    // Ruling R17: the H1 names the page; the firm is in the bar
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Account summary');
     expect(within(box).getByText('Overdue')).toBeInTheDocument();
     expect(within(box).getByText('Due in 7 days')).toBeInTheDocument();
     expect(box).toHaveTextContent('₹45,000.00');
@@ -124,7 +126,7 @@ describe('home', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Home', 'Outstanding', 'Ledger', 'Documents', 'Your devices']);
+    ).toEqual(['Home', 'Outstanding', 'Ledger', 'Documents', 'Devices']);
   });
 
   it('#ledger typed by a viewer shows Home, not the ledger', async () => {
@@ -143,7 +145,7 @@ describe('home', () => {
         'Your account figures are being refreshed. They were last updated 18-11-2026 18:10.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Account summary' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Account figures' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/₹/);
   });
 
@@ -188,9 +190,7 @@ describe('home', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Switch firm' }));
     await user.click(screen.getByRole('button', { name: FIRM_A.name }));
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(FIRM_A.name),
-    );
+    await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_A.name));
     expect(screen.getByText('Loading your account figures…')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('₹1,23,456.78');
     a.release();
@@ -262,7 +262,7 @@ describe('home', () => {
         'Your account figures are being refreshed. They were last updated 20-11-2026 11:15.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Account summary' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Account figures' })).toBeNull();
     expect(f.sent('GET', '/account/summary')).toHaveLength(2);
   });
 

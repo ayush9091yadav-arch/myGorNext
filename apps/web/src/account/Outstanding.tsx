@@ -1,16 +1,24 @@
-import { OutstandingResponse, type OpenItem } from '@mygronext/shared';
+import { ledgerBalanceOf, OutstandingResponse, type OpenItem } from '@mygronext/shared';
+import { Amount } from './Amount';
 import { AccountNotice, AsOf } from './AsOf';
 import { formatAmount, formatDmy, formatDrCr } from './format';
 import { useAccountQuery } from './useAccountQuery';
 
 const NONE = '—';
 
+/** Ruling R15: the email-identical total, named for what it holds. Home uses the same label. */
+export const TOTAL_OUTSTANDING = 'Total outstanding (incl. cheques in hand)';
+
 /** Class names, skipping the false ones. */
 const cx = (...c: (string | false)[]) => c.filter(Boolean).join(' ');
 
 const docLabel = (i: OpenItem) => (i.code ? `${i.code} ${i.number}` : i.number);
 
-/** Outstanding: what is open, by due date, then each open document and cheque in hand. */
+/**
+ * Outstanding: what is open, by due date, then each open document and cheque in hand. Under the
+ * buckets, one line ties the total to the ledger (Ruling R15): cheques in hand are already
+ * credited in the ledger, so total − cheques in hand = the ledger balance today.
+ */
 export function Outstanding() {
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
   const o = q.state === 'ok' ? q.data : undefined;
@@ -34,25 +42,40 @@ export function Outstanding() {
                 <dl className="buckets">
                   <div className="bucket">
                     <dt>Overdue</dt>
-                    <dd>{formatAmount(o.overdue)}</dd>
+                    <dd>
+                      <Amount value={o.overdue} />
+                    </dd>
                   </div>
                   <div className="bucket">
                     <dt>Due in 7 days</dt>
-                    <dd>{formatAmount(o.dueIn7)}</dd>
+                    <dd>
+                      <Amount value={o.dueIn7} />
+                    </dd>
                   </div>
                   <div className="bucket">
                     <dt>Due later</dt>
-                    <dd>{formatAmount(o.dueLater)}</dd>
+                    <dd>
+                      <Amount value={o.dueLater} />
+                    </dd>
                   </div>
                   <div className="bucket">
                     <dt>Cheques in hand</dt>
-                    <dd>{formatAmount(o.chequesInHand)}</dd>
+                    <dd>
+                      <Amount value={o.chequesInHand} />
+                    </dd>
                   </div>
                   <div className="bucket bucket-total">
-                    <dt>Total</dt>
-                    <dd>{formatDrCr(o.total)}</dd>
+                    <dt>{TOTAL_OUTSTANDING}</dt>
+                    <dd>
+                      <Amount value={o.total} drcr />
+                    </dd>
                   </div>
                 </dl>
+                <p className="recon">
+                  Less cheques in hand, already credited in ledger:{' '}
+                  <span className="recon-fig">{formatAmount(o.chequesInHand)}</span> = Ledger
+                  balance <span className="recon-fig">{formatDrCr(ledgerBalanceOf(o))}</span>
+                </p>
               </section>
 
               {docs.length > 0 && (
