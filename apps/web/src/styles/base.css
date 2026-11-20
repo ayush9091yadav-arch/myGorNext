@@ -6,6 +6,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* a long page's scrollbar never narrows the centred column (columns stay put between views) */
+  scrollbar-gutter: stable;
 }
 
 body {

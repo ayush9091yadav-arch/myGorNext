@@ -96,6 +96,14 @@
   font-size: 14px;
   color: var(--color-ink-2);
 }
+/* "(incl. cheques in hand)": a small second line under "Total outstanding". */
+.fig-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-mute);
+  white-space: nowrap;
+}
 .figs dd,
 .buckets dd {
   margin: 0;
@@ -205,10 +213,11 @@
   }
 }
 
-/* A figure's Dr/Cr slot: the same width with or without the suffix (phone: right-aligned). */
+/* A figure's Dr/Cr slot: one fixed width (px, not em, so a larger lead figure gets the same
+   slot), with or without the suffix: right-aligned digits line up across the rows. */
 .sfx {
   display: inline-block;
-  min-width: 1.75em;
+  min-width: 30px;
   text-align: left;
   white-space: pre;
 }
@@ -358,6 +367,29 @@
   }
   .stmt td.row-sub[data-suffix]::after {
     content: attr(data-suffix);
+  }
+}
+
+/* Outstanding, phone: the right-hand figure is the balance due; the column says so once, and a
+   partly settled row says "Balance ₹x of ₹y". Desktop has the column header instead. */
+.cap-col,
+.ph-only {
+  display: none;
+}
+@media (max-width: 639px) {
+  .stmt caption.cap-split {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .cap-col {
+    display: inline;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-ink-2);
+  }
+  .ph-only {
+    display: inline;
   }
 }
 
@@ -530,8 +562,13 @@
   font-size: 15px;
   font-weight: 600;
 }
-.range-apply:hover {
+.range-apply:not(:disabled):hover {
   background: var(--color-yellow-hover);
+}
+.range-apply:disabled {
+  background: var(--color-tone);
+  color: var(--color-mute);
+  cursor: not-allowed;
 }
 
 /* Ledger totals: four cells on desktop. */
@@ -822,8 +859,15 @@
   .stmt.ledger tr.l-edge td[data-prefix]::before {
     content: none;
   }
+  /* Total: the label on its own line, then Debit (left) and Credit (right) under it. */
+  .stmt.ledger tr.l-total td.l-text {
+    flex: 1 1 100%;
+    margin-bottom: 4px;
+  }
   .stmt.ledger tr.l-total td.l-amt + td.l-amt {
-    margin-left: 12px;
+    margin-left: auto;
+    padding-left: 12px;
+    text-align: right;
   }
   .stmt.ledger tr.l-total td.l-amt[data-prefix]::before {
     content: attr(data-prefix);
