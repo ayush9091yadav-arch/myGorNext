@@ -131,7 +131,7 @@ async function main(): Promise<void> {
       : new SapAccountSource(sap);
     // PDFs: a directory source in development/test only; no S3 source yet, so otherwise none.
     const pdfSource = config.accountSync.pdfSourceDir
-      ? new FsPdfSource(config.accountSync.pdfSourceDir)
+      ? new FsPdfSource(config.accountSync.pdfSourceDir, config.nodeEnv)
       : undefined;
     const accountSync = new AccountSync({ pool: db, source, log, ...(pdfSource && { pdfSource }) });
     // Single flight: the start-up run and a tick never overlap.

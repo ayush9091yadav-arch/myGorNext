@@ -1,9 +1,9 @@
 /**
  * Copies checked invoice and credit note PDFs from the Inkwell source into the portal
- * (dealer.document_pdf). A document is published once; it is never re-read afterwards.
+ * (dealer.document_pdf), for documents dated on or after DATA_START only. A document is published once; it is never re-read afterwards.
  *
  * Every condition must hold (Ruling 75, no bypass): the manifest row for (type, doc_entry) names
- * this firm's card code, its status is 'uploaded' with a key, the object is at most 5 MB and
+ * this firm's card code and the document's number, its status is 'uploaded' with a key, the object is at most 5 MB and
  * starts with '%PDF-', the firm has a GSTIN, and the file's own text carries the document number
  * as a whole token and that GSTIN. A file that fails the in-file checks raises a severity-2
  * `pdf_mismatch` alert, at most once per document per day; anything else (not in the manifest
@@ -13,8 +13,10 @@
  * Logs and alerts carry ids only: never a partner name, card code, GSTIN, number or amount.
  */
 import { createHash } from 'node:crypto';
+import { DATA_START } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
+import { gstinOrNull } from './build.js';
 import { pdfMatches } from './pdf-check.js';
 import { financialYear, InvalidObjectKey, type ManifestRow, type PdfSource } from './pdf-source.js';
 
@@ -49,9 +51,9 @@ export async function publishFirmPdfs(
       `SELECT d.id, d.sap_type, d.doc_entry, d.number, d.doc_date::text AS doc_date
          FROM dealer.document d
          LEFT JOIN dealer.document_pdf p ON p.document_id = d.id
-        WHERE d.firm_id = $1 AND p.document_id IS NULL
+        WHERE d.firm_id = $1 AND p.document_id IS NULL AND d.doc_date >= $2::date
         ORDER BY d.doc_date, d.sap_type, d.doc_entry`,
-      [firmId],
+      [firmId, DATA_START],
     )
   ).rows;
   if (docs.length === 0) return { published: 0, skipped: 0 };
@@ -64,7 +66,8 @@ export async function publishFirmPdfs(
       [firmId],
     )
   ).rows[0];
-  const gstin = firm?.gstin?.trim() ?? '';
+  // Only a GSTIN-shaped value counts (a junk 'NA' would match any file's text).
+  const gstin = gstinOrNull(firm?.gstin) ?? '';
   if (firm === undefined || gstin === '') {
     log.info({ job: 'pdf_publish', firm_id: firmId, reason: 'no_gstin' }, 'pdf publish skipped');
     return { published: 0, skipped: docs.length };
@@ -92,6 +95,15 @@ export async function publishFirmPdfs(
       row.s3Key === null
     )
       continue;
+    // The manifest's own number must be the document's: fail closed before any file is read.
+    if (String(row.docNum) !== d.number) {
+      await alertMismatch(pool, now, d.id);
+      log.warn(
+        { job: 'pdf_publish', firm_id: firmId, document_id: d.id, outcome: 'mismatch' },
+        'manifest number differs from the document',
+      );
+      continue;
+    }
     // One unreadable object never stops the firm's other documents.
     let bytes: Buffer | null;
     try {

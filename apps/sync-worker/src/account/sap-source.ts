@@ -4,7 +4,9 @@
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fromPaise } from '@mygronext/shared';
 import type { SapParam } from '../sap/sap-reader.js';
+import { sapPaise } from './build.js';
 import {
   ACCOUNT_QUERIES,
   ACCOUNT_QUERY_NAMES,
@@ -45,6 +47,7 @@ export class SapAccountSource implements AccountSource {
 }
 
 const CARD = /^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$/;
+const one = <T>(rows: T[]): T | undefined => (rows.length === 1 ? rows[0] : undefined);
 
 /** Reads `<dir>/<cardCode>.json` (SapAccountRows; unknown keys ignored). Development/test only. */
 export class FixtureAccountSource implements AccountSource {
@@ -57,7 +60,26 @@ export class FixtureAccountSource implements AccountSource {
       throw new Error('FixtureAccountSource is allowed only in development or test');
   }
 
-  async rows(cardCode: string): Promise<SapAccountRows> {
+  /**
+   * Like SAP's window queries: lines and documents dated before `windowStart` are not
+   * returned, and the lines' amounts move into the opening balance (as `opening` does in SAP).
+   */
+  async rows(cardCode: string, windowStart: string): Promise<SapAccountRows> {
+    const all = await this.file(cardCode);
+    const before = all.lines.filter((l) => l.RefDate < windowStart);
+    if (before.length === 0)
+      return { ...all, documents: all.documents.filter((d) => d.DocDate >= windowStart) };
+    const moved = before.reduce((a, l) => a + sapPaise(l.Debit) - sapPaise(l.Credit), 0n);
+    const opening = sapPaise(one(all.opening)?.bal ?? '0') + moved;
+    return {
+      ...all,
+      opening: [{ bal: fromPaise(opening) }],
+      lines: all.lines.filter((l) => l.RefDate >= windowStart),
+      documents: all.documents.filter((d) => d.DocDate >= windowStart),
+    };
+  }
+
+  private async file(cardCode: string): Promise<SapAccountRows> {
     if (!CARD.test(cardCode)) throw new Error('invalid card code for a fixture file name');
     const raw: unknown = JSON.parse(await readFile(join(this.dir, `${cardCode}.json`), 'utf8'));
     if (typeof raw !== 'object' || raw === null) throw new Error('fixture is not an object');

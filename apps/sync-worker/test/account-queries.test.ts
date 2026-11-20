@@ -30,6 +30,18 @@ describe('ACCOUNT_QUERIES', () => {
       const sql = raw.replace(/'(?:[^']|'')*'/g, "''");
       expect(sql).not.toMatch(/\b(CreditLine|Comments|Memo|LineMemo|Remarks|E_Mail|OnHand|OITW)\b/i);
       expect(sql).not.toMatch(/\b(ContraAct|IsCommited|OnOrder|OIBT|OSRN|OBTN|OSLP|SlpName|E_?Mail)\b/i);
+      // Ref2 is user-typed reference text and is not used (security review M1)
+      expect(sql).not.toMatch(/\bRef2\b/i);
+    },
+  );
+
+  it.each(entries)(
+    'no account query selects * (the column guard cannot see through a star): %s',
+    (_name, raw) => {
+      const sql = raw.replace(/'(?:[^']|'')*'/g, "''");
+      expect(sql).not.toMatch(/\bSELECT\s+(?:DISTINCT\s+)?(?:TOP\s*\(?\s*\d+\s*\)?\s+)?\*/i);
+      expect(sql).not.toMatch(/[\w\]]\s*\.\s*\*/);
+      expect(sql).not.toMatch(/,\s*\*/);
     },
   );
 

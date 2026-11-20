@@ -1,7 +1,13 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bucketOpenItems, toPaise } from '@mygronext/shared';
+import {
+  bucketOpenItems,
+  DATA_START,
+  fromPaise,
+  ledgerBalanceOf,
+  toPaise,
+} from '@mygronext/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEV_FIRMS } from '../scripts/dev-firms.ts';
 import { writeDevAccountData } from '../scripts/dev-account-fixtures.ts';
@@ -20,7 +26,7 @@ beforeAll(async () => {
   await writeDevAccountData(dir, TODAY);
   const source = new FixtureAccountSource(join(dir, 'sap'), 'test');
   for (const f of DEV_FIRMS) {
-    const rows = await source.rows(f.cardCode);
+    const rows = await source.rows(f.cardCode, WINDOW_START);
     built.set(
       f.cardCode,
       buildFirmDataset(rows, { cardCode: f.cardCode, windowStart: WINDOW_START }),
@@ -118,7 +124,7 @@ describe('dev account fixtures', () => {
   });
 
   it('every IN, CN and GR in the ledger is a document; most have a checked PDF', async () => {
-    const pdf = new FsPdfSource(join(dir, 'pdf'));
+    const pdf = new FsPdfSource(join(dir, 'pdf'), 'test');
     for (const f of DEV_FIRMS) {
       const d = ds(f.cardCode);
       const docs = new Map(d.documents.map((x) => [`${x.code}:${x.number}`, x]));
@@ -157,4 +163,31 @@ describe('dev account fixtures', () => {
       }
     }
   }, 60_000);
+
+  it('ledger closing today equals outstanding total less cheques in hand (Ruling R16)', async () => {
+    // As the sync stores it: the DATA_START window, older open documents rolled into one line.
+    const source = new FixtureAccountSource(join(dir, 'sap'), 'test');
+    for (const f of DEV_FIRMS) {
+      const rows = await source.rows(f.cardCode, DATA_START);
+      const d = buildFirmDataset(rows, { cardCode: f.cardCode, windowStart: DATA_START });
+      expect(d.check.ok, f.cardCode).toBe(true);
+      expect(
+        d.lines.every((l) => l.postedOn >= DATA_START),
+        f.cardCode,
+      ).toBe(true);
+      expect(
+        d.openItems.every((o) => o.postedOn >= DATA_START),
+        f.cardCode,
+      ).toBe(true);
+      const closing =
+        toPaise(d.account.opening) +
+        d.lines
+          .filter((l) => l.postedOn <= TODAY)
+          .reduce((a, l) => a + toPaise(l.debit) - toPaise(l.credit), 0n);
+      const b = bucketOpenItems(d.openItems, TODAY);
+      expect(ledgerBalanceOf(b), f.cardCode).toBe(fromPaise(closing));
+      // the roll-up keeps the total of the full two-year listing
+      expect(b.total, f.cardCode).toBe(bucketOpenItems(ds(f.cardCode).openItems, TODAY).total);
+    }
+  });
 });

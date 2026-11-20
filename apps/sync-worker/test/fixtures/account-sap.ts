@@ -3,7 +3,7 @@
  * output: dates 'YYYY-MM-DD', money as SQL Server decimal strings, ids as numbers.
  * Nothing here is real data.
  *
- * Ledger (window start 2025-04-01, opening 1000.00), with the running balance:
+ * Ledger (window start 2026-04-01, opening 1000.00), with the running balance:
  *   1  IN 5001                      +11800.00   12800.00
  *   2  IN 5002                       +5900.50   18700.50
  *   3  RCT 7001 cheque, other date  -10000.00    8700.50
@@ -24,7 +24,7 @@
 import type { SapAccountRows, SapLineRow } from '../../src/account/queries.js';
 
 export const CARD = 'C-TEST-A';
-export const WINDOW_START = '2025-04-01';
+export const WINDOW_START = '2026-04-01';
 export const CLOSING = '4132.85';
 export const SECRET = 'SECRET NOTE';
 
@@ -34,7 +34,6 @@ function line(
   return {
     Line_ID: 0,
     BaseRef: null,
-    Ref2: null,
     CreatedBy: null,
     StornoToTr: null,
     Debit: '0.000000',
@@ -57,21 +56,21 @@ export function sapRows(): SapAccountRows {
     opening: [{ bal: '1000.000000' }],
     balance: [{ bal: '4132.845000' }],
     lines: [
-      line({ RefDate: '2025-04-05', TransId: 10, TransType: 13, BaseRef: '5001', CreatedBy: 501, Debit: '11800.000000' }),
-      line({ RefDate: '2025-04-10', TransId: 11, TransType: 13, BaseRef: '5002', CreatedBy: 502, Debit: '5900.500000' }),
-      line({ RefDate: '2025-04-12', TransId: 12, TransType: 24, BaseRef: '7001', CreatedBy: 701, Credit: '10000.000000' }),
-      line({ RefDate: '2025-04-20', TransId: 13, TransType: 14, BaseRef: '6001', Ref2: '5001', CreatedBy: 601, Credit: '1180.000000' }),
-      line({ RefDate: '2025-04-22', TransId: 14, TransType: 14, BaseRef: '6002', Ref2: '5001', CreatedBy: 602, Credit: '500.000000' }),
-      line({ RefDate: '2025-05-01', TransId: 15, TransType: 13, BaseRef: '5003', CreatedBy: 503, Debit: '2000.000000' }),
-      line({ RefDate: '2025-05-02', TransId: 16, TransType: 13, BaseRef: '5004', CreatedBy: 504, Credit: '2000.000000' }),
-      line({ RefDate: '2025-05-05', TransId: 17, TransType: 24, BaseRef: '7002', CreatedBy: 702, Credit: '3000.000000' }),
-      line({ RefDate: '2025-05-10', TransId: 18, TransType: 30, BaseRef: '18', CreatedBy: 18, Debit: '250.000000' }),
-      line({ RefDate: '2025-05-11', TransId: 19, TransType: 30, BaseRef: '19', CreatedBy: 19, StornoToTr: 18, Credit: '250.000000' }),
-      line({ RefDate: '2025-06-01', TransId: 20, TransType: 24, BaseRef: '7003', CreatedBy: 703, Credit: '1000.000000' }),
-      line({ RefDate: '2025-06-02', TransId: 21, TransType: 24, BaseRef: '7003', CreatedBy: 703, StornoToTr: 20, Debit: '1000.000000' }),
-      line({ RefDate: '2025-06-10', TransId: 22, TransType: 46, BaseRef: '801', CreatedBy: 801, Debit: '300.000000' }),
-      line({ RefDate: '2025-06-12', TransId: 23, TransType: 203, BaseRef: '851', CreatedBy: 851, Credit: '200.000000' }),
-      line({ RefDate: '2025-06-15', TransId: 24, TransType: 321, BaseRef: '24', CreatedBy: 24, Debit: '12.345000' }),
+      line({ RefDate: '2026-04-05', TransId: 10, TransType: 13, BaseRef: '5001', CreatedBy: 501, Debit: '11800.000000' }),
+      line({ RefDate: '2026-04-10', TransId: 11, TransType: 13, BaseRef: '5002', CreatedBy: 502, Debit: '5900.500000' }),
+      line({ RefDate: '2026-04-12', TransId: 12, TransType: 24, BaseRef: '7001', CreatedBy: 701, Credit: '10000.000000' }),
+      line({ RefDate: '2026-04-20', TransId: 13, TransType: 14, BaseRef: '6001', CreatedBy: 601, Credit: '1180.000000' }),
+      line({ RefDate: '2026-04-22', TransId: 14, TransType: 14, BaseRef: '6002', CreatedBy: 602, Credit: '500.000000' }),
+      line({ RefDate: '2026-05-01', TransId: 15, TransType: 13, BaseRef: '5003', CreatedBy: 503, Debit: '2000.000000' }),
+      line({ RefDate: '2026-05-02', TransId: 16, TransType: 13, BaseRef: '5004', CreatedBy: 504, Credit: '2000.000000' }),
+      line({ RefDate: '2026-05-05', TransId: 17, TransType: 24, BaseRef: '7002', CreatedBy: 702, Credit: '3000.000000' }),
+      line({ RefDate: '2026-05-10', TransId: 18, TransType: 30, BaseRef: '18', CreatedBy: 18, Debit: '250.000000' }),
+      line({ RefDate: '2026-05-11', TransId: 19, TransType: 30, BaseRef: '19', CreatedBy: 19, StornoToTr: 18, Credit: '250.000000' }),
+      line({ RefDate: '2026-06-01', TransId: 20, TransType: 24, BaseRef: '7003', CreatedBy: 703, Credit: '1000.000000' }),
+      line({ RefDate: '2026-06-02', TransId: 21, TransType: 24, BaseRef: '7003', CreatedBy: 703, StornoToTr: 20, Debit: '1000.000000' }),
+      line({ RefDate: '2026-06-10', TransId: 22, TransType: 46, BaseRef: '801', CreatedBy: 801, Debit: '300.000000' }),
+      line({ RefDate: '2026-06-12', TransId: 23, TransType: 203, BaseRef: '851', CreatedBy: 851, Credit: '200.000000' }),
+      line({ RefDate: '2026-06-15', TransId: 24, TransType: 321, BaseRef: '24', CreatedBy: 24, Debit: '12.345000' }),
     ],
     returns: [{ TransId: 13 }],
     cancelOf: [{ DocEntry: 504, DocNum: 5003, ObjType: 13 }],
@@ -94,44 +93,44 @@ export function sapRows(): SapAccountRows {
       { DocEntry: 703, DocNum: 7003, CashSum: '1000.000000', CheckSum: '0.000000', TrsfrSum: '0.000000', TrsfrRef: null, Canceled: 'Y' },
     ],
     cheques: [
-      { DocNum: 701, CheckNum: 123456, BankCode: 'HDFC', DueDate: '2025-04-15' },
-      { DocNum: 702, CheckNum: 4321, BankCode: 'HDFC', DueDate: '2025-05-05' },
+      { DocNum: 701, CheckNum: 123456, BankCode: 'HDFC', DueDate: '2026-04-15' },
+      { DocNum: 702, CheckNum: 4321, BankCode: 'HDFC', DueDate: '2026-05-05' },
     ],
     banks: [{ BankCode: 'HDFC' }, { BankCode: 'SBI' }],
     openItems: [
       {
-        Tab: 1, DocType: 'A/R INVOICE', BillNo: '5002', PostingDate: '2025-04-10', DueDate: '2025-05-10',
+        Tab: 1, DocType: 'A/R INVOICE', BillNo: '5002', PostingDate: '2026-04-10', DueDate: '2026-05-10',
         DaysLeft: -30, OverdueDays: 30, BillTo: '5900.50', Credit: '0.00', OS: '5900.50',
         CheckNum: null, BankCode: null, CheckDate: null, CheckAmt: null,
       },
       {
-        Tab: 1, DocType: 'A/R CREDIT MEMO', BillNo: '6002', PostingDate: '2025-04-22', DueDate: '2025-04-22',
+        Tab: 1, DocType: 'A/R CREDIT MEMO', BillNo: '6002', PostingDate: '2026-04-22', DueDate: '2026-04-22',
         DaysLeft: -48, OverdueDays: 48, BillTo: '0.00', Credit: '500.00', OS: '-500.00',
         CheckNum: null, BankCode: null, CheckDate: null, CheckAmt: null,
       },
       {
-        Tab: 1, DocType: 'INTERNAL RECONCILIATION', BillNo: '24', PostingDate: '2025-06-15', DueDate: null,
+        Tab: 1, DocType: 'INTERNAL RECONCILIATION', BillNo: '24', PostingDate: '2026-06-15', DueDate: null,
         DaysLeft: null, OverdueDays: null, BillTo: '12.35', Credit: '0.00', OS: '12.35',
         CheckNum: null, BankCode: null, CheckDate: null, CheckAmt: null,
       },
       {
-        Tab: 2, DocType: 'A/R INVOICE', BillNo: '5001', PostingDate: '2025-04-05', DueDate: '2025-05-05',
+        Tab: 2, DocType: 'A/R INVOICE', BillNo: '5001', PostingDate: '2026-04-05', DueDate: '2026-05-05',
         DaysLeft: -40, OverdueDays: 40, BillTo: '11800.00', Credit: '0.00', OS: '1800.00',
-        CheckNum: 223344, BankCode: 'SBI', CheckDate: '2025-07-01', CheckAmt: '3000.000000',
+        CheckNum: 223344, BankCode: 'SBI', CheckDate: '2026-07-01', CheckAmt: '3000.000000',
       },
       {
-        Tab: 2, DocType: 'A/R INVOICE', BillNo: '5002', PostingDate: '2025-04-10', DueDate: '2025-05-10',
+        Tab: 2, DocType: 'A/R INVOICE', BillNo: '5002', PostingDate: '2026-04-10', DueDate: '2026-05-10',
         DaysLeft: -35, OverdueDays: 35, BillTo: '5900.50', Credit: '0.00', OS: '1200.00',
-        CheckNum: 223344, BankCode: 'SBI', CheckDate: '2025-07-01', CheckAmt: '3000.000000',
+        CheckNum: 223344, BankCode: 'SBI', CheckDate: '2026-07-01', CheckAmt: '3000.000000',
       },
     ],
     documents: [
-      { ObjType: 13, DocEntry: 501, DocNum: 5001, DocDate: '2025-04-05', DocDueDate: '2025-05-05', DocTotal: '11800.000000', CANCELED: 'N', TransId: 10 },
-      { ObjType: 13, DocEntry: 502, DocNum: 5002, DocDate: '2025-04-10', DocDueDate: '2025-05-10', DocTotal: '5900.500000', CANCELED: 'N', TransId: 11 },
-      { ObjType: 14, DocEntry: 601, DocNum: 6001, DocDate: '2025-04-20', DocDueDate: '2025-04-20', DocTotal: '1180.000000', CANCELED: 'N', TransId: 13 },
-      { ObjType: 14, DocEntry: 602, DocNum: 6002, DocDate: '2025-04-22', DocDueDate: '2025-04-22', DocTotal: '500.000000', CANCELED: 'N', TransId: 14 },
-      { ObjType: 13, DocEntry: 503, DocNum: 5003, DocDate: '2025-05-01', DocDueDate: '2025-05-31', DocTotal: '2000.000000', CANCELED: 'Y', TransId: 15 },
-      { ObjType: 13, DocEntry: 504, DocNum: 5004, DocDate: '2025-05-02', DocDueDate: '2025-05-02', DocTotal: '2000.000000', CANCELED: 'C', TransId: 16 },
+      { ObjType: 13, DocEntry: 501, DocNum: 5001, DocDate: '2026-04-05', DocDueDate: '2026-05-05', DocTotal: '11800.000000', CANCELED: 'N', TransId: 10 },
+      { ObjType: 13, DocEntry: 502, DocNum: 5002, DocDate: '2026-04-10', DocDueDate: '2026-05-10', DocTotal: '5900.500000', CANCELED: 'N', TransId: 11 },
+      { ObjType: 14, DocEntry: 601, DocNum: 6001, DocDate: '2026-04-20', DocDueDate: '2026-04-20', DocTotal: '1180.000000', CANCELED: 'N', TransId: 13 },
+      { ObjType: 14, DocEntry: 602, DocNum: 6002, DocDate: '2026-04-22', DocDueDate: '2026-04-22', DocTotal: '500.000000', CANCELED: 'N', TransId: 14 },
+      { ObjType: 13, DocEntry: 503, DocNum: 5003, DocDate: '2026-05-01', DocDueDate: '2026-05-31', DocTotal: '2000.000000', CANCELED: 'Y', TransId: 15 },
+      { ObjType: 13, DocEntry: 504, DocNum: 5004, DocDate: '2026-05-02', DocDueDate: '2026-05-02', DocTotal: '2000.000000', CANCELED: 'C', TransId: 16 },
     ],
   };
 }

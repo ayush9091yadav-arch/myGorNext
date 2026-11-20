@@ -138,7 +138,7 @@ class CountingSource implements PdfSource {
   gets = 0;
   manifests: string[] = [];
   constructor(d: string) {
-    this.fs = new FsPdfSource(d);
+    this.fs = new FsPdfSource(d, 'test');
   }
   manifest(fy: string): Promise<ManifestRow[]> {
     this.manifests.push(fy);
@@ -215,7 +215,7 @@ describe('FsPdfSource', () => {
         key: null,
       },
     ]);
-    const s = new FsPdfSource(dir);
+    const s = new FsPdfSource(dir, 'test');
     expect(await s.manifest('2026-27')).toEqual([
       {
         type: 'INV',
@@ -240,9 +240,15 @@ describe('FsPdfSource', () => {
     await expect(s.manifest('../x')).rejects.toThrow();
   });
 
+  it('refuses to exist outside development or test', () => {
+    for (const env of ['production', 'staging', undefined, ''])
+      expect(() => new FsPdfSource(dir, env), String(env)).toThrow(/development or test/);
+    expect(() => new FsPdfSource(dir, 'development')).not.toThrow();
+  });
+
   it('a key never leaves the directory', async () => {
     put('pdf/a.pdf', Buffer.from('%PDF-1'));
-    const s = new FsPdfSource(join(dir, 'pdf'));
+    const s = new FsPdfSource(join(dir, 'pdf'), 'test');
     expect(await s.get('a.pdf')).toEqual(Buffer.from('%PDF-1'));
     expect(await s.get('missing.pdf')).toBeNull();
     for (const bad of ['../pdf/a.pdf', '/etc/passwd', 'x/../../a.pdf', ''])
@@ -254,7 +260,7 @@ describe('publishFirmPdfs', () => {
   it('publishes a matching PDF', async () => {
     const f = await firm();
     const inv = await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
-    // 31 March belongs to the previous financial year.
+    // 31 March 2026 is before DATA_START (owner, 20-11-2026): never published, never read.
     const cn = await doc(f.id, { sapType: 14, docEntry: 12, number: '6001', date: '2026-03-31' });
     manifest('2026-27', [{ docEntry: 11, docNum: 5001, date: '2026-05-10', card: f.card }]);
     manifest('2025-26', [
@@ -268,10 +274,9 @@ describe('publishFirmPdfs', () => {
     put('pdf/2025-26/CN-12.pdf', cnPdf);
     put('pdf/2025-26/INV-12.pdf', await invoicePdf('IN-4999', GSTIN));
 
-    expect(await publishFirmPdfs(deps(new FsPdfSource(dir)), f.id)).toEqual({
-      published: 2,
-      skipped: 0,
-    });
+    const src = new CountingSource(dir);
+    expect(await publishFirmPdfs(deps(src), f.id)).toEqual({ published: 1, skipped: 0 });
+    expect(src.manifests).toEqual(['2026-27']);
     const rows = await pdfRows(f.id);
     const byDoc = new Map(rows.map((r) => [r.document_id, r]));
     expect(byDoc.get(inv)).toMatchObject({
@@ -279,7 +284,8 @@ describe('publishFirmPdfs', () => {
       sha256: createHash('sha256').update(invPdf).digest('hex'),
       source_key: 'pdf/2026-27/INV-11.pdf',
     });
-    expect(byDoc.get(cn)).toMatchObject({ bytes: cnPdf, source_key: 'pdf/2025-26/CN-12.pdf' });
+    expect(byDoc.get(cn)).toBeUndefined();
+    expect(cnPdf.length).toBeGreaterThan(0);
     expect(await alerts()).toEqual([]);
 
     // The partner sees its own PDFs through RLS, and another firm sees none.
@@ -296,7 +302,7 @@ describe('publishFirmPdfs', () => {
         c.release();
       }
     };
-    expect(await seen(f.id)).toBe(2);
+    expect(await seen(f.id)).toBe(1);
     expect(await seen(other.id)).toBe(0);
   });
 
@@ -305,7 +311,7 @@ describe('publishFirmPdfs', () => {
     const id = await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
     manifest('2026-27', [{ docEntry: 11, docNum: 5001, date: '2026-05-10', card: f.card }]);
     put('pdf/2026-27/INV-11.pdf', await invoicePdf('IN-5001', OTHER_GSTIN));
-    const s = new FsPdfSource(dir);
+    const s = new FsPdfSource(dir, 'test');
     expect(await publishFirmPdfs(deps(s), f.id)).toEqual({ published: 0, skipped: 1 });
     expect(await pdfRows()).toEqual([]);
     const expected = [{ severity: 2, code: 'pdf_mismatch', detail: { document_id: id } }];
@@ -317,6 +323,20 @@ describe('publishFirmPdfs', () => {
     put('pdf/2026-27/INV-11.pdf', await invoicePdf('IN-5002', GSTIN));
     expect(await publishFirmPdfs(deps(s), f.id)).toEqual({ published: 0, skipped: 1 });
     expect(await pdfRows()).toEqual([]);
+  });
+
+  it('manifest doc_num that differs from the document number: mismatch, file never read', async () => {
+    const f = await firm();
+    const id = await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+    manifest('2026-27', [{ docEntry: 11, docNum: 5009, date: '2026-05-10', card: f.card }]);
+    put('pdf/2026-27/INV-11.pdf', await invoicePdf('IN-5001 IN-5009', GSTIN));
+    const src = new CountingSource(dir);
+    expect(await publishFirmPdfs(deps(src), f.id)).toEqual({ published: 0, skipped: 1 });
+    expect(src.gets).toBe(0);
+    expect(await pdfRows()).toEqual([]);
+    expect(await alerts()).toEqual([
+      { severity: 2, code: 'pdf_mismatch', detail: { document_id: id } },
+    ]);
   });
 
   it('manifest card_code of another firm is ignored', async () => {
@@ -369,6 +389,20 @@ describe('publishFirmPdfs', () => {
     expect(await pdfRows()).toEqual([]);
   });
 
+  it('firm with a non-GSTIN value never gets a PDF (NA, URP, -, short)', async () => {
+    for (const junk of ['NA', 'URP', '-', '24AAAAA0000A1Z']) {
+      const f = await firm(junk);
+      await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+      manifest('2026-27', [{ docEntry: 11, docNum: 5001, date: '2026-05-10', card: f.card }]);
+      // The file carries the junk value too: it must still not count as a GSTIN match.
+      put('pdf/2026-27/INV-11.pdf', await invoicePdf('IN-5001', junk));
+      const s = new CountingSource(dir);
+      expect(await publishFirmPdfs(deps(s), f.id), junk).toEqual({ published: 0, skipped: 1 });
+      expect(s.gets, junk).toBe(0);
+    }
+    expect(await pdfRows()).toEqual([]);
+  });
+
   it('not a PDF is refused', async () => {
     const f = await firm();
     const a = await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
@@ -385,7 +419,7 @@ describe('publishFirmPdfs', () => {
     const big = await invoicePdf('IN-5002', GSTIN);
     put('pdf/2026-27/INV-12.pdf', Buffer.concat([big, Buffer.alloc(5 * 1024 * 1024)]));
     // INV-13.pdf missing from the store: skipped quietly, a later run tries again.
-    expect(await publishFirmPdfs(deps(new FsPdfSource(dir)), f.id)).toEqual({
+    expect(await publishFirmPdfs(deps(new FsPdfSource(dir, 'test')), f.id)).toEqual({
       published: 0,
       skipped: 3,
     });
@@ -405,7 +439,7 @@ describe('publishFirmPdfs', () => {
       { docEntry: 12, docNum: 5002, date: '2026-05-11', card: f.card },
     ]);
     put('pdf/2026-27/INV-12.pdf', await invoicePdf('IN-5002', GSTIN));
-    expect(await publishFirmPdfs(deps(new FsPdfSource(dir)), f.id)).toEqual({
+    expect(await publishFirmPdfs(deps(new FsPdfSource(dir, 'test')), f.id)).toEqual({
       published: 1,
       skipped: 1,
     });
@@ -424,7 +458,7 @@ describe('publishFirmPdfs', () => {
       { docEntry: 12, docNum: 5002, date: '2026-05-11', card: f.card },
     ]);
     put('pdf/2026-27/INV-12.pdf', await invoicePdf('IN-5002', GSTIN));
-    const fs = new FsPdfSource(dir);
+    const fs = new FsPdfSource(dir, 'test');
     const flaky: PdfSource = {
       manifest: (fy) => fs.manifest(fy),
       get: (key) => (key.endsWith('INV-11.pdf') ? Promise.reject(new Error('EIO')) : fs.get(key)),
@@ -474,14 +508,14 @@ describe('AccountSync with a PDF source', () => {
     return { id, source: new OneCard(r) };
   }
 
-  const MAY_5 = () => new Date('2025-05-05T06:00:00Z');
+  const MAY_5 = () => new Date('2026-05-05T06:00:00Z');
 
   it('publishes after a successful firm run', async () => {
     const f = await syncedFirm();
     const pdfs = new CountingSource(dir);
     const s = new AccountSync({ pool: sync, source: f.source, log, now: MAY_5, pdfSource: pdfs });
     expect(await s.runFirm(f.id)).toBe('ok');
-    expect(pdfs.manifests).toEqual(['2025-26']);
+    expect(pdfs.manifests).toEqual(['2026-27']);
   });
 
   it("a publish failure does not fail the firm's sync", async () => {

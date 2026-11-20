@@ -107,11 +107,17 @@ export class InvalidObjectKey extends Error {
 const missing = (err: unknown): boolean =>
   (err as { code?: string }).code === 'ENOENT' || (err as { code?: string }).code === 'ENOTDIR';
 
-/** Reads `<dir>/manifest/<FY>/documents.csv` and `<dir>/<s3_key>`. Development/test only. */
+/**
+ * Reads `<dir>/manifest/<FY>/documents.csv` and `<dir>/<s3_key>`. Development/test only: it
+ * refuses to exist elsewhere, as FixtureAccountSource does (config checks too).
+ */
 export class FsPdfSource implements PdfSource {
   private readonly root: string;
 
-  constructor(dir: string) {
+  /** `nodeEnv` is the worker's configured NODE_ENV, passed explicitly (never defaulted). */
+  constructor(dir: string, nodeEnv: string | undefined) {
+    if (nodeEnv !== 'development' && nodeEnv !== 'test')
+      throw new Error('FsPdfSource is allowed only in development or test');
     this.root = resolve(dir);
   }
 

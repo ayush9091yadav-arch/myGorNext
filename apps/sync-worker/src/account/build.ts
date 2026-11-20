@@ -8,7 +8,7 @@
  * (bigint), rounded half away from zero as SQL Server's NUMERIC(15,2) does, and leaves as
  * 2-decimal strings. No ids are generated here (open_item ids are the writer's job).
  */
-import { formatDmy, fromPaise } from '@mygronext/shared';
+import { formatDmy, fromPaise, OPENING_OPEN_LABEL } from '@mygronext/shared';
 import type { DocType } from '@mygronext/shared';
 import type { SapAccountRows, SapLineRow, SapOpenItemRow } from './queries.js';
 
@@ -78,6 +78,18 @@ const INTERNAL_GROUPS = new Set([109, 110]);
 const SAP_DECIMAL = /^(-)?(\d*)(?:\.(\d*))?$/;
 const DIGITS = /^\d+$/;
 const TRANSFER_REF = /^[A-Za-z0-9]{6,22}$/;
+/**
+ * The GSTIN shape (state, PAN, entity, 'Z', check). Staff type values like NA, URP or '-' for
+ * unregistered customers; only a GSTIN-shaped value counts, anything else is stored as null so
+ * the PDF in-file check can never match on junk (security review I1, Ruling 75).
+ */
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+/** The GSTIN, trimmed and upper-cased, or null when the value is not GSTIN-shaped. */
+export function gstinOrNull(v: string | null | undefined): string | null {
+  const g = (v ?? '').trim().toUpperCase();
+  return GSTIN.test(g) ? g : null;
+}
 const SEP = ' · ';
 
 /** SAP decimal string ('1234.505000', '-10.00', '0') -> paise, rounded half away from zero. */
@@ -131,7 +143,7 @@ function checkParty(rows: SapAccountRows, cardCode: string): { cardName: string;
   if (party.CardCode !== cardCode) throw new RefusedFirm('card_mismatch');
   if (party.CardType !== 'C') throw new RefusedFirm('not_customer');
   if (INTERNAL_GROUPS.has(Number(party.GroupCode))) throw new RefusedFirm('internal_group');
-  return { cardName: text(party.CardName), gstin: text(party.GSTRegnNo) || null };
+  return { cardName: text(party.CardName), gstin: gstinOrNull(party.GSTRegnNo) };
 }
 
 function buildLines(rows: SapAccountRows, opening: bigint): { lines: LineRow[]; closing: bigint } {
@@ -235,7 +247,7 @@ function buildLines(rows: SapAccountRows, opening: bigint): { lines: LineRow[]; 
   return { lines, closing: balance };
 }
 
-function buildOpenItems(rows: SapAccountRows): OpenRow[] {
+function buildOpenItems(rows: SapAccountRows, windowStart: string): OpenRow[] {
   const banks = new Set(rows.banks.map((b) => text(b.BankCode)));
   // Credit notes posted to a Sales Return account read as GR here too, as in the ledger and
   // the documents list (matched by number among the window's credit notes).
@@ -298,7 +310,27 @@ function buildOpenItems(rows: SapAccountRows): OpenRow[] {
     };
   });
 
-  return [...documents, ...chequeRows].map((r, i) => ({ seq: i + 1, ...r }));
+  // Owner decision 20-11-2026: documents still open from before the window (DATA_START) are
+  // not listed one by one; their open amounts are one line, dated the window start, with no
+  // due date (so it buckets as overdue). The total is unchanged.
+  const older = documents.filter((d) => d.postedOn < windowStart);
+  const listed = documents.filter((d) => d.postedOn >= windowStart);
+  if (older.length > 0) {
+    const sum = fromPaise(older.reduce((a, d) => a + sapPaise(d.open), 0n));
+    listed.unshift({
+      kind: 'document',
+      code: null,
+      number: OPENING_OPEN_LABEL,
+      postedOn: windowStart,
+      dueOn: null,
+      amount: sum,
+      open: sum,
+      chequeNumber: null,
+      chequeBank: null,
+      chequeDate: null,
+    });
+  }
+  return [...listed, ...chequeRows].map((r, i) => ({ seq: i + 1, ...r }));
 }
 
 function buildDocuments(rows: SapAccountRows): DocRow[] {
@@ -339,7 +371,7 @@ export function buildFirmDataset(
       sapBalance: fromPaise(sapBalance),
     },
     lines,
-    openItems: buildOpenItems(rows),
+    openItems: buildOpenItems(rows, opts.windowStart),
     documents: buildDocuments(rows),
     check: { ok: closing === sapBalance, expected: fromPaise(sapBalance), got: fromPaise(closing) },
   };

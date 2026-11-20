@@ -4,7 +4,8 @@
  * Gate (Ruling 78): the dataset is published only when opening + Σ(debit − credit) equals SAP's
  * all-time balance to the paisa; otherwise the previous data stays and a severity-2
  * `sync_mismatch` alert is raised. A refused card (not a customer, internal group 109/110,
- * missing) raises `sync_refused` and writes nothing. A good dataset replaces the firm's rows in
+ * missing) raises `sync_refused` and writes nothing. A firm whose run throws (SAP down, a query
+ * error, an unexpected value) raises `sync_failed` (firm id + error class). A good dataset replaces the firm's rows in
  * ONE transaction, so a reader sees the old set or the new set, never a mix.
  *
  * Logs and alerts carry the firm id only: never a partner name, card code or amount (the
@@ -57,13 +58,22 @@ export class AccountSync {
         else failed.push(id);
       } catch (err) {
         failed.push(id);
+        const reason = err instanceof Error ? err.constructor.name : 'unknown';
         this.deps.log.warn(
-          {
-            job: 'account_sync',
-            firm_id: id,
-            reason: err instanceof Error ? err.constructor.name : 'unknown',
-          },
+          { job: 'account_sync', firm_id: id, reason },
           'account sync failed for a firm',
+        );
+        // SAP down, a query error, an unexpected value: nobody is told otherwise, and after
+        // 24 hours the partner only sees "being refreshed". Id and error class only.
+        await this.alert(this.now(), 'sync_failed', { firm_id: id, reason }).catch((e: unknown) =>
+          this.deps.log.error(
+            {
+              job: 'account_sync',
+              firm_id: id,
+              reason: e instanceof Error ? e.constructor.name : 'unknown',
+            },
+            'could not record sync_failed alert',
+          ),
         );
       }
     }
@@ -150,7 +160,7 @@ export class AccountSync {
   /** Severity-2 alert, skipped when the same code was raised for this firm recently. */
   private async alert(
     now: Date,
-    code: 'sync_mismatch' | 'sync_refused',
+    code: 'sync_mismatch' | 'sync_refused' | 'sync_failed',
     detail: { firm_id: string } & Record<string, string>,
   ): Promise<void> {
     await this.deps.pool.query(

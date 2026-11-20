@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bucketOpenItems, DATA_START, OPENING_OPEN_LABEL } from '@mygronext/shared';
 import { buildFirmDataset, RefusedFirm, sapPaise } from '../src/account/build.js';
 import type { SapAccountRows } from '../src/account/queries.js';
 import { CARD, CLOSING, SECRET, WINDOW_START, sapRows, sapRowsWithFreeText } from './fixtures/account-sap.js';
@@ -39,7 +40,7 @@ describe('buildFirmDataset', () => {
     expect(ds.lines.at(-1)?.balance).toBe(ds.account.sapBalance);
     expect(ds.check).toEqual({ ok: true, expected: CLOSING, got: CLOSING });
     expect(ds.lines[0]).toEqual({
-      seq: 1, postedOn: '2025-04-05', code: 'IN', number: '5001', narration: 'Sales invoice',
+      seq: 1, postedOn: '2026-04-05', code: 'IN', number: '5001', narration: 'Sales invoice',
       debit: '11800.00', credit: '0.00', balance: '12800.00', cancelled: false,
     });
     expect(ds.lines.map((l) => l.code)).toEqual([
@@ -98,7 +99,7 @@ describe('buildFirmDataset', () => {
 
   it('receipt narration uses only structured fields', () => {
     const ds = build();
-    expect(byNumber(ds, '7001')[0]?.narration).toBe('Receipt · Cheque 123456 · HDFC · 15-04-2025');
+    expect(byNumber(ds, '7001')[0]?.narration).toBe('Receipt · Cheque 123456 · HDFC · 15-04-2026');
     expect(byNumber(ds, '7002')[0]?.narration).toBe(
       'Receipt · Cheque 4321 · HDFC · Bank transfer · UTR12345678',
     );
@@ -160,7 +161,7 @@ describe('buildFirmDataset', () => {
   it('open goods return is coded GR', () => {
     const rows = sapRows();
     rows.openItems.unshift({
-      Tab: 1, DocType: 'A/R CREDIT MEMO', BillNo: '6001', PostingDate: '2025-04-20', DueDate: '2025-04-20',
+      Tab: 1, DocType: 'A/R CREDIT MEMO', BillNo: '6001', PostingDate: '2026-04-20', DueDate: '2026-04-20',
       DaysLeft: -50, OverdueDays: 50, BillTo: '0.00', Credit: '1180.00', OS: '-1180.00',
       CheckNum: null, BankCode: null, CheckDate: null, CheckAmt: null,
     });
@@ -174,15 +175,15 @@ describe('buildFirmDataset', () => {
     const docs = build().openItems.filter((o) => o.kind === 'document');
     expect(docs).toEqual([
       {
-        seq: 1, kind: 'document', code: 'IN', number: '5002', postedOn: '2025-04-10', dueOn: '2025-05-10',
+        seq: 1, kind: 'document', code: 'IN', number: '5002', postedOn: '2026-04-10', dueOn: '2026-05-10',
         amount: '5900.50', open: '5900.50', chequeNumber: null, chequeBank: null, chequeDate: null,
       },
       {
-        seq: 2, kind: 'document', code: 'CN', number: '6002', postedOn: '2025-04-22', dueOn: '2025-04-22',
+        seq: 2, kind: 'document', code: 'CN', number: '6002', postedOn: '2026-04-22', dueOn: '2026-04-22',
         amount: '-500.00', open: '-500.00', chequeNumber: null, chequeBank: null, chequeDate: null,
       },
       {
-        seq: 3, kind: 'document', code: null, number: '24', postedOn: '2025-06-15', dueOn: null,
+        seq: 3, kind: 'document', code: null, number: '24', postedOn: '2026-06-15', dueOn: null,
         amount: '12.35', open: '12.35', chequeNumber: null, chequeBank: null, chequeDate: null,
       },
     ]);
@@ -192,9 +193,9 @@ describe('buildFirmDataset', () => {
     const cheques = build().openItems.filter((o) => o.kind === 'cheque');
     expect(cheques).toEqual([
       {
-        seq: 4, kind: 'cheque', code: null, number: '223344', postedOn: '2025-04-05', dueOn: null,
+        seq: 4, kind: 'cheque', code: null, number: '223344', postedOn: '2026-04-05', dueOn: null,
         amount: '3000.00', open: '3000.00', chequeNumber: '223344', chequeBank: 'SBI',
-        chequeDate: '2025-07-01',
+        chequeDate: '2026-07-01',
       },
     ]);
     const rows = sapRows();
@@ -206,9 +207,54 @@ describe('buildFirmDataset', () => {
     const docs = build().documents;
     expect(docs.map((d) => d.number)).toEqual(['5001', '5002', '6001', '6002', '5003']);
     expect(docs.find((d) => d.number === '5003')).toEqual({
-      sapType: 13, docEntry: 503, code: 'IN', number: '5003', docDate: '2025-05-01',
-      dueOn: '2025-05-31', total: '2000.00', cancelled: true,
+      sapType: 13, docEntry: 503, code: 'IN', number: '5003', docDate: '2026-05-01',
+      dueOn: '2026-05-31', total: '2000.00', cancelled: true,
     });
     expect(docs.find((d) => d.number === '6002')).toMatchObject({ code: 'CN', dueOn: null, cancelled: false });
   });
+
+  it('only a GSTIN-shaped value counts as a GSTIN (else null: never published)', () => {
+    const gstinOf = (v: string | null) => {
+      const rows = sapRows();
+      rows.party[0]!.GSTRegnNo = v;
+      return build(rows).account.gstin;
+    };
+    for (const junk of ['NA', 'URP', '-', '0', 'UNREGISTERED', '24AAAAA0000A1Z', '24AAAAA0000A1Y5', '', null])
+      expect(gstinOf(junk), String(junk)).toBeNull();
+    expect(gstinOf(' 24aaaaa0000a1z5 ')).toBe('24AAAAA0000A1Z5');
+    expect(gstinOf('27ABCDE1234F2ZP')).toBe('27ABCDE1234F2ZP');
+  });
+
+  it('open documents from before the window roll into one opening line; total unchanged', () => {
+    const rows = sapRows();
+    const before = (BillNo: string, OS: string, DueDate: string) => ({
+      Tab: 1 as const, DocType: 'A/R INVOICE', BillNo, PostingDate: '2026-02-10', DueDate,
+      DaysLeft: -60, OverdueDays: 60, BillTo: OS, Credit: '0.00', OS,
+      CheckNum: null, BankCode: null, CheckDate: null, CheckAmt: null,
+    });
+    const all = build(rows).openItems;
+    rows.openItems.unshift(
+      before('4901', '1500.25', '2026-03-12'),
+      { ...before('4902', '-200.00', '2026-03-01'), DocType: 'A/R CREDIT MEMO', BillTo: '0.00', Credit: '200.00' },
+      before('4903', '99.75', '2026-05-20'),
+    );
+    const items = build(rows).openItems;
+    const total = (xs: typeof items) => bucketOpenItems(xs, '2026-06-01').total;
+    expect(total(items)).toBe(
+      bucketOpenItems([...all, { kind: 'document', open: '1400.00', dueOn: null }], '2026-06-01').total,
+    );
+    expect(items[0]).toEqual({
+      seq: 1, kind: 'document', code: null, number: OPENING_OPEN_LABEL, postedOn: WINDOW_START,
+      dueOn: null, amount: '1400.00', open: '1400.00',
+      chequeNumber: null, chequeBank: null, chequeDate: null,
+    });
+    expect(items.slice(1).map((o) => o.number)).toEqual(all.map((o) => o.number));
+    expect(items.map((o) => o.seq)).toEqual(items.map((_, i) => i + 1));
+    // nothing listed is dated before the window
+    expect(items.every((o) => o.postedOn >= WINDOW_START)).toBe(true);
+    expect(WINDOW_START).toBe(DATA_START);
+    // no older open document: no opening line
+    expect(all.some((o) => o.number === OPENING_OPEN_LABEL)).toBe(false);
+  });
 });
+

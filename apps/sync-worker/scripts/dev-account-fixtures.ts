@@ -301,7 +301,6 @@ function simulate(firm: DevFirm, today: string): DevFirmData {
       Line_ID: 0,
       TransType: type,
       BaseRef: ref,
-      Ref2: null,
       CreatedBy: type === 30 ? id : createdBy,
       StornoToTr: null,
       Debit: dec(amount > 0n ? amount : 0n, 6),
@@ -461,7 +460,6 @@ function simulate(firm: DevFirm, today: string): DevFirmData {
         reason,
       },
       -total,
-      { Ref2: against[0] ? String(against[0].num) : null },
     );
     if (code === 'GR') rows.returns.push({ TransId: rec.transId });
     for (const a of against) rows.bases.push({ DocEntry: rec.entry, DocNum: a.num });

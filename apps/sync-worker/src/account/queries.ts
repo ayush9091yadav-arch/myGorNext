@@ -50,7 +50,6 @@ export interface SapLineRow {
   /** The source document's number (DocNum / receipt number / JE number). */
   BaseRef: string | null;
   /** For a credit note, the base invoice's reference. */
-  Ref2: string | null;
   /** OJDT.CreatedBy: the source document's DocEntry (TransId for a manual JE). */
   CreatedBy: number | null;
   /** OJDT.StornoToTr: the TransId this JE reverses, or null. */
@@ -263,7 +262,7 @@ FROM JDT1 WHERE ShortName = @card`,
 
   // LINES_SQL without DueDate, Ref1, LineMemo, Memo and ContraAct.
   lines: `SELECT ${day('L.RefDate')} AS RefDate, L.TransId, L.Line_ID,
-  CAST(L.TransType AS int) AS TransType, L.BaseRef, L.Ref2, H.CreatedBy, H.StornoToTr,
+  CAST(L.TransType AS int) AS TransType, L.BaseRef, H.CreatedBy, H.StornoToTr,
   ${money('L.Debit')} AS Debit, ${money('L.Credit')} AS Credit
 FROM JDT1 L
 INNER JOIN OJDT H ON H.TransId = L.TransId

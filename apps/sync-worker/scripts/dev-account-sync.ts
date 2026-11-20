@@ -52,7 +52,7 @@ async function main(): Promise<void> {
     const sync = new AccountSync({
       pool,
       source: new FixtureAccountSource(join(dir, 'sap'), nodeEnv),
-      pdfSource: new FsPdfSource(join(dir, 'pdf')),
+      pdfSource: new FsPdfSource(join(dir, 'pdf'), nodeEnv),
       log: createLogger(undefined, 'error'),
     });
     const { ok, failed } = await sync.runAll();
