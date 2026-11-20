@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import { buildFirmDataset, RefusedFirm, sapPaise } from '../src/account/build.js';
+import type { SapAccountRows } from '../src/account/queries.js';
+import { CARD, CLOSING, SECRET, WINDOW_START, sapRows, sapRowsWithFreeText } from './fixtures/account-sap.js';
+
+const opts = { cardCode: CARD, windowStart: WINDOW_START };
+const build = (rows: SapAccountRows = sapRows()) => buildFirmDataset(rows, opts);
+const byNumber = (ds: ReturnType<typeof build>, n: string) => ds.lines.filter((l) => l.number === n);
+
+describe('sapPaise', () => {
+  it('rounds SAP decimals half away from zero to paise', () => {
+    expect(sapPaise('1234.500000')).toBe(123450n);
+    expect(sapPaise('1234.505000')).toBe(123451n);
+    expect(sapPaise('1234.504999')).toBe(123450n);
+    expect(sapPaise('-12.345000')).toBe(-1235n);
+    expect(sapPaise('-10.00')).toBe(-1000n);
+    expect(sapPaise('0')).toBe(0n);
+    expect(sapPaise('7')).toBe(700n);
+    expect(() => sapPaise('1e3')).toThrow(TypeError);
+    expect(() => sapPaise('')).toThrow(TypeError);
+  });
+});
+
+describe('buildFirmDataset', () => {
+  it('running balance and closing match SAP order', () => {
+    const ds = build();
+    expect(ds.account).toEqual({
+      cardName: 'Test Traders One',
+      gstin: '24AAAAA0000A1Z5',
+      windowStart: WINDOW_START,
+      opening: '1000.00',
+      sapBalance: CLOSING,
+    });
+    expect(ds.lines.map((l) => l.seq)).toEqual(ds.lines.map((_, i) => i + 1));
+    expect(ds.lines.map((l) => l.balance)).toEqual([
+      '12800.00', '18700.50', '8700.50', '7520.50', '7020.50', '9020.50', '7020.50', '4020.50',
+      '4270.50', '4020.50', '3020.50', '4020.50', '4320.50', '4120.50', '4132.85',
+    ]);
+    expect(ds.lines.at(-1)?.balance).toBe(ds.account.sapBalance);
+    expect(ds.check).toEqual({ ok: true, expected: CLOSING, got: CLOSING });
+    expect(ds.lines[0]).toEqual({
+      seq: 1, postedOn: '2025-04-05', code: 'IN', number: '5001', narration: 'Sales invoice',
+      debit: '11800.00', credit: '0.00', balance: '12800.00', cancelled: false,
+    });
+    expect(ds.lines.map((l) => l.code)).toEqual([
+      'IN', 'IN', 'RCT', 'GR', 'CN', 'IN', 'IN', 'RCT', 'JE', 'JE', 'RCT', 'RCT', 'PS', 'DT', null,
+    ]);
+    expect(ds.lines.slice(12).map((l) => l.narration)).toEqual([
+      'Outgoing payment', 'Down payment', 'Adjustment',
+    ]);
+    expect(ds.lines[14]?.debit).toBe('12.35');
+  });
+
+  it('goods return is GR and names its invoice', () => {
+    const [gr] = byNumber(build(), '6001');
+    expect(gr).toMatchObject({ code: 'GR', narration: 'Goods return · Against IN 5001', credit: '1180.00' });
+    const doc = build().documents.find((d) => d.number === '6001');
+    expect(doc).toMatchObject({ code: 'GR', sapType: 14, docEntry: 601, dueOn: null });
+  });
+
+  it('credit note against two invoices names both', () => {
+    const [cn] = byNumber(build(), '6002');
+    expect(cn).toMatchObject({ code: 'CN', narration: 'Credit note · Against IN 5001, 5002' });
+    // No base invoice: the bare words, never Ref2.
+    const rows = sapRows();
+    rows.bases = [];
+    expect(byNumber(build(rows), '6002')[0]?.narration).toBe('Credit note');
+    expect(byNumber(build(rows), '6001')[0]?.narration).toBe('Goods return');
+  });
+
+  it('cancellation pair reads in standard terms', () => {
+    const ds = build();
+    expect(byNumber(ds, '5003')[0]).toMatchObject({
+      narration: 'Sales invoice · Cancelled by IN 5004', cancelled: true,
+    });
+    expect(byNumber(ds, '5004')[0]).toMatchObject({ narration: 'Cancellation of IN 5003', cancelled: true });
+    expect(byNumber(ds, '901')[0]).toMatchObject({
+      code: 'JE', narration: 'Journal entry · Reversed by JE 902', cancelled: true,
+    });
+    expect(byNumber(ds, '902')[0]).toMatchObject({ narration: 'Reversal of JE 901', cancelled: true });
+    const [rct, reversal] = byNumber(ds, '7003');
+    expect(rct).toMatchObject({ narration: 'Receipt · Cash · Cancelled', cancelled: true });
+    expect(reversal).toMatchObject({ narration: 'Cancellation of RCT 7003', cancelled: true });
+    expect(byNumber(ds, '5001')[0]?.cancelled).toBe(false);
+    // jeNumbers for a non-JE TransId never renumbers that line.
+    expect(byNumber(ds, '7001')).toHaveLength(1);
+  });
+
+  it('applies JE reversal rows only to journal entry lines', () => {
+    const rows = sapRows();
+    // A receipt cancellation's transaction also has StornoToTr; it must not read as a JE reversal.
+    rows.jeReversals.push({ TransId: 21, StornoToTr: 20, OrigNumber: 777 });
+    const ds = build(rows);
+    const [rct, reversal] = byNumber(ds, '7003');
+    expect(rct?.narration).toBe('Receipt · Cash · Cancelled');
+    expect(reversal?.narration).toBe('Cancellation of RCT 7003');
+  });
+
+  it('receipt narration uses only structured fields', () => {
+    const ds = build();
+    expect(byNumber(ds, '7001')[0]?.narration).toBe('Receipt · Cheque 123456 · HDFC · 15-04-2025');
+    expect(byNumber(ds, '7002')[0]?.narration).toBe(
+      'Receipt · Cheque 4321 · HDFC · Bank transfer · UTR12345678',
+    );
+
+    const rows = sapRows();
+    const cheque = rows.cheques.find((c) => c.DocNum === 702);
+    if (!cheque) throw new Error('fixture');
+    (cheque as { CheckNum: unknown }).CheckNum = '12A';
+    cheque.BankCode = 'NOTABANK';
+    const receipt = rows.receipts.find((r) => r.DocEntry === 702);
+    if (!receipt) throw new Error('fixture');
+    receipt.TrsfrRef = 'paid by ram';
+    expect(byNumber(build(rows), '7002')[0]?.narration).toBe('Receipt · Cheque · Bank transfer');
+
+    receipt.TrsfrRef = null;
+    receipt.CashSum = '50.000000';
+    cheque.CheckNum = null;
+    expect(byNumber(build(rows), '7002')[0]?.narration).toBe('Receipt · Cheque · Bank transfer · Cash');
+  });
+
+  it('no SAP free text reaches the dataset', () => {
+    const ds = build(sapRowsWithFreeText());
+    expect(JSON.stringify(ds)).not.toContain(SECRET);
+    expect(ds.check.ok).toBe(true);
+  });
+
+  it('reconciliation check fails on a missing line', () => {
+    const rows = sapRows();
+    rows.lines.splice(3, 1);
+    const ds = build(rows);
+    expect(ds.check).toEqual({ ok: false, expected: CLOSING, got: '5312.85' });
+  });
+
+  it('refuses group 109 and 110 and non-customers', () => {
+    const refused = (mutate: (r: SapAccountRows) => void) => {
+      const rows = sapRows();
+      mutate(rows);
+      return () => build(rows);
+    };
+    expect(refused((r) => { r.party = []; })).toThrow(RefusedFirm);
+    expect(refused((r) => { r.party[0]!.CardType = 'S'; })).toThrow(RefusedFirm);
+    expect(refused((r) => { r.party[0]!.CardType = 'L'; })).toThrow(RefusedFirm);
+    expect(refused((r) => { r.party[0]!.GroupCode = 109; })).toThrow(RefusedFirm);
+    expect(refused((r) => { r.party[0]!.GroupCode = 110; })).toThrow(RefusedFirm);
+    expect(refused((r) => { r.party[0]!.CardCode = 'C-TEST-B'; })).toThrow(RefusedFirm);
+    // The reason never carries the partner's name.
+    try {
+      refused((r) => { r.party[0]!.GroupCode = 109; })();
+    } catch (e) {
+      expect(String((e as Error).message)).not.toContain('Test Traders');
+    }
+  });
+
+  it('lists open documents with their codes', () => {
+    const docs = build().openItems.filter((o) => o.kind === 'document');
+    expect(docs).toEqual([
+      {
+        seq: 1, kind: 'document', code: 'IN', number: '5002', postedOn: '2025-04-10', dueOn: '2025-05-10',
+        amount: '5900.50', open: '5900.50', chequeNumber: null, chequeBank: null, chequeDate: null,
+      },
+      {
+        seq: 2, kind: 'document', code: 'CN', number: '6002', postedOn: '2025-04-22', dueOn: '2025-04-22',
+        amount: '-500.00', open: '-500.00', chequeNumber: null, chequeBank: null, chequeDate: null,
+      },
+      {
+        seq: 3, kind: 'document', code: null, number: '24', postedOn: '2025-06-15', dueOn: null,
+        amount: '12.35', open: '12.35', chequeNumber: null, chequeBank: null, chequeDate: null,
+      },
+    ]);
+  });
+
+  it('cheques in hand listed once per cheque', () => {
+    const cheques = build().openItems.filter((o) => o.kind === 'cheque');
+    expect(cheques).toEqual([
+      {
+        seq: 4, kind: 'cheque', code: null, number: '223344', postedOn: '2025-04-05', dueOn: null,
+        amount: '3000.00', open: '3000.00', chequeNumber: '223344', chequeBank: 'SBI',
+        chequeDate: '2025-07-01',
+      },
+    ]);
+    const rows = sapRows();
+    for (const r of rows.openItems) if (r.Tab === 2) r.BankCode = 'NOTABANK';
+    expect(build(rows).openItems.at(-1)?.chequeBank).toBeNull();
+  });
+
+  it('cancellation documents are not listed', () => {
+    const docs = build().documents;
+    expect(docs.map((d) => d.number)).toEqual(['5001', '5002', '6001', '6002', '5003']);
+    expect(docs.find((d) => d.number === '5003')).toEqual({
+      sapType: 13, docEntry: 503, code: 'IN', number: '5003', docDate: '2025-05-01',
+      dueOn: '2025-05-31', total: '2000.00', cancelled: true,
+    });
+    expect(docs.find((d) => d.number === '6002')).toMatchObject({ code: 'CN', dueOn: null, cancelled: false });
+  });
+});
