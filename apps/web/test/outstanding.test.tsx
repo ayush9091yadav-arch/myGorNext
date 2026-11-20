@@ -90,12 +90,14 @@ describe('outstanding', () => {
   it('outstanding lists documents and cheques', async () => {
     await open(ok({ data: outstanding, asOf: FRESH }));
     const buckets = await screen.findByRole('region', { name: 'Outstanding by due date' });
-    const row = (name: string) => within(buckets).getByText(name).closest('div');
+    const row = (name: string | RegExp) => within(buckets).getByText(name).closest('div');
     expect(row('Overdue')).toHaveTextContent('₹30,000.00');
     expect(row('Due in 7 days')).toHaveTextContent('₹8,000.00');
     expect(row('Due later')).toHaveTextContent('₹12,000.00');
     expect(row('Cheques in hand')).toHaveTextContent('₹15,000.00 Cr');
-    expect(row('Total outstanding (incl. cheques in hand)')).toHaveTextContent('₹35,000.00 Dr');
+    expect(row(/^Total outstanding/)).toHaveTextContent(
+      'Total outstanding (incl. cheques in hand)₹35,000.00 Dr',
+    );
     // Ruling R15: one line ties the total to the ledger (total − cheques in hand)
     expect(within(buckets).getByText(/^Less cheques in hand/)).toHaveTextContent(
       'Less cheques in hand, already credited in ledger: ₹15,000.00 Cr = Ledger balance ₹50,000.00 Dr',
@@ -106,13 +108,23 @@ describe('outstanding', () => {
       within(docs)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Date', 'Document', 'Due date', 'Overdue days', 'Amount', 'Open']);
+    ).toEqual(['Date', 'Document', 'Due date', 'Overdue days', 'Amount', 'Balance due']);
     const first = within(docs).getAllByRole('row')[1] as HTMLElement;
     expect(
       within(first)
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual(['03-10-2026', 'IN 1234', '02-11-2026', '18', '₹50,000.00', '₹30,000.00']);
+    ).toEqual([
+      '03-10-2026',
+      'IN 1234',
+      '02-11-2026',
+      '18',
+      'Balance ₹30,000.00 of ₹50,000.00',
+      '₹30,000.00',
+    ]);
+    // phone: the partly settled row names both figures; the right column is captioned once
+    expect(within(first).getByText(/^Balance ₹30,000.00 of/)).toHaveClass('ph-only');
+    expect(docs.querySelector('caption .cap-col')).toHaveTextContent('Balance due');
     expect(within(docs).getByText('CN 77').closest('tr')).toHaveTextContent('₹1,000.00 Cr');
     expect(within(docs).queryByText(/004512/)).toBeNull();
 

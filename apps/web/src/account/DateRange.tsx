@@ -41,6 +41,14 @@ function presets(today: string): { label: string; range: Range }[] {
   ];
 }
 
+/** Why a typed period cannot be applied, or '' when it can (an empty field is checked on Apply). */
+export function rangeProblem(from: string, to: string, min: string, max: string): string {
+  if ((from && from < min) || (to && to < min)) return `Statement starts ${formatDmy(min)}.`;
+  if ((from && from > max) || (to && to > max)) return `Choose a date up to today, ${formatDmy(max)}.`;
+  if (from && to && from > to) return 'Choose a start date on or before the end date.';
+  return '';
+}
+
 export const rangeLabel = (r: Range) => `${formatDmy(r.from)} – ${formatDmy(r.to)}`;
 
 /**
@@ -103,17 +111,16 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
     }
   };
 
+  // A typed day outside the window (or a start after the end) is said at once; Apply waits.
+  const invalid = rangeProblem(from, to, min, max);
+
   const apply = () => {
     if (!from || !to) {
       setError('Enter both dates.');
       return;
     }
-    const r = { from: clamp(from, min, max), to: clamp(to, min, max) };
-    if (r.from > r.to) {
-      setError('Choose a start date on or before the end date.');
-      return;
-    }
-    onChange(r);
+    if (invalid) return;
+    onChange({ from, to });
     close();
   };
 
@@ -176,7 +183,12 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
                   value={from}
                   min={min}
                   max={max}
-                  onChange={(e) => setFrom(e.target.value)}
+                  aria-invalid={invalid ? true : undefined}
+                  aria-describedby={invalid ? `${id}-err` : undefined}
+                  onChange={(e) => {
+                    setFrom(e.target.value);
+                    setError('');
+                  }}
                 />
               </label>
               {/* the chosen day as dd-MM-yyyy: a phone's date field may show another order */}
@@ -190,7 +202,12 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
                   value={to}
                   min={min}
                   max={max}
-                  onChange={(e) => setTo(e.target.value)}
+                  aria-invalid={invalid ? true : undefined}
+                  aria-describedby={invalid ? `${id}-err` : undefined}
+                  onChange={(e) => {
+                    setTo(e.target.value);
+                    setError('');
+                  }}
                 />
               </label>
               {/* the chosen day as dd-MM-yyyy: a phone's date field may show another order */}
@@ -198,16 +215,21 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
             </div>
           </div>
           <p className="range-hint">Dates go back to {formatDmy(min)}.</p>
-          {error && (
-            <p className="range-err" role="alert">
-              {error}
+          {(invalid || error) && (
+            <p className="range-err" id={`${id}-err`} role="alert">
+              {invalid || error}
             </p>
           )}
           <div className="range-acts">
             <button type="button" className="link" onClick={close}>
               Cancel
             </button>
-            <button type="button" className="range-apply" onClick={apply}>
+            <button
+              type="button"
+              className="range-apply"
+              disabled={Boolean(invalid)}
+              onClick={apply}
+            >
               Apply
             </button>
           </div>

@@ -2,7 +2,7 @@ import { AccountSummaryResponse, can } from '@mygronext/shared';
 import { useMe } from '../session';
 import { Amount } from './Amount';
 import { AccountNotice, AsOf } from './AsOf';
-import { TOTAL_OUTSTANDING } from './Outstanding';
+import { TotalOutstandingLabel } from './Outstanding';
 import { useAccountQuery } from './useAccountQuery';
 
 /**
@@ -35,7 +35,9 @@ export function Home() {
           <section aria-label="Account figures">
             <dl className="figs">
               <div className="fig fig-lead">
-                <dt className="fig-label">{TOTAL_OUTSTANDING}</dt>
+                <dt className="fig-label">
+                  <TotalOutstandingLabel />
+                </dt>
                 <dd className="fig-value">
                   <Amount value={s.outstanding} drcr />
                 </dd>

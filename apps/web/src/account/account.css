@@ -72,9 +72,6 @@
   .app-firm {
     grid-area: firm;
   }
-  .firm-toggle {
-    min-height: 44px;
-  }
 }
 .app-firm {
   display: flex;
@@ -118,6 +115,12 @@
 }
 .firm-toggle[aria-expanded='true'] {
   border-color: var(--color-ink);
+}
+/* Phone and touch: a 44px target. */
+@media (max-width: 599px), (pointer: coarse) {
+  .firm-toggle {
+    min-height: 44px;
+  }
 }
 .firm-toggle[aria-expanded='true'] svg {
   transform: rotate(180deg);
@@ -201,11 +204,18 @@
 .app-nav::-webkit-scrollbar {
   display: none;
 }
+/* Phone: five tabs fit at 390px (14px labels, spread over the row); narrower screens scroll. */
 @media (max-width: 639px) {
   .app-nav {
-    gap: 20px;
-    /* a soft right edge says the row scrolls */
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: calc(16px + var(--sa-l));
+    padding-right: calc(16px + var(--sa-r));
+  }
+  .app-nav > a {
+    justify-content: center;
+    min-width: 44px;
+    font-size: 14px;
   }
 }
 /* The nav clips vertically (overflow), so the focus ring sits inside the tab. */

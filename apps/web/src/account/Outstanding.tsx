@@ -6,8 +6,17 @@ import { useAccountQuery } from './useAccountQuery';
 
 const NONE = '—';
 
-/** Ruling R15: the email-identical total, named for what it holds. Home uses the same label. */
-export const TOTAL_OUTSTANDING = 'Total outstanding (incl. cheques in hand)';
+/**
+ * Ruling R15: the email-identical total, named for what it holds: "Total outstanding (incl.
+ * cheques in hand)", in two lines (the bracket small). Home uses the same label.
+ */
+export function TotalOutstandingLabel() {
+  return (
+    <>
+      Total outstanding <span className="fig-sub">(incl. cheques in hand)</span>
+    </>
+  );
+}
 
 /** Class names, skipping the false ones. */
 const cx = (...c: (string | false)[]) => c.filter(Boolean).join(' ');
@@ -65,7 +74,9 @@ export function Outstanding() {
                     </dd>
                   </div>
                   <div className="bucket bucket-total">
-                    <dt>{TOTAL_OUTSTANDING}</dt>
+                    <dt>
+                      <TotalOutstandingLabel />
+                    </dt>
                     <dd>
                       <Amount value={o.total} drcr />
                     </dd>
@@ -80,7 +91,12 @@ export function Outstanding() {
 
               {docs.length > 0 && (
                 <table className="stmt" role="table">
-                  <caption>Open documents</caption>
+                  <caption className="cap-split">
+                    Open documents
+                    <span className="cap-col" aria-hidden="true">
+                      Balance due
+                    </span>
+                  </caption>
                   <thead role="rowgroup">
                     <tr role="row">
                       <th scope="col" role="columnheader">
@@ -99,7 +115,7 @@ export function Outstanding() {
                         Amount
                       </th>
                       <th scope="col" role="columnheader" className="num">
-                        Open
+                        Balance due
                       </th>
                     </tr>
                   </thead>
@@ -131,8 +147,11 @@ export function Outstanding() {
                           <td
                             role="cell"
                             className={cx('num row-sub ph-end', i.amount === i.open && 'ph-none')}
-                            data-prefix="Amount "
                           >
+                            {/* phone: a partly settled row names both figures */}
+                            {i.amount !== i.open && (
+                              <span className="ph-only">Balance {formatAmount(i.open)} of </span>
+                            )}
                             {formatAmount(i.amount)}
                           </td>
                           <td role="cell" className="num lead">

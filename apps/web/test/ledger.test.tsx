@@ -141,17 +141,31 @@ describe('ledger', () => {
     );
     expect(screen.getByRole('button', { name: /01-10-2026 – 20-11-2026/ })).toBeInTheDocument();
 
-    // Dates typed before the data start or after today are pulled back inside.
+    // A day typed before the data start says so at once, and Apply waits.
     await user.click(screen.getByRole('button', { name: /01-10-2026 – 20-11-2026/ }));
+    const pop2 = screen.getByRole('dialog');
     const f2 = screen.getByLabelText('From');
     const t2 = screen.getByLabelText('To');
+    const applyBtn = within(pop2).getByRole('button', { name: 'Apply' });
     await user.clear(f2);
-    await user.type(f2, '2025-01-15');
+    await user.type(f2, '2026-03-01');
+    expect(within(pop2).getByRole('alert')).toHaveTextContent('Statement starts 01-04-2026.');
+    expect(f2).toHaveAttribute('aria-invalid', 'true');
+    expect(applyBtn).toBeDisabled();
+    // ...and a day after today
+    await user.clear(f2);
+    await user.type(f2, '2026-10-01');
+    expect(within(pop2).queryByRole('alert')).toBeNull();
+    expect(applyBtn).toBeEnabled();
     await user.clear(t2);
     await user.type(t2, '2027-01-01');
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
-    await waitFor(() => expect(f.sent('GET', THIS_FY)).toHaveLength(2));
-    expect(f.sent('GET', '/ledger?from=2025-01-15&to=2027-01-01')).toHaveLength(0);
+    expect(within(pop2).getByRole('alert')).toHaveTextContent(
+      'Choose a date up to today, 20-11-2026.',
+    );
+    expect(applyBtn).toBeDisabled();
+    await user.click(applyBtn);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(f.sent('GET', '/ledger?from=2026-10-01&to=2027-01-01')).toHaveLength(0);
   });
 
   it('a start after the end is not applied', async () => {
@@ -159,14 +173,14 @@ describe('ledger', () => {
     await user.click(screen.getByRole('button', { name: /01-04-2026 – 20-11-2026/ }));
     const from = screen.getByLabelText('From');
     await user.clear(from);
-    await user.type(from, '2026-11-25');
+    await user.type(from, '2026-11-15');
     const to = screen.getByLabelText('To');
     await user.clear(to);
     await user.type(to, '2026-06-01');
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent(
+    expect(screen.getByRole('alert')).toHaveTextContent(
       'Choose a start date on or before the end date.',
     );
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
   });
 
   it('ledger shows opening, lines and closing without ageing', async () => {

@@ -62,7 +62,10 @@ describe('home', () => {
     await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     const box = figures();
-    expect(within(box).getByText('Total outstanding (incl. cheques in hand)')).toBeInTheDocument();
+    // one label in two lines: "Total outstanding", then a small "(incl. cheques in hand)"
+    const lead = within(box).getByText(/^Total outstanding/);
+    expect(lead).toHaveTextContent('Total outstanding (incl. cheques in hand)');
+    expect(within(lead).getByText('(incl. cheques in hand)')).toHaveClass('fig-sub');
     // Ruling R17: the H1 names the page; the firm is in the bar
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Account summary');
     expect(within(box).getByText('Overdue')).toBeInTheDocument();
