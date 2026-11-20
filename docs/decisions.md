@@ -127,6 +127,29 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 82. Expo: not in this plan.
 83. Display: money `numeric(14,2)`, sent as strings with 2 decimals; shown with Indian grouping and `Dr`/`Cr`; a credit balance reads "₹x Cr" and overdue is 0. Dates `dd-MM-yyyy`; "today" in IST. Empty states "No transactions in this period", "Nothing outstanding", "No documents found". Firm switch clears every cached query. No CSV/Excel.
 
+84. **Owner decision 20-11-2026: data starts 01-04-2026.** Everything a partner sees starts on `DATA_START` (`packages/shared/src/money.ts`, the only copy): the sync window is the previous FY start but never earlier than `DATA_START`, and rows dated before it are dropped by the next full refresh; the ledger opening as on 01-04-2026 is carried from SAP (all-time balance before it) and the gate is unchanged; a ledger or ledger PDF range starting earlier is 400 `bad_range` and the picker starts there; older open amounts are one "Opening balance (before 1-Apr-2026)" line, counted overdue, so the total still equals SAP; documents and their PDFs dated earlier are never listed, served or published. Why: owner rule. Undo: change the constant and resync.
+85. Controller rulings during plan 3 (each: why; cost if wrong):
+    - P1: the sync stores ledger lines from the window start with no end date; the API cuts at IST today, so post-dated lines are stored but shown only from their date. Why: keeps the gate exact. Cost: one query parameter.
+    - P2: money formatters throw on a string that is not a 2-decimal amount. Why: the plan says invalid. Cost: none.
+    - R1: the repo-local git identity is the owner's, as in all earlier commits. Cost: one config line.
+    - R2: `dealer.open_item.id` defaults to a random UUID like the other tables (017 was unmerged). Cost: none.
+    - R3: `document_pdf` has a composite FK to `document(id, firm_id)`. Why: a PDF can never attach to another firm. Cost: tiny.
+    - R4: the open-items query drops the contra-account GROUP BY keys (checked equal on live data; a rare +x/-x merge on one document accepted). Why: no contra names. Cost: re-add two keys.
+    - R5: an open goods return is coded GR, as in the ledger and documents. Why: codes are user-visible. Cost: small.
+    - R6: alerts are de-duplicated (same code and firm once in 24 h) and `ACCOUNT_SYNC_ENABLED` defaults to false (plan 5 sets it). Why: about 96 alerts a day otherwise; fail-safe. Cost: one line each.
+    - R7: an account route runs all its reads in one REPEATABLE READ READ ONLY transaction. Why: one snapshot per page. Cost: small.
+    - R8: parallel implementers only on disjoint packages. Cost: a gate re-run.
+    - R9: the API reads the card code from `dealer.account` (written by the sync); `portal_api` has no access to `core.firm`. Why: RLS only (security design §5). Cost: small.
+    - R10: a credit balance rolls forward over overdue as in `weekly_os.summarise` (matches the partners' e-mails); "overdue 0" holds when the roll-forward zeroes it. Cost: one line if a hard zero is wanted.
+    - R11: test-side cleanup of `login_alert` rows in the shared dev database. Why: merge only on green. Cost: small.
+    - R12: viewers see no PDF column at all. Why: they can never download; the text would mislead. Cost: one condition.
+    - R13: the plan's SDD workspace (git-ignored) is kept for audit. Cost: none.
+    - R14: `GET /v1/home/credit` stays, with the same not-synced (404) and stale (503 after 24 h) rules; its numeric contract is unchanged. Why: no figure is ever shown stale. Cost: small.
+    - R15 (on the owner's behalf): Outstanding keeps four buckets and the e-mail total, labelled "Total outstanding (incl. cheques in hand)", with one line "Less cheques in hand, already credited in ledger: ₹x = Ledger balance ₹y". Why: e-mail-identical numbers; the line explains the gap to the ledger. Undo: copy only.
+    - R16 (on the owner's behalf): the ledger defaults to this FY on all sizes; a phone shows the latest 25 lines with "Load more"; the table has Opening balance first and Total + Closing balance last, as the PDF. Why: the screen ties to the PDF. Undo: trivial.
+    - R17 (on the owner's behalf): the Home H1 is "Account summary"; the firm name stays in the bar. Undo: nil.
+86. Live check (read-only, via the existing read-only SAP login, three external partners, nothing kept in git): every account query ran on real SAP; opening + lines equalled the all-time balance for all three; open-item rows and buckets equalled Sales Connect's outstanding for all three.
+
 ## Carried to later plans
 
 ### Plan 2 (login and sessions): done
@@ -174,6 +197,16 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 - **Human review:** the security spec's line-by-line human review of `apps/api/src/auth/**`, `packages/db/migrations/00{2,3}_*.sql` (and 011, 013) and `apps/sync-worker/src/provisioning/**` (CODEOWNERS). The automated reviews do not replace it.
 
 ### Plan 3 and 4 (SAP sync and data)
+
+- **Carried from plan 3, before the pilot:**
+  - Check the PDF text match on real Crystal PDFs (the store tonight is a filesystem fake).
+  - The S3 PDF source (the filesystem source refuses to start outside development and test).
+  - pdfjs page and time caps, and a size check before a PDF is read.
+  - The document-number text match is weak (security review); make it a whole-token match.
+  - Purge a firm's data after it is deactivated.
+  - Set `ACCOUNT_SYNC_ENABLED=true` in plan 5.
+  - Check the native date input on an Indian-locale phone (the chosen dates are also shown as dd-MM-yyyy).
+  - Owner wording for the notice shown when data is more than 1 hour old.
 
 - The as-of stale banner and hiding data older than 24 hours; SAP read isolation and locking; the exact SAP queries.
 - SAP SQL guard extras (all read-only; the SAP login is the real control): `USE` is over-blocked; `readOnlyIntent`; a read-only second `SELECT` through `x ((SELECT 2))`, `@@SPID (...)` or `APPLY (...)`; `LINENO`.
