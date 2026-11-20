@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -116,7 +117,7 @@ export const ledgerLine = dealer.table(
 );
 
 export const openItem = dealer.table('open_item', {
-  id: uuid('id').primaryKey(),
+  id: uuid('id').primaryKey().defaultRandom(),
   firmId: uuid('firm_id')
     .notNull()
     .references(() => firm.id),
@@ -152,22 +153,31 @@ export const document = dealer.table(
   },
   (t) => [
     unique().on(t.firmId, t.sapType, t.docEntry),
+    unique().on(t.id, t.firmId),
     index('document_firm_date_idx').on(t.firmId, t.docDate.desc()),
   ],
 );
 
-export const documentPdf = dealer.table('document_pdf', {
-  documentId: uuid('document_id')
-    .primaryKey()
-    .references(() => document.id, { onDelete: 'cascade' }),
-  firmId: uuid('firm_id')
-    .notNull()
-    .references(() => firm.id),
-  bytes: bytea('bytes').notNull(),
-  sha256: text('sha256').notNull(),
-  sourceKey: text('source_key').notNull(),
-  publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
-});
+/** The composite FK binds a PDF to its document's own firm. */
+export const documentPdf = dealer.table(
+  'document_pdf',
+  {
+    documentId: uuid('document_id').primaryKey(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    bytes: bytea('bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    sourceKey: text('source_key').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.documentId, t.firmId],
+      foreignColumns: [document.id, document.firmId],
+    }).onDelete('cascade'),
+  ],
+);
 
 export const auditEvent = audit.table('event', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),

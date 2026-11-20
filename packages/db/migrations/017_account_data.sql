@@ -36,7 +36,7 @@ CREATE INDEX ledger_line_firm_posted_idx ON dealer.ledger_line (firm_id, posted_
 
 -- Outstanding: open documents and cheques in hand; replaced by delete + insert on every sync.
 CREATE TABLE dealer.open_item (
-  id            uuid PRIMARY KEY,
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   firm_id       uuid NOT NULL REFERENCES core.firm (id),
   kind          text NOT NULL CHECK (kind IN ('document', 'cheque')),
   code          text CHECK (code IN ('IN', 'CN', 'GR', 'RCT', 'JE', 'PS', 'DT')),
@@ -64,17 +64,21 @@ CREATE TABLE dealer.document (
   due_on    date,
   total     numeric(14, 2) NOT NULL,
   cancelled boolean NOT NULL,
-  UNIQUE (firm_id, sap_type, doc_entry)
+  UNIQUE (firm_id, sap_type, doc_entry),
+  UNIQUE (id, firm_id)  -- target of document_pdf's composite FK
 );
 CREATE INDEX document_firm_date_idx ON dealer.document (firm_id, doc_date DESC);
 
+-- The composite FK binds a PDF to its document's own firm: firm_id cannot differ from the
+-- document's, so RLS on document_pdf scopes exactly as RLS on document.
 CREATE TABLE dealer.document_pdf (
-  document_id  uuid PRIMARY KEY REFERENCES dealer.document (id) ON DELETE CASCADE,
+  document_id  uuid PRIMARY KEY,
   firm_id      uuid NOT NULL REFERENCES core.firm (id),
   bytes        bytea NOT NULL,
   sha256       text NOT NULL,
   source_key   text NOT NULL,
-  published_at timestamptz NOT NULL
+  published_at timestamptz NOT NULL,
+  FOREIGN KEY (document_id, firm_id) REFERENCES dealer.document (id, firm_id) ON DELETE CASCADE
 );
 
 -- ---------------------------------------------------------------- row-level security

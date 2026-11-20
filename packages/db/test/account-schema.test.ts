@@ -160,6 +160,31 @@ describe('account tables (migration 017)', () => {
     expect(pdf.rowCount).toBe(1);
   });
 
+  it('document_pdf cannot point at another firm\'s document', async () => {
+    const doc = await seed.sync.query<{ id: string }>(
+      `INSERT INTO dealer.document
+         (firm_id, code, sap_type, doc_entry, number, doc_date, total, cancelled)
+       VALUES ($1, 'CN', 14, 2, 'T-2', '2026-04-03', 10.00, false) RETURNING id`,
+      [firmA],
+    );
+    await expect(
+      seed.sync.query(
+        `INSERT INTO dealer.document_pdf (document_id, firm_id, bytes, sha256, source_key, published_at)
+         VALUES ($1, $2, '\\x25504446'::bytea, 'test', 'test-key', now())`,
+        [doc.rows[0]?.id, firmB],
+      ),
+    ).rejects.toThrow(/foreign key constraint/);
+  });
+
+  it('open_item ids default to a random uuid', async () => {
+    const r = await seed.sync.query<{ id: string }>(
+      `INSERT INTO dealer.open_item (firm_id, kind, code, number, posted_on, amount, open, seq)
+       VALUES ($1, 'document', 'CN', 'T-3', '2026-04-03', 5.00, 5.00, 2) RETURNING id`,
+      [firmA],
+    );
+    expect(r.rows[0]?.id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it('rejects document codes outside the standard set', async () => {
     await expect(
       seed.sync.query(
