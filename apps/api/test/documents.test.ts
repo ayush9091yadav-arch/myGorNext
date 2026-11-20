@@ -231,6 +231,63 @@ describe('documents', () => {
       }
     });
 
+    it('a cursor with a NUL or control character is 400 bad_cursor, never a 500', async () => {
+      const s = await session(firmA);
+      const id = randomUUID();
+      for (const n of [
+        '\u0000',
+        'IN\u0000-1',
+        'IN\n1',
+        'IN\u001f1',
+        'IN 1',
+        `IN${'1'.repeat(40)}`,
+      ]) {
+        const raw = Buffer.from(JSON.stringify({ d: '2026-11-18', n, id })).toString('base64url');
+        const res = await get(s, `/v1/documents?cursor=${raw}`);
+        expect(res.statusCode, JSON.stringify(n)).toBe(400);
+        expect(ApiErrorBody.parse(res.json()).error.code, JSON.stringify(n)).toBe('bad_cursor');
+      }
+      // a number in the documents' own alphabet still pages
+      const ok = Buffer.from(JSON.stringify({ d: '2026-11-18', n: 'IN/26-1_A', id })).toString(
+        'base64url',
+      );
+      expect((await get(s, `/v1/documents?cursor=${ok}`)).statusCode).toBe(200);
+    });
+
+    it('a document dated before DATA_START is never listed and its PDF is 404', async () => {
+      const firm = await seed.firm();
+      await seed.account(firm, { syncedAt: ASOF_A });
+      const old = await seed.document(firm, {
+        code: 'IN',
+        number: 'IN-OLD',
+        date: '2026-03-31',
+        total: '5.00',
+      });
+      await seed.documentPdf(old, firm, PDF_A);
+      const keep = await seed.document(firm, {
+        code: 'IN',
+        number: 'IN-NEW',
+        date: '2026-04-01',
+        total: '6.00',
+      });
+      await seed.documentPdf(keep, firm, PDF_A);
+      const s = await session(firm);
+      for (const q of [
+        '',
+        '?from=2020-01-01',
+        '?q=IN-OLD',
+        '?type=IN&from=2026-01-01&to=2026-12-31',
+      ]) {
+        const res = await get(s, `/v1/documents${q}`);
+        expect(res.statusCode, q).toBe(200);
+        expect(res.body, q).not.toContain('IN-OLD');
+        expect(res.body, q).not.toContain('2026-03-31');
+      }
+      expect((await get(s, '/v1/documents')).body).toContain('IN-NEW');
+      expect((await get(s, `/v1/documents/${old}/pdf`)).statusCode).toBe(404);
+      expect((await get(s, `/v1/documents/${keep}/pdf`)).statusCode).toBe(200);
+    });
+
     it('documents never expose SAP keys', async () => {
       const res = await get(await session(firmA), '/v1/documents');
       for (const key of ['doc_entry', 'docEntry', 'sap_type', 'sapType', 'transId', 'TransId'])
@@ -387,6 +444,46 @@ describe('documents', () => {
       const res = await get(await session(firm, 'purchaser'), `/v1/documents/${id}/pdf`);
       expect(res.statusCode).toBe(429);
       expect(ApiErrorBody.parse(res.json()).error.code).toBe('rate_limited');
+    });
+
+    it('a refused download raises one severity-2 alert per window, ids only', async () => {
+      const alerts = (personId: string, firmId: string) =>
+        seed.admin.query<{ severity: number; detail: Record<string, unknown> }>(
+          `SELECT severity, detail FROM audit.alert
+            WHERE code = 'download_limit' AND detail->>'personId' = $1 AND detail->>'firmId' = $2`,
+          [personId, firmId],
+        );
+      // person scope
+      const firm = await seed.firm();
+      await seed.account(firm, { syncedAt: ASOF_A });
+      const id = await seed.document(firm, {
+        code: 'IN',
+        number: 'IN-8',
+        date: '2026-11-01',
+        total: '1.00',
+      });
+      await seed.documentPdf(id, firm, PDF_A);
+      const p = await sessionWithPerson(firm, 'accounts');
+      const keys = downloadKeys(p.personId, firm, NOW);
+      await app.get(Infra).redis.set(keys.person, String(DOWNLOADS_PER_PERSON_HOUR), 'EX', 3600);
+      for (let i = 0; i < 3; i++)
+        expect((await get(p.cred, `/v1/documents/${id}/pdf`)).statusCode).toBe(429);
+      const a = await alerts(p.personId, firm);
+      expect(a.rows).toHaveLength(1);
+      expect(a.rows[0]?.severity).toBe(2);
+      expect(a.rows[0]?.detail).toEqual({ personId: p.personId, firmId: firm, scope: 'person' });
+      // firm scope: another person of the same firm, refused by the firm's daily budget
+      const q = await sessionWithPerson(firm, 'owner');
+      await app.get(Infra).redis.set(keys.firm, String(DOWNLOADS_PER_FIRM_DAY), 'EX', 3600);
+      for (let i = 0; i < 2; i++)
+        expect((await get(q.cred, `/v1/documents/${id}/pdf`)).statusCode).toBe(429);
+      const b = await alerts(q.personId, firm);
+      expect(b.rows).toHaveLength(1);
+      expect(b.rows[0]?.detail).toEqual({ personId: q.personId, firmId: firm, scope: 'firm' });
+      // a third person refused by the same firm budget: the firm alert is already raised
+      const r = await sessionWithPerson(firm, 'owner');
+      expect((await get(r.cred, `/v1/documents/${id}/pdf`)).statusCode).toBe(429);
+      expect((await alerts(r.personId, firm)).rows).toHaveLength(0);
     });
 
     it('pdf download is audited', async () => {

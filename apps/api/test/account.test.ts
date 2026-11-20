@@ -13,7 +13,7 @@ const ASOF_B = '2026-11-20T04:00:00.000Z';
 const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const SUMMARY = '/v1/account/summary';
 const OUTSTANDING = '/v1/account/outstanding';
-const LEDGER = '/v1/ledger?from=2025-04-01&to=2026-11-20';
+const LEDGER = '/v1/ledger?from=2026-04-01&to=2026-11-20';
 
 const rawBody = (res: { json: () => unknown }): Record<string, unknown> =>
   res.json() as Record<string, unknown>;

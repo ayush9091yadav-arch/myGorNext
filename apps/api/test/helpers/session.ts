@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { migrate } from '@mygronext/db';
 import { bootstrapLocked, ROLE_DRIFT_LOCK } from '@mygronext/db/testing';
-import { type Role, SESSION_COOKIE } from '@mygronext/shared';
+import { DATA_START, type Role, SESSION_COOKIE } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import pg from 'pg';
 import type { UaFamily } from '../../src/auth/request-context.js';
@@ -254,7 +254,7 @@ export class Seeder {
         firmId,
         v.cardName ?? 'Synthetic Partner',
         v.gstin ?? null,
-        v.windowStart ?? '2025-04-01',
+        v.windowStart ?? DATA_START,
         v.opening ?? '0.00',
         v.sapBalance ?? '0.00',
         v.syncedAt,

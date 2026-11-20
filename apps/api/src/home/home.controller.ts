@@ -1,7 +1,15 @@
 import { HomeCreditResponse } from '@mygronext/shared';
-import { Controller, Get, Inject, NotFoundException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Inject,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { STALE_AFTER_MS } from '../account/account.repo.js';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
+import { type Clock, CLOCK } from '../infra.js';
 import { DealerDb } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 
@@ -15,8 +23,16 @@ interface CreditRow {
 
 @Controller('home')
 export class HomeController {
-  constructor(@Inject(DealerDb) private readonly db: DealerDb) {}
+  constructor(
+    @Inject(DealerDb) private readonly db: DealerDb,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
 
+  /**
+   * The sync's credit snapshot, under the same rule as the account routes (Ruling R14): 404
+   * not_synced without a row, 503 data_stale when older than 24 hours. Numbers stay JS numbers
+   * (this route's existing contract); the web reads GET /v1/account/summary instead.
+   */
   @Get('credit')
   @RequirePermission('credit.view')
   async credit(@CurrentSession() s: SessionData): Promise<HomeCreditResponse> {
@@ -31,6 +47,12 @@ export class HomeController {
     const row = rows[0];
     if (row === undefined)
       throw new NotFoundException({ code: 'not_synced', message: 'Credit data not synced yet' });
+    if (this.clock.now() - row.synced_at.getTime() > STALE_AFTER_MS)
+      throw new ServiceUnavailableException({
+        code: 'data_stale',
+        message: 'Account data is more than 24 hours old',
+        details: { asOf: row.synced_at.toISOString() },
+      });
     return HomeCreditResponse.parse({
       data: {
         outstanding: Number(row.outstanding),

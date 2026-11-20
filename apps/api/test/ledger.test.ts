@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeApp } from './helpers.js';
 import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
 
-// Fixed clock: 2026-11-20 11:30 IST. Window start 2025-04-01. Every fixture is synthetic.
+// Fixed clock: 2026-11-20 11:30 IST. Window start = DATA_START 2026-04-01. Every fixture is synthetic.
 const NOW = Date.parse('2026-11-20T06:00:00.000Z');
 const ASOF_A = '2026-11-20T05:45:00.000Z';
 const ASOF_B = '2026-11-20T04:00:00.000Z';
@@ -24,7 +24,7 @@ const line = (
 
 /** Firm A over its whole window: opening 1000.00. */
 const LINES_A = [
-  line('2025-05-10', 'IN', 'IN-101', '500.00', '0.00', '1500.00'),
+  line('2026-04-02', 'IN', 'IN-101', '500.00', '0.00', '1500.00'),
   line('2026-04-15', 'RCT', 'RCT-7', '0.00', '300.00', '1200.00'),
   line('2026-10-01', 'IN', 'IN-102', '1200.50', '0.00', '2400.50'),
   line('2026-11-05', 'CN', 'CN-9', '0.00', '200.25', '2200.25'),
@@ -81,14 +81,14 @@ describe('GET /v1/ledger', () => {
   it('two-dealer leak: ledger never shows firm B', async () => {
     const a = await session(firmA);
     const b = await session(firmB);
-    const ra = await get(a, '?from=2025-04-01&to=2026-11-20');
+    const ra = await get(a, '?from=2026-04-01&to=2026-11-20');
     expect(ra.statusCode).toBe(200);
     // Raw body: a zod parse could strip an extra (leaked) key.
     expect(rawBody(ra)).toEqual({
       data: {
-        from: '2025-04-01',
+        from: '2026-04-01',
         to: '2026-11-20',
-        windowStart: '2025-04-01',
+        windowStart: '2026-04-01',
         opening: '1000.00',
         debit: '1799.50',
         credit: '599.25',
@@ -99,12 +99,12 @@ describe('GET /v1/ledger', () => {
     });
     expect(ra.body).not.toContain('IN-B77');
     expect(ra.body).not.toContain(firmB);
-    const rb = await get(b, '?from=2025-04-01&to=2026-11-20');
+    const rb = await get(b, '?from=2026-04-01&to=2026-11-20');
     expect(rawBody(rb)).toEqual({
       data: {
-        from: '2025-04-01',
+        from: '2026-04-01',
         to: '2026-11-20',
-        windowStart: '2025-04-01',
+        windowStart: '2026-04-01',
         opening: '-50.00',
         debit: '77777.77',
         credit: '0.00',
@@ -118,31 +118,38 @@ describe('GET /v1/ledger', () => {
 
   it('role: purchaser and viewer cannot read the ledger', async () => {
     for (const role of ['purchaser', 'viewer'] as const) {
-      const res = await get(await session(firmA, role), '?from=2025-04-01&to=2026-11-20');
+      const res = await get(await session(firmA, role), '?from=2026-04-01&to=2026-11-20');
       expect(res.statusCode, role).toBe(403);
       expect(ApiErrorBody.parse(res.json()).error.code, role).toBe('forbidden');
       expect(res.body, role).not.toContain('IN-101');
     }
     for (const role of ['owner', 'accounts'] as const) {
-      const res = await get(await session(firmA, role), '?from=2025-04-01&to=2026-11-20');
+      const res = await get(await session(firmA, role), '?from=2026-04-01&to=2026-11-20');
       expect(res.statusCode, role).toBe(200);
     }
   });
 
-  it('ledger range is clamped to the window and today', async () => {
-    const res = await get(await session(firmA), '?from=2020-01-01&to=2030-12-31');
+  it('ledger range is clamped to today; a range before DATA_START is 400 bad_range', async () => {
+    const res = await get(await session(firmA), '?from=2026-04-01&to=2030-12-31');
     expect(res.statusCode).toBe(200);
     const data = rawBody(res)['data'] as Record<string, unknown>;
     expect(data).toMatchObject({
-      from: '2025-04-01',
+      from: '2026-04-01',
       to: '2026-11-20',
-      windowStart: '2025-04-01',
+      windowStart: '2026-04-01',
       opening: '1000.00',
       closing: '2200.25',
     });
-    // entirely before the window or after today collapses to the edge, never an error
-    const before = rawBody(await get(await session(firmA), '?from=2020-01-01&to=2020-12-31'));
-    expect(before['data']).toMatchObject({ from: '2025-04-01', to: '2025-04-01', lines: [] });
+    // owner decision 20-11-2026: nothing before 01-04-2026 is ever asked for or shown
+    for (const q of [
+      '?from=2020-01-01&to=2030-12-31',
+      '?from=2026-03-31&to=2026-11-20',
+      '?from=2020-01-01&to=2020-12-31',
+    ]) {
+      const r = await get(await session(firmA), q);
+      expect(r.statusCode, q).toBe(400);
+      expect(ApiErrorBody.parse(r.json()).error.code, q).toBe('bad_range');
+    }
     const after = rawBody(await get(await session(firmA), '?from=2027-01-01&to=2027-02-01'));
     expect(after['data']).toMatchObject({
       from: '2026-11-20',
@@ -153,9 +160,24 @@ describe('GET /v1/ledger', () => {
     });
   });
 
+  it('opening as on DATA_START carries the older SAP balance; opening + lines = SAP balance', async () => {
+    const f = await seed.firm();
+    // SAP all-time balance 5000.00: 4200.00 before 01-04-2026 (the opening), 800.00 after
+    await seed.account(f, { opening: '4200.00', sapBalance: '5000.00', syncedAt: ASOF_A });
+    await seed.ledgerLines(f, [
+      { postedOn: '2026-04-01', code: 'IN', number: 'IN-1', debit: '1000.00' },
+      { postedOn: '2026-07-01', code: 'RCT', number: 'RCT-1', credit: '200.00' },
+    ]);
+    const d = rawBody(await get(await session(f), '?from=2026-04-01&to=2026-11-20'))[
+      'data'
+    ] as Record<string, unknown>;
+    expect(d).toMatchObject({ from: '2026-04-01', opening: '4200.00', closing: '5000.00' });
+    expect((d['lines'] as { date: string }[]).every((l) => l.date >= '2026-04-01')).toBe(true);
+  });
+
   it('ledger opening equals the previous closing', async () => {
     const s = await session(firmA, 'accounts');
-    const first = rawBody(await get(s, '?from=2025-04-01&to=2026-10-31'))['data'] as Record<
+    const first = rawBody(await get(s, '?from=2026-04-01&to=2026-10-31'))['data'] as Record<
       string,
       unknown
     >;
@@ -186,7 +208,7 @@ describe('GET /v1/ledger', () => {
     expect(rawBody(res)['data']).toEqual({
       from: '2026-11-07',
       to: '2026-11-20',
-      windowStart: '2025-04-01',
+      windowStart: '2026-04-01',
       opening: '2200.25',
       debit: '0.00',
       credit: '0.00',
@@ -196,7 +218,7 @@ describe('GET /v1/ledger', () => {
     // a synced firm with no lines at all
     const empty = await seed.firm();
     await seed.account(empty, { opening: '12.30', syncedAt: ASOF_A });
-    const e = rawBody(await get(await session(empty), '?from=2025-04-01&to=2026-11-20'));
+    const e = rawBody(await get(await session(empty), '?from=2026-04-01&to=2026-11-20'));
     expect(e['data']).toMatchObject({ opening: '12.30', closing: '12.30', lines: [] });
   });
 

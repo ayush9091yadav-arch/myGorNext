@@ -1,6 +1,7 @@
 import {
   type AccountSummary,
   bucketOpenItems,
+  DATA_START,
   type DocumentRow,
   istToday,
   type LedgerQuery,
@@ -232,7 +233,7 @@ export class AccountRepo {
   /**
    * One page of invoices / credit notes, newest first (doc_date DESC, number DESC, id DESC;
    * numbers in byte order, COLLATE "C", so the cursor compares exactly as the sort),
-   * keyset-paged. `q` is a number prefix (case-insensitive). doc_entry / sap_type are never
+   * keyset-paged; never a document dated before DATA_START. `q` is a number prefix (case-insensitive). doc_entry / sap_type are never
    * selected. One row more than the page tells whether a next page exists.
    */
   async documents(
@@ -256,6 +257,7 @@ export class AccountRepo {
                        WHERE p.document_id = d.id AND p.firm_id = d.firm_id) AS pdf
          FROM dealer.document d
         WHERE d.firm_id = $1
+          AND d.doc_date >= $10::date
           AND ($2::text IS NULL OR d.code = $2)
           AND ($3::date IS NULL OR d.doc_date >= $3::date)
           AND ($4::date IS NULL OR d.doc_date <= $4::date)
@@ -274,6 +276,7 @@ export class AccountRepo {
         f.after?.n ?? null,
         f.after?.id ?? null,
         DOCUMENTS_PAGE + 1,
+        DATA_START,
       ],
     );
     const rows = r.rows.slice(0, DOCUMENTS_PAGE);
@@ -306,8 +309,8 @@ export class AccountRepo {
       `SELECT d.code, d.number
          FROM dealer.document d
          JOIN dealer.document_pdf p ON p.document_id = d.id AND p.firm_id = d.firm_id
-        WHERE d.id = $1 AND d.firm_id = $2`,
-      [id, firmId],
+        WHERE d.id = $1 AND d.firm_id = $2 AND d.doc_date >= $3::date`,
+      [id, firmId, DATA_START],
     );
     return r.rows[0] ?? null;
   }

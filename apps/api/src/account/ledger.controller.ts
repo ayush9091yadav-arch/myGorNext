@@ -1,4 +1,4 @@
-import { LedgerQuery, LedgerResponse, LedgerStatement } from '@mygronext/shared';
+import { DATA_START, LedgerQuery, LedgerResponse, LedgerStatement } from '@mygronext/shared';
 import { BadRequestException, Controller, Get, Inject, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CurrentSession } from '../auth/session.guard.js';
@@ -11,11 +11,12 @@ import { renderLedgerPdf } from './ledger-pdf.js';
 
 /**
  * The validated `from`/`to` of a ledger request: both ISO dates, from <= to, else 400
- * bad_range. Only these two keys are read; anything else (a firm id) is ignored.
+ * bad_range. Only these two keys are read; anything else (a firm id) is ignored. A start before
+ * DATA_START is 400 too (owner decision 20-11-2026: nothing earlier is shown, not even clamped).
  */
 export function parseLedgerRange(raw: Record<string, unknown> | undefined): LedgerQuery {
   const r = LedgerQuery.safeParse({ from: raw?.['from'], to: raw?.['to'] });
-  if (!r.success || r.data.from > r.data.to)
+  if (!r.success || r.data.from > r.data.to || r.data.from < DATA_START)
     throw new BadRequestException({
       code: 'bad_range',
       message: 'Choose a valid date range (from on or before to)',

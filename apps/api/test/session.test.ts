@@ -46,7 +46,9 @@ describe('sessions and revocation', () => {
     app = await makeApp({}, undefined, { imports: [ProbeModule] });
     firmA = await seed.firm();
     firmB = await seed.firm();
-    const at = '2026-11-18T06:30:00.000Z';
+    // /v1/home/credit is only an authenticated probe here: a sync time ahead of every (faked)
+    // clock in this file keeps it inside the 24-hour rule (Ruling R14).
+    const at = new Date(Date.now() + 60 * 86_400_000).toISOString();
     await seed.snapshot(firmA, {
       outstanding: '100',
       overdue: '10',

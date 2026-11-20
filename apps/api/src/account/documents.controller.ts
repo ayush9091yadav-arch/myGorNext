@@ -18,7 +18,12 @@ import { RequirePermission } from '../scope/permission.decorator.js';
 import { AccountRepo, type DocumentsFilter } from './account.repo.js';
 import { DownloadLimit } from './download-limit.js';
 
-const Cursor = z.strictObject({ d: isoDate, n: z.string().min(1).max(100), id: z.uuid() });
+/** `n` is a document number: the same alphabet as numbers, so no NUL or control character. */
+const Cursor = z.strictObject({
+  d: isoDate,
+  n: z.string().regex(/^[0-9A-Za-z/_-]{1,40}$/),
+  id: z.uuid(),
+});
 type Cursor = z.infer<typeof Cursor>;
 
 const encodeCursor = (c: Cursor): string =>

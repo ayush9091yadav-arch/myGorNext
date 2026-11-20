@@ -1,5 +1,6 @@
 import { ApiErrorBody, type Role } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DocumentsController } from '../src/account/documents.controller.js';
 import { LedgerController } from '../src/account/ledger.controller.js';
@@ -12,12 +13,43 @@ import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
 // Fixed clock: 2026-11-20 11:30 IST. Every fixture is synthetic.
 const NOW = Date.parse('2026-11-20T06:00:00.000Z');
 const ASOF = '2026-11-20T05:45:00.000Z';
-const RANGE = '?from=2025-04-01&to=2026-11-20';
+const RANGE = '?from=2026-04-01&to=2026-11-20';
 const A4 = { width: 595.28, height: 841.89 };
 
 const NAME_A = 'Synthetic Traders Alpha';
 const NAME_B = 'Synthetic Retail Beta';
 const GSTIN_A = '24ABCDE1234F1Z5';
+
+/** Each text item of page 1 with its drawn width (points). */
+async function textItems(bytes: Buffer): Promise<{ str: string; width: number }[]> {
+  const task = getDocument({
+    data: new Uint8Array(bytes),
+    disableFontFace: true,
+    useSystemFonts: false,
+    useWorkerFetch: false,
+    useWasm: false,
+    isOffscreenCanvasSupported: false,
+    verbosity: VerbosityLevel.ERRORS,
+  });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const c = await page.getTextContent();
+    return c.items.flatMap((i) => ('str' in i ? [{ str: i.str, width: i.width }] : []));
+  } finally {
+    await task.destroy();
+  }
+}
+
+const line = (narration: string, i: number) => ({
+  date: '2026-06-01',
+  code: 'RCT' as const,
+  number: `RCT-${700 + i}`,
+  narration,
+  debit: '0.00',
+  credit: '1.00',
+  balance: `${-(i + 1)}.00`,
+  cancelled: false,
+});
 
 describe('GET /v1/ledger/pdf', () => {
   let app: NestFastifyApplication;
@@ -52,7 +84,7 @@ describe('GET /v1/ledger/pdf', () => {
     });
     await seed.account(firmB, { syncedAt: ASOF, cardName: NAME_B, opening: '-50.00' });
     await seed.ledgerLines(firmA, [
-      { postedOn: '2025-05-10', code: 'IN', number: 'IN-101', debit: '123456.00' },
+      { postedOn: '2026-04-02', code: 'IN', number: 'IN-101', debit: '123456.00' },
       { postedOn: '2026-04-15', code: 'RCT', number: 'RCT-7', credit: '300.00' },
       { postedOn: '2026-11-05', code: 'CN', number: 'CN-9', credit: '200.25' },
     ]);
@@ -71,7 +103,7 @@ describe('GET /v1/ledger/pdf', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toBe('application/pdf');
     expect(res.headers['content-disposition']).toBe(
-      `attachment; filename="ledger-${codeA}-2025-04-01-2026-11-20.pdf"`,
+      `attachment; filename="ledger-${codeA}-2026-04-01-2026-11-20.pdf"`,
     );
     expect(res.headers['cache-control']).toBe('no-store');
     const { text } = await readPdf(res.rawPayload);
@@ -106,13 +138,13 @@ describe('GET /v1/ledger/pdf', () => {
   it('ledger PDF has opening, lines, closing and no ageing', async () => {
     const res = await get(
       (await session(firmA, 'accounts')).cred,
-      '?from=2026-04-01&to=2026-11-20',
+      '?from=2026-04-10&to=2026-11-20',
     );
     expect(res.statusCode).toBe(200);
     const { text } = await readPdf(res.rawPayload);
     expect(text).toContain('Ledger statement');
     expect(text).toContain(NAME_A);
-    expect(text).toContain('Period 01-04-2026 to 20-11-2026');
+    expect(text).toContain('Period 10-04-2026 to 20-11-2026');
     expect(text).toContain('Opening balance');
     expect(text).toContain('Closing balance');
     expect(text).toContain('RCT-7');
@@ -183,6 +215,10 @@ describe('GET /v1/ledger/pdf', () => {
     const bad = await get(cred, '?from=2026-11-10&to=2026-11-01');
     expect(bad.statusCode).toBe(400);
     expect(ApiErrorBody.parse(bad.json()).error.code).toBe('bad_range');
+    // nothing before DATA_START (owner decision 20-11-2026)
+    const early = await get(cred, '?from=2025-04-01&to=2026-11-20');
+    expect(early.statusCode).toBe(400);
+    expect(ApiErrorBody.parse(early.json()).error.code).toBe('bad_range');
   });
 
   it('stale data refuses the ledger PDF', async () => {
@@ -207,6 +243,62 @@ describe('GET /v1/ledger/pdf', () => {
     expect(perm(LedgerController.prototype.ledger)).toBe('ledger.view');
     expect(perm(DocumentsController.prototype.pdf)).toBe('documents.pdf');
     expect(perm(DocumentsController.prototype.list)).toBe('documents.list');
+  });
+
+  it('ledger PDF prints long particulars in full, wrapped, never cut', async () => {
+    const narrations = [
+      'Credit note · Against IN 2530012, IN 2530019',
+      'Receipt · Cheque 957823 · HDFC · 05-11-2026',
+      'Goods return · Against IN 2612345',
+      'Receipt · Bank transfer · UTR0000AB12345678',
+      'Sales invoice · Cancelled by IN 2612399 (cancelled)',
+    ];
+    const statement = {
+      from: '2026-04-01',
+      to: '2026-11-20',
+      windowStart: '2025-04-01',
+      opening: '0.00',
+      debit: '0.00',
+      credit: `${narrations.length}.00`,
+      closing: `-${narrations.length}.00`,
+      lines: narrations.map(line),
+    };
+    const pdf = await renderLedgerPdf(statement, {
+      firmName: NAME_A,
+      cardCode: 'C-TEST',
+      gstin: null,
+      asOf: new Date(ASOF),
+    });
+    const { text } = await readPdf(pdf);
+    for (const n of narrations) expect(text).toContain(n);
+    expect(text).not.toContain('…');
+  });
+
+  it('ledger PDF amounts use tabular figures (equal widths for equal digit counts)', async () => {
+    const statement = {
+      from: '2026-04-01',
+      to: '2026-11-20',
+      windowStart: '2025-04-01',
+      opening: '0.00',
+      debit: '999999.98',
+      credit: '0.00',
+      closing: '999999.98',
+      lines: [
+        { ...line('Sales invoice', 0), debit: '111111.11', credit: '0.00', balance: '111111.11' },
+        { ...line('Sales invoice', 1), debit: '888888.87', credit: '0.00', balance: '999999.98' },
+      ],
+    };
+    const items = await textItems(
+      await renderLedgerPdf(statement, {
+        firmName: NAME_A,
+        cardCode: 'C-TEST',
+        gstin: null,
+        asOf: new Date(ASOF),
+      }),
+    );
+    const w = (s: string) => items.find((i) => i.str === s)?.width;
+    expect(w('1,11,111.11')).toBeDefined();
+    expect(w('1,11,111.11')).toBeCloseTo(w('8,88,888.87') ?? 0, 2);
   });
 
   it('a 2,000-line ledger PDF with long narrations renders in under 3 s', async () => {
@@ -242,7 +334,7 @@ describe('GET /v1/ledger/pdf', () => {
     const { pages, text } = await readPdf(pdf);
     expect(pages.at(-1)?.text).toContain('Closing balance');
     expect(text).toContain('IN-11999');
-    // cut to one line, ending in an ellipsis
+    // a pathological narration is wrapped to three lines, the last one ending in an ellipsis
     expect(text).toContain('…');
   }, 20_000);
 });

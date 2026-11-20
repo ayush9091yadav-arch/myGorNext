@@ -20,13 +20,15 @@ describe('GET /v1/home/credit', () => {
   let firmB: string;
   const asOfA = '2026-11-18T06:30:00.000Z';
   const asOfB = '2026-11-17T22:15:45.000Z';
+  // Fixed clock: both snapshots are under 24 hours old.
+  const NOW = Date.parse('2026-11-18T12:00:00.000Z');
 
   const get = (cookie: string, url = '/v1/home/credit') =>
     app.inject({ method: 'GET', url, headers: { cookie, 'user-agent': CHROME_UA } });
 
   beforeAll(async () => {
     seed = await Seeder.open();
-    app = await makeApp({}, undefined, { imports: [ProbeModule] });
+    app = await makeApp({}, undefined, { imports: [ProbeModule], clock: { now: () => NOW } });
     firmA = await seed.firm();
     firmB = await seed.firm();
     await seed.snapshot(firmA, {
@@ -133,6 +135,29 @@ describe('GET /v1/home/credit', () => {
     const res = await get(c);
     expect(res.statusCode).toBe(404);
     expect(ApiErrorBody.parse(res.json()).error.code).toBe('not_synced');
+  });
+
+  it('503 data_stale when the snapshot is more than 24 hours old (same rule as the account routes)', async () => {
+    const firmS = await seed.firm();
+    const stale = new Date(NOW - 24 * 3_600_000 - 1000).toISOString();
+    await seed.snapshot(firmS, { outstanding: '10.00', overdue: '0.00', syncedAt: stale });
+    const p = await seed.person();
+    await seed.membership(p, firmS, 'owner');
+    const c = await loginAs(app, { personId: p, firmId: firmS, role: 'owner', kind: 'pc' });
+    const res = await get(c);
+    expect(res.statusCode).toBe(503);
+    const err = ApiErrorBody.parse(res.json()).error;
+    expect(err.code).toBe('data_stale');
+    expect(err.details?.asOf).toBe(stale);
+    expect(res.body).not.toContain('10');
+    // exactly 24 hours old is still served
+    const firmT = await seed.firm();
+    const edge = new Date(NOW - 24 * 3_600_000).toISOString();
+    await seed.snapshot(firmT, { outstanding: '10.00', overdue: '0.00', syncedAt: edge });
+    const q = await seed.person();
+    await seed.membership(q, firmT, 'owner');
+    const t = await loginAs(app, { personId: q, firmId: firmT, role: 'owner', kind: 'pc' });
+    expect(rawBody(await get(t))).toEqual({ data: { outstanding: 10, overdue: 0 }, asOf: edge });
   });
 
   it('responses carry no-store and never Set-Cookie', async () => {
