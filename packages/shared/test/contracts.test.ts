@@ -55,6 +55,15 @@ describe('contracts', () => {
     expect(ApiErrorBody.safeParse({ error: { code: 'x', message: 'y' } }).success).toBe(false);
   });
 
+  test('ApiErrorBody details may carry asOf (data_stale), as an ISO time only', () => {
+    const err = (details: unknown) => ({
+      error: { code: 'data_stale', message: 'm', requestId: 'r1', details },
+    });
+    expect(ApiErrorBody.safeParse(err({ asOf: '2026-11-18T06:30:00.000Z' })).success).toBe(true);
+    expect(ApiErrorBody.safeParse(err({ asOf: 'yesterday' })).success).toBe(false);
+    expect(ApiErrorBody.safeParse(err({ firmId: 'x' })).success).toBe(false);
+  });
+
   test('DocType codes', () => {
     expect(DocType.options).toEqual(['IN', 'CN', 'GR', 'RCT', 'JE', 'PS', 'DT']);
   });

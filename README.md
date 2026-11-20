@@ -53,6 +53,19 @@ Things to know:
 - New-device codes are limited per number (one a minute, 3 in 15 minutes, 5 a day) and per IP (10 requests an hour, 5 different numbers a day). A local run that probes many numbers will hit them. Recreate the database, or wait.
 - `dev-seed` adds an Owner. A second Owner on the same firm is held for 24 hours by design, so seed more partners with `--role viewer`.
 
+## Local account data
+
+Synthetic account data (ledger, outstanding, documents with PDFs) for three fake partners: `C-DEV-0001` Sample Electronics and `C-DEV-0002` Sample Appliances (one group, so one person can hold both) and `C-DEV-0003` Sample Digital. Nothing in it is real. After the Local login setup above (`pnpm build` and the migrations done):
+
+```
+(cd apps/sync-worker && node scripts/dev-account-fixtures.ts)   # writes .dev-data/ (git-ignored): SAP rows + PDFs
+(cd apps/sync-worker && node scripts/dev-account-sync.ts)       # one sync run into the local database; prints ok/failed per firm
+(cd apps/sync-worker && node scripts/dev-seed.ts --mobile 9876500002 --role accounts --card C-DEV-0001 --card C-DEV-0002)  # a two-firm person
+(cd apps/sync-worker && node scripts/dev-seed.ts --mobile 9876500003 --role viewer --card C-DEV-0003)
+```
+
+Then sign in as in Local login. The fixtures are dated up to today (`--today YYYY-MM-DD` to pick another day); rerun both scripts to refresh them. `dev-account-sync` refuses unless `NODE_ENV=development`. A few documents have no PDF on purpose ("PDF not available yet"). To keep the worker syncing on its own, start it with `ACCOUNT_SYNC_ENABLED=true ACCOUNT_FIXTURE_DIR=$PWD/.dev-data/sap PDF_SOURCE_DIR=$PWD/.dev-data/pdf`.
+
 ## CI audit exception
 
 `pnpm audit --prod --audit-level=high` runs in CI. One advisory is ignored via `pnpm.auditConfig.ignoreGhsas` in the root `package.json`:

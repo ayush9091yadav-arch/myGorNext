@@ -3,6 +3,9 @@
 
 .app {
   --gut: 20px;
+  /* Wide screens: bar, tabs and the firm panel start where the 1040px page column starts;
+     their backgrounds and rules stay full-bleed. */
+  --edge: max(var(--gut), calc((100% - 1040px) / 2 + var(--gut)));
   --sa-top: env(safe-area-inset-top, 0px);
   --sa-bot: env(safe-area-inset-bottom, 0px);
   --sa-l: env(safe-area-inset-left, 0px);
@@ -69,6 +72,9 @@
   .app-firm {
     grid-area: firm;
   }
+  .firm-toggle {
+    min-height: 44px;
+  }
 }
 .app-firm {
   display: flex;
@@ -85,10 +91,36 @@
   white-space: nowrap;
 }
 .app-firm .link,
+.app-firm .firm-toggle,
 .app-logout {
   flex: none;
   padding: 0 8px;
   font-size: 15px;
+}
+.firm-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.firm-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+.firm-toggle[aria-expanded='true'] {
+  border-color: var(--color-ink);
+}
+.firm-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 .firm-pick {
   display: grid;
@@ -97,13 +129,93 @@
   border-bottom: 1px solid var(--color-line-faint);
   background: var(--color-tone);
 }
+.firm-pick .label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+.firm-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  max-width: 520px;
+}
+.firm-list li + li {
+  border-top: 1px solid var(--color-line-faint);
+}
+.firm-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.firm-row:not(:disabled):hover {
+  background: var(--color-tone);
+}
+.firm-row:disabled {
+  cursor: default;
+}
+.firm-row[aria-current='true'] {
+  cursor: default;
+}
+.firm-row-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.firm-row-sub {
+  grid-column: 1;
+  font-size: 13px;
+  color: var(--color-mute);
+}
+.firm-row .tick {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* One row always: on a phone the tabs scroll sideways inside the nav, never wrap, and the page
+   itself never scrolls sideways. */
 .app-nav {
   display: flex;
+  flex-wrap: nowrap;
   gap: 24px;
   padding: 0 calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   border-bottom: 1px solid var(--color-line-faint);
 }
+.app-nav::-webkit-scrollbar {
+  display: none;
+}
+@media (max-width: 639px) {
+  .app-nav {
+    gap: 20px;
+    /* a soft right edge says the row scrolls */
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+}
+/* The nav clips vertically (overflow), so the focus ring sits inside the tab. */
+.app-nav a:focus-visible {
+  outline-offset: -3px;
+  box-shadow: none;
+}
 .app-nav a {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -227,18 +339,21 @@
   }
 }
 @media (min-width: 600px) {
+  .app-bar {
+    padding-left: calc(var(--edge) + var(--sa-l));
+    padding-right: calc(var(--edge) + var(--sa-r));
+  }
+  .app-bar .app-logout {
+    margin-right: -8px;
+  }
   .firm-pick {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
+    padding-left: calc(var(--edge) + var(--sa-l));
+    padding-right: calc(var(--edge) + var(--sa-r));
   }
-  .firm-pick .label {
-    flex-basis: 100%;
-  }
-  .firm-pick .btn.act {
-    width: auto;
-    margin: 0;
-    padding: 0 24px;
+}
+@media (min-width: 640px) {
+  .app-nav {
+    padding-left: calc(var(--edge) + var(--sa-l));
+    padding-right: calc(var(--edge) + var(--sa-r));
   }
 }

@@ -1,0 +1,378 @@
+/**
+ * Pure builder: one partner card's SAP rows (ACCOUNT_QUERIES output) -> the dataset the sync
+ * writes into dealer.account / ledger_line / open_item / document.
+ *
+ * Port of Sales Connect's `ledger.build_ledger` and `weekly_os.summarise`, with Ruling 76:
+ * narration comes only from structured fields (codes, numbers, ODSC bank codes, dates); no SAP
+ * memo, comment, remark, contra name or Ref2 ever reaches the dataset. Money is integer paise
+ * (bigint), rounded half away from zero as SQL Server's NUMERIC(15,2) does, and leaves as
+ * 2-decimal strings. No ids are generated here (open_item ids are the writer's job).
+ */
+import { formatDmy, fromPaise, OPENING_OPEN_LABEL } from '@mygronext/shared';
+import type { DocType } from '@mygronext/shared';
+import type { SapAccountRows, SapLineRow, SapOpenItemRow } from './queries.js';
+
+export interface AccountRow {
+  cardName: string;
+  gstin: string | null;
+  windowStart: string;
+  opening: string;
+  sapBalance: string;
+}
+
+export interface LineRow {
+  seq: number;
+  postedOn: string;
+  code: DocType | null;
+  number: string;
+  narration: string;
+  debit: string;
+  credit: string;
+  balance: string;
+  cancelled: boolean;
+}
+
+export interface OpenRow {
+  seq: number;
+  kind: 'document' | 'cheque';
+  code: DocType | null;
+  number: string;
+  postedOn: string;
+  dueOn: string | null;
+  amount: string;
+  open: string;
+  chequeNumber: string | null;
+  chequeBank: string | null;
+  chequeDate: string | null;
+}
+
+export interface DocRow {
+  sapType: 13 | 14;
+  docEntry: number;
+  code: 'IN' | 'CN' | 'GR';
+  number: string;
+  docDate: string;
+  dueOn: string | null;
+  total: string;
+  cancelled: boolean;
+}
+
+export interface FirmDataset {
+  account: AccountRow;
+  lines: LineRow[];
+  openItems: OpenRow[];
+  documents: DocRow[];
+  /** opening + Σ(debit − credit) of every line must equal SAP's all-time balance. */
+  check: { ok: boolean; expected: string; got: string };
+}
+
+/** The card must never be synced: missing, not a customer, or an internal group (109/110). */
+export class RefusedFirm extends Error {
+  constructor(readonly reason: 'missing' | 'not_customer' | 'internal_group' | 'card_mismatch') {
+    super(`firm refused: ${reason}`);
+    this.name = 'RefusedFirm';
+  }
+}
+
+const INTERNAL_GROUPS = new Set([109, 110]);
+const SAP_DECIMAL = /^(-)?(\d*)(?:\.(\d*))?$/;
+const DIGITS = /^\d+$/;
+const TRANSFER_REF = /^[A-Za-z0-9]{6,22}$/;
+/**
+ * The GSTIN shape (state, PAN, entity, 'Z', check). Staff type values like NA, URP or '-' for
+ * unregistered customers; only a GSTIN-shaped value counts, anything else is stored as null so
+ * the PDF in-file check can never match on junk (security review I1, Ruling 75).
+ */
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+/** The GSTIN, trimmed and upper-cased, or null when the value is not GSTIN-shaped. */
+export function gstinOrNull(v: string | null | undefined): string | null {
+  const g = (v ?? '').trim().toUpperCase();
+  return GSTIN.test(g) ? g : null;
+}
+const SEP = ' · ';
+
+/** SAP decimal string ('1234.505000', '-10.00', '0') -> paise, rounded half away from zero. */
+export function sapPaise(value: string): bigint {
+  const m = typeof value === 'string' ? SAP_DECIMAL.exec(value.trim()) : null;
+  const whole = m?.[2] ?? '';
+  const frac = m?.[3] ?? '';
+  if (!m || (whole === '' && frac === '')) throw new TypeError('invalid SAP money value');
+  const digits = (frac + '000').slice(0, 3);
+  let p = BigInt(whole || '0') * 100n + BigInt(digits.slice(0, 2));
+  const rest = frac.slice(2);
+  if (rest !== '' && rest[0]! >= '5') p += 1n;
+  return m[1] && p !== 0n ? -p : p;
+}
+
+const money = (v: string | null | undefined): bigint => (v == null ? 0n : sapPaise(v));
+const text = (v: string | null | undefined): string => (v ?? '').trim();
+
+function one<T>(rows: T[], name: string): T {
+  const [row] = rows;
+  if (rows.length !== 1 || row === undefined) throw new Error(`expected one ${name} row`);
+  return row;
+}
+
+const LINE_CODES: Readonly<Record<number, DocType>> = {
+  13: 'IN', 14: 'CN', 24: 'RCT', 30: 'JE', 46: 'PS', 203: 'DT',
+};
+const LINE_WORDS: Readonly<Record<number, string>> = {
+  13: 'Sales invoice', 14: 'Credit note', 24: 'Receipt', 30: 'Journal entry',
+  46: 'Outgoing payment', 203: 'Down payment',
+};
+const OPEN_CODES: Readonly<Record<string, DocType>> = {
+  'A/R INVOICE': 'IN',
+  'A/R CREDIT MEMO': 'CN',
+  'INCOMING PAYMENT': 'RCT',
+  'JOURNAL ENTRY': 'JE',
+  'OUTGOING PAYMENT': 'PS',
+  'A/R DOWN PAYMENT': 'DT',
+};
+
+/** A cheque number is shown only when it is digits (CheckNum may arrive as a number). */
+function chequeDigits(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim();
+  return DIGITS.test(s) ? s : null;
+}
+
+function checkParty(rows: SapAccountRows, cardCode: string): { cardName: string; gstin: string | null } {
+  const [party] = rows.party;
+  if (rows.party.length !== 1 || party === undefined) throw new RefusedFirm('missing');
+  if (party.CardCode !== cardCode) throw new RefusedFirm('card_mismatch');
+  if (party.CardType !== 'C') throw new RefusedFirm('not_customer');
+  if (INTERNAL_GROUPS.has(Number(party.GroupCode))) throw new RefusedFirm('internal_group');
+  return { cardName: text(party.CardName), gstin: gstinOrNull(party.GSTRegnNo) };
+}
+
+function buildLines(rows: SapAccountRows, opening: bigint): { lines: LineRow[]; closing: bigint } {
+  const banks = new Set(rows.banks.map((b) => text(b.BankCode)));
+  const returns = new Set(rows.returns.map((r) => r.TransId));
+  const jeNumber = new Map(rows.jeNumbers.map((r) => [r.TransId, r.Number]));
+  const receipts = new Map(rows.receipts.map((r) => [r.DocEntry, r]));
+
+  const bases = new Map<number, Set<number>>();
+  for (const b of rows.bases) {
+    const set = bases.get(b.DocEntry) ?? new Set<number>();
+    set.add(b.DocNum);
+    bases.set(b.DocEntry, set);
+  }
+
+  // (TransType, DocEntry | TransId) -> the number it cancels / is cancelled by.
+  const key = (t: number, id: number): string => `${t}:${id}`;
+  const cancelOf = new Map<string, number>();
+  const cancelledBy = new Map<string, number>();
+  for (const r of rows.cancelOf) cancelOf.set(key(r.ObjType, r.DocEntry), r.DocNum);
+  for (const r of rows.cancelledBy) cancelledBy.set(key(r.ObjType, r.DocEntry), r.DocNum);
+  // jeReversals may name non-JE transactions; they only ever key JE (30) lines.
+  for (const r of rows.jeReversals) {
+    cancelOf.set(key(30, r.TransId), r.OrigNumber);
+    const by = jeNumber.get(r.TransId);
+    if (by !== undefined) cancelledBy.set(key(30, r.StornoToTr), by);
+  }
+
+  const receiptParts = (entry: number, lineDate: string): string[] => {
+    const receipt = receipts.get(entry);
+    if (!receipt) return [];
+    const parts: string[] = [];
+    for (const c of rows.cheques) {
+      if (c.DocNum !== entry) continue;
+      const digits = chequeDigits(c.CheckNum);
+      parts.push(digits ? `Cheque ${digits}` : 'Cheque');
+      const bank = text(c.BankCode);
+      if (bank && banks.has(bank)) parts.push(bank);
+      if (c.DueDate && c.DueDate !== lineDate) parts.push(formatDmy(c.DueDate));
+    }
+    if (money(receipt.TrsfrSum) !== 0n) {
+      parts.push('Bank transfer');
+      const ref = text(receipt.TrsfrRef);
+      if (TRANSFER_REF.test(ref)) parts.push(ref);
+    }
+    if (money(receipt.CashSum) !== 0n) parts.push('Cash');
+    return parts;
+  };
+
+  const lines: LineRow[] = [];
+  let balance = opening;
+  rows.lines.forEach((row: SapLineRow, i) => {
+    const debit = money(row.Debit);
+    const credit = money(row.Credit);
+    balance += debit - credit;
+    const t = row.TransType;
+    const isReturn = t === 14 && returns.has(row.TransId);
+    const code: DocType | null = isReturn ? 'GR' : (LINE_CODES[t] ?? null);
+    const entry = t === 30 ? row.TransId : (row.CreatedBy ?? row.TransId);
+    const k = key(t, entry);
+    const baseRef = text(row.BaseRef);
+    const number = t === 30 ? String(jeNumber.get(row.TransId) ?? baseRef) : baseRef;
+
+    let narration = isReturn ? 'Goods return' : (LINE_WORDS[t] ?? 'Adjustment');
+    if (t === 14) {
+      const invoices = [...(bases.get(entry) ?? [])].sort((a, b) => a - b);
+      if (invoices.length > 0) narration += `${SEP}Against IN ${invoices.join(', ')}`;
+    }
+    const receiptReversal = t === 24 && row.StornoToTr !== null;
+    if (t === 24 && !receiptReversal) narration = [narration, ...receiptParts(entry, row.RefDate)].join(SEP);
+
+    let cancelled = false;
+    const of = cancelOf.get(k);
+    const by = cancelledBy.get(k);
+    if (of !== undefined) {
+      narration = `${t === 30 ? 'Reversal' : 'Cancellation'} of ${code ?? ''} ${of}`;
+      cancelled = true;
+    } else if (receiptReversal) {
+      narration = `Cancellation of RCT ${baseRef}`;
+      cancelled = true;
+    } else if (by !== undefined) {
+      narration += `${SEP}${t === 30 ? 'Reversed' : 'Cancelled'} by ${code ?? ''} ${by}`;
+      cancelled = true;
+    } else if (t === 24 && receipts.get(entry)?.Canceled === 'Y') {
+      narration += `${SEP}Cancelled`;
+      cancelled = true;
+    }
+
+    lines.push({
+      seq: i + 1,
+      postedOn: row.RefDate,
+      code,
+      number,
+      narration,
+      debit: fromPaise(debit),
+      credit: fromPaise(credit),
+      balance: fromPaise(balance),
+      cancelled,
+    });
+  });
+  return { lines, closing: balance };
+}
+
+function buildOpenItems(rows: SapAccountRows, windowStart: string): OpenRow[] {
+  const banks = new Set(rows.banks.map((b) => text(b.BankCode)));
+  // Credit notes posted to a Sales Return account read as GR here too, as in the ledger and
+  // the documents list (matched by number among the window's credit notes).
+  const returns = new Set(rows.returns.map((r) => r.TransId));
+  const returnNumbers = new Set(
+    rows.documents
+      .filter((d) => d.ObjType === 14 && d.TransId !== null && returns.has(d.TransId))
+      .map((d) => String(d.DocNum)),
+  );
+  const documents: Omit<OpenRow, 'seq'>[] = [];
+  const cheques = new Map<string, { first: SapOpenItemRow; open: bigint; posted: string | null }>();
+
+  for (const r of rows.openItems) {
+    if (r.Tab === 1) {
+      const billTo = money(r.BillTo);
+      if (!r.PostingDate) throw new Error('open item without a posting date');
+      const code = OPEN_CODES[text(r.DocType)] ?? null;
+      documents.push({
+        kind: 'document',
+        code: code === 'CN' && returnNumbers.has(text(r.BillNo)) ? 'GR' : code,
+        number: text(r.BillNo),
+        postedOn: r.PostingDate,
+        dueOn: r.DueDate,
+        // weekly_os: a credit note / payment shows its credit.
+        amount: fromPaise(billTo !== 0n ? billTo : -money(r.Credit)),
+        open: fromPaise(money(r.OS)),
+        chequeNumber: null,
+        chequeBank: null,
+        chequeDate: null,
+      });
+    } else if (r.Tab === 2) {
+      // weekly_os: one entry per cheque number; the cheques bucket sums every applied row.
+      const id = String(r.CheckNum);
+      const seen = cheques.get(id);
+      if (seen) {
+        seen.open += money(r.OS);
+        if (r.PostingDate && (!seen.posted || r.PostingDate < seen.posted)) seen.posted = r.PostingDate;
+      } else {
+        cheques.set(id, { first: r, open: money(r.OS), posted: r.PostingDate });
+      }
+    }
+  }
+
+  const chequeRows: Omit<OpenRow, 'seq'>[] = [...cheques.values()].map(({ first, open, posted }) => {
+    const postedOn = posted ?? first.CheckDate;
+    if (!postedOn) throw new Error('cheque in hand without a date');
+    const digits = chequeDigits(first.CheckNum);
+    const bank = text(first.BankCode);
+    return {
+      kind: 'cheque',
+      code: null,
+      number: digits ?? '',
+      postedOn,
+      dueOn: null,
+      amount: fromPaise(money(first.CheckAmt)),
+      open: fromPaise(open),
+      chequeNumber: digits,
+      chequeBank: bank && banks.has(bank) ? bank : null,
+      chequeDate: first.CheckDate,
+    };
+  });
+
+  // Owner decision 20-11-2026: documents still open from before the window (DATA_START) are
+  // not listed one by one; their open amounts are one line, dated the window start, with no
+  // due date (so it buckets as overdue). The total is unchanged.
+  const older = documents.filter((d) => d.postedOn < windowStart);
+  const listed = documents.filter((d) => d.postedOn >= windowStart);
+  if (older.length > 0) {
+    const sum = fromPaise(older.reduce((a, d) => a + sapPaise(d.open), 0n));
+    listed.unshift({
+      kind: 'document',
+      code: null,
+      number: OPENING_OPEN_LABEL,
+      postedOn: windowStart,
+      dueOn: null,
+      amount: sum,
+      open: sum,
+      chequeNumber: null,
+      chequeBank: null,
+      chequeDate: null,
+    });
+  }
+  return [...listed, ...chequeRows].map((r, i) => ({ seq: i + 1, ...r }));
+}
+
+function buildDocuments(rows: SapAccountRows): DocRow[] {
+  const returns = new Set(rows.returns.map((r) => r.TransId));
+  const out: DocRow[] = [];
+  for (const d of rows.documents) {
+    if (d.CANCELED === 'C') continue;
+    if (d.ObjType !== 13 && d.ObjType !== 14) continue;
+    const isInvoice = d.ObjType === 13;
+    out.push({
+      sapType: d.ObjType,
+      docEntry: d.DocEntry,
+      code: isInvoice ? 'IN' : d.TransId !== null && returns.has(d.TransId) ? 'GR' : 'CN',
+      number: String(d.DocNum),
+      docDate: d.DocDate,
+      dueOn: isInvoice ? d.DocDueDate : null,
+      total: fromPaise(money(d.DocTotal)),
+      cancelled: d.CANCELED === 'Y',
+    });
+  }
+  return out;
+}
+
+export function buildFirmDataset(
+  rows: SapAccountRows,
+  opts: { cardCode: string; windowStart: string },
+): FirmDataset {
+  const party = checkParty(rows, opts.cardCode);
+  const opening = money(one(rows.opening, 'opening').bal);
+  const sapBalance = money(one(rows.balance, 'balance').bal);
+  const { lines, closing } = buildLines(rows, opening);
+  return {
+    account: {
+      cardName: party.cardName,
+      gstin: party.gstin,
+      windowStart: opts.windowStart,
+      opening: fromPaise(opening),
+      sapBalance: fromPaise(sapBalance),
+    },
+    lines,
+    openItems: buildOpenItems(rows, opts.windowStart),
+    documents: buildDocuments(rows),
+    check: { ok: closing === sapBalance, expected: fromPaise(sapBalance), got: fromPaise(closing) },
+  };
+}

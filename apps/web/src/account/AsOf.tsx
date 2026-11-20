@@ -1,0 +1,63 @@
+import { istParts } from './format';
+import type { AccountQuery } from './useAccountQuery';
+
+const HOUR_MS = 60 * 60_000;
+
+/** "Updated dd-MM-yyyy, hh:mm" (India time), plus a notice when the figures are over an hour old. */
+export function AsOf({ asOf }: { asOf: string }) {
+  const { date, time } = istParts(asOf);
+  const old = Date.now() - new Date(asOf).getTime() > HOUR_MS;
+  return (
+    <div className="asof">
+      <p className="asof-line">
+        Updated {date}, {time}
+      </p>
+      {old && (
+        <p className="asof-notice" role="note">
+          These figures were last updated at {time} and may not include today&apos;s latest entries.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What to show instead of figures: loading, not yet synced, stale (no figures at all) or a
+ * failed load. Renders nothing once the figures are in.
+ */
+export function AccountNotice({ q }: { q: AccountQuery<unknown> }) {
+  switch (q.state) {
+    case 'ok':
+      return null;
+    case 'loading':
+      return (
+        <p className="acct-loading" role="status">
+          Loading your account figures…
+        </p>
+      );
+    case 'not_synced':
+      return (
+        <p className="acct-notice" role="status">
+          Your account is being set up. Please check back soon.
+        </p>
+      );
+    case 'stale': {
+      const at = q.asOf ? istParts(q.asOf) : null;
+      return (
+        <p className="acct-notice" role="status">
+          Your account figures are being refreshed.
+          {at && ` They were last updated ${at.date} ${at.time}.`}
+        </p>
+      );
+    }
+    case 'error':
+      return (
+        <div className="acct-notice bad" role="status">
+          <p>Your account figures could not be loaded.</p>
+          <button type="button" className="link" onClick={q.retry}>
+            Try again
+          </button>
+        </div>
+      );
+  }
+}

@@ -1,0 +1,107 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { ACCOUNT_QUERIES, ACCOUNT_QUERY_NAMES } from '../src/account/queries.js';
+import { assertReadOnlySql, ReadOnlyViolation } from '../src/sap/sql-guard.js';
+
+const entries = Object.entries(ACCOUNT_QUERIES);
+
+describe('ACCOUNT_QUERIES', () => {
+  it('has exactly the agreed query names', () => {
+    expect(Object.keys(ACCOUNT_QUERIES).sort()).toEqual(
+      [
+        'party', 'opening', 'balance', 'lines', 'returns', 'cancelOf', 'cancelledBy', 'jeReversals',
+        'jeNumbers', 'bases', 'receipts', 'cheques', 'banks', 'openItems', 'documents',
+      ].sort(),
+    );
+    expect([...ACCOUNT_QUERY_NAMES].sort()).toEqual(Object.keys(ACCOUNT_QUERIES).sort());
+    expect(Object.isFrozen(ACCOUNT_QUERIES)).toBe(true);
+  });
+
+  it.each(entries)('every account query passes the read-only guard: %s', (_name, sql) => {
+    expect(() => assertReadOnlySql(sql)).not.toThrow();
+  });
+
+  it.each(entries)(
+    'no account query names a free-text, credit-limit or stock column: %s',
+    (_name, raw) => {
+      // Column names only: string literals ('A/R CREDIT MEMO' doc type text) are not columns.
+      const sql = raw.replace(/'(?:[^']|'')*'/g, "''");
+      expect(sql).not.toMatch(/\b(CreditLine|Comments|Memo|LineMemo|Remarks|E_Mail|OnHand|OITW)\b/i);
+      expect(sql).not.toMatch(/\b(ContraAct|IsCommited|OnOrder|OIBT|OSRN|OBTN|OSLP|SlpName|E_?Mail)\b/i);
+      // Ref2 is user-typed reference text and is not used (security review M1)
+      expect(sql).not.toMatch(/\bRef2\b/i);
+    },
+  );
+
+  it.each(entries)(
+    'no account query selects * (the column guard cannot see through a star): %s',
+    (_name, raw) => {
+      const sql = raw.replace(/'(?:[^']|'')*'/g, "''");
+      expect(sql).not.toMatch(/\bSELECT\s+(?:DISTINCT\s+)?(?:TOP\s*\(?\s*\d+\s*\)?\s+)?\*/i);
+      expect(sql).not.toMatch(/[\w\]]\s*\.\s*\*/);
+      expect(sql).not.toMatch(/,\s*\*/);
+    },
+  );
+
+  it.each(entries.filter(([name]) => name !== 'banks'))(
+    'every account query is parameterised by @card: %s',
+    (_name, sql) => {
+      expect(sql).toMatch(/@card\b/);
+    },
+  );
+
+  it.each(entries)('uses only the named params @card, @start, @end: %s', (_name, sql) => {
+    const params = new Set(sql.match(/@@?\w+/g) ?? []);
+    for (const p of params) expect(['@card', '@start', '@end']).toContain(p);
+    // no client-side interpolation placeholders left over from the Python port
+    expect(sql).not.toMatch(/%s|\{[a-z_]*\}|\?/);
+  });
+
+  it('window queries take @start and lines also @end', () => {
+    const windowed = [
+      'opening', 'lines', 'returns', 'cancelOf', 'cancelledBy', 'jeReversals', 'jeNumbers',
+      'bases', 'receipts', 'cheques', 'documents',
+    ] as const;
+    for (const name of windowed) expect(ACCOUNT_QUERIES[name]).toMatch(/CAST\(@start AS date\)/);
+    expect(ACCOUNT_QUERIES.lines).toMatch(/CAST\(@end AS date\)/);
+    for (const name of ['party', 'balance', 'openItems', 'banks'] as const) {
+      expect(ACCOUNT_QUERIES[name]).not.toMatch(/@start|@end/);
+    }
+  });
+});
+
+describe('minimisation guard words', () => {
+  it.each([
+    'SELECT CardCode, CreditLine FROM OCRD',
+    'SELECT CardCode, [CreditLine] FROM OCRD',
+    'SELECT ItemCode FROM OITW',
+    'SELECT * FROM [OITW]',
+    'SELECT OnHand FROM OITM',
+    'SELECT IsCommited FROM OITM',
+    'SELECT OnOrder FROM OITM',
+    'SELECT * FROM OIBT',
+    'SELECT * FROM OSRN',
+    'SELECT * FROM OBTN',
+  ])('guard refuses CreditLine and OITW (and other stock words): %s', (sql) => {
+    expect(() => assertReadOnlySql(sql)).toThrow(ReadOnlyViolation);
+    expect(() => assertReadOnlySql(sql)).toThrow(/partner data minimisation/);
+  });
+
+  it('still allows the words inside string literals', () => {
+    expect(() => assertReadOnlySql("SELECT 'CreditLine OITW' AS s")).not.toThrow();
+  });
+});
+
+describe('print-account-queries script', () => {
+  const script = fileURLToPath(new URL('../scripts/print-account-queries.ts', import.meta.url));
+
+  it('prints the queries as JSON and connects nowhere', () => {
+    const src = readFileSync(script, 'utf8');
+    expect(src).not.toMatch(/mssql|sap-reader|SapReader|node:net|fetch\(/);
+    const out = spawnSync(process.execPath, [script], { encoding: 'utf8', env: {} });
+    expect(out.status).toBe(0);
+    expect(JSON.parse(out.stdout)).toEqual(ACCOUNT_QUERIES);
+  });
+});

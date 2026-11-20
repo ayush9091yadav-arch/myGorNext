@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { migrate } from '@mygronext/db';
 import { bootstrapLocked, ROLE_DRIFT_LOCK } from '@mygronext/db/testing';
-import { type Role, SESSION_COOKIE } from '@mygronext/shared';
+import { DATA_START, type Role, SESSION_COOKIE } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import pg from 'pg';
 import type { UaFamily } from '../../src/auth/request-context.js';
@@ -65,6 +65,30 @@ export const sidOf = (cred: string): string =>
   cred.startsWith('Bearer ') ? cred.slice('Bearer '.length) : cred.slice(SESSION_COOKIE.length + 1);
 export const redisKeyOf = (cookie: string): string =>
   `sess:${createHash('sha256').update(sidOf(cookie)).digest('hex')}`;
+
+export interface SeedLedgerLine {
+  seq?: number;
+  postedOn: string;
+  code: 'IN' | 'CN' | 'GR' | 'RCT' | 'JE' | 'PS' | 'DT' | null;
+  number: string;
+  narration?: string;
+  debit?: string;
+  credit?: string;
+  balance?: string;
+  cancelled?: boolean;
+}
+
+export interface SeedOpenItem {
+  kind?: 'document' | 'cheque';
+  code: 'IN' | 'CN' | 'GR' | 'RCT' | 'JE' | 'PS' | 'DT' | null;
+  number: string;
+  postedOn: string;
+  dueOn?: string | null;
+  amount?: string;
+  open: string;
+  cheque?: { number: string; bank: string | null; date: string | null };
+  seq?: number;
+}
 
 /** Shared by every test file using the dev DB; the db package's roles test takes it exclusively. */
 export { ROLE_DRIFT_LOCK };
@@ -199,6 +223,148 @@ export class Seeder {
     );
   }
 
+  /** The firm's card code (Seeder.firm makes a unique synthetic one). */
+  async cardCode(firmId: string): Promise<string> {
+    const r = await this.sync.query<{ card_code: string }>(
+      'SELECT card_code FROM core.firm WHERE id = $1',
+      [firmId],
+    );
+    return r.rows[0]?.card_code ?? '';
+  }
+
+  /** One dealer.account row (the firm is "synced"); synthetic defaults. */
+  async account(
+    firmId: string,
+    v: {
+      syncedAt: string;
+      cardName?: string;
+      /** Defaults to the firm's core.firm.card_code, as the sync writes it. */
+      cardCode?: string;
+      gstin?: string | null;
+      windowStart?: string;
+      opening?: string;
+      sapBalance?: string;
+    },
+  ): Promise<void> {
+    await this.sync.query(
+      `INSERT INTO dealer.account
+         (firm_id, card_code, card_name, gstin, window_start, opening, sap_balance, synced_at)
+       VALUES ($1, $8, $2, $3, $4, $5, $6, $7)`,
+      [
+        firmId,
+        v.cardName ?? 'Synthetic Partner',
+        v.gstin ?? null,
+        v.windowStart ?? DATA_START,
+        v.opening ?? '0.00',
+        v.sapBalance ?? '0.00',
+        v.syncedAt,
+        v.cardCode ?? (await this.cardCode(firmId)),
+      ],
+    );
+  }
+
+  /** Ledger lines; `seq` defaults to the position (1-based), balance to 0.00. */
+  async ledgerLines(firmId: string, lines: readonly SeedLedgerLine[]): Promise<void> {
+    let i = 0;
+    for (const l of lines) {
+      i++;
+      await this.sync.query(
+        `INSERT INTO dealer.ledger_line
+           (firm_id, seq, posted_on, code, number, narration, debit, credit, balance, cancelled)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          firmId,
+          l.seq ?? i,
+          l.postedOn,
+          l.code,
+          l.number,
+          l.narration ?? `Synthetic ${l.number}`,
+          l.debit ?? '0.00',
+          l.credit ?? '0.00',
+          l.balance ?? '0.00',
+          l.cancelled ?? false,
+        ],
+      );
+    }
+  }
+
+  /** Open items (documents or cheques in hand); returns their ids in order. */
+  async openItems(firmId: string, items: readonly SeedOpenItem[]): Promise<string[]> {
+    const ids: string[] = [];
+    let i = 0;
+    for (const o of items) {
+      i++;
+      const r = await this.sync.query<{ id: string }>(
+        `INSERT INTO dealer.open_item
+           (firm_id, kind, code, number, posted_on, due_on, amount, open,
+            cheque_number, cheque_bank, cheque_date, seq)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+        [
+          firmId,
+          o.kind ?? 'document',
+          o.code,
+          o.number,
+          o.postedOn,
+          o.dueOn ?? null,
+          o.amount ?? o.open,
+          o.open,
+          o.cheque?.number ?? null,
+          o.cheque?.bank ?? null,
+          o.cheque?.date ?? null,
+          o.seq ?? i,
+        ],
+      );
+      ids.push(r.rows[0]?.id ?? '');
+    }
+    return ids;
+  }
+
+  /** One invoice / credit note; `docEntry` defaults to a unique number. Returns its id. */
+  async document(
+    firmId: string,
+    d: {
+      code: 'IN' | 'CN' | 'GR';
+      number: string;
+      date: string;
+      total: string;
+      dueOn?: string | null;
+      cancelled?: boolean;
+      docEntry?: number;
+    },
+  ): Promise<string> {
+    const r = await this.sync.query<{ id: string }>(
+      `INSERT INTO dealer.document
+         (firm_id, code, sap_type, doc_entry, number, doc_date, due_on, total, cancelled)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [
+        firmId,
+        d.code,
+        d.code === 'IN' ? 13 : 14,
+        d.docEntry ?? ++this.n,
+        d.number,
+        d.date,
+        d.dueOn ?? null,
+        d.total,
+        d.cancelled ?? false,
+      ],
+    );
+    return r.rows[0]?.id ?? '';
+  }
+
+  /** A document's PDF (the composite FK binds it to the document's own firm). */
+  async documentPdf(
+    documentId: string,
+    firmId: string,
+    bytes: Buffer = Buffer.from('%PDF-1.4 synthetic'),
+  ): Promise<void> {
+    await this.sync.query(
+      `INSERT INTO dealer.document_pdf
+         (document_id, firm_id, bytes, sha256, source_key, published_at)
+       VALUES ($1, $2, $3, $4, $5, now())`,
+      [documentId, firmId, bytes, createHash('sha256').update(bytes).digest('hex'), 'test-key'],
+    );
+  }
+
   async close(): Promise<void> {
     const q = (sql: string, ids: string[]) => this.sync.query(sql, [ids]);
     // portal_sync may not delete alerts; the admin connection removes this run's own.
@@ -209,6 +375,8 @@ export class Seeder {
     await q('DELETE FROM auth.membership WHERE firm_id = ANY($1)', this.firms);
     await q('DELETE FROM auth.person WHERE id = ANY($1)', this.persons);
     await q('DELETE FROM dealer.credit_snapshot WHERE firm_id = ANY($1)', this.firms);
+    for (const t of ['document_pdf', 'document', 'open_item', 'ledger_line', 'account'])
+      await q(`DELETE FROM dealer.${t} WHERE firm_id = ANY($1)`, this.firms);
     await q('DELETE FROM core.firm WHERE id = ANY($1)', this.firms);
     await Promise.all([this.sync.end(), this.admin.end()]);
   }

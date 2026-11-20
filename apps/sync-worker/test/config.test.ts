@@ -205,3 +205,40 @@ describe('worker config: login slides (Task 12c)', () => {
     expect(() => loadConfig({ ...fakes, PILOT_READ_ONLY: 'yes' })).toThrow(/PILOT_READ_ONLY/);
   });
 });
+
+describe('account sync config', () => {
+  it('ACCOUNT_SYNC_ENABLED is off unless set to true', () => {
+    expect(loadConfig(fakes).accountSync).toEqual({ enabled: false, fixtureDir: undefined });
+    expect(loadConfig(real).accountSync.enabled).toBe(false);
+    expect(loadConfig({ ...real, ACCOUNT_SYNC_ENABLED: 'true' }).accountSync.enabled).toBe(true);
+    expect(loadConfig({ ...fakes, ACCOUNT_SYNC_ENABLED: '' }).accountSync.enabled).toBe(false);
+    expect(() => loadConfig({ ...fakes, ACCOUNT_SYNC_ENABLED: 'yes' })).toThrow(
+      /ACCOUNT_SYNC_ENABLED/,
+    );
+  });
+
+  it('ACCOUNT_FIXTURE_DIR is allowed only in development or test', () => {
+    expect(loadConfig({ ...fakes, ACCOUNT_FIXTURE_DIR: '/tmp/fx' }).accountSync.fixtureDir).toBe(
+      '/tmp/fx',
+    );
+    expect(
+      loadConfig({ ...fakes, NODE_ENV: 'development', ACCOUNT_FIXTURE_DIR: '/tmp/fx' }).accountSync
+        .fixtureDir,
+    ).toBe('/tmp/fx');
+    expect(loadConfig({ ...fakes, ACCOUNT_FIXTURE_DIR: ' ' }).accountSync.fixtureDir).toBe(
+      undefined,
+    );
+    expect(() => loadConfig({ ...real, ACCOUNT_FIXTURE_DIR: '/tmp/fx' })).toThrow(
+      /ACCOUNT_FIXTURE_DIR/,
+    );
+  });
+
+  it('PDF_SOURCE_DIR is allowed only in development or test; unset publishes no PDFs', () => {
+    expect(loadConfig(fakes).accountSync.pdfSourceDir).toBe(undefined);
+    expect(loadConfig({ ...fakes, PDF_SOURCE_DIR: ' ' }).accountSync.pdfSourceDir).toBe(undefined);
+    expect(loadConfig({ ...fakes, PDF_SOURCE_DIR: '/tmp/pdf' }).accountSync.pdfSourceDir).toBe(
+      '/tmp/pdf',
+    );
+    expect(() => loadConfig({ ...real, PDF_SOURCE_DIR: '/tmp/pdf' })).toThrow(/PDF_SOURCE_DIR/);
+  });
+});

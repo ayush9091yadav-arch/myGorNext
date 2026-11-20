@@ -35,6 +35,18 @@ const FORBIDDEN_WORDS = new Set([
   'PAGLOCK', 'ROWLOCK',
 ]);
 
+/**
+ * Partner data minimisation: the partner portal never reads a partner's credit limit or any
+ * stock figure, so these SAP column and table names are refused outright, as plain words or
+ * as delimited identifiers ([CreditLine]).
+ */
+const MINIMISATION_WORDS = new Set([
+  // columns: credit limit, warehouse quantities
+  'CREDITLINE', 'ONHAND', 'ISCOMMITED', 'ONORDER',
+  // tables: item-warehouse stock, batch/serial stock
+  'OITW', 'OIBT', 'OSRN', 'OBTN',
+]);
+
 const FORBIDDEN_PREFIXES = ['XP_', 'SP_'];
 
 type TokenType = 'word' | 'ident' | 'string' | 'number' | 'var' | 'op';
@@ -205,6 +217,7 @@ export function assertReadOnlySql(sql: string): void {
     if (tok.t === 'word' || tok.t === 'ident') {
       const u = tok.v.trim().toUpperCase();
       if (FORBIDDEN_PREFIXES.some((p) => u.startsWith(p))) v(`forbidden procedure prefix in ${u}`);
+      if (MINIMISATION_WORDS.has(u)) v(`partner data minimisation: ${u}`);
     }
     if (tok.t !== 'word') continue;
 

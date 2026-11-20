@@ -3,14 +3,18 @@ import {
   bigserial,
   boolean,
   customType,
+  date,
+  foreignKey,
   index,
   integer,
   jsonb,
   numeric,
   pgSchema,
   primaryKey,
+  smallint,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -72,6 +76,110 @@ export const creditSnapshot = dealer.table('credit_snapshot', {
   overdue: numeric('overdue', { precision: 14, scale: 2 }).notNull(),
   syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
 });
+
+// Plan 3 account data (migration 017). Document codes: IN, CN, GR, RCT, JE, PS, DT.
+const DOC_CODES = ['IN', 'CN', 'GR', 'RCT', 'JE', 'PS', 'DT'] as const;
+const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
+
+export const account = dealer.table('account', {
+  firmId: uuid('firm_id')
+    .primaryKey()
+    .references(() => firm.id),
+  cardName: text('card_name').notNull(),
+  /** The partner's CardCode, written by the sync from core.firm (migration 018). */
+  cardCode: text('card_code').notNull().default(''),
+  gstin: text('gstin'),
+  windowStart: date('window_start').notNull(),
+  opening: money('opening').notNull(),
+  sapBalance: money('sap_balance').notNull(),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+});
+
+export const ledgerLine = dealer.table(
+  'ledger_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    seq: integer('seq').notNull(),
+    postedOn: date('posted_on').notNull(),
+    code: text('code', { enum: DOC_CODES }),
+    number: text('number').notNull(),
+    narration: text('narration').notNull(),
+    debit: money('debit').notNull(),
+    credit: money('credit').notNull(),
+    balance: money('balance').notNull(),
+    cancelled: boolean('cancelled').notNull(),
+  },
+  (t) => [
+    unique().on(t.firmId, t.seq),
+    index('ledger_line_firm_posted_idx').on(t.firmId, t.postedOn, t.seq),
+  ],
+);
+
+export const openItem = dealer.table('open_item', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firm.id),
+  kind: text('kind', { enum: ['document', 'cheque'] }).notNull(),
+  code: text('code', { enum: DOC_CODES }),
+  number: text('number').notNull(),
+  postedOn: date('posted_on').notNull(),
+  dueOn: date('due_on'),
+  amount: money('amount').notNull(),
+  open: money('open').notNull(),
+  chequeNumber: text('cheque_number'),
+  chequeBank: text('cheque_bank'),
+  chequeDate: date('cheque_date'),
+  seq: integer('seq').notNull(),
+});
+
+/** sapType / docEntry are internal SAP keys: the API must never select them. */
+export const document = dealer.table(
+  'document',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    code: text('code', { enum: ['IN', 'CN', 'GR'] }).notNull(),
+    sapType: smallint('sap_type').notNull(),
+    docEntry: integer('doc_entry').notNull(),
+    number: text('number').notNull(),
+    docDate: date('doc_date').notNull(),
+    dueOn: date('due_on'),
+    total: money('total').notNull(),
+    cancelled: boolean('cancelled').notNull(),
+  },
+  (t) => [
+    unique().on(t.firmId, t.sapType, t.docEntry),
+    unique().on(t.id, t.firmId),
+    index('document_firm_date_idx').on(t.firmId, t.docDate.desc()),
+  ],
+);
+
+/** The composite FK binds a PDF to its document's own firm. */
+export const documentPdf = dealer.table(
+  'document_pdf',
+  {
+    documentId: uuid('document_id').primaryKey(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    bytes: bytea('bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    sourceKey: text('source_key').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.documentId, t.firmId],
+      foreignColumns: [document.id, document.firmId],
+    }).onDelete('cascade'),
+  ],
+);
 
 export const auditEvent = audit.table('event', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),

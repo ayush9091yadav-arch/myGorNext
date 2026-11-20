@@ -154,6 +154,11 @@ const rejected: Array<[string, string]> = [
   ['with without select', 'WITH x AS (SELECT 1 AS a)'],
   ['cursor', 'SELECT 1 DECLARE c CURSOR FOR SELECT 1'],
   ['dump/load', 'SELECT 1 DUMP TRANSACTION x'],
+  ['credit limit column', 'SELECT CardCode, CreditLine FROM OCRD'],
+  ['bracketed credit limit', 'SELECT [CreditLine] FROM OCRD'],
+  ['stock column', 'SELECT OnHand, IsCommited, OnOrder FROM OITM'],
+  ['stock table', 'SELECT ItemCode FROM OITW'],
+  ['batch/serial tables', 'SELECT * FROM OIBT JOIN OSRN ON 1 = 1 JOIN OBTN ON 1 = 1'],
 ];
 
 describe('assertReadOnlySql', () => {

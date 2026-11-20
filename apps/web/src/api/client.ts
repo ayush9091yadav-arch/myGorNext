@@ -3,6 +3,8 @@ import { ApiErrorBody, CSRF_HEADER } from '@mygronext/shared';
 
 const BASE = '/v1';
 
+export const API_BASE = BASE;
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -10,7 +12,7 @@ export class ApiError extends Error {
     readonly requestId?: string,
     message?: string,
     /** From the error envelope, e.g. `triesLeft` after a wrong code. */
-    readonly details?: { triesLeft?: number; retryAfterSeconds?: number },
+    readonly details?: { triesLeft?: number; retryAfterSeconds?: number; asOf?: string },
   ) {
     super(message ?? code);
     this.name = 'ApiError';
@@ -18,7 +20,7 @@ export class ApiError extends Error {
 }
 
 /** Programmer-error guard: paths are fixed strings in code, never user input. */
-function assertApiPath(path: string): void {
+export function assertApiPath(path: string): void {
   if (
     !path.startsWith('/') ||
     path.startsWith('//') ||
@@ -35,6 +37,11 @@ let onUnauthenticated: (() => void) | null = null;
 /** Register the hook called once for every 401 response (pass null to clear). */
 export function setOnUnauthenticated(fn: (() => void) | null): void {
   onUnauthenticated = fn;
+}
+
+/** For callers that fetch outside `request` (file downloads): report a 401 the same way. */
+export function notifyUnauthenticated(): void {
+  onUnauthenticated?.();
 }
 
 async function request<T>(

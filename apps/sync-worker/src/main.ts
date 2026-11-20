@@ -1,6 +1,9 @@
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { loadConfig, type SyncConfig } from './config.js';
+import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
+import { FsPdfSource } from './account/pdf-source.js';
+import { AccountSync } from './account/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
 import { AlertDispatcher } from './notify/alert-dispatcher.js';
@@ -119,6 +122,32 @@ async function main(): Promise<void> {
       log,
     ),
   );
+
+  // Account data (plan 3): full refresh per activated firm every 15 minutes, plus once at start.
+  if (config.accountSync.enabled) {
+    // loadConfig allows the fixture directory only in development or test.
+    const source = config.accountSync.fixtureDir
+      ? new FixtureAccountSource(config.accountSync.fixtureDir, config.nodeEnv)
+      : new SapAccountSource(sap);
+    // PDFs: a directory source in development/test only; no S3 source yet, so otherwise none.
+    const pdfSource = config.accountSync.pdfSourceDir
+      ? new FsPdfSource(config.accountSync.pdfSourceDir, config.nodeEnv)
+      : undefined;
+    const accountSync = new AccountSync({ pool: db, source, log, ...(pdfSource && { pdfSource }) });
+    // Single flight: the start-up run and a tick never overlap.
+    let running: Promise<unknown> | null = null;
+    const runAccountSync = (): Promise<unknown> =>
+      (running ??= accountSync.runAll().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('account_sync', 15 * 60_000, runAccountSync, log));
+    runAccountSync().catch((err: unknown) =>
+      log.warn(
+        { job: 'account_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+        'job failed',
+      ),
+    );
+  }
 
   const health = buildHealthServer(
     {

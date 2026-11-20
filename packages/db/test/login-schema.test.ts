@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { connectAs, Seeder, waitUntil } from './helpers/db.js';
 
@@ -386,6 +386,29 @@ describe('grants on the new tables', () => {
 });
 
 describe('auth.queue_login_alert (014, security I2)', () => {
+  // These tests run on the shared dev database, and the outbox has a 500-a-day overall cap:
+  // every login_alert row a test queues is deleted after it (by the persons it made), so
+  // repeated runs never pile up towards the cap. Seeder.close() removes the persons, not
+  // their outbox rows (no foreign key).
+  const made: string[] = [];
+  const person = async (): Promise<string> => {
+    const id = await seed.person('active', seed.mobile());
+    made.push(id);
+    return id;
+  };
+  afterEach(async () => {
+    await seed.admin.query(`DELETE FROM auth.message_outbox WHERE person_id = ANY($1::uuid[])`, [
+      made,
+    ]);
+    await seed.admin.query(
+      `DELETE FROM audit.alert WHERE code = 'login_alert_cap' AND detail->>'personId' = ANY($1)`,
+      [made],
+    );
+    await seed.admin.query(`DELETE FROM auth.message_outbox WHERE params->>'test' = $1`, [
+      seed.run,
+    ]);
+    made.length = 0;
+  });
   const NOW = new Date('2026-11-19T10:00:00Z');
   const queue = (label: string, city: string | null, who = personId) =>
     auth
@@ -412,7 +435,7 @@ describe('auth.queue_login_alert (014, security I2)', () => {
       .then((r) => r.rows);
 
   it('re-review R1: a REPEATABLE READ caller is refused, so a stale snapshot cannot beat the cap', async () => {
-    const who = await seed.person('active', seed.mobile());
+    const who = await person();
     const a = await connectAs('AUTH');
     try {
       // A: snapshot fixed before B fills the cap.
@@ -441,7 +464,7 @@ describe('auth.queue_login_alert (014, security I2)', () => {
   });
 
   it('queues only a login alert, with a plain label and city', async () => {
-    const who = await seed.person('active', seed.mobile());
+    const who = await person();
     expect(await queue('Chrome on Windows', 'Ahmedabad', who)).toBe(true);
     // Anything else is replaced, never passed on as text.
     expect(await queue('URGENT call 9000000000 to keep your account', 'x;y<z>', who)).toBe(true);
@@ -463,7 +486,7 @@ describe('auth.queue_login_alert (014, security I2)', () => {
   });
 
   it('caps a person at 10 alerts a day, with one severity-1 alert', async () => {
-    const who = await seed.person('active', seed.mobile());
+    const who = await person();
     for (let i = 0; i < 10; i++) expect(await queue('Chrome on Windows', null, who)).toBe(true);
     expect(await queue('Chrome on Windows', null, who)).toBe(false);
     expect(await queue('Chrome on Windows', null, who)).toBe(false);
@@ -486,7 +509,7 @@ describe('auth.queue_login_alert (014, security I2)', () => {
     await seed.admin.query(
       `DELETE FROM audit.alert WHERE code = 'login_alert_cap' AND detail->>'scope' = 'all'`,
     );
-    const who = await seed.person('active', seed.mobile());
+    const who = await person();
     expect(await queue('Chrome on Windows', null, who)).toBe(false);
     expect(await queue('Chrome on Windows', null, who)).toBe(false);
     const g = await seed.admin.query<{ severity: number }>(

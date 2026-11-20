@@ -36,7 +36,9 @@ beforeAll(async () => {
   firmA = await seed.firm();
   firmB = await seed.firm();
   firmC = await seed.firm();
-  const syncedAt = '2026-11-18T06:30:00.000Z';
+  // /v1/home/credit is only an authenticated probe here: a sync time ahead of every (faked)
+  // clock in this file keeps it inside the 24-hour rule (Ruling R14).
+  const syncedAt = new Date(Date.now() + 60 * 86_400_000).toISOString();
   await seed.snapshot(firmA, { outstanding: '100', overdue: '10', syncedAt });
   await seed.snapshot(firmB, { outstanding: '200', overdue: '20', syncedAt });
   await seed.snapshot(firmC, { outstanding: '300', overdue: '30', syncedAt });

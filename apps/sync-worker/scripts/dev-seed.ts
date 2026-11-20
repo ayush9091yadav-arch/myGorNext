@@ -1,15 +1,19 @@
 /**
- * Local development only: creates the active test firm C-DEV-0001 "Sample Electronics" (group
- * `dev`) and posts a signed user.upsert for one mobile to the local provisioning receiver, as
- * Sales Connect would. Refuses to run unless NODE_ENV=development, and only with the shipped
- * dev key (id `dev`).
+ * Local development only: creates the active dev firms (dev-firms.ts: C-DEV-0001 "Sample
+ * Electronics" and C-DEV-0002 "Sample Appliances" in group `dev`, C-DEV-0003 "Sample Digital"
+ * in group `dev3`) and posts a signed user.upsert for one mobile to the local provisioning
+ * receiver, as Sales Connect would. Refuses to run unless NODE_ENV=development, and only with
+ * the shipped dev key (id `dev`).
  *
  *   node --env-file=.env scripts/dev-seed.ts --mobile 9xxxxxxxxx --role owner
+ *   node --env-file=.env scripts/dev-seed.ts --mobile 9xxxxxxxxx --role accounts \
+ *     --card C-DEV-0001 --card C-DEV-0002          # a two-firm person (one group)
  */
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import pg from 'pg';
 import { sign } from '../src/provisioning/signature.ts';
+import { DEV_FIRMS, ensureDevFirms } from './dev-firms.ts';
 
 const DEV_KEY_ID = 'dev';
 const ROLES = ['owner', 'accounts', 'purchaser', 'viewer'];
@@ -26,12 +30,19 @@ async function main(): Promise<void> {
       mobile: { type: 'string' },
       role: { type: 'string', default: 'owner' },
       name: { type: 'string', default: 'Dev Partner' },
+      card: { type: 'string', multiple: true, default: ['C-DEV-0001'] },
     },
   });
   const mobile = values.mobile ?? '';
   if (!/^[6-9]\d{9}$/.test(mobile)) fail('--mobile must be 10 digits starting 6-9');
   const role = values.role ?? 'owner';
   if (!ROLES.includes(role)) fail(`--role must be one of ${ROLES.join(', ')}`);
+  const cards = [...new Set(values.card ?? [])];
+  const firms = cards.map((c) => DEV_FIRMS.find((f) => f.cardCode === c));
+  if (cards.length === 0 || firms.some((f) => f === undefined))
+    fail(`--card must be one of ${DEV_FIRMS.map((f) => f.cardCode).join(', ')}`);
+  if (new Set(firms.map((f) => f?.groupKey)).size > 1)
+    fail('--card firms must share one group (C-DEV-0001 + C-DEV-0002)');
 
   const keySpec = (process.env['PROVISIONING_KEYS'] ?? '')
     .split(',')
@@ -43,11 +54,7 @@ async function main(): Promise<void> {
   const db = new pg.Client({ connectionString: process.env['DATABASE_URL_SYNC'] ?? '' });
   await db.connect();
   try {
-    await db.query(
-      `INSERT INTO core.firm (card_code, name, group_key, active)
-       VALUES ('C-DEV-0001', 'Sample Electronics', 'dev', true)
-       ON CONFLICT (card_code) DO UPDATE SET active = true`,
-    );
+    await ensureDevFirms(db);
   } finally {
     await db.end();
   }
@@ -62,7 +69,7 @@ async function main(): Promise<void> {
       mobile: `+91${mobile}`,
       email: null,
       status: 'active',
-      memberships: [{ cardCode: 'C-DEV-0001', role, status: 'active' }],
+      memberships: cards.map((cardCode) => ({ cardCode, role, status: 'active' })),
       secondApprovalForMoreThan3Firms: false,
     }),
   );

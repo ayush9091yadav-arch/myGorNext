@@ -1,0 +1,124 @@
+import { DocumentsQuery, DocumentsResponse, isoDate } from '@mygronext/shared';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Inject,
+  NotFoundException,
+  Param,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { CurrentSession } from '../auth/session.guard.js';
+import type { SessionData } from '../auth/session.store.js';
+import { RequirePermission } from '../scope/permission.decorator.js';
+import { AccountRepo, type DocumentsFilter } from './account.repo.js';
+import { DownloadLimit } from './download-limit.js';
+
+/** `n` is a document number: the same alphabet as numbers, so no NUL or control character. */
+const Cursor = z.strictObject({
+  d: isoDate,
+  n: z.string().regex(/^[0-9A-Za-z/_-]{1,40}$/),
+  id: z.uuid(),
+});
+type Cursor = z.infer<typeof Cursor>;
+
+const encodeCursor = (c: Cursor): string =>
+  Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+
+function decodeCursor(raw: string): Cursor {
+  try {
+    if (!/^[A-Za-z0-9_-]+$/.test(raw)) throw new Error('not base64url');
+    return Cursor.parse(JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')));
+  } catch {
+    throw new BadRequestException({ code: 'bad_cursor', message: 'Invalid page cursor' });
+  }
+}
+
+/**
+ * The validated documents filter. Only the known keys are read, so a firm id or other extra
+ * key is ignored; a repeated or malformed value is 400 bad_query, from > to 400 bad_range.
+ */
+export function parseDocumentsQuery(raw: Record<string, unknown> | undefined): DocumentsFilter {
+  const pick: Record<string, unknown> = {};
+  for (const k of ['type', 'from', 'to', 'q', 'cursor'] as const)
+    if (raw?.[k] !== undefined) pick[k] = raw[k];
+  const r = DocumentsQuery.safeParse(pick);
+  if (!r.success)
+    throw new BadRequestException({ code: 'bad_query', message: 'Invalid documents filter' });
+  const { type, from, to, q, cursor } = r.data;
+  if (from !== undefined && to !== undefined && from > to)
+    throw new BadRequestException({
+      code: 'bad_range',
+      message: 'Choose a valid date range (from on or before to)',
+    });
+  return { type, from, to, q, after: cursor === undefined ? undefined : decodeCursor(cursor) };
+}
+
+/** A filename-safe token: anything but letters, digits, '-' and '_' becomes '-'. */
+export const fileToken = (s: string): string => s.replace(/[^0-9A-Za-z_-]/g, '-');
+
+const notFound = () => new NotFoundException({ code: 'not_found', message: 'Document not found' });
+
+/** Invoices, credit notes and goods returns, and their stored PDFs. */
+@Controller('documents')
+export class DocumentsController {
+  constructor(
+    @Inject(AccountRepo) private readonly repo: AccountRepo,
+    @Inject(DownloadLimit) private readonly limit: DownloadLimit,
+  ) {}
+
+  @Get()
+  @RequirePermission('documents.list')
+  async list(
+    @CurrentSession() s: SessionData,
+    @Query() raw: Record<string, unknown>,
+  ): Promise<DocumentsResponse> {
+    const filter = parseDocumentsQuery(raw);
+    return this.repo.read(s, async (tx, { asOf }) => {
+      const page = await this.repo.documents(tx, s.firmId, filter);
+      return DocumentsResponse.parse({
+        data: {
+          items: page.items,
+          nextCursor: page.last === null ? null : encodeCursor(page.last),
+        },
+        asOf: asOf.toISOString(),
+      });
+    });
+  }
+
+  /**
+   * The stored PDF, after session + role (guard), freshness and RLS (repo.read), and the
+   * download limit. Another firm's id answers exactly like a missing one. No signed URLs.
+   */
+  @Get(':id/pdf')
+  @RequirePermission('documents.pdf')
+  async pdf(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Buffer> {
+    if (!z.uuid().safeParse(id).success) throw notFound();
+    const { doc, bytes } = await this.repo.read(s, async (tx) => {
+      const found = await this.repo.documentWithPdf(tx, s.firmId, id);
+      if (found === null) throw notFound();
+      await this.limit.take(s.personId, s.firmId);
+      const pdf = await this.repo.documentPdfBytes(tx, s.firmId, id);
+      if (pdf === null) throw notFound();
+      return { doc: found, bytes: pdf };
+    });
+    await this.limit.audit(s, 'document.pdf', { document_id: id }, String(req.id));
+    void reply
+      .header('content-type', 'application/pdf')
+      .header(
+        'content-disposition',
+        `attachment; filename="${fileToken(doc.code)}-${fileToken(doc.number)}.pdf"`,
+      )
+      .header('cache-control', 'no-store');
+    return bytes;
+  }
+}
