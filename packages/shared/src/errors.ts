@@ -9,6 +9,8 @@ export const ApiErrorBody = z.object({
       .strictObject({
         triesLeft: z.number().int().min(0).optional(),
         retryAfterSeconds: z.number().int().min(0).optional(),
+        /** data_stale: when the partner's account data was last synced. */
+        asOf: z.iso.datetime().optional(),
       })
       .optional(),
   }),

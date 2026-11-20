@@ -98,9 +98,15 @@ describe('account tables (migration 017)', () => {
     }
     for (const t of TABLES) {
       const rows = await asApi<{ firm_id: string }>(firmA, `SELECT firm_id FROM dealer.${t}`);
-      expect(rows.map((r) => r.firm_id), t).toEqual([firmA]);
+      expect(
+        rows.map((r) => r.firm_id),
+        t,
+      ).toEqual([firmA]);
       const b = await asApi<{ firm_id: string }>(firmB, `SELECT firm_id FROM dealer.${t}`);
-      expect(b.map((r) => r.firm_id), t).toEqual([firmB]);
+      expect(
+        b.map((r) => r.firm_id),
+        t,
+      ).toEqual([firmB]);
       expect(await asApi(null, `SELECT * FROM dealer.${t}`), t).toHaveLength(0);
       expect(await asApi('', `SELECT * FROM dealer.${t}`), t).toHaveLength(0);
     }
@@ -153,14 +159,13 @@ describe('account tables (migration 017)', () => {
     );
     expect(after.rows[0]?.id).toBe(before.rows[0]?.id);
     expect(after.rows[0]?.total).toBe('99.99');
-    const pdf = await seed.sync.query(
-      'SELECT 1 FROM dealer.document_pdf WHERE document_id = $1',
-      [before.rows[0]?.id],
-    );
+    const pdf = await seed.sync.query('SELECT 1 FROM dealer.document_pdf WHERE document_id = $1', [
+      before.rows[0]?.id,
+    ]);
     expect(pdf.rowCount).toBe(1);
   });
 
-  it('document_pdf cannot point at another firm\'s document', async () => {
+  it("document_pdf cannot point at another firm's document", async () => {
     const doc = await seed.sync.query<{ id: string }>(
       `INSERT INTO dealer.document
          (firm_id, code, sap_type, doc_entry, number, doc_date, total, cancelled)
@@ -221,5 +226,34 @@ describe('account tables (migration 017)', () => {
       /credit_?limit|credit_?line|available|stock|on_?hand|qty|quantity/i.test(c.column_name),
     );
     expect(bad).toEqual([]);
+  });
+});
+
+describe('core.firm columns for portal_api (migration 018)', () => {
+  it('portal_api reads only id, card_code and name of core.firm, and writes nothing', async () => {
+    const r = await seed.admin.query<{ col: string; ok: boolean }>(
+      `SELECT a.attname AS col, has_column_privilege('portal_api', 'core.firm'::regclass, a.attname, 'SELECT') AS ok
+         FROM pg_attribute a
+        WHERE a.attrelid = 'core.firm'::regclass AND a.attnum > 0 AND NOT a.attisdropped`,
+    );
+    const readable = r.rows
+      .filter((x) => x.ok)
+      .map((x) => x.col)
+      .sort();
+    expect(readable).toEqual(['card_code', 'id', 'name']);
+    const rows = await api.query<{ card_code: string }>(
+      'SELECT card_code FROM core.firm WHERE id = $1',
+      [firmA],
+    );
+    expect(rows.rows).toHaveLength(1);
+    await expect(api.query('SELECT * FROM core.firm')).rejects.toThrow(/permission denied/);
+    await expect(api.query('SELECT active FROM core.firm')).rejects.toThrow(/permission denied/);
+    for (const p of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] as const) {
+      const t = await seed.admin.query<{ ok: boolean }>(
+        `SELECT has_table_privilege('portal_api', 'core.firm', $1) AS ok`,
+        [p],
+      );
+      expect(t.rows[0]?.ok, p).toBe(false);
+    }
   });
 });

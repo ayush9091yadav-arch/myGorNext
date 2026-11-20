@@ -45,4 +45,16 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: firm A session never sees firm B',
     roleTest: 'viewer can read credit, purchaser cannot read a ledger.view-only probe route',
   },
+  'GET /v1/account/summary': {
+    leakTest: 'two-dealer leak: summary and outstanding never show firm B',
+    roleTest: 'role: every role can read summary and outstanding',
+  },
+  'GET /v1/account/outstanding': {
+    leakTest: 'two-dealer leak: outstanding never shows firm B',
+    roleTest: 'role: every role can read outstanding',
+  },
+  'GET /v1/ledger': {
+    leakTest: 'two-dealer leak: ledger never shows firm B',
+    roleTest: 'role: purchaser and viewer cannot read the ledger',
+  },
 };
