@@ -1,4 +1,4 @@
-/* Account pages (Home, Outstanding; Ledger and Documents next): a bank-statement look.
+/* Account pages (Home, Outstanding, Ledger, Documents): a bank-statement look.
    Ink on white, 1px lines, tabular figures right-aligned, no cards inside cards. */
 
 .app-main.app-main-wide {
@@ -301,5 +301,352 @@
   }
   .stmt td.row-sub[data-suffix]::after {
     content: attr(data-suffix);
+  }
+}
+
+/* ---------- Ledger and Documents ---------- */
+
+/* Tool row: the period, then the page's action (Download PDF) or the number search. */
+.acct-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.acct-tools svg,
+.doc-search svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.range-btn,
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.range-btn {
+  border: 1px solid var(--color-field-edge);
+  font-variant-numeric: tabular-nums;
+}
+.range-btn[aria-expanded='true'] {
+  border-color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+}
+.range-btn svg {
+  color: var(--color-ink-2);
+}
+.tool-btn {
+  border: 1.5px solid var(--color-ink);
+  font-weight: 600;
+}
+.range-btn:hover,
+.tool-btn:not(:disabled):hover {
+  background: var(--color-tone);
+}
+.tool-btn:disabled {
+  border-color: var(--color-line-soft);
+  color: var(--color-ink-2);
+  cursor: progress;
+}
+.dl-err {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* The period picker: a small panel under its button. Phone: the full content width. */
+.range {
+  position: relative;
+}
+.range-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  gap: 14px;
+  width: min(360px, calc(100vw - 2 * var(--gut)));
+  padding: 16px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 10px 28px -6px rgb(0 0 0 / 0.18);
+}
+.range-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.range-preset,
+.seg button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 18px;
+  background: var(--color-surface);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.range-preset:hover,
+.seg button:hover {
+  border-color: var(--color-field-edge);
+}
+.range-preset[aria-pressed='true'],
+.seg button[aria-pressed='true'] {
+  border-color: var(--color-ink);
+  background: var(--color-yellow-soft);
+  font-weight: 600;
+}
+.range-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.range-dates label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--color-ink-2);
+}
+.range-dates input,
+.doc-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--color-field-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.range-dates input:focus-visible,
+.doc-search input:focus-visible {
+  border-color: var(--color-ink);
+}
+.range-hint {
+  font-size: 13px;
+  color: var(--color-mute);
+}
+.range-err,
+.field-err {
+  font-size: 14px;
+  color: var(--color-error);
+}
+.range-acts {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 20px;
+}
+.range-acts .link {
+  font-size: 15px;
+}
+.range-apply {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--color-yellow);
+  font-size: 15px;
+  font-weight: 600;
+}
+.range-apply:hover {
+  background: var(--color-yellow-hover);
+}
+
+/* Ledger totals: four cells on desktop. */
+@media (min-width: 640px) {
+  .buckets.b4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.stmt .cap-sub {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-mute);
+  font-variant-numeric: tabular-nums;
+}
+/* A cancelled entry: kept on the statement, muted. */
+.stmt tr.void td {
+  color: var(--color-mute);
+}
+.stmt tr.void .doc,
+.stmt tr.void .l-doc {
+  font-weight: 500;
+}
+
+/* Ledger, desktop: particulars take the free width and may wrap; the rest never wrap. */
+.ledger .l-date,
+.ledger .l-doc {
+  white-space: nowrap;
+}
+.ledger .l-doc {
+  font-weight: 600;
+}
+.ledger .l-text {
+  width: 100%;
+  min-width: 180px;
+  color: var(--color-ink-2);
+}
+.ledger .l-bal {
+  font-weight: 600;
+}
+
+/* Documents */
+.doc-filters {
+  display: grid;
+  gap: 12px;
+}
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seg button {
+  min-height: 40px;
+  padding: 0 14px;
+}
+.doc-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 240px;
+}
+.doc-search svg {
+  position: absolute;
+  left: 12px;
+  color: var(--color-mute);
+  pointer-events: none;
+}
+.doc-search input {
+  padding-left: 38px;
+}
+.doc-search input::placeholder {
+  color: var(--color-placeholder);
+}
+.docs td.row-sub:first-child {
+  white-space: nowrap;
+}
+.tag.tag-void {
+  background: var(--color-tone);
+  color: var(--color-ink-2);
+  border: 1px solid var(--color-line-soft);
+}
+.pdf-btn {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--color-ink);
+  border-radius: 16px;
+  background: var(--color-surface);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pdf-btn:not(:disabled):hover {
+  background: var(--color-tone);
+}
+.pdf-btn:disabled {
+  border-color: var(--color-line-soft);
+  color: var(--color-ink-2);
+}
+.pdf-btn[aria-busy='true'] {
+  cursor: progress;
+}
+.pdf-none {
+  font-size: 13px;
+  color: var(--color-mute);
+  white-space: nowrap;
+}
+.stmt .d-pdf {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.more-btn {
+  justify-self: start;
+}
+
+@media (max-width: 639px) {
+  .acct-tools > .range,
+  .acct-tools > .doc-search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+  .range-btn {
+    width: 100%;
+  }
+
+  /* Ledger, phone: date and document; then particulars; then the amount and the balance. */
+  .stmt.ledger td {
+    order: 1;
+  }
+  .stmt.ledger tr::after {
+    order: 2;
+  }
+  .stmt.ledger td.l-date {
+    font-size: 13px;
+    color: var(--color-mute);
+  }
+  .stmt.ledger tr.void td.l-date {
+    color: var(--color-mute);
+  }
+  .stmt.ledger td.l-doc {
+    font-size: 15px;
+  }
+  .stmt.ledger td.l-text {
+    order: 3;
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-top: 2px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .stmt.ledger td.l-amt,
+  .stmt.ledger td.l-bal {
+    order: 4;
+    margin-top: 4px;
+    font-size: 14px;
+  }
+  .stmt.ledger td.l-bal {
+    margin-left: auto;
+    text-align: right;
+  }
+  .stmt.ledger td.ph-none {
+    display: none;
+  }
+  .stmt.ledger td[data-prefix]::before {
+    content: attr(data-prefix);
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--color-mute);
+  }
+
+  /* Documents, phone: the PDF button sits after the total on line 1. */
+  .stmt.docs td.d-pdf {
+    order: 2;
+    flex: none;
+    padding: 0;
+  }
+  .stmt.docs td.d-pdf.row-sub {
+    order: 4;
+  }
+  .stmt.docs .pdf-btn {
+    min-height: 36px;
+    margin-block: -6px;
+  }
+  .stmt.docs td.d-status {
+    align-self: center;
   }
 }

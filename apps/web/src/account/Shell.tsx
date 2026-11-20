@@ -4,7 +4,9 @@ import { apiPost } from '../api/client';
 import logo from '../assets/gronext-logo.png';
 import { useMe, useSession } from '../session';
 import { Devices } from './Devices';
+import { Documents } from './Documents';
 import { Home } from './Home';
+import { Ledger } from './Ledger';
 import { NewDeviceBanner } from './NewDeviceBanner';
 import { Outstanding } from './Outstanding';
 import { clearAccountCache } from './useAccountQuery';
@@ -28,18 +30,6 @@ function pageFromHash(role: Role): Page {
   const h = window.location.hash.replace(/^#/, '');
   const hit = NAV.find((n) => n.page === h && n.page !== 'home');
   return hit && allowed(role, hit.page) ? hit.page : 'home';
-}
-
-/** Until the Ledger and Documents pages are built (next task). */
-function ComingNext({ id, title }: { id: string; title: string }) {
-  return (
-    <section className="page-sec acct" aria-labelledby={id}>
-      <h1 id={id} className="acct-title" tabIndex={-1}>
-        {title}
-      </h1>
-      <p className="acct-empty">Coming next</p>
-    </section>
-  );
 }
 
 /**
@@ -185,9 +175,9 @@ export function Shell() {
           ) : page === 'outstanding' ? (
             <Outstanding />
           ) : page === 'ledger' ? (
-            <ComingNext id="t-ledger" title="Ledger" />
+            <Ledger />
           ) : page === 'documents' ? (
-            <ComingNext id="t-documents" title="Documents" />
+            <Documents />
           ) : (
             <Home />
           )}

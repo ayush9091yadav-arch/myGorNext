@@ -1,0 +1,257 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Permission, Role } from '@mygronext/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../src/App';
+import { fakeApi, me, ok, type Reply } from './helpers/fake-api';
+import '../src/styles/tokens.css';
+import '../src/styles/base.css';
+
+// Lets a test take one permission away (no real role has ledger.view without ledger.pdf).
+const deny = vi.hoisted(() => new Set<string>());
+vi.mock('@mygronext/shared', async (orig) => {
+  const real = await orig<typeof import('@mygronext/shared')>();
+  return { ...real, can: (r: Role, p: Permission) => !deny.has(p) && real.can(r, p) };
+});
+
+const NOW = new Date('2026-11-20T06:00:00.000Z'); // 11:30 IST
+const FRESH = '2026-11-20T05:45:00.000Z';
+const THIS_FY = '/ledger?from=2026-04-01&to=2026-11-20';
+
+const line = (over: Record<string, unknown>) => ({
+  date: '2026-04-10',
+  code: 'IN',
+  number: '1234',
+  narration: 'Sales',
+  debit: '50000.00',
+  credit: '0.00',
+  balance: '60000.00',
+  cancelled: false,
+  ...over,
+});
+
+const statement = (over: Record<string, unknown> = {}) =>
+  ok({
+    data: {
+      from: '2026-04-01',
+      to: '2026-11-20',
+      windowStart: '2025-04-01',
+      opening: '10000.00',
+      debit: '50000.00',
+      credit: '20000.00',
+      closing: '40000.00',
+      lines: [
+        line({}),
+        line({
+          date: '2026-05-02',
+          code: 'RCT',
+          number: '88',
+          narration: 'Payment received',
+          debit: '0.00',
+          credit: '20000.00',
+          balance: '40000.00',
+        }),
+        line({
+          date: '2026-05-03',
+          code: 'IN',
+          number: '1240',
+          narration: 'Sales',
+          debit: '0.00',
+          credit: '0.00',
+          balance: '40000.00',
+          cancelled: true,
+        }),
+      ],
+      ...over,
+    },
+    asOf: FRESH,
+  });
+
+let f: ReturnType<typeof fakeApi>;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fakeApi();
+  window.history.replaceState(null, '', '/#ledger');
+});
+afterEach(() => {
+  cleanup();
+  deny.clear();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
+async function open(routes: Record<string, Reply[]> = { [`GET ${THIS_FY}`]: [statement()] }) {
+  f.api({ 'GET /me': [ok(me({ role: 'accounts' }))], ...routes });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Ledger' });
+  return userEvent.setup();
+}
+
+describe('ledger', () => {
+  it('date range is clamped to the window and today', async () => {
+    const user = await open({
+      [`GET ${THIS_FY}`]: [statement()],
+      'GET /ledger?from=2025-04-01&to=2026-03-31': [statement()],
+      'GET /ledger?from=2025-04-01&to=2026-11-20': [statement()],
+    });
+    const trigger = screen.getByRole('button', { name: /01-04-2026 – 20-11-2026/ });
+    await user.click(trigger);
+    const pop = screen.getByRole('dialog', { name: 'Choose dates' });
+    const from = within(pop).getByLabelText('From');
+    const to = within(pop).getByLabelText('To');
+    expect(from).toHaveAttribute('min', '2025-04-01');
+    expect(from).toHaveAttribute('max', '2026-11-20');
+    expect(to).toHaveAttribute('min', '2025-04-01');
+    expect(to).toHaveAttribute('max', '2026-11-20');
+    expect(
+      within(pop)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([
+      'This month',
+      'Last month',
+      'This quarter',
+      'This financial year',
+      'Last financial year',
+      'Cancel',
+      'Apply',
+    ]);
+
+    // Escape closes and gives focus back to the trigger.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+
+    // A preset fills the two dates; Apply loads that period.
+    await user.click(trigger);
+    await user.click(screen.getByRole('button', { name: 'Last financial year' }));
+    expect(screen.getByLabelText('From')).toHaveValue('2025-04-01');
+    expect(screen.getByLabelText('To')).toHaveValue('2026-03-31');
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(f.sent('GET', '/ledger?from=2025-04-01&to=2026-03-31')).toHaveLength(1),
+    );
+    expect(screen.getByRole('button', { name: /01-04-2025 – 31-03-2026/ })).toBeInTheDocument();
+
+    // Dates typed outside the window or after today are pulled back inside it.
+    await user.click(screen.getByRole('button', { name: /01-04-2025 – 31-03-2026/ }));
+    const f2 = screen.getByLabelText('From');
+    const t2 = screen.getByLabelText('To');
+    await user.clear(f2);
+    await user.type(f2, '2024-01-15');
+    await user.clear(t2);
+    await user.type(t2, '2027-01-01');
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(f.sent('GET', '/ledger?from=2025-04-01&to=2026-11-20')).toHaveLength(1),
+    );
+    expect(f.sent('GET', '/ledger?from=2024-01-15&to=2027-01-01')).toHaveLength(0);
+  });
+
+  it('a start after the end is not applied', async () => {
+    const user = await open();
+    await user.click(screen.getByRole('button', { name: /01-04-2026 – 20-11-2026/ }));
+    const from = screen.getByLabelText('From');
+    await user.clear(from);
+    await user.type(from, '2026-11-25');
+    const to = screen.getByLabelText('To');
+    await user.clear(to);
+    await user.type(to, '2026-06-01');
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Choose a start date on or before the end date.',
+    );
+  });
+
+  it('ledger shows opening, lines and closing without ageing', async () => {
+    await open();
+    const figs = await screen.findByRole('region', { name: 'Statement totals' });
+    const cell = (name: string) => within(figs).getByText(name).closest('div');
+    expect(cell('Opening')).toHaveTextContent('₹10,000.00 Dr');
+    expect(cell('Debit')).toHaveTextContent('₹50,000.00');
+    expect(cell('Credit')).toHaveTextContent('₹20,000.00');
+    expect(cell('Closing')).toHaveTextContent('₹40,000.00 Dr');
+
+    const table = screen.getByRole('table', { name: /Transactions/ });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Date', 'Document', 'Particulars', 'Debit', 'Credit', 'Balance']);
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(3);
+    expect(
+      within(rows[0] as HTMLElement)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['10-04-2026', 'IN 1234', 'Sales', '₹50,000.00', '', '₹60,000.00 Dr']);
+    expect(rows[1]).toHaveTextContent('RCT 88');
+    expect(rows[1]).toHaveTextContent('₹20,000.00');
+    const cancelled = rows[2] as HTMLElement;
+    expect(cancelled).toHaveClass('void');
+    expect(cancelled).toHaveTextContent(/Sales \(cancelled\)/);
+
+    expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/overdue|due|ageing|aging/i);
+    expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
+  });
+
+  it('a period with no lines says so', async () => {
+    await open({
+      [`GET ${THIS_FY}`]: [
+        statement({ lines: [], debit: '0.00', credit: '0.00', closing: '10000.00' }),
+      ],
+    });
+    expect(await screen.findByText('No transactions in this period')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('download PDF hidden without ledger.pdf', async () => {
+    deny.add('ledger.pdf');
+    await open();
+    await screen.findByRole('region', { name: 'Statement totals' });
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull();
+  });
+
+  it('download PDF fetches the statement as a file', async () => {
+    const createObjectURL = vi.fn(() => 'blob:ledger');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    const clicked: string[] = [];
+    const spy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push(`${this.href}|${this.download}`);
+    });
+    const user = await open({
+      [`GET ${THIS_FY}`]: [statement()],
+      'GET /ledger/pdf?from=2026-04-01&to=2026-11-20': [{ status: 200, body: 'pdf' }],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+    await waitFor(() => expect(clicked).toEqual(['blob:ledger|ledger-2026-04-01-2026-11-20.pdf']));
+    const fetchMock = vi.mocked(fetch);
+    const [, init] =
+      fetchMock.mock.calls.find(([u]) => String(u).startsWith('/v1/ledger/pdf')) ?? [];
+    expect(init).toMatchObject({ method: 'GET', credentials: 'include' });
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:ledger'), {
+      timeout: 2000,
+    });
+    spy.mockRestore();
+  });
+
+  it('429 shows the download limit message', async () => {
+    const user = await open({
+      [`GET ${THIS_FY}`]: [statement()],
+      'GET /ledger/pdf?from=2026-04-01&to=2026-11-20': [
+        { status: 429, body: { error: { code: 'rate_limited', message: 'x', requestId: 'r' } } },
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Too many downloads. Try again later.',
+    );
+  });
+});

@@ -266,12 +266,13 @@ describe('home', () => {
     expect(f.sent('GET', '/account/summary')).toHaveLength(2);
   });
 
-  it('ledger and documents have a placeholder until they are built', async () => {
+  it('the ledger and documents links open those pages', async () => {
     f.api({ 'GET /account/summary': [summary()] });
     const user = await signedIn();
     await user.click(screen.getByRole('link', { name: 'Ledger' }));
     expect(screen.getByRole('heading', { name: 'Ledger' })).toBeInTheDocument();
-    expect(screen.getByText('Coming next')).toBeInTheDocument();
+    expect(screen.queryByText('Coming next')).toBeNull();
+    expect(screen.getByRole('button', { name: /01-04-2026 – 20-11-2026/ })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Documents' }));
     expect(screen.getByRole('heading', { name: 'Documents' })).toBeInTheDocument();
   });
