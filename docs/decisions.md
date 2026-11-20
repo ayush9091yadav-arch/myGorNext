@@ -114,6 +114,19 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
     - **Unlock and the request limits** (code M5): `number:unlock` clears the lock, burnt codes and wrong guesses, not `otp.request_log`; the CLI now says the request limits (3 in 15 minutes, 5 in 24 hours) still apply for up to 24 hours. Owner call whether unlock should also clear that number's requests.
     - **Bundled slide 3** (design M8): its bag tile suggests ordering, which the read-only pilot does not have. Owner call; the fix is a one-icon re-render of the web and app picture.
 
+## Plan 3 (account data)
+
+74. Scope: in = migrations, full-refresh sync, API, web Home/Outstanding/Ledger/Documents, PDF store+stream, ledger PDF, tests. Deferred: Expo screens, deliveries, incremental sync, real S3 copy. Cut order: PDF polish → ledger PDF → document search/filters → document PDFs. Never cut: two-firm leak tests, role tests, as-of, SQL guard, reconciliation gate.
+75. PDFs: no signed URLs. Worker copies into `dealer.document_pdf` only when the manifest row's `card_code` = the firm, status `uploaded`, and pdfjs text contains the document number AND the firm's GSTIN; otherwise unpublished ("PDF not available yet"). No bypass flag. Firm without GSTIN → never published. Source tonight: filesystem fake of Inkwell's layout.
+76. Free text: never SAP memos/comments/remarks/contra names. Narration only from structured fields (see Task 4 table). Cheque number digits only; bank code only if in SAP's bank list (ODSC); transfer ref only if `^[A-Za-z0-9]{6,22}$`.
+77. Outstanding: port `weekly_os.py` (`OS_SQL` tab 1 + tab 2, `summarise`) unchanged minus CreditLine, e-mail filter and memo. Buckets: Overdue / Due in 7 days / Due later / Cheques in hand; computed at read time from stored open rows. Home: Outstanding, Overdue, Due in 7 days, as-of, links. SQL guard refuses `CreditLine`, `OnHand`, `IsCommited`, `OnOrder`, `OITW`, `OIBT`, `OSRN`, `OBTN`.
+78. Sync: full refresh per activated firm, one transaction per firm, every 15 min; window 1 April of the previous FY → today (IST); opening = JDT1 sum before window start; publish gate: opening + Σ(debit−credit) = SAP all-time balance (to the paisa) else keep old data + severity-2 alert `sync_mismatch`. SAP group 109/110 and inactive firms refused. As-of = firm's last successful run; banner after 60 min; figures hidden after 24 h.
+79. Ledger PDF: server-side, pdfkit, Inter embedded, same builder as the screen; letterhead, partner name, code, GSTIN, period, opening, lines, totals, closing, as-of, "Page x of y"; no ageing; `ledger.pdf`; audited.
+80. Documents: IN, CN, GR only (no RCT). Fields: date, code + number, total (GST-inclusive, `DocTotal`), due date (IN only), Cancelled tag, PDF available. No open amount. Filters: type, date range; search: document number. Cancellation documents themselves (`CANCELED='C'`) are not listed. Viewer: list without PDFs.
+81. Dev data: synthetic fixtures in git; live SAP read only via the existing read_gronext path (python in the xcelerate backend container), SELECT only, 2-3 external partners by CardCode, date-bounded; real data only in local Postgres + scratchpad, never git/logs/test snapshots; compare with Sales Connect. If SAP is unreachable: fixtures only, marked "not verified against SAP".
+82. Expo: not in this plan.
+83. Display: money `numeric(14,2)`, sent as strings with 2 decimals; shown with Indian grouping and `Dr`/`Cr`; a credit balance reads "₹x Cr" and overdue is 0. Dates `dd-MM-yyyy`; "today" in IST. Empty states "No transactions in this period", "Nothing outstanding", "No documents found". Firm switch clears every cached query. No CSV/Excel.
+
 ## Carried to later plans
 
 ### Plan 2 (login and sessions): done
