@@ -24,7 +24,7 @@ export interface ManifestRow {
 export interface PdfSource {
   /** The rows of one financial year's manifest; none written yet is an empty list. */
   manifest(fy: string): Promise<ManifestRow[]>;
-  /** The object's bytes, or null when it is not there. */
+  /** The object's bytes, or null when it is not there; InvalidObjectKey for a bad key. */
   get(key: string): Promise<Buffer | null>;
 }
 
@@ -96,6 +96,14 @@ export function parseManifest(text: string): ManifestRow[] {
   return rows;
 }
 
+/** A manifest key that can never be read (empty, absolute, or leaving the store). */
+export class InvalidObjectKey extends Error {
+  constructor() {
+    super('invalid object key');
+    this.name = 'InvalidObjectKey';
+  }
+}
+
 const missing = (err: unknown): boolean =>
   (err as { code?: string }).code === 'ENOENT' || (err as { code?: string }).code === 'ENOTDIR';
 
@@ -122,11 +130,10 @@ export class FsPdfSource implements PdfSource {
   async get(key: string): Promise<Buffer | null> {
     // An object key never names anything outside the source directory.
     if (key === '' || isAbsolute(key) || key.split(/[\\/]/).includes('..'))
-      throw new Error('invalid object key');
+      throw new InvalidObjectKey();
     const file = resolve(this.root, key);
     const rel = relative(this.root, file);
-    if (rel === '' || rel.startsWith('..' + sep) || isAbsolute(rel))
-      throw new Error('invalid object key');
+    if (rel === '' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw new InvalidObjectKey();
     try {
       return await readFile(file);
     } catch (err) {

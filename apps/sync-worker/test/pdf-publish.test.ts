@@ -396,6 +396,46 @@ describe('publishFirmPdfs', () => {
     expect(await alerts()).toHaveLength(2);
   });
 
+  it('a bad key in the manifest does not stop the other documents', async () => {
+    const f = await firm();
+    const bad = await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+    const good = await doc(f.id, { docEntry: 12, number: '5002', date: '2026-05-11' });
+    manifest('2026-27', [
+      { docEntry: 11, docNum: 5001, date: '2026-05-10', card: f.card, key: '../outside.pdf' },
+      { docEntry: 12, docNum: 5002, date: '2026-05-11', card: f.card },
+    ]);
+    put('pdf/2026-27/INV-12.pdf', await invoicePdf('IN-5002', GSTIN));
+    expect(await publishFirmPdfs(deps(new FsPdfSource(dir)), f.id)).toEqual({
+      published: 1,
+      skipped: 1,
+    });
+    expect((await pdfRows()).map((r) => r.document_id)).toEqual([good]);
+    expect(await alerts()).toEqual([
+      { severity: 2, code: 'pdf_mismatch', detail: { document_id: bad } },
+    ]);
+  });
+
+  it('a read error skips only that document', async () => {
+    const f = await firm();
+    await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+    const good = await doc(f.id, { docEntry: 12, number: '5002', date: '2026-05-11' });
+    manifest('2026-27', [
+      { docEntry: 11, docNum: 5001, date: '2026-05-10', card: f.card },
+      { docEntry: 12, docNum: 5002, date: '2026-05-11', card: f.card },
+    ]);
+    put('pdf/2026-27/INV-12.pdf', await invoicePdf('IN-5002', GSTIN));
+    const fs = new FsPdfSource(dir);
+    const flaky: PdfSource = {
+      manifest: (fy) => fs.manifest(fy),
+      get: (key) => (key.endsWith('INV-11.pdf') ? Promise.reject(new Error('EIO')) : fs.get(key)),
+    };
+    expect(await publishFirmPdfs(deps(flaky), f.id)).toEqual({ published: 1, skipped: 1 });
+    expect((await pdfRows()).map((r) => r.document_id)).toEqual([good]);
+    // Transient: no alert, retried next run.
+    expect(await alerts()).toEqual([]);
+    expect(lines.join('\n')).not.toContain('EIO');
+  });
+
   it('already published is not re-read', async () => {
     const f = await firm();
     await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });

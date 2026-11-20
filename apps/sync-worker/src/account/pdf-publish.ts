@@ -7,7 +7,8 @@
  * starts with '%PDF-', the firm has a GSTIN, and the file's own text carries the document number
  * as a whole token and that GSTIN. A file that fails the in-file checks raises a severity-2
  * `pdf_mismatch` alert, at most once per document per day; anything else (not in the manifest
- * yet, not uploaded yet, missing from the store) is skipped quietly and retried next run.
+ * yet, not uploaded yet, missing from the store, a read error) is skipped quietly and retried
+ * next run. A manifest key that can never be read counts as a mismatch.
  *
  * Logs and alerts carry ids only: never a partner name, card code, GSTIN, number or amount.
  */
@@ -15,7 +16,7 @@ import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import { pdfMatches } from './pdf-check.js';
-import { financialYear, type ManifestRow, type PdfSource } from './pdf-source.js';
+import { financialYear, InvalidObjectKey, type ManifestRow, type PdfSource } from './pdf-source.js';
 
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const ALERT_REPEAT_HOURS = 24;
@@ -91,9 +92,29 @@ export async function publishFirmPdfs(
       row.s3Key === null
     )
       continue;
-    const bytes = await source.get(row.s3Key);
+    // One unreadable object never stops the firm's other documents.
+    let bytes: Buffer | null;
+    try {
+      bytes = await source.get(row.s3Key);
+    } catch (err) {
+      if (err instanceof InvalidObjectKey)
+        bytes = Buffer.alloc(0); // fails the checks below
+      else {
+        log.warn(
+          {
+            job: 'pdf_publish',
+            firm_id: firmId,
+            document_id: d.id,
+            reason: err instanceof Error ? err.constructor.name : 'unknown',
+          },
+          'pdf read failed, retried next run',
+        );
+        continue;
+      }
+    }
     if (bytes === null) continue;
     const ok =
+      bytes.length > 0 &&
       bytes.length <= MAX_PDF_BYTES &&
       bytes.subarray(0, 5).toString('latin1') === '%PDF-' &&
       (await pdfMatches(bytes, { number: d.number, gstin }));
