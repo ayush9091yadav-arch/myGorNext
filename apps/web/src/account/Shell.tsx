@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { SwitchFirmResponse, can, type Role } from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import logo from '../assets/gronext-logo.png';
@@ -64,6 +64,13 @@ export function Shell() {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, [role]);
+
+  // On a phone the tab row scrolls sideways: keep the open page's tab in view.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const tab = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    tab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [page]);
 
   // Signed out by any route (log out, a 401 anywhere): nothing of this firm stays in memory.
   useEffect(() => () => clearAccountCache(), []);
@@ -158,7 +165,7 @@ export function Shell() {
           )}
         </div>
       )}
-      <nav className="app-nav" aria-label="Account">
+      <nav className="app-nav" aria-label="Account" ref={navRef}>
         {NAV.filter((n) => allowed(role, n.page)).map((n) => (
           <a
             key={n.page}

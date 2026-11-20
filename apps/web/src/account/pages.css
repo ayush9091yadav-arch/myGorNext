@@ -174,7 +174,7 @@
   text-underline-offset: 3px;
 }
 
-/* Statement tables: desktop rows; phone stacked label/value rows, never a sideways scroll. */
+/* Statement tables: desktop rows. Phone: two lines per row, never a sideways scroll. */
 .stmt {
   width: 100%;
   margin-top: 8px;
@@ -215,18 +215,18 @@
   white-space: nowrap;
 }
 .stmt .doc,
-.stmt .strong {
+.stmt .lead {
   font-weight: 600;
 }
 .stmt .late {
   color: var(--color-error);
 }
 
+/* Phone: line 1 is the document (or cheque) and its amount; line 2, small and muted, is the
+   date, due date, overdue days and, when it differs, the original amount. */
 @media (max-width: 639px) {
   .stmt,
-  .stmt tbody,
-  .stmt tr,
-  .stmt td {
+  .stmt tbody {
     display: block;
   }
   .stmt thead {
@@ -240,26 +240,66 @@
     display: block;
   }
   .stmt tr {
-    padding: 8px 0;
-    border-top: 1px solid var(--color-line-soft);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--color-line-faint);
   }
   .stmt tr:last-child {
-    border-bottom: 1px solid var(--color-line-soft);
+    border-bottom: 1px solid var(--color-line-faint);
   }
   .stmt td,
   .stmt td:first-child,
   .stmt td:last-child {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 3px 0;
+    display: block;
+    padding: 0;
     border: 0;
+  }
+  .stmt td.doc {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  .stmt td.lead {
+    order: 2;
+    flex: none;
+    font-size: 15px;
     text-align: right;
   }
-  .stmt td::before {
-    content: attr(data-label);
-    font-weight: 400;
+  /* full-width breaker: line 2 starts under line 1 */
+  .stmt tr::after {
+    content: '';
+    order: 3;
+    flex-basis: 100%;
+  }
+  .stmt td.row-sub {
+    order: 4;
+    margin-top: 2px;
+    font-size: 13px;
     color: var(--color-mute);
     text-align: left;
+  }
+  .stmt td.row-sub.late {
+    color: var(--color-error);
+  }
+  .stmt td.ph-end {
+    margin-left: auto;
+    text-align: right;
+  }
+  .stmt td.ph-none {
+    display: none;
+  }
+  .stmt td.doc[data-prefix]::before {
+    content: none;
+  }
+  .stmt td.row-sub[data-prefix]::before {
+    content: attr(data-prefix);
+  }
+  .stmt td.row-sub[data-suffix]::after {
+    content: attr(data-suffix);
   }
 }

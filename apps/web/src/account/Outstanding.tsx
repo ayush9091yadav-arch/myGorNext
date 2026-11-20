@@ -5,6 +5,9 @@ import { useAccountQuery } from './useAccountQuery';
 
 const NONE = '—';
 
+/** Class names, skipping the false ones. */
+const cx = (...c: (string | false)[]) => c.filter(Boolean).join(' ');
+
 const docLabel = (i: OpenItem) => (i.code ? `${i.code} ${i.number}` : i.number);
 
 /** Outstanding: what is open, by due date, then each open document and cheque in hand. */
@@ -53,74 +56,107 @@ export function Outstanding() {
               </section>
 
               {docs.length > 0 && (
-                <table className="stmt">
+                <table className="stmt" role="table">
                   <caption>Open documents</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Date</th>
-                      <th scope="col">Document</th>
-                      <th scope="col">Due date</th>
-                      <th scope="col" className="num">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th scope="col" role="columnheader">
+                        Date
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Document
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Due date
+                      </th>
+                      <th scope="col" role="columnheader" className="num">
                         Overdue days
                       </th>
-                      <th scope="col" className="num">
+                      <th scope="col" role="columnheader" className="num">
                         Amount
                       </th>
-                      <th scope="col" className="num">
+                      <th scope="col" role="columnheader" className="num">
                         Open
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {docs.map((i) => (
-                      <tr key={i.id}>
-                        <td data-label="Date">{formatDmy(i.postedOn)}</td>
-                        <td data-label="Document" className="doc">
-                          {docLabel(i)}
-                        </td>
-                        <td data-label="Due date">{i.dueOn ? formatDmy(i.dueOn) : NONE}</td>
-                        <td
-                          data-label="Overdue days"
-                          className={i.overdueDays && i.overdueDays > 0 ? 'num late' : 'num'}
-                        >
-                          {i.overdueDays && i.overdueDays > 0 ? i.overdueDays : NONE}
-                        </td>
-                        <td data-label="Amount" className="num">
-                          {formatAmount(i.amount)}
-                        </td>
-                        <td data-label="Open" className="num strong">
-                          {formatAmount(i.open)}
-                        </td>
-                      </tr>
-                    ))}
+                  <tbody role="rowgroup">
+                    {docs.map((i) => {
+                      const late = i.overdueDays !== null && i.overdueDays > 0 ? i.overdueDays : 0;
+                      return (
+                        <tr key={i.id} role="row">
+                          <td role="cell" className="row-sub">
+                            {formatDmy(i.postedOn)}
+                          </td>
+                          <td role="cell" className="doc">
+                            {docLabel(i)}
+                          </td>
+                          <td
+                            role="cell"
+                            className={cx('row-sub', !i.dueOn && 'ph-none')}
+                            data-prefix="Due "
+                          >
+                            {i.dueOn ? formatDmy(i.dueOn) : NONE}
+                          </td>
+                          <td
+                            role="cell"
+                            className={cx('num row-sub', late ? 'late' : 'ph-none')}
+                            data-suffix={late === 1 ? ' day overdue' : ' days overdue'}
+                          >
+                            {late || NONE}
+                          </td>
+                          <td
+                            role="cell"
+                            className={cx('num row-sub ph-end', i.amount === i.open && 'ph-none')}
+                            data-prefix="Amount "
+                          >
+                            {formatAmount(i.amount)}
+                          </td>
+                          <td role="cell" className="num lead">
+                            {formatAmount(i.open)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               )}
 
               {cheques.length > 0 && (
-                <table className="stmt">
+                <table className="stmt" role="table">
                   <caption>Cheques in hand</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Cheque</th>
-                      <th scope="col">Bank</th>
-                      <th scope="col">Date</th>
-                      <th scope="col" className="num">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th scope="col" role="columnheader">
+                        Cheque
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Bank
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Date
+                      </th>
+                      <th scope="col" role="columnheader" className="num">
                         Amount
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {cheques.map((i) => {
                       const date = i.cheque?.date ?? i.postedOn;
+                      const bank = i.cheque?.bank ?? null;
                       return (
-                        <tr key={i.id}>
-                          <td data-label="Cheque" className="doc">
+                        <tr key={i.id} role="row">
+                          <td role="cell" className="doc">
                             {i.cheque?.number ?? i.number}
                           </td>
-                          <td data-label="Bank">{i.cheque?.bank ?? NONE}</td>
-                          <td data-label="Date">{formatDmy(date)}</td>
-                          <td data-label="Amount" className="num strong">
+                          <td role="cell" className={cx('row-sub', !bank && 'ph-none')}>
+                            {bank ?? NONE}
+                          </td>
+                          <td role="cell" className="row-sub">
+                            {formatDmy(date)}
+                          </td>
+                          <td role="cell" className="num lead">
                             {formatAmount(i.open)}
                           </td>
                         </tr>

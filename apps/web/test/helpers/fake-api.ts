@@ -14,7 +14,16 @@ export const me = (over: Partial<Me> = {}): Me => ({
   ...over,
 });
 
-export type Reply = { status: number; body?: unknown };
+export type Reply = { status: number; body?: unknown; wait?: Promise<void> };
+
+/** A reply that is only sent once `release()` is called. */
+export function held(reply: Reply): { reply: Reply; release: () => void } {
+  let release = () => {};
+  const wait = new Promise<void>((r) => {
+    release = r;
+  });
+  return { reply: { ...reply, wait }, release };
+}
 export interface Call {
   url: string;
   method: string;
@@ -47,6 +56,7 @@ export function fakeApi() {
       const q = routes[`${method} ${path}`];
       if (!q || q.length === 0) return new Response('', { status: 404 });
       const reply = (q.length > 1 ? q.shift() : q[0]) as Reply;
+      if (reply.wait) await reply.wait;
       return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
         status: reply.status,
         headers: { 'content-type': 'application/json' },

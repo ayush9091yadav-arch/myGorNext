@@ -115,7 +115,14 @@
 @media (max-width: 639px) {
   .app-nav {
     gap: 20px;
+    /* a soft right edge says the row scrolls */
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   }
+}
+/* The nav clips vertically (overflow), so the focus ring sits inside the tab. */
+.app-nav a:focus-visible {
+  outline-offset: -3px;
+  box-shadow: none;
 }
 .app-nav a {
   flex: none;

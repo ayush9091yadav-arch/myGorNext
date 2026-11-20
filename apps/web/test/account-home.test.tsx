@@ -4,7 +4,17 @@ import userEvent from '@testing-library/user-event';
 import type { Me } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { FIRM_A, FIRM_B, fakeApi, me, noContent, notSynced, ok, stale } from './helpers/fake-api';
+import {
+  FIRM_A,
+  FIRM_B,
+  fakeApi,
+  held,
+  me,
+  noContent,
+  notSynced,
+  ok,
+  stale,
+} from './helpers/fake-api';
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 
@@ -157,25 +167,36 @@ describe('home', () => {
     const user = await signedIn(two);
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
 
-    // Moving away and back uses the cached figures.
-    f.api({ 'GET /account/outstanding': [notSynced] });
-    await user.click(screen.getByRole('link', { name: 'Outstanding' }));
-    await user.click(screen.getByRole('link', { name: 'Home' }));
-    await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
-    expect(f.sent('GET', '/account/summary')).toHaveLength(1);
-
+    // Firm B's figures never arrive, so nothing but the clear can drop firm A's copy.
+    const b = held(summary({ outstanding: '999.00' }));
     f.api({
       'POST /me/firm': [ok({ firm: FIRM_B, role: 'owner' })],
       'GET /me': [ok({ ...two, firm: FIRM_B })],
-      'GET /account/summary': [
-        summary({ outstanding: '999.00', firm: { name: FIRM_B.name, cardCode: 'C-TEST-2' } }),
-      ],
+      'GET /account/summary': [b.reply],
     });
     await user.click(screen.getByRole('button', { name: 'Switch firm' }));
-    await user.click(screen.getByRole('button', { name: 'Shree Agencies' }));
-    await waitFor(() => expect(figures()).toHaveTextContent('₹999.00 Dr'));
+    await user.click(screen.getByRole('button', { name: FIRM_B.name }));
+    await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
     expect(document.body.textContent).not.toContain('₹1,23,456.78');
-    expect(f.sent('GET', '/account/summary')).toHaveLength(2);
+
+    // Back to firm A: its old figures must not reappear before the server answers.
+    const a = held(summary({ outstanding: '5.00' }));
+    f.api({
+      'POST /me/firm': [ok({ firm: FIRM_A, role: 'owner' })],
+      'GET /me': [ok(two)],
+      'GET /account/summary': [a.reply],
+    });
+    await user.click(screen.getByRole('button', { name: 'Switch firm' }));
+    await user.click(screen.getByRole('button', { name: FIRM_A.name }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(FIRM_A.name),
+    );
+    expect(screen.getByText('Loading your account figures…')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('₹1,23,456.78');
+    a.release();
+    await waitFor(() => expect(figures()).toHaveTextContent('₹5.00 Dr'));
+    expect(f.sent('GET', '/account/summary')).toHaveLength(3);
+    b.release();
   });
 
   it('cache is cleared on logout', async () => {
@@ -186,9 +207,62 @@ describe('home', () => {
     await user.click(screen.getByRole('button', { name: 'Log out' }));
     await screen.findByRole('heading', { name: 'Welcome, partner' });
     cleanup();
-    f.api({ 'GET /account/summary': [summary({ outstanding: '10.00' })] });
+    const next = held(summary({ outstanding: '10.00' }));
+    f.api({ 'GET /account/summary': [next.reply] });
     await signedIn();
+    expect(screen.getByText('Loading your account figures…')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('₹1,23,456.78');
+    next.release();
     await waitFor(() => expect(figures()).toHaveTextContent('₹10.00 Dr'));
+  });
+
+  it('a page open shows the copy at once and always asks the server again', async () => {
+    f.api({ 'GET /account/summary': [summary()] });
+    const user = await signedIn();
+    await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
+    f.api({ 'GET /account/outstanding': [notSynced] });
+    await user.click(screen.getByRole('link', { name: 'Outstanding' }));
+    const fresh = held(summary({ outstanding: '777.00' }));
+    f.api({ 'GET /account/summary': [fresh.reply] });
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+    expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'); // the copy, instantly
+    expect(f.sent('GET', '/account/summary')).toHaveLength(2);
+    fresh.release();
+    await waitFor(() => expect(figures()).toHaveTextContent('₹777.00 Dr'));
+  });
+
+  it('a copy older than 5 minutes is not shown', async () => {
+    f.api({ 'GET /account/summary': [summary()] });
+    const user = await signedIn();
+    await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
+    f.api({ 'GET /account/outstanding': [notSynced] });
+    await user.click(screen.getByRole('link', { name: 'Outstanding' }));
+    vi.setSystemTime(NOW.getTime() + 6 * 60_000);
+    const later = held(summary({ outstanding: '1.00' }));
+    f.api({ 'GET /account/summary': [later.reply] });
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+    expect(screen.getByText('Loading your account figures…')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('₹1,23,456.78');
+    later.release();
+    await waitFor(() => expect(figures()).toHaveTextContent('₹1.00 Dr'));
+  });
+
+  it('past 24 hours the figures go and the stale notice shows (Ruling 78)', async () => {
+    f.api({ 'GET /account/summary': [summary()] });
+    const user = await signedIn();
+    await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
+    f.api({ 'GET /account/outstanding': [notSynced] });
+    await user.click(screen.getByRole('link', { name: 'Outstanding' }));
+    vi.setSystemTime(NOW.getTime() + 25 * 60 * 60_000);
+    f.api({ 'GET /account/summary': [stale(FRESH)] });
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+    expect(document.body.textContent).not.toMatch(/₹/);
+    expect(
+      await screen.findByText(
+        'Your account figures are being refreshed. They were last updated 20-11-2026 11:15.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Account summary' })).toBeNull();
     expect(f.sent('GET', '/account/summary')).toHaveLength(2);
   });
 
