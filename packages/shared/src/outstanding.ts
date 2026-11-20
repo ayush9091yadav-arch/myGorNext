@@ -8,7 +8,18 @@
  * Then a negative overdue moves into the 7-day bucket, and a negative 7-day bucket into later.
  * total = every bucket (the mail's "ledger"). Money is integer paise, never floats.
  */
-import { fromPaise, toPaise } from './money.js';
+import { DATA_START, fromPaise, toPaise } from './money.js';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-04-01" -> "1-Apr-2026". */
+const shortDate = (iso: string): string =>
+  `${Number(iso.slice(8, 10))}-${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''}-${iso.slice(0, 4)}`;
+
+/**
+ * The one open-item line that carries every document still open from before DATA_START
+ * (owner decision 20-11-2026); bucketed as overdue (no due date), dated DATA_START.
+ */
+export const OPENING_OPEN_LABEL = `Opening balance (before ${shortDate(DATA_START)})`;
 
 export interface BucketItem {
   kind: 'document' | 'cheque';
@@ -67,4 +78,12 @@ export function bucketOpenItems(items: readonly BucketItem[], today: string): Ou
     chequesInHand: fromPaise(cheques),
     total: fromPaise(overdue + dueIn7 + dueLater + cheques),
   };
+}
+
+/**
+ * Ruling R16 (F1): the outstanding total includes cheques in hand, which the ledger has already
+ * credited. Total − cheques in hand is the ledger balance as on today.
+ */
+export function ledgerBalanceOf(b: Pick<OutstandingBuckets, 'total' | 'chequesInHand'>): string {
+  return fromPaise(toPaise(b.total) - toPaise(b.chequesInHand));
 }

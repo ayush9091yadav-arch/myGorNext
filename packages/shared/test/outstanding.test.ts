@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { bucketOpenItems, type BucketItem } from '../src/index.js';
+import {
+  bucketOpenItems,
+  type BucketItem,
+  ledgerBalanceOf,
+  OPENING_OPEN_LABEL,
+} from '../src/index.js';
 
 const doc = (open: string, dueOn: string | null): BucketItem => ({ kind: 'document', open, dueOn });
 const cheque = (open: string): BucketItem => ({ kind: 'cheque', open, dueOn: null });
@@ -92,5 +97,16 @@ describe('bucketOpenItems (weekly_os.summarise)', () => {
   test('refuses bad input', () => {
     expect(() => bucketOpenItems([doc('1.5', null)], TODAY)).toThrow(TypeError);
     expect(() => bucketOpenItems([doc('1.50', '20-11-2026')], TODAY)).toThrow(TypeError);
+  });
+});
+
+describe('ledgerBalanceOf and the opening line label', () => {
+  test('total less cheques in hand, in paise', () => {
+    expect(ledgerBalanceOf({ total: '972283.25', chequesInHand: '53959.98' })).toBe('918323.27');
+    expect(ledgerBalanceOf({ total: '100.00', chequesInHand: '250.10' })).toBe('-150.10');
+    expect(ledgerBalanceOf({ total: '0.00', chequesInHand: '0.00' })).toBe('0.00');
+  });
+  test('names DATA_START', () => {
+    expect(OPENING_OPEN_LABEL).toBe('Opening balance (before 1-Apr-2026)');
   });
 });

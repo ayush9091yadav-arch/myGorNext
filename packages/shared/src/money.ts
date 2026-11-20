@@ -66,8 +66,20 @@ export function financialYearStart(isoDate: string): string {
   return `${m >= 4 ? y : y - 1}-04-01`;
 }
 
-/** Sync window start: the previous financial year's 1 April. */
+/**
+ * Owner decision 20-11-2026: nothing a partner sees is dated before this day (FY 2026-27
+ * start). The ONE copy of the date: sync window, API range checks and the web picker use it.
+ * Older SAP history reaches partners only as the ledger opening balance and one rolled-up
+ * outstanding line. Undo: change this constant and resync.
+ */
+export const DATA_START = '2026-04-01';
+
+/**
+ * Sync window start: the previous financial year's 1 April (Ruling 78), but never before
+ * DATA_START.
+ */
 export function windowStart(today: string): string {
   const [y] = parseIso(financialYearStart(today));
-  return `${y - 1}-04-01`;
+  const prev = `${y - 1}-04-01`;
+  return prev < DATA_START ? DATA_START : prev;
 }

@@ -104,3 +104,7 @@ export const DocumentsQuery = z.strictObject({
   cursor: z.string().max(200).optional(),
 });
 export type DocumentsQuery = z.infer<typeof DocumentsQuery>;
+
+/** A ledger line's particulars, saying so when the entry was cancelled (web and PDF alike). */
+export const ledgerParticulars = (l: Pick<LedgerLine, 'narration' | 'cancelled'>): string =>
+  l.cancelled && !/cancel/i.test(l.narration) ? `${l.narration} (cancelled)` : l.narration;
