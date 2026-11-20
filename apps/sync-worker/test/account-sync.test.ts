@@ -1,0 +1,438 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { bucketOpenItems } from '@mygronext/shared';
+import pg from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  ACCOUNT_QUERIES,
+  ACCOUNT_QUERY_NAMES,
+  type SapAccountRows,
+} from '../src/account/queries.js';
+import {
+  type AccountSource,
+  FixtureAccountSource,
+  SapAccountSource,
+} from '../src/account/sap-source.js';
+import { AccountSync } from '../src/account/sync.js';
+import { createLogger } from '../src/logger.js';
+import { sapRows } from './fixtures/account-sap.js';
+import { useIsolatedDatabase } from './helpers/db.js';
+
+let sync: pg.Pool;
+let api: pg.Pool;
+let admin: pg.Pool;
+let release: () => Promise<void>;
+const lines: string[] = [];
+const log = createLogger({ write: (s: string) => void lines.push(s) }, 'debug');
+
+beforeAll(async () => {
+  const db = await useIsolatedDatabase('worker_account');
+  release = db.release;
+  sync = new pg.Pool({ connectionString: db.urls.SYNC, max: 4 });
+  api = new pg.Pool({ connectionString: db.urls.API, max: 2 });
+  admin = new pg.Pool({ connectionString: db.urls.ADMIN, max: 2 });
+});
+
+afterAll(async () => {
+  await Promise.all([sync.end(), api.end(), admin.end()]);
+  await release();
+});
+
+beforeEach(async () => {
+  lines.length = 0;
+  await admin.query(
+    `TRUNCATE dealer.document_pdf, dealer.document, dealer.open_item, dealer.ledger_line,
+              dealer.account, dealer.credit_snapshot, audit.alert, core.firm CASCADE`,
+  );
+});
+
+/** In-memory SAP: rows per card code, or an error to throw. */
+class MemorySource implements AccountSource {
+  readonly data = new Map<string, SapAccountRows | Error>();
+  readonly calls: { card: string; start: string; today: string }[] = [];
+  rows(card: string, start: string, today: string): Promise<SapAccountRows> {
+    this.calls.push({ card, start, today });
+    const d = this.data.get(card);
+    if (d instanceof Error) return Promise.reject(d);
+    if (d === undefined) return Promise.reject(new Error('no rows'));
+    return Promise.resolve(structuredClone(d));
+  }
+}
+
+/** The fixture rows, re-keyed to another card code. */
+function rowsFor(card: string): SapAccountRows {
+  const r = sapRows();
+  r.party = r.party.map((p) => ({ ...p, CardCode: card }));
+  return r;
+}
+
+/** The fixture minus its last ledger line (+12.35) and that open item; still reconciles. */
+function smallerRows(card: string): SapAccountRows {
+  const r = rowsFor(card);
+  r.lines = r.lines.slice(0, -1);
+  r.balance = [{ bal: '4120.500000' }];
+  r.openItems = r.openItems.filter((o) => o.BillNo !== '24');
+  return r;
+}
+
+async function firm(o: { card?: string; active?: boolean; group?: string } = {}): Promise<{
+  id: string;
+  card: string;
+}> {
+  const id = randomUUID();
+  const card = o.card ?? `C-T-${randomUUID().slice(0, 6)}`;
+  await sync.query(
+    `INSERT INTO core.firm (id, card_code, name, group_key, active) VALUES ($1, $2, 'Test Firm', $3, $4)`,
+    [id, card, o.group ?? 'g1', o.active ?? true],
+  );
+  return { id, card };
+}
+
+const MAY_5 = () => new Date('2025-05-05T06:00:00Z'); // IST 2025-05-05
+const JUNE_1 = () => new Date('2025-06-01T06:00:00Z');
+
+function syncer(source: AccountSource, now: () => Date = MAY_5): AccountSync {
+  return new AccountSync({ pool: sync, source, log, now });
+}
+
+/** What a partner (portal_api, RLS on app.dealer_id) sees. */
+async function partnerView(firmId: string): Promise<{
+  lines: number;
+  open: number;
+  docs: number;
+  balance: string | null;
+}> {
+  const c = await api.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query(`SELECT set_config('app.dealer_id', $1, true)`, [firmId]);
+    const q = async (sql: string) => Number((await c.query<{ n: string }>(sql)).rows[0]?.n);
+    const out = {
+      lines: await q('SELECT count(*) AS n FROM dealer.ledger_line'),
+      open: await q('SELECT count(*) AS n FROM dealer.open_item'),
+      docs: await q('SELECT count(*) AS n FROM dealer.document'),
+      balance:
+        (await c.query<{ b: string }>('SELECT sap_balance AS b FROM dealer.account')).rows[0]?.b ??
+        null,
+    };
+    await c.query('COMMIT');
+    return out;
+  } finally {
+    c.release();
+  }
+}
+
+async function alerts(): Promise<{ severity: number; code: string; detail: unknown }[]> {
+  return (
+    await admin.query<{ severity: number; code: string; detail: unknown }>(
+      'SELECT severity, code, detail FROM audit.alert ORDER BY id',
+    )
+  ).rows;
+}
+
+describe('AccountSync', () => {
+  it("full refresh replaces the firm's rows in one transaction", async () => {
+    const a = await firm();
+    const b = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    source.data.set(b.card, rowsFor(b.card));
+    const s = syncer(source);
+    expect(await s.runFirm(a.id)).toBe('ok');
+    expect(await s.runFirm(b.id)).toBe('ok');
+    const before = { lines: 15, open: 4, docs: 5, balance: '4132.85' };
+    expect(await partnerView(a.id)).toEqual(before);
+
+    // Hold the firm's credit snapshot row: the sync's transaction stops at its last write,
+    // after the ledger and open items were already replaced inside it.
+    source.data.set(a.card, smallerRows(a.card));
+    const holder = await sync.connect();
+    let run: Promise<string> | undefined;
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT 1 FROM dealer.credit_snapshot WHERE firm_id = $1 FOR UPDATE', [
+        a.id,
+      ]);
+      run = s.runFirm(a.id);
+      let waitingPid: number | undefined;
+      for (let i = 0; i < 200 && waitingPid === undefined; i++) {
+        const w = await admin.query<{ pid: number }>(
+          `SELECT pid FROM pg_locks WHERE NOT granted AND locktype = 'transactionid'`,
+        );
+        waitingPid = w.rows[0]?.pid;
+        if (waitingPid === undefined) await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(waitingPid).toBeDefined();
+      // The open transaction has already written the ledger lines ...
+      const held = await admin.query(
+        `SELECT 1 FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+          WHERE l.pid = $1 AND c.relname = 'ledger_line' AND l.mode = 'RowExclusiveLock'`,
+        [waitingPid],
+      );
+      expect(held.rowCount).toBe(1);
+      // ... yet a partner still reads the old, complete set.
+      expect(await partnerView(a.id)).toEqual(before);
+    } finally {
+      await holder.query('COMMIT');
+      holder.release();
+    }
+    expect(await run).toBe('ok');
+    expect(await partnerView(a.id)).toEqual({ lines: 14, open: 3, docs: 5, balance: '4120.50' });
+    // The other firm is untouched.
+    expect(await partnerView(b.id)).toEqual(before);
+
+    const stored = await sync.query<{ seq: number; balance: string; narration: string }>(
+      'SELECT seq, balance, narration FROM dealer.ledger_line WHERE firm_id = $1 ORDER BY seq',
+      [a.id],
+    );
+    expect(stored.rows.map((r) => r.seq)).toEqual([...Array(14).keys()].map((i) => i + 1));
+    expect(stored.rows.at(-1)?.balance).toBe('4120.50');
+    const acct = await sync.query(
+      'SELECT window_start::text AS ws, opening, synced_at FROM dealer.account WHERE firm_id = $1',
+      [a.id],
+    );
+    expect(acct.rows[0]).toMatchObject({ ws: '2024-04-01', opening: '1000.00' });
+    expect((acct.rows[0] as { synced_at: Date }).synced_at.toISOString()).toBe(
+      MAY_5().toISOString(),
+    );
+    expect(source.calls.at(-1)).toEqual({ card: a.card, start: '2024-04-01', today: '2025-05-05' });
+  });
+
+  it('mismatch keeps previous data and alerts', async () => {
+    const a = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    expect(await syncer(source).runFirm(a.id)).toBe('ok');
+    const bad = smallerRows(a.card);
+    bad.balance = [{ bal: '9999.000000' }];
+    source.data.set(a.card, bad);
+    expect(await syncer(source, JUNE_1).runFirm(a.id)).toBe('mismatch');
+
+    expect(await partnerView(a.id)).toEqual({ lines: 15, open: 4, docs: 5, balance: '4132.85' });
+    const acct = await sync.query<{ synced_at: Date }>(
+      'SELECT synced_at FROM dealer.account WHERE firm_id = $1',
+      [a.id],
+    );
+    expect(acct.rows[0]?.synced_at.toISOString()).toBe(MAY_5().toISOString());
+    expect(await alerts()).toEqual([
+      {
+        severity: 2,
+        code: 'sync_mismatch',
+        detail: { firm_id: a.id, expected: '9999.00', got: '4120.50' },
+      },
+    ]);
+    // The same mismatch 15 minutes later does not raise a second alert the same day.
+    expect(await syncer(source, JUNE_1).runFirm(a.id)).toBe('mismatch');
+    expect(await alerts()).toHaveLength(1);
+    // Logs carry neither names nor amounts.
+    const text = lines.join('\n');
+    expect(text).not.toMatch(/Test Traders|Test Firm|9999|4120|4132/);
+    expect(text).toContain(a.id);
+  });
+
+  it('a firm never synced gets no rows on a mismatch', async () => {
+    const a = await firm();
+    const source = new MemorySource();
+    const bad = rowsFor(a.card);
+    bad.balance = [{ bal: '1.000000' }];
+    source.data.set(a.card, bad);
+    expect(await syncer(source).runFirm(a.id)).toBe('mismatch');
+    expect(await partnerView(a.id)).toEqual({ lines: 0, open: 0, docs: 0, balance: null });
+    const snap = await sync.query('SELECT 1 FROM dealer.credit_snapshot WHERE firm_id = $1', [
+      a.id,
+    ]);
+    expect(snap.rowCount).toBe(0);
+  });
+
+  it('one failing firm does not stop the others', async () => {
+    const a = await firm({ card: 'C-T-A' });
+    const b = await firm({ card: 'C-T-B' });
+    const c = await firm({ card: 'C-T-C' });
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    source.data.set(b.card, new Error('SAP timeout for C-T-B Test Traders 4132.85'));
+    source.data.set(c.card, rowsFor(c.card));
+    const result = await syncer(source).runAll();
+    expect(result.ok.sort()).toEqual([a.id, c.id].sort());
+    expect(result.failed).toEqual([b.id]);
+    expect((await partnerView(a.id)).lines).toBe(15);
+    expect((await partnerView(c.id)).lines).toBe(15);
+    expect(source.calls.map((x) => x.card)).toEqual(['C-T-A', 'C-T-B', 'C-T-C']);
+    const text = lines.join('\n');
+    expect(text).toContain(b.id);
+    expect(text).not.toMatch(/Test Traders|4132|C-T-B/);
+  });
+
+  it('inactive and group 109 firms are never synced', async () => {
+    const live = await firm();
+    const off = await firm({ active: false });
+    const g109 = await firm({ group: '109' });
+    const g110 = await firm({ group: '110' });
+    const source = new MemorySource();
+    for (const f of [live, off, g109, g110]) source.data.set(f.card, rowsFor(f.card));
+    const s = syncer(source);
+    expect(await s.runAll()).toEqual({ ok: [live.id], failed: [] });
+    expect(source.calls.map((x) => x.card)).toEqual([live.card]);
+
+    // Asked directly, they are refused before SAP is read.
+    for (const f of [off, g109, g110]) expect(await s.runFirm(f.id)).toBe('refused');
+    expect(await s.runFirm(randomUUID())).toBe('refused');
+    expect(source.calls).toHaveLength(1);
+    for (const f of [off, g109, g110]) expect((await partnerView(f.id)).lines).toBe(0);
+
+    // SAP itself says the card is internal (group 109): refused, alert, no writes.
+    const sapInternal = await firm();
+    const rows = rowsFor(sapInternal.card);
+    rows.party = rows.party.map((p) => ({ ...p, GroupCode: 109 }));
+    source.data.set(sapInternal.card, rows);
+    expect(await s.runFirm(sapInternal.id)).toBe('refused');
+    expect((await partnerView(sapInternal.id)).lines).toBe(0);
+    const refused = (await alerts()).filter((x) => x.code === 'sync_refused');
+    expect(refused).toContainEqual({
+      severity: 2,
+      code: 'sync_refused',
+      detail: { firm_id: sapInternal.id, reason: 'internal_group' },
+    });
+    expect(refused).toContainEqual({
+      severity: 2,
+      code: 'sync_refused',
+      detail: { firm_id: off.id, reason: 'not_activated' },
+    });
+  });
+
+  it('document keeps its id across runs', async () => {
+    const a = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    const s = syncer(source);
+    await s.runFirm(a.id);
+    const docs = async () =>
+      new Map(
+        (
+          await sync.query<{ number: string; id: string; total: string; code: string }>(
+            'SELECT number, id, total, code FROM dealer.document WHERE firm_id = $1',
+            [a.id],
+          )
+        ).rows.map((r) => [r.number, r]),
+      );
+    const first = await docs();
+    expect([...first.keys()].sort()).toEqual(['5001', '5002', '5003', '6001', '6002']);
+    const pdfDoc = first.get('5001')?.id;
+    const goneDoc = first.get('6002')?.id;
+    for (const id of [pdfDoc, goneDoc])
+      await sync.query(
+        `INSERT INTO dealer.document_pdf (document_id, firm_id, bytes, sha256, source_key, published_at)
+         VALUES ($1, $2, '\\x25504446', 'x', 'k', now())`,
+        [id, a.id],
+      );
+
+    const next = rowsFor(a.card);
+    next.documents = next.documents
+      .filter((d) => d.DocNum !== 6002)
+      .map((d) => (d.DocNum === 5001 ? { ...d, DocTotal: '11900.000000' } : d));
+    source.data.set(a.card, next);
+    expect(await s.runFirm(a.id)).toBe('ok');
+    const second = await docs();
+    expect([...second.keys()].sort()).toEqual(['5001', '5002', '5003', '6001']);
+    for (const n of ['5001', '5002', '5003', '6001'])
+      expect(second.get(n)?.id).toBe(first.get(n)?.id);
+    expect(second.get('5001')?.total).toBe('11900.00');
+    expect(second.get('6001')?.code).toBe('GR');
+    const pdfs = await sync.query<{ document_id: string }>(
+      'SELECT document_id FROM dealer.document_pdf WHERE firm_id = $1',
+      [a.id],
+    );
+    expect(pdfs.rows.map((r) => r.document_id)).toEqual([pdfDoc]);
+  });
+
+  it('credit snapshot follows the buckets', async () => {
+    const a = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    const snapshot = async () =>
+      (
+        await sync.query<{ outstanding: string; overdue: string }>(
+          'SELECT outstanding, overdue FROM dealer.credit_snapshot WHERE firm_id = $1',
+          [a.id],
+        )
+      ).rows[0];
+
+    // 5 May: IN 5002 (5900.50) due in 5 days; CN -500 and the 12.35 item are overdue -> -487.65
+    // rolls into the 7-day bucket; cheques in hand 3000.00.
+    await syncer(source, MAY_5).runFirm(a.id);
+    expect(await snapshot()).toEqual({ outstanding: '8412.85', overdue: '0.00' });
+    // 1 June: everything is past due.
+    await syncer(source, JUNE_1).runFirm(a.id);
+    expect(await snapshot()).toEqual({ outstanding: '8412.85', overdue: '5412.85' });
+
+    const items = await sync.query<{
+      kind: 'document' | 'cheque';
+      open: string;
+      due_on: string | null;
+    }>('SELECT kind, open, due_on::text FROM dealer.open_item WHERE firm_id = $1', [a.id]);
+    const b = bucketOpenItems(
+      items.rows.map((r) => ({ kind: r.kind, open: r.open, dueOn: r.due_on })),
+      '2025-06-01',
+    );
+    expect(await snapshot()).toEqual({ outstanding: b.total, overdue: b.overdue });
+  });
+});
+
+describe('FixtureAccountSource', () => {
+  it('reads <dir>/<card>.json, ignoring unknown keys, only in development or test', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'acct-fx-'));
+    try {
+      writeFileSync(
+        join(dir, 'C-DEV-1.json'),
+        JSON.stringify({ ...rowsFor('C-DEV-1'), extra: [1] }),
+      );
+      const fx: AccountSource = new FixtureAccountSource(dir, 'test');
+      const rows = await fx.rows('C-DEV-1', '2024-04-01', '2025-05-05');
+      expect(Object.keys(rows).sort()).toEqual([...ACCOUNT_QUERY_NAMES].sort());
+      expect(rows.party[0]?.CardCode).toBe('C-DEV-1');
+      expect(new FixtureAccountSource(dir, 'development')).toBeInstanceOf(FixtureAccountSource);
+      for (const env of ['production', 'staging', undefined])
+        expect(() => new FixtureAccountSource(dir, env)).toThrow(/development or test/);
+      await expect(fx.rows('../C-DEV-1', '2024-04-01', '2025-05-05')).rejects.toThrow(/card/);
+      await expect(fx.rows('C-NONE', '2024-04-01', '2025-05-05')).rejects.toThrow();
+      const partial: Record<string, unknown> = { ...rowsFor('C-DEV-2') };
+      delete partial['lines'];
+      writeFileSync(join(dir, 'C-DEV-2.json'), JSON.stringify(partial));
+      await expect(fx.rows('C-DEV-2', '2024-04-01', '2025-05-05')).rejects.toThrow(/lines/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('SapAccountSource', () => {
+  it('runs every account query one at a time with ISO date strings; lines has no end', async () => {
+    const seen: { sql: string; params: Record<string, unknown> }[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const reader = {
+      async query<T>(sql: string, params: Record<string, unknown> = {}): Promise<T[]> {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 1));
+        seen.push({ sql, params });
+        inFlight--;
+        return [{ sql }] as T[];
+      },
+    };
+    const src: AccountSource = new SapAccountSource(reader);
+    const rows = await src.rows('C-X', '2024-04-01', '2025-05-05');
+    expect(maxInFlight).toBe(1);
+    expect(seen.map((s) => s.sql)).toEqual(ACCOUNT_QUERY_NAMES.map((n) => ACCOUNT_QUERIES[n]));
+    for (const [i, name] of ACCOUNT_QUERY_NAMES.entries()) {
+      expect(seen[i]?.params).toEqual(
+        name === 'lines'
+          ? { card: 'C-X', start: '2024-04-01', end: '9999-12-31' }
+          : { card: 'C-X', start: '2024-04-01' },
+      );
+      expect(rows[name]).toEqual([{ sql: ACCOUNT_QUERIES[name] }]);
+    }
+  });
+});

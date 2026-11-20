@@ -85,6 +85,13 @@ const Env = z.object({
     z.coerce.number().int().min(0).default(3),
   ),
   DIGEST_EMAILS: list,
+  /** Account sync (plan 3): scheduled every 15 minutes only when explicitly true. */
+  ACCOUNT_SYNC_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /** Development/test only: read SAP account rows from `<dir>/<cardCode>.json` instead of SAP. */
+  ACCOUNT_FIXTURE_DIR: optionalText,
 });
 
 /**
@@ -156,6 +163,8 @@ export interface SyncConfig {
   digestEmails: string[];
   /** Login slides (Task 12c): the same rules as the API's public route. */
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
+  /** Account sync: `fixtureDir` (development/test only) replaces SAP with fixture files. */
+  accountSync: { enabled: boolean; fixtureDir: string | undefined };
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
@@ -170,6 +179,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       issue('OTP_SENDER', 'the fake WhatsApp sender is allowed only in development or test');
     if (v.MAILER === 'fake' && !devOrTest)
       issue('MAILER', 'the fake mailer is allowed only in development or test');
+    if (v.ACCOUNT_FIXTURE_DIR !== undefined && !devOrTest)
+      issue('ACCOUNT_FIXTURE_DIR', 'ACCOUNT_FIXTURE_DIR is allowed only in development or test');
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)
         if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
@@ -259,5 +270,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       dailyContactChanges: e.PROVISIONING_DAILY_CONTACT_CHANGES,
     },
     digestEmails: e.DIGEST_EMAILS,
+    accountSync: {
+      enabled: e.ACCOUNT_SYNC_ENABLED === 'true',
+      fixtureDir: e.ACCOUNT_FIXTURE_DIR,
+    },
   };
 }
