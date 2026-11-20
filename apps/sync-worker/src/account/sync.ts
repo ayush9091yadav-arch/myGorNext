@@ -14,6 +14,8 @@ import { bucketOpenItems, istToday, windowStart } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import { buildFirmDataset, type FirmDataset, RefusedFirm } from './build.js';
+import { publishFirmPdfs } from './pdf-publish.js';
+import type { PdfSource } from './pdf-source.js';
 import type { AccountSource } from './sap-source.js';
 
 export type { AccountSource } from './sap-source.js';
@@ -30,6 +32,8 @@ export interface AccountSyncDeps {
   source: AccountSource;
   log: Logger;
   now?: () => Date;
+  /** Invoice/credit note PDFs (Inkwell). Unset: PDFs are not published. */
+  pdfSource?: PdfSource;
 }
 
 export class AccountSync {
@@ -112,7 +116,26 @@ export class AccountSync {
 
     await this.publish(firmId, ds, now, today);
     log.info({ job: 'account_sync', firm_id: firmId, outcome: 'ok' }, 'account synced');
+    await this.publishPdfs(firmId);
     return 'ok';
+  }
+
+  /** PDFs after the firm's data is in; a failure here never fails the firm's sync. */
+  private async publishPdfs(firmId: string): Promise<void> {
+    const { pdfSource, pool, log } = this.deps;
+    if (pdfSource === undefined) return;
+    try {
+      await publishFirmPdfs({ pool, source: pdfSource, log, now: this.now }, firmId);
+    } catch (err) {
+      log.warn(
+        {
+          job: 'pdf_publish',
+          firm_id: firmId,
+          reason: err instanceof Error ? err.constructor.name : 'unknown',
+        },
+        'pdf publish failed for a firm',
+      );
+    }
   }
 
   private async refuse(firmId: string, reason: string, now: Date): Promise<'refused'> {

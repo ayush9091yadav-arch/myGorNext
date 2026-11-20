@@ -92,6 +92,11 @@ const Env = z.object({
   ),
   /** Development/test only: read SAP account rows from `<dir>/<cardCode>.json` instead of SAP. */
   ACCOUNT_FIXTURE_DIR: optionalText,
+  /**
+   * Development/test only: invoice/credit note PDFs from a directory in Inkwell's S3 layout
+   * (`manifest/<FY>/documents.csv` + the keys). Unset: PDFs are not published (no S3 source yet).
+   */
+  PDF_SOURCE_DIR: optionalText,
 });
 
 /**
@@ -163,8 +168,11 @@ export interface SyncConfig {
   digestEmails: string[];
   /** Login slides (Task 12c): the same rules as the API's public route. */
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
-  /** Account sync: `fixtureDir` (development/test only) replaces SAP with fixture files. */
-  accountSync: { enabled: boolean; fixtureDir: string | undefined };
+  /**
+   * Account sync: `fixtureDir` (development/test only) replaces SAP with fixture files;
+   * `pdfSourceDir` (development/test only) is where document PDFs are read from.
+   */
+  accountSync: { enabled: boolean; fixtureDir: string | undefined; pdfSourceDir?: string };
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
@@ -181,6 +189,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       issue('MAILER', 'the fake mailer is allowed only in development or test');
     if (v.ACCOUNT_FIXTURE_DIR !== undefined && !devOrTest)
       issue('ACCOUNT_FIXTURE_DIR', 'ACCOUNT_FIXTURE_DIR is allowed only in development or test');
+    if (v.PDF_SOURCE_DIR !== undefined && !devOrTest)
+      issue('PDF_SOURCE_DIR', 'PDF_SOURCE_DIR is allowed only in development or test');
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)
         if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
@@ -273,6 +283,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     accountSync: {
       enabled: e.ACCOUNT_SYNC_ENABLED === 'true',
       fixtureDir: e.ACCOUNT_FIXTURE_DIR,
+      ...(e.PDF_SOURCE_DIR !== undefined && { pdfSourceDir: e.PDF_SOURCE_DIR }),
     },
   };
 }

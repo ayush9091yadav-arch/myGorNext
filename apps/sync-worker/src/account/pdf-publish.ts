@@ -1,0 +1,137 @@
+/**
+ * Copies checked invoice and credit note PDFs from the Inkwell source into the portal
+ * (dealer.document_pdf). A document is published once; it is never re-read afterwards.
+ *
+ * Every condition must hold (Ruling 75, no bypass): the manifest row for (type, doc_entry) names
+ * this firm's card code, its status is 'uploaded' with a key, the object is at most 5 MB and
+ * starts with '%PDF-', the firm has a GSTIN, and the file's own text carries the document number
+ * as a whole token and that GSTIN. A file that fails the in-file checks raises a severity-2
+ * `pdf_mismatch` alert, at most once per document per day; anything else (not in the manifest
+ * yet, not uploaded yet, missing from the store) is skipped quietly and retried next run.
+ *
+ * Logs and alerts carry ids only: never a partner name, card code, GSTIN, number or amount.
+ */
+import { createHash } from 'node:crypto';
+import type pg from 'pg';
+import type { Logger } from 'pino';
+import { pdfMatches } from './pdf-check.js';
+import { financialYear, type ManifestRow, type PdfSource } from './pdf-source.js';
+
+export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+const ALERT_REPEAT_HOURS = 24;
+const MANIFEST_TYPE: Readonly<Record<number, ManifestRow['type']>> = { 13: 'INV', 14: 'CN' };
+
+export interface PdfPublishDeps {
+  pool: pg.Pool;
+  source: PdfSource;
+  log: Logger;
+  now?: () => Date;
+}
+
+interface PendingDoc {
+  id: string;
+  sap_type: number;
+  doc_entry: number;
+  number: string;
+  doc_date: string;
+}
+
+export async function publishFirmPdfs(
+  deps: PdfPublishDeps,
+  firmId: string,
+): Promise<{ published: number; skipped: number }> {
+  const { pool, source, log } = deps;
+  const now = (deps.now ?? (() => new Date()))();
+
+  const docs = (
+    await pool.query<PendingDoc>(
+      `SELECT d.id, d.sap_type, d.doc_entry, d.number, d.doc_date::text AS doc_date
+         FROM dealer.document d
+         LEFT JOIN dealer.document_pdf p ON p.document_id = d.id
+        WHERE d.firm_id = $1 AND p.document_id IS NULL
+        ORDER BY d.doc_date, d.sap_type, d.doc_entry`,
+      [firmId],
+    )
+  ).rows;
+  if (docs.length === 0) return { published: 0, skipped: 0 };
+
+  const firm = (
+    await pool.query<{ card_code: string; gstin: string | null }>(
+      `SELECT f.card_code, a.gstin
+         FROM core.firm f LEFT JOIN dealer.account a ON a.firm_id = f.id
+        WHERE f.id = $1`,
+      [firmId],
+    )
+  ).rows[0];
+  const gstin = firm?.gstin?.trim() ?? '';
+  if (firm === undefined || gstin === '') {
+    log.info({ job: 'pdf_publish', firm_id: firmId, reason: 'no_gstin' }, 'pdf publish skipped');
+    return { published: 0, skipped: docs.length };
+  }
+
+  // One read per financial year that has a pending document.
+  const manifests = new Map<string, Map<string, ManifestRow>>();
+  const rowFor = async (d: PendingDoc): Promise<ManifestRow | undefined> => {
+    const fy = financialYear(d.doc_date);
+    let rows = manifests.get(fy);
+    if (rows === undefined) {
+      rows = new Map((await source.manifest(fy)).map((r) => [`${r.type}:${r.docEntry}`, r]));
+      manifests.set(fy, rows);
+    }
+    return rows.get(`${MANIFEST_TYPE[d.sap_type]}:${d.doc_entry}`);
+  };
+
+  let published = 0;
+  for (const d of docs) {
+    const row = await rowFor(d);
+    if (
+      row === undefined ||
+      row.cardCode !== firm.card_code ||
+      row.status !== 'uploaded' ||
+      row.s3Key === null
+    )
+      continue;
+    const bytes = await source.get(row.s3Key);
+    if (bytes === null) continue;
+    const ok =
+      bytes.length <= MAX_PDF_BYTES &&
+      bytes.subarray(0, 5).toString('latin1') === '%PDF-' &&
+      (await pdfMatches(bytes, { number: d.number, gstin }));
+    if (!ok) {
+      await alertMismatch(pool, now, d.id);
+      log.warn(
+        { job: 'pdf_publish', firm_id: firmId, document_id: d.id, outcome: 'mismatch' },
+        'pdf failed the in-file check',
+      );
+      continue;
+    }
+    try {
+      const r = await pool.query(
+        `INSERT INTO dealer.document_pdf
+           (document_id, firm_id, bytes, sha256, source_key, published_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (document_id) DO NOTHING`,
+        [d.id, firmId, bytes, createHash('sha256').update(bytes).digest('hex'), row.s3Key, now],
+      );
+      published += r.rowCount ?? 0;
+    } catch (err) {
+      // The document was removed by a sync run meanwhile: nothing to attach the PDF to.
+      if ((err as { code?: string }).code !== '23503') throw err;
+    }
+  }
+  const skipped = docs.length - published;
+  log.info({ job: 'pdf_publish', firm_id: firmId, published, skipped }, 'pdf publish done');
+  return { published, skipped };
+}
+
+async function alertMismatch(pool: pg.Pool, now: Date, documentId: string): Promise<void> {
+  await pool.query(
+    `INSERT INTO audit.alert (at, severity, code, detail)
+     SELECT $1, 2, 'pdf_mismatch', $2::jsonb
+      WHERE NOT EXISTS (
+        SELECT 1 FROM audit.alert
+         WHERE code = 'pdf_mismatch' AND detail->>'document_id' = $3
+           AND at > $1::timestamptz - make_interval(hours => $4))`,
+    [now, JSON.stringify({ document_id: documentId }), documentId, ALERT_REPEAT_HOURS],
+  );
+}

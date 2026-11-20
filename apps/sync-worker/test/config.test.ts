@@ -232,4 +232,13 @@ describe('account sync config', () => {
       /ACCOUNT_FIXTURE_DIR/,
     );
   });
+
+  it('PDF_SOURCE_DIR is allowed only in development or test; unset publishes no PDFs', () => {
+    expect(loadConfig(fakes).accountSync.pdfSourceDir).toBe(undefined);
+    expect(loadConfig({ ...fakes, PDF_SOURCE_DIR: ' ' }).accountSync.pdfSourceDir).toBe(undefined);
+    expect(loadConfig({ ...fakes, PDF_SOURCE_DIR: '/tmp/pdf' }).accountSync.pdfSourceDir).toBe(
+      '/tmp/pdf',
+    );
+    expect(() => loadConfig({ ...real, PDF_SOURCE_DIR: '/tmp/pdf' })).toThrow(/PDF_SOURCE_DIR/);
+  });
 });

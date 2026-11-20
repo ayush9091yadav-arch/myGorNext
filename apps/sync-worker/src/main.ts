@@ -2,6 +2,7 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 import { loadConfig, type SyncConfig } from './config.js';
 import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
+import { FsPdfSource } from './account/pdf-source.js';
 import { AccountSync } from './account/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
@@ -128,7 +129,11 @@ async function main(): Promise<void> {
     const source = config.accountSync.fixtureDir
       ? new FixtureAccountSource(config.accountSync.fixtureDir, config.nodeEnv)
       : new SapAccountSource(sap);
-    const accountSync = new AccountSync({ pool: db, source, log });
+    // PDFs: a directory source in development/test only; no S3 source yet, so otherwise none.
+    const pdfSource = config.accountSync.pdfSourceDir
+      ? new FsPdfSource(config.accountSync.pdfSourceDir)
+      : undefined;
+    const accountSync = new AccountSync({ pool: db, source, log, ...(pdfSource && { pdfSource }) });
     // Single flight: the start-up run and a tick never overlap.
     let running: Promise<unknown> | null = null;
     const runAccountSync = (): Promise<unknown> =>
