@@ -237,6 +237,14 @@ function buildLines(rows: SapAccountRows, opening: bigint): { lines: LineRow[]; 
 
 function buildOpenItems(rows: SapAccountRows): OpenRow[] {
   const banks = new Set(rows.banks.map((b) => text(b.BankCode)));
+  // Credit notes posted to a Sales Return account read as GR here too, as in the ledger and
+  // the documents list (matched by number among the window's credit notes).
+  const returns = new Set(rows.returns.map((r) => r.TransId));
+  const returnNumbers = new Set(
+    rows.documents
+      .filter((d) => d.ObjType === 14 && d.TransId !== null && returns.has(d.TransId))
+      .map((d) => String(d.DocNum)),
+  );
   const documents: Omit<OpenRow, 'seq'>[] = [];
   const cheques = new Map<string, { first: SapOpenItemRow; open: bigint; posted: string | null }>();
 
@@ -244,9 +252,10 @@ function buildOpenItems(rows: SapAccountRows): OpenRow[] {
     if (r.Tab === 1) {
       const billTo = money(r.BillTo);
       if (!r.PostingDate) throw new Error('open item without a posting date');
+      const code = OPEN_CODES[text(r.DocType)] ?? null;
       documents.push({
         kind: 'document',
-        code: OPEN_CODES[text(r.DocType)] ?? null,
+        code: code === 'CN' && returnNumbers.has(text(r.BillNo)) ? 'GR' : code,
         number: text(r.BillNo),
         postedOn: r.PostingDate,
         dueOn: r.DueDate,

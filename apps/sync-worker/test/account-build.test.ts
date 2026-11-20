@@ -138,18 +138,36 @@ describe('buildFirmDataset', () => {
       mutate(rows);
       return () => build(rows);
     };
-    expect(refused((r) => { r.party = []; })).toThrow(RefusedFirm);
-    expect(refused((r) => { r.party[0]!.CardType = 'S'; })).toThrow(RefusedFirm);
-    expect(refused((r) => { r.party[0]!.CardType = 'L'; })).toThrow(RefusedFirm);
-    expect(refused((r) => { r.party[0]!.GroupCode = 109; })).toThrow(RefusedFirm);
-    expect(refused((r) => { r.party[0]!.GroupCode = 110; })).toThrow(RefusedFirm);
-    expect(refused((r) => { r.party[0]!.CardCode = 'C-TEST-B'; })).toThrow(RefusedFirm);
-    // The reason never carries the partner's name.
-    try {
-      refused((r) => { r.party[0]!.GroupCode = 109; })();
-    } catch (e) {
-      expect(String((e as Error).message)).not.toContain('Test Traders');
-    }
+    const reasonOf = (fn: () => unknown): string => {
+      try {
+        fn();
+      } catch (e) {
+        expect(e).toBeInstanceOf(RefusedFirm);
+        // The message never carries the partner's name.
+        expect((e as Error).message).not.toContain('Test Traders');
+        return (e as RefusedFirm).reason;
+      }
+      throw new Error('expected a refusal');
+    };
+    expect(reasonOf(refused((r) => { r.party = []; }))).toBe('missing');
+    expect(reasonOf(refused((r) => { r.party[0]!.CardType = 'S'; }))).toBe('not_customer');
+    expect(reasonOf(refused((r) => { r.party[0]!.CardType = 'L'; }))).toBe('not_customer');
+    expect(reasonOf(refused((r) => { r.party[0]!.GroupCode = 109; }))).toBe('internal_group');
+    expect(reasonOf(refused((r) => { r.party[0]!.GroupCode = 110; }))).toBe('internal_group');
+    expect(reasonOf(refused((r) => { r.party[0]!.CardCode = 'C-TEST-B'; }))).toBe('card_mismatch');
+  });
+
+  it('open goods return is coded GR', () => {
+    const rows = sapRows();
+    rows.openItems.unshift({
+      Tab: 1, DocType: 'A/R CREDIT MEMO', BillNo: '6001', PostingDate: '2025-04-20', DueDate: '2025-04-20',
+      DaysLeft: -50, OverdueDays: 50, BillTo: '0.00', Credit: '1180.00', OS: '-1180.00',
+      CheckNum: null, BankCode: null, CheckDate: null, CheckAmt: null,
+    });
+    const docs = build(rows).openItems.filter((o) => o.kind === 'document');
+    expect(docs.map((o) => [o.number, o.code])).toEqual([
+      ['6001', 'GR'], ['5002', 'IN'], ['6002', 'CN'], ['24', null],
+    ]);
   });
 
   it('lists open documents with their codes', () => {
