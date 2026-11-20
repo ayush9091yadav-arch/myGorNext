@@ -238,6 +238,8 @@ export class Seeder {
     v: {
       syncedAt: string;
       cardName?: string;
+      /** Defaults to the firm's core.firm.card_code, as the sync writes it. */
+      cardCode?: string;
       gstin?: string | null;
       windowStart?: string;
       opening?: string;
@@ -246,8 +248,8 @@ export class Seeder {
   ): Promise<void> {
     await this.sync.query(
       `INSERT INTO dealer.account
-         (firm_id, card_name, gstin, window_start, opening, sap_balance, synced_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+         (firm_id, card_code, card_name, gstin, window_start, opening, sap_balance, synced_at)
+       VALUES ($1, $8, $2, $3, $4, $5, $6, $7)`,
       [
         firmId,
         v.cardName ?? 'Synthetic Partner',
@@ -256,6 +258,7 @@ export class Seeder {
         v.opening ?? '0.00',
         v.sapBalance ?? '0.00',
         v.syncedAt,
+        v.cardCode ?? (await this.cardCode(firmId)),
       ],
     );
   }

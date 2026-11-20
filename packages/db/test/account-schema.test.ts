@@ -229,31 +229,45 @@ describe('account tables (migration 017)', () => {
   });
 });
 
-describe('core.firm columns for portal_api (migration 018)', () => {
-  it('portal_api reads only id, card_code and name of core.firm, and writes nothing', async () => {
-    const r = await seed.admin.query<{ col: string; ok: boolean }>(
-      `SELECT a.attname AS col, has_column_privilege('portal_api', 'core.firm'::regclass, a.attname, 'SELECT') AS ok
-         FROM pg_attribute a
-        WHERE a.attrelid = 'core.firm'::regclass AND a.attnum > 0 AND NOT a.attisdropped`,
+describe('partner code on the RLS account row (migration 018)', () => {
+  it('portal_api cannot read core.firm', async () => {
+    const r = await seed.admin.query<{ usage: boolean; cols: string }>(
+      `SELECT has_schema_privilege('portal_api', 'core', 'USAGE') AS usage,
+              (SELECT count(*) FROM pg_attribute a
+                WHERE a.attrelid = 'core.firm'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+                  AND has_column_privilege('portal_api', 'core.firm'::regclass, a.attname,
+                                           'SELECT')) AS cols`,
     );
-    const readable = r.rows
-      .filter((x) => x.ok)
-      .map((x) => x.col)
-      .sort();
-    expect(readable).toEqual(['card_code', 'id', 'name']);
-    const rows = await api.query<{ card_code: string }>(
-      'SELECT card_code FROM core.firm WHERE id = $1',
-      [firmA],
+    expect(r.rows[0]).toEqual({ usage: false, cols: '0' });
+    for (const sql of [
+      'SELECT * FROM core.firm',
+      'SELECT card_code FROM core.firm',
+      'SELECT name FROM core.firm',
+    ])
+      await expect(api.query(sql), sql).rejects.toThrow(/permission denied/);
+  });
+
+  it("portal_api gets only its own firm's name and code, through RLS", async () => {
+    const codes = await seed.sync.query<{ id: string; card_code: string }>(
+      'SELECT id, card_code FROM core.firm WHERE id = ANY($1)',
+      [[firmA, firmB]],
     );
-    expect(rows.rows).toHaveLength(1);
-    await expect(api.query('SELECT * FROM core.firm')).rejects.toThrow(/permission denied/);
-    await expect(api.query('SELECT active FROM core.firm')).rejects.toThrow(/permission denied/);
-    for (const p of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] as const) {
-      const t = await seed.admin.query<{ ok: boolean }>(
-        `SELECT has_table_privilege('portal_api', 'core.firm', $1) AS ok`,
-        [p],
-      );
-      expect(t.rows[0]?.ok, p).toBe(false);
-    }
+    const codeOf = new Map(codes.rows.map((r) => [r.id, r.card_code]));
+    for (const id of [firmA, firmB])
+      await seed.sync.query('UPDATE dealer.account SET card_code = $2 WHERE firm_id = $1', [
+        id,
+        codeOf.get(id),
+      ]);
+    const a = await asApi<{ card_name: string; card_code: string }>(
+      firmA,
+      'SELECT card_name, card_code FROM dealer.account',
+    );
+    expect(a).toEqual([{ card_name: 'Test Partner', card_code: codeOf.get(firmA) }]);
+    const leak = await asApi<{ n: string }>(
+      firmA,
+      `SELECT count(*) AS n FROM dealer.account WHERE card_code = '${codeOf.get(firmB) ?? ''}'`,
+    );
+    expect(leak).toEqual([{ n: '0' }]);
+    expect(await asApi(null, 'SELECT card_code FROM dealer.account')).toHaveLength(0);
   });
 });

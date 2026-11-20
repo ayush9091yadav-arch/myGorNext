@@ -86,6 +86,8 @@ export const account = dealer.table('account', {
     .primaryKey()
     .references(() => firm.id),
   cardName: text('card_name').notNull(),
+  /** The partner's CardCode, written by the sync from core.firm (migration 018). */
+  cardCode: text('card_code').notNull().default(''),
   gstin: text('gstin'),
   windowStart: date('window_start').notNull(),
   opening: money('opening').notNull(),

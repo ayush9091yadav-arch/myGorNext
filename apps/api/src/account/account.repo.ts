@@ -93,10 +93,9 @@ export class AccountRepo {
   }
 
   async summary(tx: DealerTx, firmId: string, today: string): Promise<AccountSummary> {
-    const f = await tx.query<{ card_name: string; firm_name: string; card_code: string }>(
-      `SELECT a.card_name, f.name AS firm_name, f.card_code
-         FROM dealer.account a JOIN core.firm f ON f.id = a.firm_id
-        WHERE a.firm_id = $1`,
+    // Name and code from the RLS-protected account row: portal_api has no access to core.firm.
+    const f = await tx.query<{ card_name: string; card_code: string }>(
+      `SELECT card_name, card_code FROM dealer.account WHERE firm_id = $1`,
       [firmId],
     );
     const firm = f.rows[0];
@@ -107,7 +106,7 @@ export class AccountRepo {
       outstanding: b.total,
       overdue: b.overdue,
       dueIn7: b.dueIn7,
-      firm: { name: firm.card_name.trim() || firm.firm_name, cardCode: firm.card_code },
+      firm: { name: firm.card_name, cardCode: firm.card_code },
     };
   }
 

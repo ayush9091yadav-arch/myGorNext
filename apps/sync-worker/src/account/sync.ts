@@ -176,10 +176,10 @@ export class AccountSync {
       const a = ds.account;
       await c.query(
         `INSERT INTO dealer.account
-           (firm_id, card_name, gstin, window_start, opening, sap_balance, synced_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+           (firm_id, card_code, card_name, gstin, window_start, opening, sap_balance, synced_at)
+         SELECT $1, f.card_code, $2, $3, $4, $5, $6, $7 FROM core.firm f WHERE f.id = $1
          ON CONFLICT (firm_id) DO UPDATE SET
-           card_name = EXCLUDED.card_name, gstin = EXCLUDED.gstin,
+           card_code = EXCLUDED.card_code, card_name = EXCLUDED.card_name, gstin = EXCLUDED.gstin,
            window_start = EXCLUDED.window_start, opening = EXCLUDED.opening,
            sap_balance = EXCLUDED.sap_balance, synced_at = EXCLUDED.synced_at`,
         [firmId, a.cardName, a.gstin, a.windowStart, a.opening, a.sapBalance, now],

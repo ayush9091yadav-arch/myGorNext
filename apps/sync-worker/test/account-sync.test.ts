@@ -200,6 +200,27 @@ describe('AccountSync', () => {
     expect(source.calls.at(-1)).toEqual({ card: a.card, start: '2024-04-01', today: '2025-05-05' });
   });
 
+  it("the account row carries the firm's card code from core.firm", async () => {
+    const a = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    const s = syncer(source);
+    expect(await s.runFirm(a.id)).toBe('ok');
+    const code = () =>
+      sync
+        .query<{ c: string }>('SELECT card_code AS c FROM dealer.account WHERE firm_id = $1', [
+          a.id,
+        ])
+        .then((r) => r.rows[0]?.c);
+    expect(await code()).toBe(a.card);
+    // the upsert keeps it in step with core.firm
+    const renamed = `${a.card}X`;
+    await sync.query('UPDATE core.firm SET card_code = $2 WHERE id = $1', [a.id, renamed]);
+    source.data.set(renamed, rowsFor(renamed));
+    expect(await s.runFirm(a.id)).toBe('ok');
+    expect(await code()).toBe(renamed);
+  });
+
   it('mismatch keeps previous data and alerts', async () => {
     const a = await firm();
     const source = new MemorySource();
