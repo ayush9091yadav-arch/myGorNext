@@ -321,6 +321,34 @@ describe('POST /v1/issues', () => {
     ).toBe(201);
   });
 
+  it('limits hold under a race: posts at the same moment never pass 5 a person or 10 a firm', async () => {
+    const firm = await seed.firm();
+    const p = await who('owner', [firm]);
+    const burst = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        post(p.cred, { type: 'other', text: `Sent at the same moment ${i}` }),
+      ),
+    );
+    expect(burst.filter((r) => r.statusCode === 201)).toHaveLength(5);
+    expect(burst.filter((r) => r.statusCode === 429)).toHaveLength(7);
+    // three people of one firm at once: the firm stops at 10 open
+    const people = [];
+    for (const r of ['accounts', 'purchaser', 'viewer'] as const) people.push(await who(r, [firm]));
+    const second = await Promise.all(
+      people.flatMap((q) =>
+        Array.from({ length: 4 }, (_, i) =>
+          post(q.cred, { type: 'other', text: `Another at the same moment ${i}` }),
+        ),
+      ),
+    );
+    expect(second.filter((r) => r.statusCode === 201)).toHaveLength(5);
+    const n = await seed.admin.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM dealer.partner_issue WHERE firm_id = $1',
+      [firm],
+    );
+    expect(n.rows[0]?.n).toBe(10);
+  });
+
   it('a status from Sales Connect shows as the status and its time', async () => {
     const p = await who('owner', [firmA]);
     const r = await post(p.cred, { type: 'document_missing', text: 'CN 77 is not listed.' });
