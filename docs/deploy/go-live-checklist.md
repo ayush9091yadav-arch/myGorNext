@@ -22,8 +22,10 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
     (`PROVISIONING_ALLOWED_IPS`).
   - Core VM to SAP SQL Server: TCP 1433 only.
   - Core VM to Xcelerate https (SC-2/SC-6 feeds and the issue push).
-  - DMZ VM to the internet: outbound 443 only (Cloudflare tunnel, Turnstile verify).
-  - Core VM to the internet: outbound 443 only (WhatsApp Cloud API, SMTP submission port).
+  - DMZ VM to the internet: outbound 443 only (Cloudflare tunnel, Turnstile verify, and Docker Hub
+    for the pinned Redis image at the first start).
+  - Core VM to the internet: outbound 443 (WhatsApp Cloud API, and Docker Hub for the pinned
+    Postgres and Redis images at the first start) and the SMTP submission port (465 or 587).
   - Nothing reaches either VM from the internet. There are no port forwards.
 - [ ] **Off-box backup target**: the R440 has one disk. Give an rsync target on another machine,
       for example a NAS (`BACKUP_OFFBOX`), and the machine that will hold the backup identity and

@@ -55,7 +55,8 @@ The local rehearsal runs this switch, there and back (phase C of `infra/rehearsa
 ## 3. Roll back a settings change
 
 Restore the previous env file from the copy taken before the edit. Keep one dated copy:
-`sudo cp -p core.env core.env.<date>`. Then run `check-config`, then `up -d --wait` for that service.
+`sudo cp -p core.env core.env.<date>`. Then run the check (`CORE run --rm check-config`, or
+`DMZ run --rm --no-deps api node dist/check-config.js`), then `up -d --wait` for that service.
 
 ## 4. Restore from a backup (disaster recovery, or a release with a destructive migration)
 
@@ -68,7 +69,7 @@ The restore never writes over the live database (Ruling 166). Do it in this orde
    ```sh
    CORE up -d --wait postgres
    CORE run --rm migrate bootstrap          # only on a new cluster: creates the four roles
-   infra/backup/pg-restore.sh <backup.dump.age> <identity> mygronext-core-postgres-1 mygronext_restored
+   /opt/mygronext/infra/backup/pg-restore.sh <backup.dump.age> <identity> mygronext-core-postgres-1 mygronext_restored
    ```
    This prints `restore check ok ... restored into mygronext_restored`. The check covers the
    migrations, forced RLS on every `dealer.*` table, ownership and grants, and confirms a no-firm read

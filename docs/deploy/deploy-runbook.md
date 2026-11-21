@@ -24,16 +24,11 @@ Placeholders used below:
 
 ## 0. Rehearse first
 
-Per the pre-deploy rehearsal rule, run the local rehearsal of this exact commit on the build PC first.
-Any machine that is not a VM will do.
+Per the pre-deploy rehearsal rule, the local rehearsal of this exact commit must pass on the build
+PC before anything touches a VM. It needs the three images, so it runs at the end of step 1, on the
+images that will be deployed. Any machine that is not a VM will do.
 
-```sh
-pnpm --filter "@mygronext/sync-worker..." build
-MYGRONEXT_TAG=<tag> infra/rehearsal/run.sh /tmp/mygronext-rehearsal
-```
-
-It must end with `Rehearsal PASSED`. The record of the 22-11-2026 run is in
-`docs/deploy/rehearsal-2026-11-22.md`.
+The record of the 22-11-2026 run is in `docs/deploy/rehearsal-2026-11-22.md`.
 
 ## 1. Build the release images (build PC)
 
@@ -49,8 +44,17 @@ docker save mygronext-api:$tag mygronext-sync-worker:$tag mygronext-web:$tag | g
 sha256sum mygronext-$tag.tar.gz > mygronext-$tag.tar.gz.sha256
 ```
 
+Then rehearse these images (step 0). The rehearsal uses ports 127.0.0.1:80 and 127.0.0.2:4102 and
+needs `age` on the PATH:
+
+```sh
+pnpm install --frozen-lockfile && pnpm --filter "@mygronext/sync-worker..." build
+MYGRONEXT_TAG=$tag infra/rehearsal/run.sh /tmp/mygronext-rehearsal
+```
+
 Check:
 
+- The rehearsal ends with `Rehearsal PASSED`.
 - The web build is a **release** build. It fails without the real site key, the help number and the
   three privacy texts. Never deploy an image built with `WEB_BUILD=check`, and confirm with
   `docker image inspect mygronext-web:$tag --format '{{index .Config.Labels "in.gronext.web-build"}}'`,
@@ -63,6 +67,10 @@ On each VM:
 ```sh
 sha256sum -c mygronext-<tag>.tar.gz.sha256 && gunzip -c mygronext-<tag>.tar.gz | sudo docker load
 ```
+
+The tarball holds our three images only. Postgres and Redis are pulled from Docker Hub by their
+pinned digests at the first `up` (steps 4 and 5), so both VMs need outbound HTTPS to Docker Hub
+then (go-live checklist A1).
 
 ## 2. Private CA and the Postgres certificate (offline machine)
 
@@ -111,12 +119,13 @@ DMZ_CIDR=<DMZ range> CORE_DOCKER_SUBNET=172.30.0.0/24 \
 Check that each service accepts its settings. The checks print key names only, never values.
 
 ```sh
-CORE run --rm --no-deps sync-worker node dist/check-config.js   # -> config ok
-DMZ  run --rm --no-deps api node dist/check-config.js           # -> config ok
+CORE run --rm check-config                                # -> config ok
+DMZ  run --rm --no-deps api node dist/check-config.js     # -> config ok
 ```
 
 Any line that starts with `config:` names a key to fix. The services would refuse to start the
-same way.
+same way. Both commands also work while the services are running (Ruling 174), so use them before
+every later change of an env file.
 
 ## 4. Core VM: Postgres, bootstrap, migrations, worker
 
@@ -228,3 +237,19 @@ pilot partner's number:
 - sign out
 
 Record the result and the date in the go-live checklist.
+
+## 11. Later releases
+
+A later release follows the same path with fewer steps. Keep the previous release's images on both
+VMs (rollback runbook).
+
+1. Build, test and rehearse the new images (step 1), and load them on both VMs.
+2. Take a backup: `sudo systemctl start mygronext-backup.service`.
+3. Copy the new `infra/` to `/opt/mygronext/infra` on both VMs. Keep `compose/tls/` and
+   `postgres/pg_hba.conf` (render `pg_hba.conf` again only when its template changed).
+4. Copy each env file (`sudo cp -p core.env core.env.<date>`), set `MYGRONEXT_TAG=<tag>` and any new
+   setting of the release, then run both `check-config` commands of step 3.
+5. Core VM: `CORE run --rm migrate`, `CORE run --rm migrate status`, then `CORE up -d --wait`.
+6. DMZ VM: `DMZ up -d --wait`, then the checks of step 5 and the smoke test of step 10.
+
+If a check fails, use the rollback runbook, section 2.
