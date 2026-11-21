@@ -1,7 +1,7 @@
 /* Catalogue screens (plan 6, decisions 106-111; study 1.3, 1.6, 1.7, 1.18, 1.20). Decision 90's
    tokens only: photos sit on warm `tile-50` tiles, cards are flat on a phone and bordered 12px
-   cards on a computer, gold marks "New", amber-800 is the link colour. No cart, stock, offer or
-   scheme styling exists here on purpose. */
+   cards on a computer, gold marks "New", amber-800 is the link colour. No cart, stock or scheme
+   styling exists here on purpose; plan 7's offer and bundle styles are in offers.css. */
 
 /* ---------------- photo box: fixed square, no layout shift ---------------- */
 .ph-box {

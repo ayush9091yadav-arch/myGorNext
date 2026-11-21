@@ -3,7 +3,7 @@ import { Icon } from '../account/icons';
 import { HelpCard } from '../account/ui';
 import { CATEGORY_GLYPH, CategoryGrid } from './CategoryGrid';
 import { CatalogueAsOf, CatalogueNotice } from './ProductCard';
-import { listHash, useCatalogueHome } from './useCatalogue';
+import { listHash, offersHash, useCatalogueHome } from './useCatalogue';
 import './catalogue.css';
 
 /**
@@ -15,6 +15,8 @@ export function Shop({ code }: { code?: string }) {
   const q = useCatalogueHome();
   const cats = q.state === 'ok' && q.data ? q.data.categories : [];
   const open = cats.find((c) => c.code === code) ?? cats[0];
+  const offers = q.state === 'ok' && q.data ? q.data.offers.length : 0;
+  const bundles = q.state === 'ok' && q.data ? q.data.bundles.length : 0;
 
   return (
     <section className="page shop" aria-labelledby="t-shop">
@@ -28,6 +30,28 @@ export function Shop({ code }: { code?: string }) {
         <p className="acct-notice" role="status">
           The catalogue is being set up.
         </p>
+      )}
+      {(offers > 0 || bundles > 0) && (
+        <ul className="shop-links" aria-label="Offers and bundles">
+          {offers > 0 && (
+            <li>
+              <a href={offersHash()}>
+                <span className="shop-link-title">Brand offers</span>
+                <span className="shop-link-sub">Cashback, EMI and exchange offers from brands</span>
+                <Icon name="chevron" size={18} />
+              </a>
+            </li>
+          )}
+          {bundles > 0 && (
+            <li>
+              <a href={listHash({ has: 'bundle' })}>
+                <span className="shop-link-title">Bundles</span>
+                <span className="shop-link-sub">Products sold together with add-ons</span>
+                <Icon name="chevron" size={18} />
+              </a>
+            </li>
+          )}
+        </ul>
       )}
       {open && (
         <div className="shop-menu">

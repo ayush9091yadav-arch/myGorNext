@@ -2,8 +2,9 @@ import { Fragment, type ReactNode } from 'react';
 import type { CatalogueHome } from '@mygronext/shared';
 import { SectionHeader } from '../account/ui';
 import { CategoryGrid, allGroups } from './CategoryGrid';
+import { OfferCard } from './OfferCard';
 import { ProductCard } from './ProductCard';
-import { listHash, useCatalogueHome } from './useCatalogue';
+import { listHash, offersHash, useCatalogueHome } from './useCatalogue';
 import './catalogue.css';
 
 type HomeData = CatalogueHome['data'];
@@ -54,12 +55,28 @@ function CardRail({
   );
 }
 
+/** Brand offers (decision 124): offer cards, ending soonest first; nothing when there are none. */
+function OfferRail({ offers }: { offers: HomeData['offers'] }) {
+  if (offers.length === 0) return null;
+  return (
+    <section className="mod rail-mod" aria-labelledby="h-offers">
+      <SectionHeader id="h-offers" title="Brand offers" href={offersHash()} />
+      <ul className="orail" aria-label="Brand offers">
+        {offers.map((o) => (
+          <OfferCard key={o.id} o={o} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /**
- * The Home rail registry (decisions 107, 111). Later modules (plan 7 offers and bundles) add an
- * entry here; nothing is listed for a module that is not built, and an empty rail renders nothing.
+ * The Home rail registry (decisions 107, 111, 124). A module adds an entry here; nothing is
+ * listed for a module that is not built, and an empty rail renders nothing.
  */
 export const HOME_RAILS: readonly Rail[] = [
   { id: 'shop-by-category', render: (d) => <ShopByCategory d={d} /> },
+  { id: 'brand-offers', render: (d) => <OfferRail offers={d.offers} /> },
   {
     id: 'new-launches',
     render: (d) => (
@@ -69,6 +86,12 @@ export const HOME_RAILS: readonly Rail[] = [
         href={listHash({ sort: 'newest' })}
         items={d.newLaunches}
       />
+    ),
+  },
+  {
+    id: 'bundles',
+    render: (d) => (
+      <CardRail id="bundles" title="Bundles" href={listHash({ has: 'bundle' })} items={d.bundles} />
     ),
   },
   {

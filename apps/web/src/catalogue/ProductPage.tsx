@@ -4,6 +4,7 @@ import { formatDmy } from '../account/format';
 import { Icon } from '../account/icons';
 import { HelpCard, cx } from '../account/ui';
 import { useMe } from '../session';
+import { BundleBlock, ProductOffers } from './BundleBlock';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import {
   CatalogueAsOf,
@@ -17,13 +18,17 @@ import { CATEGORY_NAME, listHash, useCatalogueQuery } from './useCatalogue';
 import './catalogue.css';
 
 /**
- * Where later modules add blocks to a product (plan 7 offers and bundles; a schemes module if one
- * ever exists) without moving the layout. Nothing is built for them yet, so it renders nothing:
- * never a placeholder, teaser or disabled control (decision 111).
+ * Where modules add blocks to a product without moving the layout: plan 7's bundle block, then
+ * its brand offers (decision 124). Each renders nothing when it has nothing; never a placeholder,
+ * teaser or disabled control for a module that is not built (decision 111).
  */
-export function ProductExtras(props: { product: Product }): ReactNode {
-  void props;
-  return null;
+export function ProductExtras({ product }: { product: Product }): ReactNode {
+  return (
+    <>
+      <BundleBlock p={product} />
+      <ProductOffers p={product} />
+    </>
+  );
 }
 
 /** The user asked for less motion: jump instead of gliding. */
@@ -93,6 +98,7 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
   if (p.price && p.price.amountInclGst !== null) {
     body = (
       <>
+        {p.bundle && <p className="pp-label">Bundle price</p>}
         <p className="pp-fig">
           <b>{rupees(p.price.amountInclGst)}</b> <span className="pp-gst">incl. GST</span>
         </p>

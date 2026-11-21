@@ -162,3 +162,90 @@ export const catProduct = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF)
     },
     asOf,
   });
+
+// ---- offers and bundles fixtures (plan 7; synthetic brands, offers and figures) ----
+
+export const OID = (n: number) => `5c000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+/** An offer card as every role gets it (no price). */
+export const offerCard = (n: number, over: Record<string, unknown> = {}) => ({
+  id: OID(n),
+  brand: { slug: 'nimbus', name: 'Nimbus' },
+  category: 'IT',
+  title: `Nimbus festive card cashback ${n}`,
+  type: 'card_cashback',
+  audience: 'customers',
+  headline: 'Up to ₹3,000 cashback',
+  validFrom: '2026-11-01',
+  validTo: '2026-11-30',
+  ...over,
+});
+
+export const catOffers = (
+  offers: unknown[],
+  over: Record<string, unknown> = {},
+  asOf = CAT_AS_OF,
+) =>
+  ok({
+    data: {
+      offers,
+      brands: [
+        { slug: 'nimbus', name: 'Nimbus', count: 2 },
+        { slug: 'orbit', name: 'Orbit', count: 1 },
+      ],
+      categories: [
+        { code: 'IT', count: 2 },
+        { code: 'CE', count: 1 },
+      ],
+      ...over,
+    },
+    asOf,
+  });
+
+const benefit = (over: Record<string, unknown> = {}) => ({
+  appliesTo: { kind: 'group', group: { slug: 'laptops', name: 'Laptops' } },
+  upiCashback: null,
+  upiNote: null,
+  cardCashback: '3000.00',
+  cardCashbackPct: null,
+  cardLabel: 'Credit cards',
+  emiType: null,
+  emiTenures: null,
+  banks: 'Bank One, Bank Two',
+  minBill: '40000.00',
+  slabCashback: null,
+  maxAmount: null,
+  benefitText: null,
+  validTo: null,
+  ...over,
+});
+
+export const catOffer = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF) =>
+  ok({
+    data: {
+      ...offerCard(1),
+      note: 'Tell customers paying by card.',
+      lines: [
+        benefit(),
+        benefit({
+          appliesTo: { kind: 'items', count: 2 },
+          cardCashback: null,
+          banks: null,
+          minBill: null,
+          emiType: 'no_cost',
+          emiTenures: '3, 6, 9',
+          validTo: '2026-11-25',
+        }),
+      ],
+      productCount: 3,
+      ...over,
+    },
+    asOf,
+  });
+
+export const BUNDLE = {
+  addOns: [
+    { name: 'Laptop bag', units: 1 },
+    { name: 'Wireless mouse', units: 2 },
+  ],
+};

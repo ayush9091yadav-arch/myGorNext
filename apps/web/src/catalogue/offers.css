@@ -1,0 +1,392 @@
+/* Brand offers and bundles (plan 7, decisions 120-124; study 1.10, 2.6). Decision 90's tokens
+   only. An offer is brand material shown as data: a white card with the brand name in small
+   caps, the headline figure in ink, the title, two quiet chips and the end date. The "deal"
+   colour is amber-800 ink on the band, never red, never a countdown. */
+
+/* ---------------- product card marks ---------------- */
+.pc-tags {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pc-tags .pc-new {
+  position: static;
+}
+.pc-bundle {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-badge);
+  background: var(--ink-900);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.pc-with {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--ink-700);
+}
+.pc-offer {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 1px 6px;
+  border-radius: var(--r-badge);
+  background: var(--band);
+  color: var(--amber-800);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+}
+
+/* ---------------- offer card ---------------- */
+.oc a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink-900);
+  transition: box-shadow 0.15s;
+}
+.oc a:hover {
+  box-shadow: var(--e2);
+}
+.oc a:hover .oc-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.oc-brand {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-600);
+}
+.oc-head {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.oc-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 38px;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--ink-700);
+}
+.oc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.oc-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--tile-50);
+  color: var(--ink-700);
+  font-size: 12px;
+  font-weight: 600;
+}
+.oc-aud-p {
+  background: var(--band);
+  color: var(--amber-800);
+}
+.oc-date {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+}
+
+/* the Home rail: 1.3 cards on a phone (the next one peeks), a row on a computer */
+.orail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--gut));
+  padding: 0 var(--gut) 4px;
+  scroll-padding: 0 var(--gut);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.orail::-webkit-scrollbar {
+  display: none;
+}
+.orail .oc {
+  flex: none;
+  width: calc((100% - 2 * var(--gut) - 10px) / 1.3);
+  scroll-snap-align: start;
+}
+
+/* the Offers page */
+.ogrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.offers-brand .sec-title {
+  margin-bottom: 10px;
+}
+
+/* ---------------- offer page ---------------- */
+.op-head {
+  display: grid;
+  gap: 6px;
+}
+.op-title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.op-headline {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--amber-800);
+}
+.op-dates {
+  font-size: 14px;
+  color: var(--ink-600);
+}
+.op-gives .sec-title {
+  margin-bottom: 10px;
+}
+.op-lines {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+.op-line {
+  padding: 12px 14px;
+  border-radius: var(--r-tile);
+  background: var(--tile-50);
+}
+.op-line ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+}
+.op-line li {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-700);
+}
+.op-line li:first-child {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.op-line li:last-child:not(:first-child) {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.op-note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--amber-500);
+  border-radius: var(--r-badge);
+  background: var(--band);
+  font-size: 14px;
+  line-height: 20px;
+}
+.op-note-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-600);
+}
+.op-terms {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-600);
+}
+.op-products .sec-head {
+  margin-bottom: 10px;
+}
+
+/* ---------------- product page blocks ---------------- */
+.pp-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-600);
+}
+.pp-bundle,
+.pp-offers {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-200);
+}
+.pp-bundle-title {
+  margin-bottom: 8px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.pp-bundle-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+.pp-bundle-list li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-pill);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pp-bundle-list li + li::before {
+  content: '+';
+  margin-right: 6px;
+  color: var(--ink-600);
+}
+.orows {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+.orow a {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  color: var(--ink-900);
+}
+.orow a:hover .orow-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.orow-head b {
+  font-size: 15px;
+  color: var(--amber-800);
+}
+.orow-brand {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-600);
+}
+.orow-title {
+  font-size: 14px;
+  line-height: 19px;
+}
+.orow-date {
+  font-size: 12px;
+  color: var(--ink-600);
+}
+
+/* ---------------- Shop: the two link tiles ---------------- */
+.shop-links {
+  display: grid;
+  gap: 8px;
+  padding: 0 var(--gut);
+  margin-bottom: 12px;
+  list-style: none;
+}
+.shop-links a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title ic'
+    'sub ic';
+  align-items: center;
+  column-gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-300);
+  border-left: 4px solid var(--amber-500);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink-900);
+}
+.shop-links svg {
+  grid-area: ic;
+  color: var(--ink-600);
+}
+.shop-link-title {
+  grid-area: title;
+  font-size: 16px;
+  font-weight: 700;
+}
+.shop-link-sub {
+  grid-area: sub;
+  font-size: 13px;
+  color: var(--ink-600);
+}
+
+@media (min-width: 768px) {
+  .orail {
+    gap: 16px;
+    margin: 0;
+    padding: 0 0 4px;
+    scroll-padding: 0;
+  }
+  .orail .oc {
+    width: 264px;
+  }
+  .ogrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .shop-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+  .op-title {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .op-head,
+  .op-gives,
+  .offers-brand {
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+  .offers-brand {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
+@media (min-width: 1024px) {
+  .ogrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

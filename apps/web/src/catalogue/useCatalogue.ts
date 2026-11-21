@@ -5,9 +5,13 @@ import {
   CategoryCode,
   ProductSort,
   can,
+  OfferCategory,
+  OfferResponse,
+  OffersResponse,
   type ProductsQuery,
   type Role,
 } from '@mygronext/shared';
+import { z } from 'zod';
 import { API_BASE } from '../api/client';
 import { useAccountQuery } from '../account/useAccountQuery';
 
@@ -27,7 +31,7 @@ export const CATEGORY_NAME: Readonly<Record<CategoryCode, string>> = CATEGORY_NA
 export type ListQuery = Omit<ProductsQuery, 'cursor'>;
 
 /** Fixed key order, so one filter is always one path (and one in-memory copy). */
-const KEYS = ['q', 'category', 'group', 'brand', 'sort'] as const;
+const KEYS = ['q', 'category', 'group', 'brand', 'offer', 'has', 'sort'] as const;
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
 
@@ -51,6 +55,10 @@ export function parseListQuery(qs: string, role: Role): ListQuery {
   if (group.success) out.group = group.data;
   const brand = CatalogueSlug.safeParse(p.get('brand'));
   if (brand.success) out.brand = brand.data;
+  const offer = z.uuid().safeParse(p.get('offer'));
+  if (offer.success) out.offer = offer.data;
+  const has = p.get('has');
+  if (has === 'bundle' || has === 'offer') out.has = has;
   const sort = ProductSort.safeParse(p.get('sort'));
   if (sort.success && sortAllowed(role, sort.data)) out.sort = sort.data;
   return out;
@@ -71,6 +79,46 @@ export function listHash(q: ListQuery): string {
 }
 
 export const productHash = (id: string) => `#product/${id}`;
+
+// ---- brand offers (plan 7) ----
+
+/** The Offers page filter: a sales category and a brand. */
+export interface OffersFilter {
+  category?: OfferCategory;
+  brand?: string;
+}
+
+/** `#offers?category=IT&brand=x` back to a filter; anything else is dropped. */
+export function parseOffersQuery(qs: string): OffersFilter {
+  const p = new URLSearchParams(qs);
+  const out: OffersFilter = {};
+  const cat = OfferCategory.safeParse(p.get('category'));
+  if (cat.success) out.category = cat.data;
+  const brand = CatalogueSlug.safeParse(p.get('brand'));
+  if (brand.success) out.brand = brand.data;
+  return out;
+}
+
+const offersQueryString = (f: OffersFilter) =>
+  [f.category ? `category=${f.category}` : '', f.brand ? `brand=${f.brand}` : '']
+    .filter(Boolean)
+    .join('&');
+
+export const offersHash = (f: OffersFilter = {}) => {
+  const s = offersQueryString(f);
+  return s ? `#offers?${s}` : '#offers';
+};
+
+export const offersPath = (f: OffersFilter) => {
+  const s = offersQueryString(f);
+  return s ? `/catalogue/offers?${s}` : '/catalogue/offers';
+};
+
+export const offerHash = (id: string) => `#offer/${id}`;
+export const offerPath = (id: string) => `/catalogue/offers/${id}`;
+
+export const useOffers = (f: OffersFilter) => useAccountQuery(offersPath(f), OffersResponse);
+export const useOffer = (id: string) => useAccountQuery(offerPath(id), OfferResponse);
 
 /** The API path for one page of a list. */
 export function productsPath(q: ListQuery, cursor?: string): string {

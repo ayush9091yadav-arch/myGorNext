@@ -3,6 +3,7 @@ import {
   ProductsResponse,
   can,
   type CatalogueHome,
+  type Offer,
   type ProductCard as Card,
   type ProductSort,
 } from '@mygronext/shared';
@@ -22,6 +23,8 @@ import {
   CATEGORY_NAME,
   DOC_NUMBER_RE,
   listHash,
+  offerHash,
+  offerPath,
   parseListQuery,
   productsPath,
   sortAllowed,
@@ -114,11 +117,20 @@ export function ProductList({
     ? (home?.categories.flatMap((c) => c.groups).find((g) => g.slug === query.group)?.name ??
       fromSlug(query.group))
     : undefined;
+  const offerTitle = query.offer
+    ? peekAccountCache<Offer>(offerPath(query.offer), me.firm.id)?.title
+    : undefined;
   const title = query.q
     ? `Results for “${query.q}”`
-    : (groupName ??
-      (query.category ? CATEGORY_NAME[query.category] : undefined) ??
-      (query.sort === 'newest' ? 'Newest products' : 'All products'));
+    : query.offer
+      ? (offerTitle ?? 'Products in this offer')
+      : query.has === 'bundle'
+        ? 'Bundles'
+        : query.has === 'offer'
+          ? 'Products with brand offers'
+          : (groupName ??
+            (query.category ? CATEGORY_NAME[query.category] : undefined) ??
+            (query.sort === 'newest' ? 'Newest products' : 'All products'));
 
   const data = q.state === 'ok' ? q.data : undefined;
   const items = data ? [...data.items, ...(more?.items ?? [])] : [];
@@ -167,6 +179,12 @@ export function ProductList({
     <section className="page plist" aria-labelledby="t-plist">
       <div className="page-head plist-head">
         <div className="plist-title">
+          {query.offer && (
+            <a className="crumb" href={offerHash(query.offer)}>
+              <Icon name="chevron" size={16} className="crumb-ic" />
+              Brand offer
+            </a>
+          )}
           {query.category && !query.q && (
             <a className="crumb" href={`#shop/${query.category}`}>
               <Icon name="chevron" size={16} className="crumb-ic" />

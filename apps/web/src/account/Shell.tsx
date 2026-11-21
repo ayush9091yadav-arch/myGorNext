@@ -6,6 +6,8 @@ import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { useMe, useSession } from '../session';
 import { BoughtBefore, ProductList } from '../catalogue/ProductList';
 import { ProductPage } from '../catalogue/ProductPage';
+import { OfferPage } from '../catalogue/OfferPage';
+import { Offers } from '../catalogue/Offers';
 import { Shop } from '../catalogue/Shop';
 import { DOC_NUMBER_RE, listHash } from '../catalogue/useCatalogue';
 import { Account } from './Account';
@@ -22,7 +24,7 @@ import './app.css';
 /** The tabs. */
 export type Page = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
 /** Catalogue pages under the Shop tab. */
-type SubPage = 'products' | 'product' | 'bought';
+type SubPage = 'products' | 'product' | 'bought' | 'offers' | 'offer';
 
 interface Route {
   page: Page | SubPage;
@@ -48,7 +50,8 @@ const isUuid = (s: string) => z.uuid().safeParse(s).success;
 
 /**
  * The page in the address. `#devices` (older links and the Devices shortcut) opens Account at its
- * devices section; `#shop[/CODE]`, `#products?…`, `#product/<id>` and `#bought` are the catalogue.
+ * devices section; `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
+ * are the catalogue (all under the Shop tab).
  */
 function routeFromHash(role: Role): Route {
   const h = window.location.hash.replace(/^#/, '');
@@ -61,13 +64,20 @@ function routeFromHash(role: Role): Route {
   if (one?.[1])
     return isUuid(one[1]) ? { page: 'product', arg: one[1] } : { page: 'shop', arg: '' };
   if (h === 'bought') return { page: 'bought', arg: '' };
+  const offers = /^offers(?:\?(.*))?$/.exec(h);
+  if (offers) return { page: 'offers', arg: offers[1] ?? '' };
+  const offer = /^offer\/(.+)$/.exec(h);
+  if (offer?.[1])
+    return isUuid(offer[1]) ? { page: 'offer', arg: offer[1] } : { page: 'offers', arg: '' };
   const hit = NAV.find((n) => n.page === h && n.page !== 'home');
   return hit && allowed(role, hit.page) ? { page: hit.page, arg: '' } : HOME;
 }
 
 /** The tab a page sits under. */
 const tabOf = (p: Route['page']): Page =>
-  p === 'products' || p === 'product' || p === 'bought' ? 'shop' : p;
+  p === 'products' || p === 'product' || p === 'bought' || p === 'offers' || p === 'offer'
+    ? 'shop'
+    : p;
 
 /** Initials for the account avatar: "Partner One" -> "PO". */
 const initials = (name: string) =>
@@ -401,6 +411,10 @@ export function Shell() {
             <ProductPage key={route.arg} id={route.arg} />
           ) : page === 'bought' ? (
             <BoughtBefore />
+          ) : page === 'offers' ? (
+            <Offers key={route.arg} qs={route.arg} />
+          ) : page === 'offer' ? (
+            <OfferPage key={route.arg} id={route.arg} />
           ) : page === 'account' ? (
             <Account onSwitchFirm={others.length > 0 ? () => setPicking(true) : undefined} />
           ) : page === 'outstanding' ? (

@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import type { ProductCard as Card, ProductPrice, PriceWithheld } from '@mygronext/shared';
+import {
+  addOnLabel,
+  type ProductBundle,
+  type ProductCard as Card,
+  type ProductPrice,
+  type PriceWithheld,
+} from '@mygronext/shared';
 import { formatInr, istParts } from '../account/format';
 import { Icon, type IconName } from '../account/icons';
 import { cx } from '../account/ui';
@@ -13,6 +19,9 @@ export const rupees = (m: string) => formatInr(m).replace(/\.00$/, '');
 export const WITHHELD_TEXT: Readonly<Record<PriceWithheld, string>> = {
   stale: 'Prices are being updated',
 };
+
+/** "+ Laptop bag + 2 × Wireless mouse": a bundle's add-ons by name (decision 122). */
+export const withText = (b: ProductBundle) => `+ ${b.addOns.map(addOnLabel).join(' + ')}`;
 
 /** The one quiet line for Accounts and Viewer logins (decision 102). */
 export const NO_PRICE_ROLE = 'Prices are shown to Owner and Purchaser logins';
@@ -74,18 +83,33 @@ export function CardPrice({ price, withheld }: { price?: ProductPrice; withheld?
   return null;
 }
 
-/** C-product card (study 1.7): square photo on a tile, 2-line name, model, price, "New". */
+/**
+ * C-product card (study 1.7): square photo on a tile, 2-line name, model, price, "New". Plan 7
+ * marks (decision 124): a "Bundle" tag and the "+ add-on" line for a bundled model, and a
+ * "Brand offer" line when a live offer covers it.
+ */
 export function ProductCard({ p, eager }: { p: Card; eager?: boolean }) {
   return (
     <li className="pc">
       <a href={productHash(p.id)}>
         <span className="pc-art">
           <Photo id={p.photo?.id} alt={p.name} eager={eager} />
-          {p.isNew && <span className="pc-new">New</span>}
+          {(p.isNew || p.bundle) && (
+            <span className="pc-tags">
+              {p.isNew && <span className="pc-new">New</span>}
+              {p.bundle && <span className="pc-bundle">Bundle</span>}
+            </span>
+          )}
         </span>
         <span className="pc-name">{p.name}</span>
         {p.model && <span className="pc-sub">{p.model}</span>}
+        {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
         <CardPrice price={p.price} withheld={p.priceWithheld} />
+        {p.offerCount > 0 && (
+          <span className="pc-offer">
+            {p.offerCount === 1 ? 'Brand offer' : `${p.offerCount} brand offers`}
+          </span>
+        )}
       </a>
     </li>
   );
