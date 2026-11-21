@@ -2,7 +2,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { LedgerStatement, Outstanding } from '@mygronext/shared';
+import {
+  OPENING_CHEQUES_LABEL,
+  OPENING_OPEN_LABEL,
+  type LedgerStatement,
+  type OpenItem,
+  type Outstanding,
+} from '@mygronext/shared';
 import { flatten, rnMock, walk } from './rn-shim';
 
 vi.mock('react-native', () => rnMock());
@@ -230,6 +236,60 @@ describe('outstanding number cards (moved from Home, Ruling 127)', () => {
     expect(m.glanceCards(o, undefined, false, TODAY).map((c) => c.title)).not.toContain(
       'Last payment',
     );
+  });
+});
+
+describe('rolled lines and the ledger tie (Rulings 98, 99)', () => {
+  const item = (over: Partial<OpenItem>): OpenItem => ({
+    id: '5f1e2d3c-4b5a-4968-8776-655443322119',
+    kind: 'document',
+    code: null,
+    number: OPENING_OPEN_LABEL,
+    postedOn: '2026-04-01',
+    dueOn: null,
+    overdueDays: null,
+    amount: '750.00',
+    open: '750.00',
+    cheque: null,
+    ...over,
+  });
+  const fmt = (v: string) => v;
+
+  it('the rolled opening line reads Overdue; the rolled cheque line keeps its own name', () => {
+    expect(m.openItemWhen(item({}))).toBe('Overdue');
+    expect(m.isRolled(item({}))).toBe(true);
+    const rolledCheque = item({
+      kind: 'cheque',
+      number: OPENING_CHEQUES_LABEL,
+      cheque: { number: OPENING_CHEQUES_LABEL, bank: null, date: null },
+    });
+    expect(m.openItemLabel(rolledCheque)).toBe('Cheques in hand (before 1-Apr-2026)');
+    expect(m.openItemWhen(rolledCheque)).toBe('01-04-2026');
+    const cheque = item({
+      kind: 'cheque',
+      number: '88',
+      cheque: { number: '004512', bank: 'Test Bank', date: '2026-11-22' },
+    });
+    expect(m.openItemLabel(cheque)).toBe('Cheque 004512');
+    expect(m.openItemWhen(cheque)).toBe('22-11-2026');
+    expect(m.isRolled(cheque)).toBe(false);
+  });
+
+  it('the R15 line only when the figures tie, with the API ledger figure', () => {
+    const o: Outstanding = {
+      overdue: '0.00',
+      dueIn7: '0.00',
+      dueLater: '0.00',
+      chequesInHand: '3400.00',
+      total: '7532.85',
+      ledgerBalance: '4132.85',
+      tiesToLedger: true,
+      items: [],
+    };
+    expect(m.ledgerTieLine(o, fmt)).toBe(
+      'Less cheques in hand, already credited in ledger: 3400.00 = Ledger balance ₹4,132.85 Dr',
+    );
+    expect(m.ledgerTieLine({ ...o, tiesToLedger: false }, fmt)).toBeNull();
   });
 });
 

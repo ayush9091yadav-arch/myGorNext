@@ -8,7 +8,11 @@ import {
   daysBetween,
   dayBefore,
   financialYearStart,
+  formatDmy,
+  formatDrCr,
   groupByMonth,
+  OPENING_CHEQUES_LABEL,
+  OPENING_OPEN_LABEL,
   openGroupOf,
   owedItems,
   receiptsOf,
@@ -264,3 +268,25 @@ export function accountLines(sum: { outstanding: string; overdue: string }): Acc
   if (toPaise(sum.overdue) > 0n) lines.push({ label: 'Overdue', money: sum.overdue, bad: true });
   return lines;
 }
+
+/** Ruling 98: the one line each that rolls up what is older than DATA_START. */
+export const isRolled = (i: OpenItem): boolean =>
+  i.number === OPENING_OPEN_LABEL || i.number === OPENING_CHEQUES_LABEL;
+
+/** An open item's name: "Cheque 004512", or the rolled lines' own label as it is. */
+export const openItemLabel = (i: OpenItem): string =>
+  i.kind === 'cheque' && !isRolled(i) ? `Cheque ${i.cheque?.number ?? i.number}` : i.number;
+
+/** The date under an open item: the rolled opening line has no due date and reads "Overdue". */
+export const openItemWhen = (i: OpenItem): string =>
+  i.number === OPENING_OPEN_LABEL
+    ? 'Overdue'
+    : i.kind === 'cheque' && i.cheque?.date
+      ? formatDmy(i.cheque.date)
+      : formatDmy(i.postedOn);
+
+/** Ruling 99: the R15 line, only when Outstanding less cheques equals the real ledger figure. */
+export const ledgerTieLine = (o: Outstanding, amount: (v: string) => string): string | null =>
+  o.tiesToLedger
+    ? `Less cheques in hand, already credited in ledger: ${amount(o.chequesInHand)} = Ledger balance ${formatDrCr(o.ledgerBalance)}`
+    : null;

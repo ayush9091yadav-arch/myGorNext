@@ -5,10 +5,8 @@ import {
   OutstandingResponse,
   ageingOf,
   dueBadge,
-  formatDmy,
   formatDrCr,
   formatInr,
-  ledgerBalanceOf,
   shortInr,
   sumMoney,
   toPaise,
@@ -18,7 +16,16 @@ import {
 } from '@mygronext/shared';
 import { fontFamily, t } from '../theme';
 import { Icon } from './icons';
-import { glanceCards, openGroups, thisFinancialYear, type Tab } from './model';
+import {
+  glanceCards,
+  isRolled,
+  ledgerTieLine,
+  openGroups,
+  openItemLabel,
+  openItemWhen,
+  thisFinancialYear,
+  type Tab,
+} from './model';
 import { useAccountQuery } from './useAccountQuery';
 import {
   AgeingBar,
@@ -160,11 +167,9 @@ export function OutstandingScreen({
                           ) : (
                             <TypeChip code={i.code} />
                           )}
-                          <Text style={o_.no} numberOfLines={1}>
-                            {i.kind === 'cheque'
-                              ? `Cheque ${i.cheque?.number ?? i.number}`
-                              : i.number}
-                            {i.kind === 'cheque' && i.cheque?.bank ? (
+                          <Text style={o_.no} numberOfLines={isRolled(i) ? 2 : 1}>
+                            {openItemLabel(i)}
+                            {i.kind === 'cheque' && !isRolled(i) && i.cheque?.bank ? (
                               <Text style={o_.bank}> {i.cheque.bank}</Text>
                             ) : null}
                           </Text>
@@ -174,11 +179,7 @@ export function OutstandingScreen({
                       <View style={o_.line}>
                         <StatusBadge badge={badgeOf(i, g.key, today)} />
                         <Text style={h.sub}>
-                          {part
-                            ? `of ${amount(i.amount)}`
-                            : i.kind === 'cheque' && i.cheque?.date
-                              ? formatDmy(i.cheque.date)
-                              : formatDmy(i.postedOn)}
+                          {part ? `of ${amount(i.amount)}` : openItemWhen(i)}
                         </Text>
                       </View>
                     </View>
@@ -213,13 +214,12 @@ export function OutstandingScreen({
               </Text>
               <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
             </View>
-            <View style={o_.recon}>
-              <Icon name="check" size={18} color={t.green700} />
-              <Text style={o_.reconText}>
-                Less cheques in hand, already credited in ledger: {amount(o.chequesInHand)} = Ledger
-                balance {formatDrCr(ledgerBalanceOf(o))}
-              </Text>
-            </View>
+            {ledgerTieLine(o, amount) !== null && (
+              <View style={o_.recon}>
+                <Icon name="check" size={18} color={t.green700} />
+                <Text style={o_.reconText}>{ledgerTieLine(o, amount)}</Text>
+              </View>
+            )}
           </Sheet>
           <View style={o_.pad}>
             <HelpCard />
