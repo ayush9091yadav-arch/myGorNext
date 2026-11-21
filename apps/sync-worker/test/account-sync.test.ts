@@ -17,10 +17,16 @@ import {
   SapAccountSource,
 } from '../src/account/sap-source.js';
 import { buildFirmDataset } from '../src/account/build.js';
-import { AccountSync, type AccountSyncMode } from '../src/account/sync.js';
+import { AccountSync, type AccountSyncMode, purgeFirmData } from '../src/account/sync.js';
 import { createLogger } from '../src/logger.js';
 import { sapRows, sapRowsTied } from './fixtures/account-sap.js';
-import { fillFirm, firmRowCounts, PURGED_TABLES } from './helpers/account-data.js';
+import {
+  addReport,
+  fillFirm,
+  firmRowCounts,
+  PURGED_TABLES,
+  reportCount,
+} from './helpers/account-data.js';
 import { useIsolatedDatabase, withoutIds } from './helpers/db.js';
 import { logBody } from './helpers/log-body.js';
 
@@ -592,6 +598,7 @@ describe('AccountSync', () => {
     const internal = await firm();
     const neverSynced = await firm({ active: false });
     for (const f of [live, off, internal]) await fillFirm(sync, f.id, f.card, admin);
+    for (const f of [live, off, internal]) await addReport(admin, f.id);
     const full = await firmRowCounts(admin, live.id);
     expect(Object.values(full).every((n) => n > 0)).toBe(true);
     // Deactivated (or made internal) another way than firm:deactivate.
@@ -608,6 +615,8 @@ describe('AccountSync', () => {
     const after = await firmRowCounts(admin, live.id);
     // The live firm keeps every row (its PDF, delivery state and sync state too).
     expect(after).toEqual(full);
+    // Partner reports are never purged: they follow their own retention (Rulings 157, 176).
+    for (const f of [live, off, internal]) expect(await reportCount(admin, f.id)).toBe(1);
     const events = await admin.query<{ detail: unknown }>(
       `SELECT detail FROM audit.event WHERE action = 'firm.data_purged' AND detail->>'firmId' = ANY($1)
         ORDER BY id`,
@@ -629,6 +638,61 @@ describe('AccountSync', () => {
       [[off.id, internal.id]],
     );
     expect(again.rowCount).toBe(2);
+  });
+
+  it('an inactive firm with no account row still loses its served prices and team card (Ruling 182)', async () => {
+    const off = await firm();
+    const internal = await firm();
+    for (const f of [off, internal]) {
+      await fillFirm(sync, f.id, f.card, admin);
+      await addReport(admin, f.id);
+      // No account data (never synced, or refused): only what other jobs wrote is left.
+      for (const t of PURGED_TABLES.filter((t) => !/price_view|team_contact/.test(t)))
+        await admin.query(`DELETE FROM ${t} WHERE firm_id = $1`, [f.id]);
+    }
+    const left = { ...Object.fromEntries(PURGED_TABLES.map((t) => [t, 0])) };
+    left['dealer.price_view'] = 1;
+    left['dealer.team_contact'] = 1;
+    expect(await firmRowCounts(admin, off.id)).toEqual(left);
+    await sync.query('UPDATE core.firm SET active = false WHERE id = $1', [off.id]);
+    await sync.query(`UPDATE core.firm SET group_key = '110' WHERE id = $1`, [internal.id]);
+
+    await syncer(new MemorySource(), JULY_1).runAll();
+    expect(await firmRowCounts(admin, off.id)).toEqual(
+      Object.fromEntries(PURGED_TABLES.map((t) => [t, 0])),
+    );
+    expect(await reportCount(admin, off.id)).toBe(1);
+    // An active internal firm is purged on its account row only: the team feed may write its
+    // team card again, and purging that every run would only fill the audit log.
+    expect(await firmRowCounts(admin, internal.id)).toEqual(left);
+    const events = await admin.query<{ detail: unknown }>(
+      `SELECT detail FROM audit.event WHERE action = 'firm.data_purged' AND detail->>'firmId' = ANY($1)`,
+      [[off.id, internal.id]],
+    );
+    expect(events.rows.map((r) => r.detail)).toEqual([{ firmId: off.id }]);
+    await syncer(new MemorySource(), JULY_1).runAll();
+    expect(
+      (
+        await admin.query(
+          `SELECT 1 FROM audit.event WHERE action = 'firm.data_purged' AND detail->>'firmId' = $1`,
+          [off.id],
+        )
+      ).rowCount,
+    ).toBe(1);
+  });
+
+  it('the purge list is every firm table of the dealer schema but partner reports (Ruling 176)', async () => {
+    const r = await admin.query<{ t: string }>(
+      `SELECT table_schema || '.' || table_name AS t FROM information_schema.columns
+        WHERE table_schema = 'dealer' AND column_name = 'firm_id' ORDER BY 1`,
+    );
+    const purged = PURGED_TABLES.filter((t) => t.startsWith('dealer.'));
+    expect(r.rows.map((x) => x.t)).toEqual([...purged, 'dealer.partner_issue'].sort());
+    // The helper's list is the code's list: a firm filled in every table is left with none.
+    const f = await firm();
+    await fillFirm(sync, f.id, f.card, admin);
+    const before = Object.values(await firmRowCounts(admin, f.id)).reduce((a, n) => a + n, 0);
+    expect(await purgeFirmData(sync, f.id)).toBe(before);
   });
 
   it('a firm deactivated while SAP is read is not written back', async () => {

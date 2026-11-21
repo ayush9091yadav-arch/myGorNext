@@ -84,6 +84,29 @@ export async function fillFirm(
   );
 }
 
+/**
+ * One "Report a problem" row for the firm (plan 9), from a synthetic person. The purge must
+ * leave it: partner reports follow their own retention (Rulings 157, 176).
+ */
+export async function addReport(admin: pg.Pool, firmId: string): Promise<void> {
+  const mobile = `+9179${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+  await admin.query(
+    `WITH p AS (INSERT INTO auth.person (mobile, display_name, status)
+                VALUES ($2, 'Test Person', 'active') RETURNING id)
+     INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body)
+     SELECT $1, p.id, 'owner', 'other', 'A synthetic report for the purge test' FROM p`,
+    [firmId, mobile],
+  );
+}
+
+export async function reportCount(admin: pg.Pool, firmId: string): Promise<number> {
+  const r = await admin.query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM dealer.partner_issue WHERE firm_id = $1',
+    [firmId],
+  );
+  return r.rows[0]!.n;
+}
+
 /** Rows per purged table for one firm (read with a role that sees every row). */
 export async function firmRowCounts(
   pool: pg.Pool,

@@ -77,6 +77,9 @@ const PURGE_ORDER = [
  * Deletes every row of one firm's account data and its sync state (Ruling 97); returns the
  * number of rows deleted. Run it inside the caller's transaction (portal_sync).
  */
+/** `f` (core.firm) still holds a row in `table`. */
+const holds = (table: string): string => `EXISTS (SELECT 1 FROM ${table} t WHERE t.firm_id = f.id)`;
+
 export async function purgeFirmData(c: pg.PoolClient | pg.Pool, firmId: string): Promise<number> {
   let n = 0;
   for (const table of PURGE_ORDER)
@@ -357,16 +360,17 @@ export class AccountSync {
   }
 
   /**
-   * Safety net (Ruling 97): an inactive or internal firm that still has an account row is
-   * purged, one transaction per firm, audited as `firm.data_purged`. A failure is logged and
-   * retried next run; it never stops the sync.
+   * Safety net (Rulings 97, 182): an inactive firm that still holds a row in ANY purged table
+   * (a served price or a team card can be there with no account row), or an internal firm that
+   * still has an account row, is purged, one transaction per firm, audited as
+   * `firm.data_purged`. A failure is logged and retried next run; it never stops the sync.
    */
   private async purgeRetired(): Promise<void> {
     const { pool, log } = this.deps;
     const { rows } = await pool.query<{ id: string }>(
       `SELECT f.id FROM core.firm f
-        WHERE (NOT f.active OR f.group_key = ANY($1::text[]))
-          AND EXISTS (SELECT 1 FROM dealer.account a WHERE a.firm_id = f.id)
+        WHERE (NOT f.active AND (${PURGE_ORDER.map(holds).join(' OR ')}))
+           OR (f.group_key = ANY($1::text[]) AND ${holds('dealer.account')})
         ORDER BY f.card_code`,
       [INTERNAL_GROUPS],
     );

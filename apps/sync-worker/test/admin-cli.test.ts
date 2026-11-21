@@ -4,7 +4,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { purgeFirmData } from '../src/account/sync.js';
 import { runAdmin, type AdminSap, FIRM_SQL } from '../src/cli/admin.js';
 import { createLogger } from '../src/logger.js';
-import { fillFirm, firmRowCounts, PURGED_TABLES } from './helpers/account-data.js';
+import {
+  addReport,
+  fillFirm,
+  firmRowCounts,
+  PURGED_TABLES,
+  reportCount,
+} from './helpers/account-data.js';
 import { Seeder, testMobile, useIsolatedDatabase } from './helpers/db.js';
 
 let auth: pg.Pool;
@@ -199,6 +205,8 @@ describe('firm:deactivate', () => {
     const other = await seed.firm({ cardCode: otherCode });
     await fillFirm(sync, f, c, admin);
     await fillFirm(sync, other, otherCode, admin);
+    await addReport(admin, f);
+    await addReport(admin, other);
     const full = await firmRowCounts(admin, other);
     expect(Object.values(await firmRowCounts(admin, f)).every((n) => n > 0)).toBe(true);
     const before = Object.values(await firmRowCounts(admin, f)).reduce((a, n) => a + n, 0);
@@ -209,6 +217,9 @@ describe('firm:deactivate', () => {
     );
     // The other firm keeps every row.
     expect(await firmRowCounts(admin, other)).toEqual(full);
+    // Partner reports stay, the deactivated firm's too (Rulings 157, 176).
+    expect(await reportCount(admin, f)).toBe(1);
+    expect(await reportCount(admin, other)).toBe(1);
     expect((await audits('admin.firm_deactivate'))[0]?.detail).toEqual({
       cardCode: c,
       firmId: f,
