@@ -119,7 +119,7 @@ The feed must never carry any of these, under any key name:
 
 - stock, quantity, warehouse, on-hand, open-box or availability of any kind;
 - cost, purchase price, supplier, MOP or any price other than the partner NLC;
-- schemes, offers or bundles (plan 7 has its own contract);
+- schemes, offers or bundles (offers and bundles have their own contract, `docs/offers-contract.md`);
 - any person's name, mobile or e-mail.
 
 A raw JSON key anywhere in the document that matches `/qty|quantity|stock|warehouse|on_?hand|open_?box|available/i`

@@ -15,10 +15,10 @@ const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
 
 /** Exact raw keys (a zod parse could strip a leaked key, so bodies are checked raw). */
-const CARD_KEYS = ['brand', 'id', 'isNew', 'model', 'name', 'photo'];
+const CARD_KEYS = ['brand', 'bundle', 'id', 'isNew', 'model', 'name', 'offerCount', 'photo'];
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
-const PRODUCT_EXTRA = ['category', 'group', 'partNo', 'photos', 'warranty'];
+const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'warranty'];
 
 type Card = Record<string, unknown> & { id: string };
 const keys = (o: object) => Object.keys(o).sort();
@@ -218,7 +218,7 @@ describe('GET /v1/catalogue/home', () => {
   it('home lists categories with group counts and photos, and new launches newest first', async () => {
     const res = await get(await session(firmA, 'viewer'), '/v1/catalogue/home');
     const data = body(res).data;
-    expect(keys(data)).toEqual(['boughtBefore', 'categories', 'newLaunches']);
+    expect(keys(data)).toEqual(['boughtBefore', 'bundles', 'categories', 'newLaunches', 'offers']);
     expect(data['categories']).toEqual([
       {
         code: 'IT',
@@ -255,6 +255,8 @@ describe('GET /v1/catalogue/home', () => {
       model: 'LB14-I5',
       photo: { id: photos['LB14I5-0'] },
       isNew: true,
+      bundle: null,
+      offerCount: 0,
     });
   });
 
@@ -590,6 +592,9 @@ describe('GET /v1/catalogue/products/:id', () => {
         category: 'IT',
         group: { slug: 'laptops', name: 'Laptops' },
         photos: [{ id: photos['LB14I5-0'] }, { id: photos['LB14I5-1'] }],
+        bundle: null,
+        offerCount: 0,
+        offers: [],
       };
       if (PRICE_ROLES.includes(role))
         expected['price'] = { amountInclGst: '52000.00', from: '2026-11-01' };

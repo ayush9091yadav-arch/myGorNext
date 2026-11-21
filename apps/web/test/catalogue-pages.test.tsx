@@ -280,7 +280,7 @@ describe('catalogue: product list', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Results for “zzz qqq”' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/No products match/)).toBeInTheDocument();
+    expect(await screen.findByText(/No products match/)).toBeInTheDocument();
   });
 });
 
@@ -498,9 +498,7 @@ describe('catalogue: home rails', () => {
     cleanup();
 
     await open('#bought');
-    expect(await screen.findByRole('link', { name: /Nimbus Book 3/ })).toHaveTextContent(
-      '₹54,990',
-    );
+    expect(await screen.findByRole('link', { name: /Nimbus Book 3/ })).toHaveTextContent('₹54,990');
     expect(screen.queryByText(/Open a product to see its price/)).toBeNull();
     cleanup();
     f.api({ 'GET /catalogue/home': [catHome()] });

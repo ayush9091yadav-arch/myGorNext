@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
+import { OFFER_LIMITS, OfferCard, ProductBundle } from './offers.js';
 
 /**
  * Catalogue contracts (plan 6, decisions 101-111). Two halves: the SC-2 feed that Sales
@@ -44,7 +45,11 @@ export type PriceWithheld = z.infer<typeof PriceWithheld>;
 
 const PhotoRef = z.object({ id: z.uuid() });
 
-/** `price` and `priceWithheld` are absent (not null) for roles without `catalogue.price`. */
+/**
+ * `price` and `priceWithheld` are absent (not null) for roles without `catalogue.price`.
+ * `bundle` is the item's live bundle (decision 122: shown as the bundle; its price IS `price`,
+ * the main item's NLC); `offerCount` counts the live brand offers covering it (decision 121).
+ */
 export const ProductCard = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -54,6 +59,8 @@ export const ProductCard = z.object({
   price: ProductPrice.optional(),
   priceWithheld: PriceWithheld.optional(),
   isNew: z.boolean(),
+  bundle: ProductBundle.nullable(),
+  offerCount: z.number().int().nonnegative(),
 });
 export type ProductCard = z.infer<typeof ProductCard>;
 
@@ -64,6 +71,8 @@ export const Product = ProductCard.extend({
   category: CategoryCode,
   group: z.object({ slug: CatalogueSlug, name: z.string() }),
   photos: z.array(PhotoRef).max(6),
+  /** The live brand offers covering this product, ending soonest first (decision 124). */
+  offers: z.array(OfferCard).max(OFFER_LIMITS.product),
 });
 export type Product = z.infer<typeof Product>;
 export const ProductResponse = withAsOf(Product);
@@ -88,6 +97,10 @@ export const CatalogueHome = withAsOf(
     categories: z.array(CategoryTile),
     newLaunches: z.array(ProductCard).max(20),
     boughtBefore: z.array(ProductCard).max(20),
+    /** Live brand offers, ending soonest first (decision 124); empty = no rail. */
+    offers: z.array(OfferCard).max(OFFER_LIMITS.rail),
+    /** Products with a live bundle (decision 122); empty = no rail. */
+    bundles: z.array(ProductCard).max(20),
   }),
 );
 export type CatalogueHome = z.infer<typeof CatalogueHome>;
@@ -106,6 +119,10 @@ export const ProductsQuery = z.strictObject({
   brand: CatalogueSlug.optional(),
   sort: ProductSort.optional(),
   cursor: z.string().max(200).optional(),
+  /** Products a live brand offer covers (decision 124). */
+  offer: z.uuid().optional(),
+  /** Only products with a live bundle, or covered by any live offer. */
+  has: z.enum(['bundle', 'offer']).optional(),
 });
 export type ProductsQuery = z.infer<typeof ProductsQuery>;
 

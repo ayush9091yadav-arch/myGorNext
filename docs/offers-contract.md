@@ -1,0 +1,165 @@
+# Offers contract (SC-2 offers): Xcelerate (Sales Connect) to the partner portal
+
+This is the wire contract for the brand offers and bundles feed that Sales Connect serves and the portal's sync worker
+pulls. When this file and a plan disagree on a wire detail, this file wins. The code that enforces it is `OffersFeed`,
+`plainTextProblem` and `stockKeysIn` in `packages/shared/src/offers.ts` and `catalogue.ts`. Decisions 116-126
+(`docs/decisions.md`) are the rules behind it; the Sales Connect side is planned in the companion plan
+`plans/2026-11-22-sc2-offers-bundles-feed.md`.
+
+Sales Connect stays the master of offers and bundles. The portal never writes to Sales Connect or SAP. Until SC-2 has
+this endpoint, the worker reads the same document from `offers.json` in the catalogue fixture directory (development
+and test only).
+
+## Transport and signing
+
+- `GET https://<Sales Connect address>/api/method/<SC-2 offers endpoint>?v=1`, on the internal network only, pulled by
+  the sync worker right after each catalogue run (every 30 minutes). Never published through Cloudflare.
+- One JSON document, at most 20 MB, encoded exactly as the catalogue feed
+  (`json.dumps(feed, separators=(",", ":"), sort_keys=True, ensure_ascii=False)`).
+- Request authentication and response signing are **the catalogue feed's** (`docs/catalogue-contract.md`): the same
+  `X-Catalogue-*` headers, HMAC-SHA256 scheme, ±300 s window and keys (`CATALOGUE_KEYS`). The body's
+  `"kind": "offers"` binds the document to this endpoint, so a catalogue document can never pass as offers (and the
+  catalogue schema refuses `kind`).
+- A rejected run (bad signature, bad shape, stock key, a 4xx answer) keeps the old offers and bundles and raises an
+  `offers_feed_rejected` alert (key paths, never values). A 5xx answer or a network error just fails that run.
+
+## The document (v1)
+
+All objects are strict: an unknown field anywhere makes the whole document invalid.
+
+```json
+{
+  "v": 1,
+  "kind": "offers",
+  "generatedAt": "2026-11-22T08:30:00Z",
+  "offers": [
+    {
+      "code": "BO-2026-00012",
+      "brand": "BRAND-1",
+      "category": "IT",
+      "title": "Festive card cashback on laptops",
+      "offerType": "card_cashback",
+      "audience": "customers",
+      "status": "Live",
+      "showToPartners": true,
+      "validFrom": "2026-11-01",
+      "validTo": "2026-11-30",
+      "partnerNote": "Share with customers buying on credit cards.",
+      "lines": [
+        {
+          "appliesTo": "group",
+          "items": [],
+          "group": "LAPTOP",
+          "upiCashback": null,
+          "upiNote": null,
+          "cardCashback": 2000,
+          "cardCashbackPct": null,
+          "cardLabel": "Credit cards",
+          "emiType": "no_cost",
+          "emiTenures": "3, 6, 9",
+          "banks": "Bank One, Bank Two",
+          "minBill": 40000,
+          "slabCashback": null,
+          "maxAmount": null,
+          "benefitText": null,
+          "lineFrom": null,
+          "lineTo": null
+        }
+      ]
+    }
+  ],
+  "bundles": [
+    {
+      "code": "SB-00012",
+      "mainItem": "ITEM-0001",
+      "validFrom": "2026-11-01",
+      "validTo": null,
+      "showToPartners": true,
+      "addOns": [{ "item": "BAG-01", "name": "Laptop backpack 15.6", "units": 1 }]
+    }
+  ]
+}
+```
+
+### Offers
+
+Sales Connect sends a Brand Offer only when **all** of these hold: it is submitted (approved by the category head,
+so the PDF review and the suspicious-text checks were done), its status is Live or Scheduled (never Draft, Expired or
+Cancelled; an amended offer's withdrawn original is Cancelled), and the new **Show to partners** tick is set.
+
+| Field                   | Source in Sales Connect   | Rule                                                                                |
+| ----------------------- | ------------------------- | ----------------------------------------------------------------------------------- |
+| `code`                  | Brand Offer name          | 1-64 characters; the portal keeps the same offer id across runs by it.              |
+| `brand`                 | Brand Offer `brand`       | The catalogue brand code. An offer of a brand not in the catalogue is not shown.    |
+| `category`              | Brand Offer `category`    | `IT`, `CE` or `SDA`.                                                                |
+| `title`                 | `title`                   | Plain text, 1-140.                                                                  |
+| `offerType`             | `offer_type`              | `card_cashback` (Bank / card cashback), `upi_cashback`, `emi`, `exchange`, `other`. |
+| `audience`              | new `partner_audience`    | `customers` (default: a consumer offer) or `partners` (a dealer offer).             |
+| `status`                | `status`                  | `Live` or `Scheduled`.                                                              |
+| `showToPartners`        | new `show_to_partners`    | Only `true` offers are kept by the portal.                                          |
+| `validFrom` / `validTo` | `valid_from` / `valid_to` | ISO dates, from ≤ to; live through the whole end date (IST).                        |
+| `partnerNote`           | new `partner_note`        | Plain text ≤ 300 or `null`, written by the category head.                           |
+| `lines[]`               | Brand Offer Line rows     | 1-30. "Rule text" rows are never sent.                                              |
+
+Each line:
+
+| Field                                                                 | Source                              | Rule                                                                                                                                                           |
+| --------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appliesTo`                                                           | `applies_to`                        | `items`, `group` or `brand` ("All items of brand").                                                                                                            |
+| `items`                                                               | Item rows resolved by Sales Connect | Item codes the line covers (model match of `printed_code`, hand-picked items, a `series` filter resolved to items). Non-empty only for `items`; at most 2,000. |
+| `group`                                                               | `item_group`                        | The item group code; set only for `group` (a group line with a `series` is sent as `items`).                                                                   |
+| `upiCashback`, `cardCashback`, `minBill`, `slabCashback`, `maxAmount` | the currency fields                 | Whole rupees ≥ 0 or `null`.                                                                                                                                    |
+| `cardCashbackPct`                                                     | `card_cashback_pct`                 | 0-100 or `null`.                                                                                                                                               |
+| `cardLabel`, `upiNote`, `emiTenures`, `banks`, `benefitText`          | the text fields                     | Plain text (≤ 80 / 140 / 60 / 300 / 300) or `null`.                                                                                                            |
+| `emiType`                                                             | `emi_type`                          | `no_cost`, `low_cost` or `null` ("Not available" is sent as `null`).                                                                                           |
+| `lineFrom` / `lineTo`                                                 | `line_from` / `line_to`             | Both or neither; inside the offer's dates.                                                                                                                     |
+
+A line must carry at least one benefit (a cashback, a percentage, an EMI type or a benefit text).
+
+### Bundles
+
+Sales Connect sends a Sales Bundle only when it is **active**, its new **Show to partners** tick is set and it is not
+over (`valid_to` empty or today or later).
+
+| Field            | Source                   | Rule                                                                                          |
+| ---------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
+| `code`           | Sales Bundle name        | 1-64.                                                                                         |
+| `mainItem`       | `main_item`              | Item code; a bundle whose main item is not in the catalogue is not shown.                     |
+| `validFrom`      | `valid_from`             | ISO date.                                                                                     |
+| `validTo`        | `valid_to`               | ISO date or `null` (open-ended).                                                              |
+| `showToPartners` | new `show_to_partners`   | Only `true` bundles are kept.                                                                 |
+| `addOns[]`       | Sales Bundle Add-on rows | 1-5: `item` (code), `name` (item name, plain text ≤ 200), `units` (1-20, the row's quantity). |
+
+The bundle price partners see is the main item's partner NLC (Sales Connect rule #429), from the catalogue feed, and
+only Owner and Purchaser logins see it. **No add-on price is sent.**
+
+## Plain text (decision 118)
+
+Every text field must be plain text. The portal drops an offer or bundle (the rest of the run goes on, with one
+`offers_text_refused` alert a day carrying codes only) when a text holds markup (`<` or `>`), a link, an e-mail
+address, a phone-like number, or stock, delivery, ordering, scheme or promise wording (`plainTextProblem`). It also
+removes control characters and collapses white space. Sales Connect should not send such text at all.
+
+## Never sent
+
+The feed must never carry any of these, under any key name:
+
+- stock, quantity, warehouse, on-hand, open-box or availability of any kind (the add-on count is `units`); "bundles
+  ready" is stock and is never sent;
+- any price other than what this contract lists: no add-on price, NLC, cost, MOP or MRP;
+- the brand's PDF or a link to it, `rule_text`, `printed_code`, PDF pages, extraction or check flags, the review note
+  or the withdrawal reason;
+- schemes of any kind;
+- any person's name, mobile or e-mail (no "approved by").
+
+A raw JSON key anywhere in the document that matches `/qty|quantity|stock|warehouse|on_?hand|open_?box|available/i`
+rejects the whole run before the schema is checked.
+
+## How the portal shows it
+
+- An offer shows only while today (IST) is within its dates, and a line only within its own dates when it has them;
+  scheduled, expired and withdrawn offers never show (decision 119).
+- A line covers catalogue products of the offer's brand only: the listed item codes, every item of the group, or
+  every item of the brand, worked out when read (decision 121).
+- When the last good offers run is more than 24 hours old, no offer and no bundle is shown anywhere (decision 123).
+- Every offer carries "<Brand>'s offer. <Brand>'s terms and dates apply." and no GroNext promise (decision 120).

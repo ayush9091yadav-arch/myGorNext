@@ -146,9 +146,7 @@ describe('GET /v1/catalogue/products/:id', () => {
       clockNow = Date.parse('2026-11-20T18:29:00.000Z');
       const s = await session(firm, 'purchaser');
       for (let n = 0; n < 3; n++)
-        expect(product(await get(s, `/v1/catalogue/products/${id(code)}`))).toHaveProperty(
-          'price',
-        );
+        expect(product(await get(s, `/v1/catalogue/products/${id(code)}`))).toHaveProperty('price');
       // 00:01 IST on the 21st: a new day, a new row
       clockNow = Date.parse('2026-11-20T18:31:00.000Z');
       expect(product(await get(s, `/v1/catalogue/products/${id(code)}`))).toHaveProperty('price');

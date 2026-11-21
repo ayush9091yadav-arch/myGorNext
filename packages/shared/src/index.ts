@@ -16,3 +16,4 @@ export * from './money.js';
 export * from './outstanding.js';
 export * from './view.js';
 export * from './catalogue.js';
+export * from './offers.js';

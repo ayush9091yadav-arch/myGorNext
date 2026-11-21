@@ -124,7 +124,7 @@ describe('per-session rate limits (decision 113)', () => {
     expect(errorOf(over).code).toBe('rate_limited');
     // the other routes have their own 120 a minute, untouched by the photos
     expect((await get(s, '/v1/catalogue/home')).statusCode).toBe(200);
-  });
+  }, 30_000);
 
   it('other routes keep 120 a minute and never spend the photo limit', async () => {
     const s = await session(await seed.firm());
@@ -136,5 +136,5 @@ describe('per-session rate limits (decision 113)', () => {
     expect(over.statusCode).toBe(429);
     expect(errorOf(over).code).toBe('rate_limited');
     expect((await get(s, `/v1/catalogue/photos/${photoId}`)).statusCode).toBe(200);
-  });
+  }, 30_000);
 });

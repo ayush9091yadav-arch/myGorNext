@@ -43,7 +43,16 @@ const feed = () => ({
   ],
 });
 
-const card = { id, name: 'Laptop', brand: 'Brand One', model: null, photo: null, isNew: false };
+const card = {
+  id,
+  name: 'Laptop',
+  brand: 'Brand One',
+  model: null,
+  photo: null,
+  isNew: false,
+  bundle: null,
+  offerCount: 0,
+};
 
 describe('catalogue contracts', () => {
   test('feed accepts a good v1 document', () => {
@@ -128,6 +137,7 @@ describe('catalogue contracts', () => {
       category: 'IT',
       group: { slug: 'laptops', name: 'Laptops' },
       photos: [{ id }],
+      offers: [],
     };
     expect(ProductResponse.safeParse({ data: p, asOf }).success).toBe(true);
     expect(Product.safeParse({ ...p, category: 'TOYS' }).success).toBe(false);
@@ -155,6 +165,8 @@ describe('catalogue contracts', () => {
         ],
         newLaunches: Array.from({ length: n }, () => card),
         boughtBefore: [],
+        offers: [],
+        bundles: [],
       },
       asOf,
     });

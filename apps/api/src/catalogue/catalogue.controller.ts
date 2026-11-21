@@ -77,6 +77,8 @@ const cardHead = (row: CardRow) => ({
   brand: row.brand,
   model: row.model,
   photo: row.photo_id === null ? null : { id: row.photo_id },
+  bundle: null,
+  offerCount: 0,
 });
 
 /** A card without any price key (roles without `catalogue.price`). */
@@ -120,6 +122,8 @@ export class CatalogueController {
         categories,
         newLaunches: launches.map(card),
         boughtBefore: bought.map(card),
+        offers: [],
+        bundles: [],
       },
       asOf: r.asOf.toISOString(),
     });
@@ -190,6 +194,7 @@ export class CatalogueController {
         category: row.category,
         group: { slug: row.group_slug, name: row.group_name },
         photos: row.photos.map((p) => ({ id: p })),
+        offers: [],
       },
       asOf: r.asOf.toISOString(),
     });

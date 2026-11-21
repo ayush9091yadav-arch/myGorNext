@@ -91,6 +91,8 @@ export const card = (n: number, over: Record<string, unknown> = {}) => ({
   photo: { id: PH(n) },
   price: { amountInclGst: '54990.00', from: '2026-11-01' },
   isNew: false,
+  bundle: null,
+  offerCount: 0,
   ...over,
 });
 
@@ -122,6 +124,8 @@ export const catHome = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF) =>
       // Viewer-style cards by default; tests pass priced cards for price roles (Ruling 115).
       newLaunches: [plainCard(1, { isNew: true }), plainCard(2, { isNew: true })],
       boughtBefore: [plainCard(3)],
+      offers: [],
+      bundles: [],
       ...over,
     },
     asOf,
@@ -153,6 +157,7 @@ export const catProduct = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF)
       category: 'IT',
       group: { slug: 'laptops', name: 'Laptops' },
       photos: [{ id: PH(1) }, { id: PH(2) }],
+      offers: [],
       ...over,
     },
     asOf,

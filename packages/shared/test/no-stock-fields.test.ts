@@ -76,18 +76,23 @@ describe('no stock fields in the partner contract', () => {
     }
   });
 
-  it('catalogue contracts carry no stock keys', () => {
+  it('catalogue and offers contracts carry no stock keys', () => {
     for (const s of [
       shared.CatalogueFeed,
       shared.CatalogueHome,
       shared.ProductsResponse,
       shared.ProductResponse,
       shared.ProductsQuery,
+      shared.OffersFeed,
+      shared.OffersResponse,
+      shared.OfferResponse,
+      shared.OffersQuery,
     ]) {
       expect(keysOf(s).length).toBeGreaterThan(0);
       expect(keysOf(s).filter((k) => banned.test(k))).toEqual([]);
     }
     expect(keysOf(shared.CatalogueFeed)).toEqual(expect.arrayContaining(['nlc', 'photos']));
+    expect(keysOf(shared.OffersFeed)).toEqual(expect.arrayContaining(['units', 'showToPartners']));
   });
 
   it('no exported zod schema has a stock, quantity or warehouse key', () => {
