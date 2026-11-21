@@ -1,0 +1,103 @@
+# myGroNext pilot: go-live checklist (plan 5b)
+
+The owner works through this list on the pilot day (plan 5b). Plan 5a (rulings 153-171 in
+`docs/decisions.md`) prepared everything that can be done without the owner. Every step below is an
+owner input or an owner action. No code changes on the day: the owner's texts are a content commit
+made **before** the day (section A4).
+
+Tick each box and write the date. Where it says "give", hand the value to whoever runs the deploy,
+in person or over a private channel. Never send it by e-mail or WhatsApp, and never put it in git.
+
+## A. What the owner must provide (before the day)
+
+### A1. Hosting and network
+
+- [ ] **R440 VMs** on Proxmox: one **DMZ VM** (nginx, API, DMZ Redis, cloudflared) and one **core
+      VM** (Postgres, core Redis, sync worker, backups), each on Ubuntu 24.04 LTS with Docker Engine
+      and the compose plugin. At least 4 vCPU / 8 GB (DMZ) and 4 vCPU / 12 GB / 200 GB (core).
+- [ ] **VLANs and FortiGate rules**. Give the **DMZ range** (`DMZ_CIDR`) and the core VM's LAN IP
+      (`CORE_VM_ADDR`). Rules, and nothing more:
+  - DMZ VM to core VM: TCP 5432 only.
+  - Xcelerate (Sales Connect) to core VM: TCP 4102 only. Give **Xcelerate's source IP**
+    (`PROVISIONING_ALLOWED_IPS`).
+  - Core VM to SAP SQL Server: TCP 1433 only.
+  - Core VM to Xcelerate https (SC-2/SC-6 feeds and the issue push).
+  - DMZ VM to the internet: outbound 443 only (Cloudflare tunnel, Turnstile verify).
+  - Core VM to the internet: outbound 443 only (WhatsApp Cloud API, SMTP submission port).
+  - Nothing reaches either VM from the internet. There are no port forwards.
+- [ ] **Off-box backup target**: the R440 has one disk. Give an rsync target on another machine,
+      for example a NAS (`BACKUP_OFFBOX`), and the machine that will hold the backup identity and
+      run the weekly restore drill.
+
+### A2. Domain, DNS and Cloudflare
+
+- [ ] **gronext.in zone on Cloudflare** (Ruling 171): nameservers move from GoDaddy to Cloudflare.
+      GoDaddy stays the registrar. First copy every existing record, including mail (MX, SPF,
+      DKIM, DMARC) and the website.
+- [ ] **Cloudflare Tunnel** (Zero Trust, then Networks, then Tunnels): create the tunnel
+      `mygronext-pilot`. Add the public hostname `my.gronext.in` with service
+      `http://localhost:80`. Give the **tunnel token**.
+- [ ] **Turnstile** widget for `my.gronext.in`: give the **site key** (for the web build) and the
+      **secret** (`TURNSTILE_SECRET`).
+- [ ] Optional, later: the visitor location headers transform (`cf-ipcity`). `CITY_HEADER` stays
+      empty until it is on (re-review R4).
+
+### A3. Accounts and keys
+
+- [ ] **WhatsApp Business (Meta Cloud API)** on the dedicated OTP number, on a new WhatsApp Business
+      account (Ruling 43). Give: phone number id, a permanent access token, the API version, and
+      the four approved template names (authentication / `login_alert` / `provisioning_notice` /
+      `security_alert`) with their language.
+- [ ] **SMTP** for alerts and the daily digest: `smtps://user:pass@host:465`, and `MAIL_FROM`.
+- [ ] **Alert recipients** (e-mail and/or E.164 mobiles), **digest recipients**, and the
+      **back-office phone** (`BACKOFFICE_PHONE`).
+- [ ] **Desk lines** for the team card (Ruling 139): the real **IT desk** and **CE & SDA desk**
+      numbers (`TEAM_DESK_IT_PHONE`, `TEAM_DESK_CE_SDA_PHONE`). Never a personal mobile.
+- [ ] **SAP read login**: confirm it is `db_datareader` only (never `sa`). Give the host, company
+      database, login and password.
+- [ ] **SC keys exchange** with Sales Connect, one key per direction, 32 random bytes each, made
+      with `openssl rand -base64 32`, never reused (Ruling 155):
+  - provisioning (Sales Connect to the portal, SC-1): `PROVISIONING_KEYS=sc1:<base64>`
+  - catalogue, offers and team feeds (Sales Connect to the portal, SC-2/SC-6): `CATALOGUE_KEYS`.
+    Only needed once SC-2 is live.
+  - issue push (the portal to Sales Connect, SC-6): `ISSUE_PUSH_KEYS=ip1:<base64>`, and the
+    receiver URL `ISSUE_PUSH_URL` (https).
+    The same values go into the Sales Connect settings, under that project's own process.
+- [ ] **Pilot firms**: the CardCodes and business-group keys for `firm:activate`, and the pilot
+      partners' Partner Users in Sales Connect.
+
+### A4. Texts and decisions (a content commit before the day)
+
+- [ ] **Privacy notice** in English, Gujarati and Hindi, and the named **data contact**
+      (`PRIVACY_NOTICE`, `packages/shared/src/auth.ts`). The release build refuses to run without
+      them.
+- [ ] **Help number** (`CONTACT.phone`, `packages/shared/src/contact.ts`). The release build
+      refuses the placeholder.
+- [ ] **Terms of use** page text.
+- [ ] **Retention period** for partner reports (default 730 days after resolved, Ruling 157;
+      `ISSUE_RETENTION_DAYS`). It must match the privacy notice.
+- [ ] **Invoice PDFs in the pilot**: document PDFs show "PDF not available yet" until the S3 PDF
+      source exists (Ruling 169). The ledger PDF works. Owner: OK for the pilot? (yes / wait)
+- [ ] The **human security review** of auth, RLS and migrations (decisions, "Before the pilot").
+
+## B. On the day (the deploy runbook does each step)
+
+- [ ] Images built on the build PC with the release tag; release web build passes (`docs/deploy/deploy-runbook.md` step 1)
+- [ ] TLS: private CA made, `ca.key` stored offline (step 2)
+- [ ] Env files filled on both VMs, `check-config` says `config ok` on both (step 3)
+- [ ] Core up: Postgres healthy, `migrate` run, `migrate status` shows 0 pending (step 4)
+- [ ] DMZ up: 4 API replicas and nginx healthy, through the tunnel `https://my.gronext.in/v1/health` = 200 (steps 5-6)
+- [ ] Backups: the timer is enabled, the first backup has run, a restore drill passed on the identity machine (step 7)
+- [ ] Kill-switch drill: every admin CLI command run once against the **new** core stack before partners are added (infra/README.md). Date: ______
+- [ ] SC-1 provisioning deployed in Sales Connect, keys exchanged, one test partner provisioned (step 8)
+- [ ] Pilot firms activated (`firm:activate`), then `ACCOUNT_SYNC_ENABLED=true` and the worker restarted. The first sync shows ok per firm and no `sync_mismatch` alert (step 9)
+- [ ] Real-device smoke tests: Android and iPhone (Turnstile, OTP on WhatsApp, Home, Shop, ledger PDF, Report a problem, sign out) (step 10)
+- [ ] The rollback steps are read and the previous release's images are kept on both VMs (`docs/deploy/rollback-runbook.md`)
+
+## C. After the day
+
+- [ ] Day 1: read the worker log for `job failed` lines, and check `audit.alert` for anything
+      unexpected
+- [ ] Day 7: the first weekly restore drill passed
+- [ ] Monitoring is parked (Ruling 168). Until it exists, someone checks `/v1/health` and the alert
+      e-mails every day
