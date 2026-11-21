@@ -89,6 +89,8 @@ describe('account data', () => {
     dueLater: '0.00',
     chequesInHand: '0.00',
     total: '77777.77',
+    ledgerBalance: '77777.77',
+    tiesToLedger: true,
     items: [
       {
         id: idsB[0],

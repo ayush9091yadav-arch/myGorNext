@@ -45,6 +45,9 @@ export const Outstanding = z.object({
   dueLater: Money,
   chequesInHand: Money,
   total: Money,
+  /** Ruling 99: the ledger balance up to today (India time), and whether total − cheques ties to it. */
+  ledgerBalance: Money,
+  tiesToLedger: z.boolean(),
   items: z.array(OpenItem),
 });
 export type Outstanding = z.infer<typeof Outstanding>;

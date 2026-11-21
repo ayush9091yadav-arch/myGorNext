@@ -195,6 +195,8 @@ describe('outstanding number cards (moved from Home, Ruling 127)', () => {
     dueLater: '0.00',
     chequesInHand: '-15000.00',
     total: '43000.00',
+    ledgerBalance: '58000.00',
+    tiesToLedger: true,
     items: [
       doc({}),
       doc({ number: '2', dueOn: '2026-11-25', overdueDays: null, open: '8000.00' }),

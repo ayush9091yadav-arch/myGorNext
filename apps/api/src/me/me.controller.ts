@@ -76,6 +76,8 @@ export class MeController {
         banner === null
           ? null
           : { id: banner.id, label: banner.label, at: banner.createdAt.toISOString() },
+      // Deliveries stay off until plan 4 Task 7 wires DELIVERIES_ENABLED (Ruling 92).
+      features: { deliveries: false },
     });
   }
 

@@ -41,6 +41,8 @@ const outstanding = () =>
       dueLater: '12000.00',
       chequesInHand: '-15000.00',
       total: '85000.00',
+      ledgerBalance: '100000.00',
+      tiesToLedger: true,
       items: [
         item({ number: '1234', open: '30000.00' }),
         item({ number: '1235', dueOn: '2026-11-10', overdueDays: 10 }),

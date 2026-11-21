@@ -21,6 +21,12 @@ const shortDate = (iso: string): string =>
  */
 export const OPENING_OPEN_LABEL = `Opening balance (before ${shortDate(DATA_START)})`;
 
+/**
+ * Ruling 98: every cheque in hand dated before DATA_START, rolled into one line with no number
+ * or bank; the cheque total is unchanged.
+ */
+export const OPENING_CHEQUES_LABEL = `Cheques in hand (before ${shortDate(DATA_START)})`;
+
 export interface BucketItem {
   kind: 'document' | 'cheque';
   /** 2-decimal money string. */

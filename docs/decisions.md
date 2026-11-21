@@ -188,6 +188,30 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
     10. **Search in the band** looks up IN / CN / GR numbers only (it opens Documents with the number); there is no search across other data. Undo: remove the form.
     11. **Mobile app:** the same tokens and screens; document PDFs are not in the app yet (it would need new file and share dependencies). Undo: add them in a later plan.
 
+## Plan 4 (account hardening, incremental sync, deliveries)
+
+Decided on the owner's behalf 22-11-2026 (owner instruction 21-11-2026). Each ruling: why; undo.
+
+91. **Scope and roadmap defaults.** In: incremental sync + nightly full, PDF hardening, purge on deactivation, rolled lines, the Outstanding-to-ledger check, alert ids, deliveries data path + API + web page behind a flag. Out: SC-3 itself (a Sales Connect companion plan with its own process: branch off `develop`, local-test, access matrix, rehearsal, deploy on the owner's go), deliveries in the Expo app (plan 3b), POD photos, the live checks (owner's go). Roadmap defaults B14 and B15 are in force (build on the pending branches; the pilot goes live with what is merged and reviewed); B1-B13 are recorded when the plan that uses them starts. Why: keep this repo's plan local and finishable. Undo: nil.
+
+92. **Deliveries and the read-only pilot (Rulings 58, 68).** Deliveries are built but **off**: `DELIVERIES_ENABLED` defaults to false, and the API refuses to start with it true while `PILOT_READ_ONLY` is true. When off, `GET /v1/deliveries` answers 404 and `/me` says `features.deliveries: false`, so the web shows no entry point. When on, only past facts are shown: "Invoiced", "Dispatched on <date> · LR <no>", "Out for delivery" (as reported, no time), "Delivered on <date>". Never an ETA, expected date, "arriving", a step tracker with future steps, a tracking link, a transporter phone, a POD, serials or stock. A contract test bans `eta|expected|estimat|promise|arriv` keys; a web copy test bans those words on the page. Why: Ruling 58 lets the pilot promise only what it has; delivery is not on that list. Undo: set both flags after the owner's OK.
+
+93. **Dispatch facts come from the invoice (OINV), not ODLN.** GroNext bills straight from invoices and Sales Connect's Delivery Order keys on `OINV.DocEntry`, so "Dispatched" = a live invoice with an LR date or LR number. `U_LrNo` is typed text: shown only when it matches `^[A-Za-z0-9/-]{1,30}$`, else dropped (Ruling 76). `U_DeliveryMode` (the closest thing to a transporter) is typed text with no known vocabulary, so the transporter is **not shown** in v1; carried: the owner or SAP admin lists its values for an allow-list. Why: no free text to partners. Undo: add an allow-list.
+
+94. **SC-3 contract, not SC-3.** The delivery feed is a versioned, signed, read-only contract (`packages/shared/src/deliveries.ts` `DeliveryFeedRequest`/`DeliveryFeedResponse` v1, described in `docs/delivery-contract.md`): core → Xcelerate POST with the provisioning HMAC scheme (key id, timestamp, request id, body), at most 200 invoices per call, answers only the asked card's invoices. The worker has `HttpDeliverySource` (unused until SC-3 exists) and `FixtureDeliverySource` (development/test only); `DELIVERY_SOURCE=off|fixture|http`, default off. SC-3 must add a delivered-on date (the doctype has none; use the status change time) and never send free text. POD files are not in v1 (no POD field exists; owner OK still needed). Why: the roadmap's "fake delivery API in the worker tests"; SC work has its own process. Undo: nil.
+
+95. **Incremental sync is a change probe, not a delta merge.** Each 15-minute tick runs one SELECT per firm (`probe`): counts, max keys and `CHECKSUM_AGG(BINARY_CHECKSUM(...))` over the card's JDT1 lines, ITR1 reconciliations, OINV/ORIN/ORCT headers (incl. `UpdateDate`, `PaidToDate`, `CANCELED`, LR fields), undeposited cheques, the party row and the bank list. The SHA-256 of that row is the fingerprint, kept in `core.account_sync_state` (portal_sync only). Same fingerprint and the last full refresh was today (IST) → no refresh; the firm's as-of moves to the probe time (its inputs were checked unchanged). Otherwise → the plan 3 full refresh with the gate. The first run after IST midnight is therefore a full refresh for every firm (the nightly refresh; it also picks up post-dated receipts whose date has come, which `GETDATE()` drives). `ACCOUNT_SYNC_MODE=full` turns the probe off. The probe is not verified against SAP in this plan (Ruling 81; added to the live check). Why: a delta merge of a running-balance ledger with cancellations and reconciliations is fragile; the probe cuts SAP load from 15 queries to 1 per quiet firm and keeps the gate on every change. Cost if wrong: an edit outside the probe shows up at the nightly refresh. Undo: `ACCOUNT_SYNC_MODE=full`.
+
+96. **PDF check hardening (security M3, M4, M6).** (a) The document number must appear as a whole token (not touched by a letter, digit, `/`, `-`, `.` or `,`) within 40 characters after a document label (`Invoice`, `Tax Invoice`, `Credit Note`, `Document`, `Doc`, `Bill`, `Voucher`, followed by `No`, `No.`, `Number` or `#`, case-insensitive); the GSTIN must be a whole token too. (b) pdfjs: at most 50 pages and 10 seconds per file, else no match. (c) `PdfSource.size(key)` is checked against 5 MB before `get`, and the manifest CSV is refused over 10 MB. The real Crystal PDF check stays a pre-pilot item. Why: a short number matched quantities and HSN fragments; a crafted file could stall the worker. Undo: the label list is one constant.
+
+97. **Purge on deactivation.** `firm:deactivate` deletes the firm's `dealer.*` rows (document PDFs, deliveries, documents, ledger lines, open items, credit snapshot, account) and its sync state in the same transaction, audited as `admin.firm_deactivate` with `purged: true`. The sync also purges any inactive or internal-group firm that still holds rows (`firm.data_purged` audit event, ids only), as a safety net for a deactivation made another way. Reactivation starts from an empty firm and a full refresh. Why: data minimisation (security design §10). Undo: drop the deletes.
+
+98. **Rolled lines.** (a) A zero-sum "Opening balance (before 1-Apr-2026)" line is not stored. (b) Cheques in hand dated before `DATA_START` are one "Cheques in hand (before 1-Apr-2026)" line with no number or bank (a zero sum is not stored); the cheque total is unchanged. (c) The rolled line's due cell reads "Overdue" on web and app (it has no due date and counts overdue, Ruling 87.3). (d) End-to-end proof: an API test runs the worker's `AccountSync` against the local database and reads the result through the API; a web test renders that same body. Why: carried items from plan 3. Undo: per item.
+
+99. **Outstanding-to-ledger check.** The builder compares open items less cheques in hand with the ledger balance up to IST today (opening + lines dated up to today). The result is stored (`dealer.account.ledger_today`, `os_ties`) and the API sends `ledgerBalance` and `tiesToLedger` with Outstanding. The R15 line "Less cheques in hand … = Ledger balance ₹y" shows only when it ties, with y = the real ledger figure; otherwise the line is left out (no partner-facing explanation) and a severity-3 `os_ledger_gap` alert is raised at most once a day per firm. It never blocks publishing (post-dated receipts can make a real gap). Why: the line asserted an equality it never checked. Undo: show the line always.
+
+100. **Alert ids.** The alert e-mail passes snake-case id keys (`firm_id`, `document_id`, `*_ids`) as well as `Id`/`Ids`/`Ref`. Why: the account alerts use snake case and arrived with no ids. Undo: the regex.
+
 ## Plan 6 (catalogue)
 
 91-100 are plan 4's, on its own branch (`feat/plan4-account-hardening`, paused); this plan records 101-113 so the two never collide when both merge. Decided on the owner's behalf 22-11-2026; each: why; undo.
@@ -373,14 +397,16 @@ Recorded 22-11-2026 on branch `feat/deploy-readiness` (from `feat/team-and-issue
 
 ### Plan 3 and 4 (SAP sync and data)
 
-- Re-review follow-ups: add "Outstanding total minus cheques in hand = ledger closing" to the live check for the three partners (post-dated receipts are left out of the open-items query, so live data could differ); test the rolled opening line end to end (sync, then DB, then API, then web) and hide a zero-sum roll line; show "Overdue" in the rolled line's due cell; let the alert dispatcher pass `_id`/`_ids` keys; date-filter cheque-in-hand rows dated before `DATA_START`.
+- Re-review follow-ups:
+  - Add "Outstanding total minus cheques in hand = ledger closing" to the live check for the three partners (post-dated receipts are left out of the open-items query, so live data could differ). The check itself is built by plan 4 (Ruling 99); the live check stays open.
+  - Handled by plan 4: the rolled opening line tested end to end (Ruling 98d), a zero-sum roll line hidden (Ruling 98a), "Overdue" in the rolled line's due cell (Ruling 98c), the alert dispatcher passing `_id`/`_ids` keys (Ruling 100), cheque-in-hand rows dated before `DATA_START` rolled into one line (Ruling 98b).
 
 - **Carried from plan 3, before the pilot:**
-  - Check the PDF text match on real Crystal PDFs (the store tonight is a filesystem fake).
+  - Check the PDF text match on real Crystal PDFs (the store tonight is a filesystem fake). Still open after plan 4 (Ruling 96).
   - The S3 PDF source (the filesystem source refuses to start outside development and test).
-  - pdfjs page and time caps, and a size check before a PDF is read.
-  - The document-number text match is weak (security review); make it a whole-token match.
-  - Purge a firm's data after it is deactivated.
+  - Handled by plan 4 (Ruling 96b, 96c): pdfjs page and time caps, and a size check before a PDF is read.
+  - Handled by plan 4 (Ruling 96a): the document-number text match is weak (security review); make it a whole-token match.
+  - Handled by plan 4 (Ruling 97): purge a firm's data after it is deactivated.
   - Set `ACCOUNT_SYNC_ENABLED=true` in plan 5.
   - Check the native date input on an Indian-locale phone (the chosen dates are also shown as dd-MM-yyyy).
   - Owner wording for the notice shown when data is more than 1 hour old.

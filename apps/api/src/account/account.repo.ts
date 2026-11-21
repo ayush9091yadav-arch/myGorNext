@@ -11,6 +11,7 @@ import {
   istToday,
   type LedgerQuery,
   type LedgerStatement,
+  ledgerBalanceOf,
   type OpenItem,
   type Outstanding,
 } from '@mygronext/shared';
@@ -179,6 +180,9 @@ export class AccountRepo {
     );
     return {
       ...b,
+      // Placeholder until plan 4 Task 7 reads the stored ledger figure and tie (Ruling 99).
+      ledgerBalance: ledgerBalanceOf(b),
+      tiesToLedger: true,
       items: r.rows.map((o) => ({
         id: o.id,
         kind: o.kind,

@@ -4,6 +4,7 @@ import {
   DocumentsQuery,
   LedgerQuery,
   Money,
+  OPENING_CHEQUES_LABEL,
   OutstandingResponse,
 } from '../src/index.js';
 
@@ -37,9 +38,33 @@ describe('account contracts', () => {
       dueLater: '0.00',
       chequesInHand: '0.00',
       total: '0.5',
+      ledgerBalance: '0.00',
+      tiesToLedger: true,
       items: [],
     };
     expect(OutstandingResponse.safeParse({ data: o, asOf }).success).toBe(false);
+  });
+
+  test('outstanding carries the ledger figure and the tie flag', () => {
+    const o = {
+      overdue: '10.00',
+      dueIn7: '0.00',
+      dueLater: '0.00',
+      chequesInHand: '5.00',
+      total: '15.00',
+      ledgerBalance: '10.00',
+      tiesToLedger: true,
+      items: [],
+    };
+    const r = OutstandingResponse.parse({ data: o, asOf });
+    expect(r.data.ledgerBalance).toBe('10.00');
+    expect(r.data.tiesToLedger).toBe(true);
+    for (const key of ['ledgerBalance', 'tiesToLedger'] as const) {
+      const missing: Partial<typeof o> = { ...o };
+      delete missing[key];
+      expect(OutstandingResponse.safeParse({ data: missing, asOf }).success).toBe(false);
+    }
+    expect(OPENING_CHEQUES_LABEL).toBe('Cheques in hand (before 1-Apr-2026)');
   });
 
   test('ledger query is strict and needs both dates', () => {

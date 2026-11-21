@@ -73,6 +73,7 @@ describe('login contracts', () => {
       role: 'owner',
       firms: [{ ...firmA, role: 'owner' }],
       newDevice: null,
+      features: { deliveries: false },
     };
     expect(Me.parse({ ...me, avatar: 'x', firm: { ...firmA, city: 'Surat' } })).toEqual(me);
     expect(LoginStep.parse({ next: 'done', firm: firmA, extra: 1 })).toEqual({
@@ -107,11 +108,15 @@ describe('login contracts', () => {
       role: 'owner',
       firms: [{ ...firmA, role: 'owner' }],
       newDevice: null,
+      features: { deliveries: false },
     };
     expect(Me.safeParse(me).success).toBe(true);
     expect(Me.safeParse({ ...me, mobileLast4: '00000' }).success).toBe(false);
     // The API sends Me through Me.parse, so a full mobile can never go out (stripped, code I4).
     expect(Me.parse({ ...me, mobile: '9825000000' })).not.toHaveProperty('mobile');
+    const noFeatures: Partial<typeof me> = { ...me };
+    delete noFeatures.features;
+    expect(Me.safeParse(noFeatures).success).toBe(false);
   });
 
   test('AuthErrorCode lists the login errors', () => {

@@ -30,6 +30,8 @@ const outstanding = {
   dueLater: '12000.00',
   chequesInHand: '-15000.00',
   total: '35000.00',
+  ledgerBalance: '50000.00',
+  tiesToLedger: true,
   items: [
     doc({}),
     doc({
@@ -194,6 +196,8 @@ describe('outstanding', () => {
           dueLater: '0.00',
           chequesInHand: '0.00',
           total: '0.00',
+          ledgerBalance: '0.00',
+          tiesToLedger: true,
           items: [],
         },
         asOf: FRESH,

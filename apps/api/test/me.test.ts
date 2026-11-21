@@ -145,6 +145,7 @@ describe('GET /v1/me', () => {
       role: 'owner',
       firms: [{ id: firmA, name: 'Test Firm', role: 'owner' }],
       newDevice: null,
+      features: { deliveries: false },
     });
     const raw = JSON.stringify(res.json());
     expect(raw).not.toContain(firmB);

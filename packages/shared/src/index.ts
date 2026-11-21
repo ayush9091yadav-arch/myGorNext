@@ -19,3 +19,4 @@ export * from './catalogue.js';
 export * from './offers.js';
 export * from './catalogue-view.js';
 export * from './team.js';
+export * from './deliveries.js';
