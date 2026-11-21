@@ -60,6 +60,20 @@ export function istToday(now: Date): string {
   return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }
 
+/** The day before an ISO date ("2026-11-21" -> "2026-11-20"). */
+export function dayBefore(isoDate: string): string {
+  const [y, m, d] = parseIso(isoDate);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
+/**
+ * Owner decision 21-11-2026: the ledger statement runs up to yesterday only (India time);
+ * today's entries are still being posted in SAP. The last day a ledger may show.
+ */
+export function ledgerLastDay(today: string): string {
+  return dayBefore(today);
+}
+
 /** 1 April of the financial year containing the date. */
 export function financialYearStart(isoDate: string): string {
   const [y, m] = parseIso(isoDate);

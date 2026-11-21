@@ -38,12 +38,12 @@ function usePhone(): boolean {
 /**
  * Ledger statement for a period: opening, debit, credit and closing, then the table as the PDF
  * prints it (Ruling R16): Opening balance first, every line with its running balance, then the
- * totals and the Closing balance. This financial year by default on every screen; a phone shows
+ * totals and the Closing balance. Up to yesterday only (owner, 21-11-2026). This financial year by default on every screen; a phone shows
  * the latest 25 lines and loads earlier ones on request. A statement only: no overdue or ageing.
  */
 export function Ledger() {
   const role = useMe().role;
-  const [range, setRange] = useState<Range>(() => thisFinancialYear());
+  const [range, setRange] = useState<Range>(() => thisFinancialYear(new Date(), 'yesterday'));
   const query = `from=${range.from}&to=${range.to}`;
   const q = useAccountQuery(`/ledger?${query}`, LedgerResponse);
   const s = q.state === 'ok' ? q.data : undefined;
@@ -80,6 +80,7 @@ export function Ledger() {
       </h1>
       <div className="acct-tools">
         <DateRange
+          until="yesterday"
           value={range}
           onChange={(r) => {
             setDlError('');

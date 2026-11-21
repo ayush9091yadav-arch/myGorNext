@@ -87,7 +87,7 @@ describe('GET /v1/ledger', () => {
     expect(rawBody(ra)).toEqual({
       data: {
         from: '2026-04-01',
-        to: '2026-11-20',
+        to: '2026-11-19',
         windowStart: '2026-04-01',
         opening: '1000.00',
         debit: '1799.50',
@@ -103,7 +103,7 @@ describe('GET /v1/ledger', () => {
     expect(rawBody(rb)).toEqual({
       data: {
         from: '2026-04-01',
-        to: '2026-11-20',
+        to: '2026-11-19',
         windowStart: '2026-04-01',
         opening: '-50.00',
         debit: '77777.77',
@@ -129,13 +129,14 @@ describe('GET /v1/ledger', () => {
     }
   });
 
-  it('ledger range is clamped to today; a range before DATA_START is 400 bad_range', async () => {
+  it('ledger range is clamped to yesterday; a range before DATA_START is 400 bad_range', async () => {
+    // owner decision 21-11-2026: the ledger runs up to yesterday (IST) only
     const res = await get(await session(firmA), '?from=2026-04-01&to=2030-12-31');
     expect(res.statusCode).toBe(200);
     const data = rawBody(res)['data'] as Record<string, unknown>;
     expect(data).toMatchObject({
       from: '2026-04-01',
-      to: '2026-11-20',
+      to: '2026-11-19',
       windowStart: '2026-04-01',
       opening: '1000.00',
       closing: '2200.25',
@@ -152,8 +153,8 @@ describe('GET /v1/ledger', () => {
     }
     const after = rawBody(await get(await session(firmA), '?from=2027-01-01&to=2027-02-01'));
     expect(after['data']).toMatchObject({
-      from: '2026-11-20',
-      to: '2026-11-20',
+      from: '2026-11-19',
+      to: '2026-11-19',
       opening: '2200.25',
       closing: '2200.25',
       lines: [],
@@ -173,6 +174,31 @@ describe('GET /v1/ledger', () => {
     ] as Record<string, unknown>;
     expect(d).toMatchObject({ from: '2026-04-01', opening: '4200.00', closing: '5000.00' });
     expect((d['lines'] as { date: string }[]).every((l) => l.date >= '2026-04-01')).toBe(true);
+  });
+
+  it("today's entries are never shown: the statement ends yesterday (owner, 21-11-2026)", async () => {
+    const f = await seed.firm();
+    await seed.account(f, { opening: '100.00', syncedAt: ASOF_A });
+    await seed.ledgerLines(f, [
+      { postedOn: '2026-11-19', code: 'IN', number: 'IN-Y', debit: '40.00' },
+      { postedOn: '2026-11-20', code: 'IN', number: 'IN-T', debit: '900.00' },
+    ]);
+    const s = await session(f);
+    const d = rawBody(await get(s, '?from=2026-11-01&to=2026-11-20'))['data'] as {
+      to: string;
+      closing: string;
+      lines: { number: string }[];
+    };
+    expect(d.to).toBe('2026-11-19');
+    expect(d.closing).toBe('140.00');
+    expect(d.lines.map((l) => l.number)).toEqual(['IN-Y']);
+    // asking for today alone gives yesterday, never today's line
+    const t = rawBody(await get(s, '?from=2026-11-20&to=2026-11-20'))['data'] as {
+      from: string;
+      lines: { number: string }[];
+    };
+    expect(t.from).toBe('2026-11-19');
+    expect(t.lines.map((l) => l.number)).toEqual(['IN-Y']);
   });
 
   it('ledger opening equals the previous closing', async () => {
@@ -207,7 +233,7 @@ describe('GET /v1/ledger', () => {
     const res = await get(await session(firmA), '?from=2026-11-07&to=2026-11-20');
     expect(rawBody(res)['data']).toEqual({
       from: '2026-11-07',
-      to: '2026-11-20',
+      to: '2026-11-19',
       windowStart: '2026-04-01',
       opening: '2200.25',
       debit: '0.00',

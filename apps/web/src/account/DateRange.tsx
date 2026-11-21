@@ -1,5 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { financialYearStart, formatDmy, istToday, windowStart } from '@mygronext/shared';
+import {
+  financialYearStart,
+  formatDmy,
+  istToday,
+  ledgerLastDay,
+  windowStart,
+} from '@mygronext/shared';
 
 export interface Range {
   from: string;
@@ -13,16 +19,28 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
 const parts = (d: string) => d.split('-').map(Number) as [number, number, number];
 const clamp = (d: string, lo: string, hi: string) => (d < lo ? lo : d > hi ? hi : d);
 
-/** The sync window: from windowStart (never before DATA_START) to today (India time). */
-export function rangeBounds(now: Date = new Date()): { min: string; max: string } {
-  const max = istToday(now);
-  return { min: windowStart(), max };
+/**
+ * How far a period may run: documents up to today; the ledger up to yesterday only
+ * (owner decision 21-11-2026).
+ */
+export type Until = 'today' | 'yesterday';
+
+const lastDay_ = (now: Date, until: Until) =>
+  until === 'yesterday' ? ledgerLastDay(istToday(now)) : istToday(now);
+
+/** The sync window: from windowStart (never before DATA_START) to today or yesterday (India time). */
+export function rangeBounds(
+  now: Date = new Date(),
+  until: Until = 'today',
+): { min: string; max: string } {
+  return { min: windowStart(), max: lastDay_(now, until) };
 }
 
 /** Default period: this financial year so far. */
-export function thisFinancialYear(now: Date = new Date()): Range {
-  const to = istToday(now);
-  return { from: financialYearStart(to), to };
+export function thisFinancialYear(now: Date = new Date(), until: Until = 'today'): Range {
+  const to = lastDay_(now, until);
+  const from = financialYearStart(to);
+  return { from: from < windowStart() ? windowStart() : from, to };
 }
 
 function presets(today: string): { label: string; range: Range }[] {
@@ -42,9 +60,16 @@ function presets(today: string): { label: string; range: Range }[] {
 }
 
 /** Why a typed period cannot be applied, or '' when it can (an empty field is checked on Apply). */
-export function rangeProblem(from: string, to: string, min: string, max: string): string {
+export function rangeProblem(
+  from: string,
+  to: string,
+  min: string,
+  max: string,
+  until: Until = 'today',
+): string {
   if ((from && from < min) || (to && to < min)) return `Statement starts ${formatDmy(min)}.`;
-  if ((from && from > max) || (to && to > max)) return `Choose a date up to today, ${formatDmy(max)}.`;
+  if ((from && from > max) || (to && to > max))
+    return `Choose a date up to ${until}, ${formatDmy(max)}.`;
   if (from && to && from > to) return 'Choose a start date on or before the end date.';
   return '';
 }
@@ -56,8 +81,16 @@ export const rangeLabel = (r: Range) => `${formatDmy(r.from)} – ${formatDmy(r.
  * date inputs clamped to the sync window and today. Escape or Cancel closes it and puts focus
  * back on the button; Tab stays inside while it is open.
  */
-export function DateRange({ value, onChange }: { value: Range; onChange: (r: Range) => void }) {
-  const { min, max } = rangeBounds();
+export function DateRange({
+  value,
+  onChange,
+  until = 'today',
+}: {
+  value: Range;
+  onChange: (r: Range) => void;
+  until?: Until;
+}) {
+  const { min, max } = rangeBounds(new Date(), until);
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState(value.from);
   const [to, setTo] = useState(value.to);
@@ -112,7 +145,7 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
   };
 
   // A typed day outside the window (or a start after the end) is said at once; Apply waits.
-  const invalid = rangeProblem(from, to, min, max);
+  const invalid = rangeProblem(from, to, min, max, until);
 
   const apply = () => {
     if (!from || !to) {

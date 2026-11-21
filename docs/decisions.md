@@ -160,6 +160,8 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
     7. A `synced_at` time in the future still counts as fresh. Why: same rule as the account routes, only the sync writes it, and clock skew is small. Undo: add an upper bound in both places.
     8. PDFs dated before 01-04-2026 are never published. Why: owner decision 84, and it means less data is held. Undo: change the constant and resync.
 
+88. **Owner decision 21-11-2026: the ledger runs up to yesterday only** (India time); today's entries are still being posted in SAP. `ledgerLastDay(today)` (`packages/shared/src/money.ts`) is the one rule: the API clamps every ledger and ledger PDF range to it (a later `to` becomes yesterday, not an error, as before with today), and the web Ledger picker stops at yesterday ("Choose a date up to yesterday"). Home figures, Outstanding and Documents are unchanged (still up to today). Undo: return `today` from `ledgerLastDay`.
+
 ## Carried to later plans
 
 ### Plan 2 (login and sessions): done

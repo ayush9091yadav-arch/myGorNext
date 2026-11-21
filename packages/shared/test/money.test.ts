@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
   DATA_START,
+  dayBefore,
+  ledgerLastDay,
   financialYearStart,
   formatDmy,
   formatDrCr,
@@ -46,5 +48,14 @@ describe('money formatting', () => {
   test('window is fixed at DATA_START (owner, 20-11-2026)', () => {
     expect(DATA_START).toBe('2026-04-01');
     expect(windowStart()).toBe(DATA_START);
+  });
+});
+
+describe('ledger last day (owner, 21-11-2026: till yesterday)', () => {
+  test('is the day before today, across month and year ends', () => {
+    expect(ledgerLastDay('2026-11-21')).toBe('2026-11-20');
+    expect(dayBefore('2026-12-01')).toBe('2026-11-30');
+    expect(dayBefore('2027-01-01')).toBe('2026-12-31');
+    expect(dayBefore('2028-03-01')).toBe('2028-02-29');
   });
 });

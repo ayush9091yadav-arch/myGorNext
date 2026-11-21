@@ -275,7 +275,7 @@ describe('home', () => {
     await user.click(screen.getByRole('link', { name: 'Ledger' }));
     expect(screen.getByRole('heading', { name: 'Ledger' })).toBeInTheDocument();
     expect(screen.queryByText('Coming next')).toBeNull();
-    expect(screen.getByRole('button', { name: /01-04-2026 – 20-11-2026/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /01-04-2026 – 19-11-2026/ })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Documents' }));
     expect(screen.getByRole('heading', { name: 'Documents' })).toBeInTheDocument();
   });

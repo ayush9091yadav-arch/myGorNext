@@ -17,7 +17,7 @@ vi.mock('@mygronext/shared', async (orig) => {
 
 const NOW = new Date('2026-11-20T06:00:00.000Z'); // 11:30 IST
 const FRESH = '2026-11-20T05:45:00.000Z';
-const THIS_FY = '/ledger?from=2026-04-01&to=2026-11-20';
+const THIS_FY = '/ledger?from=2026-04-01&to=2026-11-19';
 
 const line = (over: Record<string, unknown>) => ({
   date: '2026-04-10',
@@ -35,7 +35,7 @@ const statement = (over: Record<string, unknown> = {}) =>
   ok({
     data: {
       from: '2026-04-01',
-      to: '2026-11-20',
+      to: '2026-11-19',
       windowStart: '2026-04-01',
       opening: '10000.00',
       debit: '50000.00',
@@ -91,21 +91,21 @@ async function open(routes: Record<string, Reply[]> = { [`GET ${THIS_FY}`]: [sta
 }
 
 describe('ledger', () => {
-  it('date range starts at DATA_START and is clamped to today', async () => {
+  it('date range starts at DATA_START and is clamped to yesterday', async () => {
     const user = await open({
       [`GET ${THIS_FY}`]: [statement(), statement()],
-      'GET /ledger?from=2026-10-01&to=2026-11-20': [statement()],
+      'GET /ledger?from=2026-10-01&to=2026-11-19': [statement()],
     });
-    const trigger = screen.getByRole('button', { name: /01-04-2026 – 20-11-2026/ });
+    const trigger = screen.getByRole('button', { name: /01-04-2026 – 19-11-2026/ });
     await user.click(trigger);
     const pop = screen.getByRole('dialog', { name: 'Choose dates' });
     const from = within(pop).getByLabelText('From');
     const to = within(pop).getByLabelText('To');
     // owner decision 20-11-2026: nothing before 01-04-2026
     expect(from).toHaveAttribute('min', '2026-04-01');
-    expect(from).toHaveAttribute('max', '2026-11-20');
+    expect(from).toHaveAttribute('max', '2026-11-19');
     expect(to).toHaveAttribute('min', '2026-04-01');
-    expect(to).toHaveAttribute('max', '2026-11-20');
+    expect(to).toHaveAttribute('max', '2026-11-19');
     // "Last financial year" ends before the data start: not offered
     expect(
       within(pop)
@@ -130,19 +130,19 @@ describe('ledger', () => {
     await user.click(trigger);
     await user.click(screen.getByRole('button', { name: 'This quarter' }));
     expect(screen.getByLabelText('From')).toHaveValue('2026-10-01');
-    expect(screen.getByLabelText('To')).toHaveValue('2026-11-20');
+    expect(screen.getByLabelText('To')).toHaveValue('2026-11-19');
     const dmy = [...screen.getByRole('dialog').querySelectorAll('.range-dmy')].map(
       (e) => e.textContent,
     );
-    expect(dmy).toEqual(['01-10-2026', '20-11-2026']);
+    expect(dmy).toEqual(['01-10-2026', '19-11-2026']);
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     await waitFor(() =>
-      expect(f.sent('GET', '/ledger?from=2026-10-01&to=2026-11-20')).toHaveLength(1),
+      expect(f.sent('GET', '/ledger?from=2026-10-01&to=2026-11-19')).toHaveLength(1),
     );
-    expect(screen.getByRole('button', { name: /01-10-2026 – 20-11-2026/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /01-10-2026 – 19-11-2026/ })).toBeInTheDocument();
 
     // A day typed before the data start says so at once, and Apply waits.
-    await user.click(screen.getByRole('button', { name: /01-10-2026 – 20-11-2026/ }));
+    await user.click(screen.getByRole('button', { name: /01-10-2026 – 19-11-2026/ }));
     const pop2 = screen.getByRole('dialog');
     const f2 = screen.getByLabelText('From');
     const t2 = screen.getByLabelText('To');
@@ -160,7 +160,7 @@ describe('ledger', () => {
     await user.clear(t2);
     await user.type(t2, '2027-01-01');
     expect(within(pop2).getByRole('alert')).toHaveTextContent(
-      'Choose a date up to today, 20-11-2026.',
+      'Choose a date up to yesterday, 19-11-2026.',
     );
     expect(applyBtn).toBeDisabled();
     await user.click(applyBtn);
@@ -170,7 +170,7 @@ describe('ledger', () => {
 
   it('a start after the end is not applied', async () => {
     const user = await open();
-    await user.click(screen.getByRole('button', { name: /01-04-2026 – 20-11-2026/ }));
+    await user.click(screen.getByRole('button', { name: /01-04-2026 – 19-11-2026/ }));
     const from = screen.getByLabelText('From');
     await user.clear(from);
     await user.type(from, '2026-11-15');
@@ -207,7 +207,7 @@ describe('ledger', () => {
         .map((c) => c.textContent);
     expect(cells(all[0])).toEqual(['01-04-2026', '', 'Opening balance', '', '', '₹10,000.00 Dr']);
     expect(cells(all[4])).toEqual(['', '', 'Total', '₹50,000.00', '₹20,000.00', '']);
-    expect(cells(all[5])).toEqual(['20-11-2026', '', 'Closing balance', '', '', '₹40,000.00 Dr']);
+    expect(cells(all[5])).toEqual(['19-11-2026', '', 'Closing balance', '', '', '₹40,000.00 Dr']);
     const rows = all.slice(1, 4);
     expect(
       within(rows[0] as HTMLElement)
@@ -293,10 +293,10 @@ describe('ledger', () => {
     });
     const user = await open({
       [`GET ${THIS_FY}`]: [statement()],
-      'GET /ledger/pdf?from=2026-04-01&to=2026-11-20': [{ status: 200, body: 'pdf' }],
+      'GET /ledger/pdf?from=2026-04-01&to=2026-11-19': [{ status: 200, body: 'pdf' }],
     });
     await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
-    await waitFor(() => expect(clicked).toEqual(['blob:ledger|ledger-2026-04-01-2026-11-20.pdf']));
+    await waitFor(() => expect(clicked).toEqual(['blob:ledger|ledger-2026-04-01-2026-11-19.pdf']));
     const fetchMock = vi.mocked(fetch);
     const [, init] =
       fetchMock.mock.calls.find(([u]) => String(u).startsWith('/v1/ledger/pdf')) ?? [];
@@ -310,7 +310,7 @@ describe('ledger', () => {
   it('429 shows the download limit message', async () => {
     const user = await open({
       [`GET ${THIS_FY}`]: [statement()],
-      'GET /ledger/pdf?from=2026-04-01&to=2026-11-20': [
+      'GET /ledger/pdf?from=2026-04-01&to=2026-11-19': [
         { status: 429, body: { error: { code: 'rate_limited', message: 'x', requestId: 'r' } } },
       ],
     });

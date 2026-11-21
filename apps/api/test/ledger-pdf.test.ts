@@ -103,7 +103,7 @@ describe('GET /v1/ledger/pdf', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toBe('application/pdf');
     expect(res.headers['content-disposition']).toBe(
-      `attachment; filename="ledger-${codeA}-2026-04-01-2026-11-20.pdf"`,
+      `attachment; filename="ledger-${codeA}-2026-04-01-2026-11-19.pdf"`,
     );
     expect(res.headers['cache-control']).toBe('no-store');
     const { text } = await readPdf(res.rawPayload);
@@ -144,7 +144,7 @@ describe('GET /v1/ledger/pdf', () => {
     const { text } = await readPdf(res.rawPayload);
     expect(text).toContain('Ledger statement');
     expect(text).toContain(NAME_A);
-    expect(text).toContain('Period 10-04-2026 to 20-11-2026');
+    expect(text).toContain('Period 10-04-2026 to 19-11-2026');
     expect(text).toContain('Opening balance');
     expect(text).toContain('Closing balance');
     expect(text).toContain('RCT-7');
@@ -211,7 +211,7 @@ describe('GET /v1/ledger/pdf', () => {
     );
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0]?.firm_id).toBe(firmA);
-    expect(r.rows[0]?.detail).toMatchObject({ from: '2026-11-01', to: '2026-11-20' });
+    expect(r.rows[0]?.detail).toMatchObject({ from: '2026-11-01', to: '2026-11-19' });
     const bad = await get(cred, '?from=2026-11-10&to=2026-11-01');
     expect(bad.statusCode).toBe(400);
     expect(ApiErrorBody.parse(bad.json()).error.code).toBe('bad_range');
