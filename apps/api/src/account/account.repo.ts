@@ -2,6 +2,7 @@ import {
   type AccountSummary,
   bucketOpenItems,
   DATA_START,
+  ledgerLastDay,
   type DocumentRow,
   istToday,
   type LedgerQuery,
@@ -169,7 +170,7 @@ export class AccountRepo {
 
   /**
    * The ledger statement for an already validated range (from <= to): clamped to the sync
-   * window and IST today; opening = account.opening + Σ(debit − credit) before `from`.
+   * window and IST yesterday (owner decision 21-11-2026: ledger till yesterday only); opening = account.opening + Σ(debit − credit) before `from`.
    * Shared with the ledger PDF.
    */
   async buildLedger(
@@ -186,7 +187,8 @@ export class AccountRepo {
     if (windowStart === undefined)
       throw new NotFoundException({ code: 'not_synced', message: 'Account data not synced yet' });
     // ISO dates compare correctly as strings. Clamping both ends keeps from <= to.
-    const clamp = (d: string) => (d < windowStart ? windowStart : d > today ? today : d);
+    const last = ledgerLastDay(today);
+    const clamp = (d: string) => (d < windowStart ? windowStart : d > last ? last : d);
     const from = clamp(range.from);
     const to = clamp(range.to);
 
