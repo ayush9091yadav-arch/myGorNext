@@ -52,7 +52,7 @@ export function TabBar({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.85}
-              style={[s.label, on && s.labelOn]}
+              style={[s.label, tabs.length > 5 && s.labelSix, on && s.labelOn]}
             >
               {TAB_LABEL[tab]}
             </Text>
@@ -72,7 +72,6 @@ const s = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    paddingHorizontal: 2,
     height: 56,
     alignItems: 'center',
     justifyContent: 'center',
@@ -88,5 +87,7 @@ const s = StyleSheet.create({
     backgroundColor: t.amber500,
   },
   label: { fontFamily: fontFamily.medium, fontSize: 11, color: t.ink600 },
+  /** Six tabs (Ruling 130): "Outstanding" fits 65 pt at 390 without being cut. */
+  labelSix: { fontSize: 10.5, letterSpacing: -0.2 },
   labelOn: { fontFamily: fontFamily.semibold, color: t.ink900 },
 });
