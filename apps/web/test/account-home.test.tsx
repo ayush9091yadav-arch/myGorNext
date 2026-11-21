@@ -54,12 +54,11 @@ async function signedIn(m: Me = me()) {
   return userEvent.setup();
 }
 
-const figures = () => screen.getByRole('region', { name: 'Account figures' });
+const figures = () => screen.getByRole('region', { name: 'Your account' });
 const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
-const quick = () => within(screen.getByRole('list', { name: 'Quick actions' }));
 
 describe('home', () => {
-  it('home shows outstanding, overdue and due in 7 days only', async () => {
+  it('home shows one compact account card: total and overdue, no band or cards', async () => {
     f.api({ 'GET /account/summary': [summary()] });
     await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
@@ -69,25 +68,34 @@ describe('home', () => {
     expect(lead).toHaveTextContent('Total outstanding (incl. cheques in hand)');
     expect(within(lead).getByText('(incl. cheques in hand)')).toHaveClass('fig-sub');
     // Ruling R17: the H1 names the page; the firm is in the bar
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Account summary');
-    expect(within(box).getByText('Overdue')).toBeInTheDocument();
-    expect(within(box).getByText('Due in 7 days')).toBeInTheDocument();
-    expect(box).toHaveTextContent('₹45,000.00');
-    expect(box).toHaveTextContent('₹12,500.50');
-    expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
-    expect(screen.queryByText(/may not include/)).toBeNull();
-    expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
-    expect(quick().getByRole('link', { name: 'Outstanding' })).toHaveAttribute(
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home');
+    // Ruling 127: overdue in red, a link to Outstanding, and nothing else of the old band
+    const overdue = within(box).getByText('Overdue').closest('div');
+    expect(overdue).toHaveClass('is-bad');
+    expect(overdue).toHaveTextContent('₹45,000.00');
+    expect(within(box).getByRole('link', { name: 'View outstanding' })).toHaveAttribute(
       'href',
       '#outstanding',
     );
-    expect(quick().getByRole('link', { name: 'Ledger' })).toHaveAttribute('href', '#ledger');
-    expect(quick().getByRole('link', { name: 'Documents' })).toHaveAttribute('href', '#documents');
+    expect(within(box).queryByText('Due in 7 days')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Account figures' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'At a glance' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Quick actions' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Ageing of what is owed' })).toBeNull();
+    expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
+    expect(screen.queryByText(/may not include/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
+    expect(nav().getByRole('link', { name: 'Outstanding' })).toHaveAttribute(
+      'href',
+      '#outstanding',
+    );
+    expect(nav().getByRole('link', { name: 'Ledger' })).toHaveAttribute('href', '#ledger');
+    expect(nav().getByRole('link', { name: 'Documents' })).toHaveAttribute('href', '#documents');
     // the pilot never offers ordering, paying or chat (Ruling 58)
     expect(document.body.textContent).not.toMatch(/pay now|order|whatsapp|coming soon/i);
   });
 
-  it('a credit balance shows Cr and overdue nil (Ruling 83)', async () => {
+  it('a credit balance shows Cr and no overdue line (Ruling 83)', async () => {
     f.api({
       'GET /account/summary': [
         summary({ outstanding: '-2500.00', overdue: '0.00', dueIn7: '0.00' }),
@@ -95,8 +103,7 @@ describe('home', () => {
     });
     await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹2,500.00 Cr'));
-    const overdue = within(figures()).getByText('Overdue').closest('div');
-    expect(overdue).toHaveTextContent('₹0.00');
+    expect(within(figures()).queryByText('Overdue')).toBeNull();
   });
 
   it('figures older than an hour carry a notice', async () => {
@@ -148,7 +155,7 @@ describe('home', () => {
         'Your account figures are being refreshed. They were last updated 18-11-2026 18:10.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Account figures' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/₹/);
   });
 
@@ -265,7 +272,7 @@ describe('home', () => {
         'Your account figures are being refreshed. They were last updated 20-11-2026 11:15.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Account figures' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
     expect(f.sent('GET', '/account/summary')).toHaveLength(2);
   });
 

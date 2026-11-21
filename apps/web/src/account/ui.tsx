@@ -139,46 +139,6 @@ export function HelpCard({
   );
 }
 
-/** C3 item: a round tinted icon with a one-line label (a link or a button). */
-export function QuickAction({
-  icon,
-  label,
-  href,
-  onClick,
-  busy,
-}: {
-  icon: IconName;
-  label: string;
-  href?: string;
-  onClick?: () => void;
-  busy?: boolean;
-}) {
-  const inner = (
-    <>
-      <span className="qa-circle" aria-hidden="true">
-        <Icon name={icon} size={22} />
-      </span>
-      <span className="qa-label">{label}</span>
-    </>
-  );
-  return (
-    <li className="qa">
-      {href ? (
-        <a href={href}>{inner}</a>
-      ) : (
-        <button
-          type="button"
-          onClick={onClick}
-          disabled={busy}
-          aria-busy={busy ? 'true' : undefined}
-        >
-          {inner}
-        </button>
-      )}
-    </li>
-  );
-}
-
 /** C26: a placeholder the shape of the module, shown while it loads. */
 export function Skeleton({ rows = 3, className }: { rows?: number; className?: string }) {
   return (

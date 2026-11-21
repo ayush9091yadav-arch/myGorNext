@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import type { Me, Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { FIRM_A, fakeApi, me, ok, type Reply } from './helpers/fake-api';
+import { FIRM_A, catHome, fakeApi, me, offerCard, ok, type Reply } from './helpers/fake-api';
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 
@@ -198,9 +198,44 @@ async function openAs(role: Role, routes: Record<string, Reply[]> = {}, hash = '
 const region = (name: string) => screen.getByRole('region', { name });
 
 describe('home modules', () => {
-  it('the money band carries the ageing bar and four cards', async () => {
-    await openAs('owner');
-    const money = await screen.findByRole('region', { name: 'Account figures' });
+  it('home is shop first: the rails, then one compact account card (Ruling 127)', async () => {
+    await openAs('owner', { 'GET /catalogue/home': [catHome({ offers: [offerCard(1)] })] });
+    const acct = await screen.findByRole('region', { name: 'Your account' });
+    await screen.findByRole('region', { name: 'Brand offers' });
+    const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(order.slice(0, 5)).toEqual([
+      'Brand offers',
+      'Shop by category',
+      'New launches',
+      'Bought before',
+      'Your account',
+    ]);
+    expect(acct).toHaveTextContent('₹85,000.00 Dr');
+    expect(acct).toHaveTextContent('Overdue₹80,000.00');
+    // the band, its ageing bar and its four number cards are on Outstanding, not Home
+    expect(screen.queryByRole('region', { name: 'Ageing of what is owed' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'At a glance' })).toBeNull();
+    expect(screen.queryByText('Last payment')).toBeNull();
+    expect(screen.queryByText('Cheques in hand')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Quick actions' })).toBeNull();
+  });
+
+  it('with no catalogue data the account card is the first module', async () => {
+    await openAs('viewer', {
+      'GET /catalogue/home': [
+        catHome({ categories: [], newLaunches: [], boughtBefore: [], offers: [], bundles: [] }),
+      ],
+    });
+    await screen.findByRole('region', { name: 'Your account' });
+    await waitFor(() => expect(f.sent('GET', '/catalogue/home')).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Your account');
+    expect(document.body.textContent).not.toMatch(/coming soon|soon/i);
+  });
+
+  it('outstanding carries the money band: ageing bar and the four cards', async () => {
+    await openAs('owner', {}, '#outstanding');
+    const money = await screen.findByRole('region', { name: 'Total outstanding' });
     const ageing = await within(money).findByRole('region', { name: 'Ageing of what is owed' });
     // every bucket is labelled with its amount, never colour alone
     expect(ageing).toHaveTextContent('Not due₹20,001');
@@ -214,11 +249,25 @@ describe('home modules', () => {
       'Last payment',
       'Cheques in hand',
     ]);
-    await waitFor(() => expect(cards[0]).toHaveTextContent('oldest 18 days'));
+    expect(cards[0]).toHaveTextContent('oldest 18 days');
     expect(cards[1]).toHaveTextContent('1 bill, next 25-11');
     await waitFor(() => expect(cards[2]).toHaveTextContent('₹30,000.00'));
     expect(cards[2]).toHaveTextContent('RCT 18-11');
     expect(cards[3]).toHaveTextContent('1');
+  });
+
+  it('a purchaser sees three cards on Outstanding: no Last payment, no ledger call', async () => {
+    await openAs('purchaser', {}, '#outstanding');
+    const money = await screen.findByRole('region', { name: 'Total outstanding' });
+    const cards = within(within(money).getByRole('list', { name: 'At a glance' })).getAllByRole(
+      'listitem',
+    );
+    expect(cards.map((c) => c.querySelector('.sum-title')?.textContent)).toEqual([
+      'Overdue',
+      'Due in 7 days',
+      'Cheques in hand',
+    ]);
+    expect(f.sent('GET', FY)).toHaveLength(0);
   });
 
   it('due soon shows the four nearest owed items, overdue first', async () => {

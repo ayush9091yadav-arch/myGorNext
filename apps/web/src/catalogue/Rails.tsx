@@ -71,12 +71,20 @@ function OfferRail({ offers }: { offers: HomeData['offers'] }) {
 }
 
 /**
- * The Home rail registry (decisions 107, 111, 124). A module adds an entry here; nothing is
+ * The Home rail registry (decisions 107, 111, 124, 127). A module adds an entry here; nothing is
  * listed for a module that is not built, and an empty rail renders nothing.
  */
 export const HOME_RAILS: readonly Rail[] = [
-  { id: 'shop-by-category', render: (d) => <ShopByCategory d={d} /> },
+  // Ruling 127: shop first. Time-bound brand offers lead, then the category entry points, then
+  // GroNext's bundles, what is new, and what the firm bought before.
   { id: 'brand-offers', render: (d) => <OfferRail offers={d.offers} /> },
+  { id: 'shop-by-category', render: (d) => <ShopByCategory d={d} /> },
+  {
+    id: 'bundles',
+    render: (d) => (
+      <CardRail id="bundles" title="Bundles" href={listHash({ has: 'bundle' })} items={d.bundles} />
+    ),
+  },
   {
     id: 'new-launches',
     render: (d) => (
@@ -86,12 +94,6 @@ export const HOME_RAILS: readonly Rail[] = [
         href={listHash({ sort: 'newest' })}
         items={d.newLaunches}
       />
-    ),
-  },
-  {
-    id: 'bundles',
-    render: (d) => (
-      <CardRail id="bundles" title="Bundles" href={listHash({ has: 'bundle' })} items={d.bundles} />
     ),
   },
   {

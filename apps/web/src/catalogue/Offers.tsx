@@ -105,7 +105,9 @@ export function Offers({ qs }: { qs: string }) {
         </div>
       )}
       {d && groups.length === 0 && !f.brand && (
-        <p className="acct-notice">No brand offers right now.</p>
+        <p className="acct-notice">
+          No brand offers right now. <a href="#shop">Browse Shop</a>
+        </p>
       )}
       {d && groups.length === 0 && f.brand && (
         <p className="acct-notice">

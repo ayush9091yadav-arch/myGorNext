@@ -99,7 +99,9 @@ export function Home({ me }: { me: Me }) {
       )}
       <View style={s.grow}>
         {tab === 'home' && <HomeScreen me={me} today={today} go={go} />}
-        {tab === 'outstanding' && <OutstandingScreen today={today} />}
+        {tab === 'outstanding' && (
+          <OutstandingScreen today={today} mayLedger={tabs.includes('ledger')} go={go} />
+        )}
         {tab === 'ledger' && tabs.includes('ledger') && <LedgerScreen today={today} />}
         {tab === 'documents' && <DocumentsScreen today={today} />}
         {tab === 'account' && (

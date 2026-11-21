@@ -1,6 +1,6 @@
 /**
  * What the account screens show, worked out without React so it can be tested in node: which
- * tabs a role has, the ledger's rows in order, the document chips, the Home cards. The screens
+ * tabs a role has, the ledger's rows in order, the document chips, the Outstanding number cards and the Home account card. The screens
  * only lay these out. Same rules as the web (decision 90).
  */
 import {
@@ -177,7 +177,7 @@ export function openGroups(items: readonly OpenItem[], today: string) {
   })).filter((g) => g.rows.length > 0);
 }
 
-export interface HomeCard {
+export interface GlanceCard {
   title: string;
   /** A money string shown short, or a plain count. */
   value: { money: string } | { count: number } | null;
@@ -186,13 +186,16 @@ export interface HomeCard {
   to: Tab;
 }
 
-/** The money band's number cards: Overdue, Due in 7 days, Last payment (ledger roles), Cheques. */
-export function homeCards(
+/**
+ * The money band's number cards on Outstanding (moved from Home, Ruling 127): Overdue, Due in 7
+ * days, Last payment (ledger roles), Cheques in hand.
+ */
+export function glanceCards(
   o: Outstanding,
   lines: readonly LedgerLine[] | undefined,
   mayLedger: boolean,
   today: string,
-): HomeCard[] {
+): GlanceCard[] {
   const owed = owedItems(o.items);
   const overdue = owed.filter((i) => openGroupOf(i, today) === 'overdue');
   const oldest = overdue.reduce(
@@ -202,7 +205,7 @@ export function homeCards(
   const week = owed.filter((i) => openGroupOf(i, today) === 'week');
   const cheques = o.items.filter((i) => i.kind === 'cheque');
   const last = lines ? receiptsOf(lines, 1)[0] : undefined;
-  const cards: HomeCard[] = [
+  const cards: GlanceCard[] = [
     {
       title: 'Overdue',
       value: { money: o.overdue },
@@ -239,4 +242,20 @@ export function homeCards(
     to: 'outstanding',
   });
   return cards;
+}
+
+export interface AccountLine {
+  label: string;
+  money: string;
+  bad?: boolean;
+}
+
+/**
+ * Home's compact "Your account" card (Ruling 127): the total outstanding (Dr/Cr), and the overdue
+ * amount, in red, only when there is any. No ageing, no number cards.
+ */
+export function accountLines(sum: { outstanding: string; overdue: string }): AccountLine[] {
+  const lines: AccountLine[] = [{ label: 'Total outstanding', money: sum.outstanding }];
+  if (toPaise(sum.overdue) > 0n) lines.push({ label: 'Overdue', money: sum.overdue, bad: true });
+  return lines;
 }

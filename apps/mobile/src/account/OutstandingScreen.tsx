@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
+  LedgerResponse,
   OutstandingResponse,
   ageingOf,
   dueBadge,
@@ -8,6 +9,7 @@ import {
   formatDrCr,
   formatInr,
   ledgerBalanceOf,
+  shortInr,
   sumMoney,
   toPaise,
   type Badge,
@@ -16,7 +18,7 @@ import {
 } from '@mygronext/shared';
 import { fontFamily, t } from '../theme';
 import { Icon } from './icons';
-import { openGroups } from './model';
+import { glanceCards, openGroups, thisFinancialYear, type Tab } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import {
   AgeingBar,
@@ -42,13 +44,27 @@ function badgeOf(i: OpenItem, g: OpenGroup, today: string): Badge {
 }
 
 /**
- * Outstanding: the total and its ageing, chips to narrow the list, every open item grouped
+ * Outstanding: the total and its ageing, the four number cards (moved from Home, Ruling 127), chips to narrow the list, every open item grouped
  * overdue first with a badge, then the buckets and the one line that ties the total to the
  * ledger (Ruling R15).
  */
-export function OutstandingScreen({ today }: { today: string }) {
+export function OutstandingScreen({
+  today,
+  mayLedger,
+  go,
+}: {
+  today: string;
+  mayLedger: boolean;
+  go: (t: Tab) => void;
+}) {
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
   const o = q.state === 'ok' ? q.data : undefined;
+  const fy = thisFinancialYear(today, 'yesterday');
+  const ql = useAccountQuery(
+    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
+    LedgerResponse,
+  );
+  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
   const [show, setShow] = useState<OpenGroup | 'all'>('all');
   const groups = o ? openGroups(o.items, today) : [];
   const visible = show === 'all' ? groups : groups.filter((g) => g.key === show);
@@ -64,13 +80,40 @@ export function OutstandingScreen({ today }: { today: string }) {
       {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
       {o && o.items.length > 0 && (
         <>
-          <View style={o_.money} accessibilityLabel="Total outstanding">
-            <Text style={h.moneyLabel}>
-              Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
-            </Text>
-            <BigAmount value={o.total} />
-            <Text style={h.sub}>Amounts include GST</Text>
-            <AgeingBar ageing={ageingOf(o.items, today)} />
+          <View style={o_.band}>
+            <View style={o_.money} accessibilityLabel="Total outstanding">
+              <Text style={h.moneyLabel}>
+                Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
+              </Text>
+              <BigAmount value={o.total} />
+              <Text style={h.sub}>Amounts include GST</Text>
+              <AgeingBar ageing={ageingOf(o.items, today)} />
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={h.rail}
+              accessibilityLabel="At a glance"
+            >
+              {glanceCards(o, lines, mayLedger, today).map((c) => (
+                <Pressable
+                  key={c.title}
+                  accessibilityRole="link"
+                  onPress={() => go(c.to)}
+                  style={h.card}
+                >
+                  <Text style={h.cardTitle}>{c.title}</Text>
+                  <Text style={[h.cardValue, c.bad && h.red]}>
+                    {c.value === null
+                      ? '—'
+                      : 'money' in c.value
+                        ? shortInr(c.value.money)
+                        : String(c.value.count)}
+                  </Text>
+                  <Text style={h.cardNote}>{c.note}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
 
           <ScrollView
@@ -199,6 +242,7 @@ export const o_ = StyleSheet.create({
     color: t.ink700,
     backgroundColor: t.surface,
   },
+  band: { backgroundColor: t.band },
   money: { backgroundColor: t.band, paddingHorizontal: 16, paddingVertical: 18, gap: 2 },
   chipsWrap: { backgroundColor: t.surface },
   chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },

@@ -211,7 +211,6 @@ export function Shell() {
     window.history.replaceState(null, '', '#documents');
     setRoute({ page: 'documents', arg: '' });
   };
-  const focusSearch = () => searchRef.current?.focus();
 
   return (
     <div className="app">
@@ -424,7 +423,7 @@ export function Shell() {
           ) : page === 'documents' ? (
             <Documents key={docQuery.n} initialQuery={docQuery.q} />
           ) : (
-            <Home onFind={focusSearch} />
+            <Home />
           )}
         </div>
       </main>

@@ -438,7 +438,7 @@ describe('catalogue: home rails', () => {
     await open('#');
     await waitFor(() => expect(f.sent('GET', '/catalogue/home')).toHaveLength(1));
     // let the reply land
-    await screen.findByRole('heading', { name: 'Account summary' });
+    await screen.findByRole('heading', { name: 'Home', level: 1 });
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('heading', { name: 'Shop by category' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'New launches' })).toBeNull();

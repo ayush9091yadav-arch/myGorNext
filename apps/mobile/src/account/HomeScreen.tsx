@@ -4,16 +4,15 @@ import {
   DocumentsSummaryResponse,
   LedgerResponse,
   OutstandingResponse,
-  ageingOf,
   can,
   dueBadge,
   formatDmy,
+  formatDrCr,
   formatInr,
   ledgerCounts,
   ledgerParticulars,
   monthStart,
   owedItems,
-  shortInr,
   toPaise,
   type LedgerLine,
   type Me,
@@ -21,19 +20,9 @@ import {
 } from '@mygronext/shared';
 import { fontFamily, lift, r, t } from '../theme';
 import { DOC_GLYPH, Icon } from './icons';
-import { homeCards, thisFinancialYear, type Tab } from './model';
+import { accountLines, thisFinancialYear, type Tab } from './model';
 import { useAccountQuery } from './useAccountQuery';
-import {
-  AgeingBar,
-  AsOf,
-  BigAmount,
-  HelpCard,
-  Notice,
-  SectionHeader,
-  Sheet,
-  StatusBadge,
-  TypeChip,
-} from './ui';
+import { AsOf, HelpCard, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
 
 function DueCard({ item, today, onPress }: { item: OpenItem; today: string; onPress: () => void }) {
   return (
@@ -76,9 +65,10 @@ function ActivityRow({ l }: { l: LedgerLine }) {
 }
 
 /**
- * Home (design 22-11-2026): the money band (total outstanding incl. cheques in hand, the ageing
- * bar, four small number cards), due soon, this month's documents, recent activity, the
- * GroNext team. No stock, no ordering, no "Pay now".
+ * Home (Ruling 127): the app has no catalogue yet, so the compact "Your account" card (total
+ * outstanding Dr/Cr, overdue in red when any, "View outstanding") is the first module; then open
+ * bills, this month's documents, recent activity, the GroNext team. The money band with the
+ * ageing bar and the four number cards is on Outstanding. No stock, no ordering, no "Pay now".
  */
 export function HomeScreen({ me, today, go }: { me: Me; today: string; go: (t: Tab) => void }) {
   const mayLedger = can(me.role, 'ledger.view');
@@ -103,47 +93,31 @@ export function HomeScreen({ me, today, go }: { me: Me; today: string; go: (t: T
   return (
     <ScrollView style={h.scroll} contentContainerStyle={h.body}>
       <Notice q={q} />
-      {sum && (
-        <View style={h.money} accessibilityLabel="Account figures">
-          <View style={h.moneyIn}>
-            <Text style={h.moneyLabel}>
-              Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
-            </Text>
-            <BigAmount value={sum.outstanding} />
-            <Text style={h.sub}>Amounts include GST</Text>
-            {o && <AgeingBar ageing={ageingOf(o.items, today)} />}
-          </View>
-          {o && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={h.rail}
-            >
-              {homeCards(o, lines, mayLedger, today).map((c) => (
-                <Pressable
-                  key={c.title}
-                  accessibilityRole="link"
-                  onPress={() => go(c.to)}
-                  style={h.card}
-                >
-                  <Text style={h.cardTitle}>{c.title}</Text>
-                  <Text style={[h.cardValue, c.bad && h.red]}>
-                    {c.value === null
-                      ? '—'
-                      : 'money' in c.value
-                        ? shortInr(c.value.money)
-                        : String(c.value.count)}
-                  </Text>
-                  <Text style={h.cardNote}>{c.note}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
-        </View>
-      )}
-
       {(q.state === 'ok' || q.state === 'loading') && (
         <>
+          {sum && (
+            <Sheet label="Your account">
+              <SectionHeader title="Your account" />
+              {accountLines(sum).map((l) => (
+                <View key={l.label} style={h.acctLine}>
+                  <Text style={[h.acctLabel, l.bad && h.red]}>
+                    {l.label}
+                    {l.label === 'Total outstanding' && (
+                      <Text style={h.figSub}> (incl. cheques in hand)</Text>
+                    )}
+                  </Text>
+                  <Text style={[h.acctFig, l.bad && h.red]}>
+                    {l.bad ? formatInr(l.money) : formatDrCr(l.money)}
+                  </Text>
+                </View>
+              ))}
+              <Text style={h.sub}>Amounts include GST</Text>
+              <Pressable accessibilityRole="link" onPress={() => go('outstanding')} style={h.count}>
+                <Text style={h.countText}>View outstanding</Text>
+              </Pressable>
+            </Sheet>
+          )}
+
           <Sheet>
             <SectionHeader title="Open bills" link="See all" onLink={() => go('outstanding')} />
             {o && owed.length === 0 && <Text style={h.empty}>Nothing outstanding</Text>}
@@ -245,8 +219,6 @@ export function HomeScreen({ me, today, go }: { me: Me; today: string; go: (t: T
 export const h = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: t.floor },
   body: { gap: 8, paddingBottom: 16 },
-  money: { backgroundColor: t.band },
-  moneyIn: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 16 },
   moneyLabel: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   figSub: { fontSize: 13, color: t.ink600 },
   sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
@@ -269,6 +241,15 @@ export const h = StyleSheet.create({
   },
   cardNote: { fontFamily: fontFamily.regular, fontSize: 12, color: t.amber800 },
   red: { color: t.red700 },
+  acctLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 6,
+  },
+  acctLabel: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
+  acctFig: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   green: { color: t.green700 },
   empty: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   dueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

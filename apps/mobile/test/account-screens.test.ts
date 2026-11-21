@@ -166,7 +166,7 @@ describe('documents chips (decision 90)', () => {
   });
 });
 
-describe('home cards', () => {
+describe('outstanding number cards (moved from Home, Ruling 127)', () => {
   const doc = (over: Record<string, unknown>) => ({
     id: '5f1e2d3c-4b5a-4968-8776-655443322110',
     kind: 'document' as const,
@@ -202,7 +202,7 @@ describe('home cards', () => {
 
   it('overdue, due in 7 days, last payment and cheques in hand', () => {
     const lines = [line('2026-11-18', 1, { code: 'RCT', debit: '0.00', credit: '30000.00' })];
-    const cards = m.homeCards(o, lines, true, TODAY);
+    const cards = m.glanceCards(o, lines, true, TODAY);
     expect(cards.map((c) => c.title)).toEqual([
       'Overdue',
       'Due in 7 days',
@@ -216,9 +216,31 @@ describe('home cards', () => {
   });
 
   it('no last payment card without the ledger', () => {
-    expect(m.homeCards(o, undefined, false, TODAY).map((c) => c.title)).not.toContain(
+    expect(m.glanceCards(o, undefined, false, TODAY).map((c) => c.title)).not.toContain(
       'Last payment',
     );
+  });
+});
+
+describe('home account card (Ruling 127)', () => {
+  it('total outstanding, and overdue only when there is any', () => {
+    expect(m.accountLines({ outstanding: '85000.00', overdue: '80000.00' })).toEqual([
+      { label: 'Total outstanding', money: '85000.00' },
+      { label: 'Overdue', money: '80000.00', bad: true },
+    ]);
+    expect(m.accountLines({ outstanding: '-2500.00', overdue: '0.00' })).toEqual([
+      { label: 'Total outstanding', money: '-2500.00' },
+    ]);
+  });
+
+  it('home has no money band, ageing bar or number cards; outstanding has them', () => {
+    const dir = join(import.meta.dirname, '../src/account');
+    const home = readFileSync(join(dir, 'HomeScreen.tsx'), 'utf8');
+    const outst = readFileSync(join(dir, 'OutstandingScreen.tsx'), 'utf8');
+    expect(home).not.toMatch(/AgeingBar|glanceCards|BigAmount/);
+    expect(home).toMatch(/View outstanding/);
+    expect(outst).toMatch(/<AgeingBar/);
+    expect(outst).toMatch(/glanceCards\(/);
   });
 });
 

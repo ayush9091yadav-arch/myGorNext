@@ -93,7 +93,7 @@ describe('offers: home and shop', () => {
     expect(b).toHaveTextContent('Bundle');
     expect(b).toHaveTextContent('+ Laptop bag + 2 × Wireless mouse');
     expect(b).toHaveTextContent('Brand offer');
-    // rail order: shop by category, brand offers, new launches, bundles, bought before
+    // rail order (Ruling 127): brand offers, shop by category, bundles, new launches, bought before
     const order = screen
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent)
@@ -103,10 +103,10 @@ describe('offers: home and shop', () => {
         ),
       );
     expect(order).toEqual([
-      'Shop by category',
       'Brand offers',
-      'New launches',
+      'Shop by category',
       'Bundles',
+      'New launches',
       'Bought before',
     ]);
     expect(visible()).not.toMatch(BANNED_OFFER_WORDS);
@@ -179,6 +179,17 @@ describe('offers: pages', () => {
     expect(window.location.hash).toBe('#offers?category=CE');
     expect(screen.getByRole('region', { name: 'Orbit' })).toBeInTheDocument();
     expect(visible()).not.toMatch(BANNED_OFFER_WORDS);
+  });
+
+  it('no live offers: the plain line and a Browse Shop link, no redirect', async () => {
+    f.api({ 'GET /catalogue/offers': [catOffers([], { brands: [] })] });
+    await open('#offers');
+    const line = await screen.findByText(/No brand offers right now\./);
+    expect(within(line).getByRole('link', { name: 'Browse Shop' })).toHaveAttribute(
+      'href',
+      '#shop',
+    );
+    expect(window.location.hash).toBe('#offers');
   });
 
   it('offer page shows benefits, dates, the brand terms line and its products', async () => {

@@ -1,23 +1,33 @@
 import { useState } from 'react';
 import {
+  LedgerResponse,
   OutstandingResponse,
   ageingOf,
+  can,
+  daysBetween,
   dueBadge,
+  dueThisWeek,
   formatDmy,
   istToday,
   ledgerBalanceOf,
   openGroupOf,
+  owedItems,
+  receiptsOf,
+  shortDm,
   sumMoney,
   toPaise,
+  type Outstanding as OutstandingData,
   type Badge,
   type OpenGroup,
   type OpenItem,
 } from '@mygronext/shared';
 import { Amount } from './Amount';
+import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
-import { formatAmount, formatDrCr } from './format';
+import { thisFinancialYear } from './DateRange';
+import { formatAmount, formatDrCr, formatInr } from './format';
 import { Icon } from './icons';
-import { AgeingBar, BigAmount, HelpCard, StatusBadge, TypeChip, cx } from './ui';
+import { AgeingBar, BigAmount, HelpCard, Short, StatusBadge, TypeChip, cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 
 /**
@@ -49,8 +59,115 @@ function badgeOf(i: OpenItem, g: OpenGroup, today: string): Badge {
   return dueBadge(i.dueOn, today);
 }
 
+/** C6: one small white card along the money band's lower edge. */
+function SummaryCard({
+  title,
+  value,
+  note,
+  href,
+  tone,
+}: {
+  title: string;
+  value: React.ReactNode;
+  note: React.ReactNode;
+  href: string;
+  tone?: 'bad';
+}) {
+  return (
+    <li className="sum-card">
+      <a href={href}>
+        <span className="sum-title">{title}</span>
+        <span className={cx('sum-value', tone === 'bad' && 'is-bad')}>{value}</span>
+        <span className="sum-note">{note}</span>
+      </a>
+    </li>
+  );
+}
+
 /**
- * Outstanding (design 22-11-2026): money first (the total, the ageing bar, the tie to the
+ * The four number cards (moved from Home, Ruling 127): Overdue, Due in 7 days, Last payment
+ * (ledger roles only, from the ledger to yesterday) and Cheques in hand.
+ */
+function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
+  const me = useMe();
+  const mayLedger = can(me.role, 'ledger.view');
+  const fy = thisFinancialYear(new Date(), 'yesterday');
+  const ql = useAccountQuery(
+    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
+    LedgerResponse,
+  );
+  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
+  const overdueItems = owedItems(o.items).filter((i) => openGroupOf(i, today) === 'overdue');
+  const oldest = overdueItems.reduce(
+    (a, i) => (i.dueOn === null ? Math.max(a, 91) : Math.max(a, daysBetween(i.dueOn, today))),
+    0,
+  );
+  const week = dueThisWeek(o.items, today);
+  const cheques = o.items.filter((i) => i.kind === 'cheque');
+  const lastRct = lines ? receiptsOf(lines, 1)[0] : undefined;
+  return (
+    <>
+      <ul className="sum-rail" aria-label="At a glance">
+        <SummaryCard
+          title="Overdue"
+          value={<Short value={o.overdue} />}
+          tone={toPaise(o.overdue) > 0n ? 'bad' : undefined}
+          note={
+            overdueItems.length > 0
+              ? oldest > 90
+                ? 'oldest over 90 days'
+                : `oldest ${oldest} ${oldest === 1 ? 'day' : 'days'}`
+              : 'nothing overdue'
+          }
+          href="#outstanding"
+        />
+        <SummaryCard
+          title="Due in 7 days"
+          value={<Short value={o.dueIn7} />}
+          note={
+            week.length > 0 && week[0]?.dueOn
+              ? `${week.length} ${week.length === 1 ? 'bill' : 'bills'}, next ${shortDm(week[0].dueOn)}`
+              : 'nothing this week'
+          }
+          href="#outstanding"
+        />
+        {mayLedger && (
+          <SummaryCard
+            title="Last payment"
+            value={lastRct ? <Short value={lastRct.credit} /> : '—'}
+            note={
+              lastRct
+                ? `RCT ${shortDm(lastRct.date)}`
+                : ql.state === 'ok'
+                  ? 'none this year'
+                  : 'loading'
+            }
+            href="#ledger"
+          />
+        )}
+        <SummaryCard
+          title="Cheques in hand"
+          value={String(cheques.length)}
+          note={
+            cheques.length > 0 ? (
+              <Short value={sumMoney(cheques.map((c) => c.open))} />
+            ) : (
+              'none waiting'
+            )
+          }
+          href="#outstanding"
+        />
+      </ul>
+      <span className="sr-only">
+        Overdue {formatInr(o.overdue)}. Due in 7 days {formatInr(o.dueIn7)}.
+      </span>
+    </>
+  );
+}
+
+/**
+ * Outstanding (design 22-11-2026; Ruling 127): money first (the total, the ageing bar, the four
+ * number cards moved from Home, the tie to the
  * ledger), then the buckets, then every open item grouped overdue first, with chips to narrow
  * the list. Under the total, one line ties it to the ledger (Ruling R15): cheques in hand are
  * already credited in the ledger, so total − cheques in hand = the ledger balance today.
@@ -94,15 +211,22 @@ export function Outstanding() {
           ) : (
             <div className="split">
               <div className="split-main">
-                <section className="money money-card" aria-label="Total outstanding">
-                  <p className="money-label">
-                    <TotalOutstandingLabel />
-                  </p>
-                  <p className="money-fig">
-                    <BigAmount value={o.total} />
-                  </p>
-                  <p className="money-sub">Amounts include GST</p>
-                  <AgeingBar ageing={ageingOf(o.items, today)} />
+                <section className="money" aria-label="Total outstanding">
+                  <div className="money-in">
+                    <div className="money-lead">
+                      <p className="money-label">
+                        <TotalOutstandingLabel />
+                      </p>
+                      <p className="money-fig">
+                        <BigAmount value={o.total} />
+                      </p>
+                      <p className="money-sub">Amounts include GST</p>
+                    </div>
+                    <div className="money-age">
+                      <AgeingBar ageing={ageingOf(o.items, today)} />
+                    </div>
+                  </div>
+                  <AtAGlance o={o} today={today} />
                 </section>
 
                 <div className="chips" role="group" aria-label="Show">

@@ -375,8 +375,7 @@
 .empty,
 .asof,
 .acct-notice,
-.acct-loading,
-.qa-rail {
+.acct-loading {
   background: var(--surface);
 }
 .mod {
@@ -485,8 +484,7 @@
   color: var(--ink-700);
 }
 
-/* C3 quick actions */
-.qa-rail,
+/* rails */
 .sum-rail,
 .nest-rail,
 .offer-rail,
@@ -494,36 +492,6 @@
 .pill-row,
 .type-rail ul {
   position: relative;
-}
-.qa-rail {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  padding: 12px calc(var(--gut) + var(--sa-r)) 10px calc(var(--gut) + var(--sa-l));
-  scrollbar-width: none;
-  scroll-snap-type: x proximity;
-}
-.qa-rail::-webkit-scrollbar {
-  display: none;
-}
-.qa {
-  flex: none;
-  width: 72px;
-  scroll-snap-align: start;
-}
-.qa a,
-.qa button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 2px 0;
-  border: 0;
-  border-radius: var(--r-tile);
-  background: none;
-  color: var(--ink-900);
-  text-align: center;
 }
 .qa-circle {
   display: grid;
@@ -716,6 +684,47 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+}
+
+/* Ruling 127: the compact "Your account" card (no band, no ageing, no number cards) */
+.acct-sum {
+  display: grid;
+  gap: 6px;
+}
+.acct-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.acct-line dt {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-700);
+}
+.acct-fig {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--ink-900);
+  white-space: nowrap;
+}
+.acct-fig .sfx {
+  min-width: 0;
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-700);
+}
+.acct-line.is-bad dt,
+.acct-line.is-bad .acct-fig {
+  color: var(--red-700);
+}
+.acct-gst {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
 }
 .due-grid {
   display: grid;
@@ -2268,18 +2277,6 @@
     padding: 0 2px;
   }
 
-  /* quick actions: one calm row on a card */
-  .qa-rail {
-    justify-content: space-between;
-    gap: 8px;
-    padding: 14px 12px;
-    border: 1px solid var(--line-300);
-    border-radius: var(--r-card);
-  }
-  .qa {
-    width: 104px;
-  }
-
   /* money band: lead figure left, ageing right, four cards along its lower edge */
   .money {
     border-radius: var(--r-card);
@@ -2482,9 +2479,12 @@
   }
   .home-grid {
     grid-template-areas:
-      'due due due due due due due due tiles tiles tiles tiles'
+      'due due due due due due due due acct acct acct acct'
       'act act act act act act act act tiles tiles tiles tiles'
       'act act act act act act act act team team team team';
+  }
+  .acct-mod {
+    grid-area: acct;
   }
   .due-mod {
     grid-area: due;

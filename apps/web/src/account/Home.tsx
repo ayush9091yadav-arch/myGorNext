@@ -1,29 +1,22 @@
 import { useEffect, useState } from 'react';
 import {
   AccountSummaryResponse,
+  type AccountSummary,
   DocumentsResponse,
   DocumentsSummaryResponse,
   LOGIN_SLIDES_PATH,
   LedgerResponse,
   LoginSlides,
   OutstandingResponse,
-  ageingOf,
-  callUrl,
   can,
-  daysBetween,
   dueBadge,
-  dueThisWeek,
   istToday,
   ledgerCounts,
   ledgerParticulars,
   monthKey,
   monthStart,
-  openGroupOf,
   owedItems,
-  receiptsOf,
-  shortDm,
   statusBadge,
-  sumMoney,
   toPaise,
   type LedgerLine,
   type LoginSlide,
@@ -34,18 +27,14 @@ import { CatalogueRails } from '../catalogue/Rails';
 import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
 import { thisFinancialYear } from './DateRange';
-import { DOWNLOAD_FAILED, TOO_MANY_DOWNLOADS, downloadPdf } from './download';
 import { formatDmy, formatInr } from './format';
 import { Icon } from './icons';
+import { Amount } from './Amount';
 import { TotalOutstandingLabel } from './Outstanding';
 import {
-  AgeingBar,
-  BigAmount,
-  Short,
   CountLink,
   DOC_GLYPH,
   HelpCard,
-  QuickAction,
   SectionHeader,
   Skeleton,
   StatusBadge,
@@ -53,31 +42,6 @@ import {
   cx,
 } from './ui';
 import { useAccountQuery } from './useAccountQuery';
-
-/** C6: one small white card floating over the money band's lower edge. */
-function SummaryCard({
-  title,
-  value,
-  note,
-  href,
-  tone,
-}: {
-  title: string;
-  value: React.ReactNode;
-  note: React.ReactNode;
-  href: string;
-  tone?: 'bad';
-}) {
-  return (
-    <li className="sum-card">
-      <a href={href}>
-        <span className="sum-title">{title}</span>
-        <span className={cx('sum-value', tone === 'bad' && 'is-bad')}>{value}</span>
-        <span className="sum-note">{note}</span>
-      </a>
-    </li>
-  );
-}
 
 /** C9: an open document still owed, with its due badge. */
 export function DueCard({ item, today }: { item: OpenItem; today: string }) {
@@ -160,18 +124,52 @@ function ActivityRow({ l }: { l: LedgerLine }) {
 }
 
 /**
- * Home (design 22-11-2026, study section 4.2): quick actions, the money band with the ageing bar
- * and four small cards over its edge (Overdue, Due in 7 days, Last payment, Cheques in hand), the
- * catalogue rails (Shop by category, New launches, Bought before; decision 107, each only when it
- * has something),
- * what is due soon, this month's documents, recent activity, offers (only when the portal has
- * them) and the call card. Never a credit limit, stock or a delivery promise; amounts include
- * GST; the ledger parts stop at yesterday and show only to roles that may see the ledger.
+ * The compact "Your account" card on Home (Ruling 127): the total outstanding (Dr/Cr), the
+ * overdue amount in red when there is any, and a link to Outstanding. Quiet on purpose; the
+ * ageing bar and the four number cards live on Outstanding.
  */
-export function Home({ onFind }: { onFind?: () => void }) {
+function AccountCard({ s }: { s: AccountSummary }) {
+  const overdue = toPaise(s.overdue) > 0n;
+  return (
+    <section className="mod acct-mod" aria-labelledby="h-acct">
+      <SectionHeader id="h-acct" title="Your account" />
+      <dl className="acct-sum">
+        <div className="acct-line">
+          <dt>
+            <TotalOutstandingLabel />
+          </dt>
+          <dd className="acct-fig">
+            <Amount value={s.outstanding} drcr />
+          </dd>
+        </div>
+        {overdue && (
+          <div className="acct-line is-bad">
+            <dt>Overdue</dt>
+            <dd className="acct-fig">
+              <Amount value={s.overdue} />
+            </dd>
+          </div>
+        )}
+      </dl>
+      <p className="acct-gst">Amounts include GST</p>
+      <CountLink href="#outstanding">View outstanding</CountLink>
+    </section>
+  );
+}
+
+/**
+ * Home, shop first (Ruling 127, owner 21-11-2026): the catalogue rails come first (Brand offers,
+ * Shop by category, Bundles, New launches, Bought before; each only when it has something), then
+ * the account part: the compact "Your account" card, open bills, this month's documents, recent
+ * activity, the GroNext team, and offers from the slide table (only when the portal has them).
+ * No quick-action row (the tabs, the band search and the team card cover it). Never a credit
+ * limit, stock or a delivery promise; amounts include GST; the ledger parts stop at yesterday and
+ * show only to roles that may see the ledger. When the catalogue has nothing, the account card is
+ * simply the first module.
+ */
+export function Home() {
   const me = useMe();
   const mayLedger = can(me.role, 'ledger.view');
-  const mayPdf = can(me.role, 'ledger.pdf');
   const now = new Date();
   const today = istToday(now);
   const fy = thisFinancialYear(now, 'yesterday');
@@ -192,39 +190,11 @@ export function Home({ onFind }: { onFind?: () => void }) {
     DocumentsResponse,
   );
 
-  const [pdfBusy, setPdfBusy] = useState(false);
-  const [pdfError, setPdfError] = useState('');
-  const statementPdf = async () => {
-    if (pdfBusy) return;
-    setPdfBusy(true);
-    setPdfError('');
-    try {
-      const r = await downloadPdf(
-        `/ledger/pdf?from=${fy.from}&to=${fy.to}`,
-        `ledger-${fy.from}-${fy.to}.pdf`,
-      );
-      if (r === 'rate_limited') setPdfError(TOO_MANY_DOWNLOADS);
-      else if (r === 'failed') setPdfError(DOWNLOAD_FAILED);
-    } catch {
-      setPdfError(DOWNLOAD_FAILED);
-    } finally {
-      setPdfBusy(false);
-    }
-  };
-
   const s = q.state === 'ok' ? q.data : undefined;
   const o = qo.state === 'ok' ? qo.data : undefined;
   const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
 
   const owed = o ? owedItems(o.items) : [];
-  const overdueItems = owed.filter((i) => openGroupOf(i, today) === 'overdue');
-  const oldest = overdueItems.reduce(
-    (a, i) => (i.dueOn === null ? Math.max(a, 91) : Math.max(a, daysBetween(i.dueOn, today))),
-    0,
-  );
-  const week = o ? dueThisWeek(o.items, today) : [];
-  const cheques = o ? o.items.filter((i) => i.kind === 'cheque') : [];
-  const lastRct = lines ? receiptsOf(lines, 1)[0] : undefined;
   const monthLines = lines?.filter((l) => monthKey(l.date) === monthKey(today)) ?? [];
   const counts = ledgerCounts(monthLines);
   const ds = qd.state === 'ok' ? qd.data : undefined;
@@ -232,113 +202,15 @@ export function Home({ onFind }: { onFind?: () => void }) {
   return (
     <section className="page home" aria-labelledby="t-home">
       <h1 id="t-home" className="sr-only" tabIndex={-1}>
-        Account summary
+        Home
       </h1>
-
-      <ul className="qa-rail" aria-label="Quick actions">
-        <QuickAction icon="dues" label="Outstanding" href="#outstanding" />
-        {mayLedger && <QuickAction icon="ledger" label="Ledger" href="#ledger" />}
-        <QuickAction icon="documents" label="Documents" href="#documents" />
-        {mayPdf && (
-          <QuickAction
-            icon="download"
-            label={pdfBusy ? 'Preparing…' : 'Statement'}
-            onClick={() => void statementPdf()}
-            busy={pdfBusy}
-          />
-        )}
-        <QuickAction icon="phone" label="Call GroNext" href={callUrl()} />
-        <QuickAction icon="devices" label="Devices" href="#devices" />
-        {onFind && <QuickAction icon="search" label="Search" onClick={onFind} />}
-      </ul>
-      {pdfError && (
-        <p className="msg bad" role="alert">
-          {pdfError}
-        </p>
-      )}
-
-      <AccountNotice q={q} />
-      {s && q.asOf && (
-        <section className="money" aria-label="Account figures">
-          <div className="money-in">
-            <div className="money-lead">
-              <p className="money-label">
-                <TotalOutstandingLabel />
-              </p>
-              <p className="money-fig">
-                <BigAmount value={s.outstanding} />
-              </p>
-              <p className="money-sub">Amounts include GST</p>
-            </div>
-            <div className="money-age">
-              {o ? (
-                <AgeingBar ageing={ageingOf(o.items, today)} href="#outstanding" />
-              ) : (
-                <Skeleton rows={2} className="skel-age" />
-              )}
-            </div>
-          </div>
-          <ul className="sum-rail" aria-label="At a glance">
-            <SummaryCard
-              title="Overdue"
-              value={<Short value={s.overdue} />}
-              tone={toPaise(s.overdue) > 0n ? 'bad' : undefined}
-              note={
-                overdueItems.length > 0
-                  ? oldest > 90
-                    ? 'oldest over 90 days'
-                    : `oldest ${oldest} ${oldest === 1 ? 'day' : 'days'}`
-                  : 'nothing overdue'
-              }
-              href="#outstanding"
-            />
-            <SummaryCard
-              title="Due in 7 days"
-              value={<Short value={s.dueIn7} />}
-              note={
-                week.length > 0 && week[0]?.dueOn
-                  ? `${week.length} ${week.length === 1 ? 'bill' : 'bills'}, next ${shortDm(week[0].dueOn)}`
-                  : 'nothing this week'
-              }
-              href="#outstanding"
-            />
-            {mayLedger && (
-              <SummaryCard
-                title="Last payment"
-                value={lastRct ? <Short value={lastRct.credit} /> : '—'}
-                note={
-                  lastRct
-                    ? `RCT ${shortDm(lastRct.date)}`
-                    : ql.state === 'ok'
-                      ? 'none this year'
-                      : 'loading'
-                }
-                href="#ledger"
-              />
-            )}
-            <SummaryCard
-              title="Cheques in hand"
-              value={String(cheques.length)}
-              note={
-                cheques.length > 0 ? (
-                  <Short value={sumMoney(cheques.map((c) => c.open))} />
-                ) : (
-                  'none waiting'
-                )
-              }
-              href="#outstanding"
-            />
-          </ul>
-          <span className="sr-only">
-            Overdue {formatInr(s.overdue)}. Due in 7 days {formatInr(s.dueIn7)}.
-          </span>
-        </section>
-      )}
 
       <CatalogueRails />
 
+      <AccountNotice q={q} />
       {(q.state === 'ok' || q.state === 'loading') && (
         <div className="home-grid">
+          {s && q.asOf && <AccountCard s={s} />}
           <section className="mod due-mod" aria-labelledby="h-due">
             <SectionHeader id="h-due" title="Open bills" href="#outstanding" />
             {qo.state === 'loading' && <Skeleton rows={4} className="skel-cards" />}
