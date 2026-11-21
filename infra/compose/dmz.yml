@@ -1,16 +1,30 @@
-# DMZ VM: public edge. No SAP or Xcelerate settings belong in this file.
-# Required env (see infra/README.md): PORTAL_ORIGINS, DATABASE_URL_API, DATABASE_URL_AUTH, REDIS_PASSWORD
+# DMZ VM: public edge (behind the Cloudflare tunnel). No SAP or Xcelerate settings belong in this
+# file. Env file: infra/env/dmz.env.example (copy outside git, 0600). Put the private CA's
+# ca.crt in infra/compose/tls/ (docs/deploy/deploy-runbook.md).
 name: mygronext-dmz
+
+# Ruling 168: logs go to stdout and the json-file driver, rotated (no monitoring stack yet).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-hardening: &hardening
+  restart: unless-stopped
+  logging: *logging
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
 
 services:
   nginx:
-    image: nginxinc/nginx-unprivileged:1.27-alpine
-    restart: unless-stopped
-    read_only: true
+    <<: *hardening
+    # Ruling 161: the web image is nginx with the release build of apps/web baked in.
+    image: mygronext-web:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
     # conf.d: where the entrypoint writes the rendered template (nginx runs as uid 101).
     tmpfs: [/tmp, '/etc/nginx/conf.d:uid=101,gid=101,mode=0755']
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
     ports:
       - '127.0.0.1:80:8080' # only cloudflared (same host) reaches this
     environment:
@@ -18,11 +32,6 @@ services:
       SLIDES_CDN_ORIGIN: ${SLIDES_CDN_ORIGIN:-}
       # Only this variable is substituted; nginx's own $variables stay as they are.
       NGINX_ENVSUBST_FILTER: '^SLIDES_CDN_ORIGIN$'
-    volumes:
-      - ../nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro
-      # Checks SLIDES_CDN_ORIGIN before the template is rendered (stops nginx if it is unsafe).
-      - ../nginx/15-check-slides-origin.sh:/docker-entrypoint.d/15-check-slides-origin.sh:ro
-      - ../../apps/web/dist:/usr/share/nginx/html:ro # `VITE_TURNSTILE_SITE_KEY=... pnpm --filter @mygronext/web build:release`
     depends_on: [api]
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/nginx-health']
@@ -31,21 +40,31 @@ services:
       retries: 3
 
   api:
-    image: mygronext-api:latest # docker build -f apps/api/Dockerfile -t mygronext-api .
-    restart: unless-stopped
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
+    <<: *hardening
+    image: mygronext-api:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
     deploy:
       replicas: 4
+    volumes:
+      - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
     environment:
+      NODE_ENV: ${NODE_ENV:-production}
       PORT: '3000'
       PORTAL_ORIGINS: ${PORTAL_ORIGINS:?set PORTAL_ORIGINS}
-      DATABASE_URL_API: ${DATABASE_URL_API:?set DATABASE_URL_API}
-      DATABASE_URL_AUTH: ${DATABASE_URL_AUTH:?set DATABASE_URL_AUTH}
+      # Ruling 153: TLS with the private CA; CORE_DB_HOST must be a name or IP in the server cert.
+      DATABASE_URL_API: postgres://portal_api:${PORTAL_API_PASSWORD:?set PORTAL_API_PASSWORD}@${CORE_DB_HOST:?set CORE_DB_HOST}:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
+      DATABASE_URL_AUTH: postgres://portal_auth:${PORTAL_AUTH_PASSWORD:?set PORTAL_AUTH_PASSWORD}@${CORE_DB_HOST:?set CORE_DB_HOST}:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
+      # Set by Cloudflare at the edge; nginx is reachable only through the tunnel.
       TRUST_PROXY_HEADER: cf-connecting-ip
+      COUNTRY_HEADER: cf-ipcountry
+      # Re-review R4: set to cf-ipcity only after Cloudflare's visitor location transform is on.
+      CITY_HEADER: ${CITY_HEADER:-}
+      TURNSTILE_MODE: ${TURNSTILE_MODE:-cloudflare}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:?set TURNSTILE_SECRET}
+      TURNSTILE_HOSTNAMES: ${TURNSTILE_HOSTNAMES:?set TURNSTILE_HOSTNAMES}
+      # Ruling 139: the desk lines partners call; the real IT and CE & SDA lines.
+      TEAM_DESK_IT_PHONE: ${TEAM_DESK_IT_PHONE:?set TEAM_DESK_IT_PHONE}
+      TEAM_DESK_CE_SDA_PHONE: ${TEAM_DESK_CE_SDA_PHONE:?set TEAM_DESK_CE_SDA_PHONE}
       # Task 12c: login-slide pictures only from this origin (unset: no server slides).
       SLIDES_CDN_ORIGIN: ${SLIDES_CDN_ORIGIN:-}
       PILOT_READ_ONLY: ${PILOT_READ_ONLY:-true}
@@ -59,13 +78,9 @@ services:
       retries: 3
 
   redis:
-    image: redis:7-alpine
-    restart: unless-stopped
+    <<: *hardening
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     user: '999:999' # redis uid in the image; no root entrypoint, so cap_drop ALL is safe
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
     # Password goes through a config file on tmpfs, not the command line (visible in ps).
     entrypoint:
       [

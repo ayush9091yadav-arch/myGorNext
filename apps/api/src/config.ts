@@ -84,6 +84,9 @@ const Env = z.object({
 /** Cloudflare's documented Turnstile test secrets (always pass, always fail, spent): never live. */
 const TURNSTILE_TEST_SECRET = /^[0-9]x0+AA$/;
 
+/** Every setting this service reads (the compose drift test checks them against the compose file). */
+export const ENV_KEYS: readonly string[] = Object.keys(Env.shape);
+
 /** An env key that looks like a login back door; its mere presence refuses start-up. */
 const BYPASS_KEY = /BYPASS|FIXED_OTP|TEST_OTP|OTP_OVERRIDE/i;
 

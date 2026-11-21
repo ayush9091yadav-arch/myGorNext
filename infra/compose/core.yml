@@ -1,18 +1,49 @@
-# Core VM: Postgres (TLS only) and the SAP sync worker. Never exposed to the internet.
-# Required env (see infra/README.md): CORE_VM_ADDR, POSTGRES_PASSWORD, DATABASE_URL_SYNC,
-# REDIS_PASSWORD (core-local Redis for the worker queue), SAP_SQL_*; TLS cert/key in infra/compose/tls/.
+# Core VM: Postgres (TLS only), the core Redis, the SAP sync worker and the migrations runner.
+# Never exposed to the internet. Env file: infra/env/core.env.example (copy outside git, 0600).
+# Before the first start: render infra/postgres/pg_hba.conf and put server.crt, server.key (owned
+# by 999, mode 0600) and ca.crt in infra/compose/tls/ (docs/deploy/deploy-runbook.md).
 name: mygronext-core
+
+# Ruling 168: logs go to stdout and the json-file driver, rotated (no monitoring stack yet).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-hardening: &hardening
+  restart: unless-stopped
+  logging: *logging
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+networks:
+  core:
+    ipam:
+      # Ruling 160: pinned, so pg_hba can name the worker's and the runner's source addresses.
+      config:
+        - subnet: ${CORE_DOCKER_SUBNET:-172.30.0.0/24}
 
 services:
   postgres:
-    image: postgres:17.12
+    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
     restart: unless-stopped
+    # Ruling 160: runs as the image's postgres uid from the start, so no capability is needed
+    # (the entrypoint never chowns). Not read_only: it writes its data directory.
+    user: '999:999'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+    shm_size: 256m
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-mygronext}
+      POSTGRES_DB: mygronext
     ports:
       - '${CORE_VM_ADDR:?set CORE_VM_ADDR}:5432:5432' # the core VM address, never 0.0.0.0
+    networks: [core]
     command:
       - postgres
       - -c
@@ -22,28 +53,47 @@ services:
       - -c
       - ssl_key_file=/tls/server.key
       - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
       - hba_file=/etc/postgresql/pg_hba.conf
       - -c
       - listen_addresses=*
+      - -c
+      - password_encryption=scram-sha-256
+      # Ruling 64: login codes and mobiles pass through function arguments, so statements and
+      # their parameters are never logged, also not for slow or failing statements.
+      - -c
+      - log_statement=none
+      - -c
+      - log_min_duration_statement=-1
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ../postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
-      - ./tls:/tls:ro # server.crt + server.key (key mode 0600, owned by uid 999)
+      - ./tls/server.crt:/tls/server.crt:ro
+      - ./tls/server.key:/tls/server.key:ro # owned by uid 999, mode 0600
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d mygronext']
       interval: 10s
       timeout: 3s
       retries: 5
 
-  # Worker-private queue; the API never enqueues jobs, so nothing crosses the VM boundary. No published port.
+  # Worker-private queue; the API never enqueues jobs, so nothing crosses the VM boundary (Ruling 34).
   redis:
-    image: redis:7-alpine
-    restart: unless-stopped
+    <<: *hardening
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     user: '999:999'
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
+    networks: [core]
+    # Password through a config file on tmpfs, not the command line (visible in ps).
     entrypoint:
       [
         'sh',
@@ -62,20 +112,69 @@ services:
       retries: 5
 
   sync-worker:
-    image: mygronext-sync-worker:latest # docker build -f apps/sync-worker/Dockerfile -t mygronext-sync-worker .
-    restart: unless-stopped
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
+    <<: *hardening
+    image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
+    networks:
+      core:
+        # Ruling 159: a fixed address, so the provisioning receiver binds one IP (never 0.0.0.0)
+        # and the core VM publishes it to Sales Connect only.
+        ipv4_address: ${CORE_WORKER_IP:-172.30.0.10}
+    ports:
+      - '${CORE_VM_ADDR:?set CORE_VM_ADDR}:4102:4102' # provisioning receiver, Sales Connect only
+    volumes:
+      - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
     environment:
-      DATABASE_URL_SYNC: ${DATABASE_URL_SYNC:?set DATABASE_URL_SYNC}
+      NODE_ENV: ${NODE_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Ruling 153: TLS with the private CA, host name "postgres" is in the server certificate.
+      DATABASE_URL_SYNC: postgres://portal_sync:${PORTAL_SYNC_PASSWORD:?set PORTAL_SYNC_PASSWORD}@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
       SYNC_HEALTH_PORT: '3001'
       SAP_SQL_HOST: ${SAP_SQL_HOST:?set SAP_SQL_HOST}
       SAP_SQL_DB: ${SAP_SQL_DB:?set SAP_SQL_DB}
       SAP_SQL_USER: ${SAP_SQL_USER:?set SAP_SQL_USER}
       SAP_SQL_PASSWORD: ${SAP_SQL_PASSWORD:?set SAP_SQL_PASSWORD}
+      SAP_SQL_TRUST_SERVER_CERT: ${SAP_SQL_TRUST_SERVER_CERT:-false}
+      # Providers: the real ones (the fakes are refused outside development and test).
+      OTP_SENDER: ${OTP_SENDER:-whatsapp}
+      MAILER: ${MAILER:-smtp}
+      WA_PHONE_NUMBER_ID: ${WA_PHONE_NUMBER_ID:?set WA_PHONE_NUMBER_ID}
+      WA_ACCESS_TOKEN: ${WA_ACCESS_TOKEN:?set WA_ACCESS_TOKEN}
+      WA_API_VERSION: ${WA_API_VERSION:?set WA_API_VERSION}
+      WA_TEMPLATE_OTP: ${WA_TEMPLATE_OTP:?set WA_TEMPLATE_OTP}
+      WA_TEMPLATE_LOGIN_ALERT: ${WA_TEMPLATE_LOGIN_ALERT:?set WA_TEMPLATE_LOGIN_ALERT}
+      WA_TEMPLATE_PROVISIONING: ${WA_TEMPLATE_PROVISIONING:?set WA_TEMPLATE_PROVISIONING}
+      WA_TEMPLATE_SECURITY_ALERT: ${WA_TEMPLATE_SECURITY_ALERT:?set WA_TEMPLATE_SECURITY_ALERT}
+      WA_LANGUAGE: ${WA_LANGUAGE:?set WA_LANGUAGE}
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+      # At least one of the two (the config refuses neither).
+      ALERT_MOBILES: ${ALERT_MOBILES:-}
+      ALERT_EMAILS: ${ALERT_EMAILS:-}
+      DIGEST_EMAILS: ${DIGEST_EMAILS:-}
+      BACKOFFICE_PHONE: ${BACKOFFICE_PHONE:?set BACKOFFICE_PHONE}
+      # Provisioning receiver (Sales Connect -> portal). Listens on the fixed worker address only.
+      PROVISIONING_HOST: ${CORE_WORKER_IP:-172.30.0.10}
+      PROVISIONING_PORT: '4102'
+      PROVISIONING_ALLOWED_IPS: ${PROVISIONING_ALLOWED_IPS:?set PROVISIONING_ALLOWED_IPS}
+      PROVISIONING_KEYS: ${PROVISIONING_KEYS:?set PROVISIONING_KEYS}
+      PROVISIONING_DAILY_NEW_USERS: ${PROVISIONING_DAILY_NEW_USERS:-10}
+      PROVISIONING_DAILY_CONTACT_CHANGES: ${PROVISIONING_DAILY_CONTACT_CHANGES:-3}
+      # Plan 3: off until the go-live step turns it on (docs/deploy/go-live-checklist.md).
+      ACCOUNT_SYNC_ENABLED: ${ACCOUNT_SYNC_ENABLED:?set ACCOUNT_SYNC_ENABLED (true or false)}
+      # Plans 6, 7, 9: Sales Connect feeds (SC-2, SC-6). Off until SC-2 is deployed.
+      CATALOGUE_SOURCE: ${CATALOGUE_SOURCE:-off}
+      CATALOGUE_FEED_URL: ${CATALOGUE_FEED_URL:-}
+      CATALOGUE_KEYS: ${CATALOGUE_KEYS:-}
+      CATALOGUE_PHOTO_HOSTS: ${CATALOGUE_PHOTO_HOSTS:-}
+      CATALOGUE_ALLOW_SHRINK: ${CATALOGUE_ALLOW_SHRINK:-false}
+      OFFERS_FEED_URL: ${OFFERS_FEED_URL:-}
+      TEAM_FEED_URL: ${TEAM_FEED_URL:-}
+      # Plan 9: "Report a problem" push to Sales Connect (SC-6), its own keys.
+      ISSUE_PUSH: ${ISSUE_PUSH:-http}
+      ISSUE_PUSH_URL: ${ISSUE_PUSH_URL:?set ISSUE_PUSH_URL}
+      ISSUE_PUSH_KEYS: ${ISSUE_PUSH_KEYS:?set ISSUE_PUSH_KEYS}
+      ISSUE_RETENTION_DAYS: ${ISSUE_RETENTION_DAYS:-730}
       # Task 12c: admin CLI slides:set checks pictures and alt text by the API's rules.
       SLIDES_CDN_ORIGIN: ${SLIDES_CDN_ORIGIN:-}
       PILOT_READ_ONLY: ${PILOT_READ_ONLY:-true}
@@ -89,6 +188,34 @@ services:
       interval: 15s
       timeout: 3s
       retries: 3
+
+  # Ruling 158: bootstrap + migrations, run by hand before each start of a new release:
+  #   docker compose -f infra/compose/core.yml --env-file <core.env> run --rm migrate
+  # (`... run --rm migrate status` lists pending migrations). Not a long-running service.
+  migrate:
+    <<: *hardening
+    restart: 'no'
+    profiles: [tools]
+    image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
+    networks: [core]
+    entrypoint: ['node', 'node_modules/@mygronext/db/dist/cli.js']
+    command: ['all']
+    volumes:
+      - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      POSTGRES_USER: postgres
+      DATABASE_URL_ADMIN: postgres://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
+      DATABASE_URL_OWNER: postgres://portal_owner:${PORTAL_OWNER_PASSWORD:?set PORTAL_OWNER_PASSWORD}@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
+      PORTAL_OWNER_PASSWORD: ${PORTAL_OWNER_PASSWORD:?set PORTAL_OWNER_PASSWORD}
+      PORTAL_API_PASSWORD: ${PORTAL_API_PASSWORD:?set PORTAL_API_PASSWORD}
+      PORTAL_AUTH_PASSWORD: ${PORTAL_AUTH_PASSWORD:?set PORTAL_AUTH_PASSWORD}
+      PORTAL_SYNC_PASSWORD: ${PORTAL_SYNC_PASSWORD:?set PORTAL_SYNC_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
 
 volumes:
   pgdata:

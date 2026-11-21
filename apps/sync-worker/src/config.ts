@@ -161,6 +161,9 @@ const Env = z.object({
   ),
 });
 
+/** Every setting this service reads (the compose drift test checks them against the compose file). */
+export const ENV_KEYS: readonly string[] = Object.keys(Env.shape);
+
 /**
  * The development provisioning key shipped in `.env.example` (key id `dev`) and used by
  * scripts/dev-seed.ts. Public, so production refuses it.
