@@ -239,14 +239,14 @@ export function Home({ onFind }: { onFind?: () => void }) {
         {mayPdf && (
           <QuickAction
             icon="download"
-            label={pdfBusy ? 'Preparing…' : 'Statement PDF'}
+            label={pdfBusy ? 'Preparing…' : 'Statement'}
             onClick={() => void statementPdf()}
             busy={pdfBusy}
           />
         )}
-        {onFind && <QuickAction icon="search" label="Search" onClick={onFind} />}
         <QuickAction icon="phone" label="Call GroNext" href={callUrl()} />
         <QuickAction icon="devices" label="Devices" href="#devices" />
+        {onFind && <QuickAction icon="search" label="Search" onClick={onFind} />}
       </ul>
       {pdfError && (
         <p className="msg bad" role="alert">
@@ -335,7 +335,7 @@ export function Home({ onFind }: { onFind?: () => void }) {
       {(q.state === 'ok' || q.state === 'loading') && (
         <div className="home-grid">
           <section className="mod due-mod" aria-labelledby="h-due">
-            <SectionHeader id="h-due" title="Due soon" href="#outstanding" />
+            <SectionHeader id="h-due" title="Open bills" href="#outstanding" />
             {qo.state === 'loading' && <Skeleton rows={4} className="skel-cards" />}
             {o && owed.length === 0 && <p className="empty">Nothing outstanding</p>}
             {o && owed.length > 0 && (
@@ -359,7 +359,7 @@ export function Home({ onFind }: { onFind?: () => void }) {
                 <li key={code} className="tile">
                   <a href="#documents">
                     <span className="tile-art">
-                      <Icon name={DOC_GLYPH[code] ?? 'documents'} size={32} />
+                      <Icon name={DOC_GLYPH[code] ?? 'documents'} size={40} />
                       <TypeChip code={code} />
                     </span>
                     <span className="tile-label">
@@ -386,7 +386,7 @@ export function Home({ onFind }: { onFind?: () => void }) {
                   <li key={code} className="tile">
                     <a href="#ledger">
                       <span className="tile-art">
-                        <Icon name={DOC_GLYPH[code] ?? 'documents'} size={32} />
+                        <Icon name={DOC_GLYPH[code] ?? 'documents'} size={40} />
                         <TypeChip code={code} />
                       </span>
                       <span className="tile-label">{code === 'RCT' ? 'Receipts' : 'Journals'}</span>
@@ -406,7 +406,7 @@ export function Home({ onFind }: { onFind?: () => void }) {
                 <li className="tile">
                   <a href="#ledger">
                     <span className="tile-art">
-                      <Icon name="statement" size={32} />
+                      <Icon name="statement" size={40} />
                     </span>
                     <span className="tile-label">Statement</span>
                     <span className="tile-count">

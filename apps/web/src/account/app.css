@@ -134,7 +134,12 @@
   pointer-events: none;
 }
 .search-go {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .search-err {
   position: absolute;
@@ -342,7 +347,7 @@
 .app-alert .msg {
   margin: 8px var(--gut);
 }
-.page {
+.app .page {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -350,7 +355,7 @@
 .page-head {
   display: grid;
   gap: 12px;
-  padding: 16px calc(var(--gut) + var(--sa-r)) 14px calc(var(--gut) + var(--sa-l));
+  padding: 14px calc(var(--gut) + var(--sa-r)) 10px calc(var(--gut) + var(--sa-l));
   background: var(--surface);
 }
 .page-title {
@@ -362,7 +367,7 @@
 
 /* a white sheet: phone = full width between 8px floor bands; computer = a bordered card */
 .mod,
-.card,
+.app .card,
 .money-card,
 .chips,
 .stat4,
@@ -503,7 +508,7 @@
 }
 .qa {
   flex: none;
-  width: 76px;
+  width: 72px;
   scroll-snap-align: start;
 }
 .qa a,
@@ -664,7 +669,8 @@
 }
 .sum-card {
   flex: none;
-  width: 136px;
+  width: calc((100% - 52px) / 3);
+  min-width: 104px;
   scroll-snap-align: start;
 }
 .sum-card a {
@@ -672,7 +678,7 @@
   flex-direction: column;
   gap: 4px;
   height: 100%;
-  min-height: 132px;
+  min-height: 116px;
   padding: 12px;
   border-radius: var(--r-card);
   background: var(--surface);
@@ -683,13 +689,12 @@
   transform: translateY(-2px);
 }
 .sum-title {
-  min-height: 36px;
   font-size: 14px;
   line-height: 18px;
   font-weight: 700;
 }
 .sum-value {
-  margin-top: auto;
+  margin-top: 6px;
   font-size: 20px;
   line-height: 24px;
   font-weight: 600;
@@ -700,6 +705,7 @@
   color: var(--red-700);
 }
 .sum-note {
+  margin-top: auto;
   font-size: 12px;
   line-height: 16px;
   color: var(--amber-800);
@@ -776,7 +782,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
+  height: 92px;
   margin-bottom: 6px;
   border-radius: var(--r-tile);
   background: var(--tile-50);
@@ -903,7 +909,7 @@
 .help-go {
   color: var(--ink-700);
 }
-.page > .help-card,
+.app .page > .help-card,
 .split-main > .help-card,
 .split-side > .help-card {
   margin: 0 var(--gut);
@@ -1010,7 +1016,7 @@
 .chips::-webkit-scrollbar {
   display: none;
 }
-.chip {
+.app .chip {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -1027,10 +1033,10 @@
     background-color 0.15s,
     color 0.15s;
 }
-.chip:hover {
+.app .chip:hover {
   background: var(--tile-50);
 }
-.chip[aria-pressed='true'] {
+.app .chip[aria-pressed='true'] {
   border-color: var(--ink-900);
   background: var(--ink-900);
   color: #fff;
@@ -1040,7 +1046,7 @@
   font-weight: 600;
   color: var(--ink-600);
 }
-.chip[aria-pressed='true'] .chip-n {
+.app .chip[aria-pressed='true'] .chip-n {
   color: #ddd8cc;
 }
 .chips .range-btn {
@@ -1110,7 +1116,7 @@
 }
 
 /* buckets (stat cards) */
-.card {
+.app .card {
   padding: 16px var(--gut);
 }
 .card-title {
@@ -1230,6 +1236,8 @@
   text-align: left;
 }
 .cap-sub {
+  margin-left: 8px;
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 400;
   color: var(--ink-600);
@@ -1302,6 +1310,9 @@
 .l-doc {
   white-space: nowrap;
 }
+.l-text {
+  overflow-wrap: break-word;
+}
 .l-doc .tchip {
   margin-right: 2px;
 }
@@ -1338,6 +1349,9 @@
 }
 
 @media (max-width: 767px) {
+  .age-zero {
+    display: none;
+  }
   .rows thead {
     position: absolute;
     width: 1px;
@@ -1593,6 +1607,9 @@
 .type-rail button[aria-pressed='true'] .tr-n {
   color: #ddd8cc;
 }
+.docs .type-rail + .split-main > .chips:first-child {
+  margin-top: -8px;
+}
 .docs .split-main > .help-card {
   margin-top: 8px;
 }
@@ -1729,6 +1746,7 @@
   font-weight: 600;
 }
 .nest-sub {
+  white-space: nowrap;
   font-size: 12px;
   color: var(--ink-600);
 }
@@ -1777,8 +1795,8 @@
 .device {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px 12px;
-  padding: 12px;
+  gap: 8px 12px;
+  padding: 10px 12px;
   border: 1px solid var(--line-300);
   border-radius: var(--r-card);
 }
@@ -1825,6 +1843,9 @@
   grid-column: 1 / -1;
   justify-self: start;
   width: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
 }
 .app .btn.act.danger {
   width: auto;
@@ -2066,23 +2087,7 @@
   }
   .search input {
     height: 42px;
-    padding-right: 96px;
     font-size: 14px;
-  }
-  .search-go {
-    position: absolute;
-    right: 4px;
-    display: block;
-    height: 34px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 7px;
-    background: var(--amber-500);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .search-go:hover {
-    background: var(--amber-600);
   }
   .band-call {
     padding: 0 12px;
@@ -2110,17 +2115,9 @@
   .acct-btn:hover {
     background: rgba(23, 23, 23, 0.06);
   }
-  .acct-btn-text {
-    display: grid;
-    line-height: 16px;
-  }
-  .acct-hello {
-    font-size: 12px;
-    color: var(--ink-700);
-  }
   .acct-label {
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 600;
   }
   .menu {
     position: absolute;
@@ -2215,7 +2212,7 @@
     margin-left: 0;
     margin-right: 0;
   }
-  .page {
+  .app .page {
     gap: 16px;
   }
   .page-head {
@@ -2240,7 +2237,7 @@
   }
 
   .mod,
-  .card,
+  .app .card,
   .money-card,
   .stat4,
   .rows,
@@ -2255,7 +2252,7 @@
   .mod {
     padding: 16px 18px;
   }
-  .page > .help-card,
+  .app .page > .help-card,
   .split-main > .help-card,
   .split-side > .help-card {
     margin: 0;
@@ -2266,7 +2263,7 @@
 
   /* quick actions: one calm row on a card */
   .qa-rail {
-    justify-content: flex-start;
+    justify-content: space-between;
     gap: 8px;
     padding: 14px 12px;
     border: 1px solid var(--line-300);
@@ -2354,7 +2351,7 @@
     padding-left: 16px;
     border-left: 1px solid var(--line-200);
   }
-  .card {
+  .app .card {
     padding: 16px 18px;
   }
 
@@ -2419,6 +2416,17 @@
   .ledger-rows .l-text {
     width: 40%;
   }
+  .rows-cap {
+    padding: 16px 18px 10px;
+    border: 1px solid var(--line-300);
+    border-bottom: 0;
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    background: var(--surface);
+  }
+  .rows:has(> .rows-cap) {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
   .ledger-rows .l-edge td {
     background: var(--tile-50);
   }
@@ -2452,6 +2460,9 @@
   .device .btn.act {
     grid-column: auto;
   }
+  .nest-card {
+    align-self: start;
+  }
 }
 
 /* computer: the 12-column grid, 8/4 rows */
@@ -2462,16 +2473,23 @@
     gap: 16px;
     align-items: start;
   }
-  .due-mod,
-  .act-mod {
-    grid-column: span 8;
+  .home-grid {
+    grid-template-areas:
+      'due due due due due due due due tiles tiles tiles tiles'
+      'act act act act act act act act tiles tiles tiles tiles'
+      'act act act act act act act act team team team team';
   }
-  .tiles-mod,
-  .team-mod {
-    grid-column: span 4;
+  .due-mod {
+    grid-area: due;
+  }
+  .act-mod {
+    grid-area: act;
   }
   .tiles-mod {
-    align-self: stretch;
+    grid-area: tiles;
+  }
+  .team-mod {
+    grid-area: team;
   }
   .split {
     grid-template-columns: repeat(12, minmax(0, 1fr));

@@ -173,6 +173,21 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
     - The sign-in screens are unchanged (owner-approved direction F) except for the logo.
     - Logo option A (`docs/brand/mygronext-logo-A/`): the light lockup in the account bar and the sign-in bar and card, the dark lockup on the phone hero, alt text "myGroNext"; the 1024 icon for the app icon (adaptive foreground on #171717), favicon and touch icon; a 600 px PNG of the light lockup on the ledger PDF.
 
+## Amazon-style screens (22-11-2026)
+
+90. **Owner instruction 21-11-2026: rebuild the account screens taking Amazon as inspiration; decide on the owner's behalf.** The spec is the design study (`partner-portal/design/2026-11-21-amazon-study/study.md`, outside git). Only patterns are borrowed (warm band, search in the band, small number cards on the band, rails, "See all" headers, bottom tab bar with a top-edge marker); no Amazon name, logo, smile, teal or exact colour codes. This replaces decision 89's colours for the account pages; the sign-in screens and the logo are unchanged. Each ruling: why; undo.
+    1. **Document status (amends Ruling 80).** Each document row carries a server-worked `status` (paid, part_paid, due, overdue, credit, cancelled), the list takes `status=paid|part_paid|due|overdue`, and `GET /v1/documents/summary?from&to` returns counts and totals per type and counts per status (`documents.list`, same RLS and stale rules). Due on or before today, or with no due date, is overdue. Still no open amount on Documents. Why: Amazon-style status chips need a status; the open amount stays on Outstanding only. Undo: drop the field and the route.
+    2. **Inter 700 (amends Ruling 43).** Section titles and the lead figure use 700. Why: the study's hierarchy needs one heavier step. Undo: remove the import; titles fall back to 600.
+    3. **Tabs: Home, Outstanding, Ledger, Documents, Account.** Devices moves into Account (also in the account menu and Home's quick actions); `#devices` still opens Account at the devices section. The tab is "Outstanding", not "Dues", so the ledger never shows the word "due". Why: five tabs fit a phone; Devices is rare. Undo: put Devices back as a tab.
+    4. **Offers rail shows only the portal's own login slides** and renders nothing when there are none (the pilot has none). Why: no invented offers. Undo: nil.
+    5. **Short amounts** use "₹8.05 L" and "₹1.20 crore" (crore spelt out, never "Cr", which means credit here); the full figure is always there for screen readers. Undo: one function (`shortInr`).
+    6. **The data-age note** (over 60 minutes) is a tinted box with a clock icon, not a coloured side bar; under that, a quiet "Updated dd-mm-yyyy, hh:mm" line. Over 24 hours the figures still go (Ruling 78). Undo: CSS only.
+    7. **Layout:** phone = white sheets parted by 8 px floor bands; computer = a 1240 px, 12-column grid with 8/4 rows of bordered cards. Tokens in `apps/web/src/styles/tokens.css` (study values: ink #171717, floor #F7F3EA, band #FFF6DE, amber #F8A90D as the only filled button with black text, gold #FFCC00 for highlights only). Undo: tokens.
+    8. **Ageing buckets on Home and Outstanding:** not due, 1-30, 31-60, 61-90, over 90 days; due today counts in 1-30 (as Ruling 77 makes it overdue) and an item with no due date in over 90. Each segment is labelled with its amount. Undo: `ageingOf`.
+    9. **Status chips only for invoices:** hidden when Documents shows CN or GR, which are credits. Undo: one condition.
+    10. **Search in the band** looks up IN / CN / GR numbers only (it opens Documents with the number); there is no search across other data. Undo: remove the form.
+    11. **Mobile app:** the same tokens and screens; document PDFs are not in the app yet (it would need new file and share dependencies). Undo: add them in a later plan.
+
 ## Carried to later plans
 
 ### Plan 2 (login and sessions): done

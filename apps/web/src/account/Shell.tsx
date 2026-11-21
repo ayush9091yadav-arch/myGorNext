@@ -203,10 +203,7 @@ export function Shell() {
               <span className="avatar" aria-hidden="true">
                 {initials(me.displayName)}
               </span>
-              <span className="acct-btn-text">
-                <span className="acct-hello">Hello, {me.displayName.split(/\s+/)[0]}</span>
-                <span className="acct-label">Account</span>
-              </span>
+              <span className="acct-label">Account</span>
               <Icon name="down" size={16} />
             </button>
             {menu && (

@@ -223,7 +223,7 @@ describe('home modules', () => {
 
   it('due soon shows the four nearest owed items, overdue first', async () => {
     await openAs('owner');
-    const due = await screen.findByRole('region', { name: 'Due soon' });
+    const due = await screen.findByRole('region', { name: 'Open bills' });
     const cards = await within(due).findAllByRole('listitem');
     expect(cards).toHaveLength(4);
     expect(cards[0]).toHaveTextContent('IN 1234');
@@ -299,7 +299,7 @@ describe('home modules', () => {
 
   it('the help card calls, and nothing offers ordering, paying or stock', async () => {
     await openAs('owner');
-    await screen.findByRole('region', { name: 'Due soon' });
+    await screen.findByRole('region', { name: 'Open bills' });
     const help = screen.getByRole('complementary', { name: 'Your GroNext team' });
     expect(
       within(help)
@@ -315,7 +315,7 @@ describe('home modules', () => {
 
   it('no offers rail without server slides', async () => {
     await openAs('owner');
-    await screen.findByRole('region', { name: 'Due soon' });
+    await screen.findByRole('region', { name: 'Open bills' });
     expect(screen.queryByRole('region', { name: 'From GroNext' })).toBeNull();
   });
 });
@@ -331,7 +331,7 @@ describe('account page', () => {
     await waitFor(() => expect(pay).toHaveTextContent('RCT 2628017, 18-11-2026'));
     expect(pay).toHaveTextContent('No. 004512, 22-11-2026');
     expect(screen.getByRole('heading', { name: 'Your devices' })).toBeInTheDocument();
-    expect(region('Account and help')).toBeInTheDocument();
+    expect(region('Help')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/credit limit|pay now|order/i);
   });
 

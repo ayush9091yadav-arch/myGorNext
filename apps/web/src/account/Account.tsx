@@ -71,7 +71,15 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
         {mayLedger && <Shortcut href="#ledger" icon="statement" label="Statements" />}
         <Shortcut href="#documents" icon="documents" label="Documents" />
         <Shortcut href="#devices" icon="devices" label="Devices" />
-        <Shortcut href={callUrl()} icon="phone" label="Help" />
+        <Shortcut href={callUrl()} icon="phone" label="Call GroNext" />
+        {onSwitchFirm && (
+          <li>
+            <button type="button" className="pill-link" onClick={onSwitchFirm}>
+              <Icon name="switch" size={18} />
+              Switch firm
+            </button>
+          </li>
+        )}
       </ul>
 
       <div className="you-grid">
@@ -179,35 +187,10 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
         <Devices />
 
         <section className="mod" aria-labelledby="h-help">
-          <SectionHeader id="h-help" title="Account and help" />
-          <ul className="round-grid">
-            {onSwitchFirm && (
-              <li>
-                <button type="button" onClick={onSwitchFirm}>
-                  <span className="qa-circle" aria-hidden="true">
-                    <Icon name="switch" size={22} />
-                  </span>
-                  Switch firm
-                </button>
-              </li>
-            )}
-            <li>
-              <a href="#devices">
-                <span className="qa-circle" aria-hidden="true">
-                  <Icon name="devices" size={22} />
-                </span>
-                Devices
-              </a>
-            </li>
-            <li>
-              <a href={callUrl()}>
-                <span className="qa-circle" aria-hidden="true">
-                  <Icon name="phone" size={22} />
-                </span>
-                Call GroNext
-              </a>
-            </li>
-          </ul>
+          <SectionHeader id="h-help" title="Help" />
+          <p className="team-text">
+            Questions about a bill, a payment or your statement? Call us and we will sort it out.
+          </p>
           <HelpCard />
         </section>
       </div>
