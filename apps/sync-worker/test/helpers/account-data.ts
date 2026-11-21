@@ -1,0 +1,102 @@
+/** Fills one firm's every account table (for the purge tests) and counts its rows per table. */
+import pg from 'pg';
+import type { SapAccountRows } from '../../src/account/queries.js';
+import { AccountSync } from '../../src/account/sync.js';
+import { createLogger } from '../../src/logger.js';
+import { sapRows } from '../fixtures/account-sap.js';
+
+export const PURGED_TABLES = [
+  'dealer.delivery_state',
+  'dealer.document_pdf',
+  'dealer.document',
+  'dealer.ledger_line',
+  'dealer.open_item',
+  'dealer.credit_snapshot',
+  'dealer.account',
+  'dealer.bought_item',
+  'dealer.price_view',
+  'dealer.team_contact',
+  'core.account_sync_state',
+] as const;
+
+/** A full sync of the fixture rows under `card`, then a PDF, a delivery state, a served price,
+ *  a team card and sync state. */
+export async function fillFirm(
+  sync: pg.Pool,
+  firmId: string,
+  card: string,
+  /** A role that may write dealer.price_view (the API's table; portal_sync only deletes). */
+  admin: pg.Pool,
+): Promise<void> {
+  const rows: SapAccountRows = sapRows();
+  rows.party = rows.party.map((p) => ({ ...p, CardCode: card }));
+  const source = { rows: () => Promise.resolve(structuredClone(rows)) };
+  const log = createLogger({ write: () => undefined }, 'silent');
+  const s = new AccountSync({
+    pool: sync,
+    source,
+    log,
+    now: () => new Date('2026-07-01T06:00:00Z'),
+  });
+  if ((await s.runFirm(firmId)) !== 'ok') throw new Error('fixture sync failed');
+  const doc = (
+    await sync.query<{ id: string }>(
+      `SELECT id FROM dealer.document WHERE firm_id = $1 AND sap_type = 13 ORDER BY doc_entry LIMIT 1`,
+      [firmId],
+    )
+  ).rows[0]!.id;
+  await sync.query(
+    `INSERT INTO dealer.document_pdf (document_id, firm_id, bytes, sha256, source_key, published_at)
+     VALUES ($1, $2, '\\x25504446', 'x', 'k', now())`,
+    [doc, firmId],
+  );
+  await sync.query(
+    `INSERT INTO dealer.delivery_state (document_id, firm_id, state, state_on, synced_at)
+     VALUES ($1, $2, 'delivered', '2026-06-01', now())`,
+    [doc, firmId],
+  );
+  // A served price (plan 6) and a team card (plan 9): one shared catalogue item for the tests.
+  await sync.query(
+    `WITH b AS (INSERT INTO catalogue.brand (code, slug, name) VALUES ('PURGE-B', 'purge-b', 'B')
+                ON CONFLICT (code) DO UPDATE SET name = 'B' RETURNING id),
+          g AS (INSERT INTO catalogue.item_group (code, slug, name, category)
+                VALUES ('PURGE-G', 'purge-g', 'G', 'IT')
+                ON CONFLICT (code) DO UPDATE SET name = 'G' RETURNING id)
+     INSERT INTO catalogue.item (code, name, brand_id, group_id, created_on, nlc_incl_gst, search,
+                                 synced_at)
+     SELECT 'PURGE-1', 'Item', b.id, g.id, '2026-06-01', 0, 'item', now() FROM b, g
+     ON CONFLICT (code) DO NOTHING`,
+  );
+  await admin.query(
+    `INSERT INTO dealer.price_view (firm_id, item_id, viewed_on)
+     SELECT $1, id, '2026-07-01' FROM catalogue.item WHERE code = 'PURGE-1'`,
+    [firmId],
+  );
+  await sync.query(
+    `INSERT INTO dealer.team_contact (firm_id, buys, has_map, synced_at)
+     VALUES ($1, ARRAY['IT'], false, now())`,
+    [firmId],
+  );
+  await sync.query(
+    `INSERT INTO core.account_sync_state (firm_id, fingerprint, probed_at, full_at)
+     VALUES ($1, 'f', now(), now())`,
+    [firmId],
+  );
+}
+
+/** Rows per purged table for one firm (read with a role that sees every row). */
+export async function firmRowCounts(
+  pool: pg.Pool,
+  firmId: string,
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const t of PURGED_TABLES)
+    out[t] = Number(
+      (
+        await pool.query<{ n: string }>(`SELECT count(*) AS n FROM ${t} WHERE firm_id = $1`, [
+          firmId,
+        ])
+      ).rows[0]!.n,
+    );
+  return out;
+}

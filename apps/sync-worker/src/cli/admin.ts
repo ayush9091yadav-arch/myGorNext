@@ -9,6 +9,7 @@ import {
   toE164,
 } from '@mygronext/shared';
 import type { Logger } from 'pino';
+import { firmLockSql, purgeFirmData } from '../account/sync.js';
 import type { SapParam } from '../sap/sap-reader.js';
 
 /**
@@ -260,6 +261,8 @@ async function firmActivate(
 /**
  * Partners of the firm lose it within the API's 15-second access cache (Ruling 15): the cache
  * reads `core.firm.active` with each membership. No version bump: their other firms stay.
+ * The firm's account data and sync state are purged in the same transaction (Ruling 97), under
+ * the sync's per-firm lock so a publish in flight never writes them back.
  */
 async function firmDeactivate(deps: AdminDeps, cardCode: string): Promise<number> {
   const now = deps.now();
@@ -269,7 +272,11 @@ async function firmDeactivate(deps: AdminDeps, cardCode: string): Promise<number
       [cardCode],
     );
     const id = r.rows[0]?.id;
-    if (id !== undefined) await audit(tx, now, 'admin.firm_deactivate', { cardCode, firmId: id });
+    if (id !== undefined) {
+      await tx.query(firmLockSql, [id]);
+      const rows = await purgeFirmData(tx, id);
+      await audit(tx, now, 'admin.firm_deactivate', { cardCode, firmId: id, purged: true, rows });
+    }
     return id;
   });
   if (firmId === undefined) {

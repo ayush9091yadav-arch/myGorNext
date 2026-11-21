@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { bucketOpenItems, DATA_START, OPENING_OPEN_LABEL } from '@mygronext/shared';
+import {
+  bucketOpenItems,
+  DATA_START,
+  OPENING_CHEQUES_LABEL,
+  OPENING_OPEN_LABEL,
+} from '@mygronext/shared';
 import { buildFirmDataset, RefusedFirm, sapPaise } from '../src/account/build.js';
 import type { SapAccountRows } from '../src/account/queries.js';
 import {
   CARD,
   CLOSING,
   SECRET,
+  TIED_TODAY,
   WINDOW_START,
   sapRows,
+  sapRowsTied,
   sapRowsWithFreeText,
 } from './fixtures/account-sap.js';
 
-const opts = { cardCode: CARD, windowStart: WINDOW_START };
+const opts = { cardCode: CARD, windowStart: WINDOW_START, today: TIED_TODAY };
 const build = (rows: SapAccountRows = sapRows()) => buildFirmDataset(rows, opts);
 const byNumber = (ds: ReturnType<typeof build>, n: string) =>
   ds.lines.filter((l) => l.number === n);
@@ -39,6 +46,7 @@ describe('buildFirmDataset', () => {
       windowStart: WINDOW_START,
       opening: '1000.00',
       sapBalance: CLOSING,
+      ledgerToday: CLOSING,
     });
     expect(ds.lines.map((l) => l.seq)).toEqual(ds.lines.map((_, i) => i + 1));
     expect(ds.lines.map((l) => l.balance)).toEqual([
@@ -359,6 +367,8 @@ describe('buildFirmDataset', () => {
       dueOn: '2026-05-31',
       total: '2000.00',
       cancelled: true,
+      lrNumber: null,
+      lrDate: null,
     });
     expect(docs.find((d) => d.number === '6002')).toMatchObject({
       code: 'CN',
@@ -444,6 +454,169 @@ describe('buildFirmDataset', () => {
     expect(WINDOW_START).toBe(DATA_START);
     // no older open document: no opening line
     expect(all.some((o) => o.number === OPENING_OPEN_LABEL)).toBe(false);
+  });
+
+  it('zero-sum opening roll line is not emitted', () => {
+    const rows = sapRows();
+    const before = (BillNo: string, OS: string) => ({
+      Tab: 1 as const,
+      DocType: 'A/R INVOICE',
+      BillNo,
+      PostingDate: '2026-02-10',
+      DueDate: '2026-03-12',
+      DaysLeft: -60,
+      OverdueDays: 60,
+      BillTo: OS,
+      Credit: '0.00',
+      OS,
+      CheckNum: null,
+      BankCode: null,
+      CheckDate: null,
+      CheckAmt: null,
+    });
+    const all = build(rows).openItems;
+    rows.openItems.unshift(before('4901', '750.00'), {
+      ...before('4902', '-750.00'),
+      DocType: 'A/R CREDIT MEMO',
+      BillTo: '0.00',
+      Credit: '750.00',
+    });
+    const items = build(rows).openItems;
+    expect(items).toEqual(all);
+    expect(items.some((o) => o.number === OPENING_OPEN_LABEL)).toBe(false);
+    expect(bucketOpenItems(items, TIED_TODAY).total).toBe(bucketOpenItems(all, TIED_TODAY).total);
+  });
+
+  it('cheques before DATA_START roll into one line', () => {
+    const rows = sapRows();
+    const cheque = (CheckNum: number, PostingDate: string, OS: string) => ({
+      Tab: 2 as const,
+      DocType: 'A/R INVOICE',
+      BillNo: '4801',
+      PostingDate,
+      DueDate: '2026-03-20',
+      DaysLeft: -60,
+      OverdueDays: 60,
+      BillTo: '9000.00',
+      Credit: '0.00',
+      OS,
+      CheckNum,
+      BankCode: 'HDFC',
+      CheckDate: '2026-03-25',
+      CheckAmt: '9000.000000',
+    });
+    const all = build(rows).openItems;
+    rows.openItems.push(
+      cheque(555001, '2026-03-01', '400.00'),
+      cheque(555002, '2026-02-01', '600.25'),
+      // the same cheque applied twice: counted once per cheque, summed
+      cheque(555002, '2026-02-01', '100.00'),
+    );
+    const items = build(rows).openItems;
+    const rolled = items.filter((o) => o.number === OPENING_CHEQUES_LABEL);
+    expect(rolled).toEqual([
+      {
+        seq: 4,
+        kind: 'cheque',
+        code: null,
+        number: OPENING_CHEQUES_LABEL,
+        postedOn: WINDOW_START,
+        dueOn: null,
+        amount: '1100.25',
+        open: '1100.25',
+        chequeNumber: null,
+        chequeBank: null,
+        chequeDate: null,
+      },
+    ]);
+    // The cheque total is unchanged; the window's own cheque is still listed after it.
+    const b = (xs: typeof items) => bucketOpenItems(xs, TIED_TODAY).chequesInHand;
+    expect(b(items)).toBe('4100.25');
+    expect(b(all)).toBe('3000.00');
+    expect(items.filter((o) => o.kind === 'cheque').map((o) => o.number)).toEqual([
+      OPENING_CHEQUES_LABEL,
+      '223344',
+    ]);
+    expect(items.every((o) => o.postedOn >= WINDOW_START)).toBe(true);
+    // A zero sum is not stored.
+    const zero = sapRows();
+    zero.openItems.push(cheque(555003, '2026-03-01', '0.00'));
+    expect(build(zero).openItems.some((o) => o.number === OPENING_CHEQUES_LABEL)).toBe(false);
+  });
+
+  it('outstanding less cheques ties to the ledger up to today', () => {
+    const ds = build(sapRowsTied());
+    expect(ds.osCheck).toEqual({ ok: true, outstandingLessCheques: CLOSING, ledgerToday: CLOSING });
+    expect(ds.account.ledgerToday).toBe(CLOSING);
+    // The base fixture's open items do not add up to its ledger: a gap, reported only.
+    const gap = build();
+    expect(gap.osCheck).toEqual({
+      ok: false,
+      outstandingLessCheques: '5412.85',
+      ledgerToday: CLOSING,
+    });
+    expect(gap.check.ok).toBe(true);
+  });
+
+  it('a post-dated receipt breaks the tie', () => {
+    const rows = sapRowsTied();
+    // A receipt dated after today: SAP already reconciled it against IN 5002, the ledger up to
+    // today does not have it yet.
+    rows.lines.push({
+      RefDate: '2026-07-10',
+      TransId: 25,
+      Line_ID: 0,
+      TransType: 24,
+      BaseRef: '7004',
+      CreatedBy: 704,
+      StornoToTr: null,
+      Debit: '0.000000',
+      Credit: '1000.000000',
+    });
+    rows.balance = [{ bal: '3132.845000' }];
+    const inv = rows.openItems.find((o) => o.BillNo === '5002')!;
+    inv.OS = '3620.50';
+    const ds = build(rows);
+    expect(ds.check.ok).toBe(true);
+    expect(ds.account.ledgerToday).toBe(CLOSING);
+    expect(ds.osCheck).toEqual({
+      ok: false,
+      outstandingLessCheques: '3132.85',
+      ledgerToday: CLOSING,
+    });
+    // On the receipt's own date it ties again.
+    expect(buildFirmDataset(rows, { ...opts, today: '2026-07-10' }).osCheck.ok).toBe(true);
+  });
+
+  it('LR number keeps only allow-listed text', () => {
+    const lrOf = (LrNo: string | null | undefined, LrDate: string | null = '2026-04-06') => {
+      const rows = sapRows();
+      const d = rows.documents[0]!;
+      if (LrNo === undefined) delete d.LrNo;
+      else d.LrNo = LrNo;
+      d.LrDate = LrDate;
+      const doc = build(rows).documents.find((x) => x.number === '5001')!;
+      return [doc.lrNumber, doc.lrDate];
+    };
+    expect(lrOf(' LR/123-A ')).toEqual(['LR/123-A', '2026-04-06']);
+    expect(lrOf('GJ01-778899')).toEqual(['GJ01-778899', '2026-04-06']);
+    for (const junk of ['call 9876543210', 'LR 123', 'x'.repeat(31), '', 'LR#1', 'नमस्ते'])
+      expect(lrOf(junk)[0], junk).toBeNull();
+    // Fixture rows from plan 3 carry no LR fields at all.
+    expect(lrOf(undefined, null)).toEqual([null, null]);
+    // A date without a number still reads as dispatched; one before the invoice is dropped.
+    expect(lrOf(null)).toEqual([null, '2026-04-06']);
+    expect(lrOf('LR1', '2026-04-04')).toEqual(['LR1', null]);
+    expect(lrOf('LR1', '2026-04-05')).toEqual(['LR1', '2026-04-05']);
+  });
+
+  it('credit notes carry no LR', () => {
+    const rows = sapRows();
+    for (const d of rows.documents) Object.assign(d, { LrNo: 'LR9', LrDate: '2026-06-01' });
+    const docs = build(rows).documents;
+    for (const d of docs.filter((x) => x.sapType === 14))
+      expect([d.lrNumber, d.lrDate]).toEqual([null, null]);
+    expect(docs.filter((x) => x.sapType === 13).every((d) => d.lrNumber === 'LR9')).toBe(true);
   });
 });
 

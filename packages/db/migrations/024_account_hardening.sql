@@ -45,3 +45,8 @@ CREATE POLICY dealer_scope ON dealer.delivery_state
 
 GRANT SELECT ON dealer.delivery_state TO portal_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON dealer.delivery_state TO portal_sync;
+
+-- Ruling 99: severity 3 is an informational alert (`os_ledger_gap`, the Outstanding-to-ledger
+-- gap); 002 allowed only 1 and 2.
+ALTER TABLE audit.alert DROP CONSTRAINT alert_severity_check;
+ALTER TABLE audit.alert ADD CONSTRAINT alert_severity_check CHECK (severity IN (1, 2, 3));

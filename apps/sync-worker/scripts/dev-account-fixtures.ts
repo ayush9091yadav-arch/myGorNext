@@ -22,6 +22,11 @@
  * dev-catalogue-fixtures.ts), else the synthetic catalogue's fixed codes (CAT-0001..). Each
  * partner's products map to codes of the matching item groups where the catalogue has them.
  *
+ * Plan 4 additions: most invoices carry an LR number and date (a few typed as free text, which
+ * the builder drops); one partner holds a cheque received before DATA_START that is still not
+ * deposited (the rolled "Cheques in hand" line); another has an open debit and credit journal
+ * pair before DATA_START that cancel out (the opening roll sums to zero and is not shown).
+ *
  *   node scripts/dev-account-fixtures.ts [--out <dir>] [--today YYYY-MM-DD] [--catalogue <dir>]
  */
 import { createHash } from 'node:crypto';
@@ -30,7 +35,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CatalogueFeed, stockKeysIn } from '@mygronext/shared';
+import { CatalogueFeed, DATA_START, stockKeysIn } from '@mygronext/shared';
 import PDFDocument from 'pdfkit';
 import type {
   SapAccountRows,
@@ -128,6 +133,10 @@ interface Profile {
   /** Two post-dated cheques in hand, or one. */
   pdcs: number;
   bounce: boolean;
+  /** A cheque received before DATA_START still in hand (Ruling 98 rolled line). */
+  oldChequeInHand?: boolean;
+  /** An open +/- journal pair before DATA_START that sums to zero (Ruling 98). */
+  zeroPairBeforeDataStart?: boolean;
 }
 
 const PROFILES: Readonly<Record<string, Profile>> = {
@@ -177,6 +186,7 @@ const PROFILES: Readonly<Record<string, Profile>> = {
     opening: [2_10_450],
     pdcs: 1,
     bounce: false,
+    zeroPairBeforeDataStart: true,
   },
   'C-DEV-0003': {
     seed: 303,
@@ -200,6 +210,7 @@ const PROFILES: Readonly<Record<string, Profile>> = {
     opening: [64_220, 38_905],
     pdcs: 1,
     bounce: false,
+    oldChequeInHand: true,
   },
 };
 
@@ -377,6 +388,14 @@ function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): Dev
     const id = line(d.date, d.objType, String(d.num), d.entry, amount, extra);
     const rec = { ...d, transId: id };
     documents.push(rec);
+    // Dispatch facts (OINV.U_LrNo / U_LRDate): most invoices are dispatched the day they are
+    // billed; every 7th has no LR yet and every 23rd has staff text typed in the LR field.
+    const lr =
+      d.objType !== 13 || d.canceled === 'C' || d.num % 7 === 0
+        ? null
+        : d.num % 23 === 0
+          ? 'call transporter'
+          : `GJ${p.block}-${String(d.entry).padStart(6, '0')}`;
     rows.documents.push({
       ObjType: d.objType,
       DocEntry: d.entry,
@@ -386,6 +405,8 @@ function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): Dev
       DocTotal: dec(d.total, 6),
       CANCELED: d.canceled,
       TransId: id,
+      LrNo: lr,
+      LrDate: lr === null ? null : d.date,
     } satisfies SapDocumentRow);
     return rec;
   };
@@ -805,6 +826,63 @@ function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): Dev
           });
         }
       }
+    }
+  }
+
+  // An open debit and credit journal pair before DATA_START that cancel out: the Outstanding
+  // opening roll sums to zero and is not stored (Ruling 98a). Inserted in date order.
+  if (p.zeroPairBeforeDataStart && start < DATA_START) {
+    for (const [date, amount] of [
+      [addDays(DATA_START, -12), 472_000n],
+      [addDays(DATA_START, -5), -472_000n],
+    ] as const) {
+      const id = line(date, 30, '', 0, amount);
+      const je = rows.lines.pop()!;
+      je.BaseRef = String(id);
+      const at = rows.lines.findIndex((l) => l.RefDate > date);
+      rows.lines.splice(at === -1 ? rows.lines.length : at, 0, je);
+      rows.jeNumbers.push({ TransId: id, Number: id });
+      open.push({
+        kind: 'JE',
+        number: String(id),
+        date,
+        due: date,
+        total: amount,
+        open: amount,
+        disputed: false,
+      });
+    }
+  }
+
+  // A cheque received before DATA_START and still not deposited: one rolled "Cheques in hand"
+  // line (Ruling 98b). The receipt is already in the ledger, so the tie is unchanged.
+  if (p.oldChequeInHand) {
+    const r = receiptsMade.find(
+      (x) =>
+        x.date < DATA_START &&
+        x.alloc.length > 0 &&
+        rows.cheques.some((c) => c.DocNum === x.entry) &&
+        rows.receipts.find((y) => y.DocEntry === x.entry)?.Canceled === 'N',
+    );
+    const cheque = r && rows.cheques.find((c) => c.DocNum === r.entry);
+    if (r && cheque) {
+      for (const a of r.alloc)
+        tab2.push({
+          Tab: 2,
+          DocType: 'A/R INVOICE',
+          BillNo: a.item.number,
+          PostingDate: a.item.date,
+          DueDate: a.item.due,
+          DaysLeft: dayNo(a.item.date) - dayNo(today),
+          OverdueDays: dayNo(today) - dayNo(a.item.due),
+          BillTo: dec(a.item.total, 2),
+          Credit: dec(0n, 2),
+          OS: dec(a.amount, 2),
+          CheckNum: cheque.CheckNum,
+          BankCode: cheque.BankCode,
+          CheckDate: cheque.DueDate,
+          CheckAmt: dec(r.amount, 6),
+        });
     }
   }
 

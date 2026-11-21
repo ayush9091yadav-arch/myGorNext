@@ -144,6 +144,11 @@ export interface SapDocumentRow {
   /** 'N' live, 'Y' cancelled original, 'C' the cancellation document. */
   CANCELED: string;
   TransId: number | null;
+  /** OINV.U_LrNo, typed text (Ruling 93); null for credit notes. Optional: fixtures written
+   *  before plan 4 have none. */
+  LrNo?: string | null;
+  /** OINV.U_LRDate; null for credit notes. */
+  LrDate?: SapDate | null;
 }
 
 /** One item code from the card's live invoices in the window, with its last invoice date. */
@@ -353,13 +358,16 @@ ORDER BY R.DocNum, R.LineID`,
    */
   openItems: OPEN_ITEMS_SQL,
 
+  // Ruling 93: dispatch facts (LR number and date) come from the invoice header.
   documents: `SELECT CAST(H.ObjType AS int) AS ObjType, H.DocEntry, H.DocNum, ${day('H.DocDate')} AS DocDate,
-  ${day('H.DocDueDate')} AS DocDueDate, ${money('H.DocTotal')} AS DocTotal, H.CANCELED, H.TransId
+  ${day('H.DocDueDate')} AS DocDueDate, ${money('H.DocTotal')} AS DocTotal, H.CANCELED, H.TransId,
+  H.U_LrNo AS LrNo, ${day('H.U_LRDate')} AS LrDate
 FROM OINV H
 WHERE H.CardCode = @card AND H.DocDate >= ${START}
 UNION ALL
 SELECT CAST(H.ObjType AS int) AS ObjType, H.DocEntry, H.DocNum, ${day('H.DocDate')} AS DocDate,
-  ${day('H.DocDueDate')} AS DocDueDate, ${money('H.DocTotal')} AS DocTotal, H.CANCELED, H.TransId
+  ${day('H.DocDueDate')} AS DocDueDate, ${money('H.DocTotal')} AS DocTotal, H.CANCELED, H.TransId,
+  NULL AS LrNo, NULL AS LrDate
 FROM ORIN H
 WHERE H.CardCode = @card AND H.DocDate >= ${START}
 ORDER BY DocDate, ObjType, DocEntry`,

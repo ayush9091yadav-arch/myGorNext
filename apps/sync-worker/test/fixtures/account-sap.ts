@@ -27,6 +27,8 @@ export const CARD = 'C-TEST-A';
 export const WINDOW_START = '2026-04-01';
 export const CLOSING = '4132.85';
 export const SECRET = 'SECRET NOTE';
+/** A day after every ledger line: the ledger up to this day is the closing balance. */
+export const TIED_TODAY = '2026-07-01';
 
 function line(
   n: Partial<SapLineRow> & Pick<SapLineRow, 'RefDate' | 'TransId' | 'TransType'>,
@@ -397,4 +399,16 @@ export function sapRowsWithFreeText(): SapAccountRows {
     openItems: rows.openItems.map((r) => ({ ...r, ...note })),
     documents: rows.documents.map((r) => ({ ...r, ...note })),
   };
+}
+
+/**
+ * The same rows with Outstanding tied to the ledger (Ruling 99): IN 5002 part-paid so that the
+ * open documents add up to the closing balance (4620.50 − 500.00 + 12.35 = 4132.85).
+ */
+export function sapRowsTied(): SapAccountRows {
+  const rows = sapRows();
+  const inv = rows.openItems.find((o) => o.Tab === 1 && o.BillNo === '5002');
+  if (!inv) throw new Error('fixture');
+  inv.OS = '4620.50';
+  return rows;
 }

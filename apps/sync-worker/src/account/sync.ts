@@ -8,6 +8,13 @@
  * error, an unexpected value) raises `sync_failed` (firm id + error class). A good dataset replaces the firm's rows in
  * ONE transaction, so a reader sees the old set or the new set, never a mix.
  *
+ * Outstanding-to-ledger check (Ruling 99): when open items less cheques in hand differ from the
+ * ledger up to today, a severity-3 `os_ledger_gap` alert is raised; the data is published anyway.
+ *
+ * Purge (Ruling 97): a firm that is inactive or internal holds no partner data. firm:deactivate
+ * purges in its own transaction; each run first purges any such firm that still has rows (a
+ * deactivation made another way), audited as `firm.data_purged` (ids only).
+ *
  * Logs and alerts carry the firm id only: never a partner name, card code or amount (the
  * mismatch alert's expected/got figures are the one exception, for the back office).
  */
@@ -25,6 +32,46 @@ export type { AccountSource } from './sap-source.js';
 const INTERNAL_GROUPS = ['109', '110'];
 /** The same alert for the same firm is raised at most once in this window. */
 const ALERT_REPEAT_HOURS = 24;
+
+type AlertCode = 'sync_mismatch' | 'sync_refused' | 'sync_failed' | 'os_ledger_gap';
+const SEVERITY: Readonly<Record<AlertCode, 2 | 3>> = {
+  sync_mismatch: 2,
+  sync_refused: 2,
+  sync_failed: 2,
+  os_ledger_gap: 3,
+};
+
+/** The firm's partner data, children first (FK order). The delivery state would cascade
+ *  with its document; it is deleted explicitly so the count is honest. Bought items, served
+ *  prices and the team card (plans 6 and 9) go too (Ruling 176); partner reports stay under
+ *  their own retention (Ruling 157). */
+const PURGE_ORDER = [
+  'dealer.delivery_state',
+  'dealer.document_pdf',
+  'dealer.document',
+  'dealer.ledger_line',
+  'dealer.open_item',
+  'dealer.credit_snapshot',
+  'dealer.account',
+  'dealer.bought_item',
+  'dealer.price_view',
+  'dealer.team_contact',
+  'core.account_sync_state',
+] as const;
+
+/**
+ * Deletes every row of one firm's account data and its sync state (Ruling 97); returns the
+ * number of rows deleted. Run it inside the caller's transaction (portal_sync).
+ */
+export async function purgeFirmData(c: pg.PoolClient | pg.Pool, firmId: string): Promise<number> {
+  let n = 0;
+  for (const table of PURGE_ORDER)
+    n += (await c.query(`DELETE FROM ${table} WHERE firm_id = $1`, [firmId])).rowCount ?? 0;
+  return n;
+}
+
+/** The lock that keeps one firm's publish and its purge from interleaving. */
+export const firmLockSql = `SELECT pg_advisory_xact_lock(hashtext('account_sync:' || $1))`;
 
 export type FirmOutcome = 'ok' | 'mismatch' | 'refused';
 
@@ -46,6 +93,7 @@ export class AccountSync {
 
   /** Every active, non-internal firm in card-code order; one firm's failure never stops the rest. */
   async runAll(): Promise<{ ok: string[]; failed: string[] }> {
+    await this.purgeRetired();
     const { rows } = await this.deps.pool.query<{ id: string }>(
       `SELECT id FROM core.firm WHERE active AND group_key <> ALL($1::text[]) ORDER BY card_code`,
       [INTERNAL_GROUPS],
@@ -105,7 +153,7 @@ export class AccountSync {
     const rows = await this.deps.source.rows(firm.card_code, start, today);
     let ds: FirmDataset;
     try {
-      ds = buildFirmDataset(rows, { cardCode: firm.card_code, windowStart: start });
+      ds = buildFirmDataset(rows, { cardCode: firm.card_code, windowStart: start, today });
     } catch (err) {
       if (err instanceof RefusedFirm) return this.refuse(firmId, err.reason, now);
       throw err;
@@ -124,8 +172,19 @@ export class AccountSync {
       return 'mismatch';
     }
 
-    await this.publish(firmId, ds, now, today);
+    // Deactivated while SAP was read: nothing is written back.
+    if (!(await this.publish(firmId, ds, now, today)))
+      return this.refuse(firmId, 'not_activated', now);
     log.info({ job: 'account_sync', firm_id: firmId, outcome: 'ok' }, 'account synced');
+    if (!ds.osCheck.ok) {
+      // Never blocks: a post-dated receipt can make a real gap. Outstanding then leaves out its
+      // "= Ledger balance" line.
+      await this.alert(now, 'os_ledger_gap', { firm_id: firmId });
+      log.warn(
+        { job: 'account_sync', firm_id: firmId, outcome: 'os_ledger_gap' },
+        'outstanding does not tie to the ledger',
+      );
+    }
     await this.publishPdfs(firmId);
     return 'ok';
   }
@@ -157,45 +216,121 @@ export class AccountSync {
     return 'refused';
   }
 
-  /** Severity-2 alert, skipped when the same code was raised for this firm recently. */
+  /** An alert (severity by code), skipped when the same code was raised for this firm recently. */
   private async alert(
     now: Date,
-    code: 'sync_mismatch' | 'sync_refused' | 'sync_failed',
+    code: AlertCode,
     detail: { firm_id: string } & Record<string, string>,
   ): Promise<void> {
     await this.deps.pool.query(
       `INSERT INTO audit.alert (at, severity, code, detail)
-       SELECT $1, 2, $2, $3::jsonb
+       SELECT $1, $6, $2, $3::jsonb
         WHERE NOT EXISTS (
           SELECT 1 FROM audit.alert
            WHERE code = $2 AND detail->>'firm_id' = $4
              AND at > $1::timestamptz - make_interval(hours => $5))`,
-      [now, code, JSON.stringify(detail), detail.firm_id, ALERT_REPEAT_HOURS],
+      [now, code, JSON.stringify(detail), detail.firm_id, ALERT_REPEAT_HOURS, SEVERITY[code]],
     );
   }
 
   /**
-   * One transaction: account, ledger, open items, documents, bought items and the credit
-   * snapshot.
+   * Safety net (Ruling 97): an inactive or internal firm that still has an account row is
+   * purged, one transaction per firm, audited as `firm.data_purged`. A failure is logged and
+   * retried next run; it never stops the sync.
    */
-  private async publish(firmId: string, ds: FirmDataset, now: Date, today: string): Promise<void> {
+  private async purgeRetired(): Promise<void> {
+    const { pool, log } = this.deps;
+    const { rows } = await pool.query<{ id: string }>(
+      `SELECT f.id FROM core.firm f
+        WHERE (NOT f.active OR f.group_key = ANY($1::text[]))
+          AND EXISTS (SELECT 1 FROM dealer.account a WHERE a.firm_id = f.id)
+        ORDER BY f.card_code`,
+      [INTERNAL_GROUPS],
+    );
+    for (const { id } of rows) {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query(firmLockSql, [id]);
+        // Re-checked under the lock: a firm reactivated meanwhile keeps its data.
+        const still = await c.query(
+          `SELECT 1 FROM core.firm WHERE id = $1 AND (NOT active OR group_key = ANY($2::text[]))`,
+          [id, INTERNAL_GROUPS],
+        );
+        if (still.rowCount === 1) {
+          const purged = await purgeFirmData(c, id);
+          await c.query('INSERT INTO audit.event (at, action, detail) VALUES ($1, $2, $3)', [
+            this.now(),
+            'firm.data_purged',
+            { firmId: id },
+          ]);
+          log.info({ job: 'account_sync', firm_id: id, purged }, 'retired firm data purged');
+        }
+        await c.query('COMMIT');
+      } catch (err) {
+        await c.query('ROLLBACK').catch(() => undefined);
+        log.warn(
+          {
+            job: 'account_sync',
+            firm_id: id,
+            reason: err instanceof Error ? err.constructor.name : 'unknown',
+          },
+          'retired firm purge failed, retried next run',
+        );
+      } finally {
+        c.release();
+      }
+    }
+  }
+
+  /**
+   * One transaction: account, ledger, open items, documents and the credit snapshot. False
+   * (nothing written) when the firm was deactivated or made internal meanwhile.
+   */
+  private async publish(
+    firmId: string,
+    ds: FirmDataset,
+    now: Date,
+    today: string,
+  ): Promise<boolean> {
     const buckets = bucketOpenItems(ds.openItems, today);
     const c = await this.deps.pool.connect();
     try {
       await c.query('BEGIN');
-      // Two runs for one firm (a slow run overlapping the next tick) never interleave.
-      await c.query(`SELECT pg_advisory_xact_lock(hashtext('account_sync:' || $1))`, [firmId]);
+      // Two runs for one firm (a slow run overlapping the next tick) never interleave, and a
+      // purge (firm:deactivate) never interleaves with a publish.
+      await c.query(firmLockSql, [firmId]);
+      const live = await c.query(
+        `SELECT 1 FROM core.firm WHERE id = $1 AND active AND group_key <> ALL($2::text[])`,
+        [firmId, INTERNAL_GROUPS],
+      );
+      if (live.rowCount !== 1) {
+        await c.query('ROLLBACK');
+        return false;
+      }
 
       const a = ds.account;
       await c.query(
         `INSERT INTO dealer.account
-           (firm_id, card_code, card_name, gstin, window_start, opening, sap_balance, synced_at)
-         SELECT $1, f.card_code, $2, $3, $4, $5, $6, $7 FROM core.firm f WHERE f.id = $1
+           (firm_id, card_code, card_name, gstin, window_start, opening, sap_balance, synced_at,
+            ledger_today, os_ties)
+         SELECT $1, f.card_code, $2, $3, $4, $5, $6, $7, $8, $9 FROM core.firm f WHERE f.id = $1
          ON CONFLICT (firm_id) DO UPDATE SET
            card_code = EXCLUDED.card_code, card_name = EXCLUDED.card_name, gstin = EXCLUDED.gstin,
            window_start = EXCLUDED.window_start, opening = EXCLUDED.opening,
-           sap_balance = EXCLUDED.sap_balance, synced_at = EXCLUDED.synced_at`,
-        [firmId, a.cardName, a.gstin, a.windowStart, a.opening, a.sapBalance, now],
+           sap_balance = EXCLUDED.sap_balance, synced_at = EXCLUDED.synced_at,
+           ledger_today = EXCLUDED.ledger_today, os_ties = EXCLUDED.os_ties`,
+        [
+          firmId,
+          a.cardName,
+          a.gstin,
+          a.windowStart,
+          a.opening,
+          a.sapBalance,
+          now,
+          a.ledgerToday,
+          ds.osCheck.ok,
+        ],
       );
 
       const L = ds.lines;
@@ -248,12 +383,14 @@ export class AccountSync {
       const D = ds.documents;
       await c.query(
         `INSERT INTO dealer.document
-           (firm_id, sap_type, doc_entry, code, number, doc_date, due_on, total, cancelled)
+           (firm_id, sap_type, doc_entry, code, number, doc_date, due_on, total, cancelled,
+            lr_number, lr_date)
          SELECT $1, * FROM unnest($2::smallint[], $3::int[], $4::text[], $5::text[], $6::date[],
-                                  $7::date[], $8::numeric[], $9::boolean[])
+                                  $7::date[], $8::numeric[], $9::boolean[], $10::text[], $11::date[])
          ON CONFLICT (firm_id, sap_type, doc_entry) DO UPDATE SET
            code = EXCLUDED.code, number = EXCLUDED.number, doc_date = EXCLUDED.doc_date,
-           due_on = EXCLUDED.due_on, total = EXCLUDED.total, cancelled = EXCLUDED.cancelled`,
+           due_on = EXCLUDED.due_on, total = EXCLUDED.total, cancelled = EXCLUDED.cancelled,
+           lr_number = EXCLUDED.lr_number, lr_date = EXCLUDED.lr_date`,
         [
           firmId,
           D.map((d) => d.sapType),
@@ -264,6 +401,8 @@ export class AccountSync {
           D.map((d) => d.dueOn),
           D.map((d) => d.total),
           D.map((d) => d.cancelled),
+          D.map((d) => d.lrNumber),
+          D.map((d) => d.lrDate),
         ],
       );
       await c.query(
@@ -291,6 +430,7 @@ export class AccountSync {
         [firmId, buckets.total, buckets.overdue, now],
       );
       await c.query('COMMIT');
+      return true;
     } catch (err) {
       await c.query('ROLLBACK').catch(() => undefined);
       throw err;

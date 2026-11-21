@@ -6,6 +6,8 @@ import {
   DATA_START,
   fromPaise,
   ledgerBalanceOf,
+  OPENING_CHEQUES_LABEL,
+  OPENING_OPEN_LABEL,
   toPaise,
 } from '@mygronext/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -34,7 +36,7 @@ beforeAll(async () => {
     const rows = await source.rows(f.cardCode, WINDOW_START);
     built.set(
       f.cardCode,
-      buildFirmDataset(rows, { cardCode: f.cardCode, windowStart: WINDOW_START }),
+      buildFirmDataset(rows, { cardCode: f.cardCode, windowStart: WINDOW_START, today: TODAY }),
     );
   }
 }, 120_000);
@@ -120,7 +122,9 @@ describe('dev account fixtures', () => {
       const cheques = d.openItems.filter((o) => o.kind === 'cheque');
       expect(cheques.length).toBeGreaterThanOrEqual(1);
       expect(cheques.length).toBeLessThanOrEqual(2);
-      for (const c of cheques) expect(c.chequeDate! > TODAY).toBe(true);
+      // Post-dated cheques; C-DEV-0003 also still holds one received before DATA_START.
+      for (const c of cheques.filter((x) => x.postedOn >= DATA_START))
+        expect(c.chequeDate! > TODAY).toBe(true);
       const ledgerOpen = d.openItems
         .filter((o) => o.kind === 'document')
         .reduce((s, o) => s + toPaise(o.open), 0n);
@@ -174,8 +178,14 @@ describe('dev account fixtures', () => {
     const source = new FixtureAccountSource(join(dir, 'sap'), 'test');
     for (const f of DEV_FIRMS) {
       const rows = await source.rows(f.cardCode, DATA_START);
-      const d = buildFirmDataset(rows, { cardCode: f.cardCode, windowStart: DATA_START });
+      const d = buildFirmDataset(rows, {
+        cardCode: f.cardCode,
+        windowStart: DATA_START,
+        today: TODAY,
+      });
       expect(d.check.ok, f.cardCode).toBe(true);
+      // The builder's own check (Ruling 99) agrees.
+      expect(d.osCheck.ok, f.cardCode).toBe(true);
       expect(
         d.lines.every((l) => l.postedOn >= DATA_START),
         f.cardCode,
@@ -194,6 +204,43 @@ describe('dev account fixtures', () => {
       // the roll-up keeps the total of the full two-year listing
       expect(b.total, f.cardCode).toBe(bucketOpenItems(ds(f.cardCode).openItems, TODAY).total);
     }
+  });
+
+  it('plan 4 shapes: LR facts, the rolled cheque line, a zero opening roll not shown', async () => {
+    const source = new FixtureAccountSource(join(dir, 'sap'), 'test');
+    const stored = new Map<string, FirmDataset>();
+    for (const f of DEV_FIRMS) {
+      const rows = await source.rows(f.cardCode, DATA_START);
+      stored.set(
+        f.cardCode,
+        buildFirmDataset(rows, { cardCode: f.cardCode, windowStart: DATA_START, today: TODAY }),
+      );
+      // Most live invoices are dispatched with an LR; credit notes never carry one.
+      const docs = ds(f.cardCode).documents;
+      const invoices = docs.filter((d) => d.sapType === 13 && !d.cancelled);
+      const withLr = invoices.filter((d) => d.lrNumber !== null);
+      expect(withLr.length / invoices.length, f.cardCode).toBeGreaterThan(0.7);
+      expect(withLr.length, f.cardCode).toBeLessThan(invoices.length);
+      for (const d of withLr) expect(d.lrDate! >= d.docDate).toBe(true);
+      expect(docs.filter((d) => d.sapType === 14).every((d) => d.lrNumber === null)).toBe(true);
+    }
+    // Staff text in the LR field is dropped (somewhere in the dev data).
+    const raw = await source.rows('C-DEV-0001', WINDOW_START);
+    expect(raw.documents.some((d) => d.LrNo === 'call transporter')).toBe(true);
+
+    const c3 = stored.get('C-DEV-0003')!;
+    const rolled = c3.openItems.filter((o) => o.number === OPENING_CHEQUES_LABEL);
+    expect(rolled).toHaveLength(1);
+    expect(rolled[0]).toMatchObject({ kind: 'cheque', chequeNumber: null, chequeBank: null });
+    // C-DEV-0002's open items from before DATA_START cancel out: no opening line.
+    const rawTwo = await source.rows('C-DEV-0002', WINDOW_START);
+    expect(rawTwo.openItems.filter((o) => o.Tab === 1 && o.PostingDate! < DATA_START).length).toBe(
+      2,
+    );
+    expect(stored.get('C-DEV-0002')!.openItems.some((o) => o.number === OPENING_OPEN_LABEL)).toBe(
+      false,
+    );
+    for (const d of stored.values()) expect(d.osCheck.ok).toBe(true);
   });
 });
 

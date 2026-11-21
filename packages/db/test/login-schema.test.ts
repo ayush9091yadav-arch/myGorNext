@@ -356,7 +356,7 @@ describe('grants on the new tables', () => {
       `INSERT INTO audit.alert (severity, code) VALUES (2, 'login-schema-test-auth')`,
     );
     await expect(
-      auth.query(`INSERT INTO audit.alert (severity, code) VALUES (3, 'login-schema-test-x')`),
+      auth.query(`INSERT INTO audit.alert (severity, code) VALUES (4, 'login-schema-test-x')`),
     ).rejects.toThrow(/check constraint/);
   });
 

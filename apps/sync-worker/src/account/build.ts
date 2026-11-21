@@ -8,7 +8,15 @@
  * (bigint), rounded half away from zero as SQL Server's NUMERIC(15,2) does, and leaves as
  * 2-decimal strings. No ids are generated here (open_item ids are the writer's job).
  */
-import { formatDmy, fromPaise, OPENING_OPEN_LABEL } from '@mygronext/shared';
+import {
+  bucketOpenItems,
+  formatDmy,
+  fromPaise,
+  LR_NUMBER,
+  ledgerBalanceOf,
+  OPENING_CHEQUES_LABEL,
+  OPENING_OPEN_LABEL,
+} from '@mygronext/shared';
 import type { DocType } from '@mygronext/shared';
 import type { SapAccountRows, SapLineRow, SapOpenItemRow } from './queries.js';
 
@@ -18,6 +26,8 @@ export interface AccountRow {
   windowStart: string;
   opening: string;
   sapBalance: string;
+  /** Opening + every line dated up to IST today (Ruling 99): excludes post-dated lines. */
+  ledgerToday: string;
 }
 
 export interface LineRow {
@@ -55,6 +65,10 @@ export interface DocRow {
   dueOn: string | null;
   total: string;
   cancelled: boolean;
+  /** Invoices only (Ruling 93): an allow-listed LR number, else null. */
+  lrNumber: string | null;
+  /** Invoices only: the LR date, dropped when it is before the invoice date. */
+  lrDate: string | null;
 }
 
 /** An item the firm was invoiced for (Bought before, decision 109). */
@@ -72,6 +86,11 @@ export interface FirmDataset {
   boughtItems: BoughtRow[];
   /** opening + Σ(debit − credit) of every line must equal SAP's all-time balance. */
   check: { ok: boolean; expected: string; got: string };
+  /**
+   * Ruling 99: open items less cheques in hand against the ledger up to today. Informational:
+   * a gap (a post-dated receipt can make a real one) never blocks publishing.
+   */
+  osCheck: { ok: boolean; outstandingLessCheques: string; ledgerToday: string };
 }
 
 /** The card must never be synced: missing, not a customer, or an internal group (109/110). */
@@ -313,7 +332,7 @@ function buildOpenItems(rows: SapAccountRows, windowStart: string): OpenRow[] {
     }
   }
 
-  const chequeRows: Omit<OpenRow, 'seq'>[] = [...cheques.values()].map(
+  const allCheques: Omit<OpenRow, 'seq'>[] = [...cheques.values()].map(
     ({ first, open, posted }) => {
       const postedOn = posted ?? first.CheckDate;
       if (!postedOn) throw new Error('cheque in hand without a date');
@@ -337,23 +356,48 @@ function buildOpenItems(rows: SapAccountRows, windowStart: string): OpenRow[] {
   // Owner decision 20-11-2026: documents still open from before the window (DATA_START) are
   // not listed one by one; their open amounts are one line, dated the window start, with no
   // due date (so it buckets as overdue). The total is unchanged.
-  const older = documents.filter((d) => d.postedOn < windowStart);
-  const listed = documents.filter((d) => d.postedOn >= windowStart);
-  if (older.length > 0) {
-    const sum = fromPaise(older.reduce((a, d) => a + sapPaise(d.open), 0n));
-    listed.unshift({
-      kind: 'document',
-      code: null,
-      number: OPENING_OPEN_LABEL,
-      postedOn: windowStart,
-      dueOn: null,
-      amount: sum,
-      open: sum,
-      chequeNumber: null,
-      chequeBank: null,
-      chequeDate: null,
-    });
-  }
+  // Ruling 98: a roll that sums to zero is not stored (it would read as a ₹0 line).
+  const roll = (
+    kind: OpenRow['kind'],
+    number: string,
+    older: Omit<OpenRow, 'seq'>[],
+  ): Omit<OpenRow, 'seq'>[] => {
+    const paise = older.reduce((a, d) => a + sapPaise(d.open), 0n);
+    if (paise === 0n) return [];
+    const sum = fromPaise(paise);
+    return [
+      {
+        kind,
+        code: null,
+        number,
+        postedOn: windowStart,
+        dueOn: null,
+        amount: sum,
+        open: sum,
+        chequeNumber: null,
+        chequeBank: null,
+        chequeDate: null,
+      },
+    ];
+  };
+  const listed = [
+    ...roll(
+      'document',
+      OPENING_OPEN_LABEL,
+      documents.filter((d) => d.postedOn < windowStart),
+    ),
+    ...documents.filter((d) => d.postedOn >= windowStart),
+  ];
+  // Ruling 98: cheques in hand from before the window are one line too, with no number, bank
+  // or cheque date; the cheque total is unchanged.
+  const chequeRows = [
+    ...roll(
+      'cheque',
+      OPENING_CHEQUES_LABEL,
+      allCheques.filter((c) => c.postedOn < windowStart),
+    ),
+    ...allCheques.filter((c) => c.postedOn >= windowStart),
+  ];
   return [...listed, ...chequeRows].map((r, i) => ({ seq: i + 1, ...r }));
 }
 
@@ -364,6 +408,10 @@ function buildDocuments(rows: SapAccountRows): DocRow[] {
     if (d.CANCELED === 'C') continue;
     if (d.ObjType !== 13 && d.ObjType !== 14) continue;
     const isInvoice = d.ObjType === 13;
+    // Ruling 93: U_LrNo is typed text; only a plain reference is kept. Missing (fixtures
+    // written before plan 4) is null.
+    const lr = isInvoice ? text(d.LrNo) : '';
+    const lrDate = isInvoice ? (d.LrDate ?? null) : null;
     out.push({
       sapType: d.ObjType,
       docEntry: d.DocEntry,
@@ -373,6 +421,8 @@ function buildDocuments(rows: SapAccountRows): DocRow[] {
       dueOn: isInvoice ? d.DocDueDate : null,
       total: fromPaise(money(d.DocTotal)),
       cancelled: d.CANCELED === 'Y',
+      lrNumber: LR_NUMBER.test(lr) ? lr : null,
+      lrDate: lrDate !== null && lrDate >= d.DocDate ? lrDate : null,
     });
   }
   return out;
@@ -401,12 +451,19 @@ function buildBoughtItems(rows: SapAccountRows, windowStart: string): BoughtRow[
 
 export function buildFirmDataset(
   rows: SapAccountRows,
-  opts: { cardCode: string; windowStart: string },
+  opts: { cardCode: string; windowStart: string; today: string },
 ): FirmDataset {
   const party = checkParty(rows, opts.cardCode);
   const opening = money(one(rows.opening, 'opening').bal);
   const sapBalance = money(one(rows.balance, 'balance').bal);
   const { lines, closing } = buildLines(rows, opening);
+  const ledgerToday = fromPaise(
+    lines
+      .filter((l) => l.postedOn <= opts.today)
+      .reduce((a, l) => a + sapPaise(l.debit) - sapPaise(l.credit), opening),
+  );
+  const openItems = buildOpenItems(rows, opts.windowStart);
+  const outstandingLessCheques = ledgerBalanceOf(bucketOpenItems(openItems, opts.today));
   return {
     account: {
       cardName: party.cardName,
@@ -414,11 +471,13 @@ export function buildFirmDataset(
       windowStart: opts.windowStart,
       opening: fromPaise(opening),
       sapBalance: fromPaise(sapBalance),
+      ledgerToday,
     },
     lines,
-    openItems: buildOpenItems(rows, opts.windowStart),
+    openItems,
     documents: buildDocuments(rows),
     boughtItems: buildBoughtItems(rows, opts.windowStart),
     check: { ok: closing === sapBalance, expected: fromPaise(sapBalance), got: fromPaise(closing) },
+    osCheck: { ok: outstandingLessCheques === ledgerToday, outstandingLessCheques, ledgerToday },
   };
 }

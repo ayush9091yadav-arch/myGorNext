@@ -224,4 +224,17 @@ describe('plan 4 schema (migration 024)', () => {
     );
     expect(u.rowCount).toBe(1);
   });
+
+  it('alerts take severity 1 to 3 only', async () => {
+    await seed.sync.query(
+      `INSERT INTO audit.alert (severity, code) VALUES (3, 'plan4-schema-test')`,
+    );
+    for (const bad of [0, 4])
+      await expect(
+        seed.sync.query(
+          `INSERT INTO audit.alert (severity, code) VALUES ($1, 'plan4-schema-test')`,
+          [bad],
+        ),
+      ).rejects.toThrow(/check constraint/);
+  });
 });

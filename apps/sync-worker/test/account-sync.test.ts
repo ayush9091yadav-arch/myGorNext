@@ -18,7 +18,8 @@ import {
 import { buildFirmDataset } from '../src/account/build.js';
 import { AccountSync } from '../src/account/sync.js';
 import { createLogger } from '../src/logger.js';
-import { sapRows } from './fixtures/account-sap.js';
+import { sapRows, sapRowsTied } from './fixtures/account-sap.js';
+import { fillFirm, firmRowCounts, PURGED_TABLES } from './helpers/account-data.js';
 import { useIsolatedDatabase, withoutIds } from './helpers/db.js';
 
 let sync: pg.Pool;
@@ -94,6 +95,8 @@ async function firm(o: { card?: string; active?: boolean; group?: string } = {})
 
 const MAY_5 = () => new Date('2026-05-05T06:00:00Z'); // IST 2026-05-05
 const JUNE_1 = () => new Date('2026-06-01T06:00:00Z');
+/** After every fixture line (IST 2026-07-01): the ledger up to today is the closing balance. */
+const JULY_1 = () => new Date('2026-07-01T06:00:00Z');
 
 function syncer(source: AccountSource, now: () => Date = MAY_5): AccountSync {
   return new AccountSync({ pool: sync, source, log, now });
@@ -126,10 +129,14 @@ async function partnerView(firmId: string): Promise<{
   }
 }
 
-async function alerts(): Promise<{ severity: number; code: string; detail: unknown }[]> {
+/** Every alert, or (`except`) every alert but that informational code. */
+async function alerts(
+  except?: 'os_ledger_gap',
+): Promise<{ severity: number; code: string; detail: unknown }[]> {
   return (
     await admin.query<{ severity: number; code: string; detail: unknown }>(
-      'SELECT severity, code, detail FROM audit.alert ORDER BY id',
+      'SELECT severity, code, detail FROM audit.alert WHERE code IS DISTINCT FROM $1 ORDER BY id',
+      [except ?? null],
     )
   ).rows;
 }
@@ -299,7 +306,8 @@ describe('AccountSync', () => {
       [a.id],
     );
     expect(acct.rows[0]?.synced_at.toISOString()).toBe(MAY_5().toISOString());
-    expect(await alerts()).toEqual([
+    // (The fixture does not tie to the ledger on 5 May: that informational alert is not this test's.)
+    expect(await alerts('os_ledger_gap')).toEqual([
       {
         severity: 2,
         code: 'sync_mismatch',
@@ -308,7 +316,7 @@ describe('AccountSync', () => {
     ]);
     // The same mismatch 15 minutes later does not raise a second alert the same day.
     expect(await syncer(source, JUNE_1).runFirm(a.id)).toBe('mismatch');
-    expect(await alerts()).toHaveLength(1);
+    expect(await alerts('os_ledger_gap')).toHaveLength(1);
     // Logs carry neither names nor amounts.
     const text = lines.join('\n');
     expect(withoutIds(text)).not.toMatch(/Test Traders|Test Firm|9999|4120|4132/);
@@ -357,7 +365,7 @@ describe('AccountSync', () => {
     source.data.set(b.card, new SapTimeout('SAP timeout for C-T-B Test Traders 4132.85'));
     await syncer(source).runAll();
     await syncer(source).runAll();
-    expect(await alerts()).toEqual([
+    expect(await alerts('os_ledger_gap')).toEqual([
       { severity: 2, code: 'sync_failed', detail: { firm_id: b.id, reason: 'SapTimeout' } },
     ]);
     // a day later it is raised again
@@ -499,6 +507,133 @@ describe('AccountSync', () => {
     expect(pdfs.rows.map((r) => r.document_id)).toEqual([pdfDoc]);
   });
 
+  it('publish stores LR, ledger_today and the tie', async () => {
+    const a = await firm();
+    const source = new MemorySource();
+    const rows = sapRowsTied();
+    rows.party = rows.party.map((p) => ({ ...p, CardCode: a.card }));
+    rows.documents = rows.documents.map((d) =>
+      d.DocNum === 5001
+        ? { ...d, LrNo: 'LR/778-A', LrDate: '2026-04-06' }
+        : d.DocNum === 5002
+          ? { ...d, LrNo: 'ring 98xxxxxx', LrDate: '2026-04-01' }
+          : d,
+    );
+    source.data.set(a.card, rows);
+    expect(await syncer(source, JULY_1).runFirm(a.id)).toBe('ok');
+    const acct = await sync.query(
+      'SELECT ledger_today, os_ties FROM dealer.account WHERE firm_id = $1',
+      [a.id],
+    );
+    expect(acct.rows).toEqual([{ ledger_today: '4132.85', os_ties: true }]);
+    const docs = await sync.query(
+      `SELECT number, lr_number, lr_date::text FROM dealer.document WHERE firm_id = $1
+        ORDER BY number`,
+      [a.id],
+    );
+    expect(docs.rows).toEqual([
+      { number: '5001', lr_number: 'LR/778-A', lr_date: '2026-04-06' },
+      // free text dropped; a date before the invoice dropped
+      { number: '5002', lr_number: null, lr_date: null },
+      { number: '5003', lr_number: null, lr_date: null },
+      { number: '6001', lr_number: null, lr_date: null },
+      { number: '6002', lr_number: null, lr_date: null },
+    ]);
+    expect(await alerts()).toEqual([]);
+  });
+
+  it('a gap raises os_ledger_gap once and still publishes', async () => {
+    const a = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    expect(await syncer(source, JULY_1).runFirm(a.id)).toBe('ok');
+    expect(await partnerView(a.id)).toEqual({ lines: 15, open: 4, docs: 5, balance: '4132.85' });
+    const acct = await sync.query(
+      'SELECT ledger_today, os_ties FROM dealer.account WHERE firm_id = $1',
+      [a.id],
+    );
+    expect(acct.rows).toEqual([{ ledger_today: '4132.85', os_ties: false }]);
+    const expected = [{ severity: 3, code: 'os_ledger_gap', detail: { firm_id: a.id } }];
+    expect(await alerts()).toEqual(expected);
+    // At most once a day per firm.
+    expect(await syncer(source, JULY_1).runFirm(a.id)).toBe('ok');
+    expect(await alerts()).toEqual(expected);
+    expect(lines.join('\n')).not.toMatch(/5412|4132|Test Traders/);
+    // Tied again: os_ties follows.
+    source.data.set(
+      a.card,
+      (() => {
+        const r = sapRowsTied();
+        r.party = r.party.map((p) => ({ ...p, CardCode: a.card }));
+        return r;
+      })(),
+    );
+    expect(await syncer(source, JULY_1).runFirm(a.id)).toBe('ok');
+    expect(
+      (await sync.query('SELECT os_ties FROM dealer.account WHERE firm_id = $1', [a.id])).rows,
+    ).toEqual([{ os_ties: true }]);
+  });
+
+  it('inactive firm with data is purged on the next run', async () => {
+    const live = await firm();
+    const off = await firm();
+    const internal = await firm();
+    const neverSynced = await firm({ active: false });
+    for (const f of [live, off, internal]) await fillFirm(sync, f.id, f.card, admin);
+    const full = await firmRowCounts(admin, live.id);
+    expect(Object.values(full).every((n) => n > 0)).toBe(true);
+    // Deactivated (or made internal) another way than firm:deactivate.
+    await sync.query('UPDATE core.firm SET active = false WHERE id = $1', [off.id]);
+    await sync.query(`UPDATE core.firm SET group_key = '110' WHERE id = $1`, [internal.id]);
+
+    const source = new MemorySource();
+    source.data.set(live.card, rowsFor(live.card));
+    expect(await syncer(source, JULY_1).runAll()).toEqual({ ok: [live.id], failed: [] });
+
+    const empty = Object.fromEntries(PURGED_TABLES.map((t) => [t, 0]));
+    expect(await firmRowCounts(admin, off.id)).toEqual(empty);
+    expect(await firmRowCounts(admin, internal.id)).toEqual(empty);
+    const after = await firmRowCounts(admin, live.id);
+    // The live firm keeps every row (its PDF, delivery state and sync state too).
+    expect(after).toEqual(full);
+    const events = await admin.query<{ detail: unknown }>(
+      `SELECT detail FROM audit.event WHERE action = 'firm.data_purged' AND detail->>'firmId' = ANY($1)
+        ORDER BY id`,
+      [[off.id, internal.id, live.id, neverSynced.id]],
+    );
+    expect(
+      events.rows
+        .map((r) => r.detail)
+        .sort((x, y) => (JSON.stringify(x) < JSON.stringify(y) ? -1 : 1)),
+    ).toEqual(
+      [{ firmId: off.id }, { firmId: internal.id }].sort((x, y) =>
+        JSON.stringify(x) < JSON.stringify(y) ? -1 : 1,
+      ),
+    );
+    // Nothing left to purge: the next run audits nothing more.
+    await syncer(source, JULY_1).runAll();
+    const again = await admin.query(
+      `SELECT 1 FROM audit.event WHERE action = 'firm.data_purged' AND detail->>'firmId' = ANY($1)`,
+      [[off.id, internal.id]],
+    );
+    expect(again.rowCount).toBe(2);
+  });
+
+  it('a firm deactivated while SAP is read is not written back', async () => {
+    const a = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    const slow: AccountSource = {
+      rows: async (card, start, today) => {
+        const r = await source.rows(card, start, today);
+        await sync.query('UPDATE core.firm SET active = false WHERE id = $1', [a.id]);
+        return r;
+      },
+    };
+    expect(await syncer(slow, JULY_1).runFirm(a.id)).toBe('refused');
+    expect(await partnerView(a.id)).toEqual({ lines: 0, open: 0, docs: 0, balance: null });
+  });
+
   it('credit snapshot follows the buckets', async () => {
     const a = await firm();
     const source = new MemorySource();
@@ -543,11 +678,18 @@ describe('FixtureAccountSource', () => {
       expect(cut.lines.every((l) => l.RefDate >= '2026-05-01')).toBe(true);
       expect(cut.lines.length).toBeLessThan(all.lines.length);
       expect(cut.documents.every((d) => d.DocDate >= '2026-05-01')).toBe(true);
-      const ds = buildFirmDataset(cut, { cardCode: 'C-DEV-1', windowStart: '2026-05-01' });
+      const ds = buildFirmDataset(cut, {
+        cardCode: 'C-DEV-1',
+        windowStart: '2026-05-01',
+        today: '2026-07-01',
+      });
       expect(ds.check.ok).toBe(true);
       expect(ds.account.sapBalance).toBe(
-        buildFirmDataset(all, { cardCode: 'C-DEV-1', windowStart: '2025-04-01' }).account
-          .sapBalance,
+        buildFirmDataset(all, {
+          cardCode: 'C-DEV-1',
+          windowStart: '2025-04-01',
+          today: '2026-07-01',
+        }).account.sapBalance,
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
