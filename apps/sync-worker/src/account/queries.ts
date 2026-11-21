@@ -146,6 +146,12 @@ export interface SapDocumentRow {
   TransId: number | null;
 }
 
+/** One item code from the card's live invoices in the window, with its last invoice date. */
+export interface SapInvoiceItemRow {
+  ItemCode: string;
+  LastOn: SapDate;
+}
+
 export interface SapAccountRowTypes {
   party: SapPartyRow;
   opening: SapBalanceRow;
@@ -162,6 +168,7 @@ export interface SapAccountRowTypes {
   banks: SapBankRow;
   openItems: SapOpenItemRow;
   documents: SapDocumentRow;
+  invoiceItems: SapInvoiceItemRow;
 }
 
 export type AccountQueryName = keyof SapAccountRowTypes;
@@ -356,6 +363,16 @@ SELECT CAST(H.ObjType AS int) AS ObjType, H.DocEntry, H.DocNum, ${day('H.DocDate
 FROM ORIN H
 WHERE H.CardCode = @card AND H.DocDate >= ${START}
 ORDER BY DocDate, ObjType, DocEntry`,
+
+  /*
+   * Bought before (plan 6, decision 109): the distinct item codes on the card's live invoices
+   * (CANCELED = 'N': neither a cancelled original nor its cancellation document) since the
+   * window start, each with its last invoice date. No quantity, price, line text or serial.
+   */
+  invoiceItems: `SELECT L.ItemCode, ${day('MAX(H.DocDate)')} AS LastOn
+FROM INV1 L JOIN OINV H ON H.DocEntry = L.DocEntry
+WHERE H.CardCode = @card AND H.DocDate >= ${START} AND H.CANCELED = 'N' AND L.ItemCode IS NOT NULL
+GROUP BY L.ItemCode`,
 };
 
 export const ACCOUNT_QUERIES: Readonly<Record<AccountQueryName, string>> = Object.freeze(QUERIES);

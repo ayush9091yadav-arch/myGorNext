@@ -174,7 +174,10 @@ export class AccountSync {
     );
   }
 
-  /** One transaction: account, ledger, open items, documents and the credit snapshot. */
+  /**
+   * One transaction: account, ledger, open items, documents, bought items and the credit
+   * snapshot.
+   */
   private async publish(firmId: string, ds: FirmDataset, now: Date, today: string): Promise<void> {
     const buckets = bucketOpenItems(ds.openItems, today);
     const c = await this.deps.pool.connect();
@@ -268,6 +271,15 @@ export class AccountSync {
           WHERE firm_id = $1
             AND (sap_type, doc_entry) NOT IN (SELECT * FROM unnest($2::smallint[], $3::int[]))`,
         [firmId, D.map((d) => d.sapType), D.map((d) => d.docEntry)],
+      );
+
+      // Bought before (decision 109): the firm's invoiced item codes, replaced with the rest.
+      const I = ds.boughtItems;
+      await c.query('DELETE FROM dealer.bought_item WHERE firm_id = $1', [firmId]);
+      await c.query(
+        `INSERT INTO dealer.bought_item (firm_id, item_code, last_on)
+         SELECT $1, * FROM unnest($2::text[], $3::date[])`,
+        [firmId, I.map((i) => i.itemCode), I.map((i) => i.lastOn)],
       );
 
       // Last write of the transaction.

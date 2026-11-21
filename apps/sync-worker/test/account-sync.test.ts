@@ -45,7 +45,8 @@ beforeEach(async () => {
   lines.length = 0;
   await admin.query(
     `TRUNCATE dealer.document_pdf, dealer.document, dealer.open_item, dealer.ledger_line,
-              dealer.account, dealer.credit_snapshot, audit.alert, core.firm CASCADE`,
+              dealer.account, dealer.credit_snapshot, dealer.bought_item, audit.alert,
+              core.firm CASCADE`,
   );
 });
 
@@ -199,6 +200,66 @@ describe('AccountSync', () => {
       MAY_5().toISOString(),
     );
     expect(source.calls.at(-1)).toEqual({ card: a.card, start: '2026-04-01', today: '2026-05-05' });
+  });
+
+  it("bought items are replaced with the firm's data", async () => {
+    const a = await firm();
+    const b = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    source.data.set(b.card, rowsFor(b.card));
+    const s = syncer(source);
+    expect(await s.runFirm(a.id)).toBe('ok');
+    expect(await s.runFirm(b.id)).toBe('ok');
+    const bought = async (firmId: string) => {
+      const c = await api.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query(`SELECT set_config('app.dealer_id', $1, true)`, [firmId]);
+        const r = await c.query<{ item_code: string; last_on: string }>(
+          'SELECT item_code, last_on::text FROM dealer.bought_item ORDER BY item_code',
+        );
+        await c.query('COMMIT');
+        return r.rows;
+      } finally {
+        c.release();
+      }
+    };
+    expect(await bought(a.id)).toEqual([
+      { item_code: 'CAT-0001', last_on: '2026-04-10' },
+      { item_code: 'CAT-0007', last_on: '2026-04-05' },
+    ]);
+
+    const next = rowsFor(a.card);
+    next.invoiceItems = [
+      { ItemCode: 'CAT-0007', LastOn: '2026-05-04' },
+      { ItemCode: 'CAT-0100', LastOn: '2026-05-02' },
+    ];
+    source.data.set(a.card, next);
+    expect(await s.runFirm(a.id)).toBe('ok');
+    expect(await bought(a.id)).toEqual([
+      { item_code: 'CAT-0007', last_on: '2026-05-04' },
+      { item_code: 'CAT-0100', last_on: '2026-05-02' },
+    ]);
+    // the other firm is untouched, and a partner sees only its own firm's rows
+    expect(await bought(b.id)).toEqual([
+      { item_code: 'CAT-0001', last_on: '2026-04-10' },
+      { item_code: 'CAT-0007', last_on: '2026-04-05' },
+    ]);
+
+    // A mismatch keeps the previous bought items with the rest of the data.
+    const bad = rowsFor(a.card);
+    bad.balance = [{ bal: '1.000000' }];
+    bad.invoiceItems = [];
+    source.data.set(a.card, bad);
+    expect(await s.runFirm(a.id)).toBe('mismatch');
+    expect(await bought(a.id)).toHaveLength(2);
+    // No invoices in the window: no bought items.
+    const none = rowsFor(a.card);
+    none.invoiceItems = [];
+    source.data.set(a.card, none);
+    expect(await s.runFirm(a.id)).toBe('ok');
+    expect(await bought(a.id)).toEqual([]);
   });
 
   it("the account row carries the firm's card code from core.firm", async () => {

@@ -20,13 +20,15 @@
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import type { CatalogueFeed } from '@mygronext/shared';
-import { DEFAULT_OUT } from './dev-account-fixtures.ts';
 
-export const DEFAULT_CATALOGUE_OUT = join(DEFAULT_OUT, 'catalogue');
+/** `.dev-data/catalogue/` at the repo root (git-ignored), beside the account fixtures. */
+export const DEFAULT_CATALOGUE_OUT = resolve(
+  fileURLToPath(new URL('../../../.dev-data/catalogue', import.meta.url)),
+);
 
 type Feed = CatalogueFeed;
 type FeedItem = Feed['items'][number];

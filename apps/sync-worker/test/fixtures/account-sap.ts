@@ -132,6 +132,11 @@ export function sapRows(): SapAccountRows {
       { ObjType: 13, DocEntry: 503, DocNum: 5003, DocDate: '2026-05-01', DocDueDate: '2026-05-31', DocTotal: '2000.000000', CANCELED: 'Y', TransId: 15 },
       { ObjType: 13, DocEntry: 504, DocNum: 5004, DocDate: '2026-05-02', DocDueDate: '2026-05-02', DocTotal: '2000.000000', CANCELED: 'C', TransId: 16 },
     ],
+    // Live invoices 5001 and 5002 (5003 is cancelled, so its item is not here).
+    invoiceItems: [
+      { ItemCode: 'CAT-0001', LastOn: '2026-04-10' },
+      { ItemCode: 'CAT-0007', LastOn: '2026-04-05' },
+    ],
   };
 }
 

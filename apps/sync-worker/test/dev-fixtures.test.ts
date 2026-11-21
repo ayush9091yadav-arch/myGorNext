@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -10,7 +10,12 @@ import {
 } from '@mygronext/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEV_FIRMS } from '../scripts/dev-firms.ts';
-import { writeDevAccountData } from '../scripts/dev-account-fixtures.ts';
+import {
+  devAccountData,
+  readCatalogueCodes,
+  writeDevAccountData,
+} from '../scripts/dev-account-fixtures.ts';
+import { devCatalogue } from '../scripts/dev-catalogue-fixtures.ts';
 import { buildFirmDataset, type FirmDataset } from '../src/account/build.js';
 import { pdfMatches } from '../src/account/pdf-check.js';
 import { financialYear, FsPdfSource } from '../src/account/pdf-source.js';
@@ -188,6 +193,65 @@ describe('dev account fixtures', () => {
       expect(ledgerBalanceOf(b), f.cardCode).toBe(fromPaise(closing));
       // the roll-up keeps the total of the full two-year listing
       expect(b.total, f.cardCode).toBe(bucketOpenItems(ds(f.cardCode).openItems, TODAY).total);
+    }
+  });
+});
+
+describe('dev account fixtures: bought items', () => {
+  it('invoice item codes come from the dev catalogue; cancelled invoices do not count', () => {
+    const listed = new Set(
+      devCatalogue(TODAY)
+        .feed.items.filter((i) => i.displayStatus === 'Enabled' && i.brand !== 'DORMANT')
+        .filter((i) => i.group !== 'SERVICE-SPARES')
+        .map((i) => i.code),
+    );
+    for (const { firm, rows, documents } of devAccountData(TODAY)) {
+      expect(rows.invoiceItems.length, firm.cardCode).toBeGreaterThanOrEqual(3);
+      for (const r of rows.invoiceItems) expect(listed.has(r.ItemCode), r.ItemCode).toBe(true);
+      // exactly the items of live invoices (CANCELED = 'N'), each with its last invoice date
+      const last = new Map<string, string>();
+      for (const d of documents)
+        if (d.objType === 13 && d.canceled === 'N')
+          for (const it of d.items)
+            if (it.code !== undefined && (last.get(it.code) ?? '') < d.date)
+              last.set(it.code, d.date);
+      expect(new Map(rows.invoiceItems.map((r) => [r.ItemCode, r.LastOn]))).toEqual(last);
+      const cancelled = documents.filter((d) => d.objType === 13 && d.canceled !== 'N');
+      expect(cancelled.length, firm.cardCode).toBeGreaterThan(0);
+    }
+  });
+
+  it('a given catalogue is used, its groups matched to the partner where it can be', () => {
+    const catalogue = [
+      { code: 'TV-1', group: 'LED-TV' },
+      { code: 'TV-2', group: 'LED-TV' },
+      { code: 'SB-1', group: 'SOUNDBAR' },
+      { code: 'LP-1', group: 'LAPTOP' },
+    ];
+    const [tvShop, appliances, digital] = devAccountData(TODAY, catalogue);
+    expect(new Set(tvShop!.rows.invoiceItems.map((r) => r.ItemCode))).toEqual(
+      new Set(['TV-1', 'TV-2', 'SB-1']),
+    );
+    // no fridge in this catalogue: any code will do
+    for (const r of appliances!.rows.invoiceItems)
+      expect(catalogue.map((c) => c.code)).toContain(r.ItemCode);
+    expect(digital!.rows.invoiceItems.map((r) => r.ItemCode)).toEqual(['LP-1']);
+    // the rest of the story does not change with the catalogue
+    expect(digital!.rows.lines).toEqual(devAccountData(TODAY)[2]!.rows.lines);
+  });
+
+  it('reads the item codes of a feed.json when one is there', () => {
+    const d = mkdtempSync(join(tmpdir(), 'dev-cat-codes-'));
+    try {
+      expect(readCatalogueCodes(d)).toBeUndefined();
+      writeFileSync(join(d, 'feed.json'), JSON.stringify(devCatalogue(TODAY).feed));
+      const codes = readCatalogueCodes(d)!;
+      expect(codes).toHaveLength(240);
+      expect(codes[0]).toEqual({ code: 'CAT-0001', group: 'LAPTOP' });
+      writeFileSync(join(d, 'feed.json'), '{"v":1,"qty":1}');
+      expect(() => readCatalogueCodes(d)).toThrow(/feed\.json/);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
     }
   });
 });

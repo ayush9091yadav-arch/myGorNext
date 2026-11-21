@@ -17,13 +17,20 @@
  * hand. Every line is simulated with integer paise, so the ledger reconciles to the paisa and
  * the open items add up to the closing balance. Deterministic for a given `today`.
  *
- *   node scripts/dev-account-fixtures.ts [--out <dir>] [--today YYYY-MM-DD]
+ * Invoice lines carry item codes from the dev catalogue (Bought before, decision 109): the
+ * codes in `<catalogue>/feed.json` when there is one (default `.dev-data/catalogue/`, written by
+ * dev-catalogue-fixtures.ts), else the synthetic catalogue's fixed codes (CAT-0001..). Each
+ * partner's products map to codes of the matching item groups where the catalogue has them.
+ *
+ *   node scripts/dev-account-fixtures.ts [--out <dir>] [--today YYYY-MM-DD] [--catalogue <dir>]
  */
 import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { CatalogueFeed, stockKeysIn } from '@mygronext/shared';
 import PDFDocument from 'pdfkit';
 import type {
   SapAccountRows,
@@ -31,6 +38,7 @@ import type {
   SapLineRow,
   SapOpenItemRow,
 } from '../src/account/queries.ts';
+import { DEFAULT_CATALOGUE_OUT, devCatalogue } from './dev-catalogue-fixtures.ts';
 import { DEV_FIRMS, type DevFirm } from './dev-firms.ts';
 
 export const DEFAULT_OUT = resolve(fileURLToPath(new URL('../../../.dev-data', import.meta.url)));
@@ -105,6 +113,8 @@ interface Product {
 
 interface Profile {
   seed: number;
+  /** Catalogue item groups this partner's products are drawn from (when the catalogue has them). */
+  groups: string[];
   /** Numbering block, so the three partners never share a document number. */
   block: number;
   terms: number;
@@ -123,6 +133,7 @@ interface Profile {
 const PROFILES: Readonly<Record<string, Profile>> = {
   'C-DEV-0001': {
     seed: 101,
+    groups: ['LED-TV', 'SOUNDBAR'],
     block: 1,
     terms: 30,
     gap: [3, 6],
@@ -145,6 +156,7 @@ const PROFILES: Readonly<Record<string, Profile>> = {
   },
   'C-DEV-0002': {
     seed: 202,
+    groups: ['FRIDGE', 'WASHER', 'MICROWAVE', 'AC', 'MIXER'],
     block: 2,
     terms: 45,
     gap: [4, 7],
@@ -168,6 +180,7 @@ const PROFILES: Readonly<Record<string, Profile>> = {
   },
   'C-DEV-0003': {
     seed: 303,
+    groups: ['LAPTOP', 'MONITOR', 'PRINTER', 'KEYBOARD-MOUSE', 'DESKTOP'],
     block: 3,
     terms: 21,
     gap: [4, 7],
@@ -194,6 +207,8 @@ const PROFILES: Readonly<Record<string, Profile>> = {
 
 interface ItemLine {
   name: string;
+  /** The catalogue item code (invoice lines only). */
+  code?: string;
   hsn: string;
   qty: number;
   rate: bigint;
@@ -234,9 +249,52 @@ export interface DevFirmData {
   documents: DocRecord[];
 }
 
-function simulate(firm: DevFirm, today: string): DevFirmData {
+/** A catalogue item code and its item group. */
+export interface CatalogueCode {
+  code: string;
+  group: string;
+}
+
+/** The synthetic dev catalogue's listed codes; they do not depend on the date. */
+function syntheticCodes(): CatalogueCode[] {
+  const { feed } = devCatalogue('2026-01-01');
+  return listedCodes(feed);
+}
+
+function listedCodes(feed: CatalogueFeed): CatalogueCode[] {
+  const brands = new Set(feed.brands.filter((b) => b.listed).map((b) => b.code));
+  const groups = new Set(feed.groups.filter((g) => g.listed).map((g) => g.code));
+  return feed.items
+    .filter((i) => i.displayStatus === 'Enabled' && brands.has(i.brand) && groups.has(i.group))
+    .map((i) => ({ code: i.code, group: i.group }));
+}
+
+/** The listed codes of `<dir>/feed.json`, or undefined when there is none. */
+export function readCatalogueCodes(dir: string): CatalogueCode[] | undefined {
+  const file = join(dir, 'feed.json');
+  if (!existsSync(file)) return undefined;
+  const raw: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const feed = CatalogueFeed.safeParse(raw);
+  if (stockKeysIn(raw).length > 0 || !feed.success)
+    throw new Error(`${file} is not a valid catalogue feed`);
+  return listedCodes(feed.data);
+}
+
+/** Product name -> item code: the partner's groups where the catalogue has them, spread out. */
+function productCodes(p: Profile, catalogue: CatalogueCode[]): Map<string, string> {
+  if (catalogue.length === 0) throw new Error('the catalogue has no listed items');
+  const own = catalogue.filter((c) => p.groups.includes(c.group));
+  const pool = own.length > 0 ? own : catalogue;
+  const stride = Math.max(1, Math.floor(pool.length / p.catalogue.length));
+  return new Map(
+    p.catalogue.map((prod, i) => [prod.name, pool[(i * stride + p.block) % pool.length]!.code]),
+  );
+}
+
+function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): DevFirmData {
   const p = PROFILES[firm.cardCode];
   if (p === undefined) throw new Error('no profile for this dev firm');
+  const codeOf = productCodes(p, catalogue);
   const rand = rng(p.seed);
   const between = (lo: number, hi: number): number => lo + Math.floor(rand() * (hi - lo + 1));
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
@@ -281,6 +339,7 @@ function simulate(firm: DevFirm, today: string): DevFirmData {
     banks: ['HDFC', 'ICICI', 'SBI', 'AXIS', 'KOTAK', 'BOB'].map((BankCode) => ({ BankCode })),
     openItems: [],
     documents: [],
+    invoiceItems: [],
   };
   const documents: DocRecord[] = [];
   const open: Openable[] = [];
@@ -362,7 +421,7 @@ function simulate(firm: DevFirm, today: string): DevFirmData {
       const rate = rateOf(c.price);
       const share = (target * 100n) / 118n / BigInt(count);
       const qty = Number(share / rate) || 1;
-      return { name: c.name, hsn: c.hsn, qty: Math.min(qty, 40), rate };
+      return { name: c.name, code: codeOf.get(c.name), hsn: c.hsn, qty: Math.min(qty, 40), rate };
     });
     // Keep the total inside the partner's range.
     const totalOf = (): bigint => {
@@ -781,6 +840,16 @@ function simulate(firm: DevFirm, today: string): DevFirmData {
     });
   }
   rows.openItems.push(...tab2);
+
+  // invoiceItems: item codes of live invoices (CANCELED = 'N') with the last invoice date.
+  const last = new Map<string, string>();
+  for (const d of documents)
+    if (d.objType === 13 && d.canceled === 'N')
+      for (const it of d.items)
+        if (it.code !== undefined && (last.get(it.code) ?? '') < d.date) last.set(it.code, d.date);
+  rows.invoiceItems = [...last]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([ItemCode, LastOn]) => ({ ItemCode, LastOn }));
   return { firm, rows, documents };
 }
 
@@ -794,9 +863,12 @@ function sumLines(lines: SapLineRow[]): bigint {
 }
 
 /** The three dev partners' SAP rows and documents for `today` (pure; nothing is written). */
-export function devAccountData(today: string): DevFirmData[] {
+export function devAccountData(
+  today: string,
+  catalogue: CatalogueCode[] = syntheticCodes(),
+): DevFirmData[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error('today must be YYYY-MM-DD');
-  return DEV_FIRMS.map((f) => simulate(f, today));
+  return DEV_FIRMS.map((f) => simulate(f, today, catalogue));
 }
 
 // ---------------------------------------------------------------- PDFs and the manifest
@@ -890,8 +962,12 @@ const CSV_HEADER =
   'type,doc_entry,doc_num,doc_date,card_code,status,irn,no_irn_reason,s3_key,uploaded_at,sap_update';
 
 /** Writes `<out>/sap/*.json` and `<out>/pdf/**` (both replaced). */
-export async function writeDevAccountData(out: string, today: string): Promise<void> {
-  const data = devAccountData(today);
+export async function writeDevAccountData(
+  out: string,
+  today: string,
+  catalogue?: CatalogueCode[],
+): Promise<void> {
+  const data = devAccountData(today, catalogue);
   const sapDir = join(out, 'sap');
   const pdfDir = join(out, 'pdf');
   await rm(sapDir, { recursive: true, force: true });
@@ -950,12 +1026,20 @@ function istToday(): string {
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
-    options: { out: { type: 'string' }, today: { type: 'string' } },
+    options: {
+      out: { type: 'string' },
+      today: { type: 'string' },
+      catalogue: { type: 'string' },
+    },
   });
   const out = resolve(values.out ?? DEFAULT_OUT);
   const today = values.today ?? istToday();
-  await writeDevAccountData(out, today);
-  console.log(`dev-account-fixtures: wrote ${DEV_FIRMS.length} partners for ${today} to ${out}`);
+  const catalogue = readCatalogueCodes(resolve(values.catalogue ?? DEFAULT_CATALOGUE_OUT));
+  await writeDevAccountData(out, today, catalogue);
+  console.log(
+    `dev-account-fixtures: wrote ${DEV_FIRMS.length} partners for ${today} to ${out}` +
+      ` (item codes from ${catalogue ? 'the catalogue feed.json' : 'the synthetic catalogue'})`,
+  );
 }
 
 if (

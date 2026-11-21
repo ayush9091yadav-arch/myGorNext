@@ -67,8 +67,14 @@ export class FixtureAccountSource implements AccountSource {
   async rows(cardCode: string, windowStart: string): Promise<SapAccountRows> {
     const all = await this.file(cardCode);
     const before = all.lines.filter((l) => l.RefDate < windowStart);
+    // invoiceItems: SAP takes the last date among the window's invoices only.
+    const invoiceItems = all.invoiceItems.filter((r) => r.LastOn >= windowStart);
     if (before.length === 0)
-      return { ...all, documents: all.documents.filter((d) => d.DocDate >= windowStart) };
+      return {
+        ...all,
+        documents: all.documents.filter((d) => d.DocDate >= windowStart),
+        invoiceItems,
+      };
     const moved = before.reduce((a, l) => a + sapPaise(l.Debit) - sapPaise(l.Credit), 0n);
     const opening = sapPaise(one(all.opening)?.bal ?? '0') + moved;
     return {
@@ -76,6 +82,7 @@ export class FixtureAccountSource implements AccountSource {
       opening: [{ bal: fromPaise(opening) }],
       lines: all.lines.filter((l) => l.RefDate >= windowStart),
       documents: all.documents.filter((d) => d.DocDate >= windowStart),
+      invoiceItems,
     };
   }
 

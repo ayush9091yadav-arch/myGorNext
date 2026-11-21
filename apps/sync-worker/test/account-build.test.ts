@@ -258,3 +258,33 @@ describe('buildFirmDataset', () => {
   });
 });
 
+describe('bought items (decision 109)', () => {
+  it('distinct invoiced item codes with their last invoice date, newest first', () => {
+    expect(build().boughtItems).toEqual([
+      { itemCode: 'CAT-0001', lastOn: '2026-04-10' },
+      { itemCode: 'CAT-0007', lastOn: '2026-04-05' },
+    ]);
+  });
+
+  it('merges repeats, drops blank or oversized codes and rows before the window', () => {
+    const rows = sapRows();
+    rows.invoiceItems = [
+      { ItemCode: 'CAT-0001', LastOn: '2026-04-10' },
+      { ItemCode: ' CAT-0001 ', LastOn: '2026-05-01' },
+      { ItemCode: '   ', LastOn: '2026-05-01' },
+      { ItemCode: 'X'.repeat(65), LastOn: '2026-05-01' },
+      { ItemCode: 'OLD-1', LastOn: '2026-03-31' },
+      { ItemCode: 'B-2', LastOn: '2026-05-01' },
+    ];
+    expect(build(rows).boughtItems).toEqual([
+      { itemCode: 'B-2', lastOn: '2026-05-01' },
+      { itemCode: 'CAT-0001', lastOn: '2026-05-01' },
+    ]);
+  });
+
+  it('a malformed date is an unexpected value (the firm fails, nothing is written)', () => {
+    const rows = sapRows();
+    rows.invoiceItems = [{ ItemCode: 'CAT-0001', LastOn: '10-04-2026' }];
+    expect(() => build(rows)).toThrow(/invoiceItems/);
+  });
+});

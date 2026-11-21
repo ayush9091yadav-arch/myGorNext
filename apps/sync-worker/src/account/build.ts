@@ -57,11 +57,19 @@ export interface DocRow {
   cancelled: boolean;
 }
 
+/** An item the firm was invoiced for (Bought before, decision 109). */
+export interface BoughtRow {
+  itemCode: string;
+  lastOn: string;
+}
+
 export interface FirmDataset {
   account: AccountRow;
   lines: LineRow[];
   openItems: OpenRow[];
   documents: DocRow[];
+  /** Distinct item codes from live invoices in the window, newest purchase first. */
+  boughtItems: BoughtRow[];
   /** opening + Σ(debit − credit) of every line must equal SAP's all-time balance. */
   check: { ok: boolean; expected: string; got: string };
 }
@@ -354,6 +362,27 @@ function buildDocuments(rows: SapAccountRows): DocRow[] {
   return out;
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** SAP's OITM.ItemCode is at most 50 characters; anything outside 1-64 is not a code. */
+const MAX_ITEM_CODE = 64;
+const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** One row per item code (latest date wins), newest first, then by code. */
+function buildBoughtItems(rows: SapAccountRows, windowStart: string): BoughtRow[] {
+  const last = new Map<string, string>();
+  for (const r of rows.invoiceItems) {
+    if (typeof r.LastOn !== 'string' || !ISO_DAY.test(r.LastOn))
+      throw new Error('invoiceItems: unexpected LastOn');
+    const code = typeof r.ItemCode === 'string' ? r.ItemCode.trim() : '';
+    if (code === '' || code.length > MAX_ITEM_CODE || r.LastOn < windowStart) continue;
+    const seen = last.get(code);
+    if (seen === undefined || r.LastOn > seen) last.set(code, r.LastOn);
+  }
+  return [...last]
+    .map(([itemCode, lastOn]) => ({ itemCode, lastOn }))
+    .sort((a, b) => byText(b.lastOn, a.lastOn) || byText(a.itemCode, b.itemCode));
+}
+
 export function buildFirmDataset(
   rows: SapAccountRows,
   opts: { cardCode: string; windowStart: string },
@@ -373,6 +402,7 @@ export function buildFirmDataset(
     lines,
     openItems: buildOpenItems(rows, opts.windowStart),
     documents: buildDocuments(rows),
+    boughtItems: buildBoughtItems(rows, opts.windowStart),
     check: { ok: closing === sapBalance, expected: fromPaise(sapBalance), got: fromPaise(closing) },
   };
 }
