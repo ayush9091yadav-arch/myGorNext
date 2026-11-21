@@ -2,8 +2,12 @@ import {
   type AccountSummary,
   bucketOpenItems,
   DATA_START,
+  fromPaise,
   ledgerLastDay,
+  toPaise,
   type DocumentRow,
+  type DocumentStatusFilter,
+  type DocumentsSummary,
   istToday,
   type LedgerQuery,
   type LedgerStatement,
@@ -62,8 +66,33 @@ export interface DocumentsFilter {
   from?: string | undefined;
   to?: string | undefined;
   q?: string | undefined;
+  status?: DocumentStatusFilter | undefined;
   after?: { d: string; n: string; id: string } | undefined;
 }
+
+/**
+ * Each document of the session firm with its settlement status (decision 90), as SQL: $1 the
+ * firm, $2 IST today. An invoice is matched to its open item by number (an IN only matches an
+ * IN); with none open it is paid. Overdue follows the Outstanding rule (due on or before today,
+ * or no due date). Only the status leaves the query, never the open amount (Ruling 80).
+ */
+const DOCS_WITH_STATUS = `
+  WITH o AS (
+    SELECT number, sum(open) AS open, min(due_on) AS due_on
+      FROM dealer.open_item
+     WHERE firm_id = $1 AND kind = 'document' AND code = 'IN'
+     GROUP BY number)
+  SELECT d.id, d.firm_id, d.code, d.number, d.doc_date, d.due_on, d.total, d.cancelled,
+         CASE WHEN d.cancelled THEN 'cancelled'
+              WHEN d.code <> 'IN' THEN 'credit'
+              WHEN o.open IS NULL OR o.open <= 0 THEN 'paid'
+              WHEN coalesce(o.due_on, d.due_on) IS NULL
+                OR coalesce(o.due_on, d.due_on) <= $2::date THEN 'overdue'
+              WHEN o.open < d.total THEN 'part_paid'
+              ELSE 'due' END AS status
+    FROM dealer.document d
+    LEFT JOIN o ON d.code = 'IN' AND o.number = d.number
+   WHERE d.firm_id = $1`;
 
 /** The ledger PDF letterhead fields, from the RLS-protected account row. */
 export interface LedgerHeader {
@@ -242,6 +271,7 @@ export class AccountRepo {
     tx: DealerTx,
     firmId: string,
     f: DocumentsFilter,
+    today: string,
   ): Promise<{ items: DocumentRow[]; last: { d: string; n: string; id: string } | null }> {
     const r = await tx.query<{
       id: string;
@@ -252,24 +282,27 @@ export class AccountRepo {
       total: string;
       cancelled: boolean;
       pdf: boolean;
+      status: DocumentRow['status'];
     }>(
-      `SELECT d.id, d.code, d.number, ${iso('d.doc_date', '"date"')}, ${iso('d.due_on', 'due_on')},
-              d.total::text AS total, d.cancelled,
+      `WITH d AS (${DOCS_WITH_STATUS})
+       SELECT d.id, d.code, d.number, ${iso('d.doc_date', '"date"')}, ${iso('d.due_on', 'due_on')},
+              d.total::text AS total, d.cancelled, d.status,
               EXISTS (SELECT 1 FROM dealer.document_pdf p
                        WHERE p.document_id = d.id AND p.firm_id = d.firm_id) AS pdf
-         FROM dealer.document d
-        WHERE d.firm_id = $1
-          AND d.doc_date >= $10::date
-          AND ($2::text IS NULL OR d.code = $2)
-          AND ($3::date IS NULL OR d.doc_date >= $3::date)
-          AND ($4::date IS NULL OR d.doc_date <= $4::date)
-          AND ($5::text IS NULL OR starts_with(upper(d.number), upper($5)))
-          AND ($6::date IS NULL OR (d.doc_date, d.number COLLATE "C", d.id)
-                                     < ($6::date, $7::text COLLATE "C", $8::uuid))
+         FROM d
+        WHERE d.doc_date >= $11::date
+          AND ($3::text IS NULL OR d.code = $3)
+          AND ($4::date IS NULL OR d.doc_date >= $4::date)
+          AND ($5::date IS NULL OR d.doc_date <= $5::date)
+          AND ($6::text IS NULL OR starts_with(upper(d.number), upper($6)))
+          AND ($12::text IS NULL OR d.status = $12)
+          AND ($7::date IS NULL OR (d.doc_date, d.number COLLATE "C", d.id)
+                                     < ($7::date, $8::text COLLATE "C", $9::uuid))
         ORDER BY d.doc_date DESC, d.number COLLATE "C" DESC, d.id DESC
-        LIMIT $9`,
+        LIMIT $10`,
       [
         firmId,
+        today,
         f.type ?? null,
         f.from ?? null,
         f.to ?? null,
@@ -279,6 +312,7 @@ export class AccountRepo {
         f.after?.id ?? null,
         DOCUMENTS_PAGE + 1,
         DATA_START,
+        f.status ?? null,
       ],
     );
     const rows = r.rows.slice(0, DOCUMENTS_PAGE);
@@ -293,11 +327,59 @@ export class AccountRepo {
         total: d.total,
         cancelled: d.cancelled,
         pdf: d.pdf,
+        status: d.status,
       })),
       last:
         r.rows.length > DOCUMENTS_PAGE && tail !== undefined
           ? { d: tail.date, n: tail.number, id: tail.id }
           : null,
+    };
+  }
+
+  /**
+   * Counts and GST-inclusive totals per type, and counts per status, for one period (dates
+   * already validated, from <= to; never before DATA_START). Cancelled documents are counted
+   * under `cancelled` only and left out of the type tallies.
+   */
+  async documentsSummary(
+    tx: DealerTx,
+    firmId: string,
+    range: { from: string; to: string },
+    today: string,
+  ): Promise<DocumentsSummary> {
+    const from = range.from < DATA_START ? DATA_START : range.from;
+    const to = range.to < from ? from : range.to;
+    const r = await tx.query<{ code: string; status: string; n: number; total: string }>(
+      `WITH d AS (${DOCS_WITH_STATUS})
+       SELECT d.code, d.status, count(*)::int AS n, round(sum(d.total), 2)::text AS total
+         FROM d
+        WHERE d.doc_date BETWEEN $3::date AND $4::date
+        GROUP BY d.code, d.status`,
+      [firmId, today, from, to],
+    );
+    const byType = {
+      IN: { count: 0, total: 0n },
+      CN: { count: 0, total: 0n },
+      GR: { count: 0, total: 0n },
+    };
+    const byStatus = { paid: 0, part_paid: 0, due: 0, overdue: 0, credit: 0, cancelled: 0 };
+    for (const row of r.rows) {
+      if (row.status in byStatus) byStatus[row.status as keyof typeof byStatus] += row.n;
+      if (row.status === 'cancelled') continue;
+      const t = byType[row.code as keyof typeof byType];
+      if (t === undefined) continue;
+      t.count += row.n;
+      t.total += toPaise(row.total);
+    }
+    const tally = (t: { count: number; total: bigint }) => ({
+      count: t.count,
+      total: fromPaise(t.total),
+    });
+    return {
+      from,
+      to,
+      byType: { IN: tally(byType.IN), CN: tally(byType.CN), GR: tally(byType.GR) },
+      byStatus,
     };
   }
 

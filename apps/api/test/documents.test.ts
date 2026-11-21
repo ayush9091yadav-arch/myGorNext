@@ -126,6 +126,7 @@ describe('documents', () => {
               total: '59.00',
               cancelled: false,
               pdf: false,
+              status: 'paid',
             },
             {
               id: idsA.get('IN-2001'),
@@ -136,6 +137,7 @@ describe('documents', () => {
               total: '1180.00',
               cancelled: false,
               pdf: true,
+              status: 'paid',
             },
             {
               id: idsA.get('CN-301'),
@@ -146,6 +148,7 @@ describe('documents', () => {
               total: '236.50',
               cancelled: false,
               pdf: true,
+              status: 'credit',
             },
             {
               id: idsA.get('GR-41'),
@@ -156,6 +159,7 @@ describe('documents', () => {
               total: '100.00',
               cancelled: true,
               pdf: false,
+              status: 'cancelled',
             },
             {
               id: idsA.get('IN-1999'),
@@ -166,6 +170,7 @@ describe('documents', () => {
               total: '5000.00',
               cancelled: false,
               pdf: true,
+              status: 'paid',
             },
           ],
           nextCursor: null,
@@ -295,7 +300,7 @@ describe('documents', () => {
       const items = (rawBody(res)['data'] as { items: Record<string, unknown>[] }).items;
       for (const i of items)
         expect(Object.keys(i).sort()).toEqual(
-          ['cancelled', 'code', 'date', 'dueOn', 'id', 'number', 'pdf', 'total'].sort(),
+          ['cancelled', 'code', 'date', 'dueOn', 'id', 'number', 'pdf', 'status', 'total'].sort(),
         );
     });
 
@@ -500,6 +505,146 @@ describe('documents', () => {
       expect(r.rows[0]?.firm_id).toBe(firmA);
       expect(r.rows[0]?.detail['document_id']).toBe(id);
       expect(JSON.stringify(r.rows[0]?.detail)).not.toContain('IN-2001');
+    });
+  });
+  describe('document status (decision 90)', () => {
+    let firmC: string;
+    const statusOf = (body: Record<string, unknown>): Record<string, string> =>
+      Object.fromEntries(
+        (body['data'] as { items: { code: string; number: string; status: string }[] }).items.map(
+          (i) => [`${i.code} ${i.number}`, i.status],
+        ),
+      );
+    beforeAll(async () => {
+      firmC = await seed.firm();
+      await seed.account(firmC, { syncedAt: ASOF_A });
+      const docs: Doc[] = [
+        { code: 'IN', number: 'S-PAID', date: '2026-10-01', total: '100.00', dueOn: '2026-10-31' },
+        { code: 'IN', number: 'S-PART', date: '2026-11-01', total: '100.00', dueOn: '2026-12-01' },
+        { code: 'IN', number: 'S-DUE', date: '2026-11-10', total: '100.00', dueOn: '2026-12-10' },
+        { code: 'IN', number: 'S-LATE', date: '2026-10-05', total: '100.00', dueOn: '2026-11-04' },
+        { code: 'IN', number: 'S-TODAY', date: '2026-10-21', total: '100.00', dueOn: '2026-11-20' },
+        { code: 'CN', number: 'S-PART', date: '2026-11-02', total: '40.00' },
+        { code: 'IN', number: 'S-VOID', date: '2026-11-03', total: '100.00', cancelled: true },
+      ];
+      await seedDocs(firmC, docs, PDF_A);
+      await seed.openItems(firmC, [
+        {
+          code: 'IN',
+          number: 'S-PART',
+          postedOn: '2026-11-01',
+          dueOn: '2026-12-01',
+          amount: '100.00',
+          open: '60.00',
+        },
+        {
+          code: 'IN',
+          number: 'S-DUE',
+          postedOn: '2026-11-10',
+          dueOn: '2026-12-10',
+          open: '100.00',
+        },
+        {
+          code: 'IN',
+          number: 'S-LATE',
+          postedOn: '2026-10-05',
+          dueOn: '2026-11-04',
+          open: '100.00',
+        },
+        {
+          code: 'IN',
+          number: 'S-TODAY',
+          postedOn: '2026-10-21',
+          dueOn: '2026-11-20',
+          open: '100.00',
+        },
+        // a credit note open under the same number must not touch the invoice's status
+        { code: 'CN', number: 'S-PAID', postedOn: '2026-11-02', open: '-40.00' },
+      ]);
+    });
+
+    it('each invoice carries paid, part paid, due or overdue; never its open amount', async () => {
+      const res = await get(await session(firmC, 'viewer'), '/v1/documents');
+      expect(res.statusCode).toBe(200);
+      expect(statusOf(rawBody(res))).toEqual({
+        'IN S-PAID': 'paid',
+        'IN S-PART': 'part_paid',
+        'CN S-PART': 'credit',
+        'IN S-DUE': 'due',
+        'IN S-LATE': 'overdue',
+        'IN S-TODAY': 'overdue',
+        'IN S-VOID': 'cancelled',
+      });
+      const part = (
+        rawBody(res)['data'] as { items: { code: string; number: string; status: string }[] }
+      ).items.find((i) => i.code === 'IN' && i.number === 'S-PART');
+      expect(part?.status).toBe('part_paid');
+      expect(res.body).not.toContain('60.00');
+    });
+
+    it('the list narrows by status; an unknown status is 400 bad_query', async () => {
+      const s = await session(firmC);
+      const q = async (status: string) =>
+        numbers(rawBody(await get(s, `/v1/documents?status=${status}`)));
+      expect(await q('paid')).toEqual(['S-PAID']);
+      expect(await q('part_paid')).toEqual(['S-PART']);
+      expect(await q('due')).toEqual(['S-DUE']);
+      expect(await q('overdue')).toEqual(['S-TODAY', 'S-LATE']);
+      for (const bad of ['credit', 'cancelled', 'open', 'paid&status=due']) {
+        const res = await get(s, `/v1/documents?status=${bad}`);
+        expect(res.statusCode, bad).toBe(400);
+      }
+    });
+  });
+
+  describe('GET /v1/documents/summary', () => {
+    it('two-dealer leak: documents summary counts only the session firm', async () => {
+      const url = '/v1/documents/summary?from=2026-04-01&to=2026-11-20';
+      const res = await get(await session(firmA), `${url}&firmId=${firmB}`);
+      expect(res.statusCode).toBe(200);
+      expect(rawBody(res)).toEqual({
+        data: {
+          from: '2026-04-01',
+          to: '2026-11-20',
+          byType: {
+            IN: { count: 3, total: '6239.00' },
+            CN: { count: 1, total: '236.50' },
+            GR: { count: 0, total: '0.00' },
+          },
+          byStatus: { paid: 3, part_paid: 0, due: 0, overdue: 0, credit: 1, cancelled: 1 },
+        },
+        asOf: ASOF_A,
+      });
+      expect(res.body).not.toContain('77777.77');
+      const b = rawBody(await get(await session(firmB), url));
+      expect((b['data'] as { byType: { IN: { count: number } } }).byType.IN.count).toBe(1);
+    });
+
+    it('role: every role can read the documents summary', async () => {
+      for (const role of ROLES) {
+        const res = await get(
+          await session(firmA, role),
+          '/v1/documents/summary?from=2026-11-01&to=2026-11-20',
+        );
+        expect(res.statusCode, role).toBe(200);
+        const d = rawBody(res)['data'] as { byType: { IN: { count: number } } };
+        expect(d.byType.IN.count, role).toBe(2);
+      }
+    });
+
+    it('the summary needs a valid period and never starts before DATA_START', async () => {
+      const s = await session(firmA);
+      for (const bad of [
+        '',
+        '?from=2026-11-01',
+        '?from=x&to=2026-11-20',
+        '?from=2026-11-20&to=2026-11-01',
+      ]) {
+        const res = await get(s, `/v1/documents/summary${bad}`);
+        expect(res.statusCode, bad).toBe(400);
+      }
+      const res = await get(s, '/v1/documents/summary?from=2025-01-01&to=2026-11-20');
+      expect((rawBody(res)['data'] as { from: string }).from).toBe('2026-04-01');
     });
   });
 });

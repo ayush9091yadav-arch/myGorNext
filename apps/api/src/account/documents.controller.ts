@@ -1,4 +1,10 @@
-import { DocumentsQuery, DocumentsResponse, isoDate } from '@mygronext/shared';
+import {
+  DocumentsQuery,
+  DocumentsResponse,
+  DocumentsSummaryQuery,
+  DocumentsSummaryResponse,
+  isoDate,
+} from '@mygronext/shared';
 import {
   BadRequestException,
   Controller,
@@ -44,18 +50,43 @@ function decodeCursor(raw: string): Cursor {
  */
 export function parseDocumentsQuery(raw: Record<string, unknown> | undefined): DocumentsFilter {
   const pick: Record<string, unknown> = {};
-  for (const k of ['type', 'from', 'to', 'q', 'cursor'] as const)
+  for (const k of ['type', 'from', 'to', 'q', 'status', 'cursor'] as const)
     if (raw?.[k] !== undefined) pick[k] = raw[k];
   const r = DocumentsQuery.safeParse(pick);
   if (!r.success)
     throw new BadRequestException({ code: 'bad_query', message: 'Invalid documents filter' });
-  const { type, from, to, q, cursor } = r.data;
+  const { type, from, to, q, status, cursor } = r.data;
   if (from !== undefined && to !== undefined && from > to)
     throw new BadRequestException({
       code: 'bad_range',
       message: 'Choose a valid date range (from on or before to)',
     });
-  return { type, from, to, q, after: cursor === undefined ? undefined : decodeCursor(cursor) };
+  return {
+    type,
+    from,
+    to,
+    q,
+    status,
+    after: cursor === undefined ? undefined : decodeCursor(cursor),
+  };
+}
+
+/** The summary's period: both dates required, only those keys read; from > to is 400 bad_range. */
+export function parseSummaryQuery(raw: Record<string, unknown> | undefined): {
+  from: string;
+  to: string;
+} {
+  const pick: Record<string, unknown> = {};
+  for (const k of ['from', 'to'] as const) if (raw?.[k] !== undefined) pick[k] = raw[k];
+  const r = DocumentsSummaryQuery.safeParse(pick);
+  if (!r.success)
+    throw new BadRequestException({ code: 'bad_query', message: 'Invalid documents period' });
+  if (r.data.from > r.data.to)
+    throw new BadRequestException({
+      code: 'bad_range',
+      message: 'Choose a valid date range (from on or before to)',
+    });
+  return r.data;
 }
 
 /** A filename-safe token: anything but letters, digits, '-' and '_' becomes '-'. */
@@ -78,8 +109,8 @@ export class DocumentsController {
     @Query() raw: Record<string, unknown>,
   ): Promise<DocumentsResponse> {
     const filter = parseDocumentsQuery(raw);
-    return this.repo.read(s, async (tx, { asOf }) => {
-      const page = await this.repo.documents(tx, s.firmId, filter);
+    return this.repo.read(s, async (tx, { asOf, today }) => {
+      const page = await this.repo.documents(tx, s.firmId, filter, today);
       return DocumentsResponse.parse({
         data: {
           items: page.items,
@@ -88,6 +119,22 @@ export class DocumentsController {
         asOf: asOf.toISOString(),
       });
     });
+  }
+
+  /** Counts per type and status for one period: the list's chips and the Home tiles. */
+  @Get('summary')
+  @RequirePermission('documents.list')
+  async summary(
+    @CurrentSession() s: SessionData,
+    @Query() raw: Record<string, unknown>,
+  ): Promise<DocumentsSummaryResponse> {
+    const range = parseSummaryQuery(raw);
+    return this.repo.read(s, async (tx, { asOf, today }) =>
+      DocumentsSummaryResponse.parse({
+        data: await this.repo.documentsSummary(tx, s.firmId, range, today),
+        asOf: asOf.toISOString(),
+      }),
+    );
   }
 
   /**

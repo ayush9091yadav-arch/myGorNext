@@ -14,3 +14,4 @@ export * from './device-label.js';
 export * from './account.js';
 export * from './money.js';
 export * from './outstanding.js';
+export * from './view.js';

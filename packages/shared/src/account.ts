@@ -79,6 +79,24 @@ export type LedgerResponse = z.infer<typeof LedgerResponse>;
 export const LedgerQuery = z.strictObject({ from: isoDate, to: isoDate });
 export type LedgerQuery = z.infer<typeof LedgerQuery>;
 
+/**
+ * A document's settlement, worked out on the server from the open items (decision 90): never
+ * the open amount itself (Ruling 80). `credit` = a CN or GR; `overdue` uses the Outstanding
+ * rule (due on or before today, India time).
+ */
+export const DocumentStatus = z.enum([
+  'paid',
+  'part_paid',
+  'due',
+  'overdue',
+  'credit',
+  'cancelled',
+]);
+export type DocumentStatus = z.infer<typeof DocumentStatus>;
+/** The statuses a documents list may be narrowed to. */
+export const DocumentStatusFilter = z.enum(['paid', 'part_paid', 'due', 'overdue']);
+export type DocumentStatusFilter = z.infer<typeof DocumentStatusFilter>;
+
 export const DocumentRow = z.object({
   id: z.uuid(),
   code: z.enum(['IN', 'CN', 'GR']),
@@ -88,6 +106,7 @@ export const DocumentRow = z.object({
   total: Money,
   cancelled: z.boolean(),
   pdf: z.boolean(),
+  status: DocumentStatus,
 });
 export type DocumentRow = z.infer<typeof DocumentRow>;
 
@@ -100,10 +119,41 @@ export const DocumentsQuery = z.strictObject({
   type: z.enum(['IN', 'CN', 'GR']).optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),
-  q: z.string().regex(/^[0-9A-Za-z/-]{1,20}$/).optional(),
+  q: z
+    .string()
+    .regex(/^[0-9A-Za-z/-]{1,20}$/)
+    .optional(),
+  status: DocumentStatusFilter.optional(),
   cursor: z.string().max(200).optional(),
 });
 export type DocumentsQuery = z.infer<typeof DocumentsQuery>;
+
+/** Count and GST-inclusive total of one kind of document in a period (cancelled ones left out). */
+export const DocumentTally = z.object({ count: z.number().int().nonnegative(), total: Money });
+export type DocumentTally = z.infer<typeof DocumentTally>;
+
+/**
+ * GET /documents/summary: per type and per status, for one period (the list's chips and the
+ * Home tiles). Counts only; never an open amount (Ruling 80).
+ */
+export const DocumentsSummary = z.object({
+  from: isoDate,
+  to: isoDate,
+  byType: z.object({ IN: DocumentTally, CN: DocumentTally, GR: DocumentTally }),
+  byStatus: z.object({
+    paid: z.number().int().nonnegative(),
+    part_paid: z.number().int().nonnegative(),
+    due: z.number().int().nonnegative(),
+    overdue: z.number().int().nonnegative(),
+    credit: z.number().int().nonnegative(),
+    cancelled: z.number().int().nonnegative(),
+  }),
+});
+export type DocumentsSummary = z.infer<typeof DocumentsSummary>;
+export const DocumentsSummaryResponse = withAsOf(DocumentsSummary);
+export type DocumentsSummaryResponse = z.infer<typeof DocumentsSummaryResponse>;
+export const DocumentsSummaryQuery = z.strictObject({ from: isoDate, to: isoDate });
+export type DocumentsSummaryQuery = z.infer<typeof DocumentsSummaryQuery>;
 
 /** A ledger line's particulars, saying so when the entry was cancelled (web and PDF alike). */
 export const ledgerParticulars = (l: Pick<LedgerLine, 'narration' | 'cancelled'>): string =>
