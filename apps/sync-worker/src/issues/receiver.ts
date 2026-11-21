@@ -7,15 +7,22 @@
  * key, as in the provisioning contract. The request is signed over the exact body bytes; the
  * answer must be signed the same way over its exact bytes and name the same issue id, or it does
  * not count. Errors and logs never carry a key, a signature or the partner's text.
+ *
+ * Only an answer that says the BODY is unacceptable (400, 413, 422) is final. Every other answer
+ * is tried again (ruling 151): a 401/403 (a key not yet shared), a 404 (the endpoint not yet
+ * deployed), a 429 or a proxy's error page say nothing about the report, and must not lose it.
  */
 import { randomUUID } from 'node:crypto';
 import { IssuePushAck } from '@mygronext/shared';
+import { readCapped } from '../catalogue/source.js';
 import { sign, verifySignature } from '../provisioning/signature.js';
 
 /** The contract's body cap (16 KB); a body this size is never built (text ≤ 1,000). */
 export const MAX_PUSH_BYTES = 16 * 1024;
 const MAX_ANSWER_BYTES = 16 * 1024;
 const PUSH_TIMEOUT_MS = 20_000;
+/** The answers that refuse the report itself; sending the same bytes again cannot help. */
+const FINAL_STATUSES: ReadonlySet<number> = new Set([400, 413, 422]);
 
 export type PushAnswer =
   | { kind: 'ack'; name: string }
@@ -99,12 +106,20 @@ export class HttpIssueReceiver implements IssueReceiver {
     }
     if (res.status !== 200 && res.status !== 409) {
       await res.body?.cancel().catch(() => undefined);
-      return res.status >= 400 && res.status < 500
+      return FINAL_STATUSES.has(res.status)
         ? { kind: 'refused', status: res.status }
         : { kind: 'retry', reason: `http_${res.status}` };
     }
-    const bytes = await readCapped(res);
-    if (bytes === null) return { kind: 'retry', reason: 'too_large' };
+    let bytes: Buffer;
+    try {
+      bytes = await readCapped(res, MAX_ANSWER_BYTES, () => new Error('too_large'));
+    } catch (err) {
+      // Over the cap, or the connection dropped mid-answer: not delivered, tried again.
+      return {
+        kind: 'retry',
+        reason: err instanceof Error && err.message === 'too_large' ? 'too_large' : 'answer_cut',
+      };
+    }
     const h = (n: string): string => res.headers.get(n) ?? '';
     const verdict = verifySignature(
       {
@@ -128,13 +143,4 @@ export class HttpIssueReceiver implements IssueReceiver {
     if (!ack.success || ack.data.id !== id) return { kind: 'retry', reason: 'answer_bad_ack' };
     return { kind: 'ack', name: ack.data.name };
   }
-}
-
-async function readCapped(res: Response): Promise<Buffer | null> {
-  if (Number(res.headers.get('content-length') ?? '0') > MAX_ANSWER_BYTES) {
-    await res.body?.cancel().catch(() => undefined);
-    return null;
-  }
-  const buf = Buffer.from(await res.arrayBuffer());
-  return buf.length > MAX_ANSWER_BYTES ? null : buf;
 }

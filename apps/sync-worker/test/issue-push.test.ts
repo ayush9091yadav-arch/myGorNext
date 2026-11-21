@@ -6,7 +6,12 @@ import { IssuePush } from '@mygronext/shared';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeIssueReceiver, HttpIssueReceiver } from '../src/issues/receiver.js';
-import { FAILING_AFTER_TRIES, IssuePushJob, backoffMinutes } from '../src/issues/push.js';
+import {
+  FAILING_AFTER_TRIES,
+  GIVE_UP_AFTER_TRIES,
+  IssuePushJob,
+  backoffMinutes,
+} from '../src/issues/push.js';
 import { createLogger } from '../src/logger.js';
 import { sign, verifySignature } from '../src/provisioning/signature.js';
 import { useIsolatedDatabase } from './helpers/db.js';
@@ -25,7 +30,8 @@ let firmId: string;
 let personId: string;
 
 // ---------------------------------------------------------------- a local Sales Connect fake
-type Mode = 'ack' | 'dup' | 'bad_request' | 'down' | 'unsigned' | 'wrong_id';
+type Mode =
+  'ack' | 'dup' | 'bad_request' | 'down' | 'unsigned' | 'wrong_id' | 'not_found' | 'busy' | 'huge';
 let mode: Mode = 'ack';
 const received: { headers: IncomingMessage['headers']; body: Buffer; verified: boolean }[] = [];
 let server: Server;
@@ -88,6 +94,9 @@ beforeAll(async () => {
       if (mode === 'dup') return answer(res, 409, ack);
       if (mode === 'bad_request') return answer(res, 400, { error: 'bad' });
       if (mode === 'down') return answer(res, 503, { error: 'down' });
+      if (mode === 'not_found') return answer(res, 404, { error: 'no such method' }, false);
+      if (mode === 'busy') return answer(res, 429, { error: 'slow down' }, false);
+      if (mode === 'huge') return answer(res, 200, { ...ack, pad: 'x'.repeat(20_000) });
       if (mode === 'unsigned') return answer(res, 200, ack, false);
       return answer(res, 200, { ...ack, id: randomUUID() });
     });
@@ -141,8 +150,11 @@ const row = async (id: string) =>
     )
   ).rows[0]!;
 const alerts = async () =>
-  (await admin.query<{ code: string; detail: unknown }>('SELECT code, detail FROM audit.alert'))
-    .rows;
+  (
+    await admin.query<{ code: string; detail: unknown }>(
+      'SELECT code, detail FROM audit.alert ORDER BY at, code',
+    )
+  ).rows;
 
 describe('IssuePushJob', () => {
   it('sends one signed body with type, text, firm and user only; an ack marks it sent', async () => {
@@ -181,16 +193,98 @@ describe('IssuePushJob', () => {
     expect((await row(id)).push_state).toBe('sent');
   });
 
-  it('another 4xx refuses it for good, with one alert naming the id only', async () => {
+  it('a 400 (the body is refused) is final, with one alert naming the id only', async () => {
     mode = 'bad_request';
     const id = await issue();
     expect(await job().runOnce()).toMatchObject({ refused: 1 });
     expect(await row(id)).toMatchObject({ push_state: 'refused', push_tries: 1 });
     const a = await alerts();
-    expect(a.map((x) => x.code)).toEqual(['issue_push_refused']);
+    expect(a).toEqual([{ code: 'issue_push_refused', detail: { count: 1, issues: [id] } }]);
     expect(JSON.stringify(a)).not.toMatch(/Invoice/);
     await job(new Date(NOW.getTime() + 86_400_000)).runOnce();
     expect(received).toHaveLength(1);
+  });
+
+  it('a refusal on a day that already had one is not lost: the alert repeats until resolved', async () => {
+    mode = 'bad_request';
+    const first = await issue();
+    await job().runOnce();
+    const second = await issue(new Date(NOW.getTime() + 60_000));
+    await job(new Date(NOW.getTime() + 3_600_000)).runOnce();
+    // same day: still the one alert (at most one a day)
+    expect(await alerts()).toHaveLength(1);
+    // the next day, with nothing new to send, both are named
+    await job(new Date(NOW.getTime() + 25 * 3_600_000)).runOnce();
+    const a = await alerts();
+    expect(a).toHaveLength(2);
+    expect(a[1]?.detail).toEqual({ count: 2, issues: [first, second] });
+    // once handled (resolved), it stops
+    await admin.query(`UPDATE dealer.partner_issue SET status = 'resolved'`);
+    await job(new Date(NOW.getTime() + 60 * 3_600_000)).runOnce();
+    expect(await alerts()).toHaveLength(2);
+  });
+
+  it('a 401, 404 or 429 says nothing about the report: tried again, never refused', async () => {
+    for (const m of ['not_found', 'busy'] as const) {
+      await admin.query('DELETE FROM dealer.partner_issue');
+      mode = m;
+      const id = await issue();
+      expect(await job().runOnce(), m).toMatchObject({ retry: 1, refused: 0 });
+      expect(await row(id), m).toMatchObject({ push_state: 'pending', push_tries: 1 });
+    }
+    expect(await alerts()).toEqual([]);
+  });
+
+  it('an answer over 16 KB is not read to the end and counts as not delivered', async () => {
+    mode = 'huge';
+    const id = await issue();
+    expect(await job().runOnce()).toMatchObject({ retry: 1 });
+    expect(await row(id)).toMatchObject({ push_state: 'pending', push_tries: 1 });
+    expect(lines.join('')).toMatch(/too_large/);
+  });
+
+  it('no report is retried for ever: after about a week it is refused and alerted', async () => {
+    mode = 'down';
+    const id = await issue();
+    await admin.query('UPDATE dealer.partner_issue SET push_tries = $2 WHERE id = $1', [
+      id,
+      GIVE_UP_AFTER_TRIES - 2,
+    ]);
+    expect(await job().runOnce()).toMatchObject({ retry: 1 });
+    const due = (await row(id)).next_push_at;
+    expect(await job(due).runOnce()).toMatchObject({ refused: 1 });
+    expect(await row(id)).toMatchObject({
+      push_state: 'refused',
+      push_tries: GIVE_UP_AFTER_TRIES,
+    });
+    expect((await alerts()).map((x) => x.code).sort()).toEqual([
+      'issue_push_failing',
+      'issue_push_refused',
+    ]);
+    // 1 + 5 + 30 minutes, then hourly: between 6 and 8 days in all
+    let minutes = 0;
+    for (let t = 1; t < GIVE_UP_AFTER_TRIES; t++) minutes += backoffMinutes(t);
+    expect(minutes / 1440).toBeGreaterThan(6);
+    expect(minutes / 1440).toBeLessThan(8);
+  });
+
+  it('a receiver that throws is one failed try; the reports after it still go', async () => {
+    const bad = await issue(new Date(NOW.getTime() - 60_000));
+    const good = await issue();
+    const fake = new FakeIssueReceiver('test');
+    const flaky = {
+      send: (id: string, body: Buffer) =>
+        id === bad ? Promise.reject(new TypeError('boom')) : fake.send(id, body),
+    };
+    const run = await new IssuePushJob({
+      pool: sync,
+      receiver: flaky,
+      log,
+      now: () => NOW,
+    }).runOnce();
+    expect(run).toMatchObject({ retry: 1, sent: 1 });
+    expect(await row(bad)).toMatchObject({ push_state: 'pending', push_tries: 1 });
+    expect((await row(good)).push_state).toBe('sent');
   });
 
   it('5xx, an unsigned answer or an ack for another id is retried with backoff', async () => {
@@ -224,7 +318,7 @@ describe('IssuePushJob', () => {
     expect((await row(id)).push_state).toBe('sent');
   });
 
-  it('a wrong key on the push is refused by Sales Connect (401 = refused)', async () => {
+  it('a wrong key on the push is a 401 at Sales Connect: tried again once the key is right', async () => {
     const id = await issue();
     const wrong = new IssuePushJob({
       pool: sync,
@@ -232,9 +326,11 @@ describe('IssuePushJob', () => {
       log,
       now: () => NOW,
     });
-    await wrong.runOnce();
+    expect(await wrong.runOnce()).toMatchObject({ retry: 1 });
     expect(received[0]?.verified).toBe(false);
-    expect((await row(id)).push_state).toBe('refused');
+    expect((await row(id)).push_state).toBe('pending');
+    await job(new Date(NOW.getTime() + 60_000)).runOnce();
+    expect(await row(id)).toMatchObject({ push_state: 'sent', push_tries: 2 });
   });
 
   it('oldest first, at most 20 a run; a second run under the lock is busy', async () => {

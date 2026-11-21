@@ -245,7 +245,7 @@ export async function fetchSignedFeed(o: SignedFeedRequest): Promise<unknown> {
 }
 
 /** The body, refused as soon as it passes `max` bytes (a lying Content-Length too). */
-async function readCapped(res: Response, max: number, tooLarge: () => Error): Promise<Buffer> {
+export async function readCapped(res: Response, max: number, tooLarge: () => Error): Promise<Buffer> {
   const declared = Number(res.headers.get('content-length') ?? '0');
   if (declared > max) {
     await res.body?.cancel().catch(() => undefined);
