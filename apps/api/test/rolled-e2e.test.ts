@@ -1,5 +1,6 @@
 /**
- * Ruling 98d: the rolled lines end to end. The worker's AccountSync (test-only import) publishes
+ * Ruling 98d: the rolled lines end to end. The worker's AccountSync (imported by relative path, test only: the API image never holds
+ * worker code) publishes
  * synthetic SAP rows into the local database, and the API reads them back. The answer is also
  * the web test's fixture (apps/web/test/fixtures/rolled-outstanding.json), so the web renders
  * exactly what this pipeline produces.
@@ -11,11 +12,11 @@ import {
   OPENING_OPEN_LABEL,
   type Outstanding,
 } from '@mygronext/shared';
-import { buildFirmDataset } from '@mygronext/sync-worker/src/account/build.js';
-import type { SapAccountRows, SapOpenItemRow } from '@mygronext/sync-worker/src/account/queries.js';
-import { AccountSync } from '@mygronext/sync-worker/src/account/sync.js';
-import { createLogger } from '@mygronext/sync-worker/src/logger.js';
-import { sapRowsTied } from '@mygronext/sync-worker/test/fixtures/account-sap.js';
+import { buildFirmDataset } from '../../sync-worker/src/account/build.js';
+import type { SapAccountRows, SapOpenItemRow } from '../../sync-worker/src/account/queries.js';
+import { AccountSync } from '../../sync-worker/src/account/sync.js';
+import { createLogger } from '../../sync-worker/src/logger.js';
+import { sapRowsTied } from '../../sync-worker/test/fixtures/account-sap.js';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
