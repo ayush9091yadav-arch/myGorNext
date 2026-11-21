@@ -1,49 +1,94 @@
 #!/usr/bin/env bash
-# Static checks on the compose files plus the non-root check on the built images.
-# Images must already be built (see infra/README.md). Usage: infra/test/compose.test.sh
+# Static checks on the compose files plus checks on the three built images.
+# Usage: MYGRONEXT_TAG=<tag> infra/test/compose.test.sh   (images built as in infra/README.md)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
+: "${MYGRONEXT_TAG:?set MYGRONEXT_TAG to the tag of the built images}"
 
 # Dummy values only, so `compose config` can interpolate the required variables.
-export PORTAL_ORIGINS=https://example.test DATABASE_URL_API=postgres://x DATABASE_URL_AUTH=postgres://x \
-  REDIS_PASSWORD=x CORE_VM_ADDR=127.0.0.1 POSTGRES_PASSWORD=x DATABASE_URL_SYNC=postgres://x \
-  SAP_SQL_HOST=x SAP_SQL_DB=x SAP_SQL_USER=x SAP_SQL_PASSWORD=x
+# shellcheck disable=SC2046
+export $(grep -hoE '^[A-Z0-9_]+=' infra/env/dmz.env.example infra/env/core.env.example | sort -u | sed 's/=$/=x/')
+export MYGRONEXT_TAG CORE_VM_ADDR=127.0.0.1 CORE_DOCKER_SUBNET=172.30.0.0/24 CORE_WORKER_IP=172.30.0.10
 
 docker compose -f infra/compose/dmz.yml config -q || fail "dmz.yml invalid"
 docker compose -f infra/compose/core.yml config -q || fail "core.yml invalid"
+docker compose -f infra/compose/core.yml --profile tools config -q || fail "core.yml (tools) invalid"
 
 if grep -nE 'SAP_|XCELERATE' infra/compose/dmz.yml; then fail "dmz.yml mentions SAP_/XCELERATE"; fi
 grep -q 'replicas: 4' infra/compose/dmz.yml || fail "api must run 4 replicas"
 grep -qE 'location = /v1/ready \{' infra/nginx/portal.conf.template || fail "nginx must hide /v1/ready"
 
-# Hardening on every service of both files (postgres is exempt from read_only: it writes its data dir).
+# Ruling 162: no floating tags. Third-party images are pinned by digest, ours by release tag.
+for f in infra/compose/dmz.yml infra/compose/core.yml; do
+  while read -r img; do
+    case "$img" in
+      mygronext-*:'${MYGRONEXT_TAG:?set MYGRONEXT_TAG}') ;;
+      *@sha256:[0-9a-f]*) [ "${#img}" -gt 71 ] || fail "$f: short digest $img" ;;
+      *) fail "$f: image not pinned: $img" ;;
+    esac
+  done < <(sed -nE 's/^ +image: +//p' "$f")
+done
+for f in apps/api/Dockerfile apps/sync-worker/Dockerfile apps/web/Dockerfile; do
+  if grep -E '^FROM ' "$f" | grep -vqE '@sha256:[0-9a-f]{64}'; then fail "$f: base image not pinned by digest"; fi
+done
+
+# Hardening on every service of both files (postgres writes its data dir: no read_only, but it
+# runs as uid 999 with every capability dropped, Ruling 160).
 for f in dmz core; do
-  docker compose -f "infra/compose/$f.yml" config --format json | python3 -I -c '
+  docker compose -f "infra/compose/$f.yml" --profile tools config --format json | python3 -I -c '
 import json, sys
 f = sys.argv[1]
 bad = []
 for name, s in json.load(sys.stdin)["services"].items():
     if "healthcheck" not in s: bad.append(name + ": healthcheck")
-    if name == "postgres": continue
+    if s.get("cap_drop") != ["ALL"]: bad.append(name + ": cap_drop ALL")
+    if s.get("logging", {}).get("options", {}).get("max-size") != "10m": bad.append(name + ": log rotation")
+    if "no-new-privileges:true" not in s.get("security_opt", []): bad.append(name + ": no-new-privileges")
+    if name == "postgres":
+        if s.get("user") != "999:999": bad.append("postgres: user 999:999")
+        cmd = " ".join(s.get("command", []))
+        for flag in ["ssl=on", "log_statement=none", "log_min_duration_statement=-1",
+                     "log_min_error_statement=panic", "log_parameter_max_length=0",
+                     "log_parameter_max_length_on_error=0"]:
+            if flag not in cmd: bad.append("postgres: -c " + flag)
+        if s.get("environment", {}).get("POSTGRES_DB") != "mygronext": bad.append("postgres: POSTGRES_DB")
+        continue
     if s.get("read_only") is not True: bad.append(name + ": read_only")
     if not any(t.get("target") == "/tmp" for t in s.get("volumes", []) if t.get("type") == "tmpfs") and "/tmp" not in s.get("tmpfs", []): bad.append(name + ": tmpfs /tmp")
-    if s.get("cap_drop") != ["ALL"]: bad.append(name + ": cap_drop ALL")
+    for p in s.get("ports", []):
+        if p.get("host_ip") in (None, "", "0.0.0.0", "::"): bad.append(name + ": port published on every address")
 if bad: print("FAIL " + f + ": " + ", ".join(bad), file=sys.stderr); sys.exit(1)
 ' "$f" || exit 1
 done
 
-# Task 12c: the rendered CSP allows the slides CDN, with the nginx container as hardened as in
+# The provisioning receiver is published on the core VM address only, bound to the fixed worker IP.
+docker compose -f infra/compose/core.yml config --format json | python3 -I -c '
+import json, sys
+w = json.load(sys.stdin)["services"]["sync-worker"]
+ports = [(p.get("host_ip"), p.get("published"), p.get("target")) for p in w.get("ports", [])]
+assert ports == [("127.0.0.1", "4102", 4102)], ports
+assert w["environment"]["PROVISIONING_HOST"] == "172.30.0.10", w["environment"]["PROVISIONING_HOST"]
+assert w["networks"]["core"]["ipv4_address"] == "172.30.0.10"
+' || fail "provisioning port or worker address wrong"
+
+# pg_hba renders with both ranges and refuses plain TCP.
+hba="$(DMZ_CIDR=10.0.1.0/24 CORE_DOCKER_SUBNET=172.30.0.0/24 envsubst '${DMZ_CIDR} ${CORE_DOCKER_SUBNET}' < infra/postgres/pg_hba.conf.template)"
+grep -qE '^hostssl +mygronext +portal_api +10\.0\.1\.0/24 +scram-sha-256$' <<<"$hba" || fail "pg_hba: portal_api from DMZ"
+grep -qE '^hostssl +mygronext +portal_sync +172\.30\.0\.0/24 +scram-sha-256$' <<<"$hba" || fail "pg_hba: portal_sync from core bridge"
+if grep -E '^host +' <<<"$hba" | grep -v reject; then fail "pg_hba: a non-TLS rule that is not reject"; fi
+if grep -q '\${' <<<"$hba"; then fail "pg_hba: unrendered variable"; fi
+
+# Task 12c: the rendered CSP allows the slides CDN, with the web container as hardened as in
 # dmz.yml (read-only, conf.d on tmpfs for the rendered template).
+web="mygronext-web:$MYGRONEXT_TAG"
 csp_of() {
   docker rm -f mygronext-csp-check >/dev/null 2>&1 || true
   docker run -d --name mygronext-csp-check --read-only --tmpfs /tmp \
     --tmpfs '/etc/nginx/conf.d:uid=101,gid=101,mode=0755' --cap-drop ALL \
-    -e SLIDES_CDN_ORIGIN="$1" -e NGINX_ENVSUBST_FILTER='^SLIDES_CDN_ORIGIN$' \
-    -v "$PWD/infra/nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro" \
-    -v "$PWD/infra/nginx/15-check-slides-origin.sh:/docker-entrypoint.d/15-check-slides-origin.sh:ro" \
-    nginxinc/nginx-unprivileged:1.27-alpine >/dev/null
+    --add-host api:127.0.0.1 \
+    -e SLIDES_CDN_ORIGIN="$1" -e NGINX_ENVSUBST_FILTER='^SLIDES_CDN_ORIGIN$' "$web" >/dev/null
   sleep 2
   docker exec mygronext-csp-check wget -qS -O /dev/null http://127.0.0.1:8080/nginx-health 2>&1 |
     grep -i 'content-security-policy' || true
@@ -53,20 +98,25 @@ csp_of https://cdn.example.test | grep -q "img-src 'self' https://cdn.example.te
   fail "CSP img-src must allow SLIDES_CDN_ORIGIN"
 csp_of '' | grep -q "img-src 'self' ;" || fail "CSP img-src without a CDN must be 'self' only"
 # 12c review M3: a bad origin stops nginx before the template is rendered.
-docker rm -f mygronext-csp-bad >/dev/null 2>&1 || true
-if docker run --rm --name mygronext-csp-bad --read-only --tmpfs /tmp \
+if docker run --rm --read-only --tmpfs /tmp \
   --tmpfs '/etc/nginx/conf.d:uid=101,gid=101,mode=0755' --cap-drop ALL \
   -e "SLIDES_CDN_ORIGIN=https://cdn.example.test; script-src *" \
-  -e NGINX_ENVSUBST_FILTER='^SLIDES_CDN_ORIGIN$' \
-  -v "$PWD/infra/nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro" \
-  -v "$PWD/infra/nginx/15-check-slides-origin.sh:/docker-entrypoint.d/15-check-slides-origin.sh:ro" \
-  nginxinc/nginx-unprivileged:1.27-alpine nginx -t >/dev/null 2>&1; then
+  -e NGINX_ENVSUBST_FILTER='^SLIDES_CDN_ORIGIN$' "$web" nginx -t >/dev/null 2>&1; then
   fail "nginx must refuse to start with a bad SLIDES_CDN_ORIGIN"
 fi
 
 for img in mygronext-api mygronext-sync-worker; do
-  user=$(docker image inspect "$img:latest" --format '{{.Config.User}}')
+  user=$(docker image inspect "$img:$MYGRONEXT_TAG" --format '{{.Config.User}}')
   [ "$user" = "node" ] || fail "$img runs as '$user', expected node"
+  [ -n "$(docker image inspect "$img:$MYGRONEXT_TAG" --format '{{.Config.Healthcheck}}')" ] || fail "$img: no healthcheck"
+done
+[ "$(docker image inspect "$web" --format '{{.Config.User}}')" = "101" ] || fail "web image must run as 101"
+docker run --rm --entrypoint sh "$web" -c 'test -s /usr/share/nginx/html/index.html' || fail "web image has no index.html"
+docker run --rm --entrypoint sh "mygronext-sync-worker:$MYGRONEXT_TAG" -c \
+  'test -s node_modules/@mygronext/db/dist/cli.js && ls node_modules/@mygronext/db/migrations/*.sql >/dev/null' ||
+  fail "worker image lacks the migrations runner"
+for img in mygronext-api mygronext-sync-worker; do
+  docker run --rm --entrypoint sh "$img:$MYGRONEXT_TAG" -c 'test -s dist/check-config.js' || fail "$img lacks check-config"
 done
 
 echo "compose.test.sh: PASS"

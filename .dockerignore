@@ -4,9 +4,15 @@
 .git
 **/.env*
 !**/.env.example
+# The web gate build's Cloudflare TEST site key (committed, not a secret; WEB_BUILD=check only).
+!apps/web/.env.check
 .superpowers
+.dev-data
 infra
+# The web image copies the nginx template and its entrypoint check.
+!infra/nginx
 docs
 apps/mobile
 **/*.key
 **/.test-results
+**/test-results
