@@ -60,6 +60,17 @@ export async function useIsolatedDatabase(
   return { urls, release: () => admin.end() };
 }
 
+/**
+ * Log or alert text without what the logger and the database add on their own (pino's `time`
+ * and `pid`, UUIDs). A "no amount and no number in the logs" check reads this, so it cannot
+ * fail because a timestamp, a process id or an id happens to contain those digits.
+ */
+export function withoutIds(text: string): string {
+  return text
+    .replace(/"(time|pid)":\d+/g, '"$1":0')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'uuid');
+}
+
 /** A fresh E.164 test mobile on a valid Indian prefix, never a real subscriber in tests. */
 export function testMobile(): string {
   return `+916${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;

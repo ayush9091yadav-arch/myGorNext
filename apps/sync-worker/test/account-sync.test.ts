@@ -19,7 +19,7 @@ import { buildFirmDataset } from '../src/account/build.js';
 import { AccountSync } from '../src/account/sync.js';
 import { createLogger } from '../src/logger.js';
 import { sapRows } from './fixtures/account-sap.js';
-import { useIsolatedDatabase } from './helpers/db.js';
+import { useIsolatedDatabase, withoutIds } from './helpers/db.js';
 
 let sync: pg.Pool;
 let api: pg.Pool;
@@ -311,7 +311,7 @@ describe('AccountSync', () => {
     expect(await alerts()).toHaveLength(1);
     // Logs carry neither names nor amounts.
     const text = lines.join('\n');
-    expect(text).not.toMatch(/Test Traders|Test Firm|9999|4120|4132/);
+    expect(withoutIds(text)).not.toMatch(/Test Traders|Test Firm|9999|4120|4132/);
     expect(text).toContain(a.id);
   });
 
@@ -345,7 +345,7 @@ describe('AccountSync', () => {
     expect(source.calls.map((x) => x.card)).toEqual(['C-T-A', 'C-T-B', 'C-T-C']);
     const text = lines.join('\n');
     expect(text).toContain(b.id);
-    expect(text).not.toMatch(/Test Traders|4132|C-T-B/);
+    expect(withoutIds(text)).not.toMatch(/Test Traders|4132|C-T-B/);
   });
 
   it('a firm whose sync throws raises one sync_failed alert a day (id + error class only)', async () => {
@@ -363,7 +363,7 @@ describe('AccountSync', () => {
     // a day later it is raised again
     await syncer(source, () => new Date(MAY_5().getTime() + 25 * 3_600_000)).runAll();
     expect((await alerts()).filter((x) => x.code === 'sync_failed')).toHaveLength(2);
-    expect(JSON.stringify(await alerts())).not.toMatch(/Test Traders|4132|C-T-B/);
+    expect(withoutIds(JSON.stringify(await alerts()))).not.toMatch(/Test Traders|4132|C-T-B/);
   });
 
   it('inactive and group 109 firms are never synced', async () => {

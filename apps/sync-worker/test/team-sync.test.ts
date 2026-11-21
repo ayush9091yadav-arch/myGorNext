@@ -10,7 +10,7 @@ import { createLogger } from '../src/logger.js';
 import { sign } from '../src/provisioning/signature.js';
 import { FixtureTeamSource, HttpTeamSource, type TeamSource } from '../src/team/source.js';
 import { TeamSync } from '../src/team/sync.js';
-import { useIsolatedDatabase } from './helpers/db.js';
+import { useIsolatedDatabase, withoutIds } from './helpers/db.js';
 
 // Fixed clock. Every firm, name and territory is synthetic.
 const NOW = new Date('2026-11-22T06:00:00.000Z');
@@ -165,8 +165,8 @@ describe('TeamSync', () => {
     expect(rows.find((r) => r.firm_id === firmIds[1])?.territory).toBeNull();
     const a = await alerts();
     expect(a.map((x) => x.code)).toEqual(['team_text_refused']);
-    expect(JSON.stringify(a[0]?.detail)).not.toMatch(/98250|Meera|example/);
-    expect(lines.join('')).not.toMatch(/98250|Meera|Ravi/);
+    expect(withoutIds(JSON.stringify(a[0]?.detail))).not.toMatch(/98250|Meera|example/);
+    expect(withoutIds(lines.join(''))).not.toMatch(/98250|Meera|Ravi/);
   });
 
   it('no spelling of a mobile number gets through as a name or a territory', async () => {
