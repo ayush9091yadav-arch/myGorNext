@@ -83,6 +83,10 @@ Brand offers and bundles (plan 7): `offers.json` beside `feed.json` is a synthet
 
 Your GroNext team and Report a problem (plan 9): `team.json` beside `feed.json` is a synthetic SC-6 team feed (`docs/team-issues-contract.md`): made-up salesperson and territory-owner names for the three dev firms, never a phone number. `dev-catalogue-sync` runs it after the offers; with `CATALOGUE_SOURCE=fixture` the worker reads it every 15 minutes. Partners call the desk lines from `TEAM_DESK_IT_PHONE` and `TEAM_DESK_CE_SDA_PHONE` (synthetic in `.env.example`). A team row over 24 hours old shows the desks only. Reports sent from the portal go to the fake receiver with `ISSUE_PUSH=fake`; see them at `curl -s http://127.0.0.1:4101/dev/issues`.
 
+## Deploy (plan 5)
+
+Production runs from release images and the compose files in `infra/compose/` (DMZ VM and core VM); see `infra/README.md`. Every `NODE_ENV` other than development or test is production and refuses unsafe settings (dev keys, shared keys, non-TLS database URLs, missing desk numbers); `node dist/check-config.js` in each image lists them. The deploy is by hand: `docs/deploy/deploy-runbook.md`, `rollback-runbook.md` and the owner's `go-live-checklist.md`. Rehearse it locally first with `MYGRONEXT_TAG=<tag> infra/rehearsal/run.sh <scratch dir>` (record: `docs/deploy/rehearsal-2026-11-22.md`).
+
 ## CI audit exception
 
 `pnpm audit --prod --audit-level=high` runs in CI. One advisory is ignored via `pnpm.auditConfig.ignoreGhsas` in the root `package.json`:
