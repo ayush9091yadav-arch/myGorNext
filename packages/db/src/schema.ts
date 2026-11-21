@@ -254,3 +254,116 @@ export const quarantine = provisioning.table('quarantine', {
   body: jsonb('body').notNull(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ---- Plan 6 catalogue (migration 019): the same for every partner, no firm, no RLS.
+const catalogue = pgSchema('catalogue');
+
+export const catalogueBrand = catalogue.table('brand', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+});
+
+export const catalogueItemGroup = catalogue.table('item_group', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  category: text('category', { enum: ['IT', 'CE', 'SDA', 'OTHER'] }).notNull(),
+});
+
+/** nlcInclGst = the GST-inclusive partner NLC; 0 = price on request. No stock column exists. */
+export const catalogueItem = catalogue.table(
+  'item',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: text('code').notNull().unique(),
+    name: text('name').notNull(),
+    model: text('model'),
+    partNo: text('part_no'),
+    warranty: text('warranty'),
+    brandId: uuid('brand_id')
+      .notNull()
+      .references(() => catalogueBrand.id),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => catalogueItemGroup.id),
+    createdOn: date('created_on').notNull(),
+    nlcInclGst: money('nlc_incl_gst').notNull(),
+    nlcFrom: date('nlc_from'),
+    /** Normalised search text; trigram GIN index item_search_trgm_idx (migration only). */
+    search: text('search').notNull(),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('item_group_created_idx').on(t.groupId, t.createdOn.desc()),
+    index('item_brand_idx').on(t.brandId),
+    index('item_created_idx').on(t.createdOn.desc()),
+  ],
+);
+
+export const cataloguePhoto = catalogue.table(
+  'photo',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => catalogueItem.id, { onDelete: 'cascade' }),
+    ord: smallint('ord').notNull(),
+    sha256: text('sha256').notNull(),
+    fullWebp: bytea('full_webp').notNull(),
+    thumbWebp: bytea('thumb_webp').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+  },
+  (t) => [unique().on(t.itemId, t.ord)],
+);
+
+export const catalogueSyncState = catalogue.table('sync_state', {
+  id: boolean('id').primaryKey().default(true),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  items: integer('items').notNull(),
+});
+
+/** Zero-result searches, normalised text only (no person or firm). */
+export const catalogueSearchMiss = catalogue.table(
+  'search_miss',
+  {
+    day: date('day').notNull(),
+    query: text('query').notNull(),
+    count: integer('count').notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.query] })],
+);
+
+/** Prices served to a firm per IST day (the price budget). Forced RLS on app.dealer_id. */
+export const priceView = dealer.table(
+  'price_view',
+  {
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => catalogueItem.id, { onDelete: 'cascade' }),
+    viewedOn: date('viewed_on').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.firmId, t.itemId, t.viewedOn] }),
+    index('price_view_firm_day_idx').on(t.firmId, t.viewedOn),
+  ],
+);
+
+/** Item codes from the firm's own invoices, last invoice date only. Forced RLS on app.dealer_id. */
+export const boughtItem = dealer.table(
+  'bought_item',
+  {
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    itemCode: text('item_code').notNull(),
+    lastOn: date('last_on').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.firmId, t.itemCode] })],
+);

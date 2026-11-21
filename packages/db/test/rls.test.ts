@@ -277,7 +277,7 @@ describe('grants', () => {
   });
 
   it('api cannot create objects in public or any app schema', async () => {
-    for (const s of ['public', 'auth', 'core', 'dealer', 'audit']) {
+    for (const s of ['public', 'auth', 'core', 'dealer', 'audit', 'catalogue']) {
       await expect(api.query(`CREATE TABLE ${s}.t_probe (i int)`)).rejects.toThrow(
         /permission denied/,
       );
@@ -322,12 +322,12 @@ describe('grants', () => {
     await expect(auth.query('DELETE FROM auth.membership')).rejects.toThrow(/permission denied/);
   });
 
-  it('sync has only SELECT/INSERT/UPDATE/DELETE (no TRUNCATE) on core, dealer, auth tables', async () => {
+  it('sync has only SELECT/INSERT/UPDATE/DELETE (no TRUNCATE) on core, dealer, auth, catalogue tables', async () => {
     const r = await admin.query<{ t: string; priv: string; ok: boolean }>(
       `SELECT c.oid::regclass::text AS t, p AS priv, has_table_privilege('portal_sync', c.oid, p) AS ok
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace,
               unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
-        WHERE n.nspname IN ('core','dealer','auth') AND c.relkind = 'r'`,
+        WHERE n.nspname IN ('core','dealer','auth','catalogue') AND c.relkind = 'r'`,
     );
     expect(r.rows.length).toBeGreaterThan(0);
     // Login tables from migration 002 that sync only reads and marks; 006 lets it add outbox
@@ -335,6 +335,8 @@ describe('grants', () => {
     const readMark: Record<string, string[]> = {
       'auth.login_control': ['SELECT', 'UPDATE'],
       'auth.message_outbox': ['SELECT', 'INSERT', 'UPDATE'],
+      // 019: the API writes price views; the sync only prunes them (31-day retention).
+      'dealer.price_view': ['SELECT', 'DELETE'],
     };
     for (const row of r.rows) {
       const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);
@@ -349,7 +351,7 @@ describe('grants', () => {
   it('PUBLIC has no schema usage on app schemas, no CREATE on public, no function execute', async () => {
     const r = await admin.query<{ s: string; usage: boolean }>(
       `SELECT s, has_schema_privilege('public', s, 'USAGE') AS usage
-         FROM unnest(ARRAY['auth','core','dealer','audit']) s`,
+         FROM unnest(ARRAY['auth','core','dealer','audit','catalogue']) s`,
     );
     for (const row of r.rows) expect(row.usage, row.s).toBe(false);
     const c = await admin.query<{ ok: boolean }>(
@@ -359,8 +361,14 @@ describe('grants', () => {
     const f = await admin.query<{ n: string }>(
       `SELECT count(*) AS n
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname IN ('auth','core','dealer','audit','public')
-          AND has_function_privilege('public', p.oid, 'EXECUTE')`,
+        WHERE n.nspname IN ('auth','core','dealer','audit','public','catalogue')
+          AND has_function_privilege('public', p.oid, 'EXECUTE')
+          -- pg_trgm (019) is owned by the bootstrap superuser and keeps its PUBLIC execute;
+          -- it lives in catalogue, which PUBLIC cannot use (checked above).
+          AND NOT (n.nspname = 'catalogue' AND EXISTS (
+                SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid = d.refobjid
+                 WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid
+                   AND d.deptype = 'e' AND e.extname = 'pg_trgm'))`,
     );
     expect(f.rows[0]?.n).toBe('0');
   });

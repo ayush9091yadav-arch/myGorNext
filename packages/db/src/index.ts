@@ -17,4 +17,12 @@ export {
   provisioningEvent,
   heldChange,
   quarantine,
+  catalogueBrand,
+  catalogueItemGroup,
+  catalogueItem,
+  cataloguePhoto,
+  catalogueSyncState,
+  catalogueSearchMiss,
+  priceView,
+  boughtItem,
 } from './schema.js';
