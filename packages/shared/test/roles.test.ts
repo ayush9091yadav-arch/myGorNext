@@ -3,7 +3,6 @@ import { PERMISSIONS, Permission, Role, can } from '../src/index.js';
 
 describe('roles and permissions', () => {
   test('permission map matches security design §5', () => {
-    expect(PERMISSIONS.owner).toEqual(PERMISSIONS.accounts);
     expect(can('purchaser', 'ledger.view')).toBe(false);
     expect(can('purchaser', 'documents.pdf')).toBe(true);
     expect(can('viewer', 'documents.pdf')).toBe(false);
@@ -11,8 +10,19 @@ describe('roles and permissions', () => {
     for (const r of Role.options) expect(can(r, 'credit.view')).toBe(true);
   });
 
-  test('owner and accounts hold every permission', () => {
+  test('owner holds every permission; accounts every one but catalogue.price', () => {
     expect([...PERMISSIONS.owner].sort()).toEqual([...Permission.options].sort());
+    expect([...PERMISSIONS.accounts].sort()).toEqual(
+      Permission.options.filter((p) => p !== 'catalogue.price').sort(),
+    );
+  });
+
+  test('only owner and purchaser can see prices', () => {
+    expect(Role.options.filter((r) => can(r, 'catalogue.price'))).toEqual(['owner', 'purchaser']);
+  });
+
+  test('every role can view the catalogue', () => {
+    for (const r of Role.options) expect(can(r, 'catalogue.view')).toBe(true);
   });
 
   test('purchaser and viewer lists are exact', () => {
@@ -22,12 +32,15 @@ describe('roles and permissions', () => {
       'documents.list',
       'documents.pdf',
       'self.manage',
+      'catalogue.view',
+      'catalogue.price',
     ]);
     expect(PERMISSIONS.viewer).toEqual([
       'credit.view',
       'deliveries.view',
       'documents.list',
       'self.manage',
+      'catalogue.view',
     ]);
     expect(can('viewer', 'ledger.pdf')).toBe(false);
   });

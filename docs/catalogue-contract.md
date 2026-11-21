@@ -1,0 +1,106 @@
+# Catalogue contract (SC-2): Xcelerate (Sales Connect) to the partner portal
+
+This is the wire contract for the catalogue feed that Sales Connect serves and the portal's sync worker pulls. When this
+file and a plan disagree on a wire detail, this file wins. The code that enforces it is `CatalogueFeed` and
+`stockKeysIn` in `packages/shared/src/catalogue.ts`. Decisions 101-111 (`docs/decisions.md`) are the rules behind it.
+
+Sales Connect stays the master of what is listed. The portal never writes to Sales Connect or SAP. SC-2 itself (the
+Sales Connect side) is a separate companion plan; until it exists the worker reads the same document from a fixture
+directory.
+
+## Transport
+
+- `GET https://<Sales Connect address>/api/method/<SC-2 endpoint>?v=1`, on the internal network only, pulled by the
+  sync worker every 30 minutes. Never published through Cloudflare.
+- The response is one JSON document (`Content-Type: application/json`), at most 20 MB. If Sales Connect later pages
+  it, each page is a full v1 document with the same `generatedAt`, and the worker applies a run only when every page
+  arrived and verified. A run is all or nothing: a bad page means the old catalogue is kept.
+- Sales Connect encodes the body as `json.dumps(feed, separators=(",", ":"), sort_keys=True, ensure_ascii=False)`.
+  The worker verifies the exact bytes it received; it does not re-encode them.
+
+## Signing
+
+The response is signed with the provisioning HMAC scheme (`docs/provisioning-contract.md`, `signature.ts`), with its
+own key (never the provisioning key).
+
+| Header                  | Value                                                                     |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `X-Catalogue-Key-Id`    | The id of the key used, for example `k1`.                                 |
+| `X-Catalogue-Timestamp` | Unix seconds as a decimal string. It must be within ±300 s of the worker. |
+| `X-Catalogue-Event-Id`  | A UUID (v4), new for every response.                                      |
+| `X-Catalogue-Signature` | base64 of HMAC-SHA256 over the signing string below.                      |
+
+Signing string: `keyId + "\n" + timestamp + "\n" + eventId + "\n" + rawBody` (the body bytes as sent).
+
+- The key is at least 32 random bytes, kept as base64. `CATALOGUE_KEYS` on portal-core is `keyId:base64[,keyId:base64]`;
+  two keys are allowed during a rotation.
+- Comparison is constant-time. An unknown key id, a stale timestamp or a wrong signature rejects the run.
+- The key and the signature are never logged or put in an error message, on either side.
+- The provisioning golden vector applies unchanged to the signing function; only the header names differ.
+
+## The document (v1)
+
+All objects are strict: an unknown field anywhere makes the whole document invalid.
+
+```json
+{
+  "v": 1,
+  "generatedAt": "2026-11-22T08:30:00Z",
+  "photoHost": "photos.example.test",
+  "brands": [{ "code": "BRAND-1", "name": "Brand One", "listed": true }],
+  "groups": [{ "code": "LAPTOP", "name": "Laptops", "listed": true, "category": "IT" }],
+  "items": [
+    {
+      "code": "ITEM-0001",
+      "name": "Laptop i5 16GB 512GB",
+      "model": "LX-15",
+      "partNo": "P-0001",
+      "warranty": "1 year",
+      "brand": "BRAND-1",
+      "group": "LAPTOP",
+      "displayStatus": "Enabled",
+      "createdOn": "2026-11-01",
+      "nlc": 52000,
+      "nlcFrom": "2026-11-01",
+      "photos": ["https://photos.example.test/item-0001/1.jpg"]
+    }
+  ]
+}
+```
+
+| Field                    | Source in Sales Connect                                    | Rule                                                              |
+| ------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| `v`                      |                                                            | Always `1`.                                                       |
+| `generatedAt`            |                                                            | ISO 8601 UTC time the document was built.                         |
+| `photoHost`              | configuration                                              | The only host photo URLs may use.                                 |
+| `brands[].code` / `name` | Brand                                                      | 1-64 / 1-200 characters.                                          |
+| `brands[].listed`        | Brand `custom_brand_is_listed`                             | Only listed brands are shown.                                     |
+| `groups[].listed`        | Item Group `custom_is_listed`                              | Only listed groups are shown.                                     |
+| `groups[].category`      | Item Group `custom_brand_category`                         | `IT`, `CE` or `SDA`; anything else (or `null`) is shown as Other. |
+| `items[].model`          | Item `custom_model_no`                                     | Text or `null`.                                                   |
+| `items[].partNo`         | Item `custom_part_number`                                  | Text or `null`.                                                   |
+| `items[].warranty`       | Item `custom_warranty`                                     | Text or `null`.                                                   |
+| `items[].displayStatus`  | Item `custom_display_status`                               | Only `Enabled` items are shown.                                   |
+| `items[].createdOn`      | Item creation date                                         | ISO date; drives "New launches" (60 days).                        |
+| `items[].nlc`            | the effective `partner_nlc` (`basket/nlc.py`, NLC History) | Whole rupees, GST-inclusive, ≥ 0. `0` = price on request.         |
+| `items[].nlcFrom`        | NLC History effective date                                 | ISO date or `null`.                                               |
+| `items[].photos`         | Item images                                                | At most 6 `https` URLs on `photoHost`.                            |
+
+- Sales Connect sends every Enabled item of a listed group and a listed brand **whether or not it is in stock**
+  (decision 104). It may also send unlisted brands and groups; the portal shows only what is listed.
+- An item missing from a good feed is deleted on the portal, with its photos, on that run.
+- Photos: JPEG, PNG or WebP, at most 10 MB each. The portal fetches them from `photoHost` only, re-encodes them and
+  serves them itself behind login; browsers never load Sales Connect URLs. A photo that fails is skipped.
+
+## Never sent
+
+The feed must never carry any of these, under any key name:
+
+- stock, quantity, warehouse, on-hand, open-box or availability of any kind;
+- cost, purchase price, supplier, MOP or any price other than the partner NLC;
+- schemes, offers or bundles (plan 7 has its own contract);
+- any person's name, mobile or e-mail.
+
+A raw JSON key anywhere in the document that matches `/qty|quantity|stock|warehouse|on_?hand|open_?box|available/i`
+rejects the whole run before the schema is checked. A rejected run (bad signature, bad shape, stock key) keeps the old
+catalogue and raises a `catalogue_feed_rejected` alert; the alert carries the key path, never the values.
