@@ -188,4 +188,23 @@ describe('ACCOUNT_PROBE_SQL (Ruling 95)', () => {
     for (const col of ['U_LrNo', 'U_LRDate', 'PaidToDate', 'UpdateDate', 'CANCELED', 'Deposited'])
       expect(ACCOUNT_PROBE_SQL).toContain(col);
   });
+
+  it('hashes each row with SHA-256, never BINARY_CHECKSUM (Ruling 179)', () => {
+    // BINARY_CHECKSUM under CHECKSUM_AGG (an XOR) cancels the same edit made to two rows.
+    expect(ACCOUNT_PROBE_SQL).not.toMatch(/BINARY_CHECKSUM|[^_]CHECKSUM\(/i);
+    const aggs = ACCOUNT_PROBE_SQL.match(/CHECKSUM_AGG\([^\n]*/g) ?? [];
+    expect(aggs).toHaveLength(12);
+    for (const a of aggs)
+      expect(a).toMatch(
+        /^CHECKSUM_AGG\(CAST\(SUBSTRING\(HASHBYTES\('SHA2_256', CONCAT\(.+, '\|'\)\), 1, 4\) AS int\)\) AS ck\b/,
+      );
+    // Every date goes in as ISO text, so the hash never depends on the session language.
+    for (const col of ['RefDate', 'DueDate', 'DocDate', 'DocDueDate', 'UpdateDate', 'U_LRDate'])
+      expect(ACCOUNT_PROBE_SQL).toMatch(
+        new RegExp(`CONVERT\\(varchar\\(23\\), \\w\\.${col}, 126\\)`),
+      );
+    expect(ACCOUNT_PROBE_SQL).not.toMatch(
+      /, \w\.(RefDate|DocDate|DocDueDate|UpdateDate|CheckDate), '\|'/,
+    );
+  });
 });

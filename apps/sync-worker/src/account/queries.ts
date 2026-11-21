@@ -388,6 +388,20 @@ export const ACCOUNT_QUERIES: Readonly<Record<AccountQueryName, string>> = Objec
 export const ACCOUNT_QUERY_NAMES = Object.freeze(Object.keys(QUERIES) as AccountQueryName[]);
 
 /**
+ * One row's part of a probe checksum (Ruling 179): the first 4 bytes of the SHA-256 of the
+ * row's values, each followed by '|'. CHECKSUM_AGG XORs these per-row values. BINARY_CHECKSUM
+ * is not used: it is a rotate-and-XOR of the bytes, so under an XOR aggregate the SAME edit made
+ * to two rows (one due date moved on two invoices, one LR typed on two invoices) cancelled out
+ * and the probe saw nothing. Dates go through style 126 so the text never depends on the
+ * session language; NULL reads as empty (CONCAT), which no account query tells apart.
+ */
+const isoText = (col: string): string => `CONVERT(varchar(23), ${col}, 126)`;
+const rowHash = (...cols: string[]): string =>
+  `CHECKSUM_AGG(CAST(SUBSTRING(HASHBYTES('SHA2_256', CONCAT(${cols
+    .map((c) => `${c}, '|'`)
+    .join(', ')})), 1, 4) AS int))`;
+
+/**
  * The change probe (Ruling 95): ONE row of counts, sums, max keys and checksums over every
  * table the account queries read for the card, so the sync can skip a quiet firm's full refresh.
  * Not one of ACCOUNT_QUERIES (its rows are never stored; only their SHA-256 is).
@@ -402,7 +416,8 @@ export const ACCOUNT_QUERY_NAMES = Object.freeze(Object.keys(QUERIES) as Account
  *   credit note lines' item codes and base documents as `invoiceItems` (plan 6), `bases`,
  *   `cancelOf` and `cancelledBy`, and the receipts' invoice applications (RCT2) as tab 2 sums
  *   them. OITR (the reconciliation header) and OACT (fixed account codes) are join filters only.
- * - Checksums cover keys, dates, amounts and flags only; no free-text column is read.
+ * - Checksums cover keys, dates, amounts, flags and the names the queries themselves read; each
+ *   row is hashed with SHA-256 (rowHash, Ruling 179), so equal edits to two rows never cancel.
  * - @start is part of the row, so a moved sync window changes the fingerprint.
  *
  * Not verified against live SAP (Ruling 81; on the live-check list): column names follow the
@@ -432,43 +447,39 @@ export const ACCOUNT_PROBE_SQL = `SELECT CONVERT(varchar(10), CAST(@start AS dat
   CAST(A.ck AS varchar(20)) AS AppliedCheck
 FROM (
   SELECT COUNT_BIG(*) AS n, MAX(L.TransId) AS mx, SUM(L.Debit) AS deb, SUM(L.Credit) AS cred,
-    CHECKSUM_AGG(BINARY_CHECKSUM(L.TransId, L.Line_ID, L.TransType, L.BaseRef, L.RefDate,
-      L.DueDate, L.Debit, L.Credit)) AS ck
+    ${rowHash('L.TransId', 'L.Line_ID', 'L.TransType', 'L.BaseRef', isoText('L.RefDate'), isoText('L.DueDate'), 'L.Debit', 'L.Credit')} AS ck
   FROM JDT1 L WHERE L.ShortName = @card
 ) J
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, SUM(T.ReconSum) AS s, MAX(T.ReconNum) AS mx,
-    CHECKSUM_AGG(BINARY_CHECKSUM(T.ReconNum, T.TransId, T.IsCredit, T.ReconSum)) AS ck
+    ${rowHash('T.ReconNum', 'T.TransId', 'T.IsCredit', 'T.ReconSum')} AS ck
   FROM ITR1 T WHERE T.ShortName = @card
 ) R
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, MAX(H.DocEntry) AS mx,
-    CHECKSUM_AGG(BINARY_CHECKSUM(H.DocEntry, H.DocNum, H.DocDate, H.DocDueDate, H.DocTotal,
-      H.PaidToDate, H.CANCELED, H.UpdateDate, H.TransId, H.U_LrNo, H.U_LRDate)) AS ck
+    ${rowHash('H.DocEntry', 'H.DocNum', isoText('H.DocDate'), isoText('H.DocDueDate'), 'H.DocTotal', 'H.PaidToDate', 'H.CANCELED', isoText('H.UpdateDate'), 'H.TransId', 'H.U_LrNo', isoText('H.U_LRDate'))} AS ck
   FROM OINV H WHERE H.CardCode = @card
 ) I
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, MAX(H.DocEntry) AS mx,
-    CHECKSUM_AGG(BINARY_CHECKSUM(H.DocEntry, H.DocNum, H.DocDate, H.DocDueDate, H.DocTotal,
-      H.PaidToDate, H.CANCELED, H.UpdateDate, H.TransId)) AS ck
+    ${rowHash('H.DocEntry', 'H.DocNum', isoText('H.DocDate'), isoText('H.DocDueDate'), 'H.DocTotal', 'H.PaidToDate', 'H.CANCELED', isoText('H.UpdateDate'), 'H.TransId')} AS ck
   FROM ORIN H WHERE H.CardCode = @card
 ) C
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, MAX(P.DocEntry) AS mx,
-    CHECKSUM_AGG(BINARY_CHECKSUM(P.DocEntry, P.DocNum, P.DocDate, P.Canceled, P.CashSum,
-      P.CheckSum, P.TrsfrSum, P.TrsfrRef, P.UpdateDate)) AS ck
+    ${rowHash('P.DocEntry', 'P.DocNum', isoText('P.DocDate'), 'P.Canceled', 'P.CashSum', 'P.CheckSum', 'P.TrsfrSum', 'P.TrsfrRef', isoText('P.UpdateDate'))} AS ck
   FROM ORCT P WHERE P.CardCode = @card
 ) P
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n,
-    CHECKSUM_AGG(BINARY_CHECKSUM(R.DocNum, R.LineID, R.CheckNum, R.BankCode, R.DueDate)) AS ck
+    ${rowHash('R.DocNum', 'R.LineID', 'R.CheckNum', 'R.BankCode', isoText('R.DueDate'))} AS ck
   FROM RCT1 R
   JOIN ORCT P ON P.DocEntry = R.DocNum
   WHERE P.CardCode = @card
 ) K
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, SUM(H.CheckSum) AS s,
-    CHECKSUM_AGG(BINARY_CHECKSUM(H.CheckKey, H.CheckNum, H.BankCode, H.CheckDate, H.CheckSum)) AS ck
+    ${rowHash('H.CheckKey', 'H.CheckNum', 'H.BankCode', isoText('H.CheckDate'), 'H.CheckSum')} AS ck
   FROM ORCT P
   JOIN RCT1 R ON P.DocEntry = R.DocNum AND P.CheckAcct = R.CheckAct
   JOIN OCHH H ON R.CheckAbs = H.CheckKey
@@ -477,31 +488,31 @@ CROSS JOIN (
 ) Q
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n,
-    CHECKSUM_AGG(BINARY_CHECKSUM(O.CardName, O.CardType, O.GroupCode, A.GSTRegnNo)) AS ck
+    ${rowHash('O.CardName', 'O.CardType', 'O.GroupCode', 'A.GSTRegnNo')} AS ck
   FROM OCRD O
   LEFT JOIN CRD1 A ON A.CardCode = O.CardCode AND A.Address = O.BillToDef AND A.AdresType = 'B'
   WHERE O.CardCode = @card
 ) Y
 CROSS JOIN (
-  SELECT COUNT_BIG(*) AS n, CHECKSUM_AGG(BINARY_CHECKSUM(D.BankCode)) AS ck FROM ODSC D
+  SELECT COUNT_BIG(*) AS n, ${rowHash('D.BankCode')} AS ck FROM ODSC D
 ) B
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n,
-    CHECKSUM_AGG(BINARY_CHECKSUM(L.DocEntry, L.LineNum, L.ItemCode, L.BaseEntry, L.BaseType)) AS ck
+    ${rowHash('L.DocEntry', 'L.LineNum', 'L.ItemCode', 'L.BaseEntry', 'L.BaseType')} AS ck
   FROM INV1 L
   JOIN OINV H ON H.DocEntry = L.DocEntry
   WHERE H.CardCode = @card
 ) T
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n,
-    CHECKSUM_AGG(BINARY_CHECKSUM(L.DocEntry, L.LineNum, L.BaseEntry, L.BaseType)) AS ck
+    ${rowHash('L.DocEntry', 'L.LineNum', 'L.BaseEntry', 'L.BaseType')} AS ck
   FROM RIN1 L
   JOIN ORIN H ON H.DocEntry = L.DocEntry
   WHERE H.CardCode = @card
 ) N
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, SUM(L.SumApplied) AS s,
-    CHECKSUM_AGG(BINARY_CHECKSUM(L.DocNum, L.InvoiceId, L.DocEntry, L.InvType, L.SumApplied)) AS ck
+    ${rowHash('L.DocNum', 'L.InvoiceId', 'L.DocEntry', 'L.InvType', 'L.SumApplied')} AS ck
   FROM RCT2 L
   JOIN ORCT P ON P.DocEntry = L.DocNum
   WHERE P.CardCode = @card
