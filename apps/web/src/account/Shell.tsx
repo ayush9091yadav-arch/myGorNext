@@ -366,7 +366,7 @@ export function Shell() {
             </div>
           )}
         </div>
-        <nav className="tabbar" aria-label="Account">
+        <nav className="tabbar" aria-label="Main">
           <ul>
             {NAV.filter((n) => allowed(role, n.page)).map((n) => (
               <li key={n.page}>

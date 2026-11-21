@@ -55,7 +55,7 @@ async function signedIn(m: Me = me()) {
 }
 
 const figures = () => screen.getByRole('region', { name: 'Account figures' });
-const nav = () => within(screen.getByRole('navigation', { name: 'Account' }));
+const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
 const quick = () => within(screen.getByRole('list', { name: 'Quick actions' }));
 
 describe('home', () => {

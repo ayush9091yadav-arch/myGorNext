@@ -12,6 +12,8 @@ export interface AccountQuery<T> {
   data?: T;
   /** ISO time the figures were last synced: with `ok`, and with `stale` when the server says. */
   asOf?: string;
+  /** With `error`: the API's error code when it sent one (a page may act on a known one). */
+  code?: string;
   /** Load again. */
   retry(): void;
 }
@@ -38,9 +40,16 @@ const store = new Map<string, Entry>();
 /** Bumped by every clear, so a reply that was in flight for the old firm is not kept. */
 let generation = 0;
 
+/** Other in-memory per-firm state that must go with the cache (registered once per module). */
+const onClear = new Set<() => void>();
+export function onAccountCacheClear(fn: () => void): void {
+  onClear.add(fn);
+}
+
 export function clearAccountCache(): void {
   store.clear();
   generation += 1;
+  for (const fn of onClear) fn();
 }
 
 /**
@@ -112,7 +121,10 @@ export function useAccountQuery<T>(
           return;
         }
         // A network or server failure keeps a fresh copy on screen; with none, say so.
-        if (live && !hit) setResult({ state: 'error' });
+        if (live && !hit)
+          setResult(
+            err instanceof ApiError ? { state: 'error', code: err.code } : { state: 'error' },
+          );
       },
     );
     return () => {

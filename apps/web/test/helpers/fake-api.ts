@@ -35,6 +35,10 @@ export const notSynced: Reply = {
   status: 404,
   body: { error: { code: 'not_synced', message: 'x', requestId: 'r' } },
 };
+export const apiError = (status: number, code: string): Reply => ({
+  status,
+  body: { error: { code, message: 'x', requestId: 'r' } },
+});
 export const stale = (asOf: string): Reply => ({
   status: 503,
   body: { error: { code: 'data_stale', message: 'x', requestId: 'r', details: { asOf } } },
@@ -115,8 +119,9 @@ export const catHome = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF) =>
           groups: [{ slug: 'refrigerators', name: 'Refrigerators', count: 9, photo: null }],
         },
       ],
-      newLaunches: [card(1, { isNew: true }), card(2, { isNew: true })],
-      boughtBefore: [card(3)],
+      // The rails carry no price for any role (decision 112).
+      newLaunches: [plainCard(1, { isNew: true }), plainCard(2, { isNew: true })],
+      boughtBefore: [plainCard(3)],
       ...over,
     },
     asOf,

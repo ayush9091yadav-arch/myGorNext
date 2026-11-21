@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BANNED_CATALOGUE_WORDS, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import {
   FIRM_B,
   PH,
   PID,
+  apiError,
   card,
   catHome,
   catList,
@@ -48,7 +49,7 @@ async function open(hash: string, m: Me = me()) {
 
 const LAPTOPS = '/catalogue/products?category=IT&group=laptops';
 const main = () => within(screen.getByRole('main'));
-const nav = () => within(screen.getByRole('navigation', { name: 'Account' }));
+const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
 const visible = () => document.body.textContent ?? '';
 
 describe('catalogue: shop', () => {
@@ -209,6 +210,65 @@ describe('catalogue: product list', () => {
     ).toEqual(['newest', 'name']);
   });
 
+  it('a refused price order reloads in the default order and hides the price orders', async () => {
+    f.api({
+      [`GET ${LAPTOPS}&sort=price_desc`]: [apiError(400, 'price_sort_unavailable')],
+      [`GET ${LAPTOPS}`]: [catList([plainCard(1, { priceWithheld: 'limit' })])],
+    });
+    await open('#products?category=IT&group=laptops&sort=price_desc');
+    expect(await screen.findByText('Price order cannot be shown right now')).toBeInTheDocument();
+    expect(window.location.hash).toBe('#products?category=IT&group=laptops');
+    expect(await screen.findByRole('link', { name: /Nimbus Book 1 / })).toHaveTextContent(
+      'Daily price limit reached',
+    );
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    expect(
+      within(sort)
+        .getAllByRole('option')
+        .map((o) => (o as HTMLOptionElement).value),
+    ).toEqual(['newest', 'name']);
+    expect(visible()).not.toMatch(/could not be loaded/);
+  });
+
+  it('price orders are hidden once a card shows a withheld price', async () => {
+    f.api({ [`GET ${LAPTOPS}`]: [catList([card(1), plainCard(2, { priceWithheld: 'stale' })])] });
+    await open('#products?category=IT&group=laptops');
+    const sort = await screen.findByRole('combobox', { name: 'Sort by' });
+    expect(
+      within(sort)
+        .getAllByRole('option')
+        .map((o) => (o as HTMLOptionElement).value),
+    ).toEqual(['newest', 'name']);
+    expect(screen.queryByText('Price order cannot be shown right now')).toBeNull();
+  });
+
+  it('show more after the list changed under the cursor starts again from page 1', async () => {
+    const first = Array.from({ length: 25 }, (_, i) => card(i + 1));
+    f.api({
+      [`GET ${LAPTOPS}`]: [
+        catList(first, { total: 27, nextCursor: 'c1' }),
+        catList(first.slice(0, 24), { total: 24 }),
+      ],
+      [`GET ${LAPTOPS}&cursor=c1`]: [apiError(400, 'bad_cursor')],
+    });
+    const user = await open('#products?category=IT&group=laptops');
+    expect(await screen.findByText('Showing 25 of 27')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText('Showing 24 of 24')).toBeInTheDocument();
+    expect(f.sent('GET', LAPTOPS)).toHaveLength(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a photo that fails to load shows the neutral glyph', async () => {
+    f.api({ [`GET ${LAPTOPS}`]: [catList([card(1)])] });
+    await open('#products?category=IT&group=laptops');
+    const link = await screen.findByRole('link', { name: /Nimbus Book 1 / });
+    const img = within(link).getByRole('img', { name: 'Nimbus Book 1 i5 16GB 512GB' });
+    fireEvent.error(img);
+    expect(within(link).queryByRole('img', { name: 'Nimbus Book 1 i5 16GB 512GB' })).toBeNull();
+    expect(link.querySelector('.ph-glyph')).not.toBeNull();
+  });
+
   it('a price sort typed into the address by a viewer is not sent', async () => {
     f.api({ [`GET ${LAPTOPS}`]: [catList([plainCard(1)])] });
     await open('#products?category=IT&group=laptops&sort=price_desc&firm=x', as('viewer'));
@@ -264,6 +324,33 @@ describe('catalogue: product page', () => {
     // no buy, cart or quantity controls
     expect(screen.queryByRole('spinbutton')).toBeNull();
     expect(visible()).not.toMatch(/cart|buy|order|quantity|wishlist/i);
+  });
+
+  it('gallery dots jump without gliding when less motion is asked for', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((q: string) => ({
+        matches: q.includes('reduce'),
+        media: q,
+        addEventListener() {},
+        removeEventListener() {},
+      })),
+    );
+    const scrolls: ScrollToOptions[] = [];
+    const proto = HTMLElement.prototype as { scrollTo?: unknown };
+    const had = proto.scrollTo;
+    proto.scrollTo = function (o: ScrollToOptions) {
+      scrolls.push(o);
+    };
+    try {
+      f.api({ [`GET /catalogue/products/${PID(1)}`]: [catProduct()] });
+      const user = await open(`#product/${PID(1)}`);
+      await screen.findByRole('heading', { level: 1, name: 'Nimbus Book 1 i5 16GB 512GB' });
+      await user.click(screen.getAllByRole('button', { name: 'Photo 2 of 2' })[0]!);
+      expect(scrolls.at(-1)?.behavior).toBe('auto');
+    } finally {
+      proto.scrollTo = had;
+    }
   });
 
   it('price on request and the non-price line on the product page', async () => {
@@ -396,6 +483,27 @@ describe('catalogue: home rails', () => {
       'href',
       '#bought',
     );
+  });
+
+  it('home rails carry no price and cost no budget', async () => {
+    f.api({ 'GET /catalogue/home': [catHome()] });
+    await open('#');
+    const fresh = await screen.findByRole('region', { name: 'New launches' });
+    expect(fresh).not.toHaveTextContent('₹');
+    expect(screen.getByRole('region', { name: 'Bought before' })).not.toHaveTextContent('₹');
+    // Home asks for no product list or product page (where prices, and the budget, are)
+    expect(f.sent('GET', LAPTOPS)).toHaveLength(0);
+    cleanup();
+
+    // the Bought before page says where prices are, for price roles
+    await open('#bought');
+    expect(await screen.findByRole('link', { name: /Nimbus Book 3/ })).not.toHaveTextContent('₹');
+    expect(screen.getByText('Open a product to see its price')).toBeInTheDocument();
+    cleanup();
+    await open('#bought', as('viewer'));
+    expect(
+      await screen.findByText('Prices are shown to Owner and Purchaser logins'),
+    ).toBeInTheDocument();
   });
 
   it('bought before is per firm: a firm switch drops it', async () => {

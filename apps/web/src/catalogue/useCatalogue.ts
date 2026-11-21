@@ -1,4 +1,5 @@
 import {
+  CATEGORY_NAMES,
   CatalogueHome,
   CatalogueSlug,
   CategoryCode,
@@ -20,12 +21,7 @@ export { useAccountQuery as useCatalogueQuery } from '../account/useAccountQuery
 export const useCatalogueHome = () => useAccountQuery('/catalogue/home', CatalogueHome);
 
 /** Display names when only a code is at hand (the API sends the same names on Home). */
-export const CATEGORY_NAME: Readonly<Record<CategoryCode, string>> = {
-  IT: 'IT',
-  CE: 'Consumer electronics',
-  SDA: 'Home appliances',
-  OTHER: 'Other',
-};
+export const CATEGORY_NAME: Readonly<Record<CategoryCode, string>> = CATEGORY_NAMES;
 
 /** A list filter as the page holds it: the API's query without the cursor. */
 export type ListQuery = Omit<ProductsQuery, 'cursor'>;

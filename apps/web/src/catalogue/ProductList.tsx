@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   ProductsResponse,
   can,
@@ -6,12 +6,19 @@ import {
   type ProductCard as Card,
   type ProductSort,
 } from '@mygronext/shared';
-import { apiGet } from '../api/client';
+import { ApiError, apiGet } from '../api/client';
 import { Icon } from '../account/icons';
 import { HelpCard, Skeleton } from '../account/ui';
-import { peekAccountCache } from '../account/useAccountQuery';
+import { onAccountCacheClear, peekAccountCache } from '../account/useAccountQuery';
 import { useMe } from '../session';
-import { CatalogueAsOf, CatalogueNotice, NO_PRICE_ROLE, ProductCard } from './ProductCard';
+import {
+  CatalogueAsOf,
+  CatalogueNotice,
+  NO_PRICE_ROLE,
+  PRICE_ON_PRODUCT,
+  PRICE_ORDER_OFF,
+  ProductCard,
+} from './ProductCard';
 import {
   CATEGORY_NAME,
   DOC_NUMBER_RE,
@@ -32,6 +39,19 @@ const SORT_LABEL: Readonly<Record<ProductSort, string>> = {
   price_asc: 'Price, low to high',
   price_desc: 'Price, high to low',
 };
+
+const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
+
+/**
+ * Firms (ids) whose prices were withheld in this tab (budget or stale): the price orders are
+ * hidden for them from then on (decision 112), since the API refuses a price order whenever a
+ * price on the page would be withheld. In memory only, dropped with the account cache (firm
+ * switch, log out); a reload offers them again.
+ */
+const priceOrderOff = new Set<string>();
+onAccountCacheClear(() => priceOrderOff.clear());
+/** Set by a refused price order just before the list reloads in the default order. */
+let priceOrderRefused = false;
 
 /** "air-conditioners" -> "Air conditioners", when the group's own name is not at hand. */
 const fromSlug = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ');
@@ -73,6 +93,23 @@ export function ProductList({
   const [more, setMore] = useState<{ items: Card[]; next: string | null } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState('');
+  // Read (not consumed) here: StrictMode may run the initializer twice. Cleared in an effect.
+  const [refusedNote] = useState(() => priceOrderRefused);
+  useEffect(() => {
+    priceOrderRefused = false;
+  }, []);
+  const firmId = me.firm.id;
+
+  /** A price order was refused: the same list again in the default order, with a note. */
+  const fallBack = useCallback(() => {
+    priceOrderOff.add(firmId);
+    priceOrderRefused = true;
+    window.location.replace(listHash({ ...query, sort: undefined }));
+  }, [firmId, query]);
+  const refused = q.state === 'error' && q.code === 'price_sort_unavailable';
+  useEffect(() => {
+    if (refused) fallBack();
+  }, [refused, fallBack]);
 
   const home = peekAccountCache<CatalogueHome['data']>('/catalogue/home', me.firm.id);
   const groupName = query.group
@@ -96,7 +133,14 @@ export function ProductList({
     try {
       const r = await apiGet(productsPath(query, next), ProductsResponse);
       setMore((m) => ({ items: [...(m?.items ?? []), ...r.data.items], next: r.data.nextCursor }));
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'price_sort_unavailable') return fallBack();
+      // The list changed under the cursor (a sync): start again from page 1.
+      if (err instanceof ApiError && err.code === 'bad_cursor') {
+        setMore(null);
+        q.retry();
+        return;
+      }
       setMoreError('More products could not be loaded. Try again.');
     } finally {
       setMoreBusy(false);
@@ -109,6 +153,12 @@ export function ProductList({
       : (['newest', 'name', 'price_asc', 'price_desc'] as const)
   ).filter((s) => sortAllowed(role, s));
   const sort = query.sort ?? (query.q ? 'relevance' : 'newest');
+  const withheld = items.some((p) => p.priceWithheld !== undefined);
+  useEffect(() => {
+    if (withheld) priceOrderOff.add(firmId);
+  }, [withheld, firmId]);
+  const priceOrderHidden = withheld || priceOrderOff.has(firmId);
+  const sortOptions = sorts.filter((s) => !priceOrderHidden || !PRICE_SORTS.has(s) || s === sort);
   const onSort = (e: ChangeEvent<HTMLSelectElement>) =>
     goTo({ ...query, sort: e.target.value as ProductSort });
 
@@ -138,7 +188,7 @@ export function ProductList({
           <label className="sort">
             <span>Sort by</span>
             <select value={sort} onChange={onSort}>
-              {sorts.map((s) => (
+              {sortOptions.map((s) => (
                 <option key={s} value={s}>
                   {SORT_LABEL[s]}
                 </option>
@@ -185,7 +235,13 @@ export function ProductList({
         </div>
       )}
 
-      {q.state === 'loading' ? (
+      {refusedNote && (
+        <p className="cat-note" role="status">
+          {PRICE_ORDER_OFF}
+        </p>
+      )}
+
+      {q.state === 'loading' || refused ? (
         <div className="mod">
           <Skeleton rows={4} className="skel-cards" />
         </div>
@@ -237,7 +293,10 @@ export function ProductList({
   );
 }
 
-/** `#bought`: every item from the firm's own invoices still in the catalogue (decision 109). */
+/**
+ * `#bought`: every item from the firm's own invoices still in the catalogue (decision 109),
+ * without prices for every role (decision 112).
+ */
 export function BoughtBefore() {
   const me = useMe();
   const q = useCatalogueHome();
@@ -252,7 +311,10 @@ export function BoughtBefore() {
       <CatalogueNotice q={q} />
       {q.state === 'ok' && (
         <div className="mod plist-body">
-          {!can(me.role, 'catalogue.price') && <p className="cat-note">{NO_PRICE_ROLE}</p>}
+          {/* No prices on this page for any role (decision 112): they are on each product. */}
+          <p className="cat-note">
+            {can(me.role, 'catalogue.price') ? PRICE_ON_PRODUCT : NO_PRICE_ROLE}
+          </p>
           {items.length === 0 ? (
             <p className="empty">None of the products on your invoices is in the catalogue now.</p>
           ) : (

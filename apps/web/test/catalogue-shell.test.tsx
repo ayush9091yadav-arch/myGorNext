@@ -28,7 +28,7 @@ async function signedIn(m: Me = me()) {
   return userEvent.setup();
 }
 
-const nav = () => within(screen.getByRole('navigation', { name: 'Account' }));
+const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
 const tabs = () =>
   nav()
     .getAllByRole('link')

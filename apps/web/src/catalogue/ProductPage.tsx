@@ -26,6 +26,11 @@ export function ProductExtras(props: { product: Product }): ReactNode {
   return null;
 }
 
+/** The user asked for less motion: jump instead of gliding. */
+const reducedMotion = () =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** Photos: swipe with dots on a phone, thumbnails on a computer. */
 function Gallery({ p }: { p: Product }) {
   const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
@@ -43,7 +48,7 @@ function Gallery({ p }: { p: Product }) {
   const show = (i: number) => {
     setAt(i);
     const el = track.current;
-    el?.scrollTo?.({ left: i * el.clientWidth, behavior: 'smooth' });
+    el?.scrollTo?.({ left: i * el.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
   };
   const onScroll = () => {
     const el = track.current;

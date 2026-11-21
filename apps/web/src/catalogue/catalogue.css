@@ -406,14 +406,15 @@
 .gal-dots {
   display: flex;
   justify-content: center;
-  gap: 2px;
-  padding: 4px 0 8px;
+  gap: 0;
+  padding: 0;
 }
 .gal-dots button {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  /* a 44 px tap target around the 8 px dot */
+  width: 44px;
+  height: 44px;
   border: 0;
   background: none;
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ProductCard as Card, ProductPrice, PriceWithheld } from '@mygronext/shared';
 import { formatInr, istParts } from '../account/format';
 import { Icon, type IconName } from '../account/icons';
@@ -16,9 +17,15 @@ export const WITHHELD_TEXT: Readonly<Record<PriceWithheld, string>> = {
 /** The one quiet line for Accounts and Viewer logins (decision 102). */
 export const NO_PRICE_ROLE = 'Prices are shown to Owner and Purchaser logins';
 
+/** Price roles on a price-free page (the Bought before page, decision 112). */
+export const PRICE_ON_PRODUCT = 'Open a product to see its price';
+
+/** When a price order was refused and the list fell back to the default order (decision 112). */
+export const PRICE_ORDER_OFF = 'Price order cannot be shown right now';
+
 /**
  * A product photo in a fixed square box (no layout shift), lazy, alt = the product name.
- * No photo: a neutral glyph on the same tile.
+ * No photo, or one that fails to load (a 429, a dropped photo): a neutral glyph on the same tile.
  */
 export function Photo({
   id,
@@ -36,10 +43,12 @@ export function Photo({
   className?: string;
 }) {
   const px = size === 'thumb' ? 400 : 1200;
+  const [failed, setFailed] = useState<string | null>(null);
   return (
     <span className={cx('ph-box', className)}>
-      {id ? (
+      {id && failed !== id ? (
         <img
+          onError={() => setFailed(id)}
           src={photoSrc(id, size)}
           alt={alt}
           width={px}
