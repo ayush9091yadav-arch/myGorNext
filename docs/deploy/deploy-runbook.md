@@ -225,6 +225,8 @@ Check:
 - No `sync_mismatch` alert appears.
 - On the next ticks a quiet firm logs as `unchanged` (the change probe, Ruling 95). If the probe
   misbehaves, set `ACCOUNT_SYNC_MODE=full` and recreate the worker.
+- No `probe_failed` alert. One means the probe query itself fails on live SAP (Ruling 181): every
+  firm is still refreshed in full each tick, so the data is right, but the query must be fixed.
 - No `os_ledger_gap` alert, or each one explained by the owner (Ruling 99: Outstanding less cheques
   does not equal the ledger; the R15 line is then hidden for that firm).
 - The live check of the three partners' ledger against SAP matches, done by the owner.

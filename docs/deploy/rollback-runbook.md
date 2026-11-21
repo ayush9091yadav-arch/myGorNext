@@ -26,7 +26,7 @@ Pick the smallest switch that is enough:
 | Logins must stop, sessions may stay       | `CORE exec sync-worker node dist/cli/admin.js otp:pause` (kill switch 1)                                                                       |
 | Every session must end                    | `CORE exec sync-worker node dist/cli/admin.js sessions:logout-everyone` (kill switch 2)                                                        |
 | One person                                | `person:block <personRef>` (kill switch 4)                                                                                                     |
-| One firm                                  | `firm:deactivate <CardCode>`                                                                                                                   |
+| One firm                                  | `firm:deactivate <CardCode>`. Its account data is purged with it (Ruling 97); `firm:activate` and the next sync bring it back from SAP.        |
 | Wrong account data from SAP               | Set `ACCOUNT_SYNC_ENABLED=false` in core.env, then `CORE up -d --wait sync-worker`. The last good data stays shown, and the as-of banner ages. |
 | A bad Sales Connect feed                  | `CATALOGUE_SOURCE=off`, then recreate the worker. A rejected feed already changes nothing (Rulings 104, 117, 146).                             |
 | Incremental sync misses a change          | Set `ACCOUNT_SYNC_MODE=full` in core.env, then `CORE up -d --wait sync-worker`. Every firm is fully refreshed every tick (Ruling 95).          |
