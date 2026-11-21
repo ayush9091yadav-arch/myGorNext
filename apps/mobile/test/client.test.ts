@@ -246,6 +246,30 @@ describe('login flow', () => {
     expect(await login.logout()).toBe(true);
     expect(secure.has('sid')).toBe(false);
   });
+  it('a late 401 for a bearer replaced by a firm switch does not end the new session', async () => {
+    const client = await load('https://my.gronext.in');
+    const hook = vi.fn();
+    client.setOnUnauthenticated(hook);
+    secure.set('sid', 'sid-1');
+    fetchMock.mockImplementationOnce(async () => {
+      secure.set('sid', 'sid-2'); // the switch rotated the bearer while this call was out
+      return json(401, { error: { code: 'unauthenticated', message: 'm', requestId: 'r' } });
+    });
+    await expect(client.apiGet('/me', z.unknown())).rejects.toMatchObject({ status: 401 });
+    expect(secure.get('sid')).toBe('sid-2');
+    expect(hook).not.toHaveBeenCalled();
+    fetchMock.mockImplementationOnce(async () => {
+      secure.set('sid', 'sid-3');
+      return new Response('{}', { status: 401 });
+    });
+    expect(await client.requestBytes('/ledger/pdf', 'application/pdf')).toEqual({
+      ok: false,
+      status: 401,
+    });
+    expect(secure.get('sid')).toBe('sid-3');
+    expect(hook).not.toHaveBeenCalled();
+    client.setOnUnauthenticated(null);
+  });
   it('switching firm stores the rotated bearer; a refusal keeps the old one (Ruling 136)', async () => {
     const login = await loadLogin();
     secure.set('sid', 'sid-1');

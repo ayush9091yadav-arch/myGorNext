@@ -72,6 +72,18 @@ export function setOnUnauthenticated(fn: (() => void) | null): void {
 type Method = 'GET' | 'POST' | 'DELETE';
 
 /**
+ * A 401: the session is over on this phone (the trusted-device token stays). A firm switch
+ * rotates the bearer, so a late 401 for the old one (a call sent just before the switch) says
+ * nothing about the session now in the store and must not end it.
+ */
+async function unauthenticated(sent: string | null): Promise<void> {
+  const now = await tokenStore.getSession();
+  if (sent && now && now !== sent) return;
+  await tokenStore.clear().catch(() => undefined);
+  onUnauthenticated?.();
+}
+
+/**
  * One /v1 call with bearer transport: `Authorization: Bearer <sid>` when signed in, never
  * cookies, and `X-Portal-CSRF: 1` on every non-GET (the API asks it of every client).
  * `extra` adds the login headers (X-Login-Flow, X-Device-Token). Any 401 ends the session on
@@ -105,10 +117,7 @@ export async function request<T>(
   const payload: unknown = await res.json().catch(() => undefined);
 
   if (!res.ok) {
-    if (res.status === 401) {
-      await tokenStore.clear().catch(() => undefined);
-      onUnauthenticated?.();
-    }
+    if (res.status === 401) await unauthenticated(sid);
     const env = ApiErrorBody.safeParse(payload);
     if (env.success) {
       const { code, message, requestId, details } = env.data.error;
@@ -157,10 +166,7 @@ export async function requestBytes(path: string, accept: string): Promise<BytesR
   } catch {
     return { ok: false, status: 0 };
   }
-  if (res.status === 401) {
-    await tokenStore.clear().catch(() => undefined);
-    onUnauthenticated?.();
-  }
+  if (res.status === 401) await unauthenticated(sid);
   if (!res.ok) return { ok: false, status: res.status };
   try {
     const bytes = new Uint8Array(await res.arrayBuffer());

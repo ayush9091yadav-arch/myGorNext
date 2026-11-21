@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CatalogueHome,
@@ -324,6 +324,9 @@ export function ProductListScreen({
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState('');
   const first = q.state === 'ok' ? q.data : undefined;
+  // The page 1 on screen: a "Show more" answer for an earlier brand or order is dropped.
+  const shown = useRef(first);
+  shown.current = first;
   useEffect(() => {
     setMore(null);
     setMoreError('');
@@ -347,13 +350,16 @@ export function ProductListScreen({
     if (!next || moreBusy) return;
     setMoreBusy(true);
     setMoreError('');
+    const page = first;
     try {
       const res = await apiGet(productsPath(query, next), ProductsResponse);
+      if (shown.current !== page) return;
       setMore((m) => ({
         items: [...(m?.items ?? []), ...res.data.items],
         next: res.data.nextCursor,
       }));
     } catch (err) {
+      if (shown.current !== page) return;
       if (err instanceof ApiError && err.code === 'price_sort_unavailable') fallBack();
       else if (err instanceof ApiError && err.code === 'bad_cursor') {
         // The list changed under the cursor (a sync): start again from page 1.

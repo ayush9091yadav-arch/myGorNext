@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** An in-memory stand-in for expo-file-system's cache folder. */
@@ -5,6 +7,8 @@ const fsState = {
   dirs: new Set<string>(),
   files: new Map<string, Uint8Array>(),
   log: [] as string[],
+  onWrite: null as (() => void) | null,
+  previewFails: false,
 };
 vi.mock('expo-file-system', () => {
   class Directory {
@@ -37,9 +41,11 @@ vi.mock('expo-file-system', () => {
     write(b: Uint8Array) {
       fsState.files.set(this.uri, b);
       fsState.log.push(`write ${this.uri} ${b.length}`);
+      fsState.onWrite?.();
       return Promise.resolve();
     }
     preview(o: { mimeType: string }) {
+      if (fsState.previewFails) return Promise.reject(new Error('no viewer'));
       fsState.log.push(`preview ${this.uri} ${o.mimeType}`);
       return Promise.resolve();
     }
@@ -59,12 +65,15 @@ vi.mock('expo-secure-store', () => ({
 
 const pdf = await import('../src/account/pdf');
 const client = await import('../src/api/client');
+const firm = await import('../src/auth/firm-switch');
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   fsState.dirs.clear();
   fsState.files.clear();
   fsState.log = [];
+  fsState.onWrite = null;
+  fsState.previewFails = false;
   secure.clear();
   secure.set('sid', 'sid-1');
   fetchMock = vi.fn();
@@ -140,5 +149,81 @@ describe('PDFs in the app (Ruling 135)', () => {
     pdf.clearPdfs();
     expect(fsState.dirs.size).toBe(0);
     expect(() => pdf.clearPdfs()).not.toThrow();
+  });
+
+  it('a PDF still on its way at sign-out or a firm switch is never written or opened', async () => {
+    let answer!: (r: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((res) => (answer = res)));
+    const opening = pdf.openPdf('/documents/abc/pdf', 'IN-5001.pdf');
+    await Promise.resolve();
+    pdf.clearPdfs(); // sign-out, or the firm switch
+    answer(pdfRes());
+    expect(await opening).toBe('failed');
+    expect(fsState.files.size).toBe(0);
+    expect(fsState.log.filter((l) => /^(write|preview)/.test(l))).toEqual([]);
+  });
+
+  it('cleared while the file is being written: the file is removed and not opened', async () => {
+    fetchMock.mockResolvedValueOnce(pdfRes());
+    fsState.onWrite = () => pdf.clearPdfs();
+    expect(await pdf.openPdf('/documents/abc/pdf', 'IN-5001.pdf')).toBe('failed');
+    expect(fsState.files.size).toBe(0);
+    expect(fsState.log.some((l) => l.startsWith('preview'))).toBe(false);
+  });
+
+  it('a PDF the viewer could not open is not left in the folder', async () => {
+    fetchMock.mockResolvedValueOnce(pdfRes());
+    fsState.previewFails = true;
+    expect(await pdf.openPdf('/documents/abc/pdf', 'IN-5001.pdf')).toBe('failed');
+    expect(fsState.files.size).toBe(0);
+    expect(fsState.dirs.size).toBe(0);
+  });
+});
+
+describe('opening another firm (Rulings 135, 136)', () => {
+  const OTHER = { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Shree Traders II' };
+  const switched = () =>
+    new Response(JSON.stringify({ firm: OTHER, role: 'viewer', token: 'sid-2' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  it('drops the old firm tree and its PDFs before /me is read with the new bearer', async () => {
+    fsState.dirs.add('file:///cache/pdf');
+    fsState.files.set('file:///cache/pdf/ledger.pdf', new Uint8Array([1]));
+    fetchMock.mockResolvedValueOnce(switched());
+    const steps: string[] = [];
+    const ok = await firm.openFirm(OTHER.id, {
+      drop: () => {
+        steps.push(`drop sid=${secure.get('sid')} files=${fsState.files.size}`);
+      },
+      // `/me` fails (offline): the old tree is already gone, so nothing of the new firm can
+      // show under the old firm's name and role.
+      reload: async () => {
+        steps.push('reload');
+      },
+    });
+    expect(ok).toBe(true);
+    expect(steps).toEqual(['drop sid=sid-2 files=0', 'reload']);
+  });
+
+  it('a refused switch keeps the tree, the session and the folder as they were', async () => {
+    fsState.dirs.add('file:///cache/pdf');
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 403 }));
+    const drop = vi.fn();
+    const reload = vi.fn(async () => undefined);
+    expect(await firm.openFirm(OTHER.id, { drop, reload })).toBe(false);
+    expect(drop).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    expect(secure.get('sid')).toBe('sid-1');
+    expect(fsState.dirs.size).toBe(1);
+  });
+
+  it('the screens switch through the session, never straight through the login calls', () => {
+    const read = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
+    expect(read('Home.tsx')).not.toMatch(/login-api|clearPdfs/);
+    expect(read('Home.tsx')).toMatch(/switchFirm \} = useSession\(\)/);
+    expect(read('session.tsx')).toMatch(/openFirm\(firmId/);
+    expect(read('session.tsx')).toMatch(/setState\(\{ status: 'loading' \}\)/);
   });
 });

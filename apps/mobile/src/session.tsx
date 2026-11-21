@@ -11,6 +11,7 @@ import {
 import { Me } from '@mygronext/shared';
 import { ApiError, apiGet, setOnUnauthenticated } from './api/client';
 import { clearPdfs } from './account/pdf';
+import { openFirm } from './auth/firm-switch';
 import { logout as logoutCall } from './auth/login-api';
 import { tokenStore } from './auth/token-store';
 
@@ -22,11 +23,16 @@ type State =
 
 interface Session {
   state: State;
-  /** Bumped on every sign-out, so the signed-in tree remounts and drops what it held. */
+  /** Bumped on every sign-out and firm switch, so the signed-in tree remounts and drops what it held. */
   epoch: number;
   reload(): Promise<void>;
   /** True when logged out; false when the server could not be told (the session stays). */
   logout(): Promise<boolean>;
+  /**
+   * Open another firm (Ruling 136). True when switched: the signed-in tree is already gone and
+   * comes back on the new firm (or as "could not be reached" with Try again). False when not.
+   */
+  switchFirm(firmId: string): Promise<boolean>;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -70,6 +76,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return out;
   }, [signedOut]);
 
+  const switchFirm = useCallback(
+    (firmId: string) =>
+      openFirm(firmId, {
+        drop: () => {
+          // Not signed in until `/me` answers for the new firm; a failed read then shows
+          // "could not be reached" instead of the old firm's screens.
+          signedInRef.current = false;
+          setState({ status: 'loading' });
+          setEpoch((e) => e + 1);
+        },
+        reload,
+      }),
+    [reload],
+  );
+
   useEffect(() => {
     setOnUnauthenticated(() => {
       if (signedInRef.current) signedOut();
@@ -79,7 +100,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => setOnUnauthenticated(null);
   }, [reload, signedOut]);
 
-  const value = useMemo(() => ({ state, epoch, reload, logout }), [state, epoch, reload, logout]);
+  const value = useMemo(
+    () => ({ state, epoch, reload, logout, switchFirm }),
+    [state, epoch, reload, logout, switchFirm],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

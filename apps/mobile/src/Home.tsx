@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callUrl, can, istToday, type Me } from '@mygronext/shared';
 import logo from '../assets/brand/mygronext-lockup-light.png';
 import { AccountScreen, ROLE_NAME } from './account/AccountScreen';
-import { clearPdfs } from './account/pdf';
 import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
 import { Icon } from './account/icons';
@@ -12,7 +11,6 @@ import { LedgerScreen } from './account/LedgerScreen';
 import { tabsFor, type Tab } from './account/model';
 import { OutstandingScreen } from './account/OutstandingScreen';
 import { TabBar } from './account/TabBar';
-import { switchFirm } from './auth/login-api';
 import { tokenStore } from './auth/token-store';
 import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
 import { ShopTab } from './shop/ShopTab';
@@ -28,7 +26,7 @@ import { fontFamily, t, TARGET } from './theme';
  */
 export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
-  const { logout, reload } = useSession();
+  const { logout, reload, switchFirm } = useSession();
   const tabs = tabsFor(me.role);
   const [tab, setTab] = useState<Tab>('home');
   const [busy, setBusy] = useState(false);
@@ -111,11 +109,9 @@ export function Home({ me }: { me: Me }) {
     if (switching) return;
     setSwitching(true);
     setError('');
-    if (await switchFirm(firmId)) {
-      clearPdfs(); // nothing of the old firm stays in the PDF cache (Ruling 135)
-      // `/me` again: the signed-in tree remounts on the new firm (App keys it by firm id).
-      await reload();
-    } else {
+    // On success the session drops this tree at once and remounts it on the new firm, with
+    // the PDF cache emptied (Rulings 135, 136); nothing more to do here.
+    if (!(await switchFirm(firmId))) {
       setError('The firm was not switched. Try again.');
       setSwitching(false);
     }

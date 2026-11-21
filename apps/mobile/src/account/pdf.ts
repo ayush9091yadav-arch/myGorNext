@@ -5,7 +5,9 @@ import { requestBytes } from '../api/client';
  * Opening a ledger or document PDF in the phone's own viewer (Ruling 135). This is the one file
  * allowed to touch the file system (test/no-device-storage.test.ts): a viewer app needs a file,
  * so the PDF is written into one cache folder, `cache/pdf/`, which is emptied before each new
- * PDF, at sign-out and when the app starts. Nothing else is ever written.
+ * PDF, on a firm switch, at sign-out and when the app starts. Nothing else is ever written. A
+ * PDF still on its way when the folder is cleared from outside (sign-out, firm switch) is
+ * dropped: it is never written or opened for the next session.
  */
 
 export type PdfResult = 'ok' | 'rate_limited' | 'failed';
@@ -26,8 +28,19 @@ export function safePdfName(name: string): string {
 
 const folder = () => new Directory(Paths.cache, 'pdf');
 
-/** Empty the PDF folder (it is never backed up; this keeps it from holding old statements). */
+/** Bumped by every outside clear, so a PDF asked for before it is not kept after it. */
+let cleared = 0;
+
+/**
+ * Empty the PDF folder (it is never backed up; this keeps it from holding old statements), and
+ * drop any PDF that is still being fetched.
+ */
 export function clearPdfs(): void {
+  cleared += 1;
+  wipe();
+}
+
+function wipe(): void {
   try {
     const d = folder();
     if (d.exists) d.delete();
@@ -38,19 +51,27 @@ export function clearPdfs(): void {
 
 /** GET the PDF with the bearer and open it in the system viewer. */
 export async function openPdf(path: string, fallbackName: string): Promise<PdfResult> {
+  const asked = cleared;
   const r = await requestBytes(path, 'application/pdf');
+  // Signed out or switched firm while it was on its way: this PDF belongs to the last session.
+  if (asked !== cleared) return 'failed';
   if (!r.ok) return r.status === 429 ? 'rate_limited' : 'failed';
   try {
-    clearPdfs();
+    wipe();
     const d = folder();
     d.create({ idempotent: true, intermediates: true });
     const name = safePdfName(r.fileName ?? fallbackName);
     const f = new File(d, name);
     f.create({ overwrite: true });
     await f.write(r.bytes);
+    if (asked !== cleared) {
+      wipe();
+      return 'failed';
+    }
     await f.preview({ mimeType: 'application/pdf', title: name });
     return 'ok';
   } catch {
+    wipe(); // a file that could not be written or opened is not left behind
     return 'failed';
   }
 }
