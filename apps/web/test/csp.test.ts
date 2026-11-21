@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 const root = new URL('../../../', import.meta.url);
 const template = readFileSync(new URL('infra/nginx/portal.conf.template', root), 'utf8');
 const dmz = readFileSync(new URL('infra/compose/dmz.yml', root), 'utf8');
+// Ruling 161: the template and the check are baked into the web image, not bind-mounted.
+const webImage = readFileSync(new URL('apps/web/Dockerfile', root), 'utf8');
 
 function render(env: Record<string, string>): string {
   return template.replace(/\$\{([A-Z0-9_]+)\}/g, (m, name: string) =>
@@ -45,8 +47,8 @@ describe('web CSP (nginx template, Task 12c)', () => {
   it('nginx variables are never substituted, and compose passes the origin with a filter', () => {
     expect(template).toContain('$http_cf_connecting_ip');
     expect(template).toContain('$request_id');
-    expect(dmz).toContain(
-      '../nginx/portal.conf.template:/etc/nginx/templates/default.conf.template:ro',
+    expect(webImage).toContain(
+      'infra/nginx/portal.conf.template /etc/nginx/templates/default.conf.template',
     );
     expect(dmz).toMatch(/NGINX_ENVSUBST_FILTER: '\^SLIDES_CDN_ORIGIN\$'/);
     expect(dmz).toMatch(/SLIDES_CDN_ORIGIN: \$\{SLIDES_CDN_ORIGIN:-\}/);
@@ -92,9 +94,9 @@ describe('SLIDES_CDN_ORIGIN check before substitution (nginx entrypoint step 15)
     }
   });
 
-  it('compose mounts the check as an executable entrypoint step before envsubst (20)', () => {
-    expect(dmz).toContain(
-      '../nginx/15-check-slides-origin.sh:/docker-entrypoint.d/15-check-slides-origin.sh:ro',
+  it('the web image installs the check as an executable entrypoint step before envsubst (20)', () => {
+    expect(webImage).toContain(
+      '--chmod=0755 infra/nginx/15-check-slides-origin.sh /docker-entrypoint.d/15-check-slides-origin.sh',
     );
     const mode = spawnSync('git', ['ls-files', '-s', script], { encoding: 'utf8' }).stdout;
     expect(mode.startsWith('100755')).toBe(true);
