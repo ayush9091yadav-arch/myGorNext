@@ -3,7 +3,8 @@ import type { z } from 'zod';
 import { ApiError, apiGet } from '../api/client';
 import { useMe } from '../session';
 
-export type AccountQueryState = 'loading' | 'ok' | 'not_synced' | 'stale' | 'error';
+/** `off`: the read was not asked for (the role may not see it). */
+export type AccountQueryState = 'off' | 'loading' | 'ok' | 'not_synced' | 'stale' | 'error';
 
 export interface AccountQuery<T> {
   state: AccountQueryState;
@@ -60,16 +61,20 @@ function fromCache<T>(path: string, firmId: string): Settled<T> | null {
  * A fresh in-memory copy is shown at once; the server is asked again on every page open.
  */
 export function useAccountQuery<T>(
-  path: string,
+  path: string | null,
   schema: z.ZodType<{ data: T; asOf: string }>,
 ): AccountQuery<T> {
   const firmId = useMe().firm.id;
-  const [result, setResult] = useState<Settled<T>>(
-    () => fromCache<T>(path, firmId) ?? { state: 'loading' },
+  const [result, setResult] = useState<Settled<T>>(() =>
+    path === null ? { state: 'off' } : (fromCache<T>(path, firmId) ?? { state: 'loading' }),
   );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (path === null) {
+      setResult({ state: 'off' });
+      return;
+    }
     let live = true;
     const gen = generation;
     const hit = fromCache<T>(path, firmId);

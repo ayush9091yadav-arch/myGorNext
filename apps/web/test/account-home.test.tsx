@@ -55,6 +55,8 @@ async function signedIn(m: Me = me()) {
 }
 
 const figures = () => screen.getByRole('region', { name: 'Account figures' });
+const nav = () => within(screen.getByRole('navigation', { name: 'Account' }));
+const quick = () => within(screen.getByRole('list', { name: 'Quick actions' }));
 
 describe('home', () => {
   it('home shows outstanding, overdue and due in 7 days only', async () => {
@@ -75,15 +77,14 @@ describe('home', () => {
     expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
     expect(screen.queryByText(/may not include/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
-    expect(screen.getByRole('link', { name: 'View outstanding' })).toHaveAttribute(
+    expect(quick().getByRole('link', { name: 'Outstanding' })).toHaveAttribute(
       'href',
       '#outstanding',
     );
-    expect(screen.getByRole('link', { name: 'View ledger' })).toHaveAttribute('href', '#ledger');
-    expect(screen.getByRole('link', { name: 'View documents' })).toHaveAttribute(
-      'href',
-      '#documents',
-    );
+    expect(quick().getByRole('link', { name: 'Ledger' })).toHaveAttribute('href', '#ledger');
+    expect(quick().getByRole('link', { name: 'Documents' })).toHaveAttribute('href', '#documents');
+    // the pilot never offers ordering, paying or chat (Ruling 58)
+    expect(document.body.textContent).not.toMatch(/pay now|order|whatsapp|coming soon/i);
   });
 
   it('a credit balance shows Cr and overdue nil (Ruling 83)', async () => {
@@ -113,10 +114,10 @@ describe('home', () => {
       f.api({ 'GET /account/summary': [summary()] });
       await signedIn(me({ role, firms: [{ ...FIRM_A, role }] }));
       await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
-      expect(screen.queryByRole('link', { name: 'View ledger' })).toBeNull();
       expect(screen.queryByRole('link', { name: 'Ledger' })).toBeNull();
-      expect(screen.getByRole('link', { name: 'Outstanding' })).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Documents' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /ledger/i })).toBeNull();
+      expect(nav().getByRole('link', { name: 'Outstanding' })).toBeInTheDocument();
+      expect(nav().getByRole('link', { name: 'Documents' })).toBeInTheDocument();
       cleanup();
     }
   });
@@ -124,12 +125,11 @@ describe('home', () => {
   it('accounts sees the ledger in the nav', async () => {
     f.api({ 'GET /account/summary': [summary()] });
     await signedIn(me({ role: 'accounts', firms: [{ ...FIRM_A, role: 'accounts' }] }));
-    const nav = screen.getByRole('navigation', { name: 'Account' });
     expect(
-      within(nav)
+      nav()
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Home', 'Outstanding', 'Ledger', 'Documents', 'Devices']);
+    ).toEqual(['Home', 'Outstanding', 'Ledger', 'Documents', 'Account']);
   });
 
   it('#ledger typed by a viewer shows Home, not the ledger', async () => {
@@ -224,10 +224,10 @@ describe('home', () => {
     const user = await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'GET /account/outstanding': [notSynced] });
-    await user.click(screen.getByRole('link', { name: 'Outstanding' }));
+    await user.click(nav().getByRole('link', { name: 'Outstanding' }));
     const fresh = held(summary({ outstanding: '777.00' }));
     f.api({ 'GET /account/summary': [fresh.reply] });
-    await user.click(screen.getByRole('link', { name: 'Home' }));
+    await user.click(nav().getByRole('link', { name: 'Home' }));
     expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'); // the copy, instantly
     expect(f.sent('GET', '/account/summary')).toHaveLength(2);
     fresh.release();
@@ -239,11 +239,11 @@ describe('home', () => {
     const user = await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'GET /account/outstanding': [notSynced] });
-    await user.click(screen.getByRole('link', { name: 'Outstanding' }));
+    await user.click(nav().getByRole('link', { name: 'Outstanding' }));
     vi.setSystemTime(NOW.getTime() + 6 * 60_000);
     const later = held(summary({ outstanding: '1.00' }));
     f.api({ 'GET /account/summary': [later.reply] });
-    await user.click(screen.getByRole('link', { name: 'Home' }));
+    await user.click(nav().getByRole('link', { name: 'Home' }));
     expect(screen.getByText('Loading your account figures…')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('₹1,23,456.78');
     later.release();
@@ -255,10 +255,10 @@ describe('home', () => {
     const user = await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'GET /account/outstanding': [notSynced] });
-    await user.click(screen.getByRole('link', { name: 'Outstanding' }));
+    await user.click(nav().getByRole('link', { name: 'Outstanding' }));
     vi.setSystemTime(NOW.getTime() + 25 * 60 * 60_000);
     f.api({ 'GET /account/summary': [stale(FRESH)] });
-    await user.click(screen.getByRole('link', { name: 'Home' }));
+    await user.click(nav().getByRole('link', { name: 'Home' }));
     expect(document.body.textContent).not.toMatch(/₹/);
     expect(
       await screen.findByText(
@@ -272,11 +272,11 @@ describe('home', () => {
   it('the ledger and documents links open those pages', async () => {
     f.api({ 'GET /account/summary': [summary()] });
     const user = await signedIn();
-    await user.click(screen.getByRole('link', { name: 'Ledger' }));
+    await user.click(nav().getByRole('link', { name: 'Ledger' }));
     expect(screen.getByRole('heading', { name: 'Ledger' })).toBeInTheDocument();
     expect(screen.queryByText('Coming next')).toBeNull();
     expect(screen.getByRole('button', { name: /01-04-2026 – 19-11-2026/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Documents' }));
+    await user.click(nav().getByRole('link', { name: 'Documents' }));
     expect(screen.getByRole('heading', { name: 'Documents' })).toBeInTheDocument();
   });
 });

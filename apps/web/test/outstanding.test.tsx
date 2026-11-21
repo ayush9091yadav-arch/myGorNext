@@ -103,45 +103,86 @@ describe('outstanding', () => {
       'Less cheques in hand, already credited in ledger: ₹15,000.00 Cr = Ledger balance ₹50,000.00 Dr',
     );
 
-    const docs = screen.getByRole('table', { name: 'Open documents' });
+    // the total leads, with the ageing of what is owed under it
+    const money = screen.getByRole('region', { name: 'Total outstanding' });
+    expect(money).toHaveTextContent('₹35,000.00 Dr');
+    expect(money).toHaveTextContent('Amounts include GST');
     expect(
-      within(docs)
+      within(money).getByRole('region', { name: 'Ageing of what is owed' }),
+    ).toBeInTheDocument();
+
+    const table = screen.getByRole('table', { name: 'Open items' });
+    expect(
+      within(table.querySelector('thead') as HTMLElement)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Date', 'Document', 'Due date', 'Overdue days', 'Amount', 'Balance due']);
-    const first = within(docs).getAllByRole('row')[1] as HTMLElement;
-    expect(
-      within(first)
+    ).toEqual(['Document', 'Date', 'Due date', 'Status', 'Amount', 'Balance due']);
+    const rows = within(table).getAllByRole('row').slice(1);
+    // grouped overdue first, then due in 7 days, credits to adjust, cheques in hand
+    expect(rows.filter((r) => r.classList.contains('grp')).map((r) => r.textContent)).toEqual([
+      'Overdue1 item, ₹30,000.00',
+      'Due in 7 days1 item, ₹8,000.00',
+      'Credits to adjust1 item, ₹1,000.00 Cr',
+      'Cheques in hand1 item, ₹15,000.00 Cr',
+    ]);
+    const cells = (r: HTMLElement) =>
+      within(r)
         .getAllByRole('cell')
-        .map((c) => c.textContent),
-    ).toEqual([
-      '03-10-2026',
+        .map((c) => c.textContent);
+    const items = rows.filter((r) => !r.classList.contains('grp'));
+    expect(cells(items[0] as HTMLElement)).toEqual([
       'IN 1234',
+      '03-10-2026',
       '02-11-2026',
-      '18',
-      'Balance ₹30,000.00 of ₹50,000.00',
+      'Overdue 18 d',
+      'of ₹50,000.00',
       '₹30,000.00',
     ]);
-    // phone: the partly settled row names both figures; the right column is captioned once
-    expect(within(first).getByText(/^Balance ₹30,000.00 of/)).toHaveClass('ph-only');
-    expect(docs.querySelector('caption .cap-col')).toHaveTextContent('Balance due');
-    expect(within(docs).getByText('CN 77').closest('tr')).toHaveTextContent('₹1,000.00 Cr');
-    expect(within(docs).queryByText(/004512/)).toBeNull();
+    // phone: a partly settled row names the full amount after the balance
+    expect(within(items[0] as HTMLElement).getByText(/^of/)).toHaveClass('ph-only');
+    expect(cells(items[1] as HTMLElement)).toEqual([
+      'IN 1301',
+      '15-11-2026',
+      '25-11-2026',
+      'Due in 5 d',
+      '₹8,000.00',
+      '₹8,000.00',
+    ]);
+    expect(cells(items[2] as HTMLElement)).toEqual([
+      'CN 77',
+      '10-11-2026',
+      '—',
+      'Credit',
+      '₹1,000.00 Cr',
+      '₹1,000.00 Cr',
+    ]);
+    expect(cells(items[3] as HTMLElement)).toEqual([
+      'Cheque 004512 Test Bank',
+      '22-11-2026',
+      '—',
+      'In hand',
+      '₹15,000.00 Cr',
+      '₹15,000.00 Cr',
+    ]);
 
-    const cheques = screen.getByRole('table', { name: 'Cheques in hand' });
+    // chips narrow the list to one group
+    const user = userEvent.setup();
+    const chips = screen.getByRole('group', { name: 'Show' });
+    await user.click(within(chips).getByRole('button', { name: /^Overdue/ }));
     expect(
-      within(cheques)
-        .getAllByRole('columnheader')
-        .map((h) => h.textContent),
-    ).toEqual(['Cheque', 'Bank', 'Date', 'Amount']);
-    const c = within(cheques).getAllByRole('row')[1] as HTMLElement;
+      within(table)
+        .getAllByRole('row')
+        .filter((r) => r.classList.contains('row')),
+    ).toHaveLength(1);
+    await user.click(within(chips).getByRole('button', { name: /^All/ }));
     expect(
-      within(c)
-        .getAllByRole('cell')
-        .map((x) => x.textContent),
-    ).toEqual(['004512', 'Test Bank', '22-11-2026', '₹15,000.00 Cr']);
+      within(table)
+        .getAllByRole('row')
+        .filter((r) => r.classList.contains('row')),
+    ).toHaveLength(4);
     expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
+    expect(document.body.textContent).not.toMatch(/pay now|order|whatsapp/i);
   });
 
   it('nothing outstanding empty state', async () => {
@@ -179,6 +220,6 @@ describe('outstanding', () => {
     ).toBeInTheDocument();
     f.api({ 'GET /account/outstanding': [ok({ data: outstanding, asOf: FRESH })] });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('table', { name: 'Open documents' })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Open items' })).toBeInTheDocument();
   });
 });

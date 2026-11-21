@@ -1,34 +1,57 @@
-import { useEffect, useState } from 'react';
-import { DocumentsResponse, can, type DocumentRow } from '@mygronext/shared';
+import { Fragment, useEffect, useState } from 'react';
+import {
+  DocumentsResponse,
+  DocumentsSummaryResponse,
+  can,
+  istToday,
+  monthKey,
+  monthLabel,
+  statusBadge,
+  sumMoney,
+  type DocumentRow,
+  type DocumentStatusFilter,
+} from '@mygronext/shared';
 import { ApiError, apiGet } from '../api/client';
 import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
 import { DateRange, thisFinancialYear, type Range } from './DateRange';
 import { DOWNLOAD_FAILED, TOO_MANY_DOWNLOADS, downloadPdf } from './download';
 import { formatAmount, formatDmy } from './format';
+import { Icon } from './icons';
+import { DOC_GLYPH, HelpCard, StatusBadge, TypeChip, cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 
 type DocType = 'IN' | 'CN' | 'GR';
 /** `label` is the full name (desktop, accessible name); `short` fits one row on a phone. */
 const TYPES: readonly { value: DocType | null; label: string; short: string }[] = [
-  { value: null, label: 'All', short: 'All' },
+  { value: null, label: 'All documents', short: 'All' },
   { value: 'IN', label: 'Invoices (IN)', short: 'IN' },
   { value: 'CN', label: 'Credit notes (CN)', short: 'CN' },
   { value: 'GR', label: 'Goods returns (GR)', short: 'GR' },
 ];
+const STATUSES: readonly { value: DocumentStatusFilter | null; label: string }[] = [
+  { value: null, label: 'Any status' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'part_paid', label: 'Part paid' },
+  { value: 'due', label: 'Due' },
+  { value: 'overdue', label: 'Overdue' },
+];
 /** What the API accepts for `q` (DocumentsQuery). */
 const NUMBER_RE = /^[0-9A-Za-z/-]{1,20}$/;
-const NONE = '—';
 
-const cx = (...c: (string | false)[]) => c.filter(Boolean).join(' ');
-
-/** The list path for a filter; the API reads type, from, to and q only. */
-function listPath(type: DocType | null, range: Range, q: string): string {
+/** The list path for a filter; the API reads type, from, to, q and status only. */
+function listPath(
+  type: DocType | null,
+  range: Range,
+  q: string,
+  status: DocumentStatusFilter | null,
+): string {
   const p = new URLSearchParams();
   if (type) p.set('type', type);
   p.set('from', range.from);
   p.set('to', range.to);
   if (q) p.set('q', q);
+  if (status) p.set('status', status);
   return `/documents?${p.toString()}`;
 }
 
@@ -39,14 +62,20 @@ interface More {
   next: string | null;
 }
 
-/** Invoices, credit notes and goods returns, with their PDFs when the role may download. */
-export function Documents() {
+/**
+ * Invoices, credit notes and goods returns (design 22-11-2026): type and status chips with
+ * counts (a type rail on a computer), the list grouped by month with each month's count and
+ * total, a status badge on every row (decision 90) and the PDF when the role may download.
+ */
+export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
   const role = useMe().role;
   const mayPdf = can(role, 'documents.pdf');
+  const today = istToday(new Date());
   const [type, setType] = useState<DocType | null>(null);
+  const [status, setStatus] = useState<DocumentStatusFilter | null>(null);
   const [range, setRange] = useState<Range>(() => thisFinancialYear());
-  const [text, setText] = useState('');
-  const [search, setSearch] = useState('');
+  const [text, setText] = useState(initialQuery);
+  const [search, setSearch] = useState(initialQuery);
   const term = text.trim();
   const termOk = term === '' || NUMBER_RE.test(term);
 
@@ -57,8 +86,24 @@ export function Documents() {
     return () => clearTimeout(t);
   }, [term, termOk]);
 
-  const path = listPath(type, range, search);
+  // Status applies to invoices; credit notes and returns are credits.
+  const statusOn = type === null || type === 'IN';
+  const path = listPath(type, range, search, statusOn ? status : null);
   const q = useAccountQuery(path, DocumentsResponse);
+  const qs = useAccountQuery(
+    `/documents/summary?from=${range.from}&to=${range.to}`,
+    DocumentsSummaryResponse,
+  );
+  const sum = qs.state === 'ok' ? qs.data : undefined;
+  const typeCount = (t: DocType | null) =>
+    sum
+      ? t === null
+        ? sum.byType.IN.count + sum.byType.CN.count + sum.byType.GR.count
+        : sum.byType[t].count
+      : null;
+  const typeTotal = (t: DocType | null) => (sum ? (t === null ? null : sum.byType[t].total) : null);
+  const statusCount = (st: DocumentStatusFilter | null) =>
+    sum && st !== null ? sum.byStatus[st] : null;
   const first = q.state === 'ok' ? q.data : undefined;
 
   const [more, setMore] = useState<More | null>(null);
@@ -113,49 +158,41 @@ export function Documents() {
     }
   };
 
-  // "N documents" when the list is narrowed by a type or a search (the period is always set).
-  const narrowed = type !== null || search !== '';
+  // "N documents" when the list is narrowed by a type, a status or a search (the period is always set).
+  const narrowed = type !== null || search !== '' || (statusOn && status !== null);
   const countLine = next
     ? `${items.length} documents shown, more to load`
     : items.length === 1
       ? '1 document'
       : `${items.length} documents`;
 
+  // Each month's count, and its invoice total (cancelled ones left out).
+  const months = new Map<string, { n: number; inv: string; hasIn: boolean }>();
+  for (const d of items) {
+    const k = monthKey(d.date);
+    const m = months.get(k) ?? { n: 0, inv: '0.00', hasIn: false };
+    const isIn = d.code === 'IN' && !d.cancelled;
+    months.set(k, {
+      n: m.n + 1,
+      inv: isIn ? sumMoney([m.inv, d.total]) : m.inv,
+      hasIn: m.hasIn || isIn,
+    });
+  }
+  const tail = items.at(-1);
+  const lastMonth = tail ? monthKey(tail.date) : '';
+
   return (
-    <section className="page-sec acct" aria-labelledby="t-documents">
-      <h1 id="t-documents" className="acct-title" tabIndex={-1}>
-        Documents
-      </h1>
-      <div className="doc-filters">
-        <div className="seg" role="group" aria-label="Document type">
-          {TYPES.map((t) => (
-            <button
-              key={t.label}
-              type="button"
-              aria-pressed={type === t.value}
-              aria-label={t.label}
-              title={t.label}
-              onClick={() => setType(t.value)}
-            >
-              <span className="seg-full" aria-hidden="true">
-                {t.label}
-              </span>
-              <span className="seg-short" aria-hidden="true">
-                {t.short}
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="acct-tools">
-          <DateRange value={range} onChange={setRange} />
+    <section className="page docs" aria-labelledby="t-documents">
+      <div className="page-head">
+        <h1 id="t-documents" className="page-title" tabIndex={-1}>
+          Documents
+        </h1>
+        <div className="doc-tools">
           <div className="doc-search">
             <label className="sr-only" htmlFor="doc-q">
               Search by number
             </label>
-            <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
-              <circle cx="8.5" cy="8.5" r="5.5" />
-              <path d="M12.5 12.5 17 17" />
-            </svg>
+            <Icon name="search" size={20} />
             <input
               id="doc-q"
               type="search"
@@ -175,12 +212,11 @@ export function Documents() {
                 aria-label="Clear search"
                 onClick={() => setText('')}
               >
-                <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16">
-                  <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
-                </svg>
+                <Icon name="close" size={16} />
               </button>
             )}
           </div>
+          <DateRange value={range} onChange={setRange} />
         </div>
         {!termOk && (
           <p id="doc-q-err" className="field-err">
@@ -188,127 +224,199 @@ export function Documents() {
           </p>
         )}
       </div>
-      {dlError && (
-        <p className="msg bad dl-err" role="alert">
-          {dlError}
-        </p>
-      )}
-      <AccountNotice q={q} />
-      {first && q.asOf && (
-        <>
-          <AsOf asOf={q.asOf} />
-          {narrowed && items.length > 0 && (
-            <p className="doc-count" role="status">
-              {countLine}
+
+      <div className="split split-rail">
+        <nav className="type-rail" aria-label="Document type">
+          <ul>
+            {TYPES.map((t) => {
+              const n = typeCount(t.value);
+              const tot = typeTotal(t.value);
+              return (
+                <li key={t.short}>
+                  <button
+                    type="button"
+                    aria-pressed={type === t.value}
+                    aria-label={t.label}
+                    onClick={() => setType(t.value)}
+                  >
+                    <span className="tr-ic" aria-hidden="true">
+                      <Icon
+                        name={t.value ? (DOC_GLYPH[t.value] ?? 'documents') : 'documents'}
+                        size={20}
+                      />
+                    </span>
+                    <span className="tr-text" aria-hidden="true">
+                      <span className="tr-full">{t.label}</span>
+                      <span className="tr-short">{t.short}</span>
+                      {tot !== null && <span className="tr-total">{formatAmount(tot)}</span>}
+                    </span>
+                    {n !== null && (
+                      <span className="tr-n" aria-hidden="true">
+                        {n}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div className="split-main">
+          {statusOn && (
+            <div className="chips" role="group" aria-label="Status">
+              {STATUSES.map((st) => {
+                const n = statusCount(st.value);
+                return (
+                  <button
+                    key={st.label}
+                    type="button"
+                    className="chip"
+                    aria-pressed={status === st.value}
+                    onClick={() => setStatus(st.value)}
+                  >
+                    {st.label}
+                    {n !== null && <span className="chip-n">{n}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {dlError && (
+            <p className="msg bad dl-err" role="alert">
+              {dlError}
             </p>
           )}
-          {items.length === 0 ? (
-            <p className="acct-empty">No documents found</p>
-          ) : (
-            <table className={cx('stmt docs', !mayPdf && 'no-pdf')} role="table">
-              <caption className="sr-only">Documents</caption>
-              <colgroup>
-                <col className="c-date" />
-                <col className="c-doc" />
-                <col className="c-due" />
-                <col className="c-status" />
-                <col className="c-total" />
-                {mayPdf && <col className="c-pdf" />}
-              </colgroup>
-              <thead role="rowgroup">
-                <tr role="row">
-                  <th scope="col" role="columnheader">
-                    Date
-                  </th>
-                  <th scope="col" role="columnheader">
-                    Document
-                  </th>
-                  <th scope="col" role="columnheader">
-                    Due date
-                  </th>
-                  <th scope="col" role="columnheader">
-                    <span className="sr-only">Status</span>
-                  </th>
-                  <th scope="col" role="columnheader" className="num">
-                    Total (incl. GST)
-                  </th>
-                  {mayPdf && (
-                    <th scope="col" role="columnheader" className="num">
-                      <span className="sr-only">PDF</span>
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody role="rowgroup">
-                {items.map((d) => {
-                  const label = `${d.code} ${d.number}`;
-                  return (
-                    <tr
-                      key={d.id}
-                      role="row"
-                      className={cx(d.cancelled && 'void', mayPdf && !d.pdf && 'no-file')}
-                    >
-                      <td role="cell" className="row-sub">
-                        {formatDmy(d.date)}
-                      </td>
-                      <td role="cell" className="doc">
-                        {label}
-                      </td>
-                      <td
-                        role="cell"
-                        className={cx('row-sub', !d.dueOn && 'ph-none')}
-                        data-prefix="Due "
-                      >
-                        {d.dueOn ? formatDmy(d.dueOn) : NONE}
-                      </td>
-                      <td role="cell" className={cx('row-sub d-status', !d.cancelled && 'ph-none')}>
-                        {d.cancelled && <span className="tag tag-void">Cancelled</span>}
-                      </td>
-                      <td role="cell" className="num lead">
-                        {formatAmount(d.total)}
-                      </td>
+          <AccountNotice q={q} />
+          {first && q.asOf && (
+            <>
+              {narrowed && items.length > 0 && (
+                <p className="doc-count" role="status">
+                  {countLine}
+                </p>
+              )}
+              {items.length === 0 ? (
+                <p className="empty">No documents found</p>
+              ) : (
+                <table className={cx('rows doc-rows', !mayPdf && 'no-pdf')} role="table">
+                  <caption className="sr-only">Documents</caption>
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th scope="col" role="columnheader">
+                        Date
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Document
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Due date
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Status
+                      </th>
+                      <th scope="col" role="columnheader" className="num">
+                        Total (incl. GST)
+                      </th>
                       {mayPdf && (
-                        <td role="cell" className={cx('num d-pdf', !d.pdf && 'row-sub ph-end')}>
-                          {d.pdf ? (
-                            <button
-                              type="button"
-                              className="pdf-btn"
-                              aria-label={`Download PDF of ${label}`}
-                              aria-busy={busyId === d.id ? 'true' : undefined}
-                              disabled={busyId !== null}
-                              onClick={() => void download(d)}
-                            >
-                              PDF
-                            </button>
-                          ) : (
-                            <span className="pdf-none">PDF not available yet</span>
-                          )}
-                        </td>
+                        <th scope="col" role="columnheader" className="num">
+                          PDF
+                        </th>
                       )}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {items.map((d, i) => {
+                      const label = `${d.code} ${d.number}`;
+                      const k = monthKey(d.date);
+                      const prev = items[i - 1];
+                      const m = months.get(k);
+                      return (
+                        <Fragment key={d.id}>
+                          {(!prev || monthKey(prev.date) !== k) && m && (
+                            <tr role="row" className="grp">
+                              <th role="columnheader" scope="colgroup" colSpan={mayPdf ? 6 : 5}>
+                                <span className="grp-name">{monthLabel(k)}</span>
+                                <span className="grp-rule" aria-hidden="true" />
+                                <span className="grp-meta">
+                                  {m.n} {m.n === 1 ? 'document' : 'documents'}
+                                  {m.hasIn ? `, invoices ${formatAmount(m.inv)}` : ''}
+                                  {next && k === lastMonth ? ' so far' : ''}
+                                </span>
+                              </th>
+                            </tr>
+                          )}
+                          <tr
+                            role="row"
+                            className={cx(
+                              'row',
+                              d.cancelled && 'void',
+                              mayPdf && !d.pdf && 'no-file',
+                            )}
+                          >
+                            <td role="cell" className="c-date">
+                              {formatDmy(d.date)}
+                            </td>
+                            <td role="cell" className="c-doc">
+                              <TypeChip code={d.code} />
+                              <span className="c-no">{d.number}</span>
+                            </td>
+                            <td role="cell" className={cx('c-due', !d.dueOn && 'c-none')}>
+                              {d.dueOn ? formatDmy(d.dueOn) : '—'}
+                            </td>
+                            <td role="cell" className="c-status">
+                              <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} />
+                            </td>
+                            <td role="cell" className="num c-open">
+                              {formatAmount(d.total)}
+                            </td>
+                            {mayPdf && (
+                              <td role="cell" className="num c-pdf">
+                                {d.pdf ? (
+                                  <button
+                                    type="button"
+                                    className="pdf-btn"
+                                    aria-label={`Download PDF of ${label}`}
+                                    aria-busy={busyId === d.id ? 'true' : undefined}
+                                    disabled={busyId !== null}
+                                    onClick={() => void download(d)}
+                                  >
+                                    <Icon name="download" size={18} />
+                                    PDF
+                                  </button>
+                                ) : (
+                                  <span className="pdf-none">PDF not available yet</span>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+              {next && (
+                <button
+                  type="button"
+                  className="chip more-btn"
+                  aria-busy={loadingMore ? 'true' : undefined}
+                  disabled={loadingMore}
+                  onClick={() => void loadMore()}
+                >
+                  {loadingMore ? 'Loading…' : 'Load more'}
+                </button>
+              )}
+              {moreError && (
+                <p className="msg bad" role="alert">
+                  {moreError}
+                </p>
+              )}
+              <AsOf asOf={q.asOf} />
+            </>
           )}
-          {next && (
-            <button
-              type="button"
-              className="tool-btn more-btn"
-              aria-busy={loadingMore ? 'true' : undefined}
-              disabled={loadingMore}
-              onClick={() => void loadMore()}
-            >
-              {loadingMore ? 'Loading…' : 'Load more'}
-            </button>
-          )}
-          {moreError && (
-            <p className="msg bad" role="alert">
-              {moreError}
-            </p>
-          )}
-        </>
-      )}
+          <HelpCard />
+        </div>
+      </div>
     </section>
   );
 }

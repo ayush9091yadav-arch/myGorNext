@@ -34,10 +34,16 @@ const row = (over: Record<string, unknown> = {}) => {
     dueOn: '2026-11-02',
     total: '11800.00',
     cancelled: false,
+    status: 'overdue',
     pdf: true,
     ...over,
   };
 };
+/** The document rows of the table (month headings left out). */
+const docRows = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row')
+    .filter((r) => r.classList.contains('row'));
 const page = (items: unknown[], nextCursor: string | null = null) =>
   ok({ data: { items, nextCursor }, asOf: FRESH });
 
@@ -70,18 +76,33 @@ describe('documents', () => {
       [`GET ${BASE}`]: [
         page([
           row({ number: '1234' }),
-          row({ code: 'CN', number: '77', dueOn: null, total: '-1000.00', cancelled: true }),
+          row({
+            code: 'CN',
+            number: '77',
+            dueOn: null,
+            total: '-1000.00',
+            cancelled: true,
+            status: 'cancelled',
+          }),
           row({ number: '1300', pdf: false }),
         ]),
       ],
     });
     const table = await screen.findByRole('table', { name: /Documents/ });
     expect(
-      within(table)
+      within(table.querySelector('thead') as HTMLElement)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
     ).toEqual(['Date', 'Document', 'Due date', 'Status', 'Total (incl. GST)', 'PDF']);
-    const rows = within(table).getAllByRole('row').slice(1);
+    // one month heading: its count and the invoices' total (the cancelled CN left out)
+    const groups = within(table)
+      .getAllByRole('row')
+      .filter((r) => r.classList.contains('grp'));
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toHaveTextContent(/^October 2026/);
+    expect(groups[0]).toHaveTextContent('3 documents, invoices ₹23,600.00');
+    const rows = docRows(table);
+    expect(rows[0]).toHaveTextContent('Overdue');
     expect(rows[0]).toHaveTextContent('03-10-2026');
     expect(rows[0]).toHaveTextContent('IN 1234');
     expect(rows[0]).toHaveTextContent('02-11-2026');
@@ -103,23 +124,19 @@ describe('documents', () => {
       [`GET /documents?type=CN&from=2026-04-01&to=2026-11-20&q=77`]: [page([])],
     });
     await screen.findByRole('table', { name: /Documents/ });
-    const types = screen.getByRole('group', { name: 'Document type' });
+    const types = screen.getByRole('navigation', { name: 'Document type' });
     expect(
       within(types)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['All', 'Invoices (IN)', 'Credit notes (CN)', 'Goods returns (GR)']);
-    // phone labels are the codes; the full name stays the accessible name and the title
+    ).toEqual(['All documents', 'Invoices (IN)', 'Credit notes (CN)', 'Goods returns (GR)']);
+    // phone labels are the codes; the full name stays the accessible name
     expect(
       within(types)
         .getAllByRole('button')
-        .map((b) => b.querySelector('.seg-short')?.textContent),
+        .map((b) => b.querySelector('.tr-short')?.textContent),
     ).toEqual(['All', 'IN', 'CN', 'GR']);
-    expect(within(types).getByRole('button', { name: 'Invoices (IN)' })).toHaveAttribute(
-      'title',
-      'Invoices (IN)',
-    );
-    expect(within(types).getByRole('button', { name: 'All' })).toHaveAttribute(
+    expect(within(types).getByRole('button', { name: 'All documents' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -151,10 +168,10 @@ describe('documents', () => {
       [`GET ${BASE}&cursor=c-2`]: [page([row({ number: '9001' })], null)],
     });
     const table = await screen.findByRole('table', { name: /Documents/ });
-    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(docRows(table)).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Load more' }));
-    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(4));
-    expect(within(table).getByText('IN 9001')).toBeInTheDocument();
+    await waitFor(() => expect(docRows(table)).toHaveLength(3));
+    expect(docRows(table)[2]).toHaveTextContent('IN 9001');
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
@@ -175,14 +192,12 @@ describe('documents', () => {
   it('a row without a PDF keeps the amount column and says so on line 2', async () => {
     await open('owner', { [`GET ${BASE}`]: [page([row(), row({ number: '1300', pdf: false })])] });
     const table = await screen.findByRole('table', { name: /Documents/ });
-    const [withPdf, without] = within(table).getAllByRole('row').slice(1) as HTMLElement[];
+    const [withPdf, without] = docRows(table);
     expect(withPdf?.className).not.toContain('no-file');
     expect(without?.className).toContain('no-file');
-    const last = within(without as HTMLElement)
-      .getAllByRole('cell')
-      .at(-1);
-    expect(last).toHaveTextContent('PDF not available yet');
-    expect(last?.className).toContain('row-sub');
+    const cells = within(without as HTMLElement).getAllByRole('cell');
+    expect(cells.at(-1)).toHaveTextContent('PDF not available yet');
+    expect(cells.at(-2)).toHaveTextContent('₹11,800.00');
   });
 
   it('a count line shows when a type or a search narrows the list', async () => {
@@ -193,11 +208,11 @@ describe('documents', () => {
     });
     await screen.findByRole('table', { name: /Documents/ });
     expect(screen.queryByRole('status')).toBeNull();
-    const types = screen.getByRole('group', { name: 'Document type' });
+    const types = screen.getByRole('navigation', { name: 'Document type' });
     await user.click(within(types).getByRole('button', { name: 'Invoices (IN)' }));
     expect(await screen.findByText('2 documents shown, more to load')).toBeInTheDocument();
     await user.click(within(types).getByRole('button', { name: 'Goods returns (GR)' }));
-    expect(await screen.findByText('1 document')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^1 document$/));
   });
 
   it('the search clear button empties the search', async () => {
@@ -225,5 +240,54 @@ describe('documents', () => {
     );
     expect(btn).not.toBeDisabled();
     expect(btn).not.toHaveAttribute('aria-busy');
+  });
+
+  it('status chips filter invoices and show their counts (decision 90)', async () => {
+    const user = await open('owner', {
+      [`GET ${BASE}`]: [page([row(), row({ status: 'paid' })])],
+      [`GET ${BASE}&status=overdue`]: [page([row()])],
+      [`GET /documents/summary?from=2026-04-01&to=2026-11-20`]: [
+        ok({
+          data: {
+            from: '2026-04-01',
+            to: '2026-11-20',
+            byType: {
+              IN: { count: 2, total: '23600.00' },
+              CN: { count: 1, total: '-1000.00' },
+              GR: { count: 0, total: '0.00' },
+            },
+            byStatus: { paid: 1, part_paid: 0, due: 0, overdue: 1, credit: 1, cancelled: 0 },
+          },
+          asOf: FRESH,
+        }),
+      ],
+    });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    expect(docRows(table)[1]).toHaveTextContent('Paid');
+    const chips = screen.getByRole('group', { name: 'Status' });
+    expect(
+      within(chips)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Any status', 'Paid1', 'Part paid0', 'Due0', 'Overdue1']);
+    // the type rail carries each type's count and total
+    const types = screen.getByRole('navigation', { name: 'Document type' });
+    expect(within(types).getByRole('button', { name: 'Invoices (IN)' })).toHaveTextContent(
+      '₹23,600.00',
+    );
+    await user.click(within(chips).getByRole('button', { name: /^Overdue/ }));
+    await waitFor(() => expect(f.sent('GET', `${BASE}&status=overdue`)).toHaveLength(1));
+    // credit notes and returns have no status: the chips go
+    await user.click(within(types).getByRole('button', { name: 'Credit notes (CN)' }));
+    expect(screen.queryByRole('group', { name: 'Status' })).toBeNull();
+  });
+
+  it('never shows an open balance on a document (Ruling 80)', async () => {
+    await open('owner', {
+      [`GET ${BASE}`]: [page([row({ status: 'part_paid', dueOn: '2026-12-30' })])],
+    });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    expect(docRows(table)[0]).toHaveTextContent('Part paid');
+    expect(document.body.textContent).not.toMatch(/balance|open amount/i);
   });
 });

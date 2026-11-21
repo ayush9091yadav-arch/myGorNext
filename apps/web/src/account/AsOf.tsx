@@ -1,22 +1,31 @@
 import { istParts } from './format';
+import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 
 const HOUR_MS = 60 * 60_000;
 
-/** "Updated dd-MM-yyyy, hh:mm" (India time), plus a notice when the figures are over an hour old. */
-export function AsOf({ asOf }: { asOf: string }) {
+/**
+ * "Updated dd-MM-yyyy, hh:mm" (India time) as a quiet muted line. Only when the figures are over
+ * an hour old does a note stand out (C20: tinted, with an icon), saying they may be behind.
+ */
+export function AsOf({ asOf, extra }: { asOf: string; extra?: string }) {
   const { date, time } = istParts(asOf);
   const old = Date.now() - new Date(asOf).getTime() > HOUR_MS;
   return (
     <div className="asof">
-      <p className="asof-line">
-        Updated {date}, {time}
-      </p>
       {old && (
         <p className="asof-notice" role="note">
-          These figures were last updated at {time} and may not include today&apos;s latest entries.
+          <Icon name="clock" size={18} />
+          <span>
+            These figures were last updated at {time} and may not include today&apos;s latest
+            entries.
+          </span>
         </p>
       )}
+      <p className="asof-line">
+        Updated {date}, {time}
+        {extra ? ` · ${extra}` : ''}
+      </p>
     </div>
   );
 }
@@ -28,6 +37,7 @@ export function AsOf({ asOf }: { asOf: string }) {
 export function AccountNotice({ q }: { q: AccountQuery<unknown> }) {
   switch (q.state) {
     case 'ok':
+    case 'off':
       return null;
     case 'loading':
       return (

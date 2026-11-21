@@ -54,6 +54,45 @@
   --color-brand-grey: #888888;
   --color-brand-white: #ffffff;
 
+  /* Amazon-style account screens (design study 21-11-2026, section 5; decision 90). GroNext's
+     own warm neutrals: near-black text, two greys, one amber action colour with black text,
+     gold for highlights only, one red for overdue, one green for credits. None equals an
+     Amazon value. */
+  --ink-900: #171717; /* brand black: text, lead figures, active tab (17.9:1 on white) */
+  --ink-700: #3f3b35; /* secondary text (11.1:1) */
+  --ink-600: #5f5a52; /* muted text, labels, inactive tab (6.8:1 on white, 6.2:1 on floor) */
+  --ink-500: #888888; /* brand grey: icons, dividers, disabled. Never text */
+  --line-300: #ddd8cc; /* card and chip borders */
+  --line-200: #ece8df; /* hairlines inside cards */
+  --floor-100: #f7f3ea; /* 8px section bands on phone, the page floor on desktop */
+  --tile-50: #f6f3ec; /* filled tiles: document tiles, nested tiles */
+  --surface: #ffffff;
+  --band: #fff6de; /* the top band and the money band: flat, never a gradient */
+  --amber-500: #f8a90d; /* the one button colour (black text, 9.1:1); never text on white */
+  --amber-600: #ec9a00; /* its hover */
+  --amber-100: #fff0c7; /* icon circles, "due soon" badge */
+  --amber-800: #7a4e00; /* links and "See all" (7.2:1 on white) */
+  --gold-400: #ffcc00; /* highlights only: the logo's "my", "Not due" on the ageing bar */
+  --age-2: #d9822b; /* ageing 31-60 */
+  --age-3: #c2410c; /* ageing 61-90 */
+  --red-700: #b42318; /* overdue badge fill (white text 6.6:1), overdue figures */
+  --red-50: #fdecea;
+  --green-700: #0b6b3a; /* credits (RCT, CN, GR), "Paid" (6.6:1) */
+  --green-50: #e7f3ec;
+
+  --r-badge: 4px;
+  --r-tile: 10px;
+  --r-card: 12px;
+  --r-sheet: 16px;
+  --r-search: 10px;
+  --r-pill: 999px;
+
+  /* only the summary cards that float over the money band, and floating menus, cast a shadow */
+  --e1: 0 1px 2px rgba(23, 23, 23, 0.06);
+  --e2: 0 2px 4px rgba(23, 23, 23, 0.06), 0 6px 16px rgba(23, 23, 23, 0.08);
+  --e3: 0 -4px 16px rgba(23, 23, 23, 0.1);
+  --e-pop: 0 4px 8px rgba(23, 23, 23, 0.06), 0 12px 32px rgba(23, 23, 23, 0.14);
+
   /* login screens (docs/design/login.html, direction F; values in docs/design/login-values.md).
      Owner-approved; unchanged by the light theme. */
   --color-ink: #000000;

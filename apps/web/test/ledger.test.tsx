@@ -194,11 +194,21 @@ describe('ledger', () => {
 
     const table = screen.getByRole('table', { name: /Transactions/ });
     expect(
-      within(table)
+      within(table.querySelector('thead') as HTMLElement)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
     ).toEqual(['Date', 'Document', 'Particulars', 'Debit', 'Credit', 'Balance']);
-    const all = within(table).getAllByRole('row').slice(1);
+    // month headings group the lines: "April 2026, 1 entry, debit …"
+    const groups = within(table)
+      .getAllByRole('row')
+      .filter((r) => r.classList.contains('grp'));
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toHaveTextContent(/^April 2026\s*1 entry, debit ₹50,000.00, credit ₹0.00$/);
+    expect(groups[1]).toHaveTextContent(/^May 2026/);
+    const all = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .filter((r) => !r.classList.contains('grp'));
     // Ruling R16: Opening balance first, then the lines, then totals and Closing (as the PDF)
     expect(all).toHaveLength(6);
     const cells = (r: HTMLElement | undefined) =>
@@ -239,7 +249,8 @@ describe('ledger', () => {
     const table = await screen.findByRole('table', { name: /Transactions/ });
     const numbers = () =>
       within(table)
-        .queryAllByText(/^IN 50\d\d$/)
+        .getAllByRole('cell')
+        .filter((c) => /^IN 50\d\d$/.test(c.textContent ?? ''))
         .map((c) => c.textContent);
     expect(numbers()).toHaveLength(25);
     expect(numbers()[0]).toBe('IN 5005');
@@ -260,7 +271,11 @@ describe('ledger', () => {
     );
     await open({ [`GET ${THIS_FY}`]: [statement({ lines: many })] });
     const table = await screen.findByRole('table', { name: /Transactions/ });
-    expect(within(table).queryAllByText(/^IN 50\d\d$/)).toHaveLength(30);
+    expect(
+      within(table)
+        .getAllByRole('cell')
+        .filter((c) => /^IN 50\d\d$/.test(c.textContent ?? '')),
+    ).toHaveLength(30);
     expect(screen.queryByRole('button', { name: /Load more/ })).toBeNull();
   });
 

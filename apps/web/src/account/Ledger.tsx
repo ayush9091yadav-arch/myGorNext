@@ -1,21 +1,41 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import {
+  DATA_START,
   LedgerResponse,
   can,
+  dayBefore,
+  istToday,
+  ledgerLastDay,
   ledgerParticulars,
+  monthKey,
+  monthLabel,
+  monthStart,
+  sumMoney,
   toPaise,
-  type LedgerLine,
 } from '@mygronext/shared';
 import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
 import { DateRange, thisFinancialYear, type Range } from './DateRange';
 import { DOWNLOAD_FAILED, TOO_MANY_DOWNLOADS, downloadPdf } from './download';
 import { formatDmy, formatDrCr, formatInr } from './format';
+import { Icon } from './icons';
+import { BigAmount, HelpCard, TypeChip, cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 
-const cx = (...c: (string | false)[]) => c.filter(Boolean).join(' ');
 const zero = (m: string) => toPaise(m) === 0n;
-const docLabel = (l: LedgerLine) => (l.code ? `${l.code} ${l.number}` : l.number);
+const atLeastStart = (d: string) => (d < DATA_START ? DATA_START : d);
+
+/** The quick periods: this financial year, this month and last month, all up to yesterday. */
+function periods(now: Date): { label: string; range: Range }[] {
+  const last = ledgerLastDay(istToday(now));
+  const thisMonth = monthStart(last);
+  const prevEnd = dayBefore(thisMonth);
+  return [
+    { label: 'This financial year', range: thisFinancialYear(now, 'yesterday') },
+    { label: 'This month', range: { from: atLeastStart(thisMonth), to: last } },
+    { label: 'Last month', range: { from: atLeastStart(monthStart(prevEnd)), to: prevEnd } },
+  ].filter((p) => p.range.to >= DATA_START);
+}
 
 /** Phone: the latest lines first shown, more on request (Ruling R16). */
 export const PHONE_LINES = 25;
@@ -36,9 +56,12 @@ function usePhone(): boolean {
 }
 
 /**
- * Ledger statement for a period: opening, debit, credit and closing, then the table as the PDF
+ * Ledger statement for a period (design 22-11-2026): the closing balance first, then the period
+ * chips, the four totals, and the statement grouped by month with each month's debit and
+ * credit. As the PDF prints it (Ruling R16): Opening balance first, every line with its
+ * running balance, then the totals and the Closing balance.: opening, debit, credit and closing, then the table as the PDF
  * prints it (Ruling R16): Opening balance first, every line with its running balance, then the
- * totals and the Closing balance. Up to yesterday only (owner, 21-11-2026). This financial year by default on every screen; a phone shows
+ * Up to yesterday only (owner, 21-11-2026). This financial year by default on every screen; a phone shows
  * the latest 25 lines and loads earlier ones on request. A statement only: no overdue or ageing.
  */
 export function Ledger() {
@@ -72,190 +95,274 @@ export function Ledger() {
   const lines = s?.lines ?? [];
   const hidden = phone ? Math.max(0, lines.length - shown) : 0;
   const visible = hidden > 0 ? lines.slice(hidden) : lines;
+  const months = new Map<string, { debit: string; credit: string; n: number }>();
+  for (const l of lines) {
+    const k = monthKey(l.date);
+    const m = months.get(k) ?? { debit: '0.00', credit: '0.00', n: 0 };
+    months.set(k, {
+      debit: sumMoney([m.debit, l.debit]),
+      credit: sumMoney([m.credit, l.credit]),
+      n: m.n + 1,
+    });
+  }
+  const quick = periods(new Date());
 
   return (
-    <section className="page-sec acct" aria-labelledby="t-ledger">
-      <h1 id="t-ledger" className="acct-title" tabIndex={-1}>
-        Ledger
-      </h1>
-      <div className="acct-tools">
-        <DateRange
-          until="yesterday"
-          value={range}
-          onChange={(r) => {
-            setDlError('');
-            setRange(r);
-          }}
-        />
-        {s && can(role, 'ledger.pdf') && (
-          <button
-            type="button"
-            className="tool-btn"
-            aria-busy={busy ? 'true' : undefined}
-            disabled={busy}
-            onClick={() => void download()}
-          >
-            <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
-              <path d="M10 3v9.5M6 8.5l4 4 4-4M4 16.5h12" />
-            </svg>
-            {busy ? 'Preparing PDF…' : 'Download PDF'}
-          </button>
-        )}
+    <section className="page ledger" aria-labelledby="t-ledger">
+      <div className="page-head">
+        <h1 id="t-ledger" className="page-title" tabIndex={-1}>
+          Ledger
+        </h1>
       </div>
-      {dlError && (
-        <p className="msg bad dl-err" role="alert">
-          {dlError}
-        </p>
-      )}
-      <AccountNotice q={q} />
-      {s && q.asOf && (
-        <>
-          <AsOf asOf={q.asOf} />
-          <section aria-label="Statement totals">
-            <dl className="buckets b4">
-              <div className="bucket">
-                <dt>Opening</dt>
-                <dd>{formatDrCr(s.opening)}</dd>
-              </div>
-              <div className="bucket">
-                <dt>Debit</dt>
-                <dd>{formatInr(s.debit)}</dd>
-              </div>
-              <div className="bucket">
-                <dt>Credit</dt>
-                <dd>{formatInr(s.credit)}</dd>
-              </div>
-              <div className="bucket bucket-total">
-                <dt>Closing</dt>
-                <dd>{formatDrCr(s.closing)}</dd>
-              </div>
+      <div className="split">
+        <div className="split-main">
+          <section className="money money-card ledger-hero" aria-label="Closing balance">
+            <div className="ledger-hero-text">
+              <p className="money-label">Closing balance</p>
+              <p className="money-fig">{s ? <BigAmount value={s.closing} /> : '\u00a0'}</p>
+              <p className="money-sub">
+                {s ? `On ${formatDmy(s.to)}. The ledger runs up to yesterday.` : '\u00a0'}
+              </p>
+            </div>
+            {s && can(role, 'ledger.pdf') && (
+              <button
+                type="button"
+                className="pill"
+                aria-busy={busy ? 'true' : undefined}
+                disabled={busy}
+                onClick={() => void download()}
+              >
+                <Icon name="download" size={20} />
+                {busy ? 'Preparing PDF…' : 'Download PDF'}
+              </button>
+            )}
+          </section>
+          {dlError && (
+            <p className="msg bad dl-err" role="alert">
+              {dlError}
+            </p>
+          )}
+
+          <div className="chips period-chips" role="group" aria-label="Period">
+            {quick.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                className="chip"
+                aria-pressed={p.range.from === range.from && p.range.to === range.to}
+                onClick={() => {
+                  setDlError('');
+                  setRange(p.range);
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+            <DateRange
+              until="yesterday"
+              value={range}
+              onChange={(r) => {
+                setDlError('');
+                setRange(r);
+              }}
+            />
+          </div>
+
+          <AccountNotice q={q} />
+          {s && q.asOf && (
+            <>
+              <section className="stat4" aria-label="Statement totals">
+                <dl className="buckets b4">
+                  <div className="bucket">
+                    <dt>Opening</dt>
+                    <dd>{formatDrCr(s.opening)}</dd>
+                  </div>
+                  <div className="bucket">
+                    <dt>Debit</dt>
+                    <dd>{formatInr(s.debit)}</dd>
+                  </div>
+                  <div className="bucket">
+                    <dt>Credit</dt>
+                    <dd className="is-credit">{formatInr(s.credit)}</dd>
+                  </div>
+                  <div className="bucket bucket-total">
+                    <dt>Closing</dt>
+                    <dd>{formatDrCr(s.closing)}</dd>
+                  </div>
+                </dl>
+              </section>
+              {s.lines.length === 0 ? (
+                <p className="empty">No transactions in this period</p>
+              ) : (
+                <table className="rows ledger-rows" role="table">
+                  <caption className="rows-cap">
+                    Transactions{' '}
+                    <span className="cap-sub">
+                      {formatDmy(s.from)} to {formatDmy(s.to)}
+                    </span>
+                  </caption>
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th scope="col" role="columnheader">
+                        Date
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Document
+                      </th>
+                      <th scope="col" role="columnheader">
+                        Particulars
+                      </th>
+                      <th scope="col" role="columnheader" className="num">
+                        Debit
+                      </th>
+                      <th scope="col" role="columnheader" className="num">
+                        Credit
+                      </th>
+                      <th scope="col" role="columnheader" className="num">
+                        Balance
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    <tr role="row" className="l-edge">
+                      <td role="cell" className="l-date">
+                        {formatDmy(s.from)}
+                      </td>
+                      <td role="cell" className="l-doc" />
+                      <td role="cell" className="l-text">
+                        Opening balance
+                      </td>
+                      <td role="cell" className="num l-amt" />
+                      <td role="cell" className="num l-amt" />
+                      <td role="cell" className="num l-bal">
+                        {formatDrCr(s.opening)}
+                      </td>
+                    </tr>
+                    {hidden > 0 && (
+                      <tr role="row" className="l-more">
+                        <td role="cell" colSpan={6}>
+                          <button
+                            type="button"
+                            className="chip more-btn"
+                            onClick={() => setShown((n) => n + PHONE_LINES)}
+                          >
+                            Load more ({hidden} earlier)
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+                    {visible.map((l, i) => {
+                      const k = monthKey(l.date);
+                      const prev = visible[i - 1];
+                      const m = months.get(k);
+                      return (
+                        <Fragment key={hidden + i}>
+                          {(!prev || monthKey(prev.date) !== k) && m && (
+                            <tr role="row" className="grp">
+                              <th role="columnheader" scope="colgroup" colSpan={6}>
+                                <span className="grp-name">{monthLabel(k)}</span>
+                                <span className="grp-rule" aria-hidden="true" />
+                                <span className="grp-meta">
+                                  {m.n} {m.n === 1 ? 'entry' : 'entries'}, debit{' '}
+                                  {formatInr(m.debit)}, credit {formatInr(m.credit)}
+                                </span>
+                              </th>
+                            </tr>
+                          )}
+                          <tr role="row" className={cx('row', l.cancelled && 'void')}>
+                            <td role="cell" className="l-date">
+                              {formatDmy(l.date)}
+                            </td>
+                            <td role="cell" className="l-doc">
+                              <TypeChip code={l.code} />
+                              <span className="l-no">{l.number}</span>
+                            </td>
+                            <td role="cell" className="l-text">
+                              {ledgerParticulars(l)}
+                            </td>
+                            <td
+                              role="cell"
+                              className={cx('num l-amt l-dr', zero(l.debit) && 'is-zero')}
+                            >
+                              {zero(l.debit) ? '' : formatInr(l.debit)}
+                            </td>
+                            <td
+                              role="cell"
+                              className={cx('num l-amt l-cr', zero(l.credit) && 'is-zero')}
+                            >
+                              {zero(l.credit) ? '' : formatInr(l.credit)}
+                            </td>
+                            <td role="cell" className="num l-bal">
+                              {formatDrCr(l.balance)}
+                            </td>
+                          </tr>
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot role="rowgroup">
+                    <tr role="row" className="l-edge l-total">
+                      <td role="cell" className="l-date" />
+                      <td role="cell" className="l-doc" />
+                      <td role="cell" className="l-text">
+                        Total
+                      </td>
+                      <td role="cell" className="num l-amt">
+                        {formatInr(s.debit)}
+                      </td>
+                      <td role="cell" className="num l-amt">
+                        {formatInr(s.credit)}
+                      </td>
+                      <td role="cell" className="num l-bal" />
+                    </tr>
+                    <tr role="row" className="l-edge l-closing">
+                      <td role="cell" className="l-date">
+                        {formatDmy(s.to)}
+                      </td>
+                      <td role="cell" className="l-doc" />
+                      <td role="cell" className="l-text">
+                        Closing balance
+                      </td>
+                      <td role="cell" className="num l-amt" />
+                      <td role="cell" className="num l-amt" />
+                      <td role="cell" className="num l-bal">
+                        {formatDrCr(s.closing)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              )}
+              <AsOf asOf={q.asOf} />
+            </>
+          )}
+        </div>
+        <aside className="split-side">
+          <section className="card legend-card" aria-labelledby="h-types">
+            <h2 id="h-types" className="card-title">
+              What the codes mean
+            </h2>
+            <dl className="legend">
+              {(
+                [
+                  ['IN', 'Invoice'],
+                  ['CN', 'Credit note'],
+                  ['GR', 'Goods return'],
+                  ['RCT', 'Receipt (your payment)'],
+                  ['JE', 'Journal entry'],
+                ] as const
+              ).map(([c, t]) => (
+                <div key={c}>
+                  <dt>
+                    <TypeChip code={c} />
+                  </dt>
+                  <dd>{t}</dd>
+                </div>
+              ))}
             </dl>
           </section>
-          {s.lines.length === 0 ? (
-            <p className="acct-empty">No transactions in this period</p>
-          ) : (
-            <table className="stmt ledger" role="table">
-              <caption>
-                Transactions{' '}
-                <span className="cap-sub">
-                  {formatDmy(s.from)} to {formatDmy(s.to)}
-                </span>
-              </caption>
-              <thead role="rowgroup">
-                <tr role="row">
-                  <th scope="col" role="columnheader">
-                    Date
-                  </th>
-                  <th scope="col" role="columnheader">
-                    Document
-                  </th>
-                  <th scope="col" role="columnheader">
-                    Particulars
-                  </th>
-                  <th scope="col" role="columnheader" className="num">
-                    Debit
-                  </th>
-                  <th scope="col" role="columnheader" className="num">
-                    Credit
-                  </th>
-                  <th scope="col" role="columnheader" className="num">
-                    Balance
-                  </th>
-                </tr>
-              </thead>
-              <tbody role="rowgroup">
-                <tr role="row" className="l-edge">
-                  <td role="cell" className="l-date">
-                    {formatDmy(s.from)}
-                  </td>
-                  <td role="cell" className="l-doc ph-none" />
-                  <td role="cell" className="l-text">
-                    Opening balance
-                  </td>
-                  <td role="cell" className="num l-amt ph-none" />
-                  <td role="cell" className="num l-amt ph-none" />
-                  <td role="cell" className="num l-bal">
-                    {formatDrCr(s.opening)}
-                  </td>
-                </tr>
-                {hidden > 0 && (
-                  <tr role="row" className="l-more">
-                    <td role="cell" colSpan={6}>
-                      <button
-                        type="button"
-                        className="tool-btn more-btn"
-                        onClick={() => setShown((n) => n + PHONE_LINES)}
-                      >
-                        Load more ({hidden} earlier)
-                      </button>
-                    </td>
-                  </tr>
-                )}
-                {visible.map((l, i) => (
-                  <tr key={hidden + i} role="row" className={cx(l.cancelled && 'void')}>
-                    <td role="cell" className="l-date">
-                      {formatDmy(l.date)}
-                    </td>
-                    <td role="cell" className="l-doc">
-                      {docLabel(l)}
-                    </td>
-                    <td role="cell" className="l-text">
-                      {ledgerParticulars(l)}
-                    </td>
-                    <td
-                      role="cell"
-                      className={cx('num l-amt', zero(l.debit) && 'ph-none')}
-                      data-prefix="Debit "
-                    >
-                      {zero(l.debit) ? '' : formatInr(l.debit)}
-                    </td>
-                    <td
-                      role="cell"
-                      className={cx('num l-amt', zero(l.credit) && 'ph-none')}
-                      data-prefix="Credit "
-                    >
-                      {zero(l.credit) ? '' : formatInr(l.credit)}
-                    </td>
-                    <td role="cell" className="num l-bal" data-prefix="Balance ">
-                      {formatDrCr(l.balance)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot role="rowgroup">
-                <tr role="row" className="l-edge l-total">
-                  <td role="cell" className="l-date ph-none" />
-                  <td role="cell" className="l-doc ph-none" />
-                  <td role="cell" className="l-text">
-                    Total
-                  </td>
-                  <td role="cell" className="num l-amt" data-prefix="Debit ">
-                    {formatInr(s.debit)}
-                  </td>
-                  <td role="cell" className="num l-amt" data-prefix="Credit ">
-                    {formatInr(s.credit)}
-                  </td>
-                  <td role="cell" className="num l-bal ph-none" />
-                </tr>
-                <tr role="row" className="l-edge l-closing">
-                  <td role="cell" className="l-date">
-                    {formatDmy(s.to)}
-                  </td>
-                  <td role="cell" className="l-doc ph-none" />
-                  <td role="cell" className="l-text">
-                    Closing balance
-                  </td>
-                  <td role="cell" className="num l-amt ph-none" />
-                  <td role="cell" className="num l-amt ph-none" />
-                  <td role="cell" className="num l-bal">
-                    {formatDrCr(s.closing)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          )}
-        </>
-      )}
+          <HelpCard />
+        </aside>
+      </div>
     </section>
   );
 }

@@ -1,0 +1,171 @@
+/**
+ * One icon set for the account screens: 24px grid, 1.75 stroke, round joins, drawn in
+ * currentColor. `fill` parts (class "fl") fill in only where the CSS asks (the open tab).
+ * Decorative: every icon is aria-hidden; the control beside it carries the name.
+ */
+const PATHS = {
+  home: (
+    <>
+      <path
+        className="fl"
+        d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"
+      />
+    </>
+  ),
+  dues: (
+    <>
+      <rect className="fl" x="3.5" y="6" width="17" height="13" rx="2" />
+      <path d="M3.5 10h17M7.5 14.5h3" />
+      <path d="M7 6V4.5h10V6" />
+    </>
+  ),
+  ledger: (
+    <>
+      <path className="fl" d="M5 4.5h11.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z" />
+      <path d="M5 18a2 2 0 0 1 2-2h11.5M9 8.5h6M9 12h4" />
+    </>
+  ),
+  documents: (
+    <>
+      <path
+        className="fl"
+        d="M6 3.5h8l4.5 4.5v12a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"
+      />
+      <path d="M14 3.5V8h4.5M8.5 12.5h7M8.5 16h5" />
+    </>
+  ),
+  account: (
+    <>
+      <circle className="fl" cx="12" cy="8.5" r="3.75" />
+      <path className="fl" d="M4.75 20a7.25 7.25 0 0 1 14.5 0z" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="m15 15 5 5" />
+    </>
+  ),
+  phone: (
+    <path d="M6.6 3.8 9 3.5l1.6 4-2 1.3a10.5 10.5 0 0 0 6.6 6.6l1.3-2 4 1.6-.3 2.4a2 2 0 0 1-2.2 1.7A15.5 15.5 0 0 1 4.9 6a2 2 0 0 1 1.7-2.2z" />
+  ),
+  chevron: <path d="m9.5 6 6 6-6 6" />,
+  down: <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />,
+  arrow: <path d="M4.5 12h14.5M13.5 6.5 19 12l-5.5 5.5" />,
+  download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
+  building: (
+    <>
+      <path d="M4.5 20V5.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1V20M14.5 9.5h4a1 1 0 0 1 1 1V20M3 20h18" />
+      <path d="M8 8.5h3M8 12h3M8 15.5h3" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    </>
+  ),
+  invoice: (
+    <>
+      <path d="M6 3.5h12v17l-2.5-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 20.5z" />
+      <path d="M9 8.5h6M9 12h6M9 15.5h3.5" />
+    </>
+  ),
+  creditNote: (
+    <>
+      <path d="M6 3.5h8l4.5 4.5v12.5H6z" />
+      <path d="M14 3.5V8h4.5M9 14h6" />
+    </>
+  ),
+  goodsReturn: (
+    <>
+      <path d="M4.5 8.5 12 4.5l7.5 4v8L12 20.5l-7.5-4z" />
+      <path d="M4.5 8.5 12 12.5l7.5-4M12 12.5v8" />
+      <path d="M9.5 16.5 7.5 15l2-1.5" />
+    </>
+  ),
+  receipt: (
+    <>
+      <rect x="3.5" y="6.5" width="17" height="11" rx="2" />
+      <path d="M10 9.5h4M10 12h2.5c1 0 1.5.6 1.5 1.2S13.5 14.5 12.5 14.5L10 15.5M10 12h4" />
+    </>
+  ),
+  journal: (
+    <>
+      <path d="M5 8.5h13.5M15 5l3.5 3.5L15 12M19 15.5H5.5M9 12l-3.5 3.5L9 19" />
+    </>
+  ),
+  statement: (
+    <>
+      <path d="M8 3.5h10.5v14H8z" />
+      <path d="M5.5 6.5V20.5H16M11 8h4.5M11 11h4.5M11 14h2.5" />
+    </>
+  ),
+  cheque: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <path d="M6.5 14.5c1-1.5 2-1.5 2.5 0s1.5 1.5 2.5 0M14.5 14.5h3M6.5 9.5h11" />
+    </>
+  ),
+  devices: (
+    <>
+      <rect x="3" y="5" width="13" height="9.5" rx="1.5" />
+      <path d="M1.5 18h15" />
+      <rect x="17.5" y="8.5" width="5" height="10" rx="1.2" />
+    </>
+  ),
+  switch: (
+    <>
+      <path d="M5 8.5h13.5M15 5l3.5 3.5L15 12M19 15.5H5.5M9 12l-3.5 3.5L9 19" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M13.5 4.5h-7a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h7M10.5 12H20M16.5 8.5 20 12l-3.5 3.5" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 17.2v.1" />
+    </>
+  ),
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5M12 7.8v.1" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({
+  name,
+  size = 24,
+  className,
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <svg
+      className={className ? `ic ${className}` : 'ic'}
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}

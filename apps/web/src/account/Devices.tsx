@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { useSession } from '../session';
 import { formatWhen } from './format';
+import { Icon } from './icons';
 
 /** Where the partner is signed in: each trusted device, this one marked, any one logged out. */
 export function Devices() {
@@ -91,10 +92,15 @@ export function Devices() {
   };
 
   return (
-    <section className="page-sec" aria-labelledby="t-devices">
-      <h1 id="t-devices" className="title" tabIndex={-1}>
-        Your devices
-      </h1>
+    <section className="mod devices-mod" id="devices" aria-labelledby="t-devices">
+      <div className="sec-head">
+        <h2 id="t-devices" className="sec-title" tabIndex={-1}>
+          Your devices
+        </h2>
+        {devices && devices.length > 0 && (
+          <span className="sec-count">{devices.length} signed in</span>
+        )}
+      </div>
       <p className="lede">
         The phones and computers where you are signed in to the partner portal.
       </p>
@@ -107,9 +113,15 @@ export function Devices() {
       {devices && devices.length === 0 && <p className="msg">No devices yet.</p>}
       {devices && devices.length > 0 && (
         // role="list": Safari drops list semantics from a list-style:none list.
-        <ul className="devices" role="list">
+        <ul className="devices" role="list" aria-label="Signed-in devices">
           {devices.map((d) => (
             <li key={d.id} className="device">
+              <span className="device-ic" aria-hidden="true">
+                <Icon
+                  name={/iphone|android|phone|mobile|app/i.test(d.label) ? 'phone' : 'devices'}
+                  size={22}
+                />
+              </span>
               <div className="device-main">
                 <p className="device-name">
                   <span>{d.label}</span>

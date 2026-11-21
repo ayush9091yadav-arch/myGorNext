@@ -1,0 +1,356 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import type { Me, Role } from '@mygronext/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../src/App';
+import { FIRM_A, fakeApi, me, ok, type Reply } from './helpers/fake-api';
+import '../src/styles/tokens.css';
+import '../src/styles/base.css';
+
+// The Home modules and the Account page (design 22-11-2026, decision 90).
+
+const NOW = new Date('2026-11-20T06:00:00.000Z'); // 11:30 IST
+const FRESH = '2026-11-20T05:45:00.000Z';
+const FY = '/ledger?from=2026-04-01&to=2026-11-19';
+const MONTH = '/documents/summary?from=2026-11-01&to=2026-11-20';
+const DOCS_FY = '/documents?from=2026-04-01&to=2026-11-20';
+
+let n = 0;
+const item = (over: Record<string, unknown>) => {
+  n += 1;
+  return {
+    id: `5f1e2d3c-4b5a-4968-8776-${String(n).padStart(12, '0')}`,
+    kind: 'document',
+    code: 'IN',
+    number: String(2000 + n),
+    postedOn: '2026-10-03',
+    dueOn: '2026-11-02',
+    overdueDays: 18,
+    amount: '50000.00',
+    open: '50000.00',
+    cheque: null,
+    ...over,
+  };
+};
+
+const outstanding = () =>
+  ok({
+    data: {
+      overdue: '80000.00',
+      dueIn7: '8000.00',
+      dueLater: '12000.00',
+      chequesInHand: '-15000.00',
+      total: '85000.00',
+      items: [
+        item({ number: '1234', open: '30000.00' }),
+        item({ number: '1235', dueOn: '2026-11-10', overdueDays: 10 }),
+        item({
+          number: '1301',
+          postedOn: '2026-11-15',
+          dueOn: '2026-11-25',
+          overdueDays: null,
+          amount: '8000.00',
+          open: '8000.00',
+        }),
+        item({
+          number: '1302',
+          postedOn: '2026-11-16',
+          dueOn: '2026-12-20',
+          overdueDays: null,
+          amount: '12000.00',
+          open: '12000.00',
+        }),
+        item({
+          number: '1303',
+          postedOn: '2026-11-17',
+          dueOn: '2026-12-21',
+          overdueDays: null,
+          amount: '1.00',
+          open: '1.00',
+        }),
+        item({
+          kind: 'cheque',
+          code: 'RCT',
+          number: '88',
+          postedOn: '2026-11-18',
+          dueOn: null,
+          overdueDays: null,
+          amount: '-15000.00',
+          open: '-15000.00',
+          cheque: { number: '004512', bank: 'Test Bank', date: '2026-11-22' },
+        }),
+      ],
+    },
+    asOf: FRESH,
+  });
+
+const ledger = () =>
+  ok({
+    data: {
+      from: '2026-04-01',
+      to: '2026-11-19',
+      windowStart: '2026-04-01',
+      opening: '0.00',
+      debit: '100000.00',
+      credit: '35000.00',
+      closing: '65000.00',
+      lines: [
+        {
+          date: '2026-04-10',
+          code: 'IN',
+          number: '1100',
+          narration: 'Sales invoice',
+          debit: '100000.00',
+          credit: '0.00',
+          balance: '100000.00',
+          cancelled: false,
+        },
+        {
+          date: '2026-06-02',
+          code: 'CN',
+          number: '7',
+          narration: 'Credit note',
+          debit: '0.00',
+          credit: '5000.00',
+          balance: '95000.00',
+          cancelled: false,
+        },
+        {
+          date: '2026-09-12',
+          code: 'JE',
+          number: '440',
+          narration: 'Journal entry',
+          debit: '0.00',
+          credit: '0.00',
+          balance: '95000.00',
+          cancelled: false,
+        },
+        {
+          date: '2026-11-18',
+          code: 'RCT',
+          number: '2628017',
+          narration: 'Receipt',
+          debit: '0.00',
+          credit: '30000.00',
+          balance: '65000.00',
+          cancelled: false,
+        },
+      ],
+    },
+    asOf: FRESH,
+  });
+
+const monthDocs = () =>
+  ok({
+    data: {
+      from: '2026-11-01',
+      to: '2026-11-20',
+      byType: {
+        IN: { count: 4, total: '200000.00' },
+        CN: { count: 1, total: '-5000.00' },
+        GR: { count: 0, total: '0.00' },
+      },
+      byStatus: { paid: 1, part_paid: 0, due: 2, overdue: 1, credit: 1, cancelled: 0 },
+    },
+    asOf: FRESH,
+  });
+
+const summary = () =>
+  ok({
+    data: {
+      outstanding: '85000.00',
+      overdue: '80000.00',
+      dueIn7: '8000.00',
+      firm: { name: FIRM_A.name, cardCode: 'C-TEST-1' },
+    },
+    asOf: FRESH,
+  });
+
+let f: ReturnType<typeof fakeApi>;
+beforeEach(() => {
+  n = 0;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fakeApi();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
+async function openAs(role: Role, routes: Record<string, Reply[]> = {}, hash = '') {
+  window.history.replaceState(null, '', `/${hash}`);
+  const m: Me = me({ role, firms: [{ ...FIRM_A, role }] });
+  f.api({
+    'GET /me': [ok(m)],
+    'GET /account/summary': [summary()],
+    'GET /account/outstanding': [outstanding()],
+    [`GET ${MONTH}`]: [monthDocs()],
+    [`GET ${FY}`]: [ledger()],
+    ...routes,
+  });
+  render(<App />);
+  await screen.findByRole('banner');
+}
+
+const region = (name: string) => screen.getByRole('region', { name });
+
+describe('home modules', () => {
+  it('the money band carries the ageing bar and four cards', async () => {
+    await openAs('owner');
+    const money = await screen.findByRole('region', { name: 'Account figures' });
+    const ageing = await within(money).findByRole('region', { name: 'Ageing of what is owed' });
+    // every bucket is labelled with its amount, never colour alone
+    expect(ageing).toHaveTextContent('Not due₹20,001');
+    expect(ageing).toHaveTextContent('1–30 days₹80,000');
+    const cards = within(within(money).getByRole('list', { name: 'At a glance' })).getAllByRole(
+      'listitem',
+    );
+    expect(cards.map((c) => c.querySelector('.sum-title')?.textContent)).toEqual([
+      'Overdue',
+      'Due in 7 days',
+      'Last payment',
+      'Cheques in hand',
+    ]);
+    await waitFor(() => expect(cards[0]).toHaveTextContent('oldest 18 days'));
+    expect(cards[1]).toHaveTextContent('1 bill, next 25-11');
+    await waitFor(() => expect(cards[2]).toHaveTextContent('₹30,000.00'));
+    expect(cards[2]).toHaveTextContent('RCT 18-11');
+    expect(cards[3]).toHaveTextContent('1');
+  });
+
+  it('due soon shows the four nearest owed items, overdue first', async () => {
+    await openAs('owner');
+    const due = await screen.findByRole('region', { name: 'Due soon' });
+    const cards = await within(due).findAllByRole('listitem');
+    expect(cards).toHaveLength(4);
+    expect(cards[0]).toHaveTextContent('IN 1234');
+    expect(cards[0]).toHaveTextContent('₹30,000.00');
+    expect(cards[0]).toHaveTextContent('Overdue 18 d');
+    expect(cards[2]).toHaveTextContent('Due in 5 d');
+    expect(within(due).getByRole('link', { name: 'Show all 5 open items' })).toHaveAttribute(
+      'href',
+      '#outstanding',
+    );
+    // the cheque is not a bill: it never shows as due
+    expect(due).not.toHaveTextContent('004512');
+  });
+
+  it('document tiles count this month; receipts and journals come from the ledger', async () => {
+    await openAs('accounts');
+    const tiles = await screen.findByRole('region', { name: 'Your documents this month' });
+    await waitFor(() => expect(tiles).toHaveTextContent('Invoices4 this month'));
+    expect(tiles).toHaveTextContent('Credit notes1 this month');
+    expect(tiles).toHaveTextContent('Goods returns0 this month');
+    await waitFor(() => expect(tiles).toHaveTextContent('Receipts1 to yesterday'));
+    // this month only: the September journal is not counted
+    expect(tiles).toHaveTextContent('Journals0 to yesterday');
+  });
+
+  it('recent activity lists the latest ledger lines, newest first', async () => {
+    await openAs('owner');
+    const act = await screen.findByRole('region', { name: 'Recent activity' });
+    const rows = await within(act).findAllByRole('listitem');
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toHaveTextContent('RCT');
+    expect(rows[0]).toHaveTextContent('₹30,000.00');
+    expect(rows[0]).toHaveTextContent('Cr');
+    expect(rows[3]).toHaveTextContent('IN');
+    expect(
+      within(act).getByRole('link', { name: 'See full ledger (4 entries)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('a purchaser sees recent documents instead, and no ledger anywhere', async () => {
+    await openAs('purchaser', {
+      [`GET ${DOCS_FY}`]: [
+        ok({
+          data: {
+            items: [
+              {
+                id: '5f1e2d3c-4b5a-4968-8776-000000000099',
+                code: 'IN',
+                number: '1400',
+                date: '2026-11-19',
+                dueOn: '2026-12-19',
+                total: '11800.00',
+                cancelled: false,
+                status: 'due',
+                pdf: true,
+              },
+            ],
+            nextCursor: null,
+          },
+          asOf: FRESH,
+        }),
+      ],
+    });
+    const recent = await screen.findByRole('region', { name: 'Recent documents' });
+    await waitFor(() => expect(recent).toHaveTextContent('IN 1400'));
+    expect(recent).toHaveTextContent('Due 19-12');
+    expect(screen.queryByRole('region', { name: 'Recent activity' })).toBeNull();
+    expect(screen.queryByText('Last payment')).toBeNull();
+    expect(screen.queryByText(/receipts|journals/i)).toBeNull();
+    expect(screen.queryByRole('link', { name: /statement/i })).toBeNull();
+    expect(f.sent('GET', FY)).toHaveLength(0);
+  });
+
+  it('the help card calls, and nothing offers ordering, paying or stock', async () => {
+    await openAs('owner');
+    await screen.findByRole('region', { name: 'Due soon' });
+    const help = screen.getByRole('complementary', { name: 'Your GroNext team' });
+    expect(
+      within(help)
+        .getByRole('link', { name: /Need help\?/ })
+        .getAttribute('href'),
+    ).toMatch(/^tel:/);
+    const text = document.body.textContent ?? '';
+    expect(text).not.toMatch(
+      /credit limit|stock|availab|deliver|pay now|order|whatsapp|coming soon/i,
+    );
+    expect(document.querySelector('a[href*="wa.me"], a[href*="whatsapp"]')).toBeNull();
+  });
+
+  it('no offers rail without server slides', async () => {
+    await openAs('owner');
+    await screen.findByRole('region', { name: 'Due soon' });
+    expect(screen.queryByRole('region', { name: 'From GroNext' })).toBeNull();
+  });
+});
+
+describe('account page', () => {
+  it('greets the person and shows the year, payments, devices and help', async () => {
+    await openAs('owner', { 'GET /me/devices': [ok({ devices: [] })] }, '#account');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^Hello, /);
+    const fy = screen.getByRole('region', { name: 'This financial year' });
+    await waitFor(() => expect(fy).toHaveTextContent(/Purchases₹1.00 L₹1,00,000.00/));
+    expect(fy).toHaveTextContent(/Payments₹30,000₹30,000.00/);
+    const pay = region('Your payments');
+    await waitFor(() => expect(pay).toHaveTextContent('RCT 2628017, 18-11-2026'));
+    expect(pay).toHaveTextContent('No. 004512, 22-11-2026');
+    expect(screen.getByRole('heading', { name: 'Your devices' })).toBeInTheDocument();
+    expect(region('Account and help')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/credit limit|pay now|order/i);
+  });
+
+  it('a viewer sees no ledger figures on the account page', async () => {
+    await openAs('viewer', { 'GET /me/devices': [ok({ devices: [] })] }, '#account');
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('region', { name: 'This financial year' })).toBeNull();
+    expect(screen.queryByText('Recent receipts')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Statements/ })).toBeNull();
+    expect(f.sent('GET', FY)).toHaveLength(0);
+  });
+
+  it('#devices opens the account page at the devices section', async () => {
+    await openAs('owner', { 'GET /me/devices': [ok({ devices: [] })] }, '#devices');
+    expect(await screen.findByRole('heading', { name: 'Your devices' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Account' });
+    expect(within(nav).getByRole('link', { name: 'Account' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+});

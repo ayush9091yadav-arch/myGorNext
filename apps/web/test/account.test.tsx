@@ -292,7 +292,9 @@ describe('devices', () => {
     });
     await user.click(screen.getByRole('link', { name: 'Devices' }));
     await screen.findByRole('heading', { name: 'Your devices' });
-    const items = await screen.findAllByRole('listitem');
+    const items = await within(
+      await screen.findByRole('list', { name: 'Signed-in devices' }),
+    ).findAllByRole('listitem');
     expect(items).toHaveLength(2);
     const mine = within(items[0] as HTMLElement);
     expect(mine.getByText('Chrome on Windows')).toBeInTheDocument();
@@ -302,7 +304,11 @@ describe('devices', () => {
     const other = within(items[1] as HTMLElement);
     expect(other.queryByText('This device')).toBeNull();
     await user.click(other.getByRole('button', { name: 'Log out this device' }));
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Signed-in devices' })).getAllByRole('listitem'),
+      ).toHaveLength(1),
+    );
     expect(sent('DELETE', `/me/devices/${NEW_DEVICE}`)).toHaveLength(1);
   });
 
@@ -310,7 +316,9 @@ describe('devices', () => {
     const user = await signedIn();
     api({ 'GET /me/devices': [ok({ devices })], 'POST /me/logout-all': [noContent] });
     await user.click(screen.getByRole('link', { name: 'Devices' }));
-    await screen.findAllByRole('listitem');
+    await within(await screen.findByRole('list', { name: 'Signed-in devices' })).findAllByRole(
+      'listitem',
+    );
     await user.click(screen.getByRole('button', { name: 'Log out all devices' }));
     expect(sent('POST', '/me/logout-all')).toHaveLength(0);
     const dialog = screen.getByRole('alertdialog');
@@ -347,11 +355,17 @@ describe('devices, edge cases', () => {
       ],
     });
     await user.click(screen.getByRole('link', { name: 'Devices' }));
-    const items = await screen.findAllByRole('listitem');
+    const items = await within(
+      await screen.findByRole('list', { name: 'Signed-in devices' }),
+    ).findAllByRole('listitem');
     await user.click(
       within(items[1] as HTMLElement).getByRole('button', { name: 'Log out this device' }),
     );
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Signed-in devices' })).getAllByRole('listitem'),
+      ).toHaveLength(1),
+    );
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -359,7 +373,9 @@ describe('devices, edge cases', () => {
     const user = await signedIn();
     api({ 'GET /me/devices': [ok({ devices: [one(THIS_DEVICE, true)] })] });
     await user.click(screen.getByRole('link', { name: 'Devices' }));
-    await screen.findAllByRole('listitem');
+    await within(await screen.findByRole('list', { name: 'Signed-in devices' })).findAllByRole(
+      'listitem',
+    );
     const trigger = screen.getByRole('button', { name: 'Log out all devices' });
     await user.click(trigger);
     const dialog = screen.getByRole('alertdialog');
