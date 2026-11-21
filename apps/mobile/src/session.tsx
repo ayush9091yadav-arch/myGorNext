@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Me } from '@mygronext/shared';
 import { ApiError, apiGet, setOnUnauthenticated } from './api/client';
+import { clearPdfs } from './account/pdf';
 import { logout as logoutCall } from './auth/login-api';
 import { tokenStore } from './auth/token-store';
 
@@ -43,6 +44,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   signedInRef.current = state.status === 'signed_in';
 
   const signedOut = useCallback(() => {
+    // Ruling 135: no PDF of this session stays in the phone's cache.
+    clearPdfs();
     setState({ status: 'signed_out' });
     setEpoch((e) => e + 1);
   }, []);
@@ -71,6 +74,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setOnUnauthenticated(() => {
       if (signedInRef.current) signedOut();
     });
+    clearPdfs(); // anything an earlier run left behind
     void reload();
     return () => setOnUnauthenticated(null);
   }, [reload, signedOut]);

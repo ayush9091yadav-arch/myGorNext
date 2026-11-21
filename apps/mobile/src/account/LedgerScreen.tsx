@@ -13,6 +13,7 @@ import { ledgerPeriods, ledgerRows, PHONE_LINES, type LedgerRow } from './model'
 import { useAccountQuery } from './useAccountQuery';
 import { AsOf, BigAmount, Chip, GroupHead, HelpCard, Notice, Sheet, TypeChip } from './ui';
 import { h } from './HomeScreen';
+import { PdfButton } from './PdfButton';
 import { o_ } from './OutstandingScreen';
 
 const zero = (m: string) => toPaise(m) === 0n;
@@ -87,7 +88,7 @@ function Row({ row, onMore }: { row: LedgerRow; onMore: () => void }) {
  * totals, then Opening balance, the lines by month with their running balance (the latest 25
  * on a phone, earlier ones on request), Total and Closing. It runs up to yesterday.
  */
-export function LedgerScreen({ today }: { today: string }) {
+export function LedgerScreen({ today, mayPdf }: { today: string; mayPdf: boolean }) {
   const periods = ledgerPeriods(today);
   const [pick, setPick] = useState(0);
   const [all, setAll] = useState(false);
@@ -107,6 +108,14 @@ export function LedgerScreen({ today }: { today: string }) {
           <Text style={h.moneyLabel}>Closing balance</Text>
           <BigAmount value={st.closing} />
           <Text style={h.sub}>On {formatDmy(st.to)}. The ledger runs up to yesterday.</Text>
+          {mayPdf && (
+            <PdfButton
+              path={`/ledger/pdf?from=${range.from}&to=${range.to}`}
+              name={`ledger-${range.from}-${range.to}.pdf`}
+              label="Ledger PDF"
+              a11y={`Open the ledger PDF, ${formatDmy(range.from)} to ${formatDmy(range.to)}`}
+            />
+          )}
         </View>
       )}
       <ScrollView

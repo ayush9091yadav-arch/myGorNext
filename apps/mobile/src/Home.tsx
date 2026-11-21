@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { callUrl, istToday, type Me } from '@mygronext/shared';
+import { callUrl, can, istToday, type Me } from '@mygronext/shared';
 import logo from '../assets/brand/mygronext-lockup-light.png';
 import { AccountScreen, ROLE_NAME } from './account/AccountScreen';
+import { clearPdfs } from './account/pdf';
 import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
 import { Icon } from './account/icons';
@@ -111,6 +112,7 @@ export function Home({ me }: { me: Me }) {
     setSwitching(true);
     setError('');
     if (await switchFirm(firmId)) {
+      clearPdfs(); // nothing of the old firm stays in the PDF cache (Ruling 135)
       // `/me` again: the signed-in tree remounts on the new firm (App keys it by firm id).
       await reload();
     } else {
@@ -242,8 +244,12 @@ export function Home({ me }: { me: Me }) {
           {tab === 'outstanding' && (
             <OutstandingScreen today={today} mayLedger={tabs.includes('ledger')} go={go} />
           )}
-          {tab === 'ledger' && tabs.includes('ledger') && <LedgerScreen today={today} />}
-          {tab === 'documents' && <DocumentsScreen today={today} />}
+          {tab === 'ledger' && tabs.includes('ledger') && (
+            <LedgerScreen today={today} mayPdf={can(me.role, 'ledger.pdf')} />
+          )}
+          {tab === 'documents' && (
+            <DocumentsScreen today={today} mayPdf={can(me.role, 'documents.pdf')} />
+          )}
           {tab === 'account' && (
             <AccountScreen me={me} today={today} onAllOut={() => void reload()} />
           )}

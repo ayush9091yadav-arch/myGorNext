@@ -279,8 +279,12 @@ describe('wording rules', () => {
     expect(words(src)).not.toMatch(/overdue|\bdue\b|ageing|aging/i);
   });
 
-  it('the documents screen has no PDF action yet (decision 90h) and no open amount', () => {
+  it('the documents screen has no open amount; a PDF only for PDF roles on rows with one', () => {
     const src = readFileSync(join(dir, 'account', 'DocumentsScreen.tsx'), 'utf8');
-    expect(words(src)).not.toMatch(/download|\bpdf\b|balance/i);
+    expect(words(src)).not.toMatch(/download|balance/i);
+    expect(src).toMatch(/\{mayPdf && x\.pdf && \(/);
+    const home = readFileSync(join(dir, 'Home.tsx'), 'utf8');
+    expect(home).toMatch(/mayPdf=\{can\(me\.role, 'documents\.pdf'\)\}/);
+    expect(home).toMatch(/mayPdf=\{can\(me\.role, 'ledger\.pdf'\)\}/);
   });
 });

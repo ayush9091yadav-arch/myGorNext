@@ -26,17 +26,28 @@ describe('no on-device persistence of partner data', () => {
 
   // Ruling 43: tokens only, and only through this one file.
   const TOKEN_STORE = join('src', 'auth', 'token-store.ts');
+  // Ruling 135: the PDF cache folder, and only through this one file.
+  const PDF_CACHE = join('src', 'account', 'pdf.ts');
 
   it('SecureStore is imported only by token-store.ts', () => {
     const src = join(import.meta.dirname, '../src');
     const files = walk(src);
     expect(files.length).toBeGreaterThan(0);
     const offenders = files
-      .filter((f) => !f.endsWith(TOKEN_STORE))
+      .filter((f) => !f.endsWith(TOKEN_STORE) && !f.endsWith(PDF_CACHE))
       .filter((f) => banned.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
     const store = readFileSync(join(import.meta.dirname, '..', TOKEN_STORE), 'utf8');
     // The one exception may use SecureStore, and nothing else on the list.
     expect(store.replace(/expo-secure-store|\bSecureStore\b/g, '')).not.toMatch(banned);
+  });
+});
+
+describe('the PDF cache (Ruling 135)', () => {
+  it('pdf.ts uses expo-file-system for the cache pdf folder only, and nothing else on the list', () => {
+    const src = readFileSync(join(import.meta.dirname, '../src/account/pdf.ts'), 'utf8');
+    expect(src).toMatch(/new Directory\(Paths\.cache, 'pdf'\)/);
+    expect(src).not.toMatch(/Paths\.document|documentDirectory|Paths\.bundle/);
+    expect(src.replace(/expo-file-system/g, '')).not.toMatch(banned);
   });
 });

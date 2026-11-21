@@ -25,13 +25,15 @@ import { useAccountQuery } from './useAccountQuery';
 import { AsOf, Chip, GroupHead, HelpCard, Notice, Sheet, StatusBadge, TypeChip } from './ui';
 import { h } from './HomeScreen';
 import { amount, o_ } from './OutstandingScreen';
+import { PdfButton } from './PdfButton';
 
 /**
  * Documents (design 22-11-2026): type chips with counts, status chips for invoices, the list by
  * month with each month's count and invoice total, and a status badge on every row (decision
- * 90). Never an open amount (Ruling 80). The app has no PDF action yet (decision 90h).
+ * 90). Never an open amount (Ruling 80). A row's PDF opens in the phone's viewer for roles
+ * with documents.pdf (Ruling 135); a row without one shows no control.
  */
-export function DocumentsScreen({ today }: { today: string }) {
+export function DocumentsScreen({ today, mayPdf }: { today: string; mayPdf: boolean }) {
   const range = thisFinancialYear(today, 'today');
   const [type, setType] = useState<'IN' | 'CN' | 'GR' | null>(null);
   const [status, setStatus] = useState<DocumentStatusFilter | null>(null);
@@ -134,9 +136,20 @@ export function DocumentsScreen({ today }: { today: string }) {
                       </View>
                       <Text style={o_.open}>{amount(x.total)}</Text>
                     </View>
-                    <View style={[o_.line, d.left]}>
-                      <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
-                      <Text style={h.sub}>{formatDmy(x.date)}</Text>
+                    <View style={o_.line}>
+                      <View style={[o_.doc, d.left]}>
+                        <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
+                        <Text style={h.sub}>{formatDmy(x.date)}</Text>
+                      </View>
+                      {mayPdf && x.pdf && (
+                        <PdfButton
+                          compact
+                          path={`/documents/${x.id}/pdf`}
+                          name={`${x.code}-${x.number}.pdf`}
+                          label="PDF"
+                          a11y={`Open ${x.code} ${x.number} PDF`}
+                        />
+                      )}
                     </View>
                   </View>
                 ))}
@@ -168,7 +181,7 @@ export function DocumentsScreen({ today }: { today: string }) {
 const d = StyleSheet.create({
   filters: { backgroundColor: t.surface },
   statusRow: { paddingTop: 0 },
-  left: { justifyContent: 'flex-start' },
+  left: { justifyContent: 'flex-start', gap: 10 },
   more: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   moreText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
 });

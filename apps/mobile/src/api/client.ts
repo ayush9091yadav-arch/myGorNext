@@ -132,3 +132,40 @@ export const apiPost = <T>(path: string, body: unknown, schema: z.ZodType<T>): P
 export const apiDelete = async (path: string): Promise<void> => {
   await request('DELETE', path, z.unknown());
 };
+
+export type BytesResult =
+  { ok: true; bytes: Uint8Array; fileName: string | null } | { ok: false; status: number };
+
+/** The file name from `content-disposition: attachment; filename="x.pdf"`, if plain. */
+export function dispositionName(header: string | null): string | null {
+  const m = header ? /filename="([^"/\\]+)"/i.exec(header) : null;
+  return m?.[1] ?? null;
+}
+
+/**
+ * GET a file (a PDF) with the bearer, as `request` does for JSON: never cookies; a 401 ends the
+ * session on this phone and calls the hook. A network error is status 0.
+ */
+export async function requestBytes(path: string, accept: string): Promise<BytesResult> {
+  assertApiPath(path);
+  const headers = new Headers({ accept });
+  const sid = await tokenStore.getSession();
+  if (sid) headers.set('authorization', `Bearer ${sid}`);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, { method: 'GET', headers, credentials: 'omit' });
+  } catch {
+    return { ok: false, status: 0 };
+  }
+  if (res.status === 401) {
+    await tokenStore.clear().catch(() => undefined);
+    onUnauthenticated?.();
+  }
+  if (!res.ok) return { ok: false, status: res.status };
+  try {
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { ok: true, bytes, fileName: dispositionName(res.headers.get('content-disposition')) };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
