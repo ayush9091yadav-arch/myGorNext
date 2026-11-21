@@ -14,7 +14,9 @@
  * the firm's as-of moves to now (its inputs were checked unchanged) and the outcome is
  * `unchanged`. Otherwise the full refresh runs with the gate, and on `ok` the fingerprint probed
  * BEFORE the refresh is stored with it (a change during the refresh is caught next tick). The
- * first run of each IST day is therefore a full refresh (the nightly refresh).
+ * first run of each IST day is therefore a full refresh (the nightly refresh). The probe only
+ * saves work: when it fails (Ruling 181) the firm gets the full refresh, the stored fingerprint
+ * is left alone, and a severity-3 `probe_failed` alert is raised once the refresh has published.
  *
  * Outstanding-to-ledger check (Ruling 99): when open items less cheques in hand differ from the
  * ledger up to today, a severity-3 `os_ledger_gap` alert is raised; the data is published anyway.
@@ -43,12 +45,14 @@ const INTERNAL_GROUPS = ['109', '110'];
 /** The same alert for the same firm is raised at most once in this window. */
 const ALERT_REPEAT_HOURS = 24;
 
-type AlertCode = 'sync_mismatch' | 'sync_refused' | 'sync_failed' | 'os_ledger_gap';
+type AlertCode =
+  'sync_mismatch' | 'sync_refused' | 'sync_failed' | 'os_ledger_gap' | 'probe_failed';
 const SEVERITY: Readonly<Record<AlertCode, 2 | 3>> = {
   sync_mismatch: 2,
   sync_refused: 2,
   sync_failed: 2,
   os_ledger_gap: 3,
+  probe_failed: 3,
 };
 
 /** The firm's partner data, children first (FK order). The delivery state would cascade
@@ -172,9 +176,23 @@ export class AccountSync {
 
     const { source } = this.deps;
     let fingerprint: string | undefined;
+    let probeFailed: string | undefined;
     if ((this.deps.mode ?? 'incremental') === 'incremental' && source.probe !== undefined) {
-      fingerprint = await source.probe(firm.card_code, start);
-      if (await this.markUnchanged(firmId, fingerprint, now, today)) {
+      try {
+        fingerprint = await source.probe(firm.card_code, start);
+      } catch (err) {
+        // Ruling 181: the probe is an optimisation, never a reason to leave a firm stale. The
+        // full refresh below runs as in mode `full` (and fails the firm itself if SAP is down).
+        probeFailed = err instanceof Error ? err.constructor.name : 'unknown';
+        log.warn(
+          { job: 'account_sync', firm_id: firmId, reason: probeFailed },
+          'change probe failed, full refresh instead',
+        );
+      }
+      if (
+        fingerprint !== undefined &&
+        (await this.markUnchanged(firmId, fingerprint, now, today))
+      ) {
         log.info(
           { job: 'account_sync', firm_id: firmId, outcome: 'unchanged' },
           'account unchanged',
@@ -210,6 +228,9 @@ export class AccountSync {
     if (!(await this.publish(firmId, ds, now, today, fingerprint)))
       return this.refuse(firmId, 'not_activated', now);
     log.info({ job: 'account_sync', firm_id: firmId, outcome: 'ok' }, 'account synced');
+    // Only when the refresh itself worked: SAP being down is `sync_failed`, not this.
+    if (probeFailed !== undefined)
+      await this.alert(now, 'probe_failed', { firm_id: firmId, reason: probeFailed });
     if (!ds.osCheck.ok) {
       // Never blocks: a post-dated receipt can make a real gap. Outstanding then leaves out its
       // "= Ledger balance" line.

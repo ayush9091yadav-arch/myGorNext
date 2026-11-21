@@ -424,7 +424,8 @@ const rowHash = (...cols: string[]): string =>
  *
  * Not verified against live SAP (Ruling 81; on the live-check list): column names follow the
  * SAP B1 schema the other queries already use. A change the probe misses still shows at the
- * first run of the next IST day, which is always a full refresh.
+ * first run of the next IST day, which is always a full refresh; a probe that fails is not a
+ * failed firm: the firm gets a full refresh instead (Ruling 181).
  */
 export const ACCOUNT_PROBE_SQL = `SELECT CONVERT(varchar(10), CAST(@start AS date), 23) AS WindowStart,
   CONVERT(varchar(10), GETDATE(), 23) AS SapToday,

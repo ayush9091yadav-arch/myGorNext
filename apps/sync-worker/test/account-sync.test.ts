@@ -765,6 +765,49 @@ describe('incremental sync (Ruling 95)', () => {
     expect((await state(f.id))?.full_at.toISOString()).toBe('2026-05-05T18:30:30.000Z');
   });
 
+  it('a failed probe is a full refresh, not a failed firm (Ruling 181)', async () => {
+    const f = await firm();
+    const source = new ProbeSource();
+    source.data.set(f.card, rowsFor(f.card));
+    source.fingerprints.set(f.card, 'fp-a');
+    await run(source, at('2026-05-05T06:00:00Z')).runFirm(f.id);
+    const mine = () => alerts('os_ledger_gap');
+    expect(await mine()).toEqual([]);
+
+    // The probe breaks (a column SAP does not have, a timeout): the firm is refreshed in full.
+    class ProbeBroken extends Error {}
+    const good = source.probe.bind(source);
+    source.probe = () => Promise.reject(new ProbeBroken('Invalid column name'));
+    source.data.set(f.card, smallerRows(f.card));
+    expect(await run(source, at('2026-05-05T06:15:00Z')).runFirm(f.id)).toBe('ok');
+    expect(await run(source, at('2026-05-05T06:30:00Z')).runFirm(f.id)).toBe('ok');
+    expect(source.calls).toHaveLength(3);
+    expect(await asOf(f.id)).toEqual(['2026-05-05T06:30:00.000Z', '2026-05-05T06:30:00.000Z']);
+    const n = await admin.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM dealer.ledger_line WHERE firm_id = $1',
+      [f.id],
+    );
+    expect(n.rows[0]?.n).toBe(smallerRows(f.card).lines.length);
+    // The stored fingerprint is left alone; the back office is told once (severity 3, ids only).
+    expect((await state(f.id))?.fingerprint).toBe('fp-a');
+    expect(await mine()).toEqual([
+      { severity: 3, code: 'probe_failed', detail: { firm_id: f.id, reason: 'ProbeBroken' } },
+    ]);
+
+    // SAP itself down: the probe and the refresh both fail, and that is sync_failed as before.
+    source.rows = () => Promise.reject(new Error('down'));
+    await expect(run(source, at('2026-05-05T06:45:00Z')).runFirm(f.id)).rejects.toThrow('down');
+    expect((await mine()).map((a) => a.code)).toEqual(['probe_failed']);
+
+    // The probe works again and now differs from the stored one: one more full refresh.
+    source.probe = good;
+    delete (source as { rows?: unknown }).rows;
+    source.fingerprints.set(f.card, 'fp-b');
+    expect(await run(source, at('2026-05-05T07:00:00Z')).runFirm(f.id)).toBe('ok');
+    expect((await state(f.id))?.fingerprint).toBe('fp-b');
+    expect(await run(source, at('2026-05-05T07:15:00Z')).runFirm(f.id)).toBe('unchanged');
+  });
+
   it('mode full always refreshes and never probes', async () => {
     const f = await firm();
     const source = new ProbeSource();
