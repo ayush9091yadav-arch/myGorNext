@@ -1,6 +1,6 @@
 # myGroNext pilot: go-live checklist (plan 5b)
 
-The owner works through this list on the pilot day (plan 5b). Plan 5a (rulings 153-171 in
+The owner works through this list on the pilot day (plan 5b). Plan 5a (rulings 153-175 in
 `docs/decisions.md`) prepared everything that can be done without the owner. Every step below is an
 owner input or an owner action. No code changes on the day: the owner's texts are a content commit
 made **before** the day (section A4).
