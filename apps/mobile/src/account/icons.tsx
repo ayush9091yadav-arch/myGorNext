@@ -1,0 +1,164 @@
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { t } from '../theme';
+
+/**
+ * The account screens' icons, the same drawings as the web (apps/web/src/account/icons.tsx):
+ * 24 grid, 1.75 stroke, round joins. `filled` fills the parts the web marks "fl" (the open tab).
+ */
+export type IconName =
+  | 'home'
+  | 'dues'
+  | 'ledger'
+  | 'documents'
+  | 'account'
+  | 'phone'
+  | 'chevron'
+  | 'invoice'
+  | 'creditNote'
+  | 'goodsReturn'
+  | 'receipt'
+  | 'journal'
+  | 'statement'
+  | 'cheque'
+  | 'devices'
+  | 'check'
+  | 'clock'
+  | 'building';
+
+interface P {
+  name: IconName;
+  size?: number;
+  color?: string;
+  filled?: boolean;
+}
+
+export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
+  const fill = filled ? t.amber100 : 'none';
+  const st = {
+    stroke: color,
+    strokeWidth: 1.75,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    fill: 'none',
+  };
+  const fl = { ...st, fill };
+  const body = (() => {
+    switch (name) {
+      case 'home':
+        return (
+          <Path {...fl} d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+        );
+      case 'dues':
+        return (
+          <>
+            <Rect {...fl} x={3.5} y={6} width={17} height={13} rx={2} />
+            <Path {...st} d="M3.5 10h17M7.5 14.5h3M7 6V4.5h10V6" />
+          </>
+        );
+      case 'ledger':
+        return (
+          <>
+            <Path {...fl} d="M5 4.5h11.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z" />
+            <Path {...st} d="M5 18a2 2 0 0 1 2-2h11.5M9 8.5h6M9 12h4" />
+          </>
+        );
+      case 'documents':
+        return (
+          <>
+            <Path
+              {...fl}
+              d="M6 3.5h8l4.5 4.5v12a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"
+            />
+            <Path {...st} d="M14 3.5V8h4.5M8.5 12.5h7M8.5 16h5" />
+          </>
+        );
+      case 'account':
+        return (
+          <>
+            <Circle {...fl} cx={12} cy={8.5} r={3.75} />
+            <Path {...fl} d="M4.75 20a7.25 7.25 0 0 1 14.5 0z" />
+          </>
+        );
+      case 'phone':
+        return (
+          <Path
+            {...st}
+            d="M6.6 3.8 9 3.5l1.6 4-2 1.3a10.5 10.5 0 0 0 6.6 6.6l1.3-2 4 1.6-.3 2.4a2 2 0 0 1-2.2 1.7A15.5 15.5 0 0 1 4.9 6a2 2 0 0 1 1.7-2.2z"
+          />
+        );
+      case 'chevron':
+        return <Path {...st} d="m9.5 6 6 6-6 6" />;
+      case 'invoice':
+        return (
+          <Path
+            {...st}
+            d="M6 3.5h12v17l-2.5-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 20.5zM9 8.5h6M9 12h6M9 15.5h3.5"
+          />
+        );
+      case 'creditNote':
+        return <Path {...st} d="M6 3.5h8l4.5 4.5v12.5H6zM14 3.5V8h4.5M9 14h6" />;
+      case 'goodsReturn':
+        return (
+          <Path
+            {...st}
+            d="M4.5 8.5 12 4.5l7.5 4v8L12 20.5l-7.5-4zM4.5 8.5 12 12.5l7.5-4M12 12.5v8M9.5 16.5 7.5 15l2-1.5"
+          />
+        );
+      case 'receipt':
+        return (
+          <>
+            <Rect {...st} x={3.5} y={6.5} width={17} height={11} rx={2} />
+            <Path {...st} d="M10 9.5h4M10 12h4M10 15.5l2.5-1" />
+          </>
+        );
+      case 'journal':
+        return <Path {...st} d="M5 8.5h13.5M15 5l3.5 3.5L15 12M19 15.5H5.5M9 12l-3.5 3.5L9 19" />;
+      case 'statement':
+        return <Path {...st} d="M8 3.5h10.5v14H8zM5.5 6.5V20.5H16M11 8h4.5M11 11h4.5M11 14h2.5" />;
+      case 'cheque':
+        return (
+          <>
+            <Rect {...st} x={3} y={6} width={18} height={12} rx={2} />
+            <Path {...st} d="M6.5 14.5c1-1.5 2-1.5 2.5 0s1.5 1.5 2.5 0M14.5 14.5h3M6.5 9.5h11" />
+          </>
+        );
+      case 'devices':
+        return (
+          <>
+            <Rect {...st} x={3} y={5} width={13} height={9.5} rx={1.5} />
+            <Path {...st} d="M1.5 18h15" />
+            <Rect {...st} x={17.5} y={8.5} width={5} height={10} rx={1.2} />
+          </>
+        );
+      case 'check':
+        return <Path {...st} d="m5 12.5 4.5 4.5L19 7.5" />;
+      case 'clock':
+        return (
+          <>
+            <Circle {...st} cx={12} cy={12} r={8.5} />
+            <Path {...st} d="M12 7.5V12l3 2" />
+          </>
+        );
+      case 'building':
+        return (
+          <Path
+            {...st}
+            d="M4.5 20V5.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1V20M14.5 9.5h4a1 1 0 0 1 1 1V20M3 20h18M8 8.5h3M8 12h3M8 15.5h3"
+          />
+        );
+    }
+  })();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {body}
+    </Svg>
+  );
+}
+
+export const DOC_GLYPH: Readonly<Record<string, IconName>> = {
+  IN: 'invoice',
+  CN: 'creditNote',
+  GR: 'goodsReturn',
+  RCT: 'receipt',
+  JE: 'journal',
+};

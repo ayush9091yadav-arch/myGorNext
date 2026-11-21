@@ -1,0 +1,255 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { createElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import type { LedgerStatement, Outstanding } from '@mygronext/shared';
+import { flatten, rnMock, walk } from './rn-shim';
+
+vi.mock('react-native', () => rnMock());
+vi.mock('react-native-svg', () => ({
+  default: 'Svg',
+  Path: 'Path',
+  Rect: 'Rect',
+  Circle: 'Circle',
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
+}));
+
+const m = await import('../src/account/model');
+const { TabBar } = await import('../src/account/TabBar');
+
+const TODAY = '2026-11-20';
+
+describe('tab bar', () => {
+  it('the ledger tab only for roles with ledger.view', () => {
+    expect(m.tabsFor('owner')).toEqual(['home', 'outstanding', 'ledger', 'documents', 'account']);
+    expect(m.tabsFor('accounts')).toContain('ledger');
+    expect(m.tabsFor('purchaser')).toEqual(['home', 'outstanding', 'documents', 'account']);
+    expect(m.tabsFor('viewer')).not.toContain('ledger');
+  });
+
+  it('marks the open tab with a 3 x 32 amber bar on its top edge', () => {
+    const tree = (TabBar as (p: object) => ReturnType<typeof createElement>)({
+      tabs: m.tabsFor('viewer'),
+      current: 'documents',
+      onPick: vi.fn(),
+    });
+    const els = walk(tree);
+    const tabs = els.filter((e) => e.props['accessibilityRole'] === 'tab');
+    expect(tabs.map((x) => x.props['accessibilityLabel'])).toEqual([
+      'Home',
+      'Outstanding',
+      'Documents',
+      'Account',
+    ]);
+    const open = tabs.find(
+      (x) => (x.props['accessibilityState'] as { selected: boolean }).selected,
+    );
+    expect(open?.props['accessibilityLabel']).toBe('Documents');
+    const markers = els.filter((e) => e.props['testID'] === 'tab-marker');
+    expect(markers).toHaveLength(1);
+    const st = flatten(markers[0]?.props['style'] as never);
+    expect(st).toMatchObject({ top: -1, width: 32, height: 3, backgroundColor: '#F8A90D' });
+    // bottom inset added below the 56pt tabs
+    expect(
+      flatten((tree.props as Record<string, unknown>)['style'] as never)['paddingBottom'],
+    ).toBe(34);
+  });
+});
+
+const line = (date: string, n: number, over: Record<string, unknown> = {}) => ({
+  date,
+  code: 'IN' as const,
+  number: String(5000 + n),
+  narration: 'Sales',
+  debit: '100.00',
+  credit: '0.00',
+  balance: '100.00',
+  cancelled: false,
+  ...over,
+});
+
+const statement = (lines: ReturnType<typeof line>[]): LedgerStatement => ({
+  from: '2026-04-01',
+  to: '2026-11-19',
+  windowStart: '2026-04-01',
+  opening: '1000.00',
+  debit: '3000.00',
+  credit: '0.00',
+  closing: '4000.00',
+  lines,
+});
+
+describe('ledger rows (Ruling R16)', () => {
+  it('opening first, month headings, total and closing last', () => {
+    const rows = m.ledgerRows(
+      statement([line('2026-04-10', 1), line('2026-05-02', 2), line('2026-05-03', 3)]),
+      m.PHONE_LINES,
+    );
+    expect(rows.map((r) => r.kind)).toEqual([
+      'opening',
+      'month',
+      'line',
+      'month',
+      'line',
+      'line',
+      'total',
+      'closing',
+    ]);
+    expect(rows[3]).toMatchObject({ label: 'May 2026', n: 2, debit: '200.00' });
+  });
+
+  it('a phone shows the latest 25 lines with "Load more" for the earlier ones', () => {
+    const many = Array.from({ length: 30 }, (_, i) => line('2026-06-01', i));
+    const rows = m.ledgerRows(statement(many), m.PHONE_LINES);
+    const shown = rows.flatMap((r) => (r.kind === 'line' ? [r.line.number] : []));
+    expect(shown).toHaveLength(25);
+    expect(shown[0]).toBe('5005');
+    expect(rows[1]).toEqual({ kind: 'more', hidden: 5 });
+    // the month heading still counts the whole month
+    expect(rows[2]).toMatchObject({ kind: 'month', n: 30 });
+    const all = m.ledgerRows(statement(many), null);
+    expect(all.filter((r) => r.kind === 'line')).toHaveLength(30);
+    expect(all.some((r) => r.kind === 'more')).toBe(false);
+  });
+
+  it('periods end yesterday at the latest', () => {
+    expect(m.ledgerPeriods(TODAY).map((p) => [p.label, p.range])).toEqual([
+      ['This financial year', { from: '2026-04-01', to: '2026-11-19' }],
+      ['This month', { from: '2026-11-01', to: '2026-11-19' }],
+      ['Last month', { from: '2026-10-01', to: '2026-10-31' }],
+    ]);
+  });
+});
+
+describe('documents chips (decision 90)', () => {
+  const sum = {
+    from: '2026-04-01',
+    to: TODAY,
+    byType: {
+      IN: { count: 4, total: '200.00' },
+      CN: { count: 1, total: '-5.00' },
+      GR: { count: 0, total: '0.00' },
+    },
+    byStatus: { paid: 1, part_paid: 0, due: 2, overdue: 1, credit: 1, cancelled: 0 },
+  };
+
+  it('status chips show for all and invoices, never for CN or GR', () => {
+    expect(m.statusChipsShown(null)).toBe(true);
+    expect(m.statusChipsShown('IN')).toBe(true);
+    expect(m.statusChipsShown('CN')).toBe(false);
+    expect(m.statusChipsShown('GR')).toBe(false);
+    expect(m.STATUS_CHIPS.map((c) => c.label)).toEqual([
+      'Any status',
+      'Paid',
+      'Part paid',
+      'Due',
+      'Overdue',
+    ]);
+  });
+
+  it('counts come from the summary and the path carries the filters', () => {
+    expect(m.typeCount(sum, null)).toBe(5);
+    expect(m.typeCount(sum, 'IN')).toBe(4);
+    expect(m.typeCount(undefined, 'IN')).toBeNull();
+    expect(m.statusCount(sum, 'overdue')).toBe(1);
+    expect(m.statusCount(sum, null)).toBeNull();
+    const range = { from: '2026-04-01', to: TODAY };
+    expect(m.documentsPath('IN', range, 'overdue')).toBe(
+      '/documents?type=IN&from=2026-04-01&to=2026-11-20&status=overdue',
+    );
+    // a status is dropped for credit notes
+    expect(m.documentsPath('CN', range, 'overdue')).toBe(
+      '/documents?type=CN&from=2026-04-01&to=2026-11-20',
+    );
+  });
+});
+
+describe('home cards', () => {
+  const doc = (over: Record<string, unknown>) => ({
+    id: '5f1e2d3c-4b5a-4968-8776-655443322110',
+    kind: 'document' as const,
+    code: 'IN' as const,
+    number: '1',
+    postedOn: '2026-10-03',
+    dueOn: '2026-11-02',
+    overdueDays: 18,
+    amount: '50000.00',
+    open: '50000.00',
+    cheque: null,
+    ...over,
+  });
+  const o: Outstanding = {
+    overdue: '50000.00',
+    dueIn7: '8000.00',
+    dueLater: '0.00',
+    chequesInHand: '-15000.00',
+    total: '43000.00',
+    items: [
+      doc({}),
+      doc({ number: '2', dueOn: '2026-11-25', overdueDays: null, open: '8000.00' }),
+      doc({
+        kind: 'cheque',
+        code: 'RCT',
+        number: '88',
+        dueOn: null,
+        open: '-15000.00',
+        cheque: { number: '004512', bank: null, date: null },
+      }),
+    ],
+  };
+
+  it('overdue, due in 7 days, last payment and cheques in hand', () => {
+    const lines = [line('2026-11-18', 1, { code: 'RCT', debit: '0.00', credit: '30000.00' })];
+    const cards = m.homeCards(o, lines, true, TODAY);
+    expect(cards.map((c) => c.title)).toEqual([
+      'Overdue',
+      'Due in 7 days',
+      'Last payment',
+      'Cheques in hand',
+    ]);
+    expect(cards[0]).toMatchObject({ bad: true, note: 'oldest 18 days' });
+    expect(cards[1]?.note).toBe('1 bill, next 25-11');
+    expect(cards[2]).toMatchObject({ value: { money: '30000.00' }, note: 'RCT 18-11' });
+    expect(cards[3]).toMatchObject({ value: { count: 1 }, note: '₹15,000' });
+  });
+
+  it('no last payment card without the ledger', () => {
+    expect(m.homeCards(o, undefined, false, TODAY).map((c) => c.title)).not.toContain(
+      'Last payment',
+    );
+  });
+});
+
+describe('wording rules', () => {
+  const dir = join(import.meta.dirname, '../src');
+  const files = [
+    'Home.tsx',
+    ...readdirSync(join(dir, 'account')).map((f) => join('account', f)),
+  ].map((f) => [f, readFileSync(join(dir, f), 'utf8')] as const);
+  /** The text a person can read: string literals and JSX text. */
+  const words = (src: string) =>
+    [...src.matchAll(/'([^'\n]*)'|`([^`]*)`|>([^<>{}]+)</g)]
+      .map((x) => x[1] ?? x[2] ?? x[3] ?? '')
+      .join(' | ');
+
+  it('never offers ordering, paying, chat, stock, delivery or a credit limit (Ruling 58)', () => {
+    for (const [f, src] of files) {
+      expect(words(src), f).not.toMatch(
+        /credit limit|available credit|pay now|whatsapp|reorder|coming soon|\bstock\b|availab|deliver|\border\b/i,
+      );
+      expect(src, f).not.toMatch(/wa\.me|whatsapp:/i);
+    }
+  });
+
+  it('the ledger screen never speaks of dues or ageing', () => {
+    const src = readFileSync(join(dir, 'account', 'LedgerScreen.tsx'), 'utf8');
+    expect(words(src)).not.toMatch(/overdue|\bdue\b|ageing|aging/i);
+  });
+
+  it('the documents screen has no PDF action yet (decision 90h) and no open amount', () => {
+    const src = readFileSync(join(dir, 'account', 'DocumentsScreen.tsx'), 'utf8');
+    expect(words(src)).not.toMatch(/download|\bpdf\b|balance/i);
+  });
+});

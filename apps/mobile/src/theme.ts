@@ -28,6 +28,7 @@ export const fontFamily = {
   regular: 'Inter_400Regular',
   medium: 'Inter_500Medium',
   semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
 } as const;
 
 export interface Palette {
@@ -129,3 +130,46 @@ export const ink = {
 export const TARGET = 44;
 /** ease-out-expo, as in the web's transitions. */
 export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
+
+/**
+ * The account screens' tokens (design study 21-11-2026, decision 90), the same values as the
+ * web's tokens.css: warm neutrals, amber the only button colour (black text), gold for
+ * highlights only, a red/green pair for owed and credit. Light mode only.
+ */
+export const t = {
+  ink900: '#171717',
+  ink700: '#3F3B35',
+  ink600: '#5F5A52',
+  ink500: '#888888',
+  line300: '#DDD8CC',
+  line200: '#ECE8DF',
+  floor: '#F7F3EA',
+  tile: '#F6F3EC',
+  surface: '#FFFFFF',
+  band: '#FFF6DE',
+  amber500: '#F8A90D',
+  amber600: '#EC9A00',
+  amber100: '#FFF0C7',
+  amber800: '#7A4E00',
+  gold400: '#FFCC00',
+  age2: '#D9822B',
+  age3: '#C2410C',
+  red700: '#B42318',
+  red50: '#FEF3F2',
+  green700: '#0B6B3A',
+  green50: '#ECF6F0',
+  noteBg: '#FFF8E3',
+  noteEdge: '#F0D58A',
+} as const;
+
+/** Radii of the account screens: badge 4, tile 10, card 12, sheet 16, search 10. */
+export const r = { badge: 4, tile: 10, card: 12, sheet: 16, search: 10, pill: 999 } as const;
+
+/** The number cards' lift on the money band (e2 on the web). */
+export const lift = {
+  shadowColor: '#171717',
+  shadowOpacity: 0.1,
+  shadowRadius: 6,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 3,
+} as const;

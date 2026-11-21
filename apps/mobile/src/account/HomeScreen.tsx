@@ -1,0 +1,324 @@
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  AccountSummaryResponse,
+  DocumentsSummaryResponse,
+  LedgerResponse,
+  OutstandingResponse,
+  ageingOf,
+  can,
+  dueBadge,
+  formatDmy,
+  formatInr,
+  ledgerCounts,
+  ledgerParticulars,
+  monthStart,
+  owedItems,
+  shortInr,
+  toPaise,
+  type LedgerLine,
+  type Me,
+  type OpenItem,
+} from '@mygronext/shared';
+import { fontFamily, lift, r, t } from '../theme';
+import { DOC_GLYPH, Icon } from './icons';
+import { homeCards, thisFinancialYear, type Tab } from './model';
+import { useAccountQuery } from './useAccountQuery';
+import {
+  AgeingBar,
+  AsOf,
+  BigAmount,
+  HelpCard,
+  Notice,
+  SectionHeader,
+  Sheet,
+  StatusBadge,
+  TypeChip,
+} from './ui';
+
+function DueCard({ item, today, onPress }: { item: OpenItem; today: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} style={h.due}>
+      <View style={h.dueDoc}>
+        <TypeChip code={item.code} />
+        <Text style={h.dueNo} numberOfLines={1}>
+          {item.number}
+        </Text>
+      </View>
+      <Text style={h.dueAmt}>{formatInr(item.open)}</Text>
+      <Text style={h.sub}>{item.dueOn ? `due ${formatDmy(item.dueOn)}` : 'no due date'}</Text>
+      <StatusBadge badge={dueBadge(item.dueOn, today)} />
+    </Pressable>
+  );
+}
+
+function ActivityRow({ l }: { l: LedgerLine }) {
+  const credit = toPaise(l.credit) > 0n;
+  return (
+    <View style={h.act}>
+      <View style={h.actChip}>
+        <TypeChip code={l.code} />
+      </View>
+      <View style={h.actMain}>
+        <Text style={[h.actText, l.cancelled && h.void]} numberOfLines={1}>
+          {ledgerParticulars(l)}
+        </Text>
+        <Text style={h.sub}>
+          {formatDmy(l.date)}
+          {l.code ? `, ${l.code} ${l.number}` : ''}
+        </Text>
+      </View>
+      <View style={h.actAmt}>
+        <Text style={[h.actFig, credit && h.green]}>{formatInr(credit ? l.credit : l.debit)}</Text>
+        <Text style={[h.actDc, credit && h.green]}>{credit ? 'Cr' : 'Dr'}</Text>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Home (design 22-11-2026): the money band (total outstanding incl. cheques in hand, the ageing
+ * bar, four small number cards), due soon, this month's documents, recent activity, the
+ * GroNext team. No stock, no ordering, no "Pay now".
+ */
+export function HomeScreen({ me, today, go }: { me: Me; today: string; go: (t: Tab) => void }) {
+  const mayLedger = can(me.role, 'ledger.view');
+  const fy = thisFinancialYear(today, 'yesterday');
+  const q = useAccountQuery('/account/summary', AccountSummaryResponse);
+  const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
+  const qd = useAccountQuery(
+    `/documents/summary?from=${monthStart(today)}&to=${today}`,
+    DocumentsSummaryResponse,
+  );
+  const ql = useAccountQuery(
+    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
+    LedgerResponse,
+  );
+  const sum = q.state === 'ok' ? q.data : undefined;
+  const o = qo.state === 'ok' ? qo.data : undefined;
+  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
+  const ds = qd.state === 'ok' ? qd.data : undefined;
+  const owed = o ? owedItems(o.items) : [];
+  const counts = ledgerCounts((lines ?? []).filter((l) => l.date >= monthStart(today)));
+
+  return (
+    <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+      <Notice q={q} />
+      {sum && (
+        <View style={h.money} accessibilityLabel="Account figures">
+          <View style={h.moneyIn}>
+            <Text style={h.moneyLabel}>
+              Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
+            </Text>
+            <BigAmount value={sum.outstanding} />
+            <Text style={h.sub}>Amounts include GST</Text>
+            {o && <AgeingBar ageing={ageingOf(o.items, today)} />}
+          </View>
+          {o && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={h.rail}
+            >
+              {homeCards(o, lines, mayLedger, today).map((c) => (
+                <Pressable
+                  key={c.title}
+                  accessibilityRole="link"
+                  onPress={() => go(c.to)}
+                  style={h.card}
+                >
+                  <Text style={h.cardTitle}>{c.title}</Text>
+                  <Text style={[h.cardValue, c.bad && h.red]}>
+                    {c.value === null
+                      ? '—'
+                      : 'money' in c.value
+                        ? shortInr(c.value.money)
+                        : String(c.value.count)}
+                  </Text>
+                  <Text style={h.cardNote}>{c.note}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
+
+      {(q.state === 'ok' || q.state === 'loading') && (
+        <>
+          <Sheet>
+            <SectionHeader title="Open bills" link="See all" onLink={() => go('outstanding')} />
+            {o && owed.length === 0 && <Text style={h.empty}>Nothing outstanding</Text>}
+            {o && owed.length > 0 && (
+              <>
+                <View style={h.dueGrid}>
+                  {owed.slice(0, 4).map((i) => (
+                    <DueCard key={i.id} item={i} today={today} onPress={() => go('outstanding')} />
+                  ))}
+                </View>
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => go('outstanding')}
+                  style={h.count}
+                >
+                  <Text style={h.countText}>
+                    Show all {owed.length} open {owed.length === 1 ? 'item' : 'items'}
+                  </Text>
+                </Pressable>
+              </>
+            )}
+          </Sheet>
+
+          <Sheet>
+            <SectionHeader
+              title="Your documents this month"
+              link="See all"
+              onLink={() => go('documents')}
+            />
+            <View style={h.tiles}>
+              {(['IN', 'CN', 'GR'] as const).map((code) => (
+                <Pressable
+                  key={code}
+                  accessibilityRole="link"
+                  onPress={() => go('documents')}
+                  style={h.tile}
+                >
+                  <View style={h.tileArt}>
+                    <View style={h.tileChip}>
+                      <TypeChip code={code} />
+                    </View>
+                    <Icon name={DOC_GLYPH[code] ?? 'documents'} size={30} color={t.ink700} />
+                  </View>
+                  <Text style={h.tileLabel} numberOfLines={1}>
+                    {code === 'IN' ? 'Invoices' : code === 'CN' ? 'Credit notes' : 'Goods returns'}
+                  </Text>
+                  <Text style={h.sub}>{ds ? `${ds.byType[code].count} this month` : ' '}</Text>
+                </Pressable>
+              ))}
+              {mayLedger &&
+                (['RCT', 'JE'] as const).map((code) => (
+                  <Pressable
+                    key={code}
+                    accessibilityRole="link"
+                    onPress={() => go('ledger')}
+                    style={h.tile}
+                  >
+                    <View style={h.tileArt}>
+                      <View style={h.tileChip}>
+                        <TypeChip code={code} />
+                      </View>
+                      <Icon name={DOC_GLYPH[code] ?? 'documents'} size={30} color={t.ink700} />
+                    </View>
+                    <Text style={h.tileLabel}>{code === 'RCT' ? 'Receipts' : 'Journals'}</Text>
+                    <Text style={h.sub}>{lines ? `${counts[code]} to yesterday` : ' '}</Text>
+                  </Pressable>
+                ))}
+            </View>
+          </Sheet>
+
+          {mayLedger && (
+            <Sheet>
+              <SectionHeader title="Recent activity" link="See all" onLink={() => go('ledger')} />
+              {lines && lines.length === 0 && (
+                <Text style={h.empty}>No transactions this year</Text>
+              )}
+              {lines &&
+                lines
+                  .slice(-5)
+                  .reverse()
+                  .map((l, i) => <ActivityRow key={`${l.date}-${l.number}-${i}`} l={l} />)}
+            </Sheet>
+          )}
+
+          <Sheet>
+            <SectionHeader title="Your GroNext team" />
+            <Text style={h.team}>
+              Questions about a bill, a payment or your statement? Call us and we will sort it out.
+            </Text>
+            <HelpCard />
+          </Sheet>
+        </>
+      )}
+      {q.asOf && <AsOf asOf={q.asOf} />}
+    </ScrollView>
+  );
+}
+
+export const h = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: t.floor },
+  body: { gap: 8, paddingBottom: 16 },
+  money: { backgroundColor: t.band },
+  moneyIn: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 16 },
+  moneyLabel: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
+  figSub: { fontSize: 13, color: t.ink600 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  rail: { gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
+  card: {
+    width: 136,
+    minHeight: 124,
+    padding: 12,
+    gap: 4,
+    borderRadius: r.card,
+    backgroundColor: t.surface,
+    ...lift,
+  },
+  cardTitle: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
+  cardValue: {
+    marginTop: 'auto',
+    fontFamily: fontFamily.semibold,
+    fontSize: 20,
+    color: t.ink900,
+  },
+  cardNote: { fontFamily: fontFamily.regular, fontSize: 12, color: t.amber800 },
+  red: { color: t.red700 },
+  green: { color: t.green700 },
+  empty: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
+  dueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  due: {
+    width: '48.5%',
+    flexGrow: 1,
+    flexBasis: '45%',
+    padding: 12,
+    gap: 4,
+    borderRadius: r.tile,
+    backgroundColor: t.tile,
+  },
+  dueDoc: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink700 },
+  dueAmt: { marginTop: 4, fontFamily: fontFamily.semibold, fontSize: 17, color: t.ink900 },
+  count: { minHeight: 44, justifyContent: 'center', marginTop: 4 },
+  countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: { width: '31.5%', gap: 2 },
+  tileArt: {
+    aspectRatio: 1,
+    marginBottom: 6,
+    borderRadius: r.tile,
+    backgroundColor: t.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileChip: { position: 'absolute', top: 8, left: 8 },
+  tileLabel: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink900 },
+  act: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 56,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  actChip: { width: 40 },
+  actMain: { flex: 1 },
+  actText: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink900 },
+  void: { color: t.ink600, textDecorationLine: 'line-through' },
+  actAmt: { alignItems: 'flex-end' },
+  actFig: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  actDc: { fontFamily: fontFamily.semibold, fontSize: 11, color: t.ink600 },
+  team: {
+    marginBottom: 12,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 21,
+    color: t.ink700,
+  },
+});
