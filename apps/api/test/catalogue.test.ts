@@ -1,0 +1,568 @@
+import { randomUUID } from 'node:crypto';
+import { ApiErrorBody, type Role, stockKeysIn } from '@mygronext/shared';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { containsPattern, searchTerms } from '../src/catalogue/catalogue.repo.js';
+import { makeApp } from './helpers.js';
+import { CatalogueSeed, type SeedItem } from './helpers/catalogue.js';
+import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
+
+// Fixed clock: 2026-11-20 11:30 IST (today 2026-11-20; "new" = created after 2026-09-21).
+// Every brand, product, model and price is synthetic.
+const NOW = Date.parse('2026-11-20T06:00:00.000Z');
+const SYNCED = '2026-11-20T05:30:00.000Z';
+const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
+const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
+
+/** Exact raw keys (a zod parse could strip a leaked key, so bodies are checked raw). */
+const CARD_KEYS = ['brand', 'id', 'isNew', 'model', 'name', 'photo'];
+const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
+const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
+const PRODUCT_EXTRA = ['category', 'group', 'partNo', 'photos', 'warranty'];
+
+type Card = Record<string, unknown> & { id: string };
+const keys = (o: object) => Object.keys(o).sort();
+const errorOf = (res: { json: () => unknown }) => ApiErrorBody.parse(res.json()).error;
+const body = (res: { json: () => unknown }) =>
+  res.json() as { data: Record<string, unknown>; asOf: string };
+const items = (res: { json: () => unknown }) => body(res).data['items'] as Card[];
+
+const ITEMS: SeedItem[] = [
+  {
+    code: 'LB14I5',
+    name: 'Lumen Book 14 i5 16GB 512GB SSD Laptop',
+    model: 'LB14-I5',
+    partNo: 'LB14I5-16-512',
+    warranty: '1 year onsite',
+    brand: 'LUM',
+    group: 'LAP',
+    createdOn: '2026-11-01',
+    nlc: 52000,
+    nlcFrom: '2026-11-01',
+  },
+  {
+    code: 'LB14I3',
+    name: 'Lumen Book 14 i3 8GB 256GB SSD Laptop',
+    model: 'LB14-I3',
+    partNo: 'LB14I3-8-256',
+    brand: 'LUM',
+    group: 'LAP',
+    createdOn: '2026-03-01',
+    nlc: 38000,
+    nlcFrom: '2026-03-05',
+  },
+  {
+    code: 'VA15I7',
+    name: 'Vexa Air 15 i7 16GB 1TB Laptop',
+    model: 'VA15-I7',
+    brand: 'VEX',
+    group: 'LAP',
+    createdOn: '2026-10-15',
+    nlc: 0,
+  },
+  {
+    code: 'OM24',
+    name: 'Orbit 24 inch IPS Monitor',
+    model: 'OM24',
+    brand: 'ORB',
+    group: 'MON',
+    createdOn: '2026-06-01',
+    nlc: 9500,
+    nlcFrom: '2026-06-01',
+  },
+  {
+    code: 'OM24S',
+    name: 'Orbit 24 inch Monitor Stand',
+    model: 'OM24S',
+    brand: 'ORB',
+    group: 'MON',
+    createdOn: '2026-08-01',
+    nlc: 1200,
+    nlcFrom: '2026-08-01',
+  },
+  {
+    code: 'VT55',
+    name: 'Vexa 55 inch 4K Smart TV',
+    model: 'VT55',
+    brand: 'VEX',
+    group: 'TV',
+    createdOn: '2026-11-10',
+    nlc: 41000,
+    nlcFrom: '2026-11-10',
+  },
+  {
+    code: 'OMX750',
+    name: 'Orbit 750W Mixer Grinder',
+    model: 'OMX750',
+    brand: 'ORB',
+    group: 'MIX',
+    createdOn: '2026-01-10',
+    nlc: 3200,
+    nlcFrom: '2026-01-10',
+  },
+  // 28 cables: more than one page (25). Every fifth is price on request.
+  ...Array.from({ length: 28 }, (_, n) => ({
+    code: `PC${String(n).padStart(2, '0')}`,
+    name: `Orbit Patch Cable ${String(28 - n).padStart(2, '0')}`,
+    brand: 'ORB',
+    group: 'CAB',
+    createdOn: `2026-02-${String(1 + (n % 20)).padStart(2, '0')}`,
+    nlc: n % 5 === 0 ? 0 : 100 + ((n * 37) % 11) * 10,
+    nlcFrom: '2026-02-01',
+  })),
+];
+
+let app: NestFastifyApplication;
+let seed: Seeder;
+let cat: CatalogueSeed;
+let firmA: string;
+let firmB: string;
+let ids: Map<string, string>;
+const photos: Record<string, string> = {};
+
+const get = (cred: string, url: string) =>
+  app.inject({ method: 'GET', url, headers: { cookie: cred, 'user-agent': CHROME_UA } });
+const session = async (firmId: string, role: Role = 'owner'): Promise<string> => {
+  const p = await seed.person();
+  await seed.membership(p, firmId, role);
+  return loginAs(app, { personId: p, firmId, role, kind: 'pc' });
+};
+const id = (code: string) => ids.get(code) ?? '';
+const priceViews = async (firmId: string): Promise<number> => {
+  const r = await seed.sync.query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM dealer.price_view WHERE firm_id = $1',
+    [firmId],
+  );
+  return r.rows[0]?.n ?? -1;
+};
+/** Every page of a product list, following nextCursor. */
+const allPages = async (cred: string, query: string): Promise<Card[]> => {
+  const out: Card[] = [];
+  let cursor: string | null = null;
+  for (let n = 0; n < 10; n++) {
+    const res = await get(
+      cred,
+      `/v1/catalogue/products?${query}${cursor === null ? '' : `&cursor=${cursor}`}`,
+    );
+    expect(res.statusCode, res.body).toBe(200);
+    out.push(...items(res));
+    cursor = body(res).data['nextCursor'] as string | null;
+    if (cursor === null) return out;
+  }
+  throw new Error('too many pages');
+};
+
+beforeAll(async () => {
+  // Own database: catalogue.* is global (one sync_state row).
+  await useIsolatedDatabase('catalogue_api');
+  seed = await Seeder.open();
+  app = await makeApp({}, undefined, { clock: { now: () => NOW } });
+  cat = new CatalogueSeed(seed.sync);
+  await cat.clear();
+  await cat.brand('LUM', 'Lumen', 'lumen');
+  await cat.brand('VEX', 'Vexa', 'vexa');
+  await cat.brand('ORB', 'Orbit', 'orbit');
+  await cat.group('LAP', 'Laptops', 'laptops', 'IT');
+  await cat.group('MON', 'Monitors', 'monitors', 'IT');
+  await cat.group('TV', 'Televisions', 'televisions', 'CE');
+  await cat.group('MIX', 'Mixers', 'mixers', 'SDA');
+  await cat.group('CAB', 'Cables', 'cables', 'OTHER');
+  ids = await cat.items(ITEMS);
+  photos['LB14I5-0'] = await cat.photo(id('LB14I5'), 0, 'lb14i5-front');
+  photos['LB14I5-1'] = await cat.photo(id('LB14I5'), 1, 'lb14i5-side');
+  photos['OM24-0'] = await cat.photo(id('OM24'), 0, 'om24-front');
+  await cat.syncedAt(SYNCED);
+  firmA = await seed.firm();
+  firmB = await seed.firm();
+  await cat.boughtItem(firmA, 'LB14I3', '2026-10-01');
+  await cat.boughtItem(firmA, 'OM24', '2026-11-05');
+  await cat.boughtItem(firmA, 'NOT-LISTED-ANY-MORE', '2026-11-18');
+  await cat.boughtItem(firmB, 'VT55', '2026-11-12');
+});
+afterAll(async () => {
+  await app.close();
+  await cat.clear();
+  await seed.close();
+});
+
+describe('GET /v1/catalogue/home', () => {
+  it('two-dealer leak: bought before never shows firm B', async () => {
+    const a = await get(await session(firmA, 'viewer'), '/v1/catalogue/home');
+    expect(a.statusCode).toBe(200);
+    const bought = body(a).data['boughtBefore'] as Card[];
+    // Newest purchase first; an item no longer listed does not show.
+    expect(bought.map((c) => c.id)).toEqual([id('OM24'), id('LB14I3')]);
+    expect(JSON.stringify(bought)).not.toContain(id('VT55'));
+    const b = await get(await session(firmB, 'viewer'), '/v1/catalogue/home');
+    expect((body(b).data['boughtBefore'] as Card[]).map((c) => c.id)).toEqual([id('VT55')]);
+  });
+
+  it('role: every role can browse the catalogue', async () => {
+    for (const role of ROLES) {
+      const s = await session(firmA, role);
+      for (const url of [
+        '/v1/catalogue/home',
+        '/v1/catalogue/products',
+        `/v1/catalogue/products/${id('OM24')}`,
+      ]) {
+        const res = await get(s, url);
+        expect(res.statusCode, `${role} ${url}`).toBe(200);
+        expect(body(res).asOf, role).toBe(SYNCED);
+      }
+    }
+    // No session: 401.
+    const anon = await app.inject({ method: 'GET', url: '/v1/catalogue/home' });
+    expect(anon.statusCode).toBe(401);
+  });
+
+  it('home lists categories with group counts and photos, and new launches newest first', async () => {
+    const res = await get(await session(firmA, 'viewer'), '/v1/catalogue/home');
+    const data = body(res).data;
+    expect(keys(data)).toEqual(['boughtBefore', 'categories', 'newLaunches']);
+    expect(data['categories']).toEqual([
+      {
+        code: 'IT',
+        name: 'IT',
+        groups: [
+          { slug: 'laptops', name: 'Laptops', count: 3, photo: { id: photos['LB14I5-0'] } },
+          // the newest monitor (the stand) has no photo
+          { slug: 'monitors', name: 'Monitors', count: 2, photo: null },
+        ],
+      },
+      {
+        code: 'CE',
+        name: 'Consumer electronics',
+        groups: [{ slug: 'televisions', name: 'Televisions', count: 1, photo: null }],
+      },
+      {
+        code: 'SDA',
+        name: 'Home appliances',
+        groups: [{ slug: 'mixers', name: 'Mixers', count: 1, photo: null }],
+      },
+      {
+        code: 'OTHER',
+        name: 'Other',
+        groups: [{ slug: 'cables', name: 'Cables', count: 28, photo: null }],
+      },
+    ]);
+    const launches = data['newLaunches'] as Card[];
+    expect(launches.map((c) => c.id)).toEqual([id('VT55'), id('LB14I5'), id('VA15I7')]);
+    expect(launches.every((c) => c['isNew'] === true)).toBe(true);
+    expect(launches[1]).toEqual({
+      id: id('LB14I5'),
+      name: 'Lumen Book 14 i5 16GB 512GB SSD Laptop',
+      brand: 'Lumen',
+      model: 'LB14-I5',
+      photo: { id: photos['LB14I5-0'] },
+      isNew: true,
+    });
+  });
+
+  it('home rails price only owner and purchaser', async () => {
+    const firm = await seed.firm();
+    await cat.boughtItem(firm, 'VA15I7', '2026-11-01');
+    for (const role of ROLES) {
+      const res = await get(await session(firm, role), '/v1/catalogue/home');
+      const data = body(res).data;
+      const cards = [...(data['newLaunches'] as Card[]), ...(data['boughtBefore'] as Card[])];
+      for (const c of cards)
+        expect(keys(c), role).toEqual(PRICE_ROLES.includes(role) ? PRICED_KEYS : CARD_KEYS);
+      if (PRICE_ROLES.includes(role)) {
+        const tv = cards.find((c) => c.id === id('VT55'));
+        expect(tv?.['price']).toEqual({ amountInclGst: '41000.00', from: '2026-11-10' });
+        // price on request: no figure
+        const air = cards.find((c) => c.id === id('VA15I7'));
+        expect(air?.['price']).toEqual({ amountInclGst: null, from: null });
+      } else expect(res.body, role).not.toContain('41000');
+    }
+    // the two priced launches, once each (price on request costs nothing)
+    expect(await priceViews(firm)).toBe(2);
+  });
+});
+
+describe('GET /v1/catalogue/products', () => {
+  it('role: accounts and viewer never receive a price', async () => {
+    for (const role of ['accounts', 'viewer'] as Role[]) {
+      const s = await session(firmA, role);
+      const list = await get(s, '/v1/catalogue/products?category=IT');
+      expect(list.statusCode, role).toBe(200);
+      for (const c of items(list)) expect(keys(c), role).toEqual(CARD_KEYS);
+      const page = await get(s, `/v1/catalogue/products/${id('LB14I5')}`);
+      expect(keys(body(page).data), role).toEqual([...CARD_KEYS, ...PRODUCT_EXTRA].sort());
+      const home = await get(s, '/v1/catalogue/home');
+      for (const res of [list, page, home]) {
+        expect(res.body, role).not.toContain('"price');
+        expect(res.body, role).not.toContain('52000');
+        expect(res.body, role).not.toContain('nlc');
+      }
+    }
+    for (const role of PRICE_ROLES) {
+      const list = await get(await session(firmA, role), '/v1/catalogue/products?category=IT');
+      for (const c of items(list)) expect(keys(c), role).toEqual(PRICED_KEYS);
+    }
+  });
+
+  it('price sort is refused for non-price roles', async () => {
+    for (const role of ROLES)
+      for (const sort of ['price_asc', 'price_desc']) {
+        const res = await get(await session(firmA, role), `/v1/catalogue/products?sort=${sort}`);
+        if (PRICE_ROLES.includes(role)) expect(res.statusCode, role).toBe(200);
+        else {
+          expect(res.statusCode, role).toBe(400);
+          expect(errorOf(res).code).toBe('bad_sort');
+        }
+      }
+  });
+
+  it('search tolerates model fragments', async () => {
+    const s = await session(firmA, 'viewer');
+    const hit = await get(s, '/v1/catalogue/products?q=i5%2016gb%20512');
+    expect(items(hit).map((c) => c.id)).toEqual([id('LB14I5')]);
+    expect(body(hit).data['total']).toBe(1);
+    // punctuation and case do not matter
+    const model = await get(s, '/v1/catalogue/products?q=LB14-I3');
+    expect(items(model).map((c) => c.id)).toEqual([id('LB14I3')]);
+    // an exact model hit ranks before a newer item that only contains the text
+    const om = await get(s, '/v1/catalogue/products?q=om24');
+    expect(items(om).map((c) => c.id)).toEqual([id('OM24'), id('OM24S')]);
+    // brand and item group names are searchable too; LIKE wildcards are literal
+    const brand = await get(s, '/v1/catalogue/products?q=vexa%20laptops');
+    expect(items(brand).map((c) => c.id)).toEqual([id('VA15I7')]);
+    const wild = await get(s, '/v1/catalogue/products?q=%25');
+    expect(body(wild).data['total']).toBe(ITEMS.length);
+    const under = await get(s, '/v1/catalogue/products?q=_');
+    expect(body(under).data['total']).toBe(ITEMS.length);
+  });
+
+  it('search terms are normalised, capped and LIKE-escaped', () => {
+    expect(searchTerms('  LB14-I5,  16GB/512 ')).toEqual({
+      tokens: ['lb14', 'i5', '16gb', '512'],
+      text: 'lb14 i5 16gb 512',
+    });
+    expect(searchTerms('a b c d e f g h')?.tokens).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(searchTerms('x'.repeat(50))?.tokens).toEqual(['x'.repeat(40)]);
+    expect(searchTerms(' -%_ ')).toBeNull();
+    expect(searchTerms(undefined)).toBeNull();
+    expect(containsPattern('a%b_c\\d')).toBe('%a\\%b\\_c\\\\d%');
+  });
+
+  it('search miss is logged without who', async () => {
+    const s = await session(firmA, 'owner');
+    for (let n = 0; n < 2; n++) {
+      const res = await get(s, '/v1/catalogue/products?q=ZQX-9%20nothing');
+      expect(res.statusCode).toBe(200);
+      expect(body(res).data).toEqual({
+        items: [],
+        nextCursor: null,
+        total: 0,
+        facets: { brands: [] },
+      });
+    }
+    const r = await seed.sync.query(
+      `SELECT to_char(day, 'YYYY-MM-DD') AS day, query, count FROM catalogue.search_miss`,
+    );
+    expect(r.rows).toEqual([{ day: '2026-11-20', query: 'zqx 9 nothing', count: 2 }]);
+    const cols = await seed.sync.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'catalogue' AND table_name = 'search_miss' ORDER BY column_name`,
+    );
+    expect(cols.rows.map((c) => c.column_name)).toEqual(['count', 'day', 'query']);
+  });
+
+  it('products carry no stock keys', async () => {
+    const res = await get(await session(firmA, 'owner'), '/v1/catalogue/products?group=laptops');
+    const raw = body(res);
+    expect(keys(raw)).toEqual(['asOf', 'data']);
+    expect(keys(raw.data)).toEqual(['facets', 'items', 'nextCursor', 'total']);
+    expect(keys(raw.data['facets'] as object)).toEqual(['brands']);
+    for (const b of (raw.data['facets'] as { brands: object[] }).brands)
+      expect(keys(b)).toEqual(['count', 'name', 'slug']);
+    for (const c of items(res)) {
+      expect(keys(c)).toEqual(PRICED_KEYS);
+      if (c['photo'] !== null) expect(keys(c['photo'] as object)).toEqual(['id']);
+      expect(keys(c['price'] as object)).toEqual(['amountInclGst', 'from']);
+    }
+    expect(stockKeysIn(raw)).toEqual([]);
+    const page = body(
+      await get(await session(firmA, 'owner'), `/v1/catalogue/products/${id('LB14I5')}`),
+    );
+    expect(keys(page.data)).toEqual([...PRICED_KEYS, ...PRODUCT_EXTRA].sort());
+    expect(stockKeysIn(page)).toEqual([]);
+  });
+
+  it('list filters, brand facets ignore the brand filter, and total counts the filter', async () => {
+    const s = await session(firmA, 'viewer');
+    const orbit = body(await get(s, '/v1/catalogue/products?category=IT&brand=orbit')).data;
+    expect((orbit['items'] as Card[]).map((c) => c.id)).toEqual([id('OM24S'), id('OM24')]);
+    expect(orbit['total']).toBe(2);
+    expect(orbit['facets']).toEqual({
+      brands: [
+        { slug: 'lumen', name: 'Lumen', count: 2 },
+        { slug: 'orbit', name: 'Orbit', count: 2 },
+        { slug: 'vexa', name: 'Vexa', count: 1 },
+      ],
+    });
+    const tv = body(await get(s, '/v1/catalogue/products?group=televisions')).data;
+    expect((tv['items'] as Card[]).map((c) => c.id)).toEqual([id('VT55')]);
+  });
+
+  it('every sort pages through all items once with an opaque cursor', async () => {
+    const s = await session(await seed.firm(), 'owner');
+    const cables = ITEMS.filter((i) => i.group === 'CAB').map((i) => id(i.code));
+    for (const sort of ['relevance', 'newest', 'name', 'price_asc', 'price_desc']) {
+      const got = await allPages(s, `group=cables&sort=${sort}`);
+      expect(got.map((c) => c.id).sort(), sort).toEqual([...cables].sort());
+      if (sort === 'name')
+        expect(got.map((c) => c.name)).toEqual(
+          got
+            .map((c) => c.name)
+            .slice()
+            .sort(),
+        );
+      if (sort.startsWith('price')) {
+        const amounts = got.map(
+          (c) => (c['price'] as { amountInclGst: string | null }).amountInclGst,
+        );
+        const priced = amounts.filter((a): a is string => a !== null).map(Number);
+        // price on request last; the rest in order
+        expect(
+          amounts.slice(priced.length).every((a) => a === null),
+          sort,
+        ).toBe(true);
+        const sorted = [...priced].sort((a, b) => (sort === 'price_asc' ? a - b : b - a));
+        expect(priced, sort).toEqual(sorted);
+      }
+    }
+    // the search text pages too
+    expect((await allPages(s, 'q=patch%20cable')).length).toBe(cables.length);
+  });
+
+  it('a bad or foreign cursor is 400 bad_cursor', async () => {
+    const s = await session(firmA, 'viewer');
+    const first = body(await get(s, '/v1/catalogue/products?group=cables&sort=name')).data;
+    const cursor = first['nextCursor'] as string;
+    expect(cursor).toMatch(/^[A-Za-z0-9_-]+$/);
+    const bad = [
+      'not*base64',
+      Buffer.from('{"s":"name"}').toString('base64url'),
+      Buffer.from(JSON.stringify({ s: 'name', id: randomUUID() })).toString('base64url'),
+    ];
+    for (const c of bad) {
+      const res = await get(s, `/v1/catalogue/products?sort=name&cursor=${c}`);
+      expect(res.statusCode, c).toBe(400);
+      expect(errorOf(res).code).toBe('bad_cursor');
+    }
+    // a cursor of another sort
+    const other = await get(s, `/v1/catalogue/products?sort=newest&cursor=${cursor}`);
+    expect(errorOf(other).code).toBe('bad_cursor');
+  });
+
+  it('products query refuses unknown keys and bad values', async () => {
+    const s = await session(firmA, 'owner');
+    for (const q of [
+      `firmId=${firmB}`,
+      'sort=stock',
+      'sort=popular',
+      'group=Bad_Slug',
+      'category=XX',
+      'brand=a&brand=b',
+      `q=${'x'.repeat(121)}`,
+    ]) {
+      const res = await get(s, `/v1/catalogue/products?${q}`);
+      expect(res.statusCode, q).toBe(400);
+      expect(errorOf(res).code, q).toBe('bad_query');
+    }
+  });
+
+  it('stale catalogue withholds prices', async () => {
+    const firm = await seed.firm();
+    await cat.syncedAt(new Date(NOW - 25 * 3_600_000).toISOString());
+    try {
+      for (const role of PRICE_ROLES) {
+        const s = await session(firm, role);
+        const list = await get(s, '/v1/catalogue/products?category=IT');
+        expect(list.statusCode).toBe(200);
+        for (const c of items(list)) {
+          expect(keys(c), role).toEqual(WITHHELD_KEYS);
+          expect(c['priceWithheld']).toBe('stale');
+        }
+        const page = body(await get(s, `/v1/catalogue/products/${id('LB14I5')}`)).data;
+        expect(page['priceWithheld']).toBe('stale');
+        expect(page).not.toHaveProperty('price');
+      }
+      const viewer = await get(await session(firm, 'viewer'), '/v1/catalogue/products');
+      for (const c of items(viewer)) expect(keys(c)).toEqual(CARD_KEYS);
+      // nothing counted against the budget
+      expect(await priceViews(firm)).toBe(0);
+    } finally {
+      await cat.syncedAt(SYNCED);
+    }
+  });
+
+  it('an unsynced catalogue is 404 not_synced', async () => {
+    const s = await session(firmA, 'owner');
+    await cat.unsynced();
+    try {
+      for (const url of [
+        '/v1/catalogue/home',
+        '/v1/catalogue/products',
+        `/v1/catalogue/products/${id('OM24')}`,
+      ]) {
+        const res = await get(s, url);
+        expect(res.statusCode, url).toBe(404);
+        expect(errorOf(res).code, url).toBe('not_synced');
+      }
+    } finally {
+      await cat.syncedAt(SYNCED);
+    }
+  });
+});
+
+describe('GET /v1/catalogue/products/:id', () => {
+  it('role: only owner and purchaser get a price on the product page', async () => {
+    const firm = await seed.firm();
+    for (const role of ROLES) {
+      const res = await get(await session(firm, role), `/v1/catalogue/products/${id('LB14I5')}`);
+      expect(res.statusCode, role).toBe(200);
+      const expected: Record<string, unknown> = {
+        id: id('LB14I5'),
+        name: 'Lumen Book 14 i5 16GB 512GB SSD Laptop',
+        brand: 'Lumen',
+        model: 'LB14-I5',
+        photo: { id: photos['LB14I5-0'] },
+        isNew: true,
+        partNo: 'LB14I5-16-512',
+        warranty: '1 year onsite',
+        category: 'IT',
+        group: { slug: 'laptops', name: 'Laptops' },
+        photos: [{ id: photos['LB14I5-0'] }, { id: photos['LB14I5-1'] }],
+      };
+      if (PRICE_ROLES.includes(role))
+        expected['price'] = { amountInclGst: '52000.00', from: '2026-11-01' };
+      expect(body(res), role).toEqual({ data: expected, asOf: SYNCED });
+    }
+  });
+
+  it('two-dealer leak: a product page records the price view for the session firm only', async () => {
+    const a = await seed.firm();
+    const b = await seed.firm();
+    const res = await get(await session(a, 'purchaser'), `/v1/catalogue/products/${id('OM24')}`);
+    expect(body(res).data['price']).toEqual({ amountInclGst: '9500.00', from: '2026-06-01' });
+    expect(await priceViews(a)).toBe(1);
+    expect(await priceViews(b)).toBe(0);
+    // firm B's session sees its own (empty) budget: the item is priced and recorded for B
+    const rb = await get(await session(b, 'owner'), `/v1/catalogue/products/${id('OM24')}`);
+    expect(body(rb).data['price']).toEqual({ amountInclGst: '9500.00', from: '2026-06-01' });
+    expect(await priceViews(b)).toBe(1);
+    expect(await priceViews(a)).toBe(1);
+  });
+
+  it('unknown product is 404', async () => {
+    const s = await session(firmA, 'owner');
+    for (const p of [randomUUID(), 'not-a-uuid', '..%2F..%2Fetc']) {
+      const res = await get(s, `/v1/catalogue/products/${p}`);
+      expect(res.statusCode, p).toBe(404);
+      expect(errorOf(res).code, p).toBe('not_found');
+    }
+  });
+});

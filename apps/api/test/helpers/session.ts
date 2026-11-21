@@ -375,7 +375,15 @@ export class Seeder {
     await q('DELETE FROM auth.membership WHERE firm_id = ANY($1)', this.firms);
     await q('DELETE FROM auth.person WHERE id = ANY($1)', this.persons);
     await q('DELETE FROM dealer.credit_snapshot WHERE firm_id = ANY($1)', this.firms);
-    for (const t of ['document_pdf', 'document', 'open_item', 'ledger_line', 'account'])
+    for (const t of [
+      'document_pdf',
+      'document',
+      'open_item',
+      'ledger_line',
+      'account',
+      'bought_item',
+      'price_view',
+    ])
       await q(`DELETE FROM dealer.${t} WHERE firm_id = ANY($1)`, this.firms);
     await q('DELETE FROM core.firm WHERE id = ANY($1)', this.firms);
     await Promise.all([this.sync.end(), this.admin.end()]);

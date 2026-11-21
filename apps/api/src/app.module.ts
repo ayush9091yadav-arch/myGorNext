@@ -2,6 +2,7 @@ import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core';
 import type { Logger } from 'pino';
 import { AccountModule } from './account/account.module.js';
+import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { IdentityRepo } from './auth/identity.repo.js';
 import { LoginTicketStore } from './auth/login-ticket.store.js';
 import { LoginController } from './auth/login.controller.js';
@@ -36,7 +37,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [AccountModule, ...(imports ?? [])],
+      imports: [AccountModule, CatalogueModule, ...(imports ?? [])],
       controllers: [
         HealthController,
         HomeController,
