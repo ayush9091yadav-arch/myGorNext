@@ -1,13 +1,15 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CatalogueFeed, stockKeysIn } from '@mygronext/shared';
+import { CatalogueFeed, OffersFeed, plainTextProblem, stockKeysIn } from '@mygronext/shared';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { devCatalogue, writeDevCatalogue } from '../scripts/dev-catalogue-fixtures.ts';
+import { devCatalogue, devOffers, writeDevCatalogue } from '../scripts/dev-catalogue-fixtures.ts';
 import { FixtureCatalogueSource } from '../src/catalogue/source.js';
 import { CatalogueSync } from '../src/catalogue/sync.js';
 import { createLogger } from '../src/logger.js';
+import { FixtureOffersSource } from '../src/offers/source.js';
+import { OffersSync } from '../src/offers/sync.js';
 import { useIsolatedDatabase } from './helpers/db.js';
 
 const TODAY = '2026-11-21';
@@ -37,6 +39,25 @@ describe('dev catalogue fixtures', () => {
     for (const i of feed.items) for (const ref of i.photos) expect(photos.has(ref), ref).toBe(true);
     // deterministic
     expect(devCatalogue(TODAY).feed).toEqual(feed);
+  });
+
+  it('synthetic offers and bundles: valid, no stock key, over real fixture codes', () => {
+    const { feed } = devCatalogue(TODAY);
+    const offers = devOffers(TODAY, feed);
+    expect(OffersFeed.parse(offers)).toEqual(offers);
+    expect(stockKeysIn(offers)).toEqual([]);
+    const codes = new Set(feed.items.map((i) => i.code));
+    for (const b of offers.bundles) expect(codes.has(b.mainItem), b.code).toBe(true);
+    for (const o of offers.offers)
+      for (const l of o.lines) for (const i of l.items) expect(codes.has(i), o.code).toBe(true);
+    // exactly one offer carries text the sync must refuse
+    const bad = offers.offers.filter((o) =>
+      [o.title, o.partnerNote, ...o.lines.map((l) => l.benefitText)].some(
+        (t) => t !== null && plainTextProblem(t) !== null,
+      ),
+    );
+    expect(bad.map((o) => o.code)).toEqual(['BO-DEV-092']);
+    expect(devOffers(TODAY, feed)).toEqual(offers);
   });
 
   describe('written and synced', () => {
@@ -79,6 +100,14 @@ describe('dev catalogue fixtures', () => {
            JOIN catalogue.item_group g ON g.id = i.group_id GROUP BY 1 ORDER BY 1`,
       );
       expect(cats.rows.map((r) => r.category)).toEqual(['CE', 'IT', 'OTHER', 'SDA']);
+      const offers = await new OffersSync({
+        pool,
+        source: new FixtureOffersSource(dir, 'test'),
+        log: createLogger({ write: () => undefined }, 'error'),
+        now: () => new Date(`${TODAY}T06:00:00Z`),
+      }).run();
+      // 12 live + 1 scheduled stored; unticked, expired and the link one dropped
+      expect(offers).toEqual({ outcome: 'ok', offers: 13, bundles: 6, refused: 1 });
     }, 120_000);
   });
 });

@@ -52,7 +52,7 @@ export class PhotoRefused extends Error {
   }
 }
 
-function parseJson(bytes: Buffer): unknown {
+export function parseJson(bytes: Buffer): unknown {
   try {
     return JSON.parse(bytes.toString('utf8')) as unknown;
   } catch {
@@ -154,47 +154,13 @@ export class HttpCatalogueSource implements CatalogueSource {
     this.hosts = new Set(this.photoHosts);
   }
 
-  /** X-Catalogue-* request headers: signed with the first configured key over an empty body. */
-  private requestSignature(): Record<string, string> {
-    const [keyId, key] = [...this.o.keys][0] ?? [];
-    if (keyId === undefined || key === undefined) return {};
-    const timestamp = String(Math.floor(this.now() / 1000));
-    const eventId = randomUUID();
-    return {
-      'x-catalogue-key-id': keyId,
-      'x-catalogue-timestamp': timestamp,
-      'x-catalogue-event-id': eventId,
-      'x-catalogue-signature': sign(key, keyId, timestamp, eventId, Buffer.alloc(0)),
-    };
-  }
-
-  async feed(): Promise<unknown> {
-    const res = await this.fetch(this.o.url, {
-      method: 'GET',
-      redirect: 'error',
-      headers: { accept: 'application/json', ...this.requestSignature() },
-      signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
+  feed(): Promise<unknown> {
+    return fetchSignedFeed({
+      url: this.o.url,
+      keys: this.o.keys,
+      fetch: this.fetch,
+      now: this.now,
     });
-    if (res.status !== 200) {
-      await res.body?.cancel().catch(() => undefined);
-      if (res.status >= 500) throw new SourceUnavailable(res.status);
-      throw new FeedRejected('http_status');
-    }
-    const body = await readCapped(res, MAX_FEED_BYTES, () => new FeedRejected('too_large'));
-    const h = (name: string): string => res.headers.get(name) ?? '';
-    const verdict = verifySignature(
-      {
-        keyId: h('x-catalogue-key-id'),
-        timestamp: h('x-catalogue-timestamp'),
-        eventId: h('x-catalogue-event-id'),
-        signature: h('x-catalogue-signature'),
-      },
-      body,
-      this.o.keys,
-      this.now(),
-    );
-    if (!verdict.ok) throw new FeedRejected(verdict.reason);
-    return parseJson(body);
   }
 
   async photo(ref: string): Promise<Buffer> {
@@ -220,6 +186,62 @@ export class HttpCatalogueSource implements CatalogueSource {
     }
     return readCapped(res, MAX_PHOTO_BYTES, () => new PhotoRefused('too_large'));
   }
+}
+
+/** X-Catalogue-* request headers: signed with the first configured key over an empty body. */
+function requestSignature(keys: Map<string, Buffer>, now: () => number): Record<string, string> {
+  const [keyId, key] = [...keys][0] ?? [];
+  if (keyId === undefined || key === undefined) return {};
+  const timestamp = String(Math.floor(now() / 1000));
+  const eventId = randomUUID();
+  return {
+    'x-catalogue-key-id': keyId,
+    'x-catalogue-timestamp': timestamp,
+    'x-catalogue-event-id': eventId,
+    'x-catalogue-signature': sign(key, keyId, timestamp, eventId, Buffer.alloc(0)),
+  };
+}
+
+export interface SignedFeedRequest {
+  url: string;
+  keys: Map<string, Buffer>;
+  fetch: typeof fetch;
+  now: () => number;
+}
+
+/**
+ * One SC-2 document (the catalogue feed, or the offers feed of plan 7, which shares the scheme
+ * and keys): a signed GET, no redirects, a 20 MB cap, and the response signature verified over
+ * the exact bytes received. Returns the parsed, unchecked JSON. FeedRejected for a document the
+ * contract refuses; SourceUnavailable for a 5xx; network errors as they come.
+ */
+export async function fetchSignedFeed(o: SignedFeedRequest): Promise<unknown> {
+  const res = await o.fetch(o.url, {
+    method: 'GET',
+    redirect: 'error',
+    headers: { accept: 'application/json', ...requestSignature(o.keys, o.now) },
+    signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
+  });
+  if (res.status !== 200) {
+    await res.body?.cancel().catch(() => undefined);
+    if (res.status >= 500) throw new SourceUnavailable(res.status);
+    throw new FeedRejected('http_status');
+  }
+  const body = await readCapped(res, MAX_FEED_BYTES, () => new FeedRejected('too_large'));
+  const h = (name: string): string => res.headers.get(name) ?? '';
+  const verdict = verifySignature(
+    {
+      keyId: h('x-catalogue-key-id'),
+      timestamp: h('x-catalogue-timestamp'),
+      eventId: h('x-catalogue-event-id'),
+      signature: h('x-catalogue-signature'),
+    },
+    body,
+    o.keys,
+    o.now(),
+  );
+  if (!verdict.ok) throw new FeedRejected(verdict.reason);
+  return parseJson(body);
 }
 
 /** The body, refused as soon as it passes `max` bytes (a lying Content-Length too). */

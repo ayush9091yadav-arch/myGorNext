@@ -1,0 +1,316 @@
+import type { FeedBundle, FeedOffer, FeedOfferLine, OffersFeed } from '@mygronext/shared';
+import pg from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FeedRejected } from '../src/catalogue/source.js';
+import { createLogger } from '../src/logger.js';
+import type { OffersSource } from '../src/offers/source.js';
+import { OffersSync } from '../src/offers/sync.js';
+import { useIsolatedDatabase } from './helpers/db.js';
+
+// Fixed clock: 2026-11-20 11:30 IST. Every brand, offer and bundle is synthetic.
+const NOW = new Date('2026-11-20T06:00:00.000Z');
+
+let sync: pg.Pool;
+let admin: pg.Pool;
+let release: () => Promise<void>;
+const lines: string[] = [];
+const log = createLogger({ write: (s: string) => void lines.push(s) }, 'debug');
+
+beforeAll(async () => {
+  const db = await useIsolatedDatabase('worker_offers');
+  release = db.release;
+  sync = new pg.Pool({ connectionString: db.urls.SYNC, max: 4 });
+  admin = new pg.Pool({ connectionString: db.urls.ADMIN, max: 2 });
+});
+afterAll(async () => {
+  await Promise.all([sync.end(), admin.end()]);
+  await release();
+});
+beforeEach(async () => {
+  lines.length = 0;
+  await admin.query(
+    `TRUNCATE catalogue.offer, catalogue.offer_line, catalogue.offer_line_item, catalogue.bundle,
+              catalogue.bundle_add_on, catalogue.offer_sync_state, audit.alert CASCADE`,
+  );
+});
+
+class MemorySource implements OffersSource {
+  value: unknown;
+  error: Error | undefined;
+  feed(): Promise<unknown> {
+    if (this.error) return Promise.reject(this.error);
+    return Promise.resolve(structuredClone(this.value));
+  }
+}
+
+const line = (o: Partial<FeedOfferLine> = {}): FeedOfferLine => ({
+  appliesTo: 'group',
+  items: [],
+  group: 'LAPTOP',
+  upiCashback: null,
+  upiNote: null,
+  cardCashback: 2000,
+  cardCashbackPct: null,
+  cardLabel: 'Credit cards',
+  emiType: 'no_cost',
+  emiTenures: '3, 6, 9',
+  banks: 'Bank One, Bank Two',
+  minBill: 40000,
+  slabCashback: null,
+  maxAmount: 5000,
+  benefitText: null,
+  lineFrom: null,
+  lineTo: null,
+  ...o,
+});
+const offer = (code: string, o: Partial<FeedOffer> = {}): FeedOffer => ({
+  code,
+  brand: 'B1',
+  category: 'IT',
+  title: `Card cashback ${code}`,
+  offerType: 'card_cashback',
+  audience: 'customers',
+  status: 'Live',
+  showToPartners: true,
+  validFrom: '2026-11-01',
+  validTo: '2026-11-30',
+  partnerNote: null,
+  lines: [line()],
+  ...o,
+});
+const bundle = (code: string, o: Partial<FeedBundle> = {}): FeedBundle => ({
+  code,
+  mainItem: `MAIN-${code}`,
+  validFrom: '2026-11-01',
+  validTo: null,
+  showToPartners: true,
+  addOns: [{ item: 'BAG-1', name: 'Laptop bag', units: 1 }],
+  ...o,
+});
+const feed = (offers: FeedOffer[], bundles: FeedBundle[] = []): OffersFeed => ({
+  v: 1,
+  kind: 'offers',
+  generatedAt: '2026-11-20T05:30:00Z',
+  offers,
+  bundles,
+});
+
+function setup(value: unknown) {
+  const source = new MemorySource();
+  source.value = value;
+  return { source, run: () => new OffersSync({ pool: sync, source, log, now: () => NOW }).run() };
+}
+const codes = async (table: 'offer' | 'bundle') =>
+  (
+    await admin.query<{ code: string }>(`SELECT code FROM catalogue.${table} ORDER BY code`)
+  ).rows.map((r) => r.code);
+const alerts = async (code: string) =>
+  (
+    await admin.query<{ detail: Record<string, unknown> }>(
+      'SELECT detail FROM audit.alert WHERE code = $1',
+      [code],
+    )
+  ).rows.map((r) => r.detail);
+
+describe('OffersSync', () => {
+  it('stores offers with their lines and items, and bundles with add-on names and units', async () => {
+    const s = setup(
+      feed(
+        [
+          offer('BO-1', {
+            partnerNote: '  Share with   customers  ',
+            lines: [
+              line(),
+              line({ appliesTo: 'items', items: ['I-1', 'I-2', 'I-1'], group: null }),
+            ],
+          }),
+        ],
+        [bundle('SB-1', { addOns: [{ item: 'BAG-1', name: 'Laptop bag', units: 2 }] })],
+      ),
+    );
+    expect(await s.run()).toEqual({ outcome: 'ok', offers: 1, bundles: 1, refused: 0 });
+    const o = await admin.query(
+      `SELECT brand_code, category, title, offer_type, audience, partner_note,
+              to_char(valid_to, 'YYYY-MM-DD') AS valid_to FROM catalogue.offer`,
+    );
+    expect(o.rows).toEqual([
+      {
+        brand_code: 'B1',
+        category: 'IT',
+        title: 'Card cashback BO-1',
+        offer_type: 'card_cashback',
+        audience: 'customers',
+        partner_note: 'Share with customers',
+        valid_to: '2026-11-30',
+      },
+    ]);
+    const l = await admin.query(
+      `SELECT ord, applies_to, group_code, card_cashback::text, min_bill::text, emi_type,
+              (SELECT array_agg(item_code ORDER BY item_code) FROM catalogue.offer_line_item i
+                WHERE i.line_id = l.id) AS items
+         FROM catalogue.offer_line l ORDER BY ord`,
+    );
+    expect(l.rows).toEqual([
+      {
+        ord: 0,
+        applies_to: 'group',
+        group_code: 'LAPTOP',
+        card_cashback: '2000.00',
+        min_bill: '40000.00',
+        emi_type: 'no_cost',
+        items: null,
+      },
+      {
+        ord: 1,
+        applies_to: 'items',
+        group_code: null,
+        card_cashback: '2000.00',
+        min_bill: '40000.00',
+        emi_type: 'no_cost',
+        items: ['I-1', 'I-2'],
+      },
+    ]);
+    const a = await admin.query(
+      `SELECT b.main_item_code, a.item_code, a.name, a.units
+         FROM catalogue.bundle b JOIN catalogue.bundle_add_on a ON a.bundle_id = b.id`,
+    );
+    expect(a.rows).toEqual([
+      { main_item_code: 'MAIN-SB-1', item_code: 'BAG-1', name: 'Laptop bag', units: 2 },
+    ]);
+    const st = await admin.query(
+      'SELECT synced_at, offers, bundles FROM catalogue.offer_sync_state',
+    );
+    expect(st.rows).toEqual([{ synced_at: NOW, offers: 1, bundles: 1 }]);
+  });
+
+  it('only offers and bundles shown to partners are stored', async () => {
+    const s = setup(
+      feed(
+        [offer('BO-1'), offer('BO-2', { showToPartners: false })],
+        [bundle('SB-1'), bundle('SB-2', { showToPartners: false })],
+      ),
+    );
+    await s.run();
+    expect(await codes('offer')).toEqual(['BO-1']);
+    expect(await codes('bundle')).toEqual(['SB-1']);
+  });
+
+  it('expired offers and bundles are not stored; scheduled ones and the last day are', async () => {
+    const s = setup(
+      feed(
+        [
+          offer('BO-OLD', { validFrom: '2026-10-01', validTo: '2026-11-19' }),
+          offer('BO-LAST', { validTo: '2026-11-20' }),
+          offer('BO-SOON', { status: 'Scheduled', validFrom: '2026-12-01', validTo: '2026-12-31' }),
+        ],
+        [bundle('SB-OLD', { validFrom: '2026-10-01', validTo: '2026-11-19' }), bundle('SB-OPEN')],
+      ),
+    );
+    await s.run();
+    expect(await codes('offer')).toEqual(['BO-LAST', 'BO-SOON']);
+    expect(await codes('bundle')).toEqual(['SB-OPEN']);
+  });
+
+  it('an offer with a link, markup or a stock word is dropped and alerted once', async () => {
+    const s = setup(
+      feed(
+        [
+          offer('BO-OK'),
+          offer('BO-LINK', { partnerNote: 'Details at www.brand.example' }),
+          offer('BO-HTML', { title: '<b>Big</b> cashback' }),
+          offer('BO-STOCK', { lines: [line({ benefitText: 'While stocks last' })] }),
+          offer('BO-PHONE', { lines: [line({ banks: 'Call 9876543210' })] }),
+        ],
+        [
+          bundle('SB-OK'),
+          bundle('SB-BAD', { addOns: [{ item: 'X', name: 'Free delivery', units: 1 }] }),
+        ],
+      ),
+    );
+    expect(await s.run()).toEqual({ outcome: 'ok', offers: 1, bundles: 1, refused: 5 });
+    expect(await codes('offer')).toEqual(['BO-OK']);
+    expect(await codes('bundle')).toEqual(['SB-OK']);
+    expect(await alerts('offers_text_refused')).toEqual([
+      { offers: ['BO-LINK', 'BO-HTML', 'BO-STOCK', 'BO-PHONE'], bundles: ['SB-BAD'] },
+    ]);
+    // the alert and the log carry codes and counts, never the text
+    expect(lines.join('\n')).not.toMatch(/stocks last|brand\.example|9876543210/);
+    await s.run();
+    expect(await alerts('offers_text_refused')).toHaveLength(1);
+  });
+
+  it('an offers feed with a stock key is rejected whole and old offers stay', async () => {
+    const s = setup(feed([offer('BO-1')], [bundle('SB-1')]));
+    await s.run();
+    const bad = feed([offer('BO-2')], [bundle('SB-2')]) as unknown as {
+      bundles: { addOns: Record<string, unknown>[] }[];
+    };
+    bad.bundles[0]!.addOns[0]!['qty'] = 1;
+    s.source.value = bad;
+    expect(await s.run()).toEqual({ outcome: 'rejected', reason: 'stock_key' });
+    expect(await codes('offer')).toEqual(['BO-1']);
+    expect(await codes('bundle')).toEqual(['SB-1']);
+    expect(await alerts('offers_feed_rejected')).toEqual([
+      { reason: 'stock_key', paths: ['bundles.0.addOns.0.qty'] },
+    ]);
+  });
+
+  it('a bad shape, a catalogue document or a refused source rejects the run', async () => {
+    const s = setup({ ...feed([offer('BO-1')]), kind: 'catalogue' });
+    expect(await s.run()).toEqual({ outcome: 'rejected', reason: 'bad_shape' });
+    s.source.value = feed([offer('BO-1', { lines: [] })]);
+    expect(await s.run()).toEqual({ outcome: 'rejected', reason: 'bad_shape' });
+    s.source.value = feed([offer('BO-1'), offer('BO-1')]);
+    expect(await s.run()).toEqual({ outcome: 'rejected', reason: 'duplicate_code' });
+    s.source.error = new FeedRejected('bad_signature');
+    expect(await s.run()).toEqual({ outcome: 'rejected', reason: 'bad_signature' });
+    expect(await codes('offer')).toEqual([]);
+    // a network error fails the run without an alert
+    s.source.error = new TypeError('fetch failed');
+    await expect(s.run()).rejects.toThrow(TypeError);
+    expect(await alerts('offers_feed_rejected')).toHaveLength(1);
+  });
+
+  it('missing offers and bundles are deleted; a re-run keeps offer and bundle ids', async () => {
+    const s = setup(feed([offer('BO-1'), offer('BO-2')], [bundle('SB-1'), bundle('SB-2')]));
+    await s.run();
+    const ids = async () =>
+      (await admin.query<{ code: string; id: string }>('SELECT code, id FROM catalogue.offer'))
+        .rows;
+    const bids = async () =>
+      (await admin.query<{ code: string; id: string }>('SELECT code, id FROM catalogue.bundle'))
+        .rows;
+    const before = await ids();
+    const bBefore = await bids();
+    s.source.value = feed(
+      [offer('BO-1', { title: 'Card cashback, now bigger' })],
+      [bundle('SB-2', { addOns: [{ item: 'MOUSE', name: 'Mouse', units: 1 }] })],
+    );
+    expect(await s.run()).toMatchObject({ outcome: 'ok', offers: 1, bundles: 1 });
+    const after = await ids();
+    expect(after).toEqual(before.filter((r) => r.code === 'BO-1'));
+    expect(await bids()).toEqual(bBefore.filter((r) => r.code === 'SB-2'));
+    const t = await admin.query<{ title: string; n: number }>(
+      `SELECT title, (SELECT count(*)::int FROM catalogue.offer_line) AS n FROM catalogue.offer`,
+    );
+    expect(t.rows).toEqual([{ title: 'Card cashback, now bigger', n: 1 }]);
+    const a = await admin.query('SELECT name FROM catalogue.bundle_add_on');
+    expect(a.rows).toEqual([{ name: 'Mouse' }]);
+    // an empty feed is a valid answer: every offer has ended
+    s.source.value = feed([], []);
+    expect(await s.run()).toMatchObject({ outcome: 'ok', offers: 0, bundles: 0 });
+    expect(await codes('offer')).toEqual([]);
+  });
+
+  it('a second run while one holds the lock is busy', async () => {
+    const s = setup(feed([offer('BO-1')]));
+    const c = await admin.connect();
+    try {
+      await c.query(`SELECT pg_advisory_lock(hashtext('offers_sync'))`);
+      expect(await s.run()).toEqual({ outcome: 'busy' });
+    } finally {
+      await c.query(`SELECT pg_advisory_unlock(hashtext('offers_sync'))`);
+      c.release();
+    }
+  });
+});

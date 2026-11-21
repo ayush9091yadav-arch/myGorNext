@@ -9,6 +9,8 @@
  * git-ignored), what FixtureCatalogueSource reads:
  *   feed.json            the v1 feed (about 240 items, 12 listed brands, 13 listed groups,
  *                        plus a few disabled / unlisted items the sync must drop)
+ *   offers.json          the SC-2 offers feed (plan 7, docs/offers-contract.md): made-up brand
+ *                        offers and bundles over those items, plus a few the sync must drop
  *   photos/<code>/<n>.png  the placeholder photos the feed's items name
  *
  * The story: IT (laptops, desktops, monitors, keyboards and mice, printers), CE (LED TVs, air
@@ -23,7 +25,13 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
-import type { CatalogueFeed } from '@mygronext/shared';
+import type {
+  CatalogueFeed,
+  FeedBundle,
+  FeedOffer,
+  FeedOfferLine,
+  OffersFeed,
+} from '@mygronext/shared';
 
 /** `.dev-data/catalogue/` at the repo root (git-ignored), beside the account fixtures. */
 export const DEFAULT_CATALOGUE_OUT = resolve(
@@ -396,7 +404,305 @@ export function devCatalogue(today: string): DevCatalogue {
   return { feed, photos };
 }
 
-/** Writes `<out>/feed.json` and `<out>/photos/**` (both replaced). */
+// ---------------------------------------------------------------- offers and bundles (plan 7)
+
+const benefit = (o: Partial<FeedOfferLine>): FeedOfferLine => ({
+  appliesTo: 'brand',
+  items: [],
+  group: null,
+  upiCashback: null,
+  upiNote: null,
+  cardCashback: null,
+  cardCashbackPct: null,
+  cardLabel: null,
+  emiType: null,
+  emiTenures: null,
+  banks: null,
+  minBill: null,
+  slabCashback: null,
+  maxAmount: null,
+  benefitText: null,
+  lineFrom: null,
+  lineTo: null,
+  ...o,
+});
+
+/**
+ * Made-up brand offers and bundles over the synthetic catalogue (plan 7). Shown: a dozen live
+ * offers across IT, CE and SDA (group, brand and item lines; card, UPI, EMI, slab, exchange) and
+ * six live bundles. Dropped by the sync: an offer not ticked for partners, an expired one and
+ * one whose text holds a link; a bundle not ticked and an expired one. One scheduled offer is
+ * stored but not shown until it starts. Pure; deterministic for a given `today`.
+ */
+export function devOffers(today: string, feed: Feed): OffersFeed {
+  const from = addDays(today, -10);
+  const to = (d: number) => addDays(today, d);
+  const items = (brand: string, group: string) =>
+    feed.items.filter(
+      (i) => i.brand === brand && i.group === group && i.displayStatus === 'Enabled',
+    );
+  const offer = (
+    code: string,
+    brand: string,
+    category: FeedOffer['category'],
+    title: string,
+    offerType: FeedOffer['offerType'],
+    validTo: string,
+    lines: FeedOfferLine[],
+    o: Partial<FeedOffer> = {},
+  ): FeedOffer => ({
+    code: `BO-DEV-${code}`,
+    brand,
+    category,
+    title,
+    offerType,
+    audience: 'customers',
+    status: 'Live',
+    showToPartners: true,
+    validFrom: from,
+    validTo,
+    partnerNote: null,
+    lines,
+    ...o,
+  });
+  const offers: FeedOffer[] = [
+    offer(
+      '001',
+      'AURELON',
+      'IT',
+      'Festive card cashback on Aurelon laptops',
+      'card_cashback',
+      to(4),
+      [
+        benefit({
+          appliesTo: 'group',
+          group: 'LAPTOP',
+          cardCashback: 3000,
+          cardLabel: 'Credit cards',
+          banks: 'Bank One, Bank Two',
+          minBill: 45000,
+        }),
+        benefit({
+          appliesTo: 'group',
+          group: 'LAPTOP',
+          cardCashback: 1500,
+          cardLabel: 'Debit cards',
+          banks: 'Bank One',
+          minBill: 45000,
+        }),
+      ],
+      { partnerNote: 'Tell customers paying by card. The bank credits the cashback.' },
+    ),
+    offer('002', 'HEXLEY', 'IT', 'Hexley UPI cashback on every product', 'upi_cashback', to(20), [
+      benefit({ upiCashback: 1000, upiNote: 'On UPI payments of the full bill', minBill: 20000 }),
+    ]),
+    offer('003', 'BRIVEX', 'IT', 'No-cost EMI on Brivex monitors', 'emi', to(25), [
+      benefit({
+        appliesTo: 'group',
+        group: 'MONITOR',
+        emiType: 'no_cost',
+        emiTenures: '3, 6, 9',
+        banks: 'Bank One, Bank Three',
+      }),
+    ]),
+    offer(
+      '004',
+      'CALQUIN',
+      'IT',
+      'Calquin launch cashback on two laptops',
+      'card_cashback',
+      to(12),
+      [
+        benefit({
+          appliesTo: 'items',
+          items: items('CALQUIN', 'LAPTOP')
+            .slice(0, 2)
+            .map((i) => i.code),
+          cardCashbackPct: 7.5,
+          maxAmount: 4000,
+          cardLabel: 'Credit cards',
+        }),
+      ],
+    ),
+    offer('005', 'DRAVONA', 'CE', 'Big screen days on Dravona TVs', 'card_cashback', to(9), [
+      benefit({
+        appliesTo: 'group',
+        group: 'LED-TV',
+        cardCashbackPct: 10,
+        maxAmount: 6000,
+        cardLabel: 'Credit cards',
+        banks: 'Bank Two',
+      }),
+      benefit({ appliesTo: 'group', group: 'LED-TV', emiType: 'no_cost', emiTenures: '6, 9, 12' }),
+    ]),
+    offer(
+      '006',
+      'GLIMORA',
+      'CE',
+      'Glimora TV exchange support for partners',
+      'exchange',
+      to(30),
+      [
+        benefit({
+          appliesTo: 'group',
+          group: 'LED-TV',
+          benefitText: 'Extra exchange value on any old TV, credited to the partner',
+          slabCashback: 2000,
+        }),
+      ],
+      { audience: 'partners' },
+    ),
+    offer('007', 'KELVIX', 'CE', 'Kelvix summer AC cashback', 'card_cashback', to(40), [
+      benefit({
+        appliesTo: 'group',
+        group: 'AC',
+        slabCashback: 2500,
+        minBill: 35000,
+        banks: 'Bank One, Bank Two, Bank Three',
+      }),
+      benefit({
+        appliesTo: 'group',
+        group: 'AC',
+        slabCashback: 4000,
+        minBill: 50000,
+        banks: 'Bank One, Bank Two, Bank Three',
+      }),
+    ]),
+    offer('008', 'JORVANE', 'CE', 'Jorvane soundbar EMI', 'emi', to(15), [
+      benefit({ appliesTo: 'group', group: 'SOUNDBAR', emiType: 'low_cost', emiTenures: '3, 6' }),
+    ]),
+    offer(
+      '009',
+      'ELMSTRAD',
+      'SDA',
+      'Elmstrad refrigerator weekend cashback',
+      'card_cashback',
+      to(18),
+      [
+        benefit({
+          appliesTo: 'group',
+          group: 'FRIDGE',
+          cardCashback: 2000,
+          cardLabel: 'Credit and debit cards',
+          lineFrom: from,
+          lineTo: to(2),
+        }),
+        benefit({
+          appliesTo: 'group',
+          group: 'FRIDGE',
+          cardCashback: 1200,
+          cardLabel: 'Credit and debit cards',
+          lineFrom: to(3),
+          lineTo: to(18),
+        }),
+      ],
+    ),
+    offer('010', 'ISTRAVA', 'SDA', 'Istrava kitchen UPI offer', 'upi_cashback', to(22), [
+      benefit({ appliesTo: 'group', group: 'MIXER', upiCashback: 300 }),
+    ]),
+    offer('011', 'KELVIX', 'SDA', 'Kelvix washing machine no-cost EMI', 'emi', to(35), [
+      benefit({
+        appliesTo: 'group',
+        group: 'WASHER',
+        emiType: 'no_cost',
+        emiTenures: '3, 6, 9, 12',
+        banks: 'Bank Two, Bank Three',
+      }),
+    ]),
+    offer('012', 'FENWYN', 'SDA', 'Fenwyn microwave combo benefit', 'other', to(28), [
+      benefit({
+        appliesTo: 'group',
+        group: 'MICROWAVE',
+        benefitText: 'Free baking tray set from Fenwyn with every convection model',
+      }),
+    ]),
+    // Not shown: not ticked for partners, already over, a link in the text (dropped by the sync),
+    // and one that starts next month (stored, shown from its first day).
+    offer(
+      '090',
+      'AURELON',
+      'IT',
+      'Staff-only Aurelon note',
+      'other',
+      to(10),
+      [benefit({ benefitText: 'Internal' })],
+      { showToPartners: false },
+    ),
+    offer(
+      '091',
+      'BRIVEX',
+      'IT',
+      'Brivex offer that ended',
+      'upi_cashback',
+      to(-1),
+      [benefit({ upiCashback: 500 })],
+      { validFrom: to(-30) },
+    ),
+    offer('092', 'LUMORA', 'CE', 'Lumora offer with a link', 'other', to(10), [
+      benefit({ benefitText: 'See www.lumora.example for details' }),
+    ]),
+    offer(
+      '093',
+      'DRAVONA',
+      'CE',
+      'Dravona new year cashback',
+      'card_cashback',
+      to(60),
+      [benefit({ cardCashback: 5000 })],
+      { status: 'Scheduled', validFrom: to(40) },
+    ),
+  ];
+
+  const bundle = (
+    code: string,
+    main: string | undefined,
+    addOns: FeedBundle['addOns'],
+    o: Partial<FeedBundle> = {},
+  ): FeedBundle[] =>
+    main === undefined
+      ? []
+      : [
+          {
+            code: `SB-DEV-${code}`,
+            mainItem: main,
+            validFrom: from,
+            validTo: null,
+            showToPartners: true,
+            addOns,
+            ...o,
+          },
+        ];
+  const bag = [{ item: 'ACC-BAG-156', name: 'Laptop backpack 15.6"', units: 1 }];
+  const bundles: FeedBundle[] = [
+    ...bundle('01', items('AURELON', 'LAPTOP')[0]?.code, bag),
+    ...bundle('02', items('BRIVEX', 'LAPTOP')[0]?.code, bag),
+    ...bundle('03', items('HEXLEY', 'LAPTOP')[1]?.code, [
+      ...bag,
+      { item: 'ACC-MOUSE-W', name: 'Wireless mouse', units: 1 },
+    ]),
+    ...bundle('04', items('CALQUIN', 'DESKTOP')[0]?.code, [
+      { item: 'ACC-KBM-W', name: 'Wireless keyboard and mouse', units: 1 },
+    ]),
+    ...bundle(
+      '05',
+      items('DRAVONA', 'LED-TV')[0]?.code,
+      [{ item: 'ACC-WALL-32', name: 'Wall mount kit', units: 1 }],
+      { validTo: to(30) },
+    ),
+    ...bundle('06', items('ISTRAVA', 'FRIDGE')[0]?.code, [
+      { item: 'ACC-STAB-1', name: 'Voltage stabiliser', units: 1 },
+    ]),
+    // Not shown: not ticked, and over.
+    ...bundle('90', items('AURELON', 'LAPTOP')[1]?.code, bag, { showToPartners: false }),
+    ...bundle('91', items('BRIVEX', 'LAPTOP')[1]?.code, bag, {
+      validFrom: to(-40),
+      validTo: to(-2),
+    }),
+  ];
+  return { v: 1, kind: 'offers', generatedAt: `${today}T03:00:00Z`, offers, bundles };
+}
+
+/** Writes `<out>/feed.json`, `<out>/offers.json` and `<out>/photos/**` (all replaced). */
 export async function writeDevCatalogue(out: string, today: string): Promise<Feed> {
   const { feed, photos } = devCatalogue(today);
   await rm(join(out, 'photos'), { recursive: true, force: true });
@@ -407,6 +713,7 @@ export async function writeDevCatalogue(out: string, today: string): Promise<Fee
     await writeFile(file, await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer());
   }
   await writeFile(join(out, 'feed.json'), `${JSON.stringify(feed, null, 1)}\n`);
+  await writeFile(join(out, 'offers.json'), `${JSON.stringify(devOffers(today, feed), null, 1)}\n`);
   return feed;
 }
 

@@ -23,6 +23,12 @@ export {
   cataloguePhoto,
   catalogueSyncState,
   catalogueSearchMiss,
+  catalogueOffer,
+  catalogueOfferLine,
+  catalogueOfferLineItem,
+  catalogueBundle,
+  catalogueBundleAddOn,
+  catalogueOfferSyncState,
   priceView,
   boughtItem,
 } from './schema.js';

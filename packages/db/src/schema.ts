@@ -341,7 +341,105 @@ export const catalogueSearchMiss = catalogue.table(
   (t) => [primaryKey({ columns: [t.day, t.query] })],
 );
 
-/** Prices served to a firm per IST day (the price budget). Forced RLS on app.dealer_id. */
+// ---- Plan 7 offers and bundles (migration 022): shown-to-partners only, joined by code.
+
+export const catalogueOffer = catalogue.table(
+  'offer',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: text('code').notNull().unique(),
+    brandCode: text('brand_code').notNull(),
+    category: text('category', { enum: ['IT', 'CE', 'SDA'] }).notNull(),
+    title: text('title').notNull(),
+    offerType: text('offer_type', {
+      enum: ['card_cashback', 'upi_cashback', 'emi', 'exchange', 'other'],
+    }).notNull(),
+    audience: text('audience', { enum: ['customers', 'partners'] }).notNull(),
+    validFrom: date('valid_from').notNull(),
+    validTo: date('valid_to').notNull(),
+    partnerNote: text('partner_note'),
+  },
+  (t) => [index('offer_brand_idx').on(t.brandCode), index('offer_valid_to_idx').on(t.validTo)],
+);
+
+export const catalogueOfferLine = catalogue.table(
+  'offer_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    offerId: uuid('offer_id')
+      .notNull()
+      .references(() => catalogueOffer.id, { onDelete: 'cascade' }),
+    ord: smallint('ord').notNull(),
+    appliesTo: text('applies_to', { enum: ['items', 'group', 'brand'] }).notNull(),
+    groupCode: text('group_code'),
+    upiCashback: money('upi_cashback'),
+    upiNote: text('upi_note'),
+    cardCashback: money('card_cashback'),
+    cardCashbackPct: numeric('card_cashback_pct', { precision: 5, scale: 2 }),
+    cardLabel: text('card_label'),
+    emiType: text('emi_type', { enum: ['no_cost', 'low_cost'] }),
+    emiTenures: text('emi_tenures'),
+    banks: text('banks'),
+    minBill: money('min_bill'),
+    slabCashback: money('slab_cashback'),
+    maxAmount: money('max_amount'),
+    benefitText: text('benefit_text'),
+    lineFrom: date('line_from'),
+    lineTo: date('line_to'),
+  },
+  (t) => [unique().on(t.offerId, t.ord), index('offer_line_group_idx').on(t.groupCode)],
+);
+
+export const catalogueOfferLineItem = catalogue.table(
+  'offer_line_item',
+  {
+    lineId: uuid('line_id')
+      .notNull()
+      .references(() => catalogueOfferLine.id, { onDelete: 'cascade' }),
+    itemCode: text('item_code').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.lineId, t.itemCode] }),
+    index('offer_line_item_code_idx').on(t.itemCode),
+  ],
+);
+
+/** A main item with add-ons; no price is stored (the bundle price is the main item's NLC). */
+export const catalogueBundle = catalogue.table(
+  'bundle',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: text('code').notNull().unique(),
+    mainItemCode: text('main_item_code').notNull(),
+    validFrom: date('valid_from').notNull(),
+    validTo: date('valid_to'),
+  },
+  (t) => [index('bundle_main_item_idx').on(t.mainItemCode)],
+);
+
+/** Add-ons by name and units only (never a price, never a stock-like key). */
+export const catalogueBundleAddOn = catalogue.table(
+  'bundle_add_on',
+  {
+    bundleId: uuid('bundle_id')
+      .notNull()
+      .references(() => catalogueBundle.id, { onDelete: 'cascade' }),
+    ord: smallint('ord').notNull(),
+    itemCode: text('item_code').notNull(),
+    name: text('name').notNull(),
+    units: smallint('units').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.bundleId, t.ord] })],
+);
+
+export const catalogueOfferSyncState = catalogue.table('offer_sync_state', {
+  id: boolean('id').primaryKey().default(true),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  offers: integer('offers').notNull(),
+  bundles: integer('bundles').notNull(),
+});
+
+/** Prices served to a firm per IST day: an audit log only (Ruling 114). Forced RLS on app.dealer_id. */
 export const priceView = dealer.table(
   'price_view',
   {

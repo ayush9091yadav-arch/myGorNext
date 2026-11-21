@@ -3,7 +3,8 @@
  * photos/), by default the synthetic one dev-catalogue-fixtures.ts writes. `--dir` may point at
  * any directory in the same layout, so a local snapshot with real photos can be loaded for
  * screenshots without ever being committed (decision 105). Refuses to run unless
- * NODE_ENV=development. Prints the outcome and counts only.
+ * NODE_ENV=development. Then, when the directory has an offers.json, one offers sync run (plan 7).
+ * Prints the outcome and counts only.
  *
  * Runs the built worker code: `pnpm build` first.
  *
@@ -18,6 +19,8 @@ import { DEFAULT_CATALOGUE_OUT } from './dev-catalogue-fixtures.ts';
 type SyncModule = typeof import('../src/catalogue/sync.js');
 type SourceModule = typeof import('../src/catalogue/source.js');
 type LoggerModule = typeof import('../src/logger.js');
+type OffersSyncModule = typeof import('../src/offers/sync.js');
+type OffersSourceModule = typeof import('../src/offers/source.js');
 
 function fail(msg: string): never {
   console.error(`dev-catalogue-sync: ${msg}`);
@@ -64,6 +67,28 @@ async function main(): Promise<void> {
       if (run.outcome === 'rejected' && run.reason === 'shrunk')
         console.log('dev-catalogue-sync: set CATALOGUE_ALLOW_SHRINK=true to accept a smaller feed');
       process.exitCode = 1;
+    }
+    // Offers and bundles (plan 7), when the directory has an offers.json.
+    if (existsSync(join(dir, 'offers.json'))) {
+      const { OffersSync } = await built<OffersSyncModule>('offers/sync.js');
+      const { FixtureOffersSource } = await built<OffersSourceModule>('offers/source.js');
+      const offers = await new OffersSync({
+        pool,
+        source: new FixtureOffersSource(dir, nodeEnv),
+        log: createLogger(undefined, 'error'),
+      }).run();
+      if (offers.outcome === 'ok')
+        console.log(
+          `dev-catalogue-sync: offers ok, ${offers.offers} offers, ${offers.bundles} bundles` +
+            (offers.refused > 0 ? `, ${offers.refused} refused for their text` : ''),
+        );
+      else {
+        console.log(
+          `dev-catalogue-sync: offers ${offers.outcome}` +
+            (offers.outcome === 'rejected' ? ` (${offers.reason})` : ''),
+        );
+        process.exitCode = 1;
+      }
     }
   } finally {
     await pool.end();

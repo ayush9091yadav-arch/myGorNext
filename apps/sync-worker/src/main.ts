@@ -10,6 +10,8 @@ import {
   HttpCatalogueSource,
 } from './catalogue/source.js';
 import { CatalogueSync } from './catalogue/sync.js';
+import { FixtureOffersSource, HttpOffersSource } from './offers/source.js';
+import { OffersSync } from './offers/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
 import { AlertDispatcher } from './notify/alert-dispatcher.js';
@@ -167,11 +169,42 @@ async function main(): Promise<void> {
       log,
       allowShrink: config.catalogue.allowShrink === true,
     });
+    // Offers (plan 7): right after each catalogue run, whatever its outcome, so offers and
+    // bundles never wait more than one tick behind the catalogue they point into.
+    const offersConfig = config.catalogue.offers;
+    const offersSync =
+      offersConfig === undefined
+        ? null
+        : new OffersSync({
+            pool: db,
+            source:
+              'url' in offersConfig
+                ? new HttpOffersSource({
+                    url: offersConfig.url,
+                    keys: config.catalogue.http?.keys ?? new Map(),
+                  })
+                : new FixtureOffersSource(offersConfig.fixtureDir, config.nodeEnv),
+            log,
+          });
+    const runBoth = async (): Promise<unknown> => {
+      const out = await catalogueSync.run().catch((err: unknown) => {
+        log.warn(
+          {
+            job: 'catalogue_sync',
+            reason: err instanceof Error ? err.constructor.name : 'unknown',
+          },
+          'job failed',
+        );
+        return null;
+      });
+      if (offersSync !== null) await offersSync.run();
+      return out;
+    };
     // Single flight: the start-up run and a tick never overlap (the run's advisory lock also
     // keeps a second process out).
     let running: Promise<unknown> | null = null;
     const runCatalogueSync = (): Promise<unknown> =>
-      (running ??= catalogueSync.run().finally(() => {
+      (running ??= runBoth().finally(() => {
         running = null;
       }));
     jobs.push(every('catalogue_sync', 30 * 60_000, runCatalogueSync, log));

@@ -248,7 +248,7 @@ describe('account sync config', () => {
     expect(
       loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture', CATALOGUE_FIXTURE_DIR: '/tmp/cat' })
         .catalogue,
-    ).toEqual({ source: 'fixture', fixtureDir: '/tmp/cat' });
+    ).toEqual({ source: 'fixture', fixtureDir: '/tmp/cat', offers: { fixtureDir: '/tmp/cat' } });
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(
       /CATALOGUE_FIXTURE_DIR/,
     );
@@ -319,6 +319,33 @@ describe('account sync config', () => {
     } catch (err) {
       expect(String(err)).not.toContain(Buffer.alloc(32, 7).toString('base64'));
     }
+  });
+});
+
+describe('offers feed config (plan 7)', () => {
+  it('offers follow the catalogue source; the http offers url is https and optional', () => {
+    const catKey = `c1:${Buffer.alloc(32, 7).toString('base64')}`;
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: catKey,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    // no offers url: offers are off, the catalogue still runs
+    expect(loadConfig(http).catalogue.offers).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/offers_feed?v=1';
+    expect(loadConfig({ ...http, OFFERS_FEED_URL: url }).catalogue.offers).toEqual({ url });
+    expect(() => loadConfig({ ...http, OFFERS_FEED_URL: 'http://sc.internal.test/x' })).toThrow(
+      /OFFERS_FEED_URL/,
+    );
+    expect(() =>
+      loadConfig({ ...http, OFFERS_FEED_URL: 'https://u:p@sc.internal.test/x' }),
+    ).toThrow(/OFFERS_FEED_URL/);
+    expect(() => loadConfig({ ...http, OFFERS_FEED_URL: 'not a url' })).toThrow(/OFFERS_FEED_URL/);
+    // only with the http catalogue source
+    expect(() => loadConfig({ ...real, OFFERS_FEED_URL: url })).toThrow(/OFFERS_FEED_URL/);
+    expect(loadConfig(fakes).catalogue.offers).toBeUndefined();
   });
 });
 

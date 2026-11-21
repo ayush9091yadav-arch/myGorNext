@@ -111,6 +111,12 @@ const Env = z.object({
   /** The only hosts photo URLs may name. */
   CATALOGUE_PHOTO_HOSTS: list,
   /**
+   * SC-2 offers endpoint (docs/offers-contract.md, plan 7), signed with CATALOGUE_KEYS; https
+   * outside development/test. With CATALOGUE_SOURCE=http and no OFFERS_FEED_URL, offers are off.
+   * With CATALOGUE_SOURCE=fixture, offers come from `<CATALOGUE_FIXTURE_DIR>/offers.json`.
+   */
+  OFFERS_FEED_URL: optionalText,
+  /**
    * Let a feed through that keeps no item or under half of the last run's (the shrink guard
    * rejects it otherwise). Set only for a deliberate clear-out, then unset again.
    */
@@ -208,6 +214,8 @@ export interface SyncConfig {
     http?: { url: string; keys: Map<string, Buffer>; photoHosts: string[] };
     /** CATALOGUE_ALLOW_SHRINK=true only: the shrink guard is off. */
     allowShrink?: true;
+    /** Offers feed (plan 7): pulled right after each catalogue run; absent = off. */
+    offers?: { url: string } | { fixtureDir: string };
   };
 }
 
@@ -273,6 +281,22 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
             'CATALOGUE_PHOTO_HOSTS',
             'CATALOGUE_PHOTO_HOSTS must be plain lower-case host names',
           );
+    }
+    if (v.OFFERS_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.OFFERS_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue('OFFERS_FEED_URL', 'OFFERS_FEED_URL is used only when CATALOGUE_SOURCE is http');
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('OFFERS_FEED_URL', 'OFFERS_FEED_URL must be a URL');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('OFFERS_FEED_URL', 'OFFERS_FEED_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('OFFERS_FEED_URL', 'OFFERS_FEED_URL must not carry credentials');
     }
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)
@@ -386,6 +410,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
           photoHosts: e.CATALOGUE_PHOTO_HOSTS,
         },
       }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        offers: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.OFFERS_FEED_URL !== undefined && { offers: { url: e.OFFERS_FEED_URL } }),
     },
   };
 }
