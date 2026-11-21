@@ -22,10 +22,18 @@ const { TabBar } = await import('../src/account/TabBar');
 const TODAY = '2026-11-20';
 
 describe('tab bar', () => {
-  it('the ledger tab only for roles with ledger.view', () => {
-    expect(m.tabsFor('owner')).toEqual(['home', 'outstanding', 'ledger', 'documents', 'account']);
+  it('six tabs with Shop second; the ledger tab only for roles with ledger.view (Ruling 130)', () => {
+    expect(m.tabsFor('owner')).toEqual([
+      'home',
+      'shop',
+      'outstanding',
+      'ledger',
+      'documents',
+      'account',
+    ]);
     expect(m.tabsFor('accounts')).toContain('ledger');
-    expect(m.tabsFor('purchaser')).toEqual(['home', 'outstanding', 'documents', 'account']);
+    expect(m.tabsFor('accounts')).toContain('shop');
+    expect(m.tabsFor('purchaser')).toEqual(['home', 'shop', 'outstanding', 'documents', 'account']);
     expect(m.tabsFor('viewer')).not.toContain('ledger');
   });
 
@@ -39,6 +47,7 @@ describe('tab bar', () => {
     const tabs = els.filter((e) => e.props['accessibilityRole'] === 'tab');
     expect(tabs.map((x) => x.props['accessibilityLabel'])).toEqual([
       'Home',
+      'Shop',
       'Outstanding',
       'Documents',
       'Account',

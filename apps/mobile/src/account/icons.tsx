@@ -23,7 +23,16 @@ export type IconName =
   | 'devices'
   | 'check'
   | 'clock'
-  | 'building';
+  | 'building'
+  | 'shop'
+  | 'search'
+  | 'laptop'
+  | 'tv'
+  | 'appliance'
+  | 'box'
+  | 'back'
+  | 'download'
+  | 'close';
 
 interface P {
   name: IconName;
@@ -146,6 +155,57 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             d="M4.5 20V5.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1V20M14.5 9.5h4a1 1 0 0 1 1 1V20M3 20h18M8 8.5h3M8 12h3M8 15.5h3"
           />
         );
+      case 'shop':
+        return (
+          <>
+            <Path {...fl} d="M5 11.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5" />
+            <Path
+              {...st}
+              d="M3.5 9.5 5 4.5h14l1.5 5a2.83 2.83 0 0 1-5.67 0 2.83 2.83 0 0 1-5.66 0 2.83 2.83 0 0 1-5.67 0zM10 20v-4.5h4V20"
+            />
+          </>
+        );
+      case 'search':
+        return (
+          <>
+            <Circle {...st} cx={10.5} cy={10.5} r={6} />
+            <Path {...st} d="m15 15 5 5" />
+          </>
+        );
+      case 'laptop':
+        return (
+          <>
+            <Rect {...fl} x={5} y={5} width={14} height={10} rx={1} />
+            <Path {...st} d="M2.5 18.5h19M4.5 15h15l1.5 3.5M4.5 15 3 18.5" />
+          </>
+        );
+      case 'tv':
+        return (
+          <>
+            <Rect {...fl} x={3} y={4.5} width={18} height={12} rx={1.5} />
+            <Path {...st} d="M8.5 20h7M12 16.5V20" />
+          </>
+        );
+      case 'appliance':
+        return (
+          <>
+            <Rect {...fl} x={6} y={3} width={12} height={18} rx={1.5} />
+            <Path {...st} d="M6 10h12M9 6v2M9 13v3" />
+          </>
+        );
+      case 'box':
+        return (
+          <>
+            <Path {...fl} d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z" />
+            <Path {...st} d="M4 7.5 12 11l8-3.5M12 11v9" />
+          </>
+        );
+      case 'back':
+        return <Path {...st} d="m14.5 6-6 6 6 6" />;
+      case 'download':
+        return <Path {...st} d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />;
+      case 'close':
+        return <Path {...st} d="M6 6l12 12M18 6 6 18" />;
     }
   })();
   return (

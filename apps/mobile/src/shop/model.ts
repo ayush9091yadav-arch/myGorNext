@@ -1,0 +1,196 @@
+/**
+ * What the app's Shop shows, worked out without React so it can be tested in node: the Shop
+ * tab's route stack (Ruling 131), list titles, the Home rails in Ruling 137's order, the sort
+ * chips a role may use (Ruling 134) and offers grouped by brand. Same rules as the web
+ * (decisions 106-111, 120-128); the screens only lay these out.
+ */
+import {
+  CATEGORY_NAMES,
+  can,
+  sortAllowed,
+  type CatalogueHome,
+  type CategoryCode,
+  type CategoryTile,
+  type ListQuery,
+  type OfferCard,
+  type OffersFilter,
+  type ProductCard,
+  type ProductSort,
+  type Role,
+} from '@mygronext/shared';
+
+export type ShopRoute =
+  | { name: 'shop'; code?: CategoryCode }
+  | { name: 'products'; query: ListQuery }
+  | { name: 'product'; id: string }
+  | { name: 'offers'; filter: OffersFilter }
+  | { name: 'offer'; id: string }
+  | { name: 'bought' };
+
+export const SHOP_ROOT: ShopRoute = { name: 'shop' };
+
+/** How deep the stack may go; older screens (never the Shop menu) drop off first. */
+export const MAX_DEPTH = 20;
+
+/** Open a screen on top. Opening the Shop menu itself goes back to the root. */
+export function push(stack: readonly ShopRoute[], r: ShopRoute): ShopRoute[] {
+  if (r.name === 'shop') return [r];
+  const base = stack.length > 0 ? [...stack] : [SHOP_ROOT];
+  const top = base[base.length - 1];
+  if (top && JSON.stringify(top) === JSON.stringify(r)) return base;
+  const next = [...base, r];
+  return next.length > MAX_DEPTH ? [next[0] ?? SHOP_ROOT, ...next.slice(-(MAX_DEPTH - 1))] : next;
+}
+
+/** One screen back; null at the Shop menu (Back then leaves the tab as the phone does). */
+export function pop(stack: readonly ShopRoute[]): ShopRoute[] | null {
+  return stack.length > 1 ? stack.slice(0, -1) : null;
+}
+
+export const topOf = (stack: readonly ShopRoute[]): ShopRoute =>
+  stack[stack.length - 1] ?? SHOP_ROOT;
+
+/** "air-conditioners" -> "Air conditioners", when the group's own name is not at hand. */
+export const fromSlug = (s: string): string =>
+  s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ');
+
+/** The product list's heading, as on the web. */
+export function listTitle(q: ListQuery, names: { group?: string; offer?: string } = {}): string {
+  if (q.q) return `Results for “${q.q}”`;
+  if (q.offer) return names.offer ?? 'Products in this offer';
+  if (q.has === 'bundle') return 'Bundles';
+  if (q.has === 'offer') return 'Products with brand offers';
+  if (q.group) return names.group ?? fromSlug(q.group);
+  if (q.category) return CATEGORY_NAMES[q.category];
+  return q.sort === 'newest' ? 'Newest products' : 'All products';
+}
+
+/** A group's display name from the Home read, if it is there. */
+export const groupName = (cats: readonly CategoryTile[] | undefined, slug: string) =>
+  cats?.flatMap((c) => c.groups).find((g) => g.slug === slug)?.name;
+
+/** Search text as the API takes it: trimmed, single spaces, at most 120 characters. */
+export function cleanSearch(text: string): string | null {
+  const q = text.trim().replace(/\s+/g, ' ').slice(0, 120);
+  return q === '' ? null : q;
+}
+
+export type Group = CategoryTile['groups'][number] & { category: CategoryCode };
+
+/** Study 1.6: the nine biggest item groups as tiles on Home. */
+export function topGroups(cats: readonly CategoryTile[], n = 9): Group[] {
+  return cats
+    .flatMap((c) => c.groups.map((g) => ({ ...g, category: c.code })))
+    .filter((g) => g.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, n);
+}
+
+type HomeData = CatalogueHome['data'];
+
+export type HomeRail =
+  | { id: 'brand-offers'; kind: 'offers'; title: string; offers: OfferCard[]; more: ShopRoute }
+  | { id: 'shop-by-category'; kind: 'tiles'; title: string; groups: Group[]; more: ShopRoute }
+  | {
+      id: 'bundles' | 'new-launches' | 'bought-before';
+      kind: 'products';
+      title: string;
+      items: ProductCard[];
+      more: ShopRoute;
+    };
+
+/**
+ * Home's commerce rails (Rulings 127, 137): Brand offers · Shop by category · Bundles · New
+ * launches · Bought before. A rail with nothing to show is left out, never a placeholder.
+ */
+export function homeRails(d: HomeData): HomeRail[] {
+  const rails: HomeRail[] = [
+    {
+      id: 'brand-offers',
+      kind: 'offers',
+      title: 'Brand offers',
+      offers: d.offers,
+      more: { name: 'offers', filter: {} },
+    },
+    {
+      id: 'shop-by-category',
+      kind: 'tiles',
+      title: 'Shop by category',
+      groups: topGroups(d.categories),
+      more: SHOP_ROOT,
+    },
+    {
+      id: 'bundles',
+      kind: 'products',
+      title: 'Bundles',
+      items: d.bundles,
+      more: { name: 'products', query: { has: 'bundle' } },
+    },
+    {
+      id: 'new-launches',
+      kind: 'products',
+      title: 'New launches',
+      items: d.newLaunches,
+      more: { name: 'products', query: { sort: 'newest' } },
+    },
+    {
+      id: 'bought-before',
+      kind: 'products',
+      title: 'Bought before',
+      items: d.boughtBefore,
+      more: { name: 'bought' },
+    },
+  ];
+  return rails.filter((r) =>
+    r.kind === 'offers'
+      ? r.offers.length > 0
+      : r.kind === 'tiles'
+        ? r.groups.length > 0
+        : r.items.length > 0,
+  );
+}
+
+/**
+ * The sort chips (Ruling 134): Best match only for a search; the price orders only for price
+ * roles, and hidden once prices are withheld (unless one is already the open order).
+ */
+export function sortChips(role: Role, q: ListQuery, priceOrderOff: boolean): ProductSort[] {
+  const all: ProductSort[] = q.q
+    ? ['relevance', 'newest', 'name', 'price_asc', 'price_desc']
+    : ['newest', 'name', 'price_asc', 'price_desc'];
+  const open = q.sort ?? defaultSort(q);
+  return all.filter(
+    (s) =>
+      sortAllowed(role, s) &&
+      (!priceOrderOff || (s !== 'price_asc' && s !== 'price_desc') || s === open),
+  );
+}
+
+export const defaultSort = (q: ListQuery): ProductSort => (q.q ? 'relevance' : 'newest');
+
+/** Short chip labels for the phone. */
+export const SORT_CHIP: Readonly<Record<ProductSort, string>> = {
+  relevance: 'Best match',
+  newest: 'Newest',
+  name: 'Name',
+  price_asc: 'Price: low to high',
+  price_desc: 'Price: high to low',
+};
+
+export const mayPrice = (role: Role): boolean => can(role, 'catalogue.price');
+
+/** Offers grouped by brand, keeping the list order (ending soonest first) inside each. */
+export function byBrand(
+  offers: readonly OfferCard[],
+): { slug: string; name: string; offers: OfferCard[] }[] {
+  const out: { slug: string; name: string; offers: OfferCard[] }[] = [];
+  for (const o of offers) {
+    const g = out.find((x) => x.slug === o.brand.slug);
+    if (g) g.offers.push(o);
+    else out.push({ slug: o.brand.slug, name: o.brand.name, offers: [o] });
+  }
+  return out;
+}
+
+export const countText = (n: number, one: string, many: string): string =>
+  `${n} ${n === 1 ? one : many}`;

@@ -6,6 +6,7 @@ import { TAB_LABEL, type Tab } from './model';
 
 const TAB_ICON: Record<Tab, IconName> = {
   home: 'home',
+  shop: 'shop',
   outstanding: 'dues',
   ledger: 'ledger',
   documents: 'documents',
@@ -47,7 +48,12 @@ export function TabBar({
           >
             {on && <View style={s.marker} testID="tab-marker" />}
             <Icon name={TAB_ICON[tab]} size={24} color={on ? t.ink900 : t.ink600} filled={on} />
-            <Text numberOfLines={1} style={[s.label, on && s.labelOn]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={[s.label, on && s.labelOn]}
+            >
               {TAB_LABEL[tab]}
             </Text>
           </Pressable>
@@ -66,6 +72,7 @@ const s = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    paddingHorizontal: 2,
     height: 56,
     alignItems: 'center',
     justifyContent: 'center',

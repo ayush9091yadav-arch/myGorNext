@@ -26,20 +26,25 @@ import {
   type Role,
 } from '@mygronext/shared';
 
-export type Tab = 'home' | 'outstanding' | 'ledger' | 'documents' | 'account';
+export type Tab = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
 
 export const TAB_LABEL: Readonly<Record<Tab, string>> = {
   home: 'Home',
+  shop: 'Shop',
   outstanding: 'Outstanding',
   ledger: 'Ledger',
   documents: 'Documents',
   account: 'Account',
 };
 
-/** The bottom tabs for a role: the ledger only with ledger.view. */
+/**
+ * The bottom tabs for a role (Ruling 130): Home · Shop · Outstanding · Ledger · Documents ·
+ * Account. Shop with catalogue.view, the ledger only with ledger.view.
+ */
 export function tabsFor(role: Role): Tab[] {
-  return (['home', 'outstanding', 'ledger', 'documents', 'account'] as const).filter(
-    (x) => x !== 'ledger' || can(role, 'ledger.view'),
+  return (['home', 'shop', 'outstanding', 'ledger', 'documents', 'account'] as const).filter(
+    (x) =>
+      (x !== 'ledger' || can(role, 'ledger.view')) && (x !== 'shop' || can(role, 'catalogue.view')),
   );
 }
 
