@@ -2,65 +2,60 @@
 
 Deploy skeleton for myGroNext. Nothing here is applied to a live server by the repo; run it by hand after review.
 
-| Path                             | What                                                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `dev/compose.yml`                | Local Postgres 17.12 + Redis 7 (`pnpm db:up`)                                                                       |
-| `compose/dmz.yml`                | DMZ VM: nginx, `api` (4 replicas), Redis. No SAP settings.                                                          |
-| `compose/core.yml`               | Core VM: Postgres (TLS only), `sync-worker` (the only SAP client)                                                   |
-| `nginx/portal.conf.template`     | Static web build, `/v1` proxy (`/v1/ready` hidden), CSP (`img-src` from `SLIDES_CDN_ORIGIN`), HSTS, 1 MB body limit |
-| `postgres/pg_hba.conf.template`  | Per-role `hostssl` rules (API roles from `DMZ_CIDR`, sync/owner from `CORE_CIDR`), rest rejected, IPv6 refused      |
-| `cloudflared/config.example.yml` | Tunnel template: `my.gronext.in` to `http://localhost:80`, else 404                                                 |
-| `backup/pg-backup.sh`            | `pg_dump -Fc` piped to `age`, file `portal-YYYYMMDD-HHMMSS.dump.age`                                                |
-| `backup/restore-test.sh`         | Decrypt into a throwaway `postgres:17`, `pg_restore`, count `core.firm`                                             |
+| Path                             | What                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `dev/compose.yml`                | Local Postgres 17.12 + Redis 7 (`pnpm db:up`)                                                          |
+| `compose/dmz.yml`                | DMZ VM: nginx (`mygronext-web`), `api` (4 replicas), Redis. No SAP settings.                           |
+| `compose/core.yml`               | Core VM: Postgres (TLS only), Redis, `sync-worker` (the only SAP client), `migrate` (profile `tools`)  |
+| `env/{dmz,core}.env.example`     | Every setting of each VM, with OWNER placeholders (copy outside git, 0600)                             |
+| `nginx/portal.conf.template`     | Baked into the web image: `/v1` proxy (`/v1/ready` hidden), CSP, HSTS, 1 MB body limit                 |
+| `postgres/pg_hba.conf.template`  | `hostssl` per role: API roles from `DMZ_CIDR`, core roles from `CORE_DOCKER_SUBNET`, the rest rejected |
+| `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                  |
+| `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)             |
+| `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units   |
+| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167)                               |
+
+The deploy itself is in `docs/deploy/`: `deploy-runbook.md`, `rollback-runbook.md`, `go-live-checklist.md`, and the rehearsal record.
 
 ## Images
 
-Build from the repo root; each image holds only its workspace's production dependencies (`pnpm deploy`), runs as `node`, and has a healthcheck.
+Build from the repo root. Bases are pinned by digest; our images carry a release tag (Ruling 162).
 
 ```sh
-docker build -f apps/api/Dockerfile -t mygronext-api .
-docker build -f apps/sync-worker/Dockerfile -t mygronext-sync-worker .
-VITE_TURNSTILE_SITE_KEY=<real site key> pnpm --filter @mygronext/web build:release   # nginx serves apps/web/dist
+tag=$(date +%Y%m%d)-$(git rev-parse --short HEAD)
+docker build -f apps/api/Dockerfile         --build-arg MYGRONEXT_TAG=$tag -t mygronext-api:$tag .
+docker build -f apps/sync-worker/Dockerfile --build-arg MYGRONEXT_TAG=$tag -t mygronext-sync-worker:$tag .
+docker build -f apps/web/Dockerfile --build-arg MYGRONEXT_TAG=$tag --build-arg VITE_TURNSTILE_SITE_KEY=<site key> -t mygronext-web:$tag .
 ```
 
-`build:release` stops without the real Turnstile site key, refuses Cloudflare's test keys, refuses the placeholder help number in `packages/shared/src/contact.ts` (shared with the app), and refuses a privacy notice without its data contact or its Gujarati and Hindi texts (`PRIVACY_NOTICE` in `packages/shared/src/auth.ts`). Plain `pnpm build` (the gate) builds with the test key from `apps/web/.env.check`; never deploy that `dist`.
+The web release build refuses Cloudflare's test keys, the placeholder help number and a privacy notice without its data contact or its Gujarati and Hindi texts. `--build-arg WEB_BUILD=check` builds with the test key for CI and the rehearsal only (label `in.gronext.web-build=check`); never deploy it. Each image runs as non-root (`node`, nginx 101) with a healthcheck; the API and worker images have `dist/check-config.js`, and the worker image the migrations runner (`node_modules/@mygronext/db/dist/cli.js`).
 
 ## Compose
 
-Variables marked `:?` in the compose files are required; compose refuses to start without them. Put them in an env file outside git and pass `--env-file`.
+Every setting is listed in `env/*.env.example`; `${VAR:?}` ones are required and compose refuses to start without them. In production (every `NODE_ENV` but development/test) the services refuse unsafe values: database URLs without `sslmode=verify-full` and the private CA, shipped or short passwords, Turnstile test secrets, dev or shared keys, synthetic numbers (Rulings 153-156). Run `node dist/check-config.js` in each service first (deploy runbook step 3). Tests in `apps/api` and `apps/sync-worker` fail when compose and the config schema drift (Ruling 163).
 
-- DMZ: `PORTAL_ORIGINS`, `DATABASE_URL_API`, `DATABASE_URL_AUTH`, `REDIS_PASSWORD`
-- Optional, both VMs (Task 12c): `SLIDES_CDN_ORIGIN`, the one https origin (for example `https://cdn.gronext.in`) that login-slide pictures may come from, and `PILOT_READ_ONLY` (default `true`: slide alt text may not mention ordering, carts, tracking, delivery, payment or shopping, Ruling 58). Set the same values on both VMs: the API checks slides when it serves them, the admin CLI when it stores them. Unset `SLIDES_CDN_ORIGIN` means no server slides: the web and app show the bundled set.
-
-**Web CSP.** nginx renders `nginx/portal.conf.template` at start (the image's envsubst step, limited by `NGINX_ENVSUBST_FILTER` to `SLIDES_CDN_ORIGIN`), so `img-src` is `'self'` plus `SLIDES_CDN_ORIGIN`. The rendered file goes to `/etc/nginx/conf.d` on a tmpfs owned by nginx's uid 101; the container stays read-only. Before rendering, entrypoint step `nginx/15-check-slides-origin.sh` stops nginx unless `SLIDES_CDN_ORIGIN` is empty or one exact https origin (lowercase host, optional port; no path, quotes, `;` or spaces), so the value cannot change the rest of the policy. `infra/test/compose.test.sh` runs the image and checks the header with and without the origin.
-
-- Core: `CORE_VM_ADDR`, `POSTGRES_PASSWORD`, `DATABASE_URL_SYNC`, `REDIS_PASSWORD` (core-local Redis; the API never enqueues, nothing crosses VMs), `DMZ_CIDR`, `CORE_CIDR`, `SAP_SQL_HOST/DB/USER/PASSWORD`, and `infra/compose/tls/server.{crt,key}`
-
-The sync worker's health server binds `127.0.0.1` inside its container only, so its healthcheck runs in-container. The nginx and API containers run read-only with `/tmp` on tmpfs and all capabilities dropped.
-
-**Render the Postgres access rules before the first `docker compose up`** (the output is git-ignored). If `infra/postgres/pg_hba.conf` does not exist, Docker creates an empty directory in its place for the bind mount and Postgres will not start; delete that directory, render the file, then start.
+Render `pg_hba.conf` before the first start (git-ignored; if it is missing Docker creates a directory in its place and Postgres will not start):
 
 ```sh
-DMZ_CIDR=10.0.1.0/24 CORE_CIDR=10.0.2.0/24 \
-  envsubst '${DMZ_CIDR} ${CORE_CIDR}' < infra/postgres/pg_hba.conf.template > infra/postgres/pg_hba.conf
+DMZ_CIDR=10.0.1.0/24 CORE_DOCKER_SUBNET=172.30.0.0/24 \
+  envsubst '${DMZ_CIDR} ${CORE_DOCKER_SUBNET}' < infra/postgres/pg_hba.conf.template > infra/postgres/pg_hba.conf
 ```
 
-`CORE_CIDR` is the core VM's LAN range, but the sync worker reaches Postgres over the compose bridge network, so Postgres sees the **docker bridge IP** (for example `172.18.0.x`), not an address in `CORE_CIDR`. Before go-live, check the address Postgres actually sees (`docker compose logs postgres` on a refused login, or `pg_stat_activity.client_addr`) and add that bridge subnet for `portal_sync`/`portal_owner`, or pin the compose network's subnet; otherwise the worker is rejected. Plan 5 settles this.
+The core compose network is pinned to `CORE_DOCKER_SUBNET`, so Postgres sees the worker and the runner at known bridge addresses (Ruling 160); the worker's provisioning receiver binds its fixed `CORE_WORKER_IP` and is published on `CORE_VM_ADDR:4102` only (Ruling 159).
 
-Production database URLs must use `sslmode=verify-full` with the private CA (`sslrootcert=...`); mounting the CA into the containers and a `loadConfig` check that refuses anything weaker come in plan 5.
+**Web CSP.** nginx renders the template at start (envsubst limited to `SLIDES_CDN_ORIGIN`); entrypoint step `15-check-slides-origin.sh` stops nginx unless the value is empty or one exact https origin. The rendered file goes to `/etc/nginx/conf.d` on a tmpfs owned by uid 101; the container stays read-only.
 
 ## Backups
 
+Nightly through the core Postgres container's socket, encrypted with age (Ruling 165); weekly restore drill on the machine that holds the identity (Ruling 166):
+
 ```sh
-PGPASSFILE=~/.pgpass BACKUP_DATABASE_URL=postgres://user@host/mygronext BACKUP_AGE_PUBKEY=age1... infra/backup/pg-backup.sh /backups
-infra/backup/restore-test.sh /backups/portal-20261118-020000.dump.age ~/age-identity.txt
+BACKUP_CONTAINER=mygronext-core-postgres-1 BACKUP_AGE_PUBKEY=age1... infra/backup/pg-backup.sh /var/backups/mygronext
+infra/backup/restore-test.sh /backups/portal-20261201-023000.dump.age ~/age-identity.txt
+infra/backup/pg-restore.sh <file> <identity> mygronext-core-postgres-1 mygronext_restored   # never over mygronext
 ```
 
-The URL must not embed a password (the script refuses it); use `PGPASSFILE` or `PGPASSWORD`. The restore drill proves decrypt and restore only; it does not test the role grants or RLS posture.
-
-**Backup identity.** The dump must read every table, including `dealer.*` under forced RLS, so it needs a role that bypasses RLS. Two options: run `pg_dump` through the in-container socket as `postgres` (`docker exec ... pg_dump -U postgres`, which the `local ... postgres trust` rule allows and which never leaves the VM), or create a dedicated `mygronext_backup` role (`LOGIN BYPASSRLS`, `SELECT` only, `hostssl` from the backup host only). Do not grant a `portal_*` role to the backup role: `bootstrap()` refuses to run while any `portal_*` role has role memberships. The full design (role, schedule, where the identity lives) is plan 5.
-
-Keep the age identity (private key) off the database host. A restore drill should run on a schedule; a backup never restored is not a backup.
+The URL mode (`BACKUP_DATABASE_URL`, no embedded password) stays for a backup from another host; its role must bypass RLS. Keep the age identity off the database host.
 
 ## Admin CLI (core VM)
 
@@ -91,6 +86,7 @@ The security design requires each kill switch to be tested before the pilot. Run
 ## Tests
 
 ```sh
-infra/test/compose.test.sh          # needs the two images built
-infra/test/backup-roundtrip.sh      # needs the dev DB up and migrated, and `age` on PATH; seeds its own core.firm row
+MYGRONEXT_TAG=<tag> infra/test/compose.test.sh   # needs the three images built with that tag
+infra/test/backup-roundtrip.sh                   # needs the dev DB up and migrated, and `age` on PATH
+MYGRONEXT_TAG=<tag> infra/rehearsal/run.sh /tmp/mygronext-rehearsal   # the whole stack, prod-like
 ```
