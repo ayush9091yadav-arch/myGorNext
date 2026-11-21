@@ -2,7 +2,8 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ProductResponse, can, type Product } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
 import { Icon } from '../account/icons';
-import { HelpCard, cx } from '../account/ui';
+import { CategoryTeamCard } from '../account/Team';
+import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { BundleBlock, ProductOffers } from './BundleBlock';
 import { CATEGORY_GLYPH } from './CategoryGrid';
@@ -194,7 +195,7 @@ export function ProductPage({ id }: { id: string }) {
           </table>
         </section>
       </div>
-      <HelpCard lead="Need details?" text="Call your GroNext team" />
+      <CategoryTeamCard category={p.category} lead="Need details?" />
       <CatalogueAsOf asOf={q.asOf} />
     </article>
   );

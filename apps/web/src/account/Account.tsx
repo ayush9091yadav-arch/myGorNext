@@ -71,6 +71,7 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
         {mayLedger && <Shortcut href="#ledger" icon="statement" label="Statements" />}
         <Shortcut href="#documents" icon="documents" label="Documents" />
         <Shortcut href="#devices" icon="devices" label="Devices" />
+        <Shortcut href="#report" icon="help" label="Report a problem" />
         <Shortcut href={callUrl()} icon="phone" label="Call GroNext" />
         {onSwitchFirm && (
           <li>

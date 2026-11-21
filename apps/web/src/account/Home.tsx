@@ -31,16 +31,8 @@ import { formatDmy, formatInr } from './format';
 import { Icon } from './icons';
 import { Amount } from './Amount';
 import { TotalOutstandingLabel } from './Outstanding';
-import {
-  CountLink,
-  DOC_GLYPH,
-  HelpCard,
-  SectionHeader,
-  Skeleton,
-  StatusBadge,
-  TypeChip,
-  cx,
-} from './ui';
+import { CountLink, DOC_GLYPH, SectionHeader, Skeleton, StatusBadge, TypeChip, cx } from './ui';
+import { TeamModule } from './Team';
 import { useAccountQuery } from './useAccountQuery';
 
 /** C9: an open document still owed, with its due badge. */
@@ -341,15 +333,11 @@ export function Home() {
             </section>
           )}
 
-          <aside className="mod team-mod" aria-labelledby="h-team">
-            <SectionHeader id="h-team" title="Your GroNext team" />
-            <p className="team-text">
-              Questions about a bill, a payment or your statement? Call us and we will sort it out.
-            </p>
-            <HelpCard />
-          </aside>
+          <TeamModule />
         </div>
       )}
+      {/* The team card shows even when the account figures cannot (never an empty Home). */}
+      {q.state !== 'ok' && q.state !== 'loading' && <TeamModule />}
 
       <OfferRail />
 

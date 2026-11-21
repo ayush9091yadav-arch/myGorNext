@@ -160,6 +160,12 @@ export function resolveTeam(facts: TeamFacts | null, desks: DeskLines): Team {
   return { territory: facts?.territory ?? null, home, byCategory };
 }
 
+/** "+91 00000 00101" for an Indian number; any other E.164 number as it is. */
+export function formatPhone(e164: string): string {
+  const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
+  return m ? `+91 ${m[1]} ${m[2]}` : e164;
+}
+
 /** "IT", "CE & SDA": the categories a card covers, for its heading. */
 export const teamCardLabel = (c: TeamCard): string =>
   c.categories.length === CATEGORIES.length ? 'All categories' : c.categories.join(' & ');

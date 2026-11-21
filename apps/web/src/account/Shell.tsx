@@ -17,6 +17,7 @@ import { Icon, type IconName } from './icons';
 import { Ledger } from './Ledger';
 import { NewDeviceBanner } from './NewDeviceBanner';
 import { Outstanding } from './Outstanding';
+import { Report } from './Report';
 import { ROLE_NAME } from './ui';
 import { clearAccountCache } from './useAccountQuery';
 import './app.css';
@@ -24,7 +25,7 @@ import './app.css';
 /** The tabs. */
 export type Page = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
 /** Catalogue pages under the Shop tab. */
-type SubPage = 'products' | 'product' | 'bought' | 'offers' | 'offer';
+type SubPage = 'products' | 'product' | 'bought' | 'offers' | 'offer' | 'report';
 
 interface Route {
   page: Page | SubPage;
@@ -50,12 +51,13 @@ const isUuid = (s: string) => z.uuid().safeParse(s).success;
 
 /**
  * The page in the address. `#devices` (older links and the Devices shortcut) opens Account at its
- * devices section; `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
+ * devices section; `#report` is Report a problem (under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
  * are the catalogue (all under the Shop tab).
  */
 function routeFromHash(role: Role): Route {
   const h = window.location.hash.replace(/^#/, '');
   if (h === 'devices') return { page: 'account', arg: '' };
+  if (h === 'report') return { page: 'report', arg: '' };
   const shop = /^shop(?:\/([A-Z]{2,5}))?$/.exec(h);
   if (shop) return { page: 'shop', arg: shop[1] ?? '' };
   const list = /^products(?:\?(.*))?$/.exec(h);
@@ -77,7 +79,9 @@ function routeFromHash(role: Role): Route {
 const tabOf = (p: Route['page']): Page =>
   p === 'products' || p === 'product' || p === 'bought' || p === 'offers' || p === 'offer'
     ? 'shop'
-    : p;
+    : p === 'report'
+      ? 'account'
+      : p;
 
 /** Initials for the account avatar: "Partner One" -> "PO". */
 const initials = (name: string) =>
@@ -414,6 +418,8 @@ export function Shell() {
             <Offers key={route.arg} qs={route.arg} />
           ) : page === 'offer' ? (
             <OfferPage key={route.arg} id={route.arg} />
+          ) : page === 'report' ? (
+            <Report />
           ) : page === 'account' ? (
             <Account onSwitchFirm={others.length > 0 ? () => setPicking(true) : undefined} />
           ) : page === 'outstanding' ? (

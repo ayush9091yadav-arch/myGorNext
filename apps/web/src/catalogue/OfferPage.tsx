@@ -1,6 +1,6 @@
 import { ProductsResponse, brandTerms, can } from '@mygronext/shared';
 import { Icon } from '../account/icons';
-import { HelpCard } from '../account/ui';
+import { CategoryTeamCard } from '../account/Team';
 import { useMe } from '../session';
 import { OfferChips, benefitRows, validText } from './OfferCard';
 import { OffersAsOf } from './Offers';
@@ -99,7 +99,7 @@ export function OfferPage({ id }: { id: string }) {
         <p className="op-terms">{brandTerms(o.brand.name)}</p>
       </section>
       <OfferProducts id={o.id} />
-      <HelpCard lead="Questions on this offer?" text="Call your GroNext team" />
+      <CategoryTeamCard category={o.category} lead="Questions on this offer?" />
       <OffersAsOf asOf={q.asOf} />
     </article>
   );

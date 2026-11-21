@@ -13,6 +13,7 @@ import {
   TeamResponse,
   can,
   cleanIssueText,
+  formatPhone,
   issueRef,
   issueReplyLine,
   issueTextProblem,
@@ -100,6 +101,11 @@ describe('resolveTeam (rulings 139-140)', () => {
     for (const c of [...t.home, ...Object.values(t.byCategory)])
       expect([DESKS.it, DESKS.ce_sda]).toContain(c.line.phone);
     expect(TeamResponse.parse({ data: t, asOf: '2026-11-22T06:00:00.000Z' }).data).toEqual(t);
+  });
+
+  it('a desk phone reads in groups', () => {
+    expect(formatPhone('+910000000101')).toBe('+91 00000 00101');
+    expect(formatPhone('+4420123456')).toBe('+4420123456');
   });
 
   it('dev desk lines are synthetic +9100 numbers', () => {

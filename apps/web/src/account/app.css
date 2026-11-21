@@ -2606,3 +2606,194 @@
     animation: none;
   }
 }
+
+/* ---------- Your GroNext team (plan 9): desk lines only, tap to call ---------- */
+.team-territory {
+  margin: -4px 0 10px;
+  color: var(--ink-700);
+  font-size: 14px;
+}
+.team-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'cat call'
+    'who call';
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.team-cat {
+  grid-area: cat;
+  color: var(--ink-600);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.team-who {
+  grid-area: who;
+  display: grid;
+  min-width: 0;
+}
+.team-who b {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.team-line {
+  display: block;
+  color: var(--ink-700);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.team-call {
+  grid-area: call;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  background: var(--amber-500);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 700;
+}
+.team-call:hover {
+  background: var(--amber-600);
+}
+.team-report {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 10px;
+  color: var(--amber-800);
+  font-size: 15px;
+  font-weight: 600;
+}
+.team-report-go {
+  margin-left: auto;
+}
+.team-help .team-line {
+  margin-top: 2px;
+}
+
+/* ---------- Report a problem (plan 9) ---------- */
+.report-intro {
+  color: var(--ink-700);
+  font-size: 15px;
+  max-width: 60ch;
+}
+.report-form {
+  display: grid;
+  gap: 6px;
+}
+.report-label {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.report-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 16px;
+}
+.report-input:focus-visible {
+  outline: 2px solid var(--amber-500);
+  outline-offset: 1px;
+  border-color: var(--ink-500);
+}
+.report-area {
+  min-height: 140px;
+  resize: vertical;
+  line-height: 1.45;
+}
+.report-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.report-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.report-count.bad {
+  color: var(--red-700);
+}
+.report-note {
+  padding: 10px 12px;
+  border-radius: var(--r-tile);
+  background: var(--tile-50);
+  color: var(--ink-700);
+  font-size: 14px;
+}
+.app .report-send {
+  justify-self: start;
+  width: auto;
+  min-width: 180px;
+  margin-top: 8px;
+  padding: 0 24px;
+}
+.report-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.report-row {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-300);
+}
+.report-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.report-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.report-type {
+  font-size: 15px;
+}
+.report-meta,
+.report-reply,
+.report-empty {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.report-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.45;
+}
+@media (min-width: 768px) {
+  .report .mod {
+    max-width: 760px;
+  }
+}
