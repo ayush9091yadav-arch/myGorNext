@@ -213,11 +213,20 @@ export class TeamSync {
       ]);
       // Status back (ruling 147): only the issue with that id AND that firm; only a change.
       const changed = await c.query(
-        `UPDATE dealer.partner_issue p SET status = v.status, status_at = v.at
+        // The time is Sales Connect's, kept inside the report's own life (never before it was
+        // sent, never after this run), so a wrong clock there cannot show a future date.
+        `UPDATE dealer.partner_issue p
+            SET status = v.status, status_at = greatest(p.created_at, least(v.at, $5))
            FROM unnest($1::uuid[], $2::uuid[], $3::text[], $4::timestamptz[])
                 AS v(id, firm_id, status, at)
           WHERE p.id = v.id AND p.firm_id = v.firm_id AND p.status <> v.status`,
-        [S.map((s) => s.id), S.map((s) => s.firmId), S.map((s) => s.status), S.map((s) => s.at)],
+        [
+          S.map((s) => s.id),
+          S.map((s) => s.firmId),
+          S.map((s) => s.status),
+          S.map((s) => s.at),
+          now,
+        ],
       );
       await c.query('COMMIT');
       return changed.rowCount ?? 0;

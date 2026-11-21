@@ -88,9 +88,24 @@ export const TeamFeed = z.strictObject({
 });
 export type TeamFeed = z.infer<typeof TeamFeed>;
 
-/** A name a partner may be shown: plain text, no phone-like number, link or e-mail. */
+/** More digits than this, of any script and however they are spaced, read as a number to call. */
+const NAME_MAX_DIGITS = 4;
+/** Letters of any script, their marks, digits, spaces and the few signs a name or place uses. */
+const NAME_CHARS = /^[\p{L}\p{M}\p{Nd} .,'’()&/-]+$/u;
+
+/**
+ * A person's name or a territory a partner may be shown (ruling 139). Stricter than other plain
+ * text, because a personal mobile must never reach the card by any spelling: checked in its
+ * NFKC form (full-width digits read as digits), at most NAME_MAX_DIGITS digits in the WHOLE text
+ * (so "98765/43210", "98765 x 43210" and Devanagari digits are refused too), and only name
+ * characters (no "@", "+", ":", "_", "=", line break or symbol).
+ */
 export function teamNameProblem(name: string): TextProblem | null {
-  return plainTextProblem(name);
+  const n = name.normalize('NFKC');
+  const plain = plainTextProblem(n);
+  if (plain !== null) return plain;
+  if ((n.match(/\p{N}/gu) ?? []).length > NAME_MAX_DIGITS) return 'phone';
+  return NAME_CHARS.test(n) ? null : 'markup';
 }
 
 // ---------------------------------------------------------------- the team card

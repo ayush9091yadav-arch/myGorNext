@@ -169,6 +169,34 @@ describe('TeamSync', () => {
     expect(lines.join('')).not.toMatch(/98250|Meera|Ravi/);
   });
 
+  it('no spelling of a mobile number gets through as a name or a territory', async () => {
+    const src = new MemorySource();
+    const names = [
+      'Ravi 98250/12345',
+      'Ravi 98250\u201312345',
+      'Ravi \u096f\u096e\u0968\u096b\u0966\u0967\u0968\u0969\u096a\u096b',
+      'Ravi \uff19\uff18\uff12\uff15\uff10\uff11\uff12\uff13\uff14\uff15',
+      'Ravi 98250 x 12345',
+      'Ravi 98250_12345',
+    ];
+    for (const name of names) {
+      src.value = doc([
+        firm(1, {
+          salesPerson: { name },
+          territory: name,
+          territoryOwners: { IT: { name }, CE: { name: 'Arjun Rao (CE)' }, SDA: null },
+        }),
+      ]);
+      expect(await run(src), name).toMatchObject({ outcome: 'ok', refused: 1 });
+      expect((await contacts())[0], name).toMatchObject({
+        territory: null,
+        sales_person: null,
+        owner_it: null,
+        owner_ce: 'Arjun Rao (CE)',
+      });
+    }
+  });
+
   it('rejects the whole run on a bad shape, a stock key or a duplicate; old data stays', async () => {
     const src = new MemorySource();
     src.value = doc([firm(1)]);
@@ -214,8 +242,9 @@ describe('TeamSync', () => {
     const mk = async (f: string) =>
       (
         await admin.query<{ id: string }>(
-          `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body)
-           VALUES ($1, $2, 'owner', 'delivery', 'Delivery not received yet') RETURNING id`,
+          `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body, created_at)
+           VALUES ($1, $2, 'owner', 'delivery', 'Delivery not received yet',
+                   '2026-11-22T04:00:00Z') RETURNING id`,
           [f, personId],
         )
       ).rows[0]!.id;
@@ -245,6 +274,19 @@ describe('TeamSync', () => {
     expect(st.rows.find((r) => r.id === b)?.status).toBe('open');
     // the same status again changes nothing
     expect(await run(src)).toMatchObject({ statuses: 0 });
+    // a time from a wrong clock stays inside the report's life: not after this run, not before
+    // the report was sent
+    const at2 = async (status: 'open' | 'resolved', updatedAt: string) => {
+      src.value = doc([firm(1, { issues: [{ id: a, status, updatedAt }] }), firm(2)]);
+      await run(src);
+      const r = await admin.query<{ status_at: Date }>(
+        'SELECT status_at FROM dealer.partner_issue WHERE id = $1',
+        [a],
+      );
+      return r.rows[0]!.status_at.toISOString();
+    };
+    expect(await at2('resolved', '2031-01-01T00:00:00Z')).toBe(NOW.toISOString());
+    expect(await at2('open', '2020-01-01T00:00:00Z')).toBe('2026-11-22T04:00:00.000Z');
   });
 
   it('a second run while one holds the lock is busy', async () => {

@@ -160,6 +160,33 @@ describe('team feed (SC-6, docs/team-issues-contract.md)', () => {
     expect(teamNameProblem('ravi@gronext.in')).toBe('email');
     expect(teamNameProblem('www.x.in')).toBe('link');
   });
+
+  it('a name never carries a number to call, however it is spelt (ruling 139)', () => {
+    for (const ok of [
+      'Meera Shah',
+      "Ravi O'Brien-Shah (IT)",
+      'A. K. Patel & Sons',
+      'રવિ પટેલ',
+      'Ahmedabad West 2',
+      'Zone 12/A',
+    ])
+      expect(teamNameProblem(ok), ok).toBeNull();
+    for (const bad of [
+      'Ravi 98250/12345',
+      'Ravi 98250\u201312345',
+      'Ravi 98250,12345',
+      'Ravi 98250_12345',
+      'Ravi 98250 x 12345',
+      'Ravi call 982501234',
+      'Ravi 98250',
+      // Devanagari and full-width digits
+      'Ravi \u096f\u096e\u0968\u096b\u0966\u0967\u0968\u0969\u096a\u096b',
+      'Ravi \uff19\uff18\uff12\uff15\uff10\uff11\uff12\uff13\uff14\uff15',
+    ])
+      expect(teamNameProblem(bad), bad).toBe('phone');
+    for (const bad of ['Ravi +91', 'Ravi: desk', 'Ravi\nPatel', 'Ravi = 5', 'Ravi \u260e'])
+      expect(teamNameProblem(bad), bad).toBe('markup');
+  });
 });
 
 describe('issues', () => {
