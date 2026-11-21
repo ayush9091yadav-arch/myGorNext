@@ -74,13 +74,13 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     roleTest: 'role: viewer lists documents but cannot download a PDF',
   },
   // Plan 6. The catalogue itself is the same for every partner; the per-firm data are the
-  // bought-before rail and the price budget (dealer.price_view), which the leak tests cover.
+  // bought-before rail and the price-view log (dealer.price_view), which the leak tests cover.
   'GET /v1/catalogue/home': {
     leakTest: 'two-dealer leak: bought before never shows firm B',
     roleTest: 'role: every role can browse the catalogue',
   },
   'GET /v1/catalogue/products': {
-    leakTest: "two-dealer leak: another firm's price views never spend this firm's budget",
+    leakTest: 'two-dealer leak: price views are logged for the session firm only',
     roleTest: 'role: accounts and viewer never receive a price',
   },
   'GET /v1/catalogue/products/:id': {

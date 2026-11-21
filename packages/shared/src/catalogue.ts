@@ -35,8 +35,11 @@ export const ProductPrice = z.object({
 });
 export type ProductPrice = z.infer<typeof ProductPrice>;
 
-/** Why a price role got no price: the firm's budget (decision 103) or a stale catalogue (110). */
-export const PriceWithheld = z.enum(['limit', 'stale']);
+/**
+ * Why a price role got no price: a stale catalogue (decision 110). There is no price-view limit
+ * (owner 21-11-2026, Ruling 114 supersedes 103), so nothing else withholds a price.
+ */
+export const PriceWithheld = z.enum(['stale']);
 export type PriceWithheld = z.infer<typeof PriceWithheld>;
 
 const PhotoRef = z.object({ id: z.uuid() });
@@ -106,7 +109,7 @@ export const ProductsQuery = z.strictObject({
 });
 export type ProductsQuery = z.infer<typeof ProductsQuery>;
 
-/** Items per list page (decision 103: also bounds how many prices one request can cost). */
+/** Items per list page (decision 103; kept by Ruling 114). */
 export const CATALOGUE_PAGE = 25;
 
 export const ProductsResponse = withAsOf(
@@ -123,8 +126,6 @@ export const ProductsResponse = withAsOf(
 );
 export type ProductsResponse = z.infer<typeof ProductsResponse>;
 
-/** Distinct priced items per firm (decision 103): per IST day, 7 days and 30 days. */
-export const PRICE_BUDGET = { day: 150, week: 500, month: 1000 } as const;
 /** "New launches" = items Sales Connect created in the last 60 days (decision 109). */
 export const NEW_LAUNCH_DAYS = 60;
 

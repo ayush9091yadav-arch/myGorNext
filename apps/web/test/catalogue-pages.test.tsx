@@ -138,7 +138,6 @@ describe('catalogue: product list', () => {
       [`GET ${LAPTOPS}`]: [
         catList([
           card(1, { price: { amountInclGst: null, from: null } }),
-          plainCard(2, { priceWithheld: 'limit' }),
           plainCard(3, { priceWithheld: 'stale' }),
         ]),
       ],
@@ -147,13 +146,12 @@ describe('catalogue: product list', () => {
     expect(await screen.findByRole('link', { name: /Nimbus Book 1 / })).toHaveTextContent(
       'Price on request',
     );
-    expect(screen.getByRole('link', { name: /Nimbus Book 2 / })).toHaveTextContent(
-      'Daily price limit reached',
-    );
     expect(screen.getByRole('link', { name: /Nimbus Book 3 / })).toHaveTextContent(
       'Prices are being updated',
     );
     expect(visible()).not.toMatch(/₹/);
+    // no price-view limit (owner 21-11-2026, Ruling 114): never a limit message
+    expect(visible()).not.toMatch(/limit/i);
   });
 
   it('brand chips with counts filter the list and Show more pages on', async () => {
@@ -213,13 +211,13 @@ describe('catalogue: product list', () => {
   it('a refused price order reloads in the default order and hides the price orders', async () => {
     f.api({
       [`GET ${LAPTOPS}&sort=price_desc`]: [apiError(400, 'price_sort_unavailable')],
-      [`GET ${LAPTOPS}`]: [catList([plainCard(1, { priceWithheld: 'limit' })])],
+      [`GET ${LAPTOPS}`]: [catList([plainCard(1, { priceWithheld: 'stale' })])],
     });
     await open('#products?category=IT&group=laptops&sort=price_desc');
     expect(await screen.findByText('Price order cannot be shown right now')).toBeInTheDocument();
     expect(window.location.hash).toBe('#products?category=IT&group=laptops');
     expect(await screen.findByRole('link', { name: /Nimbus Book 1 / })).toHaveTextContent(
-      'Daily price limit reached',
+      'Prices are being updated',
     );
     const sort = screen.getByRole('combobox', { name: 'Sort by' });
     expect(
@@ -409,7 +407,7 @@ describe('catalogue: copy', () => {
           catList([
             c(1, { isNew: true }),
             priced ? card(2, { price: { amountInclGst: null, from: null } }) : plainCard(2),
-            priced ? plainCard(4, { priceWithheld: 'limit' }) : plainCard(4),
+            priced ? plainCard(4, { priceWithheld: 'stale' }) : plainCard(4),
           ]),
         ],
         [`GET /catalogue/products/${PID(1)}`]: [catProduct()],
@@ -485,25 +483,32 @@ describe('catalogue: home rails', () => {
     );
   });
 
-  it('home rails carry no price and cost no budget', async () => {
-    f.api({ 'GET /catalogue/home': [catHome()] });
+  it('home rails and the Bought before page show the price the API sends (Ruling 115)', async () => {
+    f.api({
+      'GET /catalogue/home': [
+        catHome({ newLaunches: [card(1, { isNew: true })], boughtBefore: [card(3)] }),
+      ],
+    });
     await open('#');
     const fresh = await screen.findByRole('region', { name: 'New launches' });
-    expect(fresh).not.toHaveTextContent('₹');
-    expect(screen.getByRole('region', { name: 'Bought before' })).not.toHaveTextContent('₹');
-    // Home asks for no product list or product page (where prices, and the budget, are)
+    expect(fresh).toHaveTextContent('₹54,990');
+    expect(screen.getByRole('region', { name: 'Bought before' })).toHaveTextContent('₹54,990');
+    // Home asks for no product list
     expect(f.sent('GET', LAPTOPS)).toHaveLength(0);
     cleanup();
 
-    // the Bought before page says where prices are, for price roles
     await open('#bought');
-    expect(await screen.findByRole('link', { name: /Nimbus Book 3/ })).not.toHaveTextContent('₹');
-    expect(screen.getByText('Open a product to see its price')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Nimbus Book 3/ })).toHaveTextContent(
+      '₹54,990',
+    );
+    expect(screen.queryByText(/Open a product to see its price/)).toBeNull();
     cleanup();
+    f.api({ 'GET /catalogue/home': [catHome()] });
     await open('#bought', as('viewer'));
     expect(
       await screen.findByText('Prices are shown to Owner and Purchaser logins'),
     ).toBeInTheDocument();
+    expect(visible()).not.toMatch(/₹/);
   });
 
   it('bought before is per firm: a firm switch drops it', async () => {

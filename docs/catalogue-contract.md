@@ -96,6 +96,10 @@ All objects are strict: an unknown field anywhere makes the whole document inval
 | `items[].nlcFrom`        | NLC History effective date                                 | ISO date or `null`.                                               |
 | `items[].photos`         | Item images                                                | At most 6 `https` URLs on `photoHost`.                            |
 
+- `partner_nlc` is GST-inclusive in SAP (owner 21-11-2026, decision 114). The portal shows it as one indicative
+  figure to the Owner and Purchaser logins only, with no limit on how many prices they see (decision 114 removed the
+  plan-6 price budget); it records which prices a firm was shown (`dealer.price_view`) for audit only.
+- Brand product photos may be used (owner 21-11-2026, decision 114); brand logos are not sent or shown.
 - Sales Connect sends every Enabled item of a listed group and a listed brand **whether or not it is in stock**
   (decision 104). It may also send unlisted brands and groups; the portal shows only what is listed.
 - An item missing from a good feed is deleted on the portal, with its photos, on that run. A feed that would keep no

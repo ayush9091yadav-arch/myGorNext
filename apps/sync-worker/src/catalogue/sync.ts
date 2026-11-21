@@ -38,7 +38,7 @@ import { type CatalogueSource, FeedRejected, PhotoRefused } from './source.js';
 const LOCK_KEY = 'catalogue_sync';
 const ALERT_REPEAT_HOURS = 24;
 const MAX_PHOTOS = 6;
-/** Price views are kept 31 days (the 30-day budget window plus today). */
+/** Price views (an audit log, Ruling 114) are kept 31 days. */
 const PRICE_VIEW_DAYS = 31;
 const MAX_ALERT_PATHS = 10;
 /**
@@ -46,7 +46,7 @@ const MAX_ALERT_PATHS = 10;
  * good run's items when that run had at least SHRINK_MIN_ITEMS, is rejected (reason `shrunk`)
  * unless CATALOGUE_ALLOW_SHRINK is set. A half-empty export would otherwise delete the
  * catalogue, and with each deleted item its price views (ON DELETE CASCADE): an item that comes
- * back later has a new id, so its budget history starts again. One bad export must not do that.
+ * back later has a new id, so its price-view history starts again. One bad export must not do that.
  */
 const SHRINK_FLOOR = 0.5;
 const SHRINK_MIN_ITEMS = 20;

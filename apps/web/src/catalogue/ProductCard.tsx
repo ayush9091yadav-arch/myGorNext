@@ -9,18 +9,15 @@ import { photoSrc, productHash } from './useCatalogue';
 /** "₹54,990": catalogue prices are whole rupees, so ".00" is dropped. */
 export const rupees = (m: string) => formatInr(m).replace(/\.00$/, '');
 
+/** The only reason a price role sees no price: a stale catalogue (decision 110, Ruling 114). */
 export const WITHHELD_TEXT: Readonly<Record<PriceWithheld, string>> = {
-  limit: 'Daily price limit reached',
   stale: 'Prices are being updated',
 };
 
 /** The one quiet line for Accounts and Viewer logins (decision 102). */
 export const NO_PRICE_ROLE = 'Prices are shown to Owner and Purchaser logins';
 
-/** Price roles on a price-free page (the Bought before page, decision 112). */
-export const PRICE_ON_PRODUCT = 'Open a product to see its price';
-
-/** When a price order was refused and the list fell back to the default order (decision 112). */
+/** When a price order was refused (stale prices) and the list fell back to the default order. */
 export const PRICE_ORDER_OFF = 'Price order cannot be shown right now';
 
 /**

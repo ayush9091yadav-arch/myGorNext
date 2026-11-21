@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
 import { CatalogueController } from './catalogue.controller.js';
 import { PhotosController } from './photos.controller.js';
-import { PriceBudget } from './price-budget.js';
+import { PriceLog } from './price-log.js';
 
 /**
  * The partner catalogue (plan 6): home rails, product list and page with role-gated prices
- * under a per-firm price budget, and the photos.
+ * (no price-view limit, Ruling 114), and the photos.
  */
 @Module({
   controllers: [CatalogueController, PhotosController],
-  providers: [PriceBudget],
+  providers: [PriceLog],
 })
 export class CatalogueModule {}

@@ -13,7 +13,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 
 /**
  * Catalogue reads go through the account query store: in memory only, dropped on a firm switch
- * and on log out (Bought before and the price budget are per firm), never browser storage.
+ * and on log out (Bought before is per firm), never browser storage.
  */
 export { useAccountQuery as useCatalogueQuery } from '../account/useAccountQuery';
 

@@ -15,7 +15,6 @@ import {
   CatalogueAsOf,
   CatalogueNotice,
   NO_PRICE_ROLE,
-  PRICE_ON_PRODUCT,
   PRICE_ORDER_OFF,
   ProductCard,
 } from './ProductCard';
@@ -43,9 +42,8 @@ const SORT_LABEL: Readonly<Record<ProductSort, string>> = {
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
 
 /**
- * Firms (ids) whose prices were withheld in this tab (budget or stale): the price orders are
- * hidden for them from then on (decision 112), since the API refuses a price order whenever a
- * price on the page would be withheld. In memory only, dropped with the account cache (firm
+ * Firms (ids) whose prices were withheld in this tab (a stale catalogue): the price orders are
+ * hidden for them from then on, since the API refuses a price order while prices are withheld. In memory only, dropped with the account cache (firm
  * switch, log out); a reload offers them again.
  */
 const priceOrderOff = new Set<string>();
@@ -294,8 +292,8 @@ export function ProductList({
 }
 
 /**
- * `#bought`: every item from the firm's own invoices still in the catalogue (decision 109),
- * without prices for every role (decision 112).
+ * `#bought`: every item from the firm's own invoices still in the catalogue (decision 109), with
+ * the price for price roles (Ruling 115).
  */
 export function BoughtBefore() {
   const me = useMe();
@@ -311,10 +309,7 @@ export function BoughtBefore() {
       <CatalogueNotice q={q} />
       {q.state === 'ok' && (
         <div className="mod plist-body">
-          {/* No prices on this page for any role (decision 112): they are on each product. */}
-          <p className="cat-note">
-            {can(me.role, 'catalogue.price') ? PRICE_ON_PRODUCT : NO_PRICE_ROLE}
-          </p>
+          {!can(me.role, 'catalogue.price') && <p className="cat-note">{NO_PRICE_ROLE}</p>}
           {items.length === 0 ? (
             <p className="empty">None of the products on your invoices is in the catalogue now.</p>
           ) : (

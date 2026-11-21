@@ -258,7 +258,7 @@ describe('GET /v1/catalogue/home', () => {
     });
   });
 
-  it('home rails carry no price and cost no budget', async () => {
+  it('home rails carry the price for price roles only (Ruling 115)', async () => {
     const firm = await seed.firm();
     await cat.boughtItem(firm, 'VA15I7', '2026-11-01');
     await cat.boughtItem(firm, 'VT55', '2026-11-02');
@@ -268,12 +268,12 @@ describe('GET /v1/catalogue/home', () => {
       const data = body(res).data;
       const cards = [...(data['newLaunches'] as Card[]), ...(data['boughtBefore'] as Card[])];
       expect(cards.length, role).toBeGreaterThan(0);
-      for (const c of cards) expect(keys(c), role).toEqual(CARD_KEYS);
-      expect(res.body, role).not.toContain('"price');
-      expect(res.body, role).not.toContain('41000');
+      const priceRole = PRICE_ROLES.includes(role);
+      for (const c of cards) expect(keys(c), role).toEqual(priceRole ? PRICED_KEYS : CARD_KEYS);
+      if (!priceRole) expect(res.body, role).not.toContain('"price');
     }
-    // nothing counted against the budget (decision 112)
-    expect(await priceViews(firm)).toBe(0);
+    // the price views are logged (audit only)
+    expect(await priceViews(firm)).toBeGreaterThan(0);
   });
 });
 
@@ -490,7 +490,7 @@ describe('GET /v1/catalogue/products', () => {
       }
       const viewer = await get(await session(firm, 'viewer'), '/v1/catalogue/products');
       for (const c of items(viewer)) expect(keys(c)).toEqual(CARD_KEYS);
-      // nothing counted against the budget
+      // nothing logged: no price was served
       expect(await priceViews(firm)).toBe(0);
     } finally {
       await cat.syncedAt(SYNCED);
@@ -604,7 +604,7 @@ describe('GET /v1/catalogue/products/:id', () => {
     expect(body(res).data['price']).toEqual({ amountInclGst: '9500.00', from: '2026-06-01' });
     expect(await priceViews(a)).toBe(1);
     expect(await priceViews(b)).toBe(0);
-    // firm B's session sees its own (empty) budget: the item is priced and recorded for B
+    // firm B's session logs its own view
     const rb = await get(await session(b, 'owner'), `/v1/catalogue/products/${id('OM24')}`);
     expect(body(rb).data['price']).toEqual({ amountInclGst: '9500.00', from: '2026-06-01' });
     expect(await priceViews(b)).toBe(1);

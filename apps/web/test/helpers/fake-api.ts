@@ -119,7 +119,7 @@ export const catHome = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF) =>
           groups: [{ slug: 'refrigerators', name: 'Refrigerators', count: 9, photo: null }],
         },
       ],
-      // The rails carry no price for any role (decision 112).
+      // Viewer-style cards by default; tests pass priced cards for price roles (Ruling 115).
       newLaunches: [plainCard(1, { isNew: true }), plainCard(2, { isNew: true })],
       boughtBefore: [plainCard(3)],
       ...over,

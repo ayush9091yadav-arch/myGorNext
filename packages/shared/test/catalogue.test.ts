@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
+import * as shared from '../src/index.js';
 import {
   BANNED_CATALOGUE_WORDS,
   CATALOGUE_PAGE,
   CatalogueFeed,
   CatalogueHome,
   NEW_LAUNCH_DAYS,
-  PRICE_BUDGET,
   Product,
   ProductCard,
   ProductPrice,
@@ -110,11 +110,12 @@ describe('catalogue contracts', () => {
     );
   });
 
-  test('a card without price keys is valid (non-price roles); withheld has two reasons', () => {
+  test('a card without price keys is valid (non-price roles); withheld only when stale', () => {
     const r = ProductCard.parse(card);
     expect('price' in r).toBe(false);
     expect('priceWithheld' in r).toBe(false);
-    expect(ProductCard.safeParse({ ...card, priceWithheld: 'limit' }).success).toBe(true);
+    // owner 21-11-2026: no price-view limit, so 'limit' is gone (Ruling 114)
+    expect(ProductCard.safeParse({ ...card, priceWithheld: 'limit' }).success).toBe(false);
     expect(ProductCard.safeParse({ ...card, priceWithheld: 'stale' }).success).toBe(true);
     expect(ProductCard.safeParse({ ...card, priceWithheld: 'other' }).success).toBe(false);
   });
@@ -184,7 +185,7 @@ describe('catalogue contracts', () => {
   });
 
   test('constants', () => {
-    expect(PRICE_BUDGET).toEqual({ day: 150, week: 500, month: 1000 });
+    expect('PRICE_BUDGET' in shared).toBe(false);
     expect(CATALOGUE_PAGE).toBe(25);
     expect(NEW_LAUNCH_DAYS).toBe(60);
     for (const w of [
