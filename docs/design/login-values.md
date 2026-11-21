@@ -8,7 +8,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 | Width            | Layout                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | < 900px (phones) | The number step shows the hero slides first, then the sheet below them. The sheet has a 16px top radius, sits 16px over the hero, and casts `0 -8px 24px rgba(0,0,0,.18)`. The hero gets whatever height the sheet leaves, at least 280px, or 240px when the screen is 700px tall or less. Later steps have no hero: they show a sticky white bar, then the card, with the footer at the bottom. |
-| >= 900px         | The simple card: a 150px logo, one card (max 400px wide, 24/26/22 padding, 1px #DADAD6 border, 8px radius), and a footer with a #EDEDEA top line on a #FAFAF8 to #fff fade. No slides and no bar.                                                                                                                                                                                                |
+| >= 900px         | The simple card: a 200px myGroNext lockup (option A), one card (max 400px wide, 24/26/22 padding, 1px #DADAD6 border, 8px radius), and a footer with a #EDEDEA top line on a #FAFAF8 to #fff fade. No slides and no bar.                                                                                                                                                                         |
 | < 375px          | The side gutter is 16px instead of 20px. The title is 24px (22px on the code step), the code cells have a 5px gap, and the gap between the two groups of 4 is 8px.                                                                                                                                                                                                                               |
 
 ### Safe areas
@@ -25,7 +25,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 ### Hero
 
 - The ground is black, with a radial glow from the bottom: `rgba(254,204,0,.16)` falling to `rgba(247,167,11,.05)` at 45%.
-- **Logo:** the white-text logo (`gronext-logo-on-dark.png`), 112px wide.
+- **Logo:** the myGroNext lockup for dark grounds (`apps/web/src/assets/brand/mygronext-lockup-dark.svg`, logo option A, 21-11-2026), 140px wide.
 - **Help pill:** a `tel:` link, 44px tall, 22px radius, #1C1C1C (#2A2A2A on hover), white 15px/600 text, 0 20px padding.
 - **Slides** are pictures from `GET /v1/public/login-slides` (Ruling 46: `{image, alt, order}`, at most 5).
   - They show sorted by `order`. Only same-origin paths or `https:` images are accepted.
@@ -45,7 +45,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 - Sticky, at least `60px + inset-top` tall, white.
 - A 1px #E6E6E2 bottom border plus `box-shadow: inset 0 -3px 0 #FECC00`.
 - A back chevron button (44px). Its label is "Change number" on the code step and "Back" on the privacy and firm steps; it is hidden on the done step.
-- The logo, 30px high.
+- The myGroNext lockup (option A), 26px high.
 - A "Help" `tel:` link on the right (15px/600).
 - The code step keeps both the back chevron and the "Change number" link, as in F.
 

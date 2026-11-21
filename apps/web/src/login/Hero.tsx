@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import logoOnDark from '../assets/gronext-logo-on-dark.png';
+import logoOnDark from '../assets/brand/mygronext-lockup-dark.svg';
 import { callUrl } from './contact';
 import { BUNDLED_SLIDES, shownSlide, useLoginSlides } from './slides';
 
@@ -86,7 +86,7 @@ export function Hero() {
       onPointerCancel={up}
       onKeyDown={key}
     >
-      <img className="hero-logo" src={logoOnDark} alt="GroNext" width={420} height={103} />
+      <img className="hero-logo" src={logoOnDark} alt="myGroNext" width={140} height={25} />
       <a className="help-pill" href={callUrl()}>
         Help
       </a>

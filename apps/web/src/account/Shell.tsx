@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { SwitchFirmResponse, can, type Role } from '@mygronext/shared';
 import { apiPost } from '../api/client';
-import logo from '../assets/gronext-logo.png';
+import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { useMe, useSession } from '../session';
 import { Devices } from './Devices';
 import { Documents } from './Documents';
@@ -40,7 +40,7 @@ function pageFromHash(role: Role): Page {
 }
 
 /**
- * The signed-in frame: the white bar (logo, firm, Switch firm with 2+ firms, Log out on every
+ * The signed-in frame: the light bar (logo, firm, Switch firm with 2+ firms, Log out on every
  * page), the account nav, the new-login banner, and the page. Account figures read through
  * `useAccountQuery` are held in memory only and dropped on firm switch and log out.
  */
@@ -110,7 +110,7 @@ export function Shell() {
   return (
     <div className="app">
       <header className="app-bar">
-        <img className="bar-logo" src={logo} alt="GroNext" width={122} height={30} />
+        <img className="bar-logo" src={logo} alt="myGroNext" width={148} height={26} />
         <div className="app-firm">
           <span className="app-firm-name">{me.firm.name}</span>
           {others.length > 0 && (

@@ -35,6 +35,12 @@ describe('white bar', () => {
     expect(Linking.openURL).toHaveBeenCalledWith('tel:+910000000000');
   });
 
+  it('shows the myGroNext lockup (logo option A)', () => {
+    const logo = walk(tree()).find((e) => e.type === 'Image');
+    expect(logo?.props['accessibilityLabel']).toBe('myGroNext');
+    expect(String(logo?.props['source'])).toMatch(/mygronext-lockup-light/);
+  });
+
   it('hides the back button when there is nowhere to go back to', () => {
     const t = (Bar as (p: object) => ReturnType<typeof createElement>)({});
     expect(walk(t).some((e) => e.props['accessibilityLabel'] === 'Back')).toBe(false);

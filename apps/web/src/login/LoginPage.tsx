@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type FirmChoice, LoginStep, PRIVACY_NOTICE, type PrivacyNotice } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
-import logo from '../assets/gronext-logo.png';
+import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { CodeStep } from './CodeStep';
 import { callUrl } from './contact';
 import { DoneStep } from './DoneStep';
@@ -181,14 +181,14 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
                   <BackIcon />
                 </button>
               )}
-              <img className="bar-logo" src={logo} alt="GroNext" width={122} height={30} />
+              <img className="bar-logo" src={logo} alt="myGroNext" width={148} height={26} />
               <a className="help-link" href={callUrl()}>
                 Help
               </a>
             </header>
           )}
           <div className="inner">
-            <img className="logo-top" src={logo} alt="GroNext" width={420} height={103} />
+            <img className="logo-top" src={logo} alt="myGroNext" width={200} height={35} />
             <div className="card">
               <div className="steps" key={state.step}>
                 {step}

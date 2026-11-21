@@ -36,7 +36,7 @@ const FONTS = {
   regularExt: font('latin-ext', 400),
   semiboldExt: font('latin-ext', 600),
 };
-const LOGO = fileURLToPath(new URL('../../assets/gronext-logo.png', import.meta.url));
+const LOGO = fileURLToPath(new URL('../../assets/mygronext-logo.png', import.meta.url));
 let logo: Buffer | undefined;
 
 const PAGE = { width: 595.28, height: 841.89 }; // A4 portrait, points
@@ -331,7 +331,7 @@ function tableHeader(doc: Doc, y: number): number {
 /** Page 1: letterhead, partner, period, as-of and the summary; returns the table's top y. */
 function letterhead(doc: Doc, s: LedgerStatement, h: LedgerPdfHeader): number {
   logo ??= readFileSync(LOGO);
-  doc.image(logo, M, M, { width: 120 });
+  doc.image(logo, M, M + 2, { width: 132 }); // myGroNext lockup (option A), 600x105 px
   put(doc, 'Ledger statement', M, M + 4, {
     size: 16,
     weight: 'semibold',

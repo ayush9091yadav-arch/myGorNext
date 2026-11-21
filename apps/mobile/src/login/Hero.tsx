@@ -14,7 +14,7 @@ import {
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callUrl } from '@mygronext/shared';
-import logoOnDark from '../../assets/gronext-logo-on-dark.png';
+import logoOnDark from '../../assets/brand/mygronext-lockup-dark.png';
 import { fontFamily, ink, TARGET } from '../theme';
 import { dragFactor, shownSlide, swipeResult } from './logic';
 import { easeOutExpo } from './motion';
@@ -22,7 +22,7 @@ import { BUNDLED_SLIDES, slideKey, useLoginSlides } from './slides';
 
 /**
  * The number step's hero on phones (direction F): black ground with a yellow glow, the
- * white-text logo, a Help pill that calls GroNext, and the slides. No auto-rotate: the partner
+ * myGroNext lockup for dark grounds, a Help pill that calls GroNext, and the slides. No auto-rotate: the partner
  * swipes (the slide follows at 0.6x, 0.25x past either end) or taps a dot. A new slide enters
  * 48pt from the side and fades in (native driver); with reduced motion it just changes.
  */
@@ -175,7 +175,7 @@ export function Hero({ reduced, side = 20 }: { reduced: boolean; side?: number }
         resizeMode="contain"
         accessible
         accessibilityRole="image"
-        accessibilityLabel="GroNext"
+        accessibilityLabel="myGroNext"
       />
       <Pressable
         accessibilityRole="link"
@@ -228,7 +228,7 @@ const s = StyleSheet.create({
   // To the hero's bottom edge, as on the web; the sheet's 16pt overlap covers the foot.
   slides: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   slide: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-  logo: { position: 'absolute', width: 112, height: 28 },
+  logo: { position: 'absolute', width: 140, height: 25 },
   pill: {
     position: 'absolute',
     minHeight: TARGET,

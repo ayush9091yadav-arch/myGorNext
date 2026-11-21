@@ -135,6 +135,21 @@ describe('session', () => {
   });
 });
 
+describe('brand', () => {
+  it('the bar and the sign-in page show the myGroNext lockup (logo option A)', async () => {
+    await signedIn();
+    const bar = within(screen.getByRole('banner')).getByRole('img', { name: 'myGroNext' });
+    expect(bar.getAttribute('src')).toMatch(/mygronext-lockup-light/);
+    api({ 'POST /auth/logout': [noContent] });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Log out' }));
+    await screen.findByRole('heading', { name: 'Welcome, partner' });
+    const logos = screen.getAllByRole('img', { name: 'myGroNext' });
+    expect(logos.length).toBeGreaterThan(0);
+    for (const l of logos) expect(l.getAttribute('src')).toMatch(/mygronext-lockup-(light|dark)/);
+    expect(screen.queryByRole('img', { name: 'GroNext' })).toBeNull();
+  });
+});
+
 describe('log out', () => {
   const NOT_OUT = 'You were not logged out. Try again.';
 

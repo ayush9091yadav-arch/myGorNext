@@ -1,7 +1,7 @@
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callUrl } from '@mygronext/shared';
-import logo from '../../assets/gronext-logo.png';
+import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { fontFamily, ink, TARGET } from '../theme';
 import { BackIcon } from './icons';
 
@@ -47,7 +47,7 @@ export function Bar({ back, onBack }: Props) {
         style={styles.logo}
         accessible
         accessibilityRole="image"
-        accessibilityLabel="GroNext"
+        accessibilityLabel="myGroNext"
         resizeMode="contain"
       />
       <View style={styles.grow} />
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   },
   back: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
   backSpace: { width: 8 },
-  logo: { height: 30, width: 122, marginLeft: 4 },
+  logo: { height: 25, width: 140, marginLeft: 4 },
   grow: { flex: 1 },
   help: { minHeight: TARGET, minWidth: TARGET, paddingHorizontal: 12, justifyContent: 'center' },
   helpText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ink.ink },

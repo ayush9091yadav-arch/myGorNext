@@ -135,7 +135,7 @@
   z-index: 4;
   top: max(20px, calc(var(--sa-top) + 10px));
   left: calc(var(--gut) + var(--sa-l));
-  width: 112px;
+  width: 140px;
   height: auto;
 }
 .help-pill {
@@ -253,7 +253,7 @@
 }
 .bar-logo {
   display: block;
-  height: 30px;
+  height: 26px;
   width: auto;
 }
 .bar-back {
@@ -927,9 +927,9 @@
   }
   .logo-top {
     display: block;
-    width: 150px;
+    width: 200px;
     height: auto;
-    margin-bottom: 24px;
+    margin-bottom: 28px;
   }
   .card,
   .login:not([data-step='phone']) .card {

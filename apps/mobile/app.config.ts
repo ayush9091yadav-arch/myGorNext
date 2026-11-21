@@ -39,9 +39,19 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     version: '0.1.0',
     orientation: 'portrait',
     userInterfaceStyle: 'light',
+    // myGroNext logo option A (21-11-2026): the 1024 icon; Android's adaptive foreground keeps
+    // the mark inside the safe zone on the brand black. The launch screen shows this icon until
+    // the expo-splash-screen plugin is added (assets/brand/splash-icon.png is ready for it).
+    icon: './assets/brand/icon.png',
     runtimeVersion: { policy: 'appVersion' },
     ios: { bundleIdentifier: 'in.gronext.my' },
-    android: { package: 'in.gronext.my' },
+    android: {
+      package: 'in.gronext.my',
+      adaptiveIcon: {
+        foregroundImage: './assets/brand/adaptive-icon.png',
+        backgroundColor: '#171717',
+      },
+    },
     // expo-secure-store (tokens only, Ruling 43): keep its Android backup rules, so the keystore
     // tokens are never in a cloud backup; no Face ID text, because the app does not use biometrics.
     plugins: [['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }]],
