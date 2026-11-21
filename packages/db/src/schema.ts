@@ -93,6 +93,9 @@ export const account = dealer.table('account', {
   opening: money('opening').notNull(),
   sapBalance: money('sap_balance').notNull(),
   syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  /** Ledger balance up to IST today and the Outstanding tie (migration 024, Ruling 99). */
+  ledgerToday: money('ledger_today'),
+  osTies: boolean('os_ties'),
 });
 
 export const ledgerLine = dealer.table(
@@ -152,6 +155,9 @@ export const document = dealer.table(
     dueOn: date('due_on'),
     total: money('total').notNull(),
     cancelled: boolean('cancelled').notNull(),
+    /** Dispatch facts from the invoice (migration 024, Ruling 93); checked against LR_NUMBER. */
+    lrNumber: text('lr_number'),
+    lrDate: date('lr_date'),
   },
   (t) => [
     unique().on(t.firmId, t.sapType, t.docEntry),
@@ -180,6 +186,39 @@ export const documentPdf = dealer.table(
     }).onDelete('cascade'),
   ],
 );
+
+/**
+ * Delivery states reported by Sales Connect (migration 024, Ruling 94): only out_for_delivery and
+ * delivered; delivered always has a date. The composite FK binds a state to its document's firm.
+ */
+export const deliveryState = dealer.table(
+  'delivery_state',
+  {
+    documentId: uuid('document_id').primaryKey(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    state: text('state', { enum: ['out_for_delivery', 'delivered'] }).notNull(),
+    stateOn: date('state_on'),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.documentId, t.firmId],
+      foreignColumns: [document.id, document.firmId],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** Change-probe fingerprint per firm (migration 024, Ruling 95); portal_sync only. */
+export const accountSyncState = core.table('account_sync_state', {
+  firmId: uuid('firm_id')
+    .primaryKey()
+    .references(() => firm.id),
+  fingerprint: text('fingerprint').notNull(),
+  probedAt: timestamp('probed_at', { withTimezone: true }).notNull(),
+  fullAt: timestamp('full_at', { withTimezone: true }).notNull(),
+});
 
 export const auditEvent = audit.table('event', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
