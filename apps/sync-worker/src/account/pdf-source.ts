@@ -8,7 +8,7 @@
  * FsPdfSource reads the same layout from a directory (development and test; the S3 source is a
  * later plan).
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export interface ManifestRow {
@@ -21,9 +21,21 @@ export interface ManifestRow {
   s3Key: string | null;
 }
 
+/** A manifest larger than this is refused unread (Ruling 96). */
+export const MAX_MANIFEST_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Every implementation must bound what it reads (Ruling 96): `manifest` refuses an object over
+ * MAX_MANIFEST_BYTES before reading it, and the publisher calls `size` before `get` so an
+ * oversized PDF is never read. A network source (S3, plan 5a) must also not trust `size` alone:
+ * `get` checks the response's Content-Length against the cap and streams with a byte cap,
+ * aborting past it, since the object can change between the two calls.
+ */
 export interface PdfSource {
   /** The rows of one financial year's manifest; none written yet is an empty list. */
   manifest(fy: string): Promise<ManifestRow[]>;
+  /** The object's size in bytes, or null when it is not there; InvalidObjectKey for a bad key. */
+  size(key: string): Promise<number | null>;
   /** The object's bytes, or null when it is not there; InvalidObjectKey for a bad key. */
   get(key: string): Promise<Buffer | null>;
 }
@@ -123,28 +135,43 @@ export class FsPdfSource implements PdfSource {
 
   async manifest(fy: string): Promise<ManifestRow[]> {
     if (!FY.test(fy)) throw new Error('invalid financial year');
+    const file = join(this.root, 'manifest', fy, 'documents.csv');
     try {
-      return parseManifest(
-        await readFile(join(this.root, 'manifest', fy, 'documents.csv'), 'utf8'),
-      );
+      if ((await stat(file)).size > MAX_MANIFEST_BYTES) throw new Error('manifest too large');
+      return parseManifest(await readFile(file, 'utf8'));
     } catch (err) {
       if (missing(err)) return [];
       throw err;
     }
   }
 
+  async size(key: string): Promise<number | null> {
+    const file = this.file(key);
+    try {
+      return (await stat(file)).size;
+    } catch (err) {
+      if (missing(err)) return null;
+      throw err;
+    }
+  }
+
   async get(key: string): Promise<Buffer | null> {
-    // An object key never names anything outside the source directory.
-    if (key === '' || isAbsolute(key) || key.split(/[\\/]/).includes('..'))
-      throw new InvalidObjectKey();
-    const file = resolve(this.root, key);
-    const rel = relative(this.root, file);
-    if (rel === '' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw new InvalidObjectKey();
+    const file = this.file(key);
     try {
       return await readFile(file);
     } catch (err) {
       if (missing(err)) return null;
       throw err;
     }
+  }
+
+  /** An object key never names anything outside the source directory. */
+  private file(key: string): string {
+    if (key === '' || isAbsolute(key) || key.split(/[\\/]/).includes('..'))
+      throw new InvalidObjectKey();
+    const file = resolve(this.root, key);
+    const rel = relative(this.root, file);
+    if (rel === '' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw new InvalidObjectKey();
+    return file;
   }
 }

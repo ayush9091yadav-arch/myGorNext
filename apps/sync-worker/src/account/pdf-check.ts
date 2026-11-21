@@ -1,14 +1,46 @@
 /**
- * The in-file check (Ruling 75): a PDF is published to a partner only when its own text names
- * the document's number (as a whole token) and the partner's GSTIN. The manifest alone is never
- * trusted for that.
+ * The in-file check (Rulings 75, 96): a PDF is published to a partner only when its own text
+ * names the document's number next to a document label (as a whole token) and the partner's
+ * GSTIN (as a whole token). The manifest alone is never trusted for that.
  *
  * pdfjs-dist's legacy Node build, text only: no font faces, no system fonts, nothing fetched.
+ * A file is read only up to MAX_PAGES pages and TIMEOUT_MS milliseconds, so a crafted file
+ * cannot stall the worker.
  */
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
-/** The text of every page, joined with spaces, whitespace collapsed. Throws on a bad file. */
-export async function pdfText(bytes: Buffer): Promise<string> {
+export const MAX_PAGES = 50;
+export const TIMEOUT_MS = 10_000;
+
+/** The file has more pages than the check reads. */
+export class PdfTooLarge extends Error {
+  constructor() {
+    super('pdf has too many pages');
+    this.name = 'PdfTooLarge';
+  }
+}
+
+/** The text was not read within the time limit. */
+export class PdfTimeout extends Error {
+  constructor() {
+    super('pdf read timed out');
+    this.name = 'PdfTimeout';
+  }
+}
+
+export interface PdfLimits {
+  maxPages?: number;
+  timeoutMs?: number;
+}
+
+/**
+ * The text of every page, joined with spaces, whitespace collapsed. Throws on a bad file,
+ * PdfTooLarge over `maxPages`, PdfTimeout after `timeoutMs` (the pdfjs task is destroyed).
+ */
+export async function pdfText(
+  bytes: Buffer,
+  { maxPages = MAX_PAGES, timeoutMs = TIMEOUT_MS }: PdfLimits = {},
+): Promise<string> {
   const task = getDocument({
     // pdfjs takes ownership of the array it is given: pass a copy.
     data: new Uint8Array(bytes),
@@ -20,8 +52,9 @@ export async function pdfText(bytes: Buffer): Promise<string> {
     stopAtErrors: true,
     verbosity: VerbosityLevel.ERRORS,
   });
-  try {
+  const read = async (): Promise<string> => {
     const pdf = await task.promise;
+    if (pdf.numPages > maxPages) throw new PdfTooLarge();
     const pages: string[] = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
@@ -30,30 +63,74 @@ export async function pdfText(bytes: Buffer): Promise<string> {
       page.cleanup();
     }
     return pages.join(' ').replace(/\s+/g, ' ').trim();
+  };
+  let timer: NodeJS.Timeout | undefined;
+  const work = read();
+  // After a timeout the read is abandoned; its later rejection (task destroyed) is expected.
+  work.catch(() => undefined);
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new PdfTimeout()), timeoutMs);
+      }),
+    ]);
   } finally {
+    clearTimeout(timer);
     await task.destroy();
   }
 }
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** One constant (Ruling 96 undo): a document label followed by No / No. / Number / #. */
+const LABEL =
+  /(?<![\p{L}\p{N}])(?:tax\s*invoice|invoice|credit\s*note|document|doc|bill|voucher)\s*(?:number|no\.?|#)(?!\p{L})/giu;
+/** The number starts at most this many characters after the label ends. */
+const LABEL_GAP = 40;
+/** A character that, touching the number, makes it part of a longer reference. */
+const TOUCH = /[\p{L}\p{N}/\-.,]/u;
+
 /**
- * True when the file's text contains `number` as a whole token (no letter or digit touching
- * it on either side) and `gstin` (case-insensitive). An extraction error is false.
+ * True when `number` stands as a whole token (no letter, digit, '/', '-', '.' or ',' touching
+ * it; the label's own '.' directly before it is fine) starting within LABEL_GAP characters
+ * after a document label.
+ */
+export function numberNearLabel(text: string, number: string): boolean {
+  const n = number.trim();
+  if (n === '') return false;
+  for (const m of text.matchAll(LABEL)) {
+    const end = m.index + m[0].length;
+    const window = text.slice(end, end + LABEL_GAP + n.length);
+    for (let i = window.indexOf(n); i !== -1 && i <= LABEL_GAP; i = window.indexOf(n, i + 1)) {
+      const at = end + i;
+      const before = at === end ? '' : (text[at - 1] ?? '');
+      const after = text[at + n.length] ?? '';
+      if (!TOUCH.test(before) && !TOUCH.test(after)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * True when the file's text has `number` next to a document label (numberNearLabel) and
+ * `gstin` as a whole token (case-insensitive). An extraction error, too many pages or a
+ * timeout is false.
  */
 export async function pdfMatches(
   bytes: Buffer,
   want: { number: string; gstin: string },
+  limits: PdfLimits = {},
 ): Promise<boolean> {
   const number = want.number.trim();
   const gstin = want.gstin.trim().toUpperCase();
   if (number === '' || gstin === '') return false;
   let text: string;
   try {
-    text = await pdfText(bytes);
+    text = await pdfText(bytes, limits);
   } catch {
     return false;
   }
-  const token = new RegExp(`(?<![\\p{L}\\p{N}])${escape(number)}(?![\\p{L}\\p{N}])`, 'u');
-  return token.test(text) && text.toUpperCase().includes(gstin);
+  const gstinToken = new RegExp(`(?<![\\p{L}\\p{N}])${escape(gstin)}(?![\\p{L}\\p{N}])`, 'iu');
+  return numberNearLabel(text, number) && gstinToken.test(text);
 }

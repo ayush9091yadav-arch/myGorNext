@@ -3,12 +3,14 @@
  * (dealer.document_pdf), for documents dated on or after DATA_START only. A document is published once; it is never re-read afterwards.
  *
  * Every condition must hold (Ruling 75, no bypass): the manifest row for (type, doc_entry) names
- * this firm's card code and the document's number, its status is 'uploaded' with a key, the object is at most 5 MB and
- * starts with '%PDF-', the firm has a GSTIN, and the file's own text carries the document number
- * as a whole token and that GSTIN. A file that fails the in-file checks raises a severity-2
- * `pdf_mismatch` alert, at most once per document per day; anything else (not in the manifest
- * yet, not uploaded yet, missing from the store, a read error) is skipped quietly and retried
- * next run. A manifest key that can never be read counts as a mismatch.
+ * this firm's card code and the document's number, its status is 'uploaded' with a key, the
+ * object's size is at most 5 MB (checked before it is read) and it starts with '%PDF-', the firm
+ * has a GSTIN, and the file's own text carries the document number next to a document label and
+ * that GSTIN, each as a whole token (Ruling 96). A file that fails the in-file checks (or is too
+ * large) raises a severity-2 `pdf_mismatch` alert, at most once per document per day; anything
+ * else (not in the manifest yet, not uploaded yet, missing from the store, a read error) is
+ * skipped quietly and retried next run. A manifest key that can never be read counts as a
+ * mismatch.
  *
  * Logs and alerts carry ids only: never a partner name, card code, GSTIN, number or amount.
  */
@@ -104,10 +106,13 @@ export async function publishFirmPdfs(
       );
       continue;
     }
-    // One unreadable object never stops the firm's other documents.
+    // One unreadable object never stops the firm's other documents. The size is checked
+    // first: an oversized object is a mismatch and is never read (Ruling 96).
     let bytes: Buffer | null;
     try {
-      bytes = await source.get(row.s3Key);
+      const size = await source.size(row.s3Key);
+      if (size === null) continue;
+      bytes = size > MAX_PDF_BYTES ? Buffer.alloc(0) : await source.get(row.s3Key);
     } catch (err) {
       if (err instanceof InvalidObjectKey)
         bytes = Buffer.alloc(0); // fails the checks below
