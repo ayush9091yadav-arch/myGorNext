@@ -1,0 +1,539 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  CatalogueHome,
+  NO_PRICE_ROLE,
+  PRICE_ORDER_OFF,
+  ProductsResponse,
+  productsPath,
+  type CategoryCode,
+  type ListQuery,
+  type ProductCard,
+  type ProductSort,
+  type ProductsResponse as ProductsData,
+  type Role,
+} from '@mygronext/shared';
+import { ApiError, apiGet } from '../api/client';
+import { Icon } from '../account/icons';
+import { Chip, HelpCard, Sheet } from '../account/ui';
+import { useAccountQuery } from '../account/useAccountQuery';
+import { fontFamily, r, t, TARGET } from '../theme';
+import {
+  SORT_CHIP,
+  cleanSearch,
+  countText,
+  defaultSort,
+  groupName,
+  listTitle,
+  mayPrice,
+  sortChips,
+  type ShopNav,
+} from './model';
+import {
+  BackRow,
+  CATEGORY_GLYPH,
+  CatalogueNotice,
+  GroupTiles,
+  Note,
+  ProductGrid,
+  SearchField,
+  TextLink,
+  UpdatedLine,
+} from './ui';
+
+type HomeData = CatalogueHome['data'];
+
+/** The one home read (categories and rails); Home and Shop each hold their own copy in memory. */
+export const useCatalogueHome = () => useAccountQuery('/catalogue/home', CatalogueHome);
+
+/** The search field, opening "Results for …" (Ruling 132). */
+export function ShopSearch({ nav }: { nav: Pick<ShopNav, 'open'> }) {
+  const [text, setText] = useState('');
+  return (
+    <SearchField
+      value={text}
+      onChange={setText}
+      onSubmit={() => {
+        const q = cleanSearch(text);
+        if (q) nav.open({ name: 'products', query: { q } });
+      }}
+    />
+  );
+}
+
+/**
+ * The Shop menu (decision 106, study 1.18), hook-free: the Brand offers and Bundles links when
+ * there are any (decision 124), then a left rail of categories and the open category's item
+ * groups as tiles, and "See all in …".
+ */
+export function ShopMenuView({
+  d,
+  open,
+  onPick,
+  nav,
+}: {
+  d: HomeData;
+  open: CategoryCode | undefined;
+  onPick: (c: CategoryCode) => void;
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  const cats = d.categories;
+  const cat = cats.find((c) => c.code === open) ?? cats[0];
+  return (
+    <>
+      {(d.offers.length > 0 || d.bundles.length > 0) && (
+        <Sheet label="Offers and bundles">
+          {d.offers.length > 0 && (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => nav.open({ name: 'offers', filter: {} })}
+              style={m_.link}
+            >
+              <View style={m_.linkMain}>
+                <Text style={m_.linkTitle}>Brand offers</Text>
+                <Text style={m_.linkSub}>Cashback, EMI and exchange offers from brands</Text>
+              </View>
+              <Icon name="chevron" size={18} color={t.ink700} />
+            </Pressable>
+          )}
+          {d.bundles.length > 0 && (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => nav.open({ name: 'products', query: { has: 'bundle' } })}
+              style={[m_.link, m_.linkLast]}
+            >
+              <View style={m_.linkMain}>
+                <Text style={m_.linkTitle}>Bundles</Text>
+                <Text style={m_.linkSub}>Products sold together with add-ons</Text>
+              </View>
+              <Icon name="chevron" size={18} color={t.ink700} />
+            </Pressable>
+          )}
+        </Sheet>
+      )}
+      {cats.length === 0 && <Text style={m_.notice}>The catalogue is being set up.</Text>}
+      {cat && (
+        <View style={m_.menu}>
+          <View style={m_.rail} accessibilityLabel="Categories">
+            {cats.map((c) => {
+              const on = c.code === cat.code;
+              return (
+                <Pressable
+                  key={c.code}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={c.name}
+                  onPress={() => onPick(c.code)}
+                  style={[m_.railItem, on && m_.railOn]}
+                >
+                  {on && <View style={m_.railBar} />}
+                  <Icon name={CATEGORY_GLYPH[c.code]} size={28} color={t.ink900} filled={on} />
+                  <Text style={[m_.railLabel, on && m_.railLabelOn]} numberOfLines={2}>
+                    {c.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={m_.panel}>
+            <View style={m_.panelHead}>
+              <Text style={m_.panelTitle} accessibilityRole="header">
+                {cat.name}
+              </Text>
+              <View style={m_.rule} />
+            </View>
+            <GroupTiles
+              groups={cat.groups.map((g) => ({ ...g, category: cat.code }))}
+              onOpen={(g) =>
+                nav.open({ name: 'products', query: { category: g.category, group: g.slug } })
+              }
+            />
+            <TextLink
+              label={`See all in ${cat.name}`}
+              onPress={() => nav.open({ name: 'products', query: { category: cat.code } })}
+            />
+          </View>
+        </View>
+      )}
+    </>
+  );
+}
+
+export function ShopMenuScreen({ code, nav }: { code?: CategoryCode; nav: ShopNav }) {
+  const q = useCatalogueHome();
+  const [open, setOpen] = useState<CategoryCode | undefined>(code);
+  return (
+    <ScrollView
+      style={m_.scroll}
+      contentContainerStyle={m_.body}
+      keyboardShouldPersistTaps="handled"
+    >
+      <ShopSearch nav={nav} />
+      <View style={m_.head}>
+        <Text style={m_.title} accessibilityRole="header">
+          Shop
+        </Text>
+      </View>
+      <CatalogueNotice q={q} />
+      {q.state === 'ok' && q.data && (
+        <ShopMenuView d={q.data} open={open} onPick={setOpen} nav={nav} />
+      )}
+      {q.state === 'ok' && (
+        <View style={m_.pad}>
+          <HelpCard />
+        </View>
+      )}
+      <UpdatedLine asOf={q.asOf} what="Catalogue" />
+    </ScrollView>
+  );
+}
+
+/**
+ * The list body, hook-free: the count, brand chips, sort chips, the no-price line for roles
+ * without prices, the cards, and "Showing N of M" with Show more. Never a stock filter or sort.
+ */
+export function ProductListView({
+  role,
+  query,
+  data,
+  items,
+  brand,
+  onBrand,
+  sort,
+  onSort,
+  priceOrderOff,
+  refusedNote,
+  next,
+  moreBusy,
+  moreError,
+  onMore,
+  onOpen,
+}: {
+  role: Role;
+  query: ListQuery;
+  data: ProductsData['data'];
+  items: readonly ProductCard[];
+  brand: string | undefined;
+  onBrand: (b: string | undefined) => void;
+  sort: ProductSort;
+  onSort: (s: ProductSort) => void;
+  priceOrderOff: boolean;
+  refusedNote: boolean;
+  next: string | null;
+  moreBusy: boolean;
+  moreError: string;
+  onMore: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const brands = data.facets.brands;
+  const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
+  return (
+    <>
+      {data.total > 0 && (
+        <View style={m_.filters}>
+          {brands.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={m_.chips}
+            >
+              <Chip label="All brands" on={!brand} onPress={() => onBrand(undefined)} />
+              {brands.map((b) => (
+                <Chip
+                  key={b.slug}
+                  label={b.name}
+                  count={b.count}
+                  on={brand === b.slug}
+                  onPress={() => onBrand(b.slug)}
+                />
+              ))}
+            </ScrollView>
+          )}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={m_.chips}
+          >
+            <Text style={m_.sortLabel}>Sort</Text>
+            {sorts.map((s) => (
+              <Chip key={s} label={SORT_CHIP[s]} on={sort === s} onPress={() => onSort(s)} />
+            ))}
+          </ScrollView>
+        </View>
+      )}
+      <Sheet label="Products">
+        {refusedNote && <Note>{PRICE_ORDER_OFF}</Note>}
+        {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
+        {items.length === 0 ? (
+          <Text style={m_.empty}>
+            {query.q
+              ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
+              : 'No products in this list.'}
+          </Text>
+        ) : (
+          <>
+            <ProductGrid items={items} onOpen={onOpen} />
+            <Text style={m_.count}>
+              Showing {items.length} of {data.total}
+            </Text>
+            {next && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ busy: moreBusy, disabled: moreBusy }}
+                disabled={moreBusy}
+                onPress={onMore}
+                style={m_.more}
+              >
+                <Text style={m_.moreText}>{moreBusy ? 'Loading…' : 'Show more'}</Text>
+              </Pressable>
+            )}
+            {moreError !== '' && <Text style={[m_.count, m_.bad]}>{moreError}</Text>}
+          </>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+/**
+ * `products`: a search, a category, an item group, an offer's products, bundles, or all
+ * products (as the web's `#products?…`). The brand and the order are chosen here; a price order
+ * refused while prices are being updated falls back to the default order (Ruling 134).
+ */
+export function ProductListScreen({
+  query: start,
+  role,
+  nav,
+  names,
+}: {
+  query: ListQuery;
+  role: Role;
+  nav: ShopNav;
+  names?: { group?: string; offer?: string };
+}) {
+  const [brand, setBrand] = useState(start.brand);
+  const [sortPick, setSortPick] = useState<ProductSort | undefined>(start.sort);
+  const [priceOff, setPriceOff] = useState(false);
+  const [refusedNote, setRefusedNote] = useState(false);
+  const query = useMemo<ListQuery>(
+    () => ({ ...start, brand, sort: sortPick }),
+    [start, brand, sortPick],
+  );
+  const q = useAccountQuery(productsPath(query), ProductsResponse);
+  const [more, setMore] = useState<{ items: ProductCard[]; next: string | null } | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreError, setMoreError] = useState('');
+  const first = q.state === 'ok' ? q.data : undefined;
+  useEffect(() => {
+    setMore(null);
+    setMoreError('');
+  }, [first]);
+
+  const fallBack = useCallback(() => {
+    setPriceOff(true);
+    setRefusedNote(true);
+    setSortPick(undefined);
+  }, []);
+  const refused = q.state === 'error' && q.code === 'price_sort_unavailable';
+  useEffect(() => {
+    if (refused) fallBack();
+  }, [refused, fallBack]);
+
+  const items = first ? [...first.items, ...(more?.items ?? [])] : [];
+  const next = more ? more.next : (first?.nextCursor ?? null);
+  const withheld = items.some((p) => p.priceWithheld !== undefined);
+
+  const showMore = async () => {
+    if (!next || moreBusy) return;
+    setMoreBusy(true);
+    setMoreError('');
+    try {
+      const res = await apiGet(productsPath(query, next), ProductsResponse);
+      setMore((m) => ({
+        items: [...(m?.items ?? []), ...res.data.items],
+        next: res.data.nextCursor,
+      }));
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'price_sort_unavailable') fallBack();
+      else if (err instanceof ApiError && err.code === 'bad_cursor') {
+        // The list changed under the cursor (a sync): start again from page 1.
+        setMore(null);
+        q.retry();
+      } else setMoreError('More products could not be loaded. Try again.');
+    } finally {
+      setMoreBusy(false);
+    }
+  };
+
+  const title = listTitle(start, names);
+  const sort = sortPick ?? defaultSort(query);
+  return (
+    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+      <BackRow label={nav.backLabel} onPress={nav.back} />
+      <View style={m_.head}>
+        <Text style={m_.title} accessibilityRole="header">
+          {title}
+        </Text>
+        {first && <Text style={m_.sub}>{countText(first.total, 'item', 'items')}</Text>}
+      </View>
+      {(q.state === 'loading' || refused) && <Text style={m_.notice}>Loading the catalogue…</Text>}
+      {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
+      {first && (
+        <ProductListView
+          role={role}
+          query={query}
+          data={first}
+          items={items}
+          brand={brand}
+          onBrand={setBrand}
+          sort={sort}
+          onSort={(s) => setSortPick(s)}
+          priceOrderOff={priceOff || withheld}
+          refusedNote={refusedNote}
+          next={next}
+          moreBusy={moreBusy}
+          moreError={moreError}
+          onMore={() => void showMore()}
+          onOpen={(id) => nav.open({ name: 'product', id })}
+        />
+      )}
+      {first && (
+        <View style={m_.pad}>
+          <HelpCard />
+        </View>
+      )}
+      <UpdatedLine asOf={q.asOf} what="Catalogue" />
+    </ScrollView>
+  );
+}
+
+/** The heading names for a list: the item group's name from the Home read. */
+export function useListNames(query: ListQuery): { group?: string } {
+  const q = useCatalogueHome();
+  const cats = q.state === 'ok' ? q.data?.categories : undefined;
+  return query.group ? { group: groupName(cats, query.group) } : {};
+}
+
+/** `bought`: every item from the firm's own invoices still in the catalogue (decision 109). */
+export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
+  const q = useCatalogueHome();
+  const items = q.state === 'ok' && q.data ? q.data.boughtBefore : [];
+  return (
+    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+      <BackRow label={nav.backLabel} onPress={nav.back} />
+      <View style={m_.head}>
+        <Text style={m_.title} accessibilityRole="header">
+          Bought before
+        </Text>
+      </View>
+      <CatalogueNotice q={q} />
+      {q.state === 'ok' && (
+        <Sheet label="Bought before">
+          {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
+          {items.length === 0 ? (
+            <Text style={m_.empty}>
+              None of the products on your invoices is in the catalogue now.
+            </Text>
+          ) : (
+            <ProductGrid items={items} onOpen={(id) => nav.open({ name: 'product', id })} />
+          )}
+        </Sheet>
+      )}
+      <UpdatedLine asOf={q.asOf} what="Catalogue" />
+    </ScrollView>
+  );
+}
+
+export const m_ = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: t.floor },
+  body: { gap: 8, paddingBottom: 16 },
+  head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
+  title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
+  sub: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  notice: {
+    padding: 16,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    color: t.ink700,
+    backgroundColor: t.surface,
+  },
+  pad: { paddingHorizontal: 16 },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  linkLast: { borderBottomWidth: 0 },
+  linkMain: { flex: 1, gap: 2 },
+  linkTitle: { fontFamily: fontFamily.bold, fontSize: 16, color: t.ink900 },
+  linkSub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  menu: { flexDirection: 'row', backgroundColor: t.surface, minHeight: 360 },
+  rail: { width: 98, backgroundColor: t.tile, borderRightWidth: 1, borderRightColor: t.line200 },
+  railItem: {
+    minHeight: 84,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  railOn: { backgroundColor: t.surface },
+  railBar: {
+    position: 'absolute',
+    left: 0,
+    top: 12,
+    bottom: 12,
+    width: 4,
+    borderTopRightRadius: 2,
+    borderBottomRightRadius: 2,
+    backgroundColor: t.amber500,
+  },
+  railLabel: {
+    textAlign: 'center',
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 15,
+    color: t.ink700,
+  },
+  railLabelOn: { fontFamily: fontFamily.bold, color: t.ink900 },
+  panel: { flex: 1, padding: 12, gap: 10 },
+  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  panelTitle: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
+  rule: {
+    flex: 1,
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: t.line300,
+  },
+  filters: { backgroundColor: t.surface },
+  chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center' },
+  sortLabel: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink600 },
+  empty: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink700 },
+  count: {
+    marginTop: 14,
+    textAlign: 'center',
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    color: t.ink600,
+  },
+  bad: { color: t.red700 },
+  more: {
+    alignSelf: 'center',
+    minHeight: TARGET,
+    minWidth: 160,
+    marginTop: 8,
+    paddingHorizontal: 22,
+    borderWidth: 1,
+    borderColor: t.ink500,
+    borderRadius: r.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moreText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+});

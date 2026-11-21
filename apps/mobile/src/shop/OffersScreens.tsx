@@ -1,0 +1,279 @@
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  CATEGORY_NAMES,
+  NO_PRICE_ROLE,
+  OfferResponse,
+  OffersResponse,
+  ProductsResponse,
+  benefitRows,
+  brandTerms,
+  offerPath,
+  offersPath,
+  productsPath,
+  validText,
+  type Offer,
+  type OffersFilter,
+  type OffersResponse as OffersData,
+  type ProductsResponse as ProductsData,
+  type Role,
+} from '@mygronext/shared';
+import { Chip, HelpCard, SectionHeader, Sheet } from '../account/ui';
+import { useAccountQuery } from '../account/useAccountQuery';
+import { fontFamily, r, t } from '../theme';
+import { SHOP_ROOT, byBrand, countText, mayPrice, type ShopNav } from './model';
+import { m_ } from './ShopScreens';
+import {
+  BackRow,
+  CatalogueNotice,
+  Note,
+  OfferChips,
+  OfferTile,
+  ProductGrid,
+  TextLink,
+  UpdatedLine,
+} from './ui';
+
+/**
+ * The Offers list, hook-free (decision 124, Ruling 128): category chips (only categories that
+ * have offers) and brand chips with counts, then the offers grouped by brand. With none: the
+ * quiet line and "Browse Shop". Brand material as data; GroNext's own words are the labels.
+ */
+export function OffersView({
+  d,
+  f,
+  onFilter,
+  nav,
+}: {
+  d: OffersData['data'];
+  f: OffersFilter;
+  onFilter: (f: OffersFilter) => void;
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  const groups = byBrand(d.offers);
+  return (
+    <>
+      {(d.categories.length > 1 || d.brands.length > 1) && (
+        <View style={m_.filters}>
+          {d.categories.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={m_.chips}
+            >
+              <Chip label="All" on={!f.category} onPress={() => onFilter({ brand: f.brand })} />
+              {d.categories.map((c) => (
+                <Chip
+                  key={c.code}
+                  label={CATEGORY_NAMES[c.code]}
+                  count={c.count}
+                  on={f.category === c.code}
+                  onPress={() => onFilter({ category: c.code })}
+                />
+              ))}
+            </ScrollView>
+          )}
+          {d.brands.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={m_.chips}
+            >
+              <Chip
+                label="All brands"
+                on={!f.brand}
+                onPress={() => onFilter({ category: f.category })}
+              />
+              {d.brands.map((b) => (
+                <Chip
+                  key={b.slug}
+                  label={b.name}
+                  count={b.count}
+                  on={f.brand === b.slug}
+                  onPress={() => onFilter({ ...f, brand: b.slug })}
+                />
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
+      {groups.length === 0 && !f.brand && (
+        <Sheet>
+          <Text style={o_.quiet}>No brand offers right now.</Text>
+          <TextLink label="Browse Shop" onPress={() => nav.open(SHOP_ROOT)} />
+        </Sheet>
+      )}
+      {groups.length === 0 && f.brand && (
+        <Sheet>
+          <Text style={o_.quiet}>No offers for this brand now.</Text>
+          <TextLink
+            label="See all brand offers"
+            onPress={() => onFilter({ category: f.category })}
+          />
+        </Sheet>
+      )}
+      {groups.map((g) => (
+        <Sheet key={g.slug} label={`${g.name} offers`}>
+          <SectionHeader title={g.name} />
+          <View style={o_.list}>
+            {g.offers.map((o) => (
+              <OfferTile key={o.id} o={o} onOpen={(id) => nav.open({ name: 'offer', id })} />
+            ))}
+          </View>
+        </Sheet>
+      ))}
+    </>
+  );
+}
+
+export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopNav }) {
+  const [f, setF] = useState<OffersFilter>(filter);
+  const q = useAccountQuery(offersPath(f), OffersResponse);
+  const d = q.state === 'ok' ? q.data : undefined;
+  return (
+    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+      <BackRow label={nav.backLabel} onPress={nav.back} />
+      <View style={m_.head}>
+        <Text style={m_.title} accessibilityRole="header">
+          Brand offers
+        </Text>
+        {d && d.offers.length > 0 && (
+          <Text style={m_.sub}>{countText(d.offers.length, 'offer', 'offers')}</Text>
+        )}
+      </View>
+      <CatalogueNotice q={q} />
+      {d && <OffersView d={d} f={f} onFilter={setF} nav={nav} />}
+      {d && d.offers.length > 0 && (
+        <View style={m_.pad}>
+          <HelpCard />
+        </View>
+      )}
+      <UpdatedLine asOf={q.asOf} what="Offers" />
+    </ScrollView>
+  );
+}
+
+/**
+ * The offer, hook-free (decisions 120, 124): brand, approved title, headline, type and audience,
+ * the dates, what each live line gives and to which products, the note for partners, the fixed
+ * brand terms line, then the products it covers (prices per role). No claim or apply control.
+ */
+export function OfferView({
+  o,
+  products,
+  role,
+  nav,
+}: {
+  o: Offer;
+  products: ProductsData['data'] | undefined;
+  role: Role;
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  return (
+    <>
+      <View style={o_.head}>
+        <Text style={o_.brand}>{o.brand.name}</Text>
+        <Text style={o_.title} accessibilityRole="header">
+          {o.title}
+        </Text>
+        <Text style={o_.headline}>{o.headline}</Text>
+        <OfferChips o={o} />
+        <Text style={o_.dates}>{validText(o.validFrom, o.validTo)}</Text>
+      </View>
+      <Sheet label="What the offer gives">
+        <SectionHeader title="What the offer gives" />
+        {o.lines.map((l, i) => (
+          <View key={i} style={o_.line}>
+            {benefitRows(l, o.brand.name).map((row, j) => (
+              <Text key={j} style={j === 0 ? o_.rowLead : o_.row}>
+                {row}
+              </Text>
+            ))}
+          </View>
+        ))}
+        {o.note && (
+          <View style={o_.note}>
+            <Text style={o_.noteLabel}>Note for partners</Text>
+            <Text style={o_.row}>{o.note}</Text>
+          </View>
+        )}
+        <Text style={o_.terms}>{brandTerms(o.brand.name)}</Text>
+      </Sheet>
+      {products && products.items.length > 0 && (
+        <Sheet label="Products in this offer">
+          <SectionHeader
+            title="Products in this offer"
+            link={products.total > products.items.length ? `See all ${products.total}` : undefined}
+            onLink={() => nav.open({ name: 'products', query: { offer: o.id } })}
+          />
+          {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
+          <ProductGrid items={products.items} onOpen={(id) => nav.open({ name: 'product', id })} />
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+export function OfferScreen({ id, role, nav }: { id: string; role: Role; nav: ShopNav }) {
+  const q = useAccountQuery(offerPath(id), OfferResponse);
+  const qp = useAccountQuery(productsPath({ offer: id }), ProductsResponse);
+  const o = q.state === 'ok' ? q.data : undefined;
+  return (
+    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+      <BackRow label={nav.backLabel} onPress={nav.back} />
+      <CatalogueNotice q={q} notFound="This offer is not running now." />
+      {o && (
+        <OfferView o={o} products={qp.state === 'ok' ? qp.data : undefined} role={role} nav={nav} />
+      )}
+      {o && (
+        <View style={m_.pad}>
+          <HelpCard />
+        </View>
+      )}
+      <UpdatedLine asOf={q.asOf} what="Offers" />
+    </ScrollView>
+  );
+}
+
+const o_ = StyleSheet.create({
+  quiet: { marginBottom: 4, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
+  list: { gap: 10 },
+  head: {
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 16,
+    backgroundColor: t.band,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
+  },
+  brand: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 12,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: t.ink700,
+  },
+  title: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.ink900 },
+  headline: { fontFamily: fontFamily.bold, fontSize: 24, lineHeight: 30, color: t.ink900 },
+  dates: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
+  line: {
+    gap: 3,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  rowLead: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: t.ink900 },
+  row: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  note: {
+    marginTop: 12,
+    padding: 12,
+    gap: 4,
+    borderRadius: r.tile,
+    borderWidth: 1,
+    borderColor: t.noteEdge,
+    backgroundColor: t.noteBg,
+  },
+  noteLabel: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.amber800 },
+  terms: { marginTop: 12, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+});

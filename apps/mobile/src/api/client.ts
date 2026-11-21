@@ -27,6 +27,15 @@ const BASE = resolveBase(Constants.expoConfig?.extra?.['apiBaseUrl']);
 /** The portal's origin: the Turnstile token page and the web-only pages live there. */
 export const PORTAL_ORIGIN = new URL(BASE).origin;
 
+/**
+ * The absolute URL of an API path, for requests the client does not make itself (a catalogue
+ * photo's image request carries the bearer header; see shop/ui.tsx).
+ */
+export function apiUrl(path: string): string {
+  assertApiPath(path);
+  return `${BASE}${path}`;
+}
+
 /** Programmer-error guard: paths are fixed strings in code, never user input. */
 function assertApiPath(path: string): void {
   if (

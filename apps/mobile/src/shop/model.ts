@@ -194,3 +194,30 @@ export function byBrand(
 
 export const countText = (n: number, one: string, many: string): string =>
   `${n} ${n === 1 ? one : many}`;
+
+/** How a Shop screen opens another, and goes back (Ruling 131). */
+export interface ShopNav {
+  open(r: ShopRoute): void;
+  back(): void;
+  /** What Back returns to, for the "‹ label" row. */
+  backLabel: string;
+}
+
+/** The "‹ label" of the screen under the open one. */
+export function backLabel(prev: ShopRoute | undefined, from: 'home' | 'shop'): string {
+  if (!prev || (prev.name === 'shop' && from === 'home')) return from === 'home' ? 'Home' : 'Shop';
+  switch (prev.name) {
+    case 'shop':
+      return 'Shop';
+    case 'products':
+      return listTitle(prev.query);
+    case 'product':
+      return 'Product';
+    case 'offers':
+      return 'Brand offers';
+    case 'offer':
+      return 'Brand offer';
+    case 'bought':
+      return 'Bought before';
+  }
+}

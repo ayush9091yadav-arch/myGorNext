@@ -3,12 +3,15 @@ import type { z } from 'zod';
 import { ApiError, apiGet } from '../api/client';
 
 /** `off`: the read was not asked for (the role may not see it). */
-export type AccountQueryState = 'off' | 'loading' | 'ok' | 'not_synced' | 'stale' | 'error';
+export type AccountQueryState =
+  'off' | 'loading' | 'ok' | 'not_synced' | 'stale' | 'not_found' | 'error';
 
 export interface AccountQuery<T> {
   state: AccountQueryState;
   data?: T;
   asOf?: string;
+  /** The API's error code when `state` is 'error' (e.g. price_sort_unavailable). */
+  code?: string;
   retry(): void;
 }
 
@@ -45,7 +48,8 @@ export function useAccountQuery<T>(
           setResult({ state: 'not_synced' });
         else if (err instanceof ApiError && err.code === 'data_stale')
           setResult({ state: 'stale' });
-        else setResult({ state: 'error' });
+        else if (err instanceof ApiError && err.status === 404) setResult({ state: 'not_found' });
+        else setResult({ state: 'error', code: err instanceof ApiError ? err.code : undefined });
       },
     );
     return () => {

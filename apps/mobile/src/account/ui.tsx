@@ -199,6 +199,7 @@ export function Notice({ q }: { q: AccountQuery<unknown> }) {
       return <Text style={s.notice}>Your account is being set up. Please check back soon.</Text>;
     case 'stale':
       return <Text style={s.notice}>Your account figures are being refreshed.</Text>;
+    case 'not_found':
     case 'error':
       return (
         <View style={s.noticeBox}>
