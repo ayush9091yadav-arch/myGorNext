@@ -69,6 +69,11 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: documents summary counts only the session firm',
     roleTest: 'role: every role can read the documents summary',
   },
+  // Plan 4 (Ruling 92): behind DELIVERIES_ENABLED, refused in the read-only pilot.
+  'GET /v1/deliveries': {
+    leakTest: 'two-dealer leak: deliveries never show firm B',
+    roleTest: 'role: every role can read deliveries',
+  },
   'GET /v1/documents/:id/pdf': {
     leakTest: "two-dealer leak: firm A cannot fetch firm B's PDF by id",
     roleTest: 'role: viewer lists documents but cannot download a PDF',

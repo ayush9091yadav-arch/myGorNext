@@ -76,6 +76,22 @@ describe('loadConfig login settings', () => {
     TEAM_DESK_CE_SDA_PHONE: '+917900000002',
   };
 
+  it('config refuses deliveries in the read-only pilot', () => {
+    expect(loadConfig(prod).features).toEqual({ deliveries: false });
+    expect(loadConfig({ ...prod, DELIVERIES_ENABLED: '' }).features.deliveries).toBe(false);
+    // PILOT_READ_ONLY defaults to true: switching deliveries on alone is refused.
+    expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'true' })).toThrow(
+      /DELIVERIES_ENABLED is refused while PILOT_READ_ONLY is true/,
+    );
+    expect(() =>
+      loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'true' }),
+    ).toThrow(/PILOT_READ_ONLY/);
+    expect(
+      loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'false' }).features,
+    ).toEqual({ deliveries: true });
+    expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'yes' })).toThrow(/DELIVERIES_ENABLED/);
+  });
+
   it('team desk lines: required and real in production, synthetic by default elsewhere', () => {
     expect(loadConfig(prod).team.desks).toEqual({ it: '+917900000001', ce_sda: '+917900000002' });
     for (const key of ['TEAM_DESK_IT_PHONE', 'TEAM_DESK_CE_SDA_PHONE']) {

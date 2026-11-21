@@ -153,6 +153,37 @@ describe('GET /v1/me', () => {
     expect(raw).not.toContain(mobiles.get(a) ?? '');
   });
 
+  it('me reports the deliveries feature', async () => {
+    const p = await person();
+    const dev = await device(p);
+    // Off by default (and in the read-only pilot): the web shows no Deliveries entry.
+    const off = await call('GET', '/v1/me', await session(p, dev));
+    expect((off.json() as { features: unknown }).features).toEqual({ deliveries: false });
+    const on = await makeApp({
+      TRUST_PROXY_HEADER: 'cf-connecting-ip',
+      PILOT_READ_ONLY: 'false',
+      DELIVERIES_ENABLED: 'true',
+    });
+    try {
+      const cred = await loginAs(on, {
+        personId: p,
+        firmId: firmA,
+        role: 'owner',
+        kind: 'pc',
+        deviceId: dev,
+      });
+      const res = await on.inject({
+        method: 'GET',
+        url: '/v1/me',
+        headers: { cookie: cred, 'user-agent': CHROME_UA },
+      });
+      expect(res.statusCode).toBe(200);
+      expect((res.json() as { features: unknown }).features).toEqual({ deliveries: true });
+    } finally {
+      await on.close();
+    }
+  });
+
   it('role: every role can read me', async () => {
     for (const role of ROLES) {
       const p = await person(role);

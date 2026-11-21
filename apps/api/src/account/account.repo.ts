@@ -9,6 +9,7 @@ import {
   type DocumentStatusFilter,
   type DocumentsSummary,
   istToday,
+  type DeliveryRow,
   type LedgerQuery,
   type LedgerStatement,
   ledgerBalanceOf,
@@ -57,6 +58,9 @@ interface LedgerTotalsRow {
   credit: string;
   closing: string;
 }
+
+/** At most this many invoices on the Deliveries page (GET /v1/deliveries). */
+export const DELIVERIES_LIMIT = 200;
 
 /** Documents page size (GET /v1/documents). */
 export const DOCUMENTS_PAGE = 50;
@@ -178,11 +182,24 @@ export class AccountRepo {
       r.rows.map((o) => ({ kind: o.kind, open: o.open, dueOn: o.due_on })),
       today,
     );
+    // Ruling 99: the ledger up to IST today (opening + every line dated up to today) and the
+    // sync's own tie. The R15 line is shown only when both agree with Outstanding less cheques.
+    const l = await tx.query<{ ledger: string; os_ties: boolean | null }>(
+      `SELECT round(a.opening + coalesce(sum(l.debit - l.credit), 0), 2)::text AS ledger,
+              a.os_ties
+         FROM dealer.account a
+         LEFT JOIN dealer.ledger_line l ON l.firm_id = a.firm_id AND l.posted_on <= $2::date
+        WHERE a.firm_id = $1
+        GROUP BY a.firm_id, a.opening, a.os_ties`,
+      [firmId, today],
+    );
+    const ledger = l.rows[0];
+    if (ledger === undefined)
+      throw new NotFoundException({ code: 'not_synced', message: 'Account data not synced yet' });
     return {
       ...b,
-      // Placeholder until plan 4 Task 7 reads the stored ledger figure and tie (Ruling 99).
-      ledgerBalance: ledgerBalanceOf(b),
-      tiesToLedger: true,
+      ledgerBalance: ledger.ledger,
+      tiesToLedger: ledger.os_ties === true && ledger.ledger === ledgerBalanceOf(b),
       items: r.rows.map((o) => ({
         id: o.id,
         kind: o.kind,
@@ -199,6 +216,60 @@ export class AccountRepo {
             : null,
       })),
     };
+  }
+
+  /**
+   * Deliveries (Rulings 92-93): the firm's live invoices dated `from`..`to` (validated), newest
+   * first, at most DELIVERIES_LIMIT. Past facts only: a stored state dated after `today`, or an
+   * LR date after it, is left out. State: delivered > out for delivery > dispatched (an LR
+   * number or date) > invoiced. SAP keys are never selected.
+   */
+  async deliveries(
+    tx: DealerTx,
+    firmId: string,
+    range: { from: string; to: string },
+    today: string,
+  ): Promise<DeliveryRow[]> {
+    const r = await tx.query<{
+      id: string;
+      number: string;
+      date: string;
+      lr_number: string | null;
+      lr_date: string | null;
+      state: 'out_for_delivery' | 'delivered' | null;
+      state_on: string | null;
+    }>(
+      `SELECT d.id, d.number, ${iso('d.doc_date', '"date"')}, d.lr_number,
+              ${iso('CASE WHEN d.lr_date <= $4::date THEN d.lr_date END', 'lr_date')},
+              CASE WHEN s.state_on IS NULL OR s.state_on <= $4::date THEN s.state END AS state,
+              ${iso('s.state_on', 'state_on')}
+         FROM dealer.document d
+         LEFT JOIN dealer.delivery_state s ON s.document_id = d.id AND s.firm_id = d.firm_id
+        WHERE d.firm_id = $1 AND d.code = 'IN' AND NOT d.cancelled
+          AND d.doc_date BETWEEN $2::date AND $3::date
+        ORDER BY d.doc_date DESC, d.number DESC, d.id
+        LIMIT ${DELIVERIES_LIMIT}`,
+      [firmId, range.from, range.to, today],
+    );
+    return r.rows.map((d) => {
+      const delivered = d.state === 'delivered' && d.state_on !== null;
+      const state: DeliveryRow['state'] = delivered
+        ? 'delivered'
+        : d.state === 'out_for_delivery'
+          ? 'out_for_delivery'
+          : d.lr_number !== null || d.lr_date !== null
+            ? 'dispatched'
+            : 'invoiced';
+      return {
+        id: d.id,
+        number: d.number,
+        date: d.date,
+        state,
+        lrNumber: d.lr_number,
+        lrDate: d.lr_date,
+        deliveredOn: delivered ? d.state_on : null,
+      };
+    });
   }
 
   /**

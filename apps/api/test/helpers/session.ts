@@ -254,12 +254,16 @@ export class Seeder {
       windowStart?: string;
       opening?: string;
       sapBalance?: string;
+      /** Ruling 99: the sync's ledger-to-today figure and tie (null: a row from plan 3). */
+      ledgerToday?: string | null;
+      osTies?: boolean | null;
     },
   ): Promise<void> {
     await this.sync.query(
       `INSERT INTO dealer.account
-         (firm_id, card_code, card_name, gstin, window_start, opening, sap_balance, synced_at)
-       VALUES ($1, $8, $2, $3, $4, $5, $6, $7)`,
+         (firm_id, card_code, card_name, gstin, window_start, opening, sap_balance, synced_at,
+          ledger_today, os_ties)
+       VALUES ($1, $8, $2, $3, $4, $5, $6, $7, $9, $10)`,
       [
         firmId,
         v.cardName ?? 'Synthetic Partner',
@@ -269,6 +273,8 @@ export class Seeder {
         v.sapBalance ?? '0.00',
         v.syncedAt,
         v.cardCode ?? (await this.cardCode(firmId)),
+        v.ledgerToday ?? null,
+        v.osTies ?? null,
       ],
     );
   }
@@ -340,12 +346,16 @@ export class Seeder {
       dueOn?: string | null;
       cancelled?: boolean;
       docEntry?: number;
+      /** Dispatch facts (Ruling 93). */
+      lrNumber?: string | null;
+      lrDate?: string | null;
     },
   ): Promise<string> {
     const r = await this.sync.query<{ id: string }>(
       `INSERT INTO dealer.document
-         (firm_id, code, sap_type, doc_entry, number, doc_date, due_on, total, cancelled)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+         (firm_id, code, sap_type, doc_entry, number, doc_date, due_on, total, cancelled,
+          lr_number, lr_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
       [
         firmId,
         d.code,
@@ -356,9 +366,25 @@ export class Seeder {
         d.dueOn ?? null,
         d.total,
         d.cancelled ?? false,
+        d.lrNumber ?? null,
+        d.lrDate ?? null,
       ],
     );
     return r.rows[0]?.id ?? '';
+  }
+
+  /** A delivery state reported by Sales Connect (Ruling 94) for one of the firm's documents. */
+  async deliveryState(
+    documentId: string,
+    firmId: string,
+    state: 'out_for_delivery' | 'delivered',
+    stateOn: string | null,
+  ): Promise<void> {
+    await this.sync.query(
+      `INSERT INTO dealer.delivery_state (document_id, firm_id, state, state_on, synced_at)
+       VALUES ($1, $2, $3, $4, now())`,
+      [documentId, firmId, state, stateOn],
+    );
   }
 
   /** A document's PDF (the composite FK binds it to the document's own firm). */
@@ -387,6 +413,7 @@ export class Seeder {
     await q('DELETE FROM auth.person WHERE id = ANY($1)', this.persons);
     await q('DELETE FROM dealer.credit_snapshot WHERE firm_id = ANY($1)', this.firms);
     for (const t of [
+      'delivery_state',
       'document_pdf',
       'document',
       'open_item',
@@ -398,6 +425,7 @@ export class Seeder {
       'team_contact',
     ])
       await q(`DELETE FROM dealer.${t} WHERE firm_id = ANY($1)`, this.firms);
+    await q('DELETE FROM core.account_sync_state WHERE firm_id = ANY($1)', this.firms);
     await q('DELETE FROM core.firm WHERE id = ANY($1)', this.firms);
     await Promise.all([this.sync.end(), this.admin.end()]);
   }

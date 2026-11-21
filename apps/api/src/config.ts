@@ -64,6 +64,14 @@ const Env = z.object({
     z.enum(['true', 'false']).default('true'),
   ),
   /**
+   * Ruling 92: the Deliveries page and `GET /v1/deliveries` (past facts only). Off by default;
+   * refused while PILOT_READ_ONLY is true (the read-only pilot promises nothing about delivery).
+   */
+  DELIVERIES_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /**
    * The team card's desk lines (ruling 139), E.164: the IT line and the CE & SDA line. Never a
    * personal mobile. Required (and not synthetic) in production; unset elsewhere: the synthetic
    * DEV_DESK_LINES.
@@ -103,6 +111,8 @@ export interface AppConfig {
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
   /** The team card's desk lines (ruling 139). */
   team: { desks: DeskLines };
+  /** Ruling 92: deliveries are shown only when true (never in the read-only pilot). */
+  features: { deliveries: boolean };
 }
 
 export function loadConfig(
@@ -126,6 +136,12 @@ export function loadConfig(
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['SLIDES_CDN_ORIGIN'], message: problem });
     }
+    if (v.DELIVERIES_ENABLED === 'true' && v.PILOT_READ_ONLY === 'true')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DELIVERIES_ENABLED'],
+        message: 'DELIVERIES_ENABLED is refused while PILOT_READ_ONLY is true',
+      });
     if (v.TURNSTILE_MODE === 'fake' && !devOrTest)
       ctx.addIssue({
         code: 'custom',
@@ -206,6 +222,7 @@ export function loadConfig(
       hostnames: e.TURNSTILE_HOSTNAMES,
     },
     slides: { cdnOrigin: e.SLIDES_CDN_ORIGIN, pilotReadOnly: e.PILOT_READ_ONLY === 'true' },
+    features: { deliveries: e.DELIVERIES_ENABLED === 'true' },
     team: {
       desks: {
         it: e.TEAM_DESK_IT_PHONE ?? DEV_DESK_LINES.it,

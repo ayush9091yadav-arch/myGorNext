@@ -115,7 +115,12 @@ describe('account data', () => {
     codeA = await seed.cardCode(firmA);
     codeB = await seed.cardCode(firmB);
     await seed.account(firmA, { cardName: 'Partner A Synthetic', syncedAt: ASOF_A });
-    await seed.account(firmB, { cardName: 'Partner B Synthetic', syncedAt: ASOF_B });
+    await seed.account(firmB, {
+      cardName: 'Partner B Synthetic',
+      syncedAt: ASOF_B,
+      ledgerToday: '77777.77',
+      osTies: true,
+    });
     idsA = await seed.openItems(firmA, ITEMS_A);
     idsB = await seed.openItems(firmB, ITEMS_B);
     await seed.ledgerLines(firmA, [
@@ -309,6 +314,36 @@ describe('account data', () => {
         expect(res.statusCode, role).toBe(200);
         expect(rawBody(res), role).toEqual({ data: outstandingB(), asOf: ASOF_B });
       }
+    });
+
+    it('outstanding ties only when the ledger agrees', async () => {
+      // Firm B: the sync found a tie and the ledger up to today (0 + 77777.77) equals
+      // Outstanding less cheques in hand: the R15 line can show the real ledger figure.
+      const b = rawBody(await get(await owner(firmB), OUTSTANDING))['data'];
+      expect(b).toMatchObject({ ledgerBalance: '77777.77', tiesToLedger: true });
+      // Firm A: no sync tie recorded (a plan 3 row), and 1000.00 is not 2810.25 + 400.00.
+      const a = rawBody(await get(await owner(firmA), OUTSTANDING))['data'];
+      expect(a).toMatchObject({ ledgerBalance: '1000.00', tiesToLedger: false });
+      // A firm whose stored tie says true but whose ledger up to today (100 + 150; the receipt
+      // dated tomorrow left out) is not Outstanding less cheques: the API's own check wins.
+      const c = await seed.firm();
+      await seed.account(c, { syncedAt: ASOF_A, opening: '100.00', osTies: true });
+      await seed.openItems(c, [
+        {
+          code: 'IN',
+          number: 'IN-7001',
+          postedOn: '2026-11-01',
+          dueOn: '2026-12-01',
+          open: '150.00',
+        },
+      ]);
+      await seed.ledgerLines(c, [
+        { postedOn: '2026-11-01', code: 'IN', number: 'IN-7001', debit: '150.00' },
+        // dated after today: not in the ledger up to today
+        { postedOn: '2026-11-21', code: 'RCT', number: 'RCT-1', credit: '100.00' },
+      ]);
+      const oc = rawBody(await get(await owner(c), OUTSTANDING))['data'];
+      expect(oc).toMatchObject({ total: '150.00', ledgerBalance: '250.00', tiesToLedger: false });
     });
 
     it('outstanding buckets match the Sales Connect rule', async () => {

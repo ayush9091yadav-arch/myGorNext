@@ -28,7 +28,8 @@ import { IdentityRepo } from '../auth/identity.repo.js';
 import { CLEAR_SESSION_COOKIE, CurrentSession, requestSid } from '../auth/session.guard.js';
 import { SESSION_COOKIE_OPTIONS, type SessionData, SessionStore } from '../auth/session.store.js';
 import { TrustedDeviceRepo } from '../auth/trusted-device.repo.js';
-import { Infra } from '../infra.js';
+import type { AppConfig } from '../config.js';
+import { CONFIG, Infra } from '../infra.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 
 const DeviceId = z.uuid();
@@ -46,6 +47,7 @@ export class MeController {
     @Inject(TrustedDeviceRepo) private readonly devices: TrustedDeviceRepo,
     @Inject(SessionStore) private readonly sessions: SessionStore,
     @Inject(Infra) private readonly infra: Infra,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   @Get()
@@ -76,8 +78,8 @@ export class MeController {
         banner === null
           ? null
           : { id: banner.id, label: banner.label, at: banner.createdAt.toISOString() },
-      // Deliveries stay off until plan 4 Task 7 wires DELIVERIES_ENABLED (Ruling 92).
-      features: { deliveries: false },
+      // Ruling 92: DELIVERIES_ENABLED (refused while PILOT_READ_ONLY is true).
+      features: { deliveries: this.cfg.features.deliveries },
     });
   }
 
