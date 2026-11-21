@@ -419,12 +419,15 @@ const rowHash = (...cols: string[]): string =>
  * - Checksums cover keys, dates, amounts, flags and the names the queries themselves read; each
  *   row is hashed with SHA-256 (rowHash, Ruling 179), so equal edits to two rows never cancel.
  * - @start is part of the row, so a moved sync window changes the fingerprint.
+ * - SAP's own date is part of the row (Ruling 180): openItems hides a receipt post-dated after
+ *   GETDATE(), so its answer changes when SAP's day turns, whatever the worker's clock says.
  *
  * Not verified against live SAP (Ruling 81; on the live-check list): column names follow the
  * SAP B1 schema the other queries already use. A change the probe misses still shows at the
  * first run of the next IST day, which is always a full refresh.
  */
 export const ACCOUNT_PROBE_SQL = `SELECT CONVERT(varchar(10), CAST(@start AS date), 23) AS WindowStart,
+  CONVERT(varchar(10), GETDATE(), 23) AS SapToday,
   CAST(J.n AS varchar(20)) AS JdtCount, CAST(J.mx AS varchar(20)) AS JdtMaxTransId,
   CAST(J.deb AS varchar(40)) AS JdtDebit, CAST(J.cred AS varchar(40)) AS JdtCredit,
   CAST(J.ck AS varchar(20)) AS JdtCheck,

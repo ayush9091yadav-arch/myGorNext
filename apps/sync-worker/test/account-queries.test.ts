@@ -207,4 +207,8 @@ describe('ACCOUNT_PROBE_SQL (Ruling 95)', () => {
       /, \w\.(RefDate|DocDate|DocDueDate|UpdateDate|CheckDate), '\|'/,
     );
   });
+
+  it("carries SAP's own date, so a post-dated receipt coming due changes the fingerprint (Ruling 180)", () => {
+    expect(ACCOUNT_PROBE_SQL).toContain('CONVERT(varchar(10), GETDATE(), 23) AS SapToday');
+  });
 });
