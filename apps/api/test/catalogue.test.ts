@@ -258,25 +258,22 @@ describe('GET /v1/catalogue/home', () => {
     });
   });
 
-  it('home rails price only owner and purchaser', async () => {
+  it('home rails carry no price and cost no budget', async () => {
     const firm = await seed.firm();
     await cat.boughtItem(firm, 'VA15I7', '2026-11-01');
+    await cat.boughtItem(firm, 'VT55', '2026-11-02');
     for (const role of ROLES) {
       const res = await get(await session(firm, role), '/v1/catalogue/home');
+      expect(res.statusCode, role).toBe(200);
       const data = body(res).data;
       const cards = [...(data['newLaunches'] as Card[]), ...(data['boughtBefore'] as Card[])];
-      for (const c of cards)
-        expect(keys(c), role).toEqual(PRICE_ROLES.includes(role) ? PRICED_KEYS : CARD_KEYS);
-      if (PRICE_ROLES.includes(role)) {
-        const tv = cards.find((c) => c.id === id('VT55'));
-        expect(tv?.['price']).toEqual({ amountInclGst: '41000.00', from: '2026-11-10' });
-        // price on request: no figure
-        const air = cards.find((c) => c.id === id('VA15I7'));
-        expect(air?.['price']).toEqual({ amountInclGst: null, from: null });
-      } else expect(res.body, role).not.toContain('41000');
+      expect(cards.length, role).toBeGreaterThan(0);
+      for (const c of cards) expect(keys(c), role).toEqual(CARD_KEYS);
+      expect(res.body, role).not.toContain('"price');
+      expect(res.body, role).not.toContain('41000');
     }
-    // the two priced launches, once each (price on request costs nothing)
-    expect(await priceViews(firm)).toBe(2);
+    // nothing counted against the budget (decision 112)
+    expect(await priceViews(firm)).toBe(0);
   });
 });
 
@@ -433,8 +430,9 @@ describe('GET /v1/catalogue/products', () => {
         expect(priced, sort).toEqual(sorted);
       }
     }
-    // the search text pages too
-    expect((await allPages(s, 'q=patch%20cable')).length).toBe(cables.length);
+    // the search text pages too, in every sort
+    for (const sort of ['relevance', 'newest', 'name', 'price_asc', 'price_desc'])
+      expect((await allPages(s, `q=patch%20cable&sort=${sort}`)).length, sort).toBe(cables.length);
   });
 
   it('a bad or foreign cursor is 400 bad_cursor', async () => {
@@ -496,6 +494,62 @@ describe('GET /v1/catalogue/products', () => {
       expect(await priceViews(firm)).toBe(0);
     } finally {
       await cat.syncedAt(SYNCED);
+    }
+  });
+
+  it('price sort is refused when stale', async () => {
+    const firm = await seed.firm();
+    await cat.syncedAt(new Date(NOW - 25 * 3_600_000).toISOString());
+    try {
+      for (const role of PRICE_ROLES)
+        for (const sort of ['price_asc', 'price_desc']) {
+          const res = await get(
+            await session(firm, role),
+            `/v1/catalogue/products?category=IT&sort=${sort}`,
+          );
+          expect(res.statusCode, `${role} ${sort}`).toBe(400);
+          expect(errorOf(res).code).toBe('price_sort_unavailable');
+          expect(res.json()).not.toHaveProperty('data');
+          expect(res.body).not.toContain('Lumen');
+        }
+      expect(await priceViews(firm)).toBe(0);
+    } finally {
+      await cat.syncedAt(SYNCED);
+    }
+  });
+
+  it('search misses stop at 5,000 new queries a day; known ones still count', async () => {
+    // one slot left today
+    await seed.sync.query(
+      `INSERT INTO catalogue.search_miss (day, query)
+       SELECT DATE '2026-11-20', 'filler ' || n
+         FROM generate_series(1, 4999 - (SELECT count(*)::int FROM catalogue.search_miss
+                                          WHERE day = DATE '2026-11-20')) AS n`,
+    );
+    try {
+      const s = await session(firmA, 'viewer');
+      const miss = (q: string) => get(s, `/v1/catalogue/products?q=${encodeURIComponent(q)}`);
+      expect((await miss('first new zz')).statusCode).toBe(200);
+      // the day is full: a new query is not stored, the search itself still answers
+      const res = await miss('second new zz');
+      expect(res.statusCode).toBe(200);
+      expect(body(res).data['total']).toBe(0);
+      expect((await miss('first new zz')).statusCode).toBe(200);
+      const r = await seed.sync.query<{ query: string; count: number }>(
+        `SELECT query, count FROM catalogue.search_miss
+          WHERE day = DATE '2026-11-20' AND query NOT LIKE 'filler %' ORDER BY query`,
+      );
+      expect(r.rows.filter((m) => m.query.endsWith('zz'))).toEqual([
+        { query: 'first new zz', count: 2 },
+      ]);
+      const n = await seed.sync.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM catalogue.search_miss WHERE day = DATE '2026-11-20'`,
+      );
+      expect(n.rows[0]?.n).toBeLessThanOrEqual(5000);
+    } finally {
+      await seed.sync.query(
+        `DELETE FROM catalogue.search_miss WHERE query LIKE 'filler %' OR query LIKE '% zz'`,
+      );
     }
   });
 

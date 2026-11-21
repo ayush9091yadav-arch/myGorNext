@@ -320,6 +320,7 @@ export const cataloguePhoto = catalogue.table(
     width: integer('width').notNull(),
     height: integer('height').notNull(),
   },
+  // DEFERRABLE INITIALLY DEFERRED in SQL (migration 021); drizzle cannot express that.
   (t) => [unique().on(t.itemId, t.ord)],
 );
 

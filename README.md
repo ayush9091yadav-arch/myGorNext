@@ -66,6 +66,19 @@ Synthetic account data (ledger, outstanding, documents with PDFs) for three fake
 
 Then sign in as in Local login. The fixtures are dated up to today (`--today YYYY-MM-DD` to pick another day); rerun both scripts to refresh them. `dev-account-sync` refuses unless `NODE_ENV=development`. A few documents have no PDF on purpose ("PDF not available yet"). To keep the worker syncing on its own, start it with `ACCOUNT_SYNC_ENABLED=true ACCOUNT_FIXTURE_DIR=$PWD/.dev-data/sap PDF_SOURCE_DIR=$PWD/.dev-data/pdf`.
 
+## Local catalogue
+
+A synthetic catalogue (about 240 made-up products in IT, CE, SDA and Other, placeholder photos, a few at price on request, about 15 New launches) for the Shop tab, the product pages and the Home rails. Nothing in it is real. After the Local login setup above (`pnpm build` and the migrations done):
+
+```
+(cd apps/sync-worker && node scripts/dev-catalogue-fixtures.ts)   # writes .dev-data/catalogue/ (git-ignored): feed.json + photos/
+(cd apps/sync-worker && node scripts/dev-catalogue-sync.ts)       # one catalogue sync run into the local database
+(cd apps/sync-worker && node scripts/dev-account-fixtures.ts --catalogue ../../.dev-data/catalogue)   # Bought before uses its codes
+(cd apps/sync-worker && node scripts/dev-account-sync.ts)
+```
+
+`dev-catalogue-sync --dir <dir>` syncs another fixture directory (feed.json + photos/). A feed with no item, or under half of the last run's items, is refused as `shrunk`; run it with `CATALOGUE_ALLOW_SHRINK=true` to accept a smaller one on purpose. Fixture feeds name `"photoHost": "local"`. `dev-account-fixtures` picks up `.dev-data/catalogue/` by default, so `--catalogue` is needed only for another directory. To keep the worker syncing the catalogue on its own (every 30 minutes), start it with `CATALOGUE_SOURCE=fixture CATALOGUE_FIXTURE_DIR=$PWD/../../.dev-data/catalogue` (development or test only). Prices show to Owner and Purchaser logins only, on the list and product pages.
+
 ## CI audit exception
 
 `pnpm audit --prod --audit-level=high` runs in CI. One advisory is ignored via `pnpm.auditConfig.ignoreGhsas` in the root `package.json`:

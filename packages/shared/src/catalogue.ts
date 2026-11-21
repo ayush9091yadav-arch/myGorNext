@@ -13,6 +13,14 @@ import { withAsOf } from './asof.js';
 export const CategoryCode = z.enum(['IT', 'CE', 'SDA', 'OTHER']);
 export type CategoryCode = z.infer<typeof CategoryCode>;
 
+/** Display names of the categories (decision 106): the API, the web and the search text. */
+export const CATEGORY_NAMES: Readonly<Record<CategoryCode, string>> = {
+  IT: 'IT',
+  CE: 'Consumer electronics',
+  SDA: 'Home appliances',
+  OTHER: 'Other',
+};
+
 /** URL-safe name for a brand or item group, as used in query strings. */
 export const CatalogueSlug = z.string().regex(/^[a-z0-9-]{1,60}$/);
 

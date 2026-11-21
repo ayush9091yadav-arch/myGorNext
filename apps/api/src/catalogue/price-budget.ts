@@ -31,6 +31,33 @@ export class PriceBudget {
    * every window stays within its cap (an item already seen this week or month does not count
    * again there). Returns the granted ids; `refused` is true when any item was withheld.
    */
+  /**
+   * True when not one new item could be priced today: any window is at its cap. Read-only (no
+   * lock needed: it only decides whether an empty price-sorted page may be served).
+   */
+  async exhausted(tx: DealerTx, firmId: string, today: string): Promise<boolean> {
+    const u = await this.used(tx, firmId, today);
+    return (
+      u.day >= PRICE_BUDGET.day || u.week >= PRICE_BUDGET.week || u.month >= PRICE_BUDGET.month
+    );
+  }
+
+  private async used(
+    tx: DealerTx,
+    firmId: string,
+    today: string,
+  ): Promise<{ day: number; week: number; month: number }> {
+    const used = await tx.query<{ day: number; week: number; month: number }>(
+      `SELECT count(DISTINCT item_id) FILTER (WHERE viewed_on = $2::date)::int AS day,
+              count(DISTINCT item_id) FILTER (WHERE viewed_on > $2::date - 7)::int AS week,
+              count(DISTINCT item_id)::int AS month
+         FROM dealer.price_view
+        WHERE firm_id = $1 AND viewed_on > $2::date - 30 AND viewed_on <= $2::date`,
+      [firmId, today],
+    );
+    return used.rows[0] ?? { day: 0, week: 0, month: 0 };
+  }
+
   async grant(
     tx: DealerTx,
     firmId: string,
@@ -40,14 +67,7 @@ export class PriceBudget {
     const ids = [...new Set(itemIds)];
     if (ids.length === 0) return { granted: new Set(), refused: false };
     await tx.query(`SELECT pg_advisory_xact_lock(hashtext('price_budget:' || $1::text))`, [firmId]);
-    const used = await tx.query<{ day: number; week: number; month: number }>(
-      `SELECT count(DISTINCT item_id) FILTER (WHERE viewed_on = $2::date)::int AS day,
-              count(DISTINCT item_id) FILTER (WHERE viewed_on > $2::date - 7)::int AS week,
-              count(DISTINCT item_id)::int AS month
-         FROM dealer.price_view
-        WHERE firm_id = $1 AND viewed_on > $2::date - 30 AND viewed_on <= $2::date`,
-      [firmId, today],
-    );
+    const used = await this.used(tx, firmId, today);
     const seen = await tx.query<Seen>(
       `SELECT item_id, bool_or(viewed_on = $2::date) AS today,
               bool_or(viewed_on > $2::date - 7) AS week
@@ -58,7 +78,7 @@ export class PriceBudget {
       [firmId, today, ids],
     );
     const byId = new Map(seen.rows.map((s) => [s.item_id, s]));
-    let { day, week, month } = used.rows[0] ?? { day: 0, week: 0, month: 0 };
+    let { day, week, month } = used;
     const granted = new Set<string>();
     const fresh: string[] = [];
     let refused = false;
@@ -96,18 +116,15 @@ export class PriceBudget {
   /**
    * One severity-2 `price_budget` alert per firm per IST day (Ruling P1 of task 5): a Redis
    * `SET NX` marker for the day, then the insert through portal_api's existing INSERT grant on
-   * audit.alert (the download-limit pattern). Ids only. A lost alert never fails the request.
+   * audit.alert (the download-limit pattern). Ids only. A lost alert never fails the request; a failed insert drops the marker again.
    */
   async alertOnce(s: SessionData, today: string): Promise<void> {
+    const key = `pb:alerted:${s.firmId}:${today}`;
+    let marked = false;
     try {
-      const first = await this.infra.redis.set(
-        `pb:alerted:${s.firmId}:${today}`,
-        '1',
-        'EX',
-        25 * 3600,
-        'NX',
-      );
+      const first = await this.infra.redis.set(key, '1', 'EX', 25 * 3600, 'NX');
       if (first !== 'OK') return;
+      marked = true;
       this.log.warn({ firmId: s.firmId }, 'price budget reached');
       await this.infra.apiPool.query(
         `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'price_budget', $1)`,
@@ -115,6 +132,9 @@ export class PriceBudget {
       );
     } catch (err) {
       this.log.error({ err }, 'could not record price_budget alert');
+      // The day's marker without its alert would silence the day: drop it so the next refusal
+      // tries again.
+      if (marked) await this.infra.redis.del(key).catch(() => undefined);
     }
   }
 }

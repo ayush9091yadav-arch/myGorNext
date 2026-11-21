@@ -49,6 +49,8 @@ async function main(): Promise<void> {
       pool,
       source: new FixtureCatalogueSource(dir, nodeEnv),
       log: createLogger(undefined, 'error'),
+      // A smaller --dir than the last run is a shrink: allowed only when asked for.
+      allowShrink: process.env['CATALOGUE_ALLOW_SHRINK'] === 'true',
     }).run();
     if (run.outcome === 'ok')
       console.log(
@@ -59,6 +61,8 @@ async function main(): Promise<void> {
       console.log(
         `dev-catalogue-sync: ${run.outcome}${run.outcome === 'rejected' ? ` (${run.reason})` : ''}`,
       );
+      if (run.outcome === 'rejected' && run.reason === 'shrunk')
+        console.log('dev-catalogue-sync: set CATALOGUE_ALLOW_SHRINK=true to accept a smaller feed');
       process.exitCode = 1;
     }
   } finally {

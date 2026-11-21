@@ -161,7 +161,12 @@ async function main(): Promise<void> {
     const source: CatalogueSource = config.catalogue.http
       ? new HttpCatalogueSource(config.catalogue.http)
       : new FixtureCatalogueSource(config.catalogue.fixtureDir ?? '', config.nodeEnv);
-    const catalogueSync = new CatalogueSync({ pool: db, source, log });
+    const catalogueSync = new CatalogueSync({
+      pool: db,
+      source,
+      log,
+      allowShrink: config.catalogue.allowShrink === true,
+    });
     // Single flight: the start-up run and a tick never overlap (the run's advisory lock also
     // keeps a second process out).
     let running: Promise<unknown> | null = null;

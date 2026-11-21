@@ -3,7 +3,19 @@ import { Infra } from '../infra.js';
 
 /** Requests allowed per session per window (global constraints). */
 export const SESSION_RATE_LIMIT = 120;
+/**
+ * Catalogue photos have their own per-session bucket (decision 113): one product list loads
+ * 25-50 photos, so they would spend the 120 of every other route in two pages.
+ */
+export const PHOTO_RATE_LIMIT = 600;
 const WINDOW_SECONDS = 60;
+
+/** Which per-session counter a route spends (set with @RateBucket; default 'default'). */
+export type RateBucketName = 'default' | 'photos';
+const BUCKETS: Readonly<Record<RateBucketName, { prefix: string; limit: number }>> = {
+  default: { prefix: 'rate:sess:', limit: SESSION_RATE_LIMIT },
+  photos: { prefix: 'rate:sess:photo:', limit: PHOTO_RATE_LIMIT },
+};
 
 /**
  * Per-session request budget over a fixed 60 s window (not sliding): a Redis counter that
@@ -14,8 +26,12 @@ const WINDOW_SECONDS = 60;
 export class SessionRate {
   constructor(@Inject(Infra) private readonly infra: Infra) {}
 
-  async hit(sidHash: string): Promise<{ ok: boolean; retryAfterSeconds: number }> {
-    const key = `rate:sess:${sidHash}`;
+  async hit(
+    sidHash: string,
+    bucket: RateBucketName = 'default',
+  ): Promise<{ ok: boolean; retryAfterSeconds: number }> {
+    const { prefix, limit } = BUCKETS[bucket];
+    const key = `${prefix}${sidHash}`;
     const res = await this.infra.redis
       .multi()
       .set(key, '0', 'EX', WINDOW_SECONDS, 'NX')
@@ -26,7 +42,7 @@ export class SessionRate {
     for (const [err] of res) if (err) throw err;
     const count = Number(res[1]?.[1]);
     const pttl = Number(res[2]?.[1]);
-    if (count <= SESSION_RATE_LIMIT) return { ok: true, retryAfterSeconds: 0 };
+    if (count <= limit) return { ok: true, retryAfterSeconds: 0 };
     const wait = pttl > 0 ? Math.ceil(pttl / 1000) : WINDOW_SECONDS;
     return { ok: false, retryAfterSeconds: Math.min(Math.max(wait, 1), WINDOW_SECONDS) };
   }

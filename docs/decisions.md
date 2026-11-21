@@ -190,7 +190,7 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 
 ## Plan 6 (catalogue)
 
-91-100 are plan 4's, on its own branch (`feat/plan4-account-hardening`, paused); this plan records 101-111 so the two never collide when both merge. Decided on the owner's behalf 22-11-2026; each: why; undo.
+91-100 are plan 4's, on its own branch (`feat/plan4-account-hardening`, paused); this plan records 101-113 so the two never collide when both merge. Decided on the owner's behalf 22-11-2026; each: why; undo.
 
 101. **Scope.** In: SC-2 contract + fixture source + HTTP client (unused until SC-2 exists), catalogue tables, photo re-encode and storage in Postgres (S3 in plan 5a), bought-before from SAP invoice lines, API catalogue routes with the price budget, web Shop tab / list / product page / band search / Home rails. Out: SC-2 itself (Sales Connect companion plan, own process), the Expo app (plan 3b/11), offers and bundles (plan 7), schemes (none exist; owner 22-11), any cart, ordering or "add" button (P3), S3. Roadmap defaults B1-B4, B14, B15 are in force. Why: finishable locally. Undo: nil.
 
@@ -213,6 +213,10 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 110. **Freshness and photos.** The catalogue as-of is the last good sync. Over 60 minutes: a quiet "Catalogue updated <time>" note; over 24 hours: prices are withheld (`priceWithheld: 'stale'`, "Prices are being updated") while products stay visible. Photos are served by the API to signed-in users only (`GET /v1/catalogue/photos/:id?size=thumb|full`, `Cache-Control: private, max-age=86400`, the id changes when the bytes change); no hot-linking of Sales Connect URLs from the browser. Why: stale prices mislead; photos stay behind login. Undo: per rule.
 
 111. **Not shown in the pilot.** No "Add to cart", "Buy", "Order", quantity stepper, wishlist, ratings, "N bought", stock or delivery words, MRP strike-through or discount badges, and nothing about schemes (owner 22-11). Owner rule 21-11-2026: never a "coming soon", "soon", "launching", teaser, disabled button or empty placeholder slot for any module not built yet (schemes, ordering, payments, offers before plan 7, anything); modules arrive later as complete features. A web copy test bans those words on the catalogue pages. The code keeps a `ProductExtras` slot on the product page and a rail registry on Home so plan 7 (offers, bundles) and a later schemes module can add blocks without layout changes; empty slots render nothing. Why: Rulings 58/68 and the owner. Undo: nil.
+
+112. **Home rails carry no price (amends 102, 107, 109).** The Home and Shop rails (Shop by category tiles, New launches, Bought before, and the Bought before page) are served without prices for every role and cost no price budget; prices appear on the product list pages and the product page only. Price-sorted lists are refused (`price_sort_unavailable`) whenever a price on the page would be withheld (budget or stale), so the order never leaks a withheld price; the web then falls back to the default order and says "Price order is not available right now". Decided on the owner's behalf 22-11-2026 (final review). Why: opening Home must not spend an honest partner's daily budget (40 items a visit). Undo: price the rails again.
+
+113. **Photo rate limit.** Catalogue photos (`GET /v1/catalogue/photos/:id`) have their own per-session limit of 600 a minute; every other route keeps 120 a minute. Decided on the owner's behalf 22-11-2026 (final review). Why: one product list loads 25-50 photos, so photos would use up the 120 of every other route in two pages. Undo: one constant.
 
 ## Carried to later plans
 

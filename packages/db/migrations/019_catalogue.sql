@@ -17,6 +17,10 @@ CREATE SCHEMA catalogue;
 -- extension, so portal_owner (CREATE on the database, 000_roles.sql) may install it. It lives in
 -- the catalogue schema, which PUBLIC cannot use, so its functions are reachable only by the
 -- roles granted USAGE below.
+-- Development databases that already had pg_trgm installed in public before this migration
+-- keep it there (IF NOT EXISTS does not move an extension), so catalogue.similarity would not
+-- resolve on them: drop the extension (or recreate the dev database) and migrate again. Fresh
+-- and production databases get it in catalogue.
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA catalogue;
 
 CREATE TABLE catalogue.brand (

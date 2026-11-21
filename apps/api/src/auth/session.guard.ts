@@ -16,10 +16,10 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type { AppConfig } from '../config.js';
 import { CONFIG, Infra, LOGGER } from '../infra.js';
-import { PERMISSION_KEY, PUBLIC_KEY } from '../scope/permission.decorator.js';
+import { PERMISSION_KEY, PUBLIC_KEY, RATE_BUCKET_KEY } from '../scope/permission.decorator.js';
 import { PersonVersionCache } from './person-version.cache.js';
 import { browserFamily, country, type Transport, type UaFamily } from './request-context.js';
-import { SessionRate } from './session-rate.js';
+import { type RateBucketName, SessionRate } from './session-rate.js';
 import { type SessionData, SessionStore } from './session.store.js';
 
 declare module 'fastify' {
@@ -63,7 +63,10 @@ export class SessionGuard implements CanActivate {
     const http = ctx.switchToHttp();
     const req = http.getRequest<FastifyRequest>();
     try {
-      req.session = await this.authenticate(req);
+      const bucket =
+        this.reflector.getAllAndOverride<RateBucketName | undefined>(RATE_BUCKET_KEY, targets) ??
+        'default';
+      req.session = await this.authenticate(req, bucket);
     } catch (err) {
       if (err instanceof UnauthorizedException)
         void http.getResponse<FastifyReply>().header('set-cookie', CLEAR_SESSION_COOKIE);
@@ -78,7 +81,7 @@ export class SessionGuard implements CanActivate {
     return true;
   }
 
-  private async authenticate(req: FastifyRequest): Promise<SessionData> {
+  private async authenticate(req: FastifyRequest, bucket: RateBucketName): Promise<SessionData> {
     const cred = credentialOf(req);
     if (cred === 'none' || cred === 'malformed') throw unauthenticated();
     const { sid, transport } = cred;
@@ -91,7 +94,7 @@ export class SessionGuard implements CanActivate {
       throw unauthenticated();
     }
 
-    const hit = await this.rate.hit(SessionStore.hashOf(sid));
+    const hit = await this.rate.hit(SessionStore.hashOf(sid), bucket);
     if (!hit.ok)
       throw new HttpException(
         {

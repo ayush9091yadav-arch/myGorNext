@@ -6,12 +6,14 @@
  * A source returns the feed as parsed but UNCHECKED JSON: the sync runs the stock-key walk and
  * the strict schema on it. A source throws FeedRejected for a document the contract refuses
  * (bad signature, too large, not JSON); the sync turns that into a `catalogue_feed_rejected`
- * alert. Any other error (network down, a timeout) just fails the run; the old catalogue stays.
+ * alert. Any other error (network down, a timeout, an HTTP 5xx) just fails the run, with no
+ * alert; the old catalogue stays.
  * Errors never carry a key, a signature or a feed value.
  */
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { verifySignature } from '../provisioning/signature.js';
+import { randomUUID } from 'node:crypto';
+import { sign, verifySignature } from '../provisioning/signature.js';
 
 /** Contract: the feed document is at most 20 MB, a photo at most 10 MB (decision 105). */
 export const MAX_FEED_BYTES = 20 * 1024 * 1024;
@@ -19,7 +21,12 @@ export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const FEED_TIMEOUT_MS = 60_000;
 const PHOTO_TIMEOUT_MS = 20_000;
 
+/** The photo host a fixture feed names (its photos are files, not URLs). */
+export const FIXTURE_PHOTO_HOST = 'local';
+
 export interface CatalogueSource {
+  /** The hosts this source accepts as the feed's `photoHost` (lower case). */
+  readonly photoHosts: readonly string[];
   /** The feed document, parsed JSON, not yet validated. */
   feed(): Promise<unknown>;
   /** The bytes of one photo named by the feed (a URL, or a fixture-relative path). */
@@ -63,6 +70,7 @@ const FIXTURE_REF =
  * refused. Development/test only.
  */
 export class FixtureCatalogueSource implements CatalogueSource {
+  readonly photoHosts = [FIXTURE_PHOTO_HOST];
   private readonly photosDir: string;
 
   /** `nodeEnv` is the worker's configured NODE_ENV, passed explicitly (never defaulted). */
@@ -117,9 +125,19 @@ export interface HttpCatalogueSourceOptions {
   now?: () => number;
 }
 
+/** A transient HTTP failure (5xx): the run fails without an alert and the next tick retries. */
+export class SourceUnavailable extends Error {
+  constructor(readonly status: number) {
+    super(`catalogue source unavailable: HTTP ${status}`);
+    this.name = 'SourceUnavailable';
+  }
+}
+
 /**
- * Pulls the feed with a plain GET and verifies the response signature over the exact bytes
- * received (contract: X-Catalogue-* headers, the provisioning HMAC scheme). Redirects are
+ * Pulls the feed with a signed GET (the request carries X-Catalogue-* headers over an empty
+ * body, the same HMAC scheme and keys, so SC-2 can authenticate the worker) and verifies the
+ * response signature over the exact bytes received (contract: X-Catalogue-* headers, the
+ * provisioning HMAC scheme). Redirects are
  * errors, so neither the feed nor a photo can be bounced to another host (SSRF); a photo URL
  * must be https, carry no credentials or port, and name an allow-listed host.
  */
@@ -127,22 +145,39 @@ export class HttpCatalogueSource implements CatalogueSource {
   private readonly fetch: typeof fetch;
   private readonly now: () => number;
   private readonly hosts: Set<string>;
+  readonly photoHosts: readonly string[];
 
   constructor(private readonly o: HttpCatalogueSourceOptions) {
     this.fetch = o.fetch ?? globalThis.fetch;
     this.now = o.now ?? Date.now;
-    this.hosts = new Set(o.photoHosts.map((h) => h.toLowerCase()));
+    this.photoHosts = o.photoHosts.map((h) => h.toLowerCase());
+    this.hosts = new Set(this.photoHosts);
+  }
+
+  /** X-Catalogue-* request headers: signed with the first configured key over an empty body. */
+  private requestSignature(): Record<string, string> {
+    const [keyId, key] = [...this.o.keys][0] ?? [];
+    if (keyId === undefined || key === undefined) return {};
+    const timestamp = String(Math.floor(this.now() / 1000));
+    const eventId = randomUUID();
+    return {
+      'x-catalogue-key-id': keyId,
+      'x-catalogue-timestamp': timestamp,
+      'x-catalogue-event-id': eventId,
+      'x-catalogue-signature': sign(key, keyId, timestamp, eventId, Buffer.alloc(0)),
+    };
   }
 
   async feed(): Promise<unknown> {
     const res = await this.fetch(this.o.url, {
       method: 'GET',
       redirect: 'error',
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', ...this.requestSignature() },
       signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
     });
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => undefined);
+      if (res.status >= 500) throw new SourceUnavailable(res.status);
       throw new FeedRejected('http_status');
     }
     const body = await readCapped(res, MAX_FEED_BYTES, () => new FeedRejected('too_large'));
@@ -179,6 +214,8 @@ export class HttpCatalogueSource implements CatalogueSource {
     });
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => undefined);
+      // 5xx: transient (the sync keeps the stored photo); anything else: refused.
+      if (res.status >= 500) throw new SourceUnavailable(res.status);
       throw new PhotoRefused('http_status');
     }
     return readCapped(res, MAX_PHOTO_BYTES, () => new PhotoRefused('too_large'));

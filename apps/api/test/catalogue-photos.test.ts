@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ApiErrorBody, type Role } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PHOTO_RATE_LIMIT, SESSION_RATE_LIMIT } from '../src/auth/session-rate.js';
 import { makeApp } from './helpers.js';
 import { CatalogueSeed, fakeWebp } from './helpers/catalogue.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
@@ -108,5 +109,32 @@ describe('GET /v1/catalogue/photos/:id', () => {
       expect(res.statusCode, q).toBe(400);
       expect(errorOf(res).code).toBe('bad_query');
     }
+  });
+});
+
+describe('per-session rate limits (decision 113)', () => {
+  it('photos have their own per-session limit of 600 a minute', async () => {
+    const s = await session(await seed.firm());
+    for (let i = 0; i < PHOTO_RATE_LIMIT; i++) {
+      const res = await get(s, `/v1/catalogue/photos/${photoId}`);
+      if (res.statusCode !== 200) throw new Error(`photo ${i + 1}: ${res.statusCode}`);
+    }
+    const over = await get(s, `/v1/catalogue/photos/${photoId}`);
+    expect(over.statusCode).toBe(429);
+    expect(errorOf(over).code).toBe('rate_limited');
+    // the other routes have their own 120 a minute, untouched by the photos
+    expect((await get(s, '/v1/catalogue/home')).statusCode).toBe(200);
+  });
+
+  it('other routes keep 120 a minute and never spend the photo limit', async () => {
+    const s = await session(await seed.firm());
+    for (let i = 0; i < SESSION_RATE_LIMIT; i++) {
+      const res = await get(s, '/v1/catalogue/home');
+      if (res.statusCode !== 200) throw new Error(`home ${i + 1}: ${res.statusCode}`);
+    }
+    const over = await get(s, '/v1/catalogue/home');
+    expect(over.statusCode).toBe(429);
+    expect(errorOf(over).code).toBe('rate_limited');
+    expect((await get(s, `/v1/catalogue/photos/${photoId}`)).statusCode).toBe(200);
   });
 });

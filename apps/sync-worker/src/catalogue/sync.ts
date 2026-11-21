@@ -11,7 +11,9 @@
  * already filters; this is defence in depth). Nothing is filtered or ordered on stock: the feed
  * cannot even carry it. Photos are fetched and re-encoded before the transaction; a photo whose
  * source reference and source bytes are unchanged keeps its row (and id, so browser caches stay
- * valid); a photo that fails is skipped. Then ONE transaction upserts brands, groups and items
+ * valid); a photo the source refuses is skipped, one whose fetch fails for a transient reason
+ * keeps its stored row. A feed that would empty or halve the catalogue is rejected (`shrunk`).
+ * Then ONE transaction upserts brands, groups and items
  * by code, deletes what the feed no longer lists (photos and price views cascade), writes the
  * photos, purges price views older than 31 days, and writes sync_state last, so a reader sees
  * the old catalogue or the new one, never a mix.
@@ -21,11 +23,17 @@
  * never a product name, a photo reference or a price.
  */
 import { createHash } from 'node:crypto';
-import { CatalogueFeed, type CategoryCode, istToday, stockKeysIn } from '@mygronext/shared';
+import {
+  CATEGORY_NAMES,
+  CatalogueFeed,
+  type CategoryCode,
+  istToday,
+  stockKeysIn,
+} from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
-import { type EncodedPhoto, reencode } from './photos.js';
-import { type CatalogueSource, FeedRejected } from './source.js';
+import { type EncodedPhoto, PhotoRejected, reencode } from './photos.js';
+import { type CatalogueSource, FeedRejected, PhotoRefused } from './source.js';
 
 const LOCK_KEY = 'catalogue_sync';
 const ALERT_REPEAT_HOURS = 24;
@@ -33,6 +41,15 @@ const MAX_PHOTOS = 6;
 /** Price views are kept 31 days (the 30-day budget window plus today). */
 const PRICE_VIEW_DAYS = 31;
 const MAX_ALERT_PATHS = 10;
+/**
+ * Shrink guard: a good feed that keeps no item at all, or fewer than SHRINK_FLOOR of the last
+ * good run's items when that run had at least SHRINK_MIN_ITEMS, is rejected (reason `shrunk`)
+ * unless CATALOGUE_ALLOW_SHRINK is set. A half-empty export would otherwise delete the
+ * catalogue, and with each deleted item its price views (ON DELETE CASCADE): an item that comes
+ * back later has a new id, so its budget history starts again. One bad export must not do that.
+ */
+const SHRINK_FLOOR = 0.5;
+const SHRINK_MIN_ITEMS = 20;
 
 export type CatalogueRun =
   | {
@@ -48,6 +65,8 @@ export interface CatalogueSyncDeps {
   source: CatalogueSource;
   log: Logger;
   now?: () => Date;
+  /** CATALOGUE_ALLOW_SHRINK: let a feed through that empties or halves the catalogue. */
+  allowShrink?: boolean;
 }
 
 type Feed = CatalogueFeed;
@@ -110,6 +129,19 @@ function withSlugs(rows: { code: string; name: string }[]): Map<string, Named> {
 function categoryOf(raw: string | null): CategoryCode {
   const c = (raw ?? '').trim().toUpperCase();
   return c === 'IT' || c === 'CE' || c === 'SDA' ? c : 'OTHER';
+}
+
+/**
+ * The category's searchable words: its code and display name, but nothing for OTHER (its code
+ * "other" would make every search for "other ..." match the whole OTHER category).
+ */
+function categorySearch(c: CategoryCode): string | null {
+  return c === 'OTHER' ? null : c === 'IT' ? 'IT' : `${c} ${CATEGORY_NAMES[c]}`;
+}
+
+/** A photo the source or the decoder refused (as opposed to a fetch that may work next time). */
+function refused(err: unknown): boolean {
+  return err instanceof PhotoRefused || err instanceof PhotoRejected;
 }
 
 function duplicate(codes: string[]): boolean {
@@ -176,6 +208,9 @@ export class CatalogueSync {
       duplicate(feed.groups.map((g) => g.code))
     )
       return this.reject(now, 'duplicate_code');
+    // The feed names the host its photos come from: it must be one this worker allows.
+    if (!this.deps.source.photoHosts.includes(feed.photoHost.toLowerCase()))
+      return this.reject(now, 'photo_host');
 
     // Defence in depth (decision 104): listed brand, listed group, Enabled.
     const brands = new Map(feed.brands.filter((b) => b.listed).map((b) => [b.code, b]));
@@ -190,6 +225,8 @@ export class CatalogueSync {
       [...new Set(items.map((i) => i.group))].map((g) => groups.get(g)!),
     );
     const category = new Map([...groups.values()].map((g) => [g.code, categoryOf(g.category)]));
+    if (this.deps.allowShrink !== true && (await this.shrinks(c, items.length)))
+      return this.reject(now, 'shrunk');
 
     const { plans, counts } = await this.planPhotos(c, items);
     await this.write(c, now, items, usedBrands, usedGroups, category, plans);
@@ -200,7 +237,19 @@ export class CatalogueSync {
     return { outcome: 'ok', items: items.length, photos: counts };
   }
 
-  /** Fetch every photo; re-encode only a new reference or changed bytes. */
+  private async shrinks(c: pg.PoolClient, kept: number): Promise<boolean> {
+    if (kept === 0) return true;
+    const r = await c.query<{ items: number }>('SELECT items FROM catalogue.sync_state WHERE id');
+    const before = r.rows[0]?.items ?? 0;
+    return before >= SHRINK_MIN_ITEMS && kept < before * SHRINK_FLOOR;
+  }
+
+  /**
+   * Fetch every photo; re-encode only a new reference or changed bytes. A fetch that fails for
+   * a transient reason (a timeout, a 5xx, the network) keeps the stored photo of that reference
+   * as it is; only a refusal (PhotoRefused / PhotoRejected) or a reference gone from the feed
+   * drops it.
+   */
   private async planPhotos(
     c: pg.PoolClient,
     items: FeedItem[],
@@ -236,7 +285,14 @@ export class CatalogueSync {
         try {
           bytes = await this.deps.source.photo(ref);
         } catch (err) {
-          counts.skipped++;
+          const stored = refused(err)
+            ? undefined
+            : had.find((e) => !used.has(e.id) && e.sourceRef === ref);
+          if (stored !== undefined) {
+            used.add(stored.id);
+            plan.push({ kind: 'keep', id: stored.id, ref, fromOrd: stored.ord });
+            counts.kept++;
+          } else counts.skipped++;
           this.skipped(err);
           continue;
         }
@@ -341,7 +397,7 @@ export class CatalogueSync {
               i.partNo,
               brands.get(i.brand)?.name ?? null,
               groups.get(i.group)?.name ?? null,
-              category.get(i.group) ?? 'OTHER',
+              categorySearch(category.get(i.group) ?? 'OTHER'),
             ]),
           ),
           now,
@@ -388,19 +444,15 @@ export class CatalogueSync {
       });
     // Every photo not kept: replaced, dropped from the feed, or failed this run.
     await c.query('DELETE FROM catalogue.photo WHERE id <> ALL($1::uuid[])', [keep]);
-    // A kept photo whose position changed: out and back in with the same id and bytes
-    // ((item_id, ord) is unique and checked row by row, so an in-place swap would collide).
-    if (moved.length > 0) {
+    // A kept photo whose position changed moves in place. (item_id, ord) is DEFERRABLE
+    // INITIALLY DEFERRED (021), so swaps and rotations are checked once, at COMMIT.
+    if (moved.length > 0)
       await c.query(
-        `WITH gone AS (DELETE FROM catalogue.photo WHERE id = ANY($1::uuid[]) RETURNING *)
-         INSERT INTO catalogue.photo (id, item_id, ord, sha256, source_ref, full_webp, thumb_webp,
-                                      width, height)
-         SELECT g.id, g.item_id, m.ord, g.sha256, g.source_ref, g.full_webp, g.thumb_webp,
-                g.width, g.height
-           FROM gone g JOIN unnest($1::uuid[], $2::smallint[]) AS m(id, ord) ON m.id = g.id`,
+        `UPDATE catalogue.photo p SET ord = m.ord
+           FROM unnest($1::uuid[], $2::smallint[]) AS m(id, ord)
+          WHERE p.id = m.id`,
         [moved.map((m) => m.id), moved.map((m) => m.ord)],
       );
-    }
     for (const [code, plan] of plans)
       for (const [ord, p] of plan.entries()) {
         if (p.kind !== 'new') continue;

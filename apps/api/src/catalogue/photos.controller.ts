@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
 import { DealerDb } from '../scope/dealer-db.service.js';
-import { RequirePermission } from '../scope/permission.decorator.js';
+import { RateBucket, RequirePermission } from '../scope/permission.decorator.js';
 import { photoBytes } from './catalogue.repo.js';
 
 const PhotoQuery = z.strictObject({ size: z.enum(['thumb', 'full']).optional() });
@@ -31,6 +31,7 @@ export class PhotosController {
 
   @Get(':id')
   @RequirePermission('catalogue.view')
+  @RateBucket('photos')
   async photo(
     @CurrentSession() s: SessionData,
     @Param('id') id: string,

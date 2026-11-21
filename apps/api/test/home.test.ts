@@ -149,7 +149,10 @@ describe('GET /v1/home/credit', () => {
     const err = ApiErrorBody.parse(res.json()).error;
     expect(err.code).toBe('data_stale');
     expect(err.details?.asOf).toBe(stale);
-    expect(res.body).not.toContain('10');
+    // no figure anywhere in the data fields (the body also carries a random requestId)
+    expect(res.json()).not.toHaveProperty('data');
+    expect(err.details).toEqual({ asOf: stale });
+    expect(err.message).not.toContain('10');
     // exactly 24 hours old is still served
     const firmT = await seed.firm();
     const edge = new Date(NOW - 24 * 3_600_000).toISOString();

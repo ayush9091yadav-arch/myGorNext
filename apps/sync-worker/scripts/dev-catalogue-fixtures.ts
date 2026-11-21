@@ -381,7 +381,8 @@ export function devCatalogue(today: string): DevCatalogue {
   const feed: Feed = {
     v: 1,
     generatedAt: `${today}T03:00:00Z`,
-    photoHost: 'photos.example.test',
+    // Fixture photos are files, not URLs: the fixture source accepts only this host name.
+    photoHost: 'local',
     brands: [
       ...BRANDS.map(([code, name]) => ({ code, name, listed: true })),
       { code: 'DORMANT', name: 'Dormant Brand', listed: false },

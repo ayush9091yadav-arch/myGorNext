@@ -261,6 +261,19 @@ describe('account sync config', () => {
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'sap' })).toThrow(/CATALOGUE_SOURCE/);
   });
 
+  it('the catalogue shrink guard is on unless CATALOGUE_ALLOW_SHRINK is exactly true', () => {
+    expect(loadConfig(real).catalogue.allowShrink).toBeUndefined();
+    expect(loadConfig({ ...real, CATALOGUE_ALLOW_SHRINK: 'false' }).catalogue.allowShrink).toBe(
+      undefined,
+    );
+    expect(loadConfig({ ...real, CATALOGUE_ALLOW_SHRINK: 'true' }).catalogue.allowShrink).toBe(
+      true,
+    );
+    expect(() => loadConfig({ ...real, CATALOGUE_ALLOW_SHRINK: 'yes' })).toThrow(
+      /CATALOGUE_ALLOW_SHRINK/,
+    );
+  });
+
   it('catalogue http source needs an https url, its own keys and photo hosts', () => {
     const catKey = `c1:${Buffer.alloc(32, 7).toString('base64')}`;
     const http = {

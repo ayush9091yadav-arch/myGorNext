@@ -2,7 +2,7 @@
 
 This is the wire contract for the catalogue feed that Sales Connect serves and the portal's sync worker pulls. When this
 file and a plan disagree on a wire detail, this file wins. The code that enforces it is `CatalogueFeed` and
-`stockKeysIn` in `packages/shared/src/catalogue.ts`. Decisions 101-111 (`docs/decisions.md`) are the rules behind it.
+`stockKeysIn` in `packages/shared/src/catalogue.ts`. Decisions 101-113 (`docs/decisions.md`) are the rules behind it.
 
 Sales Connect stays the master of what is listed. The portal never writes to Sales Connect or SAP. SC-2 itself (the
 Sales Connect side) is a separate companion plan; until it exists the worker reads the same document from a fixture
@@ -17,6 +17,16 @@ directory.
   arrived and verified. A run is all or nothing: a bad page means the old catalogue is kept.
 - Sales Connect encodes the body as `json.dumps(feed, separators=(",", ":"), sort_keys=True, ensure_ascii=False)`.
   The worker verifies the exact bytes it received; it does not re-encode them.
+
+## Request authentication
+
+SC-2 must authenticate every request before the endpoint is enabled: it serves the feed only to the portal's sync
+worker. The worker already signs its GET with the same scheme and keys as the response (below), over an **empty
+body**: `X-Catalogue-Key-Id`, `X-Catalogue-Timestamp`, `X-Catalogue-Event-Id` (a new UUID per request) and
+`X-Catalogue-Signature` = base64 HMAC-SHA256 over `keyId + "\n" + timestamp + "\n" + eventId + "\n"`. SC-2 checks the
+key id, the ±300 s window and the signature in constant time and answers 401 otherwise (it may also remember event ids
+for 300 s to refuse a replay). An API key instead of the signature is acceptable only if SC-2 cannot verify HMAC; it
+then lives in the same secret store and is never logged.
 
 ## Signing
 
@@ -88,9 +98,16 @@ All objects are strict: an unknown field anywhere makes the whole document inval
 
 - Sales Connect sends every Enabled item of a listed group and a listed brand **whether or not it is in stock**
   (decision 104). It may also send unlisted brands and groups; the portal shows only what is listed.
-- An item missing from a good feed is deleted on the portal, with its photos, on that run.
+- An item missing from a good feed is deleted on the portal, with its photos, on that run. A feed that would keep no
+  item at all, or fewer than half of the last good run's items when that run had 20 or more, is rejected instead
+  (reason `shrunk`, old catalogue kept, alert) unless the worker runs with `CATALOGUE_ALLOW_SHRINK=true` for a
+  deliberate clear-out.
+- `photoHost` must be one of the worker's `CATALOGUE_PHOTO_HOSTS` (fixture feeds: `local`), else the run is rejected
+  (reason `photo_host`).
 - Photos: JPEG, PNG or WebP, at most 10 MB each. The portal fetches them from `photoHost` only, re-encodes them and
-  serves them itself behind login; browsers never load Sales Connect URLs. A photo that fails is skipped.
+  serves them itself behind login; browsers never load Sales Connect URLs. A photo that is refused (wrong host, not an
+  image, not found, any 4xx) is skipped; one whose fetch fails for a transient reason (a timeout, a 5xx, the network)
+  keeps the copy the portal already has.
 
 ## Never sent
 
@@ -102,5 +119,6 @@ The feed must never carry any of these, under any key name:
 - any person's name, mobile or e-mail.
 
 A raw JSON key anywhere in the document that matches `/qty|quantity|stock|warehouse|on_?hand|open_?box|available/i`
-rejects the whole run before the schema is checked. A rejected run (bad signature, bad shape, stock key) keeps the old
-catalogue and raises a `catalogue_feed_rejected` alert; the alert carries the key path, never the values.
+rejects the whole run before the schema is checked. A rejected run (bad signature, bad shape, stock key, a 4xx answer) keeps the old
+catalogue and raises a `catalogue_feed_rejected` alert; the alert carries the key path, never the values. A 5xx answer
+or a network error just fails that run (no alert); the next run tries again.

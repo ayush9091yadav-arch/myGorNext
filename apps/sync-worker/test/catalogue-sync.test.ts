@@ -3,7 +3,7 @@ import pg from 'pg';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { CatalogueSource } from '../src/catalogue/source.js';
-import { FeedRejected } from '../src/catalogue/source.js';
+import { FeedRejected, PhotoRefused } from '../src/catalogue/source.js';
 import { CatalogueSync, searchText } from '../src/catalogue/sync.js';
 import { createLogger } from '../src/logger.js';
 import { useIsolatedDatabase } from './helpers/db.js';
@@ -43,9 +43,12 @@ const png = (color: string, w = 640, h = 480): Promise<Buffer> =>
 
 /** In-memory SC-2: a feed object (or an error) and photo bytes by ref; counts photo fetches. */
 class MemorySource implements CatalogueSource {
+  readonly photoHosts = ['photos.example.test'];
   feedValue: unknown;
   feedError: Error | undefined;
   readonly photos = new Map<string, Buffer>();
+  /** Refs whose fetch fails for a transient reason (a timeout, a 5xx), not a refusal. */
+  readonly flaky = new Set<string>();
   readonly fetched: string[] = [];
   feed(): Promise<unknown> {
     if (this.feedError) return Promise.reject(this.feedError);
@@ -53,8 +56,9 @@ class MemorySource implements CatalogueSource {
   }
   photo(ref: string): Promise<Buffer> {
     this.fetched.push(ref);
+    if (this.flaky.has(ref)) return Promise.reject(new DOMException('timed out', 'TimeoutError'));
     const b = this.photos.get(ref);
-    return b ? Promise.resolve(b) : Promise.reject(new Error('missing'));
+    return b ? Promise.resolve(b) : Promise.reject(new PhotoRefused('missing'));
   }
 }
 
@@ -99,8 +103,8 @@ function feed(items: FeedItem[], o: Partial<CatalogueFeed> = {}): CatalogueFeed 
 }
 
 const NOW = new Date('2026-11-22T09:00:00Z');
-const runner = (source: CatalogueSource) =>
-  new CatalogueSync({ pool: sync, source, log, now: () => NOW });
+const runner = (source: CatalogueSource, o: { allowShrink?: boolean } = {}) =>
+  new CatalogueSync({ pool: sync, source, log, now: () => NOW, ...o });
 
 async function codes(): Promise<string[]> {
   const r = await admin.query<{ code: string }>('SELECT code FROM catalogue.item ORDER BY code');
@@ -157,6 +161,20 @@ describe('catalogue sync', () => {
     expect(state.rows).toEqual([{ synced_at: NOW, items: 3 }]);
     // ids only in logs: no product names
     expect(lines.join('\n')).not.toContain('Laptop');
+  });
+
+  it('search text carries category names but never the code "other"', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([item('T1', { group: 'TV' }), item('M1', { group: 'MISC' })]);
+    await runner(src).run();
+    const r = await admin.query<{ code: string; search: string }>(
+      'SELECT code, search FROM catalogue.item ORDER BY code',
+    );
+    expect(r.rows.find((x) => x.code === 'T1')?.search).toMatch(
+      / televisions ce consumer electronics$/,
+    );
+    expect(r.rows.find((x) => x.code === 'M1')?.search).toMatch(/ misc spares$/);
+    for (const x of r.rows) expect(x.search).not.toMatch(/\bother\b/);
   });
 
   it('search text keeps letters and digits only, lower-cased', () => {
@@ -273,6 +291,62 @@ describe('catalogue sync', () => {
     expect(await alerts()).toHaveLength(1);
   });
 
+  it('a feed that would empty or halve the catalogue is rejected and old data stays', async () => {
+    const src = new MemorySource();
+    const many = Array.from({ length: 30 }, (_, n) => item(`S${String(n).padStart(2, '0')}`));
+    src.feedValue = feed(many);
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok', items: 30 });
+    const before = await codes();
+    // every item gone (or all disabled): kept 0
+    for (const bad of [
+      feed([]),
+      feed(many.map((i) => ({ ...i, displayStatus: 'Disabled' }))),
+      // 14 of 30 kept: under half of a catalogue of 20 or more
+      feed(many.slice(0, 14)),
+    ]) {
+      src.feedValue = bad;
+      expect(await runner(src).run()).toEqual({ outcome: 'rejected', reason: 'shrunk' });
+    }
+    expect(await codes()).toEqual(before);
+    expect((await admin.query('SELECT items FROM catalogue.sync_state')).rows).toEqual([
+      { items: 30 },
+    ]);
+    expect(await alerts()).toEqual([
+      { severity: 2, code: 'catalogue_feed_rejected', detail: { reason: 'shrunk' } },
+    ]);
+    // an explicit CATALOGUE_ALLOW_SHRINK lets a real clear-out through
+    src.feedValue = feed(many.slice(0, 1));
+    expect(await runner(src, { allowShrink: true }).run()).toMatchObject({
+      outcome: 'ok',
+      items: 1,
+    });
+    // half is still a normal run
+    src.feedValue = feed(many);
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok', items: 30 });
+    src.feedValue = feed(many.slice(0, 15));
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok', items: 15 });
+  });
+
+  it('a small catalogue may shrink, but never to nothing', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([item('A1'), item('A2'), item('A3')]);
+    await runner(src).run();
+    src.feedValue = feed([item('A1')]);
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok', items: 1 });
+    src.feedValue = feed([]);
+    expect(await runner(src).run()).toEqual({ outcome: 'rejected', reason: 'shrunk' });
+    expect(await codes()).toEqual(['A1']);
+  });
+
+  it('a feed naming a photo host outside the allow-list is rejected', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([item('A1')], { photoHost: 'evil.example.test' });
+    expect(await runner(src).run()).toEqual({ outcome: 'rejected', reason: 'photo_host' });
+    expect(await codes()).toEqual([]);
+    src.feedValue = feed([item('A1')], { photoHost: 'PHOTOS.example.test' });
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok' });
+  });
+
   it('missing items are deleted with their photos', async () => {
     const src = new MemorySource();
     src.photos.set('a1/1.png', await png('#a00'));
@@ -353,6 +427,64 @@ describe('catalogue sync', () => {
     expect(swapped.rows.map((r) => r.source_ref)).toEqual(['a1/2.png', 'a1/1.png']);
     expect(swapped.rows[1]!.id).toBe(first.rows[0]!.id);
     expect(swapped.rows[0]!.id).not.toBe(first.rows[1]!.id);
+  });
+
+  it('two kept photos can swap places', async () => {
+    const src = new MemorySource();
+    src.photos.set('a1/1.png', await png('#a00'));
+    src.photos.set('a1/2.png', await png('#00a'));
+    src.photos.set('a1/3.png', await png('#0a0'));
+    src.feedValue = feed([item('A1', { photos: ['a1/1.png', 'a1/2.png', 'a1/3.png'] })]);
+    await runner(src).run();
+    const ids = async () =>
+      (
+        await admin.query<{ id: string; source_ref: string }>(
+          'SELECT id, source_ref FROM catalogue.photo ORDER BY ord',
+        )
+      ).rows;
+    const first = await ids();
+    src.feedValue = feed([item('A1', { photos: ['a1/3.png', 'a1/1.png', 'a1/2.png'] })]);
+    expect(await runner(src).run()).toMatchObject({
+      outcome: 'ok',
+      photos: { encoded: 0, kept: 3, skipped: 0 },
+    });
+    const byRef = new Map(first.map((p) => [p.source_ref, p.id]));
+    const after = await ids();
+    expect(after.map((p) => p.source_ref)).toEqual(['a1/3.png', 'a1/1.png', 'a1/2.png']);
+    for (const p of after) expect(p.id).toBe(byRef.get(p.source_ref));
+    // and a plain two-way swap
+    src.feedValue = feed([item('A1', { photos: ['a1/1.png', 'a1/3.png', 'a1/2.png'] })]);
+    expect(await runner(src).run()).toMatchObject({ photos: { kept: 3 } });
+    expect((await ids()).map((p) => p.source_ref)).toEqual(['a1/1.png', 'a1/3.png', 'a1/2.png']);
+  });
+
+  it('a photo fetch that fails for a transient reason keeps the stored photo', async () => {
+    const src = new MemorySource();
+    src.photos.set('a1/1.png', await png('#a00'));
+    src.photos.set('a1/2.png', await png('#00a'));
+    src.feedValue = feed([item('A1', { photos: ['a1/1.png', 'a1/2.png'] })]);
+    await runner(src).run();
+    const before = (
+      await admin.query<{ id: string }>('SELECT id FROM catalogue.photo ORDER BY ord')
+    ).rows.map((r) => r.id);
+    // a timeout on the first: the stored row (same id) stays in its place
+    src.flaky.add('a1/1.png');
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok', photos: { kept: 2 } });
+    expect(
+      (await admin.query<{ id: string }>('SELECT id FROM catalogue.photo ORDER BY ord')).rows.map(
+        (r) => r.id,
+      ),
+    ).toEqual(before);
+    // a refusal (gone at the source) drops it
+    src.flaky.clear();
+    src.photos.delete('a1/1.png');
+    expect(await runner(src).run()).toMatchObject({ photos: { kept: 1, skipped: 1 } });
+    const left = await admin.query('SELECT id, ord, source_ref FROM catalogue.photo');
+    expect(left.rows).toEqual([{ id: before[1], ord: 0, source_ref: 'a1/2.png' }]);
+    // a transient failure of a ref never stored before is just skipped
+    src.flaky.add('a1/9.png');
+    src.feedValue = feed([item('A1', { photos: ['a1/2.png', 'a1/9.png'] })]);
+    expect(await runner(src).run()).toMatchObject({ photos: { kept: 1, skipped: 1 } });
   });
 
   it('a photo that fails is skipped and the item is still stored', async () => {

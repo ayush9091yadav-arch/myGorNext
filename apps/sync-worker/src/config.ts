@@ -110,6 +110,14 @@ const Env = z.object({
   CATALOGUE_KEYS: optionalText,
   /** The only hosts photo URLs may name. */
   CATALOGUE_PHOTO_HOSTS: list,
+  /**
+   * Let a feed through that keeps no item or under half of the last run's (the shrink guard
+   * rejects it otherwise). Set only for a deliberate clear-out, then unset again.
+   */
+  CATALOGUE_ALLOW_SHRINK: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
 });
 
 /**
@@ -198,6 +206,8 @@ export interface SyncConfig {
     source: 'off' | 'fixture' | 'http';
     fixtureDir?: string;
     http?: { url: string; keys: Map<string, Buffer>; photoHosts: string[] };
+    /** CATALOGUE_ALLOW_SHRINK=true only: the shrink guard is off. */
+    allowShrink?: true;
   };
 }
 
@@ -367,6 +377,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     },
     catalogue: {
       source: e.CATALOGUE_SOURCE,
+      ...(e.CATALOGUE_ALLOW_SHRINK === 'true' && { allowShrink: true as const }),
       ...(e.CATALOGUE_SOURCE === 'fixture' && { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' }),
       ...(e.CATALOGUE_SOURCE === 'http' && {
         http: {

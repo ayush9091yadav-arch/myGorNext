@@ -10,8 +10,9 @@ import {
   FixtureCatalogueSource,
   HttpCatalogueSource,
   PhotoRefused,
+  SourceUnavailable,
 } from '../src/catalogue/source.js';
-import { sign } from '../src/provisioning/signature.js';
+import { sign, verifySignature } from '../src/provisioning/signature.js';
 
 let root: string;
 let dir: string;
@@ -148,8 +149,8 @@ describe('HttpCatalogueSource', () => {
     routes.set('/moved', { status: 302, headers: { location: `${base}/ok` }, body: '' });
     await expect(source('/moved').feed()).rejects.toThrow();
     await expect(source('/moved').feed()).rejects.not.toBeInstanceOf(FeedRejected);
-    routes.set('/down', { status: 503, headers: {}, body: '' });
-    await expect(source('/down').feed()).rejects.toMatchObject({ reason: 'http_status' });
+    routes.set('/gone', { status: 404, headers: {}, body: '' });
+    await expect(source('/gone').feed()).rejects.toMatchObject({ reason: 'http_status' });
 
     const calls: { url: string; init: RequestInit | undefined }[] = [];
     const fake: typeof fetch = (input, init) => {
@@ -173,6 +174,49 @@ describe('HttpCatalogueSource', () => {
     expect((await s.photo('https://PHOTOS.example.test/a.jpg')).toString()).toBe('img');
     expect(calls).toHaveLength(1);
     expect(calls[0]?.init?.redirect).toBe('error');
+  });
+
+  it('a 5xx from the feed or a photo is a transient failure, not a refusal', async () => {
+    routes.set('/down', { status: 503, headers: {}, body: '' });
+    const err = await source('/down')
+      .feed()
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SourceUnavailable);
+    expect(err).not.toBeInstanceOf(FeedRejected);
+    const fake: typeof fetch = () => Promise.resolve(new Response('', { status: 502 }));
+    const photo = await source('/ok', { fetch: fake })
+      .photo('https://photos.example.test/a.jpg')
+      .catch((e: unknown) => e);
+    expect(photo).toBeInstanceOf(SourceUnavailable);
+    expect(photo).not.toBeInstanceOf(PhotoRefused);
+    const missing: typeof fetch = () => Promise.resolve(new Response('', { status: 404 }));
+    await expect(
+      source('/ok', { fetch: missing }).photo('https://photos.example.test/a.jpg'),
+    ).rejects.toBeInstanceOf(PhotoRefused);
+  });
+
+  it('the feed request is signed over an empty body with the same key scheme', async () => {
+    const calls: Headers[] = [];
+    const body = '{"v":1}';
+    const fake: typeof fetch = (_input, init) => {
+      calls.push(new Headers(init?.headers));
+      return Promise.resolve(new Response(body, { status: 200, headers: signed(body) }));
+    };
+    await source('/ok', { fetch: fake }).feed();
+    const h = calls[0]!;
+    const verdict = verifySignature(
+      {
+        keyId: h.get('x-catalogue-key-id') ?? '',
+        timestamp: h.get('x-catalogue-timestamp') ?? '',
+        eventId: h.get('x-catalogue-event-id') ?? '',
+        signature: h.get('x-catalogue-signature') ?? '',
+      },
+      Buffer.alloc(0),
+      KEYS,
+      Date.now(),
+    );
+    expect(verdict).toEqual({ ok: true, keyId: 'k1' });
+    expect(h.get('accept')).toBe('application/json');
   });
 
   it('a feed or photo over its size cap is refused', async () => {

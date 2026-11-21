@@ -1,5 +1,6 @@
 import {
   CATALOGUE_PAGE,
+  CATEGORY_NAMES,
   type CategoryCode,
   type CategoryTile,
   NEW_LAUNCH_DAYS,
@@ -48,13 +49,7 @@ export async function catalogueAsOf(tx: DealerTx): Promise<Date> {
   return row.synced_at;
 }
 
-/** Display names of the categories (decision 106), in rail order; OTHER is listed last. */
-export const CATEGORY_NAMES: Readonly<Record<CategoryCode, string>> = {
-  IT: 'IT',
-  CE: 'Consumer electronics',
-  SDA: 'Home appliances',
-  OTHER: 'Other',
-};
+/** Categories in rail order (decision 106); OTHER is listed last. */
 const CATEGORY_ORDER: readonly CategoryCode[] = ['IT', 'CE', 'SDA', 'OTHER'];
 
 /** Card columns of `catalogue.item i` joined to `catalogue.brand b`; `today` = IST today. */
@@ -124,7 +119,7 @@ function sortKeys(
                   OR ${norm('i.part_no')} = ANY(${search.tokens})
                   OR ${norm('i.model')} = ${search.text}
                   OR ${norm('i.part_no')} = ${search.text} THEN 1 ELSE 0 END)::numeric`,
-        `-round(catalogue.similarity(i.search, ${search.text})::numeric, 6)`,
+        `-round(catalogue.word_similarity(${search.text}, i.search)::numeric, 6)`,
         newest,
         `''::text`,
       ];
@@ -190,8 +185,9 @@ export async function productsPage(
 
   const p = new Params();
   const from = filter(p);
+  // Only relevance ranks by the query; another sort must not bind (unused, untyped) parameters.
   const search =
-    f.terms === null
+    f.terms === null || f.sort !== 'relevance'
       ? null
       : { tokens: p.add(f.terms.tokens, 'text[]'), text: p.add(f.terms.text, 'text') };
   const [k1, k2, k3, k4] = sortKeys(f.sort, search);
