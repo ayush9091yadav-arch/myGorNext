@@ -16,6 +16,7 @@ import { FixtureOffersSource, HttpOffersSource } from './offers/source.js';
 import { OffersSync } from './offers/sync.js';
 import { IssuePushJob } from './issues/push.js';
 import { FakeIssueReceiver, HttpIssueReceiver, type IssueReceiver } from './issues/receiver.js';
+import { purgeResolvedIssues } from './issues/retention.js';
 import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
 import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
@@ -118,6 +119,17 @@ async function main(): Promise<void> {
       async () => {
         await db.query('SELECT auth.purge_login_records()');
         await provisioningJobs.purgeOwnerLossLog(new Date());
+      },
+      log,
+    ),
+    // Ruling 157: resolved partner reports are deleted ISSUE_RETENTION_DAYS after resolved.
+    dailyAtIst(
+      'purge_resolved_issues',
+      3,
+      15,
+      async () => {
+        const deleted = await purgeResolvedIssues(db, config.issueRetentionDays);
+        log.info({ job: 'purge_resolved_issues', deleted }, 'retention run');
       },
       log,
     ),
