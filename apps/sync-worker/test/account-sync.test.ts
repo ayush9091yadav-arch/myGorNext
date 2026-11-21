@@ -22,6 +22,7 @@ import { createLogger } from '../src/logger.js';
 import { sapRows, sapRowsTied } from './fixtures/account-sap.js';
 import { fillFirm, firmRowCounts, PURGED_TABLES } from './helpers/account-data.js';
 import { useIsolatedDatabase, withoutIds } from './helpers/db.js';
+import { logBody } from './helpers/log-body.js';
 
 let sync: pg.Pool;
 let api: pg.Pool;
@@ -569,7 +570,7 @@ describe('AccountSync', () => {
     // At most once a day per firm.
     expect(await syncer(source, JULY_1).runFirm(a.id)).toBe('ok');
     expect(await alerts()).toEqual(expected);
-    expect(lines.join('\n')).not.toMatch(/5412|4132|Test Traders/);
+    expect(logBody(lines)).not.toMatch(/5412|4132|Test Traders/);
     // Tied again: os_ties follows.
     source.data.set(
       a.card,

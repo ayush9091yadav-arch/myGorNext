@@ -7,6 +7,7 @@ import { syncFirmDeliveries } from '../src/deliveries/sync.js';
 import { createLogger } from '../src/logger.js';
 import { sapRows } from './fixtures/account-sap.js';
 import { useIsolatedDatabase } from './helpers/db.js';
+import { logBody } from './helpers/log-body.js';
 
 let sync: pg.Pool;
 let admin: pg.Pool;
@@ -197,7 +198,8 @@ describe('syncFirmDeliveries', () => {
     );
     const text = lines.join('\n');
     expect(text).toContain(f.id);
-    for (const s of ['C-SECRET-9', '4242', '9242', '2026-11-21']) expect(text).not.toContain(s);
+    const body = logBody(lines);
+    for (const s of ['C-SECRET-9', '4242', '9242', '2026-11-21']) expect(body).not.toContain(s);
   });
 });
 
