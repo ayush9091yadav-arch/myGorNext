@@ -144,6 +144,37 @@ const PATHS = {
       <path d="M12 7.5V12l3 2" />
     </>
   ),
+  shop: (
+    <>
+      <path className="fl" d="M5 11.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5" />
+      <path d="M3.5 9.5 5 4.5h14l1.5 5a2.83 2.83 0 0 1-5.67 0 2.83 2.83 0 0 1-5.66 0 2.83 2.83 0 0 1-5.67 0zM10 20v-4.5h4V20" />
+    </>
+  ),
+  laptop: (
+    <>
+      <rect className="fl" x="5" y="5" width="14" height="10" rx="1" />
+      <path d="M2.5 18.5h19M4.5 15h15l1.5 3.5" />
+      <path d="M4.5 15 3 18.5" />
+    </>
+  ),
+  tv: (
+    <>
+      <rect className="fl" x="3" y="4.5" width="18" height="12" rx="1.5" />
+      <path d="M8.5 20h7M12 16.5V20" />
+    </>
+  ),
+  appliance: (
+    <>
+      <rect className="fl" x="6" y="3" width="12" height="18" rx="1.5" />
+      <path d="M6 10h12M9 6v2M9 13v3" />
+    </>
+  ),
+  box: (
+    <>
+      <path className="fl" d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z" />
+      <path d="M4 7.5 12 11l8-3.5M12 11v9" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;

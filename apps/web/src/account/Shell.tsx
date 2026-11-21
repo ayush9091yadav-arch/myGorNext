@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { z } from 'zod';
 import { SwitchFirmResponse, callUrl, can, type Role } from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { useMe, useSession } from '../session';
+import { BoughtBefore, ProductList } from '../catalogue/ProductList';
+import { ProductPage } from '../catalogue/ProductPage';
+import { Shop } from '../catalogue/Shop';
+import { DOC_NUMBER_RE, listHash } from '../catalogue/useCatalogue';
 import { Account } from './Account';
 import { Documents } from './Documents';
 import { Home } from './Home';
@@ -14,29 +19,55 @@ import { ROLE_NAME } from './ui';
 import { clearAccountCache } from './useAccountQuery';
 import './app.css';
 
-export type Page = 'home' | 'outstanding' | 'ledger' | 'documents' | 'account';
+/** The tabs. */
+export type Page = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
+/** Catalogue pages under the Shop tab. */
+type SubPage = 'products' | 'product' | 'bought';
 
+interface Route {
+  page: Page | SubPage;
+  /** `#shop/<CODE>`: the category; `#products?<qs>`: the query string; `#product/<id>`: the id. */
+  arg: string;
+}
+
+/** Decision 107 (amends 90.3): Home · Shop · Outstanding · Ledger · Documents · Account. */
 const NAV: readonly { page: Page; label: string; icon: IconName }[] = [
   { page: 'home', label: 'Home', icon: 'home' },
+  { page: 'shop', label: 'Shop', icon: 'shop' },
   { page: 'outstanding', label: 'Outstanding', icon: 'dues' },
   { page: 'ledger', label: 'Ledger', icon: 'ledger' },
   { page: 'documents', label: 'Documents', icon: 'documents' },
   { page: 'account', label: 'Account', icon: 'account' },
 ];
 
-/** What a document number search may hold (the API's DocumentsQuery `q`). */
-const NUMBER_RE = /^[0-9A-Za-z/-]{1,20}$/;
-
 /** Pages this role may open; the ledger is for owner and accounts only. */
 const allowed = (role: Role, p: Page) => p !== 'ledger' || can(role, 'ledger.view');
 
-/** `#devices` (older links and the Devices shortcut) opens Account at its devices section. */
-function pageFromHash(role: Role): Page {
+const HOME: Route = { page: 'home', arg: '' };
+const isUuid = (s: string) => z.uuid().safeParse(s).success;
+
+/**
+ * The page in the address. `#devices` (older links and the Devices shortcut) opens Account at its
+ * devices section; `#shop[/CODE]`, `#products?…`, `#product/<id>` and `#bought` are the catalogue.
+ */
+function routeFromHash(role: Role): Route {
   const h = window.location.hash.replace(/^#/, '');
-  if (h === 'devices') return 'account';
+  if (h === 'devices') return { page: 'account', arg: '' };
+  const shop = /^shop(?:\/([A-Z]{2,5}))?$/.exec(h);
+  if (shop) return { page: 'shop', arg: shop[1] ?? '' };
+  const list = /^products(?:\?(.*))?$/.exec(h);
+  if (list) return { page: 'products', arg: list[1] ?? '' };
+  const one = /^product\/(.+)$/.exec(h);
+  if (one?.[1])
+    return isUuid(one[1]) ? { page: 'product', arg: one[1] } : { page: 'shop', arg: '' };
+  if (h === 'bought') return { page: 'bought', arg: '' };
   const hit = NAV.find((n) => n.page === h && n.page !== 'home');
-  return hit && allowed(role, hit.page) ? hit.page : 'home';
+  return hit && allowed(role, hit.page) ? { page: hit.page, arg: '' } : HOME;
 }
+
+/** The tab a page sits under. */
+const tabOf = (p: Route['page']): Page =>
+  p === 'products' || p === 'product' || p === 'bought' ? 'shop' : p;
 
 /** Initials for the account avatar: "Partner One" -> "PO". */
 const initials = (name: string) =>
@@ -48,16 +79,18 @@ const initials = (name: string) =>
     .join('') || 'Me';
 
 /**
- * The signed-in frame (design 22-11-2026): a flat band with the logo, the document search, a call
- * to GroNext, the account menu and a visible Log out on every page (security design); the firm
- * strip with Switch firm (2+ firms); the five sections as a tab row in the band on a computer and
- * a bottom tab bar on a phone (one nav element). Account figures read through `useAccountQuery`
- * are held in memory only and dropped on firm switch and log out.
+ * The signed-in frame (design 22-11-2026, decision 107): a flat band with the logo, the product
+ * search (a document-like number also offers "Find document"), a call to GroNext, the account
+ * menu and a visible Log out on every page (security design); the firm strip with Switch firm
+ * (2+ firms); the six sections as a tab row in the band on a computer and a bottom tab bar on a
+ * phone (one nav element). Account and catalogue reads go through `useAccountQuery`: held in
+ * memory only and dropped on firm switch and log out.
  */
 export function Shell() {
   const me = useMe();
   const { reload, logout } = useSession();
-  const [page, setPage] = useState<Page>(() => pageFromHash(me.role));
+  const [route, setRoute] = useState<Route>(() => routeFromHash(me.role));
+  const page = route.page;
   const [picking, setPicking] = useState(false);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,18 +99,25 @@ export function Shell() {
   const [leaving, setLeaving] = useState(false);
   const [search, setSearch] = useState('');
   const [docQuery, setDocQuery] = useState<{ q: string; n: number }>({ q: '', n: 0 });
+  const [offer, setOffer] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const role = me.role;
   useEffect(() => {
     const on = () => {
-      setPage(pageFromHash(role));
+      const next = routeFromHash(role);
+      // the same route keeps its object, so the page is not remounted or scrolled
+      setRoute((r) => (r.page === next.page && r.arg === next.arg ? r : next));
       setMenu(false);
     };
     on(); // the role can change with a firm switch
     window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
+    window.addEventListener('popstate', on);
+    return () => {
+      window.removeEventListener('hashchange', on);
+      window.removeEventListener('popstate', on);
+    };
   }, [role]);
 
   // A new page starts at the top; #devices goes to the devices section.
@@ -85,7 +125,7 @@ export function Shell() {
     if (window.location.hash === '#devices')
       document.getElementById('devices')?.scrollIntoView?.({ block: 'start' });
     else window.scrollTo?.({ top: 0 });
-  }, [page]);
+  }, [route]);
 
   // Signed out by any route (log out, a 401 anywhere): nothing of this firm stays in memory.
   useEffect(() => () => clearAccountCache(), []);
@@ -110,7 +150,7 @@ export function Shell() {
   const go = (p: Page) => (e: MouseEvent) => {
     e.preventDefault();
     window.history.replaceState(null, '', p === 'home' ? '#' : `#${p}`);
-    setPage(p);
+    setRoute({ page: p, arg: '' });
   };
 
   const doLogout = async () => {
@@ -142,14 +182,24 @@ export function Shell() {
     }
   };
 
-  const term = search.trim();
-  const termOk = term === '' || NUMBER_RE.test(term);
+  const term = search.trim().replace(/\s+/g, ' ');
+  const docLike = DOC_NUMBER_RE.test(term);
+  /** Decision 107 (amends 90.10): the band searches products; Back returns to the page before. */
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
-    if (!termOk) return;
-    setDocQuery((d) => ({ q: term, n: d.n + 1 }));
+    setOffer(false);
+    if (term === '') return;
+    const hash = listHash({ q: term });
+    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    setRoute({ page: 'products', arg: hash.slice('#products?'.length) });
+    searchRef.current?.blur();
+  };
+  /** A document-like number also opens Documents with that number, as the band did before. */
+  const findDocument = (n: string) => {
+    setOffer(false);
+    setDocQuery((d) => ({ q: n, n: d.n + 1 }));
     window.history.replaceState(null, '', '#documents');
-    setPage('documents');
+    setRoute({ page: 'documents', arg: '' });
   };
   const focusSearch = () => searchRef.current?.focus();
 
@@ -160,32 +210,52 @@ export function Shell() {
           <a className="band-logo" href="#" onClick={go('home')}>
             <img src={logo} alt="myGroNext" width={132} height={23} />
           </a>
-          <form className="search" role="search" onSubmit={onSearch}>
-            <label className="sr-only" htmlFor="doc-search">
-              Search IN, CN or GR number
+          <form
+            className="search"
+            role="search"
+            onSubmit={onSearch}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOffer(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setOffer(false);
+            }}
+          >
+            <label className="sr-only" htmlFor="band-search">
+              Search products
             </label>
             <Icon name="search" size={20} className="search-ic" />
             <input
               ref={searchRef}
-              id="doc-search"
+              id="band-search"
               type="search"
               enterKeyHint="search"
-              placeholder="Search IN / CN / GR number"
+              placeholder="Search products, models, brands"
               autoComplete="off"
               spellCheck={false}
-              maxLength={20}
+              maxLength={120}
               value={search}
-              aria-invalid={!termOk || undefined}
-              aria-describedby={termOk ? undefined : 'doc-search-err'}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setOffer(true);
+              }}
+              onFocus={() => setOffer(true)}
             />
             <button type="submit" className="search-go">
               Search
             </button>
-            {!termOk && (
-              <p id="doc-search-err" className="search-err" role="alert">
-                Use letters, numbers, / or - only.
-              </p>
+            {offer && docLike && (
+              <div className="search-offer">
+                <button
+                  type="button"
+                  // keep the focus in the box, so a tap is not lost to the blur
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => findDocument(term)}
+                >
+                  <Icon name="documents" size={18} />
+                  Find document {term}
+                </button>
+              </div>
             )}
           </form>
           <a className="band-call" href={callUrl()}>
@@ -302,7 +372,7 @@ export function Shell() {
               <li key={n.page}>
                 <a
                   href={n.page === 'home' ? '#' : `#${n.page}`}
-                  aria-current={page === n.page ? 'page' : undefined}
+                  aria-current={tabOf(page) === n.page ? 'page' : undefined}
                   onClick={go(n.page)}
                 >
                   <Icon name={n.icon} />
@@ -323,7 +393,15 @@ export function Shell() {
       <main className="main">
         <NewDeviceBanner />
         <div key={me.firm.id}>
-          {page === 'account' ? (
+          {page === 'shop' ? (
+            <Shop code={route.arg || undefined} />
+          ) : page === 'products' ? (
+            <ProductList key={route.arg} qs={route.arg} onFindDocument={findDocument} />
+          ) : page === 'product' ? (
+            <ProductPage key={route.arg} id={route.arg} />
+          ) : page === 'bought' ? (
+            <BoughtBefore />
+          ) : page === 'account' ? (
             <Account onSwitchFirm={others.length > 0 ? () => setPicking(true) : undefined} />
           ) : page === 'outstanding' ? (
             <Outstanding />

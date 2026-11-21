@@ -1349,6 +1349,13 @@
 }
 
 @media (max-width: 767px) {
+  /* six tabs (decision 107) fit from 360px: each takes its label's width plus an equal share */
+  .tabbar li {
+    flex: 1 1 auto;
+  }
+  .tabbar a {
+    padding: 0 2px;
+  }
   .age-zero {
     display: none;
   }

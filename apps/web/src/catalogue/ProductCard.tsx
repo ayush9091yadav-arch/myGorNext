@@ -1,0 +1,136 @@
+import type { ProductCard as Card, ProductPrice, PriceWithheld } from '@mygronext/shared';
+import { formatInr, istParts } from '../account/format';
+import { Icon, type IconName } from '../account/icons';
+import { cx } from '../account/ui';
+import type { AccountQuery } from '../account/useAccountQuery';
+import { photoSrc, productHash } from './useCatalogue';
+
+/** "₹54,990": catalogue prices are whole rupees, so ".00" is dropped. */
+export const rupees = (m: string) => formatInr(m).replace(/\.00$/, '');
+
+export const WITHHELD_TEXT: Readonly<Record<PriceWithheld, string>> = {
+  limit: 'Daily price limit reached',
+  stale: 'Prices are being updated',
+};
+
+/** The one quiet line for Accounts and Viewer logins (decision 102). */
+export const NO_PRICE_ROLE = 'Prices are shown to Owner and Purchaser logins';
+
+/**
+ * A product photo in a fixed square box (no layout shift), lazy, alt = the product name.
+ * No photo: a neutral glyph on the same tile.
+ */
+export function Photo({
+  id,
+  alt,
+  size = 'thumb',
+  glyph = 'box',
+  eager,
+  className,
+}: {
+  id: string | null | undefined;
+  alt: string;
+  size?: 'thumb' | 'full';
+  glyph?: IconName;
+  eager?: boolean;
+  className?: string;
+}) {
+  const px = size === 'thumb' ? 400 : 1200;
+  return (
+    <span className={cx('ph-box', className)}>
+      {id ? (
+        <img
+          src={photoSrc(id, size)}
+          alt={alt}
+          width={px}
+          height={px}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      ) : (
+        <Icon name={glyph} size={40} className="ph-glyph" />
+      )}
+    </span>
+  );
+}
+
+/** The price line on a card: a figure, Price on request, or why it is withheld; else nothing. */
+export function CardPrice({ price, withheld }: { price?: ProductPrice; withheld?: PriceWithheld }) {
+  if (price) {
+    if (price.amountInclGst === null) return <span className="pc-ask">Price on request</span>;
+    return (
+      <span className="pc-price">
+        <b>{rupees(price.amountInclGst)}</b> <span className="pc-gst">incl. GST</span>
+      </span>
+    );
+  }
+  if (withheld) return <span className="pc-held">{WITHHELD_TEXT[withheld]}</span>;
+  return null;
+}
+
+/** C-product card (study 1.7): square photo on a tile, 2-line name, model, price, "New". */
+export function ProductCard({ p, eager }: { p: Card; eager?: boolean }) {
+  return (
+    <li className="pc">
+      <a href={productHash(p.id)}>
+        <span className="pc-art">
+          <Photo id={p.photo?.id} alt={p.name} eager={eager} />
+          {p.isNew && <span className="pc-new">New</span>}
+        </span>
+        <span className="pc-name">{p.name}</span>
+        {p.model && <span className="pc-sub">{p.model}</span>}
+        <CardPrice price={p.price} withheld={p.priceWithheld} />
+      </a>
+    </li>
+  );
+}
+
+const HOUR_MS = 60 * 60_000;
+
+/** Decision 110: only when the catalogue is over an hour old, one quiet "updated" line. */
+export function CatalogueAsOf({ asOf }: { asOf?: string }) {
+  if (!asOf || Date.now() - new Date(asOf).getTime() <= HOUR_MS) return null;
+  const { date, time } = istParts(asOf);
+  return (
+    <p className="cat-asof">
+      Catalogue updated {date}, {time}
+    </p>
+  );
+}
+
+/** Loading, not set up yet, not listed, or failed: the calm line in place of the page. */
+export function CatalogueNotice({ q }: { q: AccountQuery<unknown> }) {
+  switch (q.state) {
+    case 'ok':
+    case 'off':
+      return null;
+    case 'loading':
+      return (
+        <p className="acct-loading" role="status">
+          Loading the catalogue…
+        </p>
+      );
+    case 'not_synced':
+    case 'stale':
+      return (
+        <p className="acct-notice" role="status">
+          The catalogue is being set up.
+        </p>
+      );
+    case 'not_found':
+      return (
+        <p className="acct-notice" role="status">
+          This product is not in the catalogue.
+        </p>
+      );
+    case 'error':
+      return (
+        <div className="acct-notice bad" role="status">
+          <p>The catalogue could not be loaded.</p>
+          <button type="button" className="link" onClick={q.retry}>
+            Try again
+          </button>
+        </div>
+      );
+  }
+}

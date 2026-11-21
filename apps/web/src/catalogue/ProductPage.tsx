@@ -1,0 +1,190 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { ProductResponse, can, type Product } from '@mygronext/shared';
+import { formatDmy } from '../account/format';
+import { Icon } from '../account/icons';
+import { HelpCard, cx } from '../account/ui';
+import { useMe } from '../session';
+import { CATEGORY_GLYPH } from './CategoryGrid';
+import {
+  CatalogueAsOf,
+  CatalogueNotice,
+  NO_PRICE_ROLE,
+  Photo,
+  WITHHELD_TEXT,
+  rupees,
+} from './ProductCard';
+import { CATEGORY_NAME, listHash, useCatalogueQuery } from './useCatalogue';
+import './catalogue.css';
+
+/**
+ * Where later modules add blocks to a product (plan 7 offers and bundles; a schemes module if one
+ * ever exists) without moving the layout. Nothing is built for them yet, so it renders nothing:
+ * never a placeholder, teaser or disabled control (decision 111).
+ */
+export function ProductExtras(props: { product: Product }): ReactNode {
+  void props;
+  return null;
+}
+
+/** Photos: swipe with dots on a phone, thumbnails on a computer. */
+function Gallery({ p }: { p: Product }) {
+  const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
+  const [at, setAt] = useState(0);
+  const track = useRef<HTMLUListElement>(null);
+  const glyph = CATEGORY_GLYPH[p.category];
+
+  if (ids.length === 0)
+    return (
+      <div className="gal">
+        <Photo id={null} alt={p.name} glyph={glyph} className="gal-one" />
+      </div>
+    );
+
+  const show = (i: number) => {
+    setAt(i);
+    const el = track.current;
+    el?.scrollTo?.({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  const onScroll = () => {
+    const el = track.current;
+    if (el && el.clientWidth > 0) setAt(Math.round(el.scrollLeft / el.clientWidth));
+  };
+  const pick = (variant: 'dots' | 'thumbs') =>
+    ids.length > 1 && (
+      <ul className={`gal-${variant}`}>
+        {ids.map((id, i) => (
+          <li key={id}>
+            <button
+              type="button"
+              aria-label={`Photo ${i + 1} of ${ids.length}`}
+              aria-current={i === at ? 'true' : undefined}
+              onClick={() => show(i)}
+            >
+              {variant === 'thumbs' && <Photo id={id} alt="" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+
+  return (
+    <div className={cx('gal', ids.length > 1 && 'gal-many')}>
+      {pick('thumbs')}
+      <ul className="gal-track" ref={track} onScroll={onScroll} aria-label="Photos">
+        {ids.map((id, i) => (
+          <li key={id} className="gal-slide">
+            <Photo id={id} alt={p.name} size="full" eager={i === 0} />
+          </li>
+        ))}
+      </ul>
+      {pick('dots')}
+    </div>
+  );
+}
+
+/** Decision 102: one GST-inclusive indicative figure, or why there is none. */
+function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
+  let body: ReactNode;
+  if (p.price && p.price.amountInclGst !== null) {
+    body = (
+      <>
+        <p className="pp-fig">
+          <b>{rupees(p.price.amountInclGst)}</b> <span className="pp-gst">incl. GST</span>
+        </p>
+        <p className="pp-note">Indicative · invoice price is final</p>
+        {p.price.from && <p className="pp-from">Price from {formatDmy(p.price.from)}</p>}
+      </>
+    );
+  } else if (p.price) {
+    body = <p className="pp-ask">Price on request</p>;
+  } else if (p.priceWithheld) {
+    body = <p className="pp-held">{WITHHELD_TEXT[p.priceWithheld]}</p>;
+  } else if (!priced) {
+    body = <p className="cat-note">{NO_PRICE_ROLE}</p>;
+  } else return null;
+  return (
+    <section className="pp-price" aria-label="Price">
+      {body}
+    </section>
+  );
+}
+
+/** `#product/<id>`: gallery, name, brand, model and part chips, price, specs, help. */
+export function ProductPage({ id }: { id: string }) {
+  const me = useMe();
+  const priced = can(me.role, 'catalogue.price');
+  const q = useCatalogueQuery(`/catalogue/products/${id}`, ProductResponse);
+  const p = q.state === 'ok' ? q.data : undefined;
+
+  if (!p)
+    return (
+      <section className="page pp" aria-label="Product">
+        <CatalogueNotice q={q} />
+      </section>
+    );
+
+  const specs: [string, ReactNode][] = [
+    ['Brand', p.brand],
+    ['Category', CATEGORY_NAME[p.category]],
+    ['Product type', p.group.name],
+    ['Model', p.model],
+    ['Part number', p.partNo],
+    ['Warranty', p.warranty],
+  ];
+
+  return (
+    <article className="page pp" aria-labelledby="t-product">
+      <a className="crumb" href={listHash({ category: p.category, group: p.group.slug })}>
+        <Icon name="chevron" size={16} className="crumb-ic" />
+        {p.group.name}
+      </a>
+      <div className="pp-top">
+        <div className="pp-media">
+          <Gallery p={p} />
+        </div>
+        <div className="pp-info">
+          <p className="pp-brand">{p.brand}</p>
+          <h1 id="t-product" className="pp-name" tabIndex={-1}>
+            {p.name}
+          </h1>
+          {(p.model || p.partNo || p.isNew) && (
+            <ul className="pp-chips" aria-label="Identifiers">
+              {p.isNew && <li className="pc-new">New</li>}
+              {p.model && (
+                <li className="pp-chip">
+                  <span>Model</span> {p.model}
+                </li>
+              )}
+              {p.partNo && (
+                <li className="pp-chip">
+                  <span>Part</span> {p.partNo}
+                </li>
+              )}
+            </ul>
+          )}
+          <PriceBlock p={p} priced={priced} />
+          <ProductExtras product={p} />
+        </div>
+        <section className="mod pp-specs" aria-labelledby="h-specs">
+          <h2 id="h-specs" className="sec-title">
+            Specifications
+          </h2>
+          <table className="spec-table" aria-labelledby="h-specs">
+            <tbody>
+              {specs
+                .filter(([, v]) => v !== null && v !== '')
+                .map(([k, v]) => (
+                  <tr key={k}>
+                    <th scope="row">{k}</th>
+                    <td>{v}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </section>
+      </div>
+      <HelpCard lead="Need details?" text="Call your GroNext team" />
+      <CatalogueAsOf asOf={q.asOf} />
+    </article>
+  );
+}

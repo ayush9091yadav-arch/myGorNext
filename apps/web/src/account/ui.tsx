@@ -119,14 +119,20 @@ export function AgeingBar({ ageing, href }: { ageing: Ageing; href?: string }) {
 }
 
 /** C16: the last thing on a page before the tab bar. A call, never WhatsApp. */
-export function HelpCard() {
+export function HelpCard({
+  lead = 'Need help?',
+  text = 'Call your GroNext team',
+}: {
+  lead?: string;
+  text?: string;
+}) {
   return (
     <a className="help-card" href={callUrl()}>
       <span className="help-ic" aria-hidden="true">
         <Icon name="phone" size={22} />
       </span>
       <span className="help-text">
-        <b>Need help?</b> Call your GroNext team
+        <b>{lead}</b> {text}
       </span>
       <Icon name="arrow" size={20} className="help-go" />
     </a>

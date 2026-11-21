@@ -1,0 +1,266 @@
+import { useMemo, useState, type ChangeEvent } from 'react';
+import {
+  ProductsResponse,
+  can,
+  type CatalogueHome,
+  type ProductCard as Card,
+  type ProductSort,
+} from '@mygronext/shared';
+import { apiGet } from '../api/client';
+import { Icon } from '../account/icons';
+import { HelpCard, Skeleton } from '../account/ui';
+import { peekAccountCache } from '../account/useAccountQuery';
+import { useMe } from '../session';
+import { CatalogueAsOf, CatalogueNotice, NO_PRICE_ROLE, ProductCard } from './ProductCard';
+import {
+  CATEGORY_NAME,
+  DOC_NUMBER_RE,
+  listHash,
+  parseListQuery,
+  productsPath,
+  sortAllowed,
+  useCatalogueHome,
+  useCatalogueQuery,
+  type ListQuery,
+} from './useCatalogue';
+import './catalogue.css';
+
+const SORT_LABEL: Readonly<Record<ProductSort, string>> = {
+  relevance: 'Best match',
+  newest: 'Newest first',
+  name: 'Name, A to Z',
+  price_asc: 'Price, low to high',
+  price_desc: 'Price, high to low',
+};
+
+/** "air-conditioners" -> "Air conditioners", when the group's own name is not at hand. */
+const fromSlug = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ');
+
+/** A 2-column grid on a phone, 4-5 columns on a computer (study 1.7). */
+export function ProductGrid({ items, label }: { items: readonly Card[]; label: string }) {
+  return (
+    <ul className="pgrid" aria-label={label}>
+      {items.map((p, i) => (
+        <ProductCard key={p.id} p={p} eager={i < 4} />
+      ))}
+    </ul>
+  );
+}
+
+/** Go to another list (a brand, a sort): a new hash entry, so Back returns to this one. */
+const goTo = (q: ListQuery) => {
+  window.location.hash = listHash(q);
+};
+
+/**
+ * The product list (`#products?…`): a search, a category, an item group, or all products.
+ * Brand chips with counts, an allow-listed sort (price sorts only for price roles), product
+ * cards, and "Showing 25 of N" with Show more. Never a stock filter or sort (decision 104).
+ */
+export function ProductList({
+  qs,
+  onFindDocument,
+}: {
+  qs: string;
+  onFindDocument?: (n: string) => void;
+}) {
+  const me = useMe();
+  const role = me.role;
+  const priced = can(role, 'catalogue.price');
+  const query = useMemo(() => parseListQuery(qs, role), [qs, role]);
+  const path = productsPath(query);
+  const q = useCatalogueQuery(path, ProductsResponse);
+  const [more, setMore] = useState<{ items: Card[]; next: string | null } | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreError, setMoreError] = useState('');
+
+  const home = peekAccountCache<CatalogueHome['data']>('/catalogue/home', me.firm.id);
+  const groupName = query.group
+    ? (home?.categories.flatMap((c) => c.groups).find((g) => g.slug === query.group)?.name ??
+      fromSlug(query.group))
+    : undefined;
+  const title = query.q
+    ? `Results for “${query.q}”`
+    : (groupName ??
+      (query.category ? CATEGORY_NAME[query.category] : undefined) ??
+      (query.sort === 'newest' ? 'Newest products' : 'All products'));
+
+  const data = q.state === 'ok' ? q.data : undefined;
+  const items = data ? [...data.items, ...(more?.items ?? [])] : [];
+  const next = more ? more.next : (data?.nextCursor ?? null);
+
+  const showMore = async () => {
+    if (!next || moreBusy) return;
+    setMoreBusy(true);
+    setMoreError('');
+    try {
+      const r = await apiGet(productsPath(query, next), ProductsResponse);
+      setMore((m) => ({ items: [...(m?.items ?? []), ...r.data.items], next: r.data.nextCursor }));
+    } catch {
+      setMoreError('More products could not be loaded. Try again.');
+    } finally {
+      setMoreBusy(false);
+    }
+  };
+
+  const sorts = (
+    query.q
+      ? (['relevance', 'newest', 'name', 'price_asc', 'price_desc'] as const)
+      : (['newest', 'name', 'price_asc', 'price_desc'] as const)
+  ).filter((s) => sortAllowed(role, s));
+  const sort = query.sort ?? (query.q ? 'relevance' : 'newest');
+  const onSort = (e: ChangeEvent<HTMLSelectElement>) =>
+    goTo({ ...query, sort: e.target.value as ProductSort });
+
+  const brands = data?.facets.brands ?? [];
+  const docLike = query.q !== undefined && DOC_NUMBER_RE.test(query.q) && onFindDocument;
+
+  return (
+    <section className="page plist" aria-labelledby="t-plist">
+      <div className="page-head plist-head">
+        <div className="plist-title">
+          {query.category && !query.q && (
+            <a className="crumb" href={`#shop/${query.category}`}>
+              <Icon name="chevron" size={16} className="crumb-ic" />
+              {CATEGORY_NAME[query.category]}
+            </a>
+          )}
+          <h1 id="t-plist" className="page-title" tabIndex={-1}>
+            {title}
+          </h1>
+          {data && (
+            <p className="sec-count">
+              {data.total} {data.total === 1 ? 'item' : 'items'}
+            </p>
+          )}
+        </div>
+        {data && data.total > 0 && (
+          <label className="sort">
+            <span>Sort by</span>
+            <select value={sort} onChange={onSort}>
+              {sorts.map((s) => (
+                <option key={s} value={s}>
+                  {SORT_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {docLike && (
+        <div className="doc-offer">
+          <p>Looking for a document with this number?</p>
+          <button
+            type="button"
+            className="btn act"
+            onClick={() => query.q && onFindDocument(query.q)}
+          >
+            Find document {query.q}
+          </button>
+        </div>
+      )}
+
+      {brands.length > 0 && (
+        <div className="chips" role="group" aria-label="Brands">
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={!query.brand}
+            onClick={() => goTo({ ...query, brand: undefined })}
+          >
+            All brands
+          </button>
+          {brands.map((b) => (
+            <button
+              key={b.slug}
+              type="button"
+              className="chip"
+              aria-pressed={query.brand === b.slug}
+              onClick={() => goTo({ ...query, brand: b.slug })}
+            >
+              {b.name} <span className="chip-n">{b.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {q.state === 'loading' ? (
+        <div className="mod">
+          <Skeleton rows={4} className="skel-cards" />
+        </div>
+      ) : (
+        <CatalogueNotice q={q} />
+      )}
+
+      {data && (
+        <div className="mod plist-body">
+          {!priced && <p className="cat-note">{NO_PRICE_ROLE}</p>}
+          {items.length === 0 ? (
+            <p className="empty">
+              {query.q
+                ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
+                : 'No products in this list.'}
+            </p>
+          ) : (
+            <>
+              <ProductGrid items={items} label="Products" />
+              <div className="plist-foot">
+                <p className="plist-count" aria-live="polite">
+                  Showing {items.length} of {data.total}
+                </p>
+                {next && (
+                  <button
+                    type="button"
+                    className="btn more"
+                    aria-busy={moreBusy ? 'true' : undefined}
+                    disabled={moreBusy}
+                    onClick={() => void showMore()}
+                  >
+                    {moreBusy ? 'Loading…' : 'Show more'}
+                  </button>
+                )}
+                {moreError && (
+                  <p className="msg bad" role="alert">
+                    {moreError}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {data && <HelpCard lead="Need details?" text="Call your GroNext team" />}
+      <CatalogueAsOf asOf={q.asOf} />
+    </section>
+  );
+}
+
+/** `#bought`: every item from the firm's own invoices still in the catalogue (decision 109). */
+export function BoughtBefore() {
+  const me = useMe();
+  const q = useCatalogueHome();
+  const items = q.state === 'ok' && q.data ? q.data.boughtBefore : [];
+  return (
+    <section className="page plist" aria-labelledby="t-bought">
+      <div className="page-head">
+        <h1 id="t-bought" className="page-title" tabIndex={-1}>
+          Bought before
+        </h1>
+      </div>
+      <CatalogueNotice q={q} />
+      {q.state === 'ok' && (
+        <div className="mod plist-body">
+          {!can(me.role, 'catalogue.price') && <p className="cat-note">{NO_PRICE_ROLE}</p>}
+          {items.length === 0 ? (
+            <p className="empty">None of the products on your invoices is in the catalogue now.</p>
+          ) : (
+            <ProductGrid items={items} label="Bought before" />
+          )}
+        </div>
+      )}
+      <CatalogueAsOf asOf={q.asOf} />
+    </section>
+  );
+}

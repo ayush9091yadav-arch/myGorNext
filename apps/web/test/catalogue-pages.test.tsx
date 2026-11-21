@@ -1,0 +1,424 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { BANNED_CATALOGUE_WORDS, type Me, type Role } from '@mygronext/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../src/App';
+import {
+  FIRM_A,
+  FIRM_B,
+  PH,
+  PID,
+  card,
+  catHome,
+  catList,
+  catProduct,
+  fakeApi,
+  held,
+  me,
+  notSynced,
+  ok,
+  plainCard,
+} from './helpers/fake-api';
+
+const NOW = new Date('2026-11-20T06:00:00.000Z'); // 11:30 IST
+
+let f: ReturnType<typeof fakeApi>;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fakeApi();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
+const as = (role: Role): Me => me({ role, firms: [{ ...FIRM_A, role }] });
+
+async function open(hash: string, m: Me = me()) {
+  window.history.replaceState(null, '', `/${hash}`);
+  f.api({ 'GET /me': [ok(m)] });
+  render(<App />);
+  await screen.findByRole('banner');
+  return userEvent.setup();
+}
+
+const LAPTOPS = '/catalogue/products?category=IT&group=laptops';
+const main = () => within(screen.getByRole('main'));
+const nav = () => within(screen.getByRole('navigation', { name: 'Account' }));
+const visible = () => document.body.textContent ?? '';
+
+describe('catalogue: shop', () => {
+  it('shop shows categories and groups with counts', async () => {
+    f.api({ 'GET /catalogue/home': [catHome()] });
+    const user = await open('#shop');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument();
+    const rail = within(screen.getByRole('navigation', { name: 'Categories' }));
+    expect(rail.getAllByRole('link').map((a) => a.textContent)).toEqual(['IT', 'Home appliances']);
+    expect(rail.getByRole('link', { name: 'IT' })).toHaveAttribute('aria-current', 'true');
+    const laptops = main().getByRole('link', { name: /Laptops/ });
+    expect(laptops).toHaveAttribute('href', '#products?category=IT&group=laptops');
+    expect(laptops).toHaveTextContent('42');
+    expect(main().getByRole('link', { name: /Monitors/ })).toHaveTextContent('17');
+    expect(main().queryByRole('link', { name: /Refrigerators/ })).toBeNull();
+    // the shop tab is the open one
+    expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
+
+    await user.click(rail.getByRole('link', { name: 'Home appliances' }));
+    await waitFor(() =>
+      expect(main().getByRole('link', { name: /Refrigerators/ })).toHaveTextContent('9'),
+    );
+    expect(rail.getByRole('link', { name: 'Home appliances' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(main().queryByRole('link', { name: /Laptops/ })).toBeNull();
+  });
+
+  it('a group photo loads lazily in a fixed box; the label names the tile', async () => {
+    f.api({ 'GET /catalogue/home': [catHome()] });
+    await open('#shop');
+    const tile = await screen.findByRole('link', { name: 'Laptops 42 items' });
+    const img = tile.querySelector('img') as HTMLImageElement;
+    expect(img).toHaveAttribute('alt', '');
+    expect(img).toHaveAttribute('src', `/v1/catalogue/photos/${PH(90)}?size=thumb`);
+    expect(img).toHaveAttribute('loading', 'lazy');
+    expect(img).toHaveAttribute('width');
+    expect(img).toHaveAttribute('height');
+  });
+
+  it('before the first sync the shop says the catalogue is being set up', async () => {
+    f.api({ 'GET /catalogue/home': [notSynced] });
+    await open('#shop');
+    expect(await screen.findByText('The catalogue is being set up.')).toBeInTheDocument();
+    expect(visible()).not.toMatch(BANNED_CATALOGUE_WORDS);
+  });
+});
+
+describe('catalogue: product list', () => {
+  it('product cards show the price only when the API sends one', async () => {
+    f.api({
+      'GET /catalogue/home': [catHome()],
+      [`GET ${LAPTOPS}`]: [catList([card(1, { isNew: true }), card(2), card(3), card(4), card(5)])],
+    });
+    await open('#products?category=IT&group=laptops');
+    const first = await screen.findByRole('link', { name: /Nimbus Book 1 i5/ });
+    expect(first).toHaveAttribute('href', `#product/${PID(1)}`);
+    expect(first).toHaveTextContent('₹54,990');
+    expect(first).toHaveTextContent('incl. GST');
+    expect(first).toHaveTextContent('New');
+    expect(first).toHaveTextContent('NB-1');
+    // the first row loads at once; the rest only as they scroll in
+    const img = within(first).getByRole('img', { name: 'Nimbus Book 1 i5 16GB 512GB' });
+    expect(img).toHaveAttribute('loading', 'eager');
+    expect(img).toHaveAttribute('src', `/v1/catalogue/photos/${PH(1)}?size=thumb`);
+    const later = screen.getByRole('img', { name: 'Nimbus Book 5 i5 16GB 512GB' });
+    expect(later).toHaveAttribute('loading', 'lazy');
+    expect(later).toHaveAttribute('width', '400');
+    expect(later).toHaveAttribute('height', '400');
+    expect(screen.getByRole('heading', { level: 1, name: 'Laptops' })).toBeInTheDocument();
+    expect(screen.queryByText('Prices are shown to Owner and Purchaser logins')).toBeNull();
+    cleanup();
+
+    f.api({ [`GET ${LAPTOPS}`]: [catList([plainCard(1), plainCard(2)])] });
+    await open('#products?category=IT&group=laptops', as('viewer'));
+    const v = await screen.findByRole('link', { name: /Nimbus Book 1 i5/ });
+    expect(v).not.toHaveTextContent('₹');
+    expect(v).not.toHaveTextContent('incl. GST');
+    expect(screen.getByText('Prices are shown to Owner and Purchaser logins')).toBeInTheDocument();
+    expect(visible()).not.toMatch(/₹|Price on request|price limit/);
+  });
+
+  it('price on request and withheld messages', async () => {
+    f.api({
+      [`GET ${LAPTOPS}`]: [
+        catList([
+          card(1, { price: { amountInclGst: null, from: null } }),
+          plainCard(2, { priceWithheld: 'limit' }),
+          plainCard(3, { priceWithheld: 'stale' }),
+        ]),
+      ],
+    });
+    await open('#products?category=IT&group=laptops');
+    expect(await screen.findByRole('link', { name: /Nimbus Book 1 / })).toHaveTextContent(
+      'Price on request',
+    );
+    expect(screen.getByRole('link', { name: /Nimbus Book 2 / })).toHaveTextContent(
+      'Daily price limit reached',
+    );
+    expect(screen.getByRole('link', { name: /Nimbus Book 3 / })).toHaveTextContent(
+      'Prices are being updated',
+    );
+    expect(visible()).not.toMatch(/₹/);
+  });
+
+  it('brand chips with counts filter the list and Show more pages on', async () => {
+    const first = Array.from({ length: 25 }, (_, i) => card(i + 1));
+    f.api({
+      [`GET ${LAPTOPS}`]: [catList(first, { total: 27, nextCursor: 'c1' })],
+      [`GET ${LAPTOPS}&cursor=c1`]: [catList([card(26), card(27)], { total: 27 })],
+      [`GET ${LAPTOPS}&brand=orbit`]: [catList([card(30, { brand: 'Orbit' })])],
+    });
+    const user = await open('#products?category=IT&group=laptops');
+    expect(await screen.findByText('Showing 25 of 27')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText('Showing 27 of 27')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: /Nimbus Book \d+ i5/ })).toHaveLength(27);
+
+    const chips = within(screen.getByRole('group', { name: 'Brands' }));
+    expect(chips.getByRole('button', { name: /All brands/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const orbit = chips.getByRole('button', { name: /Orbit/ });
+    expect(orbit).toHaveTextContent('5');
+    await user.click(orbit);
+    expect(await screen.findByRole('link', { name: /Nimbus Book 30/ })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#products?category=IT&group=laptops&brand=orbit');
+    expect(
+      within(screen.getByRole('group', { name: 'Brands' })).getByRole('button', { name: /Orbit/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('price sorts are offered only to roles that see prices', async () => {
+    f.api({
+      [`GET ${LAPTOPS}`]: [catList([card(1)])],
+      [`GET ${LAPTOPS}&sort=price_asc`]: [catList([card(2)])],
+    });
+    const user = await open('#products?category=IT&group=laptops');
+    const sort = await screen.findByRole('combobox', { name: 'Sort by' });
+    const values = within(sort)
+      .getAllByRole('option')
+      .map((o) => (o as HTMLOptionElement).value);
+    expect(values).toEqual(['newest', 'name', 'price_asc', 'price_desc']);
+    await user.selectOptions(sort, 'price_asc');
+    expect(await screen.findByRole('link', { name: /Nimbus Book 2 / })).toBeInTheDocument();
+    cleanup();
+
+    f.api({ [`GET ${LAPTOPS}`]: [catList([plainCard(1)])] });
+    await open('#products?category=IT&group=laptops', as('accounts'));
+    const s2 = await screen.findByRole('combobox', { name: 'Sort by' });
+    expect(
+      within(s2)
+        .getAllByRole('option')
+        .map((o) => (o as HTMLOptionElement).value),
+    ).toEqual(['newest', 'name']);
+  });
+
+  it('a price sort typed into the address by a viewer is not sent', async () => {
+    f.api({ [`GET ${LAPTOPS}`]: [catList([plainCard(1)])] });
+    await open('#products?category=IT&group=laptops&sort=price_desc&firm=x', as('viewer'));
+    expect(await screen.findByRole('link', { name: /Nimbus Book 1 / })).toBeInTheDocument();
+    expect(f.sent('GET', LAPTOPS)).toHaveLength(1);
+  });
+
+  it('no results says so and asks for fewer words', async () => {
+    f.api({ 'GET /catalogue/products?q=zzz%20qqq': [catList([], { facets: { brands: [] } })] });
+    await open('#products?q=zzz%20qqq');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Results for “zzz qqq”' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/No products match/)).toBeInTheDocument();
+  });
+});
+
+describe('catalogue: product page', () => {
+  it('product page shows specs and the indicative note', async () => {
+    f.api({ [`GET /catalogue/products/${PID(1)}`]: [catProduct()] });
+    await open(`#product/${PID(1)}`);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nimbus Book 1 i5 16GB 512GB' }),
+    ).toBeInTheDocument();
+    const price = screen.getByRole('region', { name: 'Price' });
+    expect(price).toHaveTextContent('₹54,990');
+    expect(price).toHaveTextContent('incl. GST');
+    expect(price).toHaveTextContent('Indicative · invoice price is final');
+    expect(price).toHaveTextContent('Price from 01-11-2026');
+
+    const specs = within(screen.getByRole('table', { name: 'Specifications' }));
+    const row = (h: string) => specs.getByRole('rowheader', { name: h }).closest('tr');
+    expect(row('Brand')).toHaveTextContent('Nimbus');
+    expect(row('Category')).toHaveTextContent('IT');
+    expect(row('Product type')).toHaveTextContent('Laptops');
+    expect(row('Model')).toHaveTextContent('NB-1');
+    expect(row('Part number')).toHaveTextContent('PN-0001');
+    expect(row('Warranty')).toHaveTextContent('1 year onsite');
+
+    // gallery: a full photo per slide and one button per photo
+    expect(screen.getAllByRole('img', { name: 'Nimbus Book 1 i5 16GB 512GB' })[0]).toHaveAttribute(
+      'src',
+      `/v1/catalogue/photos/${PH(1)}?size=full`,
+    );
+    expect(screen.getAllByRole('button', { name: /Photo \d of 2/ }).length).toBeGreaterThan(0);
+
+    const help = screen.getByRole('link', { name: /Need details\? Call your GroNext team/ });
+    expect(help.getAttribute('href')).toMatch(/^tel:/);
+    expect(screen.getByRole('link', { name: /Laptops/ })).toHaveAttribute(
+      'href',
+      '#products?category=IT&group=laptops',
+    );
+    // no buy, cart or quantity controls
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(visible()).not.toMatch(/cart|buy|order|quantity|wishlist/i);
+  });
+
+  it('price on request and the non-price line on the product page', async () => {
+    f.api({
+      [`GET /catalogue/products/${PID(1)}`]: [
+        catProduct({ price: { amountInclGst: null, from: null } }),
+      ],
+    });
+    await open(`#product/${PID(1)}`);
+    const price = await screen.findByRole('region', { name: 'Price' });
+    expect(price).toHaveTextContent('Price on request');
+    expect(price).not.toHaveTextContent('₹');
+    cleanup();
+
+    const body = catProduct().body as { data: Record<string, unknown>; asOf: string };
+    const { price: _p, ...data } = body.data;
+    void _p;
+    f.api({ [`GET /catalogue/products/${PID(1)}`]: [ok({ data, asOf: body.asOf })] });
+    await open(`#product/${PID(1)}`, as('viewer'));
+    expect(
+      await screen.findByText('Prices are shown to Owner and Purchaser logins'),
+    ).toBeInTheDocument();
+    expect(visible()).not.toMatch(/₹|Indicative|Price from/);
+  });
+
+  it('an unknown product says it is not listed', async () => {
+    f.api({
+      [`GET /catalogue/products/${PID(9)}`]: [
+        { status: 404, body: { error: { code: 'not_found', message: 'x', requestId: 'r' } } },
+      ],
+    });
+    await open(`#product/${PID(9)}`);
+    expect(await screen.findByText('This product is not in the catalogue.')).toBeInTheDocument();
+  });
+
+  it('an old catalogue shows a quiet updated note', async () => {
+    f.api({
+      [`GET /catalogue/products/${PID(1)}`]: [catProduct({}, '2026-11-20T03:30:00.000Z')],
+    });
+    await open(`#product/${PID(1)}`);
+    expect(await screen.findByText('Catalogue updated 20-11-2026, 09:00')).toBeInTheDocument();
+  });
+});
+
+describe('catalogue: copy', () => {
+  it('no banned commerce words on catalogue pages', async () => {
+    for (const role of ['owner', 'viewer'] as const) {
+      const priced = role === 'owner';
+      const c = (n: number, over: Record<string, unknown> = {}) =>
+        priced ? card(n, over) : plainCard(n, over);
+      f.api({
+        'GET /catalogue/home': [
+          catHome({ newLaunches: [c(1, { isNew: true })], boughtBefore: [c(3)] }),
+        ],
+        [`GET ${LAPTOPS}`]: [
+          catList([
+            c(1, { isNew: true }),
+            priced ? card(2, { price: { amountInclGst: null, from: null } }) : plainCard(2),
+            priced ? plainCard(4, { priceWithheld: 'limit' }) : plainCard(4),
+          ]),
+        ],
+        [`GET /catalogue/products/${PID(1)}`]: [catProduct()],
+      });
+      for (const hash of [
+        '#',
+        '#shop',
+        '#shop/SDA',
+        '#products?category=IT&group=laptops',
+        `#product/${PID(1)}`,
+        '#bought',
+      ]) {
+        await open(hash, as(role));
+        await waitFor(() => expect(visible()).toMatch(/Nimbus|Laptops|Home appliances/));
+        expect(visible(), `${role} ${hash}`).not.toMatch(BANNED_CATALOGUE_WORDS);
+        expect(visible(), `${role} ${hash}`).not.toMatch(/dealer/i);
+        cleanup();
+      }
+    }
+  });
+});
+
+describe('catalogue: home rails', () => {
+  it('home rails render nothing when empty', async () => {
+    f.api({
+      'GET /catalogue/home': [catHome({ categories: [], newLaunches: [], boughtBefore: [] })],
+    });
+    await open('#');
+    await waitFor(() => expect(f.sent('GET', '/catalogue/home')).toHaveLength(1));
+    // let the reply land
+    await screen.findByRole('heading', { name: 'Account summary' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('heading', { name: 'Shop by category' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'New launches' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Bought before' })).toBeNull();
+    cleanup();
+
+    f.api({ 'GET /catalogue/home': [notSynced] });
+    await open('#');
+    await waitFor(() => expect(f.sent('GET', '/catalogue/home')).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('heading', { name: 'Shop by category' })).toBeNull();
+    expect(screen.queryByText('The catalogue is being set up.')).toBeNull();
+  });
+
+  it('home shows shop by category, new launches and bought before', async () => {
+    f.api({ 'GET /catalogue/home': [catHome()] });
+    await open('#');
+    const cats = await screen.findByRole('region', { name: 'Shop by category' });
+    const tiles = within(cats).getAllByRole('listitem');
+    // top groups by count, at most nine
+    expect(tiles.map((t) => t.textContent)).toEqual([
+      expect.stringContaining('Laptops'),
+      expect.stringContaining('Monitors'),
+      expect.stringContaining('Refrigerators'),
+    ]);
+    expect(within(cats).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '#shop');
+
+    const fresh = screen.getByRole('region', { name: 'New launches' });
+    expect(within(fresh).getAllByRole('link', { name: /Nimbus Book/ })).toHaveLength(2);
+    expect(within(fresh).getByRole('link', { name: 'See all' })).toHaveAttribute(
+      'href',
+      '#products?sort=newest',
+    );
+    const bought = screen.getByRole('region', { name: 'Bought before' });
+    expect(within(bought).getByRole('link', { name: /Nimbus Book 3/ })).toHaveAttribute(
+      'href',
+      `#product/${PID(3)}`,
+    );
+    expect(within(bought).getByRole('link', { name: 'See all' })).toHaveAttribute(
+      'href',
+      '#bought',
+    );
+  });
+
+  it('bought before is per firm: a firm switch drops it', async () => {
+    const two = me({
+      firms: [
+        { ...FIRM_A, role: 'owner' },
+        { ...FIRM_B, role: 'owner' },
+      ],
+    });
+    f.api({ 'GET /catalogue/home': [catHome()] });
+    const user = await open('#bought', two);
+    expect(await screen.findByRole('link', { name: /Nimbus Book 3/ })).toBeInTheDocument();
+    const b = held(catHome({ boughtBefore: [card(8)] }));
+    f.api({
+      'POST /me/firm': [ok({ firm: FIRM_B, role: 'owner' })],
+      'GET /me': [ok({ ...two, firm: FIRM_B })],
+      'GET /catalogue/home': [b.reply],
+    });
+    await user.click(screen.getByRole('button', { name: 'Switch firm' }));
+    await user.click(screen.getByRole('button', { name: FIRM_B.name }));
+    await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
+    expect(screen.queryByRole('link', { name: /Nimbus Book 3/ })).toBeNull();
+    b.release();
+    expect(await screen.findByRole('link', { name: /Nimbus Book 8/ })).toBeInTheDocument();
+  });
+});

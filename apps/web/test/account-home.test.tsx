@@ -129,7 +129,7 @@ describe('home', () => {
       nav()
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Home', 'Outstanding', 'Ledger', 'Documents', 'Account']);
+    ).toEqual(['Home', 'Shop', 'Outstanding', 'Ledger', 'Documents', 'Account']);
   });
 
   it('#ledger typed by a viewer shows Home, not the ledger', async () => {

@@ -30,6 +30,7 @@ import {
   type OpenItem,
 } from '@mygronext/shared';
 import { apiGet } from '../api/client';
+import { CatalogueRails } from '../catalogue/Rails';
 import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
 import { thisFinancialYear } from './DateRange';
@@ -160,7 +161,9 @@ function ActivityRow({ l }: { l: LedgerLine }) {
 
 /**
  * Home (design 22-11-2026, study section 4.2): quick actions, the money band with the ageing bar
- * and four small cards over its edge (Overdue, Due in 7 days, Last payment, Cheques in hand),
+ * and four small cards over its edge (Overdue, Due in 7 days, Last payment, Cheques in hand), the
+ * catalogue rails (Shop by category, New launches, Bought before; decision 107, each only when it
+ * has something),
  * what is due soon, this month's documents, recent activity, offers (only when the portal has
  * them) and the call card. Never a credit limit, stock or a delivery promise; amounts include
  * GST; the ledger parts stop at yesterday and show only to roles that may see the ledger.
@@ -331,6 +334,8 @@ export function Home({ onFind }: { onFind?: () => void }) {
           </span>
         </section>
       )}
+
+      <CatalogueRails />
 
       {(q.state === 'ok' || q.state === 'loading') && (
         <div className="home-grid">

@@ -60,6 +60,7 @@ export function AccountNotice({ q }: { q: AccountQuery<unknown> }) {
         </p>
       );
     }
+    case 'not_found':
     case 'error':
       return (
         <div className="acct-notice bad" role="status">

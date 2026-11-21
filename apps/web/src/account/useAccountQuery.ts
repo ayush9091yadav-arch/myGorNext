@@ -4,7 +4,8 @@ import { ApiError, apiGet } from '../api/client';
 import { useMe } from '../session';
 
 /** `off`: the read was not asked for (the role may not see it). */
-export type AccountQueryState = 'off' | 'loading' | 'ok' | 'not_synced' | 'stale' | 'error';
+export type AccountQueryState =
+  'off' | 'loading' | 'ok' | 'not_synced' | 'stale' | 'not_found' | 'error';
 
 export interface AccountQuery<T> {
   state: AccountQueryState;
@@ -40,6 +41,16 @@ let generation = 0;
 export function clearAccountCache(): void {
   store.clear();
   generation += 1;
+}
+
+/**
+ * A fresh in-memory copy of a read, if one is held for this firm; never asks the server. For
+ * labels only (the product list names its group from the catalogue home it may already hold).
+ */
+export function peekAccountCache<T>(path: string, firmId: string): T | undefined {
+  const hit = store.get(path);
+  if (!hit || hit.firmId !== firmId || Date.now() - hit.fetchedAt > CACHE_TTL_MS) return undefined;
+  return hit.data as T;
 }
 
 type Settled<T> = Omit<AccountQuery<T>, 'retry'>;
@@ -92,6 +103,12 @@ export function useAccountQuery<T>(
           if (!live) return;
           if (err.code === 'not_synced') setResult({ state: 'not_synced' });
           else setResult({ state: 'stale', asOf: err.details?.asOf });
+          return;
+        }
+        // A record that is not there (a catalogue product no longer listed): say so, keep nothing.
+        if (err instanceof ApiError && err.code === 'not_found') {
+          if (gen === generation) store.delete(path);
+          if (live) setResult({ state: 'not_found' });
           return;
         }
         // A network or server failure keeps a fresh copy on screen; with none, say so.

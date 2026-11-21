@@ -71,3 +71,84 @@ export function fakeApi() {
       calls.filter((c) => c.method === method && c.url === path),
   };
 }
+
+// ---- catalogue fixtures (synthetic: made-up brands, models and figures) ----
+
+export const CAT_AS_OF = '2026-11-20T05:45:00.000Z';
+export const PH = (n: number) => `9a000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const PID = (n: number) => `7b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+/** A product card as an Owner or Purchaser gets it (price present). */
+export const card = (n: number, over: Record<string, unknown> = {}) => ({
+  id: PID(n),
+  name: `Nimbus Book ${n} i5 16GB 512GB`,
+  brand: 'Nimbus',
+  model: `NB-${n}`,
+  photo: { id: PH(n) },
+  price: { amountInclGst: '54990.00', from: '2026-11-01' },
+  isNew: false,
+  ...over,
+});
+
+/** The same card as Accounts and Viewer get it: no price keys at all. */
+export const plainCard = (n: number, over: Record<string, unknown> = {}) => {
+  const { price: _p, ...rest } = card(n, over);
+  void _p;
+  return rest;
+};
+
+export const catHome = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF) =>
+  ok({
+    data: {
+      categories: [
+        {
+          code: 'IT',
+          name: 'IT',
+          groups: [
+            { slug: 'laptops', name: 'Laptops', count: 42, photo: { id: PH(90) } },
+            { slug: 'monitors', name: 'Monitors', count: 17, photo: null },
+          ],
+        },
+        {
+          code: 'SDA',
+          name: 'Home appliances',
+          groups: [{ slug: 'refrigerators', name: 'Refrigerators', count: 9, photo: null }],
+        },
+      ],
+      newLaunches: [card(1, { isNew: true }), card(2, { isNew: true })],
+      boughtBefore: [card(3)],
+      ...over,
+    },
+    asOf,
+  });
+
+export const catList = (items: unknown[], over: Record<string, unknown> = {}, asOf = CAT_AS_OF) =>
+  ok({
+    data: {
+      items,
+      nextCursor: null,
+      total: items.length,
+      facets: {
+        brands: [
+          { slug: 'nimbus', name: 'Nimbus', count: 20 },
+          { slug: 'orbit', name: 'Orbit', count: 5 },
+        ],
+      },
+      ...over,
+    },
+    asOf,
+  });
+
+export const catProduct = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF) =>
+  ok({
+    data: {
+      ...card(1),
+      partNo: 'PN-0001',
+      warranty: '1 year onsite',
+      category: 'IT',
+      group: { slug: 'laptops', name: 'Laptops' },
+      photos: [{ id: PH(1) }, { id: PH(2) }],
+      ...over,
+    },
+    asOf,
+  });
