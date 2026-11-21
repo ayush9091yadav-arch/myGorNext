@@ -271,6 +271,18 @@ describe('loadConfig production checks (plan 5a, Rulings 153-156)', () => {
     ['the wrong role', pgUrl('portal_auth'), /must be portal_api/],
     ['the superuser', pgUrl('postgres'), /must be portal_api/],
     ['not postgres', 'mysql://portal_api:x@h/d', /postgres/],
+    // Ruling 173: node-postgres would let each of these replace what the check read.
+    ['a second sslmode', `${pgUrl('portal_api')}&sslmode=disable`, /once/],
+    ['a second CA', `${pgUrl('portal_api')}&sslrootcert=/tmp/other.crt`, /once/],
+    ['a user parameter', `${pgUrl('portal_api')}&user=postgres`, /only sslmode and sslrootcert/],
+    ['a host parameter', `${pgUrl('portal_api')}&host=elsewhere.test`, /only sslmode and/],
+    ['a password parameter', `${pgUrl('portal_api')}&password=dev_api_pw`, /only sslmode and/],
+    ['ssl switched off', `${pgUrl('portal_api')}&ssl=0`, /only sslmode and sslrootcert/],
+    [
+      'no host',
+      `postgres://portal_api:${'p'.repeat(24)}@/mygronext?sslmode=verify-full&sslrootcert=${CA}`,
+      /not a URL/,
+    ],
   ])('DATABASE_URL_API with %s is refused in production', (_, url, why) => {
     expect(() => loadConfig({ ...prod, DATABASE_URL_API: url })).toThrow(why);
     expect(loadConfig({ ...prod, NODE_ENV: 'test', DATABASE_URL_API: url }).databaseUrlApi).toBe(

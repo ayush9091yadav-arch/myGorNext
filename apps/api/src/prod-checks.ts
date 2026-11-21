@@ -36,10 +36,14 @@ export const fileReadable: FileReadable = (path) => {
   }
 };
 
+/** The only query parameters a production Postgres URL may carry (Ruling 173). */
+const URL_PARAMS = ['sslmode', 'sslrootcert'];
+
 /**
  * A production Postgres URL (Ruling 153, plan 5 item I7): the expected role as user, a password
  * that is not a shipped one, `sslmode=verify-full` and a readable `sslrootcert` (the private CA),
- * so the client checks the server's certificate and host name. Null when it is fine.
+ * so the client checks the server's certificate and host name, and no other query parameter
+ * (Ruling 173). Null when it is fine.
  */
 export function databaseUrlProblem(
   key: string,
@@ -58,6 +62,14 @@ export function databaseUrlProblem(
   if (decodeURIComponent(u.username) !== role) return `${key}: the user must be ${role}`;
   const pw = passwordProblem(key, decodeURIComponent(u.password));
   if (pw !== null) return pw;
+  // Ruling 173: node-postgres lets a query parameter replace what was checked above (`user`,
+  // `password`, `host`, `port`, `ssl`), and a repeated parameter's last value wins. So the query
+  // holds sslmode and sslrootcert, once each, and nothing else.
+  const params = [...u.searchParams.keys()];
+  if (params.some((k) => !URL_PARAMS.includes(k)))
+    return `${key}: only sslmode and sslrootcert may follow the "?"`;
+  if (new Set(params).size !== params.length)
+    return `${key}: sslmode and sslrootcert may each be given once`;
   if (u.searchParams.get('sslmode') !== 'verify-full')
     return `${key}: sslmode=verify-full is required in production`;
   const ca = u.searchParams.get('sslrootcert');
