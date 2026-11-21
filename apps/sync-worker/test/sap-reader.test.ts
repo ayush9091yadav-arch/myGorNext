@@ -92,7 +92,9 @@ describe('SapReader', () => {
     });
     const logged: unknown[] = [];
     const log = { error: (...a: unknown[]) => void logged.push(a) } as unknown as Logger;
-    await expect(new SapReader(async () => pool, log).query('SELECT 1', {})).rejects.toThrow('boom');
+    await expect(new SapReader(async () => pool, log).query('SELECT 1', {})).rejects.toThrow(
+      'boom',
+    );
     expect(logged).toHaveLength(1);
   });
 
@@ -114,7 +116,9 @@ describe('SapReader', () => {
     const inputs = new Map(calls[1]!.inputs.map(([k, v]) => [k, v]));
     expect(inputs.get('s')).toBe(sql.NVarChar);
     expect(inputs.get('i')).toBe(sql.Int);
-    expect(String((inputs.get('f') as { type?: unknown }).type ?? inputs.get('f'))).toContain('Decimal');
+    expect(String((inputs.get('f') as { type?: unknown }).type ?? inputs.get('f'))).toContain(
+      'Decimal',
+    );
     expect(inputs.get('d')).toBe(sql.DateTime2);
     expect(inputs.get('d=')).toBe(d);
   });

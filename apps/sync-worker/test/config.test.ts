@@ -248,7 +248,12 @@ describe('account sync config', () => {
     expect(
       loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture', CATALOGUE_FIXTURE_DIR: '/tmp/cat' })
         .catalogue,
-    ).toEqual({ source: 'fixture', fixtureDir: '/tmp/cat', offers: { fixtureDir: '/tmp/cat' } });
+    ).toEqual({
+      source: 'fixture',
+      fixtureDir: '/tmp/cat',
+      offers: { fixtureDir: '/tmp/cat' },
+      team: { fixtureDir: '/tmp/cat' },
+    });
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(
       /CATALOGUE_FIXTURE_DIR/,
     );
@@ -346,6 +351,25 @@ describe('offers feed config (plan 7)', () => {
     // only with the http catalogue source
     expect(() => loadConfig({ ...real, OFFERS_FEED_URL: url })).toThrow(/OFFERS_FEED_URL/);
     expect(loadConfig(fakes).catalogue.offers).toBeUndefined();
+  });
+});
+
+describe('team feed config (plan 9)', () => {
+  it('the team feed follows the catalogue source; the http team url is https and optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.team).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/team_feed?v=1';
+    expect(loadConfig({ ...http, TEAM_FEED_URL: url }).catalogue.team).toEqual({ url });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, TEAM_FEED_URL: bad }), bad).toThrow(/TEAM_FEED_URL/);
+    expect(() => loadConfig({ ...real, TEAM_FEED_URL: url })).toThrow(/TEAM_FEED_URL/);
+    expect(loadConfig(fakes).catalogue.team).toBeUndefined();
   });
 });
 

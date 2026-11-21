@@ -11,8 +11,21 @@ describe('ACCOUNT_QUERIES', () => {
   it('has exactly the agreed query names', () => {
     expect(Object.keys(ACCOUNT_QUERIES).sort()).toEqual(
       [
-        'party', 'opening', 'balance', 'lines', 'returns', 'cancelOf', 'cancelledBy', 'jeReversals',
-        'jeNumbers', 'bases', 'receipts', 'cheques', 'banks', 'openItems', 'documents',
+        'party',
+        'opening',
+        'balance',
+        'lines',
+        'returns',
+        'cancelOf',
+        'cancelledBy',
+        'jeReversals',
+        'jeNumbers',
+        'bases',
+        'receipts',
+        'cheques',
+        'banks',
+        'openItems',
+        'documents',
         'invoiceItems',
       ].sort(),
     );
@@ -29,8 +42,12 @@ describe('ACCOUNT_QUERIES', () => {
     (_name, raw) => {
       // Column names only: string literals ('A/R CREDIT MEMO' doc type text) are not columns.
       const sql = raw.replace(/'(?:[^']|'')*'/g, "''");
-      expect(sql).not.toMatch(/\b(CreditLine|Comments|Memo|LineMemo|Remarks|E_Mail|OnHand|OITW)\b/i);
-      expect(sql).not.toMatch(/\b(ContraAct|IsCommited|OnOrder|OIBT|OSRN|OBTN|OSLP|SlpName|E_?Mail)\b/i);
+      expect(sql).not.toMatch(
+        /\b(CreditLine|Comments|Memo|LineMemo|Remarks|E_Mail|OnHand|OITW)\b/i,
+      );
+      expect(sql).not.toMatch(
+        /\b(ContraAct|IsCommited|OnOrder|OIBT|OSRN|OBTN|OSLP|SlpName|E_?Mail)\b/i,
+      );
       // Ref2 is user-typed reference text and is not used (security review M1)
       expect(sql).not.toMatch(/\bRef2\b/i);
     },
@@ -62,8 +79,18 @@ describe('ACCOUNT_QUERIES', () => {
 
   it('window queries take @start and lines also @end', () => {
     const windowed = [
-      'opening', 'lines', 'returns', 'cancelOf', 'cancelledBy', 'jeReversals', 'jeNumbers',
-      'bases', 'receipts', 'cheques', 'documents', 'invoiceItems',
+      'opening',
+      'lines',
+      'returns',
+      'cancelOf',
+      'cancelledBy',
+      'jeReversals',
+      'jeNumbers',
+      'bases',
+      'receipts',
+      'cheques',
+      'documents',
+      'invoiceItems',
     ] as const;
     for (const name of windowed) expect(ACCOUNT_QUERIES[name]).toMatch(/CAST\(@start AS date\)/);
     expect(ACCOUNT_QUERIES.lines).toMatch(/CAST\(@end AS date\)/);
@@ -83,7 +110,9 @@ describe('invoiceItems (Bought before, decision 109)', () => {
     expect(cols).not.toMatch(
       /\b(Quantity|Qty|InvQty|OpenQty|Price|PriceBefDi|PriceAfVAT|LineTotal|GTotal|TotalSumSy|DocTotal|DiscPrcnt|StockPrice|GrossBuyPr|SerialNum|IntrSerial|BatchNum|OSRI|OBTN|OSRN|Dscription|FreeTxt|Text)\b/i,
     );
-    expect(sql).toMatch(/^SELECT L\.ItemCode, CONVERT\(char\(10\), MAX\(H\.DocDate\), 23\) AS LastOn\b/);
+    expect(sql).toMatch(
+      /^SELECT L\.ItemCode, CONVERT\(char\(10\), MAX\(H\.DocDate\), 23\) AS LastOn\b/,
+    );
     expect(sql).toMatch(/\bGROUP BY L\.ItemCode\b/);
   });
 

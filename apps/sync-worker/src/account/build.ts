@@ -123,11 +123,20 @@ function one<T>(rows: T[], name: string): T {
 }
 
 const LINE_CODES: Readonly<Record<number, DocType>> = {
-  13: 'IN', 14: 'CN', 24: 'RCT', 30: 'JE', 46: 'PS', 203: 'DT',
+  13: 'IN',
+  14: 'CN',
+  24: 'RCT',
+  30: 'JE',
+  46: 'PS',
+  203: 'DT',
 };
 const LINE_WORDS: Readonly<Record<number, string>> = {
-  13: 'Sales invoice', 14: 'Credit note', 24: 'Receipt', 30: 'Journal entry',
-  46: 'Outgoing payment', 203: 'Down payment',
+  13: 'Sales invoice',
+  14: 'Credit note',
+  24: 'Receipt',
+  30: 'Journal entry',
+  46: 'Outgoing payment',
+  203: 'Down payment',
 };
 const OPEN_CODES: Readonly<Record<string, DocType>> = {
   'A/R INVOICE': 'IN',
@@ -145,7 +154,10 @@ function chequeDigits(v: unknown): string | null {
   return DIGITS.test(s) ? s : null;
 }
 
-function checkParty(rows: SapAccountRows, cardCode: string): { cardName: string; gstin: string | null } {
+function checkParty(
+  rows: SapAccountRows,
+  cardCode: string,
+): { cardName: string; gstin: string | null } {
   const [party] = rows.party;
   if (rows.party.length !== 1 || party === undefined) throw new RefusedFirm('missing');
   if (party.CardCode !== cardCode) throw new RefusedFirm('card_mismatch');
@@ -221,7 +233,8 @@ function buildLines(rows: SapAccountRows, opening: bigint): { lines: LineRow[]; 
       if (invoices.length > 0) narration += `${SEP}Against IN ${invoices.join(', ')}`;
     }
     const receiptReversal = t === 24 && row.StornoToTr !== null;
-    if (t === 24 && !receiptReversal) narration = [narration, ...receiptParts(entry, row.RefDate)].join(SEP);
+    if (t === 24 && !receiptReversal)
+      narration = [narration, ...receiptParts(entry, row.RefDate)].join(SEP);
 
     let cancelled = false;
     const of = cancelOf.get(k);
@@ -292,31 +305,34 @@ function buildOpenItems(rows: SapAccountRows, windowStart: string): OpenRow[] {
       const seen = cheques.get(id);
       if (seen) {
         seen.open += money(r.OS);
-        if (r.PostingDate && (!seen.posted || r.PostingDate < seen.posted)) seen.posted = r.PostingDate;
+        if (r.PostingDate && (!seen.posted || r.PostingDate < seen.posted))
+          seen.posted = r.PostingDate;
       } else {
         cheques.set(id, { first: r, open: money(r.OS), posted: r.PostingDate });
       }
     }
   }
 
-  const chequeRows: Omit<OpenRow, 'seq'>[] = [...cheques.values()].map(({ first, open, posted }) => {
-    const postedOn = posted ?? first.CheckDate;
-    if (!postedOn) throw new Error('cheque in hand without a date');
-    const digits = chequeDigits(first.CheckNum);
-    const bank = text(first.BankCode);
-    return {
-      kind: 'cheque',
-      code: null,
-      number: digits ?? '',
-      postedOn,
-      dueOn: null,
-      amount: fromPaise(money(first.CheckAmt)),
-      open: fromPaise(open),
-      chequeNumber: digits,
-      chequeBank: bank && banks.has(bank) ? bank : null,
-      chequeDate: first.CheckDate,
-    };
-  });
+  const chequeRows: Omit<OpenRow, 'seq'>[] = [...cheques.values()].map(
+    ({ first, open, posted }) => {
+      const postedOn = posted ?? first.CheckDate;
+      if (!postedOn) throw new Error('cheque in hand without a date');
+      const digits = chequeDigits(first.CheckNum);
+      const bank = text(first.BankCode);
+      return {
+        kind: 'cheque',
+        code: null,
+        number: digits ?? '',
+        postedOn,
+        dueOn: null,
+        amount: fromPaise(money(first.CheckAmt)),
+        open: fromPaise(open),
+        chequeNumber: digits,
+        chequeBank: bank && banks.has(bank) ? bank : null,
+        chequeDate: first.CheckDate,
+      };
+    },
+  );
 
   // Owner decision 20-11-2026: documents still open from before the window (DATA_START) are
   // not listed one by one; their open amounts are one line, dated the window start, with no

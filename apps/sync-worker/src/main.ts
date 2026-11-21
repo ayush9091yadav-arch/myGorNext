@@ -14,6 +14,8 @@ import {
 import { CatalogueSync } from './catalogue/sync.js';
 import { FixtureOffersSource, HttpOffersSource } from './offers/source.js';
 import { OffersSync } from './offers/sync.js';
+import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
+import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
 import { AlertDispatcher } from './notify/alert-dispatcher.js';
@@ -224,6 +226,38 @@ async function main(): Promise<void> {
     runCatalogueSync().catch((err: unknown) =>
       log.warn(
         { job: 'catalogue_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+        'job failed',
+      ),
+    );
+  }
+
+  // Team feed (plan 9): contacts and issue statuses every 15 minutes, plus once at start. A
+  // fixture directory without team.json: the feed is simply off (every card shows the desks).
+  const teamConfig = config.catalogue.team;
+  if (
+    teamConfig !== undefined &&
+    !('fixtureDir' in teamConfig && !existsSync(join(teamConfig.fixtureDir, 'team.json')))
+  ) {
+    const teamSync = new TeamSync({
+      pool: db,
+      source:
+        'url' in teamConfig
+          ? new HttpTeamSource({
+              url: teamConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureTeamSource(teamConfig.fixtureDir, config.nodeEnv),
+      log,
+    });
+    let running: Promise<unknown> | null = null;
+    const runTeamSync = (): Promise<unknown> =>
+      (running ??= teamSync.run().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('team_sync', 15 * 60_000, runTeamSync, log));
+    runTeamSync().catch((err: unknown) =>
+      log.warn(
+        { job: 'team_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
         'job failed',
       ),
     );
