@@ -35,6 +35,9 @@ const real = {
   BACKOFFICE_PHONE: '+919000000003',
   PROVISIONING_ALLOWED_IPS: '10.1.0.9',
   PROVISIONING_KEYS: `k1:${Buffer.alloc(32, 4).toString('base64')}`,
+  ISSUE_PUSH: 'http',
+  ISSUE_PUSH_URL: 'https://sc.internal.test/api/method/issue_receiver',
+  ISSUE_PUSH_KEYS: `p1:${Buffer.alloc(32, 6).toString('base64')}`,
 };
 
 describe('worker config', () => {
@@ -370,6 +373,47 @@ describe('team feed config (plan 9)', () => {
       expect(() => loadConfig({ ...http, TEAM_FEED_URL: bad }), bad).toThrow(/TEAM_FEED_URL/);
     expect(() => loadConfig({ ...real, TEAM_FEED_URL: url })).toThrow(/TEAM_FEED_URL/);
     expect(loadConfig(fakes).catalogue.team).toBeUndefined();
+  });
+});
+
+describe('issue push config (plan 9)', () => {
+  it('off by default outside production; fake only in development or test; http in production', () => {
+    expect(loadConfig(fakes).issuePush).toEqual({ mode: 'off' });
+    expect(loadConfig({ ...fakes, ISSUE_PUSH: 'fake' }).issuePush).toEqual({ mode: 'fake' });
+    expect(() => loadConfig({ ...real, ISSUE_PUSH: 'fake' })).toThrow(/ISSUE_PUSH/);
+    expect(() => loadConfig({ ...real, ISSUE_PUSH: 'off' })).toThrow(/ISSUE_PUSH must be http/);
+    const p = loadConfig(real).issuePush;
+    expect(p.mode === 'http' && [p.url, [...p.keys.keys()]]).toEqual([
+      'https://sc.internal.test/api/method/issue_receiver',
+      ['p1'],
+    ]);
+  });
+
+  it('the http push needs an https url and its own keys', () => {
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', ''])
+      expect(() => loadConfig({ ...real, ISSUE_PUSH_URL: bad }), bad).toThrow(/ISSUE_PUSH_URL/);
+    expect(() => loadConfig({ ...real, ISSUE_PUSH_KEYS: '' })).toThrow(/ISSUE_PUSH_KEYS/);
+    // never the provisioning key, the shipped dev key or a catalogue key
+    for (const k of [Buffer.alloc(32, 4).toString('base64'), DEV_PROVISIONING_KEY_B64])
+      expect(() => loadConfig({ ...real, ISSUE_PUSH_KEYS: `p1:${k}` })).toThrow(
+        /ISSUE_PUSH_KEYS: p1 is a provisioning or catalogue key/,
+      );
+    const cat = Buffer.alloc(32, 7).toString('base64');
+    expect(() =>
+      loadConfig({
+        ...real,
+        CATALOGUE_SOURCE: 'http',
+        CATALOGUE_FEED_URL: 'https://sc.internal.test/c',
+        CATALOGUE_KEYS: `c1:${cat}`,
+        CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+        ISSUE_PUSH_KEYS: `p1:${cat}`,
+      }),
+    ).toThrow(/ISSUE_PUSH_KEYS/);
+    try {
+      loadConfig({ ...real, ISSUE_PUSH_URL: 'http://x.test' });
+    } catch (err) {
+      expect(String(err)).not.toContain(Buffer.alloc(32, 6).toString('base64'));
+    }
   });
 });
 

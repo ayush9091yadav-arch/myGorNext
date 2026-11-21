@@ -124,6 +124,19 @@ const Env = z.object({
    */
   TEAM_FEED_URL: optionalText,
   /**
+   * "Report a problem" push to Sales Connect (plan 9): off (reports wait in the outbox), fake
+   * (development/test: an in-memory receiver on `/dev/issues`) or http (SC-6, signed with its own
+   * ISSUE_PUSH_KEYS). Production requires http.
+   */
+  ISSUE_PUSH: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fake', 'http']).default('off'),
+  ),
+  /** The SC-6 issue receiver; https outside development/test. */
+  ISSUE_PUSH_URL: optionalText,
+  /** keyId:base64[,keyId:base64]: the push's own keys, never a provisioning or catalogue key. */
+  ISSUE_PUSH_KEYS: optionalText,
+  /**
    * Let a feed through that keeps no item or under half of the last run's (the shrink guard
    * rejects it otherwise). Set only for a deliberate clear-out, then unset again.
    */
@@ -226,6 +239,9 @@ export interface SyncConfig {
     /** SC-6 team feed (plan 9): every 15 minutes on its own; absent = off. */
     team?: { url: string } | { fixtureDir: string };
   };
+  /** "Report a problem" push (plan 9). */
+  issuePush:
+    { mode: 'off' } | { mode: 'fake' } | { mode: 'http'; url: string; keys: Map<string, Buffer> };
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
@@ -259,6 +275,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         );
     }
     let catalogueKeys = new Map<string, Buffer>();
+    let issuePushKeys = new Map<string, Buffer>();
     if (v.CATALOGUE_SOURCE === 'http') {
       let url: URL | undefined;
       try {
@@ -323,6 +340,33 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       else if (url.username !== '' || url.password !== '')
         issue('TEAM_FEED_URL', 'TEAM_FEED_URL must not carry credentials');
     }
+    if (v.ISSUE_PUSH === 'fake' && !devOrTest)
+      issue('ISSUE_PUSH', 'the fake issue receiver is allowed only in development or test');
+    if (v.NODE_ENV === 'production' && v.ISSUE_PUSH !== 'http')
+      issue('ISSUE_PUSH', 'ISSUE_PUSH must be http in production');
+    if (v.ISSUE_PUSH === 'http') {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.ISSUE_PUSH_URL ?? '');
+      } catch {
+        url = undefined;
+      }
+      if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('ISSUE_PUSH_URL', 'ISSUE_PUSH_URL is required when ISSUE_PUSH is http');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('ISSUE_PUSH_URL', 'ISSUE_PUSH_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('ISSUE_PUSH_URL', 'ISSUE_PUSH_URL must not carry credentials');
+      let pushKeys = new Map<string, Buffer>();
+      try {
+        pushKeys = parseKeys(v.ISSUE_PUSH_KEYS ?? '', 'ISSUE_PUSH_KEYS');
+      } catch (err) {
+        issue('ISSUE_PUSH_KEYS', err instanceof Error ? err.message : 'invalid');
+      }
+      if (pushKeys.size === 0)
+        issue('ISSUE_PUSH_KEYS', 'ISSUE_PUSH_KEYS is required when ISSUE_PUSH is http');
+      issuePushKeys = pushKeys;
+    }
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)
         if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
@@ -364,6 +408,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         [...keys.values()].some((p) => p.equals(key))
       )
         issue('CATALOGUE_KEYS', `CATALOGUE_KEYS: ${id} is a provisioning key`);
+    // The push has its own key (each direction its own): never a provisioning or catalogue one.
+    for (const [id, key] of issuePushKeys)
+      if (
+        key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')) ||
+        [...keys.values(), ...catalogueKeys.values()].some((k) => k.equals(key))
+      )
+        issue('ISSUE_PUSH_KEYS', `ISSUE_PUSH_KEYS: ${id} is a provisioning or catalogue key`);
     if (v.NODE_ENV === 'production') {
       if (keys.size === 0)
         issue('PROVISIONING_KEYS', 'PROVISIONING_KEYS is required in production');
@@ -424,6 +475,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       fixtureDir: e.ACCOUNT_FIXTURE_DIR,
       ...(e.PDF_SOURCE_DIR !== undefined && { pdfSourceDir: e.PDF_SOURCE_DIR }),
     },
+    issuePush:
+      e.ISSUE_PUSH === 'http'
+        ? {
+            mode: 'http',
+            url: e.ISSUE_PUSH_URL ?? '',
+            keys: parseKeys(e.ISSUE_PUSH_KEYS ?? '', 'ISSUE_PUSH_KEYS'),
+          }
+        : { mode: e.ISSUE_PUSH },
     catalogue: {
       source: e.CATALOGUE_SOURCE,
       ...(e.CATALOGUE_ALLOW_SHRINK === 'true' && { allowShrink: true as const }),

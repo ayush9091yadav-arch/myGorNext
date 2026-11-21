@@ -496,6 +496,7 @@ export const partnerIssue = dealer.table(
     personId: uuid('person_id')
       .notNull()
       .references(() => person.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
     type: text('type').notNull(),
     body: text('body').notNull(),
     status: text('status').notNull().default('open'),

@@ -214,8 +214,8 @@ describe('TeamSync', () => {
     const mk = async (f: string) =>
       (
         await admin.query<{ id: string }>(
-          `INSERT INTO dealer.partner_issue (firm_id, person_id, type, body)
-           VALUES ($1, $2, 'delivery', 'Delivery not received yet') RETURNING id`,
+          `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body)
+           VALUES ($1, $2, 'owner', 'delivery', 'Delivery not received yet') RETURNING id`,
           [f, personId],
         )
       ).rows[0]!.id;

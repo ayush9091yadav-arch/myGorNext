@@ -14,6 +14,8 @@ import {
 import { CatalogueSync } from './catalogue/sync.js';
 import { FixtureOffersSource, HttpOffersSource } from './offers/source.js';
 import { OffersSync } from './offers/sync.js';
+import { IssuePushJob } from './issues/push.js';
+import { FakeIssueReceiver, HttpIssueReceiver, type IssueReceiver } from './issues/receiver.js';
 import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
 import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
@@ -263,6 +265,18 @@ async function main(): Promise<void> {
     );
   }
 
+  // "Report a problem" (plan 9): the outbox is sent every 30 seconds unless the push is off.
+  let fakeIssues: FakeIssueReceiver | undefined;
+  if (config.issuePush.mode !== 'off') {
+    // loadConfig allows the fake only in development or test.
+    let receiver: IssueReceiver;
+    if (config.issuePush.mode === 'http')
+      receiver = new HttpIssueReceiver({ url: config.issuePush.url, keys: config.issuePush.keys });
+    else receiver = fakeIssues = new FakeIssueReceiver(config.nodeEnv);
+    const issuePush = new IssuePushJob({ pool: db, receiver, log });
+    jobs.push(every('issue_push', 30_000, () => issuePush.runOnce(), log));
+  }
+
   const health = buildHealthServer(
     {
       checkRedis: async () => (await healthRedis.ping()) === 'PONG',
@@ -272,6 +286,7 @@ async function main(): Promise<void> {
       },
     },
     devInboxSource(config, whatsapp),
+    config.nodeEnv === 'development' ? fakeIssues : undefined,
   );
   await health.listen({ host: config.healthHost, port: config.healthPort });
   log.info(

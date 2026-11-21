@@ -37,8 +37,8 @@ async function report(
   try {
     await api.query(`SELECT set_config('app.dealer_id', $1, true)`, [firm]);
     const r = await api.query<{ id: string }>(
-      `INSERT INTO dealer.partner_issue (firm_id, person_id, type, body)
-       VALUES ($1, $2, 'document_missing', $3) RETURNING id`,
+      `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body)
+       VALUES ($1, $2, 'owner', 'document_missing', $3) RETURNING id`,
       [firm, person, body],
     );
     await api.query('COMMIT');
@@ -98,8 +98,8 @@ describe('team and issues schema (migration 023)', () => {
   });
 
   it("the api reports for its own firm only, never firm B's, and cannot set status or times", async () => {
-    const ins = `INSERT INTO dealer.partner_issue (firm_id, person_id, type, body)
-                 VALUES ($1, $2, 'other', 'hello there partner')`;
+    const ins = `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body)
+                 VALUES ($1, $2, 'owner', 'other', 'hello there partner')`;
     await expect(asApi(firmA, (c) => c.query(ins, [firmB, personA]))).rejects.toThrow(
       /row-level security/,
     );
@@ -107,10 +107,10 @@ describe('team and issues schema (migration 023)', () => {
       /row-level security/,
     );
     for (const sql of [
-      `INSERT INTO dealer.partner_issue (firm_id, person_id, type, body, status)
-       VALUES ('${firmA}', '${personA}', 'other', 'hello there', 'resolved')`,
-      `INSERT INTO dealer.partner_issue (firm_id, person_id, type, body, created_at)
-       VALUES ('${firmA}', '${personA}', 'other', 'hello there', '2020-01-01')`,
+      `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body, status)
+       VALUES ('${firmA}', '${personA}', 'owner', 'other', 'hello there', 'resolved')`,
+      `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body, created_at)
+       VALUES ('${firmA}', '${personA}', 'owner', 'other', 'hello there', '2020-01-01')`,
       `UPDATE dealer.partner_issue SET status = 'resolved'`,
       `DELETE FROM dealer.partner_issue`,
       `SELECT push_state FROM dealer.partner_issue`,
@@ -133,15 +133,15 @@ describe('team and issues schema (migration 023)', () => {
         WHERE firm_id = $1`,
       [firmA],
     );
-    for (const col of ['body', 'type', 'firm_id', 'person_id', 'created_at'])
+    for (const col of ['body', 'type', 'firm_id', 'person_id', 'role', 'created_at'])
       await expect(
         s.query(`UPDATE dealer.partner_issue SET ${col} = ${col} WHERE false`),
         col,
       ).rejects.toThrow(/permission denied/);
     await expect(
       s.query(
-        `INSERT INTO dealer.partner_issue (firm_id, person_id, type, body)
-         VALUES ($1, $2, 'other', 'from the sync')`,
+        `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body)
+         VALUES ($1, $2, 'owner', 'other', 'from the sync')`,
         [firmA, personA],
       ),
     ).rejects.toThrow(/permission denied/);

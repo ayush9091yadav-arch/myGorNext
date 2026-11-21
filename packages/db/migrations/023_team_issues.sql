@@ -22,14 +22,16 @@ CREATE TABLE dealer.team_contact (
   CHECK (has_map OR (owner_it IS NULL AND owner_ce IS NULL AND owner_sda IS NULL))
 );
 
--- "Report a problem" (ruling 141). Written by the API (portal_api) under RLS: firm, person, type
--- and text only; the times and the status are the database's defaults, so the API can neither
+-- "Report a problem" (ruling 141). Written by the API (portal_api) under RLS: firm, person, role,
+-- type and text only; the times and the status are the database's defaults, so the API can neither
 -- backdate a report nor mark it resolved. The row is also the outbox of the signed push to Sales
 -- Connect (push_* columns, portal_sync only); the status comes back through the team feed.
 CREATE TABLE dealer.partner_issue (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   firm_id      uuid NOT NULL REFERENCES core.firm (id),
   person_id    uuid NOT NULL REFERENCES auth.person (id) ON DELETE CASCADE,
+  -- The reporter's role in the firm when they sent it (the push names it).
+  role         text NOT NULL CHECK (role IN ('owner', 'accounts', 'purchaser', 'viewer')),
   type         text NOT NULL CHECK (type IN ('ledger_mismatch', 'document_missing', 'delivery',
                                              'login', 'privacy', 'other')),
   -- Plain text, cleaned by the API (10-1,000 characters); never rendered as HTML anywhere.
@@ -65,9 +67,9 @@ CREATE POLICY dealer_scope ON dealer.partner_issue
 GRANT SELECT ON dealer.team_contact TO portal_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON dealer.team_contact TO portal_sync;
 
--- The API reads the partner-facing columns (never the push columns) and inserts four columns.
-GRANT SELECT (id, firm_id, person_id, type, body, status, created_at, status_at),
-  INSERT (firm_id, person_id, type, body)
+-- The API reads the partner-facing columns (never the push columns) and inserts five columns.
+GRANT SELECT (id, firm_id, person_id, role, type, body, status, created_at, status_at),
+  INSERT (firm_id, person_id, role, type, body)
   ON dealer.partner_issue TO portal_api;
 -- The worker reads all, updates the status and push columns only (never the partner's text, type,
 -- firm or person) and deletes for retention; it never inserts a report.
