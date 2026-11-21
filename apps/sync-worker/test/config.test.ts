@@ -241,4 +241,74 @@ describe('account sync config', () => {
     );
     expect(() => loadConfig({ ...real, PDF_SOURCE_DIR: '/tmp/pdf' })).toThrow(/PDF_SOURCE_DIR/);
   });
+
+  it('catalogue source is off by default; fixture only in development or test', () => {
+    expect(loadConfig(fakes).catalogue).toEqual({ source: 'off' });
+    expect(loadConfig(real).catalogue).toEqual({ source: 'off' });
+    expect(
+      loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture', CATALOGUE_FIXTURE_DIR: '/tmp/cat' })
+        .catalogue,
+    ).toEqual({ source: 'fixture', fixtureDir: '/tmp/cat' });
+    expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(
+      /CATALOGUE_FIXTURE_DIR/,
+    );
+    expect(() =>
+      loadConfig({ ...real, CATALOGUE_SOURCE: 'fixture', CATALOGUE_FIXTURE_DIR: '/tmp/cat' }),
+    ).toThrow(/CATALOGUE_FIXTURE_DIR|CATALOGUE_SOURCE/);
+    expect(() => loadConfig({ ...real, CATALOGUE_FIXTURE_DIR: '/tmp/cat' })).toThrow(
+      /CATALOGUE_FIXTURE_DIR/,
+    );
+    expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'sap' })).toThrow(/CATALOGUE_SOURCE/);
+  });
+
+  it('catalogue http source needs an https url, its own keys and photo hosts', () => {
+    const catKey = `c1:${Buffer.alloc(32, 7).toString('base64')}`;
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: catKey,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test, img.example.test',
+    };
+    const c = loadConfig(http).catalogue;
+    expect(c.source).toBe('http');
+    expect(c.http?.url).toBe(http.CATALOGUE_FEED_URL);
+    expect([...(c.http?.keys.keys() ?? [])]).toEqual(['c1']);
+    expect(c.http?.photoHosts).toEqual(['photos.example.test', 'img.example.test']);
+
+    expect(() => loadConfig({ ...http, CATALOGUE_FEED_URL: 'http://sc.internal.test/x' })).toThrow(
+      /CATALOGUE_FEED_URL/,
+    );
+    // http is fine on a local development box
+    expect(
+      loadConfig({ ...fakes, ...pick(http), CATALOGUE_FEED_URL: 'http://127.0.0.1:8000/x' })
+        .catalogue.http?.url,
+    ).toBe('http://127.0.0.1:8000/x');
+    expect(() => loadConfig({ ...http, CATALOGUE_FEED_URL: '' })).toThrow(/CATALOGUE_FEED_URL/);
+    expect(() => loadConfig({ ...http, CATALOGUE_KEYS: '' })).toThrow(/CATALOGUE_KEYS/);
+    expect(() =>
+      loadConfig({ ...http, CATALOGUE_KEYS: `c1:${Buffer.alloc(8).toString('base64')}` }),
+    ).toThrow(/CATALOGUE_KEYS: key c1 must be at least 32 bytes/);
+    // never the provisioning key
+    expect(() =>
+      loadConfig({ ...http, CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 4).toString('base64')}` }),
+    ).toThrow(/CATALOGUE_KEYS/);
+    expect(() => loadConfig({ ...http, CATALOGUE_PHOTO_HOSTS: '' })).toThrow(
+      /CATALOGUE_PHOTO_HOSTS/,
+    );
+    for (const bad of ['https://photos.example.test', 'photos.example.test:443', '*.example.test'])
+      expect(() => loadConfig({ ...http, CATALOGUE_PHOTO_HOSTS: bad }), bad).toThrow(
+        /CATALOGUE_PHOTO_HOSTS/,
+      );
+    // the key is never in an error message
+    try {
+      loadConfig({ ...http, CATALOGUE_FEED_URL: 'http://x.test' });
+    } catch (err) {
+      expect(String(err)).not.toContain(Buffer.alloc(32, 7).toString('base64'));
+    }
+  });
 });
+
+function pick(o: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(o).filter(([k]) => k.startsWith('CATALOGUE_')));
+}

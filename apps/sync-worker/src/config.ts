@@ -97,6 +97,19 @@ const Env = z.object({
    * (`manifest/<FY>/documents.csv` + the keys). Unset: PDFs are not published (no S3 source yet).
    */
   PDF_SOURCE_DIR: optionalText,
+  /** Catalogue feed (plan 6): every 30 minutes plus once at start, unless off (the default). */
+  CATALOGUE_SOURCE: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fixture', 'http']).default('off'),
+  ),
+  /** Development/test only: `<dir>/feed.json` + `<dir>/photos/` instead of Sales Connect. */
+  CATALOGUE_FIXTURE_DIR: optionalText,
+  /** SC-2 endpoint (docs/catalogue-contract.md); https outside development/test. */
+  CATALOGUE_FEED_URL: optionalText,
+  /** keyId:base64[,keyId:base64]: the feed's own signing keys, never the provisioning key. */
+  CATALOGUE_KEYS: optionalText,
+  /** The only hosts photo URLs may name. */
+  CATALOGUE_PHOTO_HOSTS: list,
 });
 
 /**
@@ -104,6 +117,10 @@ const Env = z.object({
  * scripts/dev-seed.ts. Public, so production refuses it.
  */
 export const DEV_PROVISIONING_KEY_B64 = 'bXlncm9uZXh0LWRldi1wcm92aXNpb25pbmcta2V5ISE=';
+
+/** A plain lower-case DNS host name: no scheme, port, path or wildcard. */
+const HOST_NAME =
+  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 /** An env key that looks like a login back door; its mere presence refuses start-up. */
 const BYPASS_KEY = /BYPASS|FIXED_OTP|TEST_OTP|OTP_OVERRIDE/i;
@@ -173,6 +190,15 @@ export interface SyncConfig {
    * `pdfSourceDir` (development/test only) is where document PDFs are read from.
    */
   accountSync: { enabled: boolean; fixtureDir: string | undefined; pdfSourceDir?: string };
+  /**
+   * Catalogue feed (plan 6): `fixtureDir` with source `fixture` (development/test only),
+   * `http` with source `http` (SC-2, signed).
+   */
+  catalogue: {
+    source: 'off' | 'fixture' | 'http';
+    fixtureDir?: string;
+    http?: { url: string; keys: Map<string, Buffer>; photoHosts: string[] };
+  };
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
@@ -191,6 +217,53 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       issue('ACCOUNT_FIXTURE_DIR', 'ACCOUNT_FIXTURE_DIR is allowed only in development or test');
     if (v.PDF_SOURCE_DIR !== undefined && !devOrTest)
       issue('PDF_SOURCE_DIR', 'PDF_SOURCE_DIR is allowed only in development or test');
+    if (v.CATALOGUE_FIXTURE_DIR !== undefined && !devOrTest)
+      issue(
+        'CATALOGUE_FIXTURE_DIR',
+        'CATALOGUE_FIXTURE_DIR is allowed only in development or test',
+      );
+    if (v.CATALOGUE_SOURCE === 'fixture') {
+      if (!devOrTest)
+        issue('CATALOGUE_SOURCE', 'the fixture catalogue is allowed only in development or test');
+      if (v.CATALOGUE_FIXTURE_DIR === undefined)
+        issue(
+          'CATALOGUE_FIXTURE_DIR',
+          'CATALOGUE_FIXTURE_DIR is required when CATALOGUE_SOURCE is fixture',
+        );
+    }
+    let catalogueKeys = new Map<string, Buffer>();
+    if (v.CATALOGUE_SOURCE === 'http') {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.CATALOGUE_FEED_URL ?? '');
+      } catch {
+        url = undefined;
+      }
+      if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('CATALOGUE_FEED_URL', 'CATALOGUE_FEED_URL is required when CATALOGUE_SOURCE is http');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('CATALOGUE_FEED_URL', 'CATALOGUE_FEED_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('CATALOGUE_FEED_URL', 'CATALOGUE_FEED_URL must not carry credentials');
+      try {
+        catalogueKeys = parseKeys(v.CATALOGUE_KEYS ?? '', 'CATALOGUE_KEYS');
+      } catch (err) {
+        issue('CATALOGUE_KEYS', err instanceof Error ? err.message : 'invalid');
+      }
+      if (catalogueKeys.size === 0)
+        issue('CATALOGUE_KEYS', 'CATALOGUE_KEYS is required when CATALOGUE_SOURCE is http');
+      if (v.CATALOGUE_PHOTO_HOSTS.length === 0)
+        issue(
+          'CATALOGUE_PHOTO_HOSTS',
+          'CATALOGUE_PHOTO_HOSTS is required when CATALOGUE_SOURCE is http',
+        );
+      for (const h of v.CATALOGUE_PHOTO_HOSTS)
+        if (!HOST_NAME.test(h))
+          issue(
+            'CATALOGUE_PHOTO_HOSTS',
+            'CATALOGUE_PHOTO_HOSTS must be plain lower-case host names',
+          );
+    }
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)
         if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
@@ -225,6 +298,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       for (const [id, key] of keys)
         if (key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')))
           issue('PROVISIONING_KEYS', `PROVISIONING_KEYS: ${id} is the shipped dev key`);
+    // The catalogue feed has its own key (contract), never a provisioning one.
+    for (const [id, key] of catalogueKeys)
+      if (
+        key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')) ||
+        [...keys.values()].some((p) => p.equals(key))
+      )
+        issue('CATALOGUE_KEYS', `CATALOGUE_KEYS: ${id} is a provisioning key`);
     if (v.NODE_ENV === 'production') {
       if (keys.size === 0)
         issue('PROVISIONING_KEYS', 'PROVISIONING_KEYS is required in production');
@@ -284,6 +364,17 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       enabled: e.ACCOUNT_SYNC_ENABLED === 'true',
       fixtureDir: e.ACCOUNT_FIXTURE_DIR,
       ...(e.PDF_SOURCE_DIR !== undefined && { pdfSourceDir: e.PDF_SOURCE_DIR }),
+    },
+    catalogue: {
+      source: e.CATALOGUE_SOURCE,
+      ...(e.CATALOGUE_SOURCE === 'fixture' && { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' }),
+      ...(e.CATALOGUE_SOURCE === 'http' && {
+        http: {
+          url: e.CATALOGUE_FEED_URL ?? '',
+          keys: parseKeys(e.CATALOGUE_KEYS ?? '', 'CATALOGUE_KEYS'),
+          photoHosts: e.CATALOGUE_PHOTO_HOSTS,
+        },
+      }),
     },
   };
 }

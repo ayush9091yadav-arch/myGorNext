@@ -311,7 +311,10 @@ export const cataloguePhoto = catalogue.table(
       .notNull()
       .references(() => catalogueItem.id, { onDelete: 'cascade' }),
     ord: smallint('ord').notNull(),
+    /** sha-256 (hex) of the source bytes; with sourceRef, decides whether to re-encode. */
     sha256: text('sha256').notNull(),
+    /** The feed's photo reference (migration 020); null = unknown, re-encoded next run. */
+    sourceRef: text('source_ref'),
     fullWebp: bytea('full_webp').notNull(),
     thumbWebp: bytea('thumb_webp').notNull(),
     width: integer('width').notNull(),

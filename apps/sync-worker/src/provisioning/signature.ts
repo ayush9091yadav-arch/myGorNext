@@ -57,9 +57,10 @@ export function verifySignature(
 
 /**
  * `keyId:base64,keyId:base64` -> Map. At most two keys (rotation), each at least 32 bytes.
- * Errors name the key id, never the key.
+ * Errors name the setting (`label`) and the key id, never the key. The catalogue feed
+ * (CATALOGUE_KEYS) uses the same format.
  */
-export function parseKeys(spec: string): Map<string, Buffer> {
+export function parseKeys(spec: string, label = 'PROVISIONING_KEYS'): Map<string, Buffer> {
   const keys = new Map<string, Buffer>();
   for (const part of spec
     .split(',')
@@ -67,14 +68,13 @@ export function parseKeys(spec: string): Map<string, Buffer> {
     .filter(Boolean)) {
     const i = part.indexOf(':');
     const id = i > 0 ? part.slice(0, i) : '';
-    if (!/^[A-Za-z0-9._-]{1,32}$/.test(id))
-      throw new Error('PROVISIONING_KEYS: each entry is keyId:base64');
+    if (!/^[A-Za-z0-9._-]{1,32}$/.test(id)) throw new Error(`${label}: each entry is keyId:base64`);
     const key = Buffer.from(part.slice(i + 1), 'base64');
     if (key.length < MIN_KEY_BYTES)
-      throw new Error(`PROVISIONING_KEYS: key ${id} must be at least ${MIN_KEY_BYTES} bytes`);
-    if (keys.has(id)) throw new Error(`PROVISIONING_KEYS: key id ${id} appears twice`);
+      throw new Error(`${label}: key ${id} must be at least ${MIN_KEY_BYTES} bytes`);
+    if (keys.has(id)) throw new Error(`${label}: key id ${id} appears twice`);
     keys.set(id, key);
   }
-  if (keys.size > 2) throw new Error('PROVISIONING_KEYS: at most two keys (one rotation)');
+  if (keys.size > 2) throw new Error(`${label}: at most two keys (one rotation)`);
   return keys;
 }

@@ -1,0 +1,69 @@
+/**
+ * Local development only: one catalogue sync run from a fixture directory (feed.json +
+ * photos/), by default the synthetic one dev-catalogue-fixtures.ts writes. `--dir` may point at
+ * any directory in the same layout, so a local snapshot with real photos can be loaded for
+ * screenshots without ever being committed (decision 105). Refuses to run unless
+ * NODE_ENV=development. Prints the outcome and counts only.
+ *
+ * Runs the built worker code: `pnpm build` first.
+ *
+ *   node scripts/dev-catalogue-sync.ts [--dir <.dev-data/catalogue>]
+ */
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import pg from 'pg';
+import { DEFAULT_CATALOGUE_OUT } from './dev-catalogue-fixtures.ts';
+
+type SyncModule = typeof import('../src/catalogue/sync.js');
+type SourceModule = typeof import('../src/catalogue/source.js');
+type LoggerModule = typeof import('../src/logger.js');
+
+function fail(msg: string): never {
+  console.error(`dev-catalogue-sync: ${msg}`);
+  process.exit(1);
+}
+
+/** The built module (dist/), typed as its source. A variable specifier keeps tsc off dist/. */
+async function built<T>(path: string): Promise<T> {
+  const url = new URL(`../dist/${path}`, import.meta.url);
+  if (!existsSync(url)) fail('the worker is not built: run `pnpm build` first');
+  return (await import(url.href)) as T;
+}
+
+async function main(): Promise<void> {
+  const nodeEnv = process.env['NODE_ENV'];
+  if (nodeEnv !== 'development') fail('refusing: NODE_ENV must be development');
+  const { values } = parseArgs({ options: { dir: { type: 'string' } } });
+  const dir = resolve(values.dir ?? DEFAULT_CATALOGUE_OUT);
+  if (!existsSync(join(dir, 'feed.json')))
+    fail(`no feed.json in ${dir}: run scripts/dev-catalogue-fixtures.ts first`);
+
+  const { CatalogueSync } = await built<SyncModule>('catalogue/sync.js');
+  const { FixtureCatalogueSource } = await built<SourceModule>('catalogue/source.js');
+  const { createLogger } = await built<LoggerModule>('logger.js');
+
+  const pool = new pg.Pool({ connectionString: process.env['DATABASE_URL_SYNC'] ?? '', max: 2 });
+  try {
+    const run = await new CatalogueSync({
+      pool,
+      source: new FixtureCatalogueSource(dir, nodeEnv),
+      log: createLogger(undefined, 'error'),
+    }).run();
+    if (run.outcome === 'ok')
+      console.log(
+        `dev-catalogue-sync: ok, ${run.items} items; photos ${run.photos.encoded} encoded, ` +
+          `${run.photos.kept} unchanged, ${run.photos.skipped} skipped`,
+      );
+    else {
+      console.log(
+        `dev-catalogue-sync: ${run.outcome}${run.outcome === 'rejected' ? ` (${run.reason})` : ''}`,
+      );
+      process.exitCode = 1;
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
+main().catch((err: unknown) => fail(err instanceof Error ? err.message : String(err)));

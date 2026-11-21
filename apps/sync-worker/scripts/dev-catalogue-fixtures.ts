@@ -1,0 +1,434 @@
+/**
+ * Local development only: a synthetic SC-2 catalogue feed (docs/catalogue-contract.md), so the
+ * Shop, product pages and Home rails have something to show without Sales Connect. Nothing here
+ * is real: the brands are made-up names, the models are invented codes, the prices are round
+ * figures, and every photo is a placeholder drawn from SVG (a neutral silhouette per item group
+ * plus the brand and model text). Real product photos are never generated or committed.
+ *
+ * Writes, under the output directory (default `.dev-data/catalogue/` at the repo root,
+ * git-ignored), what FixtureCatalogueSource reads:
+ *   feed.json            the v1 feed (about 240 items, 12 listed brands, 13 listed groups,
+ *                        plus a few disabled / unlisted items the sync must drop)
+ *   photos/<code>/<n>.png  the placeholder photos the feed's items name
+ *
+ * The story: IT (laptops, desktops, monitors, keyboards and mice, printers), CE (LED TVs, air
+ * conditioners, soundbars), SDA (refrigerators, washing machines, microwaves, mixer grinders)
+ * and one "Other" group; a handful at NLC 0 (price on request); creation dates spread over two
+ * years with about 15 in the last 60 days ("New launches"). Deterministic for a given `today`.
+ *
+ *   node scripts/dev-catalogue-fixtures.ts [--out <dir>] [--today YYYY-MM-DD]
+ */
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import sharp from 'sharp';
+import type { CatalogueFeed } from '@mygronext/shared';
+import { DEFAULT_OUT } from './dev-account-fixtures.ts';
+
+export const DEFAULT_CATALOGUE_OUT = join(DEFAULT_OUT, 'catalogue');
+
+type Feed = CatalogueFeed;
+type FeedItem = Feed['items'][number];
+
+const DAY_MS = 86_400_000;
+const addDays = (iso: string, days: number): string =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+// ---------------------------------------------------------------- brands and groups (made up)
+
+/** code, name, model prefix. Invented names; not any real company's. */
+const BRANDS: readonly [string, string, string][] = [
+  ['AURELON', 'Aurelon', 'AU'],
+  ['BRIVEX', 'Brivex', 'BX'],
+  ['CALQUIN', 'Calquin', 'CQ'],
+  ['DRAVONA', 'Dravona', 'DV'],
+  ['ELMSTRAD', 'Elmstrad', 'EL'],
+  ['FENWYN', 'Fenwyn', 'FW'],
+  ['GLIMORA', 'Glimora', 'GM'],
+  ['HEXLEY', 'Hexley', 'HX'],
+  ['ISTRAVA', 'Istrava', 'IS'],
+  ['JORVANE', 'Jorvane', 'JV'],
+  ['KELVIX', 'Kelvix', 'KX'],
+  ['LUMORA', 'Lumora', 'LM'],
+];
+
+type Shape =
+  | 'laptop'
+  | 'desktop'
+  | 'monitor'
+  | 'keyboard'
+  | 'printer'
+  | 'tv'
+  | 'ac'
+  | 'soundbar'
+  | 'fridge'
+  | 'washer'
+  | 'microwave'
+  | 'mixer'
+  | 'cable';
+
+interface Group {
+  code: string;
+  name: string;
+  category: string | null;
+  shape: Shape;
+  brands: string[];
+  count: number;
+  /** Rupees, GST-inclusive. */
+  price: [number, number];
+  warranty: string;
+  title: (pick: <T>(xs: readonly T[]) => T) => string;
+}
+
+const GROUPS: readonly Group[] = [
+  {
+    code: 'LAPTOP',
+    name: 'Laptops',
+    category: 'IT',
+    shape: 'laptop',
+    brands: ['AURELON', 'BRIVEX', 'CALQUIN', 'HEXLEY'],
+    count: 34,
+    price: [32_000, 1_45_000],
+    warranty: '1 year onsite',
+    title: (pick) =>
+      `Laptop ${pick(['i3', 'i5', 'i7', 'Ryzen 5', 'Ryzen 7'])} ${pick([8, 16, 32])}GB ${pick([256, 512, 1024])}GB SSD ${pick(['14"', '15.6"', '16"'])}`,
+  },
+  {
+    code: 'DESKTOP',
+    name: 'Desktops',
+    category: 'IT',
+    shape: 'desktop',
+    brands: ['AURELON', 'CALQUIN', 'HEXLEY'],
+    count: 18,
+    price: [28_000, 95_000],
+    warranty: '3 years onsite',
+    title: (pick) =>
+      `Desktop Tower ${pick(['i3', 'i5', 'i7'])} ${pick([8, 16])}GB ${pick([512, 1024])}GB SSD`,
+  },
+  {
+    code: 'MONITOR',
+    name: 'Monitors',
+    category: 'IT',
+    shape: 'monitor',
+    brands: ['BRIVEX', 'GLIMORA', 'HEXLEY'],
+    count: 22,
+    price: [7_500, 42_000],
+    warranty: '3 years',
+    title: (pick) =>
+      `Monitor ${pick(['21.5"', '24"', '27"', '32"'])} ${pick(['FHD IPS', 'QHD IPS', '4K UHD'])} ${pick([75, 100, 144])}Hz`,
+  },
+  {
+    code: 'KEYBOARD-MOUSE',
+    name: 'Keyboards & Mice',
+    category: 'IT',
+    shape: 'keyboard',
+    brands: ['BRIVEX', 'FENWYN'],
+    count: 16,
+    price: [450, 6_500],
+    warranty: '1 year',
+    title: (pick) =>
+      `${pick(['Wireless', 'USB'])} ${pick(['Keyboard', 'Mouse', 'Keyboard and Mouse Combo'])}`,
+  },
+  {
+    code: 'PRINTER',
+    name: 'Printers',
+    category: 'IT',
+    shape: 'printer',
+    brands: ['CALQUIN', 'FENWYN'],
+    count: 12,
+    price: [9_000, 48_000],
+    warranty: '1 year',
+    title: (pick) =>
+      `${pick(['Ink Tank', 'Laser'])} Printer ${pick(['Print only', 'Print Scan Copy'])} ${pick(['USB', 'Wi-Fi'])}`,
+  },
+  {
+    code: 'LED-TV',
+    name: 'LED TVs',
+    category: 'CE',
+    shape: 'tv',
+    brands: ['DRAVONA', 'GLIMORA', 'JORVANE', 'LUMORA'],
+    count: 30,
+    price: [11_000, 1_60_000],
+    warranty: '1 year + 1 year on panel',
+    title: (pick) =>
+      `LED TV ${pick(['32"', '43"', '50"', '55"', '65"', '75"'])} ${pick(['HD Ready', 'Full HD Smart', '4K UHD Smart', 'QLED 4K Smart'])}`,
+  },
+  {
+    code: 'AC',
+    name: 'Air Conditioners',
+    category: 'CE',
+    shape: 'ac',
+    brands: ['DRAVONA', 'ISTRAVA', 'KELVIX'],
+    count: 22,
+    price: [28_000, 68_000],
+    warranty: '1 year, 5 years on compressor',
+    title: (pick) =>
+      `Split AC ${pick(['1.0', '1.5', '2.0'])} Ton ${pick(['3 Star', '5 Star'])} ${pick(['Inverter', 'Inverter Convertible'])}`,
+  },
+  {
+    code: 'SOUNDBAR',
+    name: 'Soundbars',
+    category: 'CE',
+    shape: 'soundbar',
+    brands: ['JORVANE', 'LUMORA'],
+    count: 12,
+    price: [4_500, 32_000],
+    warranty: '1 year',
+    title: (pick) =>
+      `Soundbar ${pick(['2.0', '2.1', '3.1', '5.1'])} Channel ${pick([80, 120, 160, 300])}W`,
+  },
+  {
+    code: 'FRIDGE',
+    name: 'Refrigerators',
+    category: 'SDA',
+    shape: 'fridge',
+    brands: ['ELMSTRAD', 'ISTRAVA', 'KELVIX'],
+    count: 24,
+    price: [14_000, 98_000],
+    warranty: '1 year, 10 years on compressor',
+    title: (pick) =>
+      `Refrigerator ${pick([190, 240, 340, 465, 580])}L ${pick(['Single Door', 'Double Door Frost Free', 'Side by Side'])}`,
+  },
+  {
+    code: 'WASHER',
+    name: 'Washing Machines',
+    category: 'SDA',
+    shape: 'washer',
+    brands: ['ELMSTRAD', 'KELVIX'],
+    count: 20,
+    price: [12_000, 58_000],
+    warranty: '2 years, 10 years on motor',
+    title: (pick) =>
+      `Washing Machine ${pick([6, 7, 8, 9])}kg ${pick(['Top Load', 'Front Load', 'Semi Automatic'])}`,
+  },
+  {
+    code: 'MICROWAVE',
+    name: 'Microwave Ovens',
+    category: 'SDA',
+    shape: 'microwave',
+    brands: ['ELMSTRAD', 'FENWYN'],
+    count: 12,
+    price: [6_000, 22_000],
+    warranty: '1 year',
+    title: (pick) =>
+      `Microwave Oven ${pick([20, 23, 28, 32])}L ${pick(['Solo', 'Grill', 'Convection'])}`,
+  },
+  {
+    code: 'MIXER',
+    name: 'Mixer Grinders',
+    category: 'SDA',
+    shape: 'mixer',
+    brands: ['ELMSTRAD', 'FENWYN', 'ISTRAVA'],
+    count: 12,
+    price: [2_200, 9_500],
+    warranty: '2 years',
+    title: (pick) => `Mixer Grinder ${pick([500, 750, 1000])}W ${pick([3, 4])} Jars`,
+  },
+  {
+    code: 'CABLES',
+    name: 'Cables & Adapters',
+    category: 'Accessories',
+    shape: 'cable',
+    brands: ['BRIVEX', 'FENWYN'],
+    count: 6,
+    price: [250, 2_400],
+    warranty: '6 months',
+    title: (pick) =>
+      `${pick(['HDMI Cable', 'USB-C Adapter', 'Power Extension'])} ${pick(['1.5m', '3m', '5m'])}`,
+  },
+];
+
+// ---------------------------------------------------------------- placeholder photos
+
+const esc = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** A neutral silhouette per group: grey shapes on a light ground, nothing photographic. */
+function silhouette(shape: Shape): string {
+  const f = 'fill="#9aa3ad"';
+  const d = 'fill="#6b7480"';
+  switch (shape) {
+    case 'laptop':
+      return `<rect x="210" y="170" width="380" height="250" rx="12" ${d}/><rect x="228" y="188" width="344" height="214" ${f}/><path d="M150 430h500l-40 40H190z" ${d}/>`;
+    case 'desktop':
+      return `<rect x="300" y="130" width="200" height="360" rx="14" ${d}/><circle cx="400" cy="200" r="16" ${f}/><rect x="330" y="260" width="140" height="10" ${f}/><rect x="330" y="290" width="140" height="10" ${f}/>`;
+    case 'monitor':
+      return `<rect x="150" y="140" width="500" height="290" rx="10" ${d}/><rect x="166" y="156" width="468" height="258" ${f}/><rect x="385" y="430" width="30" height="50" ${d}/><rect x="320" y="480" width="160" height="14" rx="7" ${d}/>`;
+    case 'keyboard':
+      return `<rect x="130" y="300" width="420" height="140" rx="14" ${d}/>${Array.from({ length: 24 }, (_, i) => `<rect x="${148 + (i % 12) * 33}" y="${318 + Math.floor(i / 12) * 40}" width="26" height="30" rx="4" ${f}/>`).join('')}<ellipse cx="620" cy="360" rx="44" ry="66" ${d}/>`;
+    case 'printer':
+      return `<rect x="200" y="250" width="400" height="190" rx="16" ${d}/><rect x="270" y="180" width="260" height="80" ${f}/><rect x="260" y="400" width="280" height="70" ${f}/>`;
+    case 'tv':
+      return `<rect x="110" y="150" width="580" height="330" rx="8" ${d}/><rect x="124" y="164" width="552" height="302" ${f}/><path d="M200 480l-30 40h30l30-40zM600 480l30 40h-30l-30-40z" ${d}/>`;
+    case 'ac':
+      return `<rect x="130" y="230" width="540" height="170" rx="40" ${d}/><rect x="170" y="350" width="460" height="16" rx="8" ${f}/><circle cx="620" cy="275" r="8" ${f}/>`;
+    case 'soundbar':
+      return `<rect x="100" y="330" width="600" height="90" rx="45" ${d}/>${Array.from({ length: 10 }, (_, i) => `<circle cx="${180 + i * 50}" cy="375" r="12" fill="#9aa3ad"/>`).join('')}`;
+    case 'fridge':
+      return `<rect x="270" y="90" width="260" height="440" rx="18" ${d}/><rect x="270" y="250" width="260" height="8" ${f}/><rect x="495" y="140" width="12" height="70" rx="6" ${f}/><rect x="495" y="290" width="12" height="90" rx="6" ${f}/>`;
+    case 'washer':
+      return `<rect x="230" y="120" width="340" height="400" rx="20" ${d}/><rect x="230" y="120" width="340" height="70" rx="20" ${f}/><circle cx="400" cy="350" r="115" ${f}/><circle cx="400" cy="350" r="80" ${d}/>`;
+    case 'microwave':
+      return `<rect x="150" y="200" width="500" height="260" rx="18" ${d}/><rect x="180" y="230" width="330" height="200" rx="10" ${f}/><circle cx="590" cy="270" r="18" ${f}/><circle cx="590" cy="340" r="18" ${f}/>`;
+    case 'mixer':
+      return `<path d="M330 150h140l-20 210h-100z" ${f}/><rect x="300" y="360" width="200" height="140" rx="20" ${d}/><circle cx="400" cy="430" r="22" ${f}/>`;
+    case 'cable':
+      return `<path d="M180 400c120-200 320 120 440-80" stroke="#6b7480" stroke-width="18" fill="none"/><rect x="140" y="390" width="80" height="44" rx="6" ${d}/><rect x="580" y="300" width="80" height="44" rx="6" ${d}/>`;
+  }
+}
+
+function photoSvg(shape: Shape, brand: string, model: string, view: number): string {
+  const ground = ['#eef1f4', '#f4f1ec', '#ecf2ef'][view % 3]!;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+<rect width="800" height="800" fill="${ground}"/>
+<g transform="translate(0 ${view === 0 ? 40 : 60}) scale(${view === 0 ? 1 : 0.92})">${silhouette(shape)}</g>
+<text x="400" y="640" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#3d4550">${esc(brand)}</text>
+<text x="400" y="690" text-anchor="middle" font-family="sans-serif" font-size="30" fill="#59626e">${esc(model)}</text>
+<text x="400" y="760" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#8a929c">Placeholder image (development data)</text>
+</svg>`;
+}
+
+// ---------------------------------------------------------------- the feed
+
+export interface DevCatalogue {
+  feed: Feed;
+  /** ref -> the SVG to render for it. */
+  photos: Map<string, string>;
+}
+
+/** The synthetic feed for `today` and the photos it names (pure; nothing is written). */
+export function devCatalogue(today: string): DevCatalogue {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error('today must be YYYY-MM-DD');
+  const r = rng(606);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
+  const brandName = new Map(BRANDS.map(([code, name]) => [code, name]));
+  const prefix = new Map(BRANDS.map(([code, , p]) => [code, p]));
+  const items: FeedItem[] = [];
+  const photos = new Map<string, string>();
+  let n = 0;
+  let fresh = 0;
+
+  const add = (
+    g: Pick<Group, 'code' | 'shape' | 'price' | 'warranty' | 'title'>,
+    brand: string,
+    o: Partial<FeedItem> = {},
+  ): void => {
+    n++;
+    const code = `CAT-${String(n).padStart(4, '0')}`;
+    const model = `${prefix.get(brand) ?? 'XX'}-${g.code.slice(0, 2)}${String(100 + Math.floor(r() * 900))}${pick(['', 'A', 'B', 'N', 'S'])}`;
+    // About 15 items are new (created in the last 60 days); the rest spread over two years.
+    const isNew = fresh < 15 && r() < 0.075;
+    if (isNew) fresh++;
+    const createdOn = addDays(
+      today,
+      -(isNew ? 1 + Math.floor(r() * 55) : 70 + Math.floor(r() * 650)),
+    );
+    const [lo, hi] = g.price;
+    const nlc = Math.round((lo + r() * (hi - lo)) / 10) * 10 - 10;
+    const priced = addDays(createdOn, Math.floor(r() * 30));
+    const nlcFrom = priced > today ? today : priced;
+    const views = n % 9 === 0 ? 0 : n % 5 === 0 ? 3 : n % 3 === 0 ? 2 : 1;
+    const refs: string[] = [];
+    for (let v = 0; v < views; v++) {
+      const ref = `${code.toLowerCase()}/${v + 1}.png`;
+      refs.push(ref);
+      photos.set(ref, photoSvg(g.shape, brandName.get(brand) ?? brand, model, v));
+    }
+    items.push({
+      code,
+      name: g.title(pick),
+      model,
+      partNo: r() < 0.8 ? `${model}-${String(Math.floor(r() * 9000) + 1000)}` : null,
+      warranty: g.warranty,
+      brand,
+      group: g.code,
+      displayStatus: 'Enabled',
+      createdOn,
+      nlc,
+      nlcFrom,
+      photos: refs,
+      ...o,
+    });
+  };
+
+  for (const g of GROUPS) for (let i = 0; i < g.count; i++) add(g, g.brands[i % g.brands.length]!);
+  // Price on request (NLC 0) on a handful.
+  for (const i of [4, 41, 77, 133, 170, 205]) {
+    const it = items[i];
+    if (it) Object.assign(it, { nlc: 0, nlcFrom: null });
+  }
+  // What the sync must drop: disabled items, an unlisted group, an unlisted brand.
+  const laptop = GROUPS[0]!;
+  add(laptop, 'AURELON', { displayStatus: 'Disabled' });
+  add(laptop, 'HEXLEY', { displayStatus: 'Disabled' });
+  add({ ...laptop, code: 'SERVICE-SPARES' }, 'CALQUIN', { group: 'SERVICE-SPARES' });
+  add(laptop, 'DORMANT', { brand: 'DORMANT' });
+
+  const feed: Feed = {
+    v: 1,
+    generatedAt: `${today}T03:00:00Z`,
+    photoHost: 'photos.example.test',
+    brands: [
+      ...BRANDS.map(([code, name]) => ({ code, name, listed: true })),
+      { code: 'DORMANT', name: 'Dormant Brand', listed: false },
+    ],
+    groups: [
+      ...GROUPS.map((g) => ({ code: g.code, name: g.name, listed: true, category: g.category })),
+      { code: 'SERVICE-SPARES', name: 'Service Spares', listed: false, category: 'IT' },
+    ],
+    items,
+  };
+  return { feed, photos };
+}
+
+/** Writes `<out>/feed.json` and `<out>/photos/**` (both replaced). */
+export async function writeDevCatalogue(out: string, today: string): Promise<Feed> {
+  const { feed, photos } = devCatalogue(today);
+  await rm(join(out, 'photos'), { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  for (const [ref, svg] of photos) {
+    const file = join(out, 'photos', ref);
+    await mkdir(join(file, '..'), { recursive: true });
+    await writeFile(file, await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer());
+  }
+  await writeFile(join(out, 'feed.json'), `${JSON.stringify(feed, null, 1)}\n`);
+  return feed;
+}
+
+// ---------------------------------------------------------------- CLI
+
+function istToday(): string {
+  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+}
+
+async function main(): Promise<void> {
+  const { values } = parseArgs({
+    options: { out: { type: 'string' }, today: { type: 'string' } },
+  });
+  const out = resolve(values.out ?? DEFAULT_CATALOGUE_OUT);
+  const today = values.today ?? istToday();
+  const feed = await writeDevCatalogue(out, today);
+  console.log(`dev-catalogue-fixtures: wrote ${feed.items.length} items for ${today} to ${out}`);
+}
+
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
+  main().catch((err: unknown) => {
+    console.error(`dev-catalogue-fixtures: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  });
+}

@@ -4,6 +4,12 @@ import { loadConfig, type SyncConfig } from './config.js';
 import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
 import { FsPdfSource } from './account/pdf-source.js';
 import { AccountSync } from './account/sync.js';
+import {
+  type CatalogueSource,
+  FixtureCatalogueSource,
+  HttpCatalogueSource,
+} from './catalogue/source.js';
+import { CatalogueSync } from './catalogue/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
 import { AlertDispatcher } from './notify/alert-dispatcher.js';
@@ -149,6 +155,29 @@ async function main(): Promise<void> {
     );
   }
 
+  // Catalogue (plan 6): the SC-2 feed every 30 minutes, plus once at start, unless off.
+  if (config.catalogue.source !== 'off') {
+    // loadConfig allows the fixture source only in development or test.
+    const source: CatalogueSource = config.catalogue.http
+      ? new HttpCatalogueSource(config.catalogue.http)
+      : new FixtureCatalogueSource(config.catalogue.fixtureDir ?? '', config.nodeEnv);
+    const catalogueSync = new CatalogueSync({ pool: db, source, log });
+    // Single flight: the start-up run and a tick never overlap (the run's advisory lock also
+    // keeps a second process out).
+    let running: Promise<unknown> | null = null;
+    const runCatalogueSync = (): Promise<unknown> =>
+      (running ??= catalogueSync.run().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('catalogue_sync', 30 * 60_000, runCatalogueSync, log));
+    runCatalogueSync().catch((err: unknown) =>
+      log.warn(
+        { job: 'catalogue_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+        'job failed',
+      ),
+    );
+  }
+
   const health = buildHealthServer(
     {
       checkRedis: async () => (await healthRedis.ping()) === 'PONG',
@@ -161,7 +190,12 @@ async function main(): Promise<void> {
   );
   await health.listen({ host: config.healthHost, port: config.healthPort });
   log.info(
-    { port: config.healthPort, sender: config.otpSender, mailer: config.mailer },
+    {
+      port: config.healthPort,
+      sender: config.otpSender,
+      mailer: config.mailer,
+      catalogue: config.catalogue.source,
+    },
     'sync-worker started',
   );
 
