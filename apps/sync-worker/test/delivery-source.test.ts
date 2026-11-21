@@ -138,6 +138,14 @@ describe('HttpDeliverySource', () => {
     expect(
       await reason(source(fakeFeed(answerFor, { status: 503 }).fetch).states('C-1', [1])),
     ).toBe('http_503');
+    // The request echoed back with its own headers: the signature and the event id hold (one
+    // key signs both ways), but a request is not an answer, so nothing is taken from it.
+    const echo = (async (_url: string | URL, init: RequestInit = {}) =>
+      new Response(init.body as Uint8Array, {
+        status: 200,
+        headers: init.headers as Record<string, string>,
+      })) as typeof fetch;
+    expect(await reason(source(echo).states('C-1', [1]))).toBe('bad_answer');
     expect(
       await reason(
         source(fakeFeed(() => ({ v: 2, cardCode: 'C-1', deliveries: [] })).fetch).states(
