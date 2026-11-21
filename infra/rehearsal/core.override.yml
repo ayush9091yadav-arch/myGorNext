@@ -1,0 +1,26 @@
+# Local rehearsal only (Ruling 167): the core VM's files come from REHEARSAL_DIR (gen-env.sh) and
+# Postgres also joins the rehearsal "LAN" network, standing in for the core VM's LAN address.
+services:
+  postgres:
+    volumes:
+      - ${REHEARSAL_DIR:?}/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ${REHEARSAL_DIR:?}/tls/server.crt:/tls/server.crt:ro
+      - ${REHEARSAL_DIR:?}/tls/server.key:/tls/server.key:ro
+    networks:
+      # A fixed core address (named in the rehearsal certificate) so the host's seed scripts reach
+      # Postgres from the core bridge, as the worker does, rather than through the LAN NAT.
+      core:
+        ipv4_address: 172.30.0.5
+      lan:
+        aliases: [core-db.rehearsal.test]
+  sync-worker:
+    volumes:
+      - ${REHEARSAL_DIR:?}/tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
+  migrate:
+    volumes:
+      - ${REHEARSAL_DIR:?}/tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
+
+networks:
+  lan:
+    name: mygronext-rehearsal-lan
+    external: true

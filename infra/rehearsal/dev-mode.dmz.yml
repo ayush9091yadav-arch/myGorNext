@@ -1,0 +1,7 @@
+# Phase B of the rehearsal ONLY (Ruling 167): the API in development mode with the fake Turnstile
+# verifier (token `fake-pass`). Never used on a VM: production refuses it.
+services:
+  api:
+    environment:
+      NODE_ENV: development
+      TURNSTILE_MODE: fake
