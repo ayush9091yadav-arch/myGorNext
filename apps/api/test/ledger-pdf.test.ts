@@ -34,7 +34,9 @@ async function textItems(bytes: Buffer): Promise<{ str: string; width: number; x
   try {
     const page = await (await task.promise).getPage(1);
     const c = await page.getTextContent();
-    return c.items.flatMap((i) => ('str' in i ? [{ str: i.str, width: i.width, x: i.transform[4] as number }] : []));
+    return c.items.flatMap((i) =>
+      'str' in i ? [{ str: i.str, width: i.width, x: i.transform[4] as number }] : [],
+    );
   } finally {
     await task.destroy();
   }

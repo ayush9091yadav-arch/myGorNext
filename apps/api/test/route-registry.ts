@@ -100,4 +100,17 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: a photo is the same bytes for every firm and names none',
     roleTest: 'role: every role can load a photo',
   },
+  // Plan 9. The team card and "Report a problem" are per firm; a report is also per person.
+  'GET /v1/team': {
+    leakTest: "two-dealer leak: the team card shows only the session firm's contacts",
+    roleTest: 'role: every role can read the team card',
+  },
+  'GET /v1/issues': {
+    leakTest: "two-dealer leak: reports list only the caller's own, in the session firm",
+    roleTest: 'role: every role can list its reports',
+  },
+  'POST /v1/issues': {
+    leakTest: 'two-dealer leak: a report is filed under the session firm and person only',
+    roleTest: 'role: every role can send a report; no session is 401',
+  },
 };

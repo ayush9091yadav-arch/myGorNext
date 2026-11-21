@@ -59,7 +59,22 @@ describe('loadConfig login settings', () => {
     TURNSTILE_MODE: 'cloudflare',
     TURNSTILE_SECRET: 'x'.repeat(35),
     TURNSTILE_HOSTNAMES: 'my.gronext.in',
+    TEAM_DESK_IT_PHONE: '+917900000001',
+    TEAM_DESK_CE_SDA_PHONE: '+917900000002',
   };
+
+  it('team desk lines: required and real in production, synthetic by default elsewhere', () => {
+    expect(loadConfig(prod).team.desks).toEqual({ it: '+917900000001', ce_sda: '+917900000002' });
+    for (const key of ['TEAM_DESK_IT_PHONE', 'TEAM_DESK_CE_SDA_PHONE']) {
+      expect(() => loadConfig({ ...prod, [key]: undefined })).toThrow(
+        new RegExp(`${key} is required in production`),
+      );
+      expect(() => loadConfig({ ...prod, [key]: '+910000000101' })).toThrow(/synthetic/);
+      expect(() => loadConfig({ ...prod, [key]: '079 1234 5678' })).toThrow(/E.164/);
+    }
+    const dev = loadConfig({ ...base, PORTAL_ORIGINS: 'https://my.gronext.in', NODE_ENV: 'test' });
+    expect(dev.team.desks).toEqual({ it: '+910000000101', ce_sda: '+910000000102' });
+  });
 
   it('a complete production config loads', () => {
     const c = loadConfig(prod);

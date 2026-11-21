@@ -1,3 +1,4 @@
+import { DEV_DESK_LINES, type DeskLines, E164 } from '@mygronext/shared';
 import { z } from 'zod';
 
 const origins = z
@@ -55,6 +56,13 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['true', 'false']).default('true'),
   ),
+  /**
+   * The team card's desk lines (ruling 139), E.164: the IT line and the CE & SDA line. Never a
+   * personal mobile. Required (and not synthetic) in production; unset elsewhere: the synthetic
+   * DEV_DESK_LINES.
+   */
+  TEAM_DESK_IT_PHONE: optionalText,
+  TEAM_DESK_CE_SDA_PHONE: optionalText,
   TURNSTILE_HOSTNAMES: z
     .string()
     .optional()
@@ -80,6 +88,8 @@ export interface AppConfig {
   cityHeader?: string;
   turnstile: { mode: 'cloudflare' | 'fake'; secret?: string; hostnames: string[] };
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
+  /** The team card's desk lines (ruling 139). */
+  team: { desks: DeskLines };
 }
 
 export function loadConfig(env: Record<string, string | undefined>): AppConfig {
@@ -119,6 +129,20 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
           });
     }
     // The Cloudflare verifier cannot work without these, in any environment: fail at start-up.
+    for (const key of ['TEAM_DESK_IT_PHONE', 'TEAM_DESK_CE_SDA_PHONE'] as const) {
+      const phone = v[key];
+      if (phone === undefined) {
+        if (v.NODE_ENV === 'production')
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required in production`,
+          });
+      } else if (!E164.test(phone))
+        ctx.addIssue({ code: 'custom', path: [key], message: `${key} must be E.164 (+91...)` });
+      else if (v.NODE_ENV === 'production' && phone.startsWith('+9100'))
+        ctx.addIssue({ code: 'custom', path: [key], message: `${key} is a synthetic number` });
+    }
     if (v.TURNSTILE_MODE === 'cloudflare') {
       if (v.TURNSTILE_SECRET === undefined)
         ctx.addIssue({
@@ -149,5 +173,11 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       hostnames: e.TURNSTILE_HOSTNAMES,
     },
     slides: { cdnOrigin: e.SLIDES_CDN_ORIGIN, pilotReadOnly: e.PILOT_READ_ONLY === 'true' },
+    team: {
+      desks: {
+        it: e.TEAM_DESK_IT_PHONE ?? DEV_DESK_LINES.it,
+        ce_sda: e.TEAM_DESK_CE_SDA_PHONE ?? DEV_DESK_LINES.ce_sda,
+      },
+    },
   };
 }
