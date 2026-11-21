@@ -179,7 +179,12 @@ describe('team card on product and offer pages', () => {
   it("a product shows its category's card with the desk line", async () => {
     f.api({ [`GET /catalogue/products/${PRODUCT}`]: [catProduct()], 'GET /team': [named()] });
     await open(`#product/${PRODUCT}`);
-    const link = await screen.findByRole('link', { name: /Need details\? Call Ravi Sample/ });
+    // The first product page of this file: two reads, and slow when every suite runs at once.
+    const link = await screen.findByRole(
+      'link',
+      { name: /Need details\? Call Ravi Sample/ },
+      { timeout: 5000 },
+    );
     expect(link).toHaveAttribute('href', `tel:${DEV_DESK_LINES.it}`);
     expect(link).toHaveTextContent('IT line +91 00000 00101');
   });
