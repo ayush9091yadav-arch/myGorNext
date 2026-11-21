@@ -2,18 +2,18 @@
 
 Deploy skeleton for myGroNext. Nothing here is applied to a live server by the repo; run it by hand after review.
 
-| Path                             | What                                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `dev/compose.yml`                | Local Postgres 17.12 + Redis 7 (`pnpm db:up`)                                                          |
-| `compose/dmz.yml`                | DMZ VM: nginx (`mygronext-web`), `api` (4 replicas), Redis. No SAP settings.                           |
-| `compose/core.yml`               | Core VM: Postgres (TLS only), Redis, `sync-worker` (the only SAP client), `migrate` (profile `tools`)  |
-| `env/{dmz,core}.env.example`     | Every setting of each VM, with OWNER placeholders (copy outside git, 0600)                             |
-| `nginx/portal.conf.template`     | Baked into the web image: `/v1` proxy (`/v1/ready` hidden), CSP, HSTS, 1 MB body limit                 |
-| `postgres/pg_hba.conf.template`  | `hostssl` per role: API roles from `DMZ_CIDR`, core roles from `CORE_DOCKER_SUBNET`, the rest rejected |
-| `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                  |
-| `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)             |
-| `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units   |
-| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167)                               |
+| Path                             | What                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `dev/compose.yml`                | Local Postgres 17.12 + Redis 7 (`pnpm db:up`)                                                                            |
+| `compose/dmz.yml`                | DMZ VM: nginx (`mygronext-web`), `api` (4 replicas), Redis. No SAP settings.                                             |
+| `compose/core.yml`               | Core VM: Postgres (TLS only), Redis, `sync-worker` (the only SAP client), `check-config` and `migrate` (profile `tools`) |
+| `env/{dmz,core}.env.example`     | Every setting of each VM, with OWNER placeholders (copy outside git, 0600)                                               |
+| `nginx/portal.conf.template`     | Baked into the web image: `/v1` proxy (`/v1/ready` hidden), CSP, HSTS, 1 MB body limit                                   |
+| `postgres/pg_hba.conf.template`  | `hostssl` per role: API roles from `DMZ_CIDR`, core roles from `CORE_DOCKER_SUBNET`, the rest rejected                   |
+| `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                                    |
+| `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)                               |
+| `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units                     |
+| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167)                                                 |
 
 The deploy itself is in `docs/deploy/`: `deploy-runbook.md`, `rollback-runbook.md`, `go-live-checklist.md`, and the rehearsal record.
 
@@ -32,7 +32,7 @@ The web release build refuses Cloudflare's test keys, the placeholder help numbe
 
 ## Compose
 
-Every setting is listed in `env/*.env.example`; `${VAR:?}` ones are required and compose refuses to start without them. In production (every `NODE_ENV` but development/test) the services refuse unsafe values: database URLs without `sslmode=verify-full` and the private CA, shipped or short passwords, Turnstile test secrets, dev or shared keys, synthetic numbers (Rulings 153-156). Run `node dist/check-config.js` in each service first (deploy runbook step 3). Tests in `apps/api` and `apps/sync-worker` fail when compose and the config schema drift (Ruling 163).
+Every setting is listed in `env/*.env.example`; `${VAR:?}` ones are required and compose refuses to start without them. In production (every `NODE_ENV` but development/test) the services refuse unsafe values: database URLs without `sslmode=verify-full` and the private CA, shipped or short passwords, Turnstile test secrets, dev or shared keys, synthetic numbers (Rulings 153-156). Check each env file first (deploy runbook step 3): `run --rm check-config` on the core VM, `run --rm --no-deps api node dist/check-config.js` on the DMZ VM. Tests in `apps/api` and `apps/sync-worker` fail when compose and the config schema drift (Ruling 163).
 
 Render `pg_hba.conf` before the first start (git-ignored; if it is missing Docker creates a directory in its place and Postgres will not start):
 

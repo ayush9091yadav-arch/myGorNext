@@ -1,4 +1,5 @@
-# Core VM: Postgres (TLS only), the core Redis, the SAP sync worker and the migrations runner.
+# Core VM: Postgres (TLS only), the core Redis, the SAP sync worker, and two one-off tools: the
+# settings check and the migrations runner.
 # Never exposed to the internet. Env file: infra/env/core.env.example (copy outside git, 0600).
 # Before the first start: render infra/postgres/pg_hba.conf and put server.crt, server.key (owned
 # by 999, mode 0600) and ca.crt in infra/compose/tls/ (docs/deploy/deploy-runbook.md).
@@ -123,7 +124,7 @@ services:
       - '${CORE_VM_ADDR:?set CORE_VM_ADDR}:4102:4102' # provisioning receiver, Sales Connect only
     volumes:
       - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
-    environment:
+    environment: &worker-env
       NODE_ENV: ${NODE_ENV:-production}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Ruling 153: TLS with the private CA, host name "postgres" is in the server certificate.
@@ -188,6 +189,22 @@ services:
       interval: 15s
       timeout: 3s
       retries: 3
+
+  # Ruling 174: the worker's settings checked without starting it, also while the worker runs
+  # (`run sync-worker` cannot: the worker's fixed address is taken). No network: it only reads.
+  #   docker compose -f infra/compose/core.yml --env-file <core.env> run --rm check-config
+  check-config:
+    <<: *hardening
+    restart: 'no'
+    profiles: [tools]
+    image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
+    network_mode: none
+    command: ['node', 'dist/check-config.js']
+    volumes:
+      - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
+    environment: *worker-env
+    healthcheck:
+      disable: true
 
   # Ruling 158: bootstrap + migrations, run by hand before each start of a new release:
   #   docker compose -f infra/compose/core.yml --env-file <core.env> run --rm migrate

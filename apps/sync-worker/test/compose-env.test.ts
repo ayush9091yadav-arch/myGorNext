@@ -10,7 +10,8 @@ function serviceEnv(file: string, service: string): Map<string, string> {
   let inEnv = false;
   for (const line of lines) {
     if (/^ {2}\S/.test(line)) inService = line.trim() === `${service}:`;
-    else if (inService && /^ {4}\S/.test(line)) inEnv = line.trim() === 'environment:';
+    else if (inService && /^ {4}\S/.test(line))
+      inEnv = /^environment:( &[\w-]+)?$/.test(line.trim());
     else if (inService && inEnv) {
       const m = /^ {6}([A-Z0-9_]+): (.*)$/.exec(line);
       if (m?.[1] !== undefined) out.set(m[1], m[2] ?? '');
@@ -81,6 +82,20 @@ describe('core.yml passes every worker setting (plan 5 code I3, Ruling 163)', ()
       '@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt',
     );
     expect(env.get('PROVISIONING_HOST')).toBe('${CORE_WORKER_IP:-172.30.0.10}');
+  });
+
+  it('the check-config service checks the very settings the worker gets (Ruling 174)', () => {
+    const core = readFileSync(new URL(CORE, import.meta.url), 'utf8');
+    expect(core).toMatch(
+      /\n {2}sync-worker:\n(?: {4}.*\n| {6}.*\n|\n)*? {4}environment: &worker-env\n/,
+    );
+    const check = /\n {2}check-config:\n((?: {4}.*\n| {6}.*\n)+)/.exec(core)?.[1] ?? '';
+    expect(check).toContain('    environment: *worker-env\n');
+    expect(check).toContain('    network_mode: none\n');
+    expect(check).toContain("    command: ['node', 'dist/check-config.js']\n");
+    expect(check).toContain(
+      '    image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}\n',
+    );
   });
 
   it('the migrations runner gets the four role passwords and TLS URLs', () => {

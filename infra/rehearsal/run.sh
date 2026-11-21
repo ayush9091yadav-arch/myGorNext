@@ -79,6 +79,12 @@ for svc in "D api" "C sync-worker"; do
   [ "$out" = "config ok" ] || fail "check-config in $2: $out"
 done
 pass "check-config: api and sync-worker report 'config ok' with the production settings"
+# Ruling 174: the check a later release or a settings change uses, beside the running services.
+out="$("${C[@]}" --profile tools run --rm check-config 2>/dev/null)" || fail "check-config service: $out"
+[ "$out" = "config ok" ] || fail "check-config service: $out"
+out="$("${D[@]}" run --rm --no-deps api node dist/check-config.js 2>/dev/null)" || fail "check-config run of the api: $out"
+[ "$out" = "config ok" ] || fail "check-config run of the api: $out"
+pass "check-config beside the running stack: the core check-config service and a one-off api container"
 
 # Edge: headers, hidden readiness, no session.
 hdr="$(curl -fsS -D - -o /dev/null http://127.0.0.1:80/ | tr -d '\r')"

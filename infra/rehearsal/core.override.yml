@@ -19,6 +19,9 @@ services:
   migrate:
     volumes:
       - ${REHEARSAL_DIR:?}/tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
+  check-config:
+    volumes:
+      - ${REHEARSAL_DIR:?}/tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
 
 networks:
   lan:
