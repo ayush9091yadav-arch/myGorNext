@@ -29,6 +29,8 @@ Pick the smallest switch that is enough:
 | One firm                                  | `firm:deactivate <CardCode>`                                                                                                                   |
 | Wrong account data from SAP               | Set `ACCOUNT_SYNC_ENABLED=false` in core.env, then `CORE up -d --wait sync-worker`. The last good data stays shown, and the as-of banner ages. |
 | A bad Sales Connect feed                  | `CATALOGUE_SOURCE=off`, then recreate the worker. A rejected feed already changes nothing (Rulings 104, 117, 146).                             |
+| Incremental sync misses a change          | Set `ACCOUNT_SYNC_MODE=full` in core.env, then `CORE up -d --wait sync-worker`. Every firm is fully refreshed every tick (Ruling 95).          |
+| Deliveries show something wrong           | `DELIVERIES_ENABLED=false` in dmz.env and recreate the API (the page and route go); `DELIVERY_SOURCE=off` in core.env and recreate the worker. |
 
 ## 2. Roll back the images (minutes)
 

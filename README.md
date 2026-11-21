@@ -66,6 +66,12 @@ Synthetic account data (ledger, outstanding, documents with PDFs) for three fake
 
 Then sign in as in Local login. The fixtures are dated up to today (`--today YYYY-MM-DD` to pick another day); rerun both scripts to refresh them. `dev-account-sync` refuses unless `NODE_ENV=development`. A few documents have no PDF on purpose ("PDF not available yet"). To keep the worker syncing on its own, start it with `ACCOUNT_SYNC_ENABLED=true ACCOUNT_FIXTURE_DIR=$PWD/.dev-data/sap PDF_SOURCE_DIR=$PWD/.dev-data/pdf`.
 
+The worker's account sync is incremental by default (`ACCOUNT_SYNC_MODE=incremental`, Ruling 95): each tick runs a change probe per firm and a full refresh only when it changed, or on the first run of each IST day. `ACCOUNT_SYNC_MODE=full` refreshes every firm on every tick.
+
+### Deliveries (off by default)
+
+The Deliveries page (Rulings 92-94, 177) is off in the pilot. The fixtures script also writes `.dev-data/deliveries/<CardCode>.json` (each invoice with an LR date: pending that day, out for delivery the next, delivered two days after), and `dev-account-sync` reads it. To see the page locally, set in `infra/dev/.env`: `PILOT_READ_ONLY=false`, `DELIVERIES_ENABLED=true` (API), and for a running worker `DELIVERY_SOURCE=fixture DELIVERY_FIXTURE_DIR=$PWD/.dev-data/deliveries`. Then Account shows a Deliveries shortcut (`#deliveries`). `DELIVERY_SOURCE=http` (the SC-3 feed, `DELIVERY_FEED_URL` + `DELIVERY_FEED_KEYS`) is refused while `PILOT_READ_ONLY=true`.
+
 ## Local catalogue
 
 A synthetic catalogue (about 240 made-up products in IT, CE, SDA and Other, placeholder photos, a few at price on request, about 15 New launches) for the Shop tab, the product pages and the Home rails. Nothing in it is real. After the Local login setup above (`pnpm build` and the migrations done):

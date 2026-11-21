@@ -104,7 +104,10 @@ Rules (Ruling 164):
   inside the database URLs.
 - `PORTAL_API_PASSWORD` and `PORTAL_AUTH_PASSWORD` are the same on both VMs.
 - Each Redis has its own password.
-- `ACCOUNT_SYNC_ENABLED=false` for now (step 9).
+- `ACCOUNT_SYNC_ENABLED=false` for now (step 9). Leave `ACCOUNT_SYNC_MODE=incremental` (Ruling 95).
+- Deliveries stay off for the read-only pilot: `DELIVERIES_ENABLED=false` (DMZ) and
+  `DELIVERY_SOURCE=off` with `DELIVERY_FEED_URL` and `DELIVERY_FEED_KEYS` empty (core). Both
+  checks refuse a switch-on while `PILOT_READ_ONLY=true` (Rulings 92, 177).
 - Set `MYGRONEXT_TAG=<tag>`.
 - The DMZ file has no SAP, superuser or provisioning values.
 
@@ -220,6 +223,10 @@ Check:
 
 - Each pilot firm syncs ok.
 - No `sync_mismatch` alert appears.
+- On the next ticks a quiet firm logs as `unchanged` (the change probe, Ruling 95). If the probe
+  misbehaves, set `ACCOUNT_SYNC_MODE=full` and recreate the worker.
+- No `os_ledger_gap` alert, or each one explained by the owner (Ruling 99: Outstanding less cheques
+  does not equal the ledger; the R15 line is then hidden for that firm).
 - The live check of the three partners' ledger against SAP matches, done by the owner.
 
 ## 10. Real-device smoke test
