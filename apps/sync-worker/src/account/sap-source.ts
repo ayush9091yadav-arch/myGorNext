@@ -2,22 +2,33 @@
  * Where a partner card's account rows come from: SAP (through the read-only SapReader) or, in
  * development and test only, JSON fixture files shaped exactly like the SAP rows.
  */
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fromPaise } from '@mygronext/shared';
 import type { SapParam } from '../sap/sap-reader.js';
 import { sapPaise } from './build.js';
 import {
+  ACCOUNT_PROBE_SQL,
   ACCOUNT_QUERIES,
   ACCOUNT_QUERY_NAMES,
   type AccountQueryName,
   type SapAccountRows,
+  type SapProbeRow,
 } from './queries.js';
 
 export interface AccountSource {
   /** Every ACCOUNT_QUERIES result for one card. Dates are ISO strings ('YYYY-MM-DD'). */
   rows(cardCode: string, windowStart: string, today: string): Promise<SapAccountRows>;
+  /**
+   * The change probe (Ruling 95): a hex SHA-256 fingerprint of everything `rows` reads for the
+   * card. Equal fingerprints mean the inputs did not change. A source without a probe always
+   * gets a full refresh.
+   */
+  probe?(cardCode: string, windowStart: string): Promise<string>;
 }
+
+const sha256 = (s: string | Buffer): string => createHash('sha256').update(s).digest('hex');
 
 /** The slice of SapReader the source needs (tests inject a fake). */
 export interface AccountReader {
@@ -43,6 +54,16 @@ export class SapAccountSource implements AccountSource {
       out[name] = await this.reader.query(ACCOUNT_QUERIES[name], params);
     }
     return out as SapAccountRows;
+  }
+
+  /** One SELECT (ACCOUNT_PROBE_SQL); the hash of its one row, every value a string or null. */
+  async probe(cardCode: string, windowStart: string): Promise<string> {
+    const rows = await this.reader.query<SapProbeRow>(ACCOUNT_PROBE_SQL, {
+      card: cardCode,
+      start: windowStart,
+    });
+    if (rows.length !== 1) throw new Error('the change probe did not return one row');
+    return sha256(JSON.stringify(rows[0]));
   }
 }
 
@@ -86,9 +107,18 @@ export class FixtureAccountSource implements AccountSource {
     };
   }
 
-  private async file(cardCode: string): Promise<SapAccountRows> {
+  /** The hash of the fixture file's bytes and the window start: a rewritten file is a change. */
+  async probe(cardCode: string, windowStart: string): Promise<string> {
+    return sha256(Buffer.concat([Buffer.from(`${windowStart}\n`), await this.bytes(cardCode)]));
+  }
+
+  private bytes(cardCode: string): Promise<Buffer> {
     if (!CARD.test(cardCode)) throw new Error('invalid card code for a fixture file name');
-    const raw: unknown = JSON.parse(await readFile(join(this.dir, `${cardCode}.json`), 'utf8'));
+    return readFile(join(this.dir, `${cardCode}.json`));
+  }
+
+  private async file(cardCode: string): Promise<SapAccountRows> {
+    const raw: unknown = JSON.parse((await this.bytes(cardCode)).toString('utf8'));
     if (typeof raw !== 'object' || raw === null) throw new Error('fixture is not an object');
     const src = raw as Record<string, unknown>;
     const out: Partial<Record<AccountQueryName, unknown[]>> = {};

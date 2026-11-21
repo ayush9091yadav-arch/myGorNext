@@ -386,3 +386,126 @@ GROUP BY L.ItemCode`,
 export const ACCOUNT_QUERIES: Readonly<Record<AccountQueryName, string>> = Object.freeze(QUERIES);
 
 export const ACCOUNT_QUERY_NAMES = Object.freeze(Object.keys(QUERIES) as AccountQueryName[]);
+
+/**
+ * The change probe (Ruling 95): ONE row of counts, sums, max keys and checksums over every
+ * table the account queries read for the card, so the sync can skip a quiet firm's full refresh.
+ * Not one of ACCOUNT_QUERIES (its rows are never stored; only their SHA-256 is).
+ *
+ * - Every value is cast to varchar, so the row's JSON (and so its hash) does not depend on
+ *   how the driver maps bigint or decimal.
+ * - Each table is one derived table of one row, CROSS JOINed (no scalar subqueries): the
+ *   read-only guard stays as strict as it is.
+ * - The joins mirror the account queries: undeposited cheques as openItems tab 2 joins them
+ *   (ORCT -> RCT1 on DocNum + CheckAct -> OCHH on CheckAbs, cheque account 12000002), the
+ *   party and its bill-to GSTIN as `party`, the cheque lines as `cheques`, the invoice and
+ *   credit note lines' item codes and base documents as `invoiceItems` (plan 6), `bases`,
+ *   `cancelOf` and `cancelledBy`, and the receipts' invoice applications (RCT2) as tab 2 sums
+ *   them. OITR (the reconciliation header) and OACT (fixed account codes) are join filters only.
+ * - Checksums cover keys, dates, amounts and flags only; no free-text column is read.
+ * - @start is part of the row, so a moved sync window changes the fingerprint.
+ *
+ * Not verified against live SAP (Ruling 81; on the live-check list): column names follow the
+ * SAP B1 schema the other queries already use. A change the probe misses still shows at the
+ * first run of the next IST day, which is always a full refresh.
+ */
+export const ACCOUNT_PROBE_SQL = `SELECT CONVERT(varchar(10), CAST(@start AS date), 23) AS WindowStart,
+  CAST(J.n AS varchar(20)) AS JdtCount, CAST(J.mx AS varchar(20)) AS JdtMaxTransId,
+  CAST(J.deb AS varchar(40)) AS JdtDebit, CAST(J.cred AS varchar(40)) AS JdtCredit,
+  CAST(J.ck AS varchar(20)) AS JdtCheck,
+  CAST(R.n AS varchar(20)) AS ReconCount, CAST(R.s AS varchar(40)) AS ReconSum,
+  CAST(R.mx AS varchar(20)) AS ReconMaxNum, CAST(R.ck AS varchar(20)) AS ReconCheck,
+  CAST(I.n AS varchar(20)) AS InvCount, CAST(I.mx AS varchar(20)) AS InvMaxEntry,
+  CAST(I.ck AS varchar(20)) AS InvCheck,
+  CAST(C.n AS varchar(20)) AS CnCount, CAST(C.mx AS varchar(20)) AS CnMaxEntry,
+  CAST(C.ck AS varchar(20)) AS CnCheck,
+  CAST(P.n AS varchar(20)) AS RctCount, CAST(P.mx AS varchar(20)) AS RctMaxEntry,
+  CAST(P.ck AS varchar(20)) AS RctCheck,
+  CAST(K.n AS varchar(20)) AS ChequeLineCount, CAST(K.ck AS varchar(20)) AS ChequeLineCheck,
+  CAST(Q.n AS varchar(20)) AS InHandCount, CAST(Q.s AS varchar(40)) AS InHandSum,
+  CAST(Q.ck AS varchar(20)) AS InHandCheck,
+  CAST(Y.n AS varchar(20)) AS PartyCount, CAST(Y.ck AS varchar(20)) AS PartyCheck,
+  CAST(B.n AS varchar(20)) AS BankCount, CAST(B.ck AS varchar(20)) AS BankCheck,
+  CAST(T.n AS varchar(20)) AS ItemLineCount, CAST(T.ck AS varchar(20)) AS ItemLineCheck,
+  CAST(N.n AS varchar(20)) AS CnLineCount, CAST(N.ck AS varchar(20)) AS CnLineCheck,
+  CAST(A.n AS varchar(20)) AS AppliedCount, CAST(A.s AS varchar(40)) AS AppliedSum,
+  CAST(A.ck AS varchar(20)) AS AppliedCheck
+FROM (
+  SELECT COUNT_BIG(*) AS n, MAX(L.TransId) AS mx, SUM(L.Debit) AS deb, SUM(L.Credit) AS cred,
+    CHECKSUM_AGG(BINARY_CHECKSUM(L.TransId, L.Line_ID, L.TransType, L.BaseRef, L.RefDate,
+      L.DueDate, L.Debit, L.Credit)) AS ck
+  FROM JDT1 L WHERE L.ShortName = @card
+) J
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n, SUM(T.ReconSum) AS s, MAX(T.ReconNum) AS mx,
+    CHECKSUM_AGG(BINARY_CHECKSUM(T.ReconNum, T.TransId, T.IsCredit, T.ReconSum)) AS ck
+  FROM ITR1 T WHERE T.ShortName = @card
+) R
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n, MAX(H.DocEntry) AS mx,
+    CHECKSUM_AGG(BINARY_CHECKSUM(H.DocEntry, H.DocNum, H.DocDate, H.DocDueDate, H.DocTotal,
+      H.PaidToDate, H.CANCELED, H.UpdateDate, H.TransId, H.U_LrNo, H.U_LRDate)) AS ck
+  FROM OINV H WHERE H.CardCode = @card
+) I
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n, MAX(H.DocEntry) AS mx,
+    CHECKSUM_AGG(BINARY_CHECKSUM(H.DocEntry, H.DocNum, H.DocDate, H.DocDueDate, H.DocTotal,
+      H.PaidToDate, H.CANCELED, H.UpdateDate, H.TransId)) AS ck
+  FROM ORIN H WHERE H.CardCode = @card
+) C
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n, MAX(P.DocEntry) AS mx,
+    CHECKSUM_AGG(BINARY_CHECKSUM(P.DocEntry, P.DocNum, P.DocDate, P.Canceled, P.CashSum,
+      P.CheckSum, P.TrsfrSum, P.TrsfrRef, P.UpdateDate)) AS ck
+  FROM ORCT P WHERE P.CardCode = @card
+) P
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n,
+    CHECKSUM_AGG(BINARY_CHECKSUM(R.DocNum, R.LineID, R.CheckNum, R.BankCode, R.DueDate)) AS ck
+  FROM RCT1 R
+  JOIN ORCT P ON P.DocEntry = R.DocNum
+  WHERE P.CardCode = @card
+) K
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n, SUM(H.CheckSum) AS s,
+    CHECKSUM_AGG(BINARY_CHECKSUM(H.CheckKey, H.CheckNum, H.BankCode, H.CheckDate, H.CheckSum)) AS ck
+  FROM ORCT P
+  JOIN RCT1 R ON P.DocEntry = R.DocNum AND P.CheckAcct = R.CheckAct
+  JOIN OCHH H ON R.CheckAbs = H.CheckKey
+  WHERE P.CardCode = @card AND P.Canceled <> 'Y' AND H.Deposited = 'N'
+    AND P.CheckAcct = '12000002'
+) Q
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n,
+    CHECKSUM_AGG(BINARY_CHECKSUM(O.CardName, O.CardType, O.GroupCode, A.GSTRegnNo)) AS ck
+  FROM OCRD O
+  LEFT JOIN CRD1 A ON A.CardCode = O.CardCode AND A.Address = O.BillToDef AND A.AdresType = 'B'
+  WHERE O.CardCode = @card
+) Y
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n, CHECKSUM_AGG(BINARY_CHECKSUM(D.BankCode)) AS ck FROM ODSC D
+) B
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n,
+    CHECKSUM_AGG(BINARY_CHECKSUM(L.DocEntry, L.LineNum, L.ItemCode, L.BaseEntry, L.BaseType)) AS ck
+  FROM INV1 L
+  JOIN OINV H ON H.DocEntry = L.DocEntry
+  WHERE H.CardCode = @card
+) T
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n,
+    CHECKSUM_AGG(BINARY_CHECKSUM(L.DocEntry, L.LineNum, L.BaseEntry, L.BaseType)) AS ck
+  FROM RIN1 L
+  JOIN ORIN H ON H.DocEntry = L.DocEntry
+  WHERE H.CardCode = @card
+) N
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n, SUM(L.SumApplied) AS s,
+    CHECKSUM_AGG(BINARY_CHECKSUM(L.DocNum, L.InvoiceId, L.DocEntry, L.InvType, L.SumApplied)) AS ck
+  FROM RCT2 L
+  JOIN ORCT P ON P.DocEntry = L.DocNum
+  WHERE P.CardCode = @card
+) A`;
+
+/** The probe's one row: every value a varchar (null when SAP has nothing to aggregate). */
+export type SapProbeRow = Record<string, string | null>;

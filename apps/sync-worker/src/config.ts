@@ -97,6 +97,14 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['true', 'false']).default('false'),
   ),
+  /**
+   * Ruling 95: `incremental` (default) probes each firm and skips the full refresh of an
+   * unchanged one (the first run of each IST day is always full); `full` refreshes every run.
+   */
+  ACCOUNT_SYNC_MODE: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['incremental', 'full']).default('incremental'),
+  ),
   /** Development/test only: read SAP account rows from `<dir>/<cardCode>.json` instead of SAP. */
   ACCOUNT_FIXTURE_DIR: optionalText,
   /**
@@ -241,7 +249,13 @@ export interface SyncConfig {
    * Account sync: `fixtureDir` (development/test only) replaces SAP with fixture files;
    * `pdfSourceDir` (development/test only) is where document PDFs are read from.
    */
-  accountSync: { enabled: boolean; fixtureDir: string | undefined; pdfSourceDir?: string };
+  accountSync: {
+    enabled: boolean;
+    /** ACCOUNT_SYNC_MODE (Ruling 95). */
+    mode: 'incremental' | 'full';
+    fixtureDir: string | undefined;
+    pdfSourceDir?: string;
+  };
   /**
    * Catalogue feed (plan 6): `fixtureDir` with source `fixture` (development/test only),
    * `http` with source `http` (SC-2, signed).
@@ -532,6 +546,7 @@ export function loadConfig(
     digestEmails: e.DIGEST_EMAILS,
     accountSync: {
       enabled: e.ACCOUNT_SYNC_ENABLED === 'true',
+      mode: e.ACCOUNT_SYNC_MODE,
       fixtureDir: e.ACCOUNT_FIXTURE_DIR,
       ...(e.PDF_SOURCE_DIR !== undefined && { pdfSourceDir: e.PDF_SOURCE_DIR }),
     },

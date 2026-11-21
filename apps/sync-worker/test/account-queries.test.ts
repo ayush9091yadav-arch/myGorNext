@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ACCOUNT_QUERIES, ACCOUNT_QUERY_NAMES } from '../src/account/queries.js';
+import { ACCOUNT_PROBE_SQL, ACCOUNT_QUERIES, ACCOUNT_QUERY_NAMES } from '../src/account/queries.js';
 import { assertReadOnlySql, ReadOnlyViolation } from '../src/sap/sql-guard.js';
 
 const entries = Object.entries(ACCOUNT_QUERIES);
@@ -156,5 +156,36 @@ describe('print-account-queries script', () => {
     const out = spawnSync(process.execPath, [script], { encoding: 'utf8', env: {} });
     expect(out.status).toBe(0);
     expect(JSON.parse(out.stdout)).toEqual(ACCOUNT_QUERIES);
+  });
+});
+
+describe('ACCOUNT_PROBE_SQL (Ruling 95)', () => {
+  const sql = ACCOUNT_PROBE_SQL.replace(/'(?:[^']|'')*'/g, "''");
+
+  it('probe SQL passes the read-only guard and names no free-text column', () => {
+    expect(() => assertReadOnlySql(ACCOUNT_PROBE_SQL)).not.toThrow();
+    expect(sql).not.toMatch(/\b(CreditLine|Comments|Memo|LineMemo|Remarks|E_Mail|OnHand|OITW)\b/i);
+    expect(sql).not.toMatch(/\b(ContraAct|IsCommited|OnOrder|OIBT|OSRN|OBTN|OSLP|SlpName|Ref2)\b/i);
+    expect(sql).not.toMatch(/\b(U_DeliveryMode|Dscription|Address2|Phone)\b/i);
+    expect(sql).not.toMatch(/\bSELECT\s+\*|[\w\]]\s*\.\s*\*/i);
+    expect(Object.values(ACCOUNT_QUERIES)).not.toContain(ACCOUNT_PROBE_SQL);
+  });
+
+  it('uses only @card and @start and covers every table the account queries read', () => {
+    expect(new Set(ACCOUNT_PROBE_SQL.match(/@@?\w+/g))).toEqual(new Set(['@card', '@start']));
+    const tables = (s: string) =>
+      new Set([...s.matchAll(/\b(?:FROM|JOIN)\s+([A-Z][A-Z0-9]{2,4})\b/g)].map((m) => m[1]));
+    const read = new Set(Object.values(ACCOUNT_QUERIES).flatMap((q) => [...tables(q)]));
+    // OJDT is read only for keys the JDT1 lines already carry (CreatedBy, StornoToTr, Number).
+    // OACT (chart of accounts) is only a join filter on fixed account codes; an edit there shows
+    // at the nightly full refresh.
+    read.delete('OJDT');
+    read.delete('OACT');
+    // OITR is the header of the ITR1 lines the probe already sums (joined for its key only).
+    read.delete('OITR');
+    for (const t of read) expect(tables(ACCOUNT_PROBE_SQL), t).toContain(t);
+    // Dispatch facts and the outstanding figures move the fingerprint.
+    for (const col of ['U_LrNo', 'U_LRDate', 'PaidToDate', 'UpdateDate', 'CANCELED', 'Deposited'])
+      expect(ACCOUNT_PROBE_SQL).toContain(col);
   });
 });

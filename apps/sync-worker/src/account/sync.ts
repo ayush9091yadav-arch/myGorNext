@@ -8,6 +8,14 @@
  * error, an unexpected value) raises `sync_failed` (firm id + error class). A good dataset replaces the firm's rows in
  * ONE transaction, so a reader sees the old set or the new set, never a mix.
  *
+ * Incremental (Ruling 95): with a source that has a change probe and ACCOUNT_SYNC_MODE
+ * `incremental` (the default), each firm is first probed (one SAP SELECT). When the fingerprint
+ * equals the stored one and the last full refresh was on the same IST day, nothing is refreshed:
+ * the firm's as-of moves to now (its inputs were checked unchanged) and the outcome is
+ * `unchanged`. Otherwise the full refresh runs with the gate, and on `ok` the fingerprint probed
+ * BEFORE the refresh is stored with it (a change during the refresh is caught next tick). The
+ * first run of each IST day is therefore a full refresh (the nightly refresh).
+ *
  * Outstanding-to-ledger check (Ruling 99): when open items less cheques in hand differ from the
  * ledger up to today, a severity-3 `os_ledger_gap` alert is raised; the data is published anyway.
  *
@@ -73,7 +81,10 @@ export async function purgeFirmData(c: pg.PoolClient | pg.Pool, firmId: string):
 /** The lock that keeps one firm's publish and its purge from interleaving. */
 export const firmLockSql = `SELECT pg_advisory_xact_lock(hashtext('account_sync:' || $1))`;
 
-export type FirmOutcome = 'ok' | 'mismatch' | 'refused';
+export type FirmOutcome = 'ok' | 'unchanged' | 'mismatch' | 'refused';
+
+/** ACCOUNT_SYNC_MODE: `full` turns the change probe off (Ruling 95 undo). */
+export type AccountSyncMode = 'incremental' | 'full';
 
 export interface AccountSyncDeps {
   pool: pg.Pool;
@@ -82,6 +93,8 @@ export interface AccountSyncDeps {
   now?: () => Date;
   /** Invoice/credit note PDFs (Inkwell). Unset: PDFs are not published. */
   pdfSource?: PdfSource;
+  /** Default `incremental`. */
+  mode?: AccountSyncMode;
 }
 
 export class AccountSync {
@@ -100,10 +113,13 @@ export class AccountSync {
     );
     const ok: string[] = [];
     const failed: string[] = [];
+    let unchanged = 0;
     for (const { id } of rows) {
       try {
-        if ((await this.runFirm(id)) === 'ok') ok.push(id);
+        const outcome = await this.runFirm(id);
+        if (outcome === 'ok' || outcome === 'unchanged') ok.push(id);
         else failed.push(id);
+        if (outcome === 'unchanged') unchanged += 1;
       } catch (err) {
         failed.push(id);
         const reason = err instanceof Error ? err.constructor.name : 'unknown';
@@ -126,7 +142,7 @@ export class AccountSync {
       }
     }
     this.deps.log.info(
-      { job: 'account_sync', ok: ok.length, failed: failed.length },
+      { job: 'account_sync', ok: ok.length, unchanged, failed: failed.length },
       'account sync run done',
     );
     return { ok, failed };
@@ -150,7 +166,21 @@ export class AccountSync {
       return this.refuse(firmId, reason, now);
     }
 
-    const rows = await this.deps.source.rows(firm.card_code, start, today);
+    const { source } = this.deps;
+    let fingerprint: string | undefined;
+    if ((this.deps.mode ?? 'incremental') === 'incremental' && source.probe !== undefined) {
+      fingerprint = await source.probe(firm.card_code, start);
+      if (await this.markUnchanged(firmId, fingerprint, now, today)) {
+        log.info(
+          { job: 'account_sync', firm_id: firmId, outcome: 'unchanged' },
+          'account unchanged',
+        );
+        await this.publishPdfs(firmId);
+        return 'unchanged';
+      }
+    }
+
+    const rows = await source.rows(firm.card_code, start, today);
     let ds: FirmDataset;
     try {
       ds = buildFirmDataset(rows, { cardCode: firm.card_code, windowStart: start, today });
@@ -173,7 +203,7 @@ export class AccountSync {
     }
 
     // Deactivated while SAP was read: nothing is written back.
-    if (!(await this.publish(firmId, ds, now, today)))
+    if (!(await this.publish(firmId, ds, now, today, fingerprint)))
       return this.refuse(firmId, 'not_activated', now);
     log.info({ job: 'account_sync', firm_id: firmId, outcome: 'ok' }, 'account synced');
     if (!ds.osCheck.ok) {
@@ -187,6 +217,58 @@ export class AccountSync {
     }
     await this.publishPdfs(firmId);
     return 'ok';
+  }
+
+  /**
+   * Ruling 95: true (and the as-of moved to `now`) when the stored fingerprint equals
+   * `fingerprint`, the last full refresh was on IST `today` and the firm has published data.
+   * One transaction under the firm lock; false changes nothing.
+   */
+  private async markUnchanged(
+    firmId: string,
+    fingerprint: string,
+    now: Date,
+    today: string,
+  ): Promise<boolean> {
+    const c = await this.deps.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(firmLockSql, [firmId]);
+      const state = (
+        await c.query<{ fingerprint: string; full_at: Date }>(
+          `SELECT s.fingerprint, s.full_at
+             FROM core.account_sync_state s
+             JOIN dealer.account a ON a.firm_id = s.firm_id
+             JOIN core.firm f ON f.id = s.firm_id
+            WHERE s.firm_id = $1 AND f.active AND f.group_key <> ALL($2::text[])`,
+          [firmId, INTERNAL_GROUPS],
+        )
+      ).rows[0];
+      if (
+        state === undefined ||
+        state.fingerprint !== fingerprint ||
+        istToday(state.full_at) !== today
+      ) {
+        await c.query('ROLLBACK');
+        return false;
+      }
+      await c.query('UPDATE dealer.account SET synced_at = $2 WHERE firm_id = $1', [firmId, now]);
+      await c.query('UPDATE dealer.credit_snapshot SET synced_at = $2 WHERE firm_id = $1', [
+        firmId,
+        now,
+      ]);
+      await c.query('UPDATE core.account_sync_state SET probed_at = $2 WHERE firm_id = $1', [
+        firmId,
+        now,
+      ]);
+      await c.query('COMMIT');
+      return true;
+    } catch (err) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      c.release();
+    }
   }
 
   /** PDFs after the firm's data is in; a failure here never fails the firm's sync. */
@@ -292,6 +374,8 @@ export class AccountSync {
     ds: FirmDataset,
     now: Date,
     today: string,
+    /** The probe's fingerprint (incremental mode), stored with the data. */
+    fingerprint?: string,
   ): Promise<boolean> {
     const buckets = bucketOpenItems(ds.openItems, today);
     const c = await this.deps.pool.connect();
@@ -421,7 +505,7 @@ export class AccountSync {
         [firmId, I.map((i) => i.itemCode), I.map((i) => i.lastOn)],
       );
 
-      // Last write of the transaction.
+      // The snapshot (and the probe state) last.
       await c.query(
         `INSERT INTO dealer.credit_snapshot (firm_id, outstanding, overdue, synced_at)
          VALUES ($1, $2, $3, $4)
@@ -429,6 +513,14 @@ export class AccountSync {
            overdue = EXCLUDED.overdue, synced_at = EXCLUDED.synced_at`,
         [firmId, buckets.total, buckets.overdue, now],
       );
+      if (fingerprint !== undefined)
+        await c.query(
+          `INSERT INTO core.account_sync_state (firm_id, fingerprint, probed_at, full_at)
+           VALUES ($1, $2, $3, $3)
+           ON CONFLICT (firm_id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint,
+             probed_at = EXCLUDED.probed_at, full_at = EXCLUDED.full_at`,
+          [firmId, fingerprint, now],
+        );
       await c.query('COMMIT');
       return true;
     } catch (err) {

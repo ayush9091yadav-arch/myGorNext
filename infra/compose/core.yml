@@ -163,6 +163,8 @@ services:
       PROVISIONING_DAILY_CONTACT_CHANGES: ${PROVISIONING_DAILY_CONTACT_CHANGES:-3}
       # Plan 3: off until the go-live step turns it on (docs/deploy/go-live-checklist.md).
       ACCOUNT_SYNC_ENABLED: ${ACCOUNT_SYNC_ENABLED:?set ACCOUNT_SYNC_ENABLED (true or false)}
+      # Plan 4 (Ruling 95): probe each firm, full refresh only on a change and nightly.
+      ACCOUNT_SYNC_MODE: ${ACCOUNT_SYNC_MODE:-incremental}
       # Plans 6, 7, 9: Sales Connect feeds (SC-2, SC-6). Off until SC-2 is deployed.
       CATALOGUE_SOURCE: ${CATALOGUE_SOURCE:-off}
       CATALOGUE_FEED_URL: ${CATALOGUE_FEED_URL:-}

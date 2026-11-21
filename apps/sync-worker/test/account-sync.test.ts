@@ -6,6 +6,7 @@ import { bucketOpenItems, DATA_START } from '@mygronext/shared';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  ACCOUNT_PROBE_SQL,
   ACCOUNT_QUERIES,
   ACCOUNT_QUERY_NAMES,
   type SapAccountRows,
@@ -16,7 +17,7 @@ import {
   SapAccountSource,
 } from '../src/account/sap-source.js';
 import { buildFirmDataset } from '../src/account/build.js';
-import { AccountSync } from '../src/account/sync.js';
+import { AccountSync, type AccountSyncMode } from '../src/account/sync.js';
 import { createLogger } from '../src/logger.js';
 import { sapRows, sapRowsTied } from './fixtures/account-sap.js';
 import { fillFirm, firmRowCounts, PURGED_TABLES } from './helpers/account-data.js';
@@ -61,6 +62,16 @@ class MemorySource implements AccountSource {
     if (d instanceof Error) return Promise.reject(d);
     if (d === undefined) return Promise.reject(new Error('no rows'));
     return Promise.resolve(structuredClone(d));
+  }
+}
+
+/** MemorySource with a change probe: the fingerprint per card is set by the test. */
+class ProbeSource extends MemorySource {
+  readonly fingerprints = new Map<string, string>();
+  probes = 0;
+  probe(card: string): Promise<string> {
+    this.probes += 1;
+    return Promise.resolve(this.fingerprints.get(card) ?? 'none');
   }
 }
 
@@ -667,6 +678,124 @@ describe('AccountSync', () => {
   });
 });
 
+describe('incremental sync (Ruling 95)', () => {
+  const at = (iso: string) => () => new Date(iso);
+  const run = (source: AccountSource, now: () => Date, mode?: AccountSyncMode) =>
+    new AccountSync({ pool: sync, source, log, now, ...(mode && { mode }) });
+  const state = async (firmId: string) =>
+    (
+      await admin.query<{ fingerprint: string; probed_at: Date; full_at: Date }>(
+        'SELECT fingerprint, probed_at, full_at FROM core.account_sync_state WHERE firm_id = $1',
+        [firmId],
+      )
+    ).rows[0];
+  const asOf = async (firmId: string) => {
+    const r = await admin.query<{ a: Date; s: Date }>(
+      `SELECT a.synced_at AS a, s.synced_at AS s FROM dealer.account a
+         JOIN dealer.credit_snapshot s USING (firm_id) WHERE a.firm_id = $1`,
+      [firmId],
+    );
+    return [r.rows[0]!.a.toISOString(), r.rows[0]!.s.toISOString()];
+  };
+
+  it('unchanged probe skips the refresh and moves the as-of', async () => {
+    const f = await firm();
+    const source = new ProbeSource();
+    source.data.set(f.card, rowsFor(f.card));
+    source.fingerprints.set(f.card, 'fp-a');
+    expect(await run(source, at('2026-05-05T06:00:00Z')).runFirm(f.id)).toBe('ok');
+    expect(await state(f.id)).toMatchObject({ fingerprint: 'fp-a' });
+    const before = await partnerView(f.id);
+
+    expect(await run(source, at('2026-05-05T06:15:00Z')).runFirm(f.id)).toBe('unchanged');
+    expect(source.calls).toHaveLength(1); // rows() not called again
+    expect(source.probes).toBe(2);
+    expect(await asOf(f.id)).toEqual(['2026-05-05T06:15:00.000Z', '2026-05-05T06:15:00.000Z']);
+    const s = await state(f.id);
+    expect(s?.probed_at.toISOString()).toBe('2026-05-05T06:15:00.000Z');
+    expect(s?.full_at.toISOString()).toBe('2026-05-05T06:00:00.000Z');
+    expect(await partnerView(f.id)).toEqual(before);
+    // runAll counts an unchanged firm as ok
+    expect(await run(source, at('2026-05-05T06:30:00Z')).runAll()).toEqual({
+      ok: [f.id],
+      failed: [],
+    });
+    expect(source.calls).toHaveLength(1);
+  });
+
+  it('a changed probe refreshes with the gate; a mismatch does not store the new fingerprint', async () => {
+    const f = await firm();
+    const source = new ProbeSource();
+    source.data.set(f.card, rowsFor(f.card));
+    source.fingerprints.set(f.card, 'fp-a');
+    await run(source, at('2026-05-05T06:00:00Z')).runFirm(f.id);
+
+    source.data.set(f.card, smallerRows(f.card));
+    source.fingerprints.set(f.card, 'fp-b');
+    expect(await run(source, at('2026-05-05T06:15:00Z')).runFirm(f.id)).toBe('ok');
+    expect(source.calls).toHaveLength(2);
+    expect(await state(f.id)).toMatchObject({ fingerprint: 'fp-b' });
+    const good = await partnerView(f.id);
+
+    const bad = rowsFor(f.card);
+    bad.balance = [{ bal: '1.000000' }];
+    source.data.set(f.card, bad);
+    source.fingerprints.set(f.card, 'fp-c');
+    expect(await run(source, at('2026-05-05T06:30:00Z')).runFirm(f.id)).toBe('mismatch');
+    const s = await state(f.id);
+    expect(s?.fingerprint).toBe('fp-b');
+    expect(s?.full_at.toISOString()).toBe('2026-05-05T06:15:00.000Z');
+    expect(await partnerView(f.id)).toEqual(good);
+    // The same bad fingerprint is not "unchanged": it is refreshed (and refused) again.
+    expect(await run(source, at('2026-05-05T06:45:00Z')).runFirm(f.id)).toBe('mismatch');
+    expect(source.calls).toHaveLength(4);
+  });
+
+  it('the first run of an IST day is a full refresh', async () => {
+    const f = await firm();
+    const source = new ProbeSource();
+    source.data.set(f.card, rowsFor(f.card));
+    source.fingerprints.set(f.card, 'fp-a');
+    // 23:45 IST on 5 May, then 23:59:59, then 00:00:30 IST on 6 May (18:30 UTC).
+    await run(source, at('2026-05-05T18:15:00Z')).runFirm(f.id);
+    expect(await run(source, at('2026-05-05T18:29:59Z')).runFirm(f.id)).toBe('unchanged');
+    expect(await run(source, at('2026-05-05T18:30:30Z')).runFirm(f.id)).toBe('ok');
+    expect(source.calls.map((c) => c.today)).toEqual(['2026-05-05', '2026-05-06']);
+    expect((await state(f.id))?.full_at.toISOString()).toBe('2026-05-05T18:30:30.000Z');
+  });
+
+  it('mode full always refreshes and never probes', async () => {
+    const f = await firm();
+    const source = new ProbeSource();
+    source.data.set(f.card, rowsFor(f.card));
+    source.fingerprints.set(f.card, 'fp-a');
+    expect(await run(source, at('2026-05-05T06:00:00Z'), 'full').runFirm(f.id)).toBe('ok');
+    expect(await run(source, at('2026-05-05T06:15:00Z'), 'full').runFirm(f.id)).toBe('ok');
+    expect(source.calls).toHaveLength(2);
+    expect(source.probes).toBe(0);
+    expect(await state(f.id)).toBeUndefined();
+  });
+
+  it('a source without a probe, or a firm without data, gets a full refresh', async () => {
+    const f = await firm();
+    const plain = new MemorySource();
+    plain.data.set(f.card, rowsFor(f.card));
+    await run(plain, at('2026-05-05T06:00:00Z')).runFirm(f.id);
+    expect(await run(plain, at('2026-05-05T06:15:00Z')).runFirm(f.id)).toBe('ok');
+    expect(plain.calls).toHaveLength(2);
+    expect(await state(f.id)).toBeUndefined();
+    // A sync state left without its account rows (a purge made by hand) is not "unchanged".
+    const g = await firm();
+    const source = new ProbeSource();
+    source.data.set(g.card, rowsFor(g.card));
+    source.fingerprints.set(g.card, 'fp-a');
+    await run(source, at('2026-05-05T06:00:00Z')).runFirm(g.id);
+    await admin.query('DELETE FROM dealer.account WHERE firm_id = $1', [g.id]);
+    expect(await run(source, at('2026-05-05T06:15:00Z')).runFirm(g.id)).toBe('ok');
+    expect(source.calls).toHaveLength(2);
+  });
+});
+
 describe('FixtureAccountSource', () => {
   it('emulates the SAP window: older lines move into the opening, older documents are dropped', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'acct-fx-'));
@@ -720,6 +849,24 @@ describe('FixtureAccountSource', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('probe hashes the file bytes and the window start', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'acct-fx-'));
+    try {
+      const file = join(dir, 'C-DEV-1.json');
+      writeFileSync(file, JSON.stringify(rowsFor('C-DEV-1')));
+      const fx = new FixtureAccountSource(dir, 'test');
+      const a = await fx.probe('C-DEV-1', '2026-04-01');
+      expect(a).toMatch(/^[0-9a-f]{64}$/);
+      expect(await fx.probe('C-DEV-1', '2026-04-01')).toBe(a);
+      expect(await fx.probe('C-DEV-1', '2026-05-01')).not.toBe(a);
+      writeFileSync(file, JSON.stringify(smallerRows('C-DEV-1')));
+      expect(await fx.probe('C-DEV-1', '2026-04-01')).not.toBe(a);
+      await expect(fx.probe('../x', '2026-04-01')).rejects.toThrow(/card/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('SapAccountSource', () => {
@@ -749,5 +896,29 @@ describe('SapAccountSource', () => {
       );
       expect(rows[name]).toEqual([{ sql: ACCOUNT_QUERIES[name] }]);
     }
+  });
+});
+
+describe('SapAccountSource probe', () => {
+  it('runs the one probe query with @card and @start and hashes its row', async () => {
+    const seen: { sql: string; params: Record<string, unknown> }[] = [];
+    let row: Record<string, string | null> = { JdtCount: '12', InvCheck: '-77', CnCheck: null };
+    const reader = {
+      query<T>(sql: string, params: Record<string, unknown> = {}): Promise<T[]> {
+        seen.push({ sql, params });
+        return Promise.resolve([row] as T[]);
+      },
+    };
+    const src = new SapAccountSource(reader);
+    const a = await src.probe('C-X', '2026-04-01');
+    expect(seen).toEqual([
+      { sql: ACCOUNT_PROBE_SQL, params: { card: 'C-X', start: '2026-04-01' } },
+    ]);
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(await src.probe('C-X', '2026-04-01')).toBe(a);
+    row = { ...row, InvCheck: '-78' };
+    expect(await src.probe('C-X', '2026-04-01')).not.toBe(a);
+    const none = new SapAccountSource({ query: <T>() => Promise.resolve([] as T[]) });
+    await expect(none.probe('C-X', '2026-04-01')).rejects.toThrow(/one row/);
   });
 });

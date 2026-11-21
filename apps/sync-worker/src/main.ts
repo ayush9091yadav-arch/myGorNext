@@ -149,7 +149,8 @@ async function main(): Promise<void> {
     ),
   );
 
-  // Account data (plan 3): full refresh per activated firm every 15 minutes, plus once at start.
+  // Account data (plan 3): every 15 minutes, plus once at start; a firm whose change probe says
+  // nothing changed today is not refreshed (Ruling 95, ACCOUNT_SYNC_MODE).
   if (config.accountSync.enabled) {
     // loadConfig allows the fixture directory only in development or test.
     const source = config.accountSync.fixtureDir
@@ -159,7 +160,13 @@ async function main(): Promise<void> {
     const pdfSource = config.accountSync.pdfSourceDir
       ? new FsPdfSource(config.accountSync.pdfSourceDir, config.nodeEnv)
       : undefined;
-    const accountSync = new AccountSync({ pool: db, source, log, ...(pdfSource && { pdfSource }) });
+    const accountSync = new AccountSync({
+      pool: db,
+      source,
+      log,
+      mode: config.accountSync.mode,
+      ...(pdfSource && { pdfSource }),
+    });
     // Single flight: the start-up run and a tick never overlap.
     let running: Promise<unknown> | null = null;
     const runAccountSync = (): Promise<unknown> =>

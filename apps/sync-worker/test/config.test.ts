@@ -221,8 +221,23 @@ describe('worker config: login slides (Task 12c)', () => {
 });
 
 describe('account sync config', () => {
+  it('ACCOUNT_SYNC_MODE is incremental unless set to full; other values are refused', () => {
+    expect(loadConfig(real).accountSync.mode).toBe('incremental');
+    expect(loadConfig({ ...fakes, ACCOUNT_SYNC_MODE: '' }).accountSync.mode).toBe('incremental');
+    expect(loadConfig({ ...real, ACCOUNT_SYNC_MODE: 'full' }).accountSync.mode).toBe('full');
+    expect(loadConfig({ ...real, ACCOUNT_SYNC_MODE: 'incremental' }).accountSync.mode).toBe(
+      'incremental',
+    );
+    for (const bad of ['delta', 'FULL', 'off'])
+      expect(() => loadConfig({ ...fakes, ACCOUNT_SYNC_MODE: bad })).toThrow(/ACCOUNT_SYNC_MODE/);
+  });
+
   it('ACCOUNT_SYNC_ENABLED is off unless set to true', () => {
-    expect(loadConfig(fakes).accountSync).toEqual({ enabled: false, fixtureDir: undefined });
+    expect(loadConfig(fakes).accountSync).toEqual({
+      enabled: false,
+      mode: 'incremental',
+      fixtureDir: undefined,
+    });
     expect(loadConfig(real).accountSync.enabled).toBe(false);
     expect(loadConfig({ ...real, ACCOUNT_SYNC_ENABLED: 'true' }).accountSync.enabled).toBe(true);
     expect(loadConfig({ ...fakes, ACCOUNT_SYNC_ENABLED: '' }).accountSync.enabled).toBe(false);
