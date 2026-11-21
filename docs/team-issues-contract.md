@@ -79,7 +79,10 @@ to desk-only cards.
 **A person is a name and nothing else.** The schema has no phone, mobile, e-mail or WhatsApp field, and must never get
 one: partners call the desk lines only (ruling 139). The portal refuses a name that holds markup, a link, an e-mail or
 a phone-like number (`teamNameProblem`): that name is dropped (the card falls back one step) and one
-`team_text_refused` alert a day names the card codes, never the text.
+`team_text_refused` alert a day names the card codes, never the text. For a name and for `territory` the check is
+strict (ruling 151): letters of any script, spaces and `. , ' ( ) & / -` only, and **at most 4 digits in the whole
+text**, counted in any script and however they are spaced or separated. So send "Ravi Patel", not "Ravi Patel
+98250 12345", "Ravi (98250/12345)" or "Ravi +91…".
 
 The desk numbers are **not** in the feed: they are the portal's configuration (`TEAM_DESK_IT_PHONE`,
 `TEAM_DESK_CE_SDA_PHONE` on the API), so a missing feed can never leave a partner without a number.
@@ -105,7 +108,8 @@ same); the product and offer pages show the card of that product's or offer's ca
 | `resolved`    | `status = Closed`                                         | Resolved     |
 
 `id` is the portal's issue id (the push's `id`, stored in Partner Issue `client_request_id`). `updatedAt` is the Partner
-Issue's `modified`. The portal applies a status only to an issue of the **same** firm (an id under another card code is
+Issue's `modified`; the portal keeps it between the time the partner sent the report and the time of the run (a wrong
+clock cannot show a future date). The portal applies a status only to an issue of the **same** firm (an id under another card code is
 ignored), and never shows Sales Connect's comments or closing note: the partner sees the status only, and the reply
 comes by call or e-mail from the person who owns it.
 
@@ -173,12 +177,35 @@ Nothing else is sent: no mobile number, no device, no IP, no ledger or document 
 
 ### Answers
 
-| Answer                                                                          | Worker                                                                                               |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `200` with a signed `{"v":1,"kind":"issue_ack","id":"<same id>","name":"PI-…"}` | Delivered; keeps `name` as the Sales Connect reference.                                              |
-| `409` (already have it), with the same signed ack body                          | Delivered.                                                                                           |
-| any other `4xx`                                                                 | Refused: not retried; one `issue_push_refused` alert a day.                                          |
-| `5xx`, a network error, a bad or missing signature                              | Tried again after 1, 5, 30, then every 60 minutes; `issue_push_failing` alert (daily) after 6 tries. |
+| Answer                                                                                                          | Worker                                                                                               |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `200` with a signed `{"v":1,"kind":"issue_ack","id":"<same id>","name":"PI-…"}`                                 | Delivered; keeps `name` as the Sales Connect reference.                                              |
+| `409` (already have it), with the same signed ack body                                                          | Delivered.                                                                                           |
+| `400`, `413` or `422`: **the body itself is refused**                                                           | Refused: not sent again.                                                                             |
+| anything else: another `4xx` (`401`, `403`, `404`, `429` …), `5xx`, a network error, a bad or missing signature | Tried again after 1, 5, 30, then every 60 minutes; `issue_push_failing` alert (daily) after 6 tries. |
+
+Rules for the receiver (ruling 152):
+
+- Answer `400`/`422` **only** when this body can never be accepted (wrong shape, unknown firm). A key that does not
+  verify is `401`, too many requests is `429`, anything temporary is `5xx`: the portal keeps trying those, so a wrong
+  key or an endpoint that is not deployed yet never loses a report.
+- Refuse a timestamp outside ±300 s, and an `X-Portal-Event-Id` already seen inside that window (replay). Compare the
+  signature in constant time (`hmac.compare_digest`). The same `id` again is not an error: answer `409` with the ack.
+- The portal gives up after about a week of failed tries (170) and marks the report refused. While any refused report
+  is not resolved, the portal raises `issue_push_refused` once a day with the count and the oldest ids, so the back
+  office can call the partner. To send refused reports again once the cause is fixed (portal database, `portal_sync`):
+  `UPDATE dealer.partner_issue SET push_state = 'pending', push_tries = 0, next_push_at = now() WHERE push_state = 'refused' AND status <> 'resolved';`
+
+### The text is the partner's: plain text everywhere (ruling 141)
+
+`text` is whatever a partner typed (it may hold `<script>`, a link, `=HYPERLINK(...)`). The portal stores it and shows
+it as a text node only. Sales Connect must do the same on **every** surface:
+
+- a **Small Text / Long Text** field, never Text Editor, HTML or Markdown Editor;
+- escaped in every list view, form, timeline comment, notification, e-mail and print format (in Jinja: `{{ text | e }}`,
+  never `| safe`); never put into an e-mail subject, a URL or a file name;
+- in a report or an export to Excel/CSV, a value that starts with `=`, `+`, `-` or `@` is written with a leading `'`;
+- `user.name` is the same kind of value (a display name): escape it the same way.
 
 ## 3. What Sales Connect does with an issue (SC-6, not the portal)
 
