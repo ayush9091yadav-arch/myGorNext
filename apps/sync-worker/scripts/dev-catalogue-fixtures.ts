@@ -11,6 +11,9 @@
  *                        plus a few disabled / unlisted items the sync must drop)
  *   offers.json          the SC-2 offers feed (plan 7, docs/offers-contract.md): made-up brand
  *                        offers and bundles over those items, plus a few the sync must drop
+ *   team.json            the SC-6 team feed (plan 9, docs/team-issues-contract.md): made-up
+ *                        salesperson and territory-owner NAMES for the three dev firms (never a
+ *                        phone number), plus a card code the portal has not activated
  *   photos/<code>/<n>.png  the placeholder photos the feed's items name
  *
  * The story: IT (laptops, desktops, monitors, keyboards and mice, printers), CE (LED TVs, air
@@ -31,6 +34,7 @@ import type {
   FeedOffer,
   FeedOfferLine,
   OffersFeed,
+  TeamFeed,
 } from '@mygronext/shared';
 
 /** `.dev-data/catalogue/` at the repo root (git-ignored), beside the account fixtures. */
@@ -702,7 +706,56 @@ export function devOffers(today: string, feed: Feed): OffersFeed {
   return { v: 1, kind: 'offers', generatedAt: `${today}T03:00:00Z`, offers, bundles };
 }
 
-/** Writes `<out>/feed.json`, `<out>/offers.json` and `<out>/photos/**` (all replaced). */
+/**
+ * The SC-6 team feed for the dev firms (plan 9). Names only, all made up: C-DEV-0001 has a
+ * territory with an IT owner (CE falls back to the salesperson, SDA is not bought: the desk);
+ * C-DEV-0002 has a salesperson and no territory map; C-DEV-0003 has nobody (desks only).
+ * C-DEV-0099 is not a portal firm and is ignored. No issues: their status comes from Sales
+ * Connect once a report has been pushed.
+ */
+export function devTeam(today: string): TeamFeed {
+  return {
+    v: 1,
+    kind: 'team',
+    generatedAt: `${today}T03:00:00Z`,
+    firms: [
+      {
+        cardCode: 'C-DEV-0001',
+        territory: 'Sample West',
+        buys: ['IT', 'CE'],
+        salesPerson: { name: 'Asha Sample' },
+        territoryOwners: { IT: { name: 'Ravi Sample' }, CE: null, SDA: null },
+        issues: [],
+      },
+      {
+        cardCode: 'C-DEV-0002',
+        territory: null,
+        buys: ['CE', 'SDA'],
+        salesPerson: { name: 'Kiran Sample' },
+        territoryOwners: null,
+        issues: [],
+      },
+      {
+        cardCode: 'C-DEV-0003',
+        territory: null,
+        buys: ['IT'],
+        salesPerson: null,
+        territoryOwners: null,
+        issues: [],
+      },
+      {
+        cardCode: 'C-DEV-0099',
+        territory: 'Sample East',
+        buys: ['IT'],
+        salesPerson: { name: 'Dev Nobody' },
+        territoryOwners: null,
+        issues: [],
+      },
+    ],
+  };
+}
+
+/** Writes `<out>/feed.json`, `<out>/offers.json`, `<out>/team.json` and `<out>/photos/**`. */
 export async function writeDevCatalogue(out: string, today: string): Promise<Feed> {
   const { feed, photos } = devCatalogue(today);
   await rm(join(out, 'photos'), { recursive: true, force: true });
@@ -714,6 +767,7 @@ export async function writeDevCatalogue(out: string, today: string): Promise<Fee
   }
   await writeFile(join(out, 'feed.json'), `${JSON.stringify(feed, null, 1)}\n`);
   await writeFile(join(out, 'offers.json'), `${JSON.stringify(devOffers(today, feed), null, 1)}\n`);
+  await writeFile(join(out, 'team.json'), `${JSON.stringify(devTeam(today), null, 1)}\n`);
   return feed;
 }
 

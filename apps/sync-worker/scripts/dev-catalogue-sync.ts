@@ -3,7 +3,8 @@
  * photos/), by default the synthetic one dev-catalogue-fixtures.ts writes. `--dir` may point at
  * any directory in the same layout, so a local snapshot with real photos can be loaded for
  * screenshots without ever being committed (decision 105). Refuses to run unless
- * NODE_ENV=development. Then, when the directory has an offers.json, one offers sync run (plan 7).
+ * NODE_ENV=development. Then, when the directory has an offers.json, one offers sync run (plan 7),
+ * and with a team.json one team sync run (plan 9).
  * Prints the outcome and counts only.
  *
  * Runs the built worker code: `pnpm build` first.
@@ -21,6 +22,8 @@ type SourceModule = typeof import('../src/catalogue/source.js');
 type LoggerModule = typeof import('../src/logger.js');
 type OffersSyncModule = typeof import('../src/offers/sync.js');
 type OffersSourceModule = typeof import('../src/offers/source.js');
+type TeamSyncModule = typeof import('../src/team/sync.js');
+type TeamSourceModule = typeof import('../src/team/source.js');
 
 function fail(msg: string): never {
   console.error(`dev-catalogue-sync: ${msg}`);
@@ -86,6 +89,28 @@ async function main(): Promise<void> {
         console.log(
           `dev-catalogue-sync: offers ${offers.outcome}` +
             (offers.outcome === 'rejected' ? ` (${offers.reason})` : ''),
+        );
+        process.exitCode = 1;
+      }
+    }
+    // The team card's names (plan 9), when the directory has a team.json.
+    if (existsSync(join(dir, 'team.json'))) {
+      const { TeamSync } = await built<TeamSyncModule>('team/sync.js');
+      const { FixtureTeamSource } = await built<TeamSourceModule>('team/source.js');
+      const team = await new TeamSync({
+        pool,
+        source: new FixtureTeamSource(dir, nodeEnv),
+        log: createLogger(undefined, 'error'),
+      }).run();
+      if (team.outcome === 'ok')
+        console.log(
+          `dev-catalogue-sync: team ok, ${team.firms} firms` +
+            (team.refused > 0 ? `, ${team.refused} names refused` : ''),
+        );
+      else {
+        console.log(
+          `dev-catalogue-sync: team ${team.outcome}` +
+            (team.outcome === 'rejected' ? ` (${team.reason})` : ''),
         );
         process.exitCode = 1;
       }

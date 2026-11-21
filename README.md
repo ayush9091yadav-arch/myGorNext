@@ -81,6 +81,8 @@ A synthetic catalogue (about 240 made-up products in IT, CE, SDA and Other, plac
 
 Brand offers and bundles (plan 7): `offers.json` beside `feed.json` is a synthetic SC-2 offers feed (`docs/offers-contract.md`) of made-up brand offers and bundles over the synthetic items, plus a few the sync must drop (not ticked for partners, ended, a link in the text). `dev-catalogue-sync` runs it after the catalogue when the directory has one; with `CATALOGUE_SOURCE=fixture` the worker does the same after each catalogue run. Offers and bundles are hidden when the last offers run is over 24 hours old, so re-run the sync on a day-old local database.
 
+Your GroNext team and Report a problem (plan 9): `team.json` beside `feed.json` is a synthetic SC-6 team feed (`docs/team-issues-contract.md`): made-up salesperson and territory-owner names for the three dev firms, never a phone number. `dev-catalogue-sync` runs it after the offers; with `CATALOGUE_SOURCE=fixture` the worker reads it every 15 minutes. Partners call the desk lines from `TEAM_DESK_IT_PHONE` and `TEAM_DESK_CE_SDA_PHONE` (synthetic in `.env.example`). A team row over 24 hours old shows the desks only. Reports sent from the portal go to the fake receiver with `ISSUE_PUSH=fake`; see them at `curl -s http://127.0.0.1:4101/dev/issues`.
+
 ## CI audit exception
 
 `pnpm audit --prod --audit-level=high` runs in CI. One advisory is ignored via `pnpm.auditConfig.ignoreGhsas` in the root `package.json`:

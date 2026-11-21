@@ -1,15 +1,29 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CatalogueFeed, OffersFeed, plainTextProblem, stockKeysIn } from '@mygronext/shared';
+import {
+  CatalogueFeed,
+  OffersFeed,
+  TeamFeed,
+  plainTextProblem,
+  stockKeysIn,
+  teamNameProblem,
+} from '@mygronext/shared';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { devCatalogue, devOffers, writeDevCatalogue } from '../scripts/dev-catalogue-fixtures.ts';
+import {
+  devCatalogue,
+  devOffers,
+  devTeam,
+  writeDevCatalogue,
+} from '../scripts/dev-catalogue-fixtures.ts';
 import { FixtureCatalogueSource } from '../src/catalogue/source.js';
 import { CatalogueSync } from '../src/catalogue/sync.js';
 import { createLogger } from '../src/logger.js';
 import { FixtureOffersSource } from '../src/offers/source.js';
 import { OffersSync } from '../src/offers/sync.js';
+import { FixtureTeamSource } from '../src/team/source.js';
+import { TeamSync } from '../src/team/sync.js';
 import { useIsolatedDatabase } from './helpers/db.js';
 
 const TODAY = '2026-11-21';
@@ -60,6 +74,24 @@ describe('dev catalogue fixtures', () => {
     expect(devOffers(TODAY, feed)).toEqual(offers);
   });
 
+  it('a synthetic team feed: names only, plain, the three dev firms and one unknown', () => {
+    const team = devTeam(TODAY);
+    expect(TeamFeed.parse(team)).toEqual(team);
+    expect(stockKeysIn(team)).toEqual([]);
+    expect(team.firms.map((f) => f.cardCode)).toEqual([
+      'C-DEV-0001',
+      'C-DEV-0002',
+      'C-DEV-0003',
+      'C-DEV-0099',
+    ]);
+    const names = team.firms.flatMap((f) => [
+      f.salesPerson?.name,
+      ...Object.values(f.territoryOwners ?? {}).map((o) => o?.name),
+    ]);
+    for (const n of names) if (n) expect(teamNameProblem(n), n).toBeNull();
+    expect(JSON.stringify(team)).not.toMatch(/\d{6,}|phone|mobile|whatsapp/i);
+  });
+
   describe('written and synced', () => {
     let dir: string;
     let pool: pg.Pool;
@@ -108,6 +140,17 @@ describe('dev catalogue fixtures', () => {
       }).run();
       // 12 live + 1 scheduled stored; unticked, expired and the link one dropped
       expect(offers).toEqual({ outcome: 'ok', offers: 13, bundles: 6, refused: 1 });
+      // the team feed: only firms the portal has (none here but those the test adds)
+      await admin.query(
+        `INSERT INTO core.firm (card_code, name, group_key, active)
+         VALUES ('C-DEV-0001', 'Sample Electronics', 'dev', true) ON CONFLICT DO NOTHING`,
+      );
+      const team = await new TeamSync({
+        pool,
+        source: new FixtureTeamSource(dir, 'test'),
+        log: createLogger({ write: () => undefined }, 'error'),
+      }).run();
+      expect(team).toMatchObject({ outcome: 'ok', refused: 0 });
     }, 120_000);
   });
 });
