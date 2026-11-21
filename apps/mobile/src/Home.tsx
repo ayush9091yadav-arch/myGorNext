@@ -14,6 +14,7 @@ import { TabBar } from './account/TabBar';
 import { tokenStore } from './auth/token-store';
 import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
 import { ShopTab } from './shop/ShopTab';
+import { ReportScreen } from './account/ReportScreen';
 import { PhotoAuth } from './shop/ui';
 import { useSession } from './session';
 import { fontFamily, t, TARGET } from './theme';
@@ -36,6 +37,7 @@ export function Home({ me }: { me: Me }) {
   const [from, setFrom] = useState<'home' | 'shop'>('shop');
   const [picking, setPicking] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
   const mayShop = tabs.includes('shop');
 
@@ -57,10 +59,17 @@ export function Home({ me }: { me: Me }) {
         setStack([SHOP_ROOT]);
         setFrom('shop');
       } else if (x === 'shop') setFrom('shop');
+      setReporting(false);
       setTab(tabs.includes(x) ? x : 'home');
     },
     [tab, tabs],
   );
+
+  /** Report a problem sits under the Account tab (from Home's team sheet or Account). */
+  const openReport = useCallback(() => {
+    setReporting(true);
+    setTab('account');
+  }, []);
 
   /** Open a Shop screen from Home or from Shop itself. */
   const openShop = useCallback(
@@ -91,6 +100,10 @@ export function Home({ me }: { me: Me }) {
         setPicking(false);
         return true;
       }
+      if (reporting) {
+        setReporting(false);
+        return true;
+      }
       if (tab === 'shop' && stack.length > 1) {
         backShop();
         return true;
@@ -102,7 +115,7 @@ export function Home({ me }: { me: Me }) {
       return false;
     });
     return () => sub.remove();
-  }, [tab, stack, backShop, picking]);
+  }, [tab, stack, backShop, picking, reporting]);
 
   const others = me.firms.filter((f) => f.id !== me.firm.id);
   const doSwitch = async (firmId: string) => {
@@ -232,7 +245,13 @@ export function Home({ me }: { me: Me }) {
       <PhotoAuth.Provider value={photoAuth}>
         <View style={s.grow}>
           {tab === 'home' && (
-            <HomeScreen me={me} today={today} go={go} shop={mayShop ? openShop : undefined} />
+            <HomeScreen
+              me={me}
+              today={today}
+              go={go}
+              shop={mayShop ? openShop : undefined}
+              report={openReport}
+            />
           )}
           {tab === 'shop' && mayShop && (
             <ShopTab stack={stack} role={me.role} from={from} open={openShop} back={backShop} />
@@ -246,8 +265,14 @@ export function Home({ me }: { me: Me }) {
           {tab === 'documents' && (
             <DocumentsScreen today={today} mayPdf={can(me.role, 'documents.pdf')} />
           )}
-          {tab === 'account' && (
-            <AccountScreen me={me} today={today} onAllOut={() => void reload()} />
+          {tab === 'account' && reporting && <ReportScreen onBack={() => setReporting(false)} />}
+          {tab === 'account' && !reporting && (
+            <AccountScreen
+              me={me}
+              today={today}
+              onAllOut={() => void reload()}
+              onReport={openReport}
+            />
           )}
         </View>
       </PhotoAuth.Provider>

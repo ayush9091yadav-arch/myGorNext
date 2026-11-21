@@ -18,7 +18,8 @@ import {
   type Product,
   type Role,
 } from '@mygronext/shared';
-import { HelpCard, Sheet } from '../account/ui';
+import { CategoryTeam } from '../account/Team';
+import { Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, t } from '../theme';
 import { mayPrice, type ShopNav } from './model';
@@ -220,7 +221,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
       )}
       {p && (
         <View style={m_.pad}>
-          <HelpCard />
+          <CategoryTeam category={p.category} lead="Need details?" />
         </View>
       )}
       <UpdatedLine asOf={q.asOf} what="Catalogue" />

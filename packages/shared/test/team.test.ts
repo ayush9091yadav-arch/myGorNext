@@ -14,6 +14,8 @@ import {
   can,
   cleanIssueText,
   formatPhone,
+  issueFormProblem,
+  issueSendErrorText,
   issueRef,
   issueReplyLine,
   issueTextProblem,
@@ -193,6 +195,18 @@ describe('issues', () => {
     expect(issueTextProblem('short')).toBe('too_short');
     expect(issueTextProblem('x'.repeat(ISSUE_TEXT_MAX + 1))).toBe('too_long');
     expect(issueTextProblem('Invoice IN 1234 is missing')).toBeNull();
+  });
+
+  it('form check and send errors read the same on web and app', () => {
+    expect(issueFormProblem('', 'Invoice IN 1234 is missing')).toBe(
+      'Choose what the problem is about.',
+    );
+    expect(issueFormProblem('other', '  short   ')).toMatch(/at least 10 characters/);
+    expect(issueFormProblem('other', 'x'.repeat(1001))).toBe('Keep it under 1,000 characters.');
+    expect(issueFormProblem('delivery', 'Late by two days')).toBeNull();
+    expect(issueSendErrorText('issue_limit')).toMatch(/call your GroNext team/);
+    expect(issueSendErrorText('network')).toMatch(/connection/);
+    expect(issueSendErrorText(undefined)).toBe('Not sent. Please try again in a minute.');
   });
 
   it('IssueCreate is strict and caps the raw text', () => {

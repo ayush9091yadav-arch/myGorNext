@@ -172,10 +172,13 @@ export function AccountScreen({
   me,
   today,
   onAllOut,
+  onReport,
 }: {
   me: Me;
   today: string;
   onAllOut: () => void;
+  /** Open Report a problem. */
+  onReport: () => void;
 }) {
   const mayLedger = can(me.role, 'ledger.view');
   const fy = thisFinancialYear(today, 'yesterday');
@@ -298,6 +301,12 @@ export function AccountScreen({
             <Icon name="phone" size={22} />
           </View>
           <Text style={a.roundText}>Call GroNext</Text>
+        </Pressable>
+        <Pressable accessibilityRole="link" onPress={onReport} style={a.round}>
+          <View style={a.circle}>
+            <Icon name="documents" size={22} />
+          </View>
+          <Text style={a.roundText}>Report a problem</Text>
         </Pressable>
         <HelpCard />
       </Sheet>

@@ -25,7 +25,8 @@ import { fontFamily, lift, r, t } from '../theme';
 import { DOC_GLYPH, Icon } from './icons';
 import { accountLines, thisFinancialYear, type Tab } from './model';
 import { useAccountQuery } from './useAccountQuery';
-import { AsOf, HelpCard, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
+import { TeamSheet } from './Team';
+import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
 
 function DueCard({ item, today, onPress }: { item: OpenItem; today: string; onPress: () => void }) {
   return (
@@ -80,10 +81,13 @@ export function HomeScreen({
   today,
   go,
   shop,
+  report,
 }: {
   me: Me;
   today: string;
   go: (t: Tab) => void;
+  /** Open Report a problem (under the Account tab). */
+  report: () => void;
   /** Open a Shop screen (it switches to the Shop tab); absent for roles without the catalogue. */
   shop?: (r: ShopRoute) => void;
 }) {
@@ -219,16 +223,10 @@ export function HomeScreen({
                   .map((l, i) => <ActivityRow key={`${l.date}-${l.number}-${i}`} l={l} />)}
             </Sheet>
           )}
-
-          <Sheet>
-            <SectionHeader title="Your GroNext team" />
-            <Text style={h.team}>
-              Questions about a bill, a payment or your statement? Call us and we will sort it out.
-            </Text>
-            <HelpCard />
-          </Sheet>
         </>
       )}
+      {/* Always shown, also when the account figures cannot be (never an empty Home). */}
+      <TeamSheet onReport={report} />
       {q.asOf && <AsOf asOf={q.asOf} />}
     </ScrollView>
   );
@@ -313,11 +311,4 @@ export const h = StyleSheet.create({
   actAmt: { alignItems: 'flex-end' },
   actFig: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   actDc: { fontFamily: fontFamily.semibold, fontSize: 11, color: t.ink600 },
-  team: {
-    marginBottom: 12,
-    fontFamily: fontFamily.regular,
-    fontSize: 15,
-    lineHeight: 21,
-    color: t.ink700,
-  },
 });

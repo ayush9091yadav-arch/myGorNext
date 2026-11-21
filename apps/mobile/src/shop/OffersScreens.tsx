@@ -18,6 +18,7 @@ import {
   type ProductsResponse as ProductsData,
   type Role,
 } from '@mygronext/shared';
+import { CategoryTeam } from '../account/Team';
 import { Chip, HelpCard, SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, r, t } from '../theme';
@@ -227,7 +228,7 @@ export function OfferScreen({ id, role, nav }: { id: string; role: Role; nav: Sh
       )}
       {o && (
         <View style={m_.pad}>
-          <HelpCard />
+          <CategoryTeam category={o.category} lead="Questions on this offer?" />
         </View>
       )}
       <UpdatedLine asOf={q.asOf} what="Offers" />

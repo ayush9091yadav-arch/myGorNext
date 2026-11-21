@@ -2,13 +2,14 @@ import { useId, useState, type FormEvent } from 'react';
 import {
   ISSUE_STATUS_LABELS,
   ISSUE_TEXT_MAX,
-  ISSUE_TEXT_MIN,
   ISSUE_TYPE_LABELS,
   IssueCreatedResponse,
   IssueType,
   IssuesResponse,
   cleanIssueText,
+  issueFormProblem,
   issueRef,
+  issueSendErrorText,
   issueReplyLine,
   type Issue,
   type IssueStatus,
@@ -23,20 +24,6 @@ const STATUS_TONE: Readonly<Record<IssueStatus, string>> = {
   in_progress: 'badge-part',
   resolved: 'badge-paid',
 };
-
-/** The words for an error the API may send back on a report. */
-function sendError(err: unknown): string {
-  if (err instanceof ApiError) {
-    if (err.code === 'issue_text_too_short')
-      return `Write at least ${ISSUE_TEXT_MIN} characters, so we know what to look at.`;
-    if (err.code === 'issue_text_too_long')
-      return `Keep it under ${ISSUE_TEXT_MAX.toLocaleString('en-IN')} characters.`;
-    if (err.code === 'issue_limit')
-      return 'You have sent as many reports as we can take for now. Please call your GroNext team.';
-    if (err.code === 'network') return 'Not sent: check your connection and try again.';
-  }
-  return 'Not sent. Please try again in a minute.';
-}
 
 const when = (iso: string) => istParts(iso).date;
 
@@ -84,12 +71,9 @@ export function Report() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (type === '') {
-      setError('Choose what the problem is about.');
-      return;
-    }
-    if (count < ISSUE_TEXT_MIN) {
-      setError(`Write at least ${ISSUE_TEXT_MIN} characters, so we know what to look at.`);
+    const problem = issueFormProblem(type, text);
+    if (problem) {
+      setError(problem);
       return;
     }
     setBusy(true);
@@ -101,7 +85,7 @@ export function Report() {
       setText('');
       list.retry();
     } catch (err) {
-      setError(sendError(err));
+      setError(issueSendErrorText(err instanceof ApiError ? err.code : undefined));
     } finally {
       setBusy(false);
     }

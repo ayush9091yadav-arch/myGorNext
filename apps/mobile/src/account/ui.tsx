@@ -138,11 +138,17 @@ export function BigAmount({ value }: { value: string }) {
 }
 
 /** C16: a call, never WhatsApp. */
-export function HelpCard() {
+export function HelpCard({
+  lead = 'Need help?',
+  text = 'Call your GroNext team',
+}: {
+  lead?: string;
+  text?: string;
+}) {
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel="Need help? Call your GroNext team"
+      accessibilityLabel={`${lead} ${text}`}
       onPress={() => void Linking.openURL(callUrl())}
       style={s.help}
     >
@@ -150,7 +156,7 @@ export function HelpCard() {
         <Icon name="phone" size={22} />
       </View>
       <Text style={s.helpText}>
-        <Text style={s.bold}>Need help?</Text> Call your GroNext team
+        <Text style={s.bold}>{lead}</Text> {text}
       </Text>
       <Icon name="chevron" size={20} color={t.ink700} />
     </Pressable>

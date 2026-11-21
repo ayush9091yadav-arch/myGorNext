@@ -232,6 +232,29 @@ export function issueTextProblem(text: string): 'too_short' | 'too_long' | null 
   return null;
 }
 
+const SHORT_TEXT = `Write at least ${ISSUE_TEXT_MIN} characters, so we know what to look at.`;
+
+/** The form's check before sending (web and app): the words to show, or null to send. */
+export function issueFormProblem(type: IssueType | '', text: string): string | null {
+  if (type === '') return 'Choose what the problem is about.';
+  const p = issueTextProblem(cleanIssueText(text));
+  if (p === 'too_short') return SHORT_TEXT;
+  if (p === 'too_long')
+    return `Keep it under ${ISSUE_TEXT_MAX.toLocaleString('en-IN')} characters.`;
+  return null;
+}
+
+/** The words for an API answer to `POST /v1/issues` that was not a success (web and app). */
+export function issueSendErrorText(code: string | undefined): string {
+  if (code === 'issue_text_too_short') return SHORT_TEXT;
+  if (code === 'issue_text_too_long')
+    return `Keep it under ${ISSUE_TEXT_MAX.toLocaleString('en-IN')} characters.`;
+  if (code === 'issue_limit')
+    return 'You have sent as many reports as we can take for now. Please call your GroNext team.';
+  if (code === 'network') return 'Not sent: check your connection and try again.';
+  return 'Not sent. Please try again in a minute.';
+}
+
 /** `POST /v1/issues`. The firm and the person come from the session, never the body. */
 export const IssueCreate = z.strictObject({
   type: IssueType,
