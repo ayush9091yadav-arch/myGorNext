@@ -341,40 +341,46 @@ describe('GET /v1/ledger/pdf', () => {
     expect(w('1,11,111.11')).toBeCloseTo(w('8,88,888.87') ?? 0, 2);
   });
 
-  it('a 2,000-line ledger PDF with long narrations renders in under 3 s', async () => {
-    const narration = `Synthetic receipt against invoices ${'and a long SAP narration '.repeat(8)}`;
-    const statement = {
-      from: '2025-04-01',
-      to: '2026-11-20',
-      windowStart: '2025-04-01',
-      opening: '0.00',
-      debit: '2000.00',
-      credit: '0.00',
-      closing: '2000.00',
-      lines: Array.from({ length: 2000 }, (_, i) => ({
-        date: '2026-06-01',
-        code: 'IN' as const,
-        number: `IN-${10000 + i}`,
-        narration: `${narration}${i}`,
-        debit: '1.00',
+  // Ruling 172: the 3 s budget is wall-clock time, so a busy machine can miss it once (the
+  // render takes about 1.1 s alone). Up to three tries: a real slowdown fails all three.
+  it(
+    'a 2,000-line ledger PDF with long narrations renders in under 3 s',
+    { timeout: 20_000, retry: 2 },
+    async () => {
+      const narration = `Synthetic receipt against invoices ${'and a long SAP narration '.repeat(8)}`;
+      const statement = {
+        from: '2025-04-01',
+        to: '2026-11-20',
+        windowStart: '2025-04-01',
+        opening: '0.00',
+        debit: '2000.00',
         credit: '0.00',
-        balance: `${i + 1}.00`,
-        cancelled: false,
-      })),
-    };
-    const t0 = performance.now();
-    const pdf = await renderLedgerPdf(statement, {
-      firmName: NAME_A,
-      cardCode: 'C-TEST',
-      gstin: null,
-      asOf: new Date(ASOF),
-    });
-    const ms = performance.now() - t0;
-    expect(ms).toBeLessThan(3000);
-    const { pages, text } = await readPdf(pdf);
-    expect(pages.at(-1)?.text).toContain('Closing balance');
-    expect(text).toContain('IN-11999');
-    // a pathological narration is wrapped to three lines, the last one ending in an ellipsis
-    expect(text).toContain('…');
-  }, 20_000);
+        closing: '2000.00',
+        lines: Array.from({ length: 2000 }, (_, i) => ({
+          date: '2026-06-01',
+          code: 'IN' as const,
+          number: `IN-${10000 + i}`,
+          narration: `${narration}${i}`,
+          debit: '1.00',
+          credit: '0.00',
+          balance: `${i + 1}.00`,
+          cancelled: false,
+        })),
+      };
+      const t0 = performance.now();
+      const pdf = await renderLedgerPdf(statement, {
+        firmName: NAME_A,
+        cardCode: 'C-TEST',
+        gstin: null,
+        asOf: new Date(ASOF),
+      });
+      const ms = performance.now() - t0;
+      expect(ms).toBeLessThan(3000);
+      const { pages, text } = await readPdf(pdf);
+      expect(pages.at(-1)?.text).toContain('Closing balance');
+      expect(text).toContain('IN-11999');
+      // a pathological narration is wrapped to three lines, the last one ending in an ellipsis
+      expect(text).toContain('…');
+    },
+  );
 });
