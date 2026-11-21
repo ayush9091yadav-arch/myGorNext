@@ -373,6 +373,7 @@ export class Seeder {
     ]);
     await q('DELETE FROM auth.membership WHERE person_id = ANY($1)', this.persons);
     await q('DELETE FROM auth.membership WHERE firm_id = ANY($1)', this.firms);
+    await q('DELETE FROM dealer.partner_issue WHERE person_id = ANY($1)', this.persons);
     await q('DELETE FROM auth.person WHERE id = ANY($1)', this.persons);
     await q('DELETE FROM dealer.credit_snapshot WHERE firm_id = ANY($1)', this.firms);
     for (const t of [
@@ -383,6 +384,8 @@ export class Seeder {
       'account',
       'bought_item',
       'price_view',
+      'partner_issue',
+      'team_contact',
     ])
       await q(`DELETE FROM dealer.${t} WHERE firm_id = ANY($1)`, this.firms);
     await q('DELETE FROM core.firm WHERE id = ANY($1)', this.firms);

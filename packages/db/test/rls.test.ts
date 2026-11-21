@@ -337,6 +337,9 @@ describe('grants', () => {
       'auth.message_outbox': ['SELECT', 'INSERT', 'UPDATE'],
       // 019: the API writes price views; the sync only prunes them (31-day retention).
       'dealer.price_view': ['SELECT', 'DELETE'],
+      // 023: the API writes reports; the sync updates status and push columns only (column
+      // grant, so UPDATE is not a table privilege) and prunes.
+      'dealer.partner_issue': ['SELECT', 'DELETE'],
     };
     for (const row of r.rows) {
       const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);

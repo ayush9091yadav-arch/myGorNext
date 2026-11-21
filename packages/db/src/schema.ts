@@ -469,3 +469,43 @@ export const boughtItem = dealer.table(
   },
   (t) => [primaryKey({ columns: [t.firmId, t.itemCode] })],
 );
+
+/** The SC-6 team feed per firm (migration 023): names only, never a phone. Forced RLS. */
+export const teamContact = dealer.table('team_contact', {
+  firmId: uuid('firm_id')
+    .primaryKey()
+    .references(() => firm.id),
+  territory: text('territory'),
+  buys: text('buys').array().notNull(),
+  salesPerson: text('sales_person'),
+  hasMap: boolean('has_map').notNull(),
+  ownerIt: text('owner_it'),
+  ownerCe: text('owner_ce'),
+  ownerSda: text('owner_sda'),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+});
+
+/** "Report a problem" and its push outbox (migration 023). Forced RLS on app.dealer_id. */
+export const partnerIssue = dealer.table(
+  'partner_issue',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    body: text('body').notNull(),
+    status: text('status').notNull().default('open'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    statusAt: timestamp('status_at', { withTimezone: true }).notNull().defaultNow(),
+    pushState: text('push_state').notNull().default('pending'),
+    pushTries: integer('push_tries').notNull().default(0),
+    nextPushAt: timestamp('next_push_at', { withTimezone: true }).notNull().defaultNow(),
+    pushedAt: timestamp('pushed_at', { withTimezone: true }),
+    scName: text('sc_name'),
+  },
+  (t) => [index('partner_issue_person_idx').on(t.firmId, t.personId, t.createdAt)],
+);

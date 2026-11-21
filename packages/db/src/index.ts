@@ -31,4 +31,6 @@ export {
   catalogueOfferSyncState,
   priceView,
   boughtItem,
+  teamContact,
+  partnerIssue,
 } from './schema.js';
