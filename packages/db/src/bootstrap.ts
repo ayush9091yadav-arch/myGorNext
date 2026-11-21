@@ -41,7 +41,9 @@ export async function bootstrap(adminUrl: string): Promise<void> {
     // Pre-hashed passwords: ALTER ROLE has no bind parameters, so quote the verifier with %L.
     for (const [role, envName] of Object.entries(PASSWORD_ENV)) {
       const password = process.env[envName];
-      if (password === undefined || password === '') continue;
+      // Plan 5 carried item: a role without a password could not log in; refuse, never skip.
+      if (password === undefined || password === '')
+        throw new BootstrapError(`${envName} is not set`);
       // Node's SCRAM and libpq's SASLprep normalise non-ASCII differently: refuse, never guess.
       if (/[^\x20-\x7e]/.test(password)) {
         throw new BootstrapError(`${envName} must be printable ASCII only`);

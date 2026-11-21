@@ -158,6 +158,20 @@ describe('database roles', () => {
     },
   );
 
+  it.each(['', undefined])(
+    'bootstrap refuses an empty or unset role password (%j), plan 5 carried item',
+    async (bad) => {
+      const old = process.env['PORTAL_SYNC_PASSWORD'];
+      if (bad === undefined) delete process.env['PORTAL_SYNC_PASSWORD'];
+      else process.env['PORTAL_SYNC_PASSWORD'] = bad;
+      try {
+        await expect(bootstrap(adminUrl)).rejects.toThrow('PORTAL_SYNC_PASSWORD is not set');
+      } finally {
+        process.env['PORTAL_SYNC_PASSWORD'] = old;
+      }
+    },
+  );
+
   it('portal_api sessions get the 5s statement_timeout', async () => {
     await withClient(env['DATABASE_URL_API'] ?? '', async (c) => {
       const res = await c.query<{ statement_timeout: string }>('SHOW statement_timeout');

@@ -1,5 +1,12 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import {
+  databaseUrlProblem,
+  type FileReadable,
+  fileReadable,
+  isProduction,
+  redisUrlProblem,
+} from './prod-checks.js';
 import { parseKeys } from './provisioning/signature.js';
 
 const bool = z
@@ -140,6 +147,14 @@ const Env = z.object({
    * Let a feed through that keeps no item or under half of the last run's (the shrink guard
    * rejects it otherwise). Set only for a deliberate clear-out, then unset again.
    */
+  /**
+   * Ruling 157: resolved partner reports are deleted this many days after they were resolved
+   * (open and in-progress ones are never deleted). At least 30.
+   */
+  ISSUE_RETENTION_DAYS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(30).max(3650).default(730),
+  ),
   CATALOGUE_ALLOW_SHRINK: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.enum(['true', 'false']).default('false'),
@@ -242,16 +257,47 @@ export interface SyncConfig {
   /** "Report a problem" push (plan 9). */
   issuePush:
     { mode: 'off' } | { mode: 'fake' } | { mode: 'http'; url: string; keys: Map<string, Buffer> };
+  /** Days a resolved partner report is kept (Ruling 157). */
+  issueRetentionDays: number;
 }
 
-export function loadConfig(env: Record<string, string | undefined> = process.env): SyncConfig {
+export function loadConfig(
+  env: Record<string, string | undefined> = process.env,
+  readable: FileReadable = fileReadable,
+): SyncConfig {
   const bypass = Object.keys(env).filter((k) => BYPASS_KEY.test(k));
   if (bypass.length > 0)
     throw new Error(`refusing to start: bypass-looking env key(s) present: ${bypass.join(', ')}`);
   const e = Env.superRefine((v, ctx) => {
-    const devOrTest = v.NODE_ENV === 'development' || v.NODE_ENV === 'test';
+    const devOrTest = !isProduction(v.NODE_ENV);
+    const prod = !devOrTest;
     const issue = (key: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [key], message });
+    if (prod) {
+      // Ruling 153: TLS with the private CA, the sync role, no shipped passwords.
+      const db = databaseUrlProblem(
+        'DATABASE_URL_SYNC',
+        v.DATABASE_URL_SYNC,
+        'portal_sync',
+        readable,
+      );
+      if (db !== null) issue('DATABASE_URL_SYNC', db);
+      const redis = redisUrlProblem('REDIS_URL', v.REDIS_URL);
+      if (redis !== null) issue('REDIS_URL', redis);
+      // Ruling 154: the local placeholder SAP host (`*.invalid`) and dummy logins never go live.
+      if (/\.invalid$/i.test(v.SAP_SQL_HOST) || v.SAP_SQL_HOST.includes('example'))
+        issue('SAP_SQL_HOST', 'SAP_SQL_HOST is a placeholder host');
+      if (['none', 'x', 'sa'].includes(v.SAP_SQL_USER.toLowerCase()))
+        issue('SAP_SQL_USER', 'SAP_SQL_USER is a placeholder or the sa login');
+      if (v.SAP_SQL_PASSWORD.length < 8 || v.SAP_SQL_PASSWORD.toLowerCase() === 'none')
+        issue('SAP_SQL_PASSWORD', 'SAP_SQL_PASSWORD is a placeholder');
+      if (v.BACKOFFICE_PHONE !== undefined && !E164.test(v.BACKOFFICE_PHONE))
+        issue('BACKOFFICE_PHONE', 'BACKOFFICE_PHONE must be E.164 (+91...)');
+      if (v.ALERT_MOBILES.some((m) => m.startsWith('+9100')))
+        issue('ALERT_MOBILES', 'ALERT_MOBILES holds a synthetic +9100 number');
+      if (v.BACKOFFICE_PHONE?.startsWith('+9100') === true)
+        issue('BACKOFFICE_PHONE', 'BACKOFFICE_PHONE is a synthetic +9100 number');
+    }
     if (v.OTP_SENDER === 'fake' && !devOrTest)
       issue('OTP_SENDER', 'the fake WhatsApp sender is allowed only in development or test');
     if (v.MAILER === 'fake' && !devOrTest)
@@ -342,7 +388,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     }
     if (v.ISSUE_PUSH === 'fake' && !devOrTest)
       issue('ISSUE_PUSH', 'the fake issue receiver is allowed only in development or test');
-    if (v.NODE_ENV === 'production' && v.ISSUE_PUSH !== 'http')
+    if (prod && v.ISSUE_PUSH !== 'http')
       issue('ISSUE_PUSH', 'ISSUE_PUSH must be http in production');
     if (v.ISSUE_PUSH === 'http') {
       let url: URL | undefined;
@@ -415,7 +461,18 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         [...keys.values(), ...catalogueKeys.values()].some((k) => k.equals(key))
       )
         issue('ISSUE_PUSH_KEYS', `ISSUE_PUSH_KEYS: ${id} is a provisioning or catalogue key`);
-    if (v.NODE_ENV === 'production') {
+    // Ruling 155: one key, one job. Two lists that share a key, or a list that repeats a key
+    // under two ids, are refused in every environment.
+    for (const [name, list] of [
+      ['PROVISIONING_KEYS', keys],
+      ['CATALOGUE_KEYS', catalogueKeys],
+      ['ISSUE_PUSH_KEYS', issuePushKeys],
+    ] as const) {
+      const seen = [...list.values()];
+      if (seen.some((k, i) => seen.findIndex((o) => o.equals(k)) !== i))
+        issue(name, `${name} repeats one key under two ids`);
+    }
+    if (prod) {
       if (keys.size === 0)
         issue('PROVISIONING_KEYS', 'PROVISIONING_KEYS is required in production');
       if (v.PROVISIONING_ALLOWED_IPS.length === 0)
@@ -483,6 +540,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
             keys: parseKeys(e.ISSUE_PUSH_KEYS ?? '', 'ISSUE_PUSH_KEYS'),
           }
         : { mode: e.ISSUE_PUSH },
+    issueRetentionDays: e.ISSUE_RETENTION_DAYS,
     catalogue: {
       source: e.CATALOGUE_SOURCE,
       ...(e.CATALOGUE_ALLOW_SHRINK === 'true' && { allowShrink: true as const }),
@@ -506,4 +564,25 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         e.TEAM_FEED_URL !== undefined && { team: { url: e.TEAM_FEED_URL } }),
     },
   };
+}
+
+/**
+ * Plan 5a: the problems loadConfig would refuse to start with, one line per problem as
+ * `KEY: message`, never a value (`node dist/check-config.js`, the go-live checklist). Empty: fine.
+ */
+export function configProblems(
+  env: Record<string, string | undefined>,
+  readable: FileReadable = fileReadable,
+): string[] {
+  try {
+    loadConfig(env, readable);
+    return [];
+  } catch (err) {
+    if (err instanceof z.ZodError)
+      return err.issues.map((i) => {
+        const key = i.path.join('.') || '(env)';
+        return i.message.startsWith(key) ? i.message : `${key}: ${i.message}`;
+      });
+    return [err instanceof Error ? err.message : 'invalid configuration'];
+  }
 }

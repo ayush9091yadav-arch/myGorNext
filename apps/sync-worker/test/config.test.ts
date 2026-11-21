@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEV_PROVISIONING_KEY_B64, loadConfig } from '../src/config.js';
 import { buildHealthServer } from '../src/health.js';
@@ -15,9 +16,19 @@ const base = {
   SAP_SQL_PASSWORD: 'p',
 };
 const fakes = { ...base, NODE_ENV: 'test', OTP_SENDER: 'fake', MAILER: 'fake' };
+/** Any readable file stands in for the private CA in these tests. */
+const CA = fileURLToPath(import.meta.url);
+const SYNC_URL = `postgres://portal_sync:${'s'.repeat(24)}@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=${CA}`;
 const real = {
   ...base,
   NODE_ENV: 'production',
+  // Ruling 153-154: production-safe database, Redis and SAP values.
+  DATABASE_URL_SYNC: SYNC_URL,
+  REDIS_URL: `redis://:${'r'.repeat(24)}@redis:6379`,
+  SAP_SQL_HOST: 'sap-sql.internal.test',
+  SAP_SQL_DB: 'SAPDB',
+  SAP_SQL_USER: 'portal_reader',
+  SAP_SQL_PASSWORD: 'q'.repeat(20),
   OTP_SENDER: 'whatsapp',
   MAILER: 'smtp',
   WA_PHONE_NUMBER_ID: '1234567890',
@@ -420,3 +431,97 @@ describe('issue push config (plan 9)', () => {
 function pick(o: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(o).filter(([k]) => k.startsWith('CATALOGUE_')));
 }
+
+describe('production checks (plan 5a, Rulings 153-157)', () => {
+  it.each(['staging', 'prod', '', undefined])(
+    'NODE_ENV %s gets the production checks (security M7)',
+    (NODE_ENV) => {
+      expect(() => loadConfig({ ...real, NODE_ENV, ISSUE_PUSH: 'off' })).toThrow(
+        /ISSUE_PUSH must be http in production/,
+      );
+      expect(() => loadConfig({ ...real, NODE_ENV, BACKOFFICE_PHONE: undefined })).toThrow(
+        /BACKOFFICE_PHONE is required/,
+      );
+    },
+  );
+
+  it.each([
+    ['no TLS', 'postgres://portal_sync:SSSSSSSSSSSSSSSSSSSS@postgres/mygronext', /verify-full/],
+    ['the wrong role', SYNC_URL.replace('portal_sync', 'portal_owner'), /must be portal_sync/],
+    ['the dev password', SYNC_URL.replace('s'.repeat(24), 'dev_sync_pw'), /development/],
+    [
+      'a CA file that is not there',
+      SYNC_URL.replace(CA, '/nope/ca.crt'),
+      /sslrootcert file cannot be read/,
+    ],
+  ])('DATABASE_URL_SYNC with %s is refused in production', (_, url, why) => {
+    expect(() => loadConfig({ ...real, DATABASE_URL_SYNC: url })).toThrow(why);
+    expect(loadConfig({ ...fakes, DATABASE_URL_SYNC: url }).databaseUrl).toBe(url);
+  });
+
+  it('REDIS_URL needs a real password in production', () => {
+    expect(() => loadConfig({ ...real, REDIS_URL: 'redis://redis:6379' })).toThrow(/REDIS_URL/);
+    expect(loadConfig({ ...fakes, REDIS_URL: 'redis://redis:6379' }).redisUrl).toBe(
+      'redis://redis:6379',
+    );
+  });
+
+  it.each([
+    ['SAP_SQL_HOST', 'sap-sql.example.invalid'],
+    ['SAP_SQL_USER', 'none'],
+    ['SAP_SQL_USER', 'sa'],
+    ['SAP_SQL_PASSWORD', 'none'],
+    ['SAP_SQL_PASSWORD', 'short'],
+  ])('a placeholder %s (%s) is refused in production', (key, value) => {
+    expect(() => loadConfig({ ...real, [key]: value })).toThrow(new RegExp(key));
+    expect(() => loadConfig({ ...fakes, [key]: value })).not.toThrow();
+  });
+
+  it('synthetic +9100 numbers are refused for alerts and the back office in production', () => {
+    expect(() => loadConfig({ ...real, ALERT_MOBILES: '+910000000001' })).toThrow(/synthetic/);
+    expect(() => loadConfig({ ...real, BACKOFFICE_PHONE: '+910000000003' })).toThrow(/synthetic/);
+    expect(() => loadConfig({ ...real, BACKOFFICE_PHONE: '079 1234' })).toThrow(/E.164/);
+  });
+
+  it('one key never serves two lists, nor twice in one list (Ruling 155)', () => {
+    const k = Buffer.alloc(32, 9).toString('base64');
+    expect(() => loadConfig({ ...real, ISSUE_PUSH_KEYS: `a:${k},b:${k}` })).toThrow(
+      /ISSUE_PUSH_KEYS repeats one key/,
+    );
+    expect(() =>
+      loadConfig({ ...real, ISSUE_PUSH_KEYS: real.PROVISIONING_KEYS.replace('k1', 'p9') }),
+    ).toThrow(/ISSUE_PUSH_KEYS: p9 is a provisioning or catalogue key/);
+  });
+
+  it('partner reports are kept 730 days after resolved unless set; never under 30 (Ruling 157)', () => {
+    expect(loadConfig(real).issueRetentionDays).toBe(730);
+    expect(loadConfig({ ...real, ISSUE_RETENTION_DAYS: '' }).issueRetentionDays).toBe(730);
+    expect(loadConfig({ ...real, ISSUE_RETENTION_DAYS: '365' }).issueRetentionDays).toBe(365);
+    expect(() => loadConfig({ ...real, ISSUE_RETENTION_DAYS: '7' })).toThrow(
+      /ISSUE_RETENTION_DAYS/,
+    );
+  });
+
+  it('the CA file check goes through the injected reader', () => {
+    expect(() => loadConfig(real, () => false)).toThrow(/sslrootcert file cannot be read/);
+    expect(loadConfig(real, () => true).databaseUrl).toBe(SYNC_URL);
+  });
+
+  it('prod-checks.ts is the same file as the API copy (Ruling 21 pattern)', () => {
+    const mine = readFileSync(new URL('../src/prod-checks.ts', import.meta.url), 'utf8');
+    const api = readFileSync(new URL('../../api/src/prod-checks.ts', import.meta.url), 'utf8');
+    expect(mine).toBe(api);
+  });
+});
+
+describe('configProblems (check-config)', () => {
+  it('is empty for a good production config and lists each problem by key otherwise', async () => {
+    const { configProblems } = await import('../src/config.js');
+    expect(configProblems(real)).toEqual([]);
+    const problems = configProblems({ ...real, OTP_SENDER: 'fake', WA_ACCESS_TOKEN: 'tok-secret' });
+    expect(problems).toContain(
+      'OTP_SENDER: the fake WhatsApp sender is allowed only in development or test',
+    );
+    expect(problems.join('\n')).not.toContain('tok-secret');
+  });
+});

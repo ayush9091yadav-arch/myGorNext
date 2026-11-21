@@ -52,3 +52,31 @@ export async function migrate(
     await client.end();
   }
 }
+
+/** Applied and pending migration files (read-only; `cli.js status`). */
+export async function migrationStatus(
+  ownerUrl: string,
+  migrationsDir: string = DEFAULT_MIGRATIONS_DIR,
+): Promise<{ applied: string[]; pending: string[] }> {
+  const files = (await readdir(migrationsDir)).filter((n) => n.endsWith('.sql')).sort();
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  try {
+    const exists = await client.query<{ t: string | null }>(
+      `SELECT to_regclass('public.schema_migrations')::text AS t`,
+    );
+    const done = new Set(
+      exists.rows[0]?.t === null
+        ? []
+        : (
+            await client.query<{ name: string }>('SELECT name FROM public.schema_migrations')
+          ).rows.map((r) => r.name),
+    );
+    return {
+      applied: files.filter((f) => done.has(f)),
+      pending: files.filter((f) => !done.has(f)),
+    };
+  } finally {
+    await client.end();
+  }
+}

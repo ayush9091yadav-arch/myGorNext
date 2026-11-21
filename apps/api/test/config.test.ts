@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.js';
 
+/** Any readable file stands in for the private CA in these tests. */
+const CA = fileURLToPath(import.meta.url);
+const pgUrl = (role: string) =>
+  `postgres://${role}:${'p'.repeat(24)}@core.internal.test:5432/mygronext?sslmode=verify-full&sslrootcert=${CA}`;
+/**
+ * Production-safe values for every key production requires, except PORTAL_ORIGINS: an unset
+ * NODE_ENV is production (security M7, Ruling 153).
+ */
 const base = {
-  DATABASE_URL_API: 'postgres://a@h/d',
-  DATABASE_URL_AUTH: 'postgres://b@h/d',
-  REDIS_URL: 'redis://h:6379',
+  DATABASE_URL_API: pgUrl('portal_api'),
+  DATABASE_URL_AUTH: pgUrl('portal_auth'),
+  REDIS_URL: `redis://:${'r'.repeat(24)}@redis:6379`,
   TURNSTILE_SECRET: 'turnstile-secret',
   TURNSTILE_HOSTNAMES: 'my.gronext.in',
+  TRUST_PROXY_HEADER: 'cf-connecting-ip',
+  COUNTRY_HEADER: 'cf-ipcountry',
+  TEAM_DESK_IT_PHONE: '+917900000001',
+  TEAM_DESK_CE_SDA_PHONE: '+917900000002',
 };
 const load = (PORTAL_ORIGINS: string, NODE_ENV?: string) =>
   loadConfig({ ...base, PORTAL_ORIGINS, NODE_ENV });
@@ -72,7 +85,13 @@ describe('loadConfig login settings', () => {
       expect(() => loadConfig({ ...prod, [key]: '+910000000101' })).toThrow(/synthetic/);
       expect(() => loadConfig({ ...prod, [key]: '079 1234 5678' })).toThrow(/E.164/);
     }
-    const dev = loadConfig({ ...base, PORTAL_ORIGINS: 'https://my.gronext.in', NODE_ENV: 'test' });
+    const dev = loadConfig({
+      ...base,
+      PORTAL_ORIGINS: 'https://my.gronext.in',
+      NODE_ENV: 'test',
+      TEAM_DESK_IT_PHONE: undefined,
+      TEAM_DESK_CE_SDA_PHONE: undefined,
+    });
     expect(dev.team.desks).toEqual({ it: '+910000000101', ce_sda: '+910000000102' });
   });
 
@@ -209,5 +228,118 @@ describe('loadConfig login slides (Task 12c)', () => {
     expect(loadConfig({ ...prod, PILOT_READ_ONLY: 'false' }).slides.pilotReadOnly).toBe(false);
     expect(loadConfig({ ...prod, PILOT_READ_ONLY: 'true' }).slides.pilotReadOnly).toBe(true);
     expect(() => loadConfig({ ...prod, PILOT_READ_ONLY: 'no' })).toThrow(/PILOT_READ_ONLY/);
+  });
+});
+
+describe('loadConfig production checks (plan 5a, Rulings 153-156)', () => {
+  const prod = { ...base, PORTAL_ORIGINS: 'https://my.gronext.in', NODE_ENV: 'production' };
+
+  it.each(['staging', 'prod', 'Production', '', undefined])(
+    'NODE_ENV %s gets the production checks (security M7)',
+    (NODE_ENV) => {
+      expect(() => loadConfig({ ...prod, NODE_ENV, TURNSTILE_MODE: 'fake' })).toThrow(/fake/);
+      expect(() => loadConfig({ ...prod, NODE_ENV, TEAM_DESK_IT_PHONE: undefined })).toThrow(
+        /TEAM_DESK_IT_PHONE is required in production/,
+      );
+      expect(() =>
+        loadConfig({ ...prod, NODE_ENV, DATABASE_URL_API: 'postgres://portal_api:x@h/d' }),
+      ).toThrow(/DATABASE_URL_API/);
+    },
+  );
+
+  it.each([
+    ['no TLS', 'postgres://portal_api:PPPPPPPPPPPPPPPPPPPP@h/mygronext', /verify-full/],
+    [
+      'sslmode=require',
+      `postgres://portal_api:PPPPPPPPPPPPPPPPPPPP@h/m?sslmode=require&sslrootcert=${CA}`,
+      /verify-full/,
+    ],
+    ['no CA', 'postgres://portal_api:PPPPPPPPPPPPPPPPPPPP@h/m?sslmode=verify-full', /sslrootcert/],
+    [
+      'system CA',
+      'postgres://portal_api:PPPPPPPPPPPPPPPPPPPP@h/m?sslmode=verify-full&sslrootcert=system',
+      /sslrootcert/,
+    ],
+    [
+      'a CA file that is not there',
+      'postgres://portal_api:PPPPPPPPPPPPPPPPPPPP@h/m?sslmode=verify-full&sslrootcert=/nope/ca.crt',
+      /cannot be read/,
+    ],
+    ['the dev password', pgUrl('portal_api').replace('p'.repeat(24), 'dev_api_pw'), /development/],
+    ['a short password', pgUrl('portal_api').replace('p'.repeat(24), 'short'), /16 characters/],
+    ['no password', pgUrl('portal_api').replace(`:${'p'.repeat(24)}`, ''), /empty/],
+    ['the wrong role', pgUrl('portal_auth'), /must be portal_api/],
+    ['the superuser', pgUrl('postgres'), /must be portal_api/],
+    ['not postgres', 'mysql://portal_api:x@h/d', /postgres/],
+  ])('DATABASE_URL_API with %s is refused in production', (_, url, why) => {
+    expect(() => loadConfig({ ...prod, DATABASE_URL_API: url })).toThrow(why);
+    expect(loadConfig({ ...prod, NODE_ENV: 'test', DATABASE_URL_API: url }).databaseUrlApi).toBe(
+      url,
+    );
+  });
+
+  it('DATABASE_URL_AUTH must be portal_auth with TLS', () => {
+    expect(() => loadConfig({ ...prod, DATABASE_URL_AUTH: pgUrl('portal_api') })).toThrow(
+      /DATABASE_URL_AUTH: the user must be portal_auth/,
+    );
+    expect(loadConfig(prod).databaseUrlAuth).toBe(pgUrl('portal_auth'));
+  });
+
+  it('the CA file check goes through the injected reader', () => {
+    expect(() => loadConfig(prod, () => false)).toThrow(/sslrootcert file cannot be read/);
+    expect(loadConfig(prod, () => true).port).toBe(3000);
+  });
+
+  it.each([
+    ['no password', 'redis://redis:6379'],
+    ['a short password', 'redis://:abc@redis:6379'],
+    ['a dev password', 'redis://:dev_redis_password_long@redis:6379'],
+  ])('REDIS_URL with %s is refused in production', (_, url) => {
+    expect(() => loadConfig({ ...prod, REDIS_URL: url })).toThrow(/REDIS_URL/);
+  });
+
+  it.each([
+    '1x0000000000000000000000000000000AA',
+    '2x0000000000000000000000000000000AA',
+    '3x0000000000000000000000000000000AA',
+  ])("Cloudflare's test secret %s is refused in production", (secret) => {
+    expect(() => loadConfig({ ...prod, TURNSTILE_SECRET: secret })).toThrow(/test secrets/);
+    expect(
+      loadConfig({ ...prod, NODE_ENV: 'test', TURNSTILE_SECRET: secret }).turnstile.secret,
+    ).toBe(secret);
+  });
+
+  it('error messages name the key, never the secret value', () => {
+    const secret = 'dev_api_pw_that_should_not_leak';
+    let message = '';
+    try {
+      loadConfig({
+        ...prod,
+        DATABASE_URL_API: pgUrl('portal_api').replace('p'.repeat(24), secret),
+      });
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    expect(message).toMatch(/DATABASE_URL_API/);
+    expect(message).not.toContain(secret);
+  });
+});
+
+describe('configProblems (check-config)', () => {
+  it('is empty for a good production config and lists each problem by key otherwise', async () => {
+    const { configProblems } = await import('../src/config.js');
+    const prod = { ...base, PORTAL_ORIGINS: 'https://my.gronext.in', NODE_ENV: 'production' };
+    expect(configProblems(prod)).toEqual([]);
+    const secret = 'z'.repeat(30);
+    const problems = configProblems({
+      ...prod,
+      TEAM_DESK_IT_PHONE: undefined,
+      DATABASE_URL_AUTH: `postgres://portal_auth:${secret}@h/m`,
+    });
+    expect(problems).toEqual([
+      'DATABASE_URL_AUTH: sslmode=verify-full is required in production',
+      'TEAM_DESK_IT_PHONE is required in production',
+    ]);
+    expect(problems.join('\n')).not.toContain(secret);
   });
 });

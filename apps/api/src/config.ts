@@ -1,5 +1,12 @@
 import { DEV_DESK_LINES, type DeskLines, E164 } from '@mygronext/shared';
 import { z } from 'zod';
+import {
+  databaseUrlProblem,
+  type FileReadable,
+  fileReadable,
+  isProduction,
+  redisUrlProblem,
+} from './prod-checks.js';
 
 const origins = z
   .string()
@@ -74,6 +81,9 @@ const Env = z.object({
     ),
 });
 
+/** Cloudflare's documented Turnstile test secrets (always pass, always fail, spent): never live. */
+const TURNSTILE_TEST_SECRET = /^[0-9]x0+AA$/;
+
 /** An env key that looks like a login back door; its mere presence refuses start-up. */
 const BYPASS_KEY = /BYPASS|FIXED_OTP|TEST_OTP|OTP_OVERRIDE/i;
 
@@ -92,12 +102,16 @@ export interface AppConfig {
   team: { desks: DeskLines };
 }
 
-export function loadConfig(env: Record<string, string | undefined>): AppConfig {
+export function loadConfig(
+  env: Record<string, string | undefined>,
+  readable: FileReadable = fileReadable,
+): AppConfig {
   const bypass = Object.keys(env).filter((k) => BYPASS_KEY.test(k));
   if (bypass.length > 0)
     throw new Error(`refusing to start: bypass-looking env key(s) present: ${bypass.join(', ')}`);
   const e = Env.superRefine((v, ctx) => {
-    const devOrTest = v.NODE_ENV === 'development' || v.NODE_ENV === 'test';
+    const devOrTest = !isProduction(v.NODE_ENV);
+    const prod = !devOrTest;
     for (const o of v.PORTAL_ORIGINS) {
       const problem = originProblem(o, devOrTest);
       if (problem !== null)
@@ -115,7 +129,23 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
         path: ['TURNSTILE_MODE'],
         message: 'the fake Turnstile verifier is allowed only in development or test',
       });
-    if (v.NODE_ENV === 'production') {
+    if (prod) {
+      // Ruling 153: TLS with the private CA, the right role on each pool, no shipped passwords.
+      for (const [key, url, role] of [
+        ['DATABASE_URL_API', v.DATABASE_URL_API, 'portal_api'],
+        ['DATABASE_URL_AUTH', v.DATABASE_URL_AUTH, 'portal_auth'],
+      ] as const) {
+        const problem = databaseUrlProblem(key, url, role, readable);
+        if (problem !== null) ctx.addIssue({ code: 'custom', path: [key], message: problem });
+      }
+      const redis = redisUrlProblem('REDIS_URL', v.REDIS_URL);
+      if (redis !== null) ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: redis });
+      if (v.TURNSTILE_SECRET !== undefined && TURNSTILE_TEST_SECRET.test(v.TURNSTILE_SECRET))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TURNSTILE_SECRET'],
+          message: "TURNSTILE_SECRET is one of Cloudflare's test secrets",
+        });
       const required = [
         ['TRUST_PROXY_HEADER', v.TRUST_PROXY_HEADER],
         ['COUNTRY_HEADER', v.COUNTRY_HEADER],
@@ -132,7 +162,7 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     for (const key of ['TEAM_DESK_IT_PHONE', 'TEAM_DESK_CE_SDA_PHONE'] as const) {
       const phone = v[key];
       if (phone === undefined) {
-        if (v.NODE_ENV === 'production')
+        if (prod)
           ctx.addIssue({
             code: 'custom',
             path: [key],
@@ -140,7 +170,7 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
           });
       } else if (!E164.test(phone))
         ctx.addIssue({ code: 'custom', path: [key], message: `${key} must be E.164 (+91...)` });
-      else if (v.NODE_ENV === 'production' && phone.startsWith('+9100'))
+      else if (prod && phone.startsWith('+9100'))
         ctx.addIssue({ code: 'custom', path: [key], message: `${key} is a synthetic number` });
     }
     if (v.TURNSTILE_MODE === 'cloudflare') {
@@ -180,4 +210,25 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       },
     },
   };
+}
+
+/**
+ * Plan 5a: the problems loadConfig would refuse to start with, one line per problem as
+ * `KEY: message`, never a value (`node dist/check-config.js`, the go-live checklist). Empty: fine.
+ */
+export function configProblems(
+  env: Record<string, string | undefined>,
+  readable: FileReadable = fileReadable,
+): string[] {
+  try {
+    loadConfig(env, readable);
+    return [];
+  } catch (err) {
+    if (err instanceof z.ZodError)
+      return err.issues.map((i) => {
+        const key = i.path.join('.') || '(env)';
+        return i.message.startsWith(key) ? i.message : `${key}: ${i.message}`;
+      });
+    return [err instanceof Error ? err.message : 'invalid configuration'];
+  }
 }
