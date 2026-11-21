@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { fakeApi, me, ok, stale } from './helpers/fake-api';
+import rolled from './fixtures/rolled-outstanding.json';
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 
@@ -225,5 +226,43 @@ describe('outstanding', () => {
     f.api({ 'GET /account/outstanding': [ok({ data: outstanding, asOf: FRESH })] });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('table', { name: 'Open items' })).toBeInTheDocument();
+  });
+
+  it('the ledger line shows only when the figures tie (Ruling 99)', async () => {
+    await open(
+      ok({ data: { ...outstanding, ledgerBalance: '51000.00', tiesToLedger: false }, asOf: FRESH }),
+    );
+    const buckets = await screen.findByRole('region', { name: 'Outstanding by due date' });
+    expect(within(buckets).queryByText(/^Less cheques in hand/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Ledger balance/);
+    // The figures themselves still show.
+    expect(
+      within(buckets)
+        .getByText(/^Total outstanding/)
+        .closest('div'),
+    ).toHaveTextContent('₹35,000.00 Dr');
+  });
+
+  it('rolled lines from the sync-to-API run read as overdue (Ruling 98)', async () => {
+    // The body the API answered in apps/api/test/rolled-e2e.test.ts.
+    vi.setSystemTime(new Date('2026-11-20T06:00:00.000Z'));
+    await open(ok({ ...rolled, asOf: FRESH }));
+    const table = await screen.findByRole('table', { name: 'Open items' });
+    const rowOf = (label: string) =>
+      within(table).getByText(label, { selector: '.c-no' }).closest('tr') as HTMLElement;
+    const opening = rowOf('Opening balance (before 1-Apr-2026)');
+    expect(opening.querySelector('.c-due')).toHaveTextContent(/^Overdue$/);
+    expect(opening.querySelector('.c-status')).toHaveTextContent('Overdue');
+    expect(opening.closest('tbody')).toHaveClass('grp-overdue');
+    // The rolled cheque line is named as it is, not "Cheque Cheques in hand …".
+    const cheques = rowOf('Cheques in hand (before 1-Apr-2026)');
+    expect(cheques.querySelector('.c-doc')).toHaveTextContent(/^Cheques in hand \(before/);
+    expect(cheques.querySelector('.c-due')).toHaveTextContent('—');
+    expect(document.body.textContent).not.toMatch(/Cheque Cheques/);
+    // Ties: the R15 line shows the API's ledger figure.
+    const buckets = screen.getByRole('region', { name: 'Outstanding by due date' });
+    expect(within(buckets).getByText(/^Less cheques in hand/)).toHaveTextContent(
+      'Less cheques in hand, already credited in ledger: ₹3,400.00 = Ledger balance ₹4,132.85 Dr',
+    );
   });
 });

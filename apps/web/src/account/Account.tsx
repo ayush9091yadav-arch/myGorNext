@@ -6,6 +6,7 @@ import {
   formatDmy,
   ledgerTally,
   receiptsOf,
+  OPENING_CHEQUES_LABEL,
 } from '@mygronext/shared';
 import { useMe } from '../session';
 import { thisFinancialYear } from './DateRange';
@@ -70,6 +71,7 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
       <ul className="pill-row" aria-label="Shortcuts">
         {mayLedger && <Shortcut href="#ledger" icon="statement" label="Statements" />}
         <Shortcut href="#documents" icon="documents" label="Documents" />
+        {me.features.deliveries && <Shortcut href="#deliveries" icon="box" label="Deliveries" />}
         <Shortcut href="#devices" icon="devices" label="Devices" />
         <Shortcut href="#report" icon="help" label="Report a problem" />
         <Shortcut href={callUrl()} icon="phone" label="Call GroNext" />
@@ -173,7 +175,9 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
                       <span>
                         <b>{formatAmount(c.open)}</b>
                         <span className="nest-sub">
-                          No. {c.cheque?.number ?? c.number}
+                          {c.number === OPENING_CHEQUES_LABEL
+                            ? c.number
+                            : `No. ${c.cheque?.number ?? c.number}`}
                           {c.cheque?.date ? `, ${formatDmy(c.cheque.date)}` : ''}
                         </span>
                       </span>

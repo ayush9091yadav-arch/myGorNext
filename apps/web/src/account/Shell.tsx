@@ -18,6 +18,7 @@ import { Ledger } from './Ledger';
 import { NewDeviceBanner } from './NewDeviceBanner';
 import { Outstanding } from './Outstanding';
 import { Report } from './Report';
+import { Deliveries } from './Deliveries';
 import { ROLE_NAME } from './ui';
 import { clearAccountCache } from './useAccountQuery';
 import './app.css';
@@ -25,7 +26,7 @@ import './app.css';
 /** The tabs. */
 export type Page = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
 /** Catalogue pages under the Shop tab. */
-type SubPage = 'products' | 'product' | 'bought' | 'offers' | 'offer' | 'report';
+type SubPage = 'products' | 'product' | 'bought' | 'offers' | 'offer' | 'report' | 'deliveries';
 
 interface Route {
   page: Page | SubPage;
@@ -51,13 +52,15 @@ const isUuid = (s: string) => z.uuid().safeParse(s).success;
 
 /**
  * The page in the address. `#devices` (older links and the Devices shortcut) opens Account at its
- * devices section; `#report` is Report a problem (under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
+ * devices section; `#report` is Report a problem and `#deliveries` Deliveries when on (both under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
  * are the catalogue (all under the Shop tab).
  */
-function routeFromHash(role: Role): Route {
+function routeFromHash(role: Role, deliveries: boolean): Route {
   const h = window.location.hash.replace(/^#/, '');
   if (h === 'devices') return { page: 'account', arg: '' };
   if (h === 'report') return { page: 'report', arg: '' };
+  // Plan 4 (Ruling 92): only when the API reports the feature on; otherwise Home.
+  if (h === 'deliveries') return deliveries ? { page: 'deliveries', arg: '' } : HOME;
   const shop = /^shop(?:\/([A-Z]{2,5}))?$/.exec(h);
   if (shop) return { page: 'shop', arg: shop[1] ?? '' };
   const list = /^products(?:\?(.*))?$/.exec(h);
@@ -79,7 +82,7 @@ function routeFromHash(role: Role): Route {
 const tabOf = (p: Route['page']): Page =>
   p === 'products' || p === 'product' || p === 'bought' || p === 'offers' || p === 'offer'
     ? 'shop'
-    : p === 'report'
+    : p === 'report' || p === 'deliveries'
       ? 'account'
       : p;
 
@@ -103,7 +106,7 @@ const initials = (name: string) =>
 export function Shell() {
   const me = useMe();
   const { reload, logout } = useSession();
-  const [route, setRoute] = useState<Route>(() => routeFromHash(me.role));
+  const [route, setRoute] = useState<Route>(() => routeFromHash(me.role, me.features.deliveries));
   const page = route.page;
   const [picking, setPicking] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -118,9 +121,10 @@ export function Shell() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   const role = me.role;
+  const deliveriesOn = me.features.deliveries;
   useEffect(() => {
     const on = () => {
-      const next = routeFromHash(role);
+      const next = routeFromHash(role, deliveriesOn);
       // the same route keeps its object, so the page is not remounted or scrolled
       setRoute((r) => (r.page === next.page && r.arg === next.arg ? r : next));
       setMenu(false);
@@ -132,7 +136,7 @@ export function Shell() {
       window.removeEventListener('hashchange', on);
       window.removeEventListener('popstate', on);
     };
-  }, [role]);
+  }, [role, deliveriesOn]);
 
   // A new page starts at the top; #devices goes to the devices section.
   useEffect(() => {
@@ -420,6 +424,8 @@ export function Shell() {
             <OfferPage key={route.arg} id={route.arg} />
           ) : page === 'report' ? (
             <Report />
+          ) : page === 'deliveries' ? (
+            <Deliveries />
           ) : page === 'account' ? (
             <Account onSwitchFirm={others.length > 0 ? () => setPicking(true) : undefined} />
           ) : page === 'outstanding' ? (

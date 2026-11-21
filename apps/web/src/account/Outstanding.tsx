@@ -9,7 +9,8 @@ import {
   dueThisWeek,
   formatDmy,
   istToday,
-  ledgerBalanceOf,
+  OPENING_CHEQUES_LABEL,
+  OPENING_OPEN_LABEL,
   openGroupOf,
   owedItems,
   receiptsOf,
@@ -50,8 +51,17 @@ const GROUPS: readonly { key: OpenGroup; label: string }[] = [
   { key: 'cheque', label: 'Cheques in hand' },
 ];
 
+/** Ruling 98: the one line each that rolls up what is older than DATA_START. */
+const isRolled = (i: OpenItem) =>
+  i.number === OPENING_OPEN_LABEL || i.number === OPENING_CHEQUES_LABEL;
+
 const docLabel = (i: OpenItem) =>
-  i.kind === 'cheque' ? `Cheque ${i.cheque?.number ?? i.number}` : i.number;
+  i.kind === 'cheque' && !isRolled(i) ? `Cheque ${i.cheque?.number ?? i.number}` : i.number;
+
+/** The due cell: a date, "Overdue" for the rolled opening line (no due date, counts overdue,
+ *  Ruling 98c), else a dash. */
+const dueCell = (i: OpenItem) =>
+  i.dueOn ? formatDmy(i.dueOn) : i.number === OPENING_OPEN_LABEL ? 'Overdue' : '—';
 
 function badgeOf(i: OpenItem, g: OpenGroup, today: string): Badge {
   if (g === 'cheque') return { tone: 'neutral', text: 'In hand' };
@@ -297,13 +307,13 @@ export function Outstanding() {
                           i.kind === 'cheque' ? (i.cheque?.date ?? i.postedOn) : i.postedOn;
                         return (
                           <tr key={i.id} role="row" className="row">
-                            <td role="cell" className="c-doc">
+                            <td role="cell" className={cx('c-doc', isRolled(i) && 'c-rolled')}>
                               <TypeChip code={i.kind === 'cheque' ? null : i.code} />
                               {i.kind === 'cheque' && (
                                 <Icon name="cheque" size={20} className="c-ic" />
                               )}
                               <span className="c-no">{docLabel(i)}</span>
-                              {i.kind === 'cheque' && i.cheque?.bank && (
+                              {i.kind === 'cheque' && !isRolled(i) && i.cheque?.bank && (
                                 <>
                                   {' '}
                                   <span className="c-bank">{i.cheque.bank}</span>
@@ -313,8 +323,15 @@ export function Outstanding() {
                             <td role="cell" className="c-date">
                               {formatDmy(date)}
                             </td>
-                            <td role="cell" className={cx('c-due', !i.dueOn && 'c-none')}>
-                              {i.dueOn ? formatDmy(i.dueOn) : '—'}
+                            <td
+                              role="cell"
+                              className={cx(
+                                'c-due',
+                                !i.dueOn && i.number !== OPENING_OPEN_LABEL && 'c-none',
+                                !i.dueOn && i.number === OPENING_OPEN_LABEL && 'c-overdue',
+                              )}
+                            >
+                              {dueCell(i)}
                             </td>
                             <td role="cell" className="c-status">
                               <StatusBadge badge={badgeOf(i, g.key, today)} />
@@ -371,14 +388,17 @@ export function Outstanding() {
                       </dd>
                     </div>
                   </dl>
-                  <p className="recon">
-                    <Icon name="check" size={18} />
-                    <span>
-                      Less cheques in hand, already credited in ledger:{' '}
-                      <span className="recon-fig">{formatAmount(o.chequesInHand)}</span> = Ledger
-                      balance <span className="recon-fig">{formatDrCr(ledgerBalanceOf(o))}</span>
-                    </span>
-                  </p>
+                  {/* Ruling 99: only when Outstanding less cheques equals the real ledger figure. */}
+                  {o.tiesToLedger && (
+                    <p className="recon">
+                      <Icon name="check" size={18} />
+                      <span>
+                        Less cheques in hand, already credited in ledger:{' '}
+                        <span className="recon-fig">{formatAmount(o.chequesInHand)}</span> = Ledger
+                        balance <span className="recon-fig">{formatDrCr(o.ledgerBalance)}</span>
+                      </span>
+                    </p>
+                  )}
                 </section>
                 <HelpCard />
               </aside>
