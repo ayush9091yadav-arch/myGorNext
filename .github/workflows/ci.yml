@@ -97,8 +97,10 @@ jobs:
             done
           } > infra/dev/.env
 
+      # Ruling 153: without NODE_ENV the runner applies the production checks and refuses the CI
+      # passwords and the plain connection; this database is a throwaway test one.
       - name: Bootstrap roles and run migrations
-        run: pnpm --filter @mygronext/db migrate
+        run: NODE_ENV=test pnpm --filter @mygronext/db migrate
 
       - name: Lint, typecheck, test, build
         run: pnpm exec turbo run lint typecheck test build
@@ -155,7 +157,7 @@ jobs:
           for v in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB PORTAL_OWNER_PASSWORD PORTAL_API_PASSWORD \
             PORTAL_AUTH_PASSWORD PORTAL_SYNC_PASSWORD DATABASE_URL_ADMIN DATABASE_URL_OWNER DATABASE_URL_API \
             DATABASE_URL_AUTH DATABASE_URL_SYNC REDIS_URL; do printf '%s=%s\n' "$v" "${!v}"; done > infra/dev/.env
-          pnpm --filter @mygronext/db migrate
+          NODE_ENV=test pnpm --filter @mygronext/db migrate
       - name: Install age
         run: sudo apt-get update -q && sudo apt-get install -y -q age
       - name: Build the three images

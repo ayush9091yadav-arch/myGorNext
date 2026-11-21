@@ -28,6 +28,11 @@ if (!['all', 'bootstrap', 'migrate', 'status'].includes(command)) {
 const problems = runnerProblems(process.env, command);
 if (problems.length > 0) {
   for (const p of problems) console.error(`config: ${p}`);
+  if (process.env['NODE_ENV'] === undefined || process.env['NODE_ENV'] === '')
+    console.error(
+      'config: NODE_ENV is not set, so the production checks apply (Ruling 153); ' +
+        'for a local or CI database set NODE_ENV=development or NODE_ENV=test',
+    );
   process.exit(1);
 }
 if (command === 'all' || command === 'bootstrap') await bootstrap(need('DATABASE_URL_ADMIN'));

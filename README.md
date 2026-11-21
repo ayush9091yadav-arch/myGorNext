@@ -24,7 +24,7 @@ pnpm --filter @mygronext/db migrate        # bootstrap (admin: roles, passwords)
 pnpm db:down
 ```
 
-Export the variables in `infra/dev/.env` into your shell before running `migrate`.
+Export the variables in `infra/dev/.env` into your shell before running `migrate` (`set -a; . infra/dev/.env; set +a`). The file sets `NODE_ENV=development`; without it the runner applies the production checks and refuses the dev passwords (Ruling 153).
 
 ## Local login
 
