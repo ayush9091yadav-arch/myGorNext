@@ -71,13 +71,15 @@ Then sign in as in Local login. The fixtures are dated up to today (`--today YYY
 A synthetic catalogue (about 240 made-up products in IT, CE, SDA and Other, placeholder photos, a few at price on request, about 15 New launches) for the Shop tab, the product pages and the Home rails. Nothing in it is real. After the Local login setup above (`pnpm build` and the migrations done):
 
 ```
-(cd apps/sync-worker && node scripts/dev-catalogue-fixtures.ts)   # writes .dev-data/catalogue/ (git-ignored): feed.json + photos/
-(cd apps/sync-worker && node scripts/dev-catalogue-sync.ts)       # one catalogue sync run into the local database
+(cd apps/sync-worker && node scripts/dev-catalogue-fixtures.ts)   # writes .dev-data/catalogue/ (git-ignored): feed.json + offers.json + photos/
+(cd apps/sync-worker && node scripts/dev-catalogue-sync.ts)       # one catalogue sync run, then one offers run, into the local database
 (cd apps/sync-worker && node scripts/dev-account-fixtures.ts --catalogue ../../.dev-data/catalogue)   # Bought before uses its codes
 (cd apps/sync-worker && node scripts/dev-account-sync.ts)
 ```
 
-`dev-catalogue-sync --dir <dir>` syncs another fixture directory (feed.json + photos/). A feed with no item, or under half of the last run's items, is refused as `shrunk`; run it with `CATALOGUE_ALLOW_SHRINK=true` to accept a smaller one on purpose. Fixture feeds name `"photoHost": "local"`. `dev-account-fixtures` picks up `.dev-data/catalogue/` by default, so `--catalogue` is needed only for another directory. To keep the worker syncing the catalogue on its own (every 30 minutes), start it with `CATALOGUE_SOURCE=fixture CATALOGUE_FIXTURE_DIR=$PWD/../../.dev-data/catalogue` (development or test only). Prices show to Owner and Purchaser logins only, on the list and product pages.
+`dev-catalogue-sync --dir <dir>` syncs another fixture directory (feed.json + photos/). A feed with no item, or under half of the last run's items, is refused as `shrunk`; run it with `CATALOGUE_ALLOW_SHRINK=true` to accept a smaller one on purpose. Fixture feeds name `"photoHost": "local"`. `dev-account-fixtures` picks up `.dev-data/catalogue/` by default, so `--catalogue` is needed only for another directory. To keep the worker syncing the catalogue on its own (every 30 minutes), start it with `CATALOGUE_SOURCE=fixture CATALOGUE_FIXTURE_DIR=$PWD/../../.dev-data/catalogue` (development or test only). Prices show to Owner and Purchaser logins only, on the list and product pages and the Home rails.
+
+Brand offers and bundles (plan 7): `offers.json` beside `feed.json` is a synthetic SC-2 offers feed (`docs/offers-contract.md`) of made-up brand offers and bundles over the synthetic items, plus a few the sync must drop (not ticked for partners, ended, a link in the text). `dev-catalogue-sync` runs it after the catalogue when the directory has one; with `CATALOGUE_SOURCE=fixture` the worker does the same after each catalogue run. Offers and bundles are hidden when the last offers run is over 24 hours old, so re-run the sync on a day-old local database.
 
 ## CI audit exception
 

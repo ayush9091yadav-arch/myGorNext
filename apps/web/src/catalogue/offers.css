@@ -178,6 +178,14 @@
 .op-gives .sec-title {
   margin-bottom: 10px;
 }
+.op-lines,
+.op-line ul,
+.orows,
+.pp-bundle-list,
+.ogrid {
+  margin-block: 0;
+  padding-inline-start: 0;
+}
 .op-lines {
   display: grid;
   gap: 10px;
