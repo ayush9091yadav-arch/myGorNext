@@ -34,6 +34,8 @@ describe('roles and permissions', () => {
       'self.manage',
       'catalogue.view',
       'catalogue.price',
+      'team.view',
+      'issues.report',
     ]);
     expect(PERMISSIONS.viewer).toEqual([
       'credit.view',
@@ -41,6 +43,8 @@ describe('roles and permissions', () => {
       'documents.list',
       'self.manage',
       'catalogue.view',
+      'team.view',
+      'issues.report',
     ]);
     expect(can('viewer', 'ledger.pdf')).toBe(false);
   });

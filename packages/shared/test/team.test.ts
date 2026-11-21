@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEV_DESK_LINES,
+  ISSUE_TEXT_MAX,
+  ISSUE_TYPE_LABELS,
+  IssueCreate,
+  IssuePush,
+  IssuePushAck,
+  IssueType,
+  IssuesResponse,
+  Role,
+  TeamFeed,
+  TeamResponse,
+  can,
+  cleanIssueText,
+  issueRef,
+  issueReplyLine,
+  issueTextProblem,
+  resolveTeam,
+  teamNameProblem,
+  type TeamFacts,
+} from '../src/index.js';
+
+const DESKS = { it: '+910000000101', ce_sda: '+910000000102' };
+const facts = (over: Partial<TeamFacts> = {}): TeamFacts => ({
+  territory: null,
+  buys: [],
+  salesPerson: null,
+  owners: null,
+  ...over,
+});
+
+describe('resolveTeam (rulings 139-140)', () => {
+  it('no facts: desk-only cards for IT and for CE & SDA, never empty', () => {
+    const t = resolveTeam(null, DESKS);
+    expect(t.territory).toBeNull();
+    expect(t.home).toEqual([
+      {
+        categories: ['IT'],
+        name: 'GroNext IT desk',
+        named: false,
+        line: { label: 'IT line', phone: DESKS.it },
+      },
+      {
+        categories: ['CE', 'SDA'],
+        name: 'GroNext CE & SDA desk',
+        named: false,
+        line: { label: 'CE & SDA line', phone: DESKS.ce_sda },
+      },
+    ]);
+    expect(t.byCategory.IT.name).toBe('GroNext IT desk');
+    expect(t.byCategory.CE.name).toBe('GroNext CE & SDA desk');
+    expect(t.byCategory.SDA.line.phone).toBe(DESKS.ce_sda);
+  });
+
+  it('territory owner wins over the salesperson, per category', () => {
+    const t = resolveTeam(
+      facts({
+        territory: 'Ahmedabad West',
+        buys: ['IT', 'CE'],
+        salesPerson: 'Ravi Patel',
+        owners: { IT: 'Meera Shah', CE: null, SDA: 'Arjun Rao' },
+      }),
+      DESKS,
+    );
+    expect(t.territory).toBe('Ahmedabad West');
+    expect(t.byCategory.IT).toMatchObject({ name: 'Meera Shah', named: true });
+    expect(t.byCategory.IT.line).toEqual({ label: 'IT line', phone: DESKS.it });
+    // CE has no territory owner: the salesperson, with the CE & SDA line
+    expect(t.byCategory.CE).toMatchObject({ name: 'Ravi Patel', named: true });
+    expect(t.byCategory.CE.line).toEqual({ label: 'CE & SDA line', phone: DESKS.ce_sda });
+    // SDA is not bought: desk only, even though the map names an owner
+    expect(t.byCategory.SDA).toMatchObject({ name: 'GroNext CE & SDA desk', named: false });
+    expect(t.home.map((c) => [c.categories, c.name])).toEqual([
+      [['IT'], 'Meera Shah'],
+      [['CE'], 'Ravi Patel'],
+      [['SDA'], 'GroNext CE & SDA desk'],
+    ]);
+  });
+
+  it('the salesperson covers every bought category when there is no map; CE and SDA merge', () => {
+    const t = resolveTeam(facts({ buys: ['CE', 'SDA', 'IT'], salesPerson: 'Ravi Patel' }), DESKS);
+    expect(t.home.map((c) => [c.categories, c.name, c.line.label])).toEqual([
+      [['IT'], 'Ravi Patel', 'IT line'],
+      [['CE', 'SDA'], 'Ravi Patel', 'CE & SDA line'],
+    ]);
+  });
+
+  it('a firm that buys nothing named gets the desks', () => {
+    const t = resolveTeam(facts({ buys: ['IT'] }), DESKS);
+    expect(t.home.every((c) => !c.named)).toBe(true);
+    expect(t.home).toHaveLength(2);
+  });
+
+  it('every card has a desk phone and never a personal number', () => {
+    const t = resolveTeam(
+      facts({ buys: ['IT', 'CE', 'SDA'], salesPerson: 'Ravi Patel', owners: null }),
+      DESKS,
+    );
+    for (const c of [...t.home, ...Object.values(t.byCategory)])
+      expect([DESKS.it, DESKS.ce_sda]).toContain(c.line.phone);
+    expect(TeamResponse.parse({ data: t, asOf: '2026-11-22T06:00:00.000Z' }).data).toEqual(t);
+  });
+
+  it('dev desk lines are synthetic +9100 numbers', () => {
+    expect(DEV_DESK_LINES.it).toMatch(/^\+9100\d{8}$/);
+    expect(DEV_DESK_LINES.ce_sda).toMatch(/^\+9100\d{8}$/);
+  });
+});
+
+describe('team feed (SC-6, docs/team-issues-contract.md)', () => {
+  const firm = {
+    cardCode: 'C00012',
+    territory: 'Ahmedabad West',
+    buys: ['IT', 'CE'],
+    salesPerson: { name: 'Ravi Patel' },
+    territoryOwners: { IT: { name: 'Meera Shah' }, CE: null, SDA: null },
+    issues: [
+      {
+        id: '0b6f2a52-4d1e-4c1a-9b3e-0d5c6f7a8b90',
+        status: 'in_progress',
+        updatedAt: '2026-11-22T05:00:00Z',
+      },
+    ],
+  };
+  const doc = { v: 1, kind: 'team', generatedAt: '2026-11-22T06:00:00Z', firms: [firm] };
+
+  it('accepts the contract example', () => {
+    expect(TeamFeed.parse(doc).firms[0]?.cardCode).toBe('C00012');
+  });
+
+  it('is strict: no phone or mobile key for a person, no unknown key anywhere', () => {
+    for (const bad of [
+      { ...doc, extra: 1 },
+      { ...doc, firms: [{ ...firm, salesPerson: { name: 'Ravi', mobile: '+919800000000' } }] },
+      { ...doc, firms: [{ ...firm, salesPerson: { name: 'Ravi', phone: '98000' } }] },
+      { ...doc, firms: [{ ...firm, deskPhone: '+911234' }] },
+      { ...doc, kind: 'offers' },
+      { ...doc, firms: [{ ...firm, buys: ['IT', 'COOLER'] }] },
+      {
+        ...doc,
+        firms: [{ ...firm, issues: [{ ...firm.issues[0], status: 'closed' }] }],
+      },
+    ])
+      expect(TeamFeed.safeParse(bad).success).toBe(false);
+  });
+
+  it('a person name must be a plain name', () => {
+    expect(teamNameProblem('Ravi Patel')).toBeNull();
+    expect(teamNameProblem('Ravi 98250 12345')).toBe('phone');
+    expect(teamNameProblem('Ravi <b>')).toBe('markup');
+    expect(teamNameProblem('ravi@gronext.in')).toBe('email');
+    expect(teamNameProblem('www.x.in')).toBe('link');
+  });
+});
+
+describe('issues', () => {
+  it('types and labels (ruling 141)', () => {
+    expect(IssueType.options).toEqual([
+      'ledger_mismatch',
+      'document_missing',
+      'delivery',
+      'login',
+      'privacy',
+      'other',
+    ]);
+    expect(Object.values(ISSUE_TYPE_LABELS)).toEqual([
+      'Ledger mismatch',
+      'Document missing',
+      'Delivery',
+      'Login',
+      'Privacy request',
+      'Other',
+    ]);
+  });
+
+  it('reply line: privacy is acknowledged, the rest replied to, never a countdown', () => {
+    expect(issueReplyLine('privacy')).toBe('Acknowledged within 1 working day');
+    for (const t of IssueType.options.filter((x) => x !== 'privacy'))
+      expect(issueReplyLine(t)).toBe('We reply within 1 working day');
+  });
+
+  it('cleans text: controls out, lines kept, spaces collapsed', () => {
+    expect(cleanIssueText('  a\u0000b\t\tc  \r\n\r\n\r\n\r\nnext​ line  ')).toBe(
+      'a b c\n\nnext line',
+    );
+    expect(issueTextProblem('short')).toBe('too_short');
+    expect(issueTextProblem('x'.repeat(ISSUE_TEXT_MAX + 1))).toBe('too_long');
+    expect(issueTextProblem('Invoice IN 1234 is missing')).toBeNull();
+  });
+
+  it('IssueCreate is strict and caps the raw text', () => {
+    expect(IssueCreate.safeParse({ type: 'other', text: 'hello there' }).success).toBe(true);
+    expect(IssueCreate.safeParse({ type: 'other', text: 'x', firmId: 'y' }).success).toBe(false);
+    expect(IssueCreate.safeParse({ type: 'scheme', text: 'hello there' }).success).toBe(false);
+    expect(IssueCreate.safeParse({ type: 'other', text: 'x'.repeat(4001) }).success).toBe(false);
+  });
+
+  it('a reference is short and stable', () => {
+    expect(issueRef('0b6f2a52-4d1e-4c1a-9b3e-0d5c6f7a8b90')).toBe('PP-0B6F2A52');
+  });
+
+  it('the push body and its ack are strict', () => {
+    const body = {
+      v: 1,
+      kind: 'issue',
+      id: '0b6f2a52-4d1e-4c1a-9b3e-0d5c6f7a8b90',
+      firm: 'C00012',
+      user: { ref: 'PU-00001', name: 'Partner One', role: 'owner' },
+      type: 'other',
+      text: 'Please call me about the bill.',
+      createdAt: '2026-11-22T06:00:00.000Z',
+    };
+    expect(IssuePush.parse(body)).toEqual(body);
+    expect(IssuePush.safeParse({ ...body, mobile: '+91' }).success).toBe(false);
+    expect(
+      IssuePushAck.safeParse({ v: 1, kind: 'issue_ack', id: body.id, name: 'PI-0001' }).success,
+    ).toBe(true);
+    expect(IssuesResponse.safeParse({ data: { items: [] }, asOf: body.createdAt }).success).toBe(
+      true,
+    );
+  });
+
+  it('every role may see the team and report (ruling 142)', () => {
+    for (const r of Role.options) {
+      expect(can(r, 'team.view')).toBe(true);
+      expect(can(r, 'issues.report')).toBe(true);
+    }
+  });
+});
