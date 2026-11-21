@@ -144,10 +144,6 @@ const Env = z.object({
   /** keyId:base64[,keyId:base64]: the push's own keys, never a provisioning or catalogue key. */
   ISSUE_PUSH_KEYS: optionalText,
   /**
-   * Let a feed through that keeps no item or under half of the last run's (the shrink guard
-   * rejects it otherwise). Set only for a deliberate clear-out, then unset again.
-   */
-  /**
    * Ruling 157: resolved partner reports are deleted this many days after they were resolved
    * (open and in-progress ones are never deleted). At least 30.
    */
@@ -155,6 +151,10 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.coerce.number().int().min(30).max(3650).default(730),
   ),
+  /**
+   * Let a feed through that keeps no item or under half of the last run's (the shrink guard
+   * rejects it otherwise). Set only for a deliberate clear-out, then unset again.
+   */
   CATALOGUE_ALLOW_SHRINK: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.enum(['true', 'false']).default('false'),
