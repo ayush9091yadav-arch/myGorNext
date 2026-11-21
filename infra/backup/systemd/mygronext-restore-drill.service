@@ -1,0 +1,13 @@
+# Weekly restore drill (Ruling 166), on the machine that holds the age identity (NOT the core VM):
+# decrypts the newest off-box copy into a throwaway container and runs restore-check.sh.
+# /etc/mygronext/drill.env (0600): BACKUP_OFFBOX_DIR=/backups/mygronext  AGE_IDENTITY=/root/age-identity.txt
+[Unit]
+Description=myGroNext weekly restore drill
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/mygronext/drill.env
+WorkingDirectory=/opt/mygronext
+ExecStart=/bin/sh -c 'f=$(ls -1t "$BACKUP_OFFBOX_DIR"/portal-*.dump.age | head -1) && /opt/mygronext/infra/backup/restore-test.sh "$f" "$AGE_IDENTITY"'
