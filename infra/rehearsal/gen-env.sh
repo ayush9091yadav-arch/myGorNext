@@ -78,6 +78,7 @@ PROVISIONING_ALLOWED_IPS=172.30.0.1
 PROVISIONING_KEYS=$(key sc1)
 ACCOUNT_SYNC_ENABLED=false
 ACCOUNT_SYNC_MODE=incremental
+DELIVERY_SOURCE=off
 CATALOGUE_SOURCE=off
 ISSUE_PUSH_URL=https://sc.rehearsal.test/api/method/partner_issue_receiver
 ISSUE_PUSH_KEYS=$(key ip1)

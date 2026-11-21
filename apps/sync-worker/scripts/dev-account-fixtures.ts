@@ -35,7 +35,12 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CatalogueFeed, DATA_START, stockKeysIn } from '@mygronext/shared';
+import {
+  CatalogueFeed,
+  DATA_START,
+  type DeliveryFeedResponse,
+  stockKeysIn,
+} from '@mygronext/shared';
 import PDFDocument from 'pdfkit';
 import type {
   SapAccountRows,
@@ -1039,7 +1044,31 @@ async function documentPdf(firm: DevFirm, d: DocRecord): Promise<Buffer> {
 const CSV_HEADER =
   'type,doc_entry,doc_num,doc_date,card_code,status,irn,no_irn_reason,s3_key,uploaded_at,sap_update';
 
-/** Writes `<out>/sap/*.json` and `<out>/pdf/**` (both replaced). */
+/**
+ * The SC-3 answer for one partner (docs/delivery-contract.md): every live invoice with an LR
+ * date is pending on its LR day, out for delivery the next day and delivered two days after it
+ * (only once that day has come). Invoices without an LR have no Delivery Order yet.
+ */
+export function devDeliveries(
+  cardCode: string,
+  rows: SapAccountRows,
+  today: string,
+): DeliveryFeedResponse {
+  const deliveries: DeliveryFeedResponse['deliveries'] = [];
+  for (const d of rows.documents) {
+    if (d.ObjType !== 13 || d.CANCELED !== 'N' || d.LrDate == null) continue;
+    const out = addDays(d.LrDate, 1);
+    const done = addDays(d.LrDate, 2);
+    if (done <= today)
+      deliveries.push({ invoiceDocEntry: d.DocEntry, status: 'delivered', statusOn: done });
+    else if (out <= today)
+      deliveries.push({ invoiceDocEntry: d.DocEntry, status: 'out_for_delivery', statusOn: out });
+    else deliveries.push({ invoiceDocEntry: d.DocEntry, status: 'pending', statusOn: null });
+  }
+  return { v: 1, cardCode, deliveries };
+}
+
+/** Writes `<out>/sap/*.json`, `<out>/pdf/**` and `<out>/deliveries/*.json` (all replaced). */
 export async function writeDevAccountData(
   out: string,
   today: string,
@@ -1048,13 +1077,20 @@ export async function writeDevAccountData(
   const data = devAccountData(today, catalogue);
   const sapDir = join(out, 'sap');
   const pdfDir = join(out, 'pdf');
+  const deliveryDir = join(out, 'deliveries');
   await rm(sapDir, { recursive: true, force: true });
   await rm(pdfDir, { recursive: true, force: true });
+  await rm(deliveryDir, { recursive: true, force: true });
   await mkdir(sapDir, { recursive: true });
+  await mkdir(deliveryDir, { recursive: true });
 
   const manifests = new Map<string, string[]>();
   for (const { firm, rows, documents } of data) {
     await writeFile(join(sapDir, `${firm.cardCode}.json`), `${JSON.stringify(rows, null, 1)}\n`);
+    await writeFile(
+      join(deliveryDir, `${firm.cardCode}.json`),
+      `${JSON.stringify(devDeliveries(firm.cardCode, rows, today), null, 1)}\n`,
+    );
 
     const live = documents.filter((d) => d.canceled !== 'C');
     const newest = [...live].filter((d) => d.objType === 13 && d.canceled === 'N').slice(-2);

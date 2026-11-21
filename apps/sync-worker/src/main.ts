@@ -6,6 +6,7 @@ import { loadConfig, type SyncConfig } from './config.js';
 import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
 import { FsPdfSource } from './account/pdf-source.js';
 import { AccountSync } from './account/sync.js';
+import { FixtureDeliverySource, HttpDeliverySource } from './deliveries/source.js';
 import {
   type CatalogueSource,
   FixtureCatalogueSource,
@@ -160,12 +161,22 @@ async function main(): Promise<void> {
     const pdfSource = config.accountSync.pdfSourceDir
       ? new FsPdfSource(config.accountSync.pdfSourceDir, config.nodeEnv)
       : undefined;
+    // Delivery states (Ruling 94): off unless DELIVERY_SOURCE says otherwise; loadConfig allows
+    // the fixture only in development or test, and http only outside the read-only pilot.
+    const d = config.deliveries;
+    const deliverySource =
+      d.source === 'http'
+        ? new HttpDeliverySource({ url: d.url, keys: d.keys })
+        : d.source === 'fixture'
+          ? new FixtureDeliverySource(d.fixtureDir, config.nodeEnv)
+          : undefined;
     const accountSync = new AccountSync({
       pool: db,
       source,
       log,
       mode: config.accountSync.mode,
       ...(pdfSource && { pdfSource }),
+      ...(deliverySource && { deliverySource }),
     });
     // Single flight: the start-up run and a tick never overlap.
     let running: Promise<unknown> | null = null;

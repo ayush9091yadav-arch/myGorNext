@@ -394,6 +394,28 @@ describe('AlertDispatcher', () => {
     expect(texts).not.toContain('9876543210');
   });
 
+  it('snake-case id keys reach the e-mail (Ruling 100)', async () => {
+    const firm = randomUUID();
+    const doc = randomUUID();
+    await admin.query(`INSERT INTO audit.alert (severity, code, detail) VALUES (3, 'x_test', $1)`, [
+      { firm_id: firm, document_ids: [doc], expected: '1234.50', valid: 'no' },
+    ]);
+    const mail = new FakeMailer();
+    await new AlertDispatcher({
+      pool: sync,
+      whatsapp: new FakeWhatsAppSender(),
+      mailer: mail,
+      log,
+      mobiles: [],
+      emails: ['sec@example.com'],
+    }).runOnce();
+    const text = mail.sent.map((m) => m.text).join('\n');
+    expect(text).toContain(`firm_id: ${firm}`);
+    expect(text).toContain(`document_ids: ${doc}`);
+    expect(text).not.toContain('1234.50');
+    expect(text).not.toContain('valid');
+  });
+
   it('a failing second mobile never resends to the first; the alert counts as delivered', async () => {
     await admin.query(`INSERT INTO audit.alert (severity, code) VALUES (1, 'x_test')`);
     const wa = new FakeWhatsAppSender();

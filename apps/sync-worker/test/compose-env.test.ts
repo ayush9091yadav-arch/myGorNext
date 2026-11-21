@@ -30,6 +30,7 @@ const NOT_IN_COMPOSE = [
   'ACCOUNT_FIXTURE_DIR',
   'PDF_SOURCE_DIR',
   'CATALOGUE_FIXTURE_DIR',
+  'DELIVERY_FIXTURE_DIR',
 ];
 
 describe('core.yml passes every worker setting (plan 5 code I3, Ruling 163)', () => {

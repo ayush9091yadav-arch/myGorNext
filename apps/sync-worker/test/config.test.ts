@@ -221,6 +221,100 @@ describe('worker config: login slides (Task 12c)', () => {
 });
 
 describe('account sync config', () => {
+  describe('DELIVERY_SOURCE (Rulings 92, 94, 177)', () => {
+    const dk = `d1:${Buffer.alloc(32, 8).toString('base64')}`;
+    const http = {
+      DELIVERY_SOURCE: 'http',
+      DELIVERY_FEED_URL: 'https://xc.internal.test/api/method/delivery_feed',
+      DELIVERY_FEED_KEYS: dk,
+    };
+    const open = { ...real, PILOT_READ_ONLY: 'false' };
+
+    it('is off by default', () => {
+      expect(loadConfig(fakes).deliveries).toEqual({ source: 'off' });
+      expect(loadConfig(real).deliveries).toEqual({ source: 'off' });
+      expect(loadConfig({ ...real, DELIVERY_SOURCE: '' }).deliveries).toEqual({ source: 'off' });
+      expect(() => loadConfig({ ...fakes, DELIVERY_SOURCE: 'sc3' })).toThrow(/DELIVERY_SOURCE/);
+    });
+
+    it('DELIVERY_SOURCE=http needs url and key; fixture only in development/test', () => {
+      const c = loadConfig({ ...open, ...http }).deliveries;
+      expect(c.source).toBe('http');
+      if (c.source === 'http') {
+        expect(c.url).toBe(http.DELIVERY_FEED_URL);
+        expect([...c.keys.keys()]).toEqual(['d1']);
+      }
+      expect(() => loadConfig({ ...open, ...http, DELIVERY_FEED_URL: '' })).toThrow(
+        /DELIVERY_FEED_URL is required/,
+      );
+      expect(() =>
+        loadConfig({ ...open, ...http, DELIVERY_FEED_URL: 'http://xc.internal.test/x' }),
+      ).toThrow(/DELIVERY_FEED_URL must be https/);
+      expect(() =>
+        loadConfig({ ...open, ...http, DELIVERY_FEED_URL: 'https://u:p@xc.internal.test/x' }),
+      ).toThrow(/credentials/);
+      expect(() => loadConfig({ ...open, ...http, DELIVERY_FEED_KEYS: '' })).toThrow(
+        /DELIVERY_FEED_KEYS is required/,
+      );
+      expect(() =>
+        loadConfig({
+          ...open,
+          ...http,
+          DELIVERY_FEED_KEYS: `d1:${Buffer.alloc(8).toString('base64')}`,
+        }),
+      ).toThrow(/DELIVERY_FEED_KEYS: key d1 must be at least 32 bytes/);
+      // http in development may use a plain http URL (a local receiver)
+      expect(
+        loadConfig({
+          ...fakes,
+          ...http,
+          PILOT_READ_ONLY: 'false',
+          DELIVERY_FEED_URL: 'http://127.0.0.1:9/x',
+        }).deliveries.source,
+      ).toBe('http');
+
+      expect(
+        loadConfig({ ...fakes, DELIVERY_SOURCE: 'fixture', DELIVERY_FIXTURE_DIR: '/tmp/d' })
+          .deliveries,
+      ).toEqual({ source: 'fixture', fixtureDir: '/tmp/d' });
+      expect(() => loadConfig({ ...fakes, DELIVERY_SOURCE: 'fixture' })).toThrow(
+        /DELIVERY_FIXTURE_DIR is required/,
+      );
+      expect(() =>
+        loadConfig({ ...open, DELIVERY_SOURCE: 'fixture', DELIVERY_FIXTURE_DIR: '/tmp/d' }),
+      ).toThrow(/fixture delivery source is allowed only in development or test/);
+      expect(() => loadConfig({ ...open, DELIVERY_FIXTURE_DIR: '/tmp/d' })).toThrow(
+        /DELIVERY_FIXTURE_DIR is allowed only in development or test/,
+      );
+      // Feed settings without the http source are a mistake, not silently ignored.
+      expect(() => loadConfig({ ...open, DELIVERY_FEED_URL: http.DELIVERY_FEED_URL })).toThrow(
+        /DELIVERY_FEED_URL is used only when DELIVERY_SOURCE is http/,
+      );
+    });
+
+    it('http is refused while the pilot is read-only', () => {
+      expect(() => loadConfig({ ...real, ...http })).toThrow(
+        /DELIVERY_SOURCE=http is refused while PILOT_READ_ONLY is true/,
+      );
+      expect(() => loadConfig({ ...fakes, ...http })).toThrow(/PILOT_READ_ONLY/);
+    });
+
+    it('the feed key is its own: never a provisioning, catalogue, push or dev key, never twice', () => {
+      for (const k of [
+        real.PROVISIONING_KEYS.split(':')[1],
+        real.ISSUE_PUSH_KEYS.split(':')[1],
+        DEV_PROVISIONING_KEY_B64,
+      ])
+        expect(() => loadConfig({ ...open, ...http, DELIVERY_FEED_KEYS: `d1:${k}` })).toThrow(
+          /DELIVERY_FEED_KEYS: d1 is a provisioning, catalogue or issue push key/,
+        );
+      const k = dk.split(':')[1];
+      expect(() => loadConfig({ ...open, ...http, DELIVERY_FEED_KEYS: `d1:${k},d2:${k}` })).toThrow(
+        /DELIVERY_FEED_KEYS repeats one key under two ids/,
+      );
+    });
+  });
+
   it('ACCOUNT_SYNC_MODE is incremental unless set to full; other values are refused', () => {
     expect(loadConfig(real).accountSync.mode).toBe('incremental');
     expect(loadConfig({ ...fakes, ACCOUNT_SYNC_MODE: '' }).accountSync.mode).toBe('incremental');

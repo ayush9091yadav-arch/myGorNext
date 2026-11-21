@@ -40,8 +40,11 @@ interface AlertRow {
 const BATCH = 50;
 /** Tries per recipient and channel; after that the recipient is given up for that alert. */
 export const ALERT_MAX_ATTEMPTS = 5;
-/** Detail keys that are ids or references; nothing else from detail leaves the database. */
-const ID_KEY = /(Id|Ids|Ref)$/;
+/**
+ * Detail keys that are ids or references; nothing else from detail leaves the database. Snake
+ * case too (Ruling 100): the account alerts carry `firm_id`.
+ */
+const ID_KEY = /(Id|Ids|Ref|_id|_ids)$/;
 /** Fixed reason codes that may appear too (they are codes, never personal data). */
 const REASON_CODES = new Set<string>(ALERT_REASON_CODES);
 

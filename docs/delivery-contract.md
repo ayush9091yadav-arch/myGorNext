@@ -27,18 +27,22 @@ Delivery Order is out for delivery or delivered, and since when.
 | --------------------- | ---------------------------------------------------------------------------- |
 | `X-Portal-Key-Id`     | The id of the key used, for example `k1`.                                    |
 | `X-Portal-Timestamp`  | Unix seconds as a decimal string, fresh on every call. Accept within ±300 s. |
-| `X-Portal-Request-Id` | A UUID (v4), new for every call.                                             |
+| `X-Portal-Event-Id`   | A UUID (v4), new for every call.                                             |
 | `X-Portal-Signature`  | base64 of HMAC-SHA256 over the signing string below.                         |
 
 ## Signing
 
-The scheme is the provisioning one (`apps/sync-worker/src/provisioning/signature.ts`, `sign()`), with the request id in
-place of the event id.
+The scheme is the provisioning one (`apps/sync-worker/src/provisioning/signature.ts`, `sign()`), as the issue push of
+`docs/team-issues-contract.md` uses it (Ruling 177).
 
-Signing string: `keyId + "\n" + timestamp + "\n" + requestId + "\n" + rawBody` (the body bytes as sent).
+Signing string: `keyId + "\n" + timestamp + "\n" + eventId + "\n" + rawBody` (the body bytes as sent).
 
-- The key is at least 32 random bytes, kept as base64 (`DELIVERY_FEED_KEY`, with `DELIVERY_FEED_KEY_ID`). It is its own
-  key, not a provisioning key.
+- The keys are `DELIVERY_FEED_KEYS`: `keyId:base64[,keyId:base64]`, at most two (one rotation), each at least 32 random
+  bytes. The first one signs. They are the feed's own keys: the worker refuses a key that is also a provisioning,
+  catalogue or issue push key, the shipped development key, or one key under two ids (Ruling 155).
+- **The answer is signed too**: Sales Connect sends the same four headers on its `200`, signed over the exact answer
+  bytes with a key from the same list, and `X-Portal-Event-Id` equal to the request's. The portal throws away an answer
+  that is unsigned, stale (±300 s), wrongly signed or signed for another request.
 - Sales Connect verifies the exact bytes it received, compares in constant time and answers `401` to a missing or
   unknown key id, a stale timestamp or a wrong signature.
 - The key and the signature are never logged, stored or put in an error message, on either side.

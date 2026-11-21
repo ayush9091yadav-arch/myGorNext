@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -8,6 +8,7 @@ import {
   ledgerBalanceOf,
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
+  DeliveryFeedResponse,
   toPaise,
 } from '@mygronext/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -299,6 +300,29 @@ describe('dev account fixtures: bought items', () => {
       expect(() => readCatalogueCodes(d)).toThrow(/feed\.json/);
     } finally {
       rmSync(d, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('dev delivery fixtures (Ruling 94)', () => {
+  it('every partner has an SC-3 answer of past facts for its own live, dispatched invoices', () => {
+    for (const f of DEV_FIRMS) {
+      const file = join(dir, 'deliveries', `${f.cardCode}.json`);
+      const answer = DeliveryFeedResponse.parse(JSON.parse(readFileSync(file, 'utf8')));
+      expect(answer.cardCode).toBe(f.cardCode);
+      const live = new Map(
+        ds(f.cardCode)
+          .documents.filter((d) => d.sapType === 13 && !d.cancelled)
+          .map((d) => [d.docEntry, d]),
+      );
+      expect(answer.deliveries.length).toBeGreaterThan(0);
+      for (const r of answer.deliveries) {
+        expect(live.has(r.invoiceDocEntry)).toBe(true);
+        if (r.statusOn !== null) expect(r.statusOn <= TODAY).toBe(true);
+        if (r.status === 'delivered') expect(r.statusOn).not.toBeNull();
+      }
+      const kinds = new Set(answer.deliveries.map((r) => r.status));
+      expect(kinds.has('delivered')).toBe(true);
     }
   });
 });

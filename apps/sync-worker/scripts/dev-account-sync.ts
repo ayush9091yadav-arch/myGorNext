@@ -1,7 +1,9 @@
 /**
  * Local development only: one account sync run from the dev fixtures (dev-account-fixtures.ts),
  * so the account pages have data without SAP. Makes sure the three dev firms exist and are
- * active, then runs AccountSync.runAll() once with the fixture SAP rows and the fixture PDFs.
+ * active, then runs AccountSync.runAll() once with the fixture SAP rows, the fixture PDFs and
+ * the fixture delivery states (`<dir>/deliveries`, when present; shown only with the API's
+ * DELIVERIES_ENABLED=true, which the read-only pilot refuses).
  * Refuses to run unless NODE_ENV=development. Prints ok / failed per firm, never an amount.
  *
  * Runs the built worker code: `pnpm build` first.
@@ -18,6 +20,7 @@ import { DEV_FIRMS, ensureDevFirms } from './dev-firms.ts';
 type SyncModule = typeof import('../src/account/sync.js');
 type SourceModule = typeof import('../src/account/sap-source.js');
 type PdfModule = typeof import('../src/account/pdf-source.js');
+type DeliveryModule = typeof import('../src/deliveries/source.js');
 type LoggerModule = typeof import('../src/logger.js');
 
 function fail(msg: string): never {
@@ -44,6 +47,8 @@ async function main(): Promise<void> {
   const { AccountSync } = await built<SyncModule>('account/sync.js');
   const { FixtureAccountSource } = await built<SourceModule>('account/sap-source.js');
   const { FsPdfSource } = await built<PdfModule>('account/pdf-source.js');
+  const { FixtureDeliverySource } = await built<DeliveryModule>('deliveries/source.js');
+  const deliveryDir = join(dir, 'deliveries');
   const { createLogger } = await built<LoggerModule>('logger.js');
 
   const pool = new pg.Pool({ connectionString: process.env['DATABASE_URL_SYNC'] ?? '', max: 2 });
@@ -53,6 +58,9 @@ async function main(): Promise<void> {
       pool,
       source: new FixtureAccountSource(join(dir, 'sap'), nodeEnv),
       pdfSource: new FsPdfSource(join(dir, 'pdf'), nodeEnv),
+      ...(existsSync(deliveryDir) && {
+        deliverySource: new FixtureDeliverySource(deliveryDir, nodeEnv),
+      }),
       log: createLogger(undefined, 'error'),
     });
     const { ok, failed } = await sync.runAll();

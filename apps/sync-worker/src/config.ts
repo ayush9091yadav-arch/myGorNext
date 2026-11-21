@@ -112,6 +112,21 @@ const Env = z.object({
    * (`manifest/<FY>/documents.csv` + the keys). Unset: PDFs are not published (no S3 source yet).
    */
   PDF_SOURCE_DIR: optionalText,
+  /**
+   * Delivery states (plan 4, Rulings 94 and 177): off (default), fixture (development/test:
+   * `<DELIVERY_FIXTURE_DIR>/<card>.json`) or http (SC-3, docs/delivery-contract.md, its own
+   * DELIVERY_FEED_KEYS). Synced after each firm's account sync. http is refused while
+   * PILOT_READ_ONLY is true (Ruling 92: nothing about deliveries in the read-only pilot).
+   */
+  DELIVERY_SOURCE: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fixture', 'http']).default('off'),
+  ),
+  DELIVERY_FIXTURE_DIR: optionalText,
+  /** The SC-3 endpoint; https outside development/test. */
+  DELIVERY_FEED_URL: optionalText,
+  /** keyId:base64[,keyId:base64]: the feed's own keys, never a provisioning, catalogue or push key. */
+  DELIVERY_FEED_KEYS: optionalText,
   /** Catalogue feed (plan 6): every 30 minutes plus once at start, unless off (the default). */
   CATALOGUE_SOURCE: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -276,6 +291,11 @@ export interface SyncConfig {
     { mode: 'off' } | { mode: 'fake' } | { mode: 'http'; url: string; keys: Map<string, Buffer> };
   /** Days a resolved partner report is kept (Ruling 157). */
   issueRetentionDays: number;
+  /** Delivery states (plan 4, Ruling 177). */
+  deliveries:
+    | { source: 'off' }
+    | { source: 'fixture'; fixtureDir: string }
+    | { source: 'http'; url: string; keys: Map<string, Buffer> };
 }
 
 export function loadConfig(
@@ -339,6 +359,47 @@ export function loadConfig(
     }
     let catalogueKeys = new Map<string, Buffer>();
     let issuePushKeys = new Map<string, Buffer>();
+    let deliveryKeys = new Map<string, Buffer>();
+    if (v.DELIVERY_FIXTURE_DIR !== undefined && !devOrTest)
+      issue('DELIVERY_FIXTURE_DIR', 'DELIVERY_FIXTURE_DIR is allowed only in development or test');
+    if (v.DELIVERY_SOURCE === 'fixture') {
+      if (!devOrTest)
+        issue(
+          'DELIVERY_SOURCE',
+          'the fixture delivery source is allowed only in development or test',
+        );
+      if (v.DELIVERY_FIXTURE_DIR === undefined)
+        issue(
+          'DELIVERY_FIXTURE_DIR',
+          'DELIVERY_FIXTURE_DIR is required when DELIVERY_SOURCE is fixture',
+        );
+    }
+    if (v.DELIVERY_SOURCE !== 'http')
+      for (const key of ['DELIVERY_FEED_URL', 'DELIVERY_FEED_KEYS'] as const)
+        if (v[key] !== undefined) issue(key, `${key} is used only when DELIVERY_SOURCE is http`);
+    if (v.DELIVERY_SOURCE === 'http') {
+      if (v.PILOT_READ_ONLY === 'true')
+        issue('DELIVERY_SOURCE', 'DELIVERY_SOURCE=http is refused while PILOT_READ_ONLY is true');
+      let url: URL | undefined;
+      try {
+        url = new URL(v.DELIVERY_FEED_URL ?? '');
+      } catch {
+        url = undefined;
+      }
+      if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('DELIVERY_FEED_URL', 'DELIVERY_FEED_URL is required when DELIVERY_SOURCE is http');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('DELIVERY_FEED_URL', 'DELIVERY_FEED_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('DELIVERY_FEED_URL', 'DELIVERY_FEED_URL must not carry credentials');
+      try {
+        deliveryKeys = parseKeys(v.DELIVERY_FEED_KEYS ?? '', 'DELIVERY_FEED_KEYS');
+      } catch (err) {
+        issue('DELIVERY_FEED_KEYS', err instanceof Error ? err.message : 'invalid');
+      }
+      if (deliveryKeys.size === 0)
+        issue('DELIVERY_FEED_KEYS', 'DELIVERY_FEED_KEYS is required when DELIVERY_SOURCE is http');
+    }
     if (v.CATALOGUE_SOURCE === 'http') {
       let url: URL | undefined;
       try {
@@ -478,12 +539,25 @@ export function loadConfig(
         [...keys.values(), ...catalogueKeys.values()].some((k) => k.equals(key))
       )
         issue('ISSUE_PUSH_KEYS', `ISSUE_PUSH_KEYS: ${id} is a provisioning or catalogue key`);
+    // The delivery feed has its own key too (Ruling 177).
+    for (const [id, key] of deliveryKeys)
+      if (
+        key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')) ||
+        [...keys.values(), ...catalogueKeys.values(), ...issuePushKeys.values()].some((k) =>
+          k.equals(key),
+        )
+      )
+        issue(
+          'DELIVERY_FEED_KEYS',
+          `DELIVERY_FEED_KEYS: ${id} is a provisioning, catalogue or issue push key`,
+        );
     // Ruling 155: one key, one job. Two lists that share a key, or a list that repeats a key
     // under two ids, are refused in every environment.
     for (const [name, list] of [
       ['PROVISIONING_KEYS', keys],
       ['CATALOGUE_KEYS', catalogueKeys],
       ['ISSUE_PUSH_KEYS', issuePushKeys],
+      ['DELIVERY_FEED_KEYS', deliveryKeys],
     ] as const) {
       const seen = [...list.values()];
       if (seen.some((k, i) => seen.findIndex((o) => o.equals(k)) !== i))
@@ -559,6 +633,16 @@ export function loadConfig(
           }
         : { mode: e.ISSUE_PUSH },
     issueRetentionDays: e.ISSUE_RETENTION_DAYS,
+    deliveries:
+      e.DELIVERY_SOURCE === 'http'
+        ? {
+            source: 'http',
+            url: e.DELIVERY_FEED_URL ?? '',
+            keys: parseKeys(e.DELIVERY_FEED_KEYS ?? '', 'DELIVERY_FEED_KEYS'),
+          }
+        : e.DELIVERY_SOURCE === 'fixture'
+          ? { source: 'fixture', fixtureDir: e.DELIVERY_FIXTURE_DIR ?? '' }
+          : { source: 'off' },
     catalogue: {
       source: e.CATALOGUE_SOURCE,
       ...(e.CATALOGUE_ALLOW_SHRINK === 'true' && { allowShrink: true as const }),

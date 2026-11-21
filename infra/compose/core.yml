@@ -165,6 +165,11 @@ services:
       ACCOUNT_SYNC_ENABLED: ${ACCOUNT_SYNC_ENABLED:?set ACCOUNT_SYNC_ENABLED (true or false)}
       # Plan 4 (Ruling 95): probe each firm, full refresh only on a change and nightly.
       ACCOUNT_SYNC_MODE: ${ACCOUNT_SYNC_MODE:-incremental}
+      # Plan 4 (Rulings 92, 94, 177): delivery states from SC-3. off for the pilot: http is
+      # refused while PILOT_READ_ONLY is true, and SC-3 does not exist yet.
+      DELIVERY_SOURCE: ${DELIVERY_SOURCE:-off}
+      DELIVERY_FEED_URL: ${DELIVERY_FEED_URL:-}
+      DELIVERY_FEED_KEYS: ${DELIVERY_FEED_KEYS:-}
       # Plans 6, 7, 9: Sales Connect feeds (SC-2, SC-6). Off until SC-2 is deployed.
       CATALOGUE_SOURCE: ${CATALOGUE_SOURCE:-off}
       CATALOGUE_FEED_URL: ${CATALOGUE_FEED_URL:-}

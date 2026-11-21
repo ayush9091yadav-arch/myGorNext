@@ -29,6 +29,8 @@
 import { bucketOpenItems, istToday, windowStart } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
+import type { DeliverySource } from '../deliveries/source.js';
+import { syncFirmDeliveries } from '../deliveries/sync.js';
 import { buildFirmDataset, type FirmDataset, RefusedFirm } from './build.js';
 import { publishFirmPdfs } from './pdf-publish.js';
 import type { PdfSource } from './pdf-source.js';
@@ -95,6 +97,8 @@ export interface AccountSyncDeps {
   pdfSource?: PdfSource;
   /** Default `incremental`. */
   mode?: AccountSyncMode;
+  /** Delivery states (Ruling 94, DELIVERY_SOURCE). Unset: not synced. */
+  deliverySource?: DeliverySource;
 }
 
 export class AccountSync {
@@ -175,7 +179,7 @@ export class AccountSync {
           { job: 'account_sync', firm_id: firmId, outcome: 'unchanged' },
           'account unchanged',
         );
-        await this.publishPdfs(firmId);
+        await this.afterPublish(firmId);
         return 'unchanged';
       }
     }
@@ -215,7 +219,7 @@ export class AccountSync {
         'outstanding does not tie to the ledger',
       );
     }
-    await this.publishPdfs(firmId);
+    await this.afterPublish(firmId);
     return 'ok';
   }
 
@@ -271,22 +275,38 @@ export class AccountSync {
     }
   }
 
-  /** PDFs after the firm's data is in; a failure here never fails the firm's sync. */
-  private async publishPdfs(firmId: string): Promise<void> {
-    const { pdfSource, pool, log } = this.deps;
-    if (pdfSource === undefined) return;
-    try {
-      await publishFirmPdfs({ pool, source: pdfSource, log, now: this.now }, firmId);
-    } catch (err) {
-      log.warn(
-        {
-          job: 'pdf_publish',
-          firm_id: firmId,
-          reason: err instanceof Error ? err.constructor.name : 'unknown',
-        },
-        'pdf publish failed for a firm',
-      );
-    }
+  /**
+   * PDFs, then delivery states, after the firm's data is in (also for an unchanged firm: they
+   * have their own sources). A failure here never fails the firm's sync.
+   */
+  private async afterPublish(firmId: string): Promise<void> {
+    const { pdfSource, deliverySource, pool, log } = this.deps;
+    const reason = (err: unknown) => (err instanceof Error ? err.constructor.name : 'unknown');
+    if (pdfSource !== undefined)
+      try {
+        await publishFirmPdfs({ pool, source: pdfSource, log, now: this.now }, firmId);
+      } catch (err) {
+        log.warn(
+          { job: 'pdf_publish', firm_id: firmId, reason: reason(err) },
+          'pdf publish failed for a firm',
+        );
+      }
+    if (deliverySource !== undefined)
+      try {
+        await syncFirmDeliveries({ pool, source: deliverySource, log, now: this.now }, firmId);
+      } catch (err) {
+        log.warn(
+          {
+            job: 'delivery_sync',
+            firm_id: firmId,
+            reason:
+              err instanceof Error && 'reason' in err && typeof err.reason === 'string'
+                ? err.reason
+                : reason(err),
+          },
+          'delivery sync failed for a firm, stored states kept',
+        );
+      }
   }
 
   private async refuse(firmId: string, reason: string, now: Date): Promise<'refused'> {
