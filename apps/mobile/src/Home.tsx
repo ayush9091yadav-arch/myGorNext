@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callUrl, istToday, type Me } from '@mygronext/shared';
 import logo from '../assets/brand/mygronext-lockup-light.png';
@@ -11,12 +11,19 @@ import { LedgerScreen } from './account/LedgerScreen';
 import { tabsFor, type Tab } from './account/model';
 import { OutstandingScreen } from './account/OutstandingScreen';
 import { TabBar } from './account/TabBar';
+import { switchFirm } from './auth/login-api';
+import { tokenStore } from './auth/token-store';
+import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
+import { ShopTab } from './shop/ShopTab';
+import { PhotoAuth } from './shop/ui';
 import { useSession } from './session';
 import { fontFamily, t, TARGET } from './theme';
 
 /**
- * The signed-in app (design 22-11-2026): the band (logo, call GroNext, a visible Log out), the
- * firm strip, the open screen, and the bottom tab bar. The ledger tab only for ledger roles.
+ * The signed-in app (design 22-11-2026, plan 8): the band (logo, call GroNext, a visible Log
+ * out), the firm strip with Switch firm for 2+ firms (Ruling 136), the open screen, and the
+ * bottom tab bar (Ruling 130). The Shop tab keeps its own screen stack (Ruling 131); Android
+ * Back pops it, then returns to Home.
  */
 export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
@@ -26,7 +33,91 @@ export function Home({ me }: { me: Me }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const today = istToday(new Date());
-  const go = (x: Tab) => setTab(tabs.includes(x) ? x : 'home');
+  const [stack, setStack] = useState<ShopRoute[]>([SHOP_ROOT]);
+  const [from, setFrom] = useState<'home' | 'shop'>('shop');
+  const [picking, setPicking] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
+  const mayShop = tabs.includes('shop');
+
+  // The bearer for catalogue photo requests (Ruling 133); memory only, read once per firm.
+  useEffect(() => {
+    let live = true;
+    void tokenStore.getSession().then((sid) => {
+      if (live && sid) setPhotoAuth({ authorization: `Bearer ${sid}` });
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const go = useCallback(
+    (x: Tab) => {
+      if (x === 'shop' && tab === 'shop') {
+        // The open Shop tab tapped again: back to the Shop menu.
+        setStack([SHOP_ROOT]);
+        setFrom('shop');
+      } else if (x === 'shop') setFrom('shop');
+      setTab(tabs.includes(x) ? x : 'home');
+    },
+    [tab, tabs],
+  );
+
+  /** Open a Shop screen from Home or from Shop itself. */
+  const openShop = useCallback(
+    (r: ShopRoute) => {
+      if (tab !== 'shop') {
+        setStack(push([SHOP_ROOT], r));
+        setFrom(r.name === 'shop' ? 'shop' : 'home');
+        setTab('shop');
+      } else setStack((st) => push(st, r));
+    },
+    [tab],
+  );
+
+  const backShop = useCallback(() => {
+    const prev = pop(stack);
+    if (prev && !(prev.length === 1 && from === 'home')) setStack(prev);
+    else {
+      setStack([SHOP_ROOT]);
+      setFrom('shop');
+      setTab('home');
+    }
+  }, [stack, from]);
+
+  // Android Back: pop the Shop stack, else go to Home, else leave the app.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (picking) {
+        setPicking(false);
+        return true;
+      }
+      if (tab === 'shop' && stack.length > 1) {
+        backShop();
+        return true;
+      }
+      if (tab !== 'home') {
+        setTab('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [tab, stack, backShop, picking]);
+
+  const others = me.firms.filter((f) => f.id !== me.firm.id);
+  const doSwitch = async (firmId: string) => {
+    if (switching) return;
+    setSwitching(true);
+    setError('');
+    if (await switchFirm(firmId)) {
+      // `/me` again: the signed-in tree remounts on the new firm (App keys it by firm id).
+      await reload();
+    } else {
+      setError('The firm was not switched. Try again.');
+      setSwitching(false);
+    }
+  };
 
   const doLogout = async () => {
     if (busy) return;
@@ -83,7 +174,50 @@ export function Home({ me }: { me: Me }) {
           {me.firm.name}
         </Text>
         <Text style={s.firmRole}>{ROLE_NAME[me.role]}</Text>
+        {others.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: picking }}
+            onPress={() => setPicking((p) => !p)}
+            style={s.switch}
+          >
+            <Text style={s.switchText}>{picking ? 'Close' : 'Switch firm'}</Text>
+          </Pressable>
+        )}
       </View>
+      {picking && (
+        <View style={[s.pick, { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
+          <Text style={s.pickLabel} accessibilityRole="header">
+            Your firms
+          </Text>
+          {me.firms.map((f) => {
+            const current = f.id === me.firm.id;
+            return (
+              <Pressable
+                key={f.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${f.name}, ${ROLE_NAME[f.role]}${current ? ', open now' : ''}`}
+                accessibilityState={{ selected: current, disabled: current || switching }}
+                disabled={current || switching}
+                onPress={() => void doSwitch(f.id)}
+                style={s.pickRow}
+              >
+                <View style={s.grow}>
+                  <Text style={s.pickName} numberOfLines={2}>
+                    {f.name}
+                  </Text>
+                  <Text style={s.firmRole}>
+                    {current ? 'Open now · ' : ''}
+                    {ROLE_NAME[f.role]}
+                  </Text>
+                </View>
+                {current && <Icon name="check" size={20} color={t.green700} />}
+              </Pressable>
+            );
+          })}
+          {switching && <Text style={s.firmRole}>Opening the firm…</Text>}
+        </View>
+      )}
       {error !== '' && (
         <Text style={s.error} accessibilityRole="alert">
           {error}
@@ -97,17 +231,24 @@ export function Home({ me }: { me: Me }) {
           </Text>
         </View>
       )}
-      <View style={s.grow}>
-        {tab === 'home' && <HomeScreen me={me} today={today} go={go} />}
-        {tab === 'outstanding' && (
-          <OutstandingScreen today={today} mayLedger={tabs.includes('ledger')} go={go} />
-        )}
-        {tab === 'ledger' && tabs.includes('ledger') && <LedgerScreen today={today} />}
-        {tab === 'documents' && <DocumentsScreen today={today} />}
-        {tab === 'account' && (
-          <AccountScreen me={me} today={today} onAllOut={() => void reload()} />
-        )}
-      </View>
+      <PhotoAuth.Provider value={photoAuth}>
+        <View style={s.grow}>
+          {tab === 'home' && (
+            <HomeScreen me={me} today={today} go={go} shop={mayShop ? openShop : undefined} />
+          )}
+          {tab === 'shop' && mayShop && (
+            <ShopTab stack={stack} role={me.role} from={from} open={openShop} back={backShop} />
+          )}
+          {tab === 'outstanding' && (
+            <OutstandingScreen today={today} mayLedger={tabs.includes('ledger')} go={go} />
+          )}
+          {tab === 'ledger' && tabs.includes('ledger') && <LedgerScreen today={today} />}
+          {tab === 'documents' && <DocumentsScreen today={today} />}
+          {tab === 'account' && (
+            <AccountScreen me={me} today={today} onAllOut={() => void reload()} />
+          )}
+        </View>
+      </PhotoAuth.Provider>
       <TabBar tabs={tabs} current={tab} onPick={go} />
     </View>
   );
@@ -139,6 +280,26 @@ const s = StyleSheet.create({
   },
   firmName: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   firmRole: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  switch: { marginLeft: 'auto', minHeight: TARGET, paddingLeft: 12, justifyContent: 'center' },
+  switchText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  pick: {
+    paddingTop: 8,
+    paddingBottom: 12,
+    backgroundColor: t.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
+  },
+  pickLabel: { paddingVertical: 6, fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
+  pickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: t.line200,
+  },
+  pickName: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   error: {
     padding: 12,
     fontFamily: fontFamily.regular,

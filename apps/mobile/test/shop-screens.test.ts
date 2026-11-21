@@ -42,6 +42,8 @@ const ui = await import('../src/shop/ui');
 const ps = await import('../src/shop/ProductScreen');
 const os = await import('../src/shop/OffersScreens');
 const ss = await import('../src/shop/ShopScreens');
+const hr = await import('../src/shop/HomeRails');
+const sm = await import('../src/shop/model');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
 const LEAVES = new Set<unknown>([ui.Photo]);
@@ -416,5 +418,62 @@ describe('shop wording (Rulings 58, 111, 126)', () => {
       );
       expect(src, f).not.toMatch(/wa\.me|whatsapp:/i);
     }
+  });
+});
+
+describe('home, shop first (Rulings 127, 137)', () => {
+  const d: CatalogueHome['data'] = {
+    categories: [
+      {
+        code: 'IT',
+        name: 'IT',
+        groups: [{ slug: 'laptops', name: 'Laptops', count: 4, photo: null }],
+      },
+    ],
+    newLaunches: [card()],
+    boughtBefore: [card({ id: '8b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f', name: 'Old buy' })],
+    offers: [offer()],
+    bundles: [card({ id: '9b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f', name: 'Bundle box' })],
+  };
+
+  it('the rails in order, each with See all; a rail card opens its Shop screen', () => {
+    const open = vi.fn();
+    const tree = render(hr.HomeRailsView, { rails: sm.homeRails(d), open });
+    const heads = all(tree)
+      .filter((e) => e.props['accessibilityRole'] === 'header')
+      .map(textOf);
+    expect(heads).toEqual([
+      'Brand offers',
+      'Shop by category',
+      'Bundles',
+      'New launches',
+      'Bought before',
+    ]);
+    const seeAll = all(tree).filter(
+      (e) => e.props['accessibilityRole'] === 'link' && textOf(e).startsWith('See all'),
+    );
+    (seeAll[4]?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenLastCalledWith({ name: 'bought' });
+    const offerCard = all(tree).find((e) =>
+      String(e.props['accessibilityLabel']).startsWith('Nova:'),
+    );
+    (offerCard?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
+  });
+
+  it('home: search and rails first, then the account card; the band stays on Outstanding', () => {
+    const src = readFileSync(join(import.meta.dirname, '../src/account/HomeScreen.tsx'), 'utf8');
+    const at = (x: string) => src.indexOf(x);
+    expect(at('<ShopSearch')).toBeGreaterThan(0);
+    expect(at('<ShopSearch')).toBeLessThan(at('<CatalogueRails'));
+    expect(at('<CatalogueRails')).toBeLessThan(at('title="Your account"'));
+    expect(src).not.toMatch(/AgeingBar|glanceCards|BigAmount/);
+  });
+
+  it('Switch firm only when the person has another firm (Ruling 136)', () => {
+    const src = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
+    expect(src).toMatch(/others\.length > 0 && \(/);
+    expect(src).toMatch(/Switch firm/);
+    expect(src).toMatch(/The firm was not switched\. Try again\./);
   });
 });

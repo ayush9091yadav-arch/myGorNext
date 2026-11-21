@@ -18,6 +18,9 @@ import {
   type Me,
   type OpenItem,
 } from '@mygronext/shared';
+import { CatalogueRails } from '../shop/HomeRails';
+import type { ShopRoute } from '../shop/model';
+import { ShopSearch } from '../shop/ShopScreens';
 import { fontFamily, lift, r, t } from '../theme';
 import { DOC_GLYPH, Icon } from './icons';
 import { accountLines, thisFinancialYear, type Tab } from './model';
@@ -65,12 +68,25 @@ function ActivityRow({ l }: { l: LedgerLine }) {
 }
 
 /**
- * Home (Ruling 127): the app has no catalogue yet, so the compact "Your account" card (total
- * outstanding Dr/Cr, overdue in red when any, "View outstanding") is the first module; then open
- * bills, this month's documents, recent activity, the GroNext team. The money band with the
- * ageing bar and the four number cards is on Outstanding. No stock, no ordering, no "Pay now".
+ * Home, shop first (Rulings 127, 137): the product search, then the commerce rails (Brand
+ * offers, Shop by category, Bundles, New launches, Bought before; each only when it has
+ * something), then the compact "Your account" card (total outstanding Dr/Cr, overdue in red
+ * when any, "View outstanding"), open bills, this month's documents, recent activity, the
+ * GroNext team. The money band with the ageing bar and the four number cards is on
+ * Outstanding. No stock, no ordering, no "Pay now".
  */
-export function HomeScreen({ me, today, go }: { me: Me; today: string; go: (t: Tab) => void }) {
+export function HomeScreen({
+  me,
+  today,
+  go,
+  shop,
+}: {
+  me: Me;
+  today: string;
+  go: (t: Tab) => void;
+  /** Open a Shop screen (it switches to the Shop tab); absent for roles without the catalogue. */
+  shop?: (r: ShopRoute) => void;
+}) {
   const mayLedger = can(me.role, 'ledger.view');
   const fy = thisFinancialYear(today, 'yesterday');
   const q = useAccountQuery('/account/summary', AccountSummaryResponse);
@@ -91,7 +107,9 @@ export function HomeScreen({ me, today, go }: { me: Me; today: string; go: (t: T
   const counts = ledgerCounts((lines ?? []).filter((l) => l.date >= monthStart(today)));
 
   return (
-    <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+    <ScrollView style={h.scroll} contentContainerStyle={h.body} keyboardShouldPersistTaps="handled">
+      {shop && <ShopSearch nav={{ open: shop }} />}
+      {shop && <CatalogueRails open={shop} />}
       <Notice q={q} />
       {(q.state === 'ok' || q.state === 'loading') && (
         <>

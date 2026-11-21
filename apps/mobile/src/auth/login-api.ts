@@ -3,6 +3,7 @@ import {
   LOGIN_FLOW_HEADER,
   LoginStep,
   OtpRequestResponse,
+  SwitchFirmResponse,
   type FirmChoice,
   type LoginCompleteBody,
 } from '@mygronext/shared';
@@ -81,4 +82,20 @@ export async function logout(): Promise<boolean> {
   }
   await tokenStore.clear();
   return true;
+}
+
+/**
+ * Open another of this person's firms (Ruling 136). The server rotates the session (the old
+ * bearer stops working at once) and returns the new one, which goes straight to the secure
+ * store. True when switched; false when not (the old session stays as it was).
+ */
+export async function switchFirm(firmId: string): Promise<boolean> {
+  try {
+    const r = await request('POST', '/me/firm', SwitchFirmResponse, { firmId });
+    if (!r.token) return false;
+    await tokenStore.setSession(r.token);
+    return true;
+  } catch {
+    return false;
+  }
 }

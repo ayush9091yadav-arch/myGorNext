@@ -246,4 +246,21 @@ describe('login flow', () => {
     expect(await login.logout()).toBe(true);
     expect(secure.has('sid')).toBe(false);
   });
+  it('switching firm stores the rotated bearer; a refusal keeps the old one (Ruling 136)', async () => {
+    const login = await loadLogin();
+    secure.set('sid', 'sid-1');
+    const OTHER = { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Shree Traders II' };
+    fetchMock.mockResolvedValueOnce(json(200, { firm: OTHER, role: 'viewer', token: 'sid-2' }));
+    expect(await login.switchFirm(OTHER.id)).toBe(true);
+    expect(initOf(0).method).toBe('POST');
+    expect(JSON.parse(String(initOf(0).body))).toEqual({ firmId: OTHER.id });
+    expect(headersOf(0).get('authorization')).toBe('Bearer sid-1');
+    expect(headersOf(0).get('x-portal-csrf')).toBe('1');
+    expect(secure.get('sid')).toBe('sid-2');
+    fetchMock.mockResolvedValueOnce(
+      json(403, { error: { code: 'forbidden', message: 'm', requestId: 'r' } }),
+    );
+    expect(await login.switchFirm(FIRM.id)).toBe(false);
+    expect(secure.get('sid')).toBe('sid-2');
+  });
 });
