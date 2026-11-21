@@ -8,6 +8,7 @@ import {
 } from '@mygronext/shared';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DealerTx } from '../scope/dealer-db.service.js';
+import { type OfferFilter, offerFilterSql } from './offers.repo.js';
 
 /*
  * Catalogue reads (decisions 104-110). catalogue.* is the same for every partner (no firm, no
@@ -53,7 +54,7 @@ export async function catalogueAsOf(tx: DealerTx): Promise<Date> {
 const CATEGORY_ORDER: readonly CategoryCode[] = ['IT', 'CE', 'SDA', 'OTHER'];
 
 /** Card columns of `catalogue.item i` joined to `catalogue.brand b`; `today` = IST today. */
-const cardColumns = (today: string) => `
+export const cardColumns = (today: string) => `
   i.id, i.name, b.name AS brand, i.model,
   (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
   i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from,
@@ -142,6 +143,8 @@ export interface ProductsFilter {
   sort: ProductSort;
   /** The id of the previous page's last item (the decoded cursor). */
   after?: string | undefined;
+  /** By one brand offer, or only products with a bundle / an offer (plan 7). */
+  offers?: OfferFilter | undefined;
 }
 
 export interface ProductsPage {
@@ -167,6 +170,11 @@ export async function productsPage(
   // The filter without its brand part: shared by the page, the total and the brand facets.
   const filter = (p: Params) => {
     const tokens = f.terms?.tokens ?? [];
+    const o = f.offers;
+    const offers =
+      o === undefined || (o.offer === undefined && o.has === undefined)
+        ? ''
+        : offerFilterSql(o, o.live ? p.add(today, 'date') : '', (v, t) => p.add(v, t));
     return `
       FROM catalogue.item i
       JOIN catalogue.brand b ON b.id = i.brand_id
@@ -174,7 +182,8 @@ export async function productsPage(
      WHERE true
        ${f.category === undefined ? '' : `AND g.category = ${p.add(f.category, 'text')}`}
        ${f.group === undefined ? '' : `AND g.slug = ${p.add(f.group, 'text')}`}
-       ${tokens.map((t) => `AND i.search ILIKE ${p.add(containsPattern(t), 'text')}`).join(' ')}`;
+       ${tokens.map((t) => `AND i.search ILIKE ${p.add(containsPattern(t), 'text')}`).join(' ')}
+       ${offers}`;
   };
 
   if (f.after !== undefined) {

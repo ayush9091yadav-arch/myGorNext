@@ -27,6 +27,7 @@ import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import {
   boughtBefore,
+  cardColumns,
   type CardRow,
   catalogueAsOf,
   categoryTiles,
@@ -36,6 +37,15 @@ import {
   type SearchTerms,
   searchTerms,
 } from './catalogue.repo.js';
+import {
+  bundleCards,
+  type CardExtra,
+  cardExtras,
+  OFFERS_STALE_AFTER_MS,
+  offersAsOf,
+  offersRail,
+  productOffers,
+} from './offers.repo.js';
 import { PriceLog } from './price-log.js';
 
 /** The page cursor: the sort it belongs to and the previous page's last item. Opaque to clients. */
@@ -71,22 +81,25 @@ const priceSortUnavailable = () =>
 /** Distinct zero-result queries stored per IST day (catalogue.search_miss). */
 export const SEARCH_MISS_DAY_CAP = 5000;
 
-const cardHead = (row: CardRow) => ({
+/** Card extras by item id; an item without an entry has no bundle and no live offer. */
+type Extras = ReadonlyMap<string, CardExtra>;
+const NO_EXTRAS: Extras = new Map();
+
+const cardHead = (row: CardRow, extras: Extras) => ({
   id: row.id,
   name: row.name,
   brand: row.brand,
   model: row.model,
   photo: row.photo_id === null ? null : { id: row.photo_id },
-  bundle: null,
-  offerCount: 0,
+  bundle: extras.get(row.id)?.bundle ?? null,
+  offerCount: extras.get(row.id)?.offerCount ?? 0,
 });
-
-/** A card without any price key (roles without `catalogue.price`). */
-const plainCard = (row: CardRow): ProductCard => ({ ...cardHead(row), isNew: row.is_new });
 
 interface CatalogueRead {
   asOf: Date;
   today: string;
+  /** Offers and bundles may be shown: an offers run within 24 hours (decision 123). */
+  offersLive: boolean;
 }
 
 /**
@@ -110,20 +123,31 @@ export class CatalogueController {
   @Get('home')
   @RequirePermission('catalogue.view')
   async home(@CurrentSession() s: SessionData): Promise<CatalogueHome> {
-    const { r, categories, launches, bought } = await this.read(s, async (tx, r) => ({
-      r,
-      categories: await categoryTiles(tx),
-      launches: await newLaunches(tx, r.today),
-      bought: await boughtBefore(tx, s.firmId, r.today),
-    }));
-    const { card } = await this.pricer(s, [...launches, ...bought], r);
+    const { r, categories, launches, bought, offers, bundles, extras } = await this.read(
+      s,
+      async (tx, r) => {
+        const launches = await newLaunches(tx, r.today);
+        const bought = await boughtBefore(tx, s.firmId, r.today);
+        const bundles = r.offersLive ? await bundleCards(tx, r.today, cardColumns) : [];
+        return {
+          r,
+          categories: await categoryTiles(tx),
+          launches,
+          bought,
+          offers: r.offersLive ? await offersRail(tx, r.today) : [],
+          bundles,
+          extras: await this.extras(tx, r, [...launches, ...bought, ...bundles]),
+        };
+      },
+    );
+    const { card } = await this.pricer(s, [...launches, ...bought, ...bundles], r, extras);
     return CatalogueHome.parse({
       data: {
         categories,
         newLaunches: launches.map(card),
         boughtBefore: bought.map(card),
-        offers: [],
-        bundles: [],
+        offers,
+        bundles: bundles.map(card),
       },
       asOf: r.asOf.toISOString(),
     });
@@ -147,22 +171,28 @@ export class CatalogueController {
     const after = qy.cursor === undefined ? undefined : decodeCursor(qy.cursor, sort);
     const terms = searchTerms(qy.q);
 
-    const { r, page } = await this.read(s, async (tx, r) => {
+    const { r, page, extras } = await this.read(s, async (tx, r) => {
       // A price order is price information too: with the prices withheld as stale (decision
       // 110), a price sort is refused before any item is read.
       if (priceSort && this.isStale(r)) throw priceSortUnavailable();
-      return {
-        r,
-        page: await productsPage(
-          tx,
-          { terms, category: qy.category, group: qy.group, brand: qy.brand, sort, after },
-          r.today,
-        ),
-      };
+      const page = await productsPage(
+        tx,
+        {
+          terms,
+          category: qy.category,
+          group: qy.group,
+          brand: qy.brand,
+          sort,
+          after,
+          offers: { live: r.offersLive, offer: qy.offer, has: qy.has },
+        },
+        r.today,
+      );
+      return { r, page, extras: await this.extras(tx, r, page.rows) };
     });
     if (terms !== null && page.total === 0 && after === undefined)
       await this.searchMiss(r.today, terms);
-    const { card } = await this.pricer(s, page.rows, r);
+    const { card } = await this.pricer(s, page.rows, r, extras);
     return ProductsResponse.parse({
       data: {
         items: page.rows.map(card),
@@ -181,11 +211,16 @@ export class CatalogueController {
     @Param('id') id: string,
   ): Promise<ProductResponse> {
     if (!z.uuid().safeParse(id).success) throw notFound();
-    const { r, row } = await this.read(s, async (tx, r) => ({
-      r,
-      row: await product(tx, id, r.today),
-    }));
-    const { card } = await this.pricer(s, [row], r);
+    const { r, row, offers, extras } = await this.read(s, async (tx, r) => {
+      const row = await product(tx, id, r.today);
+      return {
+        r,
+        row,
+        offers: r.offersLive ? await productOffers(tx, row.id, r.today) : [],
+        extras: await this.extras(tx, r, [row]),
+      };
+    });
+    const { card } = await this.pricer(s, [row], r, extras);
     return ProductResponse.parse({
       data: {
         ...card(row),
@@ -194,7 +229,7 @@ export class CatalogueController {
         category: row.category,
         group: { slug: row.group_slug, name: row.group_name },
         photos: row.photos.map((p) => ({ id: p })),
-        offers: [],
+        offers,
       },
       asOf: r.asOf.toISOString(),
     });
@@ -204,9 +239,27 @@ export class CatalogueController {
   private read<T>(s: SessionData, fn: (tx: DealerTx, r: CatalogueRead) => Promise<T>): Promise<T> {
     return this.db.run(
       s,
-      async (tx) =>
-        fn(tx, { asOf: await catalogueAsOf(tx), today: istToday(new Date(this.clock.now())) }),
+      async (tx) => {
+        const asOf = await catalogueAsOf(tx);
+        const offersAt = await offersAsOf(tx);
+        const now = this.clock.now();
+        return fn(tx, {
+          asOf,
+          today: istToday(new Date(now)),
+          offersLive: offersAt !== null && now - offersAt.getTime() <= OFFERS_STALE_AFTER_MS,
+        });
+      },
       { snapshot: true },
+    );
+  }
+
+  /** Bundles and offer counts for these cards; none when offers are stale (decision 123). */
+  private extras(tx: DealerTx, r: CatalogueRead, rows: readonly CardRow[]): Promise<Extras> {
+    if (!r.offersLive) return Promise.resolve(NO_EXTRAS);
+    return cardExtras(
+      tx,
+      rows.map((row) => row.id),
+      r.today,
     );
   }
 
@@ -224,9 +277,12 @@ export class CatalogueController {
     s: SessionData,
     rows: readonly CardRow[],
     r: CatalogueRead,
+    extras: Extras,
   ): Promise<{ card: (row: CardRow) => ProductCard }> {
-    if (!can(s.role, 'catalogue.price')) return { card: plainCard };
-    const head = (row: CardRow) => cardHead(row);
+    const head = (row: CardRow) => cardHead(row, extras);
+    // A card without any price key (roles without `catalogue.price`).
+    if (!can(s.role, 'catalogue.price'))
+      return { card: (row) => ({ ...head(row), isNew: row.is_new }) };
     const tail = (row: CardRow) => ({ isNew: row.is_new });
     if (this.isStale(r))
       return { card: (row) => ({ ...head(row), priceWithheld: 'stale', ...tail(row) }) };

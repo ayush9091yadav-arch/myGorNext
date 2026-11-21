@@ -87,6 +87,15 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: a product page records the price view for the session firm only',
     roleTest: 'role: only owner and purchaser get a price on the product page',
   },
+  // Plan 7. Offers and bundles are the same for every partner and carry no price of their own.
+  'GET /v1/catalogue/offers': {
+    leakTest: 'two-dealer leak: offers are the same for every firm and name none',
+    roleTest: 'role: every role can read offers',
+  },
+  'GET /v1/catalogue/offers/:id': {
+    leakTest: 'two-dealer leak: an offer page is the same for every firm',
+    roleTest: 'role: every role can open an offer, which names no price',
+  },
   'GET /v1/catalogue/photos/:id': {
     leakTest: 'two-dealer leak: a photo is the same bytes for every firm and names none',
     roleTest: 'role: every role can load a photo',
