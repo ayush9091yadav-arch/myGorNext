@@ -1,12 +1,11 @@
 import {
   AUDIENCE_LABEL,
-  EMI_LABEL,
   OFFER_TYPE_LABEL,
-  type OfferBenefit,
+  benefitRows,
+  validText,
   type OfferCard as Card,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
-import { rupees } from './ProductCard';
 import { offerHash } from './useCatalogue';
 import './offers.css';
 
@@ -16,41 +15,8 @@ import './offers.css';
  * "% off" and no button to claim anything.
  */
 
-/** "Valid 01-11-2026 to 30-11-2026". */
-export const validText = (from: string, to: string) =>
-  `Valid ${formatDmy(from)} to ${formatDmy(to)}`;
-
-/** The rows that describe one benefit line, from its structured fields only. */
-export function benefitRows(b: OfferBenefit, brand: string): string[] {
-  const rows: string[] = [];
-  const on = b.cardLabel ? ` on ${b.cardLabel}` : '';
-  if (b.cardCashback !== null && Number(b.cardCashback) > 0)
-    rows.push(`${rupees(b.cardCashback)} cashback${on}`);
-  if (b.cardCashbackPct !== null && b.cardCashbackPct > 0)
-    rows.push(`${Number(b.cardCashbackPct.toFixed(2))}% cashback${on || ' on cards'}`);
-  if (b.upiCashback !== null && Number(b.upiCashback) > 0)
-    rows.push(`${rupees(b.upiCashback)} UPI cashback${b.upiNote ? ` · ${b.upiNote}` : ''}`);
-  if (b.slabCashback !== null && Number(b.slabCashback) > 0)
-    rows.push(`${rupees(b.slabCashback)} cashback`);
-  if (b.emiType !== null)
-    rows.push(
-      `${EMI_LABEL[b.emiType]}${b.emiTenures ? ` · ${b.emiTenures}${/month/i.test(b.emiTenures) ? '' : ' months'}` : ''}`,
-    );
-  if (b.benefitText) rows.push(b.benefitText);
-  if (b.minBill !== null && Number(b.minBill) > 0)
-    rows.push(`On bills of ${rupees(b.minBill)} or more`);
-  if (b.maxAmount !== null && Number(b.maxAmount) > 0) rows.push(`Up to ${rupees(b.maxAmount)}`);
-  if (b.banks) rows.push(`Banks: ${b.banks}`);
-  if (b.validTo) rows.push(`This part runs to ${formatDmy(b.validTo)}`);
-  rows.push(
-    b.appliesTo.kind === 'group'
-      ? `Applies to ${brand} ${b.appliesTo.group.name}`
-      : b.appliesTo.kind === 'items'
-        ? `Applies to ${b.appliesTo.count} ${b.appliesTo.count === 1 ? 'product' : 'products'}`
-        : `Applies to every ${brand} product`,
-  );
-  return rows;
-}
+/** Shared with the app (`@mygronext/shared` catalogue-view). */
+export { benefitRows, validText };
 
 /** Type and audience chips: "Card cashback", "For your customers". */
 export function OfferChips({ o }: { o: Pick<Card, 'type' | 'audience'> }) {

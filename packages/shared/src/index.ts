@@ -17,3 +17,4 @@ export * from './outstanding.js';
 export * from './view.js';
 export * from './catalogue.js';
 export * from './offers.js';
+export * from './catalogue-view.js';

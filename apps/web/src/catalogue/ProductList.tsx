@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   ProductsResponse,
+  SORT_LABEL,
   can,
   type CatalogueHome,
   type Offer,
@@ -33,14 +34,6 @@ import {
   type ListQuery,
 } from './useCatalogue';
 import './catalogue.css';
-
-const SORT_LABEL: Readonly<Record<ProductSort, string>> = {
-  relevance: 'Best match',
-  newest: 'Newest first',
-  name: 'Name, A to Z',
-  price_asc: 'Price, low to high',
-  price_desc: 'Price, high to low',
-};
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
 

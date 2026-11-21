@@ -1,33 +1,22 @@
 import { useState } from 'react';
 import {
-  addOnLabel,
-  type ProductBundle,
+  NO_PRICE_ROLE,
+  PRICE_ORDER_OFF,
+  WITHHELD_TEXT,
+  rupees,
+  withText,
   type ProductCard as Card,
   type ProductPrice,
   type PriceWithheld,
 } from '@mygronext/shared';
-import { formatInr, istParts } from '../account/format';
+import { istParts } from '../account/format';
 import { Icon, type IconName } from '../account/icons';
 import { cx } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash } from './useCatalogue';
 
-/** "₹54,990": catalogue prices are whole rupees, so ".00" is dropped. */
-export const rupees = (m: string) => formatInr(m).replace(/\.00$/, '');
-
-/** The only reason a price role sees no price: a stale catalogue (decision 110, Ruling 114). */
-export const WITHHELD_TEXT: Readonly<Record<PriceWithheld, string>> = {
-  stale: 'Prices are being updated',
-};
-
-/** "+ Laptop bag + 2 × Wireless mouse": a bundle's add-ons by name (decision 122). */
-export const withText = (b: ProductBundle) => `+ ${b.addOns.map(addOnLabel).join(' + ')}`;
-
-/** The one quiet line for Accounts and Viewer logins (decision 102). */
-export const NO_PRICE_ROLE = 'Prices are shown to Owner and Purchaser logins';
-
-/** When a price order was refused (stale prices) and the list fell back to the default order. */
-export const PRICE_ORDER_OFF = 'Price order cannot be shown right now';
+/** Price words are shared with the app (`@mygronext/shared` catalogue-view). */
+export { NO_PRICE_ROLE, PRICE_ORDER_OFF, WITHHELD_TEXT, rupees, withText };
 
 /**
  * A product photo in a fixed square box (no layout shift), lazy, alt = the product name.

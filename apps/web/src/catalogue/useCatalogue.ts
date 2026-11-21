@@ -4,11 +4,17 @@ import {
   CatalogueSlug,
   CategoryCode,
   ProductSort,
-  can,
   OfferCategory,
   OfferResponse,
   OffersResponse,
-  type ProductsQuery,
+  listQueryString,
+  offersQueryString,
+  offerPath,
+  offersPath,
+  productsPath,
+  sortAllowed,
+  type ListQuery,
+  type OffersFilter,
   type Role,
 } from '@mygronext/shared';
 import { z } from 'zod';
@@ -27,17 +33,9 @@ export const useCatalogueHome = () => useAccountQuery('/catalogue/home', Catalog
 /** Display names when only a code is at hand (the API sends the same names on Home). */
 export const CATEGORY_NAME: Readonly<Record<CategoryCode, string>> = CATEGORY_NAMES;
 
-/** A list filter as the page holds it: the API's query without the cursor. */
-export type ListQuery = Omit<ProductsQuery, 'cursor'>;
-
-/** Fixed key order, so one filter is always one path (and one in-memory copy). */
-const KEYS = ['q', 'category', 'group', 'brand', 'offer', 'has', 'sort'] as const;
-
-const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
-
-/** Sorts this role may ask for (decision 108): price sorts for price roles only. */
-export const sortAllowed = (role: Role, s: ProductSort) =>
-  !PRICE_SORTS.has(s) || can(role, 'catalogue.price');
+/** Paths and the sort allow-list are shared with the app (`@mygronext/shared` catalogue-view). */
+export { listQueryString, offerPath, offersPath, productsPath, sortAllowed };
+export type { ListQuery, OffersFilter };
 
 /**
  * `#products?…` back to a filter. Anything the API would refuse (an unknown key, a bad slug, a
@@ -64,14 +62,6 @@ export function parseListQuery(qs: string, role: Role): ListQuery {
   return out;
 }
 
-/** `q=i5%2016gb&category=IT` in the fixed key order (spaces as %20). */
-export function listQueryString(q: ListQuery): string {
-  return KEYS.flatMap((k) => {
-    const v = q[k];
-    return v ? [`${k}=${encodeURIComponent(v)}`] : [];
-  }).join('&');
-}
-
 /** The hash for a list: `#products?category=IT&group=laptops`. */
 export function listHash(q: ListQuery): string {
   const s = listQueryString(q);
@@ -81,12 +71,6 @@ export function listHash(q: ListQuery): string {
 export const productHash = (id: string) => `#product/${id}`;
 
 // ---- brand offers (plan 7) ----
-
-/** The Offers page filter: a sales category and a brand. */
-export interface OffersFilter {
-  category?: OfferCategory;
-  brand?: string;
-}
 
 /** `#offers?category=IT&brand=x` back to a filter; anything else is dropped. */
 export function parseOffersQuery(qs: string): OffersFilter {
@@ -99,34 +83,15 @@ export function parseOffersQuery(qs: string): OffersFilter {
   return out;
 }
 
-const offersQueryString = (f: OffersFilter) =>
-  [f.category ? `category=${f.category}` : '', f.brand ? `brand=${f.brand}` : '']
-    .filter(Boolean)
-    .join('&');
-
 export const offersHash = (f: OffersFilter = {}) => {
   const s = offersQueryString(f);
   return s ? `#offers?${s}` : '#offers';
 };
 
-export const offersPath = (f: OffersFilter) => {
-  const s = offersQueryString(f);
-  return s ? `/catalogue/offers?${s}` : '/catalogue/offers';
-};
-
 export const offerHash = (id: string) => `#offer/${id}`;
-export const offerPath = (id: string) => `/catalogue/offers/${id}`;
 
 export const useOffers = (f: OffersFilter) => useAccountQuery(offersPath(f), OffersResponse);
 export const useOffer = (id: string) => useAccountQuery(offerPath(id), OfferResponse);
-
-/** The API path for one page of a list. */
-export function productsPath(q: ListQuery, cursor?: string): string {
-  const s = [listQueryString(q), cursor ? `cursor=${encodeURIComponent(cursor)}` : '']
-    .filter(Boolean)
-    .join('&');
-  return s ? `/catalogue/products?${s}` : '/catalogue/products';
-}
 
 /** A photo behind the session (decision 110), same-origin through the /v1 proxy. */
 export const photoSrc = (id: string, size: 'thumb' | 'full') =>
