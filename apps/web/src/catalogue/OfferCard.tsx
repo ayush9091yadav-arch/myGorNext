@@ -23,7 +23,7 @@ export const validText = (from: string, to: string) =>
 /** The rows that describe one benefit line, from its structured fields only. */
 export function benefitRows(b: OfferBenefit, brand: string): string[] {
   const rows: string[] = [];
-  const on = b.cardLabel ? ` on ${b.cardLabel.toLowerCase()}` : '';
+  const on = b.cardLabel ? ` on ${b.cardLabel}` : '';
   if (b.cardCashback !== null && Number(b.cardCashback) > 0)
     rows.push(`${rupees(b.cardCashback)} cashback${on}`);
   if (b.cardCashbackPct !== null && b.cardCashbackPct > 0)
@@ -33,7 +33,9 @@ export function benefitRows(b: OfferBenefit, brand: string): string[] {
   if (b.slabCashback !== null && Number(b.slabCashback) > 0)
     rows.push(`${rupees(b.slabCashback)} cashback`);
   if (b.emiType !== null)
-    rows.push(`${EMI_LABEL[b.emiType]}${b.emiTenures ? ` · ${b.emiTenures} months` : ''}`);
+    rows.push(
+      `${EMI_LABEL[b.emiType]}${b.emiTenures ? ` · ${b.emiTenures}${/month/i.test(b.emiTenures) ? '' : ' months'}` : ''}`,
+    );
   if (b.benefitText) rows.push(b.benefitText);
   if (b.minBill !== null && Number(b.minBill) > 0)
     rows.push(`On bills of ${rupees(b.minBill)} or more`);

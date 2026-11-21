@@ -195,7 +195,7 @@ describe('offers: pages', () => {
     expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
     const m = main();
     expect(m.getByText('Valid 01-11-2026 to 30-11-2026')).toBeInTheDocument();
-    expect(m.getByText('₹3,000 cashback on credit cards')).toBeInTheDocument();
+    expect(m.getByText('₹3,000 cashback on Credit cards')).toBeInTheDocument();
     expect(m.getByText('On bills of ₹40,000 or more')).toBeInTheDocument();
     expect(m.getByText('Banks: Bank One, Bank Two')).toBeInTheDocument();
     expect(m.getByText('Applies to Nimbus Laptops')).toBeInTheDocument();

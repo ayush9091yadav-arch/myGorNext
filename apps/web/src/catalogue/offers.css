@@ -153,6 +153,13 @@
 .offers-brand .sec-title {
   margin-bottom: 10px;
 }
+/* the brand is the section heading: not repeated on each card */
+.offers-brand .oc-brand {
+  display: none;
+}
+.offers-brand .oc-title {
+  min-height: 0;
+}
 
 /* ---------------- offer page ---------------- */
 .op-head {

@@ -146,6 +146,34 @@ describe('plain text (decision 118)', () => {
     expect(plainTextProblem('Write to offers@brand.example')).toBe('email');
     expect(plainTextProblem('Call 9876543210')).toBe('phone');
     expect(plainTextProblem('Call +91 98765 43210')).toBe('phone');
+    // review M1: stock, delivery, contact and link wording in its usual disguises
+    for (const t of [
+      'Only 5 units available',
+      'Limited quantity, ships in 2 days',
+      'Free shipping',
+      'instock now',
+      'Home delivering free',
+      'WhatsApp us to book',
+    ])
+      expect(plainTextProblem(t), t).toBe('word');
+    for (const t of [
+      'Call 987-654-3210',
+      'Call 98765 432 10',
+      'Call 1800 123 4567',
+      'Ring (98765) 43210',
+    ])
+      expect(plainTextProblem(t), t).toBe('phone');
+    for (const t of ['bit.do/x', 'Visit brand.shop', 'wa.me/919', 'see offers.brand.in'])
+      expect(plainTextProblem(t), t).toBe('link');
+    // ordinary offer text stays clean
+    for (const t of [
+      'Available on credit cards',
+      'Listed in the no.in list of banks',
+      'Valid on 3, 6, 9 and 12 month EMI',
+      'Up to ₹5,000 on bills of ₹40,000 or more',
+      'Exchange any old TV, 2 per bill',
+    ])
+      expect(plainTextProblem(t), t).toBeNull();
     for (const t of [
       'While stocks last',
       'Free delivery',

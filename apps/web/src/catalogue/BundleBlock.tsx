@@ -16,8 +16,8 @@ export function BundleBlock({ p }: { p: Product }) {
       </h2>
       <ul className="pp-bundle-list">
         <li>This product</li>
-        {p.bundle.addOns.map((a) => (
-          <li key={`${a.name}-${a.units}`}>{addOnLabel(a)}</li>
+        {p.bundle.addOns.map((a, i) => (
+          <li key={i}>{addOnLabel(a)}</li>
         ))}
       </ul>
     </section>

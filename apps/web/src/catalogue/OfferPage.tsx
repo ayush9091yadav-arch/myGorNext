@@ -10,7 +10,7 @@ import { listHash, offersHash, productsPath, useCatalogueQuery, useOffer } from 
 import './offers.css';
 
 /** The products an offer covers: its first page, and the whole list behind "See all". */
-function OfferProducts({ id, count }: { id: string; count: number }) {
+function OfferProducts({ id }: { id: string }) {
   const me = useMe();
   const q = useCatalogueQuery(productsPath({ offer: id }), ProductsResponse);
   const d = q.state === 'ok' ? q.data : undefined;
@@ -23,7 +23,7 @@ function OfferProducts({ id, count }: { id: string; count: number }) {
         </h2>
         {d.total > d.items.length && (
           <a className="see-all" href={listHash({ offer: id })}>
-            See all {count}
+            See all {d.total}
             <Icon name="chevron" size={16} />
           </a>
         )}
@@ -83,8 +83,8 @@ export function OfferPage({ id }: { id: string }) {
           {o.lines.map((l, i) => (
             <li key={i} className="op-line">
               <ul>
-                {benefitRows(l, o.brand.name).map((r) => (
-                  <li key={r}>{r}</li>
+                {benefitRows(l, o.brand.name).map((r, j) => (
+                  <li key={j}>{r}</li>
                 ))}
               </ul>
             </li>
@@ -98,7 +98,7 @@ export function OfferPage({ id }: { id: string }) {
         )}
         <p className="op-terms">{brandTerms(o.brand.name)}</p>
       </section>
-      <OfferProducts id={o.id} count={o.productCount} />
+      <OfferProducts id={o.id} />
       <HelpCard lead="Questions on this offer?" text="Call your GroNext team" />
       <OffersAsOf asOf={q.asOf} />
     </article>

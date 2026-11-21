@@ -57,7 +57,7 @@ describe('catalogue: shop', () => {
     f.api({ 'GET /catalogue/home': [catHome()] });
     const user = await open('#shop');
     expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument();
-    const rail = within(screen.getByRole('navigation', { name: 'Categories' }));
+    const rail = within(await screen.findByRole('navigation', { name: 'Categories' }));
     expect(rail.getAllByRole('link').map((a) => a.textContent)).toEqual(['IT', 'Home appliances']);
     expect(rail.getByRole('link', { name: 'IT' })).toHaveAttribute('aria-current', 'true');
     const laptops = main().getByRole('link', { name: /Laptops/ });

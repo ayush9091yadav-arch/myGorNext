@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { loadConfig, type SyncConfig } from './config.js';
@@ -173,7 +175,9 @@ async function main(): Promise<void> {
     // bundles never wait more than one tick behind the catalogue they point into.
     const offersConfig = config.catalogue.offers;
     const offersSync =
-      offersConfig === undefined
+      // A fixture directory without offers.json: offers are simply off (development only).
+      offersConfig === undefined ||
+      ('fixtureDir' in offersConfig && !existsSync(join(offersConfig.fixtureDir, 'offers.json')))
         ? null
         : new OffersSync({
             pool: db,
@@ -197,7 +201,16 @@ async function main(): Promise<void> {
         );
         return null;
       });
-      if (offersSync !== null) await offersSync.run();
+      if (offersSync !== null)
+        await offersSync.run().catch((err: unknown) => {
+          log.warn(
+            {
+              job: 'offers_sync',
+              reason: err instanceof Error ? err.constructor.name : 'unknown',
+            },
+            'job failed',
+          );
+        });
       return out;
     };
     // Single flight: the start-up run and a tick never overlap (the run's advisory lock also

@@ -74,19 +74,25 @@ export const OFFER_LIMITS = {
  * scheme wording (decision 111) and promises GroNext does not make (decision 120).
  */
 const BANNED_TEXT =
-  /\bstocks?\b|warehouse|\bdeliver(?:y|ed|ies)?\b|dispatch|scheme|order now|buy now|add to cart|guarantee|assured|coming soon|launching soon|stay tuned/i;
+  /\bstocks?\b|\bin ?stock|instock|warehouse|quantit|\bqty\b|\bunits? (?:left|only|available)|supplies last|deliver\w*|\bshipp?(?:ing|ed|s)\b|dispatch|whats ?app|pre-?book|scheme|order now|buy now|add to cart|guarantee|assured|coming soon|launching soon|stay tuned/i;
 
 export type TextProblem = 'markup' | 'link' | 'email' | 'phone' | 'word';
 
+/** A domain-like word: a letter label of 3+ characters (or a known short one) and a common TLD. */
+const LINK =
+  /https?:|www\.|wa\.me|\b[a-z][a-z0-9-]{2,}\.(?:com|in|net|org|co|io|app|ly|do|shop|store|online|me|info|biz)\b|\b[a-z0-9-]+\.[a-z]{2,}\//i;
+
 /**
  * Why a free text may not be shown to partners, or null when it is plain text (decision 118):
- * markup, a link, an e-mail address, a phone-like number or a banned word.
+ * markup, a link, an e-mail address, a phone-like number or a banned word. Phone numbers are
+ * found with spaces, hyphens, dots and brackets removed (10+ digits), and toll-free 1800/1860.
  */
 export function plainTextProblem(text: string): TextProblem | null {
   if (/[<>]/.test(text)) return 'markup';
-  if (/https?:|www\.|\b[a-z0-9-]+\.(?:com|in|net|org|co|io|app|ly)\b/i.test(text)) return 'link';
   if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return 'email';
-  if (/\d{10,}|(?<!\d)(?:\+91[\s-]?)?\d{5}[\s-]\d{5}(?!\d)/.test(text)) return 'phone';
+  if (LINK.test(text)) return 'link';
+  const digits = text.replace(/(?<=\d)[\s().-]+(?=[\d(])/g, '');
+  if (/\d{10,}|\+91\d{5,}|\b18[06]0\d{6,7}\b/.test(digits)) return 'phone';
   if (BANNED_TEXT.test(text)) return 'word';
   return null;
 }

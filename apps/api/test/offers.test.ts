@@ -488,6 +488,36 @@ describe('offers and bundles on products', () => {
     expect(plain['offerCount']).toBe(0);
   });
 
+  it('a product page headline counts only the lines covering that product', async () => {
+    const extra = await cat.items([item('OL15', 'ORB', 'LAP')]);
+    const both = await off.offer({
+      code: 'BO-8',
+      brand: 'ORB',
+      category: 'IT',
+      title: 'Orbit two-line cashback',
+      validFrom: '2026-11-01',
+      validTo: '2026-11-30',
+      lines: [
+        { appliesTo: 'items', items: ['OM24'], cardCashback: 1000 },
+        { appliesTo: 'group', group: 'LAP', cardCashback: 5000 },
+      ],
+    });
+    try {
+      const p = data(await get(await session(firmA), `/v1/catalogue/products/${id('OM24')}`));
+      const offers = p['offers'] as Json[];
+      expect(offers.map((o) => o['title'])).toEqual(['Orbit two-line cashback']);
+      expect(offers[0]?.['headline']).toBe('₹1,000 cashback');
+      // the offer itself still lists both lines
+      const one = data(await get(await session(firmA), `/v1/catalogue/offers/${both}`));
+      expect(one['headline']).toBe('Up to ₹5,000 cashback');
+    } finally {
+      await seed.sync.query('DELETE FROM catalogue.offer WHERE id = $1', [both]);
+      await seed.sync.query('DELETE FROM catalogue.item WHERE id = ANY($1::uuid[])', [
+        [...extra.values()],
+      ]);
+    }
+  });
+
   it('products filter by offer and by bundle', async () => {
     const cred = await session(firmA, 'viewer');
     const codes = async (q: string) =>

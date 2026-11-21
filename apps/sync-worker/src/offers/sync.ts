@@ -38,6 +38,8 @@ const LOCK_KEY = 'offers_sync';
 const ALERT_REPEAT_HOURS = 24;
 const MAX_ALERT_PATHS = 10;
 const MAX_ALERT_CODES = 20;
+/** An unreachable feed this long after the last good run raises `offers_stale`. */
+const STALE_ALERT_HOURS = 2;
 
 export type OffersRun =
   | { outcome: 'ok'; offers: number; bundles: number; refused: number }
@@ -129,6 +131,9 @@ export class OffersSync {
       raw = await this.deps.source.feed();
     } catch (err) {
       if (err instanceof FeedRejected) return this.reject(now, err.reason);
+      // Unreachable (a 5xx, the network): no alert per run, but one when the offers on show
+      // are getting old, before they are hidden at 24 hours (decision 123).
+      await this.staleCheck(c, now);
       throw err;
     }
     const stock = stockKeysIn(raw);
@@ -322,6 +327,16 @@ export class OffersSync {
       await c.query('ROLLBACK').catch(() => undefined);
       throw err;
     }
+  }
+
+  /** `offers_stale` (once a day) when the last good run is over STALE_ALERT_HOURS old. */
+  private async staleCheck(c: pg.PoolClient, now: Date): Promise<void> {
+    const r = await c.query<{ synced_at: Date }>(
+      'SELECT synced_at FROM catalogue.offer_sync_state WHERE id',
+    );
+    const at = r.rows[0]?.synced_at;
+    if (at === undefined || now.getTime() - at.getTime() <= STALE_ALERT_HOURS * 3_600_000) return;
+    await this.alert(now, 'offers_stale', { lastGoodRun: at.toISOString() });
   }
 
   private async reject(now: Date, reason: string, paths?: string[]): Promise<OffersRun> {

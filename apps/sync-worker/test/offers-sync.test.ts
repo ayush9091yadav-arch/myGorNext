@@ -302,6 +302,49 @@ describe('OffersSync', () => {
     expect(await codes('offer')).toEqual([]);
   });
 
+  it('an unreachable feed raises offers_stale once the last good run is over 2 hours old', async () => {
+    const s = setup(feed([offer('BO-1')]));
+    await s.run();
+    s.source.error = new TypeError('fetch failed');
+    const at = (ms: number) =>
+      new OffersSync({
+        pool: sync,
+        source: s.source,
+        log,
+        now: () => new Date(NOW.getTime() + ms),
+      });
+    // 30 minutes later: no alert
+    await expect(at(30 * 60_000).run()).rejects.toThrow(TypeError);
+    expect(await alerts('offers_stale')).toEqual([]);
+    await expect(at(3 * 3_600_000).run()).rejects.toThrow(TypeError);
+    await expect(at(3 * 3_600_000).run()).rejects.toThrow(TypeError);
+    expect(await alerts('offers_stale')).toEqual([{ lastGoodRun: NOW.toISOString() }]);
+    // the offers stay as they were
+    expect(await codes('offer')).toEqual(['BO-1']);
+  });
+
+  it('a bundle whose add-on name is refused is dropped', async () => {
+    const s = setup(
+      feed(
+        [],
+        [
+          bundle('SB-1'),
+          bundle('SB-2', { addOns: [{ item: 'X', name: 'Ships in 2 days', units: 1 }] }),
+        ],
+      ),
+    );
+    expect(await s.run()).toEqual({ outcome: 'ok', offers: 0, bundles: 1, refused: 1 });
+    expect(await codes('bundle')).toEqual(['SB-1']);
+  });
+
+  it('a stored offer whose text is later refused is removed', async () => {
+    const s = setup(feed([offer('BO-1'), offer('BO-2')]));
+    await s.run();
+    s.source.value = feed([offer('BO-1'), offer('BO-2', { partnerNote: 'WhatsApp us to book' })]);
+    await s.run();
+    expect(await codes('offer')).toEqual(['BO-1']);
+  });
+
   it('a second run while one holds the lock is busy', async () => {
     const s = setup(feed([offer('BO-1')]));
     const c = await admin.connect();

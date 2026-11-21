@@ -171,16 +171,22 @@ const OFFER_COLUMNS = `
 /** Ending soonest first, then brand, then title (decision 125); never by popularity. */
 const OFFER_ORDER = 'o.valid_to, b.name, o.title, o.id';
 
-/** The live lines that cover at least one product, in their order, for these offers. */
+/**
+ * The live lines that cover at least one product, in their order, for these offers. With
+ * `itemId`, only the lines covering that product (a product page never shows a benefit of
+ * another product's line: review M2).
+ */
 async function liveLines(
   tx: DealerTx,
   offerIds: readonly string[],
   today: string,
+  itemId?: string,
 ): Promise<Map<string, LineRow[]>> {
   const out = new Map<string, LineRow[]>();
   if (offerIds.length === 0) return out;
   const r = await tx.query<LineRow>(
-    `WITH c AS (${coverSql('$1::date')} AND l.offer_id = ANY($2::uuid[]))
+    `WITH c AS (${coverSql('$1::date')} AND l.offer_id = ANY($2::uuid[])
+                ${itemId === undefined ? '' : 'AND i.id = $3::uuid'})
      SELECT l.offer_id, l.applies_to, g.slug AS group_slug, g.name AS group_name,
             (SELECT count(DISTINCT c.item_id)::int FROM c WHERE c.line_id = l.id) AS covered,
             l.upi_cashback::text, l.upi_note, l.card_cashback::text,
@@ -192,7 +198,7 @@ async function liveLines(
        LEFT JOIN catalogue.item_group g ON l.applies_to = 'group' AND g.code = l.group_code
       WHERE l.id IN (SELECT line_id FROM c)
       ORDER BY l.offer_id, l.ord`,
-    [today, offerIds],
+    itemId === undefined ? [today, offerIds] : [today, offerIds, itemId],
   );
   for (const row of r.rows) {
     const list = out.get(row.offer_id) ?? [];
@@ -236,11 +242,17 @@ const card = (o: OfferRow, lines: readonly LineRow[]): OfferCard => ({
   validTo: o.valid_to,
 });
 
-async function cards(tx: DealerTx, rows: OfferRow[], today: string): Promise<OfferCard[]> {
+async function cards(
+  tx: DealerTx,
+  rows: OfferRow[],
+  today: string,
+  itemId?: string,
+): Promise<OfferCard[]> {
   const lines = await liveLines(
     tx,
     rows.map((o) => o.id),
     today,
+    itemId,
   );
   return rows.map((o) => card(o, lines.get(o.id) ?? []));
 }
@@ -320,7 +332,7 @@ export async function productOffers(
     `AND o.id IN (SELECT offer_id FROM (${coverSql('$1::date')}) c2 WHERE c2.item_id = $2::uuid)`,
     [itemId],
   );
-  return cards(tx, rows.slice(0, OFFER_LIMITS.product), today);
+  return cards(tx, rows.slice(0, OFFER_LIMITS.product), today, itemId);
 }
 
 export interface OfferDetail extends OfferCard {
