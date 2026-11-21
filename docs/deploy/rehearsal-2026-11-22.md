@@ -11,6 +11,10 @@ MYGRONEXT_TAG=p5a-rehearsal infra/rehearsal/run.sh /tmp/<scratch dir>
 **Result: `Rehearsal PASSED (47 checks)`**, twice in a row from a clean machine state (the second
 run without `--keep`, which also proved the clean-up: no container, volume or network left).
 
+Run again after the whole-branch review (rulings 172-175), on images built from the reviewed
+commit: **`Rehearsal PASSED (48 checks)`**. The added check runs the core `check-config` service
+and a one-off API check beside the running stack (Ruling 174).
+
 ## What ran
 
 - The production compose files `infra/compose/core.yml` and `dmz.yml` with the rehearsal overrides
