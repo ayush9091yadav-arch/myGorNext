@@ -6,11 +6,13 @@ ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable
 WORKDIR /repo
 COPY . .
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=pnpm-meta,target=/root/.cache/pnpm \
     pnpm install --frozen-lockfile --filter "@mygronext/sync-worker..."
 RUN pnpm --filter "@mygronext/sync-worker..." run build
-# Self-contained production tree: only this workspace's prod dependencies.
-RUN pnpm --filter "@mygronext/sync-worker" deploy --prod --legacy /out
+# Self-contained production tree: only this workspace's prod dependencies, from the store the
+# install step filled (prefer-offline: the registry only for what the cache lacks).
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=pnpm-meta,target=/root/.cache/pnpm \
+    pnpm --filter "@mygronext/sync-worker" deploy --prod --legacy --prefer-offline /out
 
 FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 ENV NODE_ENV=production

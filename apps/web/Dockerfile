@@ -10,14 +10,14 @@ ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable
 WORKDIR /repo
 COPY . .
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=pnpm-meta,target=/root/.cache/pnpm \
     pnpm install --frozen-lockfile --filter "@mygronext/web..."
 ARG WEB_BUILD=release
 ARG VITE_TURNSTILE_SITE_KEY=
 RUN pnpm --filter "@mygronext/shared" run build && \
     case "$WEB_BUILD" in \
       release) VITE_TURNSTILE_SITE_KEY="$VITE_TURNSTILE_SITE_KEY" pnpm --filter "@mygronext/web" run build:release ;; \
-      check) pnpm --filter "@mygronext/web" run build ;; \
+      check) unset VITE_TURNSTILE_SITE_KEY; pnpm --filter "@mygronext/web" run build ;; \
       *) echo "WEB_BUILD must be release or check" >&2; exit 1 ;; \
     esac
 

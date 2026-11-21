@@ -6,11 +6,12 @@ cd "$(dirname "$0")/../.."
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 : "${MYGRONEXT_TAG:?set MYGRONEXT_TAG to the tag of the built images}"
+tag="$MYGRONEXT_TAG"
 
 # Dummy values only, so `compose config` can interpolate the required variables.
 # shellcheck disable=SC2046
 export $(grep -hoE '^[A-Z0-9_]+=' infra/env/dmz.env.example infra/env/core.env.example | sort -u | sed 's/=$/=x/')
-export MYGRONEXT_TAG CORE_VM_ADDR=127.0.0.1 CORE_DOCKER_SUBNET=172.30.0.0/24 CORE_WORKER_IP=172.30.0.10
+export MYGRONEXT_TAG="$tag" CORE_VM_ADDR=127.0.0.1 CORE_DOCKER_SUBNET=172.30.0.0/24 CORE_WORKER_IP=172.30.0.10
 
 docker compose -f infra/compose/dmz.yml config -q || fail "dmz.yml invalid"
 docker compose -f infra/compose/core.yml config -q || fail "core.yml invalid"
