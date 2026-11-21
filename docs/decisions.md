@@ -162,6 +162,17 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 
 88. **Owner decision 21-11-2026: the ledger runs up to yesterday only** (India time); today's entries are still being posted in SAP. `ledgerLastDay(today)` (`packages/shared/src/money.ts`) is the one rule: the API clamps every ledger and ledger PDF range to it (a later `to` becomes yesterday, not an error, as before with today), and the web Ledger picker stops at yesterday ("Choose a date up to yesterday"). Home figures, Outstanding and Documents are unchanged (still up to today). Undo: return `today` from `ledgerLastDay`.
 
+## Light theme and logo (21-11-2026)
+
+89. **Owner decision 21-11-2026: a super-light look, and the myGroNext logo (option A) everywhere.** The owner asked for colours "like Amazon, super light and attractive" and left the rest to the build. Only the patterns and lightness are borrowed: no Amazon name, logo, smile or teal. This replaces decision 2's colours, radii and "no shadows" for the account pages; type sizes, Inter, light mode and the 16 px inputs are unchanged. Values (`apps/web/src/styles/tokens.css`, mirrored in `apps/mobile/src/theme.ts`):
+    - Page #F7F8F8; cards white with a #E3E6E6 hairline, 8 px radius and a 0 1px 2px rgba(15,17,17,.08) shadow; bands inside cards #F0F2F2.
+    - Text #0F1111, secondary #3D4141, muted #565959 (6.6:1 on the page); field edges #888C8C.
+    - Top bar: a pale gold-to-cream gradient (#FFF1C2 to #FFF6D9) with dark text, running into the tab row (#FFF6D9 to #FFFAEB); the open tab has a 3 px #B87400 bar (3.6:1). No search field, because the portal has no search across pages.
+    - Buttons are pills: gold #FFCC00 (hover #F7C300) for the main action, amber #F8A90D for a strong call to action, white with a #D5D9D9 edge for quiet actions; danger keeps red #B42318. Selected chips are #FFF4CC with a #8A5A00 edge. Links are dark amber #8A5A00 (5.9:1).
+    - Home's three figures are separate tiles on wider screens; the links under them are white pills (rows in one card on a phone). Statement tables are one white card with a grey head band; they stay dense.
+    - The sign-in screens are unchanged (owner-approved direction F) except for the logo.
+    - Logo option A (`docs/brand/mygronext-logo-A/`): the light lockup in the account bar and the sign-in bar and card, the dark lockup on the phone hero, alt text "myGroNext"; the 1024 icon for the app icon (adaptive foreground on #171717), favicon and touch icon; a 600 px PNG of the light lockup on the ledger PDF.
+
 ## Carried to later plans
 
 ### Plan 2 (login and sessions): done

@@ -6,7 +6,7 @@ import { PORTAL_ORIGIN } from './api/client';
 import { Bar } from './login/Bar';
 import { Button, Lede, LinkButton, Msg, Title } from './login/ui';
 import { useSession } from './session';
-import { fontFamily, ink } from './theme';
+import { fontFamily, light } from './theme';
 
 /**
  * The signed-in placeholder until the home-screen task: the firm, a visible Log out, and the
@@ -65,9 +65,16 @@ export function Home({ me }: { me: Me }) {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: ink.white },
+  screen: { flex: 1, backgroundColor: light.bg },
   body: { paddingTop: 24 },
-  banner: { padding: 14, borderRadius: 8, backgroundColor: ink.yellowSoft, marginBottom: 12 },
-  bannerText: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: ink.ink },
+  banner: {
+    padding: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: light.noteEdge,
+    backgroundColor: light.noteBg,
+    marginBottom: 12,
+  },
+  bannerText: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: light.text },
   bold: { fontFamily: fontFamily.semibold },
 });

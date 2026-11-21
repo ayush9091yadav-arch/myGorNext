@@ -1,30 +1,61 @@
-/* Design tokens. GroNext brand colours (logo + gronext.in): gold on neutral greys.
-   Formal, compact look: 14px base, small radii, 1px lines, no shadows. Light mode
-   only for launch (token names kept so a dark theme can return later). Inter is
-   self-hosted from @fontsource/inter (400/500/600, imported in main.tsx); no
-   font is loaded from a third-party host. */
+/* Design tokens. myGroNext brand (logo option A, 21-11-2026): black #171717, amber #F8A90D,
+   gold #FFCC00, grey #888888. Light theme (owner 21-11-2026: "super light, attractive", in the
+   manner of a big shopping app): a near-white grey page, white cards with a hairline and a soft
+   1-2px shadow, 8px card radius, pill buttons (gold main, amber strong, white quiet), and a pale
+   gold-to-cream top bar. Text stays AA on every surface it sits on. Light mode only (token names
+   kept so a dark theme can return later). Inter is self-hosted from @fontsource/inter
+   (400/500/600, imported in main.tsx); no font is loaded from a third-party host. */
 :root {
   color-scheme: light;
 
-  /* colour */
-  --color-bg: #f5f5f4;
-  --color-surface: #ffffff;
-  --color-text: #171717;
-  --color-text-muted: #5c5c5c;
-  --color-border: #e2e2e2;
-  --color-primary: #f8a90d;
-  --color-on-primary: #171717;
-  --color-accent: #8a5a00;
+  /* colour: page and text */
+  --color-bg: #f7f8f8; /* the page behind the cards */
+  --color-surface: #ffffff; /* cards, panels, fields */
+  --color-surface-2: #f0f2f2; /* bands inside a card: table head, totals, hover */
+  --color-text: #0f1111; /* 18.9:1 on white */
+  --color-text-2: #3d4141; /* secondary labels, 9.7:1 on the page */
+  --color-text-muted: #565959; /* notes and dates, 6.6:1 on the page */
+  --color-border: #e3e6e6; /* hairlines between and around cards */
+  --color-border-strong: #d5d9d9; /* quiet (white) buttons */
+  --color-input-edge: #888c8c; /* field edges, 3.4:1 (non-text) */
+
+  /* colour: actions */
+  --color-primary: #ffcc00; /* gold pill: the main action */
+  --color-primary-hover: #f7c300;
+  --color-on-primary: #0f1111;
+  --color-cta: #f8a90d; /* amber pill: a strong call to action */
+  --color-cta-hover: #ee9b00;
+  --color-on-cta: #0f1111;
+  --color-accent: #8a5a00; /* links: dark amber, 5.9:1 on white */
+  --color-accent-hover: #6b4600;
   --color-on-accent: #ffffff;
-  --color-danger: #d92d20;
+  --color-danger: #b42318; /* 6.6:1 on white */
   --color-focus: #8a5a00;
+
+  /* colour: state and tints */
+  --color-tint: #fff4cc; /* a selected chip */
+  --color-tint-edge: #8a5a00;
+  --color-note-bg: #fff8e1; /* the "updated at" and new-login notes */
+  --color-note-edge: #f3dc9b;
+  --color-tab-active: #b87400; /* the open tab's bar, 3.6:1 on the cream bar */
+
+  /* the top bar: pale gold into cream, top to bottom (bar, then tabs) */
+  --bar-top: #fff1c2;
+  --bar-mid: #fff6d9;
+  --bar-end: #fffaeb;
+
+  /* elevation: cards sit just above the page; only floating panels cast more */
+  --shadow-card: 0 1px 2px rgba(15, 17, 17, 0.08);
+  --shadow-btn: 0 1px 2px rgba(15, 17, 17, 0.06);
+  --shadow-pop: 0 10px 28px -6px rgba(15, 17, 17, 0.18);
 
   /* brand extras (token only; UI text uses --color-text-muted) */
   --color-brand-gold: #ffcc00;
   --color-brand-grey: #888888;
   --color-brand-white: #ffffff;
 
-  /* login screens (docs/design/login.html, direction F; values in docs/design/login-values.md) */
+  /* login screens (docs/design/login.html, direction F; values in docs/design/login-values.md).
+     Owner-approved; unchanged by the light theme. */
   --color-ink: #000000;
   --color-ink-2: #3d3d3d;
   --color-tone: #f4f4f2;
@@ -71,10 +102,11 @@
   --space-6: 1.5rem;
   --space-7: 2rem;
 
-  /* radius */
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
+  /* radius: 8px cards, 6px fields and small panels, full pills for buttons and chips */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
 
   /* lines and focus ring */
   --line: 1px solid var(--color-border);

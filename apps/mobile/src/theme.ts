@@ -1,7 +1,8 @@
 /** Token values mirror apps/web/src/styles/tokens.css so web and app match.
- *  Formal, compact look; light mode only for launch. */
+ *  Light theme (21-11-2026): near-white grey page, white cards (8 radius, hairline, soft shadow),
+ *  pill buttons (gold main, amber strong, white quiet), pale gold-to-cream top bar. Light mode only. */
 export const space = { 1: 2, 2: 4, 3: 8, 4: 12, 5: 16, 6: 24, 7: 32 } as const;
-export const radius = { sm: 3, md: 4, lg: 6 } as const;
+export const radius = { sm: 4, md: 6, lg: 8, pill: 999 } as const;
 /** `input` stays 16 to match web (phones never zoom a 16px field). */
 export const fontSize = {
   xs: 12,
@@ -14,7 +15,13 @@ export const fontSize = {
   input: 16,
 } as const;
 
-export const brand = { gold: '#FFCC00', grey: '#888888', white: '#FFFFFF' } as const;
+export const brand = {
+  black: '#171717',
+  amber: '#F8A90D',
+  gold: '#FFCC00',
+  grey: '#888888',
+  white: '#FFFFFF',
+} as const;
 
 /** Inter weights bundled with the app (@expo-google-fonts/inter); system font until loaded. */
 export const fontFamily = {
@@ -26,34 +33,76 @@ export const fontFamily = {
 export interface Palette {
   bg: string;
   surface: string;
+  surface2: string;
   text: string;
+  text2: string;
   textMuted: string;
   border: string;
+  borderStrong: string;
+  inputEdge: string;
   primary: string;
+  primaryHover: string;
   onPrimary: string;
+  cta: string;
+  ctaHover: string;
+  onCta: string;
   accent: string;
   onAccent: string;
   danger: string;
   focus: string;
+  tint: string;
+  tintEdge: string;
+  noteBg: string;
+  noteEdge: string;
+  tabActive: string;
+  /** The top bar's gradient, top to bottom: bar, then tabs. */
+  barTop: string;
+  barMid: string;
+  barEnd: string;
 }
 
 export const light: Palette = {
-  bg: '#F5F5F4',
+  bg: '#F7F8F8',
   surface: '#FFFFFF',
-  text: '#171717',
-  textMuted: '#5C5C5C',
-  border: '#E2E2E2',
-  primary: '#F8A90D',
-  onPrimary: '#171717',
+  surface2: '#F0F2F2',
+  text: '#0F1111',
+  text2: '#3D4141',
+  textMuted: '#565959',
+  border: '#E3E6E6',
+  borderStrong: '#D5D9D9',
+  inputEdge: '#888C8C',
+  primary: '#FFCC00',
+  primaryHover: '#F7C300',
+  onPrimary: '#0F1111',
+  cta: '#F8A90D',
+  ctaHover: '#EE9B00',
+  onCta: '#0F1111',
   accent: '#8A5A00',
   onAccent: '#FFFFFF',
-  danger: '#D92D20',
+  danger: '#B42318',
   focus: '#8A5A00',
+  tint: '#FFF4CC',
+  tintEdge: '#8A5A00',
+  noteBg: '#FFF8E1',
+  noteEdge: '#F3DC9B',
+  tabActive: '#B87400',
+  barTop: '#FFF1C2',
+  barMid: '#FFF6D9',
+  barEnd: '#FFFAEB',
 };
+
+/** A card's shadow (iOS) and elevation (Android): 0 1px 2px rgba(15,17,17,.08) on the web. */
+export const cardShadow = {
+  shadowColor: '#0F1111',
+  shadowOpacity: 0.08,
+  shadowRadius: 2,
+  shadowOffset: { width: 0, height: 1 },
+  elevation: 1,
+} as const;
 
 /**
  * The sign-in screens' values (docs/design/login-values.md, direction F), shared with the web's
- * login.css. Light theme only; every touch target is at least 44pt.
+ * login.css. Owner-approved; unchanged by the light theme. Every touch target is at least 44pt.
  */
 export const ink = {
   ink: '#000000',
