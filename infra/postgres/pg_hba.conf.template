@@ -1,18 +1,23 @@
-# Render at deploy:  DMZ_CIDR=10.0.1.0/24 CORE_CIDR=10.0.2.0/24 \
-#   envsubst '${DMZ_CIDR} ${CORE_CIDR}' < pg_hba.conf.template > pg_hba.conf
-# (see infra/README.md). Rules are first-match; every network rule needs TLS.
-# IPv6 is rejected by default: there is no ::/0 rule, so any IPv6 client matches nothing.
+# Render at deploy (infra/README.md, docs/deploy/deploy-runbook.md):
+#   DMZ_CIDR=10.0.1.0/24 CORE_DOCKER_SUBNET=172.30.0.0/24 \
+#   envsubst '${DMZ_CIDR} ${CORE_DOCKER_SUBNET}' < pg_hba.conf.template > pg_hba.conf
+# Rules are first-match; every network rule needs TLS. The database is always "mygronext" (core.yml
+# fixes POSTGRES_DB, Ruling 160). IPv6 is rejected by default: there is no ::/0 rule.
 
-# In-container socket only (healthcheck, admin via docker exec).
-local     all  postgres                              trust
+# In-container socket only (healthcheck, backups and admin via docker exec).
+local     all        postgres                            trust
 
-# DMZ API roles: only their own role, only from the DMZ network.
-hostssl   mygronext  portal_api    ${DMZ_CIDR}       scram-sha-256
-hostssl   mygronext  portal_auth   ${DMZ_CIDR}       scram-sha-256
+# DMZ API roles: only their own role, only from the DMZ network (the DMZ VM's address after NAT).
+hostssl   mygronext  portal_api    ${DMZ_CIDR}            scram-sha-256
+hostssl   mygronext  portal_auth   ${DMZ_CIDR}            scram-sha-256
 
-# Core roles: sync worker and migrations, only from the core network.
-hostssl   mygronext  portal_sync   ${CORE_CIDR}      scram-sha-256
-hostssl   mygronext  portal_owner  ${CORE_CIDR}      scram-sha-256
+# Core roles from the core VM's own compose network (Ruling 160): the sync worker, the migrations
+# runner (portal_owner) and its bootstrap step (postgres). Postgres sees the container's address
+# on the pinned bridge subnet, never the core VM's LAN address.
+hostssl   mygronext  portal_sync   ${CORE_DOCKER_SUBNET}  scram-sha-256
+hostssl   mygronext  portal_owner  ${CORE_DOCKER_SUBNET}  scram-sha-256
+hostssl   mygronext  postgres      ${CORE_DOCKER_SUBNET}  scram-sha-256
 
 # Everything else, including non-TLS from the allowed ranges, is refused.
 host      all  all  0.0.0.0/0  reject
+hostssl   all  all  0.0.0.0/0  reject
