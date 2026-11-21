@@ -136,16 +136,26 @@ export async function useIsolatedDatabase(name: string): Promise<string> {
 }
 
 /**
- * bootstrap only when the roles cannot log in yet (fresh DB), through the shared
- * bootstrapLocked (locks and retries, @mygronext/db/testing). migrate has its own lock.
+ * bootstrap only when it is still needed, through the shared bootstrapLocked (locks and retries,
+ * @mygronext/db/testing): the roles cannot log in yet (a new cluster), or this database lacks its
+ * grants (a new database in a cluster that already has the roles: logging in works there, but
+ * portal_owner may not create anything, so migrate would fail). migrate has its own lock.
  */
 async function prepareDatabase(admin: pg.Client, env: Record<string, string>): Promise<void> {
   const probe = new pg.Client({ connectionString: env['DATABASE_URL_SYNC'] ?? '' });
-  const ready = await probe.connect().then(
+  const canLogIn = await probe.connect().then(
     () => true,
     () => false,
   );
   await probe.end().catch(() => undefined);
+  const ready =
+    canLogIn &&
+    (
+      await admin.query<{ ok: boolean }>(
+        `SELECT has_database_privilege('portal_owner', current_database(), 'CREATE')
+            AND has_schema_privilege('portal_owner', 'public', 'CREATE') AS ok`,
+      )
+    ).rows[0]?.ok === true;
   if (!ready) await bootstrapLocked(admin, env['DATABASE_URL_ADMIN'] ?? '');
   await migrate(env['DATABASE_URL_OWNER'] ?? '');
 }
