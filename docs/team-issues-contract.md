@@ -95,7 +95,9 @@ Per category (IT, CE, SDA), in this order:
 2. else the salesperson;
 3. else "GroNext IT desk" / "GroNext CE & SDA desk".
 
-Steps 1 and 2 apply only to a category in `buys`; any other category shows the desk. Every card carries its category's
+Steps 1 and 2 apply only to a category in `buys`; any other category shows the desk. When Sales Connect uses
+`territoryOwners` for the salesperson of each category (ruling 303), it names every bought category it knows: a bought
+category left `null` falls back to `salesPerson`. Every card carries its category's
 desk line (IT line; CE & SDA line) with a `tel:` button. Home shows one card per category (CE and SDA merged when the
 same); the product and offer pages show the card of that product's or offer's category.
 
