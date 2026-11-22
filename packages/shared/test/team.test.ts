@@ -89,6 +89,75 @@ describe('resolveTeam (rulings 139-140)', () => {
     ]);
   });
 
+  it('per-category salespeople sent as territoryOwners name the right person per card (Ruling 303)', () => {
+    // The pilot walkthrough's issue 1: IT and CE & SDA have different salespeople.
+    const feed = TeamFeed.parse({
+      v: 1,
+      kind: 'team',
+      generatedAt: '2026-11-22T06:00:00Z',
+      firms: [
+        {
+          cardCode: 'C-DEV-0001',
+          territory: 'Ahmedabad West',
+          buys: ['IT', 'CE', 'SDA'],
+          salesPerson: { name: 'Ravi Patel' },
+          territoryOwners: {
+            IT: { name: 'Ravi Patel' },
+            CE: { name: 'Kiran Rao' },
+            SDA: { name: 'Kiran Rao' },
+          },
+          issues: [],
+        },
+      ],
+    });
+    const f = feed.firms[0]!;
+    const owners = f.territoryOwners;
+    const t = resolveTeam(
+      facts({
+        territory: f.territory,
+        buys: f.buys,
+        salesPerson: f.salesPerson?.name ?? null,
+        owners: owners && {
+          IT: owners.IT?.name ?? null,
+          CE: owners.CE?.name ?? null,
+          SDA: owners.SDA?.name ?? null,
+        },
+      }),
+      DESKS,
+    );
+    expect(t.home.map((c) => [c.categories, c.name, c.line.label])).toEqual([
+      [['IT'], 'Ravi Patel', 'IT line'],
+      [['CE', 'SDA'], 'Kiran Rao', 'CE & SDA line'],
+    ]);
+    expect(t.byCategory.CE.name).toBe('Kiran Rao');
+    expect(t.byCategory.SDA.name).toBe('Kiran Rao');
+    // CE and SDA with different people: three cards
+    const three = resolveTeam(
+      facts({
+        buys: ['IT', 'CE', 'SDA'],
+        salesPerson: 'Ravi Patel',
+        owners: { IT: 'Ravi Patel', CE: 'Kiran Rao', SDA: 'Arjun Rao' },
+      }),
+      DESKS,
+    );
+    expect(three.home.map((c) => [c.categories, c.name])).toEqual([
+      [['IT'], 'Ravi Patel'],
+      [['CE'], 'Kiran Rao'],
+      [['SDA'], 'Arjun Rao'],
+    ]);
+    // A bought category the map leaves null falls back to the salesperson (Ruling 140), so
+    // Sales Connect must name every bought category it knows.
+    const gap = resolveTeam(
+      facts({
+        buys: ['IT', 'CE'],
+        salesPerson: 'Ravi Patel',
+        owners: { IT: 'Ravi Patel', CE: null, SDA: null },
+      }),
+      DESKS,
+    );
+    expect(gap.byCategory.CE.name).toBe('Ravi Patel');
+  });
+
   it('a firm that buys nothing named gets the desks', () => {
     const t = resolveTeam(facts({ buys: ['IT'] }), DESKS);
     expect(t.home.every((c) => !c.named)).toBe(true);
