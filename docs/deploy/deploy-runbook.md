@@ -108,6 +108,10 @@ Rules (Ruling 164):
 - Deliveries stay off for the read-only pilot: `DELIVERIES_ENABLED=false` (DMZ) and
   `DELIVERY_SOURCE=off` with `DELIVERY_FEED_URL` and `DELIVERY_FEED_KEYS` empty (core). Both
   checks refuse a switch-on while `PILOT_READ_ONLY=true` (Rulings 92, 177).
+- Message alerts stay off for the read-only pilot: `NOTIFY_MESSAGES_ENABLED=false` with
+  `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` and `NOTIFY_WA_PHONE_NUMBER_ID` empty (DMZ), and
+  `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` with the `NOTIFY_WA_*` empty (core). The checks refuse a
+  switch-on while `PILOT_READ_ONLY=true` (Ruling 190). The in-app notifications need no setting.
 - Set `MYGRONEXT_TAG=<tag>`.
 - The DMZ file has no SAP, superuser or provisioning values.
 
