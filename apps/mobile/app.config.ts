@@ -125,10 +125,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // Ruling 220: expo-screen-capture asks for media access to detect screenshots on Android
       // 13 and older; the app never reads the gallery, so the store sees no media permission.
       // DETECT_SCREEN_CAPTURE (Android 14+) stays.
+      // Ruling 235: expo-secure-store declares the biometric permissions for its optional
+      // `requireAuthentication`, which the app never uses (tokens only, no biometrics).
       blockedPermissions: [
         'android.permission.READ_EXTERNAL_STORAGE',
         'android.permission.WRITE_EXTERNAL_STORAGE',
         'android.permission.READ_MEDIA_IMAGES',
+        'android.permission.USE_BIOMETRIC',
+        'android.permission.USE_FINGERPRINT',
       ],
     },
     // expo-secure-store (tokens only, Ruling 43): keep its Android backup rules, so the keystore

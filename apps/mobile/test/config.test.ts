@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '@mygronext/shared';
@@ -57,6 +57,22 @@ describe('app.config', () => {
         'android.permission.READ_MEDIA_IMAGES',
       ]),
     );
+  });
+
+  it('blocks the biometric permissions of expo-secure-store; no code asks for them (Ruling 235)', () => {
+    expect(cfg.android?.blockedPermissions).toEqual(
+      expect.arrayContaining([
+        'android.permission.USE_BIOMETRIC',
+        'android.permission.USE_FINGERPRINT',
+      ]),
+    );
+    const src = join(root, 'apps/mobile/src');
+    const users = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.tsx?$/.test(f))
+      .filter((f) =>
+        /requireAuthentication|expo-local-authentication/.test(readFileSync(join(src, f), 'utf8')),
+      );
+    expect(users).toEqual([]);
   });
 
   it('exposes the API base URL via extra', () => {
