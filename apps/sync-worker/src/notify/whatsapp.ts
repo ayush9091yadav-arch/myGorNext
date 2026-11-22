@@ -98,6 +98,8 @@ export async function postTemplate(
         type: 'template',
         template: { name, language: { code: opts.language }, components },
       }),
+      // Ruling 206: the token goes to graph.facebook.com only; a redirect is a failed send.
+      redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {

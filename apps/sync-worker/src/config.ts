@@ -581,6 +581,16 @@ export function loadConfig(
         } catch (err) {
           issue('NOTIFY_WA_TEMPLATES', err instanceof Error ? err.message : 'invalid');
         }
+      // Ruling 206: these three are put into the Cloud API address and body as they are, so
+      // each must be exactly what Meta uses: nothing that could change the path of the request.
+      for (const [key, shape, what] of [
+        ['NOTIFY_WA_PHONE_NUMBER_ID', /^\d{5,20}$/, 'the digits of a phone number id'],
+        ['NOTIFY_WA_API_VERSION', /^v\d{1,2}\.\d{1,2}$/, 'a Graph API version such as v21.0'],
+        ['NOTIFY_WA_LANGUAGE', /^[a-z]{2,3}(_[A-Z]{2})?$/, 'a language code such as en or en_US'],
+      ] as const) {
+        const value = v[key];
+        if (value !== undefined && !shape.test(value)) issue(key, `${key} must be ${what}`);
+      }
       if (
         v.NOTIFY_WA_PHONE_NUMBER_ID !== undefined &&
         v.NOTIFY_WA_PHONE_NUMBER_ID === v.WA_PHONE_NUMBER_ID

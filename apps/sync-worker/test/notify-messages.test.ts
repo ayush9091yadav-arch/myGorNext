@@ -413,10 +413,11 @@ describe('senders (Ruling 191)', () => {
   });
 
   it('the Cloud API client sends the kind template with body parameters only', async () => {
-    const calls: { url: string; body: unknown; auth: string }[] = [];
+    const calls: { url: string; body: unknown; auth: string; redirect: unknown }[] = [];
     const fetch = (async (url: string, init: RequestInit) => {
       calls.push({
         url,
+        redirect: init.redirect,
         body: JSON.parse(String(init.body)),
         auth: String((init.headers as Record<string, string>)['authorization']),
       });
@@ -441,6 +442,8 @@ describe('senders (Ruling 191)', () => {
     await s.send('+910000000001', 'invoice', ['IN 1', '22-11-2026']);
     expect(calls[0]?.url).toBe('https://graph.facebook.com/v21.0/555/messages');
     expect(calls[0]?.auth).toBe('Bearer tok');
+    // Ruling 206: the token never follows a redirect to another host.
+    expect(calls[0]?.redirect).toBe('error');
     expect(calls[0]?.body).toEqual({
       messaging_product: 'whatsapp',
       recipient_type: 'individual',

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DEV_PROVISIONING_KEY_B64, loadConfig } from '../src/config.js';
+import { DEV_PROVISIONING_KEY_B64, configProblems, loadConfig } from '../src/config.js';
 import { buildHealthServer } from '../src/health.js';
 import { devInboxSource } from '../src/notify/dev-inbox.js';
 import { FakeWhatsAppSender } from '../src/notify/whatsapp.js';
@@ -625,7 +625,6 @@ describe('production checks (plan 5a, Rulings 153-157)', () => {
 
 describe('configProblems (check-config)', () => {
   it('is empty for a good production config and lists each problem by key otherwise', async () => {
-    const { configProblems } = await import('../src/config.js');
     expect(configProblems(real)).toEqual([]);
     const problems = configProblems({ ...real, OTP_SENDER: 'fake', WA_ACCESS_TOKEN: 'tok-secret' });
     expect(problems).toContain(
@@ -708,6 +707,18 @@ describe('message alerts (plan 10, Rulings 190, 191, 194)', () => {
     expect(() =>
       loadConfig({ ...open, ...meta, NOTIFY_WA_PHONE_NUMBER_ID: real.WA_PHONE_NUMBER_ID }),
     ).toThrow(/not the OTP number/);
+    // Ruling 206: the id, the version and the language go into the request as they are.
+    for (const [key, bad] of [
+      ['NOTIFY_WA_PHONE_NUMBER_ID', '123456/../987'],
+      ['NOTIFY_WA_PHONE_NUMBER_ID', 'me'],
+      ['NOTIFY_WA_API_VERSION', '../v21.0'],
+      ['NOTIFY_WA_API_VERSION', 'v21.0/x?y='],
+      ['NOTIFY_WA_LANGUAGE', 'en"}'],
+    ] as const) {
+      const p = configProblems({ ...open, ...meta, [key]: bad });
+      expect(p.join('\n'), `${key}=${bad}`).toMatch(new RegExp(`${key} must be `));
+      expect(p.join('\n')).not.toContain(bad);
+    }
     // Settings for a sender that is not on are refused (a half-done switch-on).
     expect(() => loadConfig({ ...fakes, NOTIFY_WA_ACCESS_TOKEN: 'x' })).toThrow(
       /NOTIFY_WA_ACCESS_TOKEN is used only when NOTIFY_WHATSAPP is meta/,
