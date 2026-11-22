@@ -353,14 +353,18 @@ describe('POST /v1/issues', () => {
     const p = await who('owner', [firmA]);
     const r = await post(p.cred, { type: 'document_missing', text: 'CN 77 is not listed.' });
     const id = (r.json() as { data: { id: string } }).data.id;
-    await seed.sync.query(
-      `UPDATE dealer.partner_issue SET status = 'in_progress', status_at = '2026-11-22T07:00:00Z' WHERE id = $1`,
-      [id],
-    );
+    // An hour after the report was made: a fixed date here passed its own day (22-11-2026).
+    const at = (
+      await seed.sync.query<{ status_at: Date }>(
+        `UPDATE dealer.partner_issue SET status = 'in_progress', status_at = created_at + interval '1 hour'
+          WHERE id = $1 RETURNING status_at`,
+        [id],
+      )
+    ).rows[0]!.status_at;
     const items = await list(p.cred);
     expect(items[0]).toMatchObject({
       status: 'in_progress',
-      updatedAt: '2026-11-22T07:00:00.000Z',
+      updatedAt: at.toISOString(),
     });
   });
 });
