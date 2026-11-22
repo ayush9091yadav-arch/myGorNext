@@ -64,6 +64,8 @@ Synthetic account data (ledger, outstanding, documents with PDFs) for three fake
 (cd apps/sync-worker && node scripts/dev-seed.ts --mobile 9876500003 --role viewer --card C-DEV-0003)
 ```
 
+App-store review demo (Ruling 230): `(cd apps/sync-worker && node scripts/review-demo-seed.ts [--mobile 9876500099])` creates the synthetic firm Demo Partner (`C-REVIEW-0001`), one Owner on a dev test number and synthetic account data through the normal sync; re-runnable, prints only ok/refused lines, and refuses unless `NODE_ENV` is development or test (or `REVIEW_DEMO_ALLOW_PRODUCTION=yes`), for any card code outside `C-REVIEW-nnnn`, or a mobile outside the dev test series (outside development `--mobile` must name a number GroNext holds).
+
 Then sign in as in Local login. The fixtures are dated up to today (`--today YYYY-MM-DD` to pick another day); rerun both scripts to refresh them. `dev-account-sync` refuses unless `NODE_ENV=development`. A few documents have no PDF on purpose ("PDF not available yet"). To keep the worker syncing on its own, start it with `ACCOUNT_SYNC_ENABLED=true ACCOUNT_FIXTURE_DIR=$PWD/.dev-data/sap PDF_SOURCE_DIR=$PWD/.dev-data/pdf`.
 
 The worker's account sync is incremental by default (`ACCOUNT_SYNC_MODE=incremental`, Ruling 95): each tick runs a change probe per firm and a full refresh only when it changed, or on the first run of each IST day. `ACCOUNT_SYNC_MODE=full` refreshes every firm on every tick.

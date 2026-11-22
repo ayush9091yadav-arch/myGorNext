@@ -307,8 +307,11 @@ function productCodes(p: Profile, catalogue: CatalogueCode[]): Map<string, strin
   );
 }
 
+/** Firms outside the dev set that borrow a dev partner's story (the review demo firm). */
+const PROFILE_OF: Readonly<Record<string, string>> = { 'C-REVIEW-0001': 'C-DEV-0001' };
+
 function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): DevFirmData {
-  const p = PROFILES[firm.cardCode];
+  const p = PROFILES[PROFILE_OF[firm.cardCode] ?? firm.cardCode];
   if (p === undefined) throw new Error('no profile for this dev firm');
   const codeOf = productCodes(p, catalogue);
   const rand = rng(p.seed);
@@ -949,9 +952,10 @@ function sumLines(lines: SapLineRow[]): bigint {
 export function devAccountData(
   today: string,
   catalogue: CatalogueCode[] = syntheticCodes(),
+  firms: readonly DevFirm[] = DEV_FIRMS,
 ): DevFirmData[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error('today must be YYYY-MM-DD');
-  return DEV_FIRMS.map((f) => simulate(f, today, catalogue));
+  return firms.map((f) => simulate(f, today, catalogue));
 }
 
 // ---------------------------------------------------------------- PDFs and the manifest
@@ -1073,8 +1077,9 @@ export async function writeDevAccountData(
   out: string,
   today: string,
   catalogue?: CatalogueCode[],
+  firms?: readonly DevFirm[],
 ): Promise<void> {
-  const data = devAccountData(today, catalogue);
+  const data = devAccountData(today, catalogue, firms);
   const sapDir = join(out, 'sap');
   const pdfDir = join(out, 'pdf');
   const deliveryDir = join(out, 'deliveries');
