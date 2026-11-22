@@ -80,8 +80,8 @@ A notice is `{ id, kind, title, body, at, read, link }`. `link` is one of:
   - `NOTIFY_WA_LANGUAGE`
   - `NOTIFY_WA_TEMPLATES`, with every kind exactly once:
     `invoice:<name>,credit_note:<name>,receipt:<name>,offer:<name>,launch:<name>,dispatched:<name>,delivered:<name>`
-- `NOTIFY_EMAIL=on` sends a plain-text e-mail copy. It is refused in production while
-  `PILOT_READ_ONLY=true`.
+- `NOTIFY_EMAIL=on` sends a plain-text e-mail copy. It is refused while `PILOT_READ_ONLY=true` in
+  every environment, unless the mailer is the fake (development and test only; Ruling 205).
 
 ### Who gets a message (Ruling 192)
 

@@ -714,10 +714,23 @@ describe('message alerts (plan 10, Rulings 190, 191, 194)', () => {
     );
   });
 
-  it('the e-mail copy is refused in production while the pilot runs', () => {
-    expect(() => loadConfig({ ...real, NOTIFY_EMAIL: 'on' })).toThrow(
-      /NOTIFY_EMAIL=on is refused in production while PILOT_READ_ONLY is true/,
-    );
+  it('the e-mail copy is refused while the pilot runs, except to the fake mailer (Ruling 205)', () => {
+    const refused = /NOTIFY_EMAIL=on is refused while PILOT_READ_ONLY is true/;
+    expect(() => loadConfig({ ...real, NOTIFY_EMAIL: 'on' })).toThrow(refused);
+    // Not only in production: a development or test worker with a real SMTP server too.
+    for (const NODE_ENV of ['development', 'test'])
+      expect(
+        () =>
+          loadConfig({
+            ...fakes,
+            NODE_ENV,
+            MAILER: 'smtp',
+            SMTP_URL: real.SMTP_URL,
+            MAIL_FROM: real.MAIL_FROM,
+            NOTIFY_EMAIL: 'on',
+          }),
+        NODE_ENV,
+      ).toThrow(refused);
     expect(loadConfig({ ...open, NOTIFY_EMAIL: 'on' }).notify.email).toBe(true);
     expect(loadConfig({ ...fakes, NOTIFY_EMAIL: 'on' }).notify.email).toBe(true);
   });

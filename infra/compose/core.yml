@@ -184,8 +184,8 @@ services:
       ISSUE_PUSH_KEYS: ${ISSUE_PUSH_KEYS:?set ISSUE_PUSH_KEYS}
       ISSUE_RETENTION_DAYS: ${ISSUE_RETENTION_DAYS:-730}
       # Plan 10 (Rulings 190, 191, 194): message alerts. off for the pilot: meta is refused while
-      # PILOT_READ_ONLY is true, the fake outside development, the e-mail copy in production
-      # while PILOT_READ_ONLY is true. The in-app notifications need no setting.
+      # PILOT_READ_ONLY is true, the fake outside development, the e-mail copy while
+      # PILOT_READ_ONLY is true. The in-app notifications need no setting.
       NOTIFY_WHATSAPP: ${NOTIFY_WHATSAPP:-off}
       NOTIFY_WA_PHONE_NUMBER_ID: ${NOTIFY_WA_PHONE_NUMBER_ID:-}
       NOTIFY_WA_ACCESS_TOKEN: ${NOTIFY_WA_ACCESS_TOKEN:-}

@@ -191,7 +191,10 @@ const Env = z.object({
   NOTIFY_WA_LANGUAGE: optionalText,
   /** `kind:template,...` with every notification kind once (docs/notifications-contract.md). */
   NOTIFY_WA_TEMPLATES: optionalText,
-  /** Ruling 194: an e-mail copy of each message alert; refused in production while the pilot. */
+  /**
+   * Ruling 194: an e-mail copy of each message alert. Ruling 205: refused while PILOT_READ_ONLY
+   * is true unless the mailer is the fake (development and test only).
+   */
   NOTIFY_EMAIL: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.enum(['off', 'on']).default('off'),
@@ -587,10 +590,12 @@ export function loadConfig(
           'NOTIFY_WA_PHONE_NUMBER_ID must be the notification number, not the OTP number',
         );
     }
-    if (v.NOTIFY_EMAIL === 'on' && prod && v.PILOT_READ_ONLY === 'true')
+    // Ruling 205: while the pilot runs the copy may go to the fake mailer only (which exists only
+    // in development and test), in every environment, as NOTIFY_WHATSAPP=meta is refused.
+    if (v.NOTIFY_EMAIL === 'on' && v.PILOT_READ_ONLY === 'true' && v.MAILER !== 'fake')
       issue(
         'NOTIFY_EMAIL',
-        'NOTIFY_EMAIL=on is refused in production while PILOT_READ_ONLY is true',
+        'NOTIFY_EMAIL=on is refused while PILOT_READ_ONLY is true (only the fake mailer may carry it)',
       );
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)

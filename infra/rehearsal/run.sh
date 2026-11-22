@@ -182,7 +182,7 @@ mapfile -t e < <(wwith "OTP_SENDER=fake"); refused "mygronext-sync-worker:$tag" 
 mapfile -t e < <(wwith "SAP_SQL_HOST=sap-sql.example.invalid"); refused "mygronext-sync-worker:$tag" "SAP_SQL_HOST is a placeholder host" "${e[@]}"
 mapfile -t e < <(wwith "ISSUE_PUSH=off"); refused "mygronext-sync-worker:$tag" "ISSUE_PUSH must be http in production" "${e[@]}"
 mapfile -t e < <(wwith "NOTIFY_WHATSAPP=fake"); refused "mygronext-sync-worker:$tag" "fake notification sender" "${e[@]}"
-mapfile -t e < <(wwith "NOTIFY_EMAIL=on"); refused "mygronext-sync-worker:$tag" "NOTIFY_EMAIL=on is refused in production while PILOT_READ_ONLY is true" "${e[@]}"
+mapfile -t e < <(wwith "NOTIFY_EMAIL=on"); refused "mygronext-sync-worker:$tag" "NOTIFY_EMAIL=on is refused while PILOT_READ_ONLY is true" "${e[@]}"
 mapfile -t e < <(wwith "DATABASE_URL_SYNC=postgres://portal_sync:$PORTAL_SYNC_PASSWORD@postgres/mygronext"); refused "mygronext-sync-worker:$tag" "sslmode=verify-full is required" "${e[@]}"
 pass "the images refuse unsafe production settings (17 cases above)"
 
