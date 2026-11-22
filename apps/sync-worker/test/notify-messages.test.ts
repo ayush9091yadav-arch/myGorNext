@@ -211,6 +211,28 @@ describe('fan-out (Ruling 192)', () => {
     expect(mailer.sent[0]?.subject).toBe('myGroNext: Invoice IN 12345 raised');
     expect(mailer.sent[0]?.text).not.toMatch(/http|www|₹/);
   });
+
+  it('the e-mail copy of an offer names the brand and date only, and is refused with bad values (Ruling 204)', async () => {
+    const t = await team();
+    await admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{offers}')`,
+      [t.firm, t.owner.id],
+    );
+    const { m, mailer } = setup({ mail: true, wa: false });
+    await note(t.firm, { kind: 'offer', brand: 'HP' });
+    await admin.query(`UPDATE dealer.notification SET name = 'Up to ₹5,000 cashback'`);
+    await m.runOnce();
+    expect(mailer.sent.map((x) => [x.subject, x.text])).toEqual([
+      [
+        'myGroNext: New brand offer from HP',
+        'New brand offer from HP.\nValid to 22-11-2026\nOpen the myGroNext app to see it.',
+      ],
+    ]);
+    await note(t.firm, { kind: 'offer', brand: 'www.example.test' });
+    await m.runOnce();
+    expect(mailer.sent).toHaveLength(1);
+    expect((await messages()).map((x) => x.reason).sort()).toEqual(['bad_params', null].sort());
+  });
 });
 
 describe('send rules (Rulings 192, 193)', () => {

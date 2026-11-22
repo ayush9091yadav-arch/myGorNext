@@ -222,8 +222,8 @@ function MessageSettings() {
       ) : (
         <form onSubmit={(e) => void save(e)}>
           <p className="note-help">
-            We send a short WhatsApp message for the groups you choose. It names the document and
-            its date only, never an amount. Reply STOP to stop them.
+            We send a short WhatsApp message for the groups you choose. It names the document or the
+            brand and a date, never an amount. Reply STOP to stop them.
           </p>
           <fieldset className="note-cats">
             <legend className="sr-only">Send me a message for</legend>

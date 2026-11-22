@@ -114,6 +114,15 @@ export interface NotificationFields {
 const ref = (f: NotificationFields) => `${f.docCode ?? ''} ${f.docNumber ?? ''}`.trim();
 const dmy = (iso: string | null | undefined) => (iso ? formatDmy(iso) : '');
 
+/**
+ * Ruling 204: an offer's title is the brand's own words and may quote a figure ("Up to ₹5,000
+ * cashback", "10% back"). A notice never carries an amount, so the title is shown only when it
+ * holds no digit, no currency word and no per cent; otherwise the notice gives the brand and the
+ * date, and the offer page (which the notice opens) shows the rest.
+ */
+const FIGURE = /\d|₹|%|\b(rs|inr|rupees?|per ?cent|lakhs?|crores?)\b/i;
+export const amountFree = (s: string): boolean => !FIGURE.test(s);
+
 /** Ruling 185: one title and one body per kind, from the structured fields only. */
 export function notificationText(f: NotificationFields): { title: string; body: string } {
   switch (f.kind) {
@@ -137,22 +146,31 @@ export function notificationText(f: NotificationFields): { title: string; body: 
       return { title: `Invoice ${ref(f)} dispatched`, body: `Dispatched on ${dmy(f.docDate)}.` };
     case 'delivered':
       return { title: `Invoice ${ref(f)} delivered`, body: `Delivered on ${dmy(f.docDate)}.` };
-    case 'offer':
+    case 'offer': {
+      const name = (f.name ?? '').trim();
+      const valid = `Valid to ${dmy(f.docDate)}`;
       return {
         title: `New brand offer from ${f.brand ?? ''}`,
-        body: `${f.name ?? ''} · Valid to ${dmy(f.docDate)}`,
+        body: name !== '' && amountFree(name) ? `${name} · ${valid}` : valid,
       };
+    }
     case 'launch':
       return { title: `New launch from ${f.brand ?? ''}`, body: f.name ?? '' };
   }
 }
 
-/** Ruling 194: the e-mail copy is the in-app words, plain text, with no link. */
+/**
+ * Ruling 194: the e-mail copy is the in-app words, plain text, with no link. Ruling 204: like the
+ * WhatsApp message it leaves the app, so it carries system values only: an offer or a launch
+ * names the brand (and the offer's last day), never the offer title or the item name. The worker
+ * sends it only when `messageParamsProblem` passes, as for WhatsApp.
+ */
 export function emailCopy(f: NotificationFields): { subject: string; text: string } {
-  const t = notificationText(f);
+  const t = notificationText(DOC_REF[f.kind] === null ? { ...f, name: null } : f);
+  const lines = [`${t.title}.`, t.body, `Open the ${BRAND.name} app to see it.`];
   return {
     subject: `${BRAND.name}: ${t.title}`,
-    text: `${t.title}.\n${t.body}\nOpen the ${BRAND.name} app to see it.`,
+    text: lines.filter((l) => l !== '').join('\n'),
   };
 }
 

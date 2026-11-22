@@ -16,6 +16,7 @@ import {
   Role,
   can,
   categoriesFor,
+  amountFree,
   emailCopy,
   inQuietHours,
   kindsFor,
@@ -145,6 +146,28 @@ describe('notification text (Rulings 185, 189)', () => {
     ).toEqual({ title: 'New launch from Lenovo', body: 'IdeaPad Slim 3 i5 16GB 512GB' });
   });
 
+  it('an offer title that quotes a figure is left out: brand and date only (Ruling 204)', () => {
+    for (const name of [
+      'Up to ₹5,000 cashback',
+      'Rs. 2000 off on cards',
+      'Flat 10% back',
+      'Ten per cent back',
+      'INR two thousand cashback',
+      'Diwali 2026 cashback',
+      'Save 2 lakh',
+    ]) {
+      expect(amountFree(name), name).toBe(false);
+      expect(
+        notificationText({ kind: 'offer', brand: 'HP', name, docDate: '2026-11-30' }),
+        name,
+      ).toEqual({ title: 'New brand offer from HP', body: 'Valid to 30-11-2026' });
+    }
+    expect(amountFree('Festive card cashback')).toBe(true);
+    expect(
+      notificationText({ kind: 'offer', brand: 'HP', name: ' ', docDate: '2026-11-30' }).body,
+    ).toBe('Valid to 30-11-2026');
+  });
+
   it('never a price, amount, stock, delivery promise, WhatsApp or dealer word', () => {
     const all = NotificationKind.options.map((kind) =>
       notificationText({
@@ -210,6 +233,26 @@ describe('message parameters: system values only (Ruling 191, B7)', () => {
       'Invoice IN 1 raised.\nDated 22-11-2026. See it in Documents.\nOpen the myGroNext app to see it.',
     );
     expect(m.text).not.toMatch(/http|www\./);
+  });
+
+  it('the e-mail copy of an offer or a launch names the brand and the date only (Ruling 204)', () => {
+    expect(
+      emailCopy({
+        kind: 'offer',
+        brand: 'HP',
+        name: 'Festive card cashback',
+        docDate: '2026-11-30',
+      }),
+    ).toEqual({
+      subject: 'myGroNext: New brand offer from HP',
+      text: 'New brand offer from HP.\nValid to 30-11-2026\nOpen the myGroNext app to see it.',
+    });
+    expect(
+      emailCopy({ kind: 'launch', brand: 'Lenovo', name: 'IdeaPad Slim 3', docDate: '2026-11-22' }),
+    ).toEqual({
+      subject: 'myGroNext: New launch from Lenovo',
+      text: 'New launch from Lenovo.\nOpen the myGroNext app to see it.',
+    });
   });
 });
 

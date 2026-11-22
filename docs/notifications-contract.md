@@ -24,6 +24,16 @@ Events come only from data the syncs already hold. There are no new SAP reads.
   `core.notify_global_seen`.
   - A firm's first run is a silent baseline.
   - After that, a new key notifies only when it is dated within the last 7 IST days (Ruling 186).
+  - Offers and launches each take their own silent baseline on the first run that sees their feed
+    fresh, so a feed that starts late announces nothing it already holds (Ruling 201).
+  - Delivery notices start on the IST day the delivery source is switched on for the firm (and
+    again after it was off): an earlier dispatch or delivery is recorded, never announced
+    (Ruling 202).
+  - A catalogue row a notice cannot hold (a code with a space or over 64 characters, a blank brand
+    or name) is skipped (Ruling 203).
+- **Offer words.** An offer notice shows the brand's title only when the title holds no figure (no
+  digit, currency word or per cent); otherwise it shows the brand and "Valid to" alone
+  (Ruling 204).
 - **My categories.** Offers and launches go only to firms that buy the category (`buys` in the team
   feed); a firm with no team row gets every category. At most 10 launch notices a firm per IST day
   (Ruling 187).
@@ -89,6 +99,8 @@ Timing and limits:
 - **Marketing cap.** At most 2 marketing messages a person a week.
 - **Expiry.** A message expires 24 hours after its notice.
 - **Retries.** A failed send is tried 5 times, then marked failed with a `notify_send_failed` alert.
+- **One run at a time.** The message run holds a database lock; a second worker's run does nothing,
+  so a message is never sent twice by two workers (Ruling 198).
 
 ### Template parameters
 
@@ -115,6 +127,10 @@ offers and launches are Marketing templates.
 | `delivered`   | Utility   | `myGroNext: invoice {{1}} was delivered on {{2}}. Open the myGroNext app to see it.`        |
 | `offer`       | Marketing | `myGroNext: a new {{1}} brand offer is live until {{2}}. Open the myGroNext app to see it.` |
 | `launch`      | Marketing | `myGroNext: a new {{1}} product launched on {{2}}. Open the myGroNext app to see it.`       |
+
+The e-mail copy follows the same rule: an offer or a launch names the brand (and the offer's last
+day) only, never the offer title or the item name, and it is sent only when the parameters above
+pass (Ruling 204).
 
 The nightly invoice e-mail from Sales Connect stays as it is (Ruling 194).
 

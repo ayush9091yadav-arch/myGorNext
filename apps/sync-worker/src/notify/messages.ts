@@ -317,19 +317,19 @@ export class NotificationMessages {
       brand: r.brand,
       name: r.name,
     };
+    // Rulings 191, 204: system values only, on both channels. Anything else is never sent.
+    const params = messageParams(fields);
+    if (messageParamsProblem(r.kind, params) !== null) {
+      await this.finish(r.id, 'failed', 'bad_params');
+      await this.alert(now, 'notify_params_refused', 2, {
+        notification_id: r.notification_id,
+        kind: r.kind,
+      });
+      return false;
+    }
     try {
-      if ('sender' in send) {
-        const params = messageParams(fields);
-        if (messageParamsProblem(r.kind, params) !== null) {
-          await this.finish(r.id, 'failed', 'bad_params');
-          await this.alert(now, 'notify_params_refused', 2, {
-            notification_id: r.notification_id,
-            kind: r.kind,
-          });
-          return false;
-        }
-        await send.sender.send(send.to, r.kind, params);
-      } else {
+      if ('sender' in send) await send.sender.send(send.to, r.kind, params);
+      else {
         const m = emailCopy(fields);
         await send.mailer.send([send.to], m.subject, m.text);
       }

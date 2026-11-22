@@ -70,8 +70,8 @@ export function MessageSettings() {
       ) : (
         <View style={n.settings}>
           <Text style={n.body}>
-            We send a short WhatsApp message for the groups you choose. It names the document and
-            its date only, never an amount. Reply STOP to stop them.
+            We send a short WhatsApp message for the groups you choose. It names the document or the
+            brand and a date, never an amount. Reply STOP to stop them.
           </Text>
           <View style={n.chips}>
             {cats.map((c) => (
