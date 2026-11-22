@@ -70,12 +70,17 @@ Rules for the receiver (as SC-6, Ruling 152):
   `422` **only** when this body can never be accepted (wrong shape, unknown firm, unknown ship-to name, an item code
   SAP does not have). The portal keeps trying everything else, so a wrong key or an endpoint not yet deployed never
   loses an order.
+- The worker waits 20 seconds for an answer and then tries again later with the same body `id`. A second delivery can
+  arrive while the first is still being stored, so the dedupe must hold in the database (a unique `client_request_id`
+  on the SOA, a unique id on the change request), not only in a check before the insert.
 
 ## 2. Money, ids and words
 
 - Money is a decimal string with exactly two places, GST-inclusive, in rupees: `"30500.00"`. Never a number.
 - `id` is the portal's UUID. `ref` (`MG-` and the first 8 hex digits of `id`, upper case) is what the partner sees
   and quotes on a call; show it on the SOA.
+- Lengths are in characters (Unicode code points). `remarks` and a change request's `text` may hold line breaks
+  (`\n`); no other control character is sent.
 - Text from a partner (`remarks`, `partnerRef`, a change request's `text`, `placedBy.name`) is plain text. **Store and
   show it as plain text only, never as HTML**: a Small Text / Long Text field (never Text Editor, HTML or Markdown);
   escaped in every list, form, timeline, notification, e-mail and print format (in Jinja `{{ value | e }}`, never
@@ -213,7 +218,7 @@ sends the request only after Sales Connect acknowledged the order (same endpoint
 | `firm`      | The partner's card code (must be the order's).                                 |                                                                                                               |
 | `placedBy`  | As in the order push.                                                          |                                                                                                               |
 | `type`      | `cancel` or `change`.                                                          | A request only: Sales Connect never cancels or edits an SOA because of it; the salesperson decides and acts.  |
-| `text`      | Plain text, 10-300 characters, for a change; may be `null` for a cancel.       | Plain text, escaped everywhere.                                                                               |
+| `text`      | Plain text. A `change`: 10-300 characters. A `cancel`: `null` or 1-300.        | Plain text, escaped everywhere.                                                                               |
 | `createdAt` | When the partner sent it.                                                      |                                                                                                               |
 
 ## 5. The status pull (`order_status_request` / `order_status`)
@@ -274,6 +279,19 @@ the strict shape. A refused answer changes nothing and raises `order_status_stoc
 | `lines`       | Per line (`lineNo` as pushed): `outcome`, `approvedUnits` (0-50, or `null` while pending), `approvedUnitPriceInclGst` (or `null`). |
 | `invoices`    | The SAP A/R invoices punched from this SOA: `docNum` (OINV DocNum, digits) and `docDate` (`YYYY-MM-DD`). At most 20.               |
 | `changes`     | The order's change requests: `id` and `state` `open`, `done` or `declined`.                                                        |
+
+Rules for the answer:
+
+- Answer `200` for a request it can read, even when it knows none of the ids (they go in `unknown`). Any other status
+  changes nothing and the worker asks again at the next pull.
+- `lines`: every line of the order, in every answer. A line left out keeps what the portal stored last.
+- `approvedUnits` and `approvedUnitPriceInclGst` are `null` while the line is `pending`. For `accepted` and `changed`
+  they are the units and the GST-inclusive unit price approved. For `declined`, `approvedUnits` is `0` and the price
+  is `null`, never `"0.00"` (the portal reads a zero price as no price).
+- `invoices` and `changes`: all of them so far, in every answer. The portal adds invoice numbers and never removes one.
+- **The answer that reports `billed`, `cancelled` or `declined` is the last one the portal reads for that order**
+  (it stops asking). It must already carry the final line outcomes, every invoice and the change request states.
+- `stateAt` is the time the partner sees for that step.
 
 ### States
 
