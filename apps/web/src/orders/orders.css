@@ -382,7 +382,8 @@
 }
 .or-link {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  /* A fixed photo cell, so rows line up whatever the number of photos. */
+  grid-template-columns: 96px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   padding: 14px 0;
@@ -394,6 +395,7 @@
 }
 .or-photos {
   display: flex;
+  overflow: hidden;
 }
 .or-photos .ph-box {
   width: 52px;
@@ -415,6 +417,7 @@
 }
 .or-ref {
   font-size: 15px;
+  white-space: nowrap;
 }
 .or-meta,
 .od-meta {
