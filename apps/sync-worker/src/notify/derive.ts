@@ -37,6 +37,13 @@ export interface DeriveResult {
 const INTERNAL_GROUPS = ['109', '110'];
 const STALE_MS = 24 * 60 * 60 * 1000;
 const DOC_NUMBER = '^[A-Za-z0-9/-]{1,20}$';
+/**
+ * Ruling 203: only a row dealer.notification can hold becomes an event (a code of 1-64
+ * characters with no space, a brand and a name that are not blank). One odd catalogue row is
+ * skipped; without this its failed insert would stop every offer and launch notice for everyone.
+ */
+const STORABLE = (code: string, brand: string, name: string): string =>
+  `${code} ~ '^\\S{1,64}$' AND btrim(${brand}) <> '' AND btrim(${name}) <> ''`;
 const lockSql = `SELECT pg_advisory_xact_lock(hashtext('notify_derive:' || $1))`;
 
 const addDays = (iso: string, n: number): string =>
@@ -206,11 +213,12 @@ export class NotificationDeriver {
       const r = await c.query(
         `WITH ev AS (
            SELECT 'offer:' || o.code AS event_key, 'offer' AS kind, o.code AS ref,
-                  left(b.name, 40) AS brand, o.title AS name, o.category, o.valid_to AS doc_date,
+                  left(btrim(b.name), 40) AS brand, left(btrim(o.title), 200) AS name, o.category, o.valid_to AS doc_date,
                   NULL::date AS created_on
              FROM catalogue.offer o JOIN catalogue.brand b ON b.code = o.brand_code
             WHERE o.valid_from <= $1::date AND o.valid_to >= $1::date
               AND $3::boolean
+              AND ${STORABLE('o.code', 'b.name', 'o.title')}
               AND EXISTS (
                 SELECT 1 FROM catalogue.offer_line l
                   JOIN catalogue.item i ON i.brand_id = b.id
@@ -224,14 +232,15 @@ export class NotificationDeriver {
                                        WHERE li.line_id = l.id AND li.item_code = i.code)
                        END)
            UNION ALL
-           SELECT 'launch:' || i.code, 'launch', i.code, left(b.name, 40), left(i.name, 200),
+           SELECT 'launch:' || i.code, 'launch', i.code, left(btrim(b.name), 40),
+                  left(btrim(i.name), 200),
                   g.category, $1::date, i.created_on
              FROM catalogue.item i
              JOIN catalogue.brand b ON b.id = i.brand_id
              JOIN catalogue.item_group g ON g.id = i.group_id
             WHERE g.category IN ('IT', 'CE', 'SDA')
               AND i.created_on >= $2::date AND i.created_on <= $1::date
-              AND length(i.code) <= 64
+              AND ${STORABLE('i.code', 'b.name', 'i.name')}
               AND $8::boolean),
          seen AS (
            INSERT INTO core.notify_global_seen (event_key, seen_at)

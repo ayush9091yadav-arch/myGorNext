@@ -379,6 +379,25 @@ describe('NotificationDeriver: offers and launches (Ruling 187)', () => {
     expect((await notes(f)).map((n) => n.event_key)).toEqual(['launch:NEW-ITEM-8']);
   });
 
+  it('a catalogue row a notice cannot hold is skipped and never stops the others (Ruling 203)', async () => {
+    await catalogue();
+    await sync.query(`INSERT INTO catalogue.brand (code, slug, name) VALUES ('NB', 'nb', '  ')`);
+    const f = await firm();
+    await item('HP-7', 'LAPTOP', '2026-11-01');
+    await deriver().run();
+    await item('HP 15 S', 'LAPTOP'); // a code with spaces
+    await item('X'.repeat(65), 'LAPTOP'); // a code too long
+    await item('NB-1', 'LAPTOP', '2026-11-21', 'NB'); // a blank brand name
+    await item('BLANK-NAME', 'LAPTOP');
+    await sync.query(`UPDATE catalogue.item SET name = ' ' WHERE code = 'BLANK-NAME'`);
+    await item('GOOD-1', 'LAPTOP');
+    await offer('BAD OFFER');
+    await offer('GOOD-OFFER');
+    const r = await deriver().run();
+    expect(r.created).toBe(2);
+    expect((await notes(f)).map((n) => n.event_key)).toEqual(['launch:GOOD-1', 'offer:GOOD-OFFER']);
+  });
+
   it('launches: new IT/CE/SDA items within 7 days, at most 10 a firm a day', async () => {
     await catalogue();
     const f = await firm();
