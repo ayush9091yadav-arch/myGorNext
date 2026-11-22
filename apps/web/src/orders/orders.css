@@ -269,9 +269,19 @@
 }
 
 /* ---------------- review and send ---------------- */
+.co-cols,
+.co-side {
+  display: grid;
+  gap: 8px;
+}
 .co-form {
   display: grid;
   gap: 6px;
+}
+.co-review .co-send {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
 }
 .co-ship {
   display: grid;
@@ -570,7 +580,7 @@
   }
   .cart-sum {
     position: sticky;
-    top: 16px;
+    top: 166px;
   }
   .cart-lines,
   .cart-sum,
@@ -596,10 +606,38 @@
     grid-column: 3;
     align-self: start;
   }
-  .checkout .co-form,
-  .checkout .co-review,
-  .checkout .co-confirm,
-  .checkout .co-send {
-    max-width: 760px;
+  .co-cols,
+  .co-side {
+    gap: 16px;
+  }
+  .co-review .co-send {
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* Review on a wide screen (Ruling 276): the form on the left, the order summary and the send
+   button in a column beside it that stays in view; the code step sits under the form. */
+@media (min-width: 1024px) {
+  .page-head.co-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .co-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+    align-items: start;
+  }
+  .co-form,
+  .co-confirm {
+    grid-column: 1;
+  }
+  /* Under the sticky band and firm strip; a long order scrolls inside the column. */
+  .co-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 166px;
+    max-height: calc(100vh - 182px);
+    overflow-y: auto;
   }
 }

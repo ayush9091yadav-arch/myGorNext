@@ -349,9 +349,21 @@ describe('#checkout', () => {
     const user = await open('#checkout');
     const godown = await screen.findByRole('radio', { name: /Godown/ });
     expect(godown).toBeChecked();
+    // Ruling 276: the summary column shows the cart before the review, the review with the
+    // send button after; the reference's example is a hint, not a placeholder.
+    const side = within(screen.getByRole('complementary', { name: 'Order summary' }));
+    expect(await side.findByRole('heading', { name: 'In your cart' })).toBeInTheDocument();
+    expect(side.getByText(/^Total \(/)).toBeInTheDocument();
+    expect(side.queryByRole('button', { name: 'Send order request' })).toBeNull();
+    expect(screen.getByLabelText(/Your reference/)).not.toHaveAttribute('placeholder');
+    expect(screen.getByLabelText(/Your reference/)).toHaveAccessibleDescription(
+      'For example, your PO number.',
+    );
     await user.type(screen.getByLabelText(/Your reference/), 'PO 77');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('Your order request')).toBeInTheDocument();
+    expect(side.getByRole('button', { name: 'Send order request' })).toBeInTheDocument();
+    expect(side.queryByRole('heading', { name: 'In your cart' })).toBeNull();
     expect(bodies('POST', '/orders/review')).toEqual([{ shipToId: SHIP_2, partnerRef: 'PO 77' }]);
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
     expect(visible()).not.toMatch(/pay now|payment days|cash discount/i);
