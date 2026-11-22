@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import * as shared from '../src/index.js';
 import {
   BANNED_CATALOGUE_WORDS,
+  catalogueBannedWords,
   CATALOGUE_PAGE,
   CatalogueFeed,
   CatalogueHome,
@@ -213,5 +214,14 @@ describe('catalogue contracts', () => {
       expect(BANNED_CATALOGUE_WORDS.test(w)).toBe(true);
     }
     expect(BANNED_CATALOGUE_WORDS.test('Indicative · invoice price is final')).toBe(false);
+  });
+
+  test('with ordering on only "Add to cart" is allowed (Ruling 263)', () => {
+    expect(catalogueBannedWords(false)).toBe(BANNED_CATALOGUE_WORDS);
+    const on = catalogueBannedWords(true);
+    expect(on.test('Add to cart')).toBe(false);
+    expect(on.test('Buy again')).toBe(false);
+    for (const w of ['Buy now', 'Order now', 'In stock', 'Available', 'Delivery', 'Scheme', 'MRP'])
+      expect(on.test(w), w).toBe(true);
   });
 });

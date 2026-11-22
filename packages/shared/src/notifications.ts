@@ -21,14 +21,25 @@ export const NotificationKind = z.enum([
   'launch',
   'dispatched',
   'delivered',
+  // Plan 13 (Ruling 259): an order request's state, in the in-app list only.
+  'order',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
+
+/** Kinds that only ever show in the in-app list: no message alert, no template (Ruling 259). */
+export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = ['order'];
+/** The kinds a message alert can be sent for (each needs a template). */
+export type MessageKind = Exclude<NotificationKind, 'order'>;
+export const MESSAGE_KINDS = NotificationKind.options.filter(
+  (k): k is MessageKind => !IN_APP_ONLY_KINDS.includes(k),
+);
 
 /** The groups a person turns message alerts on or off for (Ruling 192). */
 export const NotifyCategory = z.enum(['documents', 'payments', 'offers', 'launches', 'deliveries']);
 export type NotifyCategory = z.infer<typeof NotifyCategory>;
 
-export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory>> = {
+/** The message group of each kind; null = in-app only (Ruling 259). */
+export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | null>> = {
   invoice: 'documents',
   credit_note: 'documents',
   receipt: 'payments',
@@ -36,6 +47,7 @@ export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory>> = {
   launch: 'launches',
   dispatched: 'deliveries',
   delivered: 'deliveries',
+  order: null,
 };
 
 export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = {
@@ -60,6 +72,7 @@ export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permissi
   launch: 'catalogue.view',
   dispatched: 'deliveries.view',
   delivered: 'deliveries.view',
+  order: 'orders.view',
 };
 
 /**
@@ -74,19 +87,28 @@ export const NOTIFICATION_PRICE_BEARING: Readonly<Record<NotificationKind, boole
   launch: false,
   dispatched: false,
   delivered: false,
+  // An order notice names the order and its state only, never an amount.
+  order: false,
 };
 
 const DELIVERY_KINDS: readonly NotificationKind[] = ['dispatched', 'delivered'];
 
 export interface NotifyFeatures {
   deliveries: boolean;
+  /** Plan 13 (Ruling 260): order notices only while ordering is on. */
+  ordering?: boolean;
 }
 
-/** The kinds a role may see; delivery kinds only while deliveries are on (Ruling 92). */
+/**
+ * The kinds a role may see; delivery kinds only while deliveries are on (Ruling 92), order
+ * notices only while ordering is on (Ruling 260).
+ */
 export function kindsFor(role: Role, features: NotifyFeatures): NotificationKind[] {
   return NotificationKind.options.filter(
     (k) =>
-      can(role, NOTIFICATION_PERMISSION[k]) && (features.deliveries || !DELIVERY_KINDS.includes(k)),
+      can(role, NOTIFICATION_PERMISSION[k]) &&
+      (features.deliveries || !DELIVERY_KINDS.includes(k)) &&
+      (features.ordering === true || k !== 'order'),
   );
 }
 
@@ -109,7 +131,24 @@ export interface NotificationFields {
   brand?: string | null;
   /** An offer's approved title or an item's name (both already plain-text checked). */
   name?: string | null;
+  /** Plan 13: the order's reference ("MG-1A2B3C4D") and its new state. */
+  orderRef?: string | null;
+  orderState?: OrderNoticeState | null;
 }
+
+/** The order states that make a notice (Ruling 259). */
+export type OrderNoticeState =
+  'received' | 'approved' | 'on_hold' | 'part_billed' | 'billed' | 'cancelled' | 'declined';
+
+const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: string }>> = {
+  received: { title: 'received by GroNext', body: 'Your salesperson will confirm it.' },
+  approved: { title: 'approved', body: 'GroNext approved your order request.' },
+  on_hold: { title: 'on hold', body: 'Your GroNext team will call you about it.' },
+  part_billed: { title: 'billed in part', body: 'Part of it is billed. See it in Orders.' },
+  billed: { title: 'billed', body: 'See it in Orders and Documents.' },
+  cancelled: { title: 'cancelled', body: 'See it in Orders.' },
+  declined: { title: 'declined by GroNext', body: 'Your GroNext team will call you.' },
+};
 
 const ref = (f: NotificationFields) => `${f.docCode ?? ''} ${f.docNumber ?? ''}`.trim();
 const dmy = (iso: string | null | undefined) => (iso ? formatDmy(iso) : '');
@@ -156,6 +195,10 @@ export function notificationText(f: NotificationFields): { title: string; body: 
     }
     case 'launch':
       return { title: `New launch from ${f.brand ?? ''}`, body: f.name ?? '' };
+    case 'order': {
+      const w = ORDER_NOTICE[f.orderState ?? 'received'];
+      return { title: `Order ${f.orderRef ?? ''} ${w.title}`, body: w.body };
+    }
   }
 }
 
@@ -184,6 +227,7 @@ const DOC_REF: Readonly<Record<NotificationKind, RegExp | null>> = {
   delivered: /^IN [A-Za-z0-9/-]{1,20}$/,
   offer: null,
   launch: null,
+  order: null,
 };
 const DMY = /^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])-20\d\d$/;
 /** A brand name: letters first, then letters, spaces and `& . ' -`, at most 2 digits in all. */
@@ -269,6 +313,8 @@ export const NotificationLink = z.discriminatedUnion('page', [
   z.object({ page: z.literal('offer'), id: z.uuid() }),
   z.object({ page: z.literal('product'), id: z.uuid() }),
   z.object({ page: z.literal('deliveries') }),
+  // Plan 13: an order notice opens the order.
+  z.object({ page: z.literal('order'), id: z.uuid() }),
 ]);
 export type NotificationLink = z.infer<typeof NotificationLink>;
 

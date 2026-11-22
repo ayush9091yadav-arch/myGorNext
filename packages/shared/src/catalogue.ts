@@ -153,6 +153,18 @@ export const NEW_LAUNCH_DAYS = 60;
 export const BANNED_CATALOGUE_WORDS =
   /add to cart|buy now|order now|in stock|out of stock|available|delivery|scheme|mrp|% off|bought by|coming soon|launching soon|available soon|stay tuned/i;
 
+/**
+ * Plan 13 (Ruling 263): while ordering is on, the catalogue may say "Add to cart" and "Buy
+ * again"; every other word of decision 111 stays banned ("Buy now" and "Order now" too: an order
+ * is a request the salesperson approves, never an instant buy).
+ */
+export const BANNED_CATALOGUE_WORDS_ORDERING =
+  /buy now|order now|in stock|out of stock|available|delivery|scheme|mrp|% off|bought by|coming soon|launching soon|available soon|stay tuned/i;
+
+/** The banned-words check for the catalogue pages, by the ordering flag. */
+export const catalogueBannedWords = (ordering: boolean): RegExp =>
+  ordering ? BANNED_CATALOGUE_WORDS_ORDERING : BANNED_CATALOGUE_WORDS;
+
 // ---- SC-2 v1 catalogue feed (Sales Connect -> sync worker; docs/catalogue-contract.md) ----
 
 /** A raw feed key that looks stock-related rejects the whole run (decision 104). */

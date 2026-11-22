@@ -103,6 +103,8 @@ export const Me = z.object({
     deliveries: z.boolean(),
     /** Ruling 190: message alert settings are shown only when true (never in the read-only pilot). */
     messages: z.boolean().default(false),
+    /** Plan 13 (Ruling 260): the cart and orders are shown only when true (and for order roles). */
+    ordering: z.boolean().default(false),
   }),
 });
 export type Me = z.infer<typeof Me>;

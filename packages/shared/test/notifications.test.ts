@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CATEGORY_OF,
+  IN_APP_ONLY_KINDS,
+  MESSAGE_KINDS,
   DEFAULT_ON,
   DEFAULT_QUIET,
   MARKETING_CATEGORIES,
@@ -31,10 +33,46 @@ const ROLES = Role.options;
 const OFF = { deliveries: false };
 const ON = { deliveries: true };
 
+describe('order notices (plan 13, Ruling 259)', () => {
+  it('order is in-app only, for owner and purchaser, and only while ordering is on', () => {
+    expect(IN_APP_ONLY_KINDS).toEqual(['order']);
+    expect(MESSAGE_KINDS).not.toContain('order');
+    expect(NOTIFICATION_PERMISSION.order).toBe('orders.view');
+    for (const r of ROLES) expect(kindsFor(r, OFF)).not.toContain('order');
+    expect(
+      ROLES.filter((r) => kindsFor(r, { deliveries: false, ordering: true }).includes('order')),
+    ).toEqual(['owner', 'purchaser']);
+    // the message groups a person can set are unchanged by ordering
+    for (const r of ROLES)
+      expect(categoriesFor(r, { deliveries: false, ordering: true })).toEqual(
+        categoriesFor(r, OFF),
+      );
+  });
+
+  it('an order notice names the order and state, never a reason or an amount', () => {
+    const t = notificationText({ kind: 'order', orderRef: 'MG-1A2B3C4D', orderState: 'declined' });
+    expect(t.title).toBe('Order MG-1A2B3C4D declined by GroNext');
+    for (const s of [
+      'received',
+      'approved',
+      'on_hold',
+      'part_billed',
+      'billed',
+      'cancelled',
+      'declined',
+    ] as const) {
+      const x = notificationText({ kind: 'order', orderRef: 'MG-00000000', orderState: s });
+      expect(`${x.title} ${x.body}`).not.toMatch(/stock|availab|reason|₹/i);
+      expect(amountFree(x.body)).toBe(true);
+    }
+  });
+});
+
 describe('notification kinds and roles (Ruling 188)', () => {
-  it('every kind has a category and a permission', () => {
+  it('every kind has a category (or is in-app only) and a permission', () => {
     for (const k of NotificationKind.options) {
-      expect(NotifyCategory.options).toContain(CATEGORY_OF[k]);
+      if (IN_APP_ONLY_KINDS.includes(k)) expect(CATEGORY_OF[k]).toBeNull();
+      else expect(NotifyCategory.options).toContain(CATEGORY_OF[k]);
       expect(Object.keys(PERMISSIONS.owner)).toBeDefined();
       expect(NOTIFICATION_PERMISSION[k]).toBeDefined();
     }

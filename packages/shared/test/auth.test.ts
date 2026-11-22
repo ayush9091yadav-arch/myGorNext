@@ -73,7 +73,7 @@ describe('login contracts', () => {
       role: 'owner',
       firms: [{ ...firmA, role: 'owner' }],
       newDevice: null,
-      features: { deliveries: false, messages: false },
+      features: { deliveries: false, messages: false, ordering: false },
     };
     expect(
       Me.parse({ ...me, avatar: 'x', firm: { ...firmA, code: 'C-0001', city: 'Surat' } }),
