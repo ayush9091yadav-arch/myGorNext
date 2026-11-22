@@ -87,7 +87,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] Images built on the build PC with the release tag; release web build passes (`docs/deploy/deploy-runbook.md` step 1)
 - [ ] TLS: private CA made, `ca.key` stored offline (step 2)
 - [ ] Env files filled on both VMs, `check-config` says `config ok` on both (step 3)
-- [ ] Core up: Postgres healthy, `migrate` run (001-025), `migrate status` shows 0 pending (step 4)
+- [ ] Core up: Postgres healthy, `migrate` run (001-026), `migrate status` shows 0 pending (step 4)
 - [ ] Deliveries off: `DELIVERIES_ENABLED=false` in dmz.env, `DELIVERY_SOURCE=off` in core.env (Rulings 92, 177)
 - [ ] Message alerts off: `NOTIFY_MESSAGES_ENABLED=false` and the `WA_WEBHOOK_*` / `NOTIFY_WA_PHONE_NUMBER_ID` empty in dmz.env; `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` and the `NOTIFY_WA_*` empty in core.env (Ruling 190). The in-app bell works with no setting
 - [ ] DMZ up: 4 API replicas and nginx healthy, through the tunnel `https://my.gronext.in/v1/health` = 200 (steps 5-6)

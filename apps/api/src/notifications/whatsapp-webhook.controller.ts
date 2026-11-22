@@ -22,6 +22,8 @@ export const WHATSAPP_WEBHOOK_ROUTE = '/v1/public/whatsapp';
 
 interface WebhookMessage {
   from?: unknown;
+  /** Unix seconds, as a string: when the person sent the message. */
+  timestamp?: unknown;
   type?: unknown;
   text?: { body?: unknown };
   button?: { text?: unknown };
@@ -34,6 +36,12 @@ function wordsOf(m: WebhookMessage): string | null {
   return typeof t === 'string' && t.length <= 64 ? t : null;
 }
 
+/** The message's own time; null when Meta's `timestamp` is missing or not a Unix time. */
+function sentAt(m: WebhookMessage): Date | null {
+  const t = typeof m.timestamp === 'number' ? String(m.timestamp) : m.timestamp;
+  return typeof t === 'string' && /^\d{9,11}$/.test(t) ? new Date(Number(t) * 1000) : null;
+}
+
 /**
  * The Meta webhook for the NOTIFICATION number (Ruling 193): STOP, UNSUBSCRIBE or "Stop
  * promotions" stops message alerts to that WhatsApp number, START resumes them. 404 unless the
@@ -41,6 +49,11 @@ function wordsOf(m: WebhookMessage): string | null {
  * X-Hub-Signature-256 over the exact body bytes; only events for the notification number count;
  * every other message is ignored and nothing of it is kept or logged. A signed POST is always
  * answered 200 so Meta does not retry.
+ *
+ * Ruling 199: Meta delivers an event again, late and in any order, and a signed body can be
+ * replayed; so each keyword goes in with the message's own time and counts only when it is newer
+ * than the last one applied for that number (and not over 8 days old). A late START never undoes
+ * a STOP.
  */
 @Public()
 @Controller('public/whatsapp')
@@ -99,11 +112,14 @@ export class WhatsAppWebhookController {
         for (const m of asArray(value?.['messages']) as WebhookMessage[]) {
           const words = wordsOf(m);
           const k = words === null ? null : waKeyword(words);
-          if (k === null || typeof m.from !== 'string' || !/^\d{8,15}$/.test(m.from)) continue;
-          await this.infra.authPool.query('SELECT core.record_wa_keyword($1, $2)', [
-            `+${m.from}`,
-            k === 'stop',
-          ]);
+          const at = sentAt(m);
+          if (k === null || at === null) continue;
+          if (typeof m.from !== 'string' || !/^\d{8,15}$/.test(m.from)) continue;
+          const r = await this.infra.authPool.query<{ applied: boolean }>(
+            'SELECT core.record_wa_keyword($1, $2, $3) AS applied',
+            [`+${m.from}`, k === 'stop', at],
+          );
+          if (r.rows[0]?.applied !== true) continue;
           if (k === 'stop') stops++;
           else starts++;
         }

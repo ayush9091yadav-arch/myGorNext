@@ -346,6 +346,8 @@ describe('grants', () => {
       'dealer.notification_read': ['SELECT', 'DELETE'],
       'dealer.notify_pref': ['SELECT', 'DELETE'],
       'core.wa_stop': ['SELECT'],
+      // 026: the time of the last keyword per number, the function's own.
+      'core.wa_keyword_seen': [],
     };
     for (const row of r.rows) {
       const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);

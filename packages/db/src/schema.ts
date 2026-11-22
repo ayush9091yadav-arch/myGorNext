@@ -636,3 +636,9 @@ export const waStop = core.table('wa_stop', {
   mobile: text('mobile').primaryKey(),
   stoppedAt: timestamp('stopped_at', { withTimezone: true }).notNull(),
 });
+
+/** The last STOP or START applied per number, kept 8 days (migration 026, Ruling 199). */
+export const waKeywordSeen = core.table('wa_keyword_seen', {
+  mobile: text('mobile').primaryKey(),
+  lastAt: timestamp('last_at', { withTimezone: true }).notNull(),
+});

@@ -13,6 +13,7 @@ const CORE = [
   'notify_global_seen',
   'notify_message',
   'wa_stop',
+  'wa_keyword_seen',
 ] as const;
 const PRIVS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
 
@@ -129,7 +130,8 @@ describe('notifications schema (migration 025)', () => {
       `DELETE FROM dealer.notify_pref`,
       `SELECT * FROM core.notify_message`,
       `SELECT * FROM core.wa_stop`,
-      `SELECT core.record_wa_keyword('+910000000001', true)`,
+      `SELECT * FROM core.wa_keyword_seen`,
+      `SELECT core.record_wa_keyword('+910000000001', true, now())`,
     ])
       await expect(
         asApi(firmA, (c) => c.query(sql)),
@@ -138,23 +140,36 @@ describe('notifications schema (migration 025)', () => {
   });
 
   it('only portal_auth may record STOP and START, through the function', async () => {
-    await auth.query(`SELECT core.record_wa_keyword('+910000000777', true)`);
-    await auth.query(`SELECT core.record_wa_keyword('+910000000777', true)`);
-    await auth.query(`SELECT core.record_wa_keyword('not a number', true)`);
+    await seed.admin.query(
+      `DELETE FROM core.wa_keyword_seen; DELETE FROM core.wa_stop WHERE mobile LIKE '+9100000007%'`,
+    );
+    const say = async (mobile: string, stop: boolean, at: string) =>
+      (
+        await auth.query<{ ok: boolean }>(`SELECT core.record_wa_keyword($1, $2, ${at}) AS ok`, [
+          mobile,
+          stop,
+        ])
+      ).rows[0]!.ok;
+    expect(await say('+910000000777', true, `now() - interval '3 minutes'`)).toBe(true);
+    expect(await say('not a number', true, 'now()')).toBe(false);
     const rows = async () =>
       (await seed.sync.query<{ mobile: string }>('SELECT mobile FROM core.wa_stop')).rows.map(
         (r) => r.mobile,
       );
     expect(await rows()).toContain('+910000000777');
     expect(await rows()).not.toContain('not a number');
-    await auth.query(`SELECT core.record_wa_keyword('+910000000777', false)`);
+    expect(await say('+910000000777', false, `now() - interval '2 minutes'`)).toBe(true);
     expect(await rows()).not.toContain('+910000000777');
     await expect(auth.query('SELECT * FROM core.wa_stop')).rejects.toThrow(/permission denied/);
+    await expect(auth.query('SELECT * FROM core.wa_keyword_seen')).rejects.toThrow(
+      /permission denied/,
+    );
     await expect(
       seed.sync.query(`INSERT INTO core.wa_stop VALUES ('+910000000778', now())`),
     ).rejects.toThrow(/permission denied/);
     const p = await seed.admin.query<{ r: string; ok: boolean }>(
-      `SELECT r, has_function_privilege(r, 'core.record_wa_keyword(text, boolean)', 'EXECUTE') AS ok
+      `SELECT r, has_function_privilege(r, 'core.record_wa_keyword(text, boolean, timestamptz)',
+                                        'EXECUTE') AS ok
          FROM unnest(ARRAY['portal_api','portal_sync','portal_auth','public']) r`,
     );
     expect(Object.fromEntries(p.rows.map((x) => [x.r, x.ok]))).toEqual({
@@ -163,6 +178,58 @@ describe('notifications schema (migration 025)', () => {
       portal_auth: true,
       public: false,
     });
+    // 026 dropped the two-argument form: nothing can record a keyword without its time.
+    await expect(
+      auth.query(`SELECT core.record_wa_keyword('+910000000777', true)`),
+    ).rejects.toThrow(/does not exist/);
+  });
+
+  it('a keyword counts only in message order: a replayed or late START never undoes a STOP (Ruling 199)', async () => {
+    const M = '+910000000779';
+    await seed.admin.query(
+      `DELETE FROM core.wa_keyword_seen; DELETE FROM core.wa_stop WHERE mobile LIKE '+9100000007%'`,
+    );
+    const base = Date.now();
+    const ago = (minutes: number) => new Date(base - minutes * 60_000);
+    const say = async (stop: boolean, at: Date | null, mobile = M) =>
+      (
+        await auth.query<{ ok: boolean }>('SELECT core.record_wa_keyword($1, $2, $3) AS ok', [
+          mobile,
+          stop,
+          at,
+        ])
+      ).rows[0]!.ok;
+    const stopped = async () =>
+      (await seed.sync.query('SELECT 1 FROM core.wa_stop WHERE mobile = $1', [M])).rowCount === 1;
+    const kept = async () =>
+      (await seed.admin.query('SELECT 1 FROM core.wa_keyword_seen WHERE mobile = $1', [M]))
+        .rowCount;
+    // START sent an hour ago, STOP sent 10 minutes ago; Meta delivers the STOP first.
+    expect(await say(true, ago(10))).toBe(true);
+    expect(await say(false, ago(60))).toBe(false);
+    expect(await stopped()).toBe(true);
+    // The same STOP delivered again keeps it stopped; a START at the same second loses to it.
+    await say(true, ago(10));
+    expect(await say(false, ago(10))).toBe(false);
+    expect(await stopped()).toBe(true);
+    // A time that has not happened, a time over 8 days old and no time are refused.
+    expect(await say(false, ago(-60))).toBe(false);
+    expect(await say(false, ago(9 * 24 * 60))).toBe(false);
+    expect(await say(false, null)).toBe(false);
+    expect(await stopped()).toBe(true);
+    // A newer START resumes; a STOP at that same second wins.
+    expect(await say(false, ago(1))).toBe(true);
+    expect(await stopped()).toBe(false);
+    expect(await say(true, ago(1))).toBe(true);
+    expect(await stopped()).toBe(true);
+    // The last time is kept 8 days only: any later call drops an older one.
+    expect(await kept()).toBe(1);
+    await seed.admin.query(
+      `UPDATE core.wa_keyword_seen SET last_at = now() - interval '9 days' WHERE mobile = $1`,
+      [M],
+    );
+    await say(true, ago(0), '+910000000780');
+    expect(await kept()).toBe(0);
   });
 
   it('grants are exact', async () => {
@@ -233,7 +300,8 @@ describe('notifications schema (migration 025)', () => {
     const r = await seed.admin.query<{ column_name: string; table_name: string }>(
       `SELECT table_name, column_name FROM information_schema.columns
         WHERE (table_schema = 'dealer' AND table_name = ANY($1))
-           OR (table_schema = 'core' AND table_name = ANY($2) AND table_name <> 'wa_stop')`,
+           OR (table_schema = 'core' AND table_name = ANY($2)
+               AND table_name NOT IN ('wa_stop', 'wa_keyword_seen'))`,
       [[...DEALER], [...CORE]],
     );
     expect(r.rows.length).toBeGreaterThan(0);

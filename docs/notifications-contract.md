@@ -138,6 +138,12 @@ In Meta, set the callback URL to `https://my.gronext.in/v1/public/whatsapp` and 
   - A message that is just `STOP`, `UNSUBSCRIBE` or `Stop promotions` (any case) stops every
     message alert to that number. `START` resumes them.
   - Both are recorded through `core.record_wa_keyword` (as `portal_auth`) in `core.wa_stop`.
+  - **Message order (Ruling 199).** Meta sends an event again when it was not answered, late and in
+    any order. Each keyword goes in with the message's own `timestamp` and counts only when it is
+    newer than the last one applied for that number, so a late or replayed `START` never undoes a
+    `STOP` (at the same second, `STOP` wins). A message with no time, a time over 10 minutes ahead
+    or over 8 days old is ignored. The last time per number is kept for 8 days
+    (`core.wa_keyword_seen`, migration 026).
   - The answer is always 200 `{ ok: true }`, and nothing of the message is logged.
 - OTP and security messages use the OTP number and are not affected.
 

@@ -493,7 +493,9 @@ describe('WhatsApp webhook (Ruling 193)', () => {
     WA_WEBHOOK_VERIFY_TOKEN: VERIFY,
     NOTIFY_WA_PHONE_NUMBER_ID: PHONE_ID,
   };
-  const body = (from: string, text: string, phoneId = PHONE_ID) =>
+  /** Unix seconds, `ago` seconds before now (the function compares with the database clock). */
+  const sent = (ago = 0) => String(Math.floor(Date.now() / 1000) - ago);
+  const body = (from: string, text: string, phoneId = PHONE_ID, timestamp: unknown = sent()) =>
     JSON.stringify({
       object: 'whatsapp_business_account',
       entry: [
@@ -502,7 +504,7 @@ describe('WhatsApp webhook (Ruling 193)', () => {
             {
               value: {
                 metadata: { phone_number_id: phoneId },
-                messages: [{ from, type: 'text', text: { body: text } }],
+                messages: [{ from, timestamp, type: 'text', text: { body: text } }],
               },
             },
           ],
@@ -513,6 +515,13 @@ describe('WhatsApp webhook (Ruling 193)', () => {
     'sha256=' + createHmac('sha256', secret).update(b).digest('hex');
   const stopped = async (mobile: string) =>
     (await seed.sync.query('SELECT 1 FROM core.wa_stop WHERE mobile = $1', [mobile])).rowCount;
+  // A run starts with no keyword on record (the last one applied is kept for 8 days).
+  beforeEach(async () => {
+    await seed.admin.query(
+      `DELETE FROM core.wa_keyword_seen WHERE mobile LIKE '+9100000002%';
+       DELETE FROM core.wa_stop WHERE mobile LIKE '+9100000002%'`,
+    );
+  });
 
   it('answers 404 while the webhook is not set (the pilot)', async () => {
     expect((await app.inject({ method: 'GET', url: '/v1/public/whatsapp' })).statusCode).toBe(404);
@@ -548,7 +557,7 @@ describe('WhatsApp webhook (Ruling 193)', () => {
           headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig },
           payload: b,
         });
-      const stop = body('910000000202', ' Stop ');
+      const stop = body('910000000202', ' Stop ', PHONE_ID, sent(60));
       expect((await post(stop, sign(stop, 'another-secret-xxxxxxxx'))).statusCode).toBe(404);
       expect(await stopped('+910000000202')).toBe(0);
       expect((await post(stop, sign(stop))).statusCode).toBe(200);
@@ -560,9 +569,39 @@ describe('WhatsApp webhook (Ruling 193)', () => {
       const hello = body('910000000202', 'hello, START please');
       await post(hello, sign(hello));
       expect(await stopped('+910000000202')).toBe(1);
-      const start = body('910000000202', 'START');
+      const start = body('910000000202', 'START', PHONE_ID, sent(30));
       expect((await post(start, sign(start))).statusCode).toBe(200);
       expect(await stopped('+910000000202')).toBe(0);
+    } finally {
+      await hook.close();
+    }
+  });
+
+  it('a replayed or late START never undoes a later STOP; a message with no time is ignored (Ruling 199)', async () => {
+    const hook = await makeApp(hookEnv, undefined, { clock: { now: () => clock } });
+    try {
+      const post = async (b: string) =>
+        (
+          await hook.inject({
+            method: 'POST',
+            url: '/v1/public/whatsapp',
+            headers: { 'content-type': 'application/json', 'x-hub-signature-256': sign(b) },
+            payload: b,
+          })
+        ).statusCode;
+      const M = '910000000204';
+      const start = body(M, 'START', PHONE_ID, sent(600));
+      const stop = body(M, 'STOP', PHONE_ID, sent(300));
+      expect(await post(start)).toBe(200);
+      expect(await post(stop)).toBe(200);
+      expect(await stopped(`+${M}`)).toBe(1);
+      // The same signed START again (a replay, or Meta's late retry): still 200, still stopped.
+      expect(await post(start)).toBe(200);
+      expect(await stopped(`+${M}`)).toBe(1);
+      for (const t of [null, 'yesterday', sent(-3600), sent(9 * 86_400)]) {
+        expect(await post(body(M, 'START', PHONE_ID, t))).toBe(200);
+        expect(await stopped(`+${M}`), String(t)).toBe(1);
+      }
     } finally {
       await hook.close();
     }
