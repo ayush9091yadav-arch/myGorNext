@@ -1253,3 +1253,104 @@ describe('migration 003', () => {
     }
   });
 });
+
+describe('spray breaker counts numbers and networks (027, Ruling 240, security M8)', () => {
+  /** One new-device request from `net` (a fresh IP in it) and one wrong guess. */
+  async function wrongFrom(mobile: string, net: string) {
+    const r = await otp.request(mobile, { net, ip: otp.key('ip') });
+    expect(r.outcome).toBe('accepted');
+    expect((await otp.verify(mobile, r.binding, '12345678')).outcome).toBe('wrong');
+  }
+
+  async function sprayDetail() {
+    return (
+      await seed.admin.query<{ detail: Record<string, number> }>(
+        `SELECT detail FROM audit.alert WHERE code = 'otp_spray_breaker' AND at >= $1`,
+        [testStart],
+      )
+    ).rows.map((r) => r.detail);
+  }
+
+  it('request_otp keeps the network on the challenge; verify_otp copies it into the fail log', async () => {
+    const m = seed.mobile();
+    const net = otp.key('net');
+    await wrongFrom(m, net);
+    const ch = await seed.admin.query<{ net_key: string }>(
+      'SELECT net_key FROM otp.challenge WHERE mobile = $1',
+      [m],
+    );
+    expect(ch.rows).toEqual([{ net_key: net }]);
+    const f = await seed.admin.query<{ net_key: string }>(
+      'SELECT net_key FROM otp.fail_log WHERE mobile = $1',
+      [m],
+    );
+    expect(f.rows).toEqual([{ net_key: net }]);
+  });
+
+  it('11 wrong guesses on 2 numbers, from many networks, do not pause anyone', async () => {
+    const a = (await registered()).mobile;
+    const b = (await registered()).mobile;
+    let fails = 0;
+    for (const [mobile, guesses] of [
+      [a, [3, 3]],
+      [b, [3, 2]],
+    ] as const) {
+      for (const n of guesses) {
+        const { code, binding } = await otp.issue(mobile, { net: otp.key('net') });
+        for (let i = 0; i < n; i++) {
+          expect((await otp.verify(mobile, binding, wrongCode(code))).outcome).toBe('wrong');
+          fails++;
+        }
+        await backdate(seed.admin, 'otp.request_log', mobile, 61);
+      }
+    }
+    expect(fails).toBe(11);
+    expect(await alerts('otp_spray_breaker')).toEqual([]);
+    expect(await alerts('otp_wrong_guess_lock')).toEqual([]);
+    expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
+  });
+
+  it('more than 10 numbers from 3 networks pause new-device login, with the counts in the alert', async () => {
+    const nets = [otp.key('net'), otp.key('net'), otp.key('net')];
+    for (let i = 0; i < 10; i++) await wrongFrom(seed.mobile(), nets[i % 3] ?? '');
+    expect(await sprayDetail()).toEqual([]);
+    await wrongFrom(seed.mobile(), nets[1] ?? '');
+    expect(await alerts('otp_spray_breaker')).toEqual([{ severity: 1 }]);
+    expect(await sprayDetail()).toEqual([{ fails10m: 11, numbers10m: 11, networks10m: 3 }]);
+    expect((await otp.request(seed.mobile())).outcome).toBe('paused');
+  });
+
+  it('11 numbers from one network do not pause (the per-network limits answer that)', async () => {
+    const net = otp.key('net');
+    for (let i = 0; i < 11; i++) await wrongFrom(seed.mobile(), net);
+    expect(await alerts('otp_spray_breaker')).toEqual([]);
+    expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
+  });
+
+  it('11 numbers from 2 networks do not pause', async () => {
+    const nets = [otp.key('net'), otp.key('net')];
+    for (let i = 0; i < 11; i++) await wrongFrom(seed.mobile(), nets[i % 2] ?? '');
+    expect(await alerts('otp_spray_breaker')).toEqual([]);
+  });
+
+  it('rows without a network (before 027) count once, as one unknown network', async () => {
+    for (let i = 0; i < 10; i++)
+      await seed.admin.query(
+        `INSERT INTO otp.fail_log (at, mobile, trusted, net_key) VALUES (now(), $1, false, NULL)`,
+        [seed.mobile()],
+      );
+    await wrongFrom(seed.mobile(), otp.key('net'));
+    expect(await alerts('otp_spray_breaker')).toEqual([]);
+    await wrongFrom(seed.mobile(), otp.key('net'));
+    expect(await sprayDetail()).toEqual([{ fails10m: 12, numbers10m: 12, networks10m: 3 }]);
+  });
+
+  it('wrong guesses older than 10 minutes do not count', async () => {
+    const nets = [otp.key('net'), otp.key('net'), otp.key('net')];
+    const first = seed.mobile();
+    await wrongFrom(first, nets[0] ?? '');
+    await backdate(seed.admin, 'otp.fail_log', first, 601);
+    for (let i = 0; i < 10; i++) await wrongFrom(seed.mobile(), nets[i % 3] ?? '');
+    expect(await alerts('otp_spray_breaker')).toEqual([]);
+  });
+});
