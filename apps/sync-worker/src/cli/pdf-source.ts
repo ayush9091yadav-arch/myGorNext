@@ -4,7 +4,9 @@
  *
  *   node dist/cli/pdf-source.js check [--fy 2026-27]
  *     Inside the running worker (its own settings): reads the financial year's manifest
- *     (default: the current one, IST) and HEADs one uploaded PDF. Exit 0 = the source works.
+ *     (default: the current one, IST), HEADs one uploaded PDF, and asks for a PDF that cannot
+ *     exist: it must answer "not there" (404), which on AWS needs s3:ListBucket (Ruling 296).
+ *     Exit 0 = the source works.
  *
  *   node dist/cli/pdf-source.js match <file.pdf> <document number> <GSTIN> [--show-text]
  *     On any machine, for one PDF file: which part of the in-file check (Rulings 75, 96) passes.
@@ -44,6 +46,19 @@ export async function checkSource(source: PdfSource, fy: string, out: Out): Prom
   }
   const uploaded = rows.filter((r) => r.status === 'uploaded' && r.s3Key !== null);
   out(`manifest ${fy}: ${rows.length} rows, ${uploaded.length} uploaded`);
+  // Ruling 296: a PDF that is not there must read as "not there", or every document Inkwell has
+  // not uploaded yet would look like a broken key. On AWS that takes s3:ListBucket on the bucket.
+  try {
+    if ((await source.size(`invoices/${fy}/not-there.pdf`)) !== null) {
+      out('pdf source FAILED: a PDF that cannot exist was found');
+      return 1;
+    }
+  } catch (err) {
+    out(
+      `pdf source FAILED: a missing PDF is refused instead of "not there" (the key needs s3:ListBucket on the bucket): ${errorName(err)}`,
+    );
+    return 1;
+  }
   const first = uploaded[0];
   if (first?.s3Key == null) {
     out(`pdf source ok: reachable, but ${fy} has no uploaded PDF yet`);

@@ -67,6 +67,33 @@ describe('pdf-source check (Ruling 291)', () => {
     });
   });
 
+  it('fails when a missing PDF is refused instead of "not there" (no s3:ListBucket, Ruling 296)', async () => {
+    const real = store({
+      'manifest/2026-27/documents.csv': `${HEADER}\nINV,1,5001,2026-05-10,C1,uploaded,Y,,invoices/2026-27/5001.pdf,x,y\n`,
+      'invoices/2026-27/5001.pdf': Buffer.alloc(2048, 1),
+    });
+    const asked: string[] = [];
+    const noList = {
+      manifest: (fy: string) => real.manifest(fy),
+      get: (key: string) => real.get(key),
+      size: async (key: string) => {
+        asked.push(key);
+        const size = await real.size(key);
+        if (size === null)
+          throw Object.assign(new Error('x'), {
+            name: 'AccessDenied',
+            $metadata: { httpStatusCode: 403 },
+          });
+        return size;
+      },
+    };
+    const r = await run((out) => checkSource(noList, '2026-27', out));
+    expect(r.code).toBe(1);
+    expect(r.text).toContain('s3:ListBucket');
+    expect(r.text).toContain('AccessDenied (HTTP 403)');
+    expect(asked).toEqual(['invoices/2026-27/not-there.pdf']);
+  });
+
   it('an empty year is reachable but says so', async () => {
     const r = await run((out) => checkSource(store({}), '2027-28', out));
     expect(r.code).toBe(0);
