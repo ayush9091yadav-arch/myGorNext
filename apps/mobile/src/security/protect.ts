@@ -50,23 +50,31 @@ export function resetScreenshotReports(): void {
   lastReport = 0;
 }
 
-/** Protect the open screen while `screen` is set; null turns protection off. */
+/**
+ * Protect the open screen while `screen` is set; null turns protection off. The block follows
+ * only whether a screen is protected, so moving from one protected screen to another (Home to
+ * Shop, a list to a product) never lifts it for a moment; the listener follows the screen's name.
+ */
 export function useProtectedScreen(screen: CaptureScreen | null): void {
+  const on = screen !== null && capturePlatform() !== null;
   useEffect(() => {
-    if (screen === null || capturePlatform() === null) return;
+    if (!on) return;
     const ios = Platform.OS === 'ios';
     void preventScreenCaptureAsync(KEY).catch(() => undefined);
     if (ios) void enableAppSwitcherProtectionAsync(0.6).catch(() => undefined);
+    return () => {
+      void allowScreenCaptureAsync(KEY).catch(() => undefined);
+      if (ios) void disableAppSwitcherProtectionAsync().catch(() => undefined);
+    };
+  }, [on]);
+  useEffect(() => {
+    if (screen === null || !on) return;
     let sub: { remove: () => void } | null = null;
     try {
       sub = addScreenshotListener(() => void reportScreenshot(screen));
     } catch {
       sub = null; // no detection on this system; the block and the watermark still apply
     }
-    return () => {
-      sub?.remove();
-      void allowScreenCaptureAsync(KEY).catch(() => undefined);
-      if (ios) void disableAppSwitcherProtectionAsync().catch(() => undefined);
-    };
-  }, [screen]);
+    return () => sub?.remove();
+  }, [screen, on]);
 }
