@@ -312,6 +312,32 @@ describe('send rules (Rulings 192, 193)', () => {
     expect((await messages()).map((x) => x.reason)).toContain('weekly_cap');
   });
 
+  it('two workers never send the same message: the second run is busy (Ruling 198)', async () => {
+    const t = await team();
+    await note(t.firm);
+    const a = setup();
+    const b = setup();
+    // The first worker's send hangs in the provider call while the second worker's run starts.
+    let entered!: () => void;
+    let letGo!: () => void;
+    const inSend = new Promise<void>((r) => (entered = r));
+    const gate = new Promise<void>((r) => (letGo = r));
+    const real = a.sender.send.bind(a.sender);
+    a.sender.send = async (...args) => {
+      entered();
+      await gate;
+      return real(...args);
+    };
+    const first = a.m.runOnce();
+    await inSend;
+    expect(await b.m.runOnce()).toEqual({ fanned: 0, sent: 0, busy: true });
+    letGo();
+    expect((await first).sent).toBe(4);
+    expect(await b.m.runOnce()).toEqual({ fanned: 0, sent: 0 });
+    expect(a.sender.messages).toHaveLength(4);
+    expect(b.sender.messages).toEqual([]);
+  });
+
   it('a failed send is retried with backoff; after 5 tries it fails with one alert', async () => {
     const t = await team();
     const { m, sender, setNow } = setup();

@@ -34,6 +34,10 @@ import { reasonOf } from './otp-dispatcher.js';
  * hours gets none. Send: every check is made again at send time (the person, the role, the
  * settings, STOP); quiet hours move a message to their end; marketing messages stop at 2 a person
  * a week; a message not sent within 24 hours of its notice expires; 5 failed tries end it.
+ *
+ * One run at a time (Ruling 198): the run holds a session advisory lock, as the other outboxes
+ * do, so a second worker (a deploy overlap, a dev script beside the worker) returns `busy` and
+ * never sends the same message again; every end state is written only while the row is pending.
  */
 export interface MessagesDeps {
   /** portal_sync */
@@ -48,6 +52,7 @@ export interface MessagesDeps {
   now?: () => Date;
 }
 
+const LOCK_KEY = 'notify_messages';
 const FAN_BATCH = 200;
 const SEND_BATCH = 20;
 const ALERT_REPEAT_HOURS = 24;
@@ -113,10 +118,25 @@ export class NotificationMessages {
     this.now = deps.now ?? (() => new Date());
   }
 
-  async runOnce(): Promise<{ fanned: number; sent: number }> {
-    const fanned = await this.fanOut();
-    const sent = await this.sendDue();
-    return { fanned, sent };
+  /** Fan-out, then the due sends, under the run lock; `busy` when another run holds it. */
+  async runOnce(): Promise<{ fanned: number; sent: number; busy?: true }> {
+    const c = await this.deps.pool.connect();
+    let locked = false;
+    try {
+      locked = (
+        await c.query<{ ok: boolean }>('SELECT pg_try_advisory_lock(hashtext($1)) AS ok', [
+          LOCK_KEY,
+        ])
+      ).rows[0]!.ok;
+      if (!locked) return { fanned: 0, sent: 0, busy: true };
+      const fanned = await this.fanOut();
+      const sent = await this.sendDue();
+      return { fanned, sent };
+    } finally {
+      if (locked)
+        await c.query('SELECT pg_advisory_unlock(hashtext($1))', [LOCK_KEY]).catch(() => undefined);
+      c.release();
+    }
   }
 
   private channels(): ('whatsapp' | 'email')[] {
@@ -320,7 +340,7 @@ export class NotificationMessages {
         `UPDATE core.notify_message
             SET tries = $2, state = CASE WHEN $3 THEN 'failed' ELSE state END,
                 reason = $4, next_at = $5
-          WHERE id = $1`,
+          WHERE id = $1 AND state = 'pending'`,
         [
           r.id,
           tries,
@@ -344,7 +364,8 @@ export class NotificationMessages {
       return false;
     }
     await this.deps.pool.query(
-      `UPDATE core.notify_message SET state = 'sent', sent_at = $2, reason = NULL WHERE id = $1`,
+      `UPDATE core.notify_message SET state = 'sent', sent_at = $2, reason = NULL
+        WHERE id = $1 AND state = 'pending'`,
       [r.id, now],
     );
     this.deps.log.info(
