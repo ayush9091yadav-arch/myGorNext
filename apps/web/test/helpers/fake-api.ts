@@ -7,7 +7,7 @@ export const FIRM_B = { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Shree
 export const me = (over: Partial<Me> = {}): Me => ({
   displayName: 'Partner One',
   mobileLast4: '0000',
-  firm: FIRM_A,
+  firm: { ...FIRM_A, code: 'C-DEV-0001' },
   role: 'owner',
   firms: [{ ...FIRM_A, role: 'owner' }],
   newDevice: null,

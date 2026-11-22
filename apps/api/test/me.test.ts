@@ -141,7 +141,7 @@ describe('GET /v1/me', () => {
     expect(me).toEqual({
       displayName: 'Test',
       mobileLast4: mobiles.get(a)?.slice(-4),
-      firm: { id: firmA, name: 'Test Firm' },
+      firm: { id: firmA, name: 'Test Firm', code: expect.stringMatching(/^TST-/) as string },
       role: 'owner',
       firms: [{ id: firmA, name: 'Test Firm', role: 'owner' }],
       newDevice: null,

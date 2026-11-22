@@ -71,9 +71,9 @@ export class MeController {
     return Me.parse({
       displayName: fresh.person.displayName,
       mobileLast4: fresh.person.mobile.slice(-4),
-      firm: { id: firm.id, name: firm.name },
+      firm: { id: firm.id, name: firm.name, code: firm.code },
       role: firm.role,
-      firms: fresh.firms,
+      firms: fresh.firms.map(({ id, name, role }) => ({ id, name, role })),
       newDevice:
         banner === null
           ? null

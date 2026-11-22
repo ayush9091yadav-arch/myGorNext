@@ -128,3 +128,8 @@ export function benefitRows(b: OfferBenefit, brand: string): string[] {
   );
   return rows;
 }
+
+/** What the product search also treats as a document number (decision 90.10, Ruling 214). */
+export const DOC_NUMBER_RE = /^\d{5,12}$/;
+/** A document number the Documents search accepts (letters, digits, / and -). */
+export const DOC_SEARCH_RE = /^[0-9A-Za-z/-]{1,20}$/;

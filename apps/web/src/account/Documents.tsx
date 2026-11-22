@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import {
   DocumentsResponse,
   DocumentsSummaryResponse,
+  DOC_SEARCH_RE,
   can,
   istToday,
   monthKey,
@@ -37,7 +38,7 @@ const STATUSES: readonly { value: DocumentStatusFilter | null; label: string }[]
   { value: 'overdue', label: 'Overdue' },
 ];
 /** What the API accepts for `q` (DocumentsQuery). */
-const NUMBER_RE = /^[0-9A-Za-z/-]{1,20}$/;
+const NUMBER_RE = DOC_SEARCH_RE;
 
 /** The list path for a filter; the API reads type, from, to, q and status only. */
 function listPath(

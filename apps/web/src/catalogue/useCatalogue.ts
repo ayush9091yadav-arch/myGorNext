@@ -98,4 +98,4 @@ export const photoSrc = (id: string, size: 'thumb' | 'full') =>
   `${API_BASE}/catalogue/photos/${encodeURIComponent(id)}?size=${size}`;
 
 /** What the band search treats as a document number too (amends decision 90.10). */
-export const DOC_NUMBER_RE = /^\d{5,12}$/;
+export { DOC_NUMBER_RE } from '@mygronext/shared';

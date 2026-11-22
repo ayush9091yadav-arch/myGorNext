@@ -69,13 +69,15 @@ describe('login contracts', () => {
     const me = {
       displayName: 'Partner',
       mobileLast4: '0000',
-      firm: firmA,
+      firm: { ...firmA, code: 'C-0001' },
       role: 'owner',
       firms: [{ ...firmA, role: 'owner' }],
       newDevice: null,
       features: { deliveries: false, messages: false },
     };
-    expect(Me.parse({ ...me, avatar: 'x', firm: { ...firmA, city: 'Surat' } })).toEqual(me);
+    expect(
+      Me.parse({ ...me, avatar: 'x', firm: { ...firmA, code: 'C-0001', city: 'Surat' } }),
+    ).toEqual(me);
     expect(LoginStep.parse({ next: 'done', firm: firmA, extra: 1 })).toEqual({
       next: 'done',
       firm: firmA,
@@ -104,7 +106,7 @@ describe('login contracts', () => {
     const me = {
       displayName: 'Partner',
       mobileLast4: '0000',
-      firm: firmA,
+      firm: { ...firmA, code: 'C-0001' },
       role: 'owner',
       firms: [{ ...firmA, role: 'owner' }],
       newDevice: null,

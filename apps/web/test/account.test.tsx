@@ -19,7 +19,7 @@ const THIS_DEVICE = 'a1b2c3d4-0000-4000-8000-000000000002';
 const me = (over: Partial<Me> = {}): Me => ({
   displayName: 'Partner One',
   mobileLast4: '0000',
-  firm: FIRM_A,
+  firm: { ...FIRM_A, code: 'C-DEV-0001' },
   role: 'owner',
   firms: [{ ...FIRM_A, role: 'owner' }],
   newDevice: null,

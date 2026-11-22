@@ -14,7 +14,7 @@ export interface FreshIdentity {
     version: number;
   };
   /** Active memberships on active firms, by firm name. */
-  firms: { id: string; name: string; role: Role }[];
+  firms: { id: string; name: string; code: string; role: Role }[];
 }
 
 /** Anything with pg's query (a pool or a client inside a transaction). */
@@ -49,8 +49,8 @@ export class IdentityRepo {
     );
     const row = p.rows[0];
     if (row === undefined) return null;
-    const f = await db.query<{ id: string; name: string; role: string }>(
-      `SELECT f.id, f.name, m.role
+    const f = await db.query<{ id: string; name: string; card_code: string; role: string }>(
+      `SELECT f.id, f.name, f.card_code, m.role
          FROM auth.membership m
          JOIN core.firm f ON f.id = m.firm_id
         WHERE m.person_id = $1 AND m.status = 'active' AND f.active
@@ -65,7 +65,12 @@ export class IdentityRepo {
         privacyVersion: row.privacy_version,
         version: row.version,
       },
-      firms: f.rows.map((r) => ({ id: r.id, name: r.name, role: Role.parse(r.role) })),
+      firms: f.rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        code: r.card_code,
+        role: Role.parse(r.role),
+      })),
     };
   }
 }

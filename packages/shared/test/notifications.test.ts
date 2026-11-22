@@ -331,7 +331,7 @@ describe('API shapes', () => {
     const base = {
       displayName: 'A',
       mobileLast4: '1234',
-      firm: { id: '00000000-0000-4000-8000-000000000001', name: 'F' },
+      firm: { id: '00000000-0000-4000-8000-000000000001', name: 'F', code: 'C-0001' },
       role: 'owner',
       firms: [],
       newDevice: null,
