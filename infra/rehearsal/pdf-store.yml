@@ -1,0 +1,53 @@
+# Local rehearsal only (Ruling 292): MinIO over TLS (a server certificate from the rehearsal CA)
+# stands in for Inkwell's S3 bucket. Production compose never runs a PDF store (Ruling 282): the
+# worker reads the AWS bucket. MinIO's own images left Docker Hub; Chainguard's builds, by digest.
+services:
+  pdf-store:
+    image: cgr.dev/chainguard/minio@sha256:e9cf6b99c226e9539ed0f14b6f00e37b07da153c7ba1f4f8709c807574b471ec
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    command: ['server', '/data', '--address', ':9000', '--certs-dir', '/certs']
+    environment:
+      MINIO_ROOT_USER: ${PDF_STORE_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${PDF_STORE_ROOT_PASSWORD:?}
+    networks:
+      core:
+        aliases: [pdf-store.rehearsal.test]
+    # For the host's seed scripts in phase B (the certificate names 127.0.0.2).
+    ports:
+      - '127.0.0.2:9000:9000'
+    volumes:
+      - ${REHEARSAL_DIR:?}/pdf-store/public.crt:/certs/public.crt:ro
+      - ${REHEARSAL_DIR:?}/pdf-store/private.key:/certs/private.key:ro # owned by 65532 while up
+      - pdfstore:/data
+
+  # The bucket, the put-only writer (Inkwell's role) and the get+list reader (the portal's).
+  pdf-store-init:
+    image: cgr.dev/chainguard/minio-client@sha256:242581d345b69d17d2c43eed9b2eef0fe0a281489c13d7733281616bcb6cc192
+    profiles: [tools]
+    restart: 'no'
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    entrypoint: ['/bin/sh', '/init/minio-init.sh']
+    networks: [core]
+    environment:
+      PDF_STORE_URL: https://pdf-store.rehearsal.test:9000
+      SSL_CERT_FILE: /ca.crt
+      PDF_STORE_ROOT_USER: ${PDF_STORE_ROOT_USER:?}
+      PDF_STORE_ROOT_PASSWORD: ${PDF_STORE_ROOT_PASSWORD:?}
+      PDF_STORE_BUCKET: ${PDF_S3_BUCKET:?}
+      PDF_STORE_WRITER_KEY: ${PDF_STORE_WRITER_KEY:?}
+      PDF_STORE_WRITER_SECRET: ${PDF_STORE_WRITER_SECRET:?}
+      PDF_STORE_READER_KEY: ${PDF_S3_ACCESS_KEY_ID:?}
+      PDF_STORE_READER_SECRET: ${PDF_S3_SECRET_ACCESS_KEY:?}
+    volumes:
+      - ../pdf-store/minio-init.sh:/init/minio-init.sh:ro
+      - ${REHEARSAL_DIR:?}/tls/ca.crt:/ca.crt:ro
+
+volumes:
+  pdfstore:

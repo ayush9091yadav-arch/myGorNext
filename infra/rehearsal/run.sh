@@ -8,6 +8,10 @@
 #            fake Turnstile, fake issue receiver; dev-mode.*.yml) and synthetic data: smoke.mjs
 #            (sign in, Home, Shop, PDFs, reports, Report a problem), then a backup and a restore
 #            drill of the rehearsal database, and no statement text in the Postgres log.
+#            Both phases: the document PDF source against a MinIO stand-in over TLS (Ruling 292):
+#            phase A reads it from the production-mode worker; phase B uploads the synthetic PDFs
+#            with the put-only writer key, publishes them through S3PdfSource with the reader key
+#            and opens one through nginx and the API.
 #   Phase C: rollback drill: the stack moved to the "previous" image tag and back, healthy.
 # Usage: MYGRONEXT_TAG=p5a-rehearsal infra/rehearsal/run.sh <work-dir OUTSIDE git> [--keep]
 # Needs the three images built with that tag (web: WEB_BUILD=check), the worker built locally
@@ -30,12 +34,13 @@ say() { echo "$*" | tee -a "$log"; }
 pass() { say "PASS  $*"; }
 fail() { say "FAIL  $*"; exit 1; }
 
-C=(docker compose -p mygronext-rh-core -f "$repo/infra/compose/core.yml" -f "$here/core.override.yml" --env-file "$dir/core.env")
+C=(docker compose -p mygronext-rh-core -f "$repo/infra/compose/core.yml" -f "$here/core.override.yml" -f "$here/pdf-store.yml" --env-file "$dir/core.env")
 D=(docker compose -p mygronext-rh-dmz -f "$repo/infra/compose/dmz.yml" -f "$here/dmz.override.yml" --env-file "$dir/dmz.env")
 CB=("${C[@]}" -f "$here/dev-mode.core.yml")
 DB=("${D[@]}" -f "$here/dev-mode.dmz.yml")
 pgc=mygronext-rh-core-postgres-1
 wkc=mygronext-rh-core-sync-worker-1
+mc_image="cgr.dev/chainguard/minio-client@sha256:242581d345b69d17d2c43eed9b2eef0fe0a281489c13d7733281616bcb6cc192"
 
 cleanup() {
   [ "$keep" = "--keep" ] && { echo "kept: stacks mygronext-rh-core / mygronext-rh-dmz, $dir"; return; }
@@ -44,6 +49,7 @@ cleanup() {
   docker network rm mygronext-rehearsal-lan >/dev/null 2>&1 || true
   # server.key was chowned to 999 for Postgres; give it back so the directory can be removed.
   docker run --rm -v "$dir/tls:/t" "$pg_image" chown "$(id -u):$(id -g)" /t/server.key >/dev/null 2>&1 || true
+  docker run --rm -v "$dir/pdf-store:/t" "$pg_image" chown "$(id -u):$(id -g)" /t/private.key >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -57,10 +63,29 @@ done
 docker network inspect mygronext-rehearsal-lan >/dev/null 2>&1 ||
   docker network create --subnet "$LAN_SUBNET" mygronext-rehearsal-lan >/dev/null
 docker run --rm -v "$dir/tls:/t" "$pg_image" chown 999:999 /t/server.key
+docker run --rm -v "$dir/pdf-store:/t" "$pg_image" chown 65532:65532 /t/private.key
 
 say "== Phase A: production mode ($(date -u +%FT%TZ), tag $tag)"
 "${C[@]}" up -d --wait postgres redis >/dev/null 2>&1 || fail "core postgres/redis did not become healthy"
 pass "core Postgres (TLS, pg_hba, uid 999, cap_drop ALL) and Redis healthy"
+"${C[@]}" up -d --wait pdf-store >/dev/null 2>&1 || fail "the MinIO stand-in did not start"
+"${C[@]}" --profile tools run --rm pdf-store-init >>"$log" 2>&1 || fail "pdf-store-init (bucket, writer, reader)"
+pass "MinIO stand-in for the PDF bucket over TLS (rehearsal CA): bucket, put-only writer, get+list reader"
+# Ruling 287: what each key may do, checked on the store itself (an object nobody publishes).
+mcx() {
+  docker run --rm --network mygronext-rh-core_core --read-only --tmpfs /tmp --cap-drop ALL \
+    -v "$dir/tls/ca.crt:/ca.crt:ro" -e SSL_CERT_FILE=/ca.crt -e MC_CONFIG_DIR=/tmp/mc \
+    -e "MC_HOST_w=https://$PDF_STORE_WRITER_KEY:$PDF_STORE_WRITER_SECRET@pdf-store.rehearsal.test:9000" \
+    -e "MC_HOST_r=https://$PDF_S3_ACCESS_KEY_ID:$PDF_S3_SECRET_ACCESS_KEY@pdf-store.rehearsal.test:9000" \
+    --entrypoint /bin/sh "$mc_image" -c "$1" >/dev/null 2>&1
+}
+probe="$PDF_S3_BUCKET/invoices/0000-00/write-probe.pdf"
+mcx "echo probe | mc pipe w/$probe" || fail "the writer key cannot put"
+mcx "mc cat w/$probe" && fail "the writer key can read"
+mcx "mc cat r/$probe" || fail "the reader key cannot read"
+mcx "echo x | mc pipe r/$PDF_S3_BUCKET/invoices/0000-00/reader-put.pdf" && fail "the reader key can put"
+mcx "mc rm r/$probe" && fail "the reader key can delete"
+pass "PDF store keys: the writer only puts (no read), the reader only reads (no put, no delete)"
 "${C[@]}" --profile tools run --rm migrate >>"$log" 2>&1 || fail "fresh-install bootstrap + migrations"
 pass "fresh-install bootstrap + migrations (migrate service, superuser over TLS from the core bridge)"
 "${C[@]}" --profile tools run --rm migrate all >>"$log" 2>&1 || fail "second migrate run"
@@ -85,6 +110,9 @@ out="$("${C[@]}" --profile tools run --rm check-config 2>/dev/null)" || fail "ch
 out="$("${D[@]}" run --rm --no-deps api node dist/check-config.js 2>/dev/null)" || fail "check-config run of the api: $out"
 [ "$out" = "config ok" ] || fail "check-config run of the api: $out"
 pass "check-config beside the running stack: the core check-config service and a one-off api container"
+out="$("${C[@]}" exec -T sync-worker node dist/cli/pdf-source.js check 2>&1)" || fail "pdf-source check (production mode): $out"
+grep -q '^pdf source ok' <<<"$out" || fail "pdf-source check (production mode): $out"
+pass "the production-mode worker reads the PDF store over TLS with the private CA and the reader key (PDF_SOURCE=s3)"
 
 # Edge: headers, hidden readiness, no session.
 hdr="$(curl -fsS -D - -o /dev/null http://127.0.0.1:80/ | tr -d '\r')"
@@ -188,7 +216,11 @@ mapfile -t e < <(wwith "ISSUE_PUSH=off"); refused "mygronext-sync-worker:$tag" "
 mapfile -t e < <(wwith "NOTIFY_WHATSAPP=fake"); refused "mygronext-sync-worker:$tag" "fake notification sender" "${e[@]}"
 mapfile -t e < <(wwith "NOTIFY_EMAIL=on"); refused "mygronext-sync-worker:$tag" "NOTIFY_EMAIL=on is refused while PILOT_READ_ONLY is true" "${e[@]}"
 mapfile -t e < <(wwith "DATABASE_URL_SYNC=postgres://portal_sync:$PORTAL_SYNC_PASSWORD@postgres/mygronext"); refused "mygronext-sync-worker:$tag" "sslmode=verify-full is required" "${e[@]}"
-pass "the images refuse unsafe production settings (20 cases above)"
+mapfile -t e < <(wwith "PDF_S3_ENDPOINT=http://pdf-store.rehearsal.test:9000"); refused "mygronext-sync-worker:$tag" "PDF_S3_ENDPOINT must be https" "${e[@]}"
+mapfile -t e < <(wwith "PDF_S3_ENDPOINT=https://169.254.169.254"); refused "mygronext-sync-worker:$tag" "a loopback, link-local or unspecified address" "${e[@]}"
+mapfile -t e < <(wwith "PDF_S3_SECRET_ACCESS_KEY=dev_pdf_reader_secret"); refused "mygronext-sync-worker:$tag" "PDF_S3_SECRET_ACCESS_KEY: a development password" "${e[@]}"
+mapfile -t e < <(wwith "PDF_SOURCE_DIR=/tmp/pdf"); refused "mygronext-sync-worker:$tag" "PDF_SOURCE_DIR is allowed only in development or test" "${e[@]}"
+pass "the images refuse unsafe production settings (24 cases above)"
 
 say "== Phase B: dev fakes on the same stack, synthetic data"
 "${CB[@]}" up -d --wait sync-worker >/dev/null 2>&1 || fail "worker in development mode"
@@ -205,15 +237,28 @@ sync_url="$(u portal_sync "$PORTAL_SYNC_PASSWORD" "sslmode=verify-full&sslrootce
   node scripts/dev-catalogue-fixtures.ts >/dev/null
   node scripts/dev-catalogue-sync.ts >/dev/null
   node scripts/dev-account-fixtures.ts >/dev/null
-  node scripts/dev-account-sync.ts >/dev/null
+  # Ruling 292: the synthetic PDFs go through the S3 stand-in, as Inkwell's do: uploaded with the
+  # put-only writer key, then published by S3PdfSource with the reader key (both over TLS).
+  export PDF_S3_ENDPOINT=https://127.0.0.2:9000 PDF_S3_CA_FILE="$dir/tls/ca.crt"
+  PDF_UPLOAD_ENDPOINT="$PDF_S3_ENDPOINT" PDF_UPLOAD_BUCKET="$PDF_S3_BUCKET" PDF_UPLOAD_CA_FILE="$PDF_S3_CA_FILE" \
+    PDF_UPLOAD_ACCESS_KEY_ID="$PDF_STORE_WRITER_KEY" PDF_UPLOAD_SECRET_ACCESS_KEY="$PDF_STORE_WRITER_SECRET" \
+    node scripts/pdf-upload.ts --dir "$repo/.dev-data/pdf"
+  node scripts/dev-account-sync.ts --pdf s3 | tee "$dir/account-sync.out" >/dev/null
   node scripts/dev-seed.ts --mobile "$mobile" --role owner >/dev/null
 ) >>"$log" 2>&1 || fail "synthetic data and test partner (dev scripts over TLS)"
 pass "synthetic catalogue, account data and an Owner seeded over TLS (dev-seed through the provisioning receiver)"
+published="$(sed -nE 's/^dev-account-sync: ([0-9]+) document PDFs published \(s3\)$/\1/p' "$dir/account-sync.out")"
+[ "${published:-0}" -gt 0 ] || fail "no document PDF published from the S3 stand-in"
+pass "synthetic PDFs uploaded with the writer key and $published published through S3PdfSource (reader key, TLS, every in-file check)"
 
 node "$here/smoke.mjs" http://127.0.0.1:80 "$wkc" "$mobile" | tee -a "$log" | grep -E '^(PASS|FAIL)' >/dev/null ||
   fail "smoke.mjs (see $log)"
 grep -q '^FAIL' "$log" && fail "smoke.mjs"
 pass "smoke.mjs: every step passed (sign in, Home, Shop, a product, Outstanding, ledger, ledger and document PDFs, Report a problem, sign out)"
+grep -q '^PASS  Document PDF' "$log" || fail "smoke.mjs did not open a document PDF"
+out="$("${CB[@]}" exec -T sync-worker node dist/cli/pdf-source.js check 2>&1)" || fail "pdf-source check after the upload: $out"
+grep -q '^pdf source ok: one uploaded PDF read' <<<"$out" || fail "pdf-source check after the upload: $out"
+pass "a document PDF from the S3 stand-in opened through nginx and the API; the worker image reads the uploaded PDFs too"
 
 [ "$(docker logs "$pgc" 2>&1 | grep -ciE 'statement:|execute <|duration:|parameters:')" = "0" ] ||
   fail "the Postgres log holds statement text"

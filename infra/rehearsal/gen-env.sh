@@ -22,6 +22,18 @@ DB_HOST=core-db.rehearsal.test
 [ -s "$dir/tls/ca.crt" ] || "$repo/infra/tls/make-certs.sh" "$dir/tls" "$DB_HOST" localhost 127.0.0.2 172.30.0.5 >/dev/null
 DMZ_CIDR="$LAN_SUBNET" CORE_DOCKER_SUBNET="$CORE_DOCKER_SUBNET" \
   envsubst '${DMZ_CIDR} ${CORE_DOCKER_SUBNET}' < "$repo/infra/postgres/pg_hba.conf.template" > "$dir/pg_hba.conf"
+# Ruling 292: the MinIO stand-in's server certificate, from the same rehearsal CA.
+if [ ! -s "$dir/pdf-store/public.crt" ]; then
+  mkdir -p "$dir/pdf-store"
+  openssl req -new -nodes -newkey rsa:2048 -sha256 -subj "/O=GroNext/CN=pdf-store.rehearsal.test" \
+    -keyout "$dir/pdf-store/private.key" -out "$dir/pdf-store/store.csr" 2>/dev/null
+  openssl x509 -req -in "$dir/pdf-store/store.csr" -CA "$dir/tls/ca.crt" -CAkey "$dir/tls/ca.key" \
+    -CAcreateserial -days 30 -sha256 -out "$dir/pdf-store/public.crt" \
+    -extfile <(printf 'subjectAltName=DNS:pdf-store.rehearsal.test,IP:127.0.0.2\nextendedKeyUsage=serverAuth\nkeyUsage=critical,digitalSignature,keyEncipherment\nbasicConstraints=critical,CA:FALSE\n') 2>/dev/null
+  rm -f "$dir/pdf-store/store.csr" "$dir/tls/ca.srl"
+  chmod 644 "$dir/pdf-store/public.crt"
+  chmod 600 "$dir/pdf-store/private.key"
+fi
 # Postgres (uid 999 in the container) must read its key and the rules; uid 101 nginx none of it.
 chmod 644 "$dir/pg_hba.conf" "$dir/tls/server.crt" "$dir/tls/ca.crt"
 chmod 600 "$dir/tls/server.key"
@@ -91,6 +103,18 @@ ORDER_STATUS_URL=https://sc.rehearsal.test/api/method/portal_order_status
 ORDER_KEYS=$(key or1)
 SLIDES_CDN_ORIGIN=
 PILOT_READ_ONLY=true
+PDF_SOURCE=s3
+PDF_S3_BUCKET=mygronext-rehearsal-documents
+PDF_S3_REGION=us-east-1
+PDF_S3_ENDPOINT=https://pdf-store.rehearsal.test:9000
+PDF_S3_PATH_STYLE=true
+PDF_S3_ACCESS_KEY_ID=rhreader$(hex 6)
+PDF_S3_SECRET_ACCESS_KEY=$(hex)
+PDF_S3_CA_FILE=/etc/mygronext/tls/ca.crt
+PDF_STORE_ROOT_USER=rhroot$(hex 6)
+PDF_STORE_ROOT_PASSWORD=$(hex)
+PDF_STORE_WRITER_KEY=rhwriter$(hex 6)
+PDF_STORE_WRITER_SECRET=$(hex)
 REHEARSAL_DIR=$dir
 LAN_SUBNET=$LAN_SUBNET
 ENV

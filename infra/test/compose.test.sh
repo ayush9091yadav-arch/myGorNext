@@ -18,6 +18,9 @@ docker compose -f infra/compose/core.yml config -q || fail "core.yml invalid"
 docker compose -f infra/compose/core.yml --profile tools config -q || fail "core.yml (tools) invalid"
 
 if grep -nE 'SAP_|XCELERATE' infra/compose/dmz.yml; then fail "dmz.yml mentions SAP_/XCELERATE"; fi
+# Ruling 282: no PDF store in production compose; MinIO is for development and the rehearsal.
+if grep -nE '^ +image: .*minio|^  (minio|pdf-store)[a-z-]*:' infra/compose/dmz.yml infra/compose/core.yml; then fail "a PDF store in production compose"; fi
+grep -q 'PDF_SOURCE: ${PDF_SOURCE:?' infra/compose/core.yml || fail "core.yml must require PDF_SOURCE"
 grep -q 'replicas: 4' infra/compose/dmz.yml || fail "api must run 4 replicas"
 grep -qE 'location = /v1/ready \{' infra/nginx/portal.conf.template || fail "nginx must hide /v1/ready"
 
@@ -119,5 +122,8 @@ docker run --rm --entrypoint sh "mygronext-sync-worker:$MYGRONEXT_TAG" -c \
 for img in mygronext-api mygronext-sync-worker; do
   docker run --rm --entrypoint sh "$img:$MYGRONEXT_TAG" -c 'test -s dist/check-config.js' || fail "$img lacks check-config"
 done
+docker run --rm --entrypoint sh "mygronext-sync-worker:$MYGRONEXT_TAG" -c \
+  'test -s dist/cli/pdf-source.js && test -d node_modules/@aws-sdk/client-s3' ||
+  fail "worker image lacks the PDF source check or the S3 client (Ruling 291)"
 
 echo "compose.test.sh: PASS"

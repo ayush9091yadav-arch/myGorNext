@@ -13,7 +13,8 @@ Deploy skeleton for myGroNext. Nothing here is applied to a live server by the r
 | `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                                    |
 | `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)                               |
 | `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units                     |
-| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167)                                                 |
+| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167), `pdf-store.yml` (MinIO over TLS, Ruling 292)   |
+| `pdf-store/minio-init.sh`        | MinIO stand-in for Inkwell's PDF bucket (development, rehearsal only): bucket, put-only writer, get+list reader          |
 
 The deploy itself is in `docs/deploy/`: `deploy-runbook.md`, `rollback-runbook.md`, `go-live-checklist.md`, and the rehearsal record.
 
@@ -44,6 +45,10 @@ DMZ_CIDR=10.0.1.0/24 CORE_DOCKER_SUBNET=172.30.0.0/24 \
 The core compose network is pinned to `CORE_DOCKER_SUBNET`, so Postgres sees the worker and the runner at known bridge addresses (Ruling 160); the worker's provisioning receiver binds its fixed `CORE_WORKER_IP` and is published on `CORE_VM_ADDR:4102` only (Ruling 159).
 
 **Web CSP.** nginx renders the template at start (envsubst limited to `SLIDES_CDN_ORIGIN`); entrypoint step `15-check-slides-origin.sh` stops nginx unless the value is empty or one exact https origin. The rendered file goes to `/etc/nginx/conf.d` on a tmpfs owned by uid 101; the container stays read-only.
+
+## Document PDFs
+
+The worker publishes invoice and credit note PDFs from Inkwell's S3 bucket (`gronext-sap-documents`, AWS ap-south-1) with its own read-only key, after checking each file (Rulings 75, 96, 282-292). Contract, keys and IAM policy: `docs/pdf-store-contract.md`. No store runs on either VM; MinIO stands in for S3 only in `infra/dev/compose.yml` (profile `pdf-store`) and the rehearsal. Check a running worker with `docker compose -f infra/compose/core.yml exec sync-worker node dist/cli/pdf-source.js check`.
 
 ## Backups
 

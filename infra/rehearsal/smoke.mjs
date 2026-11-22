@@ -173,14 +173,14 @@ step(
 const docs = await call('GET', '/v1/documents', { bearer: token });
 const withPdf = (docs.data?.items ?? []).find((d) => d.pdf === true);
 step('Documents list', docs.status === 200, `HTTP ${docs.status}`);
-if (withPdf !== undefined) {
-  const doc = await call('GET', `/v1/documents/${withPdf.id}/pdf`, { bearer: token });
-  step(
-    'Document PDF',
-    doc.status === 200 && doc.data.subarray(0, 5).toString() === '%PDF-',
-    `${doc.data.length} bytes`,
-  );
-}
+// Ruling 292: the document PDFs come from the S3 stand-in; one must open.
+step('a document with a PDF is listed', withPdf !== undefined);
+const doc = await call('GET', `/v1/documents/${withPdf.id}/pdf`, { bearer: token });
+step(
+  'Document PDF',
+  doc.status === 200 && doc.type.includes('pdf') && doc.data.subarray(0, 5).toString() === '%PDF-',
+  `${doc.data.length} bytes`,
+);
 
 // 4. Report a problem, delivered to the fake Sales Connect receiver by the worker's push job.
 const text = `Rehearsal report ${new Date().toISOString()}: please ignore.`;
