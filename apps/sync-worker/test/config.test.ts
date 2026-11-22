@@ -634,3 +634,109 @@ describe('configProblems (check-config)', () => {
     expect(problems.join('\n')).not.toContain('tok-secret');
   });
 });
+
+describe('message alerts (plan 10, Rulings 190, 191, 194)', () => {
+  const TEMPLATES =
+    'invoice:mg_invoice,credit_note:mg_credit,receipt:mg_receipt,offer:mg_offer,launch:mg_launch,dispatched:mg_dispatched,delivered:mg_delivered';
+  const meta = {
+    NOTIFY_WHATSAPP: 'meta',
+    NOTIFY_WA_PHONE_NUMBER_ID: '9876543210',
+    NOTIFY_WA_ACCESS_TOKEN: 'notify-token',
+    NOTIFY_WA_API_VERSION: 'v21.0',
+    NOTIFY_WA_LANGUAGE: 'en',
+    NOTIFY_WA_TEMPLATES: TEMPLATES,
+  };
+  const open = { ...real, PILOT_READ_ONLY: 'false' };
+
+  it('is off by default, in the pilot and everywhere', () => {
+    expect(loadConfig(fakes).notify).toEqual({ whatsapp: { mode: 'off' }, email: false });
+    expect(loadConfig(real).notify).toEqual({ whatsapp: { mode: 'off' }, email: false });
+    expect(() => loadConfig({ ...fakes, NOTIFY_WHATSAPP: 'sms' })).toThrow(/NOTIFY_WHATSAPP/);
+  });
+
+  it('the fake is development and test only', () => {
+    expect(loadConfig({ ...fakes, NOTIFY_WHATSAPP: 'fake' }).notify.whatsapp).toEqual({
+      mode: 'fake',
+    });
+    expect(() => loadConfig({ ...real, NOTIFY_WHATSAPP: 'fake' })).toThrow(
+      /fake notification sender is allowed only in development or test/,
+    );
+  });
+
+  it('meta is refused while PILOT_READ_ONLY is true, in every environment', () => {
+    expect(() => loadConfig({ ...real, ...meta })).toThrow(
+      /NOTIFY_WHATSAPP=meta is refused while PILOT_READ_ONLY is true/,
+    );
+    expect(() => loadConfig({ ...fakes, ...meta })).toThrow(/PILOT_READ_ONLY/);
+    const c = loadConfig({ ...open, ...meta }).notify.whatsapp;
+    expect(c).toEqual({
+      mode: 'meta',
+      phoneNumberId: '9876543210',
+      accessToken: 'notify-token',
+      apiVersion: 'v21.0',
+      language: 'en',
+      templates: {
+        invoice: 'mg_invoice',
+        credit_note: 'mg_credit',
+        receipt: 'mg_receipt',
+        offer: 'mg_offer',
+        launch: 'mg_launch',
+        dispatched: 'mg_dispatched',
+        delivered: 'mg_delivered',
+      },
+    });
+  });
+
+  it('meta needs every setting, a template per kind and its own number', () => {
+    for (const key of Object.keys(meta).filter((k) => k !== 'NOTIFY_WHATSAPP'))
+      expect(() => loadConfig({ ...open, ...meta, [key]: '' }), key).toThrow(
+        new RegExp(`${key} is required`),
+      );
+    expect(() =>
+      loadConfig({ ...open, ...meta, NOTIFY_WA_TEMPLATES: 'invoice:mg_invoice' }),
+    ).toThrow(/no template for credit_note/);
+    expect(() =>
+      loadConfig({ ...open, ...meta, NOTIFY_WA_TEMPLATES: `${TEMPLATES},invoice:again` }),
+    ).toThrow(/names a kind twice/);
+    expect(() =>
+      loadConfig({
+        ...open,
+        ...meta,
+        NOTIFY_WA_TEMPLATES: TEMPLATES.replace('mg_offer', 'Bad Name'),
+      }),
+    ).toThrow(/kind:template pairs/);
+    expect(() =>
+      loadConfig({ ...open, ...meta, NOTIFY_WA_PHONE_NUMBER_ID: real.WA_PHONE_NUMBER_ID }),
+    ).toThrow(/not the OTP number/);
+    // Settings for a sender that is not on are refused (a half-done switch-on).
+    expect(() => loadConfig({ ...fakes, NOTIFY_WA_ACCESS_TOKEN: 'x' })).toThrow(
+      /NOTIFY_WA_ACCESS_TOKEN is used only when NOTIFY_WHATSAPP is meta/,
+    );
+  });
+
+  it('the e-mail copy is refused in production while the pilot runs', () => {
+    expect(() => loadConfig({ ...real, NOTIFY_EMAIL: 'on' })).toThrow(
+      /NOTIFY_EMAIL=on is refused in production while PILOT_READ_ONLY is true/,
+    );
+    expect(loadConfig({ ...open, NOTIFY_EMAIL: 'on' }).notify.email).toBe(true);
+    expect(loadConfig({ ...fakes, NOTIFY_EMAIL: 'on' }).notify.email).toBe(true);
+  });
+
+  it('/dev/notifications exists only with the fake sender', async () => {
+    const { FakeNotifySender } = await import('../src/notify/notify-sender.js');
+    const checks = { checkRedis: async () => true, checkDb: async () => true };
+    const without = buildHealthServer(checks);
+    expect((await without.inject({ method: 'GET', url: '/dev/notifications' })).statusCode).toBe(
+      404,
+    );
+    const fake = new FakeNotifySender('test');
+    await fake.send('+910000000001', 'invoice', ['IN 1', '22-11-2026']);
+    const withFake = buildHealthServer(checks, undefined, undefined, fake);
+    const r = await withFake.inject({ method: 'GET', url: '/dev/notifications' });
+    expect((r.json() as { messages: { params: string[] }[] }).messages[0]?.params).toEqual([
+      'IN 1',
+      '22-11-2026',
+    ]);
+    await Promise.all([without.close(), withFake.close()]);
+  });
+});

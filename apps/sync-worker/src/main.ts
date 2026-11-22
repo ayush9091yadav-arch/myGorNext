@@ -25,6 +25,12 @@ import { createLogger } from './logger.js';
 import { AlertDispatcher } from './notify/alert-dispatcher.js';
 import { devInboxSource } from './notify/dev-inbox.js';
 import { NotificationDeriver, purgeOldNotifications } from './notify/derive.js';
+import { NotificationMessages } from './notify/messages.js';
+import {
+  FakeNotifySender,
+  MetaCloudNotifySender,
+  type NotifySender,
+} from './notify/notify-sender.js';
 import { FakeMailer, type Mailer, SmtpMailer } from './notify/mailer.js';
 import { MessageDispatcher } from './notify/message-dispatcher.js';
 import { OtpDispatcher } from './notify/otp-dispatcher.js';
@@ -330,6 +336,25 @@ async function main(): Promise<void> {
     ),
   );
 
+  // Message alerts (Rulings 190-194): only when NOTIFY_WHATSAPP or NOTIFY_EMAIL is on (both off
+  // in the read-only pilot; loadConfig refuses meta while PILOT_READ_ONLY and the fake outside
+  // development and test).
+  const nw = config.notify.whatsapp;
+  let fakeNotify: FakeNotifySender | undefined;
+  let notifySender: NotifySender | undefined;
+  if (nw.mode === 'meta') notifySender = new MetaCloudNotifySender(nw);
+  else if (nw.mode === 'fake') notifySender = fakeNotify = new FakeNotifySender(config.nodeEnv);
+  if (notifySender !== undefined || config.notify.email) {
+    const notifyMessages = new NotificationMessages({
+      pool: db,
+      log,
+      deliveries: config.deliveries.source !== 'off',
+      ...(notifySender && { sender: notifySender }),
+      ...(config.notify.email && { mailer }),
+    });
+    jobs.push(every('notify_messages', 30_000, () => notifyMessages.runOnce(), log));
+  }
+
   // "Report a problem" (plan 9): the outbox is sent every 30 seconds unless the push is off.
   let fakeIssues: FakeIssueReceiver | undefined;
   if (config.issuePush.mode !== 'off') {
@@ -352,6 +377,7 @@ async function main(): Promise<void> {
     },
     devInboxSource(config, whatsapp),
     config.nodeEnv === 'development' ? fakeIssues : undefined,
+    config.nodeEnv === 'development' ? fakeNotify : undefined,
   );
   await health.listen({ host: config.healthHost, port: config.healthPort });
   log.info(
@@ -360,6 +386,8 @@ async function main(): Promise<void> {
       sender: config.otpSender,
       mailer: config.mailer,
       catalogue: config.catalogue.source,
+      notify: config.notify.whatsapp.mode,
+      notifyEmail: config.notify.email,
     },
     'sync-worker started',
   );

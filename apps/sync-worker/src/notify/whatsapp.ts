@@ -34,7 +34,7 @@ export interface MetaCloudOptions {
 const TIMEOUT_MS = 10_000;
 
 /** Meta refuses an empty text parameter: an empty value goes out as a dash. */
-const text = (t: string) => ({ type: 'text', text: t === '' ? '-' : t });
+export const text = (t: string) => ({ type: 'text', text: t === '' ? '-' : t });
 
 /** WhatsApp Cloud API: `POST https://graph.facebook.com/<version>/<phone number id>/messages`. */
 export class MetaCloudWhatsAppSender implements WhatsAppSender {
@@ -58,33 +58,55 @@ export class MetaCloudWhatsAppSender implements WhatsAppSender {
     ]);
   }
 
-  private async post(toE164: string, name: string, components: unknown[]): Promise<void> {
-    const url = `https://graph.facebook.com/${this.opts.apiVersion}/${this.opts.phoneNumberId}/messages`;
-    let res: Response;
-    try {
-      res = await this.fetch(url, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${this.opts.accessToken}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: toE164.replace(/^\+/, ''),
-          type: 'template',
-          template: { name, language: { code: this.opts.language }, components },
-        }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch {
-      // The underlying error may quote the request; it is dropped on purpose.
-      throw new SendFailed(null);
-    }
-    // Drain the body so the connection is reused; its content is never kept.
-    await res.arrayBuffer().catch(() => undefined);
-    if (!res.ok) throw new SendFailed(res.status);
+  private post(toE164: string, name: string, components: unknown[]): Promise<void> {
+    return postTemplate(this.fetch, this.opts, toE164, name, components);
   }
+}
+
+/** The Cloud API settings one template send needs (shared with the notification sender). */
+export interface MetaPostOptions {
+  phoneNumberId: string;
+  accessToken: string;
+  apiVersion: string;
+  language: string;
+}
+
+/**
+ * One template message through the WhatsApp Cloud API. Throws SendFailed with only the HTTP
+ * status (never the request or the provider's body).
+ */
+export async function postTemplate(
+  fetch: typeof globalThis.fetch,
+  opts: MetaPostOptions,
+  toE164: string,
+  name: string,
+  components: unknown[],
+): Promise<void> {
+  const url = `https://graph.facebook.com/${opts.apiVersion}/${opts.phoneNumberId}/messages`;
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${opts.accessToken}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: toE164.replace(/^\+/, ''),
+        type: 'template',
+        template: { name, language: { code: opts.language }, components },
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    // The underlying error may quote the request; it is dropped on purpose.
+    throw new SendFailed(null);
+  }
+  // Drain the body so the connection is reused; its content is never kept.
+  await res.arrayBuffer().catch(() => undefined);
+  if (!res.ok) throw new SendFailed(res.status);
 }
 
 export interface FakeMessage {

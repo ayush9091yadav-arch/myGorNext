@@ -7,6 +7,7 @@ import {
   isProduction,
   redisUrlProblem,
 } from './prod-checks.js';
+import { NotificationKind } from '@mygronext/shared';
 import { parseKeys } from './provisioning/signature.js';
 
 const bool = z
@@ -175,6 +176,27 @@ const Env = z.object({
     z.coerce.number().int().min(30).max(3650).default(730),
   ),
   /**
+   * Message alerts for notifications (plan 10, Rulings 190-191): off (default), fake
+   * (development/test: kept in memory and shown on `/dev/notifications`) or meta (the Cloud API
+   * from the NOTIFICATION number, its own NOTIFY_WA_* settings). meta is refused while
+   * PILOT_READ_ONLY is true: the read-only pilot sends no new message to partners.
+   */
+  NOTIFY_WHATSAPP: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fake', 'meta']).default('off'),
+  ),
+  NOTIFY_WA_PHONE_NUMBER_ID: optionalText,
+  NOTIFY_WA_ACCESS_TOKEN: optionalText,
+  NOTIFY_WA_API_VERSION: optionalText,
+  NOTIFY_WA_LANGUAGE: optionalText,
+  /** `kind:template,...` with every notification kind once (docs/notifications-contract.md). */
+  NOTIFY_WA_TEMPLATES: optionalText,
+  /** Ruling 194: an e-mail copy of each message alert; refused in production while the pilot. */
+  NOTIFY_EMAIL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'on']).default('off'),
+  ),
+  /**
    * Let a feed through that keeps no item or under half of the last run's (the shrink guard
    * rejects it otherwise). Set only for a deliberate clear-out, then unset again.
    */
@@ -223,6 +245,49 @@ export interface WhatsAppConfig {
   };
   language: string;
 }
+
+const NOTIFY_WA_KEYS = [
+  'NOTIFY_WA_PHONE_NUMBER_ID',
+  'NOTIFY_WA_ACCESS_TOKEN',
+  'NOTIFY_WA_API_VERSION',
+  'NOTIFY_WA_LANGUAGE',
+  'NOTIFY_WA_TEMPLATES',
+] as const;
+
+/**
+ * NOTIFY_WA_TEMPLATES: `invoice:name,credit_note:name,...`, every kind exactly once, names as Meta
+ * allows them (lower case, digits, underscores). Throws a message naming the problem, never a value.
+ */
+export function parseNotifyTemplates(text: string): Record<NotificationKind, string> {
+  const out: Partial<Record<NotificationKind, string>> = {};
+  for (const part of text
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)) {
+    const [kind = '', name = '', ...rest] = part.split(':');
+    const k = NotificationKind.safeParse(kind);
+    if (!k.success || rest.length > 0 || !/^[a-z0-9_]{1,512}$/.test(name))
+      throw new Error('NOTIFY_WA_TEMPLATES must be kind:template pairs');
+    if (out[k.data] !== undefined) throw new Error('NOTIFY_WA_TEMPLATES names a kind twice');
+    out[k.data] = name;
+  }
+  const missing = NotificationKind.options.filter((k) => out[k] === undefined);
+  if (missing.length > 0)
+    throw new Error(`NOTIFY_WA_TEMPLATES has no template for ${missing.join(', ')}`);
+  return out as Record<NotificationKind, string>;
+}
+
+export type NotifyWhatsAppConfig =
+  | { mode: 'off' }
+  | { mode: 'fake' }
+  | {
+      mode: 'meta';
+      phoneNumberId: string;
+      accessToken: string;
+      apiVersion: string;
+      language: string;
+      templates: Record<NotificationKind, string>;
+    };
 
 export interface SyncConfig {
   nodeEnv: string | undefined;
@@ -291,6 +356,8 @@ export interface SyncConfig {
     { mode: 'off' } | { mode: 'fake' } | { mode: 'http'; url: string; keys: Map<string, Buffer> };
   /** Days a resolved partner report is kept (Ruling 157). */
   issueRetentionDays: number;
+  /** Message alerts for notifications (plan 10, Rulings 190-194). */
+  notify: { whatsapp: NotifyWhatsAppConfig; email: boolean };
   /** Delivery states (plan 4, Ruling 177). */
   deliveries:
     | { source: 'off' }
@@ -491,6 +558,40 @@ export function loadConfig(
         issue('ISSUE_PUSH_KEYS', 'ISSUE_PUSH_KEYS is required when ISSUE_PUSH is http');
       issuePushKeys = pushKeys;
     }
+    // Plan 10 (Rulings 190, 191, 194): message alerts.
+    if (v.NOTIFY_WHATSAPP === 'fake' && !devOrTest)
+      issue(
+        'NOTIFY_WHATSAPP',
+        'the fake notification sender is allowed only in development or test',
+      );
+    if (v.NOTIFY_WHATSAPP !== 'meta')
+      for (const key of NOTIFY_WA_KEYS)
+        if (v[key] !== undefined) issue(key, `${key} is used only when NOTIFY_WHATSAPP is meta`);
+    if (v.NOTIFY_WHATSAPP === 'meta') {
+      if (v.PILOT_READ_ONLY === 'true')
+        issue('NOTIFY_WHATSAPP', 'NOTIFY_WHATSAPP=meta is refused while PILOT_READ_ONLY is true');
+      for (const key of NOTIFY_WA_KEYS)
+        if (v[key] === undefined) issue(key, `${key} is required when NOTIFY_WHATSAPP is meta`);
+      if (v.NOTIFY_WA_TEMPLATES !== undefined)
+        try {
+          parseNotifyTemplates(v.NOTIFY_WA_TEMPLATES);
+        } catch (err) {
+          issue('NOTIFY_WA_TEMPLATES', err instanceof Error ? err.message : 'invalid');
+        }
+      if (
+        v.NOTIFY_WA_PHONE_NUMBER_ID !== undefined &&
+        v.NOTIFY_WA_PHONE_NUMBER_ID === v.WA_PHONE_NUMBER_ID
+      )
+        issue(
+          'NOTIFY_WA_PHONE_NUMBER_ID',
+          'NOTIFY_WA_PHONE_NUMBER_ID must be the notification number, not the OTP number',
+        );
+    }
+    if (v.NOTIFY_EMAIL === 'on' && prod && v.PILOT_READ_ONLY === 'true')
+      issue(
+        'NOTIFY_EMAIL',
+        'NOTIFY_EMAIL=on is refused in production while PILOT_READ_ONLY is true',
+      );
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)
         if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
@@ -633,6 +734,20 @@ export function loadConfig(
           }
         : { mode: e.ISSUE_PUSH },
     issueRetentionDays: e.ISSUE_RETENTION_DAYS,
+    notify: {
+      whatsapp:
+        e.NOTIFY_WHATSAPP === 'meta'
+          ? {
+              mode: 'meta',
+              phoneNumberId: e.NOTIFY_WA_PHONE_NUMBER_ID ?? '',
+              accessToken: e.NOTIFY_WA_ACCESS_TOKEN ?? '',
+              apiVersion: e.NOTIFY_WA_API_VERSION ?? '',
+              language: e.NOTIFY_WA_LANGUAGE ?? '',
+              templates: parseNotifyTemplates(e.NOTIFY_WA_TEMPLATES ?? ''),
+            }
+          : { mode: e.NOTIFY_WHATSAPP },
+      email: e.NOTIFY_EMAIL === 'on',
+    },
     deliveries:
       e.DELIVERY_SOURCE === 'http'
         ? {
