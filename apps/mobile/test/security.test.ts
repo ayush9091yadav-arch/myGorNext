@@ -84,3 +84,28 @@ describe('upgrade screen (Ruling 226)', () => {
     expect(t).toEqual([UPGRADE_TITLE, UPGRADE_TEXT, 'Open Play Store', 'Call GroNext']);
   });
 });
+
+describe('protected screens (Ruling 220)', async () => {
+  const { protectedScreenFor } = await import('../src/security/screens');
+  it('protects every screen with amounts or prices, and nothing else', () => {
+    expect(protectedScreenFor('home', null, undefined)).toBe('home');
+    expect(protectedScreenFor('home', 'notifications', undefined)).toBeNull();
+    expect(protectedScreenFor('shop', null, 'shop')).toBe('shop');
+    expect(protectedScreenFor('shop', null, 'products')).toBe('shop');
+    expect(protectedScreenFor('shop', null, 'bought')).toBe('shop');
+    expect(protectedScreenFor('shop', null, 'product')).toBe('product');
+    expect(protectedScreenFor('shop', null, 'offer')).toBe('offers');
+    for (const t of ['outstanding', 'ledger', 'documents'] as const)
+      expect(protectedScreenFor(t, null, undefined)).toBe(t);
+    expect(protectedScreenFor('account', null, undefined)).toBeNull();
+    expect(protectedScreenFor('account', 'report', undefined)).toBeNull();
+  });
+
+  it('Home wires the block, the watermark and the version header on photos', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../src/Home.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/useProtectedScreen\(shielded\)/);
+    expect(src).toMatch(/shielded !== null && <Watermark code=\{me\.firm\.code\}/);
+    expect(src).toMatch(/authorization: `Bearer \$\{sid\}`, \.\.\.appHeaders\(\)/);
+  });
+});

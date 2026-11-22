@@ -12,7 +12,11 @@ import { NewLoginBanner } from './account/NewLoginBanner';
 import { tabsFor, type Tab } from './account/model';
 import { OutstandingScreen } from './account/OutstandingScreen';
 import { TabBar } from './account/TabBar';
+import { appHeaders } from './api/client';
 import { tokenStore } from './auth/token-store';
+import { useProtectedScreen } from './security/protect';
+import { protectedScreenFor } from './security/screens';
+import { Watermark } from './security/Watermark';
 import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
 import { ShopTab } from './shop/ShopTab';
 import { ReportScreen } from './account/ReportScreen';
@@ -52,7 +56,7 @@ export function Home({ me }: { me: Me }) {
   useEffect(() => {
     let live = true;
     void tokenStore.getSession().then((sid) => {
-      if (live && sid) setPhotoAuth({ authorization: `Bearer ${sid}` });
+      if (live && sid) setPhotoAuth({ authorization: `Bearer ${sid}`, ...appHeaders() });
     });
     return () => {
       live = false;
@@ -160,6 +164,18 @@ export function Home({ me }: { me: Me }) {
     });
     return () => sub.remove();
   }, [tab, stack, backShop, picking, reporting, notifying]);
+
+  // Rulings 220-222: the screenshot block, its audit and the firm-code watermark.
+  const shielded = protectedScreenFor(
+    tab,
+    notifying && tab === 'home'
+      ? 'notifications'
+      : reporting && tab === 'account'
+        ? 'report'
+        : null,
+    stack[stack.length - 1]?.name,
+  );
+  useProtectedScreen(shielded);
 
   const others = me.firms.filter((f) => f.id !== me.firm.id);
   const doSwitch = async (firmId: string) => {
@@ -335,6 +351,7 @@ export function Home({ me }: { me: Me }) {
               onSwitchFirm={() => setPicking(true)}
             />
           )}
+          {shielded !== null && <Watermark code={me.firm.code} today={today} />}
         </View>
       </PhotoAuth.Provider>
       <TabBar tabs={tabs} current={tab} onPick={go} />
