@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import Constants from 'expo-constants';
-import { ApiErrorBody, CSRF_HEADER } from '@mygronext/shared';
+import {
+  APP_UPGRADE_REQUIRED,
+  APP_VERSION_HEADER,
+  ApiErrorBody,
+  CSRF_HEADER,
+} from '@mygronext/shared';
 import { tokenStore } from '../auth/token-store';
 
 /** React Native sets the global __DEV__ in development builds only. */
@@ -24,6 +29,15 @@ function resolveBase(raw: unknown): string {
 }
 
 const BASE = resolveBase(Constants.expoConfig?.extra?.['apiBaseUrl']);
+
+/**
+ * The app's own version (app.config.ts `version`), sent as X-App-Version on every request so the
+ * API can refuse a build older than MIN_APP_VERSION (Ruling 225).
+ */
+export const APP_VERSION: string = Constants.expoConfig?.version ?? '0.0.0';
+
+/** The headers every request of the app carries, also the photo requests (Ruling 133). */
+export const appHeaders = (): Record<string, string> => ({ [APP_VERSION_HEADER]: APP_VERSION });
 /** The portal's origin: the Turnstile token page and the web-only pages live there. */
 export const PORTAL_ORIGIN = new URL(BASE).origin;
 
@@ -69,6 +83,13 @@ export function setOnUnauthenticated(fn: (() => void) | null): void {
   onUnauthenticated = fn;
 }
 
+let onUpgradeRequired: (() => void) | null = null;
+
+/** Register the hook called when the API says this app is too old (426, Ruling 226). */
+export function setOnUpgradeRequired(fn: (() => void) | null): void {
+  onUpgradeRequired = fn;
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 /**
@@ -97,7 +118,7 @@ export async function request<T>(
   extra?: Record<string, string>,
 ): Promise<T> {
   assertApiPath(path);
-  const headers = new Headers({ accept: 'application/json', ...extra });
+  const headers = new Headers({ accept: 'application/json', ...extra, ...appHeaders() });
   const sid = await tokenStore.getSession();
   if (sid) headers.set('authorization', `Bearer ${sid}`);
   const init: RequestInit = { method, headers, credentials: 'omit' };
@@ -119,6 +140,8 @@ export async function request<T>(
   if (!res.ok) {
     if (res.status === 401) await unauthenticated(sid);
     const env = ApiErrorBody.safeParse(payload);
+    if (res.status === 426 && env.success && env.data.error.code === APP_UPGRADE_REQUIRED)
+      onUpgradeRequired?.();
     if (env.success) {
       const { code, message, requestId, details } = env.data.error;
       throw new ApiError(code, res.status, requestId, message, details);
@@ -160,7 +183,7 @@ export function dispositionName(header: string | null): string | null {
  */
 export async function requestBytes(path: string, accept: string): Promise<BytesResult> {
   assertApiPath(path);
-  const headers = new Headers({ accept });
+  const headers = new Headers({ accept, ...appHeaders() });
   const sid = await tokenStore.getSession();
   if (sid) headers.set('authorization', `Bearer ${sid}`);
   let res: Response;
@@ -170,6 +193,7 @@ export async function requestBytes(path: string, accept: string): Promise<BytesR
     return { ok: false, status: 0 };
   }
   if (res.status === 401) await unauthenticated(sid);
+  if (res.status === 426) onUpgradeRequired?.();
   if (!res.ok) return { ok: false, status: res.status };
   try {
     const bytes = new Uint8Array(await res.arrayBuffer());

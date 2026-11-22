@@ -12,7 +12,7 @@ const secure = new Map<string, string>();
 async function load(apiBaseUrl: unknown) {
   vi.resetModules();
   vi.doMock('expo-constants', () => ({
-    default: { expoConfig: { extra: { apiBaseUrl } } },
+    default: { expoConfig: { version: '0.3.1', extra: { apiBaseUrl } } },
   }));
   vi.doMock('expo-secure-store', () => ({
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WUTDO',
@@ -286,5 +286,39 @@ describe('login flow', () => {
     );
     expect(await login.switchFirm(FIRM.id)).toBe(false);
     expect(secure.get('sid')).toBe('sid-2');
+  });
+});
+
+describe('app version and the upgrade answer (Rulings 225, 226)', () => {
+  it('every request carries X-App-Version, JSON and bytes alike', async () => {
+    const { apiGet, requestBytes } = await load('https://my.gronext.in');
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
+    await apiGet('/me', Schema);
+    expect(headersOf(0).get('x-app-version')).toBe('0.3.1');
+    fetchMock.mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
+    await requestBytes('/ledger/pdf', 'application/pdf');
+    expect(headersOf(1).get('x-app-version')).toBe('0.3.1');
+  });
+
+  it('a 426 app_upgrade_required calls the upgrade hook; another 426 code does not', async () => {
+    const { apiGet, setOnUpgradeRequired } = await load('https://my.gronext.in');
+    const hook = vi.fn();
+    setOnUpgradeRequired(hook);
+    fetchMock.mockResolvedValueOnce(
+      json(426, {
+        error: { code: 'app_upgrade_required', message: 'Update the app', requestId: 'r1' },
+      }),
+    );
+    await expect(apiGet('/me', Schema)).rejects.toMatchObject({
+      status: 426,
+      code: 'app_upgrade_required',
+    });
+    expect(hook).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(
+      json(426, { error: { code: 'other', message: 'x', requestId: 'r2' } }),
+    );
+    await expect(apiGet('/me', Schema)).rejects.toMatchObject({ status: 426 });
+    expect(hook).toHaveBeenCalledTimes(1);
+    setOnUpgradeRequired(null);
   });
 });
