@@ -293,6 +293,7 @@ const card = (over: Partial<ProductCard> = {}): ProductCard => ({
   photo: null,
   isNew: false,
   bundle: null,
+  orderable: true,
   offerCount: 0,
   ...over,
 });

@@ -21,6 +21,7 @@ import './orders.css';
 export const PROBLEM_TEXT: Readonly<Record<CartLineProblem, string>> = {
   price_on_request: 'Price on request. Call your GroNext team for this one.',
   price_held: 'Prices are being updated. Try again in a little while.',
+  not_orderable: 'This one cannot be ordered here. Call your GroNext team.',
   not_listed: 'No longer in the catalogue. Remove it to continue.',
 };
 

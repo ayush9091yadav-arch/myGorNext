@@ -93,6 +93,7 @@ export const card = (n: number, over: Record<string, unknown> = {}) => ({
   price: { amountInclGst: '54990.00', from: '2026-11-01' },
   isNew: false,
   bundle: null,
+  orderable: true,
   offerCount: 0,
   ...over,
 });

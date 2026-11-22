@@ -89,6 +89,7 @@ const card = (over: Partial<ProductCard> = {}): ProductCard => ({
   photo: null,
   isNew: false,
   bundle: null,
+  orderable: true,
   offerCount: 0,
   ...over,
 });
@@ -134,6 +135,7 @@ describe('prices (decision 102, Ruling 114)', () => {
         price,
         isNew: true,
         bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] },
+        orderable: true,
         offerCount: 2,
       }),
       onOpen: vi.fn(),

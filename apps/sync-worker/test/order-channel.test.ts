@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
+  BANNED_ORDER_WORDS,
+  ORDER_STATE_LABELS,
+  ORDER_STATE_NOTES,
   OrderChangePush,
   OrderRequestPush,
   OrderStatusAnswer,
@@ -42,6 +45,7 @@ type Mode =
   | 'dup'
   | 'bad_request'
   | 'bad_request_unsigned'
+  | 'item_no_category'
   | 'bad_request_other_event'
   | 'down'
   | 'unsigned'
@@ -144,6 +148,7 @@ beforeAll(async () => {
       if (mode === 'ack') return answer(res, 200, ack, ev);
       if (mode === 'dup') return answer(res, 409, ack, ev);
       if (mode === 'bad_request') return answer(res, 422, { error: 'bad' }, ev);
+      if (mode === 'item_no_category') return answer(res, 422, { error: 'item_no_category' }, ev);
       if (mode === 'bad_request_unsigned') return answer(res, 422, { error: 'bad' }, ev, false);
       if (mode === 'bad_request_other_event')
         return answer(res, 400, { error: 'bad' }, randomUUID());
@@ -339,6 +344,19 @@ describe('OrderPushJob', () => {
     expect(ch.rows).toEqual([{ push_state: 'refused' }]);
     const a = await alerts();
     expect(a).toEqual([{ code: 'order_push_refused', detail: { count: 1, orders: [id] } }]);
+  });
+
+  it('a signed 422 item_no_category is final and reads "Not received by GroNext", never stock (Ruling 278)', async () => {
+    const id = await order();
+    mode = 'item_no_category';
+    expect(await pushJob().runOnce()).toMatchObject({ refused: 1 });
+    expect((await row(id)).push_state).toBe('refused');
+    expect(await notices(id)).toEqual([]);
+    // the partner-facing state of a refused push is not_sent (apps/api orders.repo)
+    expect(ORDER_STATE_LABELS.not_sent).toBe('Not received by GroNext');
+    expect(ORDER_STATE_NOTES.not_sent).not.toMatch(BANNED_ORDER_WORDS);
+    const a = await alerts();
+    expect(JSON.stringify(a)).not.toMatch(BANNED_ORDER_WORDS);
   });
 
   it('a refusal counts only when Sales Connect signed it for this request (Ruling 274)', async () => {

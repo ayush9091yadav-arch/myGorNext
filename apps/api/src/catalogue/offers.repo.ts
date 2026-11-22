@@ -64,6 +64,22 @@ export const liveBundleSql = (today: string): string => `
    WHERE bu.valid_from <= ${today} AND (bu.valid_to IS NULL OR bu.valid_to >= ${today})
    ORDER BY bu.main_item_code, bu.valid_from DESC, bu.code`;
 
+/**
+ * Ruling 278: true when the item `i` has an IT, CE or SDA category and every item of its bundle
+ * (any bundle in its dates) has one too. An add-on that is not in the catalogue has no known
+ * category and counts as having none. Sales Connect refuses a whole order with an
+ * uncategorised line (`item_no_category`), so the portal never lets one be sent.
+ */
+export const orderableSql = (today: string): string => `
+  (COALESCE((SELECT og.category <> 'OTHER' FROM catalogue.item_group og
+              WHERE og.id = i.group_id), false)
+   AND NOT EXISTS (
+     SELECT 1 FROM (${liveBundleSql(today)}) olb
+       JOIN catalogue.bundle_add_on oa ON oa.bundle_id = olb.id
+       LEFT JOIN catalogue.item oi ON oi.code = oa.item_code
+       LEFT JOIN catalogue.item_group oag ON oag.id = oi.group_id
+      WHERE olb.main_item_code = i.code AND COALESCE(oag.category, 'OTHER') = 'OTHER'))`;
+
 export interface CardExtra {
   bundle: ProductBundle | null;
   offerCount: number;

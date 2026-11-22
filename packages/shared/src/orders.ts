@@ -65,6 +65,8 @@ export const CartLineProblem = z.enum([
   'price_on_request',
   /** The catalogue is over 24 hours old (Ruling 110): prices are being updated. */
   'price_held',
+  /** The item, or an item of its bundle, has no IT, CE or SDA category (Ruling 278). */
+  'not_orderable',
 ]);
 export type CartLineProblem = z.infer<typeof CartLineProblem>;
 
@@ -366,6 +368,8 @@ export function orderErrorText(code: string | undefined): string {
       return 'Your cart is empty.';
     case 'price_on_request':
       return 'This product is price on request. Please call your GroNext team.';
+    case 'not_orderable':
+      return 'This product cannot be ordered here. Please call your GroNext team.';
     case 'cart_full':
       return `A cart holds at most ${CART_MAX_LINES} products.`;
     case 'order_value_limit':

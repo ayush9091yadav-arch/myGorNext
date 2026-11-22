@@ -149,6 +149,9 @@ export class OrdersController {
     if (ship === undefined) throw new OrderError('ship_to_unknown');
     const priced = await pricedCart(tx, s.personId, this.clock.now());
     if (priced.lines.length === 0) throw new OrderError('cart_empty');
+    // Ruling 278: an uncategorised product is named by its own code, not the general one.
+    if (priced.lines.some((l) => l.view.problem === 'not_orderable'))
+      throw new OrderError('not_orderable');
     if (!priced.cart.ready) throw new OrderError('cart_not_ready');
     const total = toPaise(priced.cart.totalInclGst);
     if (total > rupees(this.cfg.orders.maxOrderInr)) throw new OrderError('order_value_limit');

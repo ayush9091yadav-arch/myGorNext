@@ -11,7 +11,7 @@ import {
   toPaise,
 } from '@mygronext/shared';
 import { STALE_AFTER_MS } from '../account/account.repo.js';
-import { liveBundleSql, OFFERS_STALE_AFTER_MS } from '../catalogue/offers.repo.js';
+import { liveBundleSql, OFFERS_STALE_AFTER_MS, orderableSql } from '../catalogue/offers.repo.js';
 import type { DealerTx } from '../scope/dealer-db.service.js';
 
 /*
@@ -55,6 +55,7 @@ interface LineRow {
   brand: string | null;
   model: string | null;
   category: CategoryCode | null;
+  orderable: boolean | null;
   photo_id: string | null;
   nlc: string | null;
   bundle_code: string | null;
@@ -98,7 +99,7 @@ export async function pricedCart(tx: DealerTx, personId: string, now: number): P
                     i.id AS item_id, i.name, b.name AS brand, i.model, g.category,
                     (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id
                       ORDER BY p.ord LIMIT 1) AS photo_id,
-                    i.nlc_incl_gst::text AS nlc,
+                    i.nlc_incl_gst::text AS nlc, ${orderableSql('$2::date')} AS orderable,
                     CASE WHEN $3::boolean THEN bu.code END AS bundle_code,
                     CASE WHEN $3::boolean AND bu.id IS NOT NULL THEN (
                       SELECT json_agg(json_build_object('itemCode', a.item_code, 'name', a.name,
@@ -140,11 +141,13 @@ function priceLine(r: LineRow, pricesStale: boolean): PricedLine {
   const listed = r.item_id !== null;
   const problem: CartLineProblem | null = !listed
     ? 'not_listed'
-    : pricesStale
-      ? 'price_held'
-      : r.nlc === null || toPaise(r.nlc) === 0n
-        ? 'price_on_request'
-        : null;
+    : r.orderable !== true
+      ? 'not_orderable'
+      : pricesStale
+        ? 'price_held'
+        : r.nlc === null || toPaise(r.nlc) === 0n
+          ? 'price_on_request'
+          : null;
   const unit = problem === null ? r.nlc : null;
   const addOns = (r.add_ons ?? []).slice(0, OFFER_LIMITS.addOns);
   const wireBundle =

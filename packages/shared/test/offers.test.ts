@@ -277,6 +277,7 @@ describe('partner-facing offers shapes', () => {
       photo: null,
       isNew: false,
       bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] },
+      orderable: true,
       offerCount: 2,
     };
     expect(ProductCard.safeParse(p).success).toBe(true);

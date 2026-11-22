@@ -10,6 +10,7 @@ const card = (id: string): ProductCard => ({
   photo: null,
   isNew: false,
   bundle: null,
+  orderable: true,
   offerCount: 0,
 });
 const offer = (id: string, brand = 'nova'): OfferCard => ({

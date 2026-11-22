@@ -27,6 +27,7 @@ import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
 import type { AppConfig } from '../config.js';
 import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
+import { orderableSql } from '../catalogue/offers.repo.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { catalogueState, type PricedCart, pricedCart } from './cart.repo.js';
@@ -127,12 +128,15 @@ export class CartController {
     const now = this.clock.now();
     const out = await this.db.run(s, async (tx) => {
       const st = await catalogueState(tx, now);
-      const item = await tx.query<{ code: string; nlc: string }>(
-        'SELECT code, nlc_incl_gst::text AS nlc FROM catalogue.item WHERE id = $1',
-        [body.data.productId],
+      const item = await tx.query<{ code: string; nlc: string; orderable: boolean }>(
+        `SELECT i.code, i.nlc_incl_gst::text AS nlc, ${orderableSql('$2::date')} AS orderable
+           FROM catalogue.item i WHERE i.id = $1`,
+        [body.data.productId, st.today],
       );
       const it = item.rows[0];
       if (it === undefined) throw notFound();
+      // Ruling 278: no IT, CE or SDA category (on it or on a bundle item): never added.
+      if (!it.orderable) throw new OrderError('not_orderable');
       // Ruling 244: a price-on-request product is asked for by phone, not added.
       if (toPaise(it.nlc) === 0n) throw new OrderError('price_on_request');
       const cartId = await touchCart(tx, s);
@@ -226,21 +230,26 @@ export class CartController {
     if (!body.success) throw badRequest();
     const now = this.clock.now();
     const out = await this.db.run(s, async (tx) => {
-      const lines = await tx.query<{ item_code: string; units: number; nlc: string | null }>(
-        `SELECT l.item_code, l.units, i.nlc_incl_gst::text AS nlc
+      const st = await catalogueState(tx, now);
+      const lines = await tx.query<{
+        item_code: string;
+        units: number;
+        nlc: string | null;
+        orderable: boolean | null;
+      }>(
+        `SELECT l.item_code, l.units, i.nlc_incl_gst::text AS nlc, ${orderableSql('$2::date')} AS orderable
            FROM dealer.order_request o
            JOIN dealer.order_line l ON l.order_id = o.id
            LEFT JOIN catalogue.item i ON i.code = l.item_code
           WHERE o.id = $1 ORDER BY l.line_no`,
-        [body.data.orderId],
+        [body.data.orderId, st.today],
       );
       if (lines.rowCount === 0) throw notFound();
-      const st = await catalogueState(tx, now);
       const cartId = await touchCart(tx, s);
       let added = 0;
       let skipped = 0;
       for (const l of lines.rows) {
-        if (l.nlc === null || toPaise(l.nlc) === 0n) {
+        if (l.nlc === null || toPaise(l.nlc) === 0n || l.orderable !== true) {
           skipped += 1;
           continue;
         }

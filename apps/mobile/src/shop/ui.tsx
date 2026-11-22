@@ -172,7 +172,7 @@ export function ProductGrid({
   return (
     <View style={u.grid} accessibilityLabel="Products">
       {items.map((p) =>
-        addable && priceView(p)?.kind === 'price' ? (
+        addable && p.orderable && priceView(p)?.kind === 'price' ? (
           <View key={p.id} style={u.cardHalf}>
             <ProductTile p={p} onOpen={onOpen} width={-1} />
             <QuickAdd productId={p.id} name={p.name} />
