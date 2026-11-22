@@ -147,10 +147,10 @@ for c in $("${D[@]}" ps -q) $("${C[@]}" ps -q); do
   name="$(docker inspect "$c" --format '{{.Name}}')"
   [ "$(docker inspect "$c" --format '{{json .HostConfig.CapDrop}}')" = '["ALL"]' ] || fail "$name: cap_drop ALL"
   user="$(docker inspect "$c" --format '{{.Config.User}}')"
-  case "$user" in node | 101 | 999:999) ;; *) fail "$name runs as '$user'" ;; esac
+  case "$name:$user" in *:node | *:101 | *:999:999 | *pdf-store*:65532) ;; *) fail "$name runs as '$user'" ;; esac
   case "$name" in *postgres*) ;; *) [ "$(docker inspect "$c" --format '{{.HostConfig.ReadonlyRootfs}}')" = true ] || fail "$name: read-only" ;; esac
 done
-pass "every container: non-root, cap_drop ALL; all but Postgres read-only"
+pass "every container: non-root, cap_drop ALL; all but Postgres read-only (the MinIO stand-in too, uid 65532)"
 
 # The provisioning receiver answers only signed calls.
 code="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.2:4102/provisioning/v1/events)"
