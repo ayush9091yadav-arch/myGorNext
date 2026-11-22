@@ -30,6 +30,13 @@ interface WebhookMessage {
   interactive?: { button_reply?: { title?: unknown } };
 }
 
+/**
+ * Keywords applied from one request, at most (Ruling 200). Meta batches a few events; a signed
+ * body is still never allowed to turn into an unbounded run of database calls. The rest of an
+ * oversized batch is dropped: the person's next STOP counts as usual.
+ */
+export const WEBHOOK_MAX_KEYWORDS = 50;
+
 /** The words of one incoming message: a text, a quick-reply button or an interactive reply. */
 function wordsOf(m: WebhookMessage): string | null {
   const t = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title;
@@ -104,7 +111,8 @@ export class WhatsAppWebhookController {
     }
     let stops = 0;
     let starts = 0;
-    for (const entry of asArray((req.body as { entry?: unknown } | null)?.entry)) {
+    let calls = 0;
+    scan: for (const entry of asArray((req.body as { entry?: unknown } | null)?.entry)) {
       for (const change of asArray((entry as { changes?: unknown }).changes)) {
         const value = (change as { value?: Record<string, unknown> }).value;
         const meta = value?.['metadata'] as { phone_number_id?: unknown } | undefined;
@@ -115,6 +123,10 @@ export class WhatsAppWebhookController {
           const at = sentAt(m);
           if (k === null || at === null) continue;
           if (typeof m.from !== 'string' || !/^\d{8,15}$/.test(m.from)) continue;
+          if (++calls > WEBHOOK_MAX_KEYWORDS) {
+            this.log.warn({ event: 'whatsapp_webhook_capped' }, 'webhook batch cut short');
+            break scan;
+          }
           const r = await this.infra.authPool.query<{ applied: boolean }>(
             'SELECT core.record_wa_keyword($1, $2, $3) AS applied',
             [`+${m.from}`, k === 'stop', at],

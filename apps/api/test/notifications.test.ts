@@ -607,6 +607,34 @@ describe('WhatsApp webhook (Ruling 193)', () => {
     }
   });
 
+  it('one request applies at most 50 keywords (Ruling 200)', async () => {
+    const hook = await makeApp(hookEnv, undefined, { clock: { now: () => clock } });
+    try {
+      const messages = Array.from({ length: 60 }, (_, i) => ({
+        from: `9100000002${String(10 + i)}`,
+        timestamp: sent(),
+        type: 'text',
+        text: { body: 'STOP' },
+      }));
+      const b = JSON.stringify({
+        entry: [{ changes: [{ value: { metadata: { phone_number_id: PHONE_ID }, messages } }] }],
+      });
+      const r = await hook.inject({
+        method: 'POST',
+        url: '/v1/public/whatsapp',
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': sign(b) },
+        payload: b,
+      });
+      expect(r.statusCode).toBe(200);
+      const n = await seed.sync.query(
+        `SELECT 1 FROM core.wa_stop WHERE mobile LIKE '+9100000002%'`,
+      );
+      expect(n.rowCount).toBe(50);
+    } finally {
+      await hook.close();
+    }
+  });
+
   it('the webhook settings are refused while the pilot runs, and all three are needed', async () => {
     await expect(makeApp({ ...hookEnv, PILOT_READ_ONLY: 'true' })).rejects.toThrow(
       /webhook is refused while PILOT_READ_ONLY/,
