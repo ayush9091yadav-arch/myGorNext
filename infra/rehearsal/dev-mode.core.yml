@@ -10,4 +10,8 @@ services:
       MAILER: fake
       ISSUE_PUSH: fake
       ORDER_PUSH: fake
+      # The fake takes no URL or key (the config refuses them unless ORDER_PUSH is http).
+      ORDER_PUSH_URL: ''
+      ORDER_STATUS_URL: ''
+      ORDER_KEYS: ''
       PROVISIONING_KEYS: dev:bXlncm9uZXh0LWRldi1wcm92aXNpb25pbmcta2V5ISE=
