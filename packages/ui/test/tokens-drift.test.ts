@@ -1,0 +1,111 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { brand, ink, light, r, radius, t } from '../src/index.js';
+
+/**
+ * Ruling 210: the web keeps its tokens as CSS custom properties, the app reads this package.
+ * Every mapped variable must hold the same value in both, so the two cannot drift again.
+ */
+const css = readFileSync(
+  fileURLToPath(new URL('../../../apps/web/src/styles/tokens.css', import.meta.url)),
+  'utf8',
+);
+
+function cssVars(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of text.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gi))
+    out.set(m[1]!, m[2]!.trim().toLowerCase());
+  return out;
+}
+const vars = cssVars(css);
+
+const MAP: [string, string | number][] = [
+  // account screens (decision 90)
+  ['--ink-900', t.ink900],
+  ['--ink-700', t.ink700],
+  ['--ink-600', t.ink600],
+  ['--ink-500', t.ink500],
+  ['--line-300', t.line300],
+  ['--line-200', t.line200],
+  ['--floor-100', t.floor],
+  ['--tile-50', t.tile],
+  ['--surface', t.surface],
+  ['--band', t.band],
+  ['--amber-500', t.amber500],
+  ['--amber-600', t.amber600],
+  ['--amber-100', t.amber100],
+  ['--amber-800', t.amber800],
+  ['--gold-400', t.gold400],
+  ['--age-2', t.age2],
+  ['--age-3', t.age3],
+  ['--red-700', t.red700],
+  ['--red-50', t.red50],
+  ['--green-700', t.green700],
+  ['--green-50', t.green50],
+  ['--r-badge', `${r.badge}px`],
+  ['--r-tile', `${r.tile}px`],
+  ['--r-card', `${r.card}px`],
+  ['--r-sheet', `${r.sheet}px`],
+  ['--r-search', `${r.search}px`],
+  ['--r-pill', `${r.pill}px`],
+  // light theme (decision 89)
+  ['--color-bg', light.bg],
+  ['--color-surface', light.surface],
+  ['--color-surface-2', light.surface2],
+  ['--color-text', light.text],
+  ['--color-text-2', light.text2],
+  ['--color-text-muted', light.textMuted],
+  ['--color-border', light.border],
+  ['--color-border-strong', light.borderStrong],
+  ['--color-input-edge', light.inputEdge],
+  ['--color-primary', light.primary],
+  ['--color-primary-hover', light.primaryHover],
+  ['--color-cta', light.cta],
+  ['--color-cta-hover', light.ctaHover],
+  ['--color-accent', light.accent],
+  ['--color-danger', light.danger],
+  ['--color-tint', light.tint],
+  ['--color-note-bg', light.noteBg],
+  ['--color-note-edge', light.noteEdge],
+  ['--color-tab-active', light.tabActive],
+  ['--bar-top', light.barTop],
+  ['--bar-mid', light.barMid],
+  ['--bar-end', light.barEnd],
+  ['--color-brand-gold', brand.gold],
+  ['--color-brand-grey', brand.grey],
+  ['--radius-sm', `${radius.sm}px`],
+  ['--radius-md', `${radius.md}px`],
+  ['--radius-lg', `${radius.lg}px`],
+  // sign-in screens (direction F)
+  ['--color-ink', ink.ink],
+  ['--color-ink-2', ink.ink2],
+  ['--color-mute', ink.mute],
+  ['--color-tone', ink.tone],
+  ['--color-field-edge', ink.field],
+  ['--color-line-soft', ink.line],
+  ['--color-line-bar', ink.lineBar],
+  ['--color-yellow', ink.yellow],
+  ['--color-error', ink.error],
+  ['--color-error-bg', ink.errorBg],
+  ['--color-success', ink.success],
+  ['--color-disabled-bg', ink.disabledBg],
+  ['--color-disabled-text', ink.disabledText],
+  ['--color-placeholder', ink.placeholder],
+];
+
+describe('design tokens: packages/ui and the web tokens.css agree (Ruling 210)', () => {
+  it.each(MAP)('%s', (name, value) => {
+    expect(vars.get(name), `${name} missing from tokens.css`).toBeDefined();
+    expect(vars.get(name)).toBe(String(value).toLowerCase());
+  });
+
+  it('the brand palette is the owner palette', () => {
+    expect(brand).toMatchObject({
+      black: '#171717',
+      amber: '#F8A90D',
+      gold: '#FFCC00',
+      grey: '#888888',
+    });
+  });
+});

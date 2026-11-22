@@ -1,0 +1,12 @@
+{
+  "extends": "@mygronext/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": true,
+    "sourceMap": true,
+    "types": []
+  },
+  "include": ["src"]
+}
