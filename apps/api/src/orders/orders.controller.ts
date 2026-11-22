@@ -178,6 +178,8 @@ export class OrdersController {
         partnerRef,
         payloadHash: payloadHash(priced, ship.id, remarks, partnerRef),
         confirmNeeded: total > above || mineDay + total > above,
+        confirmReason: total > above ? 'order_value' : mineDay + total > above ? 'day_total' : null,
+        confirmAbove: fromPaise(above),
       },
     };
   }

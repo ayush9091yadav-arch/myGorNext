@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
 import { CategoryCode } from './catalogue.js';
-import { fromPaise, toPaise } from './money.js';
+import { formatInr, fromPaise, toPaise } from './money.js';
 import { ProductBundle } from './offers.js';
 import { Role } from './roles.js';
 import { cleanIssueText } from './team.js';
@@ -147,6 +147,10 @@ export const OrderReviewBody = z.strictObject({
 });
 export type OrderReviewBody = z.infer<typeof OrderReviewBody>;
 
+/** Why the review asks for a code (Ruling 297). */
+export const ConfirmReason = z.enum(['order_value', 'day_total']);
+export type ConfirmReason = z.infer<typeof ConfirmReason>;
+
 export const OrderReview = z.strictObject({
   lines: z.array(CartLine).max(CART_MAX_LINES),
   units: z.number().int().nonnegative(),
@@ -158,8 +162,23 @@ export const OrderReview = z.strictObject({
   payloadHash: z.string().regex(/^[0-9a-f]{64}$/),
   /** A fresh WhatsApp code is needed to send it (Ruling 250). */
   confirmNeeded: z.boolean(),
+  /**
+   * Why the code is needed (Ruling 297): this order alone is above the threshold, or the
+   * person's orders today pass it with this one. Null when no code is needed.
+   */
+  confirmReason: ConfirmReason.nullable(),
+  /** The threshold the API is configured with (rupees, GST-inclusive), for the copy. */
+  confirmAbove: Money,
 });
 export type OrderReview = z.infer<typeof OrderReview>;
+
+/** The review's code copy (Ruling 297): says which reason applies. */
+export function confirmReasonText(reason: ConfirmReason, above: string): string {
+  const amount = formatInr(above).replace(/\.00$/, '');
+  return reason === 'order_value'
+    ? `This order is above ${amount}, so we send a fresh code on WhatsApp to your registered number, so only you can send it.`
+    : `With this order, your orders today pass ${amount}, so we send a fresh code on WhatsApp to your registered number, so only you can send it.`;
+}
 export const OrderReviewResponse = withAsOf(OrderReview);
 export type OrderReviewResponse = z.infer<typeof OrderReviewResponse>;
 

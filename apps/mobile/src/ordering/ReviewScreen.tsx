@@ -6,6 +6,7 @@ import {
   addOnLabel,
   cleanPartnerRef,
   cleanRemarks,
+  confirmReasonText,
   remarksProblem,
   rupees,
   PARTNER_REF_RE,
@@ -172,7 +173,7 @@ export function ReviewView({
           <View style={v.otpNote}>
             <Icon name="devices" size={18} color={t.ink700} />
             <Text style={[o.sub, o.grow]}>
-              For this order we send a 6-digit code to your number on WhatsApp first.
+              {confirmReasonText(review.confirmReason ?? 'order_value', review.confirmAbove)}
             </Text>
           </View>
         )}

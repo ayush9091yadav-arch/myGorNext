@@ -159,6 +159,8 @@ const review = (over: Partial<OrderReview> = {}): OrderReview => ({
   partnerRef: null,
   payloadHash: 'a'.repeat(64),
   confirmNeeded: true,
+  confirmReason: 'order_value',
+  confirmAbove: '100000.00',
   ...over,
 });
 const summary: OrderSummary = {
@@ -452,12 +454,25 @@ describe('review, code and sent (Rulings 247-253)', () => {
     expect(inputs.map((i) => i.props['maxLength'])).toEqual([300, 30]);
     const said = textOf(tree);
     expect(said).toContain(
-      'For this order we send a 6-digit code to your number on WhatsApp first.',
+      'This order is above ₹1,00,000, so we send a fresh code on WhatsApp to your registered number, so only you can send it.',
     );
+    expect(said).not.toMatch(/orders today/);
+    // Ruling 297: a small order that needs the code because of the day total says so.
+    const dayTree = render(
+      rs.ReviewView,
+      reviewProps({ review: review({ totalInclGst: '12900.00', confirmReason: 'day_total' }) }),
+    );
+    expect(textOf(dayTree)).toContain(
+      'With this order, your orders today pass ₹1,00,000, so we send a fresh code',
+    );
+    expect(textOf(dayTree)).not.toMatch(/This order is above/);
     expect(byText(tree, 'Continue')).toBeDefined();
-    const small = render(rs.ReviewView, reviewProps({ review: review({ confirmNeeded: false }) }));
+    const small = render(
+      rs.ReviewView,
+      reviewProps({ review: review({ confirmNeeded: false, confirmReason: null }) }),
+    );
     expect(byText(small, 'Send order request')).toBeDefined();
-    expect(textOf(small)).not.toMatch(/6-digit/);
+    expect(textOf(small)).not.toMatch(/fresh code/);
     for (const t of [said, textOf(small)]) {
       expect(t).not.toMatch(BANNED_ORDER_WORDS);
       expect(t).not.toMatch(/pay now|payment terms|cash discount|\bCD\b|credit limit/i);

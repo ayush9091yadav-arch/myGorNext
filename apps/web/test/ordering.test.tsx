@@ -118,7 +118,11 @@ const shipTo = ok({
   asOf: AS_OF,
 });
 
-const reviewOf = (confirmNeeded = false, hash = HASH) =>
+const reviewOf = (
+  confirmNeeded = false,
+  hash = HASH,
+  confirmReason: 'order_value' | 'day_total' | null = confirmNeeded ? 'order_value' : null,
+) =>
   ok({
     data: {
       lines: [line(1)],
@@ -134,6 +138,8 @@ const reviewOf = (confirmNeeded = false, hash = HASH) =>
       partnerRef: null,
       payloadHash: hash,
       confirmNeeded,
+      confirmReason,
+      confirmAbove: '100000.00',
     },
     asOf: AS_OF,
   });
@@ -438,6 +444,10 @@ describe('#checkout', () => {
     await screen.findByRole('radio', { name: /Godown/ });
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.queryByRole('button', { name: 'Send order request' })).toBeNull();
+    expect(
+      await screen.findByText(/^This order is above ₹1,00,000, so we send a fresh code/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/orders today/)).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Send code on WhatsApp' }));
     expect(await screen.findByText(/Code sent to \+91 ••••• •0000/)).toBeInTheDocument();
     expect(bodies('POST', '/orders/confirm-code')).toEqual([{ payloadHash: HASH }]);
@@ -457,6 +467,23 @@ describe('#checkout', () => {
       { shipToId: SHIP_2, payloadHash: HASH, code: '123456' },
       { shipToId: SHIP_2, payloadHash: HASH, code: '654321' },
     ]);
+  });
+
+  it('a code needed for the day total says so, not "this value" (Ruling 297)', async () => {
+    f.api({
+      'GET /cart': [cartOf([line(1)])],
+      'GET /orders/ship-to': [shipTo],
+      'POST /orders/review': [reviewOf(true, HASH, 'day_total')],
+    });
+    const user = await open('#checkout');
+    await screen.findByRole('radio', { name: /Godown/ });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByText(
+        'With this order, your orders today pass ₹1,00,000, so we send a fresh code on WhatsApp to your registered number, so only you can send it.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/This order is above|of this value/)).toBeNull();
   });
 });
 

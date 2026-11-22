@@ -753,6 +753,7 @@ describe('review and submit (Rulings 248-252)', () => {
     ).data;
     expect(rv.remarks).toBe('Deliver after 4 pm');
     expect(rv.confirmNeeded).toBe(false);
+    expect(rv.confirmReason).toBeNull();
     await add(a, [['LAP-1', 1]]);
     const stale = await call('POST', '/v1/orders', a.cred, {
       shipToId: shipA.main,
@@ -794,6 +795,7 @@ describe('review and submit (Rulings 248-252)', () => {
     await add(a, [['TV-1', 1]]);
     const rv = OrderReviewResponse.parse((await review(a)).json()).data;
     expect(rv.confirmNeeded).toBe(true);
+    expect([rv.confirmReason, rv.confirmAbove]).toEqual(['order_value', '100000.00']);
     const body = { shipToId: shipA.main, payloadHash: rv.payloadHash };
     expect(code(await call('POST', '/v1/orders', a.cred, body))).toBe('confirm_required');
     expect(code(await call('POST', '/v1/orders', a.cred, { ...body, code: '123456' }))).toBe(
@@ -821,7 +823,11 @@ describe('review and submit (Rulings 248-252)', () => {
     expect(row.rows[0]).toEqual({ confirmed_by_code: true });
     // the person's day is now above the threshold: even a small order needs a code
     await add(a, [['TV-2', 1]]);
-    expect(OrderReviewResponse.parse((await review(a)).json()).data.confirmNeeded).toBe(true);
+    const small = OrderReviewResponse.parse((await review(a)).json()).data;
+    expect(small.confirmNeeded).toBe(true);
+    // Ruling 297: the reason is the day total, not this order's value
+    expect(Number(small.totalInclGst)).toBeLessThanOrEqual(100_000);
+    expect(small.confirmReason).toBe('day_total');
   });
 
   it('a double submit with a code is one order: both posts answer it (Ruling 271)', async () => {

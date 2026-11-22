@@ -10,6 +10,7 @@ import {
   ShipToResponse,
   cleanPartnerRef,
   cleanRemarks,
+  confirmReasonText,
   orderErrorText,
   rupees,
   withText,
@@ -91,8 +92,7 @@ function ConfirmStep({
     <section className="mod co-confirm" aria-labelledby={`${ids}-h`}>
       <SectionHeader id={`${ids}-h`} title="Confirm with a code" />
       <p className="co-text">
-        For an order of this value we send a fresh code on WhatsApp to your registered number, so
-        only you can send it.
+        {confirmReasonText(review.confirmReason ?? 'order_value', review.confirmAbove)}
       </p>
       {!sent ? (
         <button
