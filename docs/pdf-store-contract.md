@@ -1,6 +1,6 @@
 # Document PDF store: contract between Inkwell (Windows) and myGroNext
 
-**Version 1, 22-11-2026** (Rulings 282-292). Invoices (IN) and credit notes (CN; a goods return,
+**Version 1, 22-11-2026** (Rulings 282-296). Invoices (IN) and credit notes (CN; a goods return,
 GR, is a credit note in SAP) reach partners as the exact PDFs SAP prints. The portal never renders
 an invoice itself.
 
@@ -56,11 +56,18 @@ Ruling 96). Inkwell rewrites it whenever a document's state changes, and at leas
 | `status`        | `uploaded`, `waiting_irn`, `cancelled`, `failed`, `pending` | yes: only `uploaded` is published         |
 | `irn`           | `Y` / `N`                                                   | no                                        |
 | `no_irn_reason` | `b2c`, `same_gstin`, `no_gst`, `grace_expired` or empty     | no                                        |
-| `s3_key`        | the object's key; empty until uploaded                      | yes                                       |
-| `uploaded_at`   | `yyyy-MM-dd HH:mm:ss` (IST)                                 | no (see "Re-rendered copies")             |
+| `s3_key`        | the object's key (the planned key until it is uploaded)     | yes, only with status `uploaded`          |
+| `uploaded_at`   | `yyyy-MM-dd HH:mm:ss` (IST), the last upload of that key    | yes: a change means a newer copy          |
 | `sap_update`    | SAP's last change                                           | no                                        |
 
 Rows of another type, or without a whole `doc_entry`, are ignored.
+
+## What Inkwell must keep doing for re-rendered copies
+
+- Upload a re-rendered PDF **before** the manifest that names it, and give the row a new
+  `uploaded_at` whenever the object changes (it does today: `uploaded.csv` holds the upload time).
+- Keep the row's status `failed` (with the earlier key) while a re-upload has not succeeded: the
+  portal then leaves the published copy alone.
 
 ## The PDF
 
@@ -114,7 +121,10 @@ inline policy `mygronext-read-only` (Ruling 287):
 ```
 
 `s3:ListBucket` is there only so a missing object answers 404 ("not there yet", retried quietly)
-instead of 403, which the portal treats as a broken key and alerts on. Never `PutObject`,
+instead of 403, which the portal treats as a broken key and alerts on. The portal never lists. It
+cannot be narrowed with an `s3:prefix` condition (a GET carries no prefix, so the answer would be
+403 again), and the bucket holds only these three prefixes (Ruling 296). `pdf-source.js check`
+fails if a missing PDF is refused. Never `PutObject`,
 `DeleteObject` or any other action. The access key (use case "Application running outside AWS",
 description `myGroNext on the core VM`) goes into `/etc/mygronext/core.env` only
 (`PDF_S3_ACCESS_KEY_ID`, `PDF_S3_SECRET_ACCESS_KEY`), never into chat, e-mail or git. It is never
@@ -129,12 +139,21 @@ Inkwell's or Sales Connect's key.
 - AWS SDK v3, static credentials only (never instance metadata or profile files), no redirect
   followed, every request pinned to `<bucket>.s3.<region>.amazonaws.com:443` (or the configured
   endpoint), TLS 1.2+, connect 5 s / idle 20 s / 30 s per call, 3 attempts.
+- The address the host name resolves to is checked at every connect (Ruling 295): never loopback,
+  link-local (cloud metadata), unspecified or multicast; for AWS never a private range either.
+- A store that is down is asked once: after a failed manifest read or an unreachable store,
+  nothing is asked for 5 minutes (Ruling 294), so an outage does not hold the account sync.
 - The manifest is read once per financial year with a pending document and reused for 60 s,
   then revalidated by ETag. A PDF's size is HEADed before it is read; both caps are checked on
   Content-Length and again while streaming.
 - A manifest that cannot be read raises `pdf_source_failing` (severity 2, at most once a day).
-- A document is published once (Ruling 75). **Re-rendered copies** (an IRN added after the grace
-  period, an edit in SAP) are not picked up in the pilot (Ruling 289).
+- **Re-rendered copies** (Ruling 293). Inkwell renders a document again under the same key when
+  SAP changes (an IRN added after the grace period, an edit after posting) and sets a new
+  `uploaded_at`. The portal stores `uploaded_at` with each published copy; when the manifest names
+  another upload it reads the new file and replaces the copy only if every check in "The PDF"
+  passes. If it fails, the published copy stays and `pdf_mismatch` is raised. Each replacement is
+  recorded (`audit.event` `document.pdf_replaced`: ids and SHA-256 hashes); the older file stays
+  in S3 through bucket versioning. At most 25 per firm and run.
 
 ## Checks
 
@@ -145,6 +164,10 @@ CORE exec sync-worker node dist/cli/pdf-source.js check
 # manifest 2026-27: 1200 rows, 1150 uploaded
 # pdf source ok: one uploaded PDF read (212 KB)
 ```
+
+The check also asks for a PDF that cannot exist: it must answer "not there". A
+`FAILED: a missing PDF is refused ... s3:ListBucket` means the reader policy lacks the second
+statement above.
 
 On the build PC, for one real invoice and one real credit note downloaded from the bucket by the
 owner (the files and values stay on that machine; nothing goes into git):

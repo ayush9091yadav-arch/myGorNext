@@ -12,7 +12,8 @@
  *   (Ruling 295): never loopback, link-local (the metadata address), unspecified or multicast,
  *   and for AWS itself never a private range either. The checked address is the one dialled.
  * - TLS 1.2+ outside development/test (http only for a local MinIO), with an optional private CA.
- * - Connect 5 s, socket idle 20 s, 30 s per call; 3 attempts (5xx, throttling, network).
+ * - Connect 5 s, socket idle 20 s (the handler's socketTimeout), 30 s per call; 3 attempts
+ *   (5xx, throttling, network).
  * - Bounded reads (Ruling 96): the manifest at MAX_MANIFEST_BYTES, a PDF at MAX_PDF_BYTES, each
  *   checked on Content-Length before the body is read and again while streaming.
  * - A 404 is "not there"; a 403 or any other answer is an error (Ruling 286).

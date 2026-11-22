@@ -28,6 +28,13 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
     `gronext-sap-documents.s3.ap-south-1.amazonaws.com` (an FQDN address object, S3's addresses
     change), and Docker Hub for the pinned Postgres and Redis images at the first start) and the
     SMTP submission port (465 or 587).
+  - The bucket rule needs **one DNS for both sides**: S3 answers with different addresses each
+    time and a short lifetime, and a FortiGate FQDN object allows only the addresses the
+    FortiGate itself was given. Point the core VM's DNS at the FortiGate (or at the very resolver
+    the FortiGate uses). If they differ the rule matches only now and then: `pdf-source.js check`
+    times out on some runs and `pdf_source_failing` alerts come and go. Never widen the rule to
+    all of `amazonaws.com`; if the FQDN object proves unreliable, use the FortiGate's Internet
+    Service entry for Amazon AWS (ap-south-1) instead.
   - Nothing reaches either VM from the internet. There are no port forwards.
 - [ ] **Off-box backup target**: the R440 has one disk. Give an rsync target on another machine,
       for example a NAS (`BACKUP_OFFBOX`), and the machine that will hold the backup identity and
@@ -95,11 +102,13 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       S3 bucket (`PDF_SOURCE=s3`) and publishes each one only after its own check. Before the day,
       the owner runs the real-PDF check on the build PC for one real invoice and one real credit
       note downloaded from the bucket (`node apps/sync-worker/dist/cli/pdf-source.js match
-    <file.pdf> <DocNum> <customer GSTIN>`). Both must print `MATCH`; the files stay on that
+  <file.pdf> <DocNum> <customer GSTIN>`). Both must print `MATCH`; the files stay on that
       machine. Result: IN ______ CN ______ Date ______. If either says NO, documents stay
       "PDF not available yet" until the label list is fixed (the ledger PDF works either way).
-- [ ] **Re-rendered PDFs** (Ruling 289): a copy Inkwell renders again later (IRN after the grace
-      period, an edit in SAP) is not picked up in the pilot. Owner: OK? (yes / build the re-check)
+- [ ] **Re-rendered PDFs** (Ruling 293, built): a copy Inkwell renders again later (IRN after the
+      grace period, an edit in SAP) replaces the published one once it passes the same checks;
+      each replacement is in the audit log (`document.pdf_replaced`). Nothing to decide; migration
+      031 goes in with this release (runbook step 4 runs it).
 - [ ] The **human security review** of auth, RLS and migrations (decisions, "Before the pilot"),
       including migrations 027 (spray breaker) and 028 (ordering, the order confirmation code).
 - [ ] **Ordering in the pilot** (owner change 22-11-2026, Rulings 239-268): confirm the limits
@@ -121,8 +130,9 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] Kill-switch drill: every admin CLI command run once against the **new** core stack before partners are added (infra/README.md). Date: ______
 - [ ] SC-1 provisioning deployed in Sales Connect, keys exchanged, one test partner provisioned (step 8)
 - [ ] PDF source: `PDF_SOURCE=s3` with the reader key in core.env; after the first sync
-      `CORE exec sync-worker node dist/cli/pdf-source.js check` prints `pdf source ok`, and a pilot
-      firm's invoice opens its PDF (step 9)
+      `CORE exec sync-worker node dist/cli/pdf-source.js check` prints `pdf source ok` (it also
+      proves a missing PDF answers "not there", i.e. the policy has ListBucket), and a pilot firm's
+      invoice opens its PDF (step 9)
 - [ ] Pilot firms activated (`firm:activate`), then `ACCOUNT_SYNC_ENABLED=true` and the worker restarted. The first sync shows ok per firm and no `sync_mismatch` alert; later ticks show quiet firms `unchanged`; any `os_ledger_gap` alert explained (step 9)
 - [ ] Real-device smoke tests: Android and iPhone (Turnstile, OTP on WhatsApp, Home, Shop, ledger PDF, a document PDF, Report a problem, the bell and Notifications, sign out) (step 10)
 - [ ] The rollback steps are read and the previous release's images are kept on both VMs (`docs/deploy/rollback-runbook.md`)

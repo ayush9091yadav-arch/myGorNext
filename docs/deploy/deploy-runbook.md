@@ -242,9 +242,14 @@ Check:
 - No `os_ledger_gap` alert, or each one explained by the owner (Ruling 99: Outstanding less cheques
   does not equal the ledger; the R15 line is then hidden for that firm).
 - The live check of the three partners' ledger against SAP matches, done by the owner.
-- Document PDFs (Rulings 282-291, `docs/pdf-store-contract.md`): `pdf-source.js check` prints
-  `pdf source ok`. A `FAILED ... AccessDenied (HTTP 403)` is the reader key or its policy; a
-  timeout is the FortiGate egress rule to the bucket. After the first sync each pilot firm's
+- Document PDFs (Rulings 282-296, `docs/pdf-store-contract.md`): `pdf-source.js check` prints
+  `pdf source ok`. A `FAILED ... AccessDenied (HTTP 403)` is the reader key or its policy
+  (`a missing PDF is refused` = the policy lacks `s3:ListBucket`); a timeout is the FortiGate
+  egress rule to the bucket, and a timeout only on some runs is the FortiGate and the core VM
+  using different DNS (go-live checklist A1); `PdfSourceRefused` means the bucket's name resolved
+  to a private or local address (DNS). After a failure the worker does not ask the store again
+  for 5 minutes (Ruling 294): once the cause is fixed, wait or restart the worker; `check` itself
+  always asks at once. After the first sync each pilot firm's
   uploaded documents have a PDF: `pdf_publish ... published` lines, and no `pdf_source_failing`
   alert. A `pdf_mismatch` alert means a PDF failed the in-file check (number next to its label,
   the partner's GSTIN): run `pdf-source.js match` on that file on the build PC, never on the VM.
