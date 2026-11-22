@@ -5,6 +5,7 @@ import { Icon } from '../account/icons';
 import { CategoryTeamCard } from '../account/Team';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
+import { AddToCart } from '../orders/AddToCart';
 import { BundleBlock, ProductOffers } from './BundleBlock';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import {
@@ -175,6 +176,11 @@ export function ProductPage({ id }: { id: string }) {
             </ul>
           )}
           <PriceBlock p={p} priced={priced} />
+          {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
+          <AddToCart
+            productId={p.id}
+            priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+          />
           <ProductExtras product={p} />
         </div>
         <section className="mod pp-specs" aria-labelledby="h-specs">

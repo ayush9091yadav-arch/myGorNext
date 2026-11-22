@@ -245,7 +245,7 @@ describe('#notifications', () => {
       me({
         role: 'viewer',
         firms: [{ ...FIRM_A, role: 'viewer' }],
-        features: { deliveries: false, messages: true },
+        features: { deliveries: false, messages: true, ordering: false },
       }),
     );
     expect(await screen.findByRole('heading', { name: 'WhatsApp messages' })).toBeVisible();

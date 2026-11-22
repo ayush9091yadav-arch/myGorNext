@@ -1,0 +1,492 @@
+import { useId, useState, type FormEvent } from 'react';
+import {
+  CHANGE_REQUEST_LABELS,
+  LINE_OUTCOME_LABELS,
+  ORDER_LIST_DAYS,
+  ORDER_STATE_LABELS,
+  ORDER_STATE_NOTES,
+  OrderResponse,
+  OrdersResponse,
+  REMARKS_MAX,
+  cleanRemarks,
+  orderErrorText,
+  rupees,
+  withText,
+  type ChangeRequestState,
+  type ChangeRequestType,
+  type OrderDetail,
+  type OrderState,
+  type OrderSummary,
+} from '@mygronext/shared';
+import { ApiError, apiPost } from '../api/client';
+import { formatDmy, istParts } from '../account/format';
+import { Icon } from '../account/icons';
+import { HelpCard, SectionHeader, Skeleton, cx } from '../account/ui';
+import { useAccountQuery, type AccountQuery } from '../account/useAccountQuery';
+import { Photo } from '../catalogue/ProductCard';
+import { productHash } from '../catalogue/useCatalogue';
+import { useMe } from '../session';
+import { buyAgain, useOrdering } from './cart';
+import { justSent } from './CheckoutPage';
+import './orders.css';
+
+const TONE: Readonly<Record<OrderState, string>> = {
+  received: 'badge-soon',
+  approved: 'badge-paid',
+  on_hold: 'badge-part',
+  part_billed: 'badge-part',
+  billed: 'badge-paid',
+  dispatched: 'badge-paid',
+  delivered: 'badge-paid',
+  cancelled: 'badge-neutral',
+  declined: 'badge-neutral',
+  not_sent: 'badge-overdue',
+};
+
+const REQUEST_STATE: Readonly<Record<ChangeRequestState, string>> = {
+  sent: 'Sent to your salesperson',
+  done: 'Done',
+  declined: 'Your salesperson could not make it. Your GroNext team will call you.',
+};
+
+const day = (iso: string) => istParts(iso).date;
+const when = (iso: string) => {
+  const p = istParts(iso);
+  return `${p.date}, ${p.time}`;
+};
+
+export const orderHash = (id: string) => `#order/${id}`;
+
+export function StateChip({ state }: { state: OrderState }) {
+  return <span className={cx('badge', TONE[state])}>{ORDER_STATE_LABELS[state]}</span>;
+}
+
+function Notice({ q, what }: { q: AccountQuery<unknown>; what: string }) {
+  if (q.state === 'loading')
+    return (
+      <div className="mod">
+        <Skeleton rows={4} />
+      </div>
+    );
+  if (q.state === 'not_found')
+    return (
+      <p className="acct-notice" role="status">
+        This order is not in your orders.
+      </p>
+    );
+  if (q.state === 'ok' || q.state === 'off') return null;
+  return (
+    <div className="acct-notice bad" role="status">
+      <p>{what} could not be loaded.</p>
+      <button type="button" className="link" onClick={q.retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+function OrderRow({ o }: { o: OrderSummary }) {
+  return (
+    <li className="or">
+      <a className="or-link" href={orderHash(o.id)}>
+        <span className="or-photos" aria-hidden="true">
+          {o.photos.length === 0 ? (
+            <Photo id={null} alt="" />
+          ) : (
+            o.photos.map((p) => <Photo key={p.id} id={p.id} alt="" />)
+          )}
+        </span>
+        <span className="or-body">
+          <span className="or-top">
+            <b className="or-ref">{o.ref}</b>
+            <StateChip state={o.state} />
+          </span>
+          <span className="or-meta">
+            Sent {day(o.createdAt)} by {o.placedBy}
+          </span>
+          <span className="or-meta">
+            {o.lineCount} {o.lineCount === 1 ? 'product' : 'products'} · {o.units}{' '}
+            {o.units === 1 ? 'unit' : 'units'}
+          </span>
+        </span>
+        <b className="or-total">{rupees(o.totalInclGst)}</b>
+        <Icon name="chevron" size={18} className="or-go" />
+      </a>
+    </li>
+  );
+}
+
+/** `#orders` (Ruling 255): the firm's order requests of the last 180 days, newest first. */
+export function OrdersPage() {
+  const q = useAccountQuery('/orders', OrdersResponse);
+  const items = q.state === 'ok' ? (q.data?.items ?? []) : [];
+  return (
+    <section className="page orders" aria-labelledby="t-orders">
+      <div className="page-head">
+        <h1 id="t-orders" className="page-title" tabIndex={-1}>
+          Orders
+        </h1>
+      </div>
+      <Notice q={q} what="Your orders" />
+      {q.state === 'ok' &&
+        (items.length === 0 ? (
+          <div className="mod">
+            <p className="empty">
+              Your firm has not sent an order request in the last {ORDER_LIST_DAYS / 30} months.
+            </p>
+            <a className="btn primary cart-go" href="#shop">
+              <span className="btn-label">Go to Shop</span>
+            </a>
+          </div>
+        ) : (
+          <ul className="mod or-list" aria-label="Your order requests">
+            {items.map((o) => (
+              <OrderRow key={o.id} o={o} />
+            ))}
+          </ul>
+        ))}
+      <HelpCard lead="Questions about an order?" text="Call your GroNext team" />
+    </section>
+  );
+}
+
+/** Cancel or change, sent to the salesperson (Ruling 257). */
+function RequestForm({ order, onDone }: { order: OrderDetail; onDone: (o: OrderDetail) => void }) {
+  const ids = useId();
+  const [type, setType] = useState<ChangeRequestType | null>(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<ChangeRequestType | null>(null);
+  const count = [...cleanRemarks(text)].length;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !type) return;
+    if (type === 'change' && (count < 10 || count > REMARKS_MAX)) {
+      setError(orderErrorText('request_text'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await apiPost(
+        `/orders/${encodeURIComponent(order.id)}/requests`,
+        { type, ...(text.trim() ? { text } : {}) },
+        OrderResponse,
+      );
+      setSent(type);
+      setType(null);
+      setText('');
+      onDone(r.data);
+    } catch (err) {
+      setError(orderErrorText(err instanceof ApiError ? err.code : undefined));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mod od-req" aria-labelledby={`${ids}-h`}>
+      <SectionHeader id={`${ids}-h`} title="Need a change?" />
+      <p className="co-text">
+        Until it is billed you can ask your salesperson to cancel or change this order.
+      </p>
+      {type === null ? (
+        <div className="od-req-acts">
+          <button type="button" className="btn act" onClick={() => setType('cancel')}>
+            Request cancel
+          </button>
+          <button type="button" className="btn act" onClick={() => setType('change')}>
+            Request change
+          </button>
+        </div>
+      ) : (
+        <form className="report-form" onSubmit={(e) => void submit(e)} noValidate>
+          <label className="report-label" htmlFor={`${ids}-t`}>
+            {type === 'change' ? 'What should change?' : 'Anything to add? (optional)'}
+          </label>
+          <textarea
+            id={`${ids}-t`}
+            className="report-input report-area"
+            rows={3}
+            maxLength={REMARKS_MAX * 2}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <p className="report-hint">
+            <span>Plain text.</span>
+            <span className={cx('report-count', count > REMARKS_MAX && 'bad')}>
+              {count} / {REMARKS_MAX}
+            </span>
+          </p>
+          <div className="od-req-acts">
+            <button type="submit" className={cx('btn primary', busy && 'busy')}>
+              <span className="btn-label">
+                {type === 'cancel' ? 'Send cancel request' : 'Send change request'}
+              </span>
+            </button>
+            <button type="button" className="link" onClick={() => setType(null)}>
+              Back
+            </button>
+          </div>
+        </form>
+      )}
+      <div aria-live="polite">
+        {error && (
+          <p className="msg bad" role="alert">
+            {error}
+          </p>
+        )}
+        {sent && (
+          <p className="msg good" role="status">
+            Sent to your salesperson. They will call you if anything is unclear.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function BuyAgainButton({ id }: { id: string }) {
+  const firmId = useMe().firm.id;
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  async function go() {
+    if (busy) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await buyAgain(firmId, id);
+      const more =
+        r.skipped > 0
+          ? ` ${r.skipped} ${r.skipped === 1 ? 'is' : 'are'} no longer in the catalogue.`
+          : '';
+      setMsg({
+        ok: r.added > 0,
+        text:
+          r.added > 0
+            ? `Added ${r.added} ${r.added === 1 ? 'product' : 'products'} to your cart.${more}`
+            : `Nothing was added.${more}`,
+      });
+    } catch (err) {
+      setMsg({ ok: false, text: orderErrorText(err instanceof ApiError ? err.code : undefined) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="od-again">
+      <button type="button" className={cx('btn act', busy && 'busy')} onClick={() => void go()}>
+        <span className="btn-label">Buy again</span>
+      </button>
+      <div aria-live="polite">
+        {msg && (
+          <p className={cx('msg', msg.ok ? 'good' : 'bad')} role="status">
+            {msg.text} {msg.ok && <a href="#cart">Go to cart</a>}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** `#order/<id>`: the past steps, the lines and what came of them, invoices and requests. */
+export function OrderPage({
+  id,
+  onFindDocument,
+}: {
+  id: string;
+  onFindDocument: (n: string) => void;
+}) {
+  const q = useAccountQuery(`/orders/${encodeURIComponent(id)}`, OrderResponse);
+  const [fresh, setFresh] = useState<OrderDetail | null>(null);
+  const { place } = useOrdering();
+  const o = fresh ?? (q.state === 'ok' ? q.data : undefined);
+
+  if (!o)
+    return (
+      <section className="page od" aria-label="Order">
+        <Notice q={q} what="This order" />
+      </section>
+    );
+
+  return (
+    <article className="page od" aria-labelledby="t-od">
+      <div className="page-head">
+        <a className="crumb" href="#orders">
+          <Icon name="chevron" size={16} className="crumb-ic" />
+          Orders
+        </a>
+        <h1 id="t-od" className="page-title" tabIndex={-1}>
+          Order {o.ref}
+        </h1>
+      </div>
+      <section className="mod od-state" aria-label="Status">
+        <p className="od-state-top">
+          <StateChip state={o.state} />
+          <span className="od-meta">
+            Sent {when(o.createdAt)} by {o.placedBy}
+          </span>
+        </p>
+        <p className="od-note">{ORDER_STATE_NOTES[o.state]}</p>
+        <ol className="od-steps" aria-label="Steps so far">
+          {o.history.map((h) => (
+            <li key={`${h.state}-${h.at}`} className="od-step">
+              <span className="od-dot" aria-hidden="true" />
+              <b>{ORDER_STATE_LABELS[h.state]}</b>
+              <span className="od-meta">{when(h.at)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="mod" aria-labelledby="h-od-lines">
+        <SectionHeader id="h-od-lines" title="Products" />
+        <ul className="co-lines">
+          {o.lines.map((l) => {
+            const label = LINE_OUTCOME_LABELS[l.outcome];
+            return (
+              <li key={l.lineNo} className={cx('co-line', l.outcome === 'declined' && 'od-off')}>
+                <span className="co-line-name">
+                  {l.productId ? <a href={productHash(l.productId)}>{l.itemName}</a> : l.itemName}
+                  <span className="cl-sub"> {l.brand}</span>
+                  {l.bundle && <span className="cl-with"> Bundle {withText(l.bundle)}</span>}
+                  {label && <span className="od-outcome">{label}</span>}
+                  {l.outcome === 'changed' &&
+                    (l.approvedUnits !== null || l.approvedUnitPriceInclGst !== null) && (
+                      <span className="od-approved">
+                        Approved: {l.approvedUnits ?? l.units}{' '}
+                        {(l.approvedUnits ?? l.units) === 1 ? 'unit' : 'units'} at{' '}
+                        {rupees(l.approvedUnitPriceInclGst ?? l.unitPriceInclGst)}
+                      </span>
+                    )}
+                </span>
+                <span className="co-line-units">
+                  {l.units} × {rupees(l.unitPriceInclGst)}
+                </span>
+                <b className="co-line-total">{rupees(l.lineTotalInclGst)}</b>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="sum-line co-total">
+          Total ({o.units} {o.units === 1 ? 'unit' : 'units'}):{' '}
+          <b className="sum-fig">{rupees(o.totalInclGst)}</b>
+        </p>
+        <p className="sum-note">Incl. GST, as sent. The invoice price is final.</p>
+        {place && <BuyAgainButton id={o.id} />}
+      </section>
+
+      {o.invoices.length > 0 && (
+        <section className="mod" aria-labelledby="h-od-in">
+          <SectionHeader id="h-od-in" title="Invoices" />
+          <ul className="od-ins">
+            {o.invoices.map((i) => (
+              <li key={i.number}>
+                <button type="button" className="link" onClick={() => onFindDocument(i.number)}>
+                  IN {i.number}
+                </button>{' '}
+                <span className="od-meta">{formatDmy(i.date)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="mod" aria-labelledby="h-od-facts">
+        <SectionHeader id="h-od-facts" title="Details" />
+        <dl className="co-facts">
+          <div>
+            <dt>Deliver to</dt>
+            <dd>
+              {o.shipTo.name}
+              {o.shipTo.lines.length > 0 ? `, ${o.shipTo.lines.join(', ')}` : ''}
+            </dd>
+          </div>
+          {o.partnerRef && (
+            <div>
+              <dt>Your reference</dt>
+              <dd>{o.partnerRef}</dd>
+            </div>
+          )}
+          {o.remarks && (
+            <div>
+              <dt>Remarks</dt>
+              <dd className="report-text">{o.remarks}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+
+      {o.requests.length > 0 && (
+        <section className="mod" aria-labelledby="h-od-req">
+          <SectionHeader id="h-od-req" title="Your requests" />
+          <ul className="od-reqs">
+            {o.requests.map((r) => (
+              <li key={r.id}>
+                <b>{CHANGE_REQUEST_LABELS[r.type]}</b>{' '}
+                <span className="od-meta">{when(r.createdAt)}</span>
+                <p className="od-meta">{REQUEST_STATE[r.state]}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {o.canRequest && place && <RequestForm order={o} onDone={setFresh} />}
+      <HelpCard lead="Questions about this order?" text="Call your GroNext team" />
+    </article>
+  );
+}
+
+/** `#ordered/<id>`: the order request went (Ruling 263). */
+export function OrderSentPage({ id }: { id: string }) {
+  const q = useAccountQuery(`/orders/${encodeURIComponent(id)}`, OrderResponse);
+  const o = justSent.get(id) ?? (q.state === 'ok' ? q.data : undefined);
+  if (!o)
+    return (
+      <section className="page od" aria-label="Order">
+        <Notice q={q} what="This order" />
+      </section>
+    );
+  return (
+    <section className="page done" aria-labelledby="t-done">
+      <div className="mod done-card">
+        <span className="done-ic" aria-hidden="true">
+          <Icon name="check" size={28} />
+        </span>
+        <h1 id="t-done" className="page-title" tabIndex={-1}>
+          Order request sent
+        </h1>
+        <p className="done-ref">
+          Your reference is <b>{o.ref}</b> · <StateChip state={o.state} />
+        </p>
+        <p className="co-text">{ORDER_STATE_NOTES[o.state]}</p>
+        <p className="sum-line">
+          Total ({o.units} {o.units === 1 ? 'unit' : 'units'}):{' '}
+          <b className="sum-fig">{rupees(o.totalInclGst)}</b>
+        </p>
+      </div>
+      <section className="mod" aria-labelledby="h-next">
+        <SectionHeader id="h-next" title="What happens next" />
+        <ol className="done-next">
+          <li>Your salesperson checks it, confirms the price and terms and approves it.</li>
+          <li>GroNext bills it. The invoice shows in Documents.</li>
+          <li>You get a notification at each step. You can follow it in Orders.</li>
+        </ol>
+        <div className="done-acts">
+          <a className="btn primary" href={orderHash(o.id)}>
+            <span className="btn-label">View order</span>
+          </a>
+          <a className="btn act" href="#orders">
+            Your orders
+          </a>
+          <a className="link" href="#shop">
+            Continue shopping
+          </a>
+        </div>
+      </section>
+    </section>
+  );
+}

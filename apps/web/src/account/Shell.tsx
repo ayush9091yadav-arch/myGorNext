@@ -20,12 +20,16 @@ import { NotificationBell, Notifications } from './Notifications';
 import { Outstanding } from './Outstanding';
 import { Report } from './Report';
 import { Deliveries } from './Deliveries';
+import { orderingOf } from '../orders/cart';
+import { CartButton, CartPage } from '../orders/CartPage';
+import { CheckoutPage } from '../orders/CheckoutPage';
+import { OrderPage, OrderSentPage, OrdersPage } from '../orders/OrdersPages';
 import { ROLE_NAME } from './ui';
 import { clearAccountCache } from './useAccountQuery';
 import './app.css';
 
 /** The tabs. */
-export type Page = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
+export type Page = 'home' | 'shop' | 'orders' | 'outstanding' | 'ledger' | 'documents' | 'account';
 /** Catalogue pages under the Shop tab. */
 type SubPage =
   | 'products'
@@ -35,7 +39,12 @@ type SubPage =
   | 'offer'
   | 'report'
   | 'deliveries'
-  | 'notifications';
+  | 'notifications'
+  // Plan 13: the cart and the order pages.
+  | 'cart'
+  | 'checkout'
+  | 'order'
+  | 'ordered';
 
 interface Route {
   page: Page | SubPage;
@@ -43,18 +52,29 @@ interface Route {
   arg: string;
 }
 
-/** Decision 107 (amends 90.3): Home · Shop · Outstanding · Ledger · Documents · Account. */
+/**
+ * Decision 107 (amends 90.3): Home · Shop · Outstanding · Ledger · Documents · Account; plan 13
+ * (Ruling 263) adds Orders after Shop, only while ordering is on and for a role that may order.
+ */
 const NAV: readonly { page: Page; label: string; icon: IconName }[] = [
   { page: 'home', label: 'Home', icon: 'home' },
   { page: 'shop', label: 'Shop', icon: 'shop' },
+  { page: 'orders', label: 'Orders', icon: 'orders' },
   { page: 'outstanding', label: 'Outstanding', icon: 'dues' },
   { page: 'ledger', label: 'Ledger', icon: 'ledger' },
   { page: 'documents', label: 'Documents', icon: 'documents' },
   { page: 'account', label: 'Account', icon: 'account' },
 ];
 
-/** Pages this role may open; the ledger is for owner and accounts only. */
-const allowed = (role: Role, p: Page) => p !== 'ledger' || can(role, 'ledger.view');
+/** What the API reports on, by role (`orders`: Ruling 260). */
+interface Features {
+  deliveries: boolean;
+  orders: { place: boolean; view: boolean };
+}
+
+/** Pages this role may open; the ledger is for owner and accounts only, Orders as above. */
+const allowed = (role: Role, p: Page, f: Features) =>
+  p === 'ledger' ? can(role, 'ledger.view') : p === 'orders' ? f.orders.view : true;
 
 const HOME: Route = { page: 'home', arg: '' };
 const isUuid = (s: string) => z.uuid().safeParse(s).success;
@@ -64,8 +84,18 @@ const isUuid = (s: string) => z.uuid().safeParse(s).success;
  * devices section; `#notifications` the notification centre (under Home); `#report` is Report a problem and `#deliveries` Deliveries when on (both under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
  * are the catalogue (all under the Shop tab).
  */
-function routeFromHash(role: Role, deliveries: boolean): Route {
+function routeFromHash(role: Role, f: Features): Route {
+  const deliveries = f.deliveries;
   const h = window.location.hash.replace(/^#/, '');
+  // Plan 13 (Ruling 260): the cart and orders only while on and for an ordering role; else Home.
+  if (h === 'cart' || h === 'checkout') return f.orders.place ? { page: h, arg: '' } : HOME;
+  const ord = /^(order|ordered)\/(.+)$/.exec(h);
+  if (ord?.[2]) {
+    if (!f.orders.view) return HOME;
+    return isUuid(ord[2])
+      ? { page: ord[1] as 'order' | 'ordered', arg: ord[2] }
+      : { page: 'orders', arg: '' };
+  }
   if (h === 'devices') return { page: 'account', arg: '' };
   if (h === 'report') return { page: 'report', arg: '' };
   // Plan 10 (Ruling 195): the notification centre, under Home.
@@ -86,18 +116,26 @@ function routeFromHash(role: Role, deliveries: boolean): Route {
   if (offer?.[1])
     return isUuid(offer[1]) ? { page: 'offer', arg: offer[1] } : { page: 'offers', arg: '' };
   const hit = NAV.find((n) => n.page === h && n.page !== 'home');
-  return hit && allowed(role, hit.page) ? { page: hit.page, arg: '' } : HOME;
+  return hit && allowed(role, hit.page, f) ? { page: hit.page, arg: '' } : HOME;
 }
 
 /** The tab a page sits under. */
 const tabOf = (p: Route['page']): Page =>
-  p === 'products' || p === 'product' || p === 'bought' || p === 'offers' || p === 'offer'
+  p === 'products' ||
+  p === 'product' ||
+  p === 'bought' ||
+  p === 'offers' ||
+  p === 'offer' ||
+  p === 'cart' ||
+  p === 'checkout'
     ? 'shop'
-    : p === 'report' || p === 'deliveries'
-      ? 'account'
-      : p === 'notifications'
-        ? 'home'
-        : p;
+    : p === 'order' || p === 'ordered'
+      ? 'orders'
+      : p === 'report' || p === 'deliveries'
+        ? 'account'
+        : p === 'notifications'
+          ? 'home'
+          : p;
 
 /** Initials for the account avatar: "Partner One" -> "PO". */
 const initials = (name: string) =>
@@ -119,7 +157,9 @@ const initials = (name: string) =>
 export function Shell() {
   const me = useMe();
   const { reload, logout } = useSession();
-  const [route, setRoute] = useState<Route>(() => routeFromHash(me.role, me.features.deliveries));
+  const orders = orderingOf(me);
+  const features: Features = { deliveries: me.features.deliveries, orders };
+  const [route, setRoute] = useState<Route>(() => routeFromHash(me.role, features));
   const page = route.page;
   const [picking, setPicking] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -135,9 +175,10 @@ export function Shell() {
 
   const role = me.role;
   const deliveriesOn = me.features.deliveries;
+  const { place, view } = orders;
   useEffect(() => {
     const on = () => {
-      const next = routeFromHash(role, deliveriesOn);
+      const next = routeFromHash(role, { deliveries: deliveriesOn, orders: { place, view } });
       // the same route keeps its object, so the page is not remounted or scrolled
       setRoute((r) => (r.page === next.page && r.arg === next.arg ? r : next));
       setMenu(false);
@@ -149,7 +190,7 @@ export function Shell() {
       window.removeEventListener('hashchange', on);
       window.removeEventListener('popstate', on);
     };
-  }, [role, deliveriesOn]);
+  }, [role, deliveriesOn, place, view]);
 
   // A new page starts at the top; #devices goes to the devices section.
   useEffect(() => {
@@ -236,7 +277,7 @@ export function Shell() {
   return (
     <div className="app">
       <header className="band">
-        <div className="band-in">
+        <div className={orders.place ? 'band-in has-cart' : 'band-in'}>
           <a className="band-logo" href="#" onClick={go('home')}>
             <img src={logo} alt="myGroNext" width={132} height={23} />
           </a>
@@ -289,6 +330,7 @@ export function Shell() {
             )}
           </form>
           <NotificationBell key={me.firm.id} current={page === 'notifications'} />
+          {orders.place && <CartButton key={me.firm.id} current={page === 'cart'} />}
           <a className="band-call" href={callUrl()}>
             <Icon name="phone" size={20} />
             <span className="band-call-text">Call GroNext</span>
@@ -399,7 +441,7 @@ export function Shell() {
         </div>
         <nav className="tabbar" aria-label="Main">
           <ul>
-            {NAV.filter((n) => allowed(role, n.page)).map((n) => (
+            {NAV.filter((n) => allowed(role, n.page, features)).map((n) => (
               <li key={n.page}>
                 <a
                   href={n.page === 'home' ? '#' : `#${n.page}`}
@@ -442,6 +484,16 @@ export function Shell() {
             <Notifications onFindDocument={findDocument} />
           ) : page === 'deliveries' ? (
             <Deliveries />
+          ) : page === 'cart' ? (
+            <CartPage />
+          ) : page === 'checkout' ? (
+            <CheckoutPage />
+          ) : page === 'orders' ? (
+            <OrdersPage />
+          ) : page === 'order' ? (
+            <OrderPage key={route.arg} id={route.arg} onFindDocument={findDocument} />
+          ) : page === 'ordered' ? (
+            <OrderSentPage key={route.arg} id={route.arg} />
           ) : page === 'account' ? (
             <Account onSwitchFirm={others.length > 0 ? () => setPicking(true) : undefined} />
           ) : page === 'outstanding' ? (

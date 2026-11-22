@@ -94,6 +94,7 @@ const GLYPH: Readonly<Record<Notification['kind'], IconName>> = {
   launch: 'shop',
   dispatched: 'documents',
   delivered: 'check',
+  order: 'cart',
 };
 
 /** Where a notice opens; documents go through the shell's Find document. */
@@ -109,6 +110,9 @@ export function hrefOf(link: NotificationLink): string {
       return `#product/${link.id}`;
     case 'deliveries':
       return '#deliveries';
+    // Plan 13 (Ruling 259): an order notice opens the order.
+    case 'order':
+      return `#order/${link.id}`;
   }
 }
 

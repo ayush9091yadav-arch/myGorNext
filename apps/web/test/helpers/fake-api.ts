@@ -11,7 +11,7 @@ export const me = (over: Partial<Me> = {}): Me => ({
   role: 'owner',
   firms: [{ ...FIRM_A, role: 'owner' }],
   newDevice: null,
-  features: { deliveries: false, messages: false },
+  features: { deliveries: false, messages: false, ordering: false },
   ...over,
 });
 

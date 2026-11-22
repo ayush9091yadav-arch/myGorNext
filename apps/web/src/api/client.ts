@@ -45,7 +45,7 @@ export function notifyUnauthenticated(): void {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   schema: z.ZodType<T>,
   body?: unknown,
@@ -54,7 +54,7 @@ async function request<T>(
   const headers = new Headers({ accept: 'application/json' });
   const init: RequestInit = { method, credentials: 'include', headers };
   if (method !== 'GET') headers.set(CSRF_HEADER, '1');
-  if (method === 'POST' || method === 'PUT') {
+  if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
     headers.set('content-type', 'application/json');
     init.body = JSON.stringify(body ?? {});
   }
@@ -91,6 +91,13 @@ export const apiPost = <T>(path: string, body: unknown, schema: z.ZodType<T>): P
 
 export const apiPut = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
   request('PUT', path, schema, body);
+
+export const apiPatch = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
+  request('PATCH', path, schema, body);
+
+/** A DELETE that answers a body (plan 13: removing a cart line answers the cart). */
+export const apiDeleteFor = <T>(path: string, schema: z.ZodType<T>): Promise<T> =>
+  request('DELETE', path, schema);
 
 /** DELETE answers 204 with no body. */
 export const apiDelete = async (path: string): Promise<void> => {

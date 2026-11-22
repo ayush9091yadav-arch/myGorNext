@@ -12,6 +12,7 @@ import {
 import { istParts } from '../account/format';
 import { Icon, type IconName } from '../account/icons';
 import { cx } from '../account/ui';
+import { AddToCart } from '../orders/AddToCart';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash } from './useCatalogue';
 
@@ -100,6 +101,13 @@ export function ProductCard({ p, eager }: { p: Card; eager?: boolean }) {
           </span>
         )}
       </a>
+      {/* Plan 13 (Ruling 263): one unit, only with a figure and for a role that may order. */}
+      <AddToCart
+        compact
+        productId={p.id}
+        name={p.name}
+        priced={!p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+      />
     </li>
   );
 }

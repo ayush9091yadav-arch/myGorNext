@@ -181,6 +181,29 @@ const PATHS = {
       <path d="M4 7.5 12 11l8-3.5M12 11v9" />
     </>
   ),
+  // Plan 13: the cart in the band, and the Orders tab.
+  cart: (
+    <>
+      <path
+        className="fl"
+        d="M6.5 7h13.2l-1.6 7.2a1.5 1.5 0 0 1-1.5 1.2H9.2a1.5 1.5 0 0 1-1.5-1.2z"
+      />
+      <path d="M3 4h2.2l1.3 3m0 0h13.2l-1.6 7.2a1.5 1.5 0 0 1-1.5 1.2H9.2a1.5 1.5 0 0 1-1.5-1.2z" />
+      <circle cx="9.5" cy="19.5" r="1.25" />
+      <circle cx="17" cy="19.5" r="1.25" />
+    </>
+  ),
+  orders: (
+    <>
+      <path
+        className="fl"
+        d="M6 4h12a1 1 0 0 1 1 1v15l-3-1.6-2.5 1.6-1.5-1-1.5 1L8 18.4 5 20V5a1 1 0 0 1 1-1z"
+      />
+      <path d="M6 4h12a1 1 0 0 1 1 1v15l-3-1.6-2.5 1.6-1.5-1-1.5 1L8 18.4 5 20V5a1 1 0 0 1 1-1zM9 9h6M9 12.5h6" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

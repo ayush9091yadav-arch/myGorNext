@@ -1,0 +1,596 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { BANNED_ORDER_WORDS, catalogueBannedWords, type Me, type Role } from '@mygronext/shared';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { App } from '../src/App';
+import { hrefOf } from '../src/account/Notifications';
+import {
+  FIRM_A,
+  PH,
+  PID,
+  apiError,
+  card,
+  catHome,
+  catList,
+  catProduct,
+  fakeApi,
+  me,
+  ok,
+} from './helpers/fake-api';
+
+// Plan 13 ordering (Rulings 241-264). Synthetic firms, products, addresses and figures only.
+
+const NOW = new Date('2026-11-22T06:00:00.000Z'); // 11:30 IST
+const AS_OF = '2026-11-22T05:45:00.000Z';
+const OID = '3d000000-0000-4000-8000-000000000001';
+const SHIP_1 = '4e000000-0000-4000-8000-000000000001';
+const SHIP_2 = '4e000000-0000-4000-8000-000000000002';
+const LINE = (n: number) => `6f000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const HASH = 'a'.repeat(64);
+const LAPTOPS = '/catalogue/products?category=IT&group=laptops';
+
+let f: ReturnType<typeof fakeApi>;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fakeApi();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
+const ON = { deliveries: false, messages: false, ordering: true };
+const as = (role: Role, ordering = true): Me =>
+  me({ role, firms: [{ ...FIRM_A, role }], features: { ...ON, ordering } });
+
+async function open(hash: string, m: Me = as('owner')) {
+  window.history.replaceState(null, '', `/${hash}`);
+  f.api({ 'GET /me': [ok(m)] });
+  render(<App />);
+  await screen.findByRole('banner');
+  return userEvent.setup();
+}
+
+const main = () => within(screen.getByRole('main'));
+const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
+const visible = () => document.body.textContent ?? '';
+
+/** The JSON bodies sent to one route. */
+const bodies = (method: string, path: string): unknown[] =>
+  (globalThis.fetch as unknown as Mock).mock.calls
+    .filter(
+      ([u, i]) =>
+        ((i as RequestInit | undefined)?.method ?? 'GET') === method && u === `/v1${path}`,
+    )
+    .map(([, i]) => JSON.parse(String((i as RequestInit).body ?? '{}')));
+
+const product = (n: number) => ({
+  id: PID(n),
+  name: `Nimbus Book ${n} i5 16GB 512GB`,
+  brand: 'Nimbus',
+  model: `NB-${n}`,
+  category: 'IT',
+  photo: { id: PH(n) },
+});
+
+const line = (n: number, over: Record<string, unknown> = {}) => ({
+  id: LINE(n),
+  product: product(n),
+  units: 2,
+  unitPriceInclGst: '54990.00',
+  lineTotalInclGst: '109980.00',
+  priceWas: null,
+  bundle: null,
+  problem: null,
+  ...over,
+});
+
+const cartOf = (lines: ReturnType<typeof line>[], over: Record<string, unknown> = {}) =>
+  ok({
+    data: {
+      lines,
+      units: lines.reduce((s, l) => s + l.units, 0),
+      totalInclGst: '109980.00',
+      ready: lines.length > 0 && lines.every((l) => l.problem === null),
+      ...over,
+    },
+    asOf: AS_OF,
+  });
+
+const EMPTY_CART = cartOf([], { totalInclGst: '0.00' });
+
+const shipTo = ok({
+  data: {
+    items: [
+      { id: SHIP_1, name: 'Shop', lines: ['12 Market Road', 'Ahmedabad 380001'], isDefault: false },
+      {
+        id: SHIP_2,
+        name: 'Godown',
+        lines: ['Plot 4, Estate Lane', 'Ahmedabad 380015'],
+        isDefault: true,
+      },
+    ],
+  },
+  asOf: AS_OF,
+});
+
+const reviewOf = (confirmNeeded = false, hash = HASH) =>
+  ok({
+    data: {
+      lines: [line(1)],
+      units: 2,
+      totalInclGst: '109980.00',
+      shipTo: {
+        id: SHIP_2,
+        name: 'Godown',
+        lines: ['Plot 4, Estate Lane', 'Ahmedabad 380015'],
+        isDefault: true,
+      },
+      remarks: null,
+      partnerRef: null,
+      payloadHash: hash,
+      confirmNeeded,
+    },
+    asOf: AS_OF,
+  });
+
+const detail = (over: Record<string, unknown> = {}) => ({
+  id: OID,
+  ref: 'MG-3D000000',
+  state: 'received',
+  stateAt: '2026-11-22T05:50:00.000Z',
+  createdAt: '2026-11-22T05:50:00.000Z',
+  units: 2,
+  lineCount: 1,
+  totalInclGst: '109980.00',
+  placedBy: 'Partner One',
+  photos: [{ id: PH(1) }],
+  lines: [
+    {
+      lineNo: 1,
+      productId: PID(1),
+      itemName: 'Nimbus Book 1 i5 16GB 512GB',
+      brand: 'Nimbus',
+      units: 2,
+      unitPriceInclGst: '54990.00',
+      lineTotalInclGst: '109980.00',
+      bundle: null,
+      outcome: 'pending',
+      approvedUnits: null,
+      approvedUnitPriceInclGst: null,
+    },
+  ],
+  shipTo: { name: 'Godown', lines: ['Plot 4, Estate Lane', 'Ahmedabad 380015'] },
+  remarks: null,
+  partnerRef: null,
+  invoices: [],
+  requests: [],
+  canRequest: true,
+  history: [{ state: 'received', at: '2026-11-22T05:50:00.000Z' }],
+  ...over,
+});
+const orderOf = (over: Record<string, unknown> = {}, status = 200) =>
+  ok({ data: detail(over), asOf: AS_OF }, status);
+
+describe('ordering off, or a role that may not order: everything as before', () => {
+  for (const role of ['owner', 'accounts', 'purchaser', 'viewer'] as const)
+    it(`flag off: ${role} sees no cart, no add to cart and no Orders tab`, async () => {
+      f.api({
+        'GET /catalogue/home': [catHome()],
+        [`GET /catalogue/products/${PID(1)}`]: [catProduct()],
+      });
+      await open(`#product/${PID(1)}`, as(role, false));
+      await screen.findByRole('heading', { level: 1, name: /Nimbus Book 1/ });
+      expect(screen.queryByRole('button', { name: /Add to cart/ })).toBeNull();
+      expect(screen.queryByRole('link', { name: /^Cart/ })).toBeNull();
+      expect(nav().queryByRole('link', { name: 'Orders' })).toBeNull();
+      expect(f.sent('GET', '/cart')).toHaveLength(0);
+      expect(visible()).not.toMatch(catalogueBannedWords(false));
+    });
+
+  for (const role of ['accounts', 'viewer'] as const)
+    it(`flag on: ${role} never gets the cart or orders, even by link`, async () => {
+      f.api({
+        'GET /catalogue/home': [catHome()],
+        [`GET /catalogue/products/${PID(1)}`]: [catProduct()],
+      });
+      await open(`#product/${PID(1)}`, as(role));
+      await screen.findByRole('heading', { level: 1, name: /Nimbus Book 1/ });
+      expect(screen.queryByRole('button', { name: /Add to cart/ })).toBeNull();
+      expect(screen.queryByRole('link', { name: /^Cart/ })).toBeNull();
+      expect(nav().queryByRole('link', { name: 'Orders' })).toBeNull();
+      for (const hash of ['#cart', '#checkout', '#orders', `#order/${OID}`]) {
+        window.location.hash = hash;
+        await waitFor(() =>
+          expect(
+            screen.queryByRole('heading', { name: /^Cart$|^Orders$|Review your order|^Order MG/ }),
+          ).toBeNull(),
+        );
+      }
+      expect(f.sent('GET', '/cart')).toHaveLength(0);
+      expect(f.sent('GET', '/orders')).toHaveLength(0);
+    });
+
+  it('flag off: #cart and #orders open Home', async () => {
+    await open('#cart', as('owner', false));
+    expect(nav().getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('heading', { name: 'Cart' })).toBeNull();
+  });
+});
+
+describe('add to cart (Ruling 263)', () => {
+  it('the product page adds 1 to 50 units; the band badge shows the units', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /catalogue/home': [catHome()],
+      [`GET /catalogue/products/${PID(1)}`]: [catProduct()],
+      'POST /cart/lines': [cartOf([line(1, { units: 50, lineTotalInclGst: '2749500.00' })])],
+    });
+    const user = await open(`#product/${PID(1)}`);
+    await screen.findByRole('heading', { level: 1, name: /Nimbus Book 1/ });
+    expect(screen.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '#cart');
+    const units = screen.getByRole('textbox', { name: 'Units' });
+    expect(screen.getByRole('button', { name: 'One less' })).toBeDisabled();
+    await user.clear(units);
+    await user.type(units, '99');
+    await user.tab();
+    expect(units).toHaveValue('50');
+    expect(screen.getByRole('button', { name: 'One more' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Add to cart' }));
+    expect(await screen.findByText(/50 in your cart/)).toBeInTheDocument();
+    expect(bodies('POST', '/cart/lines')).toEqual([{ productId: PID(1), units: 50 }]);
+    expect(screen.getByRole('link', { name: 'Cart, 50 units' })).toBeInTheDocument();
+    expect(visible()).not.toMatch(catalogueBannedWords(true));
+    expect(nav().getByRole('link', { name: 'Orders' })).toHaveAttribute('href', '#orders');
+  });
+
+  it('no add to cart without a figure: price on request or withheld', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /catalogue/home': [catHome()],
+      [`GET /catalogue/products/${PID(1)}`]: [
+        catProduct({ price: { amountInclGst: null, from: null } }),
+      ],
+      [`GET /catalogue/products/${PID(2)}`]: [
+        catProduct({ id: PID(2), name: 'Held one', price: undefined, priceWithheld: 'stale' }),
+      ],
+    });
+    await open(`#product/${PID(1)}`);
+    await screen.findByText('Price on request');
+    expect(screen.queryByRole('button', { name: /Add to cart/ })).toBeNull();
+    window.location.hash = `#product/${PID(2)}`;
+    await screen.findByRole('heading', { level: 1, name: 'Held one' });
+    expect(screen.queryByRole('button', { name: /Add to cart/ })).toBeNull();
+  });
+
+  it('cards add one unit; an error shows the shared words', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /catalogue/home': [catHome()],
+      [`GET ${LAPTOPS}`]: [
+        catList([card(1), card(2, { price: { amountInclGst: null, from: null } })]),
+      ],
+      'POST /cart/lines': [apiError(400, 'cart_full')],
+    });
+    const user = await open('#products?category=IT&group=laptops');
+    const add = await screen.findByRole('button', { name: /Add Nimbus Book 1 i5.* to cart/ });
+    expect(screen.queryByRole('button', { name: /Add Nimbus Book 2 i5.* to cart/ })).toBeNull();
+    await user.click(add);
+    expect(await screen.findByText('A cart holds at most 40 products.')).toBeInTheDocument();
+    expect(bodies('POST', '/cart/lines')).toEqual([{ productId: PID(1), units: 1 }]);
+  });
+});
+
+describe('#cart', () => {
+  it('lines, price change notice, problems; review only when ready', async () => {
+    f.api({
+      'GET /cart': [
+        cartOf(
+          [
+            line(1, {
+              priceWas: '52990.00',
+              bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] },
+            }),
+            line(2, {
+              problem: 'price_on_request',
+              unitPriceInclGst: null,
+              lineTotalInclGst: null,
+            }),
+            line(3, { problem: 'not_listed', unitPriceInclGst: null, lineTotalInclGst: null }),
+          ],
+          { ready: false },
+        ),
+      ],
+    });
+    await open('#cart');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cart' })).toBeInTheDocument();
+    expect(main().getByText('Price changed since you added it: was ₹52,990')).toBeInTheDocument();
+    expect(main().getByText('Bundle + Laptop bag')).toBeInTheDocument();
+    expect(main().getByText(/Price on request\. Call your GroNext team/)).toBeInTheDocument();
+    expect(main().getByText(/No longer in the catalogue/)).toBeInTheDocument();
+    expect(main().getByRole('button', { name: 'Proceed to review' })).toBeDisabled();
+    expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
+    expect(visible()).not.toMatch(/pay now|credit limit|payment days|cash discount/i);
+  });
+
+  it('the stepper and Remove ask the server; the answer is the cart', async () => {
+    f.api({
+      'GET /cart': [cartOf([line(1)])],
+      [`PATCH /cart/lines/${LINE(1)}`]: [cartOf([line(1, { units: 3 })])],
+      [`DELETE /cart/lines/${LINE(1)}`]: [EMPTY_CART],
+    });
+    const user = await open('#cart');
+    await screen.findByRole('group', { name: /Units of Nimbus Book 1/ });
+    expect(main().getByRole('link', { name: 'Proceed to review' })).toHaveAttribute(
+      'href',
+      '#checkout',
+    );
+    await user.click(main().getByRole('button', { name: 'One more' }));
+    await waitFor(() => expect(main().getByRole('textbox', { name: 'Units' })).toHaveValue('3'));
+    expect(bodies('PATCH', `/cart/lines/${LINE(1)}`)).toEqual([{ units: 3 }]);
+    await user.click(main().getByRole('button', { name: /Remove Nimbus Book 1/ }));
+    expect(await screen.findByText('Your cart is empty.')).toBeInTheDocument();
+  });
+});
+
+describe('#checkout', () => {
+  it('deliver to the default SAP address, review, send; the sent page shows the reference', async () => {
+    f.api({
+      'GET /cart': [cartOf([line(1)])],
+      'GET /orders/ship-to': [shipTo],
+      'POST /orders/review': [reviewOf()],
+      'POST /orders': [orderOf({}, 201)],
+      [`GET /orders/${OID}`]: [orderOf()],
+    });
+    const user = await open('#checkout');
+    const godown = await screen.findByRole('radio', { name: /Godown/ });
+    expect(godown).toBeChecked();
+    await user.type(screen.getByLabelText(/Your reference/), 'PO 77');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Your order request')).toBeInTheDocument();
+    expect(bodies('POST', '/orders/review')).toEqual([{ shipToId: SHIP_2, partnerRef: 'PO 77' }]);
+    expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
+    expect(visible()).not.toMatch(/pay now|payment days|cash discount/i);
+    await user.click(screen.getByRole('button', { name: 'Send order request' }));
+    expect(await screen.findByRole('heading', { name: 'Order request sent' })).toBeInTheDocument();
+    expect(window.location.hash).toBe(`#ordered/${OID}`);
+    expect(bodies('POST', '/orders')).toEqual([{ shipToId: SHIP_2, payloadHash: HASH }]);
+    expect(main().getByText('MG-3D000000')).toBeInTheDocument();
+    expect(main().getByRole('link', { name: 'View order' })).toHaveAttribute(
+      'href',
+      `#order/${OID}`,
+    );
+    expect(screen.queryByRole('link', { name: /^Cart,/ })).toBeNull();
+    expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
+  });
+
+  it('a cart that changed is reviewed again before it can go', async () => {
+    const other = 'b'.repeat(64);
+    f.api({
+      'GET /cart': [cartOf([line(1)])],
+      'GET /orders/ship-to': [shipTo],
+      'POST /orders/review': [reviewOf(), reviewOf(false, other)],
+      'POST /orders': [apiError(409, 'cart_changed'), orderOf({}, 201)],
+      [`GET /orders/${OID}`]: [orderOf()],
+    });
+    const user = await open('#checkout');
+    await screen.findByRole('radio', { name: /Godown/ });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Send order request' }));
+    expect(
+      await screen.findByText('Your cart changed. Please check it again before you send it.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(bodies('POST', '/orders/review')).toHaveLength(2));
+    await user.click(await screen.findByRole('button', { name: 'Send order request' }));
+    await screen.findByRole('heading', { name: 'Order request sent' });
+    expect(
+      bodies('POST', '/orders').map((b) => (b as { payloadHash: string }).payloadHash),
+    ).toEqual([HASH, other]);
+  });
+
+  it('above the value a WhatsApp code confirms it; a wrong code says so', async () => {
+    f.api({
+      'GET /cart': [cartOf([line(1)])],
+      'GET /orders/ship-to': [shipTo],
+      'POST /orders/review': [reviewOf(true)],
+      'POST /orders/confirm-code': [
+        ok({
+          data: {
+            sentTo: '+91 ••••• •0000',
+            expiresAt: '2026-11-22T06:05:00.000Z',
+            resendAfterSeconds: 60,
+          },
+        }),
+      ],
+      'POST /orders': [apiError(400, 'confirm_wrong'), orderOf({}, 201)],
+      [`GET /orders/${OID}`]: [orderOf()],
+    });
+    const user = await open('#checkout');
+    await screen.findByRole('radio', { name: /Godown/ });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.queryByRole('button', { name: 'Send order request' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Send code on WhatsApp' }));
+    expect(await screen.findByText(/Code sent to \+91 ••••• •0000/)).toBeInTheDocument();
+    expect(bodies('POST', '/orders/confirm-code')).toEqual([{ payloadHash: HASH }]);
+    expect(screen.getByText(/You can ask for a new code in 60 s/)).toBeInTheDocument();
+    const box = screen.getByLabelText('6-digit code');
+    await user.type(box, '12ab3456789');
+    expect(box).toHaveValue('123456');
+    await user.click(screen.getByRole('button', { name: 'Confirm and send order request' }));
+    expect(
+      await screen.findByText('That code is not right. Check it and try again.'),
+    ).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, '654321');
+    await user.click(screen.getByRole('button', { name: 'Confirm and send order request' }));
+    await screen.findByRole('heading', { name: 'Order request sent' });
+    expect(bodies('POST', '/orders')).toEqual([
+      { shipToId: SHIP_2, payloadHash: HASH, code: '123456' },
+      { shipToId: SHIP_2, payloadHash: HASH, code: '654321' },
+    ]);
+  });
+});
+
+describe('#orders and #order/<id>', () => {
+  it('the list shows reference, state, units, total and who sent it', async () => {
+    const d = detail({ state: 'approved' });
+    const summary = Object.fromEntries(
+      Object.entries(d).filter(
+        ([k]) =>
+          ![
+            'lines',
+            'shipTo',
+            'remarks',
+            'partnerRef',
+            'invoices',
+            'requests',
+            'canRequest',
+            'history',
+          ].includes(k),
+      ),
+    );
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /orders': [ok({ data: { items: [summary] }, asOf: AS_OF })],
+    });
+    await open('#orders');
+    const row = await screen.findByRole('link', { name: /MG-3D000000/ });
+    expect(row).toHaveAttribute('href', `#order/${OID}`);
+    expect(row).toHaveTextContent('Approved');
+    expect(row).toHaveTextContent('by Partner One');
+    expect(row).toHaveTextContent('2 units');
+    expect(row).toHaveTextContent('₹1,09,980');
+    expect(nav().getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
+    expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
+  });
+
+  it('detail: past steps, outcomes without a reason, invoices, cancel request, buy again', async () => {
+    const changed = detail({
+      state: 'part_billed',
+      lines: [
+        {
+          ...detail().lines[0],
+          outcome: 'changed',
+          approvedUnits: 1,
+          approvedUnitPriceInclGst: '53990.00',
+        },
+        {
+          ...detail().lines[0],
+          lineNo: 2,
+          itemName: 'Orbit Monitor 24',
+          brand: 'Orbit',
+          outcome: 'declined',
+        },
+      ],
+      invoices: [{ number: '2610041', date: '2026-11-22', documentId: null }],
+      history: [
+        { state: 'received', at: '2026-11-22T05:50:00.000Z' },
+        { state: 'approved', at: '2026-11-22T05:55:00.000Z' },
+        { state: 'part_billed', at: '2026-11-22T05:58:00.000Z' },
+      ],
+    });
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      [`GET /orders/${OID}`]: [ok({ data: changed, asOf: AS_OF })],
+      [`POST /orders/${OID}/requests`]: [
+        ok({
+          data: {
+            ...changed,
+            requests: [
+              { id: LINE(9), type: 'cancel', state: 'sent', createdAt: '2026-11-22T06:00:00.000Z' },
+            ],
+          },
+          asOf: AS_OF,
+        }),
+      ],
+      'POST /cart/buy-again': [
+        ok({
+          data: {
+            lines: [line(1)],
+            units: 2,
+            totalInclGst: '109980.00',
+            ready: true,
+            added: 1,
+            skipped: 1,
+          },
+          asOf: AS_OF,
+        }),
+      ],
+    });
+    const user = await open(`#order/${OID}`);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Order MG-3D000000' }),
+    ).toBeInTheDocument();
+    const steps = within(screen.getByRole('list', { name: 'Steps so far' }));
+    expect(steps.getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual([
+      'Received',
+      'Approved',
+      'Billed in part',
+    ]);
+    expect(main().getByText('Changed at approval')).toBeInTheDocument();
+    expect(main().getByText('Approved: 1 unit at ₹53,990')).toBeInTheDocument();
+    expect(main().getByText('Declined by GroNext')).toBeInTheDocument();
+    expect(main().getByRole('button', { name: 'IN 2610041' })).toBeInTheDocument();
+    expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
+
+    await user.click(main().getByRole('button', { name: 'Request cancel' }));
+    await user.click(main().getByRole('button', { name: 'Send cancel request' }));
+    expect(
+      await screen.findByText(/Sent to your salesperson\. They will call/),
+    ).toBeInTheDocument();
+    expect(bodies('POST', `/orders/${OID}/requests`)).toEqual([{ type: 'cancel' }]);
+    expect(main().getByText('Cancel requested')).toBeInTheDocument();
+
+    await user.click(main().getByRole('button', { name: 'Buy again' }));
+    expect(
+      await screen.findByText(/Added 1 product to your cart\. 1 is no longer in the catalogue\./),
+    ).toBeInTheDocument();
+    expect(bodies('POST', '/cart/buy-again')).toEqual([{ orderId: OID }]);
+    expect(screen.getByRole('link', { name: 'Cart, 2 units' })).toBeInTheDocument();
+  });
+
+  it('a change request needs 10 to 300 characters', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      [`GET /orders/${OID}`]: [orderOf()],
+      [`POST /orders/${OID}/requests`]: [orderOf()],
+    });
+    const user = await open(`#order/${OID}`);
+    await user.click(await screen.findByRole('button', { name: 'Request change' }));
+    await user.type(screen.getByLabelText('What should change?'), 'less');
+    await user.click(screen.getByRole('button', { name: 'Send change request' }));
+    expect(
+      await screen.findByText('Please say what to change (10 to 300 characters).'),
+    ).toBeInTheDocument();
+    expect(bodies('POST', `/orders/${OID}/requests`)).toHaveLength(0);
+    await user.type(screen.getByLabelText('What should change?'), ' units, 1 is enough');
+    await user.click(screen.getByRole('button', { name: 'Send change request' }));
+    await waitFor(() =>
+      expect(bodies('POST', `/orders/${OID}/requests`)).toEqual([
+        { type: 'change', text: 'less units, 1 is enough' },
+      ]),
+    );
+  });
+
+  it('an order GroNext never received offers no request and says to call', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      [`GET /orders/${OID}`]: [orderOf({ state: 'not_sent', canRequest: false })],
+    });
+    await open(`#order/${OID}`);
+    expect(
+      await screen.findByText(
+        'GroNext did not receive this order request. Please call your GroNext team.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request cancel' })).toBeNull();
+  });
+
+  it('an order notice opens the order', () => {
+    expect(hrefOf({ page: 'order', id: OID })).toBe(`#order/${OID}`);
+  });
+});
