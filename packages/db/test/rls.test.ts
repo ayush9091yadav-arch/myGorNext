@@ -348,6 +348,17 @@ describe('grants', () => {
       'core.wa_stop': ['SELECT'],
       // 026: the time of the last keyword per number, the function's own.
       'core.wa_keyword_seen': [],
+      // 028 (plan 13): the cart is the API's (the sync only purges it); orders and requests are
+      // the API's inserts, the sync updates states and push columns only (column grants) and
+      // prunes; events and invoices are the sync's; the confirmation code is functions only.
+      'dealer.cart': ['SELECT', 'DELETE'],
+      'dealer.cart_line': ['SELECT', 'DELETE'],
+      'dealer.order_request': ['SELECT', 'DELETE'],
+      'dealer.order_line': ['SELECT', 'DELETE'],
+      'dealer.order_change': ['SELECT', 'DELETE'],
+      'dealer.order_event': ['SELECT', 'INSERT', 'DELETE'],
+      'dealer.order_invoice': ['SELECT', 'INSERT', 'DELETE'],
+      'auth.order_confirm': [],
     };
     for (const row of r.rows) {
       const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);

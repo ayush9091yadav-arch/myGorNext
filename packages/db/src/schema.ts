@@ -570,6 +570,9 @@ export const notification = dealer.table(
     category: text('category'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     fannedOut: boolean('fanned_out').notNull().default(false),
+    // 028 (Ruling 259): the order notices.
+    orderId: uuid('order_id'),
+    orderState: text('order_state'),
   },
   (t) => [
     unique().on(t.firmId, t.eventKey),
@@ -641,4 +644,179 @@ export const waStop = core.table('wa_stop', {
 export const waKeywordSeen = core.table('wa_keyword_seen', {
   mobile: text('mobile').primaryKey(),
   lastAt: timestamp('last_at', { withTimezone: true }).notNull(),
+});
+
+// ---------------------------------------------------------------- plan 13: ordering (028)
+
+const firmRef = () =>
+  uuid('firm_id')
+    .notNull()
+    .references(() => firm.id);
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+/** One cart per person per firm (migration 028, Ruling 242). Forced RLS. */
+export const cart = dealer.table(
+  'cart',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull().default(1),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.firmId, t.personId), unique().on(t.id, t.firmId)],
+);
+
+/** Cart lines by item code (migration 028, Rulings 243-246). Forced RLS. */
+export const cartLine = dealer.table(
+  'cart_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    cartId: uuid('cart_id').notNull(),
+    firmId: firmRef(),
+    itemCode: text('item_code').notNull(),
+    units: smallint('units').notNull(),
+    priceAtAdd: numeric('price_at_add', { precision: 14, scale: 2 }),
+    addedAt: ts('added_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.cartId, t.itemCode),
+    foreignKey({ columns: [t.cartId, t.firmId], foreignColumns: [cart.id, cart.firmId] }).onDelete(
+      'cascade',
+    ),
+  ],
+);
+
+/** SAP ship-to addresses (migration 028, Ruling 247). Forced RLS. */
+export const shipTo = dealer.table(
+  'ship_to',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    sapAddress: text('sap_address').notNull(),
+    lines: text('lines').array().notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+  },
+  (t) => [unique().on(t.firmId, t.sapAddress)],
+);
+
+/** Order requests (migration 028, Rulings 248-257). Forced RLS. */
+export const orderRequest = dealer.table(
+  'order_request',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id),
+    role: text('role').notNull(),
+    payloadHash: text('payload_hash').notNull(),
+    units: integer('units').notNull(),
+    lineCount: smallint('line_count').notNull(),
+    totalInclGst: numeric('total_incl_gst', { precision: 14, scale: 2 }).notNull(),
+    shipToAddress: text('ship_to_address').notNull(),
+    shipToLines: text('ship_to_lines').array().notNull(),
+    remarks: text('remarks'),
+    partnerRef: text('partner_ref'),
+    confirmedByCode: boolean('confirmed_by_code').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    state: text('state').notNull().default('received'),
+    stateAt: ts('state_at').notNull().defaultNow(),
+    pushState: text('push_state').notNull().default('pending'),
+    pushTries: integer('push_tries').notNull().default(0),
+    nextPushAt: ts('next_push_at').notNull().defaultNow(),
+    pushedAt: ts('pushed_at'),
+    scName: text('sc_name'),
+    statusCheckedAt: ts('status_checked_at'),
+  },
+  (t) => [
+    unique().on(t.firmId, t.personId, t.payloadHash),
+    unique().on(t.id, t.firmId),
+    index('order_request_firm_idx').on(t.firmId, t.createdAt),
+  ],
+);
+
+/** The lines as sent (migration 028). Forced RLS. */
+export const orderLine = dealer.table(
+  'order_line',
+  {
+    orderId: uuid('order_id').notNull(),
+    firmId: firmRef(),
+    lineNo: smallint('line_no').notNull(),
+    itemCode: text('item_code').notNull(),
+    itemName: text('item_name').notNull(),
+    brand: text('brand').notNull(),
+    category: text('category').notNull(),
+    units: smallint('units').notNull(),
+    unitPriceInclGst: numeric('unit_price_incl_gst', { precision: 14, scale: 2 }).notNull(),
+    bundleCode: text('bundle_code'),
+    addOns: jsonb('add_ons'),
+    outcome: text('outcome').notNull().default('pending'),
+    approvedUnits: smallint('approved_units'),
+    approvedUnitPrice: numeric('approved_unit_price', { precision: 14, scale: 2 }),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.lineNo] })],
+);
+
+/** The past steps of an order (migration 028). Forced RLS. */
+export const orderEvent = dealer.table(
+  'order_event',
+  {
+    orderId: uuid('order_id').notNull(),
+    firmId: firmRef(),
+    state: text('state').notNull(),
+    at: ts('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.state, t.at] })],
+);
+
+/** The SAP invoices of an order (migration 028). Forced RLS. */
+export const orderInvoice = dealer.table(
+  'order_invoice',
+  {
+    orderId: uuid('order_id').notNull(),
+    firmId: firmRef(),
+    docNum: text('doc_num').notNull(),
+    docDate: date('doc_date').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.docNum] })],
+);
+
+/** Cancel / change requests (migration 028, Ruling 257). Forced RLS. */
+export const orderChange = dealer.table('order_change', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').notNull(),
+  firmId: firmRef(),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => person.id),
+  role: text('role').notNull(),
+  type: text('type').notNull(),
+  body: text('body'),
+  state: text('state').notNull().default('sent'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  pushState: text('push_state').notNull().default('pending'),
+  pushTries: integer('push_tries').notNull().default(0),
+  nextPushAt: ts('next_push_at').notNull().defaultNow(),
+  pushedAt: ts('pushed_at'),
+  scName: text('sc_name'),
+});
+
+/** The order confirmation code (migration 028, Ruling 250); functions only. */
+export const orderConfirm = auth.table('order_confirm', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => person.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull(),
+  firmId: firmRef(),
+  payloadHash: text('payload_hash').notNull(),
+  codeHmac: bytea('code_hmac'),
+  sendState: text('send_state').notNull().default('pending'),
+  triesLeft: integer('tries_left').notNull().default(3),
+  status: text('status').notNull().default('live'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
 });

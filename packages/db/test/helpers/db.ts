@@ -142,6 +142,14 @@ export class Seeder {
 
   async close(): Promise<void> {
     try {
+      // Plan 13: orders name a person (no cascade), so they go first.
+      for (const t of [
+        'dealer.order_change',
+        'dealer.order_request',
+        'dealer.cart',
+        'dealer.ship_to',
+      ])
+        await this.sync.query(`DELETE FROM ${t} WHERE firm_id = ANY($1)`, [this.firms]);
       await this.sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [
         this.persons,
       ]);
