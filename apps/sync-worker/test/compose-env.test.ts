@@ -72,6 +72,8 @@ describe('core.yml passes every worker setting (plan 5 code I3, Ruling 163)', ()
     expect(env.get('OTP_SENDER')).toBe('${OTP_SENDER:-whatsapp}');
     expect(env.get('MAILER')).toBe('${MAILER:-smtp}');
     expect(env.get('ISSUE_PUSH')).toBe('${ISSUE_PUSH:-http}');
+    // Plan 13: off until SC-7 exists; the go-live checklist switches it to http with ordering.
+    expect(env.get('ORDER_PUSH')).toBe('${ORDER_PUSH:-off}');
     expect(env.get('NODE_ENV')).toBe('${NODE_ENV:-production}');
   });
 

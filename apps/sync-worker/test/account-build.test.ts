@@ -650,3 +650,40 @@ describe('bought items (decision 109)', () => {
     expect(() => build(rows)).toThrow(/invoiceItems/);
   });
 });
+
+describe('ship-to addresses (plan 13, Ruling 247)', () => {
+  it('each SAP name once with its address lines, City and PIN on one line, sorted', () => {
+    expect(build().shipTo).toEqual([
+      {
+        sapAddress: 'Godown',
+        lines: ['Unit 4, Test Estate', 'Ring Road', 'Ahmedabad 380001', 'GJ'],
+        isDefault: false,
+      },
+      {
+        sapAddress: 'Shop',
+        lines: ['12 Market Lane', 'Near Test Circle', 'Ahmedabad 380009', 'GJ'],
+        isDefault: true,
+      },
+    ]);
+  });
+
+  it('drops empty or over-long names and repeats, caps lines, keeps one default', () => {
+    const rows = sapRows();
+    const base = rows.shipTo[0]!;
+    rows.shipTo = [
+      { ...base, Address: '  ', IsDefault: 'Y' },
+      { ...base, Address: 'X'.repeat(51) },
+      { ...base, Address: 'A', Building: 'b'.repeat(150), IsDefault: 'Y' },
+      { ...base, Address: 'A', Street: 'again' },
+      { ...base, Address: 'B', Street: 'tab\there\nnew', IsDefault: 'Y' },
+    ];
+    const out = build(rows).shipTo;
+    expect(out.map((a) => [a.sapAddress, a.isDefault])).toEqual([
+      ['A', true],
+      ['B', false],
+    ]);
+    expect(out[0]!.lines[0]).toHaveLength(100);
+    expect(out[1]!.lines[1]).toBe('tab here new');
+    for (const a of out) expect(a.lines.length).toBeLessThanOrEqual(4);
+  });
+});

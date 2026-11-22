@@ -7,7 +7,7 @@ import {
   isProduction,
   redisUrlProblem,
 } from './prod-checks.js';
-import { NotificationKind } from '@mygronext/shared';
+import { MESSAGE_KINDS, NotificationKind, type MessageKind } from '@mygronext/shared';
 import { parseKeys } from './provisioning/signature.js';
 
 const bool = z
@@ -176,6 +176,22 @@ const Env = z.object({
     z.coerce.number().int().min(30).max(3650).default(730),
   ),
   /**
+   * SC-7 order intake (plan 13, Ruling 261, docs/order-request-contract.md): off (order requests
+   * wait in the outbox), fake (development/test: an in-memory Sales Connect on `/dev/orders`) or
+   * http (signed with its own ORDER_KEYS). Production allows off or http; it must be http
+   * whenever the API runs with ORDERING_ENABLED=true (the go-live checklist checks both VMs).
+   */
+  ORDER_PUSH: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fake', 'http']).default('off'),
+  ),
+  /** The SC-7 receiver of order and change requests; https outside development/test. */
+  ORDER_PUSH_URL: optionalText,
+  /** The SC-7 order status endpoint (the pull, Ruling 256); https outside development/test. */
+  ORDER_STATUS_URL: optionalText,
+  /** keyId:base64[,keyId:base64]: SC-7's own keys, never another channel's (Ruling 155). */
+  ORDER_KEYS: optionalText,
+  /**
    * Message alerts for notifications (plan 10, Rulings 190-191): off (default), fake
    * (development/test: kept in memory and shown on `/dev/notifications`) or meta (the Cloud API
    * from the NOTIFICATION number, its own NOTIFY_WA_* settings). meta is refused while
@@ -261,23 +277,24 @@ const NOTIFY_WA_KEYS = [
  * NOTIFY_WA_TEMPLATES: `invoice:name,credit_note:name,...`, every kind exactly once, names as Meta
  * allows them (lower case, digits, underscores). Throws a message naming the problem, never a value.
  */
-export function parseNotifyTemplates(text: string): Record<NotificationKind, string> {
-  const out: Partial<Record<NotificationKind, string>> = {};
+export function parseNotifyTemplates(text: string): Record<MessageKind, string> {
+  const out: Partial<Record<MessageKind, string>> = {};
   for (const part of text
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)) {
     const [kind = '', name = '', ...rest] = part.split(':');
-    const k = NotificationKind.safeParse(kind);
+    // Plan 13 (Ruling 259): an in-app-only kind (order) has no message, so no template.
+    const k = NotificationKind.exclude(['order']).safeParse(kind);
     if (!k.success || rest.length > 0 || !/^[a-z0-9_]{1,512}$/.test(name))
       throw new Error('NOTIFY_WA_TEMPLATES must be kind:template pairs');
     if (out[k.data] !== undefined) throw new Error('NOTIFY_WA_TEMPLATES names a kind twice');
     out[k.data] = name;
   }
-  const missing = NotificationKind.options.filter((k) => out[k] === undefined);
+  const missing = MESSAGE_KINDS.filter((k) => out[k] === undefined);
   if (missing.length > 0)
     throw new Error(`NOTIFY_WA_TEMPLATES has no template for ${missing.join(', ')}`);
-  return out as Record<NotificationKind, string>;
+  return out as Record<MessageKind, string>;
 }
 
 export type NotifyWhatsAppConfig =
@@ -289,7 +306,7 @@ export type NotifyWhatsAppConfig =
       accessToken: string;
       apiVersion: string;
       language: string;
-      templates: Record<NotificationKind, string>;
+      templates: Record<MessageKind, string>;
     };
 
 export interface SyncConfig {
@@ -359,6 +376,11 @@ export interface SyncConfig {
     { mode: 'off' } | { mode: 'fake' } | { mode: 'http'; url: string; keys: Map<string, Buffer> };
   /** Days a resolved partner report is kept (Ruling 157). */
   issueRetentionDays: number;
+  /** SC-7 order intake (plan 13, Ruling 261): the push and the status pull. */
+  orderPush:
+    | { mode: 'off' }
+    | { mode: 'fake' }
+    | { mode: 'http'; url: string; statusUrl: string; keys: Map<string, Buffer> };
   /** Message alerts for notifications (plan 10, Rulings 190-194). */
   notify: { whatsapp: NotifyWhatsAppConfig; email: boolean };
   /** Delivery states (plan 4, Ruling 177). */
@@ -429,6 +451,7 @@ export function loadConfig(
     }
     let catalogueKeys = new Map<string, Buffer>();
     let issuePushKeys = new Map<string, Buffer>();
+    let orderKeys = new Map<string, Buffer>();
     let deliveryKeys = new Map<string, Buffer>();
     if (v.DELIVERY_FIXTURE_DIR !== undefined && !devOrTest)
       issue('DELIVERY_FIXTURE_DIR', 'DELIVERY_FIXTURE_DIR is allowed only in development or test');
@@ -561,6 +584,34 @@ export function loadConfig(
         issue('ISSUE_PUSH_KEYS', 'ISSUE_PUSH_KEYS is required when ISSUE_PUSH is http');
       issuePushKeys = pushKeys;
     }
+    // Plan 13 (Ruling 261): SC-7 order intake, its own two URLs and its own keys.
+    if (v.ORDER_PUSH === 'fake' && !devOrTest)
+      issue('ORDER_PUSH', 'the fake order receiver is allowed only in development or test');
+    if (v.ORDER_PUSH !== 'http')
+      for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL', 'ORDER_KEYS'] as const)
+        if (v[key] !== undefined) issue(key, `${key} is used only when ORDER_PUSH is http`);
+    if (v.ORDER_PUSH === 'http') {
+      for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL'] as const) {
+        let url: URL | undefined;
+        try {
+          url = new URL(v[key] ?? '');
+        } catch {
+          url = undefined;
+        }
+        if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+          issue(key, `${key} is required when ORDER_PUSH is http`);
+        else if (url.protocol !== 'https:' && !devOrTest) issue(key, `${key} must be https`);
+        else if (url.username !== '' || url.password !== '')
+          issue(key, `${key} must not carry credentials`);
+      }
+      try {
+        orderKeys = parseKeys(v.ORDER_KEYS ?? '', 'ORDER_KEYS');
+      } catch (err) {
+        issue('ORDER_KEYS', err instanceof Error ? err.message : 'invalid');
+      }
+      if (orderKeys.size === 0)
+        issue('ORDER_KEYS', 'ORDER_KEYS is required when ORDER_PUSH is http');
+    }
     // Plan 10 (Rulings 190, 191, 194): message alerts.
     if (v.NOTIFY_WHATSAPP === 'fake' && !devOrTest)
       issue(
@@ -667,6 +718,21 @@ export function loadConfig(
           'DELIVERY_FEED_KEYS',
           `DELIVERY_FEED_KEYS: ${id} is a provisioning, catalogue or issue push key`,
         );
+    // The order channel has its own key too (Ruling 261): never any other channel's.
+    for (const [id, key] of orderKeys)
+      if (
+        key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')) ||
+        [
+          ...keys.values(),
+          ...catalogueKeys.values(),
+          ...issuePushKeys.values(),
+          ...deliveryKeys.values(),
+        ].some((k) => k.equals(key))
+      )
+        issue(
+          'ORDER_KEYS',
+          `ORDER_KEYS: ${id} is a provisioning, catalogue, issue push or delivery feed key`,
+        );
     // Ruling 155: one key, one job. Two lists that share a key, or a list that repeats a key
     // under two ids, are refused in every environment.
     for (const [name, list] of [
@@ -674,6 +740,7 @@ export function loadConfig(
       ['CATALOGUE_KEYS', catalogueKeys],
       ['ISSUE_PUSH_KEYS', issuePushKeys],
       ['DELIVERY_FEED_KEYS', deliveryKeys],
+      ['ORDER_KEYS', orderKeys],
     ] as const) {
       const seen = [...list.values()];
       if (seen.some((k, i) => seen.findIndex((o) => o.equals(k)) !== i))
@@ -749,6 +816,15 @@ export function loadConfig(
           }
         : { mode: e.ISSUE_PUSH },
     issueRetentionDays: e.ISSUE_RETENTION_DAYS,
+    orderPush:
+      e.ORDER_PUSH === 'http'
+        ? {
+            mode: 'http',
+            url: e.ORDER_PUSH_URL ?? '',
+            statusUrl: e.ORDER_STATUS_URL ?? '',
+            keys: parseKeys(e.ORDER_KEYS ?? '', 'ORDER_KEYS'),
+          }
+        : { mode: e.ORDER_PUSH },
     notify: {
       whatsapp:
         e.NOTIFY_WHATSAPP === 'meta'

@@ -77,6 +77,13 @@ export interface BoughtRow {
   lastOn: string;
 }
 
+/** A SAP ship-to address (plan 13, Ruling 247). */
+export interface ShipToRow {
+  sapAddress: string;
+  lines: string[];
+  isDefault: boolean;
+}
+
 export interface FirmDataset {
   account: AccountRow;
   lines: LineRow[];
@@ -84,6 +91,8 @@ export interface FirmDataset {
   documents: DocRow[];
   /** Distinct item codes from live invoices in the window, newest purchase first. */
   boughtItems: BoughtRow[];
+  /** SAP ship-to addresses (CRD1 'S'), by name; at most one default. */
+  shipTo: ShipToRow[];
   /** opening + Σ(debit − credit) of every line must equal SAP's all-time balance. */
   check: { ok: boolean; expected: string; got: string };
   /**
@@ -449,6 +458,46 @@ function buildBoughtItems(rows: SapAccountRows, windowStart: string): BoughtRow[
     .sort((a, b) => byText(b.lastOn, a.lastOn) || byText(a.itemCode, b.itemCode));
 }
 
+/** CRD1.Address is at most 50 characters in SAP; anything else is not a name an order can carry. */
+const MAX_ADDRESS_NAME = 50;
+const MAX_ADDRESS_LINE = 100;
+const MAX_SHIP_TO = 50;
+const clean = (v: unknown): string =>
+  typeof v === 'string'
+    ? [...v]
+        .map((ch) => (ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? ' ' : ch))
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim()
+    : '';
+
+/**
+ * Ship-to addresses (Ruling 247): each SAP name once, its non-empty lines (building, street,
+ * block, then "City ZipCode", then state), at most 4 and 100 characters each. A row whose name
+ * is empty or too long is left out (an order could not name it back to SAP).
+ */
+function buildShipTo(rows: SapAccountRows): ShipToRow[] {
+  const out = new Map<string, ShipToRow>();
+  for (const r of rows.shipTo) {
+    const name = clean(r.Address);
+    if (name === '' || name.length > MAX_ADDRESS_NAME || out.has(name)) continue;
+    const cityPin = [clean(r.City), clean(r.ZipCode)].filter(Boolean).join(' ');
+    const lines = [clean(r.Building), clean(r.Street), clean(r.Block), cityPin, clean(r.State)]
+      .filter((l) => l !== '')
+      .map((l) => l.slice(0, MAX_ADDRESS_LINE))
+      .slice(0, 4);
+    out.set(name, { sapAddress: name, lines, isDefault: r.IsDefault === 'Y' });
+  }
+  const list = [...out.values()].sort((a, b) => byText(a.sapAddress, b.sapAddress));
+  // One default at most: the first marked one.
+  let seen = false;
+  for (const a of list) {
+    if (a.isDefault && seen) a.isDefault = false;
+    seen ||= a.isDefault;
+  }
+  return list.slice(0, MAX_SHIP_TO);
+}
+
 export function buildFirmDataset(
   rows: SapAccountRows,
   opts: { cardCode: string; windowStart: string; today: string },
@@ -477,6 +526,7 @@ export function buildFirmDataset(
     openItems,
     documents: buildDocuments(rows),
     boughtItems: buildBoughtItems(rows, opts.windowStart),
+    shipTo: buildShipTo(rows),
     check: { ok: closing === sapBalance, expected: fromPaise(sapBalance), got: fromPaise(closing) },
     osCheck: { ok: outstandingLessCheques === ledgerToday, outstandingLessCheques, ledgerToday },
   };

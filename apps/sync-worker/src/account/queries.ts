@@ -157,6 +157,22 @@ export interface SapInvoiceItemRow {
   LastOn: SapDate;
 }
 
+/**
+ * One ship-to address of the card (plan 13, Ruling 247): CRD1 with AdresType 'S', the address
+ * lines only (no phone, e-mail, GSTIN or contact person). `IsDefault` is 'Y' for OCRD.ShipToDef.
+ */
+export interface SapShipToRow {
+  /** CRD1.Address: the address's name in SAP, what an order names (ShipToCode). */
+  Address: string;
+  Building: string | null;
+  Street: string | null;
+  Block: string | null;
+  City: string | null;
+  ZipCode: string | null;
+  State: string | null;
+  IsDefault: string;
+}
+
 export interface SapAccountRowTypes {
   party: SapPartyRow;
   opening: SapBalanceRow;
@@ -174,6 +190,7 @@ export interface SapAccountRowTypes {
   openItems: SapOpenItemRow;
   documents: SapDocumentRow;
   invoiceItems: SapInvoiceItemRow;
+  shipTo: SapShipToRow;
 }
 
 export type AccountQueryName = keyof SapAccountRowTypes;
@@ -381,6 +398,17 @@ ORDER BY DocDate, ObjType, DocEntry`,
 FROM INV1 L JOIN OINV H ON H.DocEntry = L.DocEntry
 WHERE H.CardCode = @card AND H.DocDate >= ${START} AND H.CANCELED = 'N' AND L.ItemCode IS NOT NULL
 GROUP BY L.ItemCode`,
+
+  /*
+   * Ship-to addresses (plan 13, Ruling 247): the card's CRD1 rows of type 'S', address lines
+   * only, the default one marked. Never Phone, E_Mail, GSTRegnNo or CntctPrsn.
+   */
+  shipTo: `SELECT A.Address, A.Building, A.Street, A.Block, A.City, A.ZipCode, A.State,
+  CASE WHEN A.Address = C.ShipToDef THEN 'Y' ELSE 'N' END AS IsDefault
+FROM CRD1 A
+JOIN OCRD C ON C.CardCode = A.CardCode
+WHERE A.CardCode = @card AND A.AdresType = 'S'
+ORDER BY A.Address`,
 };
 
 export const ACCOUNT_QUERIES: Readonly<Record<AccountQueryName, string>> = Object.freeze(QUERIES);
@@ -415,7 +443,7 @@ const rowHash = (...cols: string[]): string =>
  *   party and its bill-to GSTIN as `party`, the cheque lines as `cheques`, the invoice and
  *   credit note lines' item codes and base documents as `invoiceItems` (plan 6), `bases`,
  *   `cancelOf` and `cancelledBy`, and the receipts' invoice applications (RCT2) as tab 2 sums
- *   them. OITR (the reconciliation header) and OACT (fixed account codes) are join filters only.
+ *   them, and (plan 13) the ship-to addresses as `shipTo` reads them. OITR (the reconciliation header) and OACT (fixed account codes) are join filters only.
  * - Checksums cover keys, dates, amounts, flags and the names the queries themselves read; each
  *   row is hashed with SHA-256 (rowHash, Ruling 179), so equal edits to two rows never cancel.
  * - @start is part of the row, so a moved sync window changes the fingerprint.
@@ -448,7 +476,8 @@ export const ACCOUNT_PROBE_SQL = `SELECT CONVERT(varchar(10), CAST(@start AS dat
   CAST(T.n AS varchar(20)) AS ItemLineCount, CAST(T.ck AS varchar(20)) AS ItemLineCheck,
   CAST(N.n AS varchar(20)) AS CnLineCount, CAST(N.ck AS varchar(20)) AS CnLineCheck,
   CAST(A.n AS varchar(20)) AS AppliedCount, CAST(A.s AS varchar(40)) AS AppliedSum,
-  CAST(A.ck AS varchar(20)) AS AppliedCheck
+  CAST(A.ck AS varchar(20)) AS AppliedCheck,
+  CAST(S.n AS varchar(20)) AS ShipToCount, CAST(S.ck AS varchar(20)) AS ShipToCheck
 FROM (
   SELECT COUNT_BIG(*) AS n, MAX(L.TransId) AS mx, SUM(L.Debit) AS deb, SUM(L.Credit) AS cred,
     ${rowHash('L.TransId', 'L.Line_ID', 'L.TransType', 'L.BaseRef', isoText('L.RefDate'), isoText('L.DueDate'), 'L.Debit', 'L.Credit')} AS ck
@@ -520,7 +549,14 @@ CROSS JOIN (
   FROM RCT2 L
   JOIN ORCT P ON P.DocEntry = L.DocNum
   WHERE P.CardCode = @card
-) A`;
+) A
+CROSS JOIN (
+  SELECT COUNT_BIG(*) AS n,
+    ${rowHash('S.Address', 'S.Building', 'S.Street', 'S.Block', 'S.City', 'S.ZipCode', 'S.State', 'O.ShipToDef')} AS ck
+  FROM CRD1 S
+  JOIN OCRD O ON O.CardCode = S.CardCode
+  WHERE S.CardCode = @card AND S.AdresType = 'S'
+) S`;
 
 /** The probe's one row: every value a varchar (null when SAP has nothing to aggregate). */
 export type SapProbeRow = Record<string, string | null>;

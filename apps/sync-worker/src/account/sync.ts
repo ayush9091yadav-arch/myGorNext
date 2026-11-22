@@ -79,6 +79,12 @@ const PURGE_ORDER = [
   'dealer.bought_item',
   'dealer.price_view',
   'dealer.team_contact',
+  // Plan 13 (Ruling 267): the cart and the ship-to addresses go with the account; the order
+  // requests and their lines, steps, invoices and change requests are kept (as partner reports
+  // are), and leave by the 3-year retention only.
+  'dealer.cart_line',
+  'dealer.cart',
+  'dealer.ship_to',
   'core.account_sync_state',
 ] as const;
 
@@ -558,6 +564,22 @@ export class AccountSync {
          SELECT $1, * FROM unnest($2::text[], $3::date[])`,
         [firmId, I.map((i) => i.itemCode), I.map((i) => i.lastOn)],
       );
+
+      // Ship-to addresses (plan 13, Ruling 247): kept by SAP name, so an address keeps its id
+      // (a cart's review names it) while SAP keeps it; a name SAP dropped is deleted.
+      const S = ds.shipTo;
+      await c.query(
+        `DELETE FROM dealer.ship_to WHERE firm_id = $1 AND NOT (sap_address = ANY($2::text[]))`,
+        [firmId, S.map((a) => a.sapAddress)],
+      );
+      for (const a of S)
+        await c.query(
+          `INSERT INTO dealer.ship_to (firm_id, sap_address, lines, is_default)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (firm_id, sap_address) DO UPDATE SET lines = EXCLUDED.lines,
+             is_default = EXCLUDED.is_default`,
+          [firmId, a.sapAddress, a.lines, a.isDefault],
+        );
 
       // The snapshot (and the probe state) last.
       await c.query(

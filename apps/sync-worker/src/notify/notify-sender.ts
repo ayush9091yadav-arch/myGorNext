@@ -1,4 +1,4 @@
-import type { NotificationKind } from '@mygronext/shared';
+import type { MessageKind } from '@mygronext/shared';
 import { type MetaPostOptions, postTemplate, text } from './whatsapp.js';
 
 /**
@@ -6,15 +6,15 @@ import { type MetaPostOptions, postTemplate, text } from './whatsapp.js';
  * marketing) template per notification kind, sent from the portal's NOTIFICATION number, which is
  * never the OTP number. Parameters are system values only (checked by messageParamsProblem before
  * any send). Tests and local development use FakeNotifySender; nothing calls the real API in a
- * test.
+ * test. An in-app-only kind (plan 13's order notice) has no template and is never sent.
  */
 export interface NotifySender {
-  send(toE164: string, kind: NotificationKind, params: readonly string[]): Promise<void>;
+  send(toE164: string, kind: MessageKind, params: readonly string[]): Promise<void>;
 }
 
 export interface MetaCloudNotifyOptions extends MetaPostOptions {
   /** The approved template name of every kind (NOTIFY_WA_TEMPLATES). */
-  templates: Readonly<Record<NotificationKind, string>>;
+  templates: Readonly<Record<MessageKind, string>>;
   fetch?: typeof globalThis.fetch;
 }
 
@@ -25,7 +25,7 @@ export class MetaCloudNotifySender implements NotifySender {
     this.fetch = opts.fetch ?? globalThis.fetch;
   }
 
-  send(toE164: string, kind: NotificationKind, params: readonly string[]): Promise<void> {
+  send(toE164: string, kind: MessageKind, params: readonly string[]): Promise<void> {
     return postTemplate(this.fetch, this.opts, toE164, this.opts.templates[kind], [
       { type: 'body', parameters: params.map(text) },
     ]);
@@ -34,7 +34,7 @@ export class MetaCloudNotifySender implements NotifySender {
 
 export interface FakeNotifyMessage {
   to: string;
-  kind: NotificationKind;
+  kind: MessageKind;
   params: string[];
   at: string;
 }
@@ -60,7 +60,7 @@ export class FakeNotifySender implements NotifySender {
     return this.messages.slice(-n);
   }
 
-  send(toE164: string, kind: NotificationKind, params: readonly string[]): Promise<void> {
+  send(toE164: string, kind: MessageKind, params: readonly string[]): Promise<void> {
     const f = this.failures.get(toE164);
     if (f) return Promise.reject(f);
     this.messages.push({ to: toE164, kind, params: [...params], at: new Date().toISOString() });

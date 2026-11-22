@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../src/logger.js';
-import { generateOtp, OtpDispatcher } from '../src/notify/otp-dispatcher.js';
+import { generateOrderCode, generateOtp, OtpDispatcher } from '../src/notify/otp-dispatcher.js';
 import { FakeWhatsAppSender, SendFailed } from '../src/notify/whatsapp.js';
 import { Seeder, useIsolatedDatabase } from './helpers/db.js';
 
@@ -33,7 +33,7 @@ afterAll(async () => {
 beforeEach(async () => {
   // This file owns its database: reset every OTP counter and pause.
   await admin.query(
-    'TRUNCATE otp.challenge, otp.request_log, otp.fail_log, otp.number_lock, audit.alert',
+    'TRUNCATE otp.challenge, otp.request_log, otp.fail_log, otp.number_lock, audit.alert, auth.order_confirm',
   );
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
 });
@@ -162,5 +162,67 @@ describe('OtpDispatcher', () => {
     } finally {
       await d.stop();
     }
+  });
+});
+
+describe('order confirmation codes (plan 13, Ruling 250)', () => {
+  /** A signed-in partner (person, firm, device) asking for a code for one order. */
+  async function askCode(): Promise<{ mobile: string; ids: [string, string, string, string] }> {
+    const firm = await seed.firm();
+    const p = await seed.person();
+    await seed.membership(p.id, firm, 'owner');
+    const device = (
+      await admin.query<{ id: string }>(
+        `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family)
+         VALUES ($1, $2, 'Chrome on Windows', 'chrome') RETURNING id`,
+        [p.id, randomBytes(32)],
+      )
+    ).rows[0]!.id;
+    const payload = createHash('sha256').update(randomBytes(8)).digest('hex');
+    const r = await auth.query<{ outcome: string }>(
+      'SELECT outcome FROM auth.request_order_confirm($1, $2, $3, $4)',
+      [p.id, device, firm, payload],
+    );
+    expect(r.rows[0]?.outcome).toBe('accepted');
+    return { mobile: p.mobile, ids: [p.id, device, firm, payload] };
+  }
+
+  it('generateOrderCode is 6 digits, zero-padded', () => {
+    for (let i = 0; i < 200; i++) expect(generateOrderCode()).toMatch(/^\d{6}$/);
+  });
+
+  it('sends one 6-digit code on the auth template that verifies once, and never logs it', async () => {
+    const { mobile, ids } = await askCode();
+    const fake = new FakeWhatsAppSender();
+    const m = memoryLog();
+    const d = new OtpDispatcher({ pool: sync, sender: fake, log: m.log });
+    expect(await d.runOnce()).toBe(1);
+    expect(await d.runOnce()).toBe(0);
+    expect(fake.messages).toHaveLength(1);
+    expect(fake.messages[0]).toMatchObject({ to: mobile, kind: 'auth_code' });
+    const code = fake.messages[0]!.code ?? '';
+    expect(code).toMatch(/^\d{6}$/);
+    expect(m.text()).toContain('order confirmation code sent');
+    expect(m.text()).not.toContain(code);
+    expect(m.text()).not.toContain(mobile);
+    const v = await auth.query<{ outcome: string }>(
+      'SELECT outcome FROM auth.verify_order_confirm($1, $2, $3, $4, $5)',
+      [...ids, code],
+    );
+    expect(v.rows[0]?.outcome).toBe('ok');
+  });
+
+  it('a failed send marks the code failed, keeps it live, and logs no number', async () => {
+    const { mobile } = await askCode();
+    const fake = new FakeWhatsAppSender();
+    fake.failWith(new Error(`refused ${mobile}`));
+    const m = memoryLog();
+    await new OtpDispatcher({ pool: sync, sender: fake, log: m.log }).runOnce();
+    const r = await admin.query<{ send_state: string; status: string }>(
+      'SELECT send_state, status FROM auth.order_confirm',
+    );
+    expect(r.rows).toEqual([{ send_state: 'failed', status: 'live' }]);
+    expect(m.text()).toContain('order confirmation send failed');
+    expect(m.text()).not.toContain(mobile);
   });
 });

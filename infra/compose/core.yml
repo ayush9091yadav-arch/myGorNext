@@ -183,6 +183,13 @@ services:
       ISSUE_PUSH_URL: ${ISSUE_PUSH_URL:?set ISSUE_PUSH_URL}
       ISSUE_PUSH_KEYS: ${ISSUE_PUSH_KEYS:?set ISSUE_PUSH_KEYS}
       ISSUE_RETENTION_DAYS: ${ISSUE_RETENTION_DAYS:-730}
+      # Plan 13 (Ruling 261): SC-7 order intake, its own two URLs and its own keys. off until SC-7
+      # is deployed (orders wait in the outbox); http (https URLs, ORDER_KEYS) before the API runs
+      # with ORDERING_ENABLED=true (docs/deploy/go-live-checklist.md).
+      ORDER_PUSH: ${ORDER_PUSH:-off}
+      ORDER_PUSH_URL: ${ORDER_PUSH_URL:-}
+      ORDER_STATUS_URL: ${ORDER_STATUS_URL:-}
+      ORDER_KEYS: ${ORDER_KEYS:-}
       # Plan 10 (Rulings 190, 191, 194): message alerts. off for the pilot: meta is refused while
       # PILOT_READ_ONLY is true, the fake outside development, the e-mail copy while
       # PILOT_READ_ONLY is true. The in-app notifications need no setting.

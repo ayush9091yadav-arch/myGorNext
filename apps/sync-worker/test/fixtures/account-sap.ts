@@ -379,6 +379,29 @@ export function sapRows(): SapAccountRows {
       { ItemCode: 'CAT-0001', LastOn: '2026-04-10' },
       { ItemCode: 'CAT-0007', LastOn: '2026-04-05' },
     ],
+    // Plan 13: two ship-to addresses (synthetic), the second SAP's default.
+    shipTo: [
+      {
+        Address: 'Godown',
+        Building: 'Unit 4, Test Estate',
+        Street: 'Ring Road',
+        Block: null,
+        City: 'Ahmedabad',
+        ZipCode: '380001',
+        State: 'GJ',
+        IsDefault: 'N',
+      },
+      {
+        Address: 'Shop',
+        Building: null,
+        Street: '12 Market Lane',
+        Block: 'Near Test Circle',
+        City: 'Ahmedabad',
+        ZipCode: '380009',
+        State: 'GJ',
+        IsDefault: 'Y',
+      },
+    ],
   };
 }
 

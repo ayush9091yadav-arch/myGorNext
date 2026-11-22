@@ -1,6 +1,6 @@
 # Phase B of the rehearsal ONLY (Ruling 167): the same images, database and network, with the
 # worker in development mode so a login can use the fake WhatsApp sender (/dev/inbox), the fake
-# mailer and the fake issue receiver (/dev/issues), and the shipped dev provisioning key for
+# mailer, the fake issue receiver (/dev/issues) and the fake order intake (/dev/orders), and the shipped dev provisioning key for
 # dev-seed. Never used on a VM: production refuses every one of these settings.
 services:
   sync-worker:
@@ -9,4 +9,5 @@ services:
       OTP_SENDER: fake
       MAILER: fake
       ISSUE_PUSH: fake
+      ORDER_PUSH: fake
       PROVISIONING_KEYS: dev:bXlncm9uZXh0LWRldi1wcm92aXNpb25pbmcta2V5ISE=

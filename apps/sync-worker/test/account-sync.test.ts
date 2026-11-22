@@ -24,6 +24,7 @@ import {
   addReport,
   fillFirm,
   firmRowCounts,
+  KEPT_TABLES,
   PURGED_TABLES,
   reportCount,
 } from './helpers/account-data.js';
@@ -285,6 +286,46 @@ describe('AccountSync', () => {
     source.data.set(a.card, none);
     expect(await s.runFirm(a.id)).toBe('ok');
     expect(await bought(a.id)).toEqual([]);
+  });
+
+  it('ship-to addresses keep their id while SAP keeps the name; a dropped name goes (Ruling 247)', async () => {
+    const a = await firm();
+    const b = await firm();
+    const source = new MemorySource();
+    source.data.set(a.card, rowsFor(a.card));
+    source.data.set(b.card, rowsFor(b.card));
+    const s = syncer(source);
+    expect(await s.runFirm(a.id)).toBe('ok');
+    expect(await s.runFirm(b.id)).toBe('ok');
+    const shipTo = async (f: string) =>
+      (
+        await admin.query<{
+          id: string;
+          sap_address: string;
+          lines: string[];
+          is_default: boolean;
+        }>(
+          `SELECT id, sap_address, lines, is_default FROM dealer.ship_to WHERE firm_id = $1
+            ORDER BY sap_address`,
+          [f],
+        )
+      ).rows;
+    const first = await shipTo(a.id);
+    expect(first.map((r) => [r.sap_address, r.is_default])).toEqual([
+      ['Godown', false],
+      ['Shop', true],
+    ]);
+    const next = rowsFor(a.card);
+    next.shipTo = next.shipTo
+      .filter((r) => r.Address === 'Shop')
+      .map((r) => ({ ...r, Street: '14 Market Lane' }));
+    source.data.set(a.card, next);
+    expect(await s.runFirm(a.id)).toBe('ok');
+    const after = await shipTo(a.id);
+    expect(after).toHaveLength(1);
+    expect(after[0]!.id).toBe(first.find((r) => r.sap_address === 'Shop')!.id);
+    expect(after[0]!.lines[0]).toBe('14 Market Lane');
+    expect(await shipTo(b.id)).toHaveLength(2);
   });
 
   it("the account row carries the firm's card code from core.firm", async () => {
@@ -681,13 +722,13 @@ describe('AccountSync', () => {
     ).toBe(1);
   });
 
-  it('the purge list is every firm table of the dealer schema but partner reports (Ruling 176)', async () => {
+  it('the purge list is every firm table of the dealer schema but partner reports and orders (Rulings 176, 267)', async () => {
     const r = await admin.query<{ t: string }>(
       `SELECT table_schema || '.' || table_name AS t FROM information_schema.columns
         WHERE table_schema = 'dealer' AND column_name = 'firm_id' ORDER BY 1`,
     );
     const purged = PURGED_TABLES.filter((t) => t.startsWith('dealer.'));
-    expect(r.rows.map((x) => x.t)).toEqual([...purged, 'dealer.partner_issue'].sort());
+    expect(r.rows.map((x) => x.t)).toEqual([...purged, ...KEPT_TABLES].sort());
     // The helper's list is the code's list: a firm filled in every table is left with none.
     const f = await firm();
     await fillFirm(sync, f.id, f.card, admin);

@@ -1,0 +1,340 @@
+# Order intake contract (SC-7): the partner portal and Xcelerate (Sales Connect)
+
+This is the wire contract for partner orders in plan 13 (rulings 239-268 in `docs/decisions.md`). It has three parts:
+
+1. **The order push** (the portal to Sales Connect): one order request a partner sent from the cart, which Sales
+   Connect stores as a **Sales Order Approval** (SOA) with its lines.
+2. **The change push** (the portal to Sales Connect): a partner's "Request cancel" or "Request change" on an order,
+   for the salesperson.
+3. **The status pull** (the portal asks Sales Connect): where each open order stands, line by line, and its SAP
+   invoice numbers.
+
+A portal order is a **request**, never a sale: it goes through Sales Connect's normal per-category and credit
+approval, a person punches it in SAP, and the portal never writes to SAP. Partners never see stock, availability, a
+credit limit or a reason. When this file and a plan disagree on a wire detail, this file wins. The code that enforces
+it is `OrderRequestPush`, `OrderChangePush`, `OrderPushAck`, `OrderStatusRequest` and `OrderStatusAnswer` in
+`packages/shared/src/orders.ts` and the worker's `apps/sync-worker/src/orders/`. `test/order-channel.test.ts` reads the
+golden vector and the field names below from this file, so the two cannot drift apart.
+
+The Sales Connect side (SC-7) is a separate task: the endpoints do not exist yet. Until they do, the portal runs with
+`ORDER_PUSH=off` (orders wait in the outbox) or, in development and test only, `ORDER_PUSH=fake` (an in-memory Sales
+Connect on the worker's loopback `/dev/orders`). "What Sales Connect must build" (section 7) is the checklist.
+
+## 1. Transport and signing (all three parts)
+
+- Two endpoints on Sales Connect, internal network only, called by the sync worker on portal-core; never published
+  through Cloudflare:
+  - `ORDER_PUSH_URL`: `POST https://<Sales Connect address>/api/method/<SC-7 order receiver>`, takes an
+    `order_request` or an `order_change` body (one per request).
+  - `ORDER_STATUS_URL`: `POST https://<Sales Connect address>/api/method/<SC-7 order status>`, takes an
+    `order_status_request` body.
+- `Content-Type: application/json`. A push body is at most 64 KB; a status answer at most 1 MB.
+- Body bytes are the worker's `JSON.stringify` of the objects below; Sales Connect verifies the exact bytes received
+  and does not re-encode them.
+
+**SC-7 has its own keys** (`ORDER_KEYS` on portal-core, Ruling 261). The worker refuses to start with an order key
+that equals a provisioning, catalogue, issue push or delivery feed key, or a list that repeats a key (Ruling 155: one
+key, one job). At most two keys (rotation): the first signs; either verifies.
+
+| Header               | Value                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `X-Portal-Key-Id`    | The id of the key used, for example `o1`.                                             |
+| `X-Portal-Timestamp` | Unix seconds, set fresh on every attempt, within ±300 s of the receiver.              |
+| `X-Portal-Event-Id`  | A new UUID per attempt (replay protection; dedupe is on the body `id`).               |
+| `X-Portal-Signature` | base64 HMAC-SHA256 over `keyId + "\n" + timestamp + "\n" + eventId + "\n" + rawBody`. |
+
+**Every answer is signed the same way** (`X-Portal-*` over the exact answer bytes, same keys) **and carries the
+request's `X-Portal-Event-Id`**. An answer the worker cannot verify, or one signed for another event, counts as not
+delivered (a push is sent again later; a status pull changes nothing).
+
+#### Golden vector
+
+- Key (base64): `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=` (the 32 bytes `00 01 02 … 1f`)
+- Key id: `o1`
+- Timestamp: `1795000000`
+- Event id: `00000000-0000-4000-8000-000000000003`
+- Body: `{"v":1,"kind":"order_request","id":"00000000-0000-4000-8000-0000000000b1","ref":"MG-00000000","channel":"myGroNext","firm":"C00012","placedBy":{"ref":"PU-00001","name":"Partner One","role":"purchaser"},"createdAt":"2026-11-22T06:00:00.000Z","confirmedByCode":false,"fulfilment":"delivery","shipTo":{"sapAddress":"Shop"},"partnerRef":"PO-77","remarks":"Deliver after 4 pm","lines":[{"lineNo":1,"kind":"item","itemCode":"LP-1","itemName":"Laptop 14","category":"IT","units":2,"unitPriceInclGst":"30500.00","bundle":null},{"lineNo":2,"kind":"bundle","itemCode":"TV-55","itemName":"TV 55","category":"CE","units":1,"unitPriceInclGst":"30500.00","bundle":{"code":"BND-9","addOns":[{"itemCode":"WB-1","name":"Wall bracket","units":1}]}}],"totalInclGst":"91500.00"}`
+- Signature: `WP41QcQNmKJ9dq4Jfrr7nPVkuK3muGY5tmTgxY0T91U=`
+
+Rules for the receiver (as SC-6, Ruling 152):
+
+- Refuse a timestamp outside ±300 s and an `X-Portal-Event-Id` already seen inside that window (replay). Compare the
+  signature in constant time (`hmac.compare_digest`).
+- A key that does not verify is `401`; too many requests is `429`; anything temporary is `5xx`. Answer `400`, `413` or
+  `422` **only** when this body can never be accepted (wrong shape, unknown firm, unknown ship-to name, an item code
+  SAP does not have). The portal keeps trying everything else, so a wrong key or an endpoint not yet deployed never
+  loses an order.
+
+## 2. Money, ids and words
+
+- Money is a decimal string with exactly two places, GST-inclusive, in rupees: `"30500.00"`. Never a number.
+- `id` is the portal's UUID. `ref` (`MG-` and the first 8 hex digits of `id`, upper case) is what the partner sees
+  and quotes on a call; show it on the SOA.
+- Text from a partner (`remarks`, `partnerRef`, a change request's `text`, `placedBy.name`) is plain text. **Store and
+  show it as plain text only, never as HTML**: a Small Text / Long Text field (never Text Editor, HTML or Markdown);
+  escaped in every list, form, timeline, notification, e-mail and print format (in Jinja `{{ value | e }}`, never
+  `| safe`); never in an e-mail subject, a URL or a file name; in an export, a value starting with `=`, `+`, `-` or
+  `@` gets a leading `'`.
+
+## 3. The order push (`order_request`)
+
+The portal sends each order once Sales Connect has acknowledged none: every 30 seconds, at most 20 a run, oldest first.
+
+```json
+{
+  "v": 1,
+  "kind": "order_request",
+  "id": "00000000-0000-4000-8000-0000000000b1",
+  "ref": "MG-00000000",
+  "channel": "myGroNext",
+  "firm": "C00012",
+  "placedBy": { "ref": "PU-00001", "name": "Partner One", "role": "purchaser" },
+  "createdAt": "2026-11-22T06:00:00.000Z",
+  "confirmedByCode": false,
+  "fulfilment": "delivery",
+  "shipTo": { "sapAddress": "Shop" },
+  "partnerRef": "PO-77",
+  "remarks": "Deliver after 4 pm",
+  "lines": [
+    {
+      "lineNo": 1,
+      "kind": "item",
+      "itemCode": "LP-1",
+      "itemName": "Laptop 14",
+      "category": "IT",
+      "units": 2,
+      "unitPriceInclGst": "30500.00",
+      "bundle": null
+    },
+    {
+      "lineNo": 2,
+      "kind": "bundle",
+      "itemCode": "TV-55",
+      "itemName": "TV 55",
+      "category": "CE",
+      "units": 1,
+      "unitPriceInclGst": "30500.00",
+      "bundle": {
+        "code": "BND-9",
+        "addOns": [{ "itemCode": "WB-1", "name": "Wall bracket", "units": 1 }]
+      }
+    }
+  ],
+  "totalInclGst": "91500.00"
+}
+```
+
+All objects are strict: an unknown field anywhere is a different version.
+
+| Field             | Meaning                                                                                                                            | Sales Connect                                                                                                                                                                                                                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v`, `kind`       | `1`, `"order_request"`.                                                                                                            | Anything else: `422`.                                                                                                                                                                                                                                                                         |
+| `id`              | The portal's order id (UUID).                                                                                                      | **Dedupe on it**: SOA `client_request_id`. The same `id` again answers `409` with the same `name`; never a second SOA.                                                                                                                                                                        |
+| `ref`             | The partner's reference for the order, `MG-XXXXXXXX`.                                                                              | Shown on the SOA form and list (a new read-only field), so a salesperson can find the order the partner quotes.                                                                                                                                                                               |
+| `channel`         | Always `"myGroNext"`.                                                                                                              | SOA `order_source` = `Customer Portal` and a channel tag `myGroNext` (new field). `employee` stays empty, as Customer Portal requires.                                                                                                                                                        |
+| `firm`            | The partner's SAP card code.                                                                                                       | SOA `customer`. An unknown or inactive card: `422`.                                                                                                                                                                                                                                           |
+| `placedBy`        | The partner person who sent it.                                                                                                    | New "Placed by (partner)" fields: `ref` is the Partner User name the provisioning push used (`personRef`, or `null`); `name` the display name; `role` `owner` or `purchaser` (only those may order, Ruling 241). `raised_by` is a fixed system user for the portal, never a GroNext employee. |
+| `createdAt`       | When the partner sent it (UTC).                                                                                                    | SOA order date/time.                                                                                                                                                                                                                                                                          |
+| `confirmedByCode` | `true` when the partner entered a fresh WhatsApp code to send it (above the value threshold).                                      | Shown on the form (read-only). Informational: the portal already checked it.                                                                                                                                                                                                                  |
+| `fulfilment`      | Always `"delivery"` in v1 (Ruling 247).                                                                                            | SOA `delivery_type` = `delivery`. Counter pickup is not offered to partners in v1.                                                                                                                                                                                                            |
+| `shipTo`          | `sapAddress`: the SAP name (CRD1 `Address`, AdresType `S`) of one of the firm's ship-to addresses, as the portal read it from SAP. | A new SOA ship-to field; it becomes the SAP Sales Order `ShipToCode` when punched. A name the card no longer has: `422`.                                                                                                                                                                      |
+| `partnerRef`      | The partner's own reference (their PO number), 1-30 characters of `A-Z a-z 0-9 space / . _ -`, or `null`.                          | A new field, shown on the form; may go to SAP `NumAtCard` when punched. Plain text.                                                                                                                                                                                                           |
+| `remarks`         | The partner's remarks, plain text, at most 300 characters (cleaned by the portal), or `null`.                                      | SOA `order_remarks`. **Plain text, escaped everywhere** (section 2).                                                                                                                                                                                                                          |
+| `lines`           | 1 to 40 lines.                                                                                                                     | SOA `items`, one child row per line, frozen after insert (as basket lines are).                                                                                                                                                                                                               |
+| `totalInclGst`    | The sum of `units × unitPriceInclGst` over the lines.                                                                              | Check it equals the lines' sum; else `422`.                                                                                                                                                                                                                                                   |
+
+Each line:
+
+| Field              | Meaning                                                                                                                      | Sales Connect                                                                                                                                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lineNo`           | 1-40, unique in the order.                                                                                                   | Keep it on the child row: the status pull names lines by it.                                                                                                                                                                                                                                                  |
+| `kind`             | `"item"` or `"bundle"`. Never manual, FOC or anything outside the catalogue (Ruling 244).                                    | `item`: a stock-item basket line. `bundle`: a bundle line (`bundle_id`, `sales_bundle`, `bundle_price`) with its add-ons as `is_add_on` rows, as the basket's checkout builds it. The line type the approver picks (stock item / back-to-back) is Sales Connect's own and **never** comes back to the portal. |
+| `itemCode`         | The SAP item code (the main item for a bundle).                                                                              | Child `item`. An unknown code: `422`.                                                                                                                                                                                                                                                                         |
+| `itemName`         | The item's name as the partner saw it.                                                                                       | Display only; Sales Connect's own item name wins.                                                                                                                                                                                                                                                             |
+| `category`         | `IT`, `CE`, `SDA` or `OTHER`, from the catalogue item group.                                                                 | Decides which category approval (`it_`, `ce_`, `sda_`, `cooler_approval_status`) the line goes to. Sales Connect's own item category wins when they differ.                                                                                                                                                   |
+| `units`            | 1 to 50 (a fixed cap per line, never a stock figure).                                                                        | Child `qty`.                                                                                                                                                                                                                                                                                                  |
+| `unitPriceInclGst` | The GST-inclusive unit price the partner saw (the catalogue NLC on the day; a bundle's price is the same).                   | Child `deal_price` (and `bundle_price` for a bundle). At or above NLC with no CD, the category auto-approves as in `basket/api.py`.                                                                                                                                                                           |
+| `bundle`           | For `kind: "bundle"`: `code` (the SC Sales Bundle) and `addOns` (1-5: `itemCode`, `name`, `units` 1-20). `null` for an item. | `bundle_id` / `sales_bundle` = `code`; one add-on row per `addOns` entry. A bundle that is no longer live: `422`.                                                                                                                                                                                             |
+
+**Not sent, decided by Sales Connect** (Ruling 251): payment terms, payment days, CD percent, discounts, schemes and
+free items. The salesperson completes them on the SOA as for any order; the partner never chooses them.
+
+**Sales credit** (Ruling 253): the SOA's salesperson per category is Sales Connect's `resolve_sales_person`
+(`Customer.custom_category_sales_persons` for the line's category first, then `custom_sales_person`), the same as an
+order the salesperson punches. Full credit goes to that owner; the portal never names one.
+
+**Approval** (Ruling 253): every portal order goes through the normal per-category approval and the credit approval
+(Sales Order Approval Log), as any Customer Portal order; nothing is auto-punched because it came from the portal.
+
+### Answers to a push
+
+| Answer                                                                                                     | Worker                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `200` with a signed `{"v":1,"kind":"order_ack","id":"<same id>","name":"SOA-…"}`                           | Received: keeps `name` (the SOA name); the partner sees **Received** and gets a notice.                 |
+| `409` (already have it), with the same signed ack body                                                     | Received.                                                                                               |
+| `400`, `413` or `422`: **the body itself is refused**                                                      | Refused: never sent again; the partner sees **Not received by GroNext** and is asked to call.           |
+| anything else (`401`, `403`, `404`, `429`, `5xx`, a network error, a bad or missing signature, another id) | Tried again after 1, 5, 30, then every 60 minutes; `order_push_failing` alert (daily) from the 6th try. |
+
+The portal gives up after about a week of failed tries (170) and marks the order refused. While an order of the last
+14 days is refused, the portal raises `order_push_refused` once a day with the count and the ids. To send refused
+orders again once the cause is fixed (portal database, `portal_sync`):
+`UPDATE dealer.order_request SET push_state = 'pending', push_tries = 0, next_push_at = now() WHERE push_state = 'refused' AND created_at > now() - interval '14 days';`
+
+## 4. The change push (`order_change`)
+
+A partner may ask to cancel or change an order until it is billed, at most 3 times per order (Ruling 257). The portal
+sends the request only after Sales Connect acknowledged the order (same endpoint, same answers and retries; the ack
+`kind` is `order_change_ack`).
+
+```json
+{
+  "v": 1,
+  "kind": "order_change",
+  "id": "00000000-0000-4000-8000-0000000000c1",
+  "orderId": "00000000-0000-4000-8000-0000000000b1",
+  "firm": "C00012",
+  "placedBy": { "ref": "PU-00001", "name": "Partner One", "role": "purchaser" },
+  "type": "change",
+  "text": "Make the TV two units",
+  "createdAt": "2026-11-22T08:00:00.000Z"
+}
+```
+
+| Field       | Meaning                                                                        | Sales Connect                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `id`        | The portal's change request id. **Dedupe on it** (`409` with the same `name`). | A Comment on the SOA plus a ToDo for the owning salesperson of the order (and the category head on a cancel). |
+| `orderId`   | The order's `id` (the SOA's `client_request_id`).                              | An order that is not this firm's: `422`.                                                                      |
+| `firm`      | The partner's card code (must be the order's).                                 |                                                                                                               |
+| `placedBy`  | As in the order push.                                                          |                                                                                                               |
+| `type`      | `cancel` or `change`.                                                          | A request only: Sales Connect never cancels or edits an SOA because of it; the salesperson decides and acts.  |
+| `text`      | Plain text, 10-300 characters, for a change; may be `null` for a cancel.       | Plain text, escaped everywhere.                                                                               |
+| `createdAt` | When the partner sent it.                                                      |                                                                                                               |
+
+## 5. The status pull (`order_status_request` / `order_status`)
+
+Every 5 minutes the worker asks about up to 100 orders that Sales Connect acknowledged and that are not final
+(billed, cancelled, declined), the least recently checked first.
+
+Request:
+
+```json
+{ "v": 1, "kind": "order_status_request", "ids": ["00000000-0000-4000-8000-0000000000b1"] }
+```
+
+Answer (`200`, signed for the same event):
+
+```json
+{
+  "v": 1,
+  "kind": "order_status",
+  "generatedAt": "2026-11-22T09:00:00.000Z",
+  "orders": [
+    {
+      "id": "00000000-0000-4000-8000-0000000000b1",
+      "firm": "C00012",
+      "state": "part_billed",
+      "stateAt": "2026-11-22T08:55:00.000Z",
+      "lines": [
+        {
+          "lineNo": 1,
+          "outcome": "accepted",
+          "approvedUnits": 2,
+          "approvedUnitPriceInclGst": "30500.00"
+        },
+        { "lineNo": 2, "outcome": "declined", "approvedUnits": 0, "approvedUnitPriceInclGst": null }
+      ],
+      "invoices": [{ "docNum": "26110042", "docDate": "2026-11-22" }],
+      "changes": [{ "id": "00000000-0000-4000-8000-0000000000c1", "state": "done" }]
+    }
+  ],
+  "unknown": []
+}
+```
+
+All objects are strict. **No reason, comment, approver, line type, warehouse, stock or availability field exists, and
+none may be added**: the worker walks the whole answer for a stock-like key (`qty`, `quantity`, `stock`, `warehouse`,
+`on_hand`, `open_box`, `available`) and refuses the whole answer if it finds one, and an unknown field anywhere fails
+the strict shape. A refused answer changes nothing and raises `order_status_stock_refused` or `order_status_refused`.
+
+| Field         | Meaning                                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `generatedAt` | When Sales Connect built the answer.                                                                                               |
+| `orders`      | One entry per asked id Sales Connect has (at most 100).                                                                            |
+| `unknown`     | Asked ids Sales Connect has no order request for (the portal alerts `order_status_unknown`).                                       |
+| `id`          | The order's `id`.                                                                                                                  |
+| `firm`        | The SOA's card code. **An entry whose `firm` is not the order's firm is ignored** and alerted (`order_status_wrong_firm`).         |
+| `state`       | See the mapping below.                                                                                                             |
+| `stateAt`     | When the SOA entered that state.                                                                                                   |
+| `lines`       | Per line (`lineNo` as pushed): `outcome`, `approvedUnits` (0-50, or `null` while pending), `approvedUnitPriceInclGst` (or `null`). |
+| `invoices`    | The SAP A/R invoices punched from this SOA: `docNum` (OINV DocNum, digits) and `docDate` (`YYYY-MM-DD`). At most 20.               |
+| `changes`     | The order's change requests: `id` and `state` `open`, `done` or `declined`.                                                        |
+
+### States
+
+| `state`       | Sales Connect SOA                                                                 | Partner sees        |
+| ------------- | --------------------------------------------------------------------------------- | ------------------- |
+| `received`    | `order_status = Pending` (approvals not complete)                                 | Received            |
+| `approved`    | `order_status = Approved` (every category and credit approved), not yet punched   | Approved            |
+| `on_hold`     | **New in SC-7**: the approver puts the SOA on hold (a credit or a price question) | On hold             |
+| `part_billed` | `Punched`, and SAP invoices cover only part of the approved lines                 | Billed in part      |
+| `billed`      | `Punched`, and SAP invoices cover every approved line                             | Billed              |
+| `cancelled`   | The SOA was cancelled (on the partner's request or by GroNext)                    | Cancelled           |
+| `declined`    | `order_status = Rejected`                                                         | Declined by GroNext |
+
+The portal shows each state with one fixed sentence and **never a reason**: an on-hold or declined order reads "Your
+GroNext team will call you". Dispatched and Delivered are not part of this contract: while deliveries are on, the
+portal derives them from the delivery state of the order's invoices (`docNum`).
+
+### Line outcomes
+
+| `outcome`  | When                                                      | Partner sees          |
+| ---------- | --------------------------------------------------------- | --------------------- |
+| `pending`  | Not yet decided.                                          | (nothing)             |
+| `accepted` | Approved as sent.                                         | (nothing)             |
+| `changed`  | Approved with other units or another price.               | "Changed at approval" |
+| `declined` | Removed at approval (for any reason, including no stock). | "Declined by GroNext" |
+
+A line declined because nothing is in stock is `declined` like any other: the reason never reaches the portal.
+
+## 6. Limits the portal enforces before anything is sent
+
+- One cart per person per firm; at most 40 lines and 50 units a line (Ruling 243).
+- Prices are recomputed by the portal from the catalogue at the moment of sending (Ruling 244); an item with no price
+  ("Price on request") cannot be ordered.
+- Per order at most ₹10,00,000; per firm per IST day at most ₹20,00,000; 20 orders a person a day (Ruling 252,
+  configurable on the API).
+- Above ₹1,00,000 (configurable), or when the person's day crosses it, the partner enters a fresh 6-digit WhatsApp code
+  bound to exactly this order (Ruling 250); `confirmedByCode` says so.
+- Only Owner and Purchaser may order (Ruling 241).
+
+## 7. What Sales Connect must build (SC-7)
+
+1. **Order receiver** (`ORDER_PUSH_URL`): verify the signature (section 1); dedupe on `id` (`client_request_id`);
+   create one SOA per order with `order_source` Customer Portal, channel tag `myGroNext`, `raised_by` a portal system
+   user, empty `employee`, the placed-by partner fields, `ref`, `partnerRef`, `confirmedByCode`, `delivery_type`
+   delivery, and the lines as basket lines (item and bundle with add-ons, `deal_price` = `unitPriceInclGst`); answer
+   the signed ack with the SOA name and the request's event id.
+2. **Ship-to on the SOA**: a field holding `shipTo.sapAddress`, validated against the card's CRD1 ship-to names, and
+   carried to the SAP Sales Order `ShipToCode` when punched.
+3. **Salesperson and approvals** exactly as for any order: `resolve_sales_person` per category, per-category and
+   credit approval, payment terms and CD completed by the salesperson.
+4. **On Hold**: a new SOA state an approver can set and clear.
+5. **Line outcomes**: per child row, an outcome (accepted / changed / declined) and the approved units and price,
+   kept even when the row is removed at approval.
+6. **The SAP invoice link**: the DocNum and date of each A/R invoice punched from the SOA (from the SO's target
+   documents).
+7. **Change receiver** (same endpoint, `kind: "order_change"`): a Comment on the SOA and a ToDo for the owning
+   salesperson; a done / declined state the salesperson sets.
+8. **Status endpoint** (`ORDER_STATUS_URL`): the signed answer of section 5 for up to 100 ids, only for SOAs of the
+   named ids, with the request's event id.
+9. **Keys**: one SC-7 key pair shared with portal-core (`ORDER_KEYS`), never reused for another channel.
+10. **Plain text everywhere** for remarks, references, change text and names (section 2).
+11. **Never** send a reason, a comment, the approver, the line type (stock item / back-to-back), a warehouse, stock or
+    availability, a credit limit, or a staff member's phone, e-mail or WhatsApp.
+
+## Never sent, in either direction
+
+- stock, quantity on hand, warehouse or availability of any kind (the stock-key walk runs on every answer);
+- a credit limit or available credit; payment terms or CD chosen by the partner; schemes;
+- a reason for a hold, a decline or a change; approver names; Sales Connect comments;
+- a partner's or staff member's mobile, e-mail or WhatsApp; a device or an IP address.

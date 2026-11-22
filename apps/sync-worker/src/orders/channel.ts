@@ -1,0 +1,262 @@
+/**
+ * SC-7 order intake (plan 13, docs/order-request-contract.md): the signed channel to Sales
+ * Connect. Two endpoints, one key list (ORDER_KEYS, its own: Ruling 261):
+ *
+ * - ORDER_PUSH_URL takes an `order_request` or an `order_change` body and answers a signed
+ *   `order_ack` / `order_change_ack` naming the same id (200 new, 409 already had it).
+ * - ORDER_STATUS_URL takes an `order_status_request` (up to 100 ids) and answers a signed
+ *   `order_status` body.
+ *
+ * Every request is signed over its exact bytes (`X-Portal-*`); every answer must be signed the
+ * same way over its exact bytes AND carry the request's event id, or it does not count (a
+ * replayed answer to another request is refused). Only 400, 413 and 422 refuse a body for good;
+ * every other answer is tried again (as the issue push, Ruling 151). Errors and logs never carry
+ * a key, a signature, a partner's name or remarks.
+ *
+ * FakeOrderChannel (development and test only) acknowledges every push, keeps the bodies and
+ * answers the status pull from states a test (or `/dev/orders`) sets.
+ */
+import { randomUUID } from 'node:crypto';
+import {
+  OrderPushAck,
+  type OrderChangePush,
+  type OrderRequestPush,
+  type OrderStatusEntry,
+  type ScOrderState,
+} from '@mygronext/shared';
+import { readCapped } from '../catalogue/source.js';
+import { sign, verifySignature } from '../provisioning/signature.js';
+import type { PushAnswer } from '../issues/receiver.js';
+
+export type { PushAnswer };
+
+/** The contract's request cap: 40 lines with bundles fit in well under 64 KB. */
+export const MAX_ORDER_BYTES = 64 * 1024;
+const MAX_ACK_BYTES = 16 * 1024;
+/** A status answer for 100 orders, 40 lines and 20 invoices each, fits in 1 MB. */
+export const MAX_STATUS_BYTES = 1024 * 1024;
+const TIMEOUT_MS = 20_000;
+const FINAL_STATUSES: ReadonlySet<number> = new Set([400, 413, 422]);
+
+export type StatusAnswer = { kind: 'ok'; json: unknown } | { kind: 'retry'; reason: string };
+
+export interface OrderChannel {
+  /** Sends one order or change body (exact bytes) for `id`. Never throws for an HTTP answer. */
+  push(kind: 'order' | 'change', id: string, body: Buffer): Promise<PushAnswer>;
+  /** Asks for the status of the orders in the body; the answer is raw (checked by the job). */
+  status(body: Buffer): Promise<StatusAnswer>;
+}
+
+export interface HttpOrderChannelOptions {
+  pushUrl: string;
+  statusUrl: string;
+  /** ORDER_KEYS: key id -> key; the first signs. */
+  keys: Map<string, Buffer>;
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+type Signed = { kind: 'ok'; bytes: Buffer; status: number } | { kind: 'fail'; answer: PushAnswer };
+
+export class HttpOrderChannel implements OrderChannel {
+  private readonly fetch: typeof fetch;
+  private readonly now: () => number;
+
+  constructor(private readonly o: HttpOrderChannelOptions) {
+    this.fetch = o.fetch ?? globalThis.fetch;
+    this.now = o.now ?? Date.now;
+  }
+
+  async push(kind: 'order' | 'change', id: string, body: Buffer): Promise<PushAnswer> {
+    const r = await this.call(this.o.pushUrl, body, MAX_ACK_BYTES, true);
+    if (r.kind === 'fail') return r.answer;
+    let json: unknown;
+    try {
+      json = JSON.parse(r.bytes.toString('utf8'));
+    } catch {
+      return { kind: 'retry', reason: 'answer_not_json' };
+    }
+    const ack = OrderPushAck.safeParse(json);
+    const want = kind === 'order' ? 'order_ack' : 'order_change_ack';
+    if (!ack.success || ack.data.id !== id || ack.data.kind !== want)
+      return { kind: 'retry', reason: 'answer_bad_ack' };
+    return { kind: 'ack', name: ack.data.name };
+  }
+
+  async status(body: Buffer): Promise<StatusAnswer> {
+    const r = await this.call(this.o.statusUrl, body, MAX_STATUS_BYTES, false);
+    if (r.kind === 'fail')
+      return { kind: 'retry', reason: r.answer.kind === 'retry' ? r.answer.reason : 'refused' };
+    try {
+      return { kind: 'ok', json: JSON.parse(r.bytes.toString('utf8')) };
+    } catch {
+      return { kind: 'retry', reason: 'answer_not_json' };
+    }
+  }
+
+  /** One signed POST; the answer's bytes when it is a 200 (or 409 for a push) signed for us. */
+  private async call(url: string, body: Buffer, cap: number, push: boolean): Promise<Signed> {
+    const [keyId, key] = [...this.o.keys][0] ?? [];
+    if (keyId === undefined || key === undefined)
+      return { kind: 'fail', answer: { kind: 'retry', reason: 'no_key' } };
+    const timestamp = String(Math.floor(this.now() / 1000));
+    const eventId = randomUUID();
+    let res: Response;
+    try {
+      res = await this.fetch(url, {
+        method: 'POST',
+        redirect: 'error',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          'x-portal-key-id': keyId,
+          'x-portal-timestamp': timestamp,
+          'x-portal-event-id': eventId,
+          'x-portal-signature': sign(key, keyId, timestamp, eventId, body),
+        },
+        body: new Uint8Array(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (err) {
+      return {
+        kind: 'fail',
+        answer: { kind: 'retry', reason: err instanceof Error ? err.name : 'network' },
+      };
+    }
+    if (res.status !== 200 && !(push && res.status === 409)) {
+      await res.body?.cancel().catch(() => undefined);
+      return {
+        kind: 'fail',
+        answer:
+          push && FINAL_STATUSES.has(res.status)
+            ? { kind: 'refused', status: res.status }
+            : { kind: 'retry', reason: `http_${res.status}` },
+      };
+    }
+    let bytes: Buffer;
+    try {
+      bytes = await readCapped(res, cap, () => new Error('too_large'));
+    } catch (err) {
+      return {
+        kind: 'fail',
+        answer: {
+          kind: 'retry',
+          reason: err instanceof Error && err.message === 'too_large' ? 'too_large' : 'answer_cut',
+        },
+      };
+    }
+    const h = (n: string): string => res.headers.get(n) ?? '';
+    const verdict = verifySignature(
+      {
+        keyId: h('x-portal-key-id'),
+        timestamp: h('x-portal-timestamp'),
+        eventId: h('x-portal-event-id'),
+        signature: h('x-portal-signature'),
+      },
+      bytes,
+      this.o.keys,
+      this.now(),
+    );
+    if (!verdict.ok)
+      return { kind: 'fail', answer: { kind: 'retry', reason: `answer_${verdict.reason}` } };
+    // The answer belongs to THIS request: a signed answer to another one is not ours.
+    if (h('x-portal-event-id') !== eventId)
+      return { kind: 'fail', answer: { kind: 'retry', reason: 'answer_other_event' } };
+    return { kind: 'ok', bytes, status: res.status };
+  }
+}
+
+export interface ReceivedOrder {
+  kind: 'order' | 'change';
+  id: string;
+  at: string;
+  body: OrderRequestPush | OrderChangePush;
+}
+
+/** Development/test: an in-memory Sales Connect. */
+export class FakeOrderChannel implements OrderChannel {
+  private readonly got: ReceivedOrder[] = [];
+  private readonly names = new Map<string, string>();
+  private readonly states = new Map<string, OrderStatusEntry>();
+  private readonly firms = new Map<string, string>();
+  private n = 0;
+  /** The next pushes answer this instead of an ack (tests). */
+  nextAnswers: PushAnswer[] = [];
+  /** The next status pulls answer this raw JSON instead (tests). */
+  nextStatus: StatusAnswer[] = [];
+
+  constructor(nodeEnv: string | undefined) {
+    if (nodeEnv !== 'development' && nodeEnv !== 'test')
+      throw new Error('FakeOrderChannel is allowed only in development or test');
+  }
+
+  push(kind: 'order' | 'change', id: string, body: Buffer): Promise<PushAnswer> {
+    const forced = this.nextAnswers.shift();
+    if (forced !== undefined) return Promise.resolve(forced);
+    const parsed = JSON.parse(body.toString('utf8')) as OrderRequestPush | OrderChangePush;
+    this.got.push({ kind, id, at: new Date().toISOString(), body: parsed });
+    if (this.got.length > 200) this.got.shift();
+    // 409 semantics: the same id again gets the same name.
+    let name = this.names.get(id);
+    if (name === undefined) {
+      this.n += 1;
+      name = `${kind === 'order' ? 'SOA' : 'SOA-CR'}-DEV-${String(this.n).padStart(5, '0')}`;
+      this.names.set(id, name);
+    }
+    if (kind === 'order') this.firms.set(id, parsed.firm);
+    return Promise.resolve({ kind: 'ack', name });
+  }
+
+  status(body: Buffer): Promise<StatusAnswer> {
+    const forced = this.nextStatus.shift();
+    if (forced !== undefined) return Promise.resolve(forced);
+    const req = JSON.parse(body.toString('utf8')) as { ids: string[] };
+    const orders: OrderStatusEntry[] = [];
+    const unknown: string[] = [];
+    for (const id of req.ids) {
+      const s = this.states.get(id);
+      if (s !== undefined) orders.push(s);
+      else if (this.firms.has(id))
+        orders.push({
+          id,
+          firm: this.firms.get(id) ?? '',
+          state: 'received',
+          stateAt: new Date().toISOString(),
+          lines: [],
+          invoices: [],
+          changes: [],
+        });
+      else unknown.push(id);
+    }
+    return Promise.resolve({
+      kind: 'ok',
+      json: { v: 1, kind: 'order_status', generatedAt: new Date().toISOString(), orders, unknown },
+    });
+  }
+
+  /** Sets what Sales Connect says about a received order (tests and `/dev/orders`). */
+  setStatus(
+    id: string,
+    state: ScOrderState,
+    extra: Partial<Omit<OrderStatusEntry, 'id' | 'state'>> = {},
+  ): boolean {
+    const firm = this.firms.get(id);
+    if (firm === undefined) return false;
+    const before = this.states.get(id);
+    this.states.set(id, {
+      id,
+      firm,
+      state,
+      stateAt: new Date().toISOString(),
+      lines: before?.lines ?? [],
+      invoices: before?.invoices ?? [],
+      changes: before?.changes ?? [],
+      ...extra,
+    });
+    return true;
+  }
+
+  recent(n: number): ReceivedOrder[] {
+    return this.got.slice(-n).reverse();
+  }
+}

@@ -18,6 +18,10 @@ import { OffersSync } from './offers/sync.js';
 import { IssuePushJob } from './issues/push.js';
 import { FakeIssueReceiver, HttpIssueReceiver, type IssueReceiver } from './issues/receiver.js';
 import { purgeResolvedIssues } from './issues/retention.js';
+import { FakeOrderChannel, HttpOrderChannel, type OrderChannel } from './orders/channel.js';
+import { OrderPushJob } from './orders/push.js';
+import { purgeOldOrders } from './orders/retention.js';
+import { OrderStatusJob } from './orders/status.js';
 import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
 import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
@@ -138,6 +142,17 @@ async function main(): Promise<void> {
       async () => {
         const deleted = await purgeResolvedIssues(db, config.issueRetentionDays);
         log.info({ job: 'purge_resolved_issues', deleted }, 'retention run');
+      },
+      log,
+    ),
+    // Ruling 267: order requests are deleted 3 years after they were sent.
+    dailyAtIst(
+      'purge_old_orders',
+      3,
+      20,
+      async () => {
+        const deleted = await purgeOldOrders(db);
+        log.info({ job: 'purge_old_orders', deleted }, 'retention run');
       },
       log,
     ),
@@ -367,6 +382,25 @@ async function main(): Promise<void> {
     jobs.push(every('issue_push', 30_000, () => issuePush.runOnce(), log));
   }
 
+  // SC-7 order intake (plan 13, Rulings 256, 261): the outbox every 30 seconds, the status pull
+  // every 5 minutes, unless ORDER_PUSH is off (then orders wait in the outbox).
+  let fakeOrders: FakeOrderChannel | undefined;
+  if (config.orderPush.mode !== 'off') {
+    // loadConfig allows the fake only in development or test.
+    let channel: OrderChannel;
+    if (config.orderPush.mode === 'http')
+      channel = new HttpOrderChannel({
+        pushUrl: config.orderPush.url,
+        statusUrl: config.orderPush.statusUrl,
+        keys: config.orderPush.keys,
+      });
+    else channel = fakeOrders = new FakeOrderChannel(config.nodeEnv);
+    const orderPush = new OrderPushJob({ pool: db, channel, log });
+    const orderStatus = new OrderStatusJob({ pool: db, channel, log });
+    jobs.push(every('order_push', 30_000, () => orderPush.runOnce(), log));
+    jobs.push(every('order_status', 5 * 60_000, () => orderStatus.runOnce(), log));
+  }
+
   const health = buildHealthServer(
     {
       checkRedis: async () => (await healthRedis.ping()) === 'PONG',
@@ -378,6 +412,7 @@ async function main(): Promise<void> {
     devInboxSource(config, whatsapp),
     config.nodeEnv === 'development' ? fakeIssues : undefined,
     config.nodeEnv === 'development' ? fakeNotify : undefined,
+    config.nodeEnv === 'development' ? fakeOrders : undefined,
   );
   await health.listen({ host: config.healthHost, port: config.healthPort });
   log.info(

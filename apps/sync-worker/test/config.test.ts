@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DEV_PROVISIONING_KEY_B64, configProblems, loadConfig } from '../src/config.js';
+import {
+  DEV_PROVISIONING_KEY_B64,
+  configProblems,
+  loadConfig,
+  parseNotifyTemplates,
+} from '../src/config.js';
 import { buildHealthServer } from '../src/health.js';
 import { devInboxSource } from '../src/notify/dev-inbox.js';
 import { FakeWhatsAppSender } from '../src/notify/whatsapp.js';
@@ -534,6 +539,89 @@ describe('issue push config (plan 9)', () => {
     } catch (err) {
       expect(String(err)).not.toContain(Buffer.alloc(32, 6).toString('base64'));
     }
+  });
+});
+
+describe('order intake config (plan 13, Ruling 261)', () => {
+  const okey = Buffer.alloc(32, 11).toString('base64');
+  const http = {
+    ORDER_PUSH: 'http',
+    ORDER_PUSH_URL: 'https://sc.internal.test/api/method/order_receiver',
+    ORDER_STATUS_URL: 'https://sc.internal.test/api/method/order_status',
+    ORDER_KEYS: `o1:${okey}`,
+  };
+
+  it('off by default everywhere; fake only in development or test; off or http in production', () => {
+    expect(loadConfig(fakes).orderPush).toEqual({ mode: 'off' });
+    expect(loadConfig(real).orderPush).toEqual({ mode: 'off' });
+    expect(loadConfig({ ...fakes, ORDER_PUSH: 'fake' }).orderPush).toEqual({ mode: 'fake' });
+    expect(() => loadConfig({ ...real, ORDER_PUSH: 'fake' })).toThrow(
+      /the fake order receiver is allowed only in development or test/,
+    );
+    const p = loadConfig({ ...real, ...http }).orderPush;
+    expect(p.mode === 'http' && [p.url, p.statusUrl, [...p.keys.keys()]]).toEqual([
+      http.ORDER_PUSH_URL,
+      http.ORDER_STATUS_URL,
+      ['o1'],
+    ]);
+  });
+
+  it('http needs both https urls without credentials and its own keys', () => {
+    for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL'])
+      for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', ''])
+        expect(() => loadConfig({ ...real, ...http, [key]: bad }), `${key} ${bad}`).toThrow(
+          new RegExp(key),
+        );
+    expect(
+      loadConfig({ ...fakes, ...http, ORDER_PUSH_URL: 'http://127.0.0.1:9/x' }).orderPush.mode,
+    ).toBe('http');
+    expect(() => loadConfig({ ...real, ...http, ORDER_KEYS: '' })).toThrow(
+      /ORDER_KEYS is required/,
+    );
+    try {
+      loadConfig({ ...real, ...http, ORDER_PUSH_URL: 'http://x.test' });
+    } catch (err) {
+      expect(String(err)).not.toContain(okey);
+    }
+  });
+
+  it('the URLs and keys are refused unless the push is http (nothing half set)', () => {
+    for (const [k, v] of Object.entries(http).filter(([k]) => k !== 'ORDER_PUSH'))
+      expect(() => loadConfig({ ...fakes, [k]: v }), k).toThrow(
+        new RegExp(`${k} is used only when ORDER_PUSH is http`),
+      );
+  });
+
+  it('an order key is never a key of another channel, nor twice in its list (Ruling 155)', () => {
+    for (const k of [
+      Buffer.alloc(32, 4).toString('base64'), // provisioning
+      Buffer.alloc(32, 6).toString('base64'), // issue push
+      DEV_PROVISIONING_KEY_B64,
+    ])
+      expect(() => loadConfig({ ...real, ...http, ORDER_KEYS: `o1:${k}` }), k).toThrow(
+        /ORDER_KEYS: o1 is a provisioning, catalogue, issue push or delivery feed key/,
+      );
+    const cat = Buffer.alloc(32, 7).toString('base64');
+    expect(() =>
+      loadConfig({
+        ...real,
+        ...http,
+        CATALOGUE_SOURCE: 'http',
+        CATALOGUE_FEED_URL: 'https://sc.internal.test/c',
+        CATALOGUE_KEYS: `c1:${cat}`,
+        CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+        ORDER_KEYS: `o1:${cat}`,
+      }),
+    ).toThrow(/ORDER_KEYS: o1 is a provisioning/);
+    expect(() => loadConfig({ ...real, ...http, ORDER_KEYS: `a:${okey},b:${okey}` })).toThrow(
+      /ORDER_KEYS repeats one key/,
+    );
+  });
+
+  it('message templates are for message kinds only: none for the in-app order notice', () => {
+    const seven = 'invoice:a,credit_note:b,receipt:c,offer:d,launch:e,dispatched:f,delivered:g';
+    expect(Object.keys(parseNotifyTemplates(seven))).not.toContain('order');
+    expect(() => parseNotifyTemplates(`${seven},order:h`)).toThrow(/kind:template pairs/);
   });
 });
 

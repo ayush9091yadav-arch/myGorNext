@@ -27,6 +27,7 @@ describe('ACCOUNT_QUERIES', () => {
         'openItems',
         'documents',
         'invoiceItems',
+        'shipTo',
       ].sort(),
     );
     expect([...ACCOUNT_QUERY_NAMES].sort()).toEqual(Object.keys(ACCOUNT_QUERIES).sort());
@@ -94,7 +95,7 @@ describe('ACCOUNT_QUERIES', () => {
     ] as const;
     for (const name of windowed) expect(ACCOUNT_QUERIES[name]).toMatch(/CAST\(@start AS date\)/);
     expect(ACCOUNT_QUERIES.lines).toMatch(/CAST\(@end AS date\)/);
-    for (const name of ['party', 'balance', 'openItems', 'banks'] as const) {
+    for (const name of ['party', 'balance', 'openItems', 'banks', 'shipTo'] as const) {
       expect(ACCOUNT_QUERIES[name]).not.toMatch(/@start|@end/);
     }
   });
@@ -122,6 +123,27 @@ describe('invoiceItems (Bought before, decision 109)', () => {
     expect(sql).toMatch(/\bH\.DocDate >= CAST\(@start AS date\)/);
     expect(sql).toMatch(/\bH\.CANCELED = 'N'/);
     expect(sql).toMatch(/\bL\.ItemCode IS NOT NULL\b/);
+  });
+});
+
+describe('shipTo (plan 13, Ruling 247)', () => {
+  const sql = ACCOUNT_QUERIES.shipTo;
+
+  it("reads the card's ship-to address lines only: no phone, e-mail, GSTIN or contact", () => {
+    expect(() => assertReadOnlySql(sql)).not.toThrow();
+    expect(sql).toMatch(/\bA\.AdresType = 'S'/);
+    expect(sql).toMatch(/\bA\.CardCode = @card\b/);
+    expect(sql).toMatch(/\bC\.ShipToDef\b/);
+    const cols = sql.replace(/'(?:[^']|'')*'/g, "''");
+    expect(cols).not.toMatch(
+      /\b(Phone1|Phone2|Cellular|Tel|Fax|E_Mail|GSTRegnNo|CntctPrsn|TaxCode)\b/i,
+    );
+  });
+
+  it('the change probe covers the ship-to rows and the default (Ruling 177d)', () => {
+    expect(ACCOUNT_PROBE_SQL).toMatch(/ShipToCount/);
+    expect(ACCOUNT_PROBE_SQL).toMatch(/S\.AdresType = 'S'/);
+    expect(ACCOUNT_PROBE_SQL).toMatch(/O\.ShipToDef/);
   });
 });
 
@@ -193,7 +215,7 @@ describe('ACCOUNT_PROBE_SQL (Ruling 95)', () => {
     // BINARY_CHECKSUM under CHECKSUM_AGG (an XOR) cancels the same edit made to two rows.
     expect(ACCOUNT_PROBE_SQL).not.toMatch(/BINARY_CHECKSUM|[^_]CHECKSUM\(/i);
     const aggs = ACCOUNT_PROBE_SQL.match(/CHECKSUM_AGG\([^\n]*/g) ?? [];
-    expect(aggs).toHaveLength(12);
+    expect(aggs).toHaveLength(13);
     for (const a of aggs)
       expect(a).toMatch(
         /^CHECKSUM_AGG\(CAST\(SUBSTRING\(HASHBYTES\('SHA2_256', CONCAT\(.+, '\|'\)\), 1, 4\) AS int\)\) AS ck\b/,

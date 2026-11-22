@@ -166,7 +166,7 @@ export class NotificationMessages {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        if (n.created_at > expiry && channels.length > 0) {
+        if (n.created_at > expiry && channels.length > 0 && CATEGORY_OF[n.kind] !== null) {
           const { rows: people } = await c.query<{
             id: string;
             email: string | null;
@@ -185,8 +185,10 @@ export class NotificationMessages {
             [n.firm_id],
           );
           const category = CATEGORY_OF[n.kind];
-          const marketing = MARKETING_CATEGORIES.includes(category);
+          const marketing = category !== null && MARKETING_CATEGORIES.includes(category);
+          // Plan 13 (Ruling 259): an in-app-only kind (order) never makes a message.
           for (const p of people) {
+            if (category === null) break;
             if (!kindsFor(p.role, { deliveries: this.deps.deliveries }).includes(n.kind)) continue;
             if (!prefsOf(p).on.includes(category)) continue;
             for (const ch of channels) {
@@ -281,7 +283,12 @@ export class NotificationMessages {
       return false;
     }
     const prefs = prefsOf(r);
-    if (!prefs.on.includes(CATEGORY_OF[r.kind])) {
+    const category = CATEGORY_OF[r.kind];
+    if (category === null || r.kind === 'order') {
+      await this.finish(r.id, 'skipped', 'no_access');
+      return false;
+    }
+    if (!prefs.on.includes(category)) {
       await this.finish(r.id, 'skipped', 'opted_out');
       return false;
     }

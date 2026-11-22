@@ -22,7 +22,20 @@ export const PURGED_TABLES = [
   'dealer.bought_item',
   'dealer.price_view',
   'dealer.team_contact',
+  'dealer.cart_line',
+  'dealer.cart',
+  'dealer.ship_to',
   'core.account_sync_state',
+] as const;
+
+/** Plan 13 (Ruling 267): the order tables are kept when a firm's account data is purged. */
+export const KEPT_TABLES = [
+  'dealer.partner_issue',
+  'dealer.order_request',
+  'dealer.order_line',
+  'dealer.order_event',
+  'dealer.order_invoice',
+  'dealer.order_change',
 ] as const;
 
 /** A full sync of the fixture rows under `card`, then a PDF, a delivery state, a served price,
@@ -125,6 +138,13 @@ export async function fillFirm(
   await sync.query(`INSERT INTO core.notify_firm_state (firm_id, baseline_at) VALUES ($1, now())`, [
     firmId,
   ]);
+  // A cart with one line (plan 13; the API's table, so written as admin).
+  await admin.query(
+    `WITH c AS (INSERT INTO dealer.cart (firm_id, person_id) VALUES ($1, $2) RETURNING id)
+     INSERT INTO dealer.cart_line (cart_id, firm_id, item_code, units)
+     SELECT c.id, $1, 'PURGE-1', 2 FROM c`,
+    [firmId, person],
+  );
 }
 
 /**

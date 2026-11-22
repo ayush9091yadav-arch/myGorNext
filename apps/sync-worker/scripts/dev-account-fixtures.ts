@@ -359,6 +359,7 @@ function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): Dev
     openItems: [],
     documents: [],
     invoiceItems: [],
+    shipTo: [],
   };
   const documents: DocRecord[] = [];
   const open: Openable[] = [];
@@ -936,6 +937,29 @@ function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): Dev
   rows.invoiceItems = [...last]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([ItemCode, LastOn]) => ({ ItemCode, LastOn }));
+  // Plan 13 (Ruling 247): two synthetic ship-to addresses, the shop SAP's default.
+  rows.shipTo = [
+    {
+      Address: 'Shop',
+      Building: null,
+      Street: `${10 + (firm.cardCode.length % 9)} Market Lane`,
+      Block: 'Near Test Circle',
+      City: 'Ahmedabad',
+      ZipCode: '380009',
+      State: 'GJ',
+      IsDefault: 'Y',
+    },
+    {
+      Address: 'Godown',
+      Building: 'Unit 4, Test Estate',
+      Street: 'Ring Road',
+      Block: null,
+      City: 'Ahmedabad',
+      ZipCode: '380001',
+      State: 'GJ',
+      IsDefault: 'N',
+    },
+  ];
   return { firm, rows, documents };
 }
 

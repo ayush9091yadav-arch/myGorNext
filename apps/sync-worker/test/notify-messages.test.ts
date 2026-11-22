@@ -235,6 +235,36 @@ describe('fan-out (Ruling 192)', () => {
   });
 });
 
+describe('order notices are in-app only (plan 13, Ruling 259)', () => {
+  it('an order notice makes no message on any channel and is marked fanned out', async () => {
+    const t = await team();
+    const { m, sender, mailer } = setup({ mail: true });
+    const order = (
+      await admin.query<{ id: string }>(
+        `INSERT INTO dealer.order_request (firm_id, person_id, role, payload_hash, units,
+           line_count, total_incl_gst, ship_to_address, ship_to_lines, confirmed_by_code)
+         VALUES ($1, $2, 'owner', repeat('a', 64), 1, 1, '100.00', 'Shop', '{}', false)
+         RETURNING id`,
+        [t.firm, t.owner.id],
+      )
+    ).rows[0]!.id;
+    const n = (
+      await sync.query<{ id: string }>(
+        `INSERT INTO dealer.notification (firm_id, kind, event_key, order_id, order_state)
+         VALUES ($1, 'order', $2, $3, 'approved') RETURNING id`,
+        [t.firm, `order:${order}:approved`, order],
+      )
+    ).rows[0]!.id;
+    await m.runOnce();
+    expect(await messages()).toEqual([]);
+    expect(sender.messages).toEqual([]);
+    expect(mailer.sent).toEqual([]);
+    const f = await sync.query('SELECT fanned_out FROM dealer.notification WHERE id = $1', [n]);
+    expect(f.rows).toEqual([{ fanned_out: true }]);
+    await admin.query('DELETE FROM dealer.order_request WHERE id = $1', [order]);
+  });
+});
+
 describe('send rules (Rulings 192, 193)', () => {
   it('quiet hours hold a message until 09:00 IST', async () => {
     const t = await team();
