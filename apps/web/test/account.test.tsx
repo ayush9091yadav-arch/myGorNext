@@ -268,7 +268,7 @@ describe('shell', () => {
     const user = await signedIn(two);
     api({
       'POST /me/firm': [ok({ firm: FIRM_B, role: 'viewer' })],
-      'GET /me': [ok({ ...two, firm: FIRM_B, role: 'viewer' })],
+      'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' }, role: 'viewer' })],
     });
     await user.click(screen.getByRole('button', { name: 'Switch firm' }));
     await user.click(screen.getByRole('button', { name: 'Shree Agencies' }));

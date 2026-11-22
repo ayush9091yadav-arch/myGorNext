@@ -522,7 +522,7 @@ describe('catalogue: home rails', () => {
     const b = held(catHome({ boughtBefore: [card(8)] }));
     f.api({
       'POST /me/firm': [ok({ firm: FIRM_B, role: 'owner' })],
-      'GET /me': [ok({ ...two, firm: FIRM_B })],
+      'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
       'GET /catalogue/home': [b.reply],
     });
     await user.click(screen.getByRole('button', { name: 'Switch firm' }));

@@ -114,7 +114,7 @@ describe('the bell (Ruling 195)', () => {
     const b = held(count(1));
     f.api({
       'POST /me/firm': [ok({ firm: FIRM_B, role: 'owner' })],
-      'GET /me': [ok({ ...two, firm: FIRM_B })],
+      'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
       'GET /notifications/count': [b.reply],
     });
     await user.click(screen.getByRole('button', { name: 'Switch firm' }));

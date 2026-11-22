@@ -183,7 +183,7 @@ describe('home', () => {
     const b = held(summary({ outstanding: '999.00' }));
     f.api({
       'POST /me/firm': [ok({ firm: FIRM_B, role: 'owner' })],
-      'GET /me': [ok({ ...two, firm: FIRM_B })],
+      'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
       'GET /account/summary': [b.reply],
     });
     await user.click(screen.getByRole('button', { name: 'Switch firm' }));
