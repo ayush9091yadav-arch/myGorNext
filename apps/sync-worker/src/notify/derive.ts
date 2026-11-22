@@ -12,8 +12,10 @@ import type { Logger } from 'pino';
  * (an old row that turns up late). Keys are unique per firm, so a resync or a full refresh never
  * repeats one (R6).
  *
- * Offers and launches are the same for every firm: seen once in core.notify_global_seen (with
- * its own baseline), then fanned out to the firms that were already baselined and buy the
+ * Offers and launches are the same for every firm: seen once in core.notify_global_seen, each
+ * feed with its own silent baseline taken on the first run that sees it fresh (Ruling 201: a feed
+ * that was stale or empty when the worker first ran never floods the day it arrives), then fanned
+ * out to the firms that were already baselined and buy the
  * category (all categories when the firm's team row gives none), at most 10 launches a firm a day.
  */
 
@@ -168,8 +170,26 @@ export class NotificationDeriver {
     try {
       await c.query('BEGIN');
       await c.query(lockSql, ['global']);
-      const state = await c.query('SELECT 1 FROM core.notify_global_state WHERE id');
-      const baseline = state.rowCount === 0;
+      // Ruling 201: which feed is fresh now, and which already has its baseline. Read once, so
+      // the events below and the baseline written after them agree.
+      const feeds = (
+        await c.query<{ offers: boolean; launches: boolean }>(
+          `SELECT EXISTS (SELECT 1 FROM catalogue.offer_sync_state s
+                           WHERE s.id AND s.synced_at > $1) AS offers,
+                  EXISTS (SELECT 1 FROM catalogue.sync_state s
+                           WHERE s.id AND s.synced_at > $1) AS launches`,
+          [fresh],
+        )
+      ).rows[0]!;
+      const done = (
+        await c.query<{ offers: boolean; launches: boolean }>(
+          `SELECT offers_baseline_at IS NOT NULL AS offers,
+                  launches_baseline_at IS NOT NULL AS launches
+             FROM core.notify_global_state WHERE id`,
+        )
+      ).rows[0] ?? { offers: false, launches: false };
+      const offersBaseline = feeds.offers && !done.offers;
+      const launchesBaseline = feeds.launches && !done.launches;
       const r = await c.query(
         `WITH ev AS (
            SELECT 'offer:' || o.code AS event_key, 'offer' AS kind, o.code AS ref,
@@ -177,8 +197,7 @@ export class NotificationDeriver {
                   NULL::date AS created_on
              FROM catalogue.offer o JOIN catalogue.brand b ON b.code = o.brand_code
             WHERE o.valid_from <= $1::date AND o.valid_to >= $1::date
-              AND EXISTS (SELECT 1 FROM catalogue.offer_sync_state s
-                           WHERE s.id AND s.synced_at > $3)
+              AND $3::boolean
               AND EXISTS (
                 SELECT 1 FROM catalogue.offer_line l
                   JOIN catalogue.item i ON i.brand_id = b.id
@@ -200,13 +219,15 @@ export class NotificationDeriver {
             WHERE g.category IN ('IT', 'CE', 'SDA')
               AND i.created_on >= $2::date AND i.created_on <= $1::date
               AND length(i.code) <= 64
-              AND EXISTS (SELECT 1 FROM catalogue.sync_state s WHERE s.id AND s.synced_at > $3)),
+              AND $8::boolean),
          seen AS (
            INSERT INTO core.notify_global_seen (event_key, seen_at)
            SELECT event_key, $4 FROM ev
            ON CONFLICT (event_key) DO NOTHING
            RETURNING event_key),
-         new AS (SELECT ev.* FROM ev JOIN seen USING (event_key) WHERE NOT $5::boolean),
+         new AS (
+           SELECT ev.* FROM ev JOIN seen USING (event_key)
+            WHERE NOT CASE ev.kind WHEN 'offer' THEN $5::boolean ELSE $9::boolean END),
          firms AS (
            SELECT f.id, t.buys,
                   (SELECT count(*) FROM dealer.notification n
@@ -230,12 +251,30 @@ export class NotificationDeriver {
          SELECT firm_id, kind, event_key, ref, brand, name, category, doc_date, $4 FROM pairs
           WHERE kind <> 'launch' OR launches_today + nth <= $7
          ON CONFLICT (firm_id, event_key) DO NOTHING`,
-        [today, since, fresh, now, baseline, INTERNAL_GROUPS, LAUNCH_DAILY_CAP],
-      );
-      if (baseline)
-        await c.query('INSERT INTO core.notify_global_state (id, baseline_at) VALUES (true, $1)', [
+        [
+          today,
+          since,
+          feeds.offers,
           now,
-        ]);
+          offersBaseline,
+          INTERNAL_GROUPS,
+          LAUNCH_DAILY_CAP,
+          feeds.launches,
+          launchesBaseline,
+        ],
+      );
+      if (offersBaseline || launchesBaseline)
+        await c.query(
+          `INSERT INTO core.notify_global_state AS g
+                  (id, baseline_at, offers_baseline_at, launches_baseline_at)
+           VALUES (true, $1, CASE WHEN $2 THEN $1::timestamptz END,
+                   CASE WHEN $3 THEN $1::timestamptz END)
+           ON CONFLICT (id) DO UPDATE
+             SET offers_baseline_at = COALESCE(g.offers_baseline_at, EXCLUDED.offers_baseline_at),
+                 launches_baseline_at =
+                   COALESCE(g.launches_baseline_at, EXCLUDED.launches_baseline_at)`,
+          [now, offersBaseline, launchesBaseline],
+        );
       await c.query('COMMIT');
       return r.rowCount ?? 0;
     } catch (err) {

@@ -294,6 +294,42 @@ describe('NotificationDeriver: offers and launches (Ruling 187)', () => {
     expect(await notes(f)).toEqual([]);
   });
 
+  it('a feed that was stale or empty on the first run is baselined when it arrives, never announced (Ruling 201)', async () => {
+    // The worker's first run: the catalogue is fresh, the offers feed has never run.
+    await catalogue({ offersAt: null });
+    await item('HP-9', 'LAPTOP', '2026-11-01');
+    const f = await firm();
+    await deriver().run();
+    // Later the offers feed starts, already holding live offers: recorded, not announced.
+    await offer('HELD-1');
+    await offer('HELD-2');
+    await sync.query(
+      `INSERT INTO catalogue.offer_sync_state (id, synced_at, offers, bundles) VALUES (true, $1, 2, 0)`,
+      [NOW],
+    );
+    await deriver().run();
+    expect(await notes(f)).toEqual([]);
+    // From then on a new offer notifies; launches kept their own baseline all along.
+    await offer('NEW-9');
+    await item('NEW-ITEM-9');
+    await deriver().run();
+    expect((await notes(f)).map((n) => n.event_key)).toEqual(['launch:NEW-ITEM-9', 'offer:NEW-9']);
+  });
+
+  it('the same for a catalogue that was stale on the first run (Ruling 201)', async () => {
+    const stale = new Date(NOW.getTime() - 25 * 3600_000);
+    await catalogue({ syncedAt: stale });
+    const f = await firm();
+    await deriver().run();
+    for (let i = 0; i < 3; i++) await item(`HELD-${i}`);
+    await sync.query('UPDATE catalogue.sync_state SET synced_at = $1', [NOW]);
+    await deriver().run();
+    expect(await notes(f)).toEqual([]);
+    await item('NEW-ITEM-8');
+    await deriver().run();
+    expect((await notes(f)).map((n) => n.event_key)).toEqual(['launch:NEW-ITEM-8']);
+  });
+
   it('launches: new IT/CE/SDA items within 7 days, at most 10 a firm a day', async () => {
     await catalogue();
     const f = await firm();

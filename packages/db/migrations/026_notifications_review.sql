@@ -46,3 +46,12 @@ END
 $$;
 REVOKE ALL ON FUNCTION core.record_wa_keyword(text, boolean, timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.record_wa_keyword(text, boolean, timestamptz) TO portal_auth;
+
+-- ---------------------------------------------------------------- a baseline per feed (Ruling 201)
+-- Offers and launches each get their own silent baseline, recorded on the first run that sees
+-- that feed FRESH. A feed that was stale or not yet loaded on the worker's first run would
+-- otherwise announce everything it holds the day it turns up. Left NULL for a database that
+-- already ran 025: the next fresh run records what exists and announces nothing.
+ALTER TABLE core.notify_global_state
+  ADD COLUMN offers_baseline_at   timestamptz,
+  ADD COLUMN launches_baseline_at timestamptz;
