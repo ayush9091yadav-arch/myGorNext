@@ -63,15 +63,27 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
     }
   };
   const p = line.product;
+  // A product that left the catalogue has no product page (its id is the line's).
+  const listed = line.problem !== 'not_listed';
   return (
     <li className={cx('cl', line.problem && 'cl-problem')} aria-busy={busy || undefined}>
-      <a className="cl-art" href={productHash(p.id)} tabIndex={-1} aria-hidden="true">
-        <Photo id={p.photo?.id} alt="" glyph={CATEGORY_GLYPH[p.category]} />
-      </a>
-      <div className="cl-body">
-        <a className="cl-name" href={productHash(p.id)}>
-          {p.name}
+      {listed ? (
+        <a className="cl-art" href={productHash(p.id)} tabIndex={-1} aria-hidden="true">
+          <Photo id={p.photo?.id} alt="" glyph={CATEGORY_GLYPH[p.category]} />
         </a>
+      ) : (
+        <span className="cl-art" aria-hidden="true">
+          <Photo id={p.photo?.id} alt="" glyph={CATEGORY_GLYPH[p.category]} />
+        </span>
+      )}
+      <div className="cl-body">
+        {listed ? (
+          <a className="cl-name" href={productHash(p.id)}>
+            {p.name}
+          </a>
+        ) : (
+          <span className="cl-name">{p.name}</span>
+        )}
         <p className="cl-sub">
           {p.brand}
           {p.model ? ` · ${p.model}` : ''}

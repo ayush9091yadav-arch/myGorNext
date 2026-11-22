@@ -364,6 +364,8 @@ export function orderErrorText(code: string | undefined): string {
       return 'Some lines cannot be sent. Remove them or call your GroNext team.';
     case 'cart_empty':
       return 'Your cart is empty.';
+    case 'price_on_request':
+      return 'This product is price on request. Please call your GroNext team.';
     case 'cart_full':
       return `A cart holds at most ${CART_MAX_LINES} products.`;
     case 'order_value_limit':
