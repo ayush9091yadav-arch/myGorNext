@@ -193,8 +193,26 @@
   grid-template-columns: 96px minmax(0, 1fr);
   background: var(--surface);
 }
+.shop-side,
 .shop-rail {
   background: var(--tile-50);
+}
+/* Ruling 300: the open category's brands (a computer only) and its newest products */
+.shop-brands {
+  display: none;
+}
+.shop-newest {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+.shop-newest .cat-note {
+  margin: 0;
+}
+/* two rows whatever the column count: 4 on a phone (2 columns) */
+.shop-newest .pgrid > li:nth-child(n + 5) {
+  display: none;
 }
 .shop-rail a {
   position: relative;
@@ -644,6 +662,39 @@
   .shop-panel {
     padding: 20px 24px 24px;
   }
+  .shop-brands {
+    display: block;
+    padding: 16px 16px 20px;
+  }
+  .shop-brands-head {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+    color: var(--ink-900);
+  }
+  .shop-brands a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 32px;
+    padding: 6px 0;
+    color: var(--ink-700);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .shop-brands a:hover {
+    color: var(--amber-800);
+    text-decoration: underline;
+  }
+  /* 3 columns: two rows of 3 */
+  .shop-newest .pgrid > li:nth-child(n + 5) {
+    display: revert;
+  }
+  .shop-newest .pgrid > li:nth-child(n + 7) {
+    display: none;
+  }
   .shop-head {
     font-size: 16px;
   }
@@ -726,6 +777,12 @@
   .pgrid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  .shop-newest .pgrid > li:nth-child(n + 7) {
+    display: revert;
+  }
+  .shop-newest .pgrid > li:nth-child(n + 9) {
+    display: none;
+  }
   .cg-tile {
     grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 12px;
@@ -734,5 +791,8 @@
 @media (min-width: 1280px) {
   .pgrid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .shop-newest .pgrid > li:nth-child(n + 9) {
+    display: revert;
   }
 }

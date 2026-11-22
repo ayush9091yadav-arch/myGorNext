@@ -79,6 +79,42 @@ describe('catalogue: shop', () => {
     expect(main().queryByRole('link', { name: /Laptops/ })).toBeNull();
   });
 
+  it("the open category's brands and newest products fill the page (Ruling 300)", async () => {
+    f.api({
+      'GET /catalogue/home': [catHome()],
+      'GET /catalogue/products?category=IT': [
+        catList(
+          Array.from({ length: 12 }, (_, i) => card(i + 1)),
+          {
+            total: 31,
+            facets: {
+              brands: [
+                { slug: 'nimbus', name: 'Nimbus', count: 20 },
+                { slug: 'zephyr', name: 'Zephyr', count: 11 },
+              ],
+            },
+          },
+        ),
+      ],
+    });
+    await open('#shop');
+    // the brand list is for a computer (CSS hides it on a phone, where the rail is narrow)
+    const brands = within(await screen.findByRole('list', { name: 'Brands in IT', hidden: true }));
+    expect(brands.getByRole('link', { name: /Nimbus/, hidden: true })).toHaveAttribute(
+      'href',
+      '#products?category=IT&brand=nimbus',
+    );
+    expect(brands.getByRole('link', { name: /Zephyr/, hidden: true })).toHaveTextContent('11');
+    const newest = within(screen.getByRole('list', { name: 'Newest in IT' }));
+    // at most two rows of five; CSS shows as many as fill two rows at each width
+    expect(newest.getAllByRole('listitem', { hidden: true })).toHaveLength(10);
+    expect(newest.getByRole('link', { name: /Nimbus Book 1 i5/ })).toHaveAttribute(
+      'href',
+      `#product/${PID(1)}`,
+    );
+    expect(visible()).not.toMatch(/coming soon|placeholder/i);
+  });
+
   it('a group photo loads lazily in a fixed box; the label names the tile', async () => {
     f.api({ 'GET /catalogue/home': [catHome()] });
     await open('#shop');
