@@ -146,7 +146,7 @@ describe('GET /v1/me', () => {
       role: 'owner',
       firms: [{ id: firmA, name: 'Test Firm', role: 'owner' }],
       newDevice: null,
-      features: { deliveries: false, messages: false },
+      features: { deliveries: false, messages: false, ordering: false },
     });
     const raw = JSON.stringify(res.json());
     expect(raw).not.toContain(firmB);
@@ -162,6 +162,7 @@ describe('GET /v1/me', () => {
     expect((off.json() as { features: unknown }).features).toEqual({
       deliveries: false,
       messages: false,
+      ordering: false,
     });
     const on = await makeApp({
       TRUST_PROXY_HEADER: 'cf-connecting-ip',
@@ -185,6 +186,7 @@ describe('GET /v1/me', () => {
       expect((res.json() as { features: unknown }).features).toEqual({
         deliveries: true,
         messages: false,
+        ordering: false,
       });
     } finally {
       await on.close();

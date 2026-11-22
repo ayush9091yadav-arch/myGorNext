@@ -410,6 +410,14 @@ export class Seeder {
     await q('DELETE FROM auth.membership WHERE person_id = ANY($1)', this.persons);
     await q('DELETE FROM auth.membership WHERE firm_id = ANY($1)', this.firms);
     await q('DELETE FROM dealer.partner_issue WHERE person_id = ANY($1)', this.persons);
+    // Plan 13: orders name their person without a cascade; the cart and ship-to go with them.
+    await this.admin.query('DELETE FROM auth.order_confirm WHERE person_id = ANY($1)', [
+      this.persons,
+    ]);
+    for (const t of ['order_change', 'order_request', 'cart', 'ship_to'])
+      await q(`DELETE FROM dealer.${t} WHERE firm_id = ANY($1)`, this.firms);
+    await q('DELETE FROM dealer.order_change WHERE person_id = ANY($1)', this.persons);
+    await q('DELETE FROM dealer.order_request WHERE person_id = ANY($1)', this.persons);
     await q('DELETE FROM auth.person WHERE id = ANY($1)', this.persons);
     await q('DELETE FROM dealer.credit_snapshot WHERE firm_id = ANY($1)', this.firms);
     await q('DELETE FROM core.notify_message WHERE firm_id = ANY($1)', this.firms);

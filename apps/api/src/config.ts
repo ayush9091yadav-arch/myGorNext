@@ -1,4 +1,10 @@
-import { DEV_DESK_LINES, type DeskLines, E164, parseAppVersion } from '@mygronext/shared';
+import {
+  DEV_DESK_LINES,
+  type DeskLines,
+  E164,
+  type OrderLimits,
+  parseAppVersion,
+} from '@mygronext/shared';
 import { z } from 'zod';
 import {
   databaseUrlProblem,
@@ -40,6 +46,13 @@ function originProblem(o: string, devOrTest: boolean): string | null {
   if (u.protocol === 'http:' && devOrTest && LOCAL_HOSTS.has(u.hostname)) return null;
   return `must use https: ${o}`;
 }
+
+/** A whole number of rupees, 1 to 10 crore; empty = the default. */
+const rupees = (def: number) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(100_000_000).default(def),
+  );
 
 const Env = z.object({
   NODE_ENV: z.string().optional(),
@@ -105,6 +118,22 @@ const Env = z.object({
       .default('0.1.0')
       .refine((v) => parseAppVersion(v) !== null, 'MIN_APP_VERSION must be a plain x.y.z version'),
   ),
+  /**
+   * Plan 13 (Ruling 260): the cart and order requests (`/v1/cart*`, `/v1/orders*`,
+   * `features.ordering`). Off by default; every ordering route answers 404 while off. Allowed
+   * while PILOT_READ_ONLY is true (the owner's change of 22-11-2026): the pilot still sends no
+   * message alerts, shows no deliveries and takes no payment.
+   */
+  ORDERING_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /** Ruling 250: a fresh WhatsApp code is asked for above this many rupees (an order or a day). */
+  ORDER_CONFIRM_ABOVE_INR: rupees(100_000),
+  /** Ruling 252: one order may be worth at most this many rupees. */
+  ORDER_MAX_VALUE_INR: rupees(1_000_000),
+  /** Ruling 252: a firm's orders of one IST day may be worth at most this together. */
+  ORDER_DAY_MAX_VALUE_INR: rupees(2_000_000),
   TURNSTILE_HOSTNAMES: z
     .string()
     .optional()
@@ -142,7 +171,9 @@ export interface AppConfig {
    * Ruling 92: deliveries are shown only when true (never in the read-only pilot). Ruling 190:
    * the message alert settings likewise.
    */
-  features: { deliveries: boolean; messages: boolean };
+  features: { deliveries: boolean; messages: boolean; ordering: boolean };
+  /** Plan 13: the order value limits and the confirmation threshold (Rulings 250, 252). */
+  orders: OrderLimits;
   /** Ruling 225: the oldest app version served; '0.0.0' = no check. */
   minAppVersion: string;
   /** Ruling 193: the Meta webhook; absent = the route answers 404. */
@@ -181,6 +212,18 @@ export function loadConfig(
         code: 'custom',
         path: ['DELIVERIES_ENABLED'],
         message: 'DELIVERIES_ENABLED is refused while PILOT_READ_ONLY is true',
+      });
+    if (v.ORDER_CONFIRM_ABOVE_INR > v.ORDER_MAX_VALUE_INR)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ORDER_CONFIRM_ABOVE_INR'],
+        message: 'ORDER_CONFIRM_ABOVE_INR may not be above ORDER_MAX_VALUE_INR',
+      });
+    if (v.ORDER_MAX_VALUE_INR > v.ORDER_DAY_MAX_VALUE_INR)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ORDER_MAX_VALUE_INR'],
+        message: 'ORDER_MAX_VALUE_INR may not be above ORDER_DAY_MAX_VALUE_INR',
       });
     if (v.NOTIFY_MESSAGES_ENABLED === 'true' && v.PILOT_READ_ONLY === 'true')
       ctx.addIssue({
@@ -305,6 +348,12 @@ export function loadConfig(
     features: {
       deliveries: e.DELIVERIES_ENABLED === 'true',
       messages: e.NOTIFY_MESSAGES_ENABLED === 'true',
+      ordering: e.ORDERING_ENABLED === 'true',
+    },
+    orders: {
+      confirmAboveInr: e.ORDER_CONFIRM_ABOVE_INR,
+      maxOrderInr: e.ORDER_MAX_VALUE_INR,
+      maxDayInr: e.ORDER_DAY_MAX_VALUE_INR,
     },
     minAppVersion: e.MIN_APP_VERSION,
     ...(e.WA_WEBHOOK_APP_SECRET !== undefined &&

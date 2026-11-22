@@ -77,6 +77,12 @@ services:
       WA_WEBHOOK_APP_SECRET: ${WA_WEBHOOK_APP_SECRET:-}
       WA_WEBHOOK_VERIFY_TOKEN: ${WA_WEBHOOK_VERIFY_TOKEN:-}
       NOTIFY_WA_PHONE_NUMBER_ID: ${NOTIFY_WA_PHONE_NUMBER_ID:-}
+      # Plan 13 (Rulings 250, 252, 260): the cart and order requests. false until the owner's go
+      # and the worker's ORDER_PUSH=http; allowed in the read-only pilot. The limits are rupees.
+      ORDERING_ENABLED: ${ORDERING_ENABLED:-false}
+      ORDER_CONFIRM_ABOVE_INR: ${ORDER_CONFIRM_ABOVE_INR:-100000}
+      ORDER_MAX_VALUE_INR: ${ORDER_MAX_VALUE_INR:-1000000}
+      ORDER_DAY_MAX_VALUE_INR: ${ORDER_DAY_MAX_VALUE_INR:-2000000}
       # Plan 11 (Ruling 225): the oldest app build served (x.y.z); older apps get 426. 0.0.0 = off.
       MIN_APP_VERSION: ${MIN_APP_VERSION:-0.1.0}
     depends_on:

@@ -411,6 +411,7 @@ describe('GET /v1/notifications/prefs', () => {
       expect((me.json() as { features: unknown }).features).toEqual({
         deliveries: false,
         messages: true,
+        ordering: false,
       });
     } finally {
       await m.on.close();

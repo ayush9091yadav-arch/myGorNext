@@ -1,0 +1,156 @@
+import { randomUUID } from 'node:crypto';
+import type { Role } from '@mygronext/shared';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { listRoutes } from '../src/app.js';
+import { makeApp, ORIGIN } from './helpers.js';
+import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
+
+/**
+ * Ruling 266 (plan 13): who may pass the guard on every route, pinned. A route's cell is
+ * `public` (no session needed), or the roles the guard lets through (a refused role gets 403
+ * `forbidden`, no session gets 401). Every route that existed before plan 13 is listed with the
+ * access it had at e6c0625; plan 13 adds only the ordering routes, for owner and purchaser.
+ * A change to any cell is a change of who sees what, and needs a reviewed edit here.
+ */
+type Cell = 'public' | readonly Role[];
+const ALL: readonly Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
+const PRICE: readonly Role[] = ['owner', 'purchaser'];
+
+const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
+  'DELETE /v1/me/devices/:id': ALL,
+  'GET /v1/account/outstanding': ALL,
+  'GET /v1/account/summary': ALL,
+  'GET /v1/catalogue/home': ALL,
+  'GET /v1/catalogue/offers': ALL,
+  'GET /v1/catalogue/offers/:id': ALL,
+  'GET /v1/catalogue/photos/:id': ALL,
+  'GET /v1/catalogue/products': ALL,
+  'GET /v1/catalogue/products/:id': ALL,
+  'GET /v1/deliveries': ALL,
+  'GET /v1/documents': ALL,
+  'GET /v1/documents/:id/pdf': ['owner', 'accounts', 'purchaser'],
+  'GET /v1/documents/summary': ALL,
+  'GET /v1/health': 'public',
+  'GET /v1/home/credit': ALL,
+  'GET /v1/issues': ALL,
+  'GET /v1/ledger': ['owner', 'accounts'],
+  'GET /v1/ledger/pdf': ['owner', 'accounts'],
+  'GET /v1/me': ALL,
+  'GET /v1/me/devices': ALL,
+  'GET /v1/notifications': ALL,
+  'GET /v1/notifications/count': ALL,
+  'GET /v1/notifications/prefs': ALL,
+  'GET /v1/public/login-slides': 'public',
+  'GET /v1/public/whatsapp': 'public',
+  'GET /v1/ready': 'public',
+  'GET /v1/team': ALL,
+  'POST /v1/auth/complete': 'public',
+  'POST /v1/auth/logout': ALL,
+  'POST /v1/auth/otp/request': 'public',
+  'POST /v1/auth/otp/verify': 'public',
+  'POST /v1/issues': ALL,
+  'POST /v1/me/devices/:id/ack': ALL,
+  'POST /v1/me/firm': ALL,
+  'POST /v1/me/logout-all': ALL,
+  'POST /v1/me/screen-capture': ALL,
+  'POST /v1/notifications/read': ALL,
+  'POST /v1/public/whatsapp': 'public',
+  'PUT /v1/notifications/prefs': ALL,
+};
+
+/** Plan 13 (Rulings 241, 266): the only new routes; Owner and Purchaser only. */
+const PLAN_13: Readonly<Record<string, Cell>> = {
+  'DELETE /v1/cart/lines/:id': PRICE,
+  'GET /v1/cart': PRICE,
+  'GET /v1/orders': PRICE,
+  'GET /v1/orders/:id': PRICE,
+  'GET /v1/orders/ship-to': PRICE,
+  'PATCH /v1/cart/lines/:id': PRICE,
+  'POST /v1/cart/buy-again': PRICE,
+  'POST /v1/cart/lines': PRICE,
+  'POST /v1/orders': PRICE,
+  'POST /v1/orders/:id/requests': PRICE,
+  'POST /v1/orders/confirm-code': PRICE,
+  'POST /v1/orders/review': PRICE,
+};
+
+let app: NestFastifyApplication;
+let seed: Seeder;
+let firm: string;
+const persons = new Map<Role, string>();
+
+function call(method: string, url: string, cred: string | null) {
+  const headers: Record<string, string> = { 'user-agent': CHROME_UA };
+  if (cred !== null) headers['cookie'] = cred;
+  if (method !== 'GET') {
+    headers['x-portal-csrf'] = '1';
+    headers['origin'] = ORIGIN;
+  }
+  return app.inject({
+    method: method as 'GET',
+    url: url.replace(/:id\b/g, randomUUID()),
+    headers,
+    ...(method !== 'GET' && method !== 'DELETE' && { payload: {} }),
+  });
+}
+
+/** Who passes the guard on one route, as observed. */
+async function observe(route: string): Promise<Cell> {
+  const [method = '', url = ''] = route.split(' ');
+  const anon = await call(method, url, null);
+  // The guard's 401 always clears the cookie; a public route's own 401 (a login step) does not.
+  const guarded =
+    anon.statusCode === 401 && String(anon.headers['set-cookie'] ?? '').includes('Max-Age=0');
+  if (!guarded) return 'public';
+  const passed: Role[] = [];
+  for (const role of ALL) {
+    // A fresh session per call: logout, logout-all and the firm switch end the one they get.
+    const cred = await loginAs(app, {
+      personId: persons.get(role) ?? '',
+      firmId: firm,
+      role,
+      kind: 'pc',
+    });
+    const res = await call(method, url, cred);
+    expect(res.statusCode, `${role} ${route}`).not.toBe(401);
+    const refused =
+      res.statusCode === 403 &&
+      (res.json() as { error?: { code?: string } }).error?.code === 'forbidden';
+    if (!refused) passed.push(role);
+  }
+  return passed;
+}
+
+beforeAll(async () => {
+  seed = await Seeder.open();
+  app = await makeApp({ ORDERING_ENABLED: 'true' });
+  firm = await seed.firm();
+  for (const role of ALL) {
+    const p = await seed.person();
+    await seed.membership(p, firm, role);
+    persons.set(role, p);
+  }
+});
+afterAll(async () => {
+  await app.close();
+  await seed.close();
+});
+
+describe('access matrix (Ruling 266)', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13 routes', () => {
+    expect(listRoutes(app)).toEqual(Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13 }).sort());
+  });
+
+  it('every route before plan 13 keeps exactly its access', async () => {
+    for (const [route, want] of Object.entries(BEFORE_PLAN_13))
+      expect(await observe(route), route).toEqual(want);
+  });
+
+  it('the plan 13 routes are for owner and purchaser only', async () => {
+    for (const [route, want] of Object.entries(PLAN_13)) {
+      expect(want, route).toEqual(PRICE);
+      expect(await observe(route), route).toEqual(want);
+    }
+  });
+});

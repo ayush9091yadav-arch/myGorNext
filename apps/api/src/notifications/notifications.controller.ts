@@ -17,6 +17,8 @@ import {
   istToday,
   kindsFor,
   notificationText,
+  type OrderNoticeState,
+  orderRef,
 } from '@mygronext/shared';
 import {
   BadRequestException,
@@ -52,6 +54,8 @@ interface Row {
   read: boolean;
   offer_id: string | null;
   item_id: string | null;
+  order_id: string | null;
+  order_state: OrderNoticeState | null;
 }
 
 /**
@@ -78,6 +82,7 @@ const VISIBLE = `
            AND EXISTS (SELECT 1 FROM catalogue.offer_sync_state s WHERE s.id AND s.synced_at > $6)
            AND o.id IN (SELECT c.offer_id FROM (${coverSql('$4::date')}) c)
          WHEN 'launch' THEN i.id IS NOT NULL
+         WHEN 'order' THEN n.order_id IS NOT NULL
          ELSE d.id IS NOT NULL AND NOT d.cancelled
        END`;
 
@@ -95,6 +100,8 @@ function linkOf(r: Row): NotificationLink {
     case 'dispatched':
     case 'delivered':
       return { page: 'deliveries' };
+    case 'order':
+      return { page: 'order', id: r.order_id ?? '' };
   }
 }
 
@@ -106,6 +113,8 @@ function toItem(r: Row): Notification {
     docDate: r.doc_date,
     brand: r.brand,
     name: r.name,
+    orderRef: r.order_id === null ? null : orderRef(r.order_id),
+    orderState: r.order_state,
   });
   return {
     id: r.id,
@@ -142,7 +151,10 @@ export class NotificationsController {
     return [
       s.firmId,
       s.personId,
-      kindsFor(s.role, { deliveries: this.cfg.features.deliveries }),
+      kindsFor(s.role, {
+        deliveries: this.cfg.features.deliveries,
+        ordering: this.cfg.features.ordering,
+      }),
       istToday(now),
       now,
       new Date(now.getTime() - OFFERS_STALE_MS),
@@ -168,7 +180,8 @@ export class NotificationsController {
         const r = await tx.query<Row>(
           `SELECT n.id, n.kind, n.doc_code, n.doc_number,
                   to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date, n.brand, n.name, n.created_at,
-                  (r.person_id IS NOT NULL) AS read, o.id AS offer_id, i.id AS item_id
+                  (r.person_id IS NOT NULL) AS read, o.id AS offer_id, i.id AS item_id,
+                  n.order_id, n.order_state
            ${VISIBLE}
            ORDER BY n.created_at DESC, n.id LIMIT ${NOTIFY_LIST_MAX}`,
           p,

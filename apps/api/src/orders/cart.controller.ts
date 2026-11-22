@@ -1,0 +1,260 @@
+import {
+  BuyAgain,
+  BuyAgainResponse,
+  CART_MAX_LINES,
+  CartAdd,
+  CartResponse,
+  CartSetUnits,
+  LINE_MAX_UNITS,
+  toPaise,
+} from '@mygronext/shared';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Req,
+} from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { CurrentSession } from '../auth/session.guard.js';
+import type { SessionData } from '../auth/session.store.js';
+import type { AppConfig } from '../config.js';
+import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
+import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
+import { RequirePermission } from '../scope/permission.decorator.js';
+import { catalogueState, type PricedCart, pricedCart } from './cart.repo.js';
+import { audit, badRequest, OrderError, requireOrdering } from './ordering.js';
+
+const Id = z.uuid();
+const notFound = () => new NotFoundException({ code: 'not_found', message: 'Not found' });
+
+/** The session person's cart row in the session firm, made on first use; version + 1. */
+async function touchCart(tx: DealerTx, s: SessionData): Promise<string> {
+  const r = await tx.query<{ id: string }>(
+    `INSERT INTO dealer.cart (firm_id, person_id) VALUES ($1, $2)
+     ON CONFLICT (firm_id, person_id)
+       DO UPDATE SET version = dealer.cart.version + 1, updated_at = now()
+     RETURNING id`,
+    [s.firmId, s.personId],
+  );
+  return r.rows[0]?.id ?? '';
+}
+
+/** Lines in the cart now. */
+async function lineCount(tx: DealerTx, cartId: string): Promise<number> {
+  const r = await tx.query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM dealer.cart_line WHERE cart_id = $1',
+    [cartId],
+  );
+  return r.rows[0]?.n ?? 0;
+}
+
+/**
+ * Adds `units` of the item (or raises its line, capped at 50). Returns false when it cannot:
+ * the cart is full (a new line past 40). The price stored is only for "the price changed".
+ */
+async function addLine(
+  tx: DealerTx,
+  s: SessionData,
+  cartId: string,
+  itemCode: string,
+  units: number,
+  price: string | null,
+): Promise<'added' | 'full'> {
+  const has = await tx.query(
+    'SELECT 1 FROM dealer.cart_line WHERE cart_id = $1 AND item_code = $2',
+    [cartId, itemCode],
+  );
+  if (has.rowCount === 0 && (await lineCount(tx, cartId)) >= CART_MAX_LINES) return 'full';
+  await tx.query(
+    // clock_timestamp: lines added in one transaction (buy again) keep their order.
+    `INSERT INTO dealer.cart_line (cart_id, firm_id, item_code, units, price_at_add, added_at)
+     VALUES ($1, $2, $3, $4, $5, clock_timestamp())
+     ON CONFLICT (cart_id, item_code)
+       DO UPDATE SET units = least(dealer.cart_line.units + EXCLUDED.units, ${LINE_MAX_UNITS})`,
+    [cartId, s.firmId, itemCode, Math.min(units, LINE_MAX_UNITS), price],
+  );
+  return 'added';
+}
+
+/**
+ * The cart (plan 13, Rulings 242-246, 258), Owner and Purchaser only (`orders.place`). The firm
+ * and the person are the session's; the body names a catalogue product and a unit count only.
+ * Every answer is the whole cart priced now. 404 while ordering is off.
+ */
+@Controller('cart')
+export class CartController {
+  constructor(
+    @Inject(DealerDb) private readonly db: DealerDb,
+    @Inject(Infra) private readonly infra: Infra,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
+  ) {}
+
+  private answer(c: PricedCart): CartResponse {
+    return CartResponse.parse({ data: c.cart, asOf: c.asOf.toISOString() });
+  }
+
+  @Get()
+  @RequirePermission('orders.place')
+  async get(@CurrentSession() s: SessionData): Promise<CartResponse> {
+    requireOrdering(this.cfg);
+    return this.answer(await this.db.run(s, (tx) => pricedCart(tx, s.personId, this.clock.now())));
+  }
+
+  @Post('lines')
+  @HttpCode(200)
+  @RequirePermission('orders.place')
+  async add(
+    @CurrentSession() s: SessionData,
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+  ): Promise<CartResponse> {
+    requireOrdering(this.cfg);
+    const body = CartAdd.safeParse(raw);
+    if (!body.success) throw badRequest();
+    const now = this.clock.now();
+    const out = await this.db.run(s, async (tx) => {
+      const st = await catalogueState(tx, now);
+      const item = await tx.query<{ code: string; nlc: string }>(
+        'SELECT code, nlc_incl_gst::text AS nlc FROM catalogue.item WHERE id = $1',
+        [body.data.productId],
+      );
+      const it = item.rows[0];
+      if (it === undefined) throw notFound();
+      // Ruling 244: a price-on-request product is asked for by phone, not added.
+      if (toPaise(it.nlc) === 0n) throw new OrderError('price_on_request');
+      const cartId = await touchCart(tx, s);
+      const r = await addLine(
+        tx,
+        s,
+        cartId,
+        it.code,
+        body.data.units,
+        st.pricesStale ? null : it.nlc,
+      );
+      if (r === 'full') throw new OrderError('cart_full');
+      return pricedCart(tx, s.personId, now);
+    });
+    await audit(
+      this.infra,
+      s,
+      'cart.add',
+      { productId: body.data.productId, units: body.data.units },
+      req,
+    );
+    return this.answer(out);
+  }
+
+  @Patch('lines/:id')
+  @RequirePermission('orders.place')
+  async setUnits(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+  ): Promise<CartResponse> {
+    requireOrdering(this.cfg);
+    if (!Id.safeParse(id).success) throw notFound();
+    const body = CartSetUnits.safeParse(raw);
+    if (!body.success) throw badRequest();
+    const out = await this.db.run(s, async (tx) => {
+      const r = await tx.query(
+        `UPDATE dealer.cart_line l SET units = $2
+           FROM dealer.cart c
+          WHERE l.id = $1 AND c.id = l.cart_id AND c.person_id = $3`,
+        [id, body.data.units, s.personId],
+      );
+      if (r.rowCount === 0) throw notFound();
+      await touchCart(tx, s);
+      return pricedCart(tx, s.personId, this.clock.now());
+    });
+    await audit(this.infra, s, 'cart.update', { lineId: id, units: body.data.units }, req);
+    return this.answer(out);
+  }
+
+  @Delete('lines/:id')
+  @RequirePermission('orders.place')
+  async remove(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<CartResponse> {
+    requireOrdering(this.cfg);
+    if (!Id.safeParse(id).success) throw notFound();
+    const out = await this.db.run(s, async (tx) => {
+      const r = await tx.query(
+        `DELETE FROM dealer.cart_line l USING dealer.cart c
+          WHERE l.id = $1 AND c.id = l.cart_id AND c.person_id = $2`,
+        [id, s.personId],
+      );
+      if (r.rowCount === 0) throw notFound();
+      await touchCart(tx, s);
+      return pricedCart(tx, s.personId, this.clock.now());
+    });
+    await audit(this.infra, s, 'cart.remove', { lineId: id }, req);
+    return this.answer(out);
+  }
+
+  /**
+   * Ruling 258: the lines of one of the firm's orders back into the cart. Only products still in
+   * the catalogue with a price are added (capped at 50 units and 40 lines); the rest are counted
+   * as skipped, never named with a reason.
+   */
+  @Post('buy-again')
+  @HttpCode(200)
+  @RequirePermission('orders.place')
+  async buyAgain(
+    @CurrentSession() s: SessionData,
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+  ): Promise<BuyAgainResponse> {
+    requireOrdering(this.cfg);
+    const body = BuyAgain.safeParse(raw);
+    if (!body.success) throw badRequest();
+    const now = this.clock.now();
+    const out = await this.db.run(s, async (tx) => {
+      const lines = await tx.query<{ item_code: string; units: number; nlc: string | null }>(
+        `SELECT l.item_code, l.units, i.nlc_incl_gst::text AS nlc
+           FROM dealer.order_request o
+           JOIN dealer.order_line l ON l.order_id = o.id
+           LEFT JOIN catalogue.item i ON i.code = l.item_code
+          WHERE o.id = $1 ORDER BY l.line_no`,
+        [body.data.orderId],
+      );
+      if (lines.rowCount === 0) throw notFound();
+      const st = await catalogueState(tx, now);
+      const cartId = await touchCart(tx, s);
+      let added = 0;
+      let skipped = 0;
+      for (const l of lines.rows) {
+        if (l.nlc === null || toPaise(l.nlc) === 0n) {
+          skipped += 1;
+          continue;
+        }
+        const r = await addLine(tx, s, cartId, l.item_code, l.units, st.pricesStale ? null : l.nlc);
+        if (r === 'added') added += 1;
+        else skipped += 1;
+      }
+      return { cart: await pricedCart(tx, s.personId, now), added, skipped };
+    });
+    await audit(
+      this.infra,
+      s,
+      'cart.buy_again',
+      { orderId: body.data.orderId, added: out.added, skipped: out.skipped },
+      req,
+    );
+    return BuyAgainResponse.parse({
+      data: { ...out.cart.cart, added: out.added, skipped: out.skipped },
+      asOf: out.cart.asOf.toISOString(),
+    });
+  }
+}

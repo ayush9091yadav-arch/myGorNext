@@ -1,4 +1,5 @@
 import {
+  can,
   DEVICE_COOKIE,
   type DeviceList,
   Me,
@@ -87,6 +88,8 @@ export class MeController {
       features: {
         deliveries: this.cfg.features.deliveries,
         messages: this.cfg.features.messages,
+        // Plan 13 (Ruling 260): ORDERING_ENABLED, shown only to the roles that may order.
+        ordering: this.cfg.features.ordering && can(s.role, 'orders.place'),
       },
     });
   }

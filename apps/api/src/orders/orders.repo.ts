@@ -1,0 +1,279 @@
+import {
+  FINAL_ORDER_STATES,
+  lineTotal,
+  type LineOutcome,
+  type OrderDetail,
+  type OrderState,
+  type OrderSummary,
+  type ScOrderState,
+  CHANGE_REQUESTS_PER_ORDER,
+  ORDER_LIST_DAYS,
+  ORDER_LIST_MAX,
+  fromPaise,
+  orderRef,
+  toPaise,
+} from '@mygronext/shared';
+import type pg from 'pg';
+import type { DealerTx } from '../scope/dealer-db.service.js';
+
+/*
+ * Order reads (plan 13, Rulings 254-256). Firm-wide for Owner and Purchaser (Ruling 255), under
+ * RLS. The partner sees the state, the line outcome and the invoices only: there is no column
+ * for a reason, and nothing here reads stock. `not_sent` = Sales Connect refused the request
+ * (the partner is told to call). Dispatched and delivered come from the linked invoices'
+ * existing delivery facts, only while deliveries are on.
+ */
+
+export interface OrderRow {
+  id: string;
+  person_id: string;
+  units: number;
+  line_count: number;
+  total_incl_gst: string;
+  ship_to_address: string;
+  ship_to_lines: string[];
+  remarks: string | null;
+  partner_ref: string | null;
+  created_at: Date;
+  state: ScOrderState;
+  state_at: Date;
+  push_state: 'pending' | 'sent' | 'refused';
+}
+
+const ORDER_COLUMNS = `o.id, o.person_id, o.units, o.line_count, o.total_incl_gst::text AS total_incl_gst,
+  o.ship_to_address, o.ship_to_lines, o.remarks, o.partner_ref, o.created_at, o.state, o.state_at,
+  o.push_state`;
+
+/** The delivery step of each order, from its invoices (all of them must have reached it). */
+async function deliverySteps(
+  tx: DealerTx,
+  ids: readonly string[],
+  today: string,
+): Promise<Map<string, 'dispatched' | 'delivered'>> {
+  const out = new Map<string, 'dispatched' | 'delivered'>();
+  if (ids.length === 0) return out;
+  const r = await tx.query<{ order_id: string; n: number; dispatched: number; delivered: number }>(
+    `SELECT oi.order_id, count(*)::int AS n,
+            count(*) FILTER (WHERE (s.state IS NOT NULL AND (s.state_on IS NULL OR s.state_on <= $2::date))
+                                OR d.lr_number IS NOT NULL OR d.lr_date <= $2::date)::int AS dispatched,
+            count(*) FILTER (WHERE s.state = 'delivered' AND s.state_on <= $2::date)::int AS delivered
+       FROM dealer.order_invoice oi
+       LEFT JOIN dealer.document d
+         ON d.firm_id = oi.firm_id AND d.code = 'IN' AND d.number = oi.doc_num AND NOT d.cancelled
+       LEFT JOIN dealer.delivery_state s ON s.document_id = d.id AND s.firm_id = d.firm_id
+      WHERE oi.order_id = ANY($1::uuid[])
+      GROUP BY oi.order_id`,
+    [ids, today],
+  );
+  for (const x of r.rows) {
+    if (x.n === 0) continue;
+    if (x.delivered === x.n) out.set(x.order_id, 'delivered');
+    else if (x.dispatched === x.n) out.set(x.order_id, 'dispatched');
+  }
+  return out;
+}
+
+/** The state the partner sees (Ruling 254). */
+function shownState(
+  o: OrderRow,
+  step: 'dispatched' | 'delivered' | undefined,
+  deliveries: boolean,
+): OrderState {
+  if (o.push_state === 'refused') return 'not_sent';
+  if (deliveries && o.state === 'billed' && step !== undefined) return step;
+  return o.state;
+}
+
+export interface ReadOptions {
+  deliveries: boolean;
+  today: string;
+  /** person id -> display name (read through the auth pool: portal_api has no auth.person). */
+  names: (ids: string[]) => Promise<Map<string, string>>;
+}
+
+async function photosOf(tx: DealerTx, ids: readonly string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (ids.length === 0) return out;
+  const r = await tx.query<{ order_id: string; photos: string[] }>(
+    `SELECT l.order_id,
+            (array_agg(p.id ORDER BY l.line_no) FILTER (WHERE p.id IS NOT NULL))[1:4] AS photos
+       FROM dealer.order_line l
+       LEFT JOIN catalogue.item i ON i.code = l.item_code
+       LEFT JOIN LATERAL (SELECT ph.id FROM catalogue.photo ph WHERE ph.item_id = i.id
+                           ORDER BY ph.ord LIMIT 1) p ON true
+      WHERE l.order_id = ANY($1::uuid[])
+      GROUP BY l.order_id`,
+    [ids],
+  );
+  for (const x of r.rows) out.set(x.order_id, x.photos ?? []);
+  return out;
+}
+
+function summary(
+  o: OrderRow,
+  state: OrderState,
+  names: Map<string, string>,
+  photos: Map<string, string[]>,
+): OrderSummary {
+  return {
+    id: o.id,
+    ref: orderRef(o.id),
+    state,
+    stateAt: (o.state_at > o.created_at ? o.state_at : o.created_at).toISOString(),
+    createdAt: o.created_at.toISOString(),
+    units: o.units,
+    lineCount: o.line_count,
+    totalInclGst: fromPaise(toPaise(o.total_incl_gst)),
+    placedBy: names.get(o.person_id) ?? 'Partner',
+    photos: (photos.get(o.id) ?? []).map((id) => ({ id })),
+  };
+}
+
+/** The firm's newest orders (Ruling 255). */
+export async function listOrders(tx: DealerTx, opt: ReadOptions): Promise<OrderSummary[]> {
+  const r = await tx.query<OrderRow>(
+    `SELECT ${ORDER_COLUMNS} FROM dealer.order_request o
+      WHERE o.created_at >= now() - make_interval(days => $1)
+      ORDER BY o.created_at DESC, o.id LIMIT $2`,
+    [ORDER_LIST_DAYS, ORDER_LIST_MAX],
+  );
+  const ids = r.rows.map((o) => o.id);
+  const [steps, photos, names] = await Promise.all([
+    deliverySteps(tx, ids, opt.today),
+    photosOf(tx, ids),
+    opt.names([...new Set(r.rows.map((o) => o.person_id))]),
+  ]);
+  return r.rows.map((o) =>
+    summary(o, shownState(o, steps.get(o.id), opt.deliveries), names, photos),
+  );
+}
+
+/** One order of the session firm, or null (another firm's id is simply not found). */
+export async function orderDetail(
+  tx: DealerTx,
+  id: string,
+  opt: ReadOptions,
+): Promise<OrderDetail | null> {
+  const r = await tx.query<OrderRow>(
+    `SELECT ${ORDER_COLUMNS} FROM dealer.order_request o WHERE o.id = $1`,
+    [id],
+  );
+  const o = r.rows[0];
+  if (o === undefined) return null;
+  const lines = await tx.query<{
+    line_no: number;
+    item_id: string | null;
+    item_name: string;
+    brand: string;
+    units: number;
+    unit: string;
+    add_ons: { itemCode: string; name: string; units: number }[] | null;
+    outcome: LineOutcome;
+    approved_units: number | null;
+    approved_unit_price: string | null;
+  }>(
+    `SELECT l.line_no, i.id AS item_id, l.item_name, l.brand, l.units,
+            l.unit_price_incl_gst::text AS unit, l.add_ons, l.outcome, l.approved_units,
+            l.approved_unit_price::text AS approved_unit_price
+       FROM dealer.order_line l
+       LEFT JOIN catalogue.item i ON i.code = l.item_code
+      WHERE l.order_id = $1 ORDER BY l.line_no`,
+    [id],
+  );
+  const invoices = await tx.query<{ number: string; date: string; document_id: string | null }>(
+    `SELECT oi.doc_num AS number, to_char(oi.doc_date, 'YYYY-MM-DD') AS date,
+            (SELECT d.id FROM dealer.document d
+              WHERE d.firm_id = oi.firm_id AND d.code = 'IN' AND d.number = oi.doc_num
+                AND NOT d.cancelled LIMIT 1) AS document_id
+       FROM dealer.order_invoice oi WHERE oi.order_id = $1
+      ORDER BY oi.doc_date, oi.doc_num LIMIT 20`,
+    [id],
+  );
+  const requests = await tx.query<{
+    id: string;
+    type: 'cancel' | 'change';
+    state: 'sent' | 'done' | 'declined';
+    created_at: Date;
+  }>(
+    `SELECT id, type, state, created_at FROM dealer.order_change
+      WHERE order_id = $1 ORDER BY created_at, id`,
+    [id],
+  );
+  const history = await tx.query<{ state: ScOrderState; at: Date }>(
+    `SELECT state, at FROM dealer.order_event WHERE order_id = $1 ORDER BY at, state LIMIT 12`,
+    [id],
+  );
+  const [steps, photos, names] = await Promise.all([
+    deliverySteps(tx, [id], opt.today),
+    photosOf(tx, [id]),
+    opt.names([o.person_id]),
+  ]);
+  const state = shownState(o, steps.get(id), opt.deliveries);
+  const events = history.rows.map((h) => ({
+    state: h.state as OrderState,
+    at: h.at.toISOString(),
+  }));
+  if (!events.some((e) => e.state === 'received'))
+    events.unshift({ state: 'received', at: o.created_at.toISOString() });
+  return {
+    ...summary(o, state, names, photos),
+    lines: lines.rows.map((l) => ({
+      lineNo: l.line_no,
+      productId: l.item_id,
+      itemName: l.item_name,
+      brand: l.brand,
+      units: l.units,
+      unitPriceInclGst: fromPaise(toPaise(l.unit)),
+      lineTotalInclGst: lineTotal(fromPaise(toPaise(l.unit)), l.units),
+      bundle:
+        l.add_ons === null
+          ? null
+          : { addOns: l.add_ons.map((a) => ({ name: a.name, units: a.units })) },
+      outcome: l.outcome,
+      approvedUnits: l.approved_units,
+      approvedUnitPriceInclGst:
+        l.approved_unit_price === null ? null : fromPaise(toPaise(l.approved_unit_price)),
+    })),
+    shipTo: { name: o.ship_to_address, lines: o.ship_to_lines },
+    remarks: o.remarks,
+    partnerRef: o.partner_ref,
+    invoices: invoices.rows.map((i) => ({
+      number: i.number,
+      date: i.date,
+      documentId: i.document_id,
+    })),
+    requests: requests.rows.map((q) => ({
+      id: q.id,
+      type: q.type,
+      state: q.state,
+      createdAt: q.created_at.toISOString(),
+    })),
+    canRequest: canRequest(o, requests.rows.length),
+    history: events.slice(0, 12),
+  };
+}
+
+/**
+ * Cancel / change may be asked until fully billed (Ruling 257: a part-billed order's rest may
+ * still change), at most 3 times, while GroNext has the order.
+ */
+export function canRequest(
+  o: Pick<OrderRow, 'state' | 'push_state'>,
+  requestCount: number,
+): boolean {
+  return (
+    !(FINAL_ORDER_STATES as readonly string[]).includes(o.state) &&
+    o.push_state !== 'refused' &&
+    requestCount < CHANGE_REQUESTS_PER_ORDER
+  );
+}
+
+/** Display names by person id, through the auth pool (ids only in, names only out). */
+export async function displayNames(pool: pg.Pool, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const r = await pool.query<{ id: string; display_name: string }>(
+    'SELECT id, display_name FROM auth.person WHERE id = ANY($1::uuid[])',
+    [ids],
+  );
+  return new Map(r.rows.map((x) => [x.id, x.display_name]));
+}

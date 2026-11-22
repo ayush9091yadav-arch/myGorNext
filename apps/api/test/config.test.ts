@@ -77,7 +77,11 @@ describe('loadConfig login settings', () => {
   };
 
   it('config refuses deliveries in the read-only pilot', () => {
-    expect(loadConfig(prod).features).toEqual({ deliveries: false, messages: false });
+    expect(loadConfig(prod).features).toEqual({
+      deliveries: false,
+      messages: false,
+      ordering: false,
+    });
     expect(loadConfig({ ...prod, DELIVERIES_ENABLED: '' }).features.deliveries).toBe(false);
     // PILOT_READ_ONLY defaults to true: switching deliveries on alone is refused.
     expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'true' })).toThrow(
@@ -88,8 +92,40 @@ describe('loadConfig login settings', () => {
     ).toThrow(/PILOT_READ_ONLY/);
     expect(
       loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'false' }).features,
-    ).toEqual({ deliveries: true, messages: false });
+    ).toEqual({ deliveries: true, messages: false, ordering: false });
     expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'yes' })).toThrow(/DELIVERIES_ENABLED/);
+  });
+
+  it('ordering is off by default, allowed in the read-only pilot, with checked limits (Ruling 260)', () => {
+    expect(loadConfig(prod).orders).toEqual({
+      confirmAboveInr: 100_000,
+      maxOrderInr: 1_000_000,
+      maxDayInr: 2_000_000,
+    });
+    const on = loadConfig({ ...prod, ORDERING_ENABLED: 'true', PILOT_READ_ONLY: 'true' });
+    expect(on.features).toEqual({ deliveries: false, messages: false, ordering: true });
+    expect(
+      loadConfig({ ...prod, ORDERING_ENABLED: '', ORDER_MAX_VALUE_INR: '' }).orders.maxOrderInr,
+    ).toBe(1_000_000);
+    expect(() => loadConfig({ ...prod, ORDERING_ENABLED: 'yes' })).toThrow(/ORDERING_ENABLED/);
+    for (const bad of ['0', '-5', '1.5', 'lots', '100000001'])
+      expect(() => loadConfig({ ...prod, ORDER_CONFIRM_ABOVE_INR: bad }), bad).toThrow(
+        /ORDER_CONFIRM_ABOVE_INR/,
+      );
+    expect(() => loadConfig({ ...prod, ORDER_CONFIRM_ABOVE_INR: '2000000' })).toThrow(
+      /ORDER_CONFIRM_ABOVE_INR may not be above ORDER_MAX_VALUE_INR/,
+    );
+    expect(() => loadConfig({ ...prod, ORDER_MAX_VALUE_INR: '3000000' })).toThrow(
+      /ORDER_MAX_VALUE_INR may not be above ORDER_DAY_MAX_VALUE_INR/,
+    );
+    expect(
+      loadConfig({
+        ...prod,
+        ORDER_CONFIRM_ABOVE_INR: '50000',
+        ORDER_MAX_VALUE_INR: '500000',
+        ORDER_DAY_MAX_VALUE_INR: '500000',
+      }).orders,
+    ).toEqual({ confirmAboveInr: 50_000, maxOrderInr: 500_000, maxDayInr: 500_000 });
   });
 
   it('message alert settings and the STOP webhook are refused in the pilot (Rulings 190, 193)', () => {

@@ -4,6 +4,7 @@ import type { Logger } from 'pino';
 import { AccountModule } from './account/account.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { TeamModule } from './team/team.module.js';
 import { IdentityRepo } from './auth/identity.repo.js';
 import { LoginTicketStore } from './auth/login-ticket.store.js';
@@ -43,6 +44,7 @@ export class AppModule {
         AccountModule,
         CatalogueModule,
         NotificationsModule,
+        OrdersModule,
         TeamModule,
         ...(imports ?? []),
       ],

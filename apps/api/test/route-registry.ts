@@ -149,4 +149,55 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
       'two-dealer leak: a save changes only the caller in the session firm; 404 in the pilot',
     roleTest: 'role: each role sets only the groups it may have, for itself',
   },
+  // Plan 13 (Rulings 241-266): the cart and order requests, Owner and Purchaser only, 404 while
+  // ORDERING_ENABLED is false. The cart is per person in the session firm; orders per firm.
+  'GET /v1/cart': {
+    leakTest: "two-dealer leak: the cart is the caller's own in the session firm",
+    roleTest: 'role: only owner and purchaser have a cart',
+  },
+  'POST /v1/cart/lines': {
+    leakTest: 'two-dealer leak: an add lands in the caller cart of the session firm only',
+    roleTest: 'role: only owner and purchaser can add to the cart',
+  },
+  'PATCH /v1/cart/lines/:id': {
+    leakTest: "two-dealer leak: a line of another firm's or person's cart is not found",
+    roleTest: 'role: only owner and purchaser can change a cart line',
+  },
+  'DELETE /v1/cart/lines/:id': {
+    leakTest: "two-dealer leak: another firm's or person's cart line cannot be removed",
+    roleTest: 'role: only owner and purchaser can remove a cart line',
+  },
+  'POST /v1/cart/buy-again': {
+    leakTest: "two-dealer leak: buy again never reads another firm's order",
+    roleTest: 'role: only owner and purchaser can buy again',
+  },
+  'GET /v1/orders/ship-to': {
+    leakTest: "two-dealer leak: ship-to lists only the session firm's SAP addresses",
+    roleTest: 'role: only owner and purchaser read ship-to addresses',
+  },
+  'POST /v1/orders/review': {
+    leakTest: "two-dealer leak: a review refuses another firm's ship-to address",
+    roleTest: 'role: only owner and purchaser can review an order',
+  },
+  'POST /v1/orders/confirm-code': {
+    leakTest:
+      'two-dealer leak: a confirmation code is bound to the session person, device and firm',
+    roleTest: 'role: only owner and purchaser can ask for a confirmation code',
+  },
+  'POST /v1/orders': {
+    leakTest: 'two-dealer leak: an order is placed under the session firm and person only',
+    roleTest: 'role: only owner and purchaser can send an order',
+  },
+  'GET /v1/orders': {
+    leakTest: "two-dealer leak: the orders list shows only the session firm's orders",
+    roleTest: 'role: only owner and purchaser see orders',
+  },
+  'GET /v1/orders/:id': {
+    leakTest: "two-dealer leak: firm A cannot open firm B's order by id",
+    roleTest: 'role: only owner and purchaser open an order',
+  },
+  'POST /v1/orders/:id/requests': {
+    leakTest: "two-dealer leak: a cancel request on another firm's order is not found",
+    roleTest: 'role: only owner and purchaser can ask to cancel or change',
+  },
 };
