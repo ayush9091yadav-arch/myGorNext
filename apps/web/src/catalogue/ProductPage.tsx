@@ -179,9 +179,7 @@ export function ProductPage({ id }: { id: string }) {
           {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
           <AddToCart
             productId={p.id}
-            priced={
-              p.orderable && priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null
-            }
+            priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
           />
           <ProductExtras product={p} />
         </div>

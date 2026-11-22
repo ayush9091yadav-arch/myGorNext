@@ -56,29 +56,24 @@ export const coverSql = (today: string): string => `
 /**
  * The live bundle of each main item (decision 122): in its dates (an open end = no end), the
  * latest start winning when two are live. The main item's presence in the catalogue is the
- * caller's join.
+ * caller's join (an item is stored only when it may be shown at all: Ruling 280).
+ *
+ * Rulings 279 and 280 (owner 22-11, amend 278): a bundle is shown only when every add-on is
+ * IT, CE or SDA: by the category the offers feed sent with it (Sales Connect's own derivation
+ * for an order line), or, when an older feed sent none (stored null), by being a shown catalogue
+ * item. Any other bundle is treated as if it did not exist.
  */
 export const liveBundleSql = (today: string): string => `
   SELECT DISTINCT ON (bu.main_item_code) bu.id, bu.main_item_code, bu.valid_from
     FROM catalogue.bundle bu
    WHERE bu.valid_from <= ${today} AND (bu.valid_to IS NULL OR bu.valid_to >= ${today})
+     AND NOT EXISTS (
+       SELECT 1 FROM catalogue.bundle_add_on xa
+         LEFT JOIN catalogue.item xi ON xi.code = xa.item_code
+         LEFT JOIN catalogue.item_group xg ON xg.id = xi.group_id
+        WHERE xa.bundle_id = bu.id
+          AND COALESCE(xa.category, xg.category, 'OTHER') NOT IN ('IT', 'CE', 'SDA'))
    ORDER BY bu.main_item_code, bu.valid_from DESC, bu.code`;
-
-/**
- * Ruling 278: true when the item `i` has an IT, CE or SDA category and every item of its bundle
- * (any bundle in its dates) has one too. An add-on that is not in the catalogue has no known
- * category and counts as having none. Sales Connect refuses a whole order with an
- * uncategorised line (`item_no_category`), so the portal never lets one be sent.
- */
-export const orderableSql = (today: string): string => `
-  (COALESCE((SELECT og.category <> 'OTHER' FROM catalogue.item_group og
-              WHERE og.id = i.group_id), false)
-   AND NOT EXISTS (
-     SELECT 1 FROM (${liveBundleSql(today)}) olb
-       JOIN catalogue.bundle_add_on oa ON oa.bundle_id = olb.id
-       LEFT JOIN catalogue.item oi ON oi.code = oa.item_code
-       LEFT JOIN catalogue.item_group oag ON oag.id = oi.group_id
-      WHERE olb.main_item_code = i.code AND COALESCE(oag.category, 'OTHER') = 'OTHER'))`;
 
 export interface CardExtra {
   bundle: ProductBundle | null;

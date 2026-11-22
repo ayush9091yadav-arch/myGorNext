@@ -75,7 +75,7 @@ All objects are strict: an unknown field anywhere makes the whole document inval
       "validFrom": "2026-11-01",
       "validTo": null,
       "showToPartners": true,
-      "addOns": [{ "item": "BAG-01", "name": "Laptop backpack 15.6", "units": 1 }]
+      "addOns": [{ "item": "BAG-01", "name": "Laptop backpack 15.6", "units": 1, "category": "IT" }]
     }
   ]
 }
@@ -121,14 +121,23 @@ A line must carry at least one benefit (a cashback, a percentage, an EMI type or
 Sales Connect sends a Sales Bundle only when it is **active**, its new **Show to partners** tick is set and it is not
 over (`valid_to` empty or today or later).
 
-| Field            | Source                   | Rule                                                                                          |
-| ---------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
-| `code`           | Sales Bundle name        | 1-64.                                                                                         |
-| `mainItem`       | `main_item`              | Item code; a bundle whose main item is not in the catalogue is not shown.                     |
-| `validFrom`      | `valid_from`             | ISO date.                                                                                     |
-| `validTo`        | `valid_to`               | ISO date or `null` (open-ended).                                                              |
-| `showToPartners` | new `show_to_partners`   | Only `true` bundles are kept.                                                                 |
-| `addOns[]`       | Sales Bundle Add-on rows | 1-5: `item` (code), `name` (item name, plain text ≤ 200), `units` (1-20, the row's quantity). |
+| Field            | Source                   | Rule                                                                                                                        |
+| ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `code`           | Sales Bundle name        | 1-64.                                                                                                                       |
+| `mainItem`       | `main_item`              | Item code; a bundle whose main item is not in the catalogue is not shown.                                                   |
+| `validFrom`      | `valid_from`             | ISO date.                                                                                                                   |
+| `validTo`        | `valid_to`               | ISO date or `null` (open-ended).                                                                                            |
+| `showToPartners` | new `show_to_partners`   | Only `true` bundles are kept.                                                                                               |
+| `addOns[]`       | Sales Bundle Add-on rows | 1-5: `item` (code), `name` (item name, plain text ≤ 200), `units` (1-20, the row's quantity), `category` (optional, below). |
+
+Each add-on's `category` (added in v1 by Ruling 279, optional: the version stays 1) is `IT`, `CE`, `SDA` or `OTHER`,
+worked out by Sales Connect exactly as its order intake (SC-7) checks every order line, add-ons included
+(`basket.category.item_categories`: the item group's own category, else the brand's; IT Peripherals counts as IT and
+Cooler as CE; `OTHER` when there is none). It is sent for every add-on, from any item group, listed or not. The portal
+stores it (`catalogue.bundle_add_on.category`) and shows a bundle only when its main item is a shown product and every
+add-on is `IT`, `CE` or `SDA`; any other bundle is treated as if it did not exist (the main item shows on its own). An
+add-on without the field (an older feed) counts only when it is itself a shown catalogue product (Ruling 278's rule).
+Because every feed object is strict, the portal must understand the field (Ruling 279) before Sales Connect sends it.
 
 The bundle price partners see is the main item's partner NLC (Sales Connect rule #429), from the catalogue feed, and
 only Owner and Purchaser logins see it. **No add-on price is sent.**
@@ -162,4 +171,5 @@ rejects the whole run before the schema is checked.
 - A line covers catalogue products of the offer's brand only: the listed item codes, every item of the group, or
   every item of the brand, worked out when read (decision 121).
 - When the last good offers run is more than 24 hours old, no offer and no bundle is shown anywhere (decision 123).
+- A bundle with an add-on that is not `IT`, `CE` or `SDA` is never shown (Rulings 279 and 280, above).
 - Every offer carries "<Brand>'s offer. <Brand>'s terms and dates apply." and no GroNext promise (decision 120).

@@ -59,14 +59,12 @@ const Units = z.number().int().min(1).max(LINE_MAX_UNITS);
 
 /** Why a cart line cannot be sent as it is. */
 export const CartLineProblem = z.enum([
-  /** The product is no longer in the catalogue. */
+  /** The product left the catalogue or is no longer shown (Ruling 280); never a stock word. */
   'not_listed',
   /** NLC 0: the partner calls for a price (Ruling 244). */
   'price_on_request',
   /** The catalogue is over 24 hours old (Ruling 110): prices are being updated. */
   'price_held',
-  /** The item, or an item of its bundle, has no IT, CE or SDA category (Ruling 278). */
-  'not_orderable',
 ]);
 export type CartLineProblem = z.infer<typeof CartLineProblem>;
 
@@ -368,8 +366,6 @@ export function orderErrorText(code: string | undefined): string {
       return 'Your cart is empty.';
     case 'price_on_request':
       return 'This product is price on request. Please call your GroNext team.';
-    case 'not_orderable':
-      return 'This product cannot be ordered here. Please call your GroNext team.';
     case 'cart_full':
       return `A cart holds at most ${CART_MAX_LINES} products.`;
     case 'order_value_limit':

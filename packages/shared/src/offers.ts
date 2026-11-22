@@ -188,12 +188,25 @@ export const FeedOffer = z
   });
 export type FeedOffer = z.infer<typeof FeedOffer>;
 
+/**
+ * An add-on's sales category as Sales Connect works it out for an order line (the item group's
+ * own category, else the brand's; `OTHER` when it has none). The same codes as the catalogue's
+ * CategoryCode (not imported: catalogue.ts imports this file).
+ */
+export const FeedAddOnCategory = z.enum(['IT', 'CE', 'SDA', 'OTHER']);
+export type FeedAddOnCategory = z.infer<typeof FeedAddOnCategory>;
+
 export const FeedBundleAddOn = z.strictObject({
   item: FeedCode,
   /** The add-on item's name (it need not be a listed catalogue product). */
   name: feedText(200),
   /** How many come with the main item (never a stock figure). */
   units: z.number().int().min(1).max(20),
+  /**
+   * Ruling 279: optional in v1. When present it decides whether the add-on lets its bundle be
+   * shown (Ruling 280); an older feed without it falls back to the add-on being a shown product.
+   */
+  category: FeedAddOnCategory.optional(),
 });
 
 export const FeedBundle = z

@@ -15,17 +15,7 @@ const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
 
 /** Exact raw keys (a zod parse could strip a leaked key, so bodies are checked raw). */
-const CARD_KEYS = [
-  'brand',
-  'bundle',
-  'id',
-  'isNew',
-  'model',
-  'name',
-  'offerCount',
-  'orderable',
-  'photo',
-];
+const CARD_KEYS = ['brand', 'bundle', 'id', 'isNew', 'model', 'name', 'offerCount', 'photo'];
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
 const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'warranty'];
@@ -266,7 +256,6 @@ describe('GET /v1/catalogue/home', () => {
       photo: { id: photos['LB14I5-0'] },
       isNew: true,
       bundle: null,
-      orderable: true,
       offerCount: 0,
     });
   });
@@ -604,7 +593,6 @@ describe('GET /v1/catalogue/products/:id', () => {
         group: { slug: 'laptops', name: 'Laptops' },
         photos: [{ id: photos['LB14I5-0'] }, { id: photos['LB14I5-1'] }],
         bundle: null,
-        orderable: true,
         offerCount: 0,
         offers: [],
       };

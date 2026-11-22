@@ -132,6 +132,19 @@ describe('offers feed (SC-2 offers v1)', () => {
     expect(addOnLabel({ name: 'Laptop bag', units: 1 })).toBe('Laptop bag');
     expect(addOnLabel({ name: 'Laptop bag', units: 2 })).toBe('2 × Laptop bag');
   });
+
+  test('an add-on category is optional and one of IT, CE, SDA or OTHER (Ruling 279)', () => {
+    for (const category of ['IT', 'CE', 'SDA', 'OTHER']) {
+      const b = bundle({ addOns: [{ item: 'B', name: 'Bag', units: 1, category }] });
+      expect(OffersFeed.safeParse(feed({ bundles: [b] })).success).toBe(true);
+    }
+    // an older feed without it still parses
+    expect(OffersFeed.safeParse(feed({ bundles: [bundle()] })).success).toBe(true);
+    for (const category of ['it', 'COOLER', '', null]) {
+      const b = bundle({ addOns: [{ item: 'B', name: 'Bag', units: 1, category }] });
+      expect(OffersFeed.safeParse(feed({ bundles: [b] })).success).toBe(false);
+    }
+  });
 });
 
 describe('plain text (decision 118)', () => {
@@ -277,7 +290,6 @@ describe('partner-facing offers shapes', () => {
       photo: null,
       isNew: false,
       bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] },
-      orderable: true,
       offerCount: 2,
     };
     expect(ProductCard.safeParse(p).success).toBe(true);

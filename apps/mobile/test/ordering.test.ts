@@ -247,7 +247,6 @@ describe('who sees ordering (Rulings 241, 260)', () => {
       photo: null,
       isNew: false,
       bundle: null,
-      orderable: true,
       offerCount: 0,
       partNo: null,
       warranty: null,
@@ -291,15 +290,6 @@ describe('who sees ordering (Rulings 241, 260)', () => {
     expect(all(grid).some((e) => e.type === ui.QuickAdd)).toBe(false);
     const priced = render(shopUi.ProductGrid, { items: [p], onOpen: vi.fn(), addable: true });
     expect(all(priced).some((e) => e.type === ui.QuickAdd)).toBe(true);
-    // Ruling 278: an uncategorised product has no quick add, but is still listed
-    const noCat = render(shopUi.ProductGrid, {
-      items: [{ ...p, orderable: false }],
-      onOpen: vi.fn(),
-      addable: true,
-    });
-    expect(all(noCat).some((e) => e.type === ui.QuickAdd)).toBe(false);
-    expect(textOf(noCat)).toContain('Nova Book 14');
-    expect(textOf(noCat)).not.toMatch(catalogueBannedWords(true));
     expect(
       all(render(shopUi.ProductGrid, { items: [p], onOpen: vi.fn() })).some(
         (e) => e.type === ui.QuickAdd,

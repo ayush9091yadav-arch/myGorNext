@@ -106,7 +106,7 @@ export function ProductCard({ p, eager }: { p: Card; eager?: boolean }) {
         compact
         productId={p.id}
         name={p.name}
-        priced={p.orderable && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+        priced={!p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
       />
     </li>
   );

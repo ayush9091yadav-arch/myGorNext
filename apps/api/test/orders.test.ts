@@ -678,6 +678,11 @@ describe('the cart (Rulings 242-246)', () => {
       const c = CartResponse.parse((await call('GET', '/v1/cart', a.cred)).json()).data;
       expect(c.lines.map((l) => l.problem)).toEqual(['not_listed', 'price_on_request']);
       expect(c.ready).toBe(false);
+      // Ruling 280: a product no longer shown reads like one gone, never a stock word
+      expect(c.lines[0]?.product.name).toBe('No longer offered by GroNext');
+      expect(JSON.stringify(c)).not.toMatch(/stock|availab/i);
+      const rv = await review(a);
+      expect([rv.statusCode, code(rv)]).toEqual([422, 'cart_not_ready']);
     } finally {
       await seed.sync.query(`UPDATE catalogue.item SET nlc_incl_gst = 50000 WHERE code = 'LAP-1'`);
       const g = gone.rows[0] ?? {};
@@ -1090,115 +1095,6 @@ describe('audit and words (Rulings 254, 265)', () => {
   });
 });
 
-describe('items with no IT, CE or SDA category (Ruling 278)', () => {
-  const HIDDEN = /stock|available|quantity/i;
-  let group3 = '';
-  const seedItem = (c: string, group: string, nlc = 1000) => ({
-    code: c,
-    name: `Synth ${c}`,
-    brand: 'B1',
-    group,
-    createdOn: '2026-01-01',
-    nlc,
-  });
-  const product = async (w: Who, c: string) =>
-    (await call('GET', `/v1/catalogue/products/${items.get(c)}`, w.cred)).json() as {
-      data: { orderable: boolean };
-    };
-  const tryAdd = (w: Who, c: string) =>
-    call('POST', '/v1/cart/lines', w.cred, { productId: items.get(c), units: 1 });
-
-  beforeAll(async () => {
-    group3 = await cat.group('G3', 'Misc', 'misc', 'OTHER');
-    const more = await cat.items([
-      seedItem('OTH-1', 'G3'),
-      seedItem('OTH-2', 'G3', 500),
-      seedItem('TV-3', 'G2', 20_000),
-      seedItem('TV-4', 'G2', 21_000),
-      seedItem('TV-5', 'G2', 22_000),
-    ]);
-    for (const [k, v] of more) items.set(k, v);
-    await offers.bundle('BUN-OTH', 'TV-3', [{ item: 'OTH-2', name: 'Synth OTH-2', units: 1 }]);
-    await offers.bundle('BUN-GONE', 'TV-4', [
-      { item: 'NOT-LISTED', name: 'Synth cable', units: 1 },
-    ]);
-    await offers.bundle('BUN-OK', 'TV-5', [{ item: 'BAG-1', name: 'Synth Bag', units: 1 }]);
-  });
-  afterAll(async () => {
-    for (const b of ['BUN-OTH', 'BUN-GONE', 'BUN-OK'])
-      await seed.sync.query('DELETE FROM catalogue.bundle WHERE code = $1', [b]);
-    for (const c of ['OTH-1', 'OTH-2', 'TV-3', 'TV-4', 'TV-5'])
-      await seed.sync.query('DELETE FROM catalogue.item WHERE code = $1', [c]);
-    await seed.sync.query('DELETE FROM catalogue.item_group WHERE id = $1', [group3]);
-  });
-
-  it('an OTHER item is shown but not orderable, and adding it is 422 not_orderable', async () => {
-    const a = await who('owner');
-    expect((await product(a, 'OTH-1')).data.orderable).toBe(false);
-    expect((await product(a, 'LAP-1')).data.orderable).toBe(true);
-    const r = await tryAdd(a, 'OTH-1');
-    expect([r.statusCode, code(r)]).toEqual([422, 'not_orderable']);
-    const msg = (r.json() as { error: { message: string } }).error.message;
-    expect(msg).not.toMatch(HIDDEN);
-    const c = CartResponse.parse((await call('GET', '/v1/cart', a.cred)).json()).data;
-    expect(c.lines).toEqual([]);
-  });
-
-  it('a bundle with an uncategorised or unlisted add-on cannot be ordered; a clean one can', async () => {
-    const a = await who('owner');
-    for (const c of ['TV-3', 'TV-4']) {
-      expect((await product(a, c)).data.orderable).toBe(false);
-      const r = await tryAdd(a, c);
-      expect([r.statusCode, code(r)]).toEqual([422, 'not_orderable']);
-    }
-    expect((await product(a, 'TV-5')).data.orderable).toBe(true);
-    expect((await tryAdd(a, 'TV-5')).statusCode).toBe(200);
-  });
-
-  it('a line that became uncategorised after it was added stops review; nothing is sent', async () => {
-    const a = await who('owner');
-    await add(a, [['TV-1', 1]]);
-    await seed.sync.query(`UPDATE catalogue.item_group SET category = 'OTHER' WHERE code = 'G2'`);
-    try {
-      const c = CartResponse.parse((await call('GET', '/v1/cart', a.cred)).json()).data;
-      expect([c.lines[0]?.problem, c.ready]).toEqual(['not_orderable', false]);
-      const rv = await review(a);
-      expect([rv.statusCode, code(rv)]).toEqual([422, 'not_orderable']);
-      const sub = await call('POST', '/v1/orders', a.cred, {
-        shipToId: shipA.main,
-        payloadHash: 'x'.repeat(64),
-      });
-      expect(sub.statusCode).toBeGreaterThanOrEqual(400);
-      const n = await seed.admin.query(
-        'SELECT count(*)::int AS n FROM dealer.order_request WHERE person_id = $1',
-        [a.id],
-      );
-      expect(n.rows[0]).toEqual({ n: 0 });
-    } finally {
-      await seed.sync.query(`UPDATE catalogue.item_group SET category = 'CE' WHERE code = 'G2'`);
-    }
-    const ok = CartResponse.parse((await call('GET', '/v1/cart', a.cred)).json()).data;
-    expect(ok.lines[0]?.problem).toBeNull();
-  });
-
-  it('buy again skips an item that is now uncategorised', async () => {
-    const a = await who('owner');
-    const orderId = await place(a, [
-      ['LAP-1', 1],
-      ['TV-2', 1],
-    ]);
-    await seed.sync.query(`UPDATE catalogue.item_group SET category = 'OTHER' WHERE code = 'G2'`);
-    try {
-      const b = await who('purchaser');
-      const r = await call('POST', '/v1/cart/buy-again', b.cred, { orderId });
-      const body = BuyAgainResponse.parse(r.json()).data;
-      expect([body.added, body.skipped]).toEqual([1, 1]);
-    } finally {
-      await seed.sync.query(`UPDATE catalogue.item_group SET category = 'CE' WHERE code = 'G2'`);
-    }
-  });
-});
-
 describe('order notices (Ruling 259)', () => {
   it('an order notice names the order and state, opens the order, for owner and purchaser only', async () => {
     const a = await who('owner');
@@ -1220,6 +1116,75 @@ describe('order notices (Ruling 259)', () => {
           [`Order ${orderRef(id)} approved`, { page: 'order', id }],
         ]);
       } else expect(items, role).toEqual([]);
+    }
+  });
+});
+
+describe('a bundle is shown only when every add-on is IT, CE or SDA (Rulings 279, 280)', () => {
+  const tvs = ['TV-6', 'TV-7', 'TV-8'];
+  const product = async (w: Who, c: string) => {
+    const r = await call('GET', `/v1/catalogue/products/${items.get(c)}`, w.cred);
+    return { status: r.statusCode, body: r.json() as { data: { bundle: unknown } } };
+  };
+  beforeAll(async () => {
+    const more = await cat.items(
+      tvs.map((c) => ({
+        code: c,
+        name: `Synth ${c}`,
+        brand: 'B1',
+        group: 'G2',
+        createdOn: '2026-01-01',
+        nlc: 20_000,
+      })),
+    );
+    for (const [k, v] of more) items.set(k, v);
+    // the feed's category for an add-on not in the catalogue: shown
+    await offers.bundle('BUN-SDA', 'TV-6', [
+      { item: 'NOT-LISTED', name: 'Synth cable', units: 1, category: 'SDA' },
+    ]);
+    // a catalogue add-on Sales Connect says has no category: hidden (the feed wins)
+    await offers.bundle('BUN-OTH', 'TV-7', [
+      { item: 'BAG-1', name: 'Synth Bag', units: 1, category: 'OTHER' },
+    ]);
+    // an older feed (no category) and an add-on not in the catalogue: hidden (Ruling 278's rule)
+    await offers.bundle('BUN-OLD', 'TV-8', [{ item: 'NOT-LISTED', name: 'Synth cable', units: 1 }]);
+  });
+  afterAll(async () => {
+    await seed.sync.query(
+      `DELETE FROM catalogue.bundle WHERE code IN ('BUN-SDA', 'BUN-OTH', 'BUN-OLD')`,
+    );
+    await seed.admin.query('DELETE FROM dealer.cart_line WHERE item_code = ANY($1::text[])', [tvs]);
+    await seed.sync.query('DELETE FROM catalogue.item WHERE code = ANY($1::text[])', [tvs]);
+  });
+
+  it("the feed's add-on category decides; without it, the add-on must be a shown product", async () => {
+    const a = await who('owner');
+    expect((await product(a, 'TV-6')).body.data.bundle).toEqual({
+      addOns: [{ name: 'Synth cable', units: 1 }],
+    });
+    // the older feed's add-on in the catalogue (BUN-1: Ruling 278's fallback) is still shown
+    expect((await product(a, 'TV-2')).body.data.bundle).toEqual({
+      addOns: [{ name: 'Synth Bag', units: 1 }],
+    });
+    for (const c of ['TV-7', 'TV-8']) {
+      const p = await product(a, c);
+      // the main item is shown as a product of its own, as if the bundle never existed
+      expect([p.status, p.body.data.bundle]).toEqual([200, null]);
+      expect(JSON.stringify(p.body)).not.toContain('Synth Bag');
+      expect(JSON.stringify(p.body)).not.toContain('Synth cable');
+    }
+  });
+
+  it('a hidden bundle is never put on a cart line; the product goes on its own', async () => {
+    const a = await who('owner');
+    await add(a, [['TV-7', 1]]);
+    try {
+      const c = CartResponse.parse((await call('GET', '/v1/cart', a.cred)).json()).data;
+      const line = c.lines.find((l) => l.product.name === 'Synth TV-7');
+      expect(line?.problem).toBeNull();
+      expect(JSON.stringify(line)).not.toContain('Synth Bag');
+    } finally {
+      await seed.admin.query(`DELETE FROM dealer.cart_line WHERE item_code = 'TV-7'`);
     }
   });
 });

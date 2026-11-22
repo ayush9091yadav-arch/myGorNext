@@ -8,7 +8,8 @@
  * 24 hours. A network error just fails the run (the job logs it); the next tick tries again.
  *
  * A good feed keeps only Enabled items of a listed group and a listed brand (Sales Connect
- * already filters; this is defence in depth). Nothing is filtered or ordered on stock: the feed
+ * already filters; this is defence in depth), and only items of a group whose category is IT,
+ * CE or SDA (Ruling 280: anything else is never shown, not shown as unorderable). Nothing is filtered or ordered on stock: the feed
  * cannot even carry it. Photos are fetched and re-encoded before the transaction; a photo whose
  * source reference and source bytes are unchanged keeps its row (and id, so browser caches stay
  * valid); a photo the source refuses is skipped, one whose fetch fails for a transient reason
@@ -212,9 +213,16 @@ export class CatalogueSync {
     if (!this.deps.source.photoHosts.includes(feed.photoHost.toLowerCase()))
       return this.reject(now, 'photo_host');
 
-    // Defence in depth (decision 104): listed brand, listed group, Enabled.
+    // Defence in depth (decision 104): listed brand, listed group, Enabled. Ruling 280 (owner
+    // 22-11, amends 278 and B2): and a group of category IT, CE or SDA. Any other item is not
+    // stored at all, so on every partner surface it is exactly an item that never existed (an
+    // item already stored is deleted like one gone from the feed), and its group goes with it.
     const brands = new Map(feed.brands.filter((b) => b.listed).map((b) => [b.code, b]));
-    const groups = new Map(feed.groups.filter((g) => g.listed).map((g) => [g.code, g]));
+    const groups = new Map(
+      feed.groups
+        .filter((g) => g.listed && categoryOf(g.category) !== 'OTHER')
+        .map((g) => [g.code, g]),
+    );
     const items = feed.items.filter(
       (i) => i.displayStatus === 'Enabled' && brands.has(i.brand) && groups.has(i.group),
     );

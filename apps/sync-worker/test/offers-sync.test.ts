@@ -125,7 +125,15 @@ describe('OffersSync', () => {
             ],
           }),
         ],
-        [bundle('SB-1', { addOns: [{ item: 'BAG-1', name: 'Laptop bag', units: 2 }] })],
+        [
+          bundle('SB-1', {
+            addOns: [
+              { item: 'BAG-1', name: 'Laptop bag', units: 2 },
+              { item: 'MOUSE-1', name: 'Mouse', units: 1, category: 'IT' },
+              { item: 'PLUG-1', name: 'Plug', units: 1, category: 'OTHER' },
+            ],
+          }),
+        ],
       ),
     );
     expect(await s.run()).toEqual({ outcome: 'ok', offers: 1, bundles: 1, refused: 0 });
@@ -171,11 +179,33 @@ describe('OffersSync', () => {
       },
     ]);
     const a = await admin.query(
-      `SELECT b.main_item_code, a.item_code, a.name, a.units
-         FROM catalogue.bundle b JOIN catalogue.bundle_add_on a ON a.bundle_id = b.id`,
+      `SELECT b.main_item_code, a.item_code, a.name, a.units, a.category
+         FROM catalogue.bundle b JOIN catalogue.bundle_add_on a ON a.bundle_id = b.id
+        ORDER BY a.ord`,
     );
+    // Ruling 279: the feed's category is kept; an add-on sent without one is stored null
     expect(a.rows).toEqual([
-      { main_item_code: 'MAIN-SB-1', item_code: 'BAG-1', name: 'Laptop bag', units: 2 },
+      {
+        main_item_code: 'MAIN-SB-1',
+        item_code: 'BAG-1',
+        name: 'Laptop bag',
+        units: 2,
+        category: null,
+      },
+      {
+        main_item_code: 'MAIN-SB-1',
+        item_code: 'MOUSE-1',
+        name: 'Mouse',
+        units: 1,
+        category: 'IT',
+      },
+      {
+        main_item_code: 'MAIN-SB-1',
+        item_code: 'PLUG-1',
+        name: 'Plug',
+        units: 1,
+        category: 'OTHER',
+      },
     ]);
     const st = await admin.query(
       'SELECT synced_at, offers, bundles FROM catalogue.offer_sync_state',

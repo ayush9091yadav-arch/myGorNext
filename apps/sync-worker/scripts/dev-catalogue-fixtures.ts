@@ -18,8 +18,9 @@
  *
  * The story: IT (laptops, desktops, monitors, keyboards and mice, printers), CE (LED TVs, air
  * conditioners, soundbars), SDA (refrigerators, washing machines, microwaves, mixer grinders)
- * and one "Other" group; a handful at NLC 0 (price on request); creation dates spread over two
- * years with about 15 in the last 60 days ("New launches"). Deterministic for a given `today`.
+ * and one "Other" group (never stored by the worker: Ruling 280); a handful at NLC 0 (price on
+ * request); creation dates spread over two years with about 15 in the last 60 days ("New
+ * launches"). Deterministic for a given `today`.
  *
  *   node scripts/dev-catalogue-fixtures.ts [--out <dir>] [--today YYYY-MM-DD]
  */

@@ -60,11 +60,6 @@ export const ProductCard = z.object({
   priceWithheld: PriceWithheld.optional(),
   isNew: z.boolean(),
   bundle: ProductBundle.nullable(),
-  /**
-   * False when the item, or an item of its live bundle, has no IT, CE or SDA category: no Add
-   * to cart (Ruling 278). Says nothing about stock.
-   */
-  orderable: z.boolean(),
   offerCount: z.number().int().nonnegative(),
 });
 export type ProductCard = z.infer<typeof ProductCard>;

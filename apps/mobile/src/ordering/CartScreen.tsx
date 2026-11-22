@@ -10,8 +10,7 @@ import { Block, Btn, Row, Stepper, o } from './ui';
 
 /** Why a line cannot go as it is (Rulings 110, 244); never a stock word. */
 const PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
-  not_orderable: 'This product cannot be ordered here. Call your GroNext team.',
-  not_listed: 'No longer in the catalogue. Remove it to go on.',
+  not_listed: 'No longer offered by GroNext. Remove it to go on.',
   price_on_request: 'Price on request. Call your GroNext team for this product.',
   price_held: 'Prices are being updated. Try again in a while.',
 };

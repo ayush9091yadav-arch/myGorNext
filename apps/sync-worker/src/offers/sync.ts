@@ -301,10 +301,10 @@ export class OffersSync {
       await c.query('DELETE FROM catalogue.bundle_add_on');
       const A = B.flatMap((b) => b.addOns.map((a, ord) => ({ code: b.code, ord, a })));
       await c.query(
-        `INSERT INTO catalogue.bundle_add_on (bundle_id, ord, item_code, name, units)
-         SELECT b.id, v.ord, v.item_code, v.name, v.units
-           FROM unnest($1::text[], $2::smallint[], $3::text[], $4::text[], $5::smallint[])
-                AS v(code, ord, item_code, name, units)
+        `INSERT INTO catalogue.bundle_add_on (bundle_id, ord, item_code, name, units, category)
+         SELECT b.id, v.ord, v.item_code, v.name, v.units, v.category
+           FROM unnest($1::text[], $2::smallint[], $3::text[], $4::text[], $5::smallint[], $6::text[])
+                AS v(code, ord, item_code, name, units, category)
            JOIN catalogue.bundle b ON b.code = v.code`,
         [
           A.map((x) => x.code),
@@ -312,6 +312,8 @@ export class OffersSync {
           A.map((x) => x.a.item),
           A.map((x) => x.a.name),
           A.map((x) => x.a.units),
+          // Ruling 279: null when an older feed sends no category (the catalogue's is used then)
+          A.map((x) => x.a.category ?? null),
         ],
       );
       // Last write of the transaction: the offers' as-of time (decision 123).

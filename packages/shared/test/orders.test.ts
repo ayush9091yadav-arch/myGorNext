@@ -102,7 +102,7 @@ describe('ordering contract (plan 13)', () => {
     expect(words).not.toMatch(BANNED_ORDER_WORDS);
     expect(LINE_OUTCOME_LABELS.declined).toBe('Declined by GroNext');
     expect(LINE_OUTCOME_LABELS.changed).toBe('Changed at approval');
-    for (const code of ['cart_changed', 'order_value_limit', 'confirm_wrong', 'not_orderable', 'x'])
+    for (const code of ['cart_changed', 'order_value_limit', 'confirm_wrong', 'x'])
       expect(orderErrorText(code)).not.toMatch(BANNED_ORDER_WORDS);
   });
 

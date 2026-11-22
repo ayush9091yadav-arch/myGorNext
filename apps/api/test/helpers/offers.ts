@@ -97,7 +97,7 @@ export class OfferSeed {
   async bundle(
     code: string,
     mainItem: string,
-    addOns: { item: string; name: string; units: number }[],
+    addOns: { item: string; name: string; units: number; category?: string | null }[],
     validFrom = '2026-11-01',
     validTo: string | null = null,
   ): Promise<string> {
@@ -109,9 +109,9 @@ export class OfferSeed {
     const id = r.rows[0]?.id ?? '';
     for (const [ord, a] of addOns.entries())
       await this.c.query(
-        `INSERT INTO catalogue.bundle_add_on (bundle_id, ord, item_code, name, units)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [id, ord, a.item, a.name, a.units],
+        `INSERT INTO catalogue.bundle_add_on (bundle_id, ord, item_code, name, units, category)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, ord, a.item, a.name, a.units, a.category ?? null],
       );
     return id;
   }

@@ -92,7 +92,6 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   model: row.model,
   photo: row.photo_id === null ? null : { id: row.photo_id },
   bundle: extras.get(row.id)?.bundle ?? null,
-  orderable: row.orderable,
   offerCount: extras.get(row.id)?.offerCount ?? 0,
 });
 

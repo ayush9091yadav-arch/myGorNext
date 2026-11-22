@@ -128,15 +128,15 @@ describe('catalogue sync', () => {
       item('M1', { group: 'MISC' }),
     ]);
     const r = await runner(src).run();
-    expect(r).toMatchObject({ outcome: 'ok', items: 3 });
-    expect(await codes()).toEqual(['A1', 'M1', 'T1']);
+    // Ruling 280: M1's group has no IT, CE or SDA category, so it is not stored at all
+    expect(r).toMatchObject({ outcome: 'ok', items: 2 });
+    expect(await codes()).toEqual(['A1', 'T1']);
 
     const groups = await admin.query(
       'SELECT code, slug, name, category FROM catalogue.item_group ORDER BY code',
     );
     expect(groups.rows).toEqual([
       { code: 'LAPTOP', slug: 'laptops', name: 'Laptops', category: 'IT' },
-      { code: 'MISC', slug: 'misc-spares', name: 'Misc & Spares', category: 'OTHER' },
       { code: 'TV', slug: 'televisions', name: 'Televisions', category: 'CE' },
     ]);
     const brands = await admin.query('SELECT code, slug, name FROM catalogue.brand');
@@ -158,14 +158,14 @@ describe('catalogue sync', () => {
       synced_at: NOW,
     });
     const state = await admin.query('SELECT synced_at, items FROM catalogue.sync_state');
-    expect(state.rows).toEqual([{ synced_at: NOW, items: 3 }]);
+    expect(state.rows).toEqual([{ synced_at: NOW, items: 2 }]);
     // ids only in logs: no product names
     expect(lines.join('\n')).not.toContain('Laptop');
   });
 
   it('search text carries category names but never the code "other"', async () => {
     const src = new MemorySource();
-    src.feedValue = feed([item('T1', { group: 'TV' }), item('M1', { group: 'MISC' })]);
+    src.feedValue = feed([item('T1', { group: 'TV' }), item('A1')]);
     await runner(src).run();
     const r = await admin.query<{ code: string; search: string }>(
       'SELECT code, search FROM catalogue.item ORDER BY code',
@@ -173,7 +173,7 @@ describe('catalogue sync', () => {
     expect(r.rows.find((x) => x.code === 'T1')?.search).toMatch(
       / televisions ce consumer electronics$/,
     );
-    expect(r.rows.find((x) => x.code === 'M1')?.search).toMatch(/ misc spares$/);
+    expect(r.rows.find((x) => x.code === 'A1')?.search).toMatch(/ laptops it$/);
     for (const x of r.rows) expect(x.search).not.toMatch(/\bother\b/);
   });
 
@@ -193,11 +193,26 @@ describe('catalogue sync', () => {
       item('G2', { group: 'NO-SUCH-GROUP' }),
       item('B2', { brand: 'B2' }),
       item('B3', { brand: 'NO-SUCH-BRAND' }),
+      item('M1', { group: 'MISC' }),
     ]);
     expect(await runner(src).run()).toMatchObject({ outcome: 'ok', items: 1 });
     expect(await codes()).toEqual(['OK1']);
     // unlisted / unused brands and groups are not stored either
     expect((await admin.query('SELECT code FROM catalogue.brand')).rows).toEqual([{ code: 'B1' }]);
+    expect((await admin.query('SELECT code FROM catalogue.item_group')).rows).toEqual([
+      { code: 'LAPTOP' },
+    ]);
+  });
+
+  it('an item whose group loses its IT, CE or SDA category is deleted with its group (Ruling 280)', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([item('A1'), item('T1', { group: 'TV' })]);
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok', items: 2 });
+    const tv = feed([]).groups.map((g) => (g.code === 'TV' ? { ...g, category: null } : g));
+    src.feedValue = feed([item('A1'), item('T1', { group: 'TV' })], { groups: tv });
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok', items: 1 });
+    // exactly as an item that never existed: no row, no group, nothing left to show
+    expect(await codes()).toEqual(['A1']);
     expect((await admin.query('SELECT code FROM catalogue.item_group')).rows).toEqual([
       { code: 'LAPTOP' },
     ]);

@@ -224,7 +224,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           role={role}
           onOffer={(o) => nav.open({ name: 'offer', id: o })}
           gallery={<Gallery p={p} />}
-          add={ordering && p.orderable ? <AddToCart productId={p.id} /> : undefined}
+          add={ordering ? <AddToCart productId={p.id} /> : undefined}
         />
       )}
       {p && (

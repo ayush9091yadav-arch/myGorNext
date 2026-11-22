@@ -177,24 +177,27 @@ beforeAll(async () => {
     lines: [{ appliesTo: 'brand', upiCashback: 500 }],
   });
 
+  // the add-ons are not catalogue products: the feed's category lets their bundles show (279)
   await off.bundle(
     'SB-0',
     'LB14I5',
-    [{ item: 'BAG-OLD', name: 'Old sleeve', units: 1 }],
+    [{ item: 'BAG-OLD', name: 'Old sleeve', units: 1, category: 'IT' }],
     '2026-10-01',
   );
   await off.bundle('SB-1', 'LB14I5', [
-    { item: 'BAG-1', name: 'Laptop bag', units: 1 },
-    { item: 'MOUSE-1', name: 'Wireless mouse', units: 2 },
+    { item: 'BAG-1', name: 'Laptop bag', units: 1, category: 'IT' },
+    { item: 'MOUSE-1', name: 'Wireless mouse', units: 2, category: 'IT' },
   ]);
   await off.bundle(
     'SB-2',
     'VT55',
-    [{ item: 'WALL-1', name: 'Wall mount', units: 1 }],
+    [{ item: 'WALL-1', name: 'Wall mount', units: 1, category: 'CE' }],
     '2026-10-01',
     '2026-11-19',
   );
-  await off.bundle('SB-3', 'NOT-LISTED', [{ item: 'BAG-1', name: 'Laptop bag', units: 1 }]);
+  await off.bundle('SB-3', 'NOT-LISTED', [
+    { item: 'BAG-1', name: 'Laptop bag', units: 1, category: 'IT' },
+  ]);
 });
 beforeEach(async () => {
   await at(START);

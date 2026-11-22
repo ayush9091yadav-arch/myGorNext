@@ -52,7 +52,6 @@ const card = {
   photo: null,
   isNew: false,
   bundle: null,
-  orderable: true,
   offerCount: 0,
 };
 

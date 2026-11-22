@@ -267,27 +267,6 @@ describe('add to cart (Ruling 263)', () => {
     expect(screen.queryByRole('button', { name: /Add to cart/ })).toBeNull();
   });
 
-  it('an uncategorised product stays in the catalogue with no add to cart (Ruling 278)', async () => {
-    f.api({
-      'GET /cart': [EMPTY_CART],
-      'GET /catalogue/home': [catHome()],
-      [`GET ${LAPTOPS}`]: [catList([card(1, { orderable: false }), card(2)])],
-      [`GET /catalogue/products/${PID(1)}`]: [catProduct({ orderable: false })],
-    });
-    await open('#products?category=IT&group=laptops');
-    await screen.findByText(/Nimbus Book 1 i5/);
-    expect(screen.queryByRole('button', { name: /Add Nimbus Book 1 i5.* to cart/ })).toBeNull();
-    expect(
-      screen.getByRole('button', { name: /Add Nimbus Book 2 i5.* to cart/ }),
-    ).toBeInTheDocument();
-    expect(visible()).not.toMatch(catalogueBannedWords(true));
-    window.location.hash = `#product/${PID(1)}`;
-    await screen.findByRole('heading', { level: 1, name: /Nimbus Book 1/ });
-    expect(screen.getByText(/54,990/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Add to cart/ })).toBeNull();
-    expect(visible()).not.toMatch(catalogueBannedWords(true));
-  });
-
   it('cards add one unit; an error shows the shared words', async () => {
     f.api({
       'GET /cart': [EMPTY_CART],
@@ -332,7 +311,7 @@ describe('#cart', () => {
     expect(main().getByText('Price changed since you added it: was ₹52,990')).toBeInTheDocument();
     expect(main().getByText('Bundle + Laptop bag')).toBeInTheDocument();
     expect(main().getByText(/Price on request\. Call your GroNext team/)).toBeInTheDocument();
-    expect(main().getByText(/No longer in the catalogue/)).toBeInTheDocument();
+    expect(main().getAllByText(/No longer offered by GroNext/)[0]).toBeInTheDocument();
     expect(main().getByRole('button', { name: 'Proceed to review' })).toBeDisabled();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
     expect(visible()).not.toMatch(/pay now|credit limit|payment days|cash discount/i);

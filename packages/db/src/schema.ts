@@ -467,6 +467,8 @@ export const catalogueBundleAddOn = catalogue.table(
     itemCode: text('item_code').notNull(),
     name: text('name').notNull(),
     units: smallint('units').notNull(),
+    /** Ruling 279: the feed's IT / CE / SDA / OTHER, or null when the feed did not send it. */
+    category: text('category'),
   },
   (t) => [primaryKey({ columns: [t.bundleId, t.ord] })],
 );

@@ -8,7 +8,7 @@ import {
 } from '@mygronext/shared';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DealerTx } from '../scope/dealer-db.service.js';
-import { type OfferFilter, offerFilterSql, orderableSql } from './offers.repo.js';
+import { type OfferFilter, offerFilterSql } from './offers.repo.js';
 
 /*
  * Catalogue reads (decisions 104-110). catalogue.* is the same for every partner (no firm, no
@@ -28,7 +28,6 @@ export interface CardRow {
   nlc: string;
   nlc_from: string | null;
   is_new: boolean;
-  orderable: boolean;
 }
 
 export interface ProductRow extends CardRow {
@@ -59,8 +58,7 @@ export const cardColumns = (today: string) => `
   i.id, i.name, b.name AS brand, i.model,
   (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
   i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from,
-  i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new,
-  ${orderableSql(today)} AS orderable`;
+  i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new`;
 
 /** Bound parameters numbered as they are used (Postgres refuses an unused untyped one). */
 class Params {

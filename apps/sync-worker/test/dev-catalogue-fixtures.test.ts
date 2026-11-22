@@ -121,17 +121,20 @@ describe('dev catalogue fixtures', () => {
         source: new FixtureCatalogueSource(dir, 'test'),
         log: createLogger({ write: () => undefined }, 'error'),
       }).run();
-      expect(run).toMatchObject({ outcome: 'ok', items: 240, photos: { skipped: 0 } });
-      const photos = feed.items
+      // Ruling 280: the "Other" group (CABLES) is not stored at all
+      const shown = feed.items
         .filter((i) => i.displayStatus === 'Enabled' && !['DORMANT'].includes(i.brand))
-        .filter((i) => i.group !== 'SERVICE-SPARES')
-        .reduce((n, i) => n + i.photos.length, 0);
+        .filter((i) => i.group !== 'SERVICE-SPARES');
+      const kept = shown.filter((i) => i.group !== 'CABLES');
+      expect(kept.length).toBeLessThan(shown.length);
+      expect(run).toMatchObject({ outcome: 'ok', items: kept.length, photos: { skipped: 0 } });
+      const photos = kept.reduce((n, i) => n + i.photos.length, 0);
       expect(run.outcome === 'ok' && run.photos.encoded).toBe(photos);
       const cats = await admin.query<{ category: string; n: number }>(
         `SELECT g.category, count(*)::int AS n FROM catalogue.item i
            JOIN catalogue.item_group g ON g.id = i.group_id GROUP BY 1 ORDER BY 1`,
       );
-      expect(cats.rows.map((r) => r.category)).toEqual(['CE', 'IT', 'OTHER', 'SDA']);
+      expect(cats.rows.map((r) => r.category)).toEqual(['CE', 'IT', 'SDA']);
       const offers = await new OffersSync({
         pool,
         source: new FixtureOffersSource(dir, 'test'),

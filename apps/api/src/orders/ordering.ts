@@ -20,7 +20,6 @@ const STATUS: Readonly<Record<string, HttpStatus>> = {
   order_value_limit: HttpStatus.UNPROCESSABLE_ENTITY,
   order_day_limit: HttpStatus.UNPROCESSABLE_ENTITY,
   cart_not_ready: HttpStatus.UNPROCESSABLE_ENTITY,
-  not_orderable: HttpStatus.UNPROCESSABLE_ENTITY,
   cart_empty: HttpStatus.UNPROCESSABLE_ENTITY,
 };
 
