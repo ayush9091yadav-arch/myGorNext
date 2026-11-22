@@ -12,11 +12,11 @@ Nothing here can run until the owner has the company Apple and Google developer 
 
 ## Profiles and channels
 
-| Profile | Use | Channel | API |
-|---|---|---|---|
-| `development` | debug APK / iOS simulator for the team | none | `API_BASE_URL` or the default |
-| `preview` | internal testers, TestFlight / Play internal | `staging` | `API_BASE_URL` (https, required) |
-| `production` | store | `production` | `API_BASE_URL` (https, required) |
+| Profile       | Use                                          | Channel      | API                              |
+| ------------- | -------------------------------------------- | ------------ | -------------------------------- |
+| `development` | debug APK / iOS simulator for the team       | none         | `API_BASE_URL` or the default    |
+| `preview`     | internal testers, TestFlight / Play internal | `staging`    | `API_BASE_URL` (https, required) |
+| `production`  | store                                        | `production` | `API_BASE_URL` (https, required) |
 
 `runtimeVersion` is the app version: an OTA only reaches builds of the same version. Any change to native modules, permissions or the app config needs a new store build and a version raise (`version` in `app.config.ts`).
 
