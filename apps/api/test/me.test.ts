@@ -6,6 +6,7 @@ import {
   LOGIN_COOKIE,
   Me,
   type Role,
+  SCREEN_CAPTURE_HOURLY_CAP,
   SESSION_COOKIE,
   SwitchFirmResponse,
   toE164,
@@ -443,6 +444,95 @@ describe('POST /v1/me/logout-all', () => {
       p,
     ]);
     expect(left.rowCount).toBe(2);
+  });
+});
+
+// Ruling 221: the app's screenshot report.
+describe('POST /v1/me/screen-capture', () => {
+  const shot = { screen: 'ledger', platform: 'ios' } as const;
+  const shots = async (personId: string) =>
+    (
+      await seed.admin.query<{ firm_id: string; detail: Record<string, string> }>(
+        `SELECT firm_id, detail FROM audit.event
+          WHERE actor_person_id = $1 AND action = 'app.screenshot' ORDER BY id`,
+        [personId],
+      )
+    ).rows;
+
+  it('two-firm leak: a screenshot is logged for the session person and firm only', async () => {
+    const a = await person('owner', [firmA, firmB]);
+    const b = await person('owner', [firmA]);
+    const dev = await device(a);
+    const s = await session(a, dev, { firmId: firmB, transport: 'bearer' });
+    const res = await call('POST', '/v1/me/screen-capture', s, shot);
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    // ids, the screen and the platform only: never a figure, a document or the raw body
+    expect(await shots(a)).toEqual([
+      { firm_id: firmB, detail: { screen: 'ledger', platform: 'ios', sessionDeviceId: dev } },
+    ]);
+    expect(await shots(b)).toEqual([]);
+    const other = await seed.admin.query(
+      `SELECT 1 FROM audit.event WHERE action = 'app.screenshot' AND firm_id = $1
+          AND actor_person_id = $2`,
+      [firmA, a],
+    );
+    expect(other.rowCount).toBe(0);
+  });
+
+  it('role: every role can report a screenshot; a bad body is 400; no session is 401', async () => {
+    for (const role of ROLES) {
+      const p = await person(role);
+      const s = await session(p, await device(p), { role, transport: 'bearer' });
+      const res = await call('POST', '/v1/me/screen-capture', s, {
+        screen: 'home',
+        platform: 'android',
+      });
+      expect(res.statusCode, role).toBe(204);
+      expect(await auditCount(p, 'app.screenshot'), role).toBe(1);
+    }
+    const p = await person();
+    const s = await session(p, await device(p), { transport: 'bearer' });
+    for (const bad of [
+      {},
+      { screen: 'account', platform: 'ios' },
+      { screen: 'home', platform: 'web' },
+      { screen: 'home', platform: 'ios', extra: 'x' },
+    ]) {
+      const res = await call('POST', '/v1/me/screen-capture', s, bad);
+      expect(res.statusCode, JSON.stringify(bad)).toBe(400);
+      expect(errorOf(res).code).toBe('bad_request');
+    }
+    expect(await auditCount(p, 'app.screenshot')).toBe(0);
+    const anon = await app.inject({
+      method: 'POST',
+      url: '/v1/me/screen-capture',
+      headers: { 'x-portal-csrf': '1', 'content-type': 'application/json' },
+      payload: JSON.stringify(shot),
+    });
+    expect(anon.statusCode).toBe(401);
+  });
+
+  it('at most the hourly cap is written per session; more answer 204 unwritten', async () => {
+    const p = await person();
+    const dev = await device(p);
+    const s = await session(p, dev, { transport: 'bearer' });
+    for (let i = 0; i < SCREEN_CAPTURE_HOURLY_CAP + 3; i++) {
+      const res = await call('POST', '/v1/me/screen-capture', s, shot);
+      expect(res.statusCode, String(i)).toBe(204);
+    }
+    expect(await auditCount(p, 'app.screenshot')).toBe(SCREEN_CAPTURE_HOURLY_CAP);
+    // the cap is per session: another session of the same person still writes
+    const again = await session(p, dev, { transport: 'bearer' });
+    expect((await call('POST', '/v1/me/screen-capture', again, shot)).statusCode).toBe(204);
+    expect(await auditCount(p, 'app.screenshot')).toBe(SCREEN_CAPTURE_HOURLY_CAP + 1);
+    // the counter is keyed by the sid's hash, never the raw sid
+    const sid = s.slice('Bearer '.length);
+    const redis = app.get(Infra).redis;
+    expect(await redis.exists(`rate:shot:${sid}`)).toBe(0);
+    const hash = createHash('sha256').update(sid).digest('hex');
+    expect(Number(await redis.get(`rate:shot:${hash}`))).toBe(SCREEN_CAPTURE_HOURLY_CAP + 3);
+    expect(await redis.ttl(`rate:shot:${hash}`)).toBeGreaterThan(3500);
   });
 });
 

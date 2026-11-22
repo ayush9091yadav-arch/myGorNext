@@ -44,6 +44,11 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-person leak: logout-all ends only the caller's sessions",
     roleTest: 'role: every role can log out all devices',
   },
+  // Plan 11 (Ruling 221): the app's screenshot report, written for the session person and firm.
+  'POST /v1/me/screen-capture': {
+    leakTest: 'two-firm leak: a screenshot is logged for the session person and firm only',
+    roleTest: 'role: every role can report a screenshot; a bad body is 400; no session is 401',
+  },
   'GET /v1/home/credit': {
     leakTest: 'two-dealer leak: firm A session never sees firm B',
     roleTest: 'viewer can read credit, purchaser cannot read a ledger.view-only probe route',

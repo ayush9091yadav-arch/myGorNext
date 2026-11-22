@@ -1,5 +1,7 @@
 import type { DestinationStream } from 'pino';
 import { readFileSync } from 'node:fs';
+import { APP_VERSION_HEADER } from '@mygronext/shared';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { buildApp, type BuildOptions } from '../src/app.js';
 import { type AppConfig, loadConfig } from '../src/config.js';
 
@@ -41,5 +43,28 @@ export const makeApp = async (
   opts: Omit<BuildOptions, 'logDestination'> = {},
 ) => {
   const app = await buildApp(testConfig(over), { logDestination, ...opts });
-  return app;
+  return actLikeTheApp(app);
 };
+
+/** The version the test "app" reports: the config default, so the Ruling 225 check passes. */
+export const TEST_APP_VERSION = '0.1.0';
+
+/**
+ * Ruling 225: the real app sends `X-App-Version` on every request, so a test request with a
+ * bearer gets it too unless the test sets the header itself. A test that must send a bearer
+ * without it injects through the Fastify instance (test/app-version.test.ts). Cookie (web)
+ * requests are left as they are.
+ */
+function actLikeTheApp(app: NestFastifyApplication): NestFastifyApplication {
+  const inject = app.inject.bind(app) as (opts?: unknown) => unknown;
+  const wrapped = (opts?: unknown) => {
+    if (typeof opts !== 'object' || opts === null) return inject(opts);
+    const o = opts as { headers?: Record<string, unknown> };
+    const headers = o.headers ?? {};
+    const hasAuth = Object.keys(headers).some((k) => k.toLowerCase() === 'authorization');
+    if (!hasAuth || APP_VERSION_HEADER in headers) return inject(opts);
+    return inject({ ...o, headers: { ...headers, [APP_VERSION_HEADER]: TEST_APP_VERSION } });
+  };
+  Object.defineProperty(app, 'inject', { value: wrapped, configurable: true, writable: true });
+  return app;
+}

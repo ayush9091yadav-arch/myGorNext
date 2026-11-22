@@ -2,6 +2,8 @@ import {
   DEVICE_COOKIE,
   type DeviceList,
   Me,
+  SCREEN_CAPTURE_HOURLY_CAP,
+  ScreenCaptureBody,
   SESSION_COOKIE,
   SwitchFirmBody,
   SwitchFirmResponse,
@@ -38,6 +40,8 @@ const forbidden = () => new ForbiddenException({ code: 'forbidden', message: 'Fo
 const unauthenticated = () =>
   new UnauthorizedException({ code: 'unauthenticated', message: 'Authentication required' });
 const CLEARED = { ...SESSION_COOKIE_OPTIONS, maxAge: 0 } as const;
+/** Ruling 221: the screenshot counter's window, one hour from the session's first report. */
+const CAPTURE_WINDOW_SECONDS = 3600;
 
 /** The signed-in partner's own account: profile, devices, firm switch, log out everywhere. */
 @Controller('me')
@@ -173,6 +177,51 @@ export class MeController {
     await this.sessions.destroyAllForPerson(s.personId);
     await this.audit(s, 'sessions.logout_all', {}, req);
     if (s.transport === 'cookie') void reply.setCookie(SESSION_COOKIE, '', CLEARED);
+  }
+
+  /**
+   * Ruling 221: the app saw a screenshot on a protected screen. Writes `app.screenshot` (person,
+   * firm, screen, platform, session device; nothing else), at most SCREEN_CAPTURE_HOURLY_CAP a
+   * session per hour; above that it answers 204 and writes nothing. The partner is never told:
+   * the watermark is the control. The body is never logged.
+   */
+  @Post('screen-capture')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async screenCapture(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Body() raw: unknown,
+  ): Promise<void> {
+    const body = ScreenCaptureBody.safeParse(raw);
+    if (!body.success)
+      throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
+    const cred = requestSid(req);
+    if (cred === null) throw unauthenticated();
+    if (!(await this.takeCapture(SessionStore.hashOf(cred.sid)))) return;
+    await this.audit(
+      s,
+      'app.screenshot',
+      { screen: body.data.screen, platform: body.data.platform },
+      req,
+    );
+  }
+
+  /**
+   * One screenshot report from the session's hourly budget, as SessionRate counts: a Redis
+   * counter keyed by sha256(sid) (never the raw sid) that starts a one-hour expiry on the first
+   * report. True while under the cap.
+   */
+  private async takeCapture(sidHash: string): Promise<boolean> {
+    const key = `rate:shot:${sidHash}`;
+    const res = await this.infra.redis
+      .multi()
+      .set(key, '0', 'EX', CAPTURE_WINDOW_SECONDS, 'NX')
+      .incr(key)
+      .exec();
+    if (res === null) throw new Error('redis transaction aborted');
+    for (const [err] of res) if (err) throw err;
+    return Number(res[1]?.[1]) <= SCREEN_CAPTURE_HOURLY_CAP;
   }
 
   /** audit.event with ids only. */

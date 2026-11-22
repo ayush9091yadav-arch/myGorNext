@@ -77,6 +77,8 @@ services:
       WA_WEBHOOK_APP_SECRET: ${WA_WEBHOOK_APP_SECRET:-}
       WA_WEBHOOK_VERIFY_TOKEN: ${WA_WEBHOOK_VERIFY_TOKEN:-}
       NOTIFY_WA_PHONE_NUMBER_ID: ${NOTIFY_WA_PHONE_NUMBER_ID:-}
+      # Plan 11 (Ruling 225): the oldest app build served (x.y.z); older apps get 426. 0.0.0 = off.
+      MIN_APP_VERSION: ${MIN_APP_VERSION:-0.1.0}
     depends_on:
       redis:
         condition: service_healthy

@@ -1,4 +1,4 @@
-import { DEV_DESK_LINES, type DeskLines, E164 } from '@mygronext/shared';
+import { DEV_DESK_LINES, type DeskLines, E164, parseAppVersion } from '@mygronext/shared';
 import { z } from 'zod';
 import {
   databaseUrlProblem,
@@ -93,6 +93,18 @@ const Env = z.object({
   WA_WEBHOOK_APP_SECRET: optionalText,
   WA_WEBHOOK_VERIFY_TOKEN: optionalText,
   NOTIFY_WA_PHONE_NUMBER_ID: optionalText,
+  /**
+   * Ruling 225: the oldest app build the API still serves (plain x.y.z). An older
+   * `X-App-Version`, or a bearer without the header, gets 426 app_upgrade_required. `0.0.0`
+   * switches the check off (the ruling's undo).
+   */
+  MIN_APP_VERSION: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z
+      .string()
+      .default('0.1.0')
+      .refine((v) => parseAppVersion(v) !== null, 'MIN_APP_VERSION must be a plain x.y.z version'),
+  ),
   TURNSTILE_HOSTNAMES: z
     .string()
     .optional()
@@ -131,6 +143,8 @@ export interface AppConfig {
    * the message alert settings likewise.
    */
   features: { deliveries: boolean; messages: boolean };
+  /** Ruling 225: the oldest app version served; '0.0.0' = no check. */
+  minAppVersion: string;
   /** Ruling 193: the Meta webhook; absent = the route answers 404. */
   whatsappWebhook?: { appSecret: string; verifyToken: string; phoneNumberId: string };
 }
@@ -292,6 +306,7 @@ export function loadConfig(
       deliveries: e.DELIVERIES_ENABLED === 'true',
       messages: e.NOTIFY_MESSAGES_ENABLED === 'true',
     },
+    minAppVersion: e.MIN_APP_VERSION,
     ...(e.WA_WEBHOOK_APP_SECRET !== undefined &&
       e.WA_WEBHOOK_VERIFY_TOKEN !== undefined &&
       e.NOTIFY_WA_PHONE_NUMBER_ID !== undefined && {

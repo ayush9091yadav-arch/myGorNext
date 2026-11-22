@@ -279,6 +279,18 @@ describe('loadConfig login slides (Task 12c)', () => {
   });
 });
 
+describe('loadConfig MIN_APP_VERSION (Ruling 225)', () => {
+  const env = { ...base, PORTAL_ORIGINS: 'https://my.gronext.in' };
+  it('defaults to 0.1.0, blank counts as unset, takes a plain x.y.z only', () => {
+    expect(loadConfig(env).minAppVersion).toBe('0.1.0');
+    expect(loadConfig({ ...env, MIN_APP_VERSION: ' ' }).minAppVersion).toBe('0.1.0');
+    expect(loadConfig({ ...env, MIN_APP_VERSION: '1.20.3' }).minAppVersion).toBe('1.20.3');
+    expect(loadConfig({ ...env, MIN_APP_VERSION: '0.0.0' }).minAppVersion).toBe('0.0.0');
+    for (const bad of ['1.2', 'v1.2.3', '1.2.3-beta', '01.2.3', 'latest'])
+      expect(() => loadConfig({ ...env, MIN_APP_VERSION: bad }), bad).toThrow(/MIN_APP_VERSION/);
+  });
+});
+
 describe('loadConfig production checks (plan 5a, Rulings 153-156)', () => {
   const prod = { ...base, PORTAL_ORIGINS: 'https://my.gronext.in', NODE_ENV: 'production' };
 

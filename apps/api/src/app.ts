@@ -7,6 +7,7 @@ import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { DestinationStream } from 'pino';
 import { AppModule } from './app.module.js';
+import { registerAppVersionHook } from './app-version.hook.js';
 import type { AppConfig } from './config.js';
 import { ErrorsFilter, sendError } from './errors.filter.js';
 import { systemClock, type Clock } from './infra.js';
@@ -69,6 +70,8 @@ export async function buildApp(
     },
   });
   registerSecurityHooks(fastify, cfg.portalOrigins);
+  // Ruling 225: after the security hooks (request id, no-store), before every guard and route.
+  registerAppVersionHook(fastify, cfg.minAppVersion);
   // Parses the Cookie header for SessionGuard; no secret: the sid is unsigned random bits.
   await fastify.register(fastifyCookie);
 
