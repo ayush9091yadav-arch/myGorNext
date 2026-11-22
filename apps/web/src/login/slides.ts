@@ -15,7 +15,9 @@ import slide5 from '../assets/slides/slide-5.webp';
 /**
  * The bundled default slides (Ruling 46), shown until the portal's list arrives and whenever it
  * fails. Ruling 58: they promise only what the read-only pilot has (no ordering or tracking).
- * Rendered from the approved design (direction F hero, 1080 wide WebP, black ground). Public: no prices, no amounts.
+ * Rendered from the approved design (direction F hero, 1080 wide WebP, black ground) with drawn,
+ * brand-neutral products: no brand name, logo or mark, no screen content (Ruling 301). Public: no
+ * prices, no amounts.
  */
 export const BUNDLED_SLIDES: readonly LoginSlide[] = [slide1, slide2, slide3, slide4, slide5].map(
   (image, i) => ({ image, alt: BUNDLED_SLIDE_ALTS[i] ?? '', order: i + 1 }),

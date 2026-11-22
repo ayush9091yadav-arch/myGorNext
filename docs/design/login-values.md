@@ -29,7 +29,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 - **Help pill:** a `tel:` link, 44px tall, 22px radius, #1C1C1C (#2A2A2A on hover), white 15px/600 text, 0 20px padding.
 - **Slides** are pictures from `GET /v1/public/login-slides` (Ruling 46: `{image, alt, order}`, at most 5).
   - They show sorted by `order`. Only same-origin paths or `https:` images are accepted.
-  - If the request fails, the five bundled slides show instead (`src/assets/slides/slide-1..5.webp`, 1080px wide, rendered from the design's hero art).
+  - If the request fails, the five bundled slides show instead (`src/assets/slides/slide-1..5.webp`, 1080px wide, rendered from the design's hero with drawn, brand-neutral products: no brand name, logo or mark, Ruling 301; the generator is kept outside git with the pilot-fix screenshots).
   - Ruling 58: the bundled slides promise only what the read-only pilot has. Their headlines (and alts) are "All our brands, one partner", "Live offers and cashback", "New launches as they land", "Your ledger and invoices, anytime" and "Your GroNext team, one call away". Slides 1, 4 and 5 were re-rendered with these headlines and pilot-true tile icons (star and catalogue; document and book; call and team). A test keeps order, cart and tracking wording out of them.
   - Slides are public, so they never show prices or cashback amounts.
   - Each picture is `object-fit: contain`, anchored to the bottom. Its side edges fade to black (6%), so a short or wide hero shows no seam.
