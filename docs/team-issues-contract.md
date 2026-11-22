@@ -72,8 +72,8 @@ to desk-only cards.
 | `cardCode`        | Customer name (the SAP CardCode)                               | 1-32 characters, unique in the document.                                                                         |
 | `territory`       | `Customer.territory` (SC-4 syncs it from `OCRD.Territory`)     | The territory's display name, 1-80, or `null` while unknown (empty for all customers today).                     |
 | `buys`            | The categories the partner buys                                | Subset of `IT`, `CE`, `SDA`. Sales Connect decides (category dealership, else the last 12 months of invoices).   |
-| `salesPerson`     | `Customer.custom_sales_person` -> Sales Person / Employee name | `{ "name": … }` (display name, 1-80) or `null`.                                                                  |
-| `territoryOwners` | The territory + category owner map (territory plan, SC-4)      | `null` while the map does not exist for the firm's territory; otherwise one `{ "name" }` or `null` per category. |
+| `salesPerson`     | `Customer.custom_sales_person` -> Sales Person / Employee name | `{ "name": … }` (display name, 1-80) or `null`. `null` also when a bought category cannot be named, so that card shows the desk. |
+| `territoryOwners` | The salesperson per category: Customer Category Sales Person, else `custom_sales_person` (the same lookup as a myGroNext order's owner), until the SC-4 territory map exists | One `{ "name" }` or `null` per category; `null` for the whole object only from older Sales Connect builds. |
 | `issues[]`        | Partner Issues with source "Partner portal" for this customer  | At most 500: every open one, plus those closed in the last 90 days. See "Status" below.                          |
 
 **A person is a name and nothing else.** The schema has no phone, mobile, e-mail or WhatsApp field, and must never get
