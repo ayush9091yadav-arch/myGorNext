@@ -72,7 +72,7 @@ export const liveBundleSql = (today: string): string => `
          LEFT JOIN catalogue.item xi ON xi.code = xa.item_code
          LEFT JOIN catalogue.item_group xg ON xg.id = xi.group_id
         WHERE xa.bundle_id = bu.id
-          AND COALESCE(xa.category, xg.category, 'OTHER') NOT IN ('IT', 'CE', 'SDA'))
+          AND COALESCE(xa.category, xi.category, xg.category, 'OTHER') NOT IN ('IT', 'CE', 'SDA'))
    ORDER BY bu.main_item_code, bu.valid_from DESC, bu.code`;
 
 export interface CardExtra {

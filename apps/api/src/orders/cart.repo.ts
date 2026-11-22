@@ -95,7 +95,8 @@ export async function pricedCart(tx: DealerTx, personId: string, now: number): P
           await tx.query<LineRow>(
             `WITH lb AS (${liveBundleSql('$2::date')})
              SELECT l.id, l.item_code, l.units, l.price_at_add::text AS price_at_add,
-                    i.id AS item_id, i.name, b.name AS brand, i.model, g.category,
+                    i.id AS item_id, i.name, b.name AS brand, i.model,
+                    COALESCE(i.category, g.category) AS category,
                     (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id
                       ORDER BY p.ord LIMIT 1) AS photo_id,
                     i.nlc_incl_gst::text AS nlc,

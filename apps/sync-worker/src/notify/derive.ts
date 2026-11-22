@@ -234,11 +234,11 @@ export class NotificationDeriver {
            UNION ALL
            SELECT 'launch:' || i.code, 'launch', i.code, left(btrim(b.name), 40),
                   left(btrim(i.name), 200),
-                  g.category, $1::date, i.created_on
+                  COALESCE(i.category, g.category), $1::date, i.created_on
              FROM catalogue.item i
              JOIN catalogue.brand b ON b.id = i.brand_id
              JOIN catalogue.item_group g ON g.id = i.group_id
-            WHERE g.category IN ('IT', 'CE', 'SDA')
+            WHERE COALESCE(i.category, g.category) IN ('IT', 'CE', 'SDA')
               AND i.created_on >= $2::date AND i.created_on <= $1::date
               AND ${STORABLE('i.code', 'b.name', 'i.name')}
               AND $8::boolean),

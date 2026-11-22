@@ -334,6 +334,8 @@ export const catalogueItem = catalogue.table(
     /** Normalised search text; trigram GIN index item_search_trgm_idx (migration only). */
     search: text('search').notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+    /** Ruling 281: the item's own IT / CE / SDA (null only for a row stored before 030's backfill). */
+    category: text('category', { enum: ['IT', 'CE', 'SDA'] }),
   },
   (t) => [
     index('item_group_created_idx').on(t.groupId, t.createdOn.desc()),

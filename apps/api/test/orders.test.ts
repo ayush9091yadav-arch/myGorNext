@@ -1188,3 +1188,49 @@ describe('a bundle is shown only when every add-on is IT, CE or SDA (Rulings 279
     }
   });
 });
+
+describe("an item's own category decides (Ruling 281)", () => {
+  beforeAll(async () => {
+    await cat.group('G9', 'Mixed', 'mixed', 'OTHER');
+    const more = await cat.items([
+      {
+        code: 'MIX-1',
+        name: 'Synth Mixed',
+        brand: 'B1',
+        group: 'G9',
+        createdOn: '2026-01-01',
+        nlc: 900,
+      },
+    ]);
+    for (const [k, v] of more) items.set(k, v);
+    await seed.sync.query(`UPDATE catalogue.item SET category = 'CE' WHERE code = 'MIX-1'`);
+  });
+  afterAll(async () => {
+    await seed.admin.query(`DELETE FROM dealer.cart_line WHERE item_code = 'MIX-1'`);
+    await seed.sync.query(`DELETE FROM catalogue.item WHERE code = 'MIX-1'`);
+    await seed.sync.query(`DELETE FROM catalogue.item_group WHERE code = 'G9'`);
+  });
+
+  it('a CE item of a group with no category reads CE on the product, tiles, filter and cart', async () => {
+    const a = await who('owner');
+    const p = (
+      await call('GET', `/v1/catalogue/products/${items.get('MIX-1')}`, a.cred)
+    ).json() as {
+      data: { category: string };
+    };
+    expect(p.data.category).toBe('CE');
+    const home = (await call('GET', '/v1/catalogue/home', a.cred)).json() as {
+      data: { categories: { code: string; groups: { slug: string; count: number }[] }[] };
+    };
+    const ce = home.data.categories.find((c) => c.code === 'CE');
+    expect(ce?.groups.find((g) => g.slug === 'mixed')?.count).toBe(1);
+    expect(home.data.categories.some((c) => c.code === 'OTHER')).toBe(false);
+    const list = (await call('GET', '/v1/catalogue/products?category=CE', a.cred)).json() as {
+      data: { items: { id: string }[] };
+    };
+    expect(list.data.items.map((i) => i.id)).toContain(items.get('MIX-1'));
+    await add(a, [['MIX-1', 1]]);
+    const c = CartResponse.parse((await call('GET', '/v1/cart', a.cred)).json()).data;
+    expect(c.lines.find((l) => l.product.name === 'Synth Mixed')?.product.category).toBe('CE');
+  });
+});

@@ -180,7 +180,7 @@ export async function productsPage(
       JOIN catalogue.brand b ON b.id = i.brand_id
       JOIN catalogue.item_group g ON g.id = i.group_id
      WHERE true
-       ${f.category === undefined ? '' : `AND g.category = ${p.add(f.category, 'text')}`}
+       ${f.category === undefined ? '' : `AND COALESCE(i.category, g.category) = ${p.add(f.category, 'text')}`}
        ${f.group === undefined ? '' : `AND g.slug = ${p.add(f.group, 'text')}`}
        ${tokens.map((t) => `AND i.search ILIKE ${p.add(containsPattern(t), 'text')}`).join(' ')}
        ${offers}`;
@@ -237,7 +237,8 @@ export async function productsPage(
 
 export async function product(tx: DealerTx, id: string, today: string): Promise<ProductRow> {
   const r = await tx.query<ProductRow>(
-    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty, g.category,
+    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty,
+            COALESCE(i.category, g.category) AS category,
             g.slug AS group_slug, g.name AS group_name,
             ARRAY(SELECT p.id::text FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord)
               AS photos
@@ -255,7 +256,8 @@ export async function product(tx: DealerTx, id: string, today: string): Promise<
 
 /**
  * Shop by category (decision 106): every item group with items, under its category, with a
- * count and the photo of its newest item (null when that item has none).
+ * count and the photo of its newest item (null when that item has none). Ruling 281: the
+ * category is each item's own, so a group whose items span categories shows under each.
  */
 export async function categoryTiles(tx: DealerTx): Promise<CategoryTile[]> {
   const r = await tx.query<{
@@ -265,14 +267,15 @@ export async function categoryTiles(tx: DealerTx): Promise<CategoryTile[]> {
     count: number;
     photo_id: string | null;
   }>(
-    `SELECT g.category, g.slug, g.name, count(*)::int AS count,
+    `SELECT c.category, g.slug, g.name, count(*)::int AS count,
             (SELECT p.id FROM catalogue.item n
                LEFT JOIN catalogue.photo p ON p.item_id = n.id AND p.ord = 0
-              WHERE n.group_id = g.id
+              WHERE n.group_id = g.id AND COALESCE(n.category, g.category) = c.category
               ORDER BY n.created_on DESC, n.id LIMIT 1) AS photo_id
        FROM catalogue.item_group g
        JOIN catalogue.item i ON i.group_id = g.id
-      GROUP BY g.id
+       CROSS JOIN LATERAL (SELECT COALESCE(i.category, g.category) AS category) c
+      GROUP BY g.id, c.category
       ORDER BY g.name, g.slug`,
   );
   return CATEGORY_ORDER.map((code) => ({

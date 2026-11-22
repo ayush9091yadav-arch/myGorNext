@@ -60,6 +60,19 @@ describe('catalogue contracts', () => {
     expect(CatalogueFeed.safeParse(feed()).success).toBe(true);
   });
 
+  test('an item category is optional and one of IT, CE, SDA or OTHER (Ruling 281)', () => {
+    for (const category of ['IT', 'CE', 'SDA', 'OTHER']) {
+      const f = feed();
+      (f.items[0] as Record<string, unknown>).category = category;
+      expect(CatalogueFeed.safeParse(f).success).toBe(true);
+    }
+    for (const category of ['it', 'COOLER', '', null]) {
+      const f = feed();
+      (f.items[0] as Record<string, unknown>).category = category;
+      expect(CatalogueFeed.safeParse(f).success).toBe(false);
+    }
+  });
+
   test('feed rejects an extra key and a stock-like key', () => {
     const extraTop = { ...feed(), note: 'x' };
     expect(CatalogueFeed.safeParse(extraTop).success).toBe(false);

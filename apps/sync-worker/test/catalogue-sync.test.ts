@@ -204,6 +204,33 @@ describe('catalogue sync', () => {
     ]);
   });
 
+  it("the item's own category decides when the feed sends it; else its group's (Ruling 281)", async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([
+      item('A1'), // older feed: the group's IT
+      item('M1', { group: 'MISC', category: 'CE' }), // a group with no category, a CE item
+      item('M2', { group: 'MISC', category: 'SDA' }),
+      item('A2', { category: 'OTHER' }), // Sales Connect says none: not stored, whatever the group
+      item('M3', { group: 'MISC' }), // older feed, a group with no category: not stored
+    ]);
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok', items: 3 });
+    const r = await admin.query<{ code: string; category: string; search: string }>(
+      'SELECT code, category, search FROM catalogue.item ORDER BY code',
+    );
+    expect(r.rows.map((x) => [x.code, x.category])).toEqual([
+      ['A1', 'IT'],
+      ['M1', 'CE'],
+      ['M2', 'SDA'],
+    ]);
+    expect(r.rows.find((x) => x.code === 'M1')?.search).toMatch(/ ce consumer electronics$/);
+    // the group is stored with its own (OTHER) category; its items carry theirs
+    const g = await admin.query('SELECT code, category FROM catalogue.item_group ORDER BY code');
+    expect(g.rows).toEqual([
+      { code: 'LAPTOP', category: 'IT' },
+      { code: 'MISC', category: 'OTHER' },
+    ]);
+  });
+
   it('an item whose group loses its IT, CE or SDA category is deleted with its group (Ruling 280)', async () => {
     const src = new MemorySource();
     src.feedValue = feed([item('A1'), item('T1', { group: 'TV' })]);

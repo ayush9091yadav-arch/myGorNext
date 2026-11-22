@@ -213,6 +213,12 @@ export const CatalogueFeedItem = z.strictObject({
   nlc: z.number().int().nonnegative(),
   nlcFrom: isoDate.nullable(),
   photos: z.array(z.string().max(2000)).max(6),
+  /**
+   * Ruling 281: optional in v1. The item's own category as Sales Connect's order intake judges
+   * an order line (the group's own category, else the item's brand's; OTHER when none). When
+   * present it decides whether the item is shown; an older feed falls back to the group's.
+   */
+  category: CategoryCode.optional(),
 });
 
 export const CatalogueFeed = z.strictObject({

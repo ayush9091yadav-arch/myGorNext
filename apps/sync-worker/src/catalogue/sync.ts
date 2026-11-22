@@ -8,8 +8,9 @@
  * 24 hours. A network error just fails the run (the job logs it); the next tick tries again.
  *
  * A good feed keeps only Enabled items of a listed group and a listed brand (Sales Connect
- * already filters; this is defence in depth), and only items of a group whose category is IT,
- * CE or SDA (Ruling 280: anything else is never shown, not shown as unorderable). Nothing is filtered or ordered on stock: the feed
+ * already filters; this is defence in depth), and only items whose category is IT, CE or SDA
+ * (Ruling 280: anything else is never shown, not shown as unorderable): the item's own from the
+ * feed, else its group's (Ruling 281). Nothing is filtered or ordered on stock: the feed
  * cannot even carry it. Photos are fetched and re-encoded before the transaction; a photo whose
  * source reference and source bytes are unchanged keeps its row (and id, so browser caches stay
  * valid); a photo the source refuses is skipped, one whose fetch fails for a transient reason
@@ -214,17 +215,22 @@ export class CatalogueSync {
       return this.reject(now, 'photo_host');
 
     // Defence in depth (decision 104): listed brand, listed group, Enabled. Ruling 280 (owner
-    // 22-11, amends 278 and B2): and a group of category IT, CE or SDA. Any other item is not
-    // stored at all, so on every partner surface it is exactly an item that never existed (an
-    // item already stored is deleted like one gone from the feed), and its group goes with it.
+    // 22-11, amends 278 and B2): and a category of IT, CE or SDA. Any other item is not stored
+    // at all, so on every partner surface it is exactly an item that never existed (an item
+    // already stored is deleted like one gone from the feed), and an emptied group goes too.
+    // Ruling 281: the category is the item's own when the feed sends it (Sales Connect's
+    // per-item rule), else its group's (an older feed).
     const brands = new Map(feed.brands.filter((b) => b.listed).map((b) => [b.code, b]));
-    const groups = new Map(
-      feed.groups
-        .filter((g) => g.listed && categoryOf(g.category) !== 'OTHER')
-        .map((g) => [g.code, g]),
-    );
+    const groups = new Map(feed.groups.filter((g) => g.listed).map((g) => [g.code, g]));
+    const category = new Map([...groups.values()].map((g) => [g.code, categoryOf(g.category)]));
+    const itemCategory = (i: FeedItem): CategoryCode =>
+      i.category ?? category.get(i.group) ?? 'OTHER';
     const items = feed.items.filter(
-      (i) => i.displayStatus === 'Enabled' && brands.has(i.brand) && groups.has(i.group),
+      (i) =>
+        i.displayStatus === 'Enabled' &&
+        brands.has(i.brand) &&
+        groups.has(i.group) &&
+        itemCategory(i) !== 'OTHER',
     );
     const usedBrands = withSlugs(
       [...new Set(items.map((i) => i.brand))].map((b) => brands.get(b)!),
@@ -232,12 +238,11 @@ export class CatalogueSync {
     const usedGroups = withSlugs(
       [...new Set(items.map((i) => i.group))].map((g) => groups.get(g)!),
     );
-    const category = new Map([...groups.values()].map((g) => [g.code, categoryOf(g.category)]));
     if (this.deps.allowShrink !== true && (await this.shrinks(c, items.length)))
       return this.reject(now, 'shrunk');
 
     const { plans, counts } = await this.planPhotos(c, items);
-    await this.write(c, now, items, usedBrands, usedGroups, category, plans);
+    await this.write(c, now, items, usedBrands, usedGroups, category, itemCategory, plans);
     this.deps.log.info(
       { job: 'catalogue_sync', outcome: 'ok', items: items.length, ...counts },
       'catalogue synced',
@@ -342,6 +347,7 @@ export class CatalogueSync {
     brands: Map<string, Named>,
     groups: Map<string, Named>,
     category: Map<string, CategoryCode>,
+    itemCategory: (i: FeedItem) => CategoryCode,
     plans: Map<string, PlannedPhoto[]>,
   ): Promise<void> {
     const B = [...brands.values()];
@@ -373,20 +379,23 @@ export class CatalogueSync {
       const I = items;
       await c.query(
         `INSERT INTO catalogue.item (code, name, model, part_no, warranty, brand_id, group_id,
-                                     created_on, nlc_incl_gst, nlc_from, search, synced_at)
+                                     created_on, nlc_incl_gst, nlc_from, search, synced_at,
+                                     category)
          SELECT v.code, v.name, v.model, v.part_no, v.warranty, b.id, g.id, v.created_on, v.nlc,
-                v.nlc_from, v.search, $12
+                v.nlc_from, v.search, $12, v.category
            FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-                       $7::text[], $8::date[], $9::numeric[], $10::date[], $11::text[])
+                       $7::text[], $8::date[], $9::numeric[], $10::date[], $11::text[],
+                       $13::text[])
                 AS v(code, name, model, part_no, warranty, brand, grp, created_on, nlc, nlc_from,
-                     search)
+                     search, category)
            JOIN catalogue.brand b ON b.code = v.brand
            JOIN catalogue.item_group g ON g.code = v.grp
          ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, model = EXCLUDED.model,
            part_no = EXCLUDED.part_no, warranty = EXCLUDED.warranty,
            brand_id = EXCLUDED.brand_id, group_id = EXCLUDED.group_id,
            created_on = EXCLUDED.created_on, nlc_incl_gst = EXCLUDED.nlc_incl_gst,
-           nlc_from = EXCLUDED.nlc_from, search = EXCLUDED.search, synced_at = EXCLUDED.synced_at`,
+           nlc_from = EXCLUDED.nlc_from, search = EXCLUDED.search, synced_at = EXCLUDED.synced_at,
+           category = EXCLUDED.category`,
         [
           I.map((i) => i.code),
           I.map((i) => i.name),
@@ -405,10 +414,11 @@ export class CatalogueSync {
               i.partNo,
               brands.get(i.brand)?.name ?? null,
               groups.get(i.group)?.name ?? null,
-              categorySearch(category.get(i.group) ?? 'OTHER'),
+              categorySearch(itemCategory(i)),
             ]),
           ),
           now,
+          I.map((i) => itemCategory(i)),
         ],
       );
       // Gone from the feed: deleted, their photos and price views with them (ON DELETE CASCADE).

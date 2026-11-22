@@ -72,7 +72,8 @@ All objects are strict: an unknown field anywhere makes the whole document inval
       "createdOn": "2026-11-01",
       "nlc": 52000,
       "nlcFrom": "2026-11-01",
-      "photos": ["https://photos.example.test/item-0001/1.jpg"]
+      "photos": ["https://photos.example.test/item-0001/1.jpg"],
+      "category": "IT"
     }
   ]
 }
@@ -95,6 +96,7 @@ All objects are strict: an unknown field anywhere makes the whole document inval
 | `items[].nlc`            | the effective `partner_nlc` (`basket/nlc.py`, NLC History) | Whole rupees, GST-inclusive, ≥ 0. `0` = price on request.        |
 | `items[].nlcFrom`        | NLC History effective date                                 | ISO date or `null`.                                              |
 | `items[].photos`         | Item images                                                | At most 6 `https` URLs on `photoHost`.                           |
+| `items[].category`       | `basket.category.item_categories` (281)                    | Optional: `IT`, `CE`, `SDA` or `OTHER`; wins over the group's.   |
 
 - `partner_nlc` is GST-inclusive in SAP (owner 21-11-2026, decision 114). The portal shows it as one indicative
   figure to the Owner and Purchaser logins only, with no limit on how many prices they see (decision 114 removed the
@@ -102,9 +104,15 @@ All objects are strict: an unknown field anywhere makes the whole document inval
 - Brand product photos may be used (owner 21-11-2026, decision 114); brand logos are not sent or shown.
 - Sales Connect sends every Enabled item of a listed group and a listed brand **whether or not it is in stock**
   (decision 104). It may also send unlisted brands and groups; the portal shows only what is listed.
-- Ruling 280 (owner 22-11-2026): the portal stores, and so shows, only items whose group's `category` is `IT`, `CE` or
-  `SDA`. Any other item is not stored at all (one already stored is deleted like an item gone from the feed, and its
-  group with it), so on every partner surface it is exactly an item that never existed. The contract is unchanged.
+- Ruling 280 (owner 22-11-2026): the portal stores, and so shows, only items whose category is `IT`, `CE` or `SDA`.
+  Any other item is not stored at all (one already stored is deleted like an item gone from the feed, and an emptied
+  group with it), so on every partner surface it is exactly an item that never existed.
+- Ruling 281: `items[].category` (optional, added in v1; the version stays 1) is the item's own category, worked out
+  by Sales Connect exactly as its order intake (SC-7 `item_no_category`) judges an order line: the item group's own
+  category, else the item's brand's (IT Peripherals counts as IT, Cooler as CE), `OTHER` when there is none. When it
+  is present the portal stores it (`catalogue.item.category`) and judges, files and tiles the item by it, so a group
+  whose items span categories shows under each; an older feed without it falls back to `groups[].category`. Every
+  feed object is strict, so the portal must be at Ruling 281 before Sales Connect sends the field.
 - An item missing from a good feed is deleted on the portal, with its photos, on that run. A feed that would keep no
   item at all, or fewer than half of the last good run's items when that run had 20 or more, is rejected instead
   (reason `shrunk`, old catalogue kept, alert) unless the worker runs with `CATALOGUE_ALLOW_SHRINK=true` for a
