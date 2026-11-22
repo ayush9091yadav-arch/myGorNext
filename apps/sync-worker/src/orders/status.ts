@@ -9,7 +9,9 @@
  * Per order, in one transaction: the new state and its step, the line outcomes, any new invoice
  * numbers, the change request states, and one notice per new state. An entry for an order of
  * another firm (card code mismatch) or one not asked for is ignored and alerted; ids Sales
- * Connect does not know are alerted. Alerts carry ids and counts only.
+ * Connect does not know are alerted. An approved price of 0.00 is read as no price, and an entry
+ * the database refuses is alerted by id (`order_status_not_applied`, Ruling 273): no order's
+ * status is ever lost silently. Alerts carry ids and counts only.
  *
  * While an open order has not been checked for 2 hours, `order_status_stale` is raised daily.
  */
@@ -51,6 +53,10 @@ interface OpenOrder {
 }
 
 const CHANGE_STATE = { open: 'sent', done: 'done', declined: 'declined' } as const;
+
+/** A price of zero is no price (a declined line): the column holds a price above zero or null. */
+const noZero = (price: string | null): string | null =>
+  price === null || /^0+\.00$/.test(price) ? null : price;
 
 export class OrderStatusJob {
   private readonly now: () => Date;
@@ -123,13 +129,16 @@ export class OrderStatusJob {
 
     let changed = 0;
     const ignored: string[] = [];
+    const notApplied: string[] = [];
     for (const e of parsed.data.orders) {
       const o = asked.get(e.id);
       if (o === undefined || o.card_code !== e.firm) {
         ignored.push(e.id);
         continue;
       }
-      if (await this.applyOne(c, o, e)) changed += 1;
+      const applied = await this.applyOne(c, o, e);
+      if (applied === 'moved') changed += 1;
+      else if (applied === 'failed') notApplied.push(e.id);
     }
     const unknown = parsed.data.unknown.filter((id) => asked.has(id));
     await c.query(
@@ -139,6 +148,11 @@ export class OrderStatusJob {
     if (ignored.length > 0)
       await orderAlert(this.deps.pool, now, 'order_status_wrong_firm', {
         orders: ignored.slice(0, MAX_ALERT_IDS),
+      });
+    if (notApplied.length > 0)
+      await orderAlert(this.deps.pool, now, 'order_status_not_applied', {
+        count: notApplied.length,
+        orders: notApplied.slice(0, MAX_ALERT_IDS),
       });
     if (unknown.length > 0)
       await orderAlert(this.deps.pool, now, 'order_status_unknown', {
@@ -155,8 +169,12 @@ export class OrderStatusJob {
     return { outcome: 'ok', ...run };
   }
 
-  /** Writes one order's status; true when its state changed. */
-  private async applyOne(c: pg.PoolClient, o: OpenOrder, e: OrderStatusEntry): Promise<boolean> {
+  /** Writes one order's status: its state changed, nothing moved, or the database refused it. */
+  private async applyOne(
+    c: pg.PoolClient,
+    o: OpenOrder,
+    e: OrderStatusEntry,
+  ): Promise<'moved' | 'same' | 'failed'> {
     await c.query('BEGIN');
     try {
       const cur = await c.query<{ state: ScOrderState }>(
@@ -182,7 +200,7 @@ export class OrderStatusJob {
         await c.query(
           `UPDATE dealer.order_line SET outcome = $3, approved_units = $4, approved_unit_price = $5
             WHERE order_id = $1 AND line_no = $2`,
-          [o.id, l.lineNo, l.outcome, l.approvedUnits, l.approvedUnitPriceInclGst],
+          [o.id, l.lineNo, l.outcome, l.approvedUnits, noZero(l.approvedUnitPriceInclGst)],
         );
       for (const inv of e.invoices)
         await c.query(
@@ -197,14 +215,14 @@ export class OrderStatusJob {
           CHANGE_STATE[ch.state],
         ]);
       await c.query('COMMIT');
-      return moved;
+      return moved ? 'moved' : 'same';
     } catch (err) {
       await c.query('ROLLBACK').catch(() => undefined);
       this.deps.log.warn(
         { job: 'order_status', order: o.id, reason: err instanceof Error ? err.name : 'error' },
         'order status not applied',
       );
-      return false;
+      return 'failed';
     }
   }
 

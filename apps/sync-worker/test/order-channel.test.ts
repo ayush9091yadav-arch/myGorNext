@@ -509,6 +509,79 @@ describe('OrderStatusJob', () => {
     ]);
   });
 
+  it('a declined line with a 0.00 price is read as no price; the order is still applied (Ruling 273)', async () => {
+    const id = await sent();
+    statusDoc = () => ({
+      v: 1,
+      kind: 'order_status',
+      generatedAt: NOW.toISOString(),
+      orders: [
+        entry(id, `OA-${tag}`, {
+          state: 'approved',
+          lines: [
+            {
+              lineNo: 1,
+              outcome: 'accepted',
+              approvedUnits: 2,
+              approvedUnitPriceInclGst: '30500.00',
+            },
+            { lineNo: 2, outcome: 'declined', approvedUnits: 0, approvedUnitPriceInclGst: '0.00' },
+          ],
+        }),
+      ],
+      unknown: [],
+    });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 1 });
+    expect((await row(id)).state).toBe('approved');
+    const l = await admin.query(
+      `SELECT outcome, approved_unit_price::text AS p FROM dealer.order_line
+        WHERE order_id = $1 ORDER BY line_no`,
+      [id],
+    );
+    expect(l.rows).toEqual([
+      { outcome: 'accepted', p: '30500.00' },
+      { outcome: 'declined', p: null },
+    ]);
+    expect(await alerts()).toEqual([]);
+  });
+
+  it('a status that cannot be stored is alerted by id, and the other orders are applied (Ruling 273)', async () => {
+    const bad = await sent();
+    const good = await sent(firmB, personB);
+    await admin.query(
+      `CREATE FUNCTION dealer.test_refuse_invoice() RETURNS trigger LANGUAGE plpgsql AS
+       $f$ BEGIN RAISE EXCEPTION 'refused in a test'; END $f$`,
+    );
+    await admin.query(
+      `CREATE TRIGGER test_refuse_invoice BEFORE INSERT ON dealer.order_invoice
+         FOR EACH ROW EXECUTE FUNCTION dealer.test_refuse_invoice()`,
+    );
+    try {
+      statusDoc = () => ({
+        v: 1,
+        kind: 'order_status',
+        generatedAt: NOW.toISOString(),
+        orders: [
+          entry(bad, `OA-${tag}`, {
+            state: 'billed',
+            invoices: [{ docNum: '26110099', docDate: '2026-11-22' }],
+          }),
+          entry(good, `OB-${tag}`),
+        ],
+        unknown: [],
+      });
+      expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 1 });
+    } finally {
+      await admin.query('DROP TRIGGER test_refuse_invoice ON dealer.order_invoice');
+      await admin.query('DROP FUNCTION dealer.test_refuse_invoice()');
+    }
+    expect((await row(bad)).state).toBe('received');
+    expect((await row(good)).state).toBe('approved');
+    expect(await alerts()).toEqual([
+      { code: 'order_status_not_applied', detail: { count: 1, orders: [bad] } },
+    ]);
+  });
+
   it('a billed order is final: never asked again', async () => {
     const id = await sent();
     statusDoc = () => ({
