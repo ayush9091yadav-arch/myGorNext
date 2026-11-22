@@ -71,6 +71,12 @@ services:
       # Plan 4 (Ruling 92): the Deliveries page. false for the pilot; the API refuses true while
       # PILOT_READ_ONLY is true.
       DELIVERIES_ENABLED: ${DELIVERIES_ENABLED:-false}
+      # Plan 10 (Rulings 190, 193): the message alert settings and the Meta STOP webhook. Off for
+      # the pilot; both are refused while PILOT_READ_ONLY is true. The webhook needs all three.
+      NOTIFY_MESSAGES_ENABLED: ${NOTIFY_MESSAGES_ENABLED:-false}
+      WA_WEBHOOK_APP_SECRET: ${WA_WEBHOOK_APP_SECRET:-}
+      WA_WEBHOOK_VERIFY_TOKEN: ${WA_WEBHOOK_VERIFY_TOKEN:-}
+      NOTIFY_WA_PHONE_NUMBER_ID: ${NOTIFY_WA_PHONE_NUMBER_ID:-}
     depends_on:
       redis:
         condition: service_healthy

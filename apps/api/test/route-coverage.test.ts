@@ -41,10 +41,13 @@ describe('route coverage gate', () => {
       'GET /v1/health',
       // Task 12c (Ruling 46): GroNext's own login pictures and alt text; no partner data.
       'GET /v1/public/login-slides',
+      // Ruling 193: Meta's STOP webhook; 404 unless set, the POST checked by its signature.
+      'GET /v1/public/whatsapp',
       'GET /v1/ready',
       'POST /v1/auth/complete',
       'POST /v1/auth/otp/request',
       'POST /v1/auth/otp/verify',
+      'POST /v1/public/whatsapp',
     ]);
   });
 

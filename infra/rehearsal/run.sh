@@ -166,6 +166,7 @@ mapfile -t e < <(without TEAM_DESK_IT_PHONE); refused "mygronext-api:$tag" "TEAM
 mapfile -t e < <(with "TEAM_DESK_CE_SDA_PHONE=+910000000102"); refused "mygronext-api:$tag" "synthetic number" "${e[@]}"
 mapfile -t e < <(printf '%s\n' "${good[@]}" | grep -v '^NODE_ENV='; echo NODE_ENV=staging; echo TURNSTILE_MODE=fake); refused "mygronext-api:$tag" "fake Turnstile verifier" "${e[@]}"
 mapfile -t e < <(with "REDIS_URL=redis://redis:6379"); refused "mygronext-api:$tag" "REDIS_URL: the password is empty" "${e[@]}"
+mapfile -t e < <(with "NOTIFY_MESSAGES_ENABLED=true"); refused "mygronext-api:$tag" "NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true" "${e[@]}"
 
 mapfile -t wgood < <("${C[@]}" config --format json | python3 -I -c '
 import json, sys
@@ -183,7 +184,7 @@ mapfile -t e < <(wwith "ISSUE_PUSH=off"); refused "mygronext-sync-worker:$tag" "
 mapfile -t e < <(wwith "NOTIFY_WHATSAPP=fake"); refused "mygronext-sync-worker:$tag" "fake notification sender" "${e[@]}"
 mapfile -t e < <(wwith "NOTIFY_EMAIL=on"); refused "mygronext-sync-worker:$tag" "NOTIFY_EMAIL=on is refused in production while PILOT_READ_ONLY is true" "${e[@]}"
 mapfile -t e < <(wwith "DATABASE_URL_SYNC=postgres://portal_sync:$PORTAL_SYNC_PASSWORD@postgres/mygronext"); refused "mygronext-sync-worker:$tag" "sslmode=verify-full is required" "${e[@]}"
-pass "the images refuse unsafe production settings (16 cases above)"
+pass "the images refuse unsafe production settings (17 cases above)"
 
 say "== Phase B: dev fakes on the same stack, synthetic data"
 "${CB[@]}" up -d --wait sync-worker >/dev/null 2>&1 || fail "worker in development mode"

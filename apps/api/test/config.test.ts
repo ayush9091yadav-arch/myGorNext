@@ -77,7 +77,7 @@ describe('loadConfig login settings', () => {
   };
 
   it('config refuses deliveries in the read-only pilot', () => {
-    expect(loadConfig(prod).features).toEqual({ deliveries: false });
+    expect(loadConfig(prod).features).toEqual({ deliveries: false, messages: false });
     expect(loadConfig({ ...prod, DELIVERIES_ENABLED: '' }).features.deliveries).toBe(false);
     // PILOT_READ_ONLY defaults to true: switching deliveries on alone is refused.
     expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'true' })).toThrow(
@@ -88,8 +88,40 @@ describe('loadConfig login settings', () => {
     ).toThrow(/PILOT_READ_ONLY/);
     expect(
       loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'false' }).features,
-    ).toEqual({ deliveries: true });
+    ).toEqual({ deliveries: true, messages: false });
     expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'yes' })).toThrow(/DELIVERIES_ENABLED/);
+  });
+
+  it('message alert settings and the STOP webhook are refused in the pilot (Rulings 190, 193)', () => {
+    expect(() => loadConfig({ ...prod, NOTIFY_MESSAGES_ENABLED: 'true' })).toThrow(
+      /NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true/,
+    );
+    const open = { ...prod, PILOT_READ_ONLY: 'false' };
+    expect(loadConfig({ ...open, NOTIFY_MESSAGES_ENABLED: 'true' }).features.messages).toBe(true);
+    const hook = {
+      WA_WEBHOOK_APP_SECRET: 'meta-app-secret-0123456789',
+      WA_WEBHOOK_VERIFY_TOKEN: 'verify-token-0123456789',
+      NOTIFY_WA_PHONE_NUMBER_ID: '1234567890',
+    };
+    expect(loadConfig(prod).whatsappWebhook).toBeUndefined();
+    expect(loadConfig({ ...open, ...hook }).whatsappWebhook).toEqual({
+      appSecret: hook.WA_WEBHOOK_APP_SECRET,
+      verifyToken: hook.WA_WEBHOOK_VERIFY_TOKEN,
+      phoneNumberId: '1234567890',
+    });
+    expect(() => loadConfig({ ...prod, ...hook })).toThrow(
+      /webhook is refused while PILOT_READ_ONLY/,
+    );
+    for (const k of Object.keys(hook))
+      expect(() => loadConfig({ ...open, ...hook, [k]: '' }), k).toThrow(
+        new RegExp(`${k} is required`),
+      );
+    expect(() => loadConfig({ ...open, ...hook, WA_WEBHOOK_VERIFY_TOKEN: 'short' })).toThrow(
+      /at least 16 characters/,
+    );
+    expect(() => loadConfig({ ...open, ...hook, NOTIFY_WA_PHONE_NUMBER_ID: '+91 123' })).toThrow(
+      /digits of a phone number id/,
+    );
   });
 
   it('team desk lines: required and real in production, synthetic by default elsewhere', () => {

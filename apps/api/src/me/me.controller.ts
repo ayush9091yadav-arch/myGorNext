@@ -78,8 +78,12 @@ export class MeController {
         banner === null
           ? null
           : { id: banner.id, label: banner.label, at: banner.createdAt.toISOString() },
-      // Ruling 92: DELIVERIES_ENABLED (refused while PILOT_READ_ONLY is true).
-      features: { deliveries: this.cfg.features.deliveries },
+      // Ruling 92: DELIVERIES_ENABLED; Ruling 190: NOTIFY_MESSAGES_ENABLED (both refused while
+      // PILOT_READ_ONLY is true).
+      features: {
+        deliveries: this.cfg.features.deliveries,
+        messages: this.cfg.features.messages,
+      },
     });
   }
 

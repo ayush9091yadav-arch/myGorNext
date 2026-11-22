@@ -145,7 +145,7 @@ describe('GET /v1/me', () => {
       role: 'owner',
       firms: [{ id: firmA, name: 'Test Firm', role: 'owner' }],
       newDevice: null,
-      features: { deliveries: false },
+      features: { deliveries: false, messages: false },
     });
     const raw = JSON.stringify(res.json());
     expect(raw).not.toContain(firmB);
@@ -158,7 +158,10 @@ describe('GET /v1/me', () => {
     const dev = await device(p);
     // Off by default (and in the read-only pilot): the web shows no Deliveries entry.
     const off = await call('GET', '/v1/me', await session(p, dev));
-    expect((off.json() as { features: unknown }).features).toEqual({ deliveries: false });
+    expect((off.json() as { features: unknown }).features).toEqual({
+      deliveries: false,
+      messages: false,
+    });
     const on = await makeApp({
       TRUST_PROXY_HEADER: 'cf-connecting-ip',
       PILOT_READ_ONLY: 'false',
@@ -178,7 +181,10 @@ describe('GET /v1/me', () => {
         headers: { cookie: cred, 'user-agent': CHROME_UA },
       });
       expect(res.statusCode).toBe(200);
-      expect((res.json() as { features: unknown }).features).toEqual({ deliveries: true });
+      expect((res.json() as { features: unknown }).features).toEqual({
+        deliveries: true,
+        messages: false,
+      });
     } finally {
       await on.close();
     }

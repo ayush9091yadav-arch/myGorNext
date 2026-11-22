@@ -78,6 +78,21 @@ const Env = z.object({
    */
   TEAM_DESK_IT_PHONE: optionalText,
   TEAM_DESK_CE_SDA_PHONE: optionalText,
+  /**
+   * Ruling 190: the message alert settings (`/v1/notifications/prefs`, `features.messages`). Off
+   * by default; refused while PILOT_READ_ONLY is true (the pilot sends no message alerts).
+   */
+  NOTIFY_MESSAGES_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /**
+   * Ruling 193: the Meta webhook for STOP and START (`/v1/public/whatsapp`). All three or none;
+   * refused while PILOT_READ_ONLY is true. The phone number id is the NOTIFICATION number's.
+   */
+  WA_WEBHOOK_APP_SECRET: optionalText,
+  WA_WEBHOOK_VERIFY_TOKEN: optionalText,
+  NOTIFY_WA_PHONE_NUMBER_ID: optionalText,
   TURNSTILE_HOSTNAMES: z
     .string()
     .optional()
@@ -111,9 +126,20 @@ export interface AppConfig {
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
   /** The team card's desk lines (ruling 139). */
   team: { desks: DeskLines };
-  /** Ruling 92: deliveries are shown only when true (never in the read-only pilot). */
-  features: { deliveries: boolean };
+  /**
+   * Ruling 92: deliveries are shown only when true (never in the read-only pilot). Ruling 190:
+   * the message alert settings likewise.
+   */
+  features: { deliveries: boolean; messages: boolean };
+  /** Ruling 193: the Meta webhook; absent = the route answers 404. */
+  whatsappWebhook?: { appSecret: string; verifyToken: string; phoneNumberId: string };
 }
+
+const WEBHOOK_KEYS = [
+  'WA_WEBHOOK_APP_SECRET',
+  'WA_WEBHOOK_VERIFY_TOKEN',
+  'NOTIFY_WA_PHONE_NUMBER_ID',
+] as const;
 
 export function loadConfig(
   env: Record<string, string | undefined>,
@@ -142,6 +168,46 @@ export function loadConfig(
         path: ['DELIVERIES_ENABLED'],
         message: 'DELIVERIES_ENABLED is refused while PILOT_READ_ONLY is true',
       });
+    if (v.NOTIFY_MESSAGES_ENABLED === 'true' && v.PILOT_READ_ONLY === 'true')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['NOTIFY_MESSAGES_ENABLED'],
+        message: 'NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true',
+      });
+    const hooks = WEBHOOK_KEYS.filter((k) => v[k] !== undefined);
+    if (hooks.length > 0) {
+      if (v.PILOT_READ_ONLY === 'true')
+        ctx.addIssue({
+          code: 'custom',
+          path: [hooks[0] ?? 'WA_WEBHOOK_APP_SECRET'],
+          message: 'the WhatsApp webhook is refused while PILOT_READ_ONLY is true',
+        });
+      for (const k of WEBHOOK_KEYS)
+        if (v[k] === undefined)
+          ctx.addIssue({
+            code: 'custom',
+            path: [k],
+            message: `${k} is required when the WhatsApp webhook is set`,
+          });
+      for (const k of ['WA_WEBHOOK_APP_SECRET', 'WA_WEBHOOK_VERIFY_TOKEN'] as const) {
+        const value = v[k];
+        if (value !== undefined && (value.length < 16 || /^(dev|test|change)/i.test(value)))
+          ctx.addIssue({
+            code: 'custom',
+            path: [k],
+            message: `${k} must be at least 16 characters and not a placeholder`,
+          });
+      }
+      if (
+        v.NOTIFY_WA_PHONE_NUMBER_ID !== undefined &&
+        !/^\d{5,20}$/.test(v.NOTIFY_WA_PHONE_NUMBER_ID)
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['NOTIFY_WA_PHONE_NUMBER_ID'],
+          message: 'NOTIFY_WA_PHONE_NUMBER_ID must be the digits of a phone number id',
+        });
+    }
     if (v.TURNSTILE_MODE === 'fake' && !devOrTest)
       ctx.addIssue({
         code: 'custom',
@@ -222,7 +288,19 @@ export function loadConfig(
       hostnames: e.TURNSTILE_HOSTNAMES,
     },
     slides: { cdnOrigin: e.SLIDES_CDN_ORIGIN, pilotReadOnly: e.PILOT_READ_ONLY === 'true' },
-    features: { deliveries: e.DELIVERIES_ENABLED === 'true' },
+    features: {
+      deliveries: e.DELIVERIES_ENABLED === 'true',
+      messages: e.NOTIFY_MESSAGES_ENABLED === 'true',
+    },
+    ...(e.WA_WEBHOOK_APP_SECRET !== undefined &&
+      e.WA_WEBHOOK_VERIFY_TOKEN !== undefined &&
+      e.NOTIFY_WA_PHONE_NUMBER_ID !== undefined && {
+        whatsappWebhook: {
+          appSecret: e.WA_WEBHOOK_APP_SECRET,
+          verifyToken: e.WA_WEBHOOK_VERIFY_TOKEN,
+          phoneNumberId: e.NOTIFY_WA_PHONE_NUMBER_ID,
+        },
+      }),
     team: {
       desks: {
         it: e.TEAM_DESK_IT_PHONE ?? DEV_DESK_LINES.it,

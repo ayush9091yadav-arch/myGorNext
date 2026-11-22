@@ -50,7 +50,8 @@ export async function buildApp(
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(cfg, log, opts.clock ?? systemClock, opts.imports),
     adapter,
-    { logger: false },
+    // rawBody: the WhatsApp webhook checks X-Hub-Signature-256 over the exact bytes (Ruling 193).
+    { logger: false, rawBody: true },
   );
   routesByApp.set(app, recorder.routes);
   app.setGlobalPrefix('v1');

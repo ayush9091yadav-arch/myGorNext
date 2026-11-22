@@ -15,6 +15,7 @@ export const Permission = z.enum([
   'catalogue.price',
   'team.view',
   'issues.report',
+  'notifications.view',
 ]);
 export type Permission = z.infer<typeof Permission>;
 
@@ -23,7 +24,8 @@ const ALL: readonly Permission[] = Permission.options;
 /**
  * Accounts is listed out (not ALL) so a new permission is never granted to it by default.
  * `catalogue.price` is Owner and Purchaser only (decision 102). `team.view` and `issues.report`
- * are every role's (ruling 142).
+ * are every role's (ruling 142), and so is `notifications.view` (each kind is then filtered by
+ * its own permission, Ruling 188).
  */
 export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   owner: ALL,
@@ -38,6 +40,7 @@ export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'catalogue.view',
     'team.view',
     'issues.report',
+    'notifications.view',
   ],
   purchaser: [
     'credit.view',
@@ -49,6 +52,7 @@ export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'catalogue.price',
     'team.view',
     'issues.report',
+    'notifications.view',
   ],
   viewer: [
     'credit.view',
@@ -58,6 +62,7 @@ export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'catalogue.view',
     'team.view',
     'issues.report',
+    'notifications.view',
   ],
 };
 

@@ -1,0 +1,291 @@
+import {
+  DEFAULT_ON,
+  DEFAULT_QUIET,
+  NOTIFY_COUNT_CAP,
+  NOTIFY_LIST_DAYS,
+  NOTIFY_LIST_MAX,
+  type Notification,
+  NotificationCountResponse,
+  type NotificationKind,
+  type NotificationLink,
+  NotificationReadRequest,
+  NotificationsResponse,
+  NotifyPrefs,
+  NotifyPrefsResponse,
+  type NotifyCategory,
+  categoriesFor,
+  istToday,
+  kindsFor,
+  notificationText,
+} from '@mygronext/shared';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Post,
+  Put,
+} from '@nestjs/common';
+import type { Logger } from 'pino';
+import { CurrentSession } from '../auth/session.guard.js';
+import type { SessionData } from '../auth/session.store.js';
+import { coverSql } from '../catalogue/offers.repo.js';
+import type { AppConfig } from '../config.js';
+import { type Clock, CLOCK, CONFIG, LOGGER } from '../infra.js';
+import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
+import { RequirePermission } from '../scope/permission.decorator.js';
+
+const OFFERS_STALE_MS = 24 * 60 * 60 * 1000;
+
+interface Row {
+  id: string;
+  kind: NotificationKind;
+  doc_code: string | null;
+  doc_number: string | null;
+  doc_date: string | null;
+  brand: string | null;
+  name: string | null;
+  created_at: Date;
+  read: boolean;
+  offer_id: string | null;
+  item_id: string | null;
+}
+
+/**
+ * The notices a person may see now (Rulings 188, 189): the session firm, the kinds of the role
+ * (deliveries only while on), the last 90 days, and only while the thing itself is still there:
+ * the document is listed and not cancelled, the receipt line is in the ledger, the offer is live,
+ * covers a listed product and the offers feed is fresh (Rulings 119-123), the item is in the
+ * catalogue. $1 firm, $2 person, $3 kinds, $4 IST today, $5 now, $6 offers fresh after.
+ */
+const VISIBLE = `
+  FROM dealer.notification n
+  LEFT JOIN dealer.notification_read r ON r.notification_id = n.id AND r.person_id = $2
+  LEFT JOIN dealer.document d ON d.id = n.doc_id
+  LEFT JOIN catalogue.offer o ON n.kind = 'offer' AND o.code = n.ref
+  LEFT JOIN catalogue.item i ON n.kind = 'launch' AND i.code = n.ref
+ WHERE n.firm_id = $1 AND n.kind = ANY($3::text[])
+   AND n.created_at >= $5::timestamptz - make_interval(days => ${NOTIFY_LIST_DAYS})
+   AND CASE n.kind
+         WHEN 'receipt' THEN EXISTS (
+           SELECT 1 FROM dealer.ledger_line l
+            WHERE l.firm_id = n.firm_id AND l.code = 'RCT' AND l.number = n.doc_number
+              AND NOT l.cancelled)
+         WHEN 'offer' THEN o.id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM catalogue.offer_sync_state s WHERE s.id AND s.synced_at > $6)
+           AND o.id IN (SELECT c.offer_id FROM (${coverSql('$4::date')}) c)
+         WHEN 'launch' THEN i.id IS NOT NULL
+         ELSE d.id IS NOT NULL AND NOT d.cancelled
+       END`;
+
+function linkOf(r: Row): NotificationLink {
+  switch (r.kind) {
+    case 'invoice':
+    case 'credit_note':
+      return { page: 'documents', number: r.doc_number ?? '' };
+    case 'receipt':
+      return { page: 'ledger' };
+    case 'offer':
+      return { page: 'offer', id: r.offer_id ?? '' };
+    case 'launch':
+      return { page: 'product', id: r.item_id ?? '' };
+    case 'dispatched':
+    case 'delivered':
+      return { page: 'deliveries' };
+  }
+}
+
+function toItem(r: Row): Notification {
+  const t = notificationText({
+    kind: r.kind,
+    docCode: r.doc_code,
+    docNumber: r.doc_number,
+    docDate: r.doc_date,
+    brand: r.brand,
+    name: r.name,
+  });
+  return {
+    id: r.id,
+    kind: r.kind,
+    title: t.title,
+    body: t.body,
+    at: r.created_at.toISOString(),
+    read: r.read,
+    link: linkOf(r),
+  };
+}
+
+const hhmm = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+/**
+ * Notifications (plan 10, Rulings 188-195). Every role has the centre (`notifications.view`);
+ * each kind is then filtered by its own permission, so a Viewer never sees a receipt and no
+ * notice carries a price or an amount. Read marks are the caller's own. The message alert
+ * settings answer 404 unless message alerts are on (never in the read-only pilot).
+ */
+@Controller('notifications')
+export class NotificationsController {
+  constructor(
+    @Inject(DealerDb) private readonly db: DealerDb,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(LOGGER) private readonly log: Logger,
+  ) {}
+
+  private params(s: SessionData): unknown[] {
+    const now = new Date(this.clock.now());
+    return [
+      s.firmId,
+      s.personId,
+      kindsFor(s.role, { deliveries: this.cfg.features.deliveries }),
+      istToday(now),
+      now,
+      new Date(now.getTime() - OFFERS_STALE_MS),
+    ];
+  }
+
+  private async unread(tx: DealerTx, p: unknown[]): Promise<number> {
+    const c = await tx.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM (SELECT 1 ${VISIBLE} AND r.person_id IS NULL
+          LIMIT ${NOTIFY_COUNT_CAP}) x`,
+      p,
+    );
+    return c.rows[0]?.n ?? 0;
+  }
+
+  @Get()
+  @RequirePermission('notifications.view')
+  async list(@CurrentSession() s: SessionData): Promise<NotificationsResponse> {
+    const p = this.params(s);
+    const out = await this.db.run(
+      s,
+      async (tx) => {
+        const r = await tx.query<Row>(
+          `SELECT n.id, n.kind, n.doc_code, n.doc_number,
+                  to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date, n.brand, n.name, n.created_at,
+                  (r.person_id IS NOT NULL) AS read, o.id AS offer_id, i.id AS item_id
+           ${VISIBLE}
+           ORDER BY n.created_at DESC, n.id LIMIT ${NOTIFY_LIST_MAX}`,
+          p,
+        );
+        return { rows: r.rows, unread: await this.unread(tx, p) };
+      },
+      { snapshot: true },
+    );
+    return NotificationsResponse.parse({
+      data: { items: out.rows.map(toItem), unread: out.unread },
+      asOf: new Date(this.clock.now()).toISOString(),
+    });
+  }
+
+  @Get('count')
+  @RequirePermission('notifications.view')
+  async count(@CurrentSession() s: SessionData): Promise<NotificationCountResponse> {
+    const p = this.params(s);
+    const unread = await this.db.run(s, (tx) => this.unread(tx, p), { snapshot: true });
+    return NotificationCountResponse.parse({ data: { unread } });
+  }
+
+  /** Marks the given notices, or all visible ones, read for the caller only. */
+  @Post('read')
+  @HttpCode(200)
+  @RequirePermission('notifications.view')
+  async read(
+    @CurrentSession() s: SessionData,
+    @Body() raw: unknown,
+  ): Promise<NotificationCountResponse> {
+    const body = NotificationReadRequest.safeParse(raw);
+    if (!body.success)
+      throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
+    const ids = 'ids' in body.data ? body.data.ids : null;
+    const p = this.params(s);
+    const unread = await this.db.run(s, async (tx) => {
+      await tx.query(
+        `INSERT INTO dealer.notification_read (notification_id, firm_id, person_id)
+         SELECT n.id, n.firm_id, $2 ${VISIBLE} AND r.person_id IS NULL
+            AND ($7::uuid[] IS NULL OR n.id = ANY($7::uuid[]))
+         ON CONFLICT (notification_id, person_id) DO NOTHING`,
+        [...p, ids],
+      );
+      return this.unread(tx, p);
+    });
+    return NotificationCountResponse.parse({ data: { unread } });
+  }
+
+  private categories(s: SessionData): NotifyCategory[] {
+    return categoriesFor(s.role, { deliveries: this.cfg.features.deliveries });
+  }
+
+  private messagesOn(): void {
+    if (!this.cfg.features.messages)
+      throw new NotFoundException({ code: 'not_found', message: 'Not found' });
+  }
+
+  @Get('prefs')
+  @RequirePermission('notifications.view')
+  async prefs(@CurrentSession() s: SessionData): Promise<NotifyPrefsResponse> {
+    this.messagesOn();
+    const allowed = this.categories(s);
+    const row = await this.db.run(s, async (tx) => {
+      const r = await tx.query<{
+        enabled: string[];
+        quiet_from: number | null;
+        quiet_to: number | null;
+      }>(
+        `SELECT enabled, quiet_from, quiet_to FROM dealer.notify_pref
+          WHERE firm_id = $1 AND person_id = $2`,
+        [s.firmId, s.personId],
+      );
+      return r.rows[0] ?? null;
+    });
+    const on = (row?.enabled ?? DEFAULT_ON) as NotifyCategory[];
+    const quiet =
+      row === null
+        ? DEFAULT_QUIET
+        : row.quiet_from === null || row.quiet_to === null
+          ? null
+          : { from: hhmm(row.quiet_from), to: hhmm(row.quiet_to) };
+    return NotifyPrefsResponse.parse({
+      data: { on: allowed.filter((c) => on.includes(c)), quiet, categories: allowed },
+    });
+  }
+
+  @Put('prefs')
+  @RequirePermission('notifications.view')
+  async savePrefs(
+    @CurrentSession() s: SessionData,
+    @Body() raw: unknown,
+  ): Promise<NotifyPrefsResponse> {
+    this.messagesOn();
+    const body = NotifyPrefs.safeParse(raw);
+    const allowed = this.categories(s);
+    if (!body.success || body.data.on.some((c) => !allowed.includes(c)))
+      throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
+    const q = body.data.quiet;
+    await this.db.run(s, (tx) =>
+      tx.query(
+        `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from, quiet_to)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (firm_id, person_id) DO UPDATE SET enabled = EXCLUDED.enabled,
+           quiet_from = EXCLUDED.quiet_from, quiet_to = EXCLUDED.quiet_to, updated_at = now()`,
+        [
+          s.firmId,
+          s.personId,
+          // Groups the role cannot have are kept off; their kinds never reach this person.
+          body.data.on,
+          q === null ? null : minutes(q.from),
+          q === null ? null : minutes(q.to),
+        ],
+      ),
+    );
+    this.log.info({ on: body.data.on.length, quiet: q !== null }, 'notification settings saved');
+    return NotifyPrefsResponse.parse({
+      data: { on: body.data.on, quiet: q, categories: allowed },
+    });
+  }
+}

@@ -13,6 +13,9 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
   'POST /v1/auth/otp/verify': { public: true },
   'POST /v1/auth/complete': { public: true },
   'GET /v1/public/login-slides': { public: true },
+  // Ruling 193: Meta's webhook (404 unless set; the POST is checked by its signature).
+  'GET /v1/public/whatsapp': { public: true },
+  'POST /v1/public/whatsapp': { public: true },
   'POST /v1/auth/logout': {
     leakTest: 'two-person leak: logout ends only the caller session',
     roleTest: 'role: every role can log out; no session is 401',
@@ -117,5 +120,28 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
   'POST /v1/issues': {
     leakTest: 'two-dealer leak: a report is filed under the session firm and person only',
     roleTest: 'role: every role can send a report; no session is 401',
+  },
+  // Plan 10. Notices are per firm, read marks and settings per person.
+  'GET /v1/notifications': {
+    leakTest: "two-dealer leak: the list shows only the session firm's notices",
+    roleTest: 'role: each role sees only the kinds it may see',
+  },
+  'GET /v1/notifications/count': {
+    leakTest: "two-dealer leak: the count covers only the session firm's notices",
+    roleTest: 'role: every role can count its own kinds; no session is 401',
+  },
+  'POST /v1/notifications/read': {
+    leakTest: "two-dealer leak: read marks are the caller's own and stay in the session firm",
+    roleTest: 'role: every role can mark read; a bad body is 400; no session is 401',
+  },
+  'GET /v1/notifications/prefs': {
+    leakTest:
+      'two-dealer leak: settings are per person and answer 404 while message alerts are off',
+    roleTest: 'role: each role reads only the groups it may have',
+  },
+  'PUT /v1/notifications/prefs': {
+    leakTest:
+      'two-dealer leak: a save changes only the caller in the session firm; 404 in the pilot',
+    roleTest: 'role: each role sets only the groups it may have, for itself',
   },
 };
