@@ -211,6 +211,18 @@ describe('build settings (OTA signing, project id, API address)', () => {
     ).toBeNull();
   });
 
+  it('a profile under another name with APP_ENV=production gets the production rules (Ruling 236)', () => {
+    const base = {
+      EAS_BUILD_PROFILE: 'production-apk',
+      APP_ENV: 'production',
+      API_BASE_URL: 'https://my.gronext.in',
+    };
+    expect(env(base).profile).toBe('production');
+    expect(appBuildProblem(env(base), read)).toMatch(/EAS_PROJECT_ID/);
+    expect(appBuildProblem(env({ ...base, EAS_PROJECT_ID: id }), read)).toMatch(/dev one/);
+    expect(env({ EAS_BUILD_PROFILE: 'preview', APP_ENV: 'staging' }).profile).toBe('preview');
+  });
+
   it('never accepts a private key, an unreadable path, a malformed id or store id', () => {
     expect(appBuildProblem(env({ OTA_CERTIFICATE_PATH: '/keys/ota-private.key' }), read)).toMatch(
       /private key/,

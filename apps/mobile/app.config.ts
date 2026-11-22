@@ -44,7 +44,9 @@ export function buildEnv(env: Readonly<Record<string, string | undefined>>): Bui
     return x ? x : undefined;
   };
   return {
-    profile: v('EAS_BUILD_PROFILE'),
+    // Ruling 236: the production rules follow the build's APP_ENV as well as the profile's name,
+    // so a profile that extends `production` under another name cannot skip them.
+    profile: v('APP_ENV') === 'production' ? 'production' : v('EAS_BUILD_PROFILE'),
     apiBaseUrl: v('API_BASE_URL'),
     projectId: v('EAS_PROJECT_ID'),
     certificatePath: v('OTA_CERTIFICATE_PATH') ?? DEV_CERTIFICATE,
