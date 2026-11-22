@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   ISSUE_STATUS_LABELS,
   ISSUE_TEXT_MAX,
@@ -17,7 +17,7 @@ import {
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { BackRow } from '../shop/ui';
-import { fontFamily, r, t } from '../theme';
+import { fontFamily, r, t, TARGET } from '../theme';
 import { useAccountQuery } from './useAccountQuery';
 import { Chip, HelpCard, Pill, SectionHeader, Sheet, istParts } from './ui';
 
@@ -60,6 +60,18 @@ export function ReportList({ items }: { items: readonly Issue[] }) {
       {items.map((i, n) => (
         <ReportRow key={i.id} issue={i} first={n === 0} />
       ))}
+    </View>
+  );
+}
+
+/** A list that did not load, with "Try again" (Ruling 218). Pure, for tests. */
+export function ReportListFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={q.failed}>
+      <Text style={q.meta}>Your reports could not be loaded.</Text>
+      <Pressable accessibilityRole="button" onPress={onRetry} style={q.retry}>
+        <Text style={q.retryText}>Try again</Text>
+      </Pressable>
     </View>
   );
 }
@@ -189,7 +201,7 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
         ) : list.state === 'loading' ? (
           <Text style={q.meta}>Loading…</Text>
         ) : (
-          <Text style={q.meta}>Your reports could not be loaded. Try again later.</Text>
+          <ReportListFailed onRetry={list.retry} />
         )}
       </Sheet>
 
@@ -202,6 +214,9 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
 
 const q = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: t.floor },
+  failed: { gap: 4 },
+  retry: { alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' },
+  retryText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   body: { gap: 8, paddingBottom: 24 },
   head: { gap: 8, padding: 16, backgroundColor: t.surface },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },

@@ -8,6 +8,7 @@ import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
 import { Icon } from './account/icons';
 import { LedgerScreen } from './account/LedgerScreen';
+import { NewLoginBanner } from './account/NewLoginBanner';
 import { tabsFor, type Tab } from './account/model';
 import { OutstandingScreen } from './account/OutstandingScreen';
 import { TabBar } from './account/TabBar';
@@ -43,6 +44,8 @@ export function Home({ me }: { me: Me }) {
   const [notifying, setNotifying] = useState(false);
   const [unread, setUnread] = useUnreadCount();
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
+  // Ruling 214: the number Documents opens searched for, and a key so each search starts fresh.
+  const [docQuery, setDocQuery] = useState({ n: 0, q: '' });
   const mayShop = tabs.includes('shop');
 
   // The bearer for catalogue photo requests (Ruling 133); memory only, read once per firm.
@@ -63,6 +66,8 @@ export function Home({ me }: { me: Me }) {
         setStack([SHOP_ROOT]);
         setFrom('shop');
       } else if (x === 'shop') setFrom('shop');
+      // Documents opened from a tab or a link starts unsearched (a search comes by findDocument).
+      if (x === 'documents' && tab !== 'documents') setDocQuery((d) => ({ n: d.n + 1, q: '' }));
       setReporting(false);
       setNotifying(false);
       setTab(tabs.includes(x) ? x : 'home');
@@ -94,6 +99,14 @@ export function Home({ me }: { me: Me }) {
     setTab('home');
   }, []);
 
+  /** "Find document <n>" and a document notice: the Documents tab searched for n (Ruling 214). */
+  const findDocument = useCallback((n: string) => {
+    setReporting(false);
+    setNotifying(false);
+    setDocQuery((d) => ({ n: d.n + 1, q: n }));
+    setTab('documents');
+  }, []);
+
   /** Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays). */
   const goNotice = useCallback(
     (l: NotificationLink) => {
@@ -101,12 +114,13 @@ export function Home({ me }: { me: Me }) {
         if (!mayShop) return;
         setNotifying(false);
         openShop(l.page === 'offer' ? { name: 'offer', id: l.id } : { name: 'product', id: l.id });
-      } else if (l.page === 'documents' || l.page === 'ledger') {
+      } else if (l.page === 'documents') findDocument(l.number);
+      else if (l.page === 'ledger') {
         setNotifying(false);
         setTab(tabs.includes(l.page) ? l.page : 'home');
       }
     },
-    [mayShop, openShop, tabs],
+    [mayShop, openShop, tabs, findDocument],
   );
 
   const backShop = useCallback(() => {
@@ -265,14 +279,7 @@ export function Home({ me }: { me: Me }) {
           {error}
         </Text>
       )}
-      {me.newDevice && (
-        <View style={s.banner} accessibilityRole="alert">
-          <Text style={s.bannerText}>
-            New login on <Text style={s.bold}>{me.newDevice.label}</Text>. If it was not you, log it
-            out under Account, Your devices.
-          </Text>
-        </View>
-      )}
+      {me.newDevice && <NewLoginBanner device={me.newDevice} reload={reload} />}
       <PhotoAuth.Provider value={photoAuth}>
         <View style={s.grow}>
           {tab === 'home' && notifying && (
@@ -294,7 +301,14 @@ export function Home({ me }: { me: Me }) {
             />
           )}
           {tab === 'shop' && mayShop && (
-            <ShopTab stack={stack} role={me.role} from={from} open={openShop} back={backShop} />
+            <ShopTab
+              stack={stack}
+              role={me.role}
+              from={from}
+              open={openShop}
+              back={backShop}
+              findDocument={findDocument}
+            />
           )}
           {tab === 'outstanding' && (
             <OutstandingScreen today={today} mayLedger={tabs.includes('ledger')} go={go} />
@@ -303,7 +317,12 @@ export function Home({ me }: { me: Me }) {
             <LedgerScreen today={today} mayPdf={can(me.role, 'ledger.pdf')} />
           )}
           {tab === 'documents' && (
-            <DocumentsScreen today={today} mayPdf={can(me.role, 'documents.pdf')} />
+            <DocumentsScreen
+              key={docQuery.n}
+              today={today}
+              mayPdf={can(me.role, 'documents.pdf')}
+              initialQuery={docQuery.q}
+            />
           )}
           {tab === 'account' && reporting && <ReportScreen onBack={() => setReporting(false)} />}
           {tab === 'account' && !reporting && (
@@ -312,6 +331,8 @@ export function Home({ me }: { me: Me }) {
               today={today}
               onAllOut={() => void reload()}
               onReport={openReport}
+              go={go}
+              onSwitchFirm={() => setPicking(true)}
             />
           )}
         </View>
@@ -374,14 +395,4 @@ const s = StyleSheet.create({
     color: t.red700,
     backgroundColor: t.surface,
   },
-  banner: {
-    margin: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: t.noteEdge,
-    backgroundColor: t.noteBg,
-  },
-  bannerText: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink900 },
-  bold: { fontFamily: fontFamily.semibold },
 });

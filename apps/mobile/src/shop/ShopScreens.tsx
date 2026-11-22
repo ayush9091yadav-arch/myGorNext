@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CatalogueHome,
+  DOC_NUMBER_RE,
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   ProductsResponse,
@@ -208,6 +209,7 @@ export function ProductListView({
   moreError,
   onMore,
   onOpen,
+  onFindDocument,
 }: {
   role: Role;
   query: ListQuery;
@@ -224,11 +226,26 @@ export function ProductListView({
   moreError: string;
   onMore: () => void;
   onOpen: (id: string) => void;
+  /** Ruling 214: open Documents searched for a number-like term; absent, no offer. */
+  onFindDocument?: (n: string) => void;
 }) {
   const brands = data.facets.brands;
   const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
+  const docTerm = query.q !== undefined && DOC_NUMBER_RE.test(query.q) ? query.q : null;
   return (
     <>
+      {docTerm !== null && onFindDocument && (
+        <View style={m_.docOffer}>
+          <Text style={m_.docOfferText}>Looking for a document with this number?</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onFindDocument(docTerm)}
+            style={m_.docOfferBtn}
+          >
+            <Text style={m_.docOfferBtnText}>Find document {docTerm}</Text>
+          </Pressable>
+        </View>
+      )}
       {data.total > 0 && (
         <View style={m_.filters}>
           {brands.length > 0 && (
@@ -401,6 +418,7 @@ export function ProductListScreen({
           moreError={moreError}
           onMore={() => void showMore()}
           onOpen={(id) => nav.open({ name: 'product', id })}
+          onFindDocument={nav.findDocument}
         />
       )}
       {first && (
@@ -452,6 +470,17 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
 
 export const m_ = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: t.floor },
+  docOffer: { gap: 8, padding: 16, backgroundColor: t.surface },
+  docOfferText: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
+  docOfferBtn: {
+    alignSelf: 'flex-start',
+    minHeight: TARGET,
+    paddingHorizontal: 18,
+    borderRadius: r.pill,
+    backgroundColor: t.amber500,
+    justifyContent: 'center',
+  },
+  docOfferBtnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   body: { gap: 8, paddingBottom: 16 },
   head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },

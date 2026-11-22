@@ -38,7 +38,7 @@ export interface BuildEnv {
   iosAppStoreId: string | undefined;
 }
 
-export function buildEnv(env: NodeJS.ProcessEnv): BuildEnv {
+export function buildEnv(env: Readonly<Record<string, string | undefined>>): BuildEnv {
   const v = (k: string) => {
     const x = env[k]?.trim();
     return x ? x : undefined;

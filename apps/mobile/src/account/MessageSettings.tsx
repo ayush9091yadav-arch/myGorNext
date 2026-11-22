@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   DEFAULT_QUIET,
   NOTIFY_CATEGORY_LABELS,
   NotifyPrefsResponse,
   type NotifyCategory,
-  type QuietHours,
 } from '@mygronext/shared';
 import { apiGet, apiPut } from '../api/client';
-import { fontFamily, t } from '../theme';
+import { fontFamily, r, t, TARGET } from '../theme';
 import { Chip, Pill, SectionHeader, Sheet } from './ui';
 
 /*
@@ -16,12 +15,33 @@ import { Chip, Pill, SectionHeader, Sheet } from './ui';
  * `features.messages` (NOTIFY_MESSAGES_ENABLED, refused while PILOT_READ_ONLY), so the read-only
  * pilot never shows it (Ruling 58 still holds there). The wording test checks every other rule.
  */
-/** Message alert settings, only when the API says message alerts are on (never the pilot). */
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** A typed time as the number pad types it: digits only, the colon put in (HH:MM). */
+export function maskHhmm(text: string): string {
+  const d = text.replace(/\D/g, '').slice(0, 4);
+  return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+}
+
+/** Why the quiet hours cannot be saved ('' when they can), as the web says it (Ruling 218). */
+export function quietProblem(on: boolean, from: string, to: string): string {
+  if (!on) return '';
+  if (!HHMM.test(from) || !HHMM.test(to)) return 'Enter the times as HH:MM, from 00:00 to 23:59.';
+  if (from === to) return 'Quiet hours need a start and an end that are not the same.';
+  return '';
+}
+
+/**
+ * Message alert settings, only when the API says message alerts are on (never the pilot): the
+ * groups, and the quiet hours on or off with their start and end typed as HH:MM (India time).
+ */
 export function MessageSettings() {
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [cats, setCats] = useState<NotifyCategory[]>([]);
   const [on, setOn] = useState<NotifyCategory[]>([]);
-  const [quiet, setQuiet] = useState<QuietHours | null>(DEFAULT_QUIET);
+  const [quietOn, setQuietOn] = useState(true);
+  const [from, setFrom] = useState(DEFAULT_QUIET.from);
+  const [to, setTo] = useState(DEFAULT_QUIET.to);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -32,7 +52,11 @@ export function MessageSettings() {
         if (!live) return;
         setCats(x.data.categories);
         setOn(x.data.on);
-        setQuiet(x.data.quiet);
+        setQuietOn(x.data.quiet !== null);
+        if (x.data.quiet) {
+          setFrom(x.data.quiet.from);
+          setTo(x.data.quiet.to);
+        }
         setState('ok');
       },
       () => live && setState('error'),
@@ -44,12 +68,17 @@ export function MessageSettings() {
 
   const save = async () => {
     if (busy) return;
+    const problem = quietProblem(quietOn, from, to);
+    if (problem) {
+      setMsg({ ok: false, text: problem });
+      return;
+    }
     setBusy(true);
     setMsg(null);
     try {
       await apiPut(
         '/notifications/prefs',
-        { on: cats.filter((c) => on.includes(c)), quiet },
+        { on: cats.filter((c) => on.includes(c)), quiet: quietOn ? { from, to } : null },
         NotifyPrefsResponse,
       );
       setMsg({ ok: true, text: 'Saved.' });
@@ -85,13 +114,21 @@ export function MessageSettings() {
           </View>
           <Chip
             label={
-              quiet
-                ? `Quiet hours ${quiet.from} to ${quiet.to} (India time)`
+              quietOn
+                ? 'Quiet hours (India time): messages wait until they end'
                 : 'Quiet hours off: messages come at any time'
             }
-            on={quiet !== null}
-            onPress={() => setQuiet((q) => (q ? null : DEFAULT_QUIET))}
+            on={quietOn}
+            onPress={() => setQuietOn((x) => !x)}
           />
+          {quietOn && (
+            <QuietTimes
+              from={from}
+              to={to}
+              onFrom={(x) => setFrom(maskHhmm(x))}
+              onTo={(x) => setTo(maskHhmm(x))}
+            />
+          )}
           {msg && (
             <Text
               style={msg.ok ? n.good : n.bad}
@@ -108,7 +145,59 @@ export function MessageSettings() {
   );
 }
 
+/** The quiet hours' start and end, typed as HH:MM on the number pad. Pure, for tests. */
+export function QuietTimes({
+  from,
+  to,
+  onFrom,
+  onTo,
+}: {
+  from: string;
+  to: string;
+  onFrom: (v: string) => void;
+  onTo: (v: string) => void;
+}) {
+  return (
+    <View style={n.times}>
+      {(
+        [
+          ['From', from, onFrom],
+          ['To', to, onTo],
+        ] as const
+      ).map(([label, value, set]) => (
+        <View key={label} style={n.time}>
+          <Text style={n.timeLabel}>{label}</Text>
+          <TextInput
+            value={value}
+            onChangeText={set}
+            keyboardType="number-pad"
+            placeholder="HH:MM"
+            placeholderTextColor={t.ink500}
+            maxLength={5}
+            accessibilityLabel={`Quiet hours ${label.toLowerCase()}, HH:MM`}
+            style={n.input}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const n = StyleSheet.create({
+  times: { flexDirection: 'row', gap: 12 },
+  time: { flex: 1, gap: 4 },
+  timeLabel: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
+  input: {
+    minHeight: TARGET,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: t.ink500,
+    borderRadius: r.tile,
+    fontFamily: fontFamily.regular,
+    fontSize: 16,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
   body: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   meta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   settings: { gap: 10 },

@@ -14,8 +14,10 @@ const TAB_ICON: Record<Tab, IconName> = {
 };
 
 /**
- * C23: the bottom tab bar. The open tab has a 3 x 32 amber marker on the top edge and a filled
- * icon; labels always show. 56pt tall plus the bottom inset.
+ * The bottom tab bar per the kit (study 1.19, Ruling 211; amends C23): white, 56pt plus the
+ * bottom inset, a 1pt hairline on top. Every icon and label is black (#171717); the open tab has
+ * a filled icon, a semibold label (still black: amber text on white is 2.1:1) and a 4 x 43 amber
+ * bar with rounded ends on the top edge. Labels always show.
  */
 export function TabBar({
   tabs,
@@ -47,7 +49,7 @@ export function TabBar({
             style={s.tab}
           >
             {on && <View style={s.marker} testID="tab-marker" />}
-            <Icon name={TAB_ICON[tab]} size={24} color={on ? t.ink900 : t.ink600} filled={on} />
+            <Icon name={TAB_ICON[tab]} size={24} color={t.ink900} filled={on} />
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
@@ -80,13 +82,12 @@ const s = StyleSheet.create({
   marker: {
     position: 'absolute',
     top: -1,
-    width: 32,
-    height: 3,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
+    width: 43,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: t.amber500,
   },
-  label: { fontFamily: fontFamily.medium, fontSize: 11, color: t.ink600 },
+  label: { fontFamily: fontFamily.medium, fontSize: 11, color: t.ink900 },
   /** Six tabs (Ruling 130): "Outstanding" fits 65 pt at 390 without being cut. */
   labelSix: { fontSize: 10.5, letterSpacing: -0.2 },
   labelOn: { fontFamily: fontFamily.semibold, color: t.ink900 },

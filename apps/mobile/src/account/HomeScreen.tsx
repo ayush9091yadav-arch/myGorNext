@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AccountSummaryResponse,
+  DocumentsResponse,
   DocumentsSummaryResponse,
   LedgerResponse,
   OutstandingResponse,
@@ -13,7 +14,9 @@ import {
   ledgerParticulars,
   monthStart,
   owedItems,
+  statusBadge,
   toPaise,
+  type DocumentRow,
   type LedgerLine,
   type Me,
   type OpenItem,
@@ -22,13 +25,27 @@ import { CatalogueRails } from '../shop/HomeRails';
 import type { ShopRoute } from '../shop/model';
 import { ShopSearch } from '../shop/ShopScreens';
 import { fontFamily, lift, r, t } from '../theme';
+import { GroNextSlides } from './GroNextSlides';
 import { DOC_GLYPH, Icon } from './icons';
 import { accountLines, thisFinancialYear, type Tab } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import { TeamSheet } from './Team';
 import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
 
-function DueCard({ item, today, onPress }: { item: OpenItem; today: string; onPress: () => void }) {
+/**
+ * C9: an open document still owed, with its due badge. The line under the amount reads as the
+ * web's (Ruling 215): "still open of ₹x" when part paid, else "due <date>", else "before <date>".
+ */
+export function DueCard({
+  item,
+  today,
+  onPress,
+}: {
+  item: OpenItem;
+  today: string;
+  onPress: () => void;
+}) {
+  const part = item.amount !== item.open && toPaise(item.amount) > toPaise(item.open);
   return (
     <Pressable accessibilityRole="link" onPress={onPress} style={h.due}>
       <View style={h.dueDoc}>
@@ -38,9 +55,54 @@ function DueCard({ item, today, onPress }: { item: OpenItem; today: string; onPr
         </Text>
       </View>
       <Text style={h.dueAmt}>{formatInr(item.open)}</Text>
-      <Text style={h.sub}>{item.dueOn ? `due ${formatDmy(item.dueOn)}` : 'no due date'}</Text>
+      <Text style={h.sub}>
+        {part ? (
+          <>
+            still open of <Text style={h.subBold}>{formatInr(item.amount)}</Text>
+          </>
+        ) : item.dueOn ? (
+          `due ${formatDmy(item.dueOn)}`
+        ) : (
+          `before ${formatDmy(item.postedOn)}`
+        )}
+      </Text>
       <StatusBadge badge={dueBadge(item.dueOn, today)} />
     </Pressable>
+  );
+}
+
+/** "Recent documents" for roles without the ledger (Ruling 215): the latest five. Pure. */
+export function RecentDocuments({
+  items,
+  today,
+  onSeeAll,
+}: {
+  items: readonly DocumentRow[] | undefined;
+  today: string;
+  onSeeAll: () => void;
+}) {
+  return (
+    <Sheet>
+      <SectionHeader title="Recent documents" link="See all" onLink={onSeeAll} />
+      {items && items.length === 0 && <Text style={h.empty}>No documents found</Text>}
+      {items?.slice(0, 5).map((d) => (
+        <View key={d.id} style={h.act}>
+          <View style={h.actChip}>
+            <TypeChip code={d.code} />
+          </View>
+          <View style={h.actMain}>
+            <Text style={[h.actText, d.cancelled && h.void]} numberOfLines={1}>
+              {d.number}
+            </Text>
+            <Text style={h.sub}>{formatDmy(d.date)}</Text>
+          </View>
+          <View style={[h.actAmt, h.actGap]}>
+            <Text style={h.actFig}>{formatInr(d.total)}</Text>
+            <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} />
+          </View>
+        </View>
+      ))}
+    </Sheet>
   );
 }
 
@@ -72,8 +134,9 @@ function ActivityRow({ l }: { l: LedgerLine }) {
  * Home, shop first (Rulings 127, 137): the product search, then the commerce rails (Brand
  * offers, Shop by category, Bundles, New launches, Bought before; each only when it has
  * something), then the compact "Your account" card (total outstanding Dr/Cr, overdue in red
- * when any, "View outstanding"), open bills, this month's documents, recent activity, the
- * GroNext team. The money band with the ageing bar and the four number cards is on
+ * when any, "View outstanding"), open bills, this month's documents with the Statement tile
+ * (ledger roles), recent activity (ledger roles) or recent documents (the others), the GroNext
+ * team, and "From GroNext" (the portal's slides, only when it has some; Ruling 215). The money band with the ageing bar and the four number cards is on
  * Outstanding. No stock, no ordering, no "Pay now".
  */
 export function HomeScreen({
@@ -102,6 +165,11 @@ export function HomeScreen({
   const ql = useAccountQuery(
     mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
     LedgerResponse,
+  );
+  const docsFy = thisFinancialYear(today, 'today');
+  const qr = useAccountQuery(
+    mayLedger ? null : `/documents?from=${docsFy.from}&to=${docsFy.to}`,
+    DocumentsResponse,
   );
   const sum = q.state === 'ok' ? q.data : undefined;
   const o = qo.state === 'ok' ? qo.data : undefined;
@@ -207,10 +275,26 @@ export function HomeScreen({
                     <Text style={h.sub}>{lines ? `${counts[code]} to yesterday` : ' '}</Text>
                   </Pressable>
                 ))}
+              {mayLedger && (
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={`Statement, ${formatDmy(fy.from)} to ${formatDmy(fy.to)}`}
+                  onPress={() => go('ledger')}
+                  style={h.tile}
+                >
+                  <View style={h.tileArt}>
+                    <Icon name="statement" size={30} color={t.ink700} />
+                  </View>
+                  <Text style={h.tileLabel}>Statement</Text>
+                  <Text style={h.sub}>
+                    {formatDmy(fy.from).slice(0, 5)} to {formatDmy(fy.to).slice(0, 5)}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           </Sheet>
 
-          {mayLedger && (
+          {mayLedger ? (
             <Sheet>
               <SectionHeader title="Recent activity" link="See all" onLink={() => go('ledger')} />
               {lines && lines.length === 0 && (
@@ -221,12 +305,24 @@ export function HomeScreen({
                   .slice(-5)
                   .reverse()
                   .map((l, i) => <ActivityRow key={`${l.date}-${l.number}-${i}`} l={l} />)}
+              {lines && lines.length > 0 && (
+                <Pressable accessibilityRole="link" onPress={() => go('ledger')} style={h.count}>
+                  <Text style={h.countText}>See full ledger ({lines.length} entries)</Text>
+                </Pressable>
+              )}
             </Sheet>
+          ) : (
+            <RecentDocuments
+              items={qr.state === 'ok' ? qr.data?.items : undefined}
+              today={today}
+              onSeeAll={() => go('documents')}
+            />
           )}
         </>
       )}
       {/* Always shown, also when the account figures cannot be (never an empty Home). */}
       <TeamSheet onReport={report} />
+      <GroNextSlides />
       {q.asOf && <AsOf asOf={q.asOf} />}
     </ScrollView>
   );
@@ -238,6 +334,7 @@ export const h = StyleSheet.create({
   moneyLabel: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   figSub: { fontSize: 13, color: t.ink600 },
   sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  subBold: { fontFamily: fontFamily.bold, color: t.ink900 },
   rail: { gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
   card: {
     width: 136,
@@ -309,6 +406,7 @@ export const h = StyleSheet.create({
   actText: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink900 },
   void: { color: t.ink600, textDecorationLine: 'line-through' },
   actAmt: { alignItems: 'flex-end' },
+  actGap: { gap: 4 },
   actFig: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   actDc: { fontFamily: fontFamily.semibold, fontSize: 11, color: t.ink600 },
 });

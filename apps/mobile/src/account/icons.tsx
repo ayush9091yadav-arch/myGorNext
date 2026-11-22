@@ -33,7 +33,10 @@ export type IconName =
   | 'box'
   | 'back'
   | 'download'
-  | 'close';
+  | 'close'
+  | 'calendar'
+  | 'help'
+  | 'switch';
 
 interface P {
   name: IconName;
@@ -147,6 +150,22 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             <Rect {...st} x={17.5} y={8.5} width={5} height={10} rx={1.2} />
           </>
         );
+      case 'calendar':
+        return (
+          <>
+            <Rect {...st} x={4} y={5.5} width={16} height={14.5} rx={2} />
+            <Path {...st} d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+          </>
+        );
+      case 'help':
+        return (
+          <>
+            <Circle {...st} cx={12} cy={12} r={8.5} />
+            <Path {...st} d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 17.2v.1" />
+          </>
+        );
+      case 'switch':
+        return <Path {...st} d="M5 8.5h13.5M15 5l3.5 3.5L15 12M19 15.5H5.5M9 12l-3.5 3.5L9 19" />;
       case 'check':
         return <Path {...st} d="m5 12.5 4.5 4.5L19 7.5" />;
       case 'clock':

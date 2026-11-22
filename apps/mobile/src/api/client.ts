@@ -69,7 +69,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly requestId?: string,
     message?: string,
-    readonly details?: { triesLeft?: number; retryAfterSeconds?: number },
+    readonly details?: { triesLeft?: number; retryAfterSeconds?: number; asOf?: string },
   ) {
     super(message ?? code);
     this.name = 'ApiError';

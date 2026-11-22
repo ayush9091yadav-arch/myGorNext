@@ -45,12 +45,15 @@ export function ShopTab({
   from,
   open,
   back,
+  findDocument,
 }: {
   stack: readonly ShopRoute[];
   role: Role;
   from: 'home' | 'shop';
   open: (r: ShopRoute) => void;
   back: () => void;
+  /** Ruling 214: "Find document <n>" on a results screen opens Documents searched for n. */
+  findDocument?: (n: string) => void;
 }) {
   return (
     <View style={s.fill}>
@@ -59,6 +62,7 @@ export function ShopTab({
           open,
           back,
           backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop'),
+          findDocument,
         };
         const top = i === stack.length - 1;
         return (

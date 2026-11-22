@@ -193,6 +193,13 @@ export function AsOf({ asOf }: { asOf: string }) {
   );
 }
 
+/** Ruling 218: the stale words, with when the figures were last updated when the server says. */
+export function staleText(asOf: string | undefined): string {
+  if (!asOf) return 'Your account figures are being refreshed.';
+  const { date, time } = istParts(asOf);
+  return `Your account figures are being refreshed. They were last updated ${date} ${time}.`;
+}
+
 /** Loading, not yet synced, stale (no figures) or failed: what shows instead of figures. */
 export function Notice({ q }: { q: AccountQuery<unknown> }) {
   switch (q.state) {
@@ -204,7 +211,7 @@ export function Notice({ q }: { q: AccountQuery<unknown> }) {
     case 'not_synced':
       return <Text style={s.notice}>Your account is being set up. Please check back soon.</Text>;
     case 'stale':
-      return <Text style={s.notice}>Your account figures are being refreshed.</Text>;
+      return <Text style={s.notice}>{staleText(q.asOf)}</Text>;
     case 'not_found':
     case 'error':
       return (

@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { z } from 'zod';
 import {
   DeviceList,
@@ -14,11 +22,12 @@ import {
   shortInr,
   type Device,
   type Me,
+  type Role,
 } from '@mygronext/shared';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { fontFamily, r, t, TARGET } from '../theme';
-import { Icon } from './icons';
-import { thisFinancialYear } from './model';
+import { Icon, type IconName } from './icons';
+import { thisFinancialYear, type Tab } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import { HelpCard, SectionHeader, Sheet, TypeChip } from './ui';
 import { h } from './HomeScreen';
@@ -163,6 +172,58 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
   );
 }
 
+export type ShortcutKey = 'statements' | 'documents' | 'devices' | 'report' | 'call' | 'switch';
+
+export interface Shortcut {
+  key: ShortcutKey;
+  label: string;
+  icon: IconName;
+}
+
+/**
+ * The shortcuts at the top of Account (Ruling 217), as the web's: Statements (the Ledger tab,
+ * ledger roles only), Documents, Your devices, Report a problem, Call GroNext, and Switch firm
+ * only when the person has 2 or more firms.
+ */
+export function accountShortcuts(role: Role, firms: number): Shortcut[] {
+  const out: Shortcut[] = [];
+  if (can(role, 'ledger.view'))
+    out.push({ key: 'statements', label: 'Statements', icon: 'statement' });
+  out.push(
+    { key: 'documents', label: 'Documents', icon: 'documents' },
+    { key: 'devices', label: 'Your devices', icon: 'devices' },
+    { key: 'report', label: 'Report a problem', icon: 'help' },
+    { key: 'call', label: 'Call GroNext', icon: 'phone' },
+  );
+  if (firms >= 2) out.push({ key: 'switch', label: 'Switch firm', icon: 'switch' });
+  return out;
+}
+
+/** The shortcut row: a wrapping row of pill links. Pure, for tests. */
+export function ShortcutRow({
+  items,
+  onPick,
+}: {
+  items: readonly Shortcut[];
+  onPick: (k: ShortcutKey) => void;
+}) {
+  return (
+    <View style={a.pills} accessibilityLabel="Shortcuts">
+      {items.map((x) => (
+        <Pressable
+          key={x.key}
+          accessibilityRole={x.key === 'switch' ? 'button' : 'link'}
+          onPress={() => onPick(x.key)}
+          style={a.pillLink}
+        >
+          <Icon name={x.icon} size={18} color={t.ink900} />
+          <Text style={a.pillText}>{x.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /**
  * Account, in the manner of a shopping app's "You" page: who is signed in and for which firm,
  * this financial year's purchases, credits and payments (ledger roles, up to yesterday), recent
@@ -173,13 +234,29 @@ export function AccountScreen({
   today,
   onAllOut,
   onReport,
+  go,
+  onSwitchFirm,
 }: {
   me: Me;
   today: string;
   onAllOut: () => void;
   /** Open Report a problem. */
   onReport: () => void;
+  /** Open a tab (the Statements and Documents shortcuts). */
+  go: (tab: Tab) => void;
+  /** Open the firm list (shown only for 2+ firms). */
+  onSwitchFirm: () => void;
 }) {
+  const scroll = useRef<ScrollViewInstance>(null);
+  const devicesAt = useRef(0);
+  const pick = (k: ShortcutKey) => {
+    if (k === 'statements') go('ledger');
+    else if (k === 'documents') go('documents');
+    else if (k === 'devices') scroll.current?.scrollTo({ y: devicesAt.current, animated: true });
+    else if (k === 'report') onReport();
+    else if (k === 'call') void Linking.openURL(callUrl());
+    else onSwitchFirm();
+  };
   const mayLedger = can(me.role, 'ledger.view');
   const fy = thisFinancialYear(today, 'yesterday');
   const ql = useAccountQuery(
@@ -194,7 +271,7 @@ export function AccountScreen({
     qo.state === 'ok' ? (qo.data?.items.filter((i) => i.kind === 'cheque') ?? []) : [];
 
   return (
-    <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+    <ScrollView ref={scroll} style={h.scroll} contentContainerStyle={h.body}>
       <View style={a.head}>
         <View style={a.avatar}>
           <Text style={a.avatarText}>{initials(me.displayName)}</Text>
@@ -208,6 +285,8 @@ export function AccountScreen({
           </Text>
         </View>
       </View>
+
+      <ShortcutRow items={accountShortcuts(me.role, me.firms.length)} onPick={pick} />
 
       {mayLedger && (
         <Sheet label="This financial year">
@@ -288,7 +367,13 @@ export function AccountScreen({
         </View>
       </Sheet>
 
-      <Devices onAllOut={onAllOut} />
+      <View
+        onLayout={(e) => {
+          devicesAt.current = e.nativeEvent.layout.y;
+        }}
+      >
+        <Devices onAllOut={onAllOut} />
+      </View>
 
       <Sheet label="Account and help">
         <SectionHeader title="Account and help" />
@@ -324,6 +409,26 @@ const a = StyleSheet.create({
     backgroundColor: t.surface,
   },
   headText: { flex: 1 },
+  pills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    backgroundColor: t.surface,
+  },
+  pillLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: TARGET,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: t.ink500,
+    borderRadius: r.pill,
+    backgroundColor: t.surface,
+  },
+  pillText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
   avatar: {
     width: 52,
     height: 52,

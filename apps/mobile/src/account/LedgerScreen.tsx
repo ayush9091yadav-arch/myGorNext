@@ -9,9 +9,10 @@ import {
   toPaise,
 } from '@mygronext/shared';
 import { fontFamily, t } from '../theme';
-import { ledgerPeriods, ledgerRows, PHONE_LINES, type LedgerRow } from './model';
+import { ledgerRows, PHONE_LINES, thisFinancialYear, type LedgerRow, type Range } from './model';
+import { PeriodPicker } from './PeriodSheet';
 import { useAccountQuery } from './useAccountQuery';
-import { AsOf, BigAmount, Chip, GroupHead, HelpCard, Notice, Sheet, TypeChip } from './ui';
+import { AsOf, BigAmount, GroupHead, HelpCard, Notice, Sheet, TypeChip } from './ui';
 import { h } from './HomeScreen';
 import { PdfButton } from './PdfButton';
 import { o_ } from './OutstandingScreen';
@@ -83,16 +84,43 @@ function Row({ row, onMore }: { row: LedgerRow; onMore: () => void }) {
   }
 }
 
+/** The ledger's type codes, as the web's "What the codes mean" card (Ruling 214). */
+export const LEDGER_CODES: readonly (readonly [string, string])[] = [
+  ['IN', 'Invoice'],
+  ['CN', 'Credit note'],
+  ['GR', 'Goods return'],
+  ['RCT', 'Receipt (your payment)'],
+  ['JE', 'Journal entry'],
+];
+
+/** "What the codes mean": each code chip with its name. */
+export function CodesLegend() {
+  return (
+    <Sheet label="What the codes mean">
+      <Text style={o_.cardTitle} accessibilityRole="header">
+        What the codes mean
+      </Text>
+      {LEDGER_CODES.map(([code, name]) => (
+        <View key={code} style={l.legendRow}>
+          <View style={l.legendChip}>
+            <TypeChip code={code} />
+          </View>
+          <Text style={l.text}>{name}</Text>
+        </View>
+      ))}
+    </Sheet>
+  );
+}
+
 /**
- * Ledger (Ruling R16, design 22-11-2026): the closing balance first, period chips, the four
- * totals, then Opening balance, the lines by month with their running balance (the latest 25
- * on a phone, earlier ones on request), Total and Closing. It runs up to yesterday.
+ * Ledger (Ruling R16, design 22-11-2026): the closing balance first, the period (Ruling 212:
+ * presets or typed days, up to yesterday), the four totals, then Opening balance, the lines by
+ * month with their running balance (the latest 25 on a phone, earlier ones on request), Total
+ * and Closing, and what the codes mean. It runs up to yesterday.
  */
 export function LedgerScreen({ today, mayPdf }: { today: string; mayPdf: boolean }) {
-  const periods = ledgerPeriods(today);
-  const [pick, setPick] = useState(0);
+  const [range, setRange] = useState<Range>(() => thisFinancialYear(today, 'yesterday'));
   const [all, setAll] = useState(false);
-  const range = (periods[pick] ?? periods[0])!.range;
   const q = useAccountQuery(`/ledger?from=${range.from}&to=${range.to}`, LedgerResponse);
   const st = q.state === 'ok' ? q.data : undefined;
 
@@ -118,24 +146,15 @@ export function LedgerScreen({ today, mayPdf }: { today: string; mayPdf: boolean
           )}
         </View>
       )}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={o_.chipsWrap}
-        contentContainerStyle={o_.chips}
-      >
-        {periods.map((p, i) => (
-          <Chip
-            key={p.label}
-            label={p.label}
-            on={pick === i}
-            onPress={() => {
-              setPick(i);
-              setAll(false);
-            }}
-          />
-        ))}
-      </ScrollView>
+      <PeriodPicker
+        value={range}
+        today={today}
+        until="yesterday"
+        onChange={(x) => {
+          setRange(x);
+          setAll(false);
+        }}
+      />
       <Notice q={q} />
       {st && (
         <>
@@ -166,6 +185,7 @@ export function LedgerScreen({ today, mayPdf }: { today: string; mayPdf: boolean
               ))
             )}
           </Sheet>
+          <CodesLegend />
           <View style={o_.pad}>
             <HelpCard />
           </View>
@@ -185,6 +205,8 @@ const l = StyleSheet.create({
   amt: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   more: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
+  legendChip: { width: 40 },
   stat4: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   stat: { width: '50%', gap: 2 },
   statFig: { fontFamily: fontFamily.semibold, fontSize: 17, color: t.ink900 },

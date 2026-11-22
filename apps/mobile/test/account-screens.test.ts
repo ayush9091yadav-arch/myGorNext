@@ -43,7 +43,7 @@ describe('tab bar', () => {
     expect(m.tabsFor('viewer')).not.toContain('ledger');
   });
 
-  it('marks the open tab with a 3 x 32 amber bar on its top edge', () => {
+  it('marks the open tab with a 4 x 43 amber bar on its top edge; every label black (Ruling 211)', () => {
     const tree = (TabBar as (p: object) => ReturnType<typeof createElement>)({
       tabs: m.tabsFor('viewer'),
       current: 'documents',
@@ -65,7 +65,19 @@ describe('tab bar', () => {
     const markers = els.filter((e) => e.props['testID'] === 'tab-marker');
     expect(markers).toHaveLength(1);
     const st = flatten(markers[0]?.props['style'] as never);
-    expect(st).toMatchObject({ top: -1, width: 32, height: 3, backgroundColor: '#F8A90D' });
+    expect(st).toMatchObject({
+      top: -1,
+      width: 43,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: '#F8A90D',
+    });
+    // icons and labels black (#171717) on every tab; the open label semibold
+    const labels = els
+      .filter((e) => e.type === 'Text')
+      .map((e) => flatten(e.props['style'] as never));
+    expect(labels.every((x) => x['color'] === '#171717')).toBe(true);
+    expect(labels.filter((x) => x['fontFamily'] === 'Inter_600SemiBold')).toHaveLength(1);
     // bottom inset added below the 56pt tabs
     expect(
       flatten((tree.props as Record<string, unknown>)['style'] as never)['paddingBottom'],
@@ -129,12 +141,21 @@ describe('ledger rows (Ruling R16)', () => {
     expect(all.some((r) => r.kind === 'more')).toBe(false);
   });
 
-  it('periods end yesterday at the latest', () => {
-    expect(m.ledgerPeriods(TODAY).map((p) => [p.label, p.range])).toEqual([
-      ['This financial year', { from: '2026-04-01', to: '2026-11-19' }],
+  it('presets end yesterday for the ledger, today for documents, held inside the window (Ruling 212)', () => {
+    expect(m.periodChoices(TODAY, 'yesterday').map((p) => [p.label, p.range])).toEqual([
       ['This month', { from: '2026-11-01', to: '2026-11-19' }],
       ['Last month', { from: '2026-10-01', to: '2026-10-31' }],
+      ['This quarter', { from: '2026-10-01', to: '2026-11-19' }],
+      ['This financial year', { from: '2026-04-01', to: '2026-11-19' }],
     ]);
+    expect(m.periodChoices(TODAY, 'today')[0]?.range).toEqual({
+      from: '2026-11-01',
+      to: TODAY,
+    });
+    expect(m.thisFinancialYear(TODAY, 'yesterday')).toEqual({
+      from: '2026-04-01',
+      to: '2026-11-19',
+    });
   });
 });
 
@@ -332,7 +353,10 @@ describe('wording rules', () => {
       // Ruling 197: MessageSettings names WhatsApp and is shown only when message alerts are on
       // (refused in the pilot); every other word rule holds for it too.
       const chat = f === join('account', 'MessageSettings.tsx') ? '' : 'whatsapp|';
-      expect(words(src), f).not.toMatch(
+      // Ruling 213 (amends 135): a documents.pdf row without a PDF says "PDF not available yet";
+      // that one phrase is about the file, not goods, so it alone is allowed.
+      const said = words(src).replace(/PDF not available yet/g, '');
+      expect(said, f).not.toMatch(
         new RegExp(
           `credit limit|available credit|pay now|${chat}reorder|coming soon|\\bstock\\b|availab|deliver|\\border\\b`,
           'i',

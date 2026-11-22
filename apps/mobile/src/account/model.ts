@@ -5,6 +5,8 @@
  */
 import {
   can,
+  clampDate,
+  DOC_SEARCH_RE,
   daysBetween,
   dayBefore,
   financialYearStart,
@@ -15,11 +17,14 @@ import {
   OPENING_OPEN_LABEL,
   openGroupOf,
   owedItems,
+  periodPresets,
+  rangeProblem,
   receiptsOf,
   shortDm,
   shortInr,
   sumMoney,
   toPaise,
+  windowStart,
   type DocumentStatusFilter,
   type DocumentsSummary,
   type LedgerLine,
@@ -27,7 +32,9 @@ import {
   type OpenGroup,
   type OpenItem,
   type Outstanding,
+  type Range,
   type Role,
+  type Until,
 } from '@mygronext/shared';
 
 export type Tab = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
@@ -52,27 +59,77 @@ export function tabsFor(role: Role): Tab[] {
   );
 }
 
-export interface Range {
-  from: string;
-  to: string;
+export type { Range, Until } from '@mygronext/shared';
+
+/**
+ * How far a period may run on the phone (Ruling 212): from the sync window start (never before
+ * DATA_START) to today (documents) or yesterday (the ledger).
+ */
+export function periodBounds(today: string, until: Until): { min: string; max: string } {
+  return { min: windowStart(), max: until === 'yesterday' ? dayBefore(today) : today };
 }
 
-/** This financial year, up to yesterday (the ledger) or today (documents). */
-export function thisFinancialYear(today: string, until: 'today' | 'yesterday'): Range {
-  const to = until === 'yesterday' ? dayBefore(today) : today;
-  return { from: financialYearStart(to), to };
+/** This financial year, up to yesterday (the ledger) or today (documents), from the window start. */
+export function thisFinancialYear(today: string, until: Until): Range {
+  const { min, max } = periodBounds(today, until);
+  const from = financialYearStart(max);
+  return { from: from < min ? min : from, to: max };
 }
 
-/** The ledger's period chips: this FY, this month, last month (all end yesterday at the latest). */
-export function ledgerPeriods(today: string): { label: string; range: Range }[] {
-  const y = dayBefore(today);
-  const monthFrom = `${y.slice(0, 7)}-01`;
-  const lastEnd = dayBefore(monthFrom);
-  return [
-    { label: 'This financial year', range: thisFinancialYear(today, 'yesterday') },
-    { label: 'This month', range: { from: monthFrom, to: y } },
-    { label: 'Last month', range: { from: `${lastEnd.slice(0, 7)}-01`, to: lastEnd } },
-  ];
+/**
+ * The period sheet's presets (Ruling 212, as the web's DateRange): This month, Last month, This
+ * quarter, This financial year, Last financial year, each held inside the window; a preset wholly
+ * before the window start is not offered.
+ */
+export function periodChoices(today: string, until: Until): { label: string; range: Range }[] {
+  const { min, max } = periodBounds(today, until);
+  return periodPresets(max)
+    .filter((p) => p.range.to >= min)
+    .map((p) => ({
+      label: p.label,
+      range: { from: clampDate(p.range.from, min, max), to: clampDate(p.range.to, min, max) },
+    }));
+}
+
+/**
+ * What a typed date field holds, as the phone's number pad types it: digits only, with the
+ * dashes put in (dd-mm-yyyy), at most 8 digits.
+ */
+export function maskDmy(text: string): string {
+  const d = text.replace(/\D/g, '').slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter((x) => x !== '').join('-');
+}
+
+/** A typed dd-mm-yyyy as yyyy-mm-dd; null while incomplete or not a real day. */
+export function parseDmy(text: string): string | null {
+  const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(text.trim());
+  if (!m) return null;
+  const [, dd, mm, yyyy] = m;
+  const iso = `${yyyy}-${mm}-${dd}`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso ? null : iso;
+}
+
+/**
+ * Why the typed period cannot be applied ('' when it can): the web's words (rangeProblem) for a
+ * day outside the window or a start after the end, said at once; a field typed in full but not
+ * a real day, said at once; an empty or unfinished field only on Apply.
+ */
+export function typedPeriodProblem(
+  from: string,
+  to: string,
+  today: string,
+  until: Until,
+  applying: boolean,
+): string {
+  const { min, max } = periodBounds(today, until);
+  const f = parseDmy(from);
+  const t_ = parseDmy(to);
+  if ((from.length === 10 && !f) || (to.length === 10 && !t_)) return 'Enter dates as dd-mm-yyyy.';
+  const p = rangeProblem(f ?? '', t_ ?? '', min, max, until);
+  if (p) return p;
+  if (applying && (!f || !t_)) return 'Enter both dates.';
+  return '';
 }
 
 /** How many ledger lines a phone shows before "Load more" (Ruling R16). */
@@ -148,17 +205,22 @@ export function statusCount(
   return sum && st !== null ? sum.byStatus[st] : null;
 }
 
-/** The list path for a filter; the API reads type, from, to and status. */
+/** A search term the Documents search sends (Ruling 213): empty, or letters, digits, / and -. */
+export const docTermOk = (term: string): boolean => term === '' || DOC_SEARCH_RE.test(term);
+
+/** The list path for a filter; the API reads type, from, to, q and status. */
 export function documentsPath(
   type: 'IN' | 'CN' | 'GR' | null,
   range: Range,
   status: DocumentStatusFilter | null,
   cursor?: string,
+  q = '',
 ): string {
   const p = new URLSearchParams();
   if (type) p.set('type', type);
   p.set('from', range.from);
   p.set('to', range.to);
+  if (q) p.set('q', q);
   if (status && statusChipsShown(type)) p.set('status', status);
   if (cursor) p.set('cursor', cursor);
   return `/documents?${p.toString()}`;

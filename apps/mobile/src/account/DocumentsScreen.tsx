@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   DocumentsResponse,
   DocumentsSummaryResponse,
@@ -11,33 +11,141 @@ import {
   type DocumentStatusFilter,
 } from '@mygronext/shared';
 import { apiGet } from '../api/client';
-import { fontFamily, t } from '../theme';
+import { fontFamily, r, t, TARGET } from '../theme';
+import { Icon } from './icons';
 import {
   DOC_TYPES,
   STATUS_CHIPS,
+  docTermOk,
   documentsPath,
   statusChipsShown,
   statusCount,
   thisFinancialYear,
   typeCount,
+  type Range,
 } from './model';
+import { PeriodPicker } from './PeriodSheet';
 import { useAccountQuery } from './useAccountQuery';
 import { AsOf, Chip, GroupHead, HelpCard, Notice, Sheet, StatusBadge, TypeChip } from './ui';
 import { h } from './HomeScreen';
 import { amount, o_ } from './OutstandingScreen';
 import { PdfButton } from './PdfButton';
 
+/** The words under the search field when the term cannot be sent (Ruling 213). */
+export const DOC_TERM_PROBLEM = 'Use letters, numbers, / or - only.';
+/** How long after the last key the search is sent. */
+export const DOC_SEARCH_MS = 300;
+
 /**
- * Documents (design 22-11-2026): type chips with counts, status chips for invoices, the list by
- * month with each month's count and invoice total, and a status badge on every row (decision
- * 90). Never an open amount (Ruling 80). A row's PDF opens in the phone's viewer for roles
- * with documents.pdf (Ruling 135); a row without one shows no control.
+ * One document row: type and number, total, status badge and date, the due date on an invoice
+ * that has one, and for documents.pdf roles the PDF control, or "PDF not available yet" as plain
+ * text (not a control) on a row without one (Ruling 213). Pure, for tests.
  */
-export function DocumentsScreen({ today, mayPdf }: { today: string; mayPdf: boolean }) {
-  const range = thisFinancialYear(today, 'today');
+export function DocRow({ x, today, mayPdf }: { x: DocumentRow; today: string; mayPdf: boolean }) {
+  return (
+    <View style={o_.row}>
+      <View style={o_.line}>
+        <View style={o_.doc}>
+          <TypeChip code={x.code} />
+          <Text style={[o_.no, x.cancelled && h.void]}>{x.number}</Text>
+        </View>
+        <Text style={o_.open}>{amount(x.total)}</Text>
+      </View>
+      <View style={o_.line}>
+        <View style={[o_.doc, d.left]}>
+          <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
+          <Text style={h.sub}>{formatDmy(x.date)}</Text>
+          {x.code === 'IN' && x.dueOn !== null && (
+            <Text style={h.sub}>Due {formatDmy(x.dueOn)}</Text>
+          )}
+        </View>
+        {mayPdf && x.pdf && (
+          <PdfButton
+            compact
+            path={`/documents/${x.id}/pdf`}
+            name={`${x.code}-${x.number}.pdf`}
+            label="PDF"
+            a11y={`Open ${x.code} ${x.number} PDF`}
+          />
+        )}
+        {mayPdf && !x.pdf && <Text style={[h.sub, d.none]}>PDF not available yet</Text>}
+      </View>
+    </View>
+  );
+}
+
+/** The search by number: the field, a clear control and the problem line. Pure, for tests. */
+export function DocSearch({ text, onText }: { text: string; onText: (v: string) => void }) {
+  const ok = docTermOk(text.trim());
+  return (
+    <View style={d.searchWrap}>
+      <View style={[d.search, !ok && d.searchBad]}>
+        <Icon name="search" size={20} color={t.ink700} />
+        <TextInput
+          value={text}
+          onChangeText={onText}
+          placeholder="Search by number"
+          placeholderTextColor={t.ink600}
+          autoCorrect={false}
+          autoCapitalize="characters"
+          spellCheck={false}
+          returnKeyType="search"
+          maxLength={20}
+          accessibilityLabel="Search by number"
+          style={d.searchInput}
+        />
+        {text !== '' && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            onPress={() => onText('')}
+            style={d.clear}
+          >
+            <Icon name="close" size={18} color={t.ink700} />
+          </Pressable>
+        )}
+      </View>
+      {!ok && (
+        <Text style={[h.sub, h.red]} accessibilityRole="alert">
+          {DOC_TERM_PROBLEM}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Documents (design 22-11-2026): the search by number (Ruling 213, sent 300 ms after the last
+ * key), the period (Ruling 212, up to today), type chips with counts, status chips for invoices,
+ * the list by month with each month's count and invoice total, and a status badge on every row
+ * (decision 90). Never an open amount (Ruling 80). A row's PDF opens in the phone's viewer for
+ * roles with documents.pdf (Ruling 135). `initialQuery` is the number a notice or "Find
+ * document" opened it with (Ruling 214).
+ */
+export function DocumentsScreen({
+  today,
+  mayPdf,
+  initialQuery = '',
+}: {
+  today: string;
+  mayPdf: boolean;
+  initialQuery?: string;
+}) {
+  const [range, setRange] = useState<Range>(() => thisFinancialYear(today, 'today'));
   const [type, setType] = useState<'IN' | 'CN' | 'GR' | null>(null);
   const [status, setStatus] = useState<DocumentStatusFilter | null>(null);
-  const path = documentsPath(type, range, status);
+  const [text, setText] = useState(initialQuery);
+  const [search, setSearch] = useState(initialQuery.trim());
+  const term = text.trim();
+  const termOk = docTermOk(term);
+  // Searched 300 ms after the last key; a term that cannot be sent is not.
+  useEffect(() => {
+    if (!termOk) return;
+    const id = setTimeout(() => setSearch(term), DOC_SEARCH_MS);
+    return () => clearTimeout(id);
+  }, [term, termOk]);
+
+  const path = documentsPath(type, range, status, undefined, search);
   const q = useAccountQuery(path, DocumentsResponse);
   const qs = useAccountQuery(
     `/documents/summary?from=${range.from}&to=${range.to}`,
@@ -46,22 +154,33 @@ export function DocumentsScreen({ today, mayPdf }: { today: string; mayPdf: bool
   const sum = qs.state === 'ok' ? qs.data : undefined;
   const first = q.state === 'ok' ? q.data : undefined;
 
-  const [more, setMore] = useState<{ items: DocumentRow[]; next: string | null } | null>(null);
+  const [more, setMore] = useState<{
+    path: string;
+    items: DocumentRow[];
+    next: string | null;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     setMore(null);
     setError('');
   }, [first]);
-  const items = first ? [...first.items, ...(more?.items ?? [])] : [];
-  const next = more ? more.next : (first?.nextCursor ?? null);
+  // Pages of another filter (an answer that came in after a change) are not shown.
+  const extra = more?.path === path ? more : null;
+  const items = first ? [...first.items, ...(extra?.items ?? [])] : [];
+  const next = extra ? extra.next : (first?.nextCursor ?? null);
   const loadMore = async () => {
     if (!next || busy) return;
     setBusy(true);
     setError('');
+    const at = path;
     try {
-      const r = await apiGet(documentsPath(type, range, status, next), DocumentsResponse);
-      setMore((m) => ({ items: [...(m?.items ?? []), ...r.data.items], next: r.data.nextCursor }));
+      const r = await apiGet(documentsPath(type, range, status, next, search), DocumentsResponse);
+      setMore((m) => ({
+        path: at,
+        items: [...(m?.path === at ? m.items : []), ...r.data.items],
+        next: r.data.nextCursor,
+      }));
     } catch {
       setError('More documents could not be loaded. Try again.');
     } finally {
@@ -69,17 +188,25 @@ export function DocumentsScreen({ today, mayPdf }: { today: string; mayPdf: bool
     }
   };
 
+  // "N documents" when the list is narrowed by a type, a status or a search.
+  const narrowed = type !== null || search !== '' || (statusChipsShown(type) && status !== null);
+  const countLine = next
+    ? `${items.length} documents shown, more to load`
+    : items.length === 1
+      ? '1 document'
+      : `${items.length} documents`;
+
   return (
-    <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+    <ScrollView style={h.scroll} contentContainerStyle={h.body} keyboardShouldPersistTaps="handled">
       <View style={o_.head}>
         <Text style={o_.title} accessibilityRole="header">
           Documents
         </Text>
-        <Text style={h.sub}>
-          {formatDmy(range.from)} to {formatDmy(range.to)}, totals include GST
-        </Text>
+        <Text style={h.sub}>Totals include GST</Text>
       </View>
       <View style={d.filters}>
+        <DocSearch text={text} onText={setText} />
+        <PeriodPicker value={range} onChange={setRange} today={today} until="today" />
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -115,6 +242,11 @@ export function DocumentsScreen({ today, mayPdf }: { today: string; mayPdf: bool
       </View>
       <Notice q={q} />
       {first && items.length === 0 && <Text style={o_.emptyBig}>No documents found</Text>}
+      {first && narrowed && items.length > 0 && (
+        <Text style={[h.sub, d.count]} accessibilityLiveRegion="polite">
+          {countLine}
+        </Text>
+      )}
       {first && items.length > 0 && (
         <Sheet label="Documents">
           {groupByMonth(items, (x) => x.date).map((g) => {
@@ -128,30 +260,7 @@ export function DocumentsScreen({ today, mayPdf }: { today: string; mayPdf: bool
                   }`}
                 />
                 {g.rows.map((x) => (
-                  <View key={x.id} style={o_.row}>
-                    <View style={o_.line}>
-                      <View style={o_.doc}>
-                        <TypeChip code={x.code} />
-                        <Text style={[o_.no, x.cancelled && h.void]}>{x.number}</Text>
-                      </View>
-                      <Text style={o_.open}>{amount(x.total)}</Text>
-                    </View>
-                    <View style={o_.line}>
-                      <View style={[o_.doc, d.left]}>
-                        <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
-                        <Text style={h.sub}>{formatDmy(x.date)}</Text>
-                      </View>
-                      {mayPdf && x.pdf && (
-                        <PdfButton
-                          compact
-                          path={`/documents/${x.id}/pdf`}
-                          name={`${x.code}-${x.number}.pdf`}
-                          label="PDF"
-                          a11y={`Open ${x.code} ${x.number} PDF`}
-                        />
-                      )}
-                    </View>
-                  </View>
+                  <DocRow key={x.id} x={x} today={today} mayPdf={mayPdf} />
                 ))}
               </View>
             );
@@ -184,4 +293,27 @@ const d = StyleSheet.create({
   left: { justifyContent: 'flex-start', gap: 10 },
   more: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   moreText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  none: { flexShrink: 1, textAlign: 'right' },
+  count: { paddingHorizontal: 16 },
+  searchWrap: { gap: 6, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: t.surface },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: TARGET,
+    paddingLeft: 12,
+    borderWidth: 1,
+    borderColor: t.ink500,
+    borderRadius: r.tile,
+    backgroundColor: t.surface,
+  },
+  searchBad: { borderColor: t.red700 },
+  searchInput: {
+    flex: 1,
+    minHeight: TARGET,
+    fontFamily: fontFamily.regular,
+    fontSize: 16,
+    color: t.ink900,
+  },
+  clear: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
 });

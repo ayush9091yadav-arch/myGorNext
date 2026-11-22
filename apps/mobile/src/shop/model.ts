@@ -201,6 +201,8 @@ export interface ShopNav {
   back(): void;
   /** What Back returns to, for the "‹ label" row. */
   backLabel: string;
+  /** Ruling 214: open the Documents tab searched for a number ("Find document <n>"). */
+  findDocument?: (n: string) => void;
 }
 
 /** The "‹ label" of the screen under the open one. */

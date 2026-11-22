@@ -146,7 +146,7 @@ export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopN
       {d && <OffersView d={d} f={f} onFilter={setF} nav={nav} />}
       {d && d.offers.length > 0 && (
         <View style={m_.pad}>
-          <HelpCard />
+          <HelpCard lead="Questions on an offer?" />
         </View>
       )}
       <UpdatedLine asOf={q.asOf} what="Offers" />

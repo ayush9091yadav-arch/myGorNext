@@ -9,6 +9,7 @@ export type AccountQueryState =
 export interface AccountQuery<T> {
   state: AccountQueryState;
   data?: T;
+  /** When the figures were last synced: with `ok`, and with `stale` when the server says. */
   asOf?: string;
   /** The API's error code when `state` is 'error' (e.g. price_sort_unavailable). */
   code?: string;
@@ -16,6 +17,12 @@ export interface AccountQuery<T> {
 }
 
 type Settled<T> = Omit<AccountQuery<T>, 'retry'>;
+
+/** data_stale carries when the figures were last synced (`details.asOf`), when the server says. */
+export function staleAsOf(err: ApiError): string | undefined {
+  const at = err.details?.asOf;
+  return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : undefined;
+}
 
 /**
  * GET an account read (`{ data, asOf }`) and map the portal's sync errors to screen states, as
@@ -47,7 +54,7 @@ export function useAccountQuery<T>(
         if (err instanceof ApiError && err.code === 'not_synced')
           setResult({ state: 'not_synced' });
         else if (err instanceof ApiError && err.code === 'data_stale')
-          setResult({ state: 'stale' });
+          setResult({ state: 'stale', asOf: staleAsOf(err) });
         else if (err instanceof ApiError && err.status === 404) setResult({ state: 'not_found' });
         else setResult({ state: 'error', code: err instanceof ApiError ? err.code : undefined });
       },
