@@ -165,7 +165,8 @@ describe('offers: pages', () => {
       await screen.findByRole('heading', { level: 1, name: 'Brand offers' }),
     ).toBeInTheDocument();
     expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
-    const nimbus = screen.getByRole('region', { name: 'Nimbus' });
+    // The heading can render before the offers arrive: wait for them (flaked under a full gate).
+    const nimbus = await screen.findByRole('region', { name: 'Nimbus' });
     expect(within(nimbus).getAllByRole('link')).toHaveLength(2);
     expect(screen.getByRole('region', { name: 'Orbit' })).toBeInTheDocument();
     const cats = within(screen.getByRole('group', { name: 'Categories' }));
