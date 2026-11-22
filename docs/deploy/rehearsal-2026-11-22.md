@@ -15,6 +15,18 @@ Run again after the whole-branch review (rulings 172-175), on images built from 
 commit: **`Rehearsal PASSED (48 checks)`**. The added check runs the core `check-config` service
 and a one-off API check beside the running stack (Ruling 174).
 
+Run again for plan 14 (the S3 PDF source, Rulings 282-292), branch `feat/pdf-source`, on images
+built from commit `fe79037` (`MYGRONEXT_TAG=p14-fe79037`, web `WEB_BUILD=check`):
+**`Rehearsal PASSED (54 checks)`**. New checks: the MinIO stand-in over TLS with the rehearsal
+CA; the writer key only puts and the reader key only reads (no put, no delete); the
+production-mode worker image reads the store (`pdf-source.js check`); four more unsafe PDF
+settings refused by the image (http endpoint, the metadata address, a shipped secret,
+`PDF_SOURCE_DIR` in production); the synthetic PDFs uploaded with the writer key, 180 published
+through `S3PdfSource` with the reader key, and one document PDF (2,311 bytes) opened through nginx
+and the API. Two rehearsal fixes on the way: the MinIO container's non-root uid 65532 is allowed
+in the hardening check, and phase B's fake order receiver no longer inherits the http order URLs
+and keys (the development-mode worker refused them since the ordering settings were added).
+
 ## What ran
 
 - The production compose files `infra/compose/core.yml` and `dmz.yml` with the rehearsal overrides
@@ -90,5 +102,7 @@ TLS stayed as in phase A.
 
 - The VLAN split and FortiGate rules: one docker network stands in for both ranges.
 - Cloudflare tunnel, real Turnstile, the WhatsApp Cloud API, SMTP, SAP and Sales Connect.
+- AWS S3 and Inkwell: MinIO stands in for the bucket and `scripts/pdf-upload.ts` for Inkwell;
+  real Crystal PDFs are the owner's `pdf-source.js match` check (Ruling 291).
 - The release web build (needs the owner's texts and site key; it refuses without them, checked).
 - Real devices (deploy runbook step 10).
