@@ -32,6 +32,7 @@ Pick the smallest switch that is enough:
 | Incremental sync misses a change          | Set `ACCOUNT_SYNC_MODE=full` in core.env, then `CORE up -d --wait sync-worker`. Every firm is fully refreshed every tick (Ruling 95).          |
 | Deliveries show something wrong           | `DELIVERIES_ENABLED=false` in dmz.env and recreate the API (the page and route go); `DELIVERY_SOURCE=off` in core.env and recreate the worker. |
 | Message alerts go wrong (after the pilot) | `NOTIFY_WHATSAPP=off` and `NOTIFY_EMAIL=off` in core.env, then recreate the worker: nothing more is sent, the in-app list stays (Ruling 190).  |
+| Ordering goes wrong                       | `ORDERING_ENABLED=false` in dmz.env and recreate the API: the cart, orders and their routes go (404). Sent orders stay in Sales Connect; set `ORDER_PUSH=off` in core.env and recreate the worker to stop sending what is still pending. |
 
 ## 2. Roll back the images (minutes)
 

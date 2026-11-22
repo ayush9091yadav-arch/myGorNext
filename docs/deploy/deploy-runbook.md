@@ -112,6 +112,13 @@ Rules (Ruling 164):
   `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` and `NOTIFY_WA_PHONE_NUMBER_ID` empty (DMZ), and
   `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` with the `NOTIFY_WA_*` empty (core). The checks refuse a
   switch-on while `PILOT_READ_ONLY=true` (Ruling 190). The in-app notifications need no setting.
+- Ordering (plan 13, Rulings 260-261) is allowed in the read-only pilot. Switch it on in this
+  order: core first (`ORDER_PUSH=http`, `ORDER_PUSH_URL`, `ORDER_STATUS_URL` both https, and
+  `ORDER_KEYS`, its own key shared with Sales Connect), then the DMZ (`ORDERING_ENABLED=true`,
+  with `ORDER_CONFIRM_ABOVE_INR`, `ORDER_MAX_VALUE_INR`, `ORDER_DAY_MAX_VALUE_INR` as the owner
+  confirmed). The worker cannot see the API's flag, so with the API on and the worker off orders
+  wait in the outbox as "Received" and nothing reaches Sales Connect. `ORDER_PUSH=fake` is refused
+  outside development and test.
 - Set `MYGRONEXT_TAG=<tag>`.
 - The DMZ file has no SAP, superuser or provisioning values.
 

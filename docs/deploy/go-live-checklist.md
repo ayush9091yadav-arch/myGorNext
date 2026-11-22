@@ -64,6 +64,10 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
     Only needed once SC-2 is live.
   - issue push (the portal to Sales Connect, SC-6): `ISSUE_PUSH_KEYS=ip1:<base64>`, and the
     receiver URL `ISSUE_PUSH_URL` (https).
+  - order requests (the portal to Sales Connect and the status pull, SC-7, plan 13):
+    `ORDER_KEYS=or1:<base64>`, its own key (never one of the lists above), with
+    `ORDER_PUSH_URL` and `ORDER_STATUS_URL` (https). Only once Sales Connect has built SC-7
+    (`docs/order-request-contract.md`, section 7).
     The same values go into the Sales Connect settings, under that project's own process.
 - [ ] **Pilot firms**: the CardCodes and business-group keys for `firm:activate`, and the pilot
       partners' Partner Users in Sales Connect.
@@ -80,16 +84,22 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       `ISSUE_RETENTION_DAYS`). It must match the privacy notice.
 - [ ] **Invoice PDFs in the pilot**: document PDFs show "PDF not available yet" until the S3 PDF
       source exists (Ruling 169). The ledger PDF works. Owner: OK for the pilot? (yes / wait)
-- [ ] The **human security review** of auth, RLS and migrations (decisions, "Before the pilot").
+- [ ] The **human security review** of auth, RLS and migrations (decisions, "Before the pilot"),
+      including migrations 027 (spray breaker) and 028 (ordering, the order confirmation code).
+- [ ] **Ordering in the pilot** (owner change 22-11-2026, Rulings 239-268): confirm the limits
+      (code above ₹1,00,000 an order or a person's day; ₹10,00,000 an order; ₹20,00,000 a firm a
+      day; 20 orders a person a day) and that Sales Connect has SC-7 live and tested against the
+      golden vector. Until then `ORDERING_ENABLED=false`.
 
 ## B. On the day (the deploy runbook does each step)
 
 - [ ] Images built on the build PC with the release tag; release web build passes (`docs/deploy/deploy-runbook.md` step 1)
 - [ ] TLS: private CA made, `ca.key` stored offline (step 2)
 - [ ] Env files filled on both VMs, `check-config` says `config ok` on both (step 3)
-- [ ] Core up: Postgres healthy, `migrate` run (001-026), `migrate status` shows 0 pending (step 4)
+- [ ] Core up: Postgres healthy, `migrate` run (001-028), `migrate status` shows 0 pending (step 4)
 - [ ] Deliveries off: `DELIVERIES_ENABLED=false` in dmz.env, `DELIVERY_SOURCE=off` in core.env (Rulings 92, 177)
 - [ ] Message alerts off: `NOTIFY_MESSAGES_ENABLED=false` and the `WA_WEBHOOK_*` / `NOTIFY_WA_PHONE_NUMBER_ID` empty in dmz.env; `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` and the `NOTIFY_WA_*` empty in core.env (Ruling 190). The in-app bell works with no setting
+- [ ] Ordering: either off on both VMs (`ORDERING_ENABLED=false` in dmz.env, `ORDER_PUSH=off` in core.env), or on with `ORDER_PUSH=http` in core.env **first** (with `ORDER_KEYS`, `ORDER_PUSH_URL`, `ORDER_STATUS_URL`), then `ORDERING_ENABLED=true` in dmz.env. The two checks cannot see each other (Ruling 261); one test order from the test partner reaches a Sales Order Approval in Sales Connect and comes back as Received
 - [ ] DMZ up: 4 API replicas and nginx healthy, through the tunnel `https://my.gronext.in/v1/health` = 200 (steps 5-6)
 - [ ] Backups: the timer is enabled, the first backup has run, a restore drill passed on the identity machine (step 7)
 - [ ] Kill-switch drill: every admin CLI command run once against the **new** core stack before partners are added (infra/README.md). Date: ______
