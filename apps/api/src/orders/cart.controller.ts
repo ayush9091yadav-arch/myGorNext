@@ -35,7 +35,11 @@ import { audit, badRequest, OrderError, requireOrdering } from './ordering.js';
 const Id = z.uuid();
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Not found' });
 
-/** The session person's cart row in the session firm, made on first use; version + 1. */
+/**
+ * The session person's cart row in the session firm, made on first use; version + 1. It also
+ * locks the row to the end of the transaction, so every cart change calls it FIRST: two changes,
+ * or a change and a submit, then run one after the other (Ruling 272).
+ */
 async function touchCart(tx: DealerTx, s: SessionData): Promise<string> {
   const r = await tx.query<{ id: string }>(
     `INSERT INTO dealer.cart (firm_id, person_id) VALUES ($1, $2)
@@ -166,6 +170,8 @@ export class CartController {
     const body = CartSetUnits.safeParse(raw);
     if (!body.success) throw badRequest();
     const out = await this.db.run(s, async (tx) => {
+      // The cart row first, then its lines (Ruling 272): the same order a submit locks them in.
+      await touchCart(tx, s);
       const r = await tx.query(
         `UPDATE dealer.cart_line l SET units = $2
            FROM dealer.cart c
@@ -173,7 +179,6 @@ export class CartController {
         [id, body.data.units, s.personId],
       );
       if (r.rowCount === 0) throw notFound();
-      await touchCart(tx, s);
       return pricedCart(tx, s.personId, this.clock.now());
     });
     await audit(this.infra, s, 'cart.update', { lineId: id, units: body.data.units }, req);
@@ -190,13 +195,13 @@ export class CartController {
     requireOrdering(this.cfg);
     if (!Id.safeParse(id).success) throw notFound();
     const out = await this.db.run(s, async (tx) => {
+      await touchCart(tx, s);
       const r = await tx.query(
         `DELETE FROM dealer.cart_line l USING dealer.cart c
           WHERE l.id = $1 AND c.id = l.cart_id AND c.person_id = $2`,
         [id, s.personId],
       );
       if (r.rowCount === 0) throw notFound();
-      await touchCart(tx, s);
       return pricedCart(tx, s.personId, this.clock.now());
     });
     await audit(this.infra, s, 'cart.remove', { lineId: id }, req);

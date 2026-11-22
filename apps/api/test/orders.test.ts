@@ -877,6 +877,46 @@ describe('review and submit (Rulings 248-252)', () => {
     expect(ok.statusCode, ok.body).toBe(201);
   });
 
+  it('a cart change racing a submit never mixes: the order has it, or the change is refused (Ruling 272)', async () => {
+    const f = await seed.firm();
+    const ship = await shipTo(f, 'Shop', true);
+    for (let round = 0; round < 6; round++) {
+      const a = await who('purchaser', f);
+      await add(a, [
+        ['LAP-1', 1],
+        ['TV-2', 1],
+      ]);
+      const cart = CartResponse.parse((await call('GET', '/v1/cart', a.cred)).json()).data;
+      const line = cart.lines[0]?.id ?? '';
+      const rv = OrderReviewResponse.parse((await review(a, { shipToId: ship })).json()).data;
+      const submit = () =>
+        call('POST', '/v1/orders', a.cred, { shipToId: ship, payloadHash: rv.payloadHash });
+      const change = () =>
+        round % 2 === 0
+          ? call('PATCH', `/v1/cart/lines/${line}`, a.cred, { units: 3 })
+          : call('DELETE', `/v1/cart/lines/${line}`, a.cred);
+      // Which of the two starts first varies by round.
+      const early = round % 3 === 0 ? null : change();
+      const subP = submit();
+      const [sub, chg] = await Promise.all([subP, early ?? change()]);
+      const pair = [sub.statusCode, chg.statusCode];
+      // Either the order went as reviewed and the change found no cart, or the change won and
+      // the submit was told the cart changed. Never a server error, never both.
+      expect(
+        [
+          [201, 404],
+          [409, 200],
+        ],
+        `${sub.body} ${chg.body}`,
+      ).toContainEqual(pair);
+      const o = await seed.admin.query<{ units: number }>(
+        'SELECT units FROM dealer.order_request WHERE person_id = $1',
+        [a.id],
+      );
+      expect(o.rows).toEqual(pair[0] === 201 ? [{ units: 2 }] : []);
+    }
+  });
+
   it('per order and per firm day value limits, and 20 orders a person a day (Ruling 252)', async () => {
     const a = await who('owner');
     await add(a, [['TV-1', 2]]);

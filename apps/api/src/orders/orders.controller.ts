@@ -308,6 +308,9 @@ export class OrdersController {
         await tx.query(`SELECT pg_advisory_xact_lock(hashtext('order:' || $1::text))`, [s.firmId]);
         const raced = await this.existing(s, tx, hash);
         if (raced !== null) return { id: raced, fresh: false, confirmed: false };
+        // The cart row is held to the end (Ruling 272): a cart change in another tab either is in
+        // this build (then the hash differs) or waits and finds the cart gone.
+        await tx.query('SELECT 1 FROM dealer.cart WHERE person_id = $1 FOR UPDATE', [s.personId]);
         const b = await this.build(tx, s, body.data);
         if (b.review.payloadHash !== hash) throw new OrderError('cart_changed');
         const n = await tx.query<{ n: number }>(
