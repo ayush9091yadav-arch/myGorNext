@@ -51,15 +51,15 @@ export function DocRow({ x, today, mayPdf }: { x: DocumentRow; today: string; ma
         </View>
         <Text style={o_.open}>{amount(x.total)}</Text>
       </View>
-      <View style={o_.line}>
-        <View style={[o_.doc, d.left]}>
-          <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
-          <Text style={h.sub}>{formatDmy(x.date)}</Text>
-          {x.code === 'IN' && x.dueOn !== null && (
-            <Text style={h.sub}>Due {formatDmy(x.dueOn)}</Text>
-          )}
-        </View>
-        {mayPdf && x.pdf && (
+      <View style={[o_.doc, d.left]}>
+        <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
+        <Text style={[h.sub, d.when]} numberOfLines={1}>
+          {formatDmy(x.date)}
+          {x.code === 'IN' && x.dueOn !== null ? ` · Due ${formatDmy(x.dueOn)}` : ''}
+        </Text>
+      </View>
+      {mayPdf && x.pdf && (
+        <View style={d.acts}>
           <PdfButton
             compact
             path={`/documents/${x.id}/pdf`}
@@ -67,9 +67,9 @@ export function DocRow({ x, today, mayPdf }: { x: DocumentRow; today: string; ma
             label="PDF"
             a11y={`Open ${x.code} ${x.number} PDF`}
           />
-        )}
-        {mayPdf && !x.pdf && <Text style={[h.sub, d.none]}>PDF not available yet</Text>}
-      </View>
+        </View>
+      )}
+      {mayPdf && !x.pdf && <Text style={[h.sub, d.none]}>PDF not available yet</Text>}
     </View>
   );
 }
@@ -288,6 +288,8 @@ export function DocumentsScreen({
 }
 
 const d = StyleSheet.create({
+  when: { flexShrink: 1 },
+  acts: { alignItems: 'flex-end', marginTop: 6 },
   filters: { backgroundColor: t.surface },
   statusRow: { paddingTop: 0 },
   left: { justifyContent: 'flex-start', gap: 10 },

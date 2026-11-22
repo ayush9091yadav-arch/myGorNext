@@ -7,7 +7,7 @@ export const watermarkText = (code: string, today: string): string =>
   `${code} · ${formatDmy(today)}`;
 
 const ROWS = 9;
-const PER_ROW = 3;
+const PER_ROW = 2;
 
 /**
  * A faint, tiled, rotated line over a protected screen (Ruling 222): a photo of the screen taken
@@ -22,39 +22,49 @@ export function Watermark({ code, today }: { code: string; today: string }) {
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={s.layer}
+      style={s.clip}
       testID="watermark"
     >
-      {Array.from({ length: ROWS }, (_, i) => (
-        <View key={i} style={[s.row, i % 2 === 1 && s.offset]}>
-          {Array.from({ length: PER_ROW }, (__, j) => (
-            <Text key={j} style={s.text} numberOfLines={1}>
-              {line}
-            </Text>
-          ))}
-        </View>
-      ))}
+      <View style={s.layer}>
+        {Array.from({ length: ROWS }, (_, i) => (
+          <View key={i} style={[s.row, i % 2 === 1 && s.offset]}>
+            {Array.from({ length: PER_ROW }, (__, j) => (
+              <Text key={j} style={s.text} numberOfLines={1}>
+                {line}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  layer: {
+  /** Holds the tiles inside the screen area: never over the band or the tab bar. */
+  clip: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
     overflow: 'hidden',
+  },
+  layer: {
+    position: 'absolute',
+    top: '-25%',
+    left: '-25%',
+    right: '-25%',
+    bottom: '-25%',
     justifyContent: 'space-around',
-    transform: [{ rotate: '-28deg' }, { scale: 1.4 }],
+    transform: [{ rotate: '-28deg' }],
   },
   row: { flexDirection: 'row', justifyContent: 'space-around' },
   offset: { paddingLeft: 90 },
   text: {
     fontFamily: fontFamily.semibold,
-    fontSize: 14,
-    letterSpacing: 0.5,
-    color: 'rgba(23, 23, 23, 0.06)',
+    fontSize: 12,
+    letterSpacing: 0.4,
+    color: 'rgba(23, 23, 23, 0.045)',
   },
 });
