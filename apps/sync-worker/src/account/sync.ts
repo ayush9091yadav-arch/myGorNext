@@ -57,9 +57,18 @@ const SEVERITY: Readonly<Record<AlertCode, 2 | 3>> = {
 
 /** The firm's partner data, children first (FK order). The delivery state would cascade
  *  with its document; it is deleted explicitly so the count is honest. Bought items, served
- *  prices and the team card (plans 6 and 9) go too (Ruling 176); partner reports stay under
- *  their own retention (Ruling 157). */
+ *  prices and the team card (plans 6 and 9) go too (Ruling 176), and the notifications, read
+ *  marks, settings and messages (plan 10, Ruling 196); partner reports stay under their own
+ *  retention (Ruling 157). */
 const PURGE_ORDER = [
+  // Notifications first (plan 10, Ruling 196): a notice cascades from its document, so deleting
+  // it here keeps the count honest.
+  'core.notify_message',
+  'dealer.notification_read',
+  'dealer.notification',
+  'dealer.notify_pref',
+  'core.notify_seen',
+  'core.notify_firm_state',
   'dealer.delivery_state',
   'dealer.document_pdf',
   'dealer.document',

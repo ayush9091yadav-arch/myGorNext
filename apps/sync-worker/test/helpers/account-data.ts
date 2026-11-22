@@ -6,6 +6,12 @@ import { createLogger } from '../../src/logger.js';
 import { sapRows } from '../fixtures/account-sap.js';
 
 export const PURGED_TABLES = [
+  'core.notify_message',
+  'dealer.notification_read',
+  'dealer.notification',
+  'dealer.notify_pref',
+  'core.notify_seen',
+  'core.notify_firm_state',
   'dealer.delivery_state',
   'dealer.document_pdf',
   'dealer.document',
@@ -82,6 +88,43 @@ export async function fillFirm(
      VALUES ($1, 'f', now(), now())`,
     [firmId],
   );
+  // Notifications (plan 10): a notice on the invoice, a read mark, settings, a message and the
+  // deriver's bookkeeping, for one synthetic person.
+  const person = (
+    await sync.query<{ id: string }>(
+      `INSERT INTO auth.person (mobile, display_name, status)
+       VALUES ('+9100' || lpad((floor(random() * 1e8))::bigint::text, 8, '0'), 'Notify Person',
+               'active') RETURNING id`,
+    )
+  ).rows[0]!.id;
+  const note = (
+    await sync.query<{ id: string }>(
+      `INSERT INTO dealer.notification (firm_id, kind, event_key, doc_id, doc_code, doc_number,
+                                        doc_date)
+       SELECT firm_id, 'invoice', 'IN:' || doc_entry, id, 'IN', number, doc_date
+         FROM dealer.document WHERE id = $1 RETURNING id`,
+      [doc],
+    )
+  ).rows[0]!.id;
+  await admin.query(
+    `INSERT INTO dealer.notification_read (notification_id, firm_id, person_id) VALUES ($1, $2, $3)`,
+    [note, firmId, person],
+  );
+  await admin.query(
+    `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{documents}')`,
+    [firmId, person],
+  );
+  await sync.query(
+    `INSERT INTO core.notify_message (notification_id, firm_id, person_id, channel, marketing)
+     VALUES ($1, $2, $3, 'whatsapp', false)`,
+    [note, firmId, person],
+  );
+  await sync.query(`INSERT INTO core.notify_seen (firm_id, event_key) VALUES ($1, 'IN:1')`, [
+    firmId,
+  ]);
+  await sync.query(`INSERT INTO core.notify_firm_state (firm_id, baseline_at) VALUES ($1, now())`, [
+    firmId,
+  ]);
 }
 
 /**

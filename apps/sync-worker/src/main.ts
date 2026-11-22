@@ -24,6 +24,7 @@ import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
 import { AlertDispatcher } from './notify/alert-dispatcher.js';
 import { devInboxSource } from './notify/dev-inbox.js';
+import { NotificationDeriver, purgeOldNotifications } from './notify/derive.js';
 import { FakeMailer, type Mailer, SmtpMailer } from './notify/mailer.js';
 import { MessageDispatcher } from './notify/message-dispatcher.js';
 import { OtpDispatcher } from './notify/otp-dispatcher.js';
@@ -294,6 +295,40 @@ async function main(): Promise<void> {
       ),
     );
   }
+
+  // Notifications (plan 10, Rulings 184-189): derived from what the syncs wrote, every 5 minutes
+  // and once at start (always on: the in-app list is part of the pilot). Delivery events only
+  // while the delivery source is on (Ruling 92).
+  const deriver = new NotificationDeriver({
+    pool: db,
+    log,
+    deliveries: config.deliveries.source !== 'off',
+  });
+  let deriving: Promise<unknown> | null = null;
+  const runDerive = (): Promise<unknown> =>
+    (deriving ??= deriver.run().finally(() => {
+      deriving = null;
+    }));
+  jobs.push(
+    every('notify_derive', 5 * 60_000, runDerive, log),
+    // Ruling 196: notices after 90 days, finished messages after 30.
+    dailyAtIst(
+      'purge_notifications',
+      3,
+      30,
+      async () => {
+        const deleted = await purgeOldNotifications(db, new Date());
+        log.info({ job: 'purge_notifications', ...deleted }, 'retention run');
+      },
+      log,
+    ),
+  );
+  runDerive().catch((err: unknown) =>
+    log.warn(
+      { job: 'notify_derive', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+      'job failed',
+    ),
+  );
 
   // "Report a problem" (plan 9): the outbox is sent every 30 seconds unless the push is off.
   let fakeIssues: FakeIssueReceiver | undefined;
