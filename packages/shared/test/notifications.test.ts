@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CATEGORY_OF,
+  DEFAULT_ON,
+  DEFAULT_QUIET,
+  MARKETING_CATEGORIES,
+  Me,
+  NOTIFICATION_PERMISSION,
+  NOTIFICATION_PRICE_BEARING,
+  NotificationKind,
+  NotificationReadRequest,
+  NotificationsResponse,
+  NotifyCategory,
+  NotifyPrefs,
+  PERMISSIONS,
+  Role,
+  can,
+  categoriesFor,
+  emailCopy,
+  inQuietHours,
+  kindsFor,
+  messageParams,
+  messageParamsProblem,
+  notificationText,
+  quietEndsAt,
+  waKeyword,
+} from '../src/index.js';
+
+const ROLES = Role.options;
+const OFF = { deliveries: false };
+const ON = { deliveries: true };
+
+describe('notification kinds and roles (Ruling 188)', () => {
+  it('every kind has a category and a permission', () => {
+    for (const k of NotificationKind.options) {
+      expect(NotifyCategory.options).toContain(CATEGORY_OF[k]);
+      expect(Object.keys(PERMISSIONS.owner)).toBeDefined();
+      expect(NOTIFICATION_PERMISSION[k]).toBeDefined();
+    }
+  });
+
+  it('a kind that carries a price needs catalogue.price; none carries one today', () => {
+    for (const k of NotificationKind.options) {
+      if (NOTIFICATION_PRICE_BEARING[k]) expect(NOTIFICATION_PERMISSION[k]).toBe('catalogue.price');
+      expect(NOTIFICATION_PRICE_BEARING[k]).toBe(false);
+    }
+  });
+
+  it('receipts are for ledger roles only; deliveries only when the feature is on', () => {
+    expect(kindsFor('owner', OFF)).toEqual([
+      'invoice',
+      'credit_note',
+      'receipt',
+      'offer',
+      'launch',
+    ]);
+    expect(kindsFor('accounts', OFF)).toContain('receipt');
+    expect(kindsFor('purchaser', OFF)).not.toContain('receipt');
+    expect(kindsFor('viewer', OFF)).toEqual(['invoice', 'credit_note', 'offer', 'launch']);
+    expect(kindsFor('viewer', ON)).toEqual(expect.arrayContaining(['dispatched', 'delivered']));
+    for (const r of ROLES)
+      for (const k of kindsFor(r, ON)) expect(can(r, NOTIFICATION_PERMISSION[k])).toBe(true);
+  });
+
+  it('categories per role follow the kinds', () => {
+    expect(categoriesFor('owner', OFF)).toEqual(['documents', 'payments', 'offers', 'launches']);
+    expect(categoriesFor('purchaser', OFF)).toEqual(['documents', 'offers', 'launches']);
+    expect(categoriesFor('viewer', ON)).toEqual(['documents', 'offers', 'launches', 'deliveries']);
+  });
+
+  it('offers and launches are marketing and off by default (Ruling 192)', () => {
+    expect(MARKETING_CATEGORIES).toEqual(['offers', 'launches']);
+    expect(DEFAULT_ON).toEqual(['documents', 'payments', 'deliveries']);
+    expect(DEFAULT_QUIET).toEqual({ from: '21:00', to: '09:00' });
+  });
+});
+
+describe('notification text (Rulings 185, 189)', () => {
+  it('documents, receipts and deliveries', () => {
+    expect(
+      notificationText({
+        kind: 'invoice',
+        docCode: 'IN',
+        docNumber: '12345',
+        docDate: '2026-11-22',
+      }),
+    ).toEqual({ title: 'Invoice IN 12345 raised', body: 'Dated 22-11-2026. See it in Documents.' });
+    expect(
+      notificationText({
+        kind: 'credit_note',
+        docCode: 'CN',
+        docNumber: '678',
+        docDate: '2026-11-21',
+      }),
+    ).toEqual({
+      title: 'Credit note CN 678 issued',
+      body: 'Dated 21-11-2026. See it in Documents.',
+    });
+    expect(
+      notificationText({
+        kind: 'credit_note',
+        docCode: 'GR',
+        docNumber: '12',
+        docDate: '2026-11-21',
+      }).title,
+    ).toBe('Goods return GR 12 recorded');
+    expect(
+      notificationText({
+        kind: 'receipt',
+        docCode: 'RCT',
+        docNumber: '456',
+        docDate: '2026-11-20',
+      }),
+    ).toEqual({
+      title: 'Payment received: RCT 456',
+      body: 'Dated 20-11-2026. It is in your ledger.',
+    });
+    expect(
+      notificationText({
+        kind: 'dispatched',
+        docCode: 'IN',
+        docNumber: '9',
+        docDate: '2026-11-20',
+      }),
+    ).toEqual({ title: 'Invoice IN 9 dispatched', body: 'Dispatched on 20-11-2026.' });
+    expect(
+      notificationText({ kind: 'delivered', docCode: 'IN', docNumber: '9', docDate: '2026-11-21' }),
+    ).toEqual({ title: 'Invoice IN 9 delivered', body: 'Delivered on 21-11-2026.' });
+  });
+
+  it('offers and launches use the brand, the approved title or the item name', () => {
+    expect(
+      notificationText({
+        kind: 'offer',
+        brand: 'HP',
+        name: 'Festive card cashback',
+        docDate: '2026-11-30',
+      }),
+    ).toEqual({
+      title: 'New brand offer from HP',
+      body: 'Festive card cashback · Valid to 30-11-2026',
+    });
+    expect(
+      notificationText({ kind: 'launch', brand: 'Lenovo', name: 'IdeaPad Slim 3 i5 16GB 512GB' }),
+    ).toEqual({ title: 'New launch from Lenovo', body: 'IdeaPad Slim 3 i5 16GB 512GB' });
+  });
+
+  it('never a price, amount, stock, delivery promise, WhatsApp or dealer word', () => {
+    const all = NotificationKind.options.map((kind) =>
+      notificationText({
+        kind,
+        docCode: kind === 'receipt' ? 'RCT' : 'IN',
+        docNumber: '1',
+        docDate: '2026-11-22',
+        brand: 'HP',
+        name: 'Laptop',
+      }),
+    );
+    const text = all.map((t) => `${t.title} ${t.body}`).join(' ');
+    expect(text).not.toMatch(
+      /₹|rs\.?\s|amount|price|stock|available|eta|expected|arriv|soon|whatsapp|dealer/i,
+    );
+  });
+});
+
+describe('message parameters: system values only (Ruling 191, B7)', () => {
+  it('a document message is its code + number and a date', () => {
+    const p = messageParams({
+      kind: 'invoice',
+      docCode: 'IN',
+      docNumber: '12345',
+      docDate: '2026-11-22',
+    });
+    expect(p).toEqual(['IN 12345', '22-11-2026']);
+    expect(messageParamsProblem('invoice', p)).toBeNull();
+    expect(
+      messageParams({ kind: 'receipt', docCode: 'RCT', docNumber: 'A/12', docDate: '2026-11-22' }),
+    ).toEqual(['RCT A/12', '22-11-2026']);
+  });
+
+  it('an offer or launch message is a brand and a date', () => {
+    expect(messageParams({ kind: 'offer', brand: 'HP', name: 'x', docDate: '2026-11-30' })).toEqual(
+      ['HP', '30-11-2026'],
+    );
+    expect(
+      messageParams({ kind: 'launch', brand: 'Lenovo', name: 'x', docDate: '2026-11-22' }),
+    ).toEqual(['Lenovo', '22-11-2026']);
+  });
+
+  it('refuses amounts, links, prices, serials, phones and free text', () => {
+    const bad: [Parameters<typeof messageParamsProblem>[0], string[]][] = [
+      ['invoice', ['IN 12345', '22-11-2026', '₹10,000']],
+      ['invoice', ['IN 12345']],
+      ['invoice', ['IN 12345 ₹500', '22-11-2026']],
+      ['invoice', ['https://x.in', '22-11-2026']],
+      ['invoice', ['IN 12345', '2026-11-22']],
+      ['receipt', ['IN 12345', '22-11-2026']],
+      ['offer', ['HP www.hp.com', '22-11-2026']],
+      ['offer', ['9825012345', '22-11-2026']],
+      ['launch', ['HP <b>', '22-11-2026']],
+      ['launch', ['SN 5CD1234XYZ', '22-11-2026']],
+    ];
+    for (const [k, p] of bad) expect(messageParamsProblem(k, p), p.join('|')).not.toBeNull();
+  });
+
+  it('the e-mail copy is the in-app words with no link', () => {
+    const m = emailCopy({ kind: 'invoice', docCode: 'IN', docNumber: '1', docDate: '2026-11-22' });
+    expect(m.subject).toBe('myGroNext: Invoice IN 1 raised');
+    expect(m.text).toBe(
+      'Invoice IN 1 raised.\nDated 22-11-2026. See it in Documents.\nOpen the myGroNext app to see it.',
+    );
+    expect(m.text).not.toMatch(/http|www\./);
+  });
+});
+
+describe('quiet hours (Ruling 192)', () => {
+  // 21:00-09:00 IST
+  const q = DEFAULT_QUIET;
+  const ist = (hhmm: string, day = '2026-11-22') => new Date(`${day}T${hhmm}:00+05:30`);
+
+  it('inside across midnight, outside in the day', () => {
+    expect(inQuietHours(q, ist('22:30'))).toBe(true);
+    expect(inQuietHours(q, ist('03:00'))).toBe(true);
+    expect(inQuietHours(q, ist('09:00'))).toBe(false);
+    expect(inQuietHours(q, ist('20:59'))).toBe(false);
+    expect(inQuietHours(null, ist('03:00'))).toBe(false);
+    expect(inQuietHours({ from: '13:00', to: '14:00' }, ist('13:30'))).toBe(true);
+  });
+
+  it('a message waits until the quiet hours end (IST)', () => {
+    expect(quietEndsAt(q, ist('22:30')).toISOString()).toBe(
+      ist('09:00', '2026-11-23').toISOString(),
+    );
+    expect(quietEndsAt(q, ist('03:00')).toISOString()).toBe(ist('09:00').toISOString());
+  });
+});
+
+describe('API shapes', () => {
+  it('prefs: known categories once, quiet hours as HH:MM or none, never equal ends', () => {
+    expect(NotifyPrefs.safeParse({ on: ['documents'], quiet: DEFAULT_QUIET }).success).toBe(true);
+    expect(NotifyPrefs.safeParse({ on: [], quiet: null }).success).toBe(true);
+    expect(NotifyPrefs.safeParse({ on: ['documents', 'documents'], quiet: null }).success).toBe(
+      false,
+    );
+    expect(NotifyPrefs.safeParse({ on: ['schemes'], quiet: null }).success).toBe(false);
+    expect(NotifyPrefs.safeParse({ on: [], quiet: { from: '25:00', to: '09:00' } }).success).toBe(
+      false,
+    );
+    expect(NotifyPrefs.safeParse({ on: [], quiet: { from: '09:00', to: '09:00' } }).success).toBe(
+      false,
+    );
+    expect(NotifyPrefs.safeParse({ on: [], quiet: null, extra: 1 }).success).toBe(false);
+  });
+
+  it('read: some ids (1-50) or all', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(NotificationReadRequest.safeParse({ ids: [id] }).success).toBe(true);
+    expect(NotificationReadRequest.safeParse({ all: true }).success).toBe(true);
+    expect(NotificationReadRequest.safeParse({ ids: [] }).success).toBe(false);
+    expect(NotificationReadRequest.safeParse({ all: false }).success).toBe(false);
+    expect(
+      NotificationReadRequest.safeParse({ ids: Array.from({ length: 51 }, () => id) }).success,
+    ).toBe(false);
+  });
+
+  it('a list item opens a known page', () => {
+    const ok = NotificationsResponse.safeParse({
+      asOf: '2026-11-22T06:00:00.000Z',
+      data: {
+        unread: 1,
+        items: [
+          {
+            id: '00000000-0000-4000-8000-000000000001',
+            kind: 'invoice',
+            title: 't',
+            body: 'b',
+            at: '2026-11-22T06:00:00.000Z',
+            read: false,
+            link: { page: 'documents', number: '12345' },
+          },
+        ],
+      },
+    });
+    expect(ok.success).toBe(true);
+  });
+
+  it('me carries features.messages, false when an older server leaves it out', () => {
+    const base = {
+      displayName: 'A',
+      mobileLast4: '1234',
+      firm: { id: '00000000-0000-4000-8000-000000000001', name: 'F' },
+      role: 'owner',
+      firms: [],
+      newDevice: null,
+    };
+    expect(Me.parse({ ...base, features: { deliveries: false } }).features.messages).toBe(false);
+    expect(
+      Me.parse({ ...base, features: { deliveries: false, messages: true } }).features.messages,
+    ).toBe(true);
+  });
+});
+
+describe('STOP keywords (Ruling 193)', () => {
+  it('stop, unsubscribe and the stop-promotions button; start resumes', () => {
+    for (const t of ['STOP', 'stop', ' Stop ', 'UNSUBSCRIBE', 'Stop promotions'])
+      expect(waKeyword(t)).toBe('stop');
+    expect(waKeyword('START')).toBe('start');
+    for (const t of ['stop it', 'please stop', 'hello', '', 'STOPPED'])
+      expect(waKeyword(t)).toBeNull();
+  });
+});

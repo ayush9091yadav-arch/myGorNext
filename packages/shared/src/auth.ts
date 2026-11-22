@@ -98,7 +98,11 @@ export const Me = z.object({
   firms: z.array(FirmChoice.extend({ role: Role })),
   newDevice: z.object({ id: z.uuid(), label: z.string(), at: z.iso.datetime() }).nullable(),
   /** Features the server has switched on; the client shows an entry point only when true (Ruling 92). */
-  features: z.object({ deliveries: z.boolean() }),
+  features: z.object({
+    deliveries: z.boolean(),
+    /** Ruling 190: message alert settings are shown only when true (never in the read-only pilot). */
+    messages: z.boolean().default(false),
+  }),
 });
 export type Me = z.infer<typeof Me>;
 
