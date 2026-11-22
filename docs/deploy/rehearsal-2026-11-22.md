@@ -16,7 +16,7 @@ commit: **`Rehearsal PASSED (48 checks)`**. The added check runs the core `check
 and a one-off API check beside the running stack (Ruling 174).
 
 Run again for plan 14 (the S3 PDF source, Rulings 282-292), branch `feat/pdf-source`, on images
-built from commit `fe79037` (`MYGRONEXT_TAG=p14-fe79037`, web `WEB_BUILD=check`):
+built from commit `fe79037` and again from the final commit `c6e5018` (`MYGRONEXT_TAG=p14-c6e5018`, web `WEB_BUILD=check`):
 **`Rehearsal PASSED (54 checks)`**. New checks: the MinIO stand-in over TLS with the rehearsal
 CA; the writer key only puts and the reader key only reads (no put, no delete); the
 production-mode worker image reads the store (`pdf-source.js check`); four more unsafe PDF
