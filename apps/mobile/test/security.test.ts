@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from 'vitest';
+import { rnMock, walk } from './rn-shim';
+
+const posts: unknown[][] = [];
+vi.mock('react-native', () => ({ ...rnMock(), Platform: { OS: 'android' } }));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+vi.mock('expo-constants', () => ({
+  default: { expoConfig: { version: '0.1.0', android: { package: 'in.gronext.my' }, extra: {} } },
+}));
+vi.mock('expo-screen-capture', () => ({
+  addScreenshotListener: vi.fn(() => ({ remove: vi.fn() })),
+  allowScreenCaptureAsync: vi.fn(() => Promise.resolve()),
+  preventScreenCaptureAsync: vi.fn(() => Promise.resolve()),
+  enableAppSwitcherProtectionAsync: vi.fn(() => Promise.resolve()),
+  disableAppSwitcherProtectionAsync: vi.fn(() => Promise.resolve()),
+}));
+vi.mock('../src/api/client', () => ({
+  apiPost: vi.fn((...a: unknown[]) => {
+    posts.push(a);
+    return Promise.resolve(undefined);
+  }),
+}));
+vi.mock('../assets/brand/mygronext-lockup-light.png', () => ({ default: 1 }));
+
+const { reportScreenshot, resetScreenshotReports } = await import('../src/security/protect');
+const { Watermark, watermarkText } = await import('../src/security/Watermark');
+const { UPGRADE_TEXT, UPGRADE_TITLE, UpgradeScreen, storeLink } =
+  await import('../src/security/UpgradeScreen');
+
+const texts = (node: unknown): string[] =>
+  walk(node)
+    .filter((e) => e.type === 'Text')
+    .flatMap((e) => [e.props.children].flat())
+    .filter((c): c is string => typeof c === 'string');
+
+describe('screenshot audit (Ruling 221)', () => {
+  it('posts the screen and platform only, at most once every 5 seconds', async () => {
+    resetScreenshotReports();
+    posts.length = 0;
+    expect(await reportScreenshot('ledger', 100_000)).toBe(true);
+    expect(await reportScreenshot('ledger', 102_000)).toBe(false);
+    expect(await reportScreenshot('documents', 106_000)).toBe(true);
+    expect(posts.map((p) => [p[0], p[1]])).toEqual([
+      ['/me/screen-capture', { screen: 'ledger', platform: 'android' }],
+      ['/me/screen-capture', { screen: 'documents', platform: 'android' }],
+    ]);
+  });
+});
+
+describe('watermark (Ruling 222)', () => {
+  it('reads card code and date, never takes a touch and is hidden from screen readers', () => {
+    expect(watermarkText('C-DEV-0001', '2026-11-22')).toBe('C-DEV-0001 · 22-11-2026');
+    const tree = Watermark({ code: 'C-DEV-0001', today: '2026-11-22' });
+    const root = walk(tree)[0]!;
+    expect(root.props).toMatchObject({
+      pointerEvents: 'none',
+      accessibilityElementsHidden: true,
+      importantForAccessibility: 'no-hide-descendants',
+    });
+    const t = texts(tree);
+    expect(t.length).toBeGreaterThan(10);
+    expect(new Set(t)).toEqual(new Set(['C-DEV-0001 · 22-11-2026']));
+  });
+});
+
+describe('upgrade screen (Ruling 226)', () => {
+  it('links to the store page the build knows', () => {
+    expect(storeLink('android', 'in.gronext.my', undefined)).toEqual({
+      label: 'Open Play Store',
+      url: 'market://details?id=in.gronext.my',
+    });
+    expect(storeLink('ios', 'in.gronext.my', undefined)).toBeNull();
+    expect(storeLink('ios', undefined, '123456789')?.url).toBe(
+      'itms-apps://apps.apple.com/app/id123456789',
+    );
+    expect(storeLink('ios', undefined, 'x')).toBeNull();
+    expect(storeLink('web', 'in.gronext.my', '123456789')).toBeNull();
+  });
+
+  it('says what to do and offers the store and a call, nothing else', () => {
+    const t = texts(UpgradeScreen());
+    expect(t).toEqual([UPGRADE_TITLE, UPGRADE_TEXT, 'Open Play Store', 'Call GroNext']);
+  });
+});

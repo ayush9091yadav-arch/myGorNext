@@ -4,11 +4,14 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { setOnUpgradeRequired } from './api/client';
 import { Home } from './Home';
 import { LoginScreen } from './login/LoginScreen';
 import { Button } from './login/ui';
+import { UpgradeScreen } from './security/UpgradeScreen';
 import { SessionProvider, useSession } from './session';
 import { fontFamily, ink } from './theme';
 
@@ -42,11 +45,21 @@ function Root() {
 }
 
 export default function App() {
+  // Ruling 226: once the API says this app is too old, nothing else is shown until it is updated.
+  const [upgrade, setUpgrade] = useState(false);
+  useEffect(() => {
+    setOnUpgradeRequired(() => setUpgrade(true));
+    return () => setOnUpgradeRequired(null);
+  }, []);
   return (
     <SafeAreaProvider>
-      <SessionProvider>
-        <Root />
-      </SessionProvider>
+      {upgrade ? (
+        <UpgradeScreen />
+      ) : (
+        <SessionProvider>
+          <Root />
+        </SessionProvider>
+      )}
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );
