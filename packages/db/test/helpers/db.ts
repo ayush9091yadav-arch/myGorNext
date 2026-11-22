@@ -146,8 +146,17 @@ export class Seeder {
         this.persons,
       ]);
       await this.sync.query('DELETE FROM auth.person WHERE id = ANY($1)', [this.persons]);
-      for (const t of ['partner_issue', 'team_contact'])
-        await this.sync.query(`DELETE FROM dealer.${t} WHERE firm_id = ANY($1)`, [this.firms]);
+      for (const t of [
+        'core.notify_message',
+        'dealer.notification_read',
+        'dealer.notification',
+        'dealer.notify_pref',
+        'core.notify_seen',
+        'core.notify_firm_state',
+        'dealer.partner_issue',
+        'dealer.team_contact',
+      ])
+        await this.sync.query(`DELETE FROM ${t} WHERE firm_id = ANY($1)`, [this.firms]);
       await this.sync.query('DELETE FROM core.firm WHERE id = ANY($1)', [this.firms]);
     } finally {
       await Promise.all([this.sync.end(), this.admin.end()]);

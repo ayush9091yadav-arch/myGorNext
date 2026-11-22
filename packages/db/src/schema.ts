@@ -549,3 +549,90 @@ export const partnerIssue = dealer.table(
   },
   (t) => [index('partner_issue_person_idx').on(t.firmId, t.personId, t.createdAt)],
 );
+
+/** Notifications per firm (migration 025, Rulings 186-189). Forced RLS; structured fields only. */
+export const notification = dealer.table(
+  'notification',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    kind: text('kind').notNull(),
+    eventKey: text('event_key').notNull(),
+    docId: uuid('doc_id'),
+    docCode: text('doc_code'),
+    docNumber: text('doc_number'),
+    docDate: date('doc_date'),
+    ref: text('ref'),
+    brand: text('brand'),
+    name: text('name'),
+    category: text('category'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    fannedOut: boolean('fanned_out').notNull().default(false),
+  },
+  (t) => [
+    unique().on(t.firmId, t.eventKey),
+    index('notification_firm_created_idx').on(t.firmId, t.createdAt),
+  ],
+);
+
+/** Read marks per person (migration 025). Forced RLS. */
+export const notificationRead = dealer.table(
+  'notification_read',
+  {
+    notificationId: uuid('notification_id').notNull(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.notificationId, t.personId] })],
+);
+
+/** Message alert settings per person and firm (migration 025, Ruling 192). Forced RLS. */
+export const notifyPref = dealer.table(
+  'notify_pref',
+  {
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    enabled: text('enabled').array().notNull(),
+    quietFrom: smallint('quiet_from'),
+    quietTo: smallint('quiet_to'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.firmId, t.personId] })],
+);
+
+/** The message outbox (migration 025, Rulings 190-194); portal_sync only. */
+export const notifyMessage = core.table('notify_message', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  notificationId: uuid('notification_id').notNull(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firm.id),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => person.id, { onDelete: 'cascade' }),
+  channel: text('channel', { enum: ['whatsapp', 'email'] }).notNull(),
+  state: text('state').notNull().default('pending'),
+  reason: text('reason'),
+  marketing: boolean('marketing').notNull(),
+  tries: integer('tries').notNull().default(0),
+  nextAt: timestamp('next_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+});
+
+/** Numbers that sent STOP to the notification number (migration 025, Ruling 193). */
+export const waStop = core.table('wa_stop', {
+  mobile: text('mobile').primaryKey(),
+  stoppedAt: timestamp('stopped_at', { withTimezone: true }).notNull(),
+});

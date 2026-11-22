@@ -340,6 +340,12 @@ describe('grants', () => {
       // 023: the API writes reports; the sync updates status and push columns only (column
       // grant, so UPDATE is not a table privilege) and prunes.
       'dealer.partner_issue': ['SELECT', 'DELETE'],
+      // 025: the sync writes notices and marks the fan-out (column grant); read marks and
+      // settings are the API's, the sync only prunes them. STOP is written by a function only.
+      'dealer.notification': ['SELECT', 'INSERT', 'DELETE'],
+      'dealer.notification_read': ['SELECT', 'DELETE'],
+      'dealer.notify_pref': ['SELECT', 'DELETE'],
+      'core.wa_stop': ['SELECT'],
     };
     for (const row of r.rows) {
       const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);

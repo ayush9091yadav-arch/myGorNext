@@ -412,7 +412,11 @@ export class Seeder {
     await q('DELETE FROM dealer.partner_issue WHERE person_id = ANY($1)', this.persons);
     await q('DELETE FROM auth.person WHERE id = ANY($1)', this.persons);
     await q('DELETE FROM dealer.credit_snapshot WHERE firm_id = ANY($1)', this.firms);
+    await q('DELETE FROM core.notify_message WHERE firm_id = ANY($1)', this.firms);
     for (const t of [
+      'notification_read',
+      'notification',
+      'notify_pref',
       'delivery_state',
       'document_pdf',
       'document',
@@ -426,6 +430,8 @@ export class Seeder {
     ])
       await q(`DELETE FROM dealer.${t} WHERE firm_id = ANY($1)`, this.firms);
     await q('DELETE FROM core.account_sync_state WHERE firm_id = ANY($1)', this.firms);
+    await q('DELETE FROM core.notify_seen WHERE firm_id = ANY($1)', this.firms);
+    await q('DELETE FROM core.notify_firm_state WHERE firm_id = ANY($1)', this.firms);
     await q('DELETE FROM core.firm WHERE id = ANY($1)', this.firms);
     await Promise.all([this.sync.end(), this.admin.end()]);
   }
