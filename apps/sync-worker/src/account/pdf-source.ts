@@ -3,7 +3,8 @@
  * exact SAP PDFs to S3 plus one manifest per financial year (`manifest/<FY>/documents.csv`,
  * FY like '2026-27'; columns type, doc_entry, doc_num, doc_date, card_code, status, irn,
  * no_irn_reason, s3_key, uploaded_at, sap_update; status uploaded / pending / waiting_irn /
- * failed / cancelled). The manifest is a hint only: every PDF is checked before it is published.
+ * failed / cancelled). The manifest is a hint only: every PDF is checked before it is published,
+ * and again before a newer upload replaces a published copy (Ruling 293).
  *
  * FsPdfSource reads the same layout from a directory (development and test); S3PdfSource
  * (s3-pdf-source.ts) reads Inkwell's bucket in production (Ruling 282). The contract is
@@ -20,6 +21,8 @@ export interface ManifestRow {
   cardCode: string;
   status: string;
   s3Key: string | null;
+  /** When Inkwell last uploaded the object ('yyyy-MM-dd HH:mm:ss' IST; '' until uploaded). */
+  uploadedAt: string;
 }
 
 /** A manifest larger than this is refused unread (Ruling 96). */
@@ -107,6 +110,7 @@ export function parseManifest(text: string): ManifestRow[] {
       cardCode: get(r, 'card_code'),
       status: get(r, 'status'),
       s3Key: key === '' ? null : key,
+      uploadedAt: get(r, 'uploaded_at').slice(0, 40),
     });
   }
   return rows;

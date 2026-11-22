@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SapAccountRows } from '../src/account/queries.js';
 import type { AccountSource } from '../src/account/sap-source.js';
 import { pdfMatches, pdfText } from '../src/account/pdf-check.js';
-import { publishFirmPdfs } from '../src/account/pdf-publish.js';
+import { MAX_RECHECKS_PER_RUN, publishFirmPdfs } from '../src/account/pdf-publish.js';
 import {
   financialYear,
   FsPdfSource,
@@ -58,7 +58,7 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'mygronext-pdf-'));
   await admin.query(
     `TRUNCATE dealer.document_pdf, dealer.document, dealer.open_item, dealer.ledger_line,
-              dealer.account, dealer.credit_snapshot, audit.alert, core.firm CASCADE`,
+              dealer.account, dealer.credit_snapshot, audit.alert, audit.event, core.firm CASCADE`,
   );
 });
 
@@ -98,6 +98,8 @@ interface Row {
   card: string;
   status?: string;
   key?: string | null;
+  /** The manifest's uploaded_at (default: one fixed upload). */
+  uploadedAt?: string;
 }
 
 function manifest(fy: string, rows: Row[]): void {
@@ -112,7 +114,8 @@ function manifest(fy: string, rows: Row[]): void {
       '',
       '',
       r.key === undefined ? `pdf/${fy}/${r.type ?? 'INV'}-${r.docEntry}.pdf` : (r.key ?? ''),
-      r.status === undefined || r.status === 'uploaded' ? '2026-11-19 02:00:00' : '',
+      r.uploadedAt ??
+        (r.status === undefined || r.status === 'uploaded' ? '2026-11-19 02:00:00' : ''),
       '',
     ].join(','),
   );
@@ -165,6 +168,22 @@ async function pdfRows(firmId?: string) {
       `SELECT document_id, bytes, sha256, source_key FROM dealer.document_pdf
         WHERE $1::uuid IS NULL OR firm_id = $1`,
       [firmId ?? null],
+    )
+  ).rows;
+}
+
+async function pdfVersions() {
+  return (
+    await sync.query<{ document_id: string; sha256: string; source_uploaded_at: string | null }>(
+      'SELECT document_id, sha256, source_uploaded_at FROM dealer.document_pdf ORDER BY document_id',
+    )
+  ).rows;
+}
+
+async function events() {
+  return (
+    await admin.query<{ firm_id: string | null; action: string; detail: unknown }>(
+      'SELECT firm_id, action, detail FROM audit.event ORDER BY id',
     )
   ).rows;
 }
@@ -234,6 +253,7 @@ describe('FsPdfSource', () => {
         cardCode: 'C-X',
         status: 'uploaded',
         s3Key: 'pdf/2026-27/INV-11.pdf',
+        uploadedAt: '2026-11-19 02:00:00',
       },
       {
         type: 'CN',
@@ -243,6 +263,7 @@ describe('FsPdfSource', () => {
         cardCode: 'C-X',
         status: 'waiting_irn',
         s3Key: null,
+        uploadedAt: '',
       },
     ]);
     expect(await s.manifest('2025-26')).toEqual([]);
@@ -602,7 +623,7 @@ describe('publishFirmPdfs', () => {
     expect(lines.join('\n')).not.toContain('EIO');
   });
 
-  it('already published is not re-read', async () => {
+  it('a published copy is not read again while the manifest names the same upload', async () => {
     const f = await firm();
     await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
     manifest('2026-27', [{ docEntry: 11, docNum: 5001, date: '2026-05-10', card: f.card }]);
@@ -611,12 +632,157 @@ describe('publishFirmPdfs', () => {
     const s = new CountingSource(dir);
     expect(await publishFirmPdfs(deps(s), f.id)).toEqual({ published: 1, skipped: 0 });
     expect(s.gets).toBe(1);
-    // A different file under the same key later is never fetched again.
+    expect((await pdfVersions())[0]).toMatchObject({ source_uploaded_at: '2026-11-19 02:00:00' });
+    // A different file under the same key, but the manifest still names the first upload.
     put('pdf/2026-27/INV-11.pdf', await invoicePdf('5001 v2', GSTIN));
     expect(await publishFirmPdfs(deps(s), f.id)).toEqual({ published: 0, skipped: 0 });
     expect(s.gets).toBe(1);
-    expect(s.manifests).toEqual(['2026-27']);
+    expect(s.sizes).toBe(1);
     expect((await pdfRows())[0]?.bytes).toEqual(first);
+    expect(await events()).toEqual([]);
+  });
+});
+
+describe('a newer upload of a published document (Ruling 293)', () => {
+  const LATER = '2026-11-20 09:00:00';
+  /** One invoice published from its first upload (as rendered before its IRN). */
+  async function publishedOnce() {
+    const f = await firm();
+    const id = await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+    const row = { docEntry: 11, docNum: 5001, date: '2026-05-10', card: f.card };
+    manifest('2026-27', [row]);
+    const first = await invoicePdf('5001', GSTIN);
+    put('pdf/2026-27/INV-11.pdf', first);
+    const s = new CountingSource(dir);
+    expect(await publishFirmPdfs(deps(s), f.id)).toEqual({ published: 1, skipped: 0 });
+    return { f, id, row, first, s };
+  }
+  /** The same invoice rendered again (the IRN line added). */
+  const withIrn = (number = '5001', gstin = GSTIN): Promise<Buffer> =>
+    makePdf([
+      ['TAX INVOICE', `Invoice No. ${number}   Date 10-05-2026`],
+      [`Buyer GSTIN: ${gstin}`, 'IRN 9f2c synthetic'],
+    ]);
+
+  it('replaces the copy once the new file passes the same checks, and records it', async () => {
+    const { f, id, row, first, s } = await publishedOnce();
+    const second = await withIrn();
+    put('pdf/2026-27/INV-11.pdf', second);
+    manifest('2026-27', [{ ...row, uploadedAt: LATER }]);
+    expect(await publishFirmPdfs(deps(s), f.id)).toEqual({ published: 0, skipped: 0 });
+    const sum = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+    expect(await pdfVersions()).toEqual([
+      { document_id: id, sha256: sum(second), source_uploaded_at: LATER },
+    ]);
+    expect((await pdfRows())[0]?.bytes).toEqual(second);
+    expect(await events()).toEqual([
+      {
+        firm_id: f.id,
+        action: 'document.pdf_replaced',
+        detail: { document_id: id, old_sha256: sum(first), new_sha256: sum(second) },
+      },
+    ]);
+    expect(await alerts()).toEqual([]);
+    // Settled: the next run reads nothing more.
+    const gets = s.gets;
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(gets);
+    expect(await events()).toHaveLength(1);
+    expect(lines.join('\n')).not.toContain(GSTIN);
+  });
+
+  it.each([
+    ['another number', () => withIrn('5002')],
+    ["another firm's GSTIN", () => withIrn('5001', OTHER_GSTIN)],
+    ['not a PDF', () => Promise.resolve(Buffer.from('<html>not a pdf</html>'))],
+    ['too large', () => Promise.resolve(Buffer.alloc(5 * 1024 * 1024 + 1, 0x20))],
+  ])('a newer file that fails the checks (%s) never replaces the copy', async (_what, make) => {
+    const { f, id, row, first, s } = await publishedOnce();
+    put('pdf/2026-27/INV-11.pdf', await make());
+    manifest('2026-27', [{ ...row, uploadedAt: LATER }]);
+    expect(await publishFirmPdfs(deps(s), f.id)).toEqual({ published: 0, skipped: 0 });
+    expect((await pdfRows())[0]?.bytes).toEqual(first);
+    expect((await pdfVersions())[0]?.source_uploaded_at).toBe('2026-11-19 02:00:00');
+    expect(await events()).toEqual([]);
+    expect(await alerts()).toEqual([
+      { severity: 2, code: 'pdf_mismatch', detail: { document_id: id } },
+    ]);
+  });
+
+  it('the manifest rules hold for a newer upload too (card code, status, number)', async () => {
+    const { f, id, row, first, s } = await publishedOnce();
+    put('pdf/2026-27/INV-11.pdf', await withIrn());
+    const gets = s.gets;
+    // Another firm's card code, or a re-upload that failed: nothing is read, the copy stays.
+    manifest('2026-27', [{ ...row, card: 'C-OTHER', uploadedAt: LATER }]);
+    await publishFirmPdfs(deps(s), f.id);
+    manifest('2026-27', [{ ...row, status: 'failed', uploadedAt: LATER }]);
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(gets);
+    expect(await alerts()).toEqual([]);
+    // A manifest number that is not the document's: a mismatch, the file is never read.
+    manifest('2026-27', [{ ...row, docNum: 5002, uploadedAt: LATER }]);
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(gets);
+    expect(await alerts()).toEqual([
+      { severity: 2, code: 'pdf_mismatch', detail: { document_id: id } },
+    ]);
+    expect((await pdfRows())[0]?.bytes).toEqual(first);
+    expect(await events()).toEqual([]);
+  });
+
+  it('a newer upload that cannot be read is retried; the copy stays meanwhile', async () => {
+    const { f, row, first, s } = await publishedOnce();
+    manifest('2026-27', [{ ...row, uploadedAt: LATER }]);
+    rmSync(join(dir, 'pdf/2026-27/INV-11.pdf'));
+    await publishFirmPdfs(deps(s), f.id);
+    expect((await pdfRows())[0]?.bytes).toEqual(first);
+    expect(await alerts()).toEqual([]);
+    const second = await withIrn();
+    put('pdf/2026-27/INV-11.pdf', second);
+    await publishFirmPdfs(deps(s), f.id);
+    expect((await pdfRows())[0]?.bytes).toEqual(second);
+    expect(await events()).toHaveLength(1);
+  });
+
+  it('the same file uploaded again, or a copy from before migration 031, is only noted', async () => {
+    const { f, row, first, s } = await publishedOnce();
+    await admin.query('UPDATE dealer.document_pdf SET source_uploaded_at = NULL');
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(2);
+    expect((await pdfVersions())[0]?.source_uploaded_at).toBe('2026-11-19 02:00:00');
+    manifest('2026-27', [{ ...row, uploadedAt: LATER }]);
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(3);
+    expect((await pdfVersions())[0]?.source_uploaded_at).toBe(LATER);
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(3);
+    expect((await pdfRows())[0]?.bytes).toEqual(first);
+    expect(await events()).toEqual([]);
+  });
+
+  it(`reads at most ${MAX_RECHECKS_PER_RUN} newer uploads per firm and run`, async () => {
+    const f = await firm();
+    const n = MAX_RECHECKS_PER_RUN + 2;
+    const rows: Row[] = [];
+    for (let i = 1; i <= n; i++) {
+      await doc(f.id, { docEntry: i, number: String(7000 + i), date: '2026-05-10' });
+      rows.push({ docEntry: i, docNum: 7000 + i, date: '2026-05-10', card: f.card });
+      put(`pdf/2026-27/INV-${i}.pdf`, await invoicePdf(String(7000 + i), GSTIN));
+    }
+    manifest('2026-27', rows);
+    const s = new CountingSource(dir);
+    expect(await publishFirmPdfs(deps(s), f.id)).toEqual({ published: n, skipped: 0 });
+    manifest(
+      '2026-27',
+      rows.map((r) => ({ ...r, uploadedAt: LATER })),
+    );
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(n + MAX_RECHECKS_PER_RUN);
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(n + n);
+    await publishFirmPdfs(deps(s), f.id);
+    expect(s.gets).toBe(n + n);
   });
 });
 

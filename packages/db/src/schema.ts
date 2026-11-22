@@ -178,6 +178,8 @@ export const documentPdf = dealer.table(
     sha256: text('sha256').notNull(),
     sourceKey: text('source_key').notNull(),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    /** Ruling 293: the manifest's `uploaded_at` of the published copy (null before 031). */
+    sourceUploadedAt: text('source_uploaded_at'),
   },
   (t) => [
     foreignKey({

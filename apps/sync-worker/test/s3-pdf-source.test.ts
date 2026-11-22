@@ -129,6 +129,7 @@ describe('S3PdfSource reads (Ruling 286)', () => {
         cardCode: 'C-T-1',
         status: 'uploaded',
         s3Key: 'invoices/2026-27/104990.pdf',
+        uploadedAt: '2026-10-03 15:00:00',
       },
     ]);
     expect(s3.seen[0]?.auth).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIDTEST\//);
