@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '@mygronext/shared';
 import type { ConfigContext } from 'expo/config';
-import createConfig, { appReleaseProblem } from '../app.config';
+import createConfig, {
+  appBuildProblem,
+  appReleaseProblem,
+  buildEnv,
+  DEV_CERTIFICATE,
+} from '../app.config';
 
 const root = join(import.meta.dirname, '../../..');
 const ctx: ConfigContext = {
@@ -39,8 +44,19 @@ describe('app.config', () => {
     ]);
   });
 
-  it('has no fake EAS project id yet', () => {
+  it('has no fake EAS project id, so updates stay off until eas init (Ruling 224)', () => {
     expect(cfg.extra?.eas).toBeUndefined();
+    expect(cfg.updates?.enabled).toBe(false);
+    expect(cfg.updates?.url).toBeUndefined();
+  });
+
+  it('blocks the media permissions expo-screen-capture asks for (Ruling 220)', () => {
+    expect(cfg.android?.blockedPermissions).toEqual(
+      expect.arrayContaining([
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.READ_MEDIA_IMAGES',
+      ]),
+    );
   });
 
   it('exposes the API base URL via extra', () => {
@@ -73,8 +89,13 @@ describe('eas.json', () => {
   const eas = JSON.parse(readFileSync(join(import.meta.dirname, '../eas.json'), 'utf8')) as {
     build: Record<string, { channel?: string }>;
   };
-  it.each(['staging', 'production'])('profile %s maps to the same-named channel', (p) => {
-    expect(eas.build[p]?.channel).toBe(p);
+  it('has development, preview and production profiles (Ruling 223)', () => {
+    expect(Object.keys(eas.build).sort()).toEqual(['development', 'preview', 'production']);
+  });
+  it('preview publishes to staging and production to production; development has no channel', () => {
+    expect(eas.build['preview']?.channel).toBe('staging');
+    expect(eas.build['production']?.channel).toBe('production');
+    expect(eas.build['development']?.channel).toBeUndefined();
   });
 });
 
@@ -96,8 +117,8 @@ describe('release guard (production profile)', () => {
     expect(appReleaseProblem('production', realPhone, { ...full, hi: '' })).toMatch(/Hindi/);
   });
 
-  it('staging, development and local runs allow the placeholders', () => {
-    for (const profile of ['staging', 'development', undefined])
+  it('preview, development and local runs allow the placeholders', () => {
+    for (const profile of ['preview', 'development', undefined])
       expect(
         appReleaseProblem(profile, '+910000000000', { ...full, gu: '', dataContact: '' }),
       ).toBeNull();
@@ -108,11 +129,93 @@ describe('release guard (production profile)', () => {
     try {
       process.env['EAS_BUILD_PROFILE'] = 'production';
       expect(() => createConfig(ctx)).toThrow(/release build refused: .*placeholder/);
-      process.env['EAS_BUILD_PROFILE'] = 'staging';
+      process.env['EAS_BUILD_PROFILE'] = 'development';
       expect(() => createConfig(ctx)).not.toThrow();
     } finally {
       if (before === undefined) delete process.env['EAS_BUILD_PROFILE'];
       else process.env['EAS_BUILD_PROFILE'] = before;
+    }
+  });
+});
+
+/** Rulings 223-226: what a build needs from its environment. */
+describe('build settings (OTA signing, project id, API address)', () => {
+  const cert = readFileSync(join(import.meta.dirname, '..', DEV_CERTIFICATE), 'utf8');
+  const PROD_CERT = '-----BEGIN CERTIFICATE-----\nPROD\n-----END CERTIFICATE-----\n';
+  const files: Record<string, string> = {
+    [DEV_CERTIFICATE]: cert,
+    '/keys/prod-cert.pem': PROD_CERT,
+    '/keys/ota-private.key': '-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n',
+  };
+  const read = (p: string) => {
+    const f = files[p];
+    if (f === undefined) throw new Error('missing');
+    return f;
+  };
+  const id = '0f4c8a52-6f7e-4b55-9d3a-2c1b0e9f8a77';
+  const env = (over: Record<string, string>) => buildEnv(over);
+
+  it('reads the certificate path from OTA_CERTIFICATE_PATH, else the dev one', () => {
+    expect(env({}).certificatePath).toBe(DEV_CERTIFICATE);
+    expect(env({ OTA_CERTIFICATE_PATH: '/keys/prod-cert.pem' }).certificatePath).toBe(
+      '/keys/prod-cert.pem',
+    );
+  });
+
+  it('a local or development build needs nothing more', () => {
+    expect(appBuildProblem(env({}), read)).toBeNull();
+    expect(appBuildProblem(env({ EAS_BUILD_PROFILE: 'development' }), read)).toBeNull();
+  });
+
+  it('preview and production need an https API address', () => {
+    expect(appBuildProblem(env({ EAS_BUILD_PROFILE: 'preview' }), read)).toMatch(/API_BASE_URL/);
+    expect(
+      appBuildProblem(
+        env({ EAS_BUILD_PROFILE: 'preview', API_BASE_URL: 'http://staging.example' }),
+        read,
+      ),
+    ).toMatch(/https/);
+    expect(
+      appBuildProblem(
+        env({ EAS_BUILD_PROFILE: 'preview', API_BASE_URL: 'https://staging.example' }),
+        read,
+      ),
+    ).toBeNull();
+  });
+
+  it('production needs the project id and refuses the dev certificate', () => {
+    const base = { EAS_BUILD_PROFILE: 'production', API_BASE_URL: 'https://my.gronext.in' };
+    expect(appBuildProblem(env(base), read)).toMatch(/EAS_PROJECT_ID/);
+    expect(appBuildProblem(env({ ...base, EAS_PROJECT_ID: id }), read)).toMatch(/dev one/);
+    expect(
+      appBuildProblem(
+        env({ ...base, EAS_PROJECT_ID: id, OTA_CERTIFICATE_PATH: '/keys/prod-cert.pem' }),
+        read,
+      ),
+    ).toBeNull();
+  });
+
+  it('never accepts a private key, an unreadable path, a malformed id or store id', () => {
+    expect(appBuildProblem(env({ OTA_CERTIFICATE_PATH: '/keys/ota-private.key' }), read)).toMatch(
+      /private key/,
+    );
+    expect(appBuildProblem(env({ OTA_CERTIFICATE_PATH: '/nope.pem' }), read)).toMatch(/read/);
+    expect(appBuildProblem(env({ EAS_PROJECT_ID: 'my-project' }), read)).toMatch(/UUID/);
+    expect(appBuildProblem(env({ IOS_APP_STORE_ID: 'id123' }), read)).toMatch(/numeric/);
+  });
+
+  it('a project id turns signed updates on at its own address', () => {
+    const before = process.env['EAS_PROJECT_ID'];
+    try {
+      process.env['EAS_PROJECT_ID'] = id;
+      const c = createConfig(ctx);
+      expect(c.updates?.enabled).toBe(true);
+      expect(c.updates?.url).toBe(`https://u.expo.dev/${id}`);
+      expect(c.extra?.eas).toEqual({ projectId: id });
+      expect(c.updates?.codeSigningCertificate).toBe(DEV_CERTIFICATE);
+    } finally {
+      if (before === undefined) delete process.env['EAS_PROJECT_ID'];
+      else process.env['EAS_PROJECT_ID'] = before;
     }
   });
 });

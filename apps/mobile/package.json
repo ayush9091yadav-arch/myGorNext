@@ -8,7 +8,9 @@
     "export:android": "expo export --platform android",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "ota:staging": "node scripts/ota-publish.ts staging",
+    "ota:production": "node scripts/ota-publish.ts production"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
