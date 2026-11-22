@@ -255,6 +255,18 @@ describe('S3PdfSource network rules (Ruling 285)', () => {
     src.destroy();
   });
 
+  it('a body that stops arriving ends at the idle limit, well before the call limit', async () => {
+    s3.routes.set('/docs-test/half.pdf', (_q, res) => {
+      res.writeHead(200, { 'content-length': 1000, 'content-type': 'application/pdf' });
+      res.write('%PDF-1.4 half');
+    });
+    const src = source({ limits: { ...FAST, idleMs: 300, callMs: 20_000, attempts: 1 } });
+    const t = Date.now();
+    await expect(src.get('half.pdf')).rejects.toThrow();
+    expect(Date.now() - t).toBeLessThan(5_000);
+    src.destroy();
+  });
+
   it('a request that would go to another host than the pinned one never leaves', async () => {
     // Virtual-hosted addressing to an IP endpoint: the SDK falls back to path style on the bare
     // IP, which is not the pinned `<bucket>.<host>`, so the pin refuses it before the wire.

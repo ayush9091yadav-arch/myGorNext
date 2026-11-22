@@ -133,7 +133,9 @@ export class S3PdfSource implements PdfSource {
       responseChecksumValidation: 'WHEN_REQUIRED',
       requestHandler: {
         connectionTimeout: this.limits.connectMs,
-        requestTimeout: this.limits.idleMs,
+        // The idle limit is the handler's `socketTimeout`, which ends the request (also while
+        // the body streams). Its `requestTimeout` only logs a warning in this SDK version.
+        socketTimeout: this.limits.idleMs,
         httpsAgent: new HttpsAgent({
           keepAlive: true,
           maxSockets: 8,

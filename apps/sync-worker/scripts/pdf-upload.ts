@@ -70,7 +70,7 @@ async function main(): Promise<void> {
     responseChecksumValidation: 'WHEN_REQUIRED',
     requestHandler: {
       connectionTimeout: 5_000,
-      requestTimeout: 20_000,
+      socketTimeout: 20_000,
       httpsAgent: new Agent({
         minVersion: 'TLSv1.2',
         ...(ca !== undefined && { ca: readFileSync(ca) }),
