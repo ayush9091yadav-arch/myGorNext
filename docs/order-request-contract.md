@@ -45,7 +45,13 @@ key, one job). At most two keys (rotation): the first signs; either verifies.
 
 **Every answer is signed the same way** (`X-Portal-*` over the exact answer bytes, same keys) **and carries the
 request's `X-Portal-Event-Id`**. An answer the worker cannot verify, or one signed for another event, counts as not
-delivered (a push is sent again later; a status pull changes nothing).
+delivered (a push is sent again later; a status pull changes nothing). In an answer, `X-Portal-Timestamp` is Sales
+Connect's own clock when it answers (the worker allows ±300 s) and `X-Portal-Key-Id` is the key it signed with.
+
+**A refusal is signed too.** A `400`, `413` or `422` refuses an order for good only when it is signed for the
+request's event like any other answer (its body may be any JSON, for example `{"error":"unknown_item"}`; the worker
+reads at most 16 KB and never shows it). An unsigned `400`, `413` or `422` (a proxy, a CSRF or framework error page)
+is tried again like a `5xx`, so it can never lose an order. `401`, `403`, `404`, `429` and `5xx` need no signature.
 
 #### Golden vector
 
@@ -172,7 +178,7 @@ order the salesperson punches. Full credit goes to that owner; the portal never 
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `200` with a signed `{"v":1,"kind":"order_ack","id":"<same id>","name":"SOA-…"}`                           | Received: keeps `name` (the SOA name); the partner sees **Received** and gets a notice.                 |
 | `409` (already have it), with the same signed ack body                                                     | Received.                                                                                               |
-| `400`, `413` or `422`: **the body itself is refused**                                                      | Refused: never sent again; the partner sees **Not received by GroNext** and is asked to call.           |
+| a **signed** `400`, `413` or `422`: **the body itself is refused**                                         | Refused: never sent again; the partner sees **Not received by GroNext** and is asked to call.           |
 | anything else (`401`, `403`, `404`, `429`, `5xx`, a network error, a bad or missing signature, another id) | Tried again after 1, 5, 30, then every 60 minutes; `order_push_failing` alert (daily) from the 6th try. |
 
 The portal gives up after about a week of failed tries (170) and marks the order refused. While an order of the last

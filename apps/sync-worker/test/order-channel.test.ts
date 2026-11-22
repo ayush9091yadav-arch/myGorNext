@@ -41,6 +41,8 @@ type Mode =
   | 'ack'
   | 'dup'
   | 'bad_request'
+  | 'bad_request_unsigned'
+  | 'bad_request_other_event'
   | 'down'
   | 'unsigned'
   | 'other_event'
@@ -142,6 +144,9 @@ beforeAll(async () => {
       if (mode === 'ack') return answer(res, 200, ack, ev);
       if (mode === 'dup') return answer(res, 409, ack, ev);
       if (mode === 'bad_request') return answer(res, 422, { error: 'bad' }, ev);
+      if (mode === 'bad_request_unsigned') return answer(res, 422, { error: 'bad' }, ev, false);
+      if (mode === 'bad_request_other_event')
+        return answer(res, 400, { error: 'bad' }, randomUUID());
       if (mode === 'down') return answer(res, 503, { error: 'down' }, ev);
       if (mode === 'not_found') return answer(res, 404, { error: 'none' }, ev, false);
       if (mode === 'unsigned') return answer(res, 200, ack, ev, false);
@@ -334,6 +339,27 @@ describe('OrderPushJob', () => {
     expect(ch.rows).toEqual([{ push_state: 'refused' }]);
     const a = await alerts();
     expect(a).toEqual([{ code: 'order_push_refused', detail: { count: 1, orders: [id] } }]);
+  });
+
+  it('a refusal counts only when Sales Connect signed it for this request (Ruling 274)', async () => {
+    // A 400 or 422 from a proxy, a framework error page or a replayed refusal loses no order.
+    const id = await order();
+    let tries = 0;
+    for (const m of ['bad_request_unsigned', 'bad_request_other_event'] as const) {
+      mode = m;
+      await admin.query('UPDATE dealer.order_request SET next_push_at = $2 WHERE id = $1', [
+        id,
+        NOW,
+      ]);
+      expect(await pushJob().runOnce(), m).toMatchObject({ refused: 0, retry: 1 });
+      tries += 1;
+      const r = await row(id);
+      expect([r.push_state, r.push_tries], m).toEqual(['pending', tries]);
+    }
+    expect(await alerts()).toEqual([]);
+    mode = 'ack';
+    await admin.query('UPDATE dealer.order_request SET next_push_at = $2 WHERE id = $1', [id, NOW]);
+    expect(await pushJob().runOnce()).toMatchObject({ sent: 1 });
   });
 
   it('a 404, 503, unsigned answer, an answer for another event, id or kind is tried again', async () => {

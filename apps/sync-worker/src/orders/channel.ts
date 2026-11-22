@@ -9,8 +9,9 @@
  *
  * Every request is signed over its exact bytes (`X-Portal-*`); every answer must be signed the
  * same way over its exact bytes AND carry the request's event id, or it does not count (a
- * replayed answer to another request is refused). Only 400, 413 and 422 refuse a body for good;
- * every other answer is tried again (as the issue push, Ruling 151). Errors and logs never carry
+ * replayed answer to another request is refused). Only a 400, 413 or 422 that is itself signed
+ * for the request refuses a body for good (Ruling 274); every other answer, an unsigned refusal
+ * too, is tried again. Errors and logs never carry
  * a key, a signature, a partner's name or remarks.
  *
  * FakeOrderChannel (development and test only) acknowledges every push, keeps the bodies and
@@ -123,27 +124,25 @@ export class HttpOrderChannel implements OrderChannel {
         answer: { kind: 'retry', reason: err instanceof Error ? err.name : 'network' },
       };
     }
-    if (res.status !== 200 && !(push && res.status === 409)) {
+    // A refusal (400, 413, 422) is final only when Sales Connect signed it for this request
+    // (Ruling 274): a proxy's or a framework's own error page, or a replayed refusal, is tried
+    // again like any other failure, so it can never lose an order.
+    const refusal = push && FINAL_STATUSES.has(res.status);
+    if (res.status !== 200 && !(push && res.status === 409) && !refusal) {
       await res.body?.cancel().catch(() => undefined);
-      return {
-        kind: 'fail',
-        answer:
-          push && FINAL_STATUSES.has(res.status)
-            ? { kind: 'refused', status: res.status }
-            : { kind: 'retry', reason: `http_${res.status}` },
-      };
+      return { kind: 'fail', answer: { kind: 'retry', reason: `http_${res.status}` } };
     }
+    const unsigned = (reason: string): Signed => ({
+      kind: 'fail',
+      answer: { kind: 'retry', reason: refusal ? `http_${res.status}_${reason}` : reason },
+    });
     let bytes: Buffer;
     try {
-      bytes = await readCapped(res, cap, () => new Error('too_large'));
+      bytes = await readCapped(res, refusal ? MAX_ACK_BYTES : cap, () => new Error('too_large'));
     } catch (err) {
-      return {
-        kind: 'fail',
-        answer: {
-          kind: 'retry',
-          reason: err instanceof Error && err.message === 'too_large' ? 'too_large' : 'answer_cut',
-        },
-      };
+      return unsigned(
+        err instanceof Error && err.message === 'too_large' ? 'too_large' : 'answer_cut',
+      );
     }
     const h = (n: string): string => res.headers.get(n) ?? '';
     const verdict = verifySignature(
@@ -157,11 +156,10 @@ export class HttpOrderChannel implements OrderChannel {
       this.o.keys,
       this.now(),
     );
-    if (!verdict.ok)
-      return { kind: 'fail', answer: { kind: 'retry', reason: `answer_${verdict.reason}` } };
+    if (!verdict.ok) return unsigned(`answer_${verdict.reason}`);
     // The answer belongs to THIS request: a signed answer to another one is not ours.
-    if (h('x-portal-event-id') !== eventId)
-      return { kind: 'fail', answer: { kind: 'retry', reason: 'answer_other_event' } };
+    if (h('x-portal-event-id') !== eventId) return unsigned('answer_other_event');
+    if (refusal) return { kind: 'fail', answer: { kind: 'refused', status: res.status } };
     return { kind: 'ok', bytes, status: res.status };
   }
 }

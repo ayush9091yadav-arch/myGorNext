@@ -8,7 +8,8 @@
  * - An ack (200 or 409, signed, same id and event) marks the row `sent` with Sales Connect's
  *   name. An order's ack also writes its first step ("received", at the time the partner sent
  *   it) and its "received" notice, once.
- * - 400, 413 or 422, or a body the portal cannot build, marks it `refused` (never sent again);
+ * - A 400, 413 or 422 signed for the request (Ruling 274), or a body the portal cannot build,
+ *   marks it `refused` (never sent again);
  *   the partner sees "Not received by GroNext" and is told to call.
  * - Anything else is tried again after 1, 5, 30, then every 60 minutes; from the 6th failed try
  *   `order_push_failing` is raised once a day; after GIVE_UP_AFTER_TRIES (about a week) the row
