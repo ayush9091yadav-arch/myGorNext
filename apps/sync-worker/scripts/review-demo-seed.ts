@@ -6,6 +6,8 @@
  * updates the same firm, person and data.
  *
  * Refuses unless NODE_ENV is development or test, or REVIEW_DEMO_ALLOW_PRODUCTION=yes exactly;
+ * without that override it also refuses a database that holds any firm outside C-DEV-nnnn and
+ * C-REVIEW-nnnn (Ruling 234: a wrong DATABASE_URL_SYNC under NODE_ENV=development);
  * refuses any card code outside C-REVIEW-nnnn and any other mobile. Prints only
  * ok / refused lines, never a secret or an amount. Runs the built worker: `pnpm build` first.
  * DATABASE_URL_SYNC is read from the environment.
@@ -22,7 +24,9 @@ import {
   REVIEW_CARD_CODE,
   REVIEW_DEFAULT_MOBILE,
   REVIEW_FIRM_NAME,
+  reviewDatabaseProblem,
   reviewDemoProblem,
+  SYNTHETIC_CARD_CODE,
 } from '../src/review-demo.ts';
 
 type SyncModule = typeof import('../src/account/sync.js');
@@ -79,6 +83,17 @@ async function main(): Promise<void> {
 
   const pool = new pg.Pool({ connectionString: process.env['DATABASE_URL_SYNC'] ?? '', max: 2 });
   try {
+    // Ruling 234: before the first write, the database itself must look like a development one.
+    const other = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM core.firm WHERE card_code !~ $1`,
+      [SYNTHETIC_CARD_CODE],
+    );
+    const dbProblem = reviewDatabaseProblem(process.env, other.rows[0]?.n ?? -1);
+    if (dbProblem !== null) {
+      await pool.end();
+      refuse(dbProblem);
+    }
+
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO core.firm (card_code, name, group_key, active)
        VALUES ($1, $2, $3, true)

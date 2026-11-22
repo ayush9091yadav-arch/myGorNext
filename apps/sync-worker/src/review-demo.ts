@@ -37,3 +37,25 @@ export function reviewDemoProblem(
     return 'outside development give --mobile: a 10-digit number GroNext holds for the review';
   return null;
 }
+
+/**
+ * Card codes a development database may hold beside the review firm: the synthetic dev firms.
+ * Used as a Postgres pattern (`card_code !~ $1`) and as a JavaScript one.
+ */
+export const SYNTHETIC_CARD_CODE = '^C-(DEV|REVIEW)-[0-9]{4}$';
+
+/**
+ * Ruling 234: NODE_ENV alone does not prove which database the URL points at. Without the
+ * explicit override, the seed refuses a database that holds any firm outside the synthetic
+ * codes: that is a copy of real data (or the real thing), reached by a wrong DATABASE_URL_SYNC.
+ * `otherFirms` is how many such firms the database holds.
+ */
+export function reviewDatabaseProblem(
+  env: Readonly<Record<string, string | undefined>>,
+  otherFirms: number,
+): string | null {
+  if (env['REVIEW_DEMO_ALLOW_PRODUCTION'] === 'yes') return null;
+  if (!Number.isInteger(otherFirms) || otherFirms !== 0)
+    return 'this database holds firms that are not C-DEV or C-REVIEW: it is not a development database';
+  return null;
+}

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { reviewDemoProblem } from '../src/review-demo.js';
+import {
+  reviewDatabaseProblem,
+  reviewDemoProblem,
+  SYNTHETIC_CARD_CODE,
+} from '../src/review-demo.js';
 
 const OK = 'C-REVIEW-0001';
 const MOB = '9876500099';
@@ -54,5 +58,29 @@ describe('reviewDemoProblem', () => {
       '9100abcdef',
     ])
       expect(reviewDemoProblem(env, OK, m)).toMatch(/mobile/);
+  });
+});
+
+describe('reviewDatabaseProblem (Ruling 234)', () => {
+  it('refuses a database with any firm outside the synthetic codes, whatever NODE_ENV says', () => {
+    expect(reviewDatabaseProblem({ NODE_ENV: 'development' }, 0)).toBeNull();
+    for (const n of [1, 250, -1, Number.NaN])
+      expect(reviewDatabaseProblem({ NODE_ENV: 'development' }, n)).toMatch(/not a development/);
+    expect(reviewDatabaseProblem({ NODE_ENV: 'test' }, 3)).toMatch(/not a development/);
+  });
+
+  it('only the explicit override may seed beside real firms', () => {
+    const prod = { NODE_ENV: 'production', REVIEW_DEMO_ALLOW_PRODUCTION: 'yes' };
+    expect(reviewDatabaseProblem(prod, 250)).toBeNull();
+    expect(
+      reviewDatabaseProblem({ NODE_ENV: 'development', REVIEW_DEMO_ALLOW_PRODUCTION: 'true' }, 1),
+    ).not.toBeNull();
+  });
+
+  it('the synthetic pattern takes the dev and review codes only', () => {
+    const re = new RegExp(SYNTHETIC_CARD_CODE);
+    for (const c of ['C-DEV-0001', 'C-DEV-0003', 'C-REVIEW-0001']) expect(re.test(c)).toBe(true);
+    for (const c of ['B0028', 'C00123', 'C-DEV-1', 'XC-DEV-0001', 'C-REVIEW-0001 ', 'c-dev-0001'])
+      expect(re.test(c)).toBe(false);
   });
 });
