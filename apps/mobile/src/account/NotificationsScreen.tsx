@@ -74,6 +74,8 @@ const GLYPH: Readonly<Record<Notification['kind'], IconName>> = {
   launch: 'shop',
   dispatched: 'documents',
   delivered: 'check',
+  // Plan 13 (Ruling 259): an order notice.
+  order: 'cart',
 };
 
 const when = (iso: string) => {

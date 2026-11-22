@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -19,6 +19,8 @@ import {
   type Role,
 } from '@mygronext/shared';
 import { CategoryTeam } from '../account/Team';
+import { OrderingContext } from '../ordering/context';
+import { AddToCart } from '../ordering/ui';
 import { Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, t } from '../theme';
@@ -143,11 +145,14 @@ export function ProductView({
   role,
   onOffer,
   gallery,
+  add,
 }: {
   p: Product;
   role: Role;
   onOffer: (id: string) => void;
   gallery?: ReactNode;
+  /** Plan 13: the add block, shown under a price only (the screen passes it while ordering is on). */
+  add?: ReactNode;
 }) {
   const specs: [string, string | null][] = [
     ['Brand', p.brand],
@@ -183,6 +188,7 @@ export function ProductView({
           </View>
         )}
         <PriceBlock p={p} priced={mayPrice(role)} />
+        {add !== undefined && priceView(p)?.kind === 'price' && add}
         <BundleBlock p={p} />
         <ProductOffers p={p} onOffer={onOffer} />
       </Sheet>
@@ -207,6 +213,7 @@ export function ProductView({
 export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: ShopNav }) {
   const q = useAccountQuery(productPath(id), ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
+  const ordering = useContext(OrderingContext);
   return (
     <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
       <BackRow label={nav.backLabel} onPress={nav.back} />
@@ -217,6 +224,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           role={role}
           onOffer={(o) => nav.open({ name: 'offer', id: o })}
           gallery={<Gallery p={p} />}
+          add={ordering ? <AddToCart productId={p.id} /> : undefined}
         />
       )}
       {p && (

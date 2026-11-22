@@ -29,7 +29,7 @@ export function appVersionBelow(v: unknown, min: string): boolean {
   return false;
 }
 
-/** The protected screens a screenshot may be reported from (Rulings 220, 221). */
+/** The protected screens a screenshot may be reported from (Rulings 220, 221, 264). */
 export const SCREEN_CAPTURE_SCREENS = [
   'home',
   'shop',
@@ -39,6 +39,13 @@ export const SCREEN_CAPTURE_SCREENS = [
   'ledger',
   'documents',
   'account',
+  // Plan 13 (Ruling 264): the cart and order screens (prices, order values, the ship-to).
+  'cart',
+  'order_review',
+  'order_confirm',
+  'order_sent',
+  'orders',
+  'order',
 ] as const;
 export const CaptureScreen = z.enum(SCREEN_CAPTURE_SCREENS);
 export type CaptureScreen = z.infer<typeof CaptureScreen>;

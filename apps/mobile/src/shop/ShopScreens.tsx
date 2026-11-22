@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CatalogueHome,
@@ -18,6 +18,8 @@ import { ApiError, apiGet } from '../api/client';
 import { Icon } from '../account/icons';
 import { Chip, HelpCard, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
+import { OrderingContext } from '../ordering/context';
+import { ORDERS_ROUTE } from '../ordering/model';
 import { fontFamily, r, t, TARGET } from '../theme';
 import {
   SORT_CHIP,
@@ -72,16 +74,30 @@ export function ShopMenuView({
   open,
   onPick,
   nav,
+  onOrders,
 }: {
   d: HomeData;
   open: CategoryCode | undefined;
   onPick: (c: CategoryCode) => void;
   nav: Pick<ShopNav, 'open'>;
+  /** Plan 13: "Your orders" at the top (while ordering is on). */
+  onOrders?: () => void;
 }) {
   const cats = d.categories;
   const cat = cats.find((c) => c.code === open) ?? cats[0];
   return (
     <>
+      {onOrders && (
+        <Sheet label="Your orders">
+          <Pressable accessibilityRole="link" onPress={onOrders} style={[m_.link, m_.linkLast]}>
+            <View style={m_.linkMain}>
+              <Text style={m_.linkTitle}>Your orders</Text>
+              <Text style={m_.linkSub}>Follow your order requests and buy again</Text>
+            </View>
+            <Icon name="chevron" size={18} color={t.ink700} />
+          </Pressable>
+        </Sheet>
+      )}
       {(d.offers.length > 0 || d.bundles.length > 0) && (
         <Sheet label="Offers and bundles">
           {d.offers.length > 0 && (
@@ -163,6 +179,7 @@ export function ShopMenuView({
 export function ShopMenuScreen({ code, nav }: { code?: CategoryCode; nav: ShopNav }) {
   const q = useCatalogueHome();
   const [open, setOpen] = useState<CategoryCode | undefined>(code);
+  const ordering = useContext(OrderingContext);
   return (
     <ScrollView
       style={m_.scroll}
@@ -177,7 +194,13 @@ export function ShopMenuScreen({ code, nav }: { code?: CategoryCode; nav: ShopNa
       </View>
       <CatalogueNotice q={q} />
       {q.state === 'ok' && q.data && (
-        <ShopMenuView d={q.data} open={open} onPick={setOpen} nav={nav} />
+        <ShopMenuView
+          d={q.data}
+          open={open}
+          onPick={setOpen}
+          nav={nav}
+          onOrders={ordering ? () => ordering.open(ORDERS_ROUTE) : undefined}
+        />
       )}
       {q.state === 'ok' && (
         <View style={m_.pad}>
@@ -210,6 +233,7 @@ export function ProductListView({
   onMore,
   onOpen,
   onFindDocument,
+  addable = false,
 }: {
   role: Role;
   query: ListQuery;
@@ -228,6 +252,8 @@ export function ProductListView({
   onOpen: (id: string) => void;
   /** Ruling 214: open Documents searched for a number-like term; absent, no offer. */
   onFindDocument?: (n: string) => void;
+  /** Plan 13: one-unit adds on the cards (bundle and offer lists, while ordering is on). */
+  addable?: boolean;
 }) {
   const brands = data.facets.brands;
   const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
@@ -289,7 +315,7 @@ export function ProductListView({
           </Text>
         ) : (
           <>
-            <ProductGrid items={items} onOpen={onOpen} />
+            <ProductGrid items={items} onOpen={onOpen} addable={addable} />
             <Text style={m_.count}>
               Showing {items.length} of {data.total}
             </Text>
@@ -337,6 +363,8 @@ export function ProductListScreen({
     [start, brand, sortPick],
   );
   const q = useAccountQuery(productsPath(query), ProductsResponse);
+  const ordering = useContext(OrderingContext);
+  const addable = ordering !== null && (start.has === 'bundle' || start.offer !== undefined);
   const [more, setMore] = useState<{ items: ProductCard[]; next: string | null } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState('');
@@ -403,6 +431,7 @@ export function ProductListScreen({
       {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
       {first && (
         <ProductListView
+          addable={addable}
           role={role}
           query={query}
           data={first}
@@ -442,6 +471,7 @@ export function useListNames(query: ListQuery): { group?: string } {
 export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
   const q = useCatalogueHome();
   const items = q.state === 'ok' && q.data ? q.data.boughtBefore : [];
+  const ordering = useContext(OrderingContext);
   return (
     <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
       <BackRow label={nav.backLabel} onPress={nav.back} />
@@ -459,7 +489,11 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
               None of the products on your invoices is in the catalogue now.
             </Text>
           ) : (
-            <ProductGrid items={items} onOpen={(id) => nav.open({ name: 'product', id })} />
+            <ProductGrid
+              items={items}
+              onOpen={(id) => nav.open({ name: 'product', id })}
+              addable={ordering !== null}
+            />
           )}
         </Sheet>
       )}

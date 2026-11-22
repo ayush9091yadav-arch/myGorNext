@@ -90,7 +90,7 @@ export function setOnUpgradeRequired(fn: (() => void) | null): void {
   onUpgradeRequired = fn;
 }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * A 401: the session is over on this phone (the trusted-device token stays). A firm switch
@@ -123,7 +123,7 @@ export async function request<T>(
   if (sid) headers.set('authorization', `Bearer ${sid}`);
   const init: RequestInit = { method, headers, credentials: 'omit' };
   if (method !== 'GET') headers.set(CSRF_HEADER, '1');
-  if (method === 'POST' || method === 'PUT') {
+  if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
     headers.set('content-type', 'application/json');
     init.body = JSON.stringify(body ?? {});
   }
@@ -162,6 +162,9 @@ export const apiPost = <T>(path: string, body: unknown, schema: z.ZodType<T>): P
 
 export const apiPut = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
   request('PUT', path, schema, body);
+
+export const apiPatch = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
+  request('PATCH', path, schema, body);
 
 /** DELETE answers 204 with no body. */
 export const apiDelete = async (path: string): Promise<void> => {

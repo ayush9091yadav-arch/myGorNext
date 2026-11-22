@@ -1,0 +1,265 @@
+import { useContext, useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
+import { addOnLabel, rupees, type Cart, type CartLine } from '@mygronext/shared';
+import { BackRow, Photo, CATEGORY_GLYPH } from '../shop/ui';
+import { fontFamily, t } from '../theme';
+import { errorText, orderingApi } from './api';
+import { OrderingContext } from './context';
+import { unitsText } from './model';
+import { Block, Btn, Row, Stepper, o } from './ui';
+
+/** Why a line cannot go as it is (Rulings 110, 244); never a stock word. */
+const PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
+  not_listed: 'No longer in the catalogue. Remove it to go on.',
+  price_on_request: 'Price on request. Call your GroNext team for this product.',
+  price_held: 'Prices are being updated. Try again in a while.',
+};
+
+/** One cart line, hook-free. */
+export function CartLineView({
+  l,
+  busy,
+  onUnits,
+  onRemove,
+}: {
+  l: CartLine;
+  busy: boolean;
+  onUnits: (n: number) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <View style={c.line} accessibilityLabel={l.product.name}>
+      <View style={c.thumb}>
+        <Photo
+          id={l.product.photo?.id}
+          glyph={CATEGORY_GLYPH[l.product.category]}
+          label={l.product.name}
+        />
+      </View>
+      <View style={c.main}>
+        <Text style={c.brand}>{l.product.brand}</Text>
+        <Text style={c.name} numberOfLines={3}>
+          {l.product.name}
+        </Text>
+        {l.bundle && (
+          <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
+        )}
+        {l.unitPriceInclGst && (
+          <Text style={c.price}>
+            {rupees(l.unitPriceInclGst)} <Text style={o.sub}>each, incl. GST</Text>
+          </Text>
+        )}
+        {l.priceWas && l.unitPriceInclGst && (
+          <Text style={c.was}>The price changed from {rupees(l.priceWas)} since you added it.</Text>
+        )}
+        {l.problem && <Text style={o.error}>{PROBLEM[l.problem]}</Text>}
+        <View style={c.controls}>
+          <Stepper
+            units={l.units}
+            onUnits={onUnits}
+            disabled={busy || l.problem === 'not_listed'}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${l.product.name}`}
+            disabled={busy}
+            onPress={onRemove}
+            hitSlop={8}
+          >
+            <Text style={o.link}>Remove</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** The cart, hook-free: lines, the subtotal and "Proceed to review". */
+export function CartView({
+  cart,
+  busy,
+  error,
+  onUnits,
+  onRemove,
+  onReview,
+  onOrders,
+}: {
+  cart: Cart;
+  busy: boolean;
+  error: string;
+  onUnits: (lineId: string, n: number) => void;
+  onRemove: (lineId: string) => void;
+  onReview: () => void;
+  onOrders: () => void;
+}) {
+  const empty = cart.lines.length === 0;
+  return (
+    <>
+      <View style={o.head}>
+        <Text style={o.title} accessibilityRole="header">
+          Cart
+        </Text>
+        {!empty && (
+          <Text style={o.sub}>
+            {unitsText(cart.units)} · {cart.lines.length}{' '}
+            {cart.lines.length === 1 ? 'product' : 'products'}
+          </Text>
+        )}
+      </View>
+      {empty ? (
+        <Block>
+          <Text style={o.body}>Your cart is empty. Add products from the Shop.</Text>
+        </Block>
+      ) : (
+        <>
+          <Block label="Subtotal">
+            <Row k="Subtotal (incl. GST)" v={rupees(cart.totalInclGst)} strong />
+            <Text style={o.sub}>Indicative · invoice price is final</Text>
+            <View style={c.cta}>
+              <Btn label="Proceed to review" onPress={onReview} disabled={!cart.ready || busy} />
+            </View>
+            {!cart.ready && (
+              <Text style={o.error}>
+                Some lines cannot be sent. Remove them or call your GroNext team.
+              </Text>
+            )}
+          </Block>
+          <Block label="Products in your cart">
+            {cart.lines.map((l) => (
+              <CartLineView
+                key={l.id}
+                l={l}
+                busy={busy}
+                onUnits={(n) => onUnits(l.id, n)}
+                onRemove={() => onRemove(l.id)}
+              />
+            ))}
+          </Block>
+        </>
+      )}
+      {error !== '' && (
+        <Block>
+          <Text style={o.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        </Block>
+      )}
+      <Block>
+        <Pressable accessibilityRole="link" onPress={onOrders} style={c.ordersLink}>
+          <Text style={o.link}>Your orders</Text>
+        </Pressable>
+      </Block>
+    </>
+  );
+}
+
+export function CartScreen({
+  backLabel,
+  onBack,
+  onReview,
+  onOrders,
+}: {
+  backLabel: string;
+  onBack: () => void;
+  onReview: () => void;
+  onOrders: () => void;
+}) {
+  const ordering = useContext(OrderingContext);
+  const [cart, setCart] = useState<Cart | null>(null);
+  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    orderingApi.cart().then(
+      (x) => {
+        if (!live) return;
+        setCart(x);
+        setState('ok');
+      },
+      () => live && setState('error'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [n]);
+  const change = async (run: () => Promise<Cart>) => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const x = await run();
+      setCart(x);
+      ordering?.setCart(x);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
+      <BackRow label={backLabel} onPress={onBack} />
+      {state === 'loading' && <Text style={c.notice}>Loading your cart…</Text>}
+      {state === 'error' && (
+        <View style={c.noticeBox}>
+          <Text style={o.error}>Your cart could not be loaded.</Text>
+          <Pressable accessibilityRole="button" onPress={() => setN((x) => x + 1)}>
+            <Text style={o.link}>Try again</Text>
+          </Pressable>
+        </View>
+      )}
+      {state === 'ok' && cart && (
+        <CartView
+          cart={cart}
+          busy={busy}
+          error={error}
+          onUnits={(id, units) => void change(() => orderingApi.setUnits(id, units))}
+          onRemove={(id) => void change(() => orderingApi.remove(id))}
+          onReview={onReview}
+          onOrders={onOrders}
+        />
+      )}
+    </ScrollView>
+  );
+}
+
+const c = StyleSheet.create({
+  line: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  thumb: { width: 84 },
+  main: { flex: 1, gap: 3 },
+  brand: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: t.ink700,
+  },
+  name: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  price: {
+    marginTop: 2,
+    fontFamily: fontFamily.bold,
+    fontSize: 17,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
+  was: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
+  cta: { marginTop: 12 },
+  ordersLink: { minHeight: 44, justifyContent: 'center' },
+  notice: {
+    padding: 16,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    color: t.ink700,
+    backgroundColor: t.surface,
+  },
+  noticeBox: { gap: 8, padding: 16, backgroundColor: t.surface },
+});

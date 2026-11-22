@@ -14,6 +14,7 @@ import {
   type PriceWithheld,
 } from '@mygronext/shared';
 import { apiUrl } from '../api/client';
+import { QuickAdd } from '../ordering/ui';
 import { Icon, type IconName } from '../account/icons';
 import { istParts } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
@@ -22,8 +23,8 @@ import type { Group } from './model';
 
 /**
  * The Shop's building blocks (plan 8), the app's version of the web's catalogue cards: the same
- * words and rules, laid out for a phone with the account screens' tokens. No stock, no ordering,
- * no cart and no "coming soon": an empty block renders nothing.
+ * words and rules, laid out for a phone with the account screens' tokens. No stock and no "coming
+ * soon": an empty block renders nothing. Ordering's controls come from ../ordering only.
  */
 
 /** A neutral glyph per category, for a product or group without a photo. */
@@ -123,7 +124,7 @@ export function ProductTile({
       accessibilityRole="link"
       accessibilityLabel={p.name}
       onPress={() => onOpen(p.id)}
-      style={[u.card, width !== undefined ? { width } : u.cardHalf]}
+      style={[u.card, width === -1 ? u.cardFull : width !== undefined ? { width } : u.cardHalf]}
     >
       <View>
         <Photo id={p.photo?.id} />
@@ -161,15 +162,25 @@ export function ProductTile({
 export function ProductGrid({
   items,
   onOpen,
+  addable = false,
 }: {
   items: readonly ProductCard[];
   onOpen: (id: string) => void;
+  /** Plan 13: a one-unit add under each card with a price (only while ordering is on). */
+  addable?: boolean;
 }) {
   return (
     <View style={u.grid} accessibilityLabel="Products">
-      {items.map((p) => (
-        <ProductTile key={p.id} p={p} onOpen={onOpen} />
-      ))}
+      {items.map((p) =>
+        addable && priceView(p)?.kind === 'price' ? (
+          <View key={p.id} style={u.cardHalf}>
+            <ProductTile p={p} onOpen={onOpen} width={-1} />
+            <QuickAdd productId={p.id} name={p.name} />
+          </View>
+        ) : (
+          <ProductTile key={p.id} p={p} onOpen={onOpen} />
+        ),
+      )}
     </View>
   );
 }
@@ -405,6 +416,7 @@ export const u = StyleSheet.create({
   img: { width: '88%', height: '88%' },
   card: { gap: 3, paddingBottom: 6 },
   cardHalf: { width: '48.5%' },
+  cardFull: { width: '100%' },
   tags: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', gap: 4 },
   tagNew: {
     paddingHorizontal: 6,

@@ -1,0 +1,543 @@
+import { useContext, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  CHANGE_REQUEST_LABELS,
+  LINE_OUTCOME_LABELS,
+  ORDER_STATE_NOTES,
+  REMARKS_MAX,
+  addOnLabel,
+  cleanRemarks,
+  formatDmy,
+  rupees,
+  type ChangeRequestType,
+  type OrderDetail,
+  type OrderSummary,
+} from '@mygronext/shared';
+import { istParts } from '../account/ui';
+import { BackRow, Photo } from '../shop/ui';
+import { fontFamily, r, t, TARGET } from '../theme';
+import { errorText, orderingApi } from './api';
+import { OrderingContext } from './context';
+import { pastSteps, unitsText } from './model';
+import { Block, Btn, Row, StateBadge, o } from './ui';
+
+const when = (iso: string): string => {
+  const p = istParts(iso);
+  return `${p.date}, ${p.time}`;
+};
+
+/** The orders list, hook-free: newest first, firm-wide, with who placed each (Ruling 255). */
+export function OrdersView({
+  items,
+  onOpen,
+}: {
+  items: readonly OrderSummary[];
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <>
+      <View style={o.head}>
+        <Text style={o.title} accessibilityRole="header">
+          Your orders
+        </Text>
+        <Text style={o.sub}>Order requests of your firm from the last 180 days</Text>
+      </View>
+      {items.length === 0 ? (
+        <Block>
+          <Text style={o.body}>No order requests yet.</Text>
+        </Block>
+      ) : (
+        items.map((x) => (
+          <Pressable
+            key={x.id}
+            accessibilityRole="link"
+            accessibilityLabel={`Order ${x.ref}`}
+            onPress={() => onOpen(x.id)}
+            style={l.card}
+          >
+            <View style={l.top}>
+              <Text style={l.ref}>{x.ref}</Text>
+              <StateBadge state={x.state} />
+            </View>
+            <View style={l.photos}>
+              {x.photos.map((p) => (
+                <View key={p.id} style={l.photo}>
+                  <Photo id={p.id} />
+                </View>
+              ))}
+            </View>
+            <Row
+              k={`${unitsText(x.units)} · placed ${when(x.createdAt)}`}
+              v={rupees(x.totalInclGst)}
+            />
+            <Text style={o.sub}>By {x.placedBy}</Text>
+          </Pressable>
+        ))
+      )}
+    </>
+  );
+}
+
+/** One order, hook-free: state, past steps, lines, invoices, requests and Buy again. */
+export function OrderView({
+  d,
+  onDocument,
+  onRequest,
+  onBuyAgain,
+  busy,
+  note,
+}: {
+  d: OrderDetail;
+  onDocument: (n: string) => void;
+  onRequest: (type: ChangeRequestType) => void;
+  onBuyAgain: () => void;
+  busy: boolean;
+  note: { ok: boolean; text: string } | null;
+}) {
+  const steps = pastSteps(d);
+  return (
+    <>
+      <View style={o.head}>
+        <Text style={o.title} accessibilityRole="header">
+          Order {d.ref}
+        </Text>
+        <Text style={o.sub}>
+          Placed {when(d.createdAt)} by {d.placedBy}
+          {d.partnerRef ? ` · Your reference ${d.partnerRef}` : ''}
+        </Text>
+        <View style={l.state}>
+          <StateBadge state={d.state} />
+        </View>
+        <Text style={o.body}>{ORDER_STATE_NOTES[d.state]}</Text>
+      </View>
+      {steps.length > 0 && (
+        <Block label="Progress">
+          <Text style={o.h2} accessibilityRole="header">
+            Progress
+          </Text>
+          {steps.map((s, i) => (
+            <View key={s.state} style={l.step}>
+              <View style={l.rail}>
+                <View style={l.dot} />
+                {i < steps.length - 1 && <View style={l.bar} />}
+              </View>
+              <View style={l.stepBody}>
+                <Text style={l.stepLabel}>{s.label}</Text>
+                <Text style={o.sub}>{when(s.at)}</Text>
+              </View>
+            </View>
+          ))}
+        </Block>
+      )}
+      <Block label="Products">
+        <Text style={o.h2} accessibilityRole="header">
+          Products
+        </Text>
+        {d.lines.map((x) => {
+          const said = LINE_OUTCOME_LABELS[x.outcome];
+          return (
+            <View key={x.lineNo} style={l.line}>
+              <View style={o.grow}>
+                <Text style={l.brand}>{x.brand}</Text>
+                <Text style={l.name} numberOfLines={2}>
+                  {x.itemName}
+                </Text>
+                {x.bundle && (
+                  <Text style={o.sub}>
+                    Bundle with {x.bundle.addOns.map(addOnLabel).join(', ')}
+                  </Text>
+                )}
+                <Text style={o.sub}>
+                  {unitsText(x.units)} × {rupees(x.unitPriceInclGst)}
+                </Text>
+                {said && (
+                  <Text style={[l.outcome, x.outcome === 'declined' && l.declined]}>
+                    {said}
+                    {x.outcome === 'changed' && x.approvedUnits !== null
+                      ? ` · ${unitsText(x.approvedUnits)}`
+                      : ''}
+                    {x.outcome === 'changed' && x.approvedUnitPriceInclGst
+                      ? ` × ${rupees(x.approvedUnitPriceInclGst)}`
+                      : ''}
+                  </Text>
+                )}
+              </View>
+              <Text style={o.rowVal}>{rupees(x.lineTotalInclGst)}</Text>
+            </View>
+          );
+        })}
+        <View style={l.total}>
+          <Row k="Order total (incl. GST)" v={rupees(d.totalInclGst)} strong />
+          <Text style={o.sub}>Indicative · invoice price is final</Text>
+        </View>
+      </Block>
+      <Block label="Deliver to">
+        <Text style={o.h2} accessibilityRole="header">
+          Deliver to
+        </Text>
+        <Text style={l.addrName}>{d.shipTo.name}</Text>
+        {d.shipTo.lines.map((x, i) => (
+          <Text key={i} style={o.sub}>
+            {x}
+          </Text>
+        ))}
+        {d.remarks && (
+          <>
+            <Text style={[o.h2, l.gapTop]}>Your remarks</Text>
+            <Text style={o.body}>{d.remarks}</Text>
+          </>
+        )}
+      </Block>
+      {d.invoices.length > 0 && (
+        <Block label="Invoices">
+          <Text style={o.h2} accessibilityRole="header">
+            Invoices
+          </Text>
+          {d.invoices.map((x) => (
+            <Pressable
+              key={x.number}
+              accessibilityRole="link"
+              onPress={() => onDocument(x.number)}
+              style={l.inv}
+            >
+              <Text style={l.invText}>IN {x.number}</Text>
+              <Text style={o.sub}>{formatDmy(x.date)}</Text>
+              <Text style={o.link}>Open in Documents</Text>
+            </Pressable>
+          ))}
+        </Block>
+      )}
+      {d.requests.length > 0 && (
+        <Block label="Your requests">
+          <Text style={o.h2} accessibilityRole="header">
+            Your requests
+          </Text>
+          {d.requests.map((x) => (
+            <Text key={x.id} style={o.body}>
+              {CHANGE_REQUEST_LABELS[x.type]} · {when(x.createdAt)} ·{' '}
+              {x.state === 'sent'
+                ? 'With your salesperson'
+                : x.state === 'done'
+                  ? 'Done'
+                  : 'Not done'}
+            </Text>
+          ))}
+        </Block>
+      )}
+      <Block>
+        {note && (
+          <Text style={note.ok ? l.ok : o.error} accessibilityLiveRegion="polite">
+            {note.text}
+          </Text>
+        )}
+        <View style={l.btns}>
+          <Btn label="Buy again" tone="gold" busy={busy} onPress={onBuyAgain} />
+          {d.canRequest && (
+            <>
+              <Btn
+                label="Request a change"
+                tone="plain"
+                disabled={busy}
+                onPress={() => onRequest('change')}
+              />
+              <Btn
+                label="Request to cancel"
+                tone="plain"
+                disabled={busy}
+                onPress={() => onRequest('cancel')}
+              />
+            </>
+          )}
+        </View>
+        {d.canRequest && (
+          <Text style={o.sub}>A request goes to your salesperson, who will call you.</Text>
+        )}
+      </Block>
+    </>
+  );
+}
+
+/** The request form, hook-free (Ruling 257): cancel needs no text; a change says what. */
+export function RequestView({
+  type,
+  text,
+  onText,
+  busy,
+  error,
+  onSend,
+  onClose,
+}: {
+  type: ChangeRequestType;
+  text: string;
+  onText: (s: string) => void;
+  busy: boolean;
+  error: string;
+  onSend: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Block label={type === 'cancel' ? 'Request to cancel' : 'Request a change'}>
+      <Text style={o.h2} accessibilityRole="header">
+        {type === 'cancel' ? 'Request to cancel' : 'Request a change'}
+      </Text>
+      <Text style={o.sub}>
+        {type === 'cancel'
+          ? 'Your salesperson will cancel the order if it is not billed yet. A note is optional.'
+          : 'Say what to change: products, units or the address.'}
+      </Text>
+      <TextInput
+        value={text}
+        onChangeText={onText}
+        multiline
+        maxLength={REMARKS_MAX}
+        editable={!busy}
+        accessibilityLabel={type === 'cancel' ? 'Note (optional)' : 'What to change'}
+        style={l.area}
+      />
+      {error !== '' && (
+        <Text style={o.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      <View style={l.btns}>
+        <Btn label={busy ? 'Sending…' : 'Send request'} busy={busy} onPress={onSend} />
+        <Btn label="Close" tone="plain" disabled={busy} onPress={onClose} />
+      </View>
+    </Block>
+  );
+}
+
+export function OrdersScreen({
+  backLabel,
+  onBack,
+  onOpen,
+}: {
+  backLabel: string;
+  onBack: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const [items, setItems] = useState<OrderSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    orderingApi.orders().then(
+      (x) => live && setItems(x),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [n]);
+  return (
+    <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
+      <BackRow label={backLabel} onPress={onBack} />
+      {!items && !failed && <Text style={l.notice}>Loading your orders…</Text>}
+      {failed && (
+        <View style={l.noticeBox}>
+          <Text style={o.error}>Your orders could not be loaded.</Text>
+          <Pressable accessibilityRole="button" onPress={() => setN((x) => x + 1)}>
+            <Text style={o.link}>Try again</Text>
+          </Pressable>
+        </View>
+      )}
+      {items && <OrdersView items={items} onOpen={onOpen} />}
+    </ScrollView>
+  );
+}
+
+export function OrderScreen({
+  id,
+  backLabel,
+  onBack,
+  onDocument,
+}: {
+  id: string;
+  backLabel: string;
+  onBack: () => void;
+  onDocument: (n: string) => void;
+}) {
+  const ordering = useContext(OrderingContext);
+  const [d, setD] = useState<OrderDetail | null>(null);
+  const [state, setState] = useState<'loading' | 'ok' | 'not_found' | 'error'>('loading');
+  const [n, setN] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [asking, setAsking] = useState<ChangeRequestType | null>(null);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    orderingApi.order(id).then(
+      (x) => {
+        if (!live) return;
+        setD(x.data);
+        setState('ok');
+      },
+      (err: unknown) => {
+        if (!live) return;
+        const s = (err as { status?: number }).status;
+        setState(s === 404 ? 'not_found' : 'error');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [id, n]);
+
+  const buyAgain = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const x = await orderingApi.buyAgain(id);
+      ordering?.setCart(x);
+      setNote({
+        ok: x.added > 0,
+        text:
+          x.added === 0
+            ? 'None of these products can be added now. Call your GroNext team.'
+            : x.skipped > 0
+              ? `${x.added} added to your cart; ${x.skipped} could not be added.`
+              : `${x.added} added to your cart.`,
+      });
+      if (x.added > 0) ordering?.open({ name: 'cart' });
+    } catch (err) {
+      setNote({ ok: false, text: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendRequest = async () => {
+    if (busy || !asking) return;
+    const said = cleanRemarks(text);
+    if (asking === 'change' && ([...said].length < 10 || [...said].length > REMARKS_MAX)) {
+      setError('Please say what to change (10 to 300 characters).');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await orderingApi.request(id, { type: asking, ...(said !== '' ? { text: said } : {}) });
+      setAsking(null);
+      setText('');
+      setNote({ ok: true, text: 'Your request is with your salesperson.' });
+      setN((x) => x + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ScrollView style={o.scroll} contentContainerStyle={o.gap} keyboardShouldPersistTaps="handled">
+      <BackRow label={backLabel} onPress={onBack} />
+      {state === 'loading' && <Text style={l.notice}>Loading the order…</Text>}
+      {state === 'not_found' && (
+        <Text style={l.notice}>This order is not in your firm’s orders.</Text>
+      )}
+      {state === 'error' && (
+        <View style={l.noticeBox}>
+          <Text style={o.error}>The order could not be loaded.</Text>
+          <Pressable accessibilityRole="button" onPress={() => setN((x) => x + 1)}>
+            <Text style={o.link}>Try again</Text>
+          </Pressable>
+        </View>
+      )}
+      {state === 'ok' && d && (
+        <OrderView
+          d={d}
+          onDocument={onDocument}
+          onRequest={(type) => {
+            setAsking(type);
+            setError('');
+          }}
+          onBuyAgain={() => void buyAgain()}
+          busy={busy}
+          note={note}
+        />
+      )}
+      {state === 'ok' && asking && (
+        <RequestView
+          type={asking}
+          text={text}
+          onText={setText}
+          busy={busy}
+          error={error}
+          onSend={() => void sendRequest()}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </ScrollView>
+  );
+}
+
+const l = StyleSheet.create({
+  card: { gap: 6, padding: 16, backgroundColor: t.surface },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  ref: { fontFamily: fontFamily.bold, fontSize: 16, letterSpacing: 0.5, color: t.ink900 },
+  photos: { flexDirection: 'row', gap: 8 },
+  photo: { width: 56 },
+  state: { marginTop: 12, marginBottom: 6 },
+  step: { flexDirection: 'row', gap: 12 },
+  rail: { width: 14, alignItems: 'center' },
+  dot: { width: 12, height: 12, marginTop: 4, borderRadius: 6, backgroundColor: t.amber500 },
+  bar: { flex: 1, width: 2, backgroundColor: t.amber500 },
+  stepBody: { flex: 1, paddingBottom: 14 },
+  stepLabel: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  line: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  brand: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: t.ink700,
+  },
+  name: { fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
+  outcome: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.amber800 },
+  declined: { color: t.red700 },
+  total: { marginTop: 10 },
+  addrName: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  gapTop: { marginTop: 14 },
+  inv: {
+    gap: 2,
+    minHeight: TARGET,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  invText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  btns: { gap: 10, marginVertical: 8 },
+  ok: { fontFamily: fontFamily.medium, fontSize: 14, color: t.green700 },
+  area: {
+    minHeight: 96,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    borderWidth: 1,
+    borderColor: t.ink500,
+    borderRadius: r.tile,
+    fontFamily: fontFamily.regular,
+    fontSize: 16,
+    color: t.ink900,
+    textAlignVertical: 'top',
+    backgroundColor: t.surface,
+  },
+  notice: {
+    padding: 16,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    color: t.ink700,
+    backgroundColor: t.surface,
+  },
+  noticeBox: { gap: 8, padding: 16, backgroundColor: t.surface },
+});

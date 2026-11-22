@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CATEGORY_NAMES,
@@ -21,6 +21,7 @@ import {
 import { CategoryTeam } from '../account/Team';
 import { Chip, HelpCard, SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
+import { OrderingContext } from '../ordering/context';
 import { fontFamily, r, t } from '../theme';
 import { SHOP_ROOT, byBrand, countText, mayPrice, type ShopNav } from './model';
 import { m_ } from './ShopScreens';
@@ -164,11 +165,14 @@ export function OfferView({
   products,
   role,
   nav,
+  addable = false,
 }: {
   o: Offer;
   products: ProductsData['data'] | undefined;
   role: Role;
   nav: Pick<ShopNav, 'open'>;
+  /** Plan 13: one-unit adds on the products (while ordering is on). */
+  addable?: boolean;
 }) {
   return (
     <>
@@ -208,7 +212,11 @@ export function OfferView({
             onLink={() => nav.open({ name: 'products', query: { offer: o.id } })}
           />
           {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
-          <ProductGrid items={products.items} onOpen={(id) => nav.open({ name: 'product', id })} />
+          <ProductGrid
+            items={products.items}
+            onOpen={(id) => nav.open({ name: 'product', id })}
+            addable={addable}
+          />
         </Sheet>
       )}
     </>
@@ -219,12 +227,19 @@ export function OfferScreen({ id, role, nav }: { id: string; role: Role; nav: Sh
   const q = useAccountQuery(offerPath(id), OfferResponse);
   const qp = useAccountQuery(productsPath({ offer: id }), ProductsResponse);
   const o = q.state === 'ok' ? q.data : undefined;
+  const ordering = useContext(OrderingContext);
   return (
     <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
       <BackRow label={nav.backLabel} onPress={nav.back} />
       <CatalogueNotice q={q} notFound="This offer is not running now." />
       {o && (
-        <OfferView o={o} products={qp.state === 'ok' ? qp.data : undefined} role={role} nav={nav} />
+        <OfferView
+          o={o}
+          products={qp.state === 'ok' ? qp.data : undefined}
+          role={role}
+          nav={nav}
+          addable={ordering !== null}
+        />
       )}
       {o && (
         <View style={m_.pad}>

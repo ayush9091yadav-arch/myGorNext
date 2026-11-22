@@ -1,0 +1,66 @@
+import { z } from 'zod';
+import {
+  BuyAgainResponse,
+  CartResponse,
+  ConfirmCodeResponse,
+  OrderResponse,
+  OrderReviewResponse,
+  OrdersResponse,
+  ShipToResponse,
+  orderErrorText,
+  type Cart,
+  type ChangeRequestBody,
+  type OrderReviewBody,
+  type OrderSubmit,
+} from '@mygronext/shared';
+import { ApiError, apiGet, apiPatch, apiPost, request } from '../api/client';
+
+/**
+ * The ordering calls (plan 13; the shapes are the shared contract). A change to the cart answers
+ * the cart when the API sends it, else the cart is read again, so the badge is never stale.
+ */
+const getCart = async (): Promise<Cart> => (await apiGet('/cart', CartResponse)).data;
+
+async function cartAfter(answer: unknown): Promise<Cart> {
+  const parsed = CartResponse.safeParse(answer);
+  return parsed.success ? parsed.data.data : getCart();
+}
+
+export const orderingApi = {
+  cart: getCart,
+  async add(productId: string, units: number): Promise<Cart> {
+    return cartAfter(await apiPost('/cart/lines', { productId, units }, z.unknown()));
+  },
+  async setUnits(lineId: string, units: number): Promise<Cart> {
+    return cartAfter(
+      await apiPatch(`/cart/lines/${encodeURIComponent(lineId)}`, { units }, z.unknown()),
+    );
+  },
+  async remove(lineId: string): Promise<Cart> {
+    return cartAfter(
+      await request('DELETE', `/cart/lines/${encodeURIComponent(lineId)}`, z.unknown()),
+    );
+  },
+  async buyAgain(orderId: string) {
+    return (await apiPost('/cart/buy-again', { orderId }, BuyAgainResponse)).data;
+  },
+  shipTo: async () => (await apiGet('/orders/ship-to', ShipToResponse)).data.items,
+  review: async (body: OrderReviewBody) =>
+    (await apiPost('/orders/review', body, OrderReviewResponse)).data,
+  confirmCode: async (payloadHash: string) =>
+    (await apiPost('/orders/confirm-code', { payloadHash }, ConfirmCodeResponse)).data,
+  submit: async (body: OrderSubmit) => (await apiPost('/orders', body, OrderResponse)).data,
+  orders: async () => (await apiGet('/orders', OrdersResponse)).data.items,
+  order: async (id: string) => await apiGet(`/orders/${encodeURIComponent(id)}`, OrderResponse),
+  request: async (id: string, body: ChangeRequestBody) =>
+    apiPost(`/orders/${encodeURIComponent(id)}/requests`, body, z.unknown()),
+};
+
+/** The API's error code, or '' for a network or unknown error. */
+export const errorCode = (err: unknown): string => (err instanceof ApiError ? err.code : '');
+
+/** The words for a failed ordering call (shared with the web). */
+export const errorText = (err: unknown): string =>
+  err instanceof ApiError && err.code === 'network'
+    ? 'No connection. Check your internet and try again.'
+    : orderErrorText(errorCode(err) || undefined);

@@ -9,7 +9,7 @@ import { HomeScreen } from './account/HomeScreen';
 import { Icon } from './account/icons';
 import { LedgerScreen } from './account/LedgerScreen';
 import { NewLoginBanner } from './account/NewLoginBanner';
-import { tabsFor, type Tab } from './account/model';
+import { TAB_LABEL, tabsFor, type Tab } from './account/model';
 import { OutstandingScreen } from './account/OutstandingScreen';
 import { TabBar } from './account/TabBar';
 import { appHeaders } from './api/client';
@@ -22,6 +22,20 @@ import { ShopTab } from './shop/ShopTab';
 import { ReportScreen } from './account/ReportScreen';
 import { BellButton, NotificationsScreen, useUnreadCount } from './account/NotificationsScreen';
 import { PhotoAuth } from './shop/ui';
+import { OrderingContext, useOrderingState } from './ordering/context';
+import {
+  CART_ROUTE,
+  mayOrder,
+  mayViewOrders,
+  noticeRoute,
+  orderCaptureScreen,
+  popOrder,
+  pushOrder,
+  type OrderRoute,
+  type ReviewStep,
+} from './ordering/model';
+import { OrderingStack } from './ordering/OrderingStack';
+import { CartButton } from './ordering/ui';
 import { useSession } from './session';
 import { fontFamily, t, TARGET } from './theme';
 
@@ -51,6 +65,16 @@ export function Home({ me }: { me: Me }) {
   // Ruling 214: the number Documents opens searched for, and a key so each search starts fresh.
   const [docQuery, setDocQuery] = useState({ n: 0, q: '' });
   const mayShop = tabs.includes('shop');
+  // Plan 13: the cart and the orders, on their own stack over the open tab (Owner, Purchaser,
+  // and only while ordering is on).
+  const [orderStack, setOrderStack] = useState<OrderRoute[]>([]);
+  const [reviewStep, setReviewStep] = useState<ReviewStep>('review');
+  const openOrdering = useCallback((r: OrderRoute) => {
+    setReviewStep('review');
+    setOrderStack((st) => pushOrder(st, r));
+  }, []);
+  const ordering = useOrderingState(mayOrder(me), openOrdering);
+  const orderTop = orderStack[orderStack.length - 1];
 
   // The bearer for catalogue photo requests (Ruling 133); memory only, read once per firm.
   useEffect(() => {
@@ -74,6 +98,7 @@ export function Home({ me }: { me: Me }) {
       if (x === 'documents' && tab !== 'documents') setDocQuery((d) => ({ n: d.n + 1, q: '' }));
       setReporting(false);
       setNotifying(false);
+      setOrderStack([]);
       setTab(tabs.includes(x) ? x : 'home');
     },
     [tab, tabs],
@@ -114,7 +139,12 @@ export function Home({ me }: { me: Me }) {
   /** Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays). */
   const goNotice = useCallback(
     (l: NotificationLink) => {
-      if (l.page === 'offer' || l.page === 'product') {
+      const routes = noticeRoute(l);
+      if (routes !== null) {
+        if (!mayViewOrders(me)) return;
+        setNotifying(false);
+        setOrderStack(routes);
+      } else if (l.page === 'offer' || l.page === 'product') {
         if (!mayShop) return;
         setNotifying(false);
         openShop(l.page === 'offer' ? { name: 'offer', id: l.id } : { name: 'product', id: l.id });
@@ -124,7 +154,7 @@ export function Home({ me }: { me: Me }) {
         setTab(tabs.includes(l.page) ? l.page : 'home');
       }
     },
-    [mayShop, openShop, tabs, findDocument],
+    [mayShop, openShop, tabs, findDocument, me],
   );
 
   const backShop = useCallback(() => {
@@ -142,6 +172,10 @@ export function Home({ me }: { me: Me }) {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (picking) {
         setPicking(false);
+        return true;
+      }
+      if (orderStack.length > 0) {
+        setOrderStack(popOrder);
         return true;
       }
       if (reporting) {
@@ -163,7 +197,7 @@ export function Home({ me }: { me: Me }) {
       return false;
     });
     return () => sub.remove();
-  }, [tab, stack, backShop, picking, reporting, notifying]);
+  }, [tab, stack, backShop, picking, reporting, notifying, orderStack]);
 
   // Rulings 220-222: the screenshot block, its audit and the firm-code watermark.
   const shielded = protectedScreenFor(
@@ -174,6 +208,7 @@ export function Home({ me }: { me: Me }) {
         ? 'report'
         : null,
     stack[stack.length - 1]?.name,
+    orderTop ? orderCaptureScreen(orderTop, reviewStep) : null,
   );
   useProtectedScreen(shielded);
 
@@ -222,6 +257,7 @@ export function Home({ me }: { me: Me }) {
           resizeMode="contain"
         />
         <View style={s.grow} />
+        {ordering && <CartButton units={ordering.units} onPress={() => openOrdering(CART_ROUTE)} />}
         <BellButton count={unread} onPress={openNotifications} />
         <Pressable
           accessibilityRole="link"
@@ -297,62 +333,88 @@ export function Home({ me }: { me: Me }) {
       )}
       {me.newDevice && <NewLoginBanner device={me.newDevice} reload={reload} />}
       <PhotoAuth.Provider value={photoAuth}>
-        <View style={s.grow}>
-          {tab === 'home' && notifying && (
-            <NotificationsScreen
-              firmName={me.firm.name}
-              messages={me.features.messages}
-              onBack={() => setNotifying(false)}
-              onGo={goNotice}
-              onUnread={setUnread}
-            />
-          )}
-          {tab === 'home' && !notifying && (
-            <HomeScreen
-              me={me}
-              today={today}
-              go={go}
-              shop={mayShop ? openShop : undefined}
-              report={openReport}
-            />
-          )}
-          {tab === 'shop' && mayShop && (
-            <ShopTab
-              stack={stack}
-              role={me.role}
-              from={from}
-              open={openShop}
-              back={backShop}
-              findDocument={findDocument}
-            />
-          )}
-          {tab === 'outstanding' && (
-            <OutstandingScreen today={today} mayLedger={tabs.includes('ledger')} go={go} />
-          )}
-          {tab === 'ledger' && tabs.includes('ledger') && (
-            <LedgerScreen today={today} mayPdf={can(me.role, 'ledger.pdf')} />
-          )}
-          {tab === 'documents' && (
-            <DocumentsScreen
-              key={docQuery.n}
-              today={today}
-              mayPdf={can(me.role, 'documents.pdf')}
-              initialQuery={docQuery.q}
-            />
-          )}
-          {tab === 'account' && reporting && <ReportScreen onBack={() => setReporting(false)} />}
-          {tab === 'account' && !reporting && (
-            <AccountScreen
-              me={me}
-              today={today}
-              onAllOut={() => void reload()}
-              onReport={openReport}
-              go={go}
-              onSwitchFirm={() => setPicking(true)}
-            />
-          )}
-          {shielded !== null && <Watermark code={me.firm.code} today={today} />}
-        </View>
+        <OrderingContext.Provider value={ordering}>
+          <View style={s.grow}>
+            {orderTop && (
+              <OrderingStack
+                stack={orderStack}
+                from={notifying ? 'Notifications' : TAB_LABEL[tab]}
+                open={openOrdering}
+                back={() => setOrderStack(popOrder)}
+                close={() => setOrderStack([])}
+                onStep={setReviewStep}
+                onDocument={(n) => {
+                  setOrderStack([]);
+                  findDocument(n);
+                }}
+                onShop={() => {
+                  setOrderStack([]);
+                  setStack([SHOP_ROOT]);
+                  setFrom('shop');
+                  setTab(mayShop ? 'shop' : 'home');
+                }}
+              />
+            )}
+            <View style={orderTop ? s.hidden : s.grow}>
+              {tab === 'home' && notifying && (
+                <NotificationsScreen
+                  firmName={me.firm.name}
+                  messages={me.features.messages}
+                  onBack={() => setNotifying(false)}
+                  onGo={goNotice}
+                  onUnread={setUnread}
+                />
+              )}
+              {tab === 'home' && !notifying && (
+                <HomeScreen
+                  me={me}
+                  today={today}
+                  go={go}
+                  shop={mayShop ? openShop : undefined}
+                  report={openReport}
+                />
+              )}
+              {tab === 'shop' && mayShop && (
+                <ShopTab
+                  stack={stack}
+                  role={me.role}
+                  from={from}
+                  open={openShop}
+                  back={backShop}
+                  findDocument={findDocument}
+                />
+              )}
+              {tab === 'outstanding' && (
+                <OutstandingScreen today={today} mayLedger={tabs.includes('ledger')} go={go} />
+              )}
+              {tab === 'ledger' && tabs.includes('ledger') && (
+                <LedgerScreen today={today} mayPdf={can(me.role, 'ledger.pdf')} />
+              )}
+              {tab === 'documents' && (
+                <DocumentsScreen
+                  key={docQuery.n}
+                  today={today}
+                  mayPdf={can(me.role, 'documents.pdf')}
+                  initialQuery={docQuery.q}
+                />
+              )}
+              {tab === 'account' && reporting && (
+                <ReportScreen onBack={() => setReporting(false)} />
+              )}
+              {tab === 'account' && !reporting && (
+                <AccountScreen
+                  me={me}
+                  today={today}
+                  onAllOut={() => void reload()}
+                  onReport={openReport}
+                  go={go}
+                  onSwitchFirm={() => setPicking(true)}
+                />
+              )}
+            </View>
+            {shielded !== null && <Watermark code={me.firm.code} today={today} />}
+          </View>
+        </OrderingContext.Provider>
       </PhotoAuth.Provider>
       <TabBar tabs={tabs} current={tab} onPick={go} />
     </View>
@@ -371,6 +433,7 @@ const s = StyleSheet.create({
   },
   logo: { height: 22, width: 124 },
   grow: { flex: 1 },
+  hidden: { display: 'none' },
   icBtn: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
   logout: { minHeight: TARGET, paddingHorizontal: 10, justifyContent: 'center' },
   logoutText: { fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },

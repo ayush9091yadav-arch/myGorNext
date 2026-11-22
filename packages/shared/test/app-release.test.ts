@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   APP_VERSION_HEADER,
+  SCREEN_CAPTURE_SCREENS,
   ScreenCaptureBody,
   appVersionBelow,
   parseAppVersion,
@@ -37,5 +38,32 @@ describe('screen capture body (Ruling 221)', () => {
     expect(
       ScreenCaptureBody.safeParse({ screen: 'ledger', platform: 'ios', note: 'x' }).success,
     ).toBe(false);
+  });
+});
+
+describe('protected screens (Rulings 220, 233, 264)', () => {
+  it('the list is fixed: the account and Shop screens, then the cart and order screens', () => {
+    expect([...SCREEN_CAPTURE_SCREENS]).toEqual([
+      'home',
+      'shop',
+      'product',
+      'offers',
+      'outstanding',
+      'ledger',
+      'documents',
+      'account',
+      'cart',
+      'order_review',
+      'order_confirm',
+      'order_sent',
+      'orders',
+      'order',
+    ]);
+    expect(ScreenCaptureBody.safeParse({ screen: 'order_confirm', platform: 'ios' }).success).toBe(
+      true,
+    );
+    expect(ScreenCaptureBody.safeParse({ screen: 'notifications', platform: 'ios' }).success).toBe(
+      false,
+    );
   });
 });

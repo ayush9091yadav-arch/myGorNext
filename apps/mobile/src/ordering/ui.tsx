@@ -1,0 +1,331 @@
+import { useContext, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/shared';
+import { Icon } from '../account/icons';
+import { fontFamily, r, t, TARGET } from '../theme';
+import { OrderingContext } from './context';
+import { cartBadge, clampUnits, stateTone } from './model';
+
+/**
+ * The ordering screens' building blocks (plan 13): the units stepper, the two buttons (gold "Add
+ * to cart", amber for the next step, both with black text, as the account screens' one button
+ * colour), the cart button in the band and the state badge. Patterns from large shops, the
+ * GroNext palette and Inter; light mode only.
+ */
+
+/** − 3 +: 1 to 50 units (Ruling 243), never a stock figure. */
+export function Stepper({
+  units,
+  onUnits,
+  disabled = false,
+  label = 'Units',
+}: {
+  units: number;
+  onUnits: (n: number) => void;
+  disabled?: boolean;
+  label?: string;
+}) {
+  const less = disabled || units <= 1;
+  const more = disabled || units >= LINE_MAX_UNITS;
+  return (
+    <View style={o.stepper} accessibilityLabel={`${label}: ${units}`}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="One unit less"
+        accessibilityState={{ disabled: less }}
+        disabled={less}
+        onPress={() => onUnits(clampUnits(units - 1))}
+        style={[o.stepBtn, less && o.stepOff]}
+      >
+        <Text style={o.stepSign}>−</Text>
+      </Pressable>
+      <Text style={o.stepValue}>{units}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="One unit more"
+        accessibilityState={{ disabled: more }}
+        disabled={more}
+        onPress={() => onUnits(clampUnits(units + 1))}
+        style={[o.stepBtn, more && o.stepOff]}
+      >
+        <Text style={o.stepSign}>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** A full-width button: `gold` adds to the cart, `amber` goes on, `plain` is outlined. */
+export function Btn({
+  label,
+  onPress,
+  tone = 'amber',
+  busy = false,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  tone?: 'gold' | 'amber' | 'plain';
+  busy?: boolean;
+  disabled?: boolean;
+}) {
+  const off = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: off, busy }}
+      disabled={off}
+      onPress={onPress}
+      style={[o.btn, tone === 'gold' ? o.gold : tone === 'amber' ? o.amber : o.plain, off && o.off]}
+    >
+      <Text style={o.btnText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** The product page's block, hook-free: the stepper, Add to cart and what happened. */
+export function AddToCartView({
+  units,
+  onUnits,
+  onAdd,
+  busy,
+  note,
+  onCart,
+}: {
+  units: number;
+  onUnits: (n: number) => void;
+  onAdd: () => void;
+  busy: boolean;
+  /** After an add: "Added to cart" with a link to it, or the words of what went wrong. */
+  note: { ok: boolean; text: string } | null;
+  onCart: () => void;
+}) {
+  return (
+    <View style={o.add} accessibilityLabel="Add to cart">
+      <View style={o.addRow}>
+        <Stepper units={units} onUnits={onUnits} disabled={busy} />
+        <View style={o.grow}>
+          <Btn label={busy ? 'Adding…' : 'Add to cart'} tone="gold" busy={busy} onPress={onAdd} />
+        </View>
+      </View>
+      {note && (
+        <View style={o.addNote} accessibilityLiveRegion="polite">
+          {note.ok && <Icon name="check" size={18} color={t.green700} />}
+          <Text style={[o.noteText, !note.ok && o.bad]}>{note.text}</Text>
+          {note.ok && (
+            <Pressable accessibilityRole="link" onPress={onCart} hitSlop={6}>
+              <Text style={o.link}>Go to cart</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      <Text style={o.small}>Your salesperson confirms each order. The invoice price is final.</Text>
+    </View>
+  );
+}
+
+/** The stateful block for a product with a price (only while ordering is on). */
+export function AddToCart({ productId }: { productId: string }) {
+  const ordering = useContext(OrderingContext);
+  const [units, setUnits] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  if (!ordering) return null;
+  const onAdd = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    const problem = await ordering.add(productId, units);
+    setBusy(false);
+    setNote(problem === null ? { ok: true, text: 'Added to cart' } : { ok: false, text: problem });
+  };
+  return (
+    <AddToCartView
+      units={units}
+      onUnits={setUnits}
+      onAdd={() => void onAdd()}
+      busy={busy}
+      note={note}
+      onCart={() => ordering.open({ name: 'cart' })}
+    />
+  );
+}
+
+/** One unit to the cart from a card (Bought before, an offer's or a bundle list's products). */
+export function QuickAdd({ productId, name }: { productId: string; name: string }) {
+  const ordering = useContext(OrderingContext);
+  const [state, setState] = useState<'idle' | 'busy' | 'added' | 'failed'>('idle');
+  if (!ordering) return null;
+  const onAdd = async () => {
+    if (state === 'busy') return;
+    setState('busy');
+    setState((await ordering.add(productId, 1)) === null ? 'added' : 'failed');
+  };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Add ${name} to cart`}
+      accessibilityState={{ busy: state === 'busy' }}
+      onPress={() => void onAdd()}
+      style={[o.quick, state === 'added' && o.quickDone]}
+    >
+      <Text style={o.quickText}>
+        {state === 'busy'
+          ? 'Adding…'
+          : state === 'added'
+            ? 'Added ✓'
+            : state === 'failed'
+              ? 'Try again'
+              : 'Add to cart'}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** The cart in the band, with the units on a gold badge. */
+export function CartButton({ units, onPress }: { units: number; onPress: () => void }) {
+  const badge = cartBadge(units);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={badge ? `Cart, ${units} ${units === 1 ? 'unit' : 'units'}` : 'Cart'}
+      onPress={onPress}
+      style={o.cartBtn}
+    >
+      <Icon name="cart" size={24} />
+      {badge && (
+        <View style={o.cartBadge} importantForAccessibility="no-hide-descendants">
+          <Text style={o.cartBadgeText}>{badge}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const TONE = {
+  ok: { bg: t.amber100, fg: t.amber800 },
+  wait: { bg: t.noteBg, fg: t.ink700 },
+  stop: { bg: t.red50, fg: t.red700 },
+  done: { bg: t.green50, fg: t.green700 },
+} as const;
+
+/** The state of an order as a badge ("Approved", "Declined by GroNext"). */
+export function StateBadge({ state }: { state: OrderState }) {
+  const c = TONE[stateTone(state)];
+  return (
+    <View style={[o.badge, { backgroundColor: c.bg }]}>
+      <Text style={[o.badgeText, { color: c.fg }]}>{ORDER_STATE_LABELS[state]}</Text>
+    </View>
+  );
+}
+
+/** A white block between the floor bands. */
+export function Block({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <View style={o.block} accessibilityLabel={label}>
+      {children}
+    </View>
+  );
+}
+
+/** "Label ……… value" on one row. */
+export function Row({ k, v, strong = false }: { k: string; v: string; strong?: boolean }) {
+  return (
+    <View style={o.row}>
+      <Text style={[o.rowKey, strong && o.strong]}>{k}</Text>
+      <Text style={[o.rowVal, strong && o.strong]}>{v}</Text>
+    </View>
+  );
+}
+
+export const o = StyleSheet.create({
+  grow: { flex: 1 },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: TARGET,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.tile,
+    backgroundColor: t.surface,
+  },
+  stepBtn: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  stepOff: { opacity: 0.35 },
+  stepSign: { fontFamily: fontFamily.semibold, fontSize: 20, color: t.ink900 },
+  stepValue: {
+    minWidth: 28,
+    textAlign: 'center',
+    fontFamily: fontFamily.semibold,
+    fontSize: 16,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
+  btn: {
+    minHeight: TARGET + 4,
+    paddingHorizontal: 18,
+    borderRadius: r.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gold: { backgroundColor: t.gold400 },
+  amber: { backgroundColor: t.amber500 },
+  plain: { backgroundColor: t.surface, borderWidth: 1, borderColor: t.line300 },
+  off: { opacity: 0.55 },
+  btnText: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
+  add: { marginTop: 16, gap: 10 },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  addNote: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  noteText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.green700 },
+  bad: { color: t.red700 },
+  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  small: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 17, color: t.ink600 },
+  quick: {
+    minHeight: 36,
+    marginTop: 6,
+    borderRadius: r.pill,
+    backgroundColor: t.gold400,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickDone: { backgroundColor: t.green50 },
+  quickText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
+  cartBtn: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
+  cartBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: t.gold400,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cartBadgeText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.ink900 },
+  badge: {
+    alignSelf: 'flex-start',
+    height: 24,
+    paddingHorizontal: 8,
+    borderRadius: r.badge,
+    justifyContent: 'center',
+  },
+  badgeText: { fontFamily: fontFamily.semibold, fontSize: 12 },
+  block: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
+  rowKey: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
+  rowVal: {
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
+  strong: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
+  h2: { marginBottom: 8, fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  body: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink900 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
+  error: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: t.red700 },
+  scroll: { flex: 1, backgroundColor: t.floor },
+  gap: { gap: 8, paddingBottom: 24 },
+  head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
+});

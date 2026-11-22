@@ -1,0 +1,584 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { createElement, type ReactElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  BANNED_ORDER_WORDS,
+  Role,
+  SCREEN_CAPTURE_SCREENS,
+  catalogueBannedWords,
+  type Cart,
+  type CartLine,
+  type Me,
+  type OrderDetail,
+  type OrderReview,
+  type OrderSummary,
+  type Product,
+  type ShipTo,
+} from '@mygronext/shared';
+import { rnMock } from './rn-shim';
+
+vi.mock('react-native', () => ({
+  ...rnMock(),
+  ScrollView: 'ScrollView',
+  TextInput: 'TextInput',
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
+}));
+vi.mock('react-native-svg', () => ({
+  default: 'Svg',
+  Path: 'Path',
+  Rect: 'Rect',
+  Circle: 'Circle',
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
+}));
+vi.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'W',
+  getItemAsync: async () => null,
+  setItemAsync: async () => undefined,
+  deleteItemAsync: async () => undefined,
+}));
+const api = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  apiPut: vi.fn(),
+  apiPatch: vi.fn(),
+  apiDelete: vi.fn(),
+  request: vi.fn(),
+}));
+vi.mock('../src/api/client', () => {
+  class ApiError extends Error {
+    constructor(
+      readonly code: string,
+      readonly status: number,
+    ) {
+      super(code);
+    }
+  }
+  return {
+    ...api,
+    ApiError,
+    PORTAL_ORIGIN: 'https://my.gronext.in',
+    apiUrl: (p: string) => `https://my.gronext.in/v1${p}`,
+  };
+});
+
+const client = await import('../src/api/client');
+const m = await import('../src/ordering/model');
+const oapi = await import('../src/ordering/api');
+const ui = await import('../src/ordering/ui');
+const cs = await import('../src/ordering/CartScreen');
+const rs = await import('../src/ordering/ReviewScreen');
+const os = await import('../src/ordering/OrdersScreen');
+const shopUi = await import('../src/shop/ui');
+const ps = await import('../src/shop/ProductScreen');
+const { protectedScreenFor } = await import('../src/security/screens');
+
+/** Composites with hooks stay leaves; every other composite is called, so its text shows. */
+const LEAVES = new Set<unknown>([shopUi.Photo, ui.AddToCart, ui.QuickAdd]);
+interface El {
+  type: unknown;
+  props: Record<string, unknown> & { children?: unknown };
+}
+function expand(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node || typeof node !== 'object' || !('props' in node)) return node;
+  const el = node as El;
+  if (typeof el.type === 'function' && !LEAVES.has(el.type))
+    return expand((el.type as (p: object) => unknown)(el.props));
+  return { ...el, props: { ...el.props, children: expand(el.props.children) } };
+}
+function all(node: unknown, out: El[] = []): El[] {
+  if (Array.isArray(node)) node.forEach((n) => all(n, out));
+  else if (node && typeof node === 'object' && 'props' in node) {
+    out.push(node as El);
+    all((node as El).props.children, out);
+  }
+  return out;
+}
+const textOf = (node: unknown): string => {
+  const parts: string[] = [];
+  const go = (n: unknown) => {
+    if (typeof n === 'string' || typeof n === 'number') parts.push(String(n));
+    else if (Array.isArray(n)) n.forEach(go);
+    else if (n && typeof n === 'object' && 'props' in n) go((n as El).props.children);
+  };
+  go(node);
+  return parts.join('');
+};
+const render = (c: unknown, props: object): unknown =>
+  expand(createElement(c as never, props as never) as ReactElement);
+const buttons = (tree: unknown) =>
+  all(tree).filter((e) => e.props['accessibilityRole'] === 'button');
+const byText = (tree: unknown, t: string) =>
+  all(tree).find((e) => e.props['accessibilityRole'] !== undefined && textOf(e) === t);
+const press = (e: El | undefined) => (e?.props['onPress'] as () => void)();
+
+const ID = '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b';
+const line = (over: Partial<CartLine> = {}): CartLine => ({
+  id: '1b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b',
+  product: {
+    id: ID,
+    name: 'Nova Book 14 i5 16GB 512GB',
+    brand: 'Nova',
+    model: 'NB14-I5',
+    category: 'IT',
+    photo: null,
+  },
+  units: 2,
+  unitPriceInclGst: '54990.00',
+  lineTotalInclGst: '109980.00',
+  priceWas: null,
+  bundle: null,
+  problem: null,
+  ...over,
+});
+const cart = (over: Partial<Cart> = {}): Cart => ({
+  lines: [line()],
+  units: 2,
+  totalInclGst: '109980.00',
+  ready: true,
+  ...over,
+});
+const shipTo: ShipTo[] = [
+  { id: ID, name: 'Main shop', lines: ['12 Market Road', 'Ahmedabad 380001'], isDefault: true },
+  {
+    id: '2b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b',
+    name: 'Godown',
+    lines: ['Plot 4, GIDC'],
+    isDefault: false,
+  },
+];
+const review = (over: Partial<OrderReview> = {}): OrderReview => ({
+  lines: [line()],
+  units: 2,
+  totalInclGst: '109980.00',
+  shipTo: shipTo[0]!,
+  remarks: null,
+  partnerRef: null,
+  payloadHash: 'a'.repeat(64),
+  confirmNeeded: true,
+  ...over,
+});
+const summary: OrderSummary = {
+  id: ID,
+  ref: 'MG-0B8F2A9E',
+  state: 'approved',
+  stateAt: '2026-11-22T06:00:00.000Z',
+  createdAt: '2026-11-22T05:00:00.000Z',
+  units: 2,
+  lineCount: 1,
+  totalInclGst: '109980.00',
+  placedBy: 'Partner One',
+  photos: [],
+};
+const detail = (over: Partial<OrderDetail> = {}): OrderDetail => ({
+  ...summary,
+  lines: [
+    {
+      lineNo: 1,
+      productId: ID,
+      itemName: 'Nova Book 14 i5 16GB 512GB',
+      brand: 'Nova',
+      units: 2,
+      unitPriceInclGst: '54990.00',
+      lineTotalInclGst: '109980.00',
+      bundle: null,
+      outcome: 'declined',
+      approvedUnits: null,
+      approvedUnitPriceInclGst: null,
+    },
+  ],
+  shipTo: { name: 'Main shop', lines: ['12 Market Road'] },
+  remarks: 'Please send by Monday',
+  partnerRef: 'PO 17',
+  invoices: [{ number: '20456', date: '2026-11-23', documentId: null }],
+  requests: [],
+  canRequest: true,
+  history: [
+    { state: 'received', at: '2026-11-22T05:00:00.000Z' },
+    { state: 'approved', at: '2026-11-22T06:00:00.000Z' },
+    { state: 'approved', at: '2026-11-22T06:00:00.000Z' },
+  ],
+  ...over,
+});
+const me = (role: Role, ordering: boolean): Pick<Me, 'role' | 'features'> => ({
+  role,
+  features: { deliveries: false, messages: false, ordering },
+});
+
+describe('who sees ordering (Rulings 241, 260)', () => {
+  it('only Owner and Purchaser, and only while ordering is on', () => {
+    for (const r of Role.options) {
+      expect(m.mayOrder(me(r, false)), r).toBe(false);
+      expect(m.mayViewOrders(me(r, false)), r).toBe(false);
+    }
+    expect(Role.options.filter((r) => m.mayOrder(me(r, true)))).toEqual(['owner', 'purchaser']);
+    expect(Role.options.filter((r) => m.mayViewOrders(me(r, true)))).toEqual([
+      'owner',
+      'purchaser',
+    ]);
+  });
+
+  it('Home shows the cart, the ordering screens and order notices only through mayOrder', () => {
+    const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
+    expect(home).toMatch(/useOrderingState\(mayOrder\(me\), openOrdering\)/);
+    expect(home).toMatch(/\{ordering && \(?\s*<CartButton/);
+    expect(home).toMatch(/if \(!mayViewOrders\(me\)\) return;/);
+    const ctx = readFileSync(join(import.meta.dirname, '../src/ordering/context.tsx'), 'utf8');
+    expect(ctx).toMatch(
+      /on \? \{ units: cart\?\.units \?\? 0, add, open, setCart, refresh \} : null/,
+    );
+    expect(ctx).toMatch(/if \(!on\) return;/);
+    // the Shop's add controls render only when the screen hands them a context
+    for (const f of ['ProductScreen.tsx', 'ShopScreens.tsx', 'OffersScreens.tsx']) {
+      const src = readFileSync(join(import.meta.dirname, '../src/shop', f), 'utf8');
+      expect(src, f).toMatch(/useContext\(OrderingContext\)/);
+    }
+  });
+
+  it('with ordering off the product page and the cards are as before', () => {
+    const p: Product = {
+      id: ID,
+      name: 'Nova Book 14',
+      brand: 'Nova',
+      model: null,
+      photo: null,
+      isNew: false,
+      bundle: null,
+      offerCount: 0,
+      partNo: null,
+      warranty: null,
+      category: 'IT',
+      group: { slug: 'laptops', name: 'Laptops' },
+      photos: [],
+      offers: [],
+      price: { amountInclGst: '54990.00', from: '2026-11-01' },
+    };
+    const off = render(ps.ProductView, { p, role: 'owner', onOffer: vi.fn() });
+    expect(textOf(off)).not.toMatch(catalogueBannedWords(false));
+    expect(all(off).some((e) => e.type === ui.AddToCart)).toBe(false);
+    const on = render(ps.ProductView, {
+      p,
+      role: 'owner',
+      onOffer: vi.fn(),
+      add: createElement(ui.AddToCartView, {
+        units: 1,
+        onUnits: vi.fn(),
+        onAdd: vi.fn(),
+        busy: false,
+        note: null,
+        onCart: vi.fn(),
+      }),
+    });
+    expect(textOf(on)).toContain('Add to cart');
+    expect(textOf(on)).not.toMatch(catalogueBannedWords(true));
+    // no add block without a price (Price on request, withheld, or a role without prices)
+    const ask = render(ps.ProductView, {
+      p: { ...p, price: { amountInclGst: null, from: null } },
+      role: 'owner',
+      onOffer: vi.fn(),
+      add: createElement('View', null, 'ADD'),
+    });
+    expect(textOf(ask)).not.toContain('ADD');
+    const grid = render(shopUi.ProductGrid, {
+      items: [{ ...p, price: undefined }],
+      onOpen: vi.fn(),
+      addable: true,
+    });
+    expect(all(grid).some((e) => e.type === ui.QuickAdd)).toBe(false);
+    const priced = render(shopUi.ProductGrid, { items: [p], onOpen: vi.fn(), addable: true });
+    expect(all(priced).some((e) => e.type === ui.QuickAdd)).toBe(true);
+    expect(
+      all(render(shopUi.ProductGrid, { items: [p], onOpen: vi.fn() })).some(
+        (e) => e.type === ui.QuickAdd,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('the ordering stack and screenshot protection (Ruling 264)', () => {
+  it('push, pop, sent replaces the review, a notice opens the order', () => {
+    let st = m.pushOrder([], m.CART_ROUTE);
+    st = m.pushOrder(st, { name: 'review' });
+    st = m.pushOrder(st, { name: 'review' });
+    expect(st).toEqual([{ name: 'cart' }, { name: 'review' }]);
+    st = m.pushOrder(st, { name: 'sent', id: ID, ref: 'MG-0B8F2A9E' });
+    expect(st).toEqual([{ name: 'sent', id: ID, ref: 'MG-0B8F2A9E' }]);
+    expect(m.popOrder(st)).toEqual([]);
+    expect(m.noticeRoute({ page: 'order', id: ID })).toEqual([{ name: 'order', id: ID }]);
+    expect(m.noticeRoute({ page: 'deliveries' })).toBeNull();
+    expect(m.orderBackLabel(undefined, 'Shop')).toBe('Shop');
+    expect(m.orderBackLabel({ name: 'orders' }, 'Shop')).toBe('Your orders');
+  });
+
+  it('every ordering screen is protected under its own name, even over Notifications', () => {
+    const names = [
+      m.orderCaptureScreen({ name: 'cart' }, 'review'),
+      m.orderCaptureScreen({ name: 'review' }, 'review'),
+      m.orderCaptureScreen({ name: 'review' }, 'confirm'),
+      m.orderCaptureScreen({ name: 'sent', id: ID, ref: 'MG-0B8F2A9E' }, 'review'),
+      m.orderCaptureScreen({ name: 'orders' }, 'review'),
+      m.orderCaptureScreen({ name: 'order', id: ID }, 'review'),
+    ];
+    expect(names).toEqual([
+      'cart',
+      'order_review',
+      'order_confirm',
+      'order_sent',
+      'orders',
+      'order',
+    ]);
+    for (const n of names) {
+      expect(SCREEN_CAPTURE_SCREENS).toContain(n);
+      expect(protectedScreenFor('home', 'notifications', undefined, n)).toBe(n);
+      expect(protectedScreenFor('account', 'report', undefined, n)).toBe(n);
+    }
+    // without an ordering screen nothing changes
+    expect(protectedScreenFor('home', 'notifications', undefined)).toBeNull();
+    expect(protectedScreenFor('home', null, undefined, null)).toBe('home');
+    const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
+    expect(home).toMatch(/orderTop \? orderCaptureScreen\(orderTop, reviewStep\) : null/);
+  });
+});
+
+describe('cart (Rulings 242-246)', () => {
+  it('units stay 1 to 50; the badge shows units', () => {
+    expect([0, 1, 49.6, 51, Number.NaN].map(m.clampUnits)).toEqual([1, 1, 50, 50, 1]);
+    expect([0, 3, 120].map(m.cartBadge)).toEqual([null, '3', '99+']);
+    const at1 = buttons(render(ui.Stepper, { units: 1, onUnits: vi.fn() }));
+    expect(
+      at1.map((b) => (b.props['accessibilityState'] as { disabled: boolean }).disabled),
+    ).toEqual([true, false]);
+    const onUnits = vi.fn();
+    const at50 = buttons(render(ui.Stepper, { units: 50, onUnits }));
+    expect((at50[1]?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
+    press(at50[0]);
+    expect(onUnits).toHaveBeenCalledWith(49);
+  });
+
+  it('lines, subtotal and Proceed; a line that cannot go says why, never a stock word', () => {
+    const onReview = vi.fn();
+    const ok = render(cs.CartView, {
+      cart: cart(),
+      busy: false,
+      error: '',
+      onUnits: vi.fn(),
+      onRemove: vi.fn(),
+      onReview,
+      onOrders: vi.fn(),
+    });
+    expect(textOf(ok)).toContain('Subtotal (incl. GST)₹1,09,980');
+    press(byText(ok, 'Proceed to review'));
+    expect(onReview).toHaveBeenCalled();
+    const bad = render(cs.CartView, {
+      cart: cart({
+        ready: false,
+        lines: [
+          line({ problem: 'price_on_request', unitPriceInclGst: null, lineTotalInclGst: null }),
+          line({ id: '3b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b', priceWas: '52990.00' }),
+        ],
+      }),
+      busy: false,
+      error: '',
+      onUnits: vi.fn(),
+      onRemove: vi.fn(),
+      onReview: vi.fn(),
+      onOrders: vi.fn(),
+    });
+    const said = textOf(bad);
+    expect(said).toContain('Price on request. Call your GroNext team for this product.');
+    expect(said).toContain('The price changed from ₹52,990 since you added it.');
+    const proceed = byText(bad, 'Proceed to review');
+    expect((proceed?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
+    expect(said).not.toMatch(BANNED_ORDER_WORDS);
+    const empty = render(cs.CartView, {
+      cart: cart({ lines: [], units: 0, totalInclGst: '0.00', ready: false }),
+      busy: false,
+      error: '',
+      onUnits: vi.fn(),
+      onRemove: vi.fn(),
+      onReview: vi.fn(),
+      onOrders: vi.fn(),
+    });
+    expect(textOf(empty)).toContain('Your cart is empty.');
+  });
+
+  it('a cart change reads the cart again when the answer is not a cart', async () => {
+    const fresh = { data: cart({ units: 5 }), asOf: '2026-11-22T05:00:00.000Z' };
+    vi.mocked(client.apiPost).mockResolvedValueOnce({ ok: true });
+    vi.mocked(client.apiGet).mockResolvedValueOnce(fresh);
+    expect((await oapi.orderingApi.add(ID, 2)).units).toBe(5);
+    expect(vi.mocked(client.apiPost).mock.calls.at(-1)?.slice(0, 2)).toEqual([
+      '/cart/lines',
+      { productId: ID, units: 2 },
+    ]);
+    vi.mocked(client.apiPatch).mockResolvedValueOnce(fresh);
+    expect((await oapi.orderingApi.setUnits(line().id, 5)).units).toBe(5);
+    expect(vi.mocked(client.apiPatch).mock.calls.at(-1)?.[0]).toBe(`/cart/lines/${line().id}`);
+    expect(oapi.errorText(new client.ApiError('cart_full', 422))).toBe(
+      'A cart holds at most 40 products.',
+    );
+  });
+});
+
+describe('review, code and sent (Rulings 247-253)', () => {
+  const reviewProps = (over: object = {}) => ({
+    review: review(),
+    shipTos: shipTo,
+    shipToId: ID,
+    onShipTo: vi.fn(),
+    remarks: '',
+    onRemarks: vi.fn(),
+    partnerRef: '',
+    onRef: vi.fn(),
+    busy: false,
+    error: '',
+    onSend: vi.fn(),
+    ...over,
+  });
+
+  it('ship-to from SAP only, remarks capped, the code note above the threshold', () => {
+    const onShipTo = vi.fn();
+    const tree = render(rs.ReviewView, reviewProps({ onShipTo }));
+    const radios = all(tree).filter((e) => e.props['accessibilityRole'] === 'radio');
+    expect(
+      radios.map((r) => (r.props['accessibilityState'] as { checked: boolean }).checked),
+    ).toEqual([true, false]);
+    press(radios[1]);
+    expect(onShipTo).toHaveBeenCalledWith(shipTo[1]!.id);
+    const inputs = all(tree).filter((e) => e.type === 'TextInput');
+    expect(inputs.map((i) => i.props['maxLength'])).toEqual([300, 30]);
+    const said = textOf(tree);
+    expect(said).toContain(
+      'For this order we send a 6-digit code to your number on WhatsApp first.',
+    );
+    expect(byText(tree, 'Continue')).toBeDefined();
+    const small = render(rs.ReviewView, reviewProps({ review: review({ confirmNeeded: false }) }));
+    expect(byText(small, 'Send order request')).toBeDefined();
+    expect(textOf(small)).not.toMatch(/6-digit/);
+    for (const t of [said, textOf(small)]) {
+      expect(t).not.toMatch(BANNED_ORDER_WORDS);
+      expect(t).not.toMatch(/pay now|payment terms|cash discount|\bCD\b|credit limit/i);
+    }
+  });
+
+  it('the code: digits only, 6 to send, a new code only after 60 s', () => {
+    expect(m.cleanCode('12 34-5678')).toBe('123456');
+    expect(m.resendLeft(1_000, 31_000, 60)).toBe(30);
+    expect(m.resendLeft(1_000, 70_000, 60)).toBe(0);
+    const props = {
+      sentTo: '+91 ••••• •1234',
+      total: '109980.00',
+      code: '123',
+      onCode: vi.fn(),
+      left: 30,
+      onResend: vi.fn(),
+      busy: false,
+      error: '',
+      onSend: vi.fn(),
+    };
+    const wait = render(rs.ConfirmView, props);
+    expect(textOf(wait)).toContain('We sent a 6-digit code on WhatsApp to +91 ••••• •1234.');
+    expect(textOf(wait)).toContain('You can ask for a new code in 30 s.');
+    expect(byText(wait, 'Send a new code')).toBeUndefined();
+    const send = byText(wait, 'Send order request');
+    expect((send?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
+    const input = all(wait).find((e) => e.type === 'TextInput');
+    (input?.props['onChangeText'] as (s: string) => void)('9a8b7c6d5e4f3');
+    expect(props.onCode).toHaveBeenCalledWith('987654');
+    const ready = render(rs.ConfirmView, { ...props, code: '123456', left: 0 });
+    press(byText(ready, 'Send a new code'));
+    expect(props.onResend).toHaveBeenCalled();
+    press(byText(ready, 'Send order request'));
+    expect(props.onSend).toHaveBeenCalled();
+  });
+
+  it('sent: the MG reference and the way to the order', () => {
+    const onOrder = vi.fn();
+    const tree = render(rs.SentView, { orderRef: 'MG-0B8F2A9E', onOrder, onShop: vi.fn() });
+    expect(textOf(tree)).toContain('Order request sent');
+    expect(textOf(tree)).toContain('MG-0B8F2A9E');
+    press(byText(tree, 'View order'));
+    expect(onOrder).toHaveBeenCalled();
+  });
+});
+
+describe('orders (Rulings 254-258)', () => {
+  it('the list: firm-wide with who placed it', () => {
+    const onOpen = vi.fn();
+    const tree = render(os.OrdersView, { items: [summary], onOpen });
+    expect(textOf(tree)).toContain('MG-0B8F2A9E');
+    expect(textOf(tree)).toContain('Approved');
+    expect(textOf(tree)).toContain('By Partner One');
+    press(all(tree).find((e) => e.props['accessibilityLabel'] === 'Order MG-0B8F2A9E'));
+    expect(onOpen).toHaveBeenCalledWith(ID);
+    expect(textOf(render(os.OrdersView, { items: [], onOpen }))).toContain(
+      'No order requests yet.',
+    );
+  });
+
+  it('detail: past steps once, the outcome words, invoices to Documents, requests and buy again', () => {
+    const onDocument = vi.fn();
+    const onRequest = vi.fn();
+    const onBuyAgain = vi.fn();
+    const props = { d: detail(), onDocument, onRequest, onBuyAgain, busy: false, note: null };
+    const tree = render(os.OrderView, props);
+    const said = textOf(tree);
+    expect(m.pastSteps(detail()).map((s) => s.label)).toEqual(['Received', 'Approved']);
+    expect(said).toContain('GroNext approved your order request.');
+    expect(said).toContain('Declined by GroNext');
+    expect(said).not.toMatch(/Billed|Dispatched|Delivered/);
+    expect(said).not.toMatch(BANNED_ORDER_WORDS);
+    press(
+      all(tree).find(
+        (e) => e.props['accessibilityRole'] === 'link' && textOf(e).includes('IN 20456'),
+      ),
+    );
+    expect(onDocument).toHaveBeenCalledWith('20456');
+    press(byText(tree, 'Request to cancel'));
+    expect(onRequest).toHaveBeenCalledWith('cancel');
+    press(byText(tree, 'Buy again'));
+    expect(onBuyAgain).toHaveBeenCalled();
+    const billed = render(os.OrderView, {
+      ...props,
+      d: detail({ state: 'billed', canRequest: false }),
+    });
+    expect(byText(billed, 'Request to cancel')).toBeUndefined();
+    expect(byText(billed, 'Request a change')).toBeUndefined();
+    expect(byText(billed, 'Buy again')).toBeDefined();
+  });
+
+  it('a request form names what it is; a cancel needs no text', () => {
+    const tree = render(os.RequestView, {
+      type: 'change',
+      text: '',
+      onText: vi.fn(),
+      busy: false,
+      error: '',
+      onSend: vi.fn(),
+      onClose: vi.fn(),
+    });
+    expect(textOf(tree)).toContain('Say what to change');
+    expect(all(tree).find((e) => e.type === 'TextInput')?.props['maxLength']).toBe(300);
+  });
+});
+
+describe('ordering words', () => {
+  const dir = join(import.meta.dirname, '../src/ordering');
+  const files = readdirSync(dir).map((f) => [f, readFileSync(join(dir, f), 'utf8')] as const);
+  const words = (src: string) =>
+    [...src.matchAll(/'([^'\n]*)'|`([^`]*)`|>([^<>{}]+)</g)]
+      .map((x) => x[1] ?? x[2] ?? x[3] ?? '')
+      .join(' | ');
+  it('never stock, availability, a credit limit, payment terms, a discount or Pay now', () => {
+    expect(files.length).toBeGreaterThanOrEqual(7);
+    for (const [f, src] of files) {
+      expect(words(src), f).not.toMatch(BANNED_ORDER_WORDS);
+      expect(words(src), f).not.toMatch(
+        /pay now|payment terms|cash discount|\bcd\b|scheme|coming soon|buy now|order now|whatsapp:/i,
+      );
+    }
+  });
+});
