@@ -55,3 +55,9 @@ GRANT EXECUTE ON FUNCTION core.record_wa_keyword(text, boolean, timestamptz) TO 
 ALTER TABLE core.notify_global_state
   ADD COLUMN offers_baseline_at   timestamptz,
   ADD COLUMN launches_baseline_at timestamptz;
+
+-- ---------------------------------------------------------------- deliveries start day (Ruling 202)
+-- The IST day delivery notices started for the firm: NULL while the delivery source is off. Only
+-- a dispatch or delivery dated on or after it notifies, so switching deliveries on never
+-- announces the week before, whatever order the delivery sync and the deriver run in.
+ALTER TABLE core.notify_firm_state ADD COLUMN deliveries_from date;

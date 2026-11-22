@@ -123,10 +123,16 @@ export class NotificationDeriver {
     try {
       await c.query('BEGIN');
       await c.query(lockSql, [firmId]);
-      const state = await c.query('SELECT 1 FROM core.notify_firm_state WHERE firm_id = $1', [
-        firmId,
-      ]);
+      const state = await c.query<{ deliveries_from: string | null }>(
+        `SELECT to_char(deliveries_from, 'YYYY-MM-DD') AS deliveries_from
+           FROM core.notify_firm_state WHERE firm_id = $1`,
+        [firmId],
+      );
       const baseline = state.rowCount === 0;
+      // Ruling 202: delivery notices start on the day the source is first seen on for the firm
+      // (again after it was off): an earlier dispatch or delivery is recorded, never announced.
+      const had = state.rows[0]?.deliveries_from ?? null;
+      const deliveriesFrom = this.deps.deliveries ? (had ?? today) : null;
       const r = await c.query(
         `WITH ev AS (${firmEventsSql(this.deps.deliveries)}),
               fresh AS (
@@ -139,13 +145,20 @@ export class NotificationDeriver {
          SELECT $1, ev.kind, ev.event_key, ev.doc_id, ev.doc_code, ev.doc_number, ev.doc_date, $5
            FROM ev JOIN fresh USING (event_key)
           WHERE NOT $3::boolean AND ev.doc_date >= $4::date
+            AND (ev.kind NOT IN ('dispatched', 'delivered') OR ev.doc_date >= $6::date)
          ON CONFLICT (firm_id, event_key) DO NOTHING`,
-        [firmId, today, baseline, since, now],
+        [firmId, today, baseline, since, now, deliveriesFrom ?? today],
       );
       if (baseline)
-        await c.query('INSERT INTO core.notify_firm_state (firm_id, baseline_at) VALUES ($1, $2)', [
+        await c.query(
+          `INSERT INTO core.notify_firm_state (firm_id, baseline_at, deliveries_from)
+           VALUES ($1, $2, $3)`,
+          [firmId, now, deliveriesFrom],
+        );
+      else if (had !== deliveriesFrom)
+        await c.query('UPDATE core.notify_firm_state SET deliveries_from = $2 WHERE firm_id = $1', [
           firmId,
-          now,
+          deliveriesFrom,
         ]);
       await c.query('COMMIT');
       return baseline ? 'baseline' : (r.rowCount ?? 0);

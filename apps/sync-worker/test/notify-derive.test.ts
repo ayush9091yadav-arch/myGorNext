@@ -206,6 +206,55 @@ describe('NotificationDeriver: firm events (Rulings 184-186)', () => {
   });
 });
 
+describe('NotificationDeriver: switching deliveries on (Ruling 202)', () => {
+  const delivered = (f: string, docId: string, on: string) =>
+    sync.query(
+      `INSERT INTO dealer.delivery_state (document_id, firm_id, state, state_on, synced_at)
+       VALUES ($1, $2, 'delivered', $3, now())
+       ON CONFLICT (document_id) DO UPDATE SET state_on = EXCLUDED.state_on`,
+      [docId, f, on],
+    );
+  const kinds = async (f: string) =>
+    (await notes(f)).filter((n) => n.kind !== 'invoice').map((n) => `${n.kind} ${n.doc_number}`);
+
+  it('the week before the switch-on is never announced, even when its states arrive later', async () => {
+    const f = await firm();
+    await deriver(NOW, false).run();
+    // Invoices of the last few days, already dispatched (the LR facts come with the account sync).
+    const a = await doc(f, { date: '2026-11-18', lr: '2026-11-19' });
+    const b = await doc(f, { date: '2026-11-20', lr: '2026-11-21' });
+    await deriver(NOW, false).run();
+    // Deliveries are switched on; the deriver runs before the first delivery sync of the firm.
+    await deriver(NOW, true).run();
+    expect(await kinds(f)).toEqual([]);
+    // The delivery sync then brings the states of the past days: still nothing.
+    await delivered(f, a.id, '2026-11-20');
+    await delivered(f, b.id, '2026-11-21');
+    await deriver(NOW, true).run();
+    expect(await kinds(f)).toEqual([]);
+    // What happens from the switch-on day onwards notifies, once.
+    const c = await doc(f, { date: '2026-11-22', lr: '2026-11-23' });
+    await delivered(f, c.id, '2026-11-23');
+    await deriver(TOMORROW, true).run();
+    await deriver(TOMORROW, true).run();
+    expect(await kinds(f)).toEqual([`delivered ${c.number}`, `dispatched ${c.number}`]);
+  });
+
+  it('off and on again starts afresh: nothing from the days it was off', async () => {
+    const f = await firm();
+    await deriver(NOW, true).run();
+    await deriver(NOW, false).run();
+    const a = await doc(f, { date: '2026-11-22', lr: '2026-11-22' });
+    await deriver(NOW, false).run();
+    await deriver(TOMORROW, true).run();
+    expect(await kinds(f)).toEqual([]);
+    const b = await doc(f, { date: '2026-11-23', lr: '2026-11-23' });
+    await deriver(TOMORROW, true).run();
+    expect(await kinds(f)).toEqual([`dispatched ${b.number}`]);
+    expect(a.number).not.toBe(b.number);
+  });
+});
+
 async function catalogue(o: { syncedAt?: Date; offersAt?: Date | null } = {}) {
   await sync.query(
     `INSERT INTO catalogue.brand (code, slug, name) VALUES ('HP', 'hp', 'HP'), ('LG', 'lg', 'LG')`,
