@@ -6,6 +6,7 @@
 //
 // Usage: node infra/rehearsal/smoke.mjs <base-url> <worker-container> <mobile>
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const [base = 'http://127.0.0.1:80', worker = '', mobile = ''] = process.argv.slice(2);
 if (!worker || !/^[6-9]\d{9}$/.test(mobile)) {
@@ -24,8 +25,24 @@ function finish(code) {
   process.exit(code);
 }
 
+// The app's own version, as the app sends it on every request (Ruling 225): a bearer without it
+// is answered 426 app_upgrade_required. Read from the app's config, so the rehearsal also proves
+// that the build about to ship is not below the stack's MIN_APP_VERSION.
+function appVersion() {
+  const given = process.env.SMOKE_APP_VERSION;
+  if (given) return given;
+  const cfg = readFileSync(new URL('../../apps/mobile/app.config.ts', import.meta.url), 'utf8');
+  const m = /^\s*version: '(\d+\.\d+\.\d+)',$/m.exec(cfg);
+  if (!m) {
+    console.error('smoke.mjs: no app version in apps/mobile/app.config.ts (or SMOKE_APP_VERSION)');
+    process.exit(2);
+  }
+  return m[1];
+}
+
 // As Cloudflare would set them at the edge; nginx passes them on.
 const EDGE = {
+  'x-app-version': appVersion(),
   'cf-connecting-ip': '203.0.113.10',
   'cf-ipcountry': 'IN',
   'user-agent': 'myGroNext-rehearsal/1.0 (Android 14)',

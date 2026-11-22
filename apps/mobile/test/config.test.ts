@@ -219,3 +219,13 @@ describe('build settings (OTA signing, project id, API address)', () => {
     }
   });
 });
+
+describe('rehearsal smoke test (Ruling 225)', () => {
+  it('sends the app version this config holds, as the app does', () => {
+    const smoke = readFileSync(join(root, 'infra/rehearsal/smoke.mjs'), 'utf8');
+    expect(smoke).toMatch(/'x-app-version': appVersion\(\)/);
+    // The line smoke.mjs reads the version from.
+    const src = readFileSync(join(root, 'apps/mobile/app.config.ts'), 'utf8');
+    expect(/^\s*version: '(\d+\.\d+\.\d+)',$/m.exec(src)?.[1]).toBe(cfg.version);
+  });
+});
