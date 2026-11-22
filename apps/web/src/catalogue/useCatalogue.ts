@@ -99,3 +99,74 @@ export const photoSrc = (id: string, size: 'thumb' | 'full') =>
 
 /** What the band search treats as a document number too (amends decision 90.10). */
 export { DOC_NUMBER_RE } from '@mygronext/shared';
+
+// ---- the product page's back link (Ruling 299) ----
+
+/** Where a product page was opened from, as the link back: the page's own hash and name. */
+export interface BackLink {
+  href: string;
+  label: string;
+}
+
+const PAGE_NAMES: Readonly<Record<string, string>> = {
+  '': 'Home',
+  shop: 'Shop',
+  bought: 'Bought before',
+  offers: 'Brand offers',
+  cart: 'Cart',
+  orders: 'Orders',
+  notifications: 'Notifications',
+  outstanding: 'Outstanding',
+  ledger: 'Ledger',
+  documents: 'Documents',
+  account: 'Account',
+};
+
+/**
+ * The link back to the page the product was opened from (search results, a list, Home, an offer,
+ * the cart, an order …), named as the mobile app names it. `group` is the product's own type:
+ * a list of exactly that type keeps its name. Null when the page was opened directly (a typed
+ * link, a reload, a notification from outside): the product page then shows its type crumb.
+ */
+export function backLink(
+  fromHash: string | null,
+  role: Role,
+  group: { slug: string; name: string },
+): BackLink | null {
+  if (fromHash === null) return null;
+  const h = fromHash.replace(/^#/, '');
+  const href = h === '' ? '#' : `#${h}`;
+  const named = PAGE_NAMES[h];
+  if (named !== undefined) return { href, label: named };
+  const shop = /^shop\/([A-Z]{2,5})$/.exec(h);
+  if (shop) {
+    const code = CategoryCode.safeParse(shop[1]);
+    return { href, label: code.success ? CATEGORY_NAMES[code.data] : 'Shop' };
+  }
+  const list = /^products(?:\?(.*))?$/.exec(h);
+  if (list) {
+    const q = parseListQuery(list[1] ?? '', role);
+    const label = q.q
+      ? `Results for “${q.q}”`
+      : q.offer
+        ? 'Products in this offer'
+        : q.has === 'bundle'
+          ? 'Bundles'
+          : q.has === 'offer'
+            ? 'Products with brand offers'
+            : q.group
+              ? q.group === group.slug
+                ? group.name
+                : 'Back to results'
+              : q.category
+                ? CATEGORY_NAMES[q.category]
+                : q.sort === 'newest'
+                  ? 'Newest products'
+                  : 'All products';
+    return { href, label };
+  }
+  if (/^offer\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Brand offer' };
+  if (/^offers\?/.test(h)) return { href, label: 'Brand offers' };
+  if (/^(order|ordered)\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Order' };
+  return null;
+}

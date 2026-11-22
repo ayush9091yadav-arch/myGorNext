@@ -324,6 +324,29 @@ describe('catalogue: product page', () => {
     expect(visible()).not.toMatch(/cart|buy|order|quantity|wishlist/i);
   });
 
+  it('the back link returns to where the product was opened from (Ruling 299)', async () => {
+    f.api({
+      'GET /catalogue/products?q=nimbus': [catList([card(1)])],
+      [`GET /catalogue/products/${PID(1)}`]: [catProduct(), catProduct()],
+      'GET /catalogue/home': [catHome()],
+    });
+    const user = await open('#products?q=nimbus');
+    await user.click(await screen.findByRole('link', { name: /Nimbus Book 1 i5/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Nimbus Book 1 i5 16GB 512GB' });
+    const back = main().getByRole('link', { name: 'Results for “nimbus”' });
+    expect(back).toHaveAttribute('href', '#products?q=nimbus');
+    expect(main().queryByRole('link', { name: 'Laptops' })).toBeNull();
+    await user.click(back);
+    expect(await screen.findByRole('link', { name: /Nimbus Book 1 i5/ })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#products?q=nimbus');
+    // from Home: back to Home
+    window.location.hash = '';
+    await screen.findByRole('heading', { name: 'Home' });
+    window.location.hash = `#product/${PID(1)}`;
+    await screen.findByRole('heading', { level: 1, name: 'Nimbus Book 1 i5 16GB 512GB' });
+    expect(main().getByRole('link', { name: 'Home' })).toHaveAttribute('href', '#');
+  });
+
   it('gallery dots jump without gliding when less motion is asked for', async () => {
     vi.stubGlobal(
       'matchMedia',

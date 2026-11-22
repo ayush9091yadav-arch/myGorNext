@@ -192,6 +192,23 @@ export function Shell() {
     };
   }, [role, deliveriesOn, place, view]);
 
+  // Ruling 299: the hash of the page shown before this one, so a product page links back to it
+  // (search results, Home, an offer …). Read at the first render of each product page, before the
+  // effect below records the new hash; null when the product page was opened directly.
+  const shownHash = useRef(window.location.hash);
+  const productFrom = useRef<{ id: string; from: string | null }>({ id: '', from: null });
+  if (route.page === 'product' && productFrom.current.id !== route.arg) {
+    const before = shownHash.current;
+    productFrom.current = {
+      id: route.arg,
+      from: before !== window.location.hash && !before.startsWith('#product/') ? before : null,
+    };
+  }
+  useEffect(() => {
+    shownHash.current = window.location.hash;
+    if (route.page !== 'product') productFrom.current = { id: '', from: null };
+  }, [route]);
+
   // A new page starts at the top; #devices goes to the devices section.
   useEffect(() => {
     if (window.location.hash === '#devices')
@@ -471,7 +488,7 @@ export function Shell() {
           ) : page === 'products' ? (
             <ProductList key={route.arg} qs={route.arg} onFindDocument={findDocument} />
           ) : page === 'product' ? (
-            <ProductPage key={route.arg} id={route.arg} />
+            <ProductPage key={route.arg} id={route.arg} from={productFrom.current.from} />
           ) : page === 'bought' ? (
             <BoughtBefore />
           ) : page === 'offers' ? (

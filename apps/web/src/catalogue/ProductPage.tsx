@@ -16,7 +16,7 @@ import {
   WITHHELD_TEXT,
   rupees,
 } from './ProductCard';
-import { CATEGORY_NAME, listHash, useCatalogueQuery } from './useCatalogue';
+import { CATEGORY_NAME, backLink, listHash, useCatalogueQuery } from './useCatalogue';
 import './catalogue.css';
 
 /**
@@ -123,7 +123,7 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
 }
 
 /** `#product/<id>`: gallery, name, brand, model and part chips, price, specs, help. */
-export function ProductPage({ id }: { id: string }) {
+export function ProductPage({ id, from = null }: { id: string; from?: string | null }) {
   const me = useMe();
   const priced = can(me.role, 'catalogue.price');
   const q = useCatalogueQuery(`/catalogue/products/${id}`, ProductResponse);
@@ -136,6 +136,11 @@ export function ProductPage({ id }: { id: string }) {
       </section>
     );
 
+  // Ruling 299: back to where the product was opened from; the type crumb when opened directly.
+  const back = backLink(from, me.role, p.group) ?? {
+    href: listHash({ category: p.category, group: p.group.slug }),
+    label: p.group.name,
+  };
   const specs: [string, ReactNode][] = [
     ['Brand', p.brand],
     ['Category', CATEGORY_NAME[p.category]],
@@ -147,9 +152,9 @@ export function ProductPage({ id }: { id: string }) {
 
   return (
     <article className="page pp" aria-labelledby="t-product">
-      <a className="crumb" href={listHash({ category: p.category, group: p.group.slug })}>
+      <a className="crumb" href={back.href}>
         <Icon name="chevron" size={16} className="crumb-ic" />
-        {p.group.name}
+        {back.label}
       </a>
       <div className="pp-top">
         <div className="pp-media">
