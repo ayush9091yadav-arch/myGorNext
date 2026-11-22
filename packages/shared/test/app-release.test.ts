@@ -29,7 +29,11 @@ describe('app version (Ruling 225)', () => {
 describe('screen capture body (Ruling 221)', () => {
   it('takes a fixed screen and platform only', () => {
     expect(ScreenCaptureBody.safeParse({ screen: 'ledger', platform: 'ios' }).success).toBe(true);
-    expect(ScreenCaptureBody.safeParse({ screen: 'account', platform: 'ios' }).success).toBe(false);
+    // Ruling 233: Account shows figures, so it is on the list; Report a problem is not.
+    expect(ScreenCaptureBody.safeParse({ screen: 'account', platform: 'android' }).success).toBe(
+      true,
+    );
+    expect(ScreenCaptureBody.safeParse({ screen: 'report', platform: 'ios' }).success).toBe(false);
     expect(
       ScreenCaptureBody.safeParse({ screen: 'ledger', platform: 'ios', note: 'x' }).success,
     ).toBe(false);

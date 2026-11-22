@@ -38,6 +38,7 @@ export const SCREEN_CAPTURE_SCREENS = [
   'outstanding',
   'ledger',
   'documents',
+  'account',
 ] as const;
 export const CaptureScreen = z.enum(SCREEN_CAPTURE_SCREENS);
 export type CaptureScreen = z.infer<typeof CaptureScreen>;

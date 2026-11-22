@@ -95,9 +95,9 @@ describe('protected screens (Ruling 220)', async () => {
     expect(protectedScreenFor('shop', null, 'bought')).toBe('shop');
     expect(protectedScreenFor('shop', null, 'product')).toBe('product');
     expect(protectedScreenFor('shop', null, 'offer')).toBe('offers');
-    for (const t of ['outstanding', 'ledger', 'documents'] as const)
+    // Ruling 233: Account shows this year's totals, receipts and cheques in hand.
+    for (const t of ['outstanding', 'ledger', 'documents', 'account'] as const)
       expect(protectedScreenFor(t, null, undefined)).toBe(t);
-    expect(protectedScreenFor('account', null, undefined)).toBeNull();
     expect(protectedScreenFor('account', 'report', undefined)).toBeNull();
   });
 

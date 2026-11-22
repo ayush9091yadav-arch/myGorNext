@@ -495,7 +495,7 @@ describe('POST /v1/me/screen-capture', () => {
     const s = await session(p, await device(p), { transport: 'bearer' });
     for (const bad of [
       {},
-      { screen: 'account', platform: 'ios' },
+      { screen: 'notifications', platform: 'ios' },
       { screen: 'home', platform: 'web' },
       { screen: 'home', platform: 'ios', extra: 'x' },
     ]) {

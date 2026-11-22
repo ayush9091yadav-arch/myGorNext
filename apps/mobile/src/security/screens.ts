@@ -3,9 +3,10 @@ import type { Tab } from '../account/model';
 import type { ShopRoute } from '../shop/model';
 
 /**
- * Which open screen is protected (Ruling 220), or null: Home (account figures and priced rails),
- * every Shop screen, Outstanding, Ledger and Documents. Notifications (under Home), Account and
- * Report a problem are not.
+ * Which open screen is protected (Rulings 220, 233), or null: Home (account figures and priced
+ * rails), every Shop screen, Outstanding, Ledger, Documents and Account (this year's purchases,
+ * recent receipts, cheques in hand). Notifications (under Home; a notice never carries an
+ * amount) and Report a problem (under Account) are not.
  */
 export function protectedScreenFor(
   tab: Tab,
@@ -25,6 +26,7 @@ export function protectedScreenFor(
     case 'outstanding':
     case 'ledger':
     case 'documents':
+    case 'account':
       return tab;
     default:
       return null;

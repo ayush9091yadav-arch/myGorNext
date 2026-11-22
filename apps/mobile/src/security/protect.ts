@@ -14,14 +14,15 @@ import { apiPost } from '../api/client';
 /**
  * The screenshot block (Ruling 220) and its audit (Ruling 221).
  *
- * While a protected screen is open (Home, every Shop screen, Outstanding, Ledger, Documents):
+ * While a protected screen is open (Home, every Shop screen, Outstanding, Ledger, Documents and
+ * Account, Ruling 233):
  * - `preventScreenCaptureAsync` sets FLAG_SECURE on Android (screenshots and recordings come out
  *   black, the recents preview is blank) and, on iOS 13+, hides the window from screenshots and
  *   recordings (best effort; Apple does not support it officially; proven only on a real iPhone);
  * - on iOS the app-switcher snapshot is blurred;
  * - a screenshot the system still reports (iOS; Android 14+) is sent to the API as an audit
  *   event with the screen's name only. The partner sees nothing: the watermark is the control.
- * Account, Report a problem, Notifications, the upgrade screen and the sign-in stay unprotected.
+ * Report a problem, Notifications, the upgrade screen and the sign-in stay unprotected.
  */
 const KEY = 'mygronext-protected';
 /** At most one report every 5 seconds from this phone (the API caps 20 an hour, too). */
