@@ -10,7 +10,8 @@
  * large) raises a severity-2 `pdf_mismatch` alert, at most once per document per day; anything
  * else (not in the manifest yet, not uploaded yet, missing from the store, a read error) is
  * skipped quietly and retried next run. A manifest key that can never be read counts as a
- * mismatch.
+ * mismatch. A manifest that cannot be read raises a severity-2 `pdf_source_failing` alert, at
+ * most once a day (Ruling 288), and the firm's run stops there (retried next run).
  *
  * Logs and alerts carry ids only: never a partner name, card code, GSTIN, number or amount.
  */
@@ -20,9 +21,16 @@ import type pg from 'pg';
 import type { Logger } from 'pino';
 import { gstinOrNull } from './build.js';
 import { pdfMatches } from './pdf-check.js';
-import { financialYear, InvalidObjectKey, type ManifestRow, type PdfSource } from './pdf-source.js';
+import {
+  financialYear,
+  InvalidObjectKey,
+  MAX_PDF_BYTES,
+  ObjectTooLarge,
+  type ManifestRow,
+  type PdfSource,
+} from './pdf-source.js';
 
-export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+export { MAX_PDF_BYTES };
 const ALERT_REPEAT_HOURS = 24;
 const MANIFEST_TYPE: Readonly<Record<number, ManifestRow['type']>> = { 13: 'INV', 14: 'CN' };
 
@@ -81,7 +89,16 @@ export async function publishFirmPdfs(
     const fy = financialYear(d.doc_date);
     let rows = manifests.get(fy);
     if (rows === undefined) {
-      rows = new Map((await source.manifest(fy)).map((r) => [`${r.type}:${r.docEntry}`, r]));
+      let read: ManifestRow[];
+      try {
+        read = await source.manifest(fy);
+      } catch (err) {
+        // Ruling 288: a source that cannot be read (key, network, bucket, TLS) would leave every
+        // document "PDF not available yet" with only a log line; operations hear of it daily.
+        await alertSourceFailing(pool, now, err);
+        throw err;
+      }
+      rows = new Map(read.map((r) => [`${r.type}:${r.docEntry}`, r]));
       manifests.set(fy, rows);
     }
     return rows.get(`${MANIFEST_TYPE[d.sap_type]}:${d.doc_entry}`);
@@ -114,7 +131,8 @@ export async function publishFirmPdfs(
       if (size === null) continue;
       bytes = size > MAX_PDF_BYTES ? Buffer.alloc(0) : await source.get(row.s3Key);
     } catch (err) {
-      if (err instanceof InvalidObjectKey)
+      // A key that can never be read, or an object that grew past the cap while being read.
+      if (err instanceof InvalidObjectKey || err instanceof ObjectTooLarge)
         bytes = Buffer.alloc(0); // fails the checks below
       else {
         log.warn(
@@ -171,5 +189,23 @@ async function alertMismatch(pool: pg.Pool, now: Date, documentId: string): Prom
          WHERE code = 'pdf_mismatch' AND detail->>'document_id' = $3
            AND at > $1::timestamptz - make_interval(hours => $4))`,
     [now, JSON.stringify({ document_id: documentId }), documentId, ALERT_REPEAT_HOURS],
+  );
+}
+
+/** Ruling 288: at most one `pdf_source_failing` a day; the detail names the error class only. */
+async function alertSourceFailing(pool: pg.Pool, now: Date, err: unknown): Promise<void> {
+  const reason = err instanceof Error ? err.name || err.constructor.name : 'unknown';
+  await pool.query(
+    `INSERT INTO audit.alert (at, severity, code, detail)
+     SELECT $1, 2, 'pdf_source_failing', $2::jsonb
+      WHERE NOT EXISTS (
+        SELECT 1 FROM audit.alert
+         WHERE code = 'pdf_source_failing'
+           AND at > $1::timestamptz - make_interval(hours => $3))`,
+    [
+      now,
+      JSON.stringify({ reason: reason.replace(/[^A-Za-z0-9_]/g, '').slice(0, 64) }),
+      ALERT_REPEAT_HOURS,
+    ],
   );
 }

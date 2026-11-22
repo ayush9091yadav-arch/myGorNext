@@ -370,6 +370,98 @@ describe('account sync config', () => {
     expect(() => loadConfig({ ...real, PDF_SOURCE_DIR: '/tmp/pdf' })).toThrow(/PDF_SOURCE_DIR/);
   });
 
+  describe('PDF_SOURCE=s3 (Rulings 283-287)', () => {
+    const s3 = {
+      PDF_SOURCE: 's3',
+      PDF_S3_BUCKET: 'gronext-sap-documents',
+      PDF_S3_REGION: 'ap-south-1',
+      PDF_S3_ACCESS_KEY_ID: 'AKIAEXAMPLEONLY00000',
+      PDF_S3_SECRET_ACCESS_KEY: 'x'.repeat(40),
+    };
+
+    it('is off by default; s3 with AWS defaults loads the S3 settings', () => {
+      expect(loadConfig(real).accountSync.pdfS3).toBe(undefined);
+      expect(loadConfig({ ...real, PDF_SOURCE: '' }).accountSync.pdfS3).toBe(undefined);
+      expect(loadConfig({ ...real, ...s3 }).accountSync.pdfS3).toEqual({
+        bucket: 'gronext-sap-documents',
+        region: 'ap-south-1',
+        pathStyle: false,
+        accessKeyId: 'AKIAEXAMPLEONLY00000',
+        secretAccessKey: 'x'.repeat(40),
+      });
+    });
+
+    it('an on-prem https endpoint with a private CA and path style is accepted', () => {
+      const c = loadConfig({
+        ...real,
+        ...s3,
+        PDF_S3_ENDPOINT: 'https://pdf-store.core.lan:9000',
+        PDF_S3_PATH_STYLE: 'true',
+        PDF_S3_CA_FILE: CA,
+      }).accountSync.pdfS3;
+      expect(c).toMatchObject({
+        endpoint: 'https://pdf-store.core.lan:9000',
+        pathStyle: true,
+        caFile: CA,
+      });
+    });
+
+    it.each([
+      ['PDF_S3_BUCKET', undefined, /PDF_S3_BUCKET is required/],
+      ['PDF_S3_REGION', undefined, /PDF_S3_REGION is required/],
+      ['PDF_S3_ACCESS_KEY_ID', undefined, /PDF_S3_ACCESS_KEY_ID is required/],
+      ['PDF_S3_SECRET_ACCESS_KEY', undefined, /PDF_S3_SECRET_ACCESS_KEY is required/],
+      ['PDF_S3_BUCKET', 'Gronext.Docs', /lower-case bucket name/],
+      ['PDF_S3_REGION', 'mumbai', /region name/],
+      ['PDF_S3_ENDPOINT', 'http://minio:9000', /must be https/],
+      ['PDF_S3_ENDPOINT', 'https://169.254.169.254', /link-local/],
+      ['PDF_S3_ENDPOINT', 'https://k:s@store.core.lan', /credentials/],
+      ['PDF_S3_ENDPOINT', 'https://store.core.lan/bucket', /origin only/],
+      ['PDF_S3_SECRET_ACCESS_KEY', 'dev_minio_reader_secret', /development password/],
+      ['PDF_S3_SECRET_ACCESS_KEY', 'short', /at least 16/],
+      ['PDF_S3_CA_FILE', CA, /only with PDF_S3_ENDPOINT/],
+      ['PDF_SOURCE_DIR', '/tmp/pdf', /PDF_SOURCE_DIR/],
+    ])('production refuses %s = %s', (key, value, why) => {
+      expect(() => loadConfig({ ...real, ...s3, [key]: value })).toThrow(why);
+    });
+
+    it('a CA file that cannot be read is refused', () => {
+      const env = {
+        ...real,
+        ...s3,
+        PDF_S3_ENDPOINT: 'https://store.core.lan',
+        PDF_S3_CA_FILE: '/nope/ca.pem',
+      };
+      expect(() => loadConfig(env)).toThrow(/PDF_S3_CA_FILE: the file cannot be read/);
+    });
+
+    it('development may use http MinIO and its shipped dev keys', () => {
+      const c = loadConfig({
+        ...fakes,
+        ...s3,
+        PDF_S3_BUCKET: 'mygronext-dev-documents',
+        PDF_S3_REGION: 'us-east-1',
+        PDF_S3_ENDPOINT: 'http://127.0.0.1:9000',
+        PDF_S3_PATH_STYLE: 'true',
+        PDF_S3_SECRET_ACCESS_KEY: 'dev_minio_reader_secret',
+      }).accountSync.pdfS3;
+      expect(c?.endpoint).toBe('http://127.0.0.1:9000');
+    });
+
+    it('PDF_S3_* without PDF_SOURCE=s3 is refused, in every environment', () => {
+      expect(() => loadConfig({ ...fakes, PDF_S3_BUCKET: 'b-1' })).toThrow(
+        /PDF_S3_BUCKET is used only when PDF_SOURCE is s3/,
+      );
+      expect(() => loadConfig({ ...real, ...s3, PDF_SOURCE: 'off' })).toThrow(/used only when/);
+    });
+
+    it('check-config names the keys, never the secret', () => {
+      const problems = configProblems({ ...real, ...s3, PDF_S3_SECRET_ACCESS_KEY: 'dev_leak_me' });
+      expect(problems.join('\n')).toContain('PDF_S3_SECRET_ACCESS_KEY');
+      expect(problems.join('\n')).not.toContain('dev_leak_me');
+    });
+  });
+
   it('catalogue source is off by default; fixture only in development or test', () => {
     expect(loadConfig(fakes).catalogue).toEqual({ source: 'off' });
     expect(loadConfig(real).catalogue).toEqual({ source: 'off' });

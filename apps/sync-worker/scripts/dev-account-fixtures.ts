@@ -1136,15 +1136,15 @@ export async function writeDevAccountData(
       else if (d === pending) status = 'pending';
       let key = '';
       if (status === 'uploaded') {
-        key = `${fy}/${type}/${firm.cardCode}/${d.num}.pdf`;
+        // Inkwell's keys (docs/pdf-store-contract.md), in the `<DocNum>-<DocEntry>` form it uses
+        // when a number repeats, as the three dev firms' numbers can.
+        key = `${type === 'INV' ? 'invoices' : 'credit-notes'}/${fy}/${d.num}-${d.entry}.pdf`;
         await mkdir(dirname(join(pdfDir, key)), { recursive: true });
         await writeFile(join(pdfDir, key), await documentPdf(firm, d));
       }
-      const irn =
-        type === 'INV' && status !== 'waiting_irn'
-          ? createHash('sha256').update(`${firm.cardCode}:${d.num}`).digest('hex')
-          : '';
-      const uploadedAt = status === 'uploaded' ? `${addDays(d.date, 1)}T02:00:00+05:30` : '';
+      // As Inkwell writes them: irn Y / N, uploaded_at 'yyyy-MM-dd HH:mm:ss' (IST).
+      const irn = type === 'INV' && status !== 'waiting_irn' ? 'Y' : 'N';
+      const uploadedAt = status === 'uploaded' ? `${addDays(d.date, 1)} 02:00:00` : '';
       const list = manifests.get(fy) ?? [];
       list.push(
         [type, d.entry, d.num, d.date, firm.cardCode, status, irn, '', key, uploadedAt, ''].join(

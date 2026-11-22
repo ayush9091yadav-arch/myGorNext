@@ -5,8 +5,9 @@
  * no_irn_reason, s3_key, uploaded_at, sap_update; status uploaded / pending / waiting_irn /
  * failed / cancelled). The manifest is a hint only: every PDF is checked before it is published.
  *
- * FsPdfSource reads the same layout from a directory (development and test; the S3 source is a
- * later plan).
+ * FsPdfSource reads the same layout from a directory (development and test); S3PdfSource
+ * (s3-pdf-source.ts) reads Inkwell's bucket in production (Ruling 282). The contract is
+ * docs/pdf-store-contract.md.
  */
 import { readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -24,12 +25,15 @@ export interface ManifestRow {
 /** A manifest larger than this is refused unread (Ruling 96). */
 export const MAX_MANIFEST_BYTES = 10 * 1024 * 1024;
 
+/** A PDF larger than this is never read in full nor published (Ruling 96). */
+export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+
 /**
  * Every implementation must bound what it reads (Ruling 96): `manifest` refuses an object over
  * MAX_MANIFEST_BYTES before reading it, and the publisher calls `size` before `get` so an
- * oversized PDF is never read. A network source (S3, plan 5a) must also not trust `size` alone:
- * `get` checks the response's Content-Length against the cap and streams with a byte cap,
- * aborting past it, since the object can change between the two calls.
+ * oversized PDF is never read. A network source (S3PdfSource) must also not trust `size` alone:
+ * `get` checks the response's Content-Length against MAX_PDF_BYTES and streams with a byte cap,
+ * aborting past it with ObjectTooLarge, since the object can change between the two calls.
  */
 export interface PdfSource {
   /** The rows of one financial year's manifest; none written yet is an empty list. */
@@ -113,6 +117,14 @@ export class InvalidObjectKey extends Error {
   constructor() {
     super('invalid object key');
     this.name = 'InvalidObjectKey';
+  }
+}
+
+/** The object grew past MAX_PDF_BYTES between `size` and `get`; the publisher counts a mismatch. */
+export class ObjectTooLarge extends Error {
+  constructor() {
+    super('object too large');
+    this.name = 'ObjectTooLarge';
   }
 }
 

@@ -4,7 +4,7 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 import { loadConfig, type SyncConfig } from './config.js';
 import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
-import { FsPdfSource } from './account/pdf-source.js';
+import { pdfSourceFor } from './account/pdf-source-config.js';
 import { AccountSync } from './account/sync.js';
 import { FixtureDeliverySource, HttpDeliverySource } from './deliveries/source.js';
 import {
@@ -179,10 +179,9 @@ async function main(): Promise<void> {
     const source = config.accountSync.fixtureDir
       ? new FixtureAccountSource(config.accountSync.fixtureDir, config.nodeEnv)
       : new SapAccountSource(sap);
-    // PDFs: a directory source in development/test only; no S3 source yet, so otherwise none.
-    const pdfSource = config.accountSync.pdfSourceDir
-      ? new FsPdfSource(config.accountSync.pdfSourceDir, config.nodeEnv)
-      : undefined;
+    // PDFs: Inkwell's S3 bucket (Rulings 282-287), or a directory in development/test only;
+    // neither (PDF_SOURCE=off): documents read "PDF not available yet".
+    const pdfSource = pdfSourceFor(config);
     // Delivery states (Ruling 94): off unless DELIVERY_SOURCE says otherwise; loadConfig allows
     // the fixture only in development or test, and http only outside the read-only pilot.
     const d = config.deliveries;

@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SapAccountRows } from '../src/account/queries.js';
@@ -11,9 +13,11 @@ import { publishFirmPdfs } from '../src/account/pdf-publish.js';
 import {
   financialYear,
   FsPdfSource,
+  ObjectTooLarge,
   type ManifestRow,
   type PdfSource,
 } from '../src/account/pdf-source.js';
+import { S3PdfSource } from '../src/account/s3-pdf-source.js';
 import { AccountSync } from '../src/account/sync.js';
 import { createLogger } from '../src/logger.js';
 import { sapRows } from './fixtures/account-sap.js';
@@ -450,6 +454,101 @@ describe('publishFirmPdfs', () => {
       { severity: 2, code: 'pdf_mismatch', detail: { document_id: id } },
     ]);
     expect(lines.join('\n')).not.toContain('pdf read failed');
+  });
+
+  it('an object that grows past the cap while being read is a mismatch (ObjectTooLarge)', async () => {
+    const f = await firm();
+    const id = await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+    manifest('2026-27', [{ docEntry: 11, docNum: 5001, date: '2026-05-10', card: f.card }]);
+    const grows: PdfSource = {
+      manifest: (fy) => new FsPdfSource(dir, 'test').manifest(fy),
+      size: () => Promise.resolve(1000),
+      get: () => Promise.reject(new ObjectTooLarge()),
+    };
+    expect(await publishFirmPdfs(deps(grows), f.id)).toEqual({ published: 0, skipped: 1 });
+    expect(await alerts()).toEqual([
+      { severity: 2, code: 'pdf_mismatch', detail: { document_id: id } },
+    ]);
+  });
+
+  it('a manifest that cannot be read raises pdf_source_failing at most once a day (Ruling 288)', async () => {
+    const f = await firm();
+    await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+    class AccessDenied extends Error {
+      override name = 'AccessDenied';
+    }
+    const down: PdfSource = {
+      manifest: () => Promise.reject(new AccessDenied('key 24AAAAA0000A1Z5 refused')),
+      size: () => Promise.reject(new Error('not called')),
+      get: () => Promise.reject(new Error('not called')),
+    };
+    await expect(publishFirmPdfs(deps(down), f.id)).rejects.toThrow();
+    await expect(publishFirmPdfs(deps(down), f.id)).rejects.toThrow();
+    expect(await alerts()).toEqual([
+      { severity: 2, code: 'pdf_source_failing', detail: { reason: 'AccessDenied' } },
+    ]);
+    const later = { ...deps(down), now: () => new Date('2026-11-21T07:00:00Z') };
+    await expect(publishFirmPdfs(later, f.id)).rejects.toThrow();
+    expect((await alerts()).map((a) => a.code)).toEqual([
+      'pdf_source_failing',
+      'pdf_source_failing',
+    ]);
+  });
+
+  it('publishes through S3PdfSource end to end (a path-style S3 stand-in over the same layout)', async () => {
+    const f = await firm();
+    const id = await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+    manifest('2026-27', [
+      {
+        docEntry: 11,
+        docNum: 5001,
+        date: '2026-05-10',
+        card: f.card,
+        key: 'invoices/2026-27/5001.pdf',
+      },
+    ]);
+    put('invoices/2026-27/5001.pdf', await invoicePdf('5001', GSTIN));
+    const fs = new FsPdfSource(dir, 'test');
+    const server = createServer((req, res) => {
+      const key = decodeURIComponent((req.url ?? '').split('?')[0] ?? '').replace(
+        /^\/docs-test\//,
+        '',
+      );
+      void fs.get(key).then(
+        (b) => {
+          if (b === null) {
+            res.writeHead(404);
+            return res.end();
+          }
+          res.writeHead(200, { 'content-length': b.length, etag: '"x"' });
+          res.end(req.method === 'HEAD' ? undefined : b);
+        },
+        () => {
+          res.writeHead(404);
+          res.end();
+        },
+      );
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const src = new S3PdfSource({
+      bucket: 'docs-test',
+      region: 'us-east-1',
+      endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+      pathStyle: true,
+      accessKeyId: 'AKIDTEST',
+      secretAccessKey: 'secret-for-tests-only',
+      nodeEnv: 'test',
+    });
+    try {
+      expect(await publishFirmPdfs(deps(src), f.id)).toEqual({ published: 1, skipped: 0 });
+      expect((await pdfRows()).map((r) => [r.document_id, r.source_key])).toEqual([
+        [id, 'invoices/2026-27/5001.pdf'],
+      ]);
+    } finally {
+      src.destroy();
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
   });
 
   it('missing from the store is skipped quietly without a read', async () => {

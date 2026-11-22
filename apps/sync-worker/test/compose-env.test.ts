@@ -62,6 +62,7 @@ describe('core.yml passes every worker setting (plan 5 code I3, Ruling 163)', ()
     'PROVISIONING_ALLOWED_IPS',
     'PROVISIONING_KEYS',
     'ACCOUNT_SYNC_ENABLED',
+    'PDF_SOURCE',
     'ISSUE_PUSH_URL',
     'ISSUE_PUSH_KEYS',
   ])('%s is required (${VAR:?})', (key) => {
@@ -85,6 +86,33 @@ describe('core.yml passes every worker setting (plan 5 code I3, Ruling 163)', ()
       '@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt',
     );
     expect(env.get('PROVISIONING_HOST')).toBe('${CORE_WORKER_IP:-172.30.0.10}');
+  });
+
+  it('no PDF store runs in production compose; the PDF settings reach the worker (Ruling 282)', () => {
+    for (const f of [CORE, '../../../infra/compose/dmz.yml'])
+      expect(readFileSync(new URL(f, import.meta.url), 'utf8')).not.toMatch(
+        /^ {2}(?:minio|pdf-store)[\w-]*:|^ +image: .*minio/im,
+      );
+    for (const k of [
+      'PDF_S3_BUCKET',
+      'PDF_S3_REGION',
+      'PDF_S3_ACCESS_KEY_ID',
+      'PDF_S3_SECRET_ACCESS_KEY',
+    ])
+      expect(env.get(k)).toBe(`\${${k}:-}`);
+    expect(env.get('PDF_S3_PATH_STYLE')).toBe('${PDF_S3_PATH_STYLE:-false}');
+  });
+
+  it('core.env.example ships the S3 source with the documented bucket and OWNER keys', () => {
+    const ex = readFileSync(
+      new URL('../../../infra/env/core.env.example', import.meta.url),
+      'utf8',
+    );
+    expect(ex).toMatch(/^PDF_SOURCE=s3$/m);
+    expect(ex).toMatch(/^PDF_S3_BUCKET=gronext-sap-documents$/m);
+    expect(ex).toMatch(/^PDF_S3_REGION=ap-south-1$/m);
+    expect(ex).toMatch(/^PDF_S3_ACCESS_KEY_ID=OWNER-/m);
+    expect(ex).toMatch(/^PDF_S3_SECRET_ACCESS_KEY=OWNER-/m);
   });
 
   it('the check-config service checks the very settings the worker gets (Ruling 174)', () => {

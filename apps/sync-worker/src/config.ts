@@ -5,8 +5,10 @@ import {
   type FileReadable,
   fileReadable,
   isProduction,
+  passwordProblem,
   redisUrlProblem,
 } from './prod-checks.js';
+import { BUCKET as S3_BUCKET, REGION as S3_REGION, s3EndpointProblem } from './account/s3-rules.js';
 import { MESSAGE_KINDS, NotificationKind, type MessageKind } from '@mygronext/shared';
 import { parseKeys } from './provisioning/signature.js';
 
@@ -110,9 +112,27 @@ const Env = z.object({
   ACCOUNT_FIXTURE_DIR: optionalText,
   /**
    * Development/test only: invoice/credit note PDFs from a directory in Inkwell's S3 layout
-   * (`manifest/<FY>/documents.csv` + the keys). Unset: PDFs are not published (no S3 source yet).
+   * (`manifest/<FY>/documents.csv` + the keys). Never together with PDF_SOURCE=s3.
    */
   PDF_SOURCE_DIR: optionalText,
+  /**
+   * Rulings 282-287: document PDFs from Inkwell's S3 bucket (`s3`) or not at all (`off`, the
+   * default; documents then read "PDF not available yet"). docs/pdf-store-contract.md.
+   */
+  PDF_SOURCE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['off', 's3']).default('off')),
+  PDF_S3_BUCKET: optionalText,
+  PDF_S3_REGION: optionalText,
+  /** An S3-compatible origin (MinIO / on-prem); unset = AWS's regional endpoint. */
+  PDF_S3_ENDPOINT: optionalText,
+  PDF_S3_PATH_STYLE: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /** The portal's own read-only key (Ruling 287): GetObject + ListBucket, never Put or Delete. */
+  PDF_S3_ACCESS_KEY_ID: optionalText,
+  PDF_S3_SECRET_ACCESS_KEY: optionalText,
+  /** A private CA (PEM) for PDF_S3_ENDPOINT's certificate; only with an endpoint. */
+  PDF_S3_CA_FILE: optionalText,
   /**
    * Delivery states (plan 4, Rulings 94 and 177): off (default), fixture (development/test:
    * `<DELIVERY_FIXTURE_DIR>/<card>.json`) or http (SC-3, docs/delivery-contract.md, its own
@@ -347,7 +367,8 @@ export interface SyncConfig {
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
   /**
    * Account sync: `fixtureDir` (development/test only) replaces SAP with fixture files;
-   * `pdfSourceDir` (development/test only) is where document PDFs are read from.
+   * `pdfSourceDir` (development/test only) or `pdfS3` (Rulings 282-287) is where document PDFs
+   * are read from; neither: PDFs are not published.
    */
   accountSync: {
     enabled: boolean;
@@ -355,6 +376,7 @@ export interface SyncConfig {
     mode: 'incremental' | 'full';
     fixtureDir: string | undefined;
     pdfSourceDir?: string;
+    pdfS3?: PdfS3Config;
   };
   /**
    * Catalogue feed (plan 6): `fixtureDir` with source `fixture` (development/test only),
@@ -388,6 +410,17 @@ export interface SyncConfig {
     | { source: 'off' }
     | { source: 'fixture'; fixtureDir: string }
     | { source: 'http'; url: string; keys: Map<string, Buffer> };
+}
+
+/** PDF_SOURCE=s3 (Ruling 283). */
+export interface PdfS3Config {
+  bucket: string;
+  region: string;
+  endpoint?: string;
+  pathStyle: boolean;
+  accessKeyId: string;
+  secretAccessKey: string;
+  caFile?: string;
 }
 
 export function loadConfig(
@@ -435,6 +468,47 @@ export function loadConfig(
       issue('ACCOUNT_FIXTURE_DIR', 'ACCOUNT_FIXTURE_DIR is allowed only in development or test');
     if (v.PDF_SOURCE_DIR !== undefined && !devOrTest)
       issue('PDF_SOURCE_DIR', 'PDF_SOURCE_DIR is allowed only in development or test');
+    // Rulings 283-284: the S3 PDF source.
+    const s3Keys = [
+      'PDF_S3_BUCKET',
+      'PDF_S3_REGION',
+      'PDF_S3_ENDPOINT',
+      'PDF_S3_ACCESS_KEY_ID',
+      'PDF_S3_SECRET_ACCESS_KEY',
+      'PDF_S3_CA_FILE',
+    ] as const;
+    if (v.PDF_SOURCE !== 's3') {
+      for (const key of s3Keys)
+        if (v[key] !== undefined) issue(key, `${key} is used only when PDF_SOURCE is s3`);
+    } else {
+      if (v.PDF_SOURCE_DIR !== undefined)
+        issue('PDF_SOURCE_DIR', 'PDF_SOURCE_DIR and PDF_SOURCE=s3 are never set together');
+      for (const key of [
+        'PDF_S3_BUCKET',
+        'PDF_S3_REGION',
+        'PDF_S3_ACCESS_KEY_ID',
+        'PDF_S3_SECRET_ACCESS_KEY',
+      ] as const)
+        if (v[key] === undefined) issue(key, `${key} is required when PDF_SOURCE is s3`);
+      if (v.PDF_S3_BUCKET !== undefined && !S3_BUCKET.test(v.PDF_S3_BUCKET))
+        issue('PDF_S3_BUCKET', 'PDF_S3_BUCKET must be a lower-case bucket name without dots');
+      if (v.PDF_S3_REGION !== undefined && !S3_REGION.test(v.PDF_S3_REGION))
+        issue('PDF_S3_REGION', 'PDF_S3_REGION must be a region name such as ap-south-1');
+      if (v.PDF_S3_ENDPOINT !== undefined) {
+        const p = s3EndpointProblem(v.PDF_S3_ENDPOINT, v.NODE_ENV);
+        if (p !== null) issue('PDF_S3_ENDPOINT', p);
+      }
+      if (v.PDF_S3_CA_FILE !== undefined) {
+        if (v.PDF_S3_ENDPOINT === undefined)
+          issue('PDF_S3_CA_FILE', 'PDF_S3_CA_FILE is used only with PDF_S3_ENDPOINT');
+        else if (!readable(v.PDF_S3_CA_FILE))
+          issue('PDF_S3_CA_FILE', 'PDF_S3_CA_FILE: the file cannot be read');
+      }
+      if (prod && v.PDF_S3_SECRET_ACCESS_KEY !== undefined) {
+        const p = passwordProblem('PDF_S3_SECRET_ACCESS_KEY', v.PDF_S3_SECRET_ACCESS_KEY);
+        if (p !== null) issue('PDF_S3_SECRET_ACCESS_KEY', p);
+      }
+    }
     if (v.CATALOGUE_FIXTURE_DIR !== undefined && !devOrTest)
       issue(
         'CATALOGUE_FIXTURE_DIR',
@@ -806,6 +880,17 @@ export function loadConfig(
       mode: e.ACCOUNT_SYNC_MODE,
       fixtureDir: e.ACCOUNT_FIXTURE_DIR,
       ...(e.PDF_SOURCE_DIR !== undefined && { pdfSourceDir: e.PDF_SOURCE_DIR }),
+      ...(e.PDF_SOURCE === 's3' && {
+        pdfS3: {
+          bucket: e.PDF_S3_BUCKET ?? '',
+          region: e.PDF_S3_REGION ?? '',
+          ...(e.PDF_S3_ENDPOINT !== undefined && { endpoint: e.PDF_S3_ENDPOINT }),
+          pathStyle: e.PDF_S3_PATH_STYLE === 'true',
+          accessKeyId: e.PDF_S3_ACCESS_KEY_ID ?? '',
+          secretAccessKey: e.PDF_S3_SECRET_ACCESS_KEY ?? '',
+          ...(e.PDF_S3_CA_FILE !== undefined && { caFile: e.PDF_S3_CA_FILE }),
+        },
+      }),
     },
     issuePush:
       e.ISSUE_PUSH === 'http'
