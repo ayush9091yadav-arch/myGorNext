@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
-import { openPdf, pdfMessage } from './pdf';
+import { openPdf, pdfMessage, type PdfAction } from './pdf';
 
 /**
- * Opens a ledger or document PDF in the phone's viewer (Ruling 135). Shown only to roles with
+ * Opens a ledger or document PDF in the phone's viewer (Ruling 135), and beside it "Share" hands
+ * the same file to the system share sheet to save or send (Ruling 219). Shown only to roles with
  * the PDF permission and, on Documents, only on rows that have a PDF.
  */
 export function PdfButton({
@@ -21,29 +22,46 @@ export function PdfButton({
   a11y?: string;
   compact?: boolean;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<PdfAction | null>(null);
   const [msg, setMsg] = useState('');
-  const onPress = async () => {
+  const run = async (action: PdfAction) => {
     if (busy) return;
-    setBusy(true);
+    setBusy(action);
     setMsg('');
-    setMsg(pdfMessage(await openPdf(path, name)));
-    setBusy(false);
+    setMsg(pdfMessage(await openPdf(path, name, action), action));
+    setBusy(null);
   };
+  const what = a11y ?? label;
   return (
     <View style={compact ? s.wrapC : s.wrap}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={a11y ?? label}
-        accessibilityState={{ busy, disabled: busy }}
-        disabled={busy}
-        onPress={() => void onPress()}
-        style={compact ? s.btnC : s.btn}
-        hitSlop={compact ? 6 : 0}
-      >
-        <Icon name="download" size={compact ? 16 : 18} color={t.ink900} />
-        <Text style={compact ? s.textC : s.text}>{busy ? 'Opening…' : label}</Text>
-      </Pressable>
+      <View style={s.row}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={what}
+          accessibilityState={{ busy: busy === 'open', disabled: busy !== null }}
+          disabled={busy !== null}
+          onPress={() => void run('open')}
+          style={compact ? s.btnC : s.btn}
+          hitSlop={compact ? 6 : 0}
+        >
+          <Icon name="download" size={compact ? 16 : 18} color={t.ink900} />
+          <Text style={compact ? s.textC : s.text}>{busy === 'open' ? 'Opening…' : label}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Share ${what}`}
+          accessibilityHint="Save it to Files or send it"
+          accessibilityState={{ busy: busy === 'share', disabled: busy !== null }}
+          disabled={busy !== null}
+          onPress={() => void run('share')}
+          style={compact ? s.btnC : s.btn}
+          hitSlop={compact ? 6 : 0}
+        >
+          <Text style={compact ? s.textC : s.text}>
+            {busy === 'share' ? 'Preparing…' : 'Share'}
+          </Text>
+        </Pressable>
+      </View>
       {msg !== '' && (
         <Text style={s.msg} accessibilityRole="alert">
           {msg}
@@ -56,6 +74,7 @@ export function PdfButton({
 const s = StyleSheet.create({
   wrap: { marginTop: 12, alignItems: 'flex-start', gap: 6 },
   wrapC: { alignItems: 'flex-end', gap: 4 },
+  row: { flexDirection: 'row', gap: 8 },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',

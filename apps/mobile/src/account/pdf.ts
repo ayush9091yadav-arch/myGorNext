@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { shareAsync } from 'expo-sharing';
 import { requestBytes } from '../api/client';
 
 /**
@@ -8,13 +9,22 @@ import { requestBytes } from '../api/client';
  * PDF, on a firm switch, at sign-out and when the app starts. Nothing else is ever written. A
  * PDF still on its way when the folder is cleared from outside (sign-out, firm switch) is
  * dropped: it is never written or opened for the next session.
+ *
+ * Ruling 219: "Share" hands the same cached file to the system share sheet (`expo-sharing`),
+ * where the partner can save it to Files or Drive or send it. The app itself never writes
+ * outside `cache/pdf/` and never asks for storage permission; this is also the one file that
+ * may import `expo-sharing`.
  */
+
+/** Open in the phone's viewer, or hand to the share sheet (save or send). */
+export type PdfAction = 'open' | 'share';
 
 export type PdfResult = 'ok' | 'rate_limited' | 'failed';
 
 /** Shown for a 429 from either PDF route (as the web). */
 export const TOO_MANY_DOWNLOADS = 'Too many downloads. Try again later.';
 export const PDF_FAILED = 'The PDF could not be opened. Try again.';
+export const SHARE_FAILED = 'The PDF could not be shared. Try again.';
 
 /** A plain file name: letters, digits, dot, dash and underscore, ending ".pdf". */
 export function safePdfName(name: string): string {
@@ -49,8 +59,12 @@ function wipe(): void {
   }
 }
 
-/** GET the PDF with the bearer and open it in the system viewer. */
-export async function openPdf(path: string, fallbackName: string): Promise<PdfResult> {
+/** GET the PDF with the bearer and open it in the system viewer, or share it. */
+export async function openPdf(
+  path: string,
+  fallbackName: string,
+  action: PdfAction = 'open',
+): Promise<PdfResult> {
   const asked = cleared;
   const r = await requestBytes(path, 'application/pdf');
   // Signed out or switched firm while it was on its way: this PDF belongs to the last session.
@@ -68,7 +82,13 @@ export async function openPdf(path: string, fallbackName: string): Promise<PdfRe
       wipe();
       return 'failed';
     }
-    await f.preview({ mimeType: 'application/pdf', title: name });
+    if (action === 'share')
+      await shareAsync(f.uri, {
+        mimeType: 'application/pdf',
+        UTI: 'com.adobe.pdf',
+        dialogTitle: name,
+      });
+    else await f.preview({ mimeType: 'application/pdf', title: name });
     return 'ok';
   } catch {
     wipe(); // a file that could not be written or opened is not left behind
@@ -76,5 +96,11 @@ export async function openPdf(path: string, fallbackName: string): Promise<PdfRe
   }
 }
 
-export const pdfMessage = (r: PdfResult): string =>
-  r === 'rate_limited' ? TOO_MANY_DOWNLOADS : r === 'failed' ? PDF_FAILED : '';
+export const pdfMessage = (r: PdfResult, action: PdfAction = 'open'): string =>
+  r === 'rate_limited'
+    ? TOO_MANY_DOWNLOADS
+    : r === 'failed'
+      ? action === 'share'
+        ? SHARE_FAILED
+        : PDF_FAILED
+      : '';

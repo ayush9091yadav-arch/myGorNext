@@ -51,3 +51,14 @@ describe('the PDF cache (Ruling 135)', () => {
     expect(src.replace(/expo-file-system/g, '')).not.toMatch(banned);
   });
 });
+
+describe('sharing (Ruling 219)', () => {
+  it('only pdf.ts imports expo-sharing, and the app asks for no storage permission', () => {
+    const src = join(import.meta.dirname, '../src');
+    const users = walk(src).filter((f) => /expo-sharing/.test(readFileSync(f, 'utf8')));
+    expect(users.map((f) => f.slice(src.length + 1))).toEqual([join('account', 'pdf.ts')]);
+    const cfg = readFileSync(join(import.meta.dirname, '../app.config.ts'), 'utf8');
+    expect(cfg).not.toMatch(/permissions:\s*\[/);
+    expect(cfg).toMatch(/blockedPermissions/);
+  });
+});

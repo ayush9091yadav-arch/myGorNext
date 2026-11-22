@@ -52,6 +52,14 @@ vi.mock('expo-file-system', () => {
   }
   return { Directory, File, Paths: { cache: { uri: 'file:///cache' } } };
 });
+const shared = { calls: [] as [string, { mimeType?: string; UTI?: string }][], fails: false };
+vi.mock('expo-sharing', () => ({
+  shareAsync: (uri: string, o: { mimeType?: string; UTI?: string }) => {
+    if (shared.fails) return Promise.reject(new Error('no share'));
+    shared.calls.push([uri, o]);
+    return Promise.resolve();
+  },
+}));
 vi.mock('expo-constants', () => ({
   default: { expoConfig: { extra: { apiBaseUrl: 'https://my.gronext.in' } } },
 }));
@@ -74,6 +82,8 @@ beforeEach(() => {
   fsState.log = [];
   fsState.onWrite = null;
   fsState.previewFails = false;
+  shared.calls = [];
+  shared.fails = false;
   secure.clear();
   secure.set('sid', 'sid-1');
   fetchMock = vi.fn();
@@ -108,6 +118,26 @@ describe('PDFs in the app (Ruling 135)', () => {
       'preview file:///cache/pdf/IN-5001.pdf application/pdf',
     ]);
     expect([...fsState.files.keys()]).toEqual(['file:///cache/pdf/IN-5001.pdf']);
+  });
+
+  it('Share fetches into the same cache folder and hands the file to the share sheet (Ruling 219)', async () => {
+    fetchMock.mockResolvedValueOnce(pdfRes('ledger-2026-04-01-2026-11-20.pdf'));
+    expect(await pdf.openPdf('/ledger/pdf?from=2026-04-01&to=2026-11-20', 'l.pdf', 'share')).toBe(
+      'ok',
+    );
+    expect(shared.calls).toEqual([
+      [
+        'file:///cache/pdf/ledger-2026-04-01-2026-11-20.pdf',
+        expect.objectContaining({ mimeType: 'application/pdf', UTI: 'com.adobe.pdf' }),
+      ],
+    ]);
+    expect(fsState.log.some((l) => l.startsWith('preview'))).toBe(false);
+    shared.fails = true;
+    fetchMock.mockResolvedValueOnce(pdfRes());
+    const r = await pdf.openPdf('/documents/abc/pdf', 'x.pdf', 'share');
+    expect(r).toBe('failed');
+    expect(pdf.pdfMessage(r, 'share')).toBe('The PDF could not be shared. Try again.');
+    expect(fsState.files.size).toBe(0);
   });
 
   it('429 says too many downloads; other failures say it could not be opened', async () => {
