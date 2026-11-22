@@ -8,6 +8,9 @@
  * - Every request is pinned to the one host, protocol and port worked out from the settings;
  *   anything else fails closed (PdfSourceRefused). No redirect is followed: S3 region redirects
  *   are off and the Node handler does not follow HTTP 3xx.
+ * - Outside development/test the address the host name resolves to is checked at every connect
+ *   (Ruling 295): never loopback, link-local (the metadata address), unspecified or multicast,
+ *   and for AWS itself never a private range either. The checked address is the one dialled.
  * - TLS 1.2+ outside development/test (http only for a local MinIO), with an optional private CA.
  * - Connect 5 s, socket idle 20 s, 30 s per call; 3 attempts (5xx, throttling, network).
  * - Bounded reads (Ruling 96): the manifest at MAX_MANIFEST_BYTES, a PDF at MAX_PDF_BYTES, each
@@ -17,9 +20,11 @@
  *   an unreachable store during a PDF read, is handed straight back meanwhile, so one outage
  *   costs a sync run of many firms one wait, not one per firm.
  */
+import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { readFileSync } from 'node:fs';
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
+import type { LookupFunction } from 'node:net';
 import { GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   InvalidObjectKey,
@@ -35,6 +40,8 @@ import {
   devOrTest,
   FY,
   expectedTarget,
+  forbiddenAddress,
+  privateAddress,
   REGION,
   s3EndpointProblem,
   validObjectKey,
@@ -57,6 +64,8 @@ export interface S3PdfSourceOptions {
   nodeEnv: string | undefined;
   /** Tests only: shorter limits. */
   limits?: Partial<S3Limits>;
+  /** Tests only: the resolver behind the connect-time address check (default: dns.lookup). */
+  resolver?: LookupFunction;
 }
 
 export interface S3Limits {
@@ -81,10 +90,34 @@ export const S3_LIMITS: S3Limits = {
 
 /** A request that would leave the configured endpoint (Ruling 285). */
 export class PdfSourceRefused extends Error {
-  constructor() {
-    super('request outside the configured endpoint refused');
+  constructor(message = 'request outside the configured endpoint refused') {
+    super(message);
     this.name = 'PdfSourceRefused';
   }
+}
+
+/**
+ * Ruling 295: a DNS answer cannot point the client at this machine, the cloud metadata service
+ * or (for AWS, `strict`) the private network. Every address of the answer is checked and the
+ * socket connects to that same answer, so there is no second lookup to race.
+ */
+export function guardedLookup(
+  strict: boolean,
+  resolver: LookupFunction = dnsLookup as LookupFunction,
+): LookupFunction {
+  return (hostname, options, callback) => {
+    resolver(hostname, options, (err, address, family) => {
+      if (err !== null) return callback(err, address, family);
+      const all = Array.isArray(address) ? address.map((a: LookupAddress) => a.address) : [address];
+      if (all.some((a) => forbiddenAddress(a) || (strict && privateAddress(a))))
+        return callback(
+          new PdfSourceRefused('the PDF store resolves to a forbidden address'),
+          address,
+          family,
+        );
+      callback(null, address, family);
+    });
+  };
 }
 
 /** An object over its cap by Content-Length or while streaming (manifest: Ruling 96). */
@@ -132,6 +165,10 @@ export class S3PdfSource implements PdfSource {
     this.limits = { ...S3_LIMITS, ...o.limits };
     const pin = expectedTarget(o);
     const ca = o.caFile === undefined ? undefined : readFileSync(o.caFile);
+    // Development/test reach MinIO on loopback; everywhere else the resolved address is checked.
+    const lookup = devOrTest(o.nodeEnv)
+      ? undefined
+      : guardedLookup(o.endpoint === undefined, o.resolver);
     this.client = new S3Client({
       region: o.region,
       ...(o.endpoint !== undefined && { endpoint: o.endpoint }),
@@ -156,8 +193,13 @@ export class S3PdfSource implements PdfSource {
           maxSockets: 8,
           minVersion: 'TLSv1.2',
           ...(ca !== undefined && { ca }),
+          ...(lookup !== undefined && { lookup }),
         }),
-        httpAgent: new HttpAgent({ keepAlive: true, maxSockets: 8 }),
+        httpAgent: new HttpAgent({
+          keepAlive: true,
+          maxSockets: 8,
+          ...(lookup !== undefined && { lookup }),
+        }),
       },
     });
     // Ruling 285: the last step before the wire, on every attempt. A request to any other host,

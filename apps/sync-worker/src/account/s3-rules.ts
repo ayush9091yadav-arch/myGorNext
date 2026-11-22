@@ -21,8 +21,11 @@ export function validObjectKey(key: string): boolean {
 }
 
 /** True for an address no PDF store may have (loopback, link-local/metadata, unspecified...). */
-function forbiddenAddress(host: string): boolean {
-  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+export function forbiddenAddress(host: string): boolean {
+  const h = host
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '')
+    .toLowerCase();
   if (h === 'localhost' || h.endsWith('.localhost')) return true;
   const v = isIP(h);
   if (v === 4) {
@@ -39,6 +42,22 @@ function forbiddenAddress(host: string): boolean {
       h === 'fd00:ec2::254'
     );
   return false;
+}
+
+/** A private or shared range (RFC 1918, RFC 6598, IPv6 unique local): never where AWS S3 is. */
+export function privateAddress(address: string): boolean {
+  const h = address.toLowerCase();
+  const v = isIP(h);
+  if (v === 4) {
+    const [a = 0, b = 0] = h.split('.').map(Number);
+    return (
+      a === 10 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127)
+    );
+  }
+  return v === 6 && /^f[cd]/.test(h);
 }
 
 /**

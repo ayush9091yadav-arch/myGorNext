@@ -1,9 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, LookupFunction } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { InvalidObjectKey, ObjectTooLarge } from '../src/account/pdf-source.js';
 import {
   expectedTarget,
+  guardedLookup,
   ManifestTooLarge,
   PdfSourceRefused,
   S3PdfSource,
@@ -357,6 +358,7 @@ describe('s3EndpointProblem (Ruling 284)', () => {
     ['https://169.254.169.254', 'production', /link-local/],
     ['https://127.0.0.1:9000', 'production', /loopback/],
     ['https://localhost:9000', 'production', /loopback/],
+    ['https://localhost.:9000', 'production', /loopback/],
     ['https://[::1]:9000', 'production', /loopback/],
     ['https://[fd00:ec2::254]', 'production', /loopback/],
     ['https://0.0.0.0', 'production', /loopback/],
@@ -367,5 +369,79 @@ describe('s3EndpointProblem (Ruling 284)', () => {
     const p = s3EndpointProblem(url, env);
     if (want === null) expect(p).toBe(null);
     else expect(p).toMatch(want);
+  });
+});
+
+describe('the address a host name resolves to (Ruling 295)', () => {
+  /** A resolver that answers every name with `addresses`, in both callback shapes. */
+  const answers =
+    (...addresses: string[]): LookupFunction =>
+    (_host, options, cb) => {
+      const list = addresses.map((address) => ({ address, family: address.includes(':') ? 6 : 4 }));
+      if ((options as { all?: boolean }).all === true) cb(null, list);
+      else cb(null, list[0]!.address, list[0]!.family);
+    };
+  const resolve = (fn: LookupFunction, all: boolean): Promise<unknown> =>
+    new Promise((done) => fn('store.core.lan', { all }, (err, address) => done(err ?? address)));
+
+  it.each([
+    ['127.0.0.1'],
+    ['169.254.169.254'],
+    ['0.0.0.0'],
+    ['::1'],
+    ['fe80::1'],
+    ['fd00:ec2::254'],
+    ['::ffff:127.0.0.1'],
+    ['224.0.0.1'],
+  ])('%s is refused for any store', async (address) => {
+    for (const all of [false, true]) {
+      const got = await resolve(guardedLookup(false, answers(address)), all);
+      expect(got).toBeInstanceOf(PdfSourceRefused);
+    }
+    // One bad address among good ones is enough.
+    expect(await resolve(guardedLookup(false, answers('52.95.1.1', address)), true)).toBeInstanceOf(
+      PdfSourceRefused,
+    );
+  });
+
+  it('a private address passes for an S3-compatible store on the LAN, never for AWS itself', async () => {
+    for (const address of ['10.1.0.40', '172.30.0.9', '192.168.1.5', '100.64.0.1', 'fd12::1']) {
+      expect(await resolve(guardedLookup(false, answers(address)), false)).toBe(address);
+      expect(await resolve(guardedLookup(true, answers(address)), true)).toBeInstanceOf(
+        PdfSourceRefused,
+      );
+    }
+    expect(await resolve(guardedLookup(true, answers('52.95.1.1')), false)).toBe('52.95.1.1');
+    expect(await resolve(guardedLookup(true, answers('172.32.0.1')), false)).toBe('172.32.0.1');
+  });
+
+  it('a resolver error is passed on', async () => {
+    const failing: LookupFunction = (_h, _o, cb) => cb(new Error('ENOTFOUND'), '', 4);
+    expect(await resolve(guardedLookup(true, failing), false)).toMatchObject({
+      message: 'ENOTFOUND',
+    });
+  });
+
+  it('production: a name that resolves to loopback or (for AWS) the LAN never gets a connection', async () => {
+    const rebound = source({
+      nodeEnv: 'production',
+      endpoint: 'https://pdf-store.core.lan:9443',
+      resolver: answers('127.0.0.1'),
+      limits: { ...FAST, attempts: 1 },
+    });
+    await expect(rebound.size('a.pdf')).rejects.toMatchObject({ name: 'PdfSourceRefused' });
+    rebound.destroy();
+    const aws = source({
+      nodeEnv: 'production',
+      endpoint: undefined,
+      pathStyle: false,
+      bucket: 'docs-test',
+      region: 'ap-south-1',
+      resolver: answers('10.0.0.5'),
+      limits: { ...FAST, attempts: 1 },
+    });
+    await expect(aws.manifest('2026-27')).rejects.toMatchObject({ name: 'PdfSourceRefused' });
+    aws.destroy();
+    expect(s3.seen).toHaveLength(0);
   });
 });
