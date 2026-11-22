@@ -329,8 +329,8 @@ export function Shell() {
               </div>
             )}
           </form>
-          <NotificationBell key={me.firm.id} current={page === 'notifications'} />
-          {orders.place && <CartButton key={me.firm.id} current={page === 'cart'} />}
+          <NotificationBell key={`bell-${me.firm.id}`} current={page === 'notifications'} />
+          {orders.place && <CartButton key={`cart-${me.firm.id}`} current={page === 'cart'} />}
           <a className="band-call" href={callUrl()}>
             <Icon name="phone" size={20} />
             <span className="band-call-text">Call GroNext</span>

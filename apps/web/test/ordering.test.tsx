@@ -223,6 +223,19 @@ describe('ordering off, or a role that may not order: everything as before', () 
 });
 
 describe('add to cart (Ruling 263)', () => {
+  it('the band shows the bell and the cart without a duplicate React key', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      f.api({ 'GET /catalogue/home': [catHome()] });
+      await open('#shop');
+      expect(screen.getByRole('link', { name: /^Cart/ })).toBeInTheDocument();
+      const dup = errors.mock.calls.filter((c) => String(c[0]).includes('same key'));
+      expect(dup).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it('the product page adds 1 to 50 units; the band badge shows the units', async () => {
     f.api({
       'GET /cart': [EMPTY_CART],
