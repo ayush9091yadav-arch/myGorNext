@@ -27,6 +27,14 @@ and the API. Two rehearsal fixes on the way: the MinIO container's non-root uid 
 in the hardening check, and phase B's fake order receiver no longer inherits the http order URLs
 and keys (the development-mode worker refused them since the ordering settings were added).
 
+Run again after the plan 14 review (Rulings 293-296), on images built from commit `0afe60f`
+(`MYGRONEXT_TAG=p14-0afe60f`, web `WEB_BUILD=check`): `compose.test.sh: PASS` and
+**`Rehearsal PASSED (54 checks)`**. The same checks now run through the connect-time address check
+(the production-mode worker reaches MinIO on the core bridge by name), the 5-minute store hold,
+migration 031 on the fresh install, and `pdf-source.js check` with its missing-PDF probe against
+the get+list reader; 180 synthetic PDFs published. Replacing a published copy is covered by the
+worker's tests, not by the rehearsal.
+
 ## What ran
 
 - The production compose files `infra/compose/core.yml` and `dmz.yml` with the rehearsal overrides
