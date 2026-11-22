@@ -267,6 +267,45 @@ describe('S3PdfSource network rules (Ruling 285)', () => {
     src.destroy();
   });
 
+  it('a failed manifest holds the source: no request until the hold is over (Ruling 294)', async () => {
+    let n = 0;
+    s3.routes.set('/docs-test/manifest/2026-27/documents.csv', (req, res) => {
+      if (++n <= 3) return xml(res, 503, 'SlowDown');
+      ok(CSV)(req, res);
+    });
+    s3.routes.set('/docs-test/a.pdf', ok(PDF));
+    const src = source({ limits: { ...FAST, callMs: 10_000, failureHoldMs: 400 } });
+    const first = await src.manifest('2026-27').catch((e: unknown) => e);
+    expect(n).toBe(3);
+    const calls = s3.seen.length;
+    // Held: the same failure, and nothing leaves, for the manifest and for PDFs alike.
+    await expect(src.manifest('2026-27')).rejects.toBe(first);
+    await expect(src.manifest('2027-28')).rejects.toBe(first);
+    await expect(src.size('a.pdf')).rejects.toBe(first);
+    await expect(src.get('a.pdf')).rejects.toBe(first);
+    expect(s3.seen).toHaveLength(calls);
+    await new Promise((r) => setTimeout(r, 450));
+    expect(await src.manifest('2026-27')).toHaveLength(1);
+    expect(await src.get('a.pdf')).toEqual(PDF);
+    src.destroy();
+  });
+
+  it('an unreachable store during a PDF read holds the source; a refused or missing PDF does not', async () => {
+    s3.routes.set('/docs-test/denied.pdf', (_q, res) => xml(res, 403, 'AccessDenied'));
+    s3.routes.set('/docs-test/a.pdf', ok(PDF));
+    s3.routes.set('/docs-test/stall.pdf', () => undefined);
+    const src = source({ limits: { ...FAST, attempts: 1, failureHoldMs: 60_000 } });
+    await expect(src.get('denied.pdf')).rejects.toThrow();
+    expect(await src.size('nothing.pdf')).toBeNull();
+    expect(await src.get('a.pdf')).toEqual(PDF);
+    await expect(src.get('stall.pdf')).rejects.toThrow();
+    const calls = s3.seen.length;
+    await expect(src.get('a.pdf')).rejects.toThrow();
+    await expect(src.manifest('2026-27')).rejects.toThrow();
+    expect(s3.seen).toHaveLength(calls);
+    src.destroy();
+  });
+
   it('a request that would go to another host than the pinned one never leaves', async () => {
     // Virtual-hosted addressing to an IP endpoint: the SDK falls back to path style on the bare
     // IP, which is not the pinned `<bucket>.<host>`, so the pin refuses it before the wire.

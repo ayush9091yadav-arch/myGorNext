@@ -13,6 +13,9 @@
  * - Bounded reads (Ruling 96): the manifest at MAX_MANIFEST_BYTES, a PDF at MAX_PDF_BYTES, each
  *   checked on Content-Length before the body is read and again while streaming.
  * - A 404 is "not there"; a 403 or any other answer is an error (Ruling 286).
+ * - A source that is down is not asked again for 5 minutes (Ruling 294): the manifest's error, or
+ *   an unreachable store during a PDF read, is handed straight back meanwhile, so one outage
+ *   costs a sync run of many firms one wait, not one per firm.
  */
 import { readFileSync } from 'node:fs';
 import { Agent as HttpAgent } from 'node:http';
@@ -63,6 +66,8 @@ export interface S3Limits {
   attempts: number;
   /** A manifest read is reused this long (and revalidated by ETag after). */
   manifestReuseMs: number;
+  /** After a failed manifest read or an unreachable store, nothing is asked this long. */
+  failureHoldMs: number;
 }
 
 export const S3_LIMITS: S3Limits = {
@@ -71,6 +76,7 @@ export const S3_LIMITS: S3Limits = {
   callMs: 30_000,
   attempts: 3,
   manifestReuseMs: 60_000,
+  failureHoldMs: 300_000,
 };
 
 /** A request that would leave the configured endpoint (Ruling 285). */
@@ -98,11 +104,20 @@ interface CachedManifest {
 const status = (err: unknown): number | undefined =>
   (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
 
+/** No answer at all (network, TLS, timeout), throttling or a 5xx: the store itself is down. */
+const unreachable = (err: unknown): boolean => {
+  if (err instanceof ObjectTooLarge || err instanceof ManifestTooLarge) return false;
+  const s = status(err);
+  return s === undefined || s === 429 || s >= 500;
+};
+
 export class S3PdfSource implements PdfSource {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly limits: S3Limits;
   private readonly manifests = new Map<string, CachedManifest>();
+  /** Ruling 294: the failure that stopped the source, handed back until `until`. */
+  private down: { until: number; error: unknown } | undefined;
 
   constructor(o: S3PdfSourceOptions) {
     if (!BUCKET.test(o.bucket)) throw new Error('PDF_S3_BUCKET: not a valid bucket name');
@@ -167,6 +182,7 @@ export class S3PdfSource implements PdfSource {
     const cached = this.manifests.get(fy);
     if (cached !== undefined && now - cached.at < this.limits.manifestReuseMs)
       return [...cached.rows];
+    this.held();
     const key = `manifest/${fy}/documents.csv`;
     let got: { bytes: Buffer; etag: string | undefined } | null;
     try {
@@ -176,6 +192,8 @@ export class S3PdfSource implements PdfSource {
         cached.at = now;
         return [...cached.rows];
       }
+      // Any manifest failure (key, bucket, network, TLS, size) holds the source.
+      this.trip(err);
       throw err;
     }
     if (got === null) {
@@ -189,6 +207,7 @@ export class S3PdfSource implements PdfSource {
 
   async size(key: string): Promise<number | null> {
     if (!validObjectKey(key)) throw new InvalidObjectKey();
+    this.held();
     try {
       const r = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }), {
         abortSignal: AbortSignal.timeout(this.limits.callMs),
@@ -196,14 +215,32 @@ export class S3PdfSource implements PdfSource {
       return r.ContentLength ?? 0;
     } catch (err) {
       if (status(err) === 404) return null;
+      if (unreachable(err)) this.trip(err);
       throw err;
     }
   }
 
   async get(key: string): Promise<Buffer | null> {
     if (!validObjectKey(key)) throw new InvalidObjectKey();
-    const got = await this.read(key, MAX_PDF_BYTES, () => new ObjectTooLarge());
-    return got === null ? null : got.bytes;
+    this.held();
+    try {
+      const got = await this.read(key, MAX_PDF_BYTES, () => new ObjectTooLarge());
+      return got === null ? null : got.bytes;
+    } catch (err) {
+      if (unreachable(err)) this.trip(err);
+      throw err;
+    }
+  }
+
+  /** Ruling 294: while the source is held, its last failure is the answer (no request). */
+  private held(): void {
+    if (this.down === undefined) return;
+    if (Date.now() < this.down.until) throw this.down.error;
+    this.down = undefined;
+  }
+
+  private trip(error: unknown): void {
+    this.down = { until: Date.now() + this.limits.failureHoldMs, error };
   }
 
   /** GET with a cap on Content-Length and on the streamed bytes; null on 404. */
