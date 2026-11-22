@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { callUrl, can, istToday, type Me } from '@mygronext/shared';
+import { callUrl, can, istToday, type Me, type NotificationLink } from '@mygronext/shared';
 import logo from '../assets/brand/mygronext-lockup-light.png';
 import { AccountScreen, ROLE_NAME } from './account/AccountScreen';
 import { DocumentsScreen } from './account/DocumentsScreen';
@@ -15,6 +15,7 @@ import { tokenStore } from './auth/token-store';
 import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
 import { ShopTab } from './shop/ShopTab';
 import { ReportScreen } from './account/ReportScreen';
+import { BellButton, NotificationsScreen, useUnreadCount } from './account/NotificationsScreen';
 import { PhotoAuth } from './shop/ui';
 import { useSession } from './session';
 import { fontFamily, t, TARGET } from './theme';
@@ -38,6 +39,9 @@ export function Home({ me }: { me: Me }) {
   const [picking, setPicking] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // Plan 10 (Ruling 195): the notification screen, under the Home tab.
+  const [notifying, setNotifying] = useState(false);
+  const [unread, setUnread] = useUnreadCount();
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
   const mayShop = tabs.includes('shop');
 
@@ -60,6 +64,7 @@ export function Home({ me }: { me: Me }) {
         setFrom('shop');
       } else if (x === 'shop') setFrom('shop');
       setReporting(false);
+      setNotifying(false);
       setTab(tabs.includes(x) ? x : 'home');
     },
     [tab, tabs],
@@ -83,6 +88,27 @@ export function Home({ me }: { me: Me }) {
     [tab],
   );
 
+  const openNotifications = useCallback(() => {
+    setReporting(false);
+    setNotifying(true);
+    setTab('home');
+  }, []);
+
+  /** Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays). */
+  const goNotice = useCallback(
+    (l: NotificationLink) => {
+      if (l.page === 'offer' || l.page === 'product') {
+        if (!mayShop) return;
+        setNotifying(false);
+        openShop(l.page === 'offer' ? { name: 'offer', id: l.id } : { name: 'product', id: l.id });
+      } else if (l.page === 'documents' || l.page === 'ledger') {
+        setNotifying(false);
+        setTab(tabs.includes(l.page) ? l.page : 'home');
+      }
+    },
+    [mayShop, openShop, tabs],
+  );
+
   const backShop = useCallback(() => {
     const prev = pop(stack);
     if (prev && !(prev.length === 1 && from === 'home')) setStack(prev);
@@ -104,6 +130,10 @@ export function Home({ me }: { me: Me }) {
         setReporting(false);
         return true;
       }
+      if (notifying) {
+        setNotifying(false);
+        return true;
+      }
       if (tab === 'shop' && stack.length > 1) {
         backShop();
         return true;
@@ -115,7 +145,7 @@ export function Home({ me }: { me: Me }) {
       return false;
     });
     return () => sub.remove();
-  }, [tab, stack, backShop, picking, reporting]);
+  }, [tab, stack, backShop, picking, reporting, notifying]);
 
   const others = me.firms.filter((f) => f.id !== me.firm.id);
   const doSwitch = async (firmId: string) => {
@@ -162,6 +192,7 @@ export function Home({ me }: { me: Me }) {
           resizeMode="contain"
         />
         <View style={s.grow} />
+        <BellButton count={unread} onPress={openNotifications} />
         <Pressable
           accessibilityRole="link"
           accessibilityLabel="Call GroNext"
@@ -244,7 +275,16 @@ export function Home({ me }: { me: Me }) {
       )}
       <PhotoAuth.Provider value={photoAuth}>
         <View style={s.grow}>
-          {tab === 'home' && (
+          {tab === 'home' && notifying && (
+            <NotificationsScreen
+              firmName={me.firm.name}
+              messages={me.features.messages}
+              onBack={() => setNotifying(false)}
+              onGo={goNotice}
+              onUnread={setUnread}
+            />
+          )}
+          {tab === 'home' && !notifying && (
             <HomeScreen
               me={me}
               today={today}

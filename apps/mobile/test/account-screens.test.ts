@@ -329,8 +329,14 @@ describe('wording rules', () => {
 
   it('never offers ordering, paying, chat, stock, delivery or a credit limit (Ruling 58)', () => {
     for (const [f, src] of files) {
+      // Ruling 197: MessageSettings names WhatsApp and is shown only when message alerts are on
+      // (refused in the pilot); every other word rule holds for it too.
+      const chat = f === join('account', 'MessageSettings.tsx') ? '' : 'whatsapp|';
       expect(words(src), f).not.toMatch(
-        /credit limit|available credit|pay now|whatsapp|reorder|coming soon|\bstock\b|availab|deliver|\border\b/i,
+        new RegExp(
+          `credit limit|available credit|pay now|${chat}reorder|coming soon|\\bstock\\b|availab|deliver|\\border\\b`,
+          'i',
+        ),
       );
       expect(src, f).not.toMatch(/wa\.me|whatsapp:/i);
     }

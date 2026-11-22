@@ -12,6 +12,7 @@ export type IconName =
   | 'documents'
   | 'account'
   | 'phone'
+  | 'bell'
   | 'chevron'
   | 'invoice'
   | 'creditNote'
@@ -86,6 +87,13 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
           <>
             <Circle {...fl} cx={12} cy={8.5} r={3.75} />
             <Path {...fl} d="M4.75 20a7.25 7.25 0 0 1 14.5 0z" />
+          </>
+        );
+      case 'bell':
+        return (
+          <>
+            <Path {...fl} d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" />
+            <Path {...st} d="M10 20.5a2.2 2.2 0 0 0 4 0" />
           </>
         );
       case 'phone':

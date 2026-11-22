@@ -1,0 +1,265 @@
+import { useEffect, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  NotificationCountResponse,
+  NotificationsResponse,
+  bellCount,
+  type Notification,
+  type NotificationLink,
+} from '@mygronext/shared';
+import { apiGet, apiPost } from '../api/client';
+import { BackRow } from '../shop/ui';
+import { fontFamily, t, TARGET } from '../theme';
+import { Icon, type IconName } from './icons';
+import { HelpCard, Sheet, istParts } from './ui';
+import { MessageSettings } from './MessageSettings';
+import { useAccountQuery } from './useAccountQuery';
+
+/** As on the web (Ruling 195): asked on open and every 60 seconds while the app is in front. */
+export const BELL_POLL_MS = 60_000;
+
+/**
+ * The unread count for the band's bell. Memory only; the signed-in tree remounts on a firm switch
+ * and sign-out, so the count goes with it. A failed ask keeps the last count, never an error.
+ */
+export function useUnreadCount(): [number, (n: number) => void] {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const ask = () => {
+      if (AppState.currentState !== 'active') return;
+      apiGet('/notifications/count', NotificationCountResponse).then(
+        (x) => live && setN(x.data.unread),
+        () => undefined,
+      );
+    };
+    ask();
+    const timer = setInterval(ask, BELL_POLL_MS);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && ask());
+    return () => {
+      live = false;
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, []);
+  return [n, setN];
+}
+
+/** The bell before "Call GroNext": the count as a badge ("9+" past 9), none at 0. Pure. */
+export function BellButton({ count, onPress }: { count: number; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        count > 0 ? `Notifications, ${count > 9 ? 'more than 9' : count} unread` : 'Notifications'
+      }
+      onPress={onPress}
+      style={n.bell}
+    >
+      <Icon name="bell" size={22} />
+      {count > 0 && (
+        <View style={n.badge} importantForAccessibility="no-hide-descendants">
+          <Text style={n.badgeText}>{bellCount(count)}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const GLYPH: Readonly<Record<Notification['kind'], IconName>> = {
+  invoice: 'invoice',
+  credit_note: 'creditNote',
+  receipt: 'receipt',
+  offer: 'shop',
+  launch: 'shop',
+  dispatched: 'documents',
+  delivered: 'check',
+};
+
+const when = (iso: string) => {
+  const p = istParts(iso);
+  return `${p.date}, ${p.time}`;
+};
+
+/** The list: title, words and time; unread ones bold with an amber dot. Pure, for tests. */
+export function NotificationList({
+  items,
+  onOpen,
+  firmName,
+}: {
+  items: readonly Notification[];
+  onOpen: (i: Notification) => void;
+  firmName: string;
+}) {
+  if (items.length === 0)
+    return (
+      <Text style={n.meta}>
+        Nothing new for {firmName}. New invoices, credit notes and brand news show here.
+      </Text>
+    );
+  return (
+    <View>
+      {items.map((i, k) => (
+        <Pressable
+          key={i.id}
+          accessibilityRole="link"
+          accessibilityLabel={`${i.read ? '' : 'Unread: '}${i.title}. ${i.body}`}
+          onPress={() => onOpen(i)}
+          style={[n.row, k > 0 && n.rowSep]}
+        >
+          <View style={[n.ic, !i.read && n.icUnread]}>
+            <Icon name={GLYPH[i.kind]} size={20} color={i.read ? t.ink700 : t.ink900} />
+          </View>
+          <View style={n.grow}>
+            <Text style={[n.title, !i.read && n.titleUnread]}>{i.title}</Text>
+            <Text style={n.body}>{i.body}</Text>
+            <Text style={n.meta}>{when(i.at)}</Text>
+          </View>
+          {!i.read && <View style={n.dot} />}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Notifications (Rulings 189, 195), opened from the bell, under the Home tab: the newest 50 of
+ * the last 90 days for this firm and person, only the kinds this role may see, never an amount.
+ * Opening one marks it read and goes to its screen.
+ */
+export function NotificationsScreen({
+  firmName,
+  messages,
+  onBack,
+  onGo,
+  onUnread,
+}: {
+  firmName: string;
+  messages: boolean;
+  onBack: () => void;
+  onGo: (l: NotificationLink) => void;
+  onUnread: (n: number) => void;
+}) {
+  const q = useAccountQuery('/notifications', NotificationsResponse);
+  const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const [allRead, setAllRead] = useState(false);
+  const [error, setError] = useState('');
+  const items = (q.data?.items ?? []).map((i) =>
+    allRead || read.has(i.id) ? { ...i, read: true } : i,
+  );
+  const unread = items.filter((i) => !i.read).length;
+
+  const open = (i: Notification) => {
+    if (!i.read) {
+      setRead((s) => new Set(s).add(i.id));
+      apiPost('/notifications/read', { ids: [i.id] }, NotificationCountResponse).then(
+        (x) => onUnread(x.data.unread),
+        () => undefined,
+      );
+    }
+    onGo(i.link);
+  };
+  const markAll = async () => {
+    setError('');
+    try {
+      const x = await apiPost('/notifications/read', { all: true }, NotificationCountResponse);
+      setAllRead(true);
+      onUnread(x.data.unread);
+    } catch {
+      setError('They were not marked as read. Try again.');
+    }
+  };
+
+  return (
+    <ScrollView style={n.scroll} contentContainerStyle={n.content}>
+      <BackRow label="Home" onPress={onBack} />
+      <View style={n.head}>
+        <Text style={n.h1} accessibilityRole="header">
+          Notifications
+        </Text>
+        {unread > 0 && (
+          <Pressable accessibilityRole="button" onPress={() => void markAll()} style={n.all}>
+            <Text style={n.allText}>Mark all as read</Text>
+          </Pressable>
+        )}
+      </View>
+      {error !== '' && (
+        <Text style={[n.bad, n.pad]} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      <Sheet label="Your notifications">
+        {q.state === 'ok' ? (
+          <NotificationList items={items} onOpen={open} firmName={firmName} />
+        ) : q.state === 'loading' ? (
+          <Text style={n.meta}>Loading…</Text>
+        ) : (
+          <View style={n.settings}>
+            <Text style={n.meta}>Notifications did not load.</Text>
+            <Pressable accessibilityRole="button" onPress={q.retry} style={n.all}>
+              <Text style={n.allText}>Try again</Text>
+            </Pressable>
+          </View>
+        )}
+      </Sheet>
+      {messages && <MessageSettings />}
+      <View style={n.pad}>
+        <HelpCard />
+      </View>
+    </ScrollView>
+  );
+}
+
+const n = StyleSheet.create({
+  bell: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: 4,
+    right: 2,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: t.band,
+    backgroundColor: t.amber500,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.ink900 },
+  scroll: { flex: 1, backgroundColor: t.floor },
+  content: { gap: 8, paddingBottom: 24 },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: 16,
+    backgroundColor: t.surface,
+  },
+  h1: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
+  all: { minHeight: TARGET, justifyContent: 'center' },
+  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
+  rowSep: { borderTopWidth: 1, borderTopColor: t.line200 },
+  ic: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: t.tile,
+  },
+  icUnread: { backgroundColor: t.amber100 },
+  grow: { flex: 1, gap: 2 },
+  title: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, color: t.ink900 },
+  titleUnread: { fontFamily: fontFamily.bold },
+  body: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  meta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
+  dot: { width: 10, height: 10, marginTop: 6, borderRadius: 5, backgroundColor: t.amber500 },
+  settings: { gap: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  good: { fontFamily: fontFamily.medium, fontSize: 14, color: t.green700 },
+  bad: { fontFamily: fontFamily.medium, fontSize: 14, color: t.red700 },
+  pad: { paddingHorizontal: 16 },
+});

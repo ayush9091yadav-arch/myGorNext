@@ -69,7 +69,7 @@ export function setOnUnauthenticated(fn: (() => void) | null): void {
   onUnauthenticated = fn;
 }
 
-type Method = 'GET' | 'POST' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 /**
  * A 401: the session is over on this phone (the trusted-device token stays). A firm switch
@@ -102,7 +102,7 @@ export async function request<T>(
   if (sid) headers.set('authorization', `Bearer ${sid}`);
   const init: RequestInit = { method, headers, credentials: 'omit' };
   if (method !== 'GET') headers.set(CSRF_HEADER, '1');
-  if (method === 'POST') {
+  if (method === 'POST' || method === 'PUT') {
     headers.set('content-type', 'application/json');
     init.body = JSON.stringify(body ?? {});
   }
@@ -136,6 +136,9 @@ export const apiGet = <T>(path: string, schema: z.ZodType<T>): Promise<T> =>
 
 export const apiPost = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
   request('POST', path, schema, body);
+
+export const apiPut = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
+  request('PUT', path, schema, body);
 
 /** DELETE answers 204 with no body. */
 export const apiDelete = async (path: string): Promise<void> => {
