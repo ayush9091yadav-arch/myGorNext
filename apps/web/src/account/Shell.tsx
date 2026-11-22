@@ -16,6 +16,7 @@ import { Home } from './Home';
 import { Icon, type IconName } from './icons';
 import { Ledger } from './Ledger';
 import { NewDeviceBanner } from './NewDeviceBanner';
+import { NotificationBell, Notifications } from './Notifications';
 import { Outstanding } from './Outstanding';
 import { Report } from './Report';
 import { Deliveries } from './Deliveries';
@@ -26,7 +27,15 @@ import './app.css';
 /** The tabs. */
 export type Page = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
 /** Catalogue pages under the Shop tab. */
-type SubPage = 'products' | 'product' | 'bought' | 'offers' | 'offer' | 'report' | 'deliveries';
+type SubPage =
+  | 'products'
+  | 'product'
+  | 'bought'
+  | 'offers'
+  | 'offer'
+  | 'report'
+  | 'deliveries'
+  | 'notifications';
 
 interface Route {
   page: Page | SubPage;
@@ -52,13 +61,15 @@ const isUuid = (s: string) => z.uuid().safeParse(s).success;
 
 /**
  * The page in the address. `#devices` (older links and the Devices shortcut) opens Account at its
- * devices section; `#report` is Report a problem and `#deliveries` Deliveries when on (both under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
+ * devices section; `#notifications` the notification centre (under Home); `#report` is Report a problem and `#deliveries` Deliveries when on (both under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
  * are the catalogue (all under the Shop tab).
  */
 function routeFromHash(role: Role, deliveries: boolean): Route {
   const h = window.location.hash.replace(/^#/, '');
   if (h === 'devices') return { page: 'account', arg: '' };
   if (h === 'report') return { page: 'report', arg: '' };
+  // Plan 10 (Ruling 195): the notification centre, under Home.
+  if (h === 'notifications') return { page: 'notifications', arg: '' };
   // Plan 4 (Ruling 92): only when the API reports the feature on; otherwise Home.
   if (h === 'deliveries') return deliveries ? { page: 'deliveries', arg: '' } : HOME;
   const shop = /^shop(?:\/([A-Z]{2,5}))?$/.exec(h);
@@ -84,7 +95,9 @@ const tabOf = (p: Route['page']): Page =>
     ? 'shop'
     : p === 'report' || p === 'deliveries'
       ? 'account'
-      : p;
+      : p === 'notifications'
+        ? 'home'
+        : p;
 
 /** Initials for the account avatar: "Partner One" -> "PO". */
 const initials = (name: string) =>
@@ -275,6 +288,7 @@ export function Shell() {
               </div>
             )}
           </form>
+          <NotificationBell key={me.firm.id} current={page === 'notifications'} />
           <a className="band-call" href={callUrl()}>
             <Icon name="phone" size={20} />
             <span className="band-call-text">Call GroNext</span>
@@ -424,6 +438,8 @@ export function Shell() {
             <OfferPage key={route.arg} id={route.arg} />
           ) : page === 'report' ? (
             <Report />
+          ) : page === 'notifications' ? (
+            <Notifications onFindDocument={findDocument} />
           ) : page === 'deliveries' ? (
             <Deliveries />
           ) : page === 'account' ? (

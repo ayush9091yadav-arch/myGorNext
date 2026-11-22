@@ -83,7 +83,7 @@ describe('deliveries', () => {
   it('feature on: cards by month, past facts only', async () => {
     window.history.replaceState(null, '', '/#account');
     f.api({
-      'GET /me': [ok(me({ features: { deliveries: true } }))],
+      'GET /me': [ok(me({ features: { deliveries: true, messages: false } }))],
       [LAST30]: [ok({ data: { items }, asOf: FRESH })],
       [FY]: [ok({ data: { items: [] }, asOf: FRESH })],
     });

@@ -77,10 +77,10 @@
 }
 .band-in {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto 1fr auto auto auto;
   grid-template-areas:
-    'logo . call out'
-    'search search search search';
+    'logo . bell call out'
+    'search search search search search';
   align-items: center;
   gap: 8px 4px;
   padding: calc(8px + var(--sa-top)) calc(var(--gut) + var(--sa-r)) 10px
@@ -180,6 +180,41 @@
 .band-call:hover,
 .band-logout:hover {
   background: rgba(23, 23, 23, 0.06);
+}
+
+/* Plan 10 (Ruling 195): the bell, before "Call GroNext"; the badge is black on gold. */
+.band-bell {
+  grid-area: bell;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--r-pill);
+  color: var(--ink-900);
+}
+.band-bell:hover {
+  background: rgba(23, 23, 23, 0.06);
+}
+.band-bell[aria-current='page'] .fl {
+  fill: currentColor;
+}
+.bell-badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid var(--surface);
+  border-radius: var(--r-pill);
+  background: var(--amber-500);
+  color: var(--ink-900);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
 }
 
 /* ---------------- firm strip (C2) ---------------- */
@@ -2851,5 +2886,127 @@
   .deliveries > .mod-note {
     padding-left: 0;
     padding-right: 0;
+  }
+}
+
+/* ---------- Notifications (plan 10, Ruling 195) ---------- */
+.app .note-all {
+  justify-self: start;
+  width: auto;
+}
+.note-list {
+  list-style: none;
+}
+.note-row a {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 10px;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-200);
+}
+.note-row:first-child a {
+  border-top: 0;
+  padding-top: 0;
+}
+.note-row a:hover .note-title {
+  text-decoration: underline;
+}
+.note-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--tile-50);
+  color: var(--ink-700);
+}
+.note-unread .note-ic {
+  background: var(--amber-100);
+  color: var(--ink-900);
+}
+.note-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.note-title {
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.note-unread .note-title {
+  font-weight: 700;
+}
+.note-body {
+  color: var(--ink-700);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.note-when,
+.note-empty,
+.note-help {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.note-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--amber-500);
+}
+.note-settings form {
+  display: grid;
+  gap: 10px;
+}
+.note-cats {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.check-row input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ink-900);
+}
+.quiet-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.quiet-times label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.quiet-times input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  font: inherit;
+  font-size: 16px;
+}
+.app .note-save {
+  justify-self: start;
+  padding: 0 24px;
+}
+@media (min-width: 768px) {
+  .note-page .mod {
+    max-width: 760px;
   }
 }

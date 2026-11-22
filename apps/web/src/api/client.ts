@@ -45,7 +45,7 @@ export function notifyUnauthenticated(): void {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   schema: z.ZodType<T>,
   body?: unknown,
@@ -54,7 +54,7 @@ async function request<T>(
   const headers = new Headers({ accept: 'application/json' });
   const init: RequestInit = { method, credentials: 'include', headers };
   if (method !== 'GET') headers.set(CSRF_HEADER, '1');
-  if (method === 'POST') {
+  if (method === 'POST' || method === 'PUT') {
     headers.set('content-type', 'application/json');
     init.body = JSON.stringify(body ?? {});
   }
@@ -88,6 +88,9 @@ export const apiGet = <T>(path: string, schema: z.ZodType<T>): Promise<T> =>
 
 export const apiPost = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
   request('POST', path, schema, body);
+
+export const apiPut = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
+  request('PUT', path, schema, body);
 
 /** DELETE answers 204 with no body. */
 export const apiDelete = async (path: string): Promise<void> => {
