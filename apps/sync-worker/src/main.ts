@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { Redis } from 'ioredis';
 import pg from 'pg';
+import { ORDER_STATUS_PULL_MINUTES } from '@mygronext/shared';
 import { loadConfig, type SyncConfig } from './config.js';
 import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
 import { pdfSourceFor } from './account/pdf-source-config.js';
@@ -397,7 +398,9 @@ async function main(): Promise<void> {
     const orderPush = new OrderPushJob({ pool: db, channel, log });
     const orderStatus = new OrderStatusJob({ pool: db, channel, log });
     jobs.push(every('order_push', 30_000, () => orderPush.runOnce(), log));
-    jobs.push(every('order_status', 5 * 60_000, () => orderStatus.runOnce(), log));
+    jobs.push(
+      every('order_status', ORDER_STATUS_PULL_MINUTES * 60_000, () => orderStatus.runOnce(), log),
+    );
   }
 
   const health = buildHealthServer(

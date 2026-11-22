@@ -543,6 +543,7 @@ describe('orders (Rulings 254-258)', () => {
     const said = textOf(tree);
     expect(m.pastSteps(detail()).map((s) => s.label)).toEqual(['Received', 'Approved']);
     expect(said).toContain('GroNext approved your order request.');
+    expect(said).toContain('Updates from GroNext can take up to 5 minutes to show here.');
     expect(said).toContain('Declined by GroNext');
     expect(said).not.toMatch(/Billed|Dispatched|Delivered/);
     expect(said).not.toMatch(BANNED_ORDER_WORDS);
@@ -563,6 +564,7 @@ describe('orders (Rulings 254-258)', () => {
     expect(byText(billed, 'Request to cancel')).toBeUndefined();
     expect(byText(billed, 'Request a change')).toBeUndefined();
     expect(byText(billed, 'Buy again')).toBeDefined();
+    expect(textOf(billed)).not.toMatch(/can take up to 5 minutes/);
   });
 
   it('a request form names what it is; a cancel needs no text', () => {

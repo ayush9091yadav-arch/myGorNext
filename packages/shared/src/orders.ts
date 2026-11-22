@@ -254,6 +254,19 @@ export const ORDER_STATE_NOTES: Readonly<Record<OrderState, string>> = {
 /** States after which nothing changes except deliveries. */
 export const FINAL_ORDER_STATES: readonly OrderState[] = ['billed', 'cancelled', 'declined'];
 
+/** How often the worker asks Sales Connect where open orders stand (Rulings 256, 302). */
+export const ORDER_STATUS_PULL_MINUTES = 5;
+
+/**
+ * Ruling 302: said under an open order's state, so a partner who hears "approved" on a call
+ * knows the page follows within minutes. Not shown on a final or a not-received order.
+ */
+export const ORDER_STATUS_DELAY_NOTE = `Updates from GroNext can take up to ${ORDER_STATUS_PULL_MINUTES} minutes to show here.`;
+
+/** Whether the status-delay line belongs under this state. */
+export const orderStillMoving = (s: OrderState): boolean =>
+  !FINAL_ORDER_STATES.includes(s) && s !== 'not_sent';
+
 /** "Received → Approved / On hold → Billed" steps for the tracker (past steps only). */
 export const ORDER_STEPS = ['received', 'approved', 'billed', 'dispatched', 'delivered'] as const;
 

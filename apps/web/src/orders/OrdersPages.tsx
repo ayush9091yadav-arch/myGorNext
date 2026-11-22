@@ -5,6 +5,8 @@ import {
   ORDER_LIST_DAYS,
   ORDER_STATE_LABELS,
   ORDER_STATE_NOTES,
+  ORDER_STATUS_DELAY_NOTE,
+  orderStillMoving,
   OrderResponse,
   OrdersResponse,
   REMARKS_MAX,
@@ -330,6 +332,7 @@ export function OrderPage({
           </span>
         </p>
         <p className="od-note">{ORDER_STATE_NOTES[o.state]}</p>
+        {orderStillMoving(o.state) && <p className="od-meta">{ORDER_STATUS_DELAY_NOTE}</p>}
         <ol className="od-steps" aria-label="Steps so far">
           {o.history.map((h) => (
             <li key={`${h.state}-${h.at}`} className="od-step">
@@ -463,6 +466,7 @@ export function OrderSentPage({ id }: { id: string }) {
           Your reference is <b>{o.ref}</b> · <StateChip state={o.state} />
         </p>
         <p className="co-text">{ORDER_STATE_NOTES[o.state]}</p>
+        {orderStillMoving(o.state) && <p className="od-meta">{ORDER_STATUS_DELAY_NOTE}</p>}
         <p className="sum-line">
           Total ({o.units} {o.units === 1 ? 'unit' : 'units'}):{' '}
           <b className="sum-fig">{rupees(o.totalInclGst)}</b>

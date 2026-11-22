@@ -4,6 +4,8 @@ import {
   CHANGE_REQUEST_LABELS,
   LINE_OUTCOME_LABELS,
   ORDER_STATE_NOTES,
+  ORDER_STATUS_DELAY_NOTE,
+  orderStillMoving,
   REMARKS_MAX,
   addOnLabel,
   cleanRemarks,
@@ -109,6 +111,7 @@ export function OrderView({
           <StateBadge state={d.state} />
         </View>
         <Text style={o.body}>{ORDER_STATE_NOTES[d.state]}</Text>
+        {orderStillMoving(d.state) && <Text style={o.sub}>{ORDER_STATUS_DELAY_NOTE}</Text>}
       </View>
       {steps.length > 0 && (
         <Block label="Progress">

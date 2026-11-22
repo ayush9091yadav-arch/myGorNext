@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   CONFIRM_RESEND_SECONDS,
+  ORDER_STATUS_DELAY_NOTE,
   REMARKS_MAX,
   addOnLabel,
   cleanPartnerRef,
@@ -288,6 +289,7 @@ export function SentView({
           GroNext has your order request. Your salesperson will confirm it, and you can follow it in
           Your orders.
         </Text>
+        <Text style={[o.sub, v.center]}>{ORDER_STATUS_DELAY_NOTE}</Text>
       </View>
       <Block>
         <View style={v.sentBtns}>

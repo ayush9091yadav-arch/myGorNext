@@ -587,6 +587,10 @@ describe('#orders and #order/<id>', () => {
     expect(main().getByText('Approved: 1 unit at ₹53,990')).toBeInTheDocument();
     expect(main().getByText('Declined by GroNext')).toBeInTheDocument();
     expect(main().getByRole('button', { name: 'IN 2610041' })).toBeInTheDocument();
+    // Ruling 302: an open order says the page follows within the pull's 5 minutes
+    expect(
+      main().getByText('Updates from GroNext can take up to 5 minutes to show here.'),
+    ).toBeInTheDocument();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
 
     await user.click(main().getByRole('button', { name: 'Request cancel' }));
@@ -640,6 +644,7 @@ describe('#orders and #order/<id>', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Request cancel' })).toBeNull();
+    expect(screen.queryByText(/can take up to 5 minutes/)).toBeNull();
   });
 
   it('an order notice opens the order', () => {
