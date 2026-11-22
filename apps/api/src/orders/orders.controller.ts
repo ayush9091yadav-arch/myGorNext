@@ -192,7 +192,11 @@ export class OrdersController {
     try {
       return await fn();
     } catch (err) {
-      if (err instanceof OrderError) await audit(this.infra, s, action, { code: err.code }, req);
+      if (err instanceof OrderError) {
+        if (err.code === 'confirm_wrong')
+          await audit(this.infra, s, 'order.confirm_wrong', {}, req);
+        await audit(this.infra, s, action, { code: err.code }, req);
+      }
       throw err;
     }
   }
@@ -296,30 +300,14 @@ export class OrdersController {
       void reply.status(200);
       return this.detail(s, again);
     }
-    const id = await this.refusedAudited(s, req, 'order.submit_refused', async () => {
-      const first = await this.db.run(s, (tx) => this.build(tx, s, body.data));
-      if (first.review.payloadHash !== hash) throw new OrderError('cart_changed');
-      let confirmed = false;
-      if (first.review.confirmNeeded) {
-        if (body.data.code === undefined || body.data.code === '')
-          throw new OrderError('confirm_required');
-        const v = await this.infra.authPool.query<{ outcome: string }>(
-          'SELECT outcome FROM auth.verify_order_confirm($1, $2, $3, $4, $5)',
-          [s.personId, s.deviceId, s.firmId, hash, body.data.code],
-        );
-        const outcome = v.rows[0]?.outcome;
-        if (outcome === 'wrong') {
-          await audit(this.infra, s, 'order.confirm_wrong', {}, req);
-          throw new OrderError('confirm_wrong');
-        }
-        if (outcome !== 'ok') throw new OrderError('confirm_expired');
-        confirmed = true;
-      }
-      return this.db.run(s, async (tx) => {
-        // One submit at a time per firm, so the day's limits hold under concurrent posts.
+    const id = await this.refusedAudited(s, req, 'order.submit_refused', () =>
+      this.db.run(s, async (tx) => {
+        // One submit at a time per firm (Ruling 271): the day's limits hold under concurrent
+        // posts, and a second post of the same order (a double tap, another tab, a retry) waits
+        // here and then answers the order the first one stored.
         await tx.query(`SELECT pg_advisory_xact_lock(hashtext('order:' || $1::text))`, [s.firmId]);
         const raced = await this.existing(s, tx, hash);
-        if (raced !== null) return { id: raced, fresh: false, confirmed };
+        if (raced !== null) return { id: raced, fresh: false, confirmed: false };
         const b = await this.build(tx, s, body.data);
         if (b.review.payloadHash !== hash) throw new OrderError('cart_changed');
         const n = await tx.query<{ n: number }>(
@@ -329,6 +317,21 @@ export class OrdersController {
         );
         if ((n.rows[0]?.n ?? 0) >= ORDERS_PER_PERSON_PER_DAY)
           throw new OrderError('order_count_limit');
+        // The code is checked last and under the lock (Ruling 271): it is used up only by the
+        // post that stores the order, never by one that a limit or a changed cart refuses.
+        let confirmed = false;
+        if (b.review.confirmNeeded) {
+          if (body.data.code === undefined || body.data.code === '')
+            throw new OrderError('confirm_required');
+          const v = await this.infra.authPool.query<{ outcome: string }>(
+            'SELECT outcome FROM auth.verify_order_confirm($1, $2, $3, $4, $5)',
+            [s.personId, s.deviceId, s.firmId, hash, body.data.code],
+          );
+          const outcome = v.rows[0]?.outcome;
+          if (outcome === 'wrong') throw new OrderError('confirm_wrong');
+          if (outcome !== 'ok') throw new OrderError('confirm_expired');
+          confirmed = true;
+        }
         const o = await tx.query<{ id: string }>(
           `INSERT INTO dealer.order_request (firm_id, person_id, role, payload_hash, units,
              line_count, total_incl_gst, ship_to_address, ship_to_lines, remarks, partner_ref,
@@ -374,8 +377,8 @@ export class OrdersController {
         }
         await tx.query('DELETE FROM dealer.cart WHERE person_id = $1', [s.personId]);
         return { id: orderId, fresh: true, confirmed };
-      });
-    });
+      }),
+    );
     if (!id.fresh) {
       void reply.status(200);
       return this.detail(s, id.id);

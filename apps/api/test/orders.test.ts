@@ -819,6 +819,64 @@ describe('review and submit (Rulings 248-252)', () => {
     expect(OrderReviewResponse.parse((await review(a)).json()).data.confirmNeeded).toBe(true);
   });
 
+  it('a double submit with a code is one order: both posts answer it (Ruling 271)', async () => {
+    // Its own firm: the firm's day limit is not the subject here.
+    const f = await seed.firm();
+    const ship = await shipTo(f, 'Shop', true);
+    for (let round = 0; round < 3; round++) {
+      const a = await who('owner', f);
+      await add(a, [['TV-1', 1]]);
+      const rv = OrderReviewResponse.parse((await review(a, { shipToId: ship })).json()).data;
+      expect(rv.confirmNeeded).toBe(true);
+      const sent = await call('POST', '/v1/orders/confirm-code', a.cred, {
+        payloadHash: rv.payloadHash,
+      });
+      expect(sent.statusCode).toBe(200);
+      await setCode('135790');
+      const body = { shipToId: ship, payloadHash: rv.payloadHash, code: '135790' };
+      const both = await Promise.all([
+        call('POST', '/v1/orders', a.cred, body),
+        call('POST', '/v1/orders', a.cred, body),
+      ]);
+      expect(both.map((r) => r.statusCode).sort(), both.map((r) => r.body).join()).toEqual([
+        200, 201,
+      ]);
+      const ids = both.map((r) => OrderResponse.parse(r.json()).data.id);
+      expect(ids[0]).toBe(ids[1]);
+      const n = await seed.admin.query(
+        'SELECT confirmed_by_code FROM dealer.order_request WHERE person_id = $1',
+        [a.id],
+      );
+      expect(n.rows).toEqual([{ confirmed_by_code: true }]);
+    }
+  });
+
+  it('a submit that a limit refuses does not use up the code (Ruling 271)', async () => {
+    const f = await seed.firm();
+    const ship = await shipTo(f, 'Shop', true);
+    const a = await who('owner', f);
+    await add(a, [['TV-1', 1]]);
+    const rv = OrderReviewResponse.parse((await review(a, { shipToId: ship })).json()).data;
+    await call('POST', '/v1/orders/confirm-code', a.cred, { payloadHash: rv.payloadHash });
+    await setCode('112233');
+    for (let i = 0; i < 20; i++)
+      await seed.admin.query(
+        `INSERT INTO dealer.order_request (firm_id, person_id, role, payload_hash, units,
+           line_count, total_incl_gst, ship_to_address, ship_to_lines, confirmed_by_code, state)
+         VALUES ($1, $2, 'owner', $3, 1, 1, '1.00', 'Main shop', '{}', false, 'cancelled')`,
+        [f, a.id, sha(`${a.id}-held-${i}`)],
+      );
+    const body = { shipToId: ship, payloadHash: rv.payloadHash, code: '112233' };
+    const held = await call('POST', '/v1/orders', a.cred, body);
+    expect([held.statusCode, code(held)]).toEqual([429, 'order_count_limit']);
+    await seed.admin.query(
+      `DELETE FROM dealer.order_request WHERE person_id = $1 AND state = 'cancelled'`,
+      [a.id],
+    );
+    const ok = await call('POST', '/v1/orders', a.cred, body);
+    expect(ok.statusCode, ok.body).toBe(201);
+  });
+
   it('per order and per firm day value limits, and 20 orders a person a day (Ruling 252)', async () => {
     const a = await who('owner');
     await add(a, [['TV-1', 2]]);
