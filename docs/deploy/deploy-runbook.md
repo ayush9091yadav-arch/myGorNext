@@ -227,7 +227,8 @@ Then:
 CORE exec sync-worker node dist/cli/admin.js firm:activate <CardCode> --group <key>    # per pilot firm
 sudoedit /etc/mygronext/core.env      # ACCOUNT_SYNC_ENABLED=true
 CORE up -d --wait sync-worker         # recreated with the new setting
-CORE logs --since 20m sync-worker | grep -E 'account_sync|sync_mismatch|job failed'
+CORE logs --since 20m sync-worker | grep -E 'account_sync|sync_mismatch|pdf_publish|job failed'
+CORE exec sync-worker node dist/cli/pdf-source.js check   # -> pdf source ok: one uploaded PDF read
 ```
 
 Check:
@@ -241,6 +242,12 @@ Check:
 - No `os_ledger_gap` alert, or each one explained by the owner (Ruling 99: Outstanding less cheques
   does not equal the ledger; the R15 line is then hidden for that firm).
 - The live check of the three partners' ledger against SAP matches, done by the owner.
+- Document PDFs (Rulings 282-291, `docs/pdf-store-contract.md`): `pdf-source.js check` prints
+  `pdf source ok`. A `FAILED ... AccessDenied (HTTP 403)` is the reader key or its policy; a
+  timeout is the FortiGate egress rule to the bucket. After the first sync each pilot firm's
+  uploaded documents have a PDF: `pdf_publish ... published` lines, and no `pdf_source_failing`
+  alert. A `pdf_mismatch` alert means a PDF failed the in-file check (number next to its label,
+  the partner's GSTIN): run `pdf-source.js match` on that file on the build PC, never on the VM.
 
 ## 10. Real-device smoke test
 
@@ -253,6 +260,8 @@ pilot partner's number:
 - a product
 - Outstanding
 - the ledger and the ledger PDF
+- Documents: an invoice that shows a PDF opens it (a document Inkwell has not uploaded yet, or a
+  B2C one, reads "PDF not available yet")
 - Report a problem, which arrives in Sales Connect once SC-6 is live
 - sign out
 

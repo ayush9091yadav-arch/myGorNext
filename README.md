@@ -68,6 +68,22 @@ App-store review demo (Ruling 230): `(cd apps/sync-worker && node scripts/review
 
 Then sign in as in Local login. The fixtures are dated up to today (`--today YYYY-MM-DD` to pick another day); rerun both scripts to refresh them. `dev-account-sync` refuses unless `NODE_ENV=development`. A few documents have no PDF on purpose ("PDF not available yet"). To keep the worker syncing on its own, start it with `ACCOUNT_SYNC_ENABLED=true ACCOUNT_FIXTURE_DIR=$PWD/.dev-data/sap PDF_SOURCE_DIR=$PWD/.dev-data/pdf`.
 
+### Document PDFs from MinIO
+
+The production source reads Inkwell's S3 bucket (Rulings 282-292, `docs/pdf-store-contract.md`). To try the same code locally, start the MinIO stand-in (dev compose profile `pdf-store`: the bucket, a put-only writer and a get+list reader, all with shipped dev values), upload the fixture PDFs with the writer key and sync with the reader key:
+
+```
+docker compose -f infra/dev/compose.yml --env-file infra/dev/.env --profile pdf-store up -d
+(cd apps/sync-worker && PDF_UPLOAD_ENDPOINT=http://127.0.0.1:9000 PDF_UPLOAD_BUCKET=mygronext-dev-documents \
+  PDF_UPLOAD_ACCESS_KEY_ID=dev_pdf_writer PDF_UPLOAD_SECRET_ACCESS_KEY=dev_pdf_writer_secret \
+  node scripts/pdf-upload.ts --dir ../../.dev-data/pdf)
+(cd apps/sync-worker && PDF_S3_ENDPOINT=http://127.0.0.1:9000 PDF_S3_BUCKET=mygronext-dev-documents \
+  PDF_S3_ACCESS_KEY_ID=dev_pdf_reader PDF_S3_SECRET_ACCESS_KEY=dev_pdf_reader_secret \
+  node scripts/dev-account-sync.ts --pdf s3)
+```
+
+The worker itself takes `PDF_SOURCE=s3` with the `PDF_S3_*` settings listed in `infra/dev/.env.example`. `node apps/sync-worker/dist/cli/pdf-source.js match <file.pdf> <number> <gstin>` says whether one PDF would pass the in-file check.
+
 The worker's account sync is incremental by default (`ACCOUNT_SYNC_MODE=incremental`, Ruling 95): each tick runs a change probe per firm and a full refresh only when it changed, or on the first run of each IST day. `ACCOUNT_SYNC_MODE=full` refreshes every firm on every tick.
 
 ### Deliveries (off by default)
