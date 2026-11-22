@@ -1,6 +1,6 @@
 # Order intake contract (SC-7): the partner portal and Xcelerate (Sales Connect)
 
-This is the wire contract for partner orders in plan 13 (rulings 239-268 in `docs/decisions.md`). It has three parts:
+This is the wire contract for partner orders in plan 13 (rulings 239-277 in `docs/decisions.md`). It has three parts:
 
 1. **The order push** (the portal to Sales Connect): one order request a partner sent from the cart, which Sales
    Connect stores as a **Sales Order Approval** (SOA) with its lines.
