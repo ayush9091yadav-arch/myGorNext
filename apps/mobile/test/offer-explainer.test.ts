@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  Product as ProductSchema,
   explainOffers,
   type Offer,
   type OfferBenefit,
@@ -131,7 +132,7 @@ const partners: ProductOffer = {
   audience: 'partners',
   lines: [line({ banks: null, benefitText: 'Dealer incentive ₹700 a unit' })],
 };
-const product: Product = {
+const product: Product = ProductSchema.parse({
   id: '7b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f',
   name: 'HP Victus 15 Gaming Laptop',
   brand: 'HP',
@@ -147,7 +148,7 @@ const product: Product = {
   group: { slug: 'laptops', name: 'Laptops' },
   photos: [],
   offers: [hp, partners],
-};
+});
 const view = (x: { price?: string; showPrice?: boolean; showFirm?: boolean } = {}) =>
   explainOffers({
     offers: [hp, partners],

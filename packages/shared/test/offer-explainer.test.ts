@@ -9,10 +9,10 @@ import {
   explainShareText,
   customerOffers,
   parseSellingPrice,
+  Product,
   wrapWords,
   type ExplainInput,
   type OfferBenefit,
-  type Product,
   type ProductOffer,
 } from '../src/index.js';
 
@@ -309,7 +309,8 @@ describe('Ruling 416: the dealer’s selling price picks the cashback slab', () 
   });
 
   it('no GroNext price ever: a full product with its NLC passed in shows nothing of it', () => {
-    const full = {
+    // Parsed, so fields other branches add (with defaults) never break this fixture.
+    const full = Product.parse({
       id: ID1,
       name: 'HP Victus 15 Gaming Laptop',
       brand: 'HP',
@@ -325,7 +326,7 @@ describe('Ruling 416: the dealer’s selling price picks the cashback slab', () 
       group: { slug: 'laptops', name: 'Laptops' },
       photos: [],
       offers: [hp],
-    } satisfies Product;
+    });
     const out = everything({ product: full, sellingPrice: '65000', showPrice: true });
     for (const s of ['58,123', '58123', 'NLC', 'GroNext', 'myGroNext'])
       expect(out).not.toContain(s);
