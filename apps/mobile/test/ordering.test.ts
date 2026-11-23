@@ -159,9 +159,6 @@ const review = (over: Partial<OrderReview> = {}): OrderReview => ({
   remarks: null,
   partnerRef: null,
   payloadHash: 'a'.repeat(64),
-  confirmNeeded: true,
-  confirmReason: 'order_value',
-  confirmAbove: '100000.00',
   ...over,
 });
 const summary: OrderSummary = {
@@ -321,21 +318,13 @@ describe('the ordering stack and screenshot protection (Ruling 264)', () => {
 
   it('every ordering screen is protected under its own name, even over Notifications', () => {
     const names = [
-      m.orderCaptureScreen({ name: 'cart' }, 'review'),
-      m.orderCaptureScreen({ name: 'review' }, 'review'),
-      m.orderCaptureScreen({ name: 'review' }, 'confirm'),
-      m.orderCaptureScreen({ name: 'sent', id: ID, ref: 'MG-0B8F2A9E' }, 'review'),
-      m.orderCaptureScreen({ name: 'orders' }, 'review'),
-      m.orderCaptureScreen({ name: 'order', id: ID }, 'review'),
+      m.orderCaptureScreen({ name: 'cart' }),
+      m.orderCaptureScreen({ name: 'review' }),
+      m.orderCaptureScreen({ name: 'sent', id: ID, ref: 'MG-0B8F2A9E' }),
+      m.orderCaptureScreen({ name: 'orders' }),
+      m.orderCaptureScreen({ name: 'order', id: ID }),
     ];
-    expect(names).toEqual([
-      'cart',
-      'order_review',
-      'order_confirm',
-      'order_sent',
-      'orders',
-      'order',
-    ]);
+    expect(names).toEqual(['cart', 'order_review', 'order_sent', 'orders', 'order']);
     for (const n of names) {
       expect(SCREEN_CAPTURE_SCREENS).toContain(n);
       expect(protectedScreenFor('home', 'notifications', undefined, n)).toBe(n);
@@ -345,7 +334,7 @@ describe('the ordering stack and screenshot protection (Ruling 264)', () => {
     expect(protectedScreenFor('home', 'notifications', undefined)).toBeNull();
     expect(protectedScreenFor('home', null, undefined, null)).toBe('home');
     const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
-    expect(home).toMatch(/orderTop \? orderCaptureScreen\(orderTop, reviewStep\) : null/);
+    expect(home).toMatch(/orderTop \? orderCaptureScreen\(orderTop\) : null/);
   });
 });
 
@@ -429,7 +418,7 @@ describe('cart (Rulings 242-246)', () => {
   });
 });
 
-describe('review, code and sent (Rulings 247-253)', () => {
+describe('review and sent (Rulings 247-253)', () => {
   const reviewProps = (over: object = {}) => ({
     review: review(),
     shipTos: shipTo,
@@ -445,9 +434,10 @@ describe('review, code and sent (Rulings 247-253)', () => {
     ...over,
   });
 
-  it('ship-to from SAP only, remarks capped, the code note above the threshold', () => {
+  it('ship-to from SAP only, remarks capped, no code however big the order (owner 23-11-2026)', () => {
     const onShipTo = vi.fn();
-    const tree = render(rs.ReviewView, reviewProps({ onShipTo }));
+    const onSend = vi.fn();
+    const tree = render(rs.ReviewView, reviewProps({ onShipTo, onSend }));
     const radios = all(tree).filter((e) => e.props['accessibilityRole'] === 'radio');
     expect(
       radios.map((r) => (r.props['accessibilityState'] as { checked: boolean }).checked),
@@ -462,61 +452,14 @@ describe('review, code and sent (Rulings 247-253)', () => {
     expect(said).toContain('Godown');
     for (const l of shipTo[1]!.lines) expect(said).toContain(l);
     expect(said).not.toMatch(/Ship To/);
-    expect(said).toContain(
-      'This order is above ₹1,00,000, so we send a fresh code on WhatsApp to your registered number, so only you can send it.',
-    );
-    expect(said).not.toMatch(/orders today/);
-    // Ruling 297: a small order that needs the code because of the day total says so.
-    const dayTree = render(
-      rs.ReviewView,
-      reviewProps({ review: review({ totalInclGst: '12900.00', confirmReason: 'day_total' }) }),
-    );
-    expect(textOf(dayTree)).toContain(
-      'With this order, your orders today pass ₹1,00,000, so we send a fresh code',
-    );
-    expect(textOf(dayTree)).not.toMatch(/This order is above/);
-    expect(byText(tree, 'Continue')).toBeDefined();
-    const small = render(
-      rs.ReviewView,
-      reviewProps({ review: review({ confirmNeeded: false, confirmReason: null }) }),
-    );
-    expect(byText(small, 'Send order request')).toBeDefined();
-    expect(textOf(small)).not.toMatch(/fresh code/);
-    for (const t of [said, textOf(small)]) {
-      expect(t).not.toMatch(BANNED_ORDER_WORDS);
-      expect(t).not.toMatch(/pay now|payment terms|cash discount|\bCD\b|credit limit/i);
-    }
-  });
-
-  it('the code: digits only, 6 to send, a new code only after 60 s', () => {
-    expect(m.cleanCode('12 34-5678')).toBe('123456');
-    expect(m.resendLeft(1_000, 31_000, 60)).toBe(30);
-    expect(m.resendLeft(1_000, 70_000, 60)).toBe(0);
-    const props = {
-      sentTo: '+91 ••••• •1234',
-      total: '109980.00',
-      code: '123',
-      onCode: vi.fn(),
-      left: 30,
-      onResend: vi.fn(),
-      busy: false,
-      error: '',
-      onSend: vi.fn(),
-    };
-    const wait = render(rs.ConfirmView, props);
-    expect(textOf(wait)).toContain('We sent a 6-digit code on WhatsApp to +91 ••••• •1234.');
-    expect(textOf(wait)).toContain('You can ask for a new code in 30 s.');
-    expect(byText(wait, 'Send a new code')).toBeUndefined();
-    const send = byText(wait, 'Send order request');
-    expect((send?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
-    const input = all(wait).find((e) => e.type === 'TextInput');
-    (input?.props['onChangeText'] as (s: string) => void)('9a8b7c6d5e4f3');
-    expect(props.onCode).toHaveBeenCalledWith('987654');
-    const ready = render(rs.ConfirmView, { ...props, code: '123456', left: 0 });
-    press(byText(ready, 'Send a new code'));
-    expect(props.onResend).toHaveBeenCalled();
-    press(byText(ready, 'Send order request'));
-    expect(props.onSend).toHaveBeenCalled();
+    // No code to place an order (owner 23-11-2026): Review sends the order straight away.
+    expect(said).not.toMatch(/fresh code|WhatsApp|Continue/);
+    const send = byText(tree, 'Send order request');
+    expect(send).toBeDefined();
+    press(send);
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(said).not.toMatch(BANNED_ORDER_WORDS);
+    expect(said).not.toMatch(/pay now|payment terms|cash discount|\bCD\b|credit limit/i);
   });
 
   it('sent: the MG reference and the way to the order', () => {

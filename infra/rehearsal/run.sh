@@ -195,7 +195,7 @@ mapfile -t e < <(with "TEAM_DESK_CE_SDA_PHONE=+910000000102"); refused "mygronex
 mapfile -t e < <(printf '%s\n' "${good[@]}" | grep -v '^NODE_ENV='; echo NODE_ENV=staging; echo TURNSTILE_MODE=fake); refused "mygronext-api:$tag" "fake Turnstile verifier" "${e[@]}"
 mapfile -t e < <(with "REDIS_URL=redis://redis:6379"); refused "mygronext-api:$tag" "REDIS_URL: the password is empty" "${e[@]}"
 mapfile -t e < <(with "NOTIFY_MESSAGES_ENABLED=true"); refused "mygronext-api:$tag" "NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true" "${e[@]}"
-mapfile -t e < <(with "ORDER_CONFIRM_ABOVE_INR=5000000"); refused "mygronext-api:$tag" "ORDER_CONFIRM_ABOVE_INR may not be above ORDER_MAX_VALUE_INR" "${e[@]}"
+mapfile -t e < <(with "ORDER_MAX_VALUE_INR=5000000"); refused "mygronext-api:$tag" "ORDER_MAX_VALUE_INR may not be above ORDER_DAY_MAX_VALUE_INR" "${e[@]}"
 
 mapfile -t wgood < <("${C[@]}" config --format json | python3 -I -c '
 import json, sys

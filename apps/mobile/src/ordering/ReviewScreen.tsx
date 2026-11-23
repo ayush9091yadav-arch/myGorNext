@@ -1,18 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
-  CONFIRM_RESEND_SECONDS,
   ORDER_STATUS_DELAY_NOTE,
   REMARKS_MAX,
   addOnLabel,
   cleanPartnerRef,
   cleanRemarks,
-  confirmReasonText,
   remarksProblem,
   rupees,
   shipToLabel,
   PARTNER_REF_RE,
-  type ConfirmCodeResponse,
   type OrderDetail,
   type OrderReview,
   type OrderReviewBody,
@@ -22,7 +19,7 @@ import { Icon } from '../account/icons';
 import { BackRow } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { errorCode, errorText, orderingApi } from './api';
-import { cleanCode, resendLeft, unitsText, type ReviewStep } from './model';
+import { unitsText } from './model';
 import { Block, Btn, Row, o } from './ui';
 
 /** The ship-to picker: the firm's SAP addresses only (Ruling 247). */
@@ -168,14 +165,6 @@ export function ReviewView({
       </Block>
       <Block label="Order total">
         <Row k="Order total (incl. GST)" v={rupees(review.totalInclGst)} strong />
-        {review.confirmNeeded && (
-          <View style={v.otpNote}>
-            <Icon name="devices" size={18} color={t.ink700} />
-            <Text style={[o.sub, o.grow]}>
-              {confirmReasonText(review.confirmReason ?? 'order_value', review.confirmAbove)}
-            </Text>
-          </View>
-        )}
         {error !== '' && (
           <Text style={o.error} accessibilityRole="alert">
             {error}
@@ -183,81 +172,12 @@ export function ReviewView({
         )}
         <View style={v.cta}>
           <Btn
-            label={busy ? 'Please wait…' : review.confirmNeeded ? 'Continue' : 'Send order request'}
+            label={busy ? 'Please wait…' : 'Send order request'}
             busy={busy}
             disabled={shipToId === null}
             onPress={onSend}
           />
         </View>
-      </Block>
-    </>
-  );
-}
-
-/** The WhatsApp code step, hook-free (Ruling 250). */
-export function ConfirmView({
-  sentTo,
-  total,
-  code,
-  onCode,
-  left,
-  onResend,
-  busy,
-  error,
-  onSend,
-}: {
-  sentTo: string;
-  total: string;
-  code: string;
-  onCode: (s: string) => void;
-  left: number;
-  onResend: () => void;
-  busy: boolean;
-  error: string;
-  onSend: () => void;
-}) {
-  return (
-    <>
-      <View style={o.head}>
-        <Text style={o.title} accessibilityRole="header">
-          Confirm your order
-        </Text>
-        <Text style={o.sub}>Order total {rupees(total)} incl. GST</Text>
-      </View>
-      <Block label="Enter the code">
-        <Text style={o.body}>We sent a 6-digit code on WhatsApp to {sentTo}.</Text>
-        <TextInput
-          value={code}
-          onChangeText={(s) => onCode(cleanCode(s))}
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          autoComplete="sms-otp"
-          maxLength={6}
-          editable={!busy}
-          accessibilityLabel="6-digit code"
-          style={[v.input, v.code]}
-        />
-        {error !== '' && (
-          <Text style={o.error} accessibilityRole="alert">
-            {error}
-          </Text>
-        )}
-        <View style={v.cta}>
-          <Btn
-            label={busy ? 'Sending…' : 'Send order request'}
-            busy={busy}
-            disabled={code.length !== 6}
-            onPress={onSend}
-          />
-        </View>
-        {left > 0 ? (
-          <Text style={o.sub}>You can ask for a new code in {left} s.</Text>
-        ) : (
-          <Pressable accessibilityRole="button" onPress={onResend} disabled={busy} hitSlop={6}>
-            <Text style={o.link}>Send a new code</Text>
-          </Pressable>
-        )}
-        <Text style={o.sub}>Never share this code. GroNext never asks for it on a call.</Text>
       </Block>
     </>
   );
@@ -299,16 +219,14 @@ export function SentView({
   );
 }
 
-/** The stateful review: reads the ship-to and the review, asks for the code, sends. */
+/** The stateful review: reads the ship-to and the review, then sends (no code: owner 23-11-2026). */
 export function ReviewScreen({
   backLabel,
   onBack,
-  onStep,
   onSent,
 }: {
   backLabel: string;
   onBack: () => void;
-  onStep: (s: ReviewStep) => void;
   onSent: (o: OrderDetail) => void;
 }) {
   const [shipTos, setShipTos] = useState<ShipTo[]>([]);
@@ -319,16 +237,6 @@ export function ReviewScreen({
   const [partnerRef, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [step, setStepState] = useState<ReviewStep>('review');
-  const [sent, setSent] = useState<{ at: number; data: ConfirmCodeResponse['data'] } | null>(null);
-  const [code, setCode] = useState('');
-  const [now, setNow] = useState(Date.now());
-  const body = useRef<OrderReviewBody | null>(null);
-
-  const setStep = (s: ReviewStep) => {
-    setStepState(s);
-    onStep(s);
-  };
 
   useEffect(() => {
     let live = true;
@@ -351,12 +259,6 @@ export function ReviewScreen({
       live = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (step !== 'confirm') return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [step]);
 
   const pickShipTo = async (id: string) => {
     setShipToId(id);
@@ -383,35 +285,20 @@ export function ReviewScreen({
     };
   };
 
-  const submit = async (b: OrderReviewBody, hash: string, withCode?: string) => {
+  const submit = async (b: OrderReviewBody, hash: string) => {
     try {
-      const order = await orderingApi.submit({
-        ...b,
-        payloadHash: hash,
-        ...(withCode ? { code: withCode } : {}),
-      });
-      onSent(order);
+      onSent(await orderingApi.submit({ ...b, payloadHash: hash }));
     } catch (err) {
-      const c = errorCode(err);
-      if (c === 'cart_changed') {
+      if (errorCode(err) === 'cart_changed') {
         // The cart or a price changed: read the review again and start from it.
-        setStep('review');
-        setCode('');
         try {
           setReview(await orderingApi.review(b));
         } catch {
           /* the message below says what to do */
         }
       }
-      if (c === 'confirm_expired') setSent((x) => (x ? { ...x, at: 0 } : x));
       setError(errorText(err));
     }
-  };
-
-  const askCode = async (hash: string) => {
-    const data = await orderingApi.confirmCode(hash);
-    setSent({ at: Date.now(), data });
-    setNow(Date.now());
   };
 
   const onSend = async () => {
@@ -426,51 +313,17 @@ export function ReviewScreen({
     try {
       const fresh = await orderingApi.review(b);
       setReview(fresh);
-      body.current = b;
-      if (fresh.confirmNeeded) {
-        await askCode(fresh.payloadHash);
-        setCode('');
-        setStep('confirm');
-      } else await submit(b, fresh.payloadHash);
+      await submit(b, fresh.payloadHash);
     } catch (err) {
       setError(errorText(err));
     } finally {
       setBusy(false);
     }
-  };
-
-  const onConfirm = async () => {
-    if (busy || !review || !body.current) return;
-    setBusy(true);
-    setError('');
-    await submit(body.current, review.payloadHash, code);
-    setBusy(false);
-  };
-
-  const onResend = async () => {
-    if (busy || !review) return;
-    setBusy(true);
-    setError('');
-    try {
-      await askCode(review.payloadHash);
-      setCode('');
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const back = () => {
-    if (step === 'confirm') {
-      setStep('review');
-      setError('');
-    } else onBack();
   };
 
   return (
     <ScrollView style={o.scroll} contentContainerStyle={o.gap} keyboardShouldPersistTaps="handled">
-      <BackRow label={step === 'confirm' ? 'Review' : backLabel} onPress={back} />
+      <BackRow label={backLabel} onPress={onBack} />
       {state === 'loading' && <Text style={v.notice}>Getting your order ready…</Text>}
       {state === 'error' && (
         <Block>
@@ -484,7 +337,7 @@ export function ReviewScreen({
           </Text>
         </Block>
       )}
-      {state === 'ok' && review && step === 'review' && (
+      {state === 'ok' && review && (
         <ReviewView
           review={review}
           shipTos={shipTos}
@@ -497,23 +350,6 @@ export function ReviewScreen({
           busy={busy}
           error={error}
           onSend={() => void onSend()}
-        />
-      )}
-      {state === 'ok' && review && step === 'confirm' && sent && (
-        <ConfirmView
-          sentTo={sent.data.sentTo}
-          total={review.totalInclGst}
-          code={code}
-          onCode={setCode}
-          left={
-            sent.at === 0
-              ? 0
-              : resendLeft(sent.at, now, sent.data.resendAfterSeconds || CONFIRM_RESEND_SECONDS)
-          }
-          onResend={() => void onResend()}
-          busy={busy}
-          error={error}
-          onSend={() => void onConfirm()}
         />
       )}
     </ScrollView>
@@ -577,21 +413,6 @@ const v = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 12,
     color: t.ink600,
-  },
-  code: {
-    marginTop: 14,
-    letterSpacing: 8,
-    fontFamily: fontFamily.semibold,
-    fontSize: 24,
-    textAlign: 'center',
-  },
-  otpNote: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
-    padding: 10,
-    borderRadius: r.tile,
-    backgroundColor: t.noteBg,
   },
   cta: { marginTop: 14, marginBottom: 8 },
   sentHead: { alignItems: 'center', gap: 8, paddingVertical: 28 },

@@ -116,8 +116,8 @@ Rules (Ruling 164):
 - Ordering (plan 13, Rulings 260-261) is allowed in the read-only pilot. Switch it on in this
   order: core first (`ORDER_PUSH=http`, `ORDER_PUSH_URL`, `ORDER_STATUS_URL` both https, and
   `ORDER_KEYS`, its own key shared with Sales Connect), then the DMZ (`ORDERING_ENABLED=true`,
-  with `ORDER_CONFIRM_ABOVE_INR`, `ORDER_MAX_VALUE_INR`, `ORDER_DAY_MAX_VALUE_INR` as the owner
-  confirmed). The worker cannot see the API's flag, so with the API on and the worker off orders
+  with `ORDER_MAX_VALUE_INR`, `ORDER_DAY_MAX_VALUE_INR` as the owner confirmed; no code is asked
+  to place an order, Ruling 372). The worker cannot see the API's flag, so with the API on and the worker off orders
   wait in the outbox as "Received" and nothing reaches Sales Connect. `ORDER_PUSH=fake` is refused
   outside development and test.
 - Set `MYGRONEXT_TAG=<tag>`.

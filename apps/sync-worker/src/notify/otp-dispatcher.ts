@@ -8,14 +8,6 @@ export function generateOtp(): string {
   return String(randomInt(0, 100_000_000)).padStart(8, '0');
 }
 
-/**
- * A 6-digit order confirmation code (plan 13, Ruling 250) from the CSPRNG, zero-padded. Shorter
- * than a login code: it is asked only inside a signed-in session, bound to one order, 3 tries.
- */
-export function generateOrderCode(): string {
-  return String(randomInt(0, 1_000_000)).padStart(6, '0');
-}
-
 const BATCH = 20;
 
 export interface OtpDispatcherDeps {
@@ -42,47 +34,14 @@ export class OtpDispatcher {
 
   constructor(private readonly deps: OtpDispatcherDeps) {}
 
-  /**
-   * Claims up to 20 pending login sends and up to 20 order confirmation sends (plan 13) and
-   * sends them; returns how many were claimed.
-   */
+  /** Claims up to 20 pending login sends and sends them; returns how many were claimed. */
   async runOnce(): Promise<number> {
     const { rows } = await this.deps.pool.query<{ challenge_id: string; mobile: string }>(
       'SELECT challenge_id, mobile FROM auth.claim_otp_sends($1)',
       [BATCH],
     );
     for (const row of rows) await this.sendOne(row.challenge_id, row.mobile);
-    const confirms = await this.deps.pool.query<{ confirm_id: string; mobile: string }>(
-      'SELECT confirm_id, mobile FROM auth.claim_order_confirm_sends($1)',
-      [BATCH],
-    );
-    for (const row of confirms.rows) await this.sendConfirm(row.confirm_id, row.mobile);
-    return Math.max(rows.length, confirms.rows.length);
-  }
-
-  /**
-   * The order confirmation code (Ruling 250): the same WhatsApp authentication template as the
-   * login code, the code made here and stored only as its HMAC (set_order_confirm_code). Logs
-   * carry the confirmation id only, never the code or the number.
-   */
-  private async sendConfirm(confirmId: string, mobile: string): Promise<void> {
-    const code = generateOrderCode();
-    try {
-      const set = await this.deps.pool.query<{ ok: boolean }>(
-        'SELECT auth.set_order_confirm_code($1, $2) AS ok',
-        [confirmId, code],
-      );
-      if (set.rows[0]?.ok !== true) return;
-      await this.deps.sender.sendAuthCode(mobile, code);
-      this.deps.log.info({ confirmId }, 'order confirmation code sent');
-    } catch (err) {
-      await this.deps.pool
-        .query('SELECT auth.fail_order_confirm_send($1)', [confirmId])
-        .catch((e: unknown) =>
-          this.deps.log.error({ confirmId, reason: reasonOf(e) }, 'fail_order_confirm_send failed'),
-        );
-      this.deps.log.warn({ confirmId, reason: reasonOf(err) }, 'order confirmation send failed');
-    }
+    return rows.length;
   }
 
   private async sendOne(challengeId: string, mobile: string): Promise<void> {

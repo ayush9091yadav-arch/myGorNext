@@ -856,20 +856,3 @@ export const orderChange = dealer.table('order_change', {
   pushedAt: ts('pushed_at'),
   scName: text('sc_name'),
 });
-
-/** The order confirmation code (migration 028, Ruling 250); functions only. */
-export const orderConfirm = auth.table('order_confirm', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  personId: uuid('person_id')
-    .notNull()
-    .references(() => person.id, { onDelete: 'cascade' }),
-  deviceId: uuid('device_id').notNull(),
-  firmId: firmRef(),
-  payloadHash: text('payload_hash').notNull(),
-  codeHmac: bytea('code_hmac'),
-  sendState: text('send_state').notNull().default('pending'),
-  triesLeft: integer('tries_left').notNull().default(3),
-  status: text('status').notNull().default('live'),
-  createdAt: ts('created_at').notNull().defaultNow(),
-  expiresAt: ts('expires_at').notNull(),
-});

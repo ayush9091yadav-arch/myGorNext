@@ -327,8 +327,8 @@ A line declined because nothing is in stock is `declined` like any other: the re
   ("Price on request") cannot be ordered.
 - Per order at most ₹10,00,000; per firm per IST day at most ₹20,00,000; 20 orders a person a day (Ruling 252,
   configurable on the API).
-- Above ₹1,00,000 (configurable), or when the person's day crosses it, the partner enters a fresh 6-digit WhatsApp code
-  bound to exactly this order (Ruling 250); `confirmedByCode` says so.
+- No code is asked to place an order, whatever its value (owner 23-11-2026, Ruling 372; Ruling 250 undone).
+  `confirmedByCode` stays in the payload and is `false` for every new order.
 - Only Owner and Purchaser may order (Ruling 241).
 
 ## 7. What Sales Connect must build (SC-7)

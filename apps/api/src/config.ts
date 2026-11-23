@@ -130,8 +130,6 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['true', 'false']).default('false'),
   ),
-  /** Ruling 250: a fresh WhatsApp code is asked for above this many rupees (an order or a day). */
-  ORDER_CONFIRM_ABOVE_INR: rupees(100_000),
   /** Ruling 252: one order may be worth at most this many rupees. */
   ORDER_MAX_VALUE_INR: rupees(1_000_000),
   /** Ruling 252: a firm's orders of one IST day may be worth at most this together. */
@@ -209,12 +207,6 @@ export function loadConfig(
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['SLIDES_CDN_ORIGIN'], message: problem });
     }
-    if (v.ORDER_CONFIRM_ABOVE_INR > v.ORDER_MAX_VALUE_INR)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['ORDER_CONFIRM_ABOVE_INR'],
-        message: 'ORDER_CONFIRM_ABOVE_INR may not be above ORDER_MAX_VALUE_INR',
-      });
     if (v.ORDER_MAX_VALUE_INR > v.ORDER_DAY_MAX_VALUE_INR)
       ctx.addIssue({
         code: 'custom',
@@ -347,7 +339,6 @@ export function loadConfig(
       ordering: e.ORDERING_ENABLED === 'true',
     },
     orders: {
-      confirmAboveInr: e.ORDER_CONFIRM_ABOVE_INR,
       maxOrderInr: e.ORDER_MAX_VALUE_INR,
       maxDayInr: e.ORDER_DAY_MAX_VALUE_INR,
     },

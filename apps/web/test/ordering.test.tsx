@@ -130,11 +130,7 @@ const shipTo = ok({
   asOf: AS_OF,
 });
 
-const reviewOf = (
-  confirmNeeded = false,
-  hash = HASH,
-  confirmReason: 'order_value' | 'day_total' | null = confirmNeeded ? 'order_value' : null,
-) =>
+const reviewOf = (hash = HASH) =>
   ok({
     data: {
       lines: [line(1)],
@@ -155,9 +151,6 @@ const reviewOf = (
       remarks: null,
       partnerRef: null,
       payloadHash: hash,
-      confirmNeeded,
-      confirmReason,
-      confirmAbove: '100000.00',
     },
     asOf: AS_OF,
   });
@@ -440,7 +433,7 @@ describe('#checkout', () => {
     f.api({
       'GET /cart': [cartOf([line(1)])],
       'GET /orders/ship-to': [shipTo],
-      'POST /orders/review': [reviewOf(), reviewOf(false, other)],
+      'POST /orders/review': [reviewOf(), reviewOf(other)],
       'POST /orders': [apiError(409, 'cart_changed'), orderOf({}, 201)],
       [`GET /orders/${OID}`]: [orderOf()],
     });
@@ -459,67 +452,23 @@ describe('#checkout', () => {
     ).toEqual([HASH, other]);
   });
 
-  it('above the value a WhatsApp code confirms it; a wrong code says so', async () => {
+  it('no code however big the order: Review, then Send order request (owner 23-11-2026)', async () => {
     f.api({
       'GET /cart': [cartOf([line(1)])],
       'GET /orders/ship-to': [shipTo],
-      'POST /orders/review': [reviewOf(true)],
-      'POST /orders/confirm-code': [
-        ok({
-          data: {
-            sentTo: '+91 ••••• •0000',
-            expiresAt: '2026-11-22T06:05:00.000Z',
-            resendAfterSeconds: 60,
-          },
-        }),
-      ],
-      'POST /orders': [apiError(400, 'confirm_wrong'), orderOf({}, 201)],
+      'POST /orders/review': [reviewOf()],
+      'POST /orders': [orderOf({}, 201)],
       [`GET /orders/${OID}`]: [orderOf()],
     });
     const user = await open('#checkout');
     await screen.findByRole('radio', { name: /Godown/ });
     await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.queryByRole('button', { name: 'Send order request' })).toBeNull();
-    expect(
-      await screen.findByText(/^This order is above ₹1,00,000, so we send a fresh code/),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/orders today/)).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Send code on WhatsApp' }));
-    expect(await screen.findByText(/Code sent to \+91 ••••• •0000/)).toBeInTheDocument();
-    expect(bodies('POST', '/orders/confirm-code')).toEqual([{ payloadHash: HASH }]);
-    expect(screen.getByText(/You can ask for a new code in 60 s/)).toBeInTheDocument();
-    const box = screen.getByLabelText('6-digit code');
-    await user.type(box, '12ab3456789');
-    expect(box).toHaveValue('123456');
-    await user.click(screen.getByRole('button', { name: 'Confirm and send order request' }));
-    expect(
-      await screen.findByText('That code is not right. Check it and try again.'),
-    ).toBeInTheDocument();
-    await user.clear(box);
-    await user.type(box, '654321');
-    await user.click(screen.getByRole('button', { name: 'Confirm and send order request' }));
+    // the review's total is above 1 lakh (109980.00) and no code is asked for
+    await user.click(await screen.findByRole('button', { name: 'Send order request' }));
     await screen.findByRole('heading', { name: 'Order request sent' });
-    expect(bodies('POST', '/orders')).toEqual([
-      { shipToId: SHIP_2, payloadHash: HASH, code: '123456' },
-      { shipToId: SHIP_2, payloadHash: HASH, code: '654321' },
-    ]);
-  });
-
-  it('a code needed for the day total says so, not "this value" (Ruling 297)', async () => {
-    f.api({
-      'GET /cart': [cartOf([line(1)])],
-      'GET /orders/ship-to': [shipTo],
-      'POST /orders/review': [reviewOf(true, HASH, 'day_total')],
-    });
-    const user = await open('#checkout');
-    await screen.findByRole('radio', { name: /Godown/ });
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(
-      await screen.findByText(
-        'With this order, your orders today pass ₹1,00,000, so we send a fresh code on WhatsApp to your registered number, so only you can send it.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/This order is above|of this value/)).toBeNull();
+    expect(visible()).not.toMatch(/WhatsApp|6-digit code|fresh code/);
+    expect(bodies('POST', '/orders/confirm-code')).toEqual([]);
+    expect(bodies('POST', '/orders')).toEqual([{ shipToId: SHIP_2, payloadHash: HASH }]);
   });
 });
 

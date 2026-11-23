@@ -101,7 +101,6 @@ describe('loadConfig login settings', () => {
 
   it('ordering is off by default, allowed in the read-only pilot, with checked limits (Ruling 260)', () => {
     expect(loadConfig(prod).orders).toEqual({
-      confirmAboveInr: 100_000,
       maxOrderInr: 1_000_000,
       maxDayInr: 2_000_000,
     });
@@ -112,11 +111,12 @@ describe('loadConfig login settings', () => {
     ).toBe(1_000_000);
     expect(() => loadConfig({ ...prod, ORDERING_ENABLED: 'yes' })).toThrow(/ORDERING_ENABLED/);
     for (const bad of ['0', '-5', '1.5', 'lots', '100000001'])
-      expect(() => loadConfig({ ...prod, ORDER_CONFIRM_ABOVE_INR: bad }), bad).toThrow(
-        /ORDER_CONFIRM_ABOVE_INR/,
+      expect(() => loadConfig({ ...prod, ORDER_MAX_VALUE_INR: bad }), bad).toThrow(
+        /ORDER_MAX_VALUE_INR/,
       );
-    expect(() => loadConfig({ ...prod, ORDER_CONFIRM_ABOVE_INR: '2000000' })).toThrow(
-      /ORDER_CONFIRM_ABOVE_INR may not be above ORDER_MAX_VALUE_INR/,
+    // No code to place an order (owner 23-11-2026): the old setting is gone and ignored.
+    expect(loadConfig({ ...prod, ORDER_CONFIRM_ABOVE_INR: '1000000' }).orders).toEqual(
+      loadConfig(prod).orders,
     );
     expect(() => loadConfig({ ...prod, ORDER_MAX_VALUE_INR: '3000000' })).toThrow(
       /ORDER_MAX_VALUE_INR may not be above ORDER_DAY_MAX_VALUE_INR/,
@@ -124,11 +124,10 @@ describe('loadConfig login settings', () => {
     expect(
       loadConfig({
         ...prod,
-        ORDER_CONFIRM_ABOVE_INR: '50000',
         ORDER_MAX_VALUE_INR: '500000',
         ORDER_DAY_MAX_VALUE_INR: '500000',
       }).orders,
-    ).toEqual({ confirmAboveInr: 50_000, maxOrderInr: 500_000, maxDayInr: 500_000 });
+    ).toEqual({ maxOrderInr: 500_000, maxDayInr: 500_000 });
   });
 
   it('message alert settings and the STOP webhook are refused in the pilot (Rulings 190, 193)', () => {

@@ -110,9 +110,10 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       each replacement is in the audit log (`document.pdf_replaced`). Nothing to decide; migration
       031 goes in with this release (runbook step 4 runs it).
 - [ ] The **human security review** of auth, RLS and migrations (decisions, "Before the pilot"),
-      including migrations 027 (spray breaker) and 028 (ordering, the order confirmation code).
+      including migrations 027 (spray breaker), 028 (ordering) and 040 (drops the order
+      confirmation code, Ruling 372).
 - [ ] **Ordering in the pilot** (owner change 22-11-2026, Rulings 239-268): confirm the limits
-      (code above ₹1,00,000 an order or a person's day; ₹10,00,000 an order; ₹20,00,000 a firm a
+      (no code to place an order, Ruling 372; ₹10,00,000 an order; ₹20,00,000 a firm a
       day; 20 orders a person a day) and that Sales Connect has SC-7 live and tested against the
       golden vector. Until then `ORDERING_ENABLED=false`.
 

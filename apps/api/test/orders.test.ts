@@ -2,7 +2,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   BuyAgainResponse,
   CartResponse,
-  ConfirmCodeResponse,
   OrderResponse,
   NotificationsResponse,
   OrderReviewResponse,
@@ -113,15 +112,6 @@ async function place(w: Who, lines: [string, number][] = [['LAP-1', 1]], on = ap
   );
   expect(r.statusCode, r.body).toBe(201);
   return OrderResponse.parse(r.json()).data.id;
-}
-
-async function setCode(value: string) {
-  const c = await seed.sync.query<{ confirm_id: string; mobile: string }>(
-    'SELECT confirm_id, mobile FROM auth.claim_order_confirm_sends(10)',
-  );
-  expect(c.rows.length).toBeGreaterThan(0);
-  for (const r of c.rows)
-    await seed.sync.query('SELECT auth.set_order_confirm_code($1, $2)', [r.confirm_id, value]);
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -426,38 +416,6 @@ describe('POST /v1/orders/review', () => {
   });
 });
 
-describe('POST /v1/orders/confirm-code', () => {
-  it('two-dealer leak: a confirmation code is bound to the session person, device and firm', async () => {
-    const a = await who('owner');
-    const b = await who('owner', firmB);
-    await add(a, [['TV-1', 1]]);
-    const hash = OrderReviewResponse.parse((await review(a)).json()).data.payloadHash;
-    const r = await call('POST', '/v1/orders/confirm-code', a.cred, { payloadHash: hash });
-    expect(r.statusCode, r.body).toBe(200);
-    expect(ConfirmCodeResponse.parse(r.json()).data.sentTo).toMatch(/^\+91 ••••• •\w{4}$/);
-    const row = await seed.admin.query(
-      'SELECT person_id, device_id, firm_id, payload_hash FROM auth.order_confirm WHERE person_id = $1',
-      [a.id],
-    );
-    expect(row.rows).toEqual([
-      { person_id: a.id, device_id: a.device, firm_id: firmA, payload_hash: hash },
-    ]);
-    // another firm's person cannot ask for a code for that order
-    const rb = await call('POST', '/v1/orders/confirm-code', b.cred, { payloadHash: hash });
-    expect([rb.statusCode, code(rb)]).toEqual([409, 'cart_changed']);
-  });
-
-  it('role: only owner and purchaser can ask for a confirmation code', async () => {
-    for (const role of ROLES) {
-      const w = await who(role);
-      const r = await call('POST', '/v1/orders/confirm-code', w.cred, { payloadHash: sha('x') });
-      if (role === 'owner' || role === 'purchaser')
-        expect([r.statusCode, code(r)], role).toEqual([409, 'cart_changed']);
-      else expect([r.statusCode, code(r)], role).toEqual([403, 'forbidden']);
-    }
-  });
-});
-
 describe('POST /v1/orders', () => {
   it('two-dealer leak: an order is placed under the session firm and person only', async () => {
     const a = await who('purchaser');
@@ -597,7 +555,6 @@ describe('ordering off (Ruling 260)', () => {
         ['POST', '/v1/cart/buy-again'],
         ['GET', '/v1/orders/ship-to'],
         ['POST', '/v1/orders/review'],
-        ['POST', '/v1/orders/confirm-code'],
         ['POST', '/v1/orders'],
         ['GET', '/v1/orders'],
         ['GET', `/v1/orders/${id}`],
@@ -787,8 +744,7 @@ describe('review and submit (Rulings 248-252)', () => {
       (await review(a, { remarks: ' Deliver  after 4 pm ' })).json(),
     ).data;
     expect(rv.remarks).toBe('Deliver after 4 pm');
-    expect(rv.confirmNeeded).toBe(false);
-    expect(rv.confirmReason).toBeNull();
+    expect(rv).not.toHaveProperty('confirmNeeded');
     await add(a, [['LAP-1', 1]]);
     const stale = await call('POST', '/v1/orders', a.cred, {
       shipToId: shipA.main,
@@ -825,47 +781,43 @@ describe('review and submit (Rulings 248-252)', () => {
     expect(ok.partnerRef).toBe('PO 77/A');
   });
 
-  it('above the threshold a fresh WhatsApp code confirms the order (Ruling 250)', async () => {
-    const a = await who('owner');
+  it('no code to place an order, however big (owner 23-11-2026, Ruling 250 undone)', async () => {
+    // Its own firm: the firm's day limit is not the subject here.
+    const f = await seed.firm();
+    const ship = await shipTo(f, 'Shop', true);
+    const a = await who('owner', f);
     await add(a, [['TV-1', 1]]);
-    const rv = OrderReviewResponse.parse((await review(a)).json()).data;
-    expect(rv.confirmNeeded).toBe(true);
-    expect([rv.confirmReason, rv.confirmAbove]).toEqual(['order_value', '100000.00']);
-    const body = { shipToId: shipA.main, payloadHash: rv.payloadHash };
-    expect(code(await call('POST', '/v1/orders', a.cred, body))).toBe('confirm_required');
+    const rv = OrderReviewResponse.parse((await review(a, { shipToId: ship })).json()).data;
+    expect(Number(rv.totalInclGst)).toBeGreaterThan(100_000);
+    expect(rv).not.toHaveProperty('confirmNeeded');
+    const body = { shipToId: ship, payloadHash: rv.payloadHash };
+    // the code step is gone: its route is unknown and a submit carrying a code is refused
+    const gone = await call('POST', '/v1/orders/confirm-code', a.cred, {
+      payloadHash: rv.payloadHash,
+    });
+    expect([gone.statusCode, code(gone)]).toEqual([404, 'not_found']);
     expect(code(await call('POST', '/v1/orders', a.cred, { ...body, code: '123456' }))).toBe(
-      'confirm_expired',
+      'bad_request',
     );
-    const sent = await call('POST', '/v1/orders/confirm-code', a.cred, {
-      payloadHash: rv.payloadHash,
-    });
-    expect(sent.statusCode).toBe(200);
-    const again = await call('POST', '/v1/orders/confirm-code', a.cred, {
-      payloadHash: rv.payloadHash,
-    });
-    expect([again.statusCode, code(again)]).toEqual([429, 'confirm_too_soon']);
-    await setCode('246810');
-    expect(code(await call('POST', '/v1/orders', a.cred, { ...body, code: '000000' }))).toBe(
-      'confirm_wrong',
-    );
-    const ok = await call('POST', '/v1/orders', a.cred, { ...body, code: '246810' });
+    const ok = await call('POST', '/v1/orders', a.cred, body);
     expect(ok.statusCode, ok.body).toBe(201);
     const id = OrderResponse.parse(ok.json()).data.id;
     const row = await seed.admin.query(
       'SELECT confirmed_by_code FROM dealer.order_request WHERE id = $1',
       [id],
     );
-    expect(row.rows[0]).toEqual({ confirmed_by_code: true });
-    // the person's day is now above the threshold: even a small order needs a code
+    expect(row.rows[0]).toEqual({ confirmed_by_code: false });
+    // the person's day is now above 1 lakh: the next order still needs no code
     await add(a, [['TV-2', 1]]);
-    const small = OrderReviewResponse.parse((await review(a)).json()).data;
-    expect(small.confirmNeeded).toBe(true);
-    // Ruling 297: the reason is the day total, not this order's value
-    expect(Number(small.totalInclGst)).toBeLessThanOrEqual(100_000);
-    expect(small.confirmReason).toBe('day_total');
+    const rv2 = OrderReviewResponse.parse((await review(a, { shipToId: ship })).json()).data;
+    const next = await call('POST', '/v1/orders', a.cred, {
+      shipToId: ship,
+      payloadHash: rv2.payloadHash,
+    });
+    expect(next.statusCode, next.body).toBe(201);
   });
 
-  it('a double submit with a code is one order: both posts answer it (Ruling 271)', async () => {
+  it('a double submit is one order: both posts answer it (Ruling 271)', async () => {
     // Its own firm: the firm's day limit is not the subject here.
     const f = await seed.firm();
     const ship = await shipTo(f, 'Shop', true);
@@ -873,13 +825,7 @@ describe('review and submit (Rulings 248-252)', () => {
       const a = await who('owner', f);
       await add(a, [['TV-1', 1]]);
       const rv = OrderReviewResponse.parse((await review(a, { shipToId: ship })).json()).data;
-      expect(rv.confirmNeeded).toBe(true);
-      const sent = await call('POST', '/v1/orders/confirm-code', a.cred, {
-        payloadHash: rv.payloadHash,
-      });
-      expect(sent.statusCode).toBe(200);
-      await setCode('135790');
-      const body = { shipToId: ship, payloadHash: rv.payloadHash, code: '135790' };
+      const body = { shipToId: ship, payloadHash: rv.payloadHash };
       const both = await Promise.all([
         call('POST', '/v1/orders', a.cred, body),
         call('POST', '/v1/orders', a.cred, body),
@@ -893,34 +839,8 @@ describe('review and submit (Rulings 248-252)', () => {
         'SELECT confirmed_by_code FROM dealer.order_request WHERE person_id = $1',
         [a.id],
       );
-      expect(n.rows).toEqual([{ confirmed_by_code: true }]);
+      expect(n.rows).toEqual([{ confirmed_by_code: false }]);
     }
-  });
-
-  it('a submit that a limit refuses does not use up the code (Ruling 271)', async () => {
-    const f = await seed.firm();
-    const ship = await shipTo(f, 'Shop', true);
-    const a = await who('owner', f);
-    await add(a, [['TV-1', 1]]);
-    const rv = OrderReviewResponse.parse((await review(a, { shipToId: ship })).json()).data;
-    await call('POST', '/v1/orders/confirm-code', a.cred, { payloadHash: rv.payloadHash });
-    await setCode('112233');
-    for (let i = 0; i < 20; i++)
-      await seed.admin.query(
-        `INSERT INTO dealer.order_request (firm_id, person_id, role, payload_hash, units,
-           line_count, total_incl_gst, ship_to_address, ship_to_lines, confirmed_by_code, state)
-         VALUES ($1, $2, 'owner', $3, 1, 1, '1.00', 'Main shop', '{}', false, 'cancelled')`,
-        [f, a.id, sha(`${a.id}-held-${i}`)],
-      );
-    const body = { shipToId: ship, payloadHash: rv.payloadHash, code: '112233' };
-    const held = await call('POST', '/v1/orders', a.cred, body);
-    expect([held.statusCode, code(held)]).toEqual([429, 'order_count_limit']);
-    await seed.admin.query(
-      `DELETE FROM dealer.order_request WHERE person_id = $1 AND state = 'cancelled'`,
-      [a.id],
-    );
-    const ok = await call('POST', '/v1/orders', a.cred, body);
-    expect(ok.statusCode, ok.body).toBe(201);
   });
 
   it('a cart change racing a submit never mixes: the order has it, or the change is refused (Ruling 272)', async () => {
@@ -970,7 +890,6 @@ describe('review and submit (Rulings 248-252)', () => {
     const small = await makeApp(
       {
         ORDERING_ENABLED: 'true',
-        ORDER_CONFIRM_ABOVE_INR: '900000',
         ORDER_MAX_VALUE_INR: '900000',
         ORDER_DAY_MAX_VALUE_INR: '1000000',
       },
@@ -985,7 +904,6 @@ describe('review and submit (Rulings 248-252)', () => {
         call('POST', '/v1/orders/review', w.cred, { shipToId: s1 }, small);
       await add(p, [['TV-1', 1]], small);
       const rv = OrderReviewResponse.parse((await reviewAt(p)).json()).data;
-      expect(rv.confirmNeeded).toBe(false);
       const r = await call(
         'POST',
         '/v1/orders',

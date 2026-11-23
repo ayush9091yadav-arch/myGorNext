@@ -42,7 +42,6 @@ export const SCREEN_CAPTURE_SCREENS = [
   // Plan 13 (Ruling 264): the cart and order screens (prices, order values, the ship-to).
   'cart',
   'order_review',
-  'order_confirm',
   'order_sent',
   'orders',
   'order',

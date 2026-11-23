@@ -40,7 +40,6 @@ import {
   popOrder,
   pushOrder,
   type OrderRoute,
-  type ReviewStep,
 } from './ordering/model';
 import { OrderingStack } from './ordering/OrderingStack';
 import { CartScreen } from './ordering/CartScreen';
@@ -88,9 +87,7 @@ export function Home({ me }: { me: Me }) {
   // Plan 13: the cart and the orders, on their own stack over the open tab (Owner, Purchaser,
   // and only while ordering is on).
   const [orderStack, setOrderStack] = useState<OrderRoute[]>([]);
-  const [reviewStep, setReviewStep] = useState<ReviewStep>('review');
   const openOrdering = useCallback((r: OrderRoute) => {
-    setReviewStep('review');
     // Ruling 348: the cart is a tab; opening it (after an add) goes to the Cart tab.
     if (r.name === 'cart') {
       setOrderStack([]);
@@ -272,7 +269,7 @@ export function Home({ me }: { me: Me }) {
         ? 'report'
         : null,
     stack[stack.length - 1]?.name,
-    orderTop ? orderCaptureScreen(orderTop, reviewStep) : null,
+    orderTop ? orderCaptureScreen(orderTop) : null,
   );
   useProtectedScreen(shielded);
 
@@ -378,7 +375,6 @@ export function Home({ me }: { me: Me }) {
                 open={openOrdering}
                 back={() => setOrderStack(popOrder)}
                 close={() => setOrderStack([])}
-                onStep={setReviewStep}
                 onDocument={(n) => {
                   setOrderStack([]);
                   findDocument(n);
