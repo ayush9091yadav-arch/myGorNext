@@ -67,8 +67,11 @@
   border: 0;
   border-bottom: 1px solid var(--line-200);
 }
+/* Not floated: a floated full-width legend squeezed the rows beside it to no width (each row
+   an independent formatting context), so the first box sat at the heading's right edge, its
+   label wrapped a letter a line and the panel ran down the page (owner 23-11-2026). */
 .fp-sec legend {
-  float: left;
+  display: block;
   width: 100%;
   margin-bottom: 6px;
   padding: 0;
@@ -78,7 +81,8 @@
 }
 .fp-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  width: 100%;
   align-items: center;
   gap: 10px;
   min-height: 36px;
@@ -105,6 +109,7 @@
 }
 .fp-bands {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   gap: 6px;
   margin: 0 0 8px;
@@ -128,14 +133,20 @@
   background: var(--ink-900);
   color: #fff;
 }
+/* min, "to", max on one row and Go under them: in the 240px side panel a row of four squeezed
+   the boxes to nothing (owner 23-11-2026) */
 .fp-range {
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
   gap: 8px;
+}
+.app .fp-range .fp-go {
+  grid-column: 1 / -1;
+  width: 100%;
 }
 .fp-range label {
   display: grid;
-  flex: 1;
   gap: 2px;
   min-width: 0;
   font-size: 12px;

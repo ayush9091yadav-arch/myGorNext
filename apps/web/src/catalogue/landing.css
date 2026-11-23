@@ -1,0 +1,326 @@
+/* Ruling 373: a Shop category as a landing page (amends 300). Decision 90's tokens only. The one
+   bold element is the band: the category's name on a light gold wash with real product photos
+   of its biggest groups. Everything under it is quiet white modules on the floor. Real data
+   only: no banner art, no stock, no MRP or discount marks. */
+
+.lp {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------------- the band ---------------- */
+.lp-band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: linear-gradient(105deg, #fff8e1 0%, #ffefc2 55%, #ffe08a 100%);
+}
+.lp-band-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.lp-band-title {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink-900);
+}
+.lp-band-counts {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-700);
+}
+.lp-band-note {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+}
+.lp .lp-band-all {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 2px;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 0 14px 0 16px;
+  border-radius: var(--r-pill);
+  background: var(--ink-900);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.lp .lp-band-all:hover {
+  background: #000;
+}
+.lp-band-art {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------------- modules ---------------- */
+.lp-mod {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.lp-mod-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 32px;
+}
+.lp-mod-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink-900);
+}
+.lp-mod-n {
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.lp-mod-head .see-all {
+  margin-left: auto;
+}
+
+/* Shop by type: each item group with a real product photo */
+.cg-shop {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 8px;
+}
+.cg-shop .ph-box {
+  margin-bottom: 6px;
+}
+.cg-shop a:hover .ph-box {
+  background: #efe9dc;
+}
+.cg-shop .cg-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+/* Shop by brand: the brand's name as text (decision 105: no logos until a brand confirms) */
+.lp-pair {
+  display: grid;
+  gap: 16px;
+}
+.lp-brands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-brands a {
+  display: grid;
+  gap: 2px;
+  min-height: 64px;
+  align-content: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+}
+.lp-brands a:hover {
+  border-color: var(--ink-900);
+}
+.lp-brand-name {
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink-900);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp-brand-n {
+  font-size: 12px;
+  color: var(--ink-600);
+}
+
+/* Shop by price (price roles): ready-made ranges that hold a product */
+.lp-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-bands a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lp-bands a:hover {
+  border-color: var(--ink-900);
+}
+
+/* product rails: on the narrow Shop panel the cards scroll inside it */
+.lp-rails {
+  display: grid;
+  gap: 20px;
+}
+.lp .prail {
+  margin: 0;
+  padding: 0 0 4px;
+  scroll-padding: 0;
+}
+.lp .prail .pc {
+  width: 44%;
+}
+.lp-more {
+  margin-top: 20px;
+}
+.lp-more .prail .pc {
+  width: calc((100% - 20px) / 2.3);
+}
+
+/* ---------------- computer ---------------- */
+@media (min-width: 768px) {
+  /* the category rail is its own card that stays in view; the modules sit on the floor */
+  .shop .shop-menu {
+    align-items: start;
+    gap: 20px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .shop .shop-side {
+    position: sticky;
+    top: 12px;
+    overflow: hidden;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+  .shop .shop-panel {
+    padding: 0;
+  }
+  .lp {
+    gap: 20px;
+  }
+  .lp-mod {
+    padding: 18px 20px 20px;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  .lp-band {
+    min-height: 200px;
+    padding: 28px 32px;
+  }
+  .lp-band-title {
+    font-size: 40px;
+    line-height: 44px;
+  }
+  .lp-band-counts {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .lp-band-note {
+    font-size: 13px;
+  }
+  .lp-band-art {
+    display: flex;
+    flex: none;
+    gap: 12px;
+    margin-left: auto;
+  }
+  .lp-band-art li {
+    width: 136px;
+  }
+  .lp-band-art .ph-box {
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.7);
+  }
+  .lp-band-art li:nth-child(n + 3) {
+    display: none;
+  }
+  .lp-mod-title {
+    font-size: 20px;
+    line-height: 26px;
+  }
+  .cg-shop {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 20px 16px;
+  }
+  .cg-shop .cg-name {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .lp-brands {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .lp .prail .pc,
+  .lp-more .prail .pc {
+    width: 208px;
+  }
+  .lp-rails {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+  }
+  /* a rail of 4 or more takes the width; two short ones share a row */
+  .lp-rail {
+    grid-column: 1 / -1;
+  }
+  .lp-rail-short {
+    grid-column: auto;
+  }
+  .lp-rail-short .prail .pc {
+    width: calc((100% - 32px) / 3);
+    min-width: 150px;
+  }
+}
+@media (min-width: 1024px) {
+  .lp-band-art li:nth-child(n + 3) {
+    display: block;
+  }
+  .lp-pair {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+  .lp-pair.lp-solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1280px) {
+  .lp-band-art li {
+    width: 168px;
+  }
+}
+/* on a phone the rail's count would wrap under its title: the title and See all are enough */
+@media (max-width: 767px) {
+  .lp-rail .lp-mod-n {
+    display: none;
+  }
+}

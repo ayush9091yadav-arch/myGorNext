@@ -298,8 +298,9 @@ export async function product(tx: DealerTx, id: string, today: string): Promise<
 
 /**
  * Shop by category (decision 106): every item group with items, under its category, with a
- * count and the photo of its newest item (null when that item has none). Ruling 281: the
- * category is each item's own, so a group whose items span categories shows under each.
+ * count and the photo of its newest item that has a photo (Ruling 373; null when none of its
+ * items has one). Ruling 281: the category is each item's own, so a group whose items span
+ * categories shows under each.
  */
 export async function categoryTiles(tx: DealerTx): Promise<CategoryTile[]> {
   const r = await tx.query<{
@@ -311,7 +312,7 @@ export async function categoryTiles(tx: DealerTx): Promise<CategoryTile[]> {
   }>(
     `SELECT c.category, g.slug, g.name, count(*)::int AS count,
             (SELECT p.id FROM catalogue.item n
-               LEFT JOIN catalogue.photo p ON p.item_id = n.id AND p.ord = 0
+               JOIN catalogue.photo p ON p.item_id = n.id AND p.ord = 0
               WHERE n.group_id = g.id AND COALESCE(n.category, g.category) = c.category
               ORDER BY n.created_on DESC, n.id LIMIT 1) AS photo_id
        FROM catalogue.item_group g

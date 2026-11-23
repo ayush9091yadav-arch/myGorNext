@@ -225,8 +225,9 @@ describe('GET /v1/catalogue/home', () => {
         name: 'IT',
         groups: [
           { slug: 'laptops', name: 'Laptops', count: 3, photo: { id: photos['LB14I5-0'] } },
-          // the newest monitor (the stand) has no photo
-          { slug: 'monitors', name: 'Monitors', count: 2, photo: null },
+          // Ruling 373: the newest monitor (the stand) has no photo, so the newest one with a
+          // photo stands for the group
+          { slug: 'monitors', name: 'Monitors', count: 2, photo: { id: photos['OM24-0'] } },
         ],
       },
       {

@@ -5,7 +5,9 @@ import {
   can,
   filterCount,
   forRole,
+  freshFirst,
   listValues,
+  moreRails,
   toggleValue,
   withPriceRange,
   type CatalogueHome,
@@ -39,6 +41,7 @@ import {
   type ListQuery,
 } from './useCatalogue';
 import { FilterBar, FilterPanel, FilterSheet } from './Filters';
+import { RailFetch, RailView } from './CategoryLanding';
 import './catalogue.css';
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
@@ -64,6 +67,51 @@ export function ProductGrid({ items, label }: { items: readonly Card[]; label: s
         <ProductCard key={p.id} p={p} eager={i < 4} />
       ))}
     </ul>
+  );
+}
+
+/**
+ * Ruling 373: under a short list of one category, "More in <category>" and its customer offers
+ * (shared `moreRails`), without the cards listed above; nothing when there is nothing more.
+ */
+function MoreUnder({
+  query,
+  total,
+  hasMore,
+  items,
+}: {
+  query: ListQuery;
+  total: number;
+  hasMore: boolean;
+  items: readonly Card[];
+}) {
+  const rails = moreRails(
+    query,
+    total,
+    hasMore,
+    query.category ? CATEGORY_NAME[query.category] : '',
+  );
+  const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
+  const report = useCallback((id: string, got: readonly Card[]) => {
+    setSeen((x) => (x[id] === got ? x : { ...x, [id]: got }));
+  }, []);
+  if (rails.length === 0) return null;
+  // The listed cards count as shown: each rail opens on others, and one that would only repeat
+  // is left out (shared `freshFirst`).
+  const ordered = freshFirst([
+    { id: 'list', items },
+    ...rails.map((r) => ({ id: r.id, items: seen[r.id] ?? [] })),
+  ]);
+  return (
+    <div className="lp lp-more">
+      {rails.map((r) => (
+        <RailFetch key={`f-${r.id}`} rail={r} report={report} />
+      ))}
+      {rails.map((r) => {
+        const got = (ordered[r.id] ?? []).filter((p) => !items.some((x) => x.id === p.id));
+        return got.length > 0 ? <RailView key={r.id} rail={r} items={got} /> : null;
+      })}
+    </div>
   );
 }
 
@@ -347,6 +395,9 @@ export function ProductList({
                 </>
               )}
             </div>
+          )}
+          {data && more === null && (
+            <MoreUnder query={query} total={data.total} hasMore={next !== null} items={items} />
           )}
         </div>
       </div>

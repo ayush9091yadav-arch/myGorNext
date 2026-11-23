@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CatalogueHome,
@@ -6,10 +6,18 @@ import {
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   ProductsResponse,
+  CATEGORY_NAMES,
   filterCount,
   forRole,
+  freshFirst,
+  landingCounts,
+  landingPriceBands,
+  landingRails,
   listValues,
+  moreRails,
+  newArrivals,
   productsPath,
+  uniqueCards,
   withPriceRange,
   withoutFilters,
   type CategoryCode,
@@ -38,6 +46,7 @@ import {
   type ShopNav,
 } from './model';
 import { FilterBar, FilterSheet, draftOf, draftQuery, type FilterDraft } from './Filters';
+import { BrandAndPrice, RailFetch, RailRead, RailSheet, type Report } from './Landing';
 import {
   BackRow,
   CATEGORY_GLYPH,
@@ -81,6 +90,7 @@ export function ShopMenuView({
   onPick,
   nav,
   onOrders,
+  summary,
 }: {
   d: HomeData;
   open: CategoryCode | undefined;
@@ -88,6 +98,11 @@ export function ShopMenuView({
   nav: Pick<ShopNav, 'open'>;
   /** Plan 13: "Your orders" at the top (while ordering is on). */
   onOrders?: () => void;
+  /**
+   * Ruling 373: the open category's band (counts from its list read, the quiet no-price line)
+   * and "See all N products"; without it the plain head and "See all in …".
+   */
+  summary?: { counts: string; total: number; note?: string };
 }) {
   const cats = d.categories;
   const cat = cats.find((c) => c.code === open) ?? cats[0];
@@ -159,12 +174,22 @@ export function ShopMenuView({
             })}
           </View>
           <View style={m_.panel}>
-            <View style={m_.panelHead}>
-              <Text style={m_.panelTitle} accessibilityRole="header">
-                {cat.name}
-              </Text>
-              <View style={m_.rule} />
-            </View>
+            {summary ? (
+              <View style={m_.band}>
+                <Text style={m_.bandTitle} accessibilityRole="header">
+                  {cat.name}
+                </Text>
+                <Text style={m_.bandCounts}>{summary.counts}</Text>
+                {summary.note && <Text style={m_.bandNote}>{summary.note}</Text>}
+              </View>
+            ) : (
+              <View style={m_.panelHead}>
+                <Text style={m_.panelTitle} accessibilityRole="header">
+                  {cat.name}
+                </Text>
+                <View style={m_.rule} />
+              </View>
+            )}
             <GroupTiles
               groups={cat.groups.map((g) => ({ ...g, category: cat.code }))}
               onOpen={(g) =>
@@ -172,7 +197,11 @@ export function ShopMenuView({
               }
             />
             <TextLink
-              label={`See all in ${cat.name}`}
+              label={
+                summary
+                  ? `See all ${summary.total} ${summary.total === 1 ? 'product' : 'products'}`
+                  : `See all in ${cat.name}`
+              }
               onPress={() => nav.open({ name: 'products', query: { category: cat.code } })}
             />
           </View>
@@ -182,10 +211,98 @@ export function ShopMenuView({
   );
 }
 
-export function ShopMenuScreen({ code, nav }: { code?: CategoryCode; nav: ShopNav }) {
+/**
+ * Ruling 373: the open category's landing modules under the menu, from its own reads: the
+ * category's first page (counts, brands, new arrivals), one read per rail, and price ranges
+ * for price roles from the products read. `onSummary` hands the band's counts up.
+ */
+function CategoryLanding({
+  cat,
+  role,
+  bundles,
+  nav,
+  onSummary,
+}: {
+  cat: HomeData['categories'][number];
+  role: Role;
+  bundles: boolean;
+  nav: Pick<ShopNav, 'open'>;
+  onSummary: (s: { counts: string; total: number; note?: string } | undefined) => void;
+}) {
+  const category = cat.code;
+  const first = useAccountQuery(productsPath({ category }), ProductsResponse);
+  const fd = first.state === 'ok' ? first.data : undefined;
+  const [seen, setSeen] = useState<Readonly<Record<string, readonly ProductCard[]>>>({});
+  const [offers, setOffers] = useState<number | undefined>();
+  const report = useCallback<Report>((id, items, total) => {
+    setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
+    if (id === 'offers') setOffers(total);
+  }, []);
+  const brands = fd?.facets.brands ?? [];
+  const total = fd?.total;
+  useEffect(() => {
+    onSummary(
+      total === undefined
+        ? undefined
+        : {
+            counts: landingCounts(total, brands.length, offers),
+            total,
+            ...(mayPrice(role) ? {} : { note: NO_PRICE_ROLE }),
+          },
+    );
+  }, [total, brands.length, offers, role, onSummary]);
+  if (!fd) return null;
+  const rails = landingRails({
+    category,
+    categoryName: cat.name,
+    groups: cat.groups,
+    brands,
+    total: fd.total,
+    bundles,
+  });
+  const bands = landingPriceBands(category, uniqueCards([fd.items, ...Object.values(seen)]), role);
+  const fresh = newArrivals(fd.items);
+  // Each rail opens on products not shown higher up; a rail that would only repeat is left out.
+  const ordered = freshFirst(
+    rails.map((r) => ({ id: r.id, items: r.source === 'first' ? fresh : (seen[r.id] ?? []) })),
+    2,
+  );
+  return (
+    <>
+      <BrandAndPrice brands={brands} bands={bands} category={category} nav={nav} />
+      {rails.map((r) =>
+        r.source === 'read' ? <RailFetch key={`f-${r.id}`} rail={r} report={report} /> : null,
+      )}
+      {rails.map((r) => (
+        <RailSheet key={r.id} rail={r} items={ordered[r.id] ?? []} nav={nav} />
+      ))}
+    </>
+  );
+}
+
+export function ShopMenuScreen({
+  code,
+  nav,
+  role,
+}: {
+  code?: CategoryCode;
+  nav: ShopNav;
+  role: Role;
+}) {
   const q = useCatalogueHome();
   const [open, setOpen] = useState<CategoryCode | undefined>(code);
+  const [summary, setSummary] = useState<
+    { code: CategoryCode; counts: string; total: number; note?: string } | undefined
+  >();
   const ordering = useContext(OrderingContext);
+  const d = q.state === 'ok' ? q.data : undefined;
+  const cat = d ? (d.categories.find((c) => c.code === open) ?? d.categories[0]) : undefined;
+  const catCode = cat?.code;
+  const onSummary = useCallback(
+    (s: { counts: string; total: number; note?: string } | undefined) =>
+      setSummary(s && catCode ? { ...s, code: catCode } : undefined),
+    [catCode],
+  );
   return (
     <ScrollView
       style={m_.scroll}
@@ -198,13 +315,24 @@ export function ShopMenuScreen({ code, nav }: { code?: CategoryCode; nav: ShopNa
         </Text>
       </View>
       <CatalogueNotice q={q} />
-      {q.state === 'ok' && q.data && (
+      {d && (
         <ShopMenuView
-          d={q.data}
+          d={d}
           open={open}
           onPick={setOpen}
           nav={nav}
           onOrders={ordering ? () => ordering.open(ORDERS_ROUTE) : undefined}
+          summary={summary && summary.code === catCode ? summary : undefined}
+        />
+      )}
+      {d && cat && (
+        <CategoryLanding
+          key={cat.code}
+          cat={cat}
+          role={role}
+          bundles={d.bundles.length > 0}
+          nav={nav}
+          onSummary={onSummary}
         />
       )}
       {q.state === 'ok' && (
@@ -214,6 +342,39 @@ export function ShopMenuScreen({ code, nav }: { code?: CategoryCode; nav: ShopNa
       )}
       <UpdatedLine asOf={q.asOf} what="Catalogue" />
     </ScrollView>
+  );
+}
+
+/**
+ * Ruling 373: under a short list of one category, "More in <category>" and its customer offers
+ * (shared `moreRails`), without the cards listed above; nothing when there is nothing more.
+ */
+function MoreUnder({
+  query,
+  total,
+  hasMore,
+  items,
+  nav,
+}: {
+  query: ListQuery;
+  total: number;
+  hasMore: boolean;
+  items: readonly ProductCard[];
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  const shown = useMemo(() => new Set(items.map((p) => p.id)), [items]);
+  const rails = moreRails(
+    query,
+    total,
+    hasMore,
+    query.category ? CATEGORY_NAMES[query.category] : '',
+  );
+  return (
+    <>
+      {rails.map((r) => (
+        <RailRead key={r.id} rail={r} nav={nav} exclude={shown} />
+      ))}
+    </>
   );
 }
 
@@ -471,6 +632,15 @@ export function ProductListScreen({
             onFindDocument={nav.findDocument}
           />
         )}
+        {first && more === null && (
+          <MoreUnder
+            query={query}
+            total={first.total}
+            hasMore={next !== null}
+            items={first.items}
+            nav={nav}
+          />
+        )}
         {first && (
           <View style={m_.pad}>
             <HelpCard />
@@ -618,6 +788,19 @@ export const m_ = StyleSheet.create({
   railLabelOn: { fontFamily: fontFamily.bold, color: t.ink900 },
   panel: { flex: 1, padding: 12, gap: 10 },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  band: {
+    gap: 2,
+    marginHorizontal: -4,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: r.tile,
+    borderLeftWidth: 4,
+    borderLeftColor: t.gold400,
+    backgroundColor: t.amber100,
+  },
+  bandTitle: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 25, color: t.ink900 },
+  bandCounts: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink700 },
+  bandNote: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 15, color: t.ink600 },
   panelTitle: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
   rule: {
     flex: 1,
