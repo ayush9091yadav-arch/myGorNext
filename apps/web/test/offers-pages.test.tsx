@@ -81,7 +81,7 @@ describe('offers: home and shop', () => {
     expect(first).toHaveTextContent('Up to ₹3,000 cashback');
     expect(first).toHaveTextContent('Card cashback');
     expect(first).toHaveTextContent('For your customers');
-    expect(first).toHaveTextContent('Valid to 30-11-2026');
+    expect(first).toHaveTextContent('Valid till 30-11-2026');
     expect(within(rail).getByRole('link', { name: /Orbit TV/ })).toHaveTextContent('For partners');
 
     const bundles = screen.getByRole('region', { name: 'Bundles' });

@@ -15,6 +15,7 @@ import { cx } from '../account/ui';
 import { AddToCart } from '../orders/AddToCart';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash } from './useCatalogue';
+import './filters.css';
 
 /** Price words are shared with the app (`@mygronext/shared` catalogue-view). */
 export { NO_PRICE_ROLE, PRICE_ORDER_OFF, WITHHELD_TEXT, rupees, withText };
@@ -90,16 +91,17 @@ export function ProductCard({ p, eager }: { p: Card; eager?: boolean }) {
               {p.bundle && <span className="pc-bundle">Bundle</span>}
             </span>
           )}
+          {/* Ruling 343: the offer badge on the photo. */}
+          {p.offerCount > 0 && (
+            <span className="pc-offer">
+              {p.offerCount === 1 ? 'Brand offer' : `${p.offerCount} brand offers`}
+            </span>
+          )}
         </span>
         <span className="pc-name">{p.name}</span>
         {p.model && <span className="pc-sub">{p.model}</span>}
         {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
         <CardPrice price={p.price} withheld={p.priceWithheld} />
-        {p.offerCount > 0 && (
-          <span className="pc-offer">
-            {p.offerCount === 1 ? 'Brand offer' : `${p.offerCount} brand offers`}
-          </span>
-        )}
       </a>
       {/* Plan 13 (Ruling 263): one unit, only with a figure and for a role that may order. */}
       <AddToCart

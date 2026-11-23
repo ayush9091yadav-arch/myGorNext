@@ -3,12 +3,13 @@ import {
   CatalogueHome,
   CatalogueSlug,
   CategoryCode,
-  ProductSort,
   OfferCategory,
   OfferResponse,
   OffersResponse,
   listQueryString,
+  listValues,
   offersQueryString,
+  parseListParams,
   offerPath,
   offersPath,
   productsPath,
@@ -17,7 +18,6 @@ import {
   type OffersFilter,
   type Role,
 } from '@mygronext/shared';
-import { z } from 'zod';
 import { API_BASE } from '../api/client';
 import { useAccountQuery } from '../account/useAccountQuery';
 
@@ -44,22 +44,7 @@ export type { ListQuery, OffersFilter };
  */
 export function parseListQuery(qs: string, role: Role): ListQuery {
   const p = new URLSearchParams(qs);
-  const out: ListQuery = {};
-  const q = p.get('q')?.trim().replace(/\s+/g, ' ');
-  if (q) out.q = q.slice(0, 120);
-  const cat = CategoryCode.safeParse(p.get('category'));
-  if (cat.success) out.category = cat.data;
-  const group = CatalogueSlug.safeParse(p.get('group'));
-  if (group.success) out.group = group.data;
-  const brand = CatalogueSlug.safeParse(p.get('brand'));
-  if (brand.success) out.brand = brand.data;
-  const offer = z.uuid().safeParse(p.get('offer'));
-  if (offer.success) out.offer = offer.data;
-  const has = p.get('has');
-  if (has === 'bundle' || has === 'offer') out.has = has;
-  const sort = ProductSort.safeParse(p.get('sort'));
-  if (sort.success && sortAllowed(role, sort.data)) out.sort = sort.data;
-  return out;
+  return parseListParams((k) => p.get(k), role);
 }
 
 /** The hash for a list: `#products?category=IT&group=laptops`. */
@@ -154,7 +139,7 @@ export function backLink(
           ? 'Bundles'
           : q.has === 'offer'
             ? 'Products with brand offers'
-            : q.group
+            : listValues(q.group).length > 0
               ? q.group === group.slug
                 ? group.name
                 : 'Back to results'

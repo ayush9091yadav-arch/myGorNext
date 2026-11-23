@@ -3,6 +3,11 @@ import {
   ProductsResponse,
   SORT_LABEL,
   can,
+  filterCount,
+  forRole,
+  listValues,
+  toggleValue,
+  withPriceRange,
   type CatalogueHome,
   type Offer,
   type ProductCard as Card,
@@ -33,6 +38,7 @@ import {
   useCatalogueQuery,
   type ListQuery,
 } from './useCatalogue';
+import { FilterBar, FilterPanel, FilterSheet } from './Filters';
 import './catalogue.css';
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
@@ -94,38 +100,59 @@ export function ProductList({
   }, []);
   const firmId = me.firm.id;
 
-  /** A price order was refused: the same list again in the default order, with a note. */
+  /**
+   * A price order or a price range was refused (prices are being updated): the same list again
+   * in the default order and without the range, with a note.
+   */
   const fallBack = useCallback(() => {
     priceOrderOff.add(firmId);
     priceOrderRefused = true;
-    window.location.replace(listHash({ ...query, sort: undefined }));
+    const next = withPriceRange(query);
+    if (next.sort && PRICE_SORTS.has(next.sort)) delete next.sort;
+    window.location.replace(listHash(next));
   }, [firmId, query]);
-  const refused = q.state === 'error' && q.code === 'price_sort_unavailable';
+  const refused =
+    q.state === 'error' &&
+    (q.code === 'price_sort_unavailable' || q.code === 'price_filter_unavailable');
+  const [sheet, setSheet] = useState(false);
   useEffect(() => {
     if (refused) fallBack();
   }, [refused, fallBack]);
 
   const home = peekAccountCache<CatalogueHome['data']>('/catalogue/home', me.firm.id);
-  const groupName = query.group
-    ? (home?.categories.flatMap((c) => c.groups).find((g) => g.slug === query.group)?.name ??
-      fromSlug(query.group))
+  const data = q.state === 'ok' ? q.data : undefined;
+  // The last list that came back: the panel keeps its counts while the next one loads.
+  const [last, setLast] = useState(data);
+  useEffect(() => {
+    if (data) setLast(data);
+  }, [data]);
+  const groups = listValues(query.group);
+  const oneGroup = groups.length === 1 ? groups[0] : undefined;
+  const groupName = oneGroup
+    ? (home?.categories.flatMap((c) => c.groups).find((g) => g.slug === oneGroup)?.name ??
+      last?.facets.groups.find((g) => g.slug === oneGroup)?.name ??
+      fromSlug(oneGroup))
     : undefined;
   const offerTitle = query.offer
     ? peekAccountCache<Offer>(offerPath(query.offer), me.firm.id)?.title
     : undefined;
+  // Ruling 342: a filter added to a group or a category keeps that heading (as the app).
   const title = query.q
     ? `Results for “${query.q}”`
     : query.offer
       ? (offerTitle ?? 'Products in this offer')
-      : query.has === 'bundle'
-        ? 'Bundles'
-        : query.has === 'offer'
-          ? 'Products with brand offers'
-          : (groupName ??
-            (query.category ? CATEGORY_NAME[query.category] : undefined) ??
-            (query.sort === 'newest' ? 'Newest products' : 'All products'));
+      : (groupName ??
+        (query.category ? CATEGORY_NAME[query.category] : undefined) ??
+        (query.has === 'bundle'
+          ? 'Bundles'
+          : query.has === 'offer'
+            ? 'Products with brand offers'
+            : query.new
+              ? 'New launches'
+              : query.sort === 'newest'
+                ? 'Newest products'
+                : 'All products'));
 
-  const data = q.state === 'ok' ? q.data : undefined;
   const items = data ? [...data.items, ...(more?.items ?? [])] : [];
   const next = more ? more.next : (data?.nextCursor ?? null);
 
@@ -137,7 +164,11 @@ export function ProductList({
       const r = await apiGet(productsPath(query, next), ProductsResponse);
       setMore((m) => ({ items: [...(m?.items ?? []), ...r.data.items], next: r.data.nextCursor }));
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'price_sort_unavailable') return fallBack();
+      if (
+        err instanceof ApiError &&
+        (err.code === 'price_sort_unavailable' || err.code === 'price_filter_unavailable')
+      )
+        return fallBack();
       // The list changed under the cursor (a sync): start again from page 1.
       if (err instanceof ApiError && err.code === 'bad_cursor') {
         setMore(null);
@@ -166,6 +197,8 @@ export function ProductList({
     goTo({ ...query, sort: e.target.value as ProductSort });
 
   const brands = data?.facets.brands ?? [];
+  const facets = data?.facets ?? last?.facets;
+  const filtered = filterCount(query) > 0;
   const docLike = query.q !== undefined && DOC_NUMBER_RE.test(query.q) && onFindDocument;
 
   return (
@@ -235,13 +268,17 @@ export function ProductList({
               key={b.slug}
               type="button"
               className="chip"
-              aria-pressed={query.brand === b.slug}
-              onClick={() => goTo({ ...query, brand: b.slug })}
+              aria-pressed={listValues(query.brand).includes(b.slug)}
+              onClick={() => goTo({ ...query, brand: toggleValue(query.brand, b.slug) })}
             >
               {b.name} <span className="chip-n">{b.count}</span>
             </button>
           ))}
         </div>
+      )}
+
+      {facets && (data?.total !== 0 || filtered) && (
+        <FilterBar query={query} facets={facets} onFilters={() => setSheet(true)} onChange={goTo} />
       )}
 
       {refusedNote && (
@@ -250,50 +287,82 @@ export function ProductList({
         </p>
       )}
 
-      {q.state === 'loading' || refused ? (
-        <div className="mod">
-          <Skeleton rows={4} className="skel-cards" />
-        </div>
-      ) : (
-        <CatalogueNotice q={q} />
-      )}
-
-      {data && (
-        <div className="mod plist-body">
-          {!priced && <p className="cat-note">{NO_PRICE_ROLE}</p>}
-          {items.length === 0 ? (
-            <p className="empty">
-              {query.q
-                ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
-                : 'No products in this list.'}
-            </p>
+      <div className="plist-layout">
+        {facets && (
+          <section className="plist-aside" aria-labelledby="h-filters">
+            <h2 id="h-filters">Filters</h2>
+            <FilterPanel
+              role={role}
+              query={query}
+              facets={facets}
+              priceOff={priceOrderHidden}
+              onChange={goTo}
+            />
+          </section>
+        )}
+        <div className="plist-main">
+          {q.state === 'loading' || refused ? (
+            <div className="mod">
+              <Skeleton rows={4} className="skel-cards" />
+            </div>
           ) : (
-            <>
-              <ProductGrid items={items} label="Products" />
-              <div className="plist-foot">
-                <p className="plist-count" aria-live="polite">
-                  Showing {items.length} of {data.total}
+            <CatalogueNotice q={q} />
+          )}
+
+          {data && (
+            <div className="mod plist-body">
+              {!priced && <p className="cat-note">{NO_PRICE_ROLE}</p>}
+              {items.length === 0 ? (
+                <p className="empty">
+                  {filtered
+                    ? 'No products match these filters. Take a filter off, or clear them all.'
+                    : query.q
+                      ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
+                      : 'No products in this list.'}
                 </p>
-                {next && (
-                  <button
-                    type="button"
-                    className="btn more"
-                    aria-busy={moreBusy ? 'true' : undefined}
-                    disabled={moreBusy}
-                    onClick={() => void showMore()}
-                  >
-                    {moreBusy ? 'Loading…' : 'Show more'}
-                  </button>
-                )}
-                {moreError && (
-                  <p className="msg bad" role="alert">
-                    {moreError}
-                  </p>
-                )}
-              </div>
-            </>
+              ) : (
+                <>
+                  <ProductGrid items={items} label="Products" />
+                  <div className="plist-foot">
+                    <p className="plist-count" aria-live="polite">
+                      Showing {items.length} of {data.total}
+                    </p>
+                    {next && (
+                      <button
+                        type="button"
+                        className="btn more"
+                        aria-busy={moreBusy ? 'true' : undefined}
+                        disabled={moreBusy}
+                        onClick={() => void showMore()}
+                      >
+                        {moreBusy ? 'Loading…' : 'Show more'}
+                      </button>
+                    )}
+                    {moreError && (
+                      <p className="msg bad" role="alert">
+                        {moreError}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           )}
         </div>
+      </div>
+
+      {sheet && facets && (
+        <FilterSheet
+          role={role}
+          query={query}
+          facets={facets}
+          priceOff={priceOrderHidden}
+          onClose={() => setSheet(false)}
+          onShow={(next) => {
+            setSheet(false);
+            goTo(forRole(next, role));
+          }}
+        />
       )}
 
       {data && <HelpCard lead="Need details?" text="Call your GroNext team" />}

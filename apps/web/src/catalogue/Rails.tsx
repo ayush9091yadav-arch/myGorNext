@@ -1,11 +1,12 @@
 import { Fragment, type ReactNode } from 'react';
-import type { CatalogueHome } from '@mygronext/shared';
+import { istToday, type CatalogueHome } from '@mygronext/shared';
 import { SectionHeader } from '../account/ui';
 import { CategoryGrid, allGroups } from './CategoryGrid';
 import { OfferCard } from './OfferCard';
 import { ProductCard } from './ProductCard';
 import { listHash, offersHash, useCatalogueHome } from './useCatalogue';
 import './catalogue.css';
+import './filters.css';
 
 type HomeData = CatalogueHome['data'];
 
@@ -63,7 +64,7 @@ function OfferRail({ offers }: { offers: HomeData['offers'] }) {
       <SectionHeader id="h-offers" title="Brand offers" href={offersHash()} />
       <ul className="orail" aria-label="Brand offers">
         {offers.map((o) => (
-          <OfferCard key={o.id} o={o} />
+          <OfferCard key={o.id} o={o} hero today={istToday(new Date())} />
         ))}
       </ul>
     </section>
