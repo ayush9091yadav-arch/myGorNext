@@ -114,3 +114,14 @@ describe('letters feed (Ruling 401, docs/letters-contract.md)', () => {
     );
   });
 });
+
+describe('letters in the query cache (Ruling 396, 401)', () => {
+  it('the list and a letter may be kept offline; opening one re-reads the list and notices', async () => {
+    const { persistableOffline, INVALIDATES } = await import('../src/query-cache.js');
+    expect(persistableOffline('/letters')).toBe(true);
+    expect(persistableOffline('/letters?kind=policy')).toBe(true);
+    expect(persistableOffline('/letters/0b6f7a4e-6a43-4d2e-9a52-2f3f0c1e7a10')).toBe(true);
+    expect(persistableOffline('/lettersx')).toBe(false);
+    expect(INVALIDATES.letterOpened).toEqual(['/letters', '/notifications']);
+  });
+});

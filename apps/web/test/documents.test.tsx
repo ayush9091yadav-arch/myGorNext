@@ -555,6 +555,32 @@ describe('rich document detail (Ruling 351)', () => {
     await screen.findByRole('heading', { name: /Invoice 1234/ });
   });
 
+  it('Ruling 401: View PDF opens the PDF on the page in the file viewer; Download stays', async () => {
+    const r = row({ number: '1234', delivery: delivered, status: 'part_paid' });
+    const user = await open('owner', {
+      [`GET ${BASE}`]: [page([r])],
+      [`GET /documents/${r.id}`]: [detail(r)],
+      'GET /account/outstanding': [outstanding('1234')],
+      'GET /team': [team()],
+    });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    await screen.findByRole('heading', { name: /Invoice 1234/ });
+    expect(document.querySelector('iframe')).toBeNull();
+    const views = screen.getAllByRole('button', { name: 'View PDF' });
+    expect(views.length).toBeGreaterThan(0);
+    await user.click(views[0] as HTMLElement);
+    const viewer = screen.getByRole('region', { name: 'Invoice 1234 PDF' });
+    const frame = viewer.querySelector('iframe');
+    expect(frame?.getAttribute('src')).toBe(`/v1/documents/${r.id}/pdf?as=view`);
+    expect(frame?.getAttribute('title')).toBe('Invoice 1234 PDF');
+    expect(within(viewer).getByRole('button', { name: 'Download' })).toBeInTheDocument();
+    const actions = screen.getByRole('complementary', { name: 'Actions' });
+    expect(within(actions).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Hide PDF' })[0] as HTMLElement);
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
   it('report a problem opens with the document named; Back returns to the document', async () => {
     const r = row({ number: '1234', delivery: delivered });
     const user = await open('accounts', {

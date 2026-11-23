@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { z } from 'zod';
-import { SwitchFirmResponse, callUrl, type Role } from '@mygronext/shared';
+import { SwitchFirmResponse, callUrl, can, type Role } from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { useMe, useSession } from '../session';
@@ -13,6 +13,7 @@ import { DOC_NUMBER_RE, listHash } from '../catalogue/useCatalogue';
 import { Account } from './Account';
 import { Documents } from './Documents';
 import { Home } from './Home';
+import { LetterPage, LettersPage } from './Letters';
 import { Icon, type IconName } from './icons';
 import { NewDeviceBanner } from './NewDeviceBanner';
 import { NotificationBell, Notifications } from './Notifications';
@@ -38,6 +39,9 @@ type SubPage =
   | 'report'
   | 'deliveries'
   | 'notifications'
+  // Ruling 401: Letters (under Home; Owner and Purchaser).
+  | 'letters'
+  | 'letter'
   // Plan 13: the cart and the order pages.
   | 'cart'
   | 'checkout'
@@ -97,6 +101,13 @@ function routeFromHash(role: Role, f: Features): Route {
   if (h === 'report') return { page: 'report', arg: '' };
   // Plan 10 (Ruling 195): the notification centre, under Home.
   if (h === 'notifications') return { page: 'notifications', arg: '' };
+  // Ruling 401: Letters, only for a role that may read them; else Home.
+  if (h === 'letters') return can(role, 'letters.view') ? { page: 'letters', arg: '' } : HOME;
+  const letter = /^letter\/(.+)$/.exec(h);
+  if (letter?.[1]) {
+    if (!can(role, 'letters.view')) return HOME;
+    return isUuid(letter[1]) ? { page: 'letter', arg: letter[1] } : { page: 'letters', arg: '' };
+  }
   // Plan 4 (Ruling 92): only when the API reports the feature on; otherwise Home.
   if (h === 'deliveries') return deliveries ? { page: 'deliveries', arg: '' } : HOME;
   const shop = /^shop(?:\/([A-Z]{2,5}))?$/.exec(h);
@@ -130,7 +141,7 @@ const tabOf = (p: Route['page']): Page =>
       ? 'orders'
       : p === 'report' || p === 'deliveries'
         ? 'account'
-        : p === 'notifications'
+        : p === 'notifications' || p === 'letters' || p === 'letter'
           ? 'home'
           : p;
 
@@ -494,6 +505,10 @@ export function Shell() {
             <OfferPage key={route.arg} id={route.arg} />
           ) : page === 'report' ? (
             <Report />
+          ) : page === 'letters' ? (
+            <LettersPage />
+          ) : page === 'letter' ? (
+            <LetterPage key={route.arg} id={route.arg} />
           ) : page === 'notifications' ? (
             <Notifications onFindDocument={findDocument} />
           ) : page === 'deliveries' ? (
