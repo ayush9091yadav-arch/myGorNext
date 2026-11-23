@@ -35,6 +35,20 @@ Buttons are pills (`r.pill` / `--r-pill`). Ready-made styles: on the web `.atc-b
 (primary), `.btn.primary` and `.btn.act.buy` (buy), `.btn.act` and `.dd-btn` (secondary); in the app
 `<Btn tone="gold">` (primary), `tone="amber"` (buy), `tone="plain"` (secondary).
 
+## Home banners (Ruling 419)
+
+| App (`hero.`) | Web                             | Value                 | Use                                       |
+| ------------- | ------------------------------- | --------------------- | ----------------------------------------- |
+| `tones[0]`    | `--hero-1-from` / `--hero-1-to` | `#FFF3D1` → `#FFDF94` | First banner's wash (warm, GroNext amber) |
+| `tones[1]`    | `--hero-2-from` / `--hero-2-to` | `#E6EEF5` → `#C9DAE8` | Second banner's wash (cool)               |
+| `tones[2]`    | `--hero-3-from` / `--hero-3-to` | `#E9F4EE` → `#CBE5D6` | Third banner's wash (mint)                |
+| `fade`        | `--hero-fade`                   | `#EAEDED`             | The banner's foot fades into the page     |
+| `dot`         | `--hero-dot`                    | `#8D9696`             | An inactive carousel dot (non-text)       |
+| `stepHover`   | `--hero-step-hover`             | `#0F11110F`           | Previous / Next hover wash (web)          |
+| (web only)    | `--shadow-hero-card`            | soft 2/8 px           | The white cards over the banner's foot    |
+
+Text on every tone is `ink900`. The photo sits on a white (`cardBg`) plate with `--shadow-pop`.
+
 ## Brand amber is not a button colour
 
 `t.amber500` / `--amber-500` (`#F8A90D`) and `t.gold400` / `--gold-400` (`#FFCC00`) are for the logo's

@@ -1448,8 +1448,8 @@ aggregate stays with the worker (`catalogue.item_sales`, `catalogue.sales_state`
 read them); only the result `catalogue.bestseller (item_code, group_rank, computed_at)` is readable by the
 API, and partners get only `isBestseller: true/false` (never a rank, unit count or firm count). The ranks
 are worked out again after every catalogue run, so a product that leaves or joins its group moves the
-group's ranks at once. A run over **2 days** old shows no bestseller at all (fail closed). *Why the
-worker and not the Sales Connect affinity feed (`feat/fbt-order-help-fbt`, a new SC-2 kind)*: that feed is
+group's ranks at once. A run over **2 days** old shows no bestseller at all (fail closed). _Why the
+worker and not the Sales Connect affinity feed (`feat/fbt-order-help-fbt`, a new SC-2 kind)_: that feed is
 not merged and its contract is still moving; the worker already reads SAP read-only for bought before, so
 no new key, feed or Sales Connect change is needed. Should the affinity job later carry ranks, the API
 reads the same table. This amends decision 108 ("no sort by popularity") only by a **filter**: `best=1`
@@ -1584,7 +1584,7 @@ customer only with "Show my price" (default off), as "Our price: ₹65,000".
 text with such words is dropped too); no GroNext price (NLC) or internal note, for any role: the
 view takes only the product's name and photo. Tests scan every output (view, text, image) for
 these.
-(e) **Share.** Web: "Copy text" (the WhatsApp text: *bold* title, bullets, validity, terms, shop)
+(e) **Share.** Web: "Copy text" (the WhatsApp text: _bold_ title, bullets, validity, terms, shop)
 and "Download image" (the card drawn on a canvas, PNG; no library). Phone: "Share text" (the
 system share sheet) and "Share image" (the card drawn with react-native-svg, turned into a PNG on
 the phone and handed to the share sheet through the PDF cache folder, Ruling 219; no new
@@ -1635,6 +1635,7 @@ none was read. "About this item" (Ruling 387) is unchanged.
 **Similar products.** `GET /v1/catalogue/products/:id/similar` (every role) returns up to 8 cards
 and `basis`. Same item group always. When the product's must-match specs are all read (`basis:
 'specs'`) only items that pass every one are shown:
+
 - laptops, desktops, AIOs, workstations: processor level the same or one step (entry / 3 / 5 / 7 /
   9 across Core i, Core, Core Ultra, Ryzen, Ryzen AI: i3 never with i7), the same RAM, storage the
   same or one step (SSD never with HDD), screen within 1" (both or neither have one), and own
@@ -1646,16 +1647,16 @@ and `basis`. Same item group always. When the product's must-match specs are all
   same resolution when both say); printers: the same type and colour (and function when both say);
   air coolers: the same type, within 20% of the litres; ceiling fans: the same sweep and motor.
   An unknown star rating is allowed at a cost (many side-by-side names give none).
-Ranked by spec closeness, then a price within ±20% of the product's NLC before one outside it, then
-the nearest price, then the name; then other brands and the product's own brand mixed about 3:1
-(alternatives first). When the product's specs cannot be read (`basis: 'group'`), the group's items
-within ±20% of its NLC (all of the group when it has no price), nearest first, and the row says
-"Matched by product type, not by specs". Fewer than 2: no row. Each card carries `why`, its own key
-specs ("Core i5 · 16 GB · 512 GB · 15.6"", "190 L · DC · 3★ · Single door"). The NLC only ranks:
-cards follow decision 102 (a price for Owner and Purchaser only; price views logged as for any
-card). Stock is not a ranking key: since Ruling 340 every catalogue item is in stock. The row
-replaces the item-group read of Ruling 387; "More from <brand>" and "Customer offers in <group>"
-are unchanged. No compare table (parked by the owner).
+  Ranked by spec closeness, then a price within ±20% of the product's NLC before one outside it, then
+  the nearest price, then the name; then other brands and the product's own brand mixed about 3:1
+  (alternatives first). When the product's specs cannot be read (`basis: 'group'`), the group's items
+  within ±20% of its NLC (all of the group when it has no price), nearest first, and the row says
+  "Matched by product type, not by specs". Fewer than 2: no row. Each card carries `why`, its own key
+  specs ("Core i5 · 16 GB · 512 GB · 15.6"", "190 L · DC · 3★ · Single door"). The NLC only ranks:
+  cards follow decision 102 (a price for Owner and Purchaser only; price views logged as for any
+  card). Stock is not a ranking key: since Ruling 340 every catalogue item is in stock. The row
+  replaces the item-group read of Ruling 387; "More from <brand>" and "Customer offers in <group>"
+  are unchanged. No compare table (parked by the owner).
 
 **"gaming".** A search word (`gaming`, `gamer`, `gamers`; Ruling 395's synonym list): besides names
 with the word, it matches laptops, desktops, AIOs and workstations whose stored specs say gaming:
@@ -1813,3 +1814,47 @@ their own (pinned in the access matrix, leak and role tests in the route registr
 Undo: revert this branch's merge; `DROP TABLE dealer.recent_view, dealer.search_history; DROP
 FUNCTION analytics.trending_searches(int, int, int); DROP POLICY owner_trending ON
 analytics.event` removes the data.
+
+## Ruling 419 (owner 23-11-2026): the rich Home (shortcuts, banners, cards over the banner)
+
+Owner 23-11-2026, with an Amazon India Home screenshot: "Also at home add image like Amazon, our
+app is very bland." Details decided for the owner (owner autonomy, 19-11). Builds on Rulings 344,
+347, 350, 396, 398, 399, 401, 407 and 410; amends Ruling 350 (the summary cards).
+(a) **Order on Home** (phone and web): search band, Deliver to (and the announcement bar), then a
+row of round shortcuts, the banner carousel with white cards over its foot, then the rails as
+before (Shop by category, Bundles, New launches, Bought before, Keep shopping for…) and the rest.
+On the phone the cards replace Ruling 350's three summary cards.
+(b) **Shortcuts:** Brand offers, Bundles, New launches, Wish List, Buy again, Your orders (only
+while ordering is on, for order roles), Outstanding (`credit.view`), Letters (`letters.view`,
+Ruling 401), Shop by brand. A catalogue photo where one fits (the offer pick, the first bundle,
+new launch, bought product, wished product, the biggest item group), else the app's own icon on
+amber-100. No brand logos (decision 105). Ruling 344 still holds: no Brand offers _rail_ on Home;
+the shortcut is a way in, not offer content.
+(c) **Banners:** `GET /v1/catalogue/home/hero` (`catalogue.view`, every role; ETag, kept offline
+with the other Home reads, Ruling 396) returns up to 8 banners and the "Offers for you" pick. Each
+banner: headline (≤ 60), optional sub-line (≤ 90), a brand name (text, never a logo), a picture
+(a catalogue product photo, or an https image on the slides CDN) and a target (an offer, the
+offers list for a brand, a brand, a category, a product, bundles or new launches). Managed
+banners live in `content.home_banner` (migration 058; slots 1-8, active from/to, audience all /
+IT / CE / SDA from the firm's bought categories) and are set like the login slides (Ruling 46),
+with the admin CLI: `banners:set <slot> --headline … (--photo <item code> | --image <url>)
+--target … [--sub …] [--audience …] [--from …] [--to …]`, `banners:disable`, `banners:list`
+(audited; the API re-checks every row on read and leaves out a broken one). With no managed
+banner live for the firm, banners are made from live data: one per brand with live offers
+("<Brand> customer offers", "N offers live · till 15 Dec" / "· ends today", a covered product's
+photo), then New launches and Bundles. Never a "Buy for" price, an amount or any figure from an
+offer on a banner (Ruling 347); demo banners use catalogue photos only, no invented claims or
+bank offers. The carousel moves every 5 s (never with Reduce Motion, while touched or hovered,
+or in the background), swipes, and has dots (and Previous / Next on a computer).
+(d) **Cards over the banner**, each only with data: Offers for you (a covered product of a brand
+the firm buys first; price for price roles only, Ruling 115), Deliveries (invoices of the last
+30 days not yet delivered and the **last dispatched** day: Ruling 92 bans an expected or next
+delivery day, so a past fact is shown instead), Buy it again, Outstanding due (due this week +
+overdue, from the open documents; never a ledger figure, Ruling 399), Your orders (a count
+awaiting approval; never which approval, Ruling 397), Wish List (the first wished product).
+(e) **Look:** grey page, white cards (Ruling 410); the banner tones, the fade into the page and
+the dots are tokens (`hero` in packages/ui, `--hero-*` in tokens.css, pinned by the drift test;
+docs/design-tokens.md). The product photo sits on a white plate.
+(f) **Usage:** `banner_view` (once per banner shown) and `banner_click`, subject `banner` with the
+banner id (`m1`-`m8`, `offer-<brand>`, `new`, `bundles`), `catalogue.view` (Ruling 398).
+Undo: revert this branch's merge; `DROP TABLE content.home_banner` removes the data.

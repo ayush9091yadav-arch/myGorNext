@@ -291,11 +291,11 @@ describe('Home: Keep shopping for, Your recently viewed items (Ruling 406)', () 
     expect(textOf(tree)).not.toMatch(BANNED_ORDER_WORDS);
   });
 
-  it('on Home right after the catalogue rails, before the summary cards', () => {
+  it('on Home right after the catalogue rails, before the account card (Ruling 419 moved the cards above the rails)', () => {
     const home = src('account/HomeScreen.tsx');
     const at = (x: string) => home.indexOf(x);
     expect(at('<RecentRows open={shop} />')).toBeGreaterThan(at('<CatalogueRails open={shop} />'));
-    expect(at('<RecentRows open={shop} />')).toBeLessThan(at('<SummaryCards'));
+    expect(at('<RecentRows open={shop} />')).toBeLessThan(at('title="Your account"'));
     expect(src('shop/RecentRows.tsx')).toMatch(
       /useAccountQuery\(RECENT_PATH, HomeRecentResponse\)/,
     );

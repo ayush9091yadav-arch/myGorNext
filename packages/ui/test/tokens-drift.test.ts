@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { badge, brand, cardGap, ink, light, r, radius, skeleton, t } from '../src/index.js';
+import { badge, brand, cardGap, hero, ink, light, r, radius, skeleton, t } from '../src/index.js';
 
 /**
  * Ruling 210: the web keeps its tokens as CSS custom properties, the app reads this package.
@@ -21,6 +21,16 @@ function cssVars(text: string): Map<string, string> {
 const vars = cssVars(css);
 
 const MAP: [string, string | number][] = [
+  // Home banners (Ruling 419)
+  ['--hero-1-from', hero.tones[0].from],
+  ['--hero-1-to', hero.tones[0].to],
+  ['--hero-2-from', hero.tones[1].from],
+  ['--hero-2-to', hero.tones[1].to],
+  ['--hero-3-from', hero.tones[2].from],
+  ['--hero-3-to', hero.tones[2].to],
+  ['--hero-fade', hero.fade],
+  ['--hero-dot', hero.dot],
+  ['--hero-step-hover', hero.stepHover],
   // product badges (Ruling 408)
   ['--badge-offer-bg', badge.offerBg],
   ['--badge-offer-fg', badge.offerFg],
@@ -121,6 +131,10 @@ const MAP: [string, string | number][] = [
   ['--color-disabled-text', ink.disabledText],
   ['--color-placeholder', ink.placeholder],
 ];
+
+it('the banner fade is the page colour (Ruling 419)', () => {
+  expect(hero.fade).toBe(t.pageBg);
+});
 
 describe('design tokens: packages/ui and the web tokens.css agree (Ruling 210)', () => {
   it.each(MAP)('%s', (name, value) => {

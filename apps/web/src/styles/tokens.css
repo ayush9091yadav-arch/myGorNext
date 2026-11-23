@@ -87,6 +87,17 @@
   /* Ruling 410: the Amazon-style page, cards and buttons. The single place these colours live;
      screens use these names, never a hex. AA: --btn-text is 13.5:1 on --btn-primary, 9.6:1 on
      --btn-buy. */
+  /* Ruling 419: Home banner tones (a soft wash each), the fade into the page, dots, arrows */
+  --hero-1-from: #fff3d1;
+  --hero-1-to: #ffdf94;
+  --hero-2-from: #e6eef5;
+  --hero-2-to: #c9dae8;
+  --hero-3-from: #e9f4ee;
+  --hero-3-to: #cbe5d6;
+  --hero-fade: #eaeded;
+  --hero-dot: #8d9696;
+  --hero-step-hover: #0f11110f;
+  --shadow-hero-card: 0 2px 8px -2px rgba(15, 17, 17, 0.16);
   --page-bg: #eaeded; /* the page behind the cards: Home, lists, Shop */
   --card-bg: #ffffff; /* cards and sections on the page */
   --card-gap: 8px; /* the gap between cards */

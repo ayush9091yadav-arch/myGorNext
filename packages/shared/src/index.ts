@@ -40,6 +40,7 @@ export * from './shop-menu.js';
 export * from './search.js';
 export * from './query-cache.js';
 export * from './usage.js';
+export * from './home-hero.js';
 export * from './privacy-notice.js';
 export * from './letters.js';
 export * from './app-shortcuts.js';

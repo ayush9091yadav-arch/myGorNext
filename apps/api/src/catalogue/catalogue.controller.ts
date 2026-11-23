@@ -1,7 +1,9 @@
 import {
   can,
   CatalogueHome,
+  HomeHero,
   HomeRecentResponse,
+  autoBanners,
   istToday,
   normaliseSearchQuery,
   ProductResponse,
@@ -32,7 +34,8 @@ import { z } from 'zod';
 import { STALE_AFTER_MS } from '../account/account.repo.js';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
-import { type Clock, CLOCK, Infra, LOGGER } from '../infra.js';
+import type { AppConfig } from '../config.js';
+import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import {
@@ -64,6 +67,13 @@ import {
 import { PriceLog } from './price-log.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
 import { keepShopping, recentlyViewed, recordSearch } from './home-polish.repo.js';
+import {
+  bundleSummary,
+  managedBanners,
+  newLaunchSummary,
+  offerBrands,
+  offerPick,
+} from './hero.repo.js';
 
 /** The page cursor: the sort it belongs to and the previous page's last item. Opaque to clients. */
 const Cursor = z.strictObject({
@@ -164,6 +174,7 @@ export class CatalogueController {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) private readonly log: Logger,
     @Inject(UsageEvents) private readonly usage: UsageEvents,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   /** Home rails carry the price for price roles (Ruling 115, amends 112); tiles carry none. */
@@ -338,6 +349,48 @@ export class CatalogueController {
         // Ruling 415: key specs read from the item name, as chips.
         specs: specChips(specsOf(row.specs, row.group_name, row.name)),
       },
+      asOf: r.asOf.toISOString(),
+    });
+  }
+
+  /**
+   * Ruling 419: the Home hero. The managed banners live today for this firm (content.home_banner,
+   * each checked again and its references resolved; a bad one is left out and logged); with none,
+   * banners made from live data (a brand's live customer offers, New launches, Bundles; offers
+   * and bundles only while the offers run is fresh, decision 123). Never a price on a banner.
+   * `offerPick` ("Offers for you") is a card priced as every card: for price roles only.
+   */
+  @Get('home/hero')
+  @RequirePermission('catalogue.view')
+  async hero(@CurrentSession() s: SessionData): Promise<HomeHero> {
+    const { r, banners, left, pick, extras } = await this.read(s, async (tx, r) => {
+      const managed = await managedBanners(tx, s.firmId, r.today, this.cfg.slides);
+      const banners =
+        managed.banners.length > 0
+          ? managed.banners
+          : autoBanners(
+              {
+                brands: r.offersLive ? await offerBrands(tx, r.today) : [],
+                newLaunches: await newLaunchSummary(tx, r.today),
+                bundles: r.offersLive
+                  ? await bundleSummary(tx, r.today)
+                  : { count: 0, photoId: null },
+              },
+              r.today,
+            );
+      const pick = r.offersLive ? await offerPick(tx, s.firmId, r.today) : null;
+      return {
+        r,
+        banners,
+        left: managed.left,
+        pick,
+        extras: await this.extras(tx, r, pick === null ? [] : [pick]),
+      };
+    });
+    for (const x of left) this.log.warn(x, 'home banner left out');
+    const { card } = await this.pricer(s, pick === null ? [] : [pick], r, extras);
+    return HomeHero.parse({
+      data: { banners, offerPick: pick === null ? null : card(pick) },
       asOf: r.asOf.toISOString(),
     });
   }
