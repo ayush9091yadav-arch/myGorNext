@@ -1299,3 +1299,9 @@ the grey (multiply). A missing photo shows its glyph or brand name on the same g
 text under a tile stay white (Ruling 387). Decorative only: text on the box (a brand name) is still AA.
 Skeletons stay distinct: Ruling 406's `skeleton.fill` is `#EDEDED`, darker than the photo grey.
 Undo: revert this branch's merge.
+
+## Ruling 411 (decided on the owner's behalf 23-11-2026, for go-live 1 Dec): the announcement bar
+
+"The only way to tell all dealers about launch-week issues, cut-offs and holidays." One thin bar under the
+"Deliver to" row on Home and Shop (web and phone), Amazon style. Wire contract: docs/announcements-contract.md
+(SC-9 v1). Details of storage, access and the app follow below as they are built. Migration 052.
