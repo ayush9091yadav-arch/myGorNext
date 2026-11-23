@@ -71,6 +71,9 @@ export function noticeRoute(l: NotificationLink): OrderRoute[] | null {
   return id === null ? null : [{ name: 'order', id }];
 }
 
+/** One order, as the You page's rail opens it (Ruling 348). */
+export const orderRouteOf = (id: string): OrderRoute => ({ name: 'order', id });
+
 /** The cart, as the band's cart button opens it. */
 export const CART_ROUTE: OrderRoute = { name: 'cart' };
 /** The orders list, as the Shop menu opens it. */

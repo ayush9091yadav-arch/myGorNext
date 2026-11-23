@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Image,
   Linking,
   Pressable,
   ScrollView,
@@ -9,44 +10,45 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { z } from 'zod';
+import logo from '../../assets/brand/mygronext-lockup-light.png';
 import {
   DeviceList,
+  DocumentsResponse,
   LedgerResponse,
   OutstandingResponse,
   callUrl,
   can,
   formatDmy,
+  formatDrCr,
   formatInr,
   ledgerTally,
   receiptsOf,
   shortInr,
+  toPaise,
   type Device,
+  type DocumentRow,
   type Me,
-  type Role,
 } from '@mygronext/shared';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon, type IconName } from './icons';
-import { thisFinancialYear, type Tab } from './model';
+import { OrdersRail } from '../ordering/OrdersRail';
+import { DeliveryChip } from './DocumentDetail';
+import {
+  documentsPath,
+  periodBounds,
+  thisFinancialYear,
+  youButtons,
+  YOU_BUTTON_LABEL,
+  type Dest,
+  type YouButton,
+} from './model';
+import { TeamSheet } from './Team';
 import { useAccountQuery } from './useAccountQuery';
 import { HelpCard, SectionHeader, Sheet, TypeChip } from './ui';
 import { h } from './HomeScreen';
-import { amount, o_ } from './OutstandingScreen';
+import { amount } from './OutstandingScreen';
 import { istParts } from './ui';
-
-export const ROLE_NAME = {
-  owner: 'Owner',
-  accounts: 'Accounts',
-  purchaser: 'Purchaser',
-  viewer: 'Viewer',
-} as const;
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('');
 
 function Devices({ onAllOut }: { onAllOut: () => void }) {
   const [devices, setDevices] = useState<Device[] | null>(null);
@@ -172,62 +174,180 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
   );
 }
 
-export type ShortcutKey = 'statements' | 'documents' | 'devices' | 'report' | 'call' | 'switch';
+export type LinkKey = 'devices' | 'messages' | 'report' | 'call' | 'switch' | 'logout';
 
-export interface Shortcut {
-  key: ShortcutKey;
+export interface YouLink {
+  key: LinkKey;
   label: string;
   icon: IconName;
 }
 
 /**
- * The shortcuts at the top of Account (Ruling 217), as the web's: Statements (the Ledger tab,
- * ledger roles only), Documents, Your devices, Report a problem, Call GroNext, and Switch firm
- * only when the person has 2 or more firms.
+ * The plain list at the foot of the You page (Ruling 348; what Account's shortcuts and help
+ * offered, Ruling 217): Your devices, Message settings (while messages are on), Report a
+ * problem, Call GroNext, Switch firm only for 2 or more firms, and Log out.
  */
-export function accountShortcuts(role: Role, firms: number): Shortcut[] {
-  const out: Shortcut[] = [];
-  if (can(role, 'ledger.view'))
-    out.push({ key: 'statements', label: 'Statements', icon: 'statement' });
+export function youLinks(firms: number, messages: boolean): YouLink[] {
+  const out: YouLink[] = [{ key: 'devices', label: 'Your devices', icon: 'devices' }];
+  if (messages) out.push({ key: 'messages', label: 'Message settings', icon: 'bell' });
   out.push(
-    { key: 'documents', label: 'Documents', icon: 'documents' },
-    { key: 'devices', label: 'Your devices', icon: 'devices' },
     { key: 'report', label: 'Report a problem', icon: 'help' },
     { key: 'call', label: 'Call GroNext', icon: 'phone' },
   );
   if (firms >= 2) out.push({ key: 'switch', label: 'Switch firm', icon: 'switch' });
+  out.push({ key: 'logout', label: 'Log out', icon: 'back' });
   return out;
 }
 
-/** The shortcut row: a wrapping row of pill links. Pure, for tests. */
-export function ShortcutRow({
+/** The list rows: 48pt, icon, words and a chevron. Pure, for tests. */
+export function YouLinkList({
   items,
   onPick,
 }: {
-  items: readonly Shortcut[];
-  onPick: (k: ShortcutKey) => void;
+  items: readonly YouLink[];
+  onPick: (k: LinkKey) => void;
 }) {
   return (
-    <View style={a.pills} accessibilityLabel="Shortcuts">
-      {items.map((x) => (
+    <View accessibilityLabel="Account and help">
+      {items.map((x, i) => (
         <Pressable
           key={x.key}
-          accessibilityRole={x.key === 'switch' ? 'button' : 'link'}
+          accessibilityRole={x.key === 'switch' || x.key === 'logout' ? 'button' : 'link'}
           onPress={() => onPick(x.key)}
-          style={a.pillLink}
+          style={[a.link, i > 0 && a.linkSep]}
         >
-          <Icon name={x.icon} size={18} color={t.ink900} />
-          <Text style={a.pillText}>{x.label}</Text>
+          <Icon name={x.icon} size={20} color={t.ink700} />
+          <Text style={a.linkText}>{x.label}</Text>
+          <Icon name="chevron" size={16} color={t.ink500} />
         </Pressable>
       ))}
     </View>
   );
 }
 
+/** At most this many cards on a You page rail. */
+export const RAIL_MAX = 8;
+
+const BUTTON_ICON: Record<YouButton, IconName> = {
+  orders: 'orders',
+  outstanding: 'dues',
+  ledger: 'ledger',
+  documents: 'documents',
+};
+
+/** The 2x2 grid of rounded buttons (Ruling 348); a hidden one closes the grid up. Pure. */
+export function YouGrid({
+  items,
+  onPick,
+}: {
+  items: readonly YouButton[];
+  onPick: (b: YouButton) => void;
+}) {
+  return (
+    <View style={a.grid} accessibilityLabel="Your account">
+      {items.map((b) => (
+        <Pressable key={b} accessibilityRole="link" onPress={() => onPick(b)} style={a.gridBtn}>
+          <Icon name={BUTTON_ICON[b]} size={18} color={t.ink900} />
+          <Text style={a.gridText} numberOfLines={1}>
+            {YOU_BUTTON_LABEL[b]}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** The Outstanding card: what is due and what is overdue; a tap opens Outstanding. Pure. */
+export function OutstandingCardView({
+  total,
+  overdue,
+  onPress,
+}: {
+  total: string;
+  overdue: string;
+  onPress: () => void;
+}) {
+  const late = toPaise(overdue) > 0n;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Outstanding ${formatDrCr(total)}${late ? `, overdue ${formatInr(overdue)}` : ''}`}
+      onPress={onPress}
+      style={a.due}
+    >
+      <View style={a.dueMain}>
+        <Text style={a.dueLabel}>Outstanding</Text>
+        <Text style={a.dueFig}>{formatDrCr(total)}</Text>
+        <Text style={[a.railMeta, late && h.red]}>
+          {late ? `Overdue ${formatInr(overdue)}` : 'Nothing overdue'}
+        </Text>
+      </View>
+      <Icon name="chevron" size={18} color={t.ink700} />
+    </Pressable>
+  );
+}
+
+/** "Recent invoices": the latest invoices with their delivery chip; nothing when none. Pure. */
+export function RecentInvoicesView({
+  items,
+  onOpen,
+  onAll,
+}: {
+  items: readonly DocumentRow[];
+  onOpen: (x: DocumentRow) => void;
+  onAll: () => void;
+}) {
+  const rows = items.filter((x) => x.code === 'IN' && !x.cancelled).slice(0, RAIL_MAX);
+  if (rows.length === 0) return null;
+  return (
+    <Sheet label="Recent invoices" dense>
+      <SectionHeader title="Recent invoices" link="See all" onLink={onAll} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={a.rail}>
+        {rows.map((x) => (
+          <Pressable
+            key={x.id}
+            accessibilityRole="link"
+            accessibilityLabel={`Open IN ${x.number}`}
+            onPress={() => onOpen(x)}
+            style={a.railCard}
+          >
+            <View style={a.railTop}>
+              <TypeChip code={x.code} />
+              <Text style={a.railNo} numberOfLines={1}>
+                {x.number}
+              </Text>
+            </View>
+            <Text style={a.railMeta}>{formatDmy(x.date)}</Text>
+            <Text style={a.railAmt}>{amount(x.total)}</Text>
+            <DeliveryChip delivery={x.delivery} />
+          </Pressable>
+        ))}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+function RecentInvoices({
+  today,
+  onOpen,
+  onAll,
+}: {
+  today: string;
+  onOpen: (x: DocumentRow) => void;
+  onAll: () => void;
+}) {
+  const { min, max } = periodBounds(today, 'today');
+  const q = useAccountQuery(documentsPath('IN', { from: min, to: max }, null), DocumentsResponse);
+  const items = q.state === 'ok' ? (q.data?.items ?? []) : [];
+  return <RecentInvoicesView items={items} onOpen={onOpen} onAll={onAll} />;
+}
+
 /**
- * Account, in the manner of a shopping app's "You" page: who is signed in and for which firm,
- * this financial year's purchases, credits and payments (ledger roles, up to yesterday), recent
- * receipts and cheques in hand, the devices and help. Never a credit limit; no "Pay now".
+ * You (Ruling 348, the Amazon India "You" page; was Account): hello and the firm (Switch firm
+ * for 2+ firms), the 2x2 buttons (Your Orders, Outstanding, Ledger, Documents, each as the role
+ * may), the latest orders, the Outstanding card, the recent invoices, this financial year's
+ * purchases, credits and payments (ledger roles, up to yesterday), receipts and cheques in hand,
+ * the devices, the GroNext team and the account list. Never a credit limit; no "Pay now"; no role.
  */
 export function AccountScreen({
   me,
@@ -236,26 +356,44 @@ export function AccountScreen({
   onReport,
   go,
   onSwitchFirm,
+  orders = false,
+  onOrders,
+  onOrder,
+  onDocument,
+  onMessages,
+  onLogout,
 }: {
   me: Me;
   today: string;
   onAllOut: () => void;
   /** Open Report a problem. */
   onReport: () => void;
-  /** Open a tab (the Statements and Documents shortcuts). */
-  go: (tab: Tab) => void;
+  /** Open an account page or a tab. */
+  go: (d: Dest) => void;
   /** Open the firm list (shown only for 2+ firms). */
   onSwitchFirm: () => void;
+  /** May see orders (mayViewOrders). */
+  orders?: boolean;
+  onOrders?: () => void;
+  onOrder?: (id: string) => void;
+  onDocument?: (x: DocumentRow) => void;
+  /** Message settings (only while messages are on). */
+  onMessages?: () => void;
+  onLogout?: () => void;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
   const devicesAt = useRef(0);
-  const pick = (k: ShortcutKey) => {
-    if (k === 'statements') go('ledger');
-    else if (k === 'documents') go('documents');
-    else if (k === 'devices') scroll.current?.scrollTo({ y: devicesAt.current, animated: true });
+  const pickLink = (k: LinkKey) => {
+    if (k === 'devices') scroll.current?.scrollTo({ y: devicesAt.current, animated: true });
+    else if (k === 'messages') onMessages?.();
     else if (k === 'report') onReport();
     else if (k === 'call') void Linking.openURL(callUrl());
-    else onSwitchFirm();
+    else if (k === 'switch') onSwitchFirm();
+    else onLogout?.();
+  };
+  const pickButton = (b: YouButton) => {
+    if (b === 'orders') onOrders?.();
+    else go(b);
   };
   const mayLedger = can(me.role, 'ledger.view');
   const fy = thisFinancialYear(today, 'yesterday');
@@ -269,24 +407,42 @@ export function AccountScreen({
   const receipts = lines ? receiptsOf(lines, 3) : [];
   const cheques =
     qo.state === 'ok' ? (qo.data?.items.filter((i) => i.kind === 'cheque') ?? []) : [];
+  const od = qo.state === 'ok' ? qo.data : undefined;
 
   return (
     <ScrollView ref={scroll} style={h.scroll} contentContainerStyle={h.body}>
       <View style={a.head}>
-        <View style={a.avatar}>
-          <Text style={a.avatarText}>{initials(me.displayName)}</Text>
-        </View>
         <View style={a.headText}>
-          <Text style={o_.title} accessibilityRole="header">
-            Hello, {me.displayName}
+          <Text style={a.hello} accessibilityRole="header" numberOfLines={2}>
+            Hello, {me.firm.name}
           </Text>
           <Text style={a.lede}>
-            {me.firm.name}. Signed in with mobile ending {me.mobileLast4}.
+            {me.displayName}, mobile ending {me.mobileLast4}
           </Text>
         </View>
+        {me.firms.length >= 2 && (
+          <Pressable accessibilityRole="button" onPress={onSwitchFirm} style={a.switch}>
+            <Text style={a.switchText}>Switch firm</Text>
+          </Pressable>
+        )}
       </View>
+      <YouGrid items={youButtons(me.role, orders)} onPick={pickButton} />
 
-      <ShortcutRow items={accountShortcuts(me.role, me.firms.length)} onPick={pick} />
+      {orders && onOrder && onOrders && <OrdersRail onOpen={onOrder} onAll={onOrders} />}
+
+      {od && (
+        <View style={a.duePad}>
+          <OutstandingCardView
+            total={od.total}
+            overdue={od.overdue}
+            onPress={() => go('outstanding')}
+          />
+        </View>
+      )}
+
+      {onDocument && (
+        <RecentInvoices today={today} onOpen={onDocument} onAll={() => go('documents')} />
+      )}
 
       {mayLedger && (
         <Sheet label="This financial year">
@@ -375,26 +531,27 @@ export function AccountScreen({
         <Devices onAllOut={onAllOut} />
       </View>
 
-      <Sheet label="Account and help">
+      <TeamSheet onReport={onReport} />
+
+      <Sheet label="Account and help" dense>
         <SectionHeader title="Account and help" />
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL(callUrl())}
-          style={a.round}
-        >
-          <View style={a.circle}>
-            <Icon name="phone" size={22} />
-          </View>
-          <Text style={a.roundText}>Call GroNext</Text>
-        </Pressable>
-        <Pressable accessibilityRole="link" onPress={onReport} style={a.round}>
-          <View style={a.circle}>
-            <Icon name="documents" size={22} />
-          </View>
-          <Text style={a.roundText}>Report a problem</Text>
-        </Pressable>
+        <YouLinkList
+          items={youLinks(me.firms.length, onMessages !== undefined)}
+          onPick={pickLink}
+        />
         <HelpCard />
       </Sheet>
+      {/* Ruling 350: the myGroNext logo lives here (and on the login screen) only. */}
+      <View style={a.foot}>
+        <Image
+          source={logo}
+          style={a.logo}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel="myGroNext"
+          resizeMode="contain"
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -403,41 +560,75 @@ const a = StyleSheet.create({
   head: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    padding: 16,
-    paddingTop: 20,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
     backgroundColor: t.surface,
   },
   headText: { flex: 1 },
-  pills: {
+  hello: { fontFamily: fontFamily.bold, fontSize: 19, lineHeight: 24, color: t.ink900 },
+  switch: { minHeight: TARGET, justifyContent: 'center', paddingLeft: 8 },
+  switchText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    justifyContent: 'space-between',
+    rowGap: 8,
     paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingBottom: 12,
     backgroundColor: t.surface,
   },
-  pillLink: {
+  gridBtn: {
+    width: '48.5%',
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     minHeight: TARGET,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     borderWidth: 1,
     borderColor: t.ink500,
     borderRadius: r.pill,
     backgroundColor: t.surface,
   },
-  pillText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: t.ink900,
-    alignItems: 'center',
-    justifyContent: 'center',
+  gridText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
+  rail: { gap: 8, paddingBottom: 4 },
+  railCard: {
+    width: 148,
+    gap: 4,
+    minHeight: TARGET,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.card,
+    backgroundColor: t.surface,
   },
-  avatarText: { fontFamily: fontFamily.bold, fontSize: 18, color: t.gold400 },
+  railTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  railNo: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  railMeta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
+  railAmt: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  duePad: { paddingHorizontal: 16 },
+  due: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: TARGET,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.card,
+    backgroundColor: t.surface,
+  },
+  dueMain: { flex: 1, gap: 2 },
+  dueLabel: { fontFamily: fontFamily.medium, fontSize: 14, color: t.ink700 },
+  dueFig: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.ink900 },
+  foot: { alignItems: 'center', paddingVertical: 16 },
+  logo: { height: 22, width: 124 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  linkSep: { borderTopWidth: 1, borderTopColor: t.line200 },
+  linkText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
   lede: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   stat3: { flexDirection: 'row', borderWidth: 1, borderColor: t.line300, borderRadius: r.card },
   stat: { flex: 1, gap: 6, padding: 12 },
@@ -512,20 +703,4 @@ const a = StyleSheet.create({
     borderRadius: r.card,
   },
   confirmActs: { flexDirection: 'row', gap: 8 },
-  round: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: TARGET,
-    marginBottom: 12,
-  },
-  circle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: t.amber100,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roundText: { fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
 });

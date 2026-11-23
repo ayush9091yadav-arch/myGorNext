@@ -703,12 +703,14 @@ describe('home, shop first (Rulings 127, 137)', () => {
     expect(textOf(tree)).not.toMatch(/Festive card offer|₹2,000 cashback/);
   });
 
-  it('home: search and rails first, then the account card; the band stays on Outstanding', () => {
+  it('home: search on top (in the band, Ruling 350), rails, summary cards, then the account card', () => {
     const src = readFileSync(join(import.meta.dirname, '../src/account/HomeScreen.tsx'), 'utf8');
     const at = (x: string) => src.indexOf(x);
-    expect(at('<ShopSearch')).toBeGreaterThan(0);
-    expect(at('<ShopSearch')).toBeLessThan(at('<CatalogueRails'));
-    expect(at('<CatalogueRails')).toBeLessThan(at('title="Your account"'));
+    const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
+    expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<DeliverToRow'));
+    expect(at('<CatalogueRails')).toBeGreaterThan(0);
+    expect(at('<CatalogueRails')).toBeLessThan(at('<SummaryCards'));
+    expect(at('<SummaryCards')).toBeLessThan(at('title="Your account"'));
     expect(src).not.toMatch(/AgeingBar|glanceCards|BigAmount/);
   });
 
@@ -721,7 +723,9 @@ describe('home, shop first (Rulings 127, 137)', () => {
 
   it('Switch firm only when the person has another firm (Ruling 136)', () => {
     const src = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
-    expect(src).toMatch(/others\.length > 0 && \(/);
+    expect(src).toMatch(
+      /onPress=\{others\.length > 0 \? \(\) => setPicking\(\(p\) => !p\) : undefined\}/,
+    );
     expect(src).toMatch(/Switch firm/);
     expect(src).toMatch(/The firm was not switched\. Try again\./);
   });

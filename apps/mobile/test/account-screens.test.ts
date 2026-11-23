@@ -28,40 +28,64 @@ const { TabBar } = await import('../src/account/TabBar');
 const TODAY = '2026-11-20';
 
 describe('tab bar', () => {
-  it('six tabs with Shop second; the ledger tab only for roles with ledger.view (Ruling 130)', () => {
-    expect(m.tabsFor('owner')).toEqual([
-      'home',
-      'shop',
-      'outstanding',
-      'ledger',
-      'documents',
-      'account',
-    ]);
-    expect(m.tabsFor('accounts')).toContain('ledger');
-    expect(m.tabsFor('accounts')).toContain('shop');
-    expect(m.tabsFor('purchaser')).toEqual(['home', 'shop', 'outstanding', 'documents', 'account']);
-    expect(m.tabsFor('viewer')).not.toContain('ledger');
+  it('Home, Shop, Cart, You (Ruling 348): Cart only when the person may order', () => {
+    expect(m.tabsFor('owner', true)).toEqual(['home', 'shop', 'cart', 'account']);
+    expect(m.tabsFor('purchaser', true)).toEqual(['home', 'shop', 'cart', 'account']);
+    expect(m.tabsFor('owner')).toEqual(['home', 'shop', 'account']);
+    expect(m.tabsFor('accounts')).toEqual(['home', 'shop', 'account']);
+    expect(m.tabsFor('viewer')).toEqual(['home', 'shop', 'account']);
+    expect(m.TAB_LABEL.account).toBe('You');
+    // the old tabs are now pages over You; the ledger only with ledger.view (Ruling 130)
+    expect(m.youPagesFor('owner')).toEqual(['outstanding', 'ledger', 'documents']);
+    expect(m.youPagesFor('accounts')).toEqual(['outstanding', 'ledger', 'documents']);
+    expect(m.youPagesFor('purchaser')).toEqual(['outstanding', 'documents']);
+    expect(m.youPagesFor('viewer')).toEqual(['outstanding', 'documents']);
+  });
+
+  it('the You page buttons: Your Orders as ordering allows, the ledger with ledger.view', () => {
+    expect(m.youButtons('owner', true)).toEqual(['orders', 'outstanding', 'ledger', 'documents']);
+    expect(m.youButtons('purchaser', true)).toEqual(['orders', 'outstanding', 'documents']);
+    expect(m.youButtons('accounts', false)).toEqual(['outstanding', 'ledger', 'documents']);
+    expect(m.youButtons('viewer', false)).toEqual(['outstanding', 'documents']);
+    expect(m.youPageOf('ledger')).toBe('ledger');
+    expect(m.youPageOf('account')).toBeNull();
+  });
+
+  it('the Cart tab carries a small amber count of its lines', () => {
+    const tree = (TabBar as (p: object) => ReturnType<typeof createElement>)({
+      tabs: m.tabsFor('owner', true),
+      current: 'home',
+      onPick: vi.fn(),
+      cartLines: 3,
+    });
+    const els = walk(tree);
+    const badges = els.filter((e) => e.props['testID'] === 'tab-badge');
+    expect(badges).toHaveLength(1);
+    expect(flatten(badges[0]?.props['style'] as never)['backgroundColor']).toBe('#F8A90D');
+    const cart = els.find((e) => e.props['accessibilityLabel'] === 'Cart, 3 items');
+    expect(cart).toBeDefined();
+    const none = (TabBar as (p: object) => ReturnType<typeof createElement>)({
+      tabs: m.tabsFor('owner', true),
+      current: 'cart',
+      onPick: vi.fn(),
+      cartLines: 0,
+    });
+    expect(walk(none).filter((e) => e.props['testID'] === 'tab-badge')).toHaveLength(0);
   });
 
   it('marks the open tab with a 4 x 43 amber bar on its top edge; every label black (Ruling 211)', () => {
     const tree = (TabBar as (p: object) => ReturnType<typeof createElement>)({
-      tabs: m.tabsFor('viewer'),
-      current: 'documents',
+      tabs: m.tabsFor('owner', true),
+      current: 'account',
       onPick: vi.fn(),
     });
     const els = walk(tree);
     const tabs = els.filter((e) => e.props['accessibilityRole'] === 'tab');
-    expect(tabs.map((x) => x.props['accessibilityLabel'])).toEqual([
-      'Home',
-      'Shop',
-      'Outstanding',
-      'Documents',
-      'Account',
-    ]);
+    expect(tabs.map((x) => x.props['accessibilityLabel'])).toEqual(['Home', 'Shop', 'Cart', 'You']);
     const open = tabs.find(
       (x) => (x.props['accessibilityState'] as { selected: boolean }).selected,
     );
-    expect(open?.props['accessibilityLabel']).toBe('Documents');
+    expect(open?.props['accessibilityLabel']).toBe('You');
     const markers = els.filter((e) => e.props['testID'] === 'tab-marker');
     expect(markers).toHaveLength(1);
     const st = flatten(markers[0]?.props['style'] as never);
@@ -355,7 +379,11 @@ describe('wording rules', () => {
       const chat = f === join('account', 'MessageSettings.tsx') ? '' : 'whatsapp|';
       // Ruling 213 (amends 135): a documents.pdf row without a PDF says "PDF not available yet";
       // that one phrase is about the file, not goods, so it alone is allowed.
-      const said = words(src).replace(/PDF not available yet/g, '');
+      // Ruling 349: a ledger row whose document is not in the portal says "Details not available
+      // for this document"; about the document, not goods, so it too is allowed.
+      const said = words(src)
+        .replace(/PDF not available yet/g, '')
+        .replace(/Details not available for this document/g, '');
       // Ruling 345 (owner 23-11-2026): the document detail shows the invoice's delivery, so it
       // alone may say "delivery"; every other rule holds for it.
       const deliver = f === join('account', 'DocumentDetail.tsx') ? '' : '|deliver';

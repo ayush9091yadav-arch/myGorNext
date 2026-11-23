@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { callUrl, can, istToday, type Me, type NotificationLink } from '@mygronext/shared';
-import logo from '../assets/brand/mygronext-lockup-light.png';
+import { can, istToday, type DocumentRow, type Me, type NotificationLink } from '@mygronext/shared';
 import { AccountScreen } from './account/AccountScreen';
 import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
 import { Icon } from './account/icons';
 import { LedgerScreen } from './account/LedgerScreen';
 import { NewLoginBanner } from './account/NewLoginBanner';
-import { TAB_LABEL, tabsFor, type Tab } from './account/model';
+import {
+  PAGE_LABEL,
+  TAB_LABEL,
+  tabsFor,
+  youPageOf,
+  youPagesFor,
+  type Dest,
+  type Tab,
+  type YouPage,
+} from './account/model';
 import { OutstandingScreen } from './account/OutstandingScreen';
 import { TabBar } from './account/TabBar';
 import { appHeaders } from './api/client';
@@ -23,8 +31,9 @@ import { BellButton, NotificationsScreen, useUnreadCount } from './account/Notif
 import { PhotoAuth } from './shop/ui';
 import { OrderingContext, useOrderingState } from './ordering/context';
 import {
-  CART_ROUTE,
   mayOrder,
+  ORDERS_ROUTE,
+  orderRouteOf,
   mayViewOrders,
   noticeRoute,
   orderCaptureScreen,
@@ -34,11 +43,16 @@ import {
   type ReviewStep,
 } from './ordering/model';
 import { OrderingStack } from './ordering/OrderingStack';
-import { CartButton } from './ordering/ui';
+import { CartScreen } from './ordering/CartScreen';
+import { DeliverToRow, deliverToLabel, useShipTo } from './home/TopBar';
+import { ShopSearch } from './shop/ShopScreens';
 import { useSession } from './session';
-import { fontFamily, t, TARGET } from './theme';
+import { fontFamily, t } from './theme';
 
 /**
+ * Ruling 348 (the Amazon India pattern): the bottom bar is Home · Shop · Cart · You; Outstanding,
+ * Ledger, Documents and Your Orders are pages pushed over the You tab, each with a back arrow.
+ *
  * The signed-in app (design 22-11-2026, plan 8): the band (logo, call GroNext, a visible Log
  * out), the firm strip with Switch firm for 2+ firms (Ruling 136), the open screen, and the
  * bottom tab bar (Ruling 130). The Shop tab keeps its own screen stack (Ruling 131); Android
@@ -47,8 +61,11 @@ import { fontFamily, t, TARGET } from './theme';
 export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
   const { logout, reload, switchFirm } = useSession();
-  const tabs = tabsFor(me.role);
+  const tabs = tabsFor(me.role, mayOrder(me));
+  const pages = youPagesFor(me.role);
   const [tab, setTab] = useState<Tab>('home');
+  // Ruling 348: the account page pushed over the You tab, if any.
+  const [page, setPage] = useState<YouPage | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const today = istToday(new Date());
@@ -62,7 +79,11 @@ export function Home({ me }: { me: Me }) {
   const [unread, setUnread] = useUnreadCount();
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
   // Ruling 214: the number Documents opens searched for, and a key so each search starts fresh.
-  const [docQuery, setDocQuery] = useState({ n: 0, q: '' });
+  const [docQuery, setDocQuery] = useState<{ n: number; q: string; open: DocumentRow | null }>({
+    n: 0,
+    q: '',
+    open: null,
+  });
   const mayShop = tabs.includes('shop');
   // Plan 13: the cart and the orders, on their own stack over the open tab (Owner, Purchaser,
   // and only while ordering is on).
@@ -70,10 +91,18 @@ export function Home({ me }: { me: Me }) {
   const [reviewStep, setReviewStep] = useState<ReviewStep>('review');
   const openOrdering = useCallback((r: OrderRoute) => {
     setReviewStep('review');
-    setOrderStack((st) => pushOrder(st, r));
+    // Ruling 348: the cart is a tab; opening it (after an add) goes to the Cart tab.
+    if (r.name === 'cart') {
+      setOrderStack([]);
+      setNotifying(false);
+      setReporting(false);
+      setPage(null);
+      setTab('cart');
+    } else setOrderStack((st) => pushOrder(st, r));
   }, []);
   const ordering = useOrderingState(mayOrder(me), openOrdering);
   const orderTop = orderStack[orderStack.length - 1];
+  const shipTo = useShipTo(mayOrder(me));
 
   // The bearer for catalogue photo requests (Ruling 133); memory only, read once per firm.
   useEffect(() => {
@@ -87,24 +116,44 @@ export function Home({ me }: { me: Me }) {
   }, []);
 
   const go = useCallback(
-    (x: Tab) => {
+    (x: Dest) => {
+      setReporting(false);
+      setNotifying(false);
+      setOrderStack([]);
+      const pg = youPageOf(x);
+      if (pg !== null) {
+        // An account page opens over the You tab (Ruling 348); a page the role lacks, Home.
+        if (!pages.includes(pg)) {
+          setPage(null);
+          setTab('home');
+          return;
+        }
+        // Documents opened from a link starts unsearched (a search comes by findDocument).
+        if (pg === 'documents' && page !== 'documents')
+          setDocQuery((d) => ({ n: d.n + 1, q: '', open: null }));
+        setPage(pg);
+        setTab('account');
+        return;
+      }
       if (x === 'shop' && tab === 'shop') {
         // The open Shop tab tapped again: back to the Shop menu.
         setStack([SHOP_ROOT]);
         setFrom('shop');
       } else if (x === 'shop') setFrom('shop');
-      // Documents opened from a tab or a link starts unsearched (a search comes by findDocument).
-      if (x === 'documents' && tab !== 'documents') setDocQuery((d) => ({ n: d.n + 1, q: '' }));
-      setReporting(false);
-      setNotifying(false);
-      setOrderStack([]);
-      setTab(tabs.includes(x) ? x : 'home');
+      // A tab (the You tab too) opens at its top: no account page over it.
+      setPage(null);
+      const to = x as Tab; // not an account page (youPageOf is null)
+      setTab(tabs.includes(to) ? to : 'home');
     },
-    [tab, tabs],
+    [tab, tabs, page, pages],
   );
+
+  /** Back from an account page to the You page (Ruling 348). */
+  const backToYou = useCallback(() => setPage(null), []);
 
   /** Report a problem sits under the Account tab (from Home's team sheet or Account). */
   const openReport = useCallback(() => {
+    setPage(null);
     setReporting(true);
     setTab('account');
   }, []);
@@ -112,6 +161,7 @@ export function Home({ me }: { me: Me }) {
   /** Open a Shop screen from Home or from Shop itself. */
   const openShop = useCallback(
     (r: ShopRoute) => {
+      setPage(null);
       if (tab !== 'shop') {
         setStack(push([SHOP_ROOT], r));
         setFrom(r.name === 'shop' ? 'shop' : 'home');
@@ -122,17 +172,31 @@ export function Home({ me }: { me: Me }) {
   );
 
   const openNotifications = useCallback(() => {
+    setPage(null);
     setReporting(false);
     setNotifying(true);
     setTab('home');
   }, []);
 
-  /** "Find document <n>" and a document notice: the Documents tab searched for n (Ruling 214). */
+  /**
+   * "Find document <n>" and a document notice: the Documents page searched for n (Ruling 214),
+   * over the You tab (Ruling 348).
+   */
   const findDocument = useCallback((n: string) => {
     setReporting(false);
     setNotifying(false);
-    setDocQuery((d) => ({ n: d.n + 1, q: n }));
-    setTab('documents');
+    setDocQuery((d) => ({ n: d.n + 1, q: n, open: null }));
+    setPage('documents');
+    setTab('account');
+  }, []);
+
+  /** A document from the You page's Recent invoices: its detail, back to You (Ruling 348). */
+  const openDocument = useCallback((row: DocumentRow) => {
+    setReporting(false);
+    setNotifying(false);
+    setDocQuery((d) => ({ n: d.n + 1, q: '', open: row }));
+    setPage('documents');
+    setTab('account');
   }, []);
 
   /** Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays). */
@@ -148,12 +212,9 @@ export function Home({ me }: { me: Me }) {
         setNotifying(false);
         openShop(l.page === 'offer' ? { name: 'offer', id: l.id } : { name: 'product', id: l.id });
       } else if (l.page === 'documents') findDocument(l.number);
-      else if (l.page === 'ledger') {
-        setNotifying(false);
-        setTab(tabs.includes(l.page) ? l.page : 'home');
-      }
+      else if (l.page === 'ledger') go('ledger');
     },
-    [mayShop, openShop, tabs, findDocument, me],
+    [mayShop, openShop, go, findDocument, me],
   );
 
   const backShop = useCallback(() => {
@@ -185,6 +246,10 @@ export function Home({ me }: { me: Me }) {
         setNotifying(false);
         return true;
       }
+      if (page !== null) {
+        setPage(null);
+        return true;
+      }
       if (tab === 'shop' && stack.length > 1) {
         backShop();
         return true;
@@ -196,11 +261,11 @@ export function Home({ me }: { me: Me }) {
       return false;
     });
     return () => sub.remove();
-  }, [tab, stack, backShop, picking, reporting, notifying, orderStack]);
+  }, [tab, stack, backShop, picking, reporting, notifying, orderStack, page]);
 
   // Rulings 220-222: the screenshot block, and its audit (Ruling 339: no watermark).
   const shielded = protectedScreenFor(
-    tab,
+    tab === 'account' && page !== null ? page : tab,
     notifying && tab === 'home'
       ? 'notifications'
       : reporting && tab === 'account'
@@ -237,64 +302,34 @@ export function Home({ me }: { me: Me }) {
 
   return (
     <View style={s.screen}>
-      <View
-        style={[
-          s.band,
-          {
-            paddingTop: 8 + insets.top,
-            paddingLeft: 16 + insets.left,
-            paddingRight: 8 + insets.right,
-          },
-        ]}
-      >
-        <Image
-          source={logo}
-          style={s.logo}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel="myGroNext"
-          resizeMode="contain"
-        />
-        <View style={s.grow} />
-        {ordering && <CartButton units={ordering.units} onPress={() => openOrdering(CART_ROUTE)} />}
-        <BellButton count={unread} onPress={openNotifications} />
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Call GroNext"
-          onPress={() => void Linking.openURL(callUrl())}
-          style={s.icBtn}
-        >
-          <Icon name="phone" size={22} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ busy }}
-          onPress={() => void doLogout()}
-          style={s.logout}
-        >
-          <Text style={s.logoutText}>{busy ? 'Logging out…' : 'Log out'}</Text>
-        </Pressable>
-      </View>
-      <View style={[s.firm, { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
-        <Icon name="building" size={18} color={t.ink700} />
-        <Text style={s.firmName} numberOfLines={1}>
-          {me.firm.name}
-        </Text>
-        {others.length > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: picking }}
-            onPress={() => setPicking((p) => !p)}
-            style={s.switch}
-          >
-            <Text style={s.switchText}>{picking ? 'Close' : 'Switch firm'}</Text>
-          </Pressable>
+      {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home, then the
+          thin "Deliver to" row that opens the firm switcher for 2+ firms. */}
+      <View style={[s.top, { paddingTop: insets.top }]}>
+        {tab === 'home' && mayShop && !notifying && !orderTop && (
+          <View style={[s.searchRow, { paddingLeft: insets.left, paddingRight: 4 + insets.right }]}>
+            <View style={s.grow}>
+              <ShopSearch nav={{ open: openShop }} />
+            </View>
+            <BellButton count={unread} onPress={openNotifications} />
+          </View>
         )}
+      </View>
+      <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
+        <DeliverToRow
+          label={deliverToLabel(me.firm.name, shipTo)}
+          onPress={others.length > 0 ? () => setPicking((p) => !p) : undefined}
+          expanded={picking}
+          right={
+            tab === 'home' && mayShop && !notifying && !orderTop ? undefined : (
+              <BellButton count={unread} onPress={openNotifications} />
+            )
+          }
+        />
       </View>
       {picking && (
         <View style={[s.pick, { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
           <Text style={s.pickLabel} accessibilityRole="header">
-            Your firms
+            Switch firm
           </Text>
           {me.firms.map((f) => {
             const current = f.id === me.firm.id;
@@ -333,7 +368,13 @@ export function Home({ me }: { me: Me }) {
             {orderTop && (
               <OrderingStack
                 stack={orderStack}
-                from={notifying ? 'Notifications' : TAB_LABEL[tab]}
+                from={
+                  notifying
+                    ? 'Notifications'
+                    : tab === 'account' && page !== null
+                      ? PAGE_LABEL[page]
+                      : TAB_LABEL[tab]
+                }
                 open={openOrdering}
                 back={() => setOrderStack(popOrder)}
                 close={() => setOrderStack([])}
@@ -367,6 +408,7 @@ export function Home({ me }: { me: Me }) {
                   go={go}
                   shop={mayShop ? openShop : undefined}
                   report={openReport}
+                  orders={mayViewOrders(me) ? () => openOrdering(ORDERS_ROUTE) : undefined}
                 />
               )}
               {tab === 'shop' && mayShop && (
@@ -379,25 +421,49 @@ export function Home({ me }: { me: Me }) {
                   findDocument={findDocument}
                 />
               )}
-              {tab === 'outstanding' && (
-                <OutstandingScreen today={today} mayLedger={tabs.includes('ledger')} go={go} />
-              )}
-              {tab === 'ledger' && tabs.includes('ledger') && (
-                <LedgerScreen today={today} mayPdf={can(me.role, 'ledger.pdf')} />
-              )}
-              {tab === 'documents' && (
-                <DocumentsScreen
-                  key={docQuery.n}
-                  today={today}
-                  mayPdf={can(me.role, 'documents.pdf')}
-                  initialQuery={docQuery.q}
-                  openProduct={mayShop ? (id) => openShop({ name: 'product', id }) : undefined}
+              {tab === 'cart' && ordering && !orderTop && (
+                <CartScreen
+                  onReview={() => openOrdering({ name: 'review' })}
+                  onOrders={() => openOrdering(ORDERS_ROUTE)}
                 />
               )}
-              {tab === 'account' && reporting && (
+              {tab === 'account' && page !== null && (
+                <View style={s.grow}>
+                  {page === 'outstanding' && (
+                    <OutstandingScreen
+                      today={today}
+                      mayLedger={pages.includes('ledger')}
+                      go={go}
+                      onBack={backToYou}
+                    />
+                  )}
+                  {page === 'ledger' && pages.includes('ledger') && (
+                    <LedgerScreen
+                      today={today}
+                      mayPdf={can(me.role, 'ledger.pdf')}
+                      mayDetail={can(me.role, 'documents.pdf')}
+                      onBack={backToYou}
+                      openProduct={mayShop ? (id) => openShop({ name: 'product', id }) : undefined}
+                    />
+                  )}
+                  {page === 'documents' && (
+                    <DocumentsScreen
+                      key={docQuery.n}
+                      today={today}
+                      mayPdf={can(me.role, 'documents.pdf')}
+                      initialQuery={docQuery.q}
+                      initialOpen={docQuery.open}
+                      onCloseOpen={backToYou}
+                      onBack={backToYou}
+                      openProduct={mayShop ? (id) => openShop({ name: 'product', id }) : undefined}
+                    />
+                  )}
+                </View>
+              )}
+              {tab === 'account' && page === null && reporting && (
                 <ReportScreen onBack={() => setReporting(false)} />
               )}
-              {tab === 'account' && !reporting && (
+              {tab === 'account' && page === null && !reporting && (
                 <AccountScreen
                   me={me}
                   today={today}
@@ -405,46 +471,31 @@ export function Home({ me }: { me: Me }) {
                   onReport={openReport}
                   go={go}
                   onSwitchFirm={() => setPicking(true)}
+                  orders={mayViewOrders(me)}
+                  onOrders={() => openOrdering(ORDERS_ROUTE)}
+                  onOrder={(id) => openOrdering(orderRouteOf(id))}
+                  onDocument={openDocument}
+                  onMessages={me.features.messages ? openNotifications : undefined}
+                  onLogout={() => void doLogout()}
                 />
               )}
             </View>
           </View>
         </OrderingContext.Provider>
       </PhotoAuth.Provider>
-      <TabBar tabs={tabs} current={tab} onPick={go} />
+      <TabBar tabs={tabs} current={tab} onPick={go} cartLines={ordering?.lines ?? 0} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.floor },
-  band: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: 8,
-    backgroundColor: t.band,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line300,
-  },
-  logo: { height: 22, width: 124 },
+  /** Ruling 350: the light grey band behind the search, under the status bar. */
+  top: { backgroundColor: t.band },
+  searchRow: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
   hidden: { display: 'none' },
-  icBtn: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
-  logout: { minHeight: TARGET, paddingHorizontal: 10, justifyContent: 'center' },
-  logoutText: { fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
-  firm: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 40,
-    backgroundColor: t.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line200,
-  },
-  firmName: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   firmRole: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
-  switch: { marginLeft: 'auto', minHeight: TARGET, paddingLeft: 12, justifyContent: 'center' },
-  switchText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   pick: {
     paddingTop: 8,
     paddingBottom: 12,

@@ -1,5 +1,5 @@
 import type { CaptureScreen } from '@mygronext/shared';
-import type { Tab } from '../account/model';
+import type { Tab, YouPage } from '../account/model';
 import type { ShopRoute } from '../shop/model';
 
 /**
@@ -8,10 +8,11 @@ import type { ShopRoute } from '../shop/model';
  * recent receipts, cheques in hand). Notifications (under Home; a notice never carries an
  * amount) and Report a problem (under Account) are not. Plan 13 (Ruling 264): an open ordering
  * screen (cart, review, the WhatsApp code, sent, the orders and an order) is always protected,
- * under its own name, whatever tab it opened over.
+ * under its own name, whatever tab it opened over. Ruling 348: the Cart tab is the cart screen;
+ * Outstanding, Ledger and Documents (pages over the You tab) keep their own names.
  */
 export function protectedScreenFor(
-  tab: Tab,
+  tab: Tab | YouPage,
   overlay: 'notifications' | 'report' | null,
   shopTop: ShopRoute['name'] | undefined,
   orderScreen: CaptureScreen | null = null,
@@ -27,6 +28,8 @@ export function protectedScreenFor(
         : shopTop === 'offers' || shopTop === 'offer'
           ? 'offers'
           : 'shop';
+    case 'cart':
+      return 'cart';
     case 'outstanding':
     case 'ledger':
     case 'documents':

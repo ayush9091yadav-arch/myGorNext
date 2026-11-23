@@ -158,8 +158,9 @@ export function CartScreen({
   onReview,
   onOrders,
 }: {
-  backLabel: string;
-  onBack: () => void;
+  /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
+  backLabel?: string;
+  onBack?: () => void;
   onReview: () => void;
   onOrders: () => void;
 }) {
@@ -199,7 +200,7 @@ export function CartScreen({
   };
   return (
     <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
-      <BackRow label={backLabel} onPress={onBack} />
+      {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
       {state === 'loading' && <Text style={c.notice}>Loading your cart…</Text>}
       {state === 'error' && (
         <View style={c.noticeBox}>

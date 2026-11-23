@@ -318,8 +318,9 @@ export function OrdersScreen({
   onBack,
   onOpen,
 }: {
-  backLabel: string;
-  onBack: () => void;
+  /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
+  backLabel?: string;
+  onBack?: () => void;
   onOpen: (id: string) => void;
 }) {
   const [items, setItems] = useState<OrderSummary[] | null>(null);
@@ -338,7 +339,7 @@ export function OrdersScreen({
   }, [n]);
   return (
     <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
-      <BackRow label={backLabel} onPress={onBack} />
+      {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
       {!items && !failed && <Text style={l.notice}>Loading your orders…</Text>}
       {failed && (
         <View style={l.noticeBox}>

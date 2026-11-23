@@ -26,7 +26,17 @@ import {
 } from './model';
 import { PeriodPicker } from './PeriodSheet';
 import { useAccountQuery } from './useAccountQuery';
-import { AsOf, Chip, GroupHead, HelpCard, Notice, Sheet, StatusBadge, TypeChip } from './ui';
+import {
+  AsOf,
+  Chip,
+  GroupHead,
+  HelpCard,
+  Notice,
+  PageHead,
+  Sheet,
+  StatusBadge,
+  TypeChip,
+} from './ui';
 import { h } from './HomeScreen';
 import { amount, o_ } from './OutstandingScreen';
 import { PdfButton } from './PdfButton';
@@ -71,7 +81,7 @@ export function DocRow({
         </View>
         <View style={[o_.doc, d.left]}>
           <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
-          <Text style={[h.sub, d.when]} numberOfLines={1}>
+          <Text style={[o_.meta, d.when]} numberOfLines={1}>
             {formatDmy(x.date)}
             {x.code === 'IN' && x.dueOn !== null ? ` · Due ${formatDmy(x.dueOn)}` : ''}
           </Text>
@@ -148,14 +158,24 @@ export function DocumentsScreen({
   mayPdf,
   initialQuery = '',
   openProduct,
+  initialOpen = null,
+  onCloseOpen,
+  onBack,
 }: {
   today: string;
   mayPdf: boolean;
   initialQuery?: string;
+  /** A document opened straight from the You page's Recent invoices (Ruling 348). */
+  initialOpen?: DocumentRow | null;
+  /** Back from that document: to the You page, not the list. */
+  onCloseOpen?: () => void;
+  /** Back to the You page (Ruling 348). */
+  onBack?: () => void;
   /** Opens a product page in Shop (Ruling 346: an item line links to its product). */
   openProduct?: (id: string) => void;
 }) {
-  const [opened, setOpened] = useState<DocumentRow | null>(null);
+  const [opened, setOpened] = useState<DocumentRow | null>(initialOpen);
+  const [outside, setOutside] = useState(initialOpen !== null);
   const [range, setRange] = useState<Range>(() => thisFinancialYear(today, 'today'));
   const [type, setType] = useState<'IN' | 'CN' | 'GR' | null>(null);
   const [status, setStatus] = useState<DocumentStatusFilter | null>(null);
@@ -227,19 +247,19 @@ export function DocumentsScreen({
         row={opened}
         today={today}
         mayPdf={mayPdf}
-        onBack={() => setOpened(null)}
+        onBack={() => {
+          if (outside && onCloseOpen) onCloseOpen();
+          else setOpened(null);
+          setOutside(false);
+        }}
+        backLabel={outside && onCloseOpen ? 'You' : 'Documents'}
         openProduct={openProduct}
       />
     );
 
   return (
     <ScrollView style={h.scroll} contentContainerStyle={h.body} keyboardShouldPersistTaps="handled">
-      <View style={o_.head}>
-        <Text style={o_.title} accessibilityRole="header">
-          Documents
-        </Text>
-        <Text style={h.sub}>Totals include GST</Text>
-      </View>
+      <PageHead title="Documents" sub="Totals include GST" onBack={onBack} />
       <View style={d.filters}>
         <DocSearch text={text} onText={setText} />
         <PeriodPicker value={range} onChange={setRange} today={today} until="today" />
@@ -284,7 +304,7 @@ export function DocumentsScreen({
         </Text>
       )}
       {first && items.length > 0 && (
-        <Sheet label="Documents">
+        <Sheet label="Documents" dense>
           {groupByMonth(items, (x) => x.date).map((g) => {
             const inv = g.rows.filter((x) => x.code === 'IN' && !x.cancelled);
             return (
@@ -325,7 +345,7 @@ export function DocumentsScreen({
 
 const d = StyleSheet.create({
   when: { flexShrink: 1 },
-  open: { gap: 6 },
+  open: { gap: 4 },
   acts: { alignItems: 'flex-end', marginTop: 6 },
   filters: { backgroundColor: t.surface },
   statusRow: { paddingTop: 0 },
@@ -334,7 +354,7 @@ const d = StyleSheet.create({
   moreText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   none: { flexShrink: 1, textAlign: 'right' },
   count: { paddingHorizontal: 16 },
-  searchWrap: { gap: 6, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: t.surface },
+  searchWrap: { gap: 6, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: t.surface },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

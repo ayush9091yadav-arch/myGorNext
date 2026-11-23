@@ -16,10 +16,62 @@ import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 
-/** A white sheet between 8pt floor bands (the phone layout of the study). */
-export function Sheet({ children, label }: { children: ReactNode; label?: string }) {
+/**
+ * A white sheet between 8pt floor bands (the phone layout of the study). `dense` (Ruling 348):
+ * the account pages' tighter sheet.
+ */
+export function Sheet({
+  children,
+  label,
+  dense,
+}: {
+  children: ReactNode;
+  label?: string;
+  dense?: boolean;
+}) {
   return (
-    <View style={s.sheet} accessibilityLabel={label}>
+    <View style={[s.sheet, dense && s.sheetDense]} accessibilityLabel={label}>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * An account page's head (Ruling 348): the back arrow to the You page (a 44pt target) and the
+ * title on one compact row, an optional line under it.
+ */
+export function PageHead({
+  title,
+  sub,
+  onBack,
+  backLabel = 'You',
+  children,
+}: {
+  title: string;
+  sub?: string;
+  onBack?: () => void;
+  backLabel?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <View style={s.pageHead}>
+      <View style={s.pageRow}>
+        {onBack && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Back to ${backLabel}`}
+            onPress={onBack}
+            style={s.pageBack}
+            hitSlop={4}
+          >
+            <Icon name="back" size={20} color={t.ink900} />
+          </Pressable>
+        )}
+        <Text style={s.pageTitle} accessibilityRole="header" numberOfLines={1}>
+          {title}
+        </Text>
+      </View>
+      {sub !== undefined && <Text style={[s.pageSub, onBack && s.pageSubIn]}>{sub}</Text>}
       {children}
     </View>
   );
@@ -288,6 +340,31 @@ export function GroupHead({ name, meta }: { name: string; meta: string }) {
 
 export const s = StyleSheet.create({
   sheet: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
+  sheetDense: { paddingTop: 8, paddingBottom: 8 },
+  pageHead: { backgroundColor: t.surface, paddingHorizontal: 8, paddingBottom: 6 },
+  pageRow: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET, paddingLeft: 8 },
+  pageBack: {
+    width: TARGET,
+    height: TARGET,
+    marginLeft: -8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageTitle: {
+    flexShrink: 1,
+    fontFamily: fontFamily.bold,
+    fontSize: 19,
+    lineHeight: 24,
+    color: t.ink900,
+  },
+  pageSub: {
+    paddingLeft: 8,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 17,
+    color: t.ink600,
+  },
+  pageSubIn: { paddingLeft: 44 },
   secHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -320,7 +397,7 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontFamily: fontFamily.semibold, fontSize: 12 },
-  ageing: { marginTop: 14 },
+  ageing: { marginTop: 10 },
   ageBar: { flexDirection: 'row', gap: 2, height: 12, borderRadius: r.badge, overflow: 'hidden' },
   ageSeg: { flexBasis: 0, minWidth: 6 },
   ageLegend: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, rowGap: 6 },
@@ -419,8 +496,8 @@ export const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingTop: 16,
-    paddingBottom: 6,
+    paddingTop: 10,
+    paddingBottom: 4,
   },
   grpName: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
   grpRule: {
