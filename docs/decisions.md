@@ -715,3 +715,41 @@ limits stay (`ORDER_MAX_VALUE_INR`, `ORDER_DAY_MAX_VALUE_INR`, Ruling 252), as d
 person a day. `dealer.order_request.confirmed_by_code` and the push payload's `confirmedByCode`
 stay for the orders placed before; new orders carry `false`. Login codes are unchanged. Undo: git
 history (Ruling 250, migration 028).
+
+## Ruling 373 (owner 23-11-2026): a Shop category is a landing page; the filter panel's rows fixed
+
+Owner 23-11-2026: "the IT / CE / HA page is looking very empty", then a screenshot of IT > Aio
+at 1500 px with a broken filter panel. Amends 300 (and 106 for the panel). Real data only: every
+module comes from `GET /catalogue/products` with filters (shared `shop-landing.ts`, the web and
+the app build the same page); no banner art, no stock photo, no invented copy.
+(a) **Category page, web and phone.** A band on a light gold wash: the category's name,
+"56 products · 4 brands · 44 with customer offers" (the offers part once its read is in, left
+out at 0), "See all N products", and on a computer real product photos of its three biggest
+item groups. "Shop by type": every item group as a tile with a real product photo of the group
+(the icon when none). "Shop by brand": the brand's name as text with its count (decision 105:
+no logos), each a list filtered by category and brand. "Shop by price", price roles only: the
+ready-made ranges of Ruling 342 that hold at least one product the page has read (both ends
+count, as the API filters), GST-inclusive, each opening the list with `minPrice`/`maxPrice`.
+Then product rails, each with its count and "See all" to the same list: New arrivals (the
+first page's new launches), the biggest item group, With customer offers (`has=offer`), every
+other group of 3 or more products (at most 6 group rails), brand rails ("HP in IT") while the
+page has fewer than 4 group and brand rails (never a brand that is the whole category), and
+"Sold as a bundle" only when the catalogue has bundles. Each rail opens on products not shown
+higher up; a rail whose products are all shown above is left out (IT's five new launches are
+all laptops, so the Laptop rail opens on other laptops). Cards are the usual product cards:
+price for price roles only, "Brand offer" badge, no MRP or discount mark (111), no figure
+worked from an offer (347). On a computer the category list is a sticky card and the modules
+fill the width, two short rails (3 cards or fewer) sharing a row; on the phone the band and the
+type tiles sit in the menu panel and brand, price and rails follow as full-width sheets. About
+4 to 9 list reads per category (at most 25 cards each), well inside 120 a minute.
+(b) **More under a short list.** A list of one category with a filter and 10 products or fewer
+on one page (IT > Aio: 5) shows "More in IT" and "Customer offers in IT" under it, without the
+cards already listed; nothing for a search, an offer's products or the whole category.
+(c) **Filter panel (web).** The section headings were floated full width, so each row beside
+them (its own formatting context) was squeezed to no width: the IT box sat at the Category
+heading's right edge with its label wrapped a letter a line (the panel ran down the page), the
+price chips and boxes were pushed out of the panel. Headings are now blocks; min and max sit
+on one row with Go under them.
+(d) **API.** An item group's photo on `/catalogue/home` is the newest item's photo among the
+items that have one (was: the newest item's, null when it had none). No shape change.
+Why: owner's word. Undo: the Shop panel and the filters.css of git history.
