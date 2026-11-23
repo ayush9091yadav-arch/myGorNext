@@ -364,6 +364,35 @@ export function DocumentDetail({
     </button>
   );
 
+  const hasItems = d !== undefined && d.lines.length > 0;
+  const actions = (
+    <aside className={cx('card dd-actions', !hasItems && 'dd-box')} aria-label="Actions">
+      {pdfButton}
+      {buyable && d && <BuyAll lines={d.lines} />}
+      {buyable && (
+        <a className="dd-btn" href="#cart">
+          <Icon name="cart" size={18} />
+          Go to cart
+        </a>
+      )}
+      {mayReport && (
+        <button type="button" className="dd-btn" onClick={() => setReporting(true)}>
+          <Icon name="help" size={18} />
+          {`Report a problem with this ${TITLE[doc.code].toLowerCase()}`}
+        </button>
+      )}
+      {cards.map((c) => (
+        <a key={c.name + c.line.phone} className="dd-btn call" href={`tel:${c.line.phone}`}>
+          <Icon name="phone" size={18} />
+          <span>
+            {`Call ${c.name}`}
+            <small>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</small>
+          </span>
+        </a>
+      ))}
+    </aside>
+  );
+
   return (
     <section className="page doc-detail" aria-labelledby="t-doc">
       <div className="page-head dd-head">
@@ -455,10 +484,11 @@ export function DocumentDetail({
             </dl>
           </section>
         )}
+        {!hasItems && actions}
       </div>
 
-      <div className="dd-main">
-        {d && d.lines.length > 0 ? (
+      <div className={cx('dd-main', !hasItems && 'no-items')}>
+        {hasItems ? (
           <section className="card dd-items" aria-labelledby="dd-items">
             <h2 id="dd-items" className="card-title">
               {d.lines.length === 1 ? '1 item' : `${d.lines.length} items`}
@@ -480,31 +510,7 @@ export function DocumentDetail({
           </p>
         ) : null}
 
-        <aside className="card dd-actions" aria-label="Actions">
-          {pdfButton}
-          {buyable && d && <BuyAll lines={d.lines} />}
-          {buyable && (
-            <a className="dd-btn" href="#cart">
-              <Icon name="cart" size={18} />
-              Go to cart
-            </a>
-          )}
-          {mayReport && (
-            <button type="button" className="dd-btn" onClick={() => setReporting(true)}>
-              <Icon name="help" size={18} />
-              {`Report a problem with this ${TITLE[doc.code].toLowerCase()}`}
-            </button>
-          )}
-          {cards.map((c) => (
-            <a key={c.name + c.line.phone} className="dd-btn call" href={`tel:${c.line.phone}`}>
-              <Icon name="phone" size={18} />
-              <span>
-                {`Call ${c.name}`}
-                <small>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</small>
-              </span>
-            </a>
-          ))}
-        </aside>
+        {hasItems && actions}
       </div>
 
       {d?.related && d.related.length > 0 && (
