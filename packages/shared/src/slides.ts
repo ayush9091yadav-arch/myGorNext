@@ -6,6 +6,35 @@
 /** At most this many slides; their order is 1..MAX_LOGIN_SLIDES. */
 export const MAX_LOGIN_SLIDES = 5;
 
+/**
+ * Ruling 392: the bundled pictures are 1080 x 900 (width / height 1.2). The web and the app keep
+ * a box of this ratio before a picture loads, so nothing jumps; a served picture of another
+ * ratio is fitted inside it (contain).
+ */
+export const SLIDE_ASPECT = 1080 / 900;
+
+/** Ruling 392: the carousel moves on by itself every 4 seconds. */
+export const SLIDE_AUTO_MS = 4000;
+
+/**
+ * Ruling 392: whether the carousel may move on by itself now. Never with Reduce Motion, never
+ * while a finger, the pointer or keyboard focus is on it, never with fewer than two slides and
+ * never while it is hidden (keyboard up, page in the background).
+ */
+export function slideAutoAdvance(s: {
+  count: number;
+  reduced: boolean;
+  paused: boolean;
+  hidden?: boolean;
+}): boolean {
+  return s.count > 1 && !s.reduced && !s.paused && s.hidden !== true;
+}
+
+/** The slide after `index`, back to the first after the last. */
+export function nextSlide(index: number, count: number): number {
+  return count > 0 ? (index + 1) % count : 0;
+}
+
 const IMAGE_PATH = /\.(png|webp|jpe?g)$/i;
 
 /**

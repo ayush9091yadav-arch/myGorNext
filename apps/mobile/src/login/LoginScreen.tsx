@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } 
 import { StatusBar } from 'expo-status-bar';
 import {
   Animated,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -22,6 +23,7 @@ import {
   type LoginWait,
 } from '@mygronext/shared';
 import { complete as completeLogin, resetFlow, type ScreenStep } from '../auth/login-api';
+import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { fontFamily, ink, TARGET } from '../theme';
 import { Bar } from './Bar';
 import { CodeStep } from './CodeStep';
@@ -30,7 +32,7 @@ import { FirmStep } from './FirmStep';
 import { Hero } from './Hero';
 import { useEntrance, useReducedMotion } from './motion';
 import { LockedStep } from './LockedStep';
-import { completeFailure, INITIAL_LOGIN, loginReducer } from './logic';
+import { completeFailure, INITIAL_LOGIN, LOGIN_LOGO_ROW, loginLayout, loginReducer } from './logic';
 import { PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
 import { TurnstileToken, type TurnstileHandle } from './TurnstileToken';
@@ -42,7 +44,7 @@ function Enter({ reduced, children }: { reduced: boolean; children: ReactNode })
 }
 
 /**
- * The partner sign-in, native (direction F): number → code → (privacy | firm) → done.
+ * The myGroNext sign-in, native (Ruling 392, amends direction F): number → code → (privacy | firm) → done.
  * Tokens never reach these screens: login-api.ts puts them in the secure store.
  */
 export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void }) {
@@ -58,20 +60,20 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
   const [error, setError] = useState('');
   const [showPrivacy, setShowPrivacy] = useState(false);
 
-  const [keyboardUp, setKeyboardUp] = useState(false);
+  const [keyboard, setKeyboard] = useState(0);
 
   useEffect(() => () => resetFlow(), []);
 
-  // Design C1: the hero gives its room to the sheet while the keyboard is up, so "Get code"
-  // stays above the number pad (iOS's number pad has no return key).
+  // Design C1 / Ruling 392: the visual gives its room to the form while the keyboard is up, so
+  // "Get code" stays above the number pad (iOS's number pad has no return key).
   useEffect(() => {
     const show = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setKeyboardUp(true),
+      (e) => setKeyboard(Math.max(1, e.endCoordinates.height)),
     );
     const hide = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardUp(false),
+      () => setKeyboard(0),
     );
     return () => {
       show.remove();
@@ -184,17 +186,23 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
   );
 
   if (state.step === 'phone') {
-    // Phones: the hero first, then the sheet over it (16pt overlap, 16 radius, soft shadow).
+    // Ruling 392: white, Amazon-like. The logo row, the visual band (at most 40% of the screen),
+    // then the form; loginLayout() keeps "Get code" above the fold, keyboard up or down.
+    const layout = loginLayout({
+      width: width - insets.left - insets.right,
+      height,
+      top: insets.top,
+      bottom: insets.bottom,
+      keyboard,
+      gutter: side,
+    });
     return (
-      <View style={s.black}>
-        {/* Design I2: light clock and battery over the black hero; dark over the white sheet
-            while the keyboard is up and the hero is collapsed (re-review R2). */}
-        <StatusBar style={keyboardUp ? 'dark' : 'light'} />
+      <View style={s.white}>
+        <StatusBar style="dark" />
         <KeyboardAvoidingView
           style={s.fill}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          {/* Design C1: the step scrolls, and taps reach "Get code" with the keyboard up. */}
           <ScrollView
             style={s.fill}
             contentContainerStyle={s.grow}
@@ -202,23 +210,40 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
             keyboardDismissMode="interactive"
             bounces={false}
           >
-            {/* Tapping the hero puts the keyboard away; it collapses while the keyboard is up. */}
-            <Pressable
-              accessible={false}
-              onPress={Keyboard.dismiss}
-              style={
-                keyboardUp ? s.heroCollapsed : [s.fill, { minHeight: height <= 700 ? 240 : 280 }]
-              }
-            >
-              {!keyboardUp && <Hero reduced={reduced} side={side} />}
-            </Pressable>
             <View
               style={[
-                s.sheet,
-                // Full height under the status bar while the hero is collapsed.
-                keyboardUp && s.sheetAlone,
+                s.top,
                 {
-                  paddingTop: keyboardUp ? insets.top + 12 : side === 16 ? 20 : 24,
+                  paddingTop: insets.top,
+                  minHeight: LOGIN_LOGO_ROW + insets.top,
+                  paddingLeft: side + insets.left,
+                  paddingRight: 8 + insets.right,
+                },
+              ]}
+            >
+              <Image
+                source={logo}
+                style={s.logo}
+                resizeMode="contain"
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel="myGroNext"
+              />
+              <View style={s.grow} />
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Help, call GroNext"
+                onPress={() => void Linking.openURL(callUrl())}
+                style={s.help}
+              >
+                <Text style={s.helpText}>Help</Text>
+              </Pressable>
+            </View>
+            {layout.frame > 0 && <Hero reduced={reduced} frame={layout.frame} />}
+            <View
+              style={[
+                s.form,
+                {
                   paddingBottom: 20 + insets.bottom,
                   paddingLeft: side + insets.left,
                   paddingRight: side + insets.right,
@@ -292,17 +317,12 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
 const s = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flexGrow: 1 },
-  black: { flex: 1, backgroundColor: ink.heroBg },
   white: { flex: 1, backgroundColor: ink.white },
-  heroCollapsed: { height: 0 },
-  sheetAlone: { flexGrow: 1, marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  sheet: {
-    backgroundColor: ink.white,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    marginTop: -16,
-    boxShadow: '0 -8px 24px rgba(0,0,0,0.18)',
-  },
+  top: { flexDirection: 'row', alignItems: 'center', backgroundColor: ink.white },
+  logo: { height: 26, width: 148 },
+  help: { minHeight: TARGET, minWidth: TARGET, paddingHorizontal: 12, justifyContent: 'center' },
+  helpText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ink.ink },
+  form: { flexGrow: 1, paddingTop: 20, backgroundColor: ink.white },
   card: { flexGrow: 1, paddingTop: 28 },
   notice: { marginTop: 20, padding: 14, borderRadius: 8, backgroundColor: ink.tone, gap: 10 },
   noticeText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: ink.ink2 },

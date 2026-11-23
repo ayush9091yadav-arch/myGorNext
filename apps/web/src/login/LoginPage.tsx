@@ -51,7 +51,7 @@ function useReducedMotion(): boolean {
 }
 
 /**
- * The partner portal sign-in: phone → code → (privacy | pick_firm) → done.
+ * The myGroNext sign-in: phone → code → (privacy | pick_firm) → done.
  * Credentials never touch page script: the API sets __Host- cookies (web), and nothing is
  * stored in the browser by this page.
  */
@@ -181,7 +181,16 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
   return (
     <div className={`login${reduced ? ' reduced-motion' : ''}`} data-step={state.step}>
       <div className="page">
-        {onPhone && <Hero />}
+        {onPhone && (
+          // Phones: the logo row over the visual (Ruling 392); a computer shows the logo over the card.
+          <div className="top">
+            <img className="top-logo" src={logo} alt="myGroNext" width={148} height={26} />
+            <a className="help-link" href={callUrl()}>
+              Help
+            </a>
+          </div>
+        )}
+        {onPhone && <Hero reduced={reduced} />}
         <main className="sheet">
           {!onPhone && (
             <header className="bar">
@@ -223,7 +232,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
                     .
                   </p>
                   <p className="help">
-                    <strong>New partner?</strong> Ask your GroNext sales contact.
+                    <strong>New to myGroNext?</strong> Ask your GroNext sales contact.
                   </p>
                 </>
               )}

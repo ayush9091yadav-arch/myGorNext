@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   BUNDLED_SLIDE_ALTS,
   MAX_LOGIN_SLIDES,
+  nextSlide,
+  SLIDE_ASPECT,
+  SLIDE_AUTO_MS,
   slideAltProblem,
+  slideAutoAdvance,
   slideImageProblem,
   slideProblem,
 } from '../src/index.js';
@@ -90,5 +94,47 @@ describe('login slide rules (Ruling 46/58, Task 12c)', () => {
     expect(slideProblem({ ...s, order: 5 }, rules)).toBeNull();
     for (const order of [0, 6, 1.5, -1])
       expect(slideProblem({ ...s, order }, rules)).not.toBeNull();
+  });
+});
+
+describe('Ruling 392: the new bundled slide set and the carousel rules', () => {
+  it('five sentence-case headlines, in order, with no ordering words', () => {
+    expect([...BUNDLED_SLIDE_ALTS]).toEqual([
+      'All your brands in one place',
+      'Customer offers, clear and simple',
+      'Find any product in a few taps',
+      'Your ledger and invoices, anytime',
+      'Your GroNext team, one call away',
+    ]);
+    expect(BUNDLED_SLIDE_ALTS.length).toBeLessThanOrEqual(MAX_LOGIN_SLIDES);
+    for (const a of BUNDLED_SLIDE_ALTS) {
+      // Sentence case: a capital first letter, no word in capitals (GroNext is a name).
+      expect(a[0], a).toMatch(/[A-Z]/);
+      expect(a, a).not.toMatch(/\b[A-Z]{2,}\b/);
+      expect(a, a).not.toMatch(/partner portal|partner\b/i);
+      expect(slideAltProblem(a, true), a).toBeNull();
+    }
+  });
+
+  it('the pictures are 1080 x 900 and the carousel moves every 4 s', () => {
+    expect(SLIDE_ASPECT).toBeCloseTo(1.2);
+    expect(SLIDE_AUTO_MS).toBe(4000);
+  });
+
+  it('auto-advance: never with Reduce Motion, while held, hidden, or with one slide', () => {
+    const on = { count: 5, reduced: false, paused: false };
+    expect(slideAutoAdvance(on)).toBe(true);
+    expect(slideAutoAdvance({ ...on, reduced: true })).toBe(false);
+    expect(slideAutoAdvance({ ...on, paused: true })).toBe(false);
+    expect(slideAutoAdvance({ ...on, hidden: true })).toBe(false);
+    expect(slideAutoAdvance({ ...on, count: 1 })).toBe(false);
+    expect(slideAutoAdvance({ ...on, count: 0 })).toBe(false);
+  });
+
+  it('the next slide wraps round to the first', () => {
+    expect(nextSlide(0, 5)).toBe(1);
+    expect(nextSlide(4, 5)).toBe(0);
+    expect(nextSlide(0, 1)).toBe(0);
+    expect(nextSlide(3, 0)).toBe(0);
   });
 });

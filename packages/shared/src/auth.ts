@@ -207,13 +207,14 @@ export const PRIVACY_NOTICE: PrivacyNotice = {
  */
 export const LOGIN_SLIDES_PATH = '/public/login-slides';
 /**
- * The alt texts (and headlines) of the five bundled slides, in order (Ruling 58). The web and
- * the app ship the same five pictures with these words; they promise only what the pilot has.
+ * The headlines (and alt texts) of the five bundled slides, in order (Ruling 58; new set by
+ * Ruling 392). The pictures carry no words: the web and the app show each headline as real text
+ * under its picture. They promise only what the pilot has (no ordering words).
  */
 export const BUNDLED_SLIDE_ALTS = [
-  'All our brands, one partner',
-  'Live offers and cashback',
-  'New launches as they land',
+  'All your brands in one place',
+  'Customer offers, clear and simple',
+  'Find any product in a few taps',
   'Your ledger and invoices, anytime',
   'Your GroNext team, one call away',
 ] as const;

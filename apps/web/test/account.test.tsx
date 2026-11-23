@@ -105,7 +105,7 @@ describe('session', () => {
         name: 'Account',
       }),
     );
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByText('Shree Traders')).toBeNull();
     expect(screen.queryByRole('banner')).toBeNull();
   });
@@ -113,7 +113,7 @@ describe('session', () => {
   it('starts at login when GET /me answers 401', async () => {
     api({ 'GET /me': [unauth] });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('when the portal cannot be reached it says so and retries, without sending them to login', async () => {
@@ -129,7 +129,7 @@ describe('session', () => {
     );
     render(<App />);
     expect(await screen.findByText(/could not be reached/)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Welcome, partner' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
     fail = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('banner')).toHaveTextContent('Shree Traders');
@@ -144,7 +144,7 @@ describe('session', () => {
     expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
     api({ 'POST /auth/logout': [noContent] });
     await user.click(screen.getByRole('button', { name: 'Log out' }));
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(sent('POST', '/auth/logout')).toHaveLength(1);
   });
 });
@@ -156,7 +156,7 @@ describe('brand', () => {
     expect(bar.getAttribute('src')).toMatch(/mygronext-lockup-light/);
     api({ 'POST /auth/logout': [noContent] });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Log out' }));
-    await screen.findByRole('heading', { name: 'Welcome, partner' });
+    await screen.findByRole('heading', { name: 'Sign in' });
     const logos = screen.getAllByRole('img', { name: 'myGroNext' });
     expect(logos.length).toBeGreaterThan(0);
     for (const l of logos) expect(l.getAttribute('src')).toMatch(/mygronext-lockup-(light|dark)/);
@@ -171,7 +171,7 @@ describe('log out', () => {
     const user = await signedIn();
     api({ 'POST /auth/logout': [unauth] });
     await user.click(screen.getByRole('button', { name: 'Log out' }));
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('a 5xx keeps them in the portal and says so', async () => {
@@ -184,7 +184,7 @@ describe('log out', () => {
     await user.click(screen.getByRole('button', { name: 'Log out' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(NOT_OUT);
     expect(screen.getByRole('banner')).toHaveTextContent('Shree Traders');
-    expect(screen.queryByRole('heading', { name: 'Welcome, partner' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
   });
 
   it('a network failure keeps them in the portal and says so; a retry logs out', async () => {
@@ -203,7 +203,7 @@ describe('log out', () => {
     offline = false;
     api({ 'POST /auth/logout': [noContent] });
     await user.click(screen.getByRole('button', { name: 'Log out' }));
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 });
 
@@ -342,7 +342,7 @@ describe('devices', () => {
     await user.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Log out everywhere' }),
     );
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(sent('POST', '/me/logout-all')).toHaveLength(1);
   });
 });

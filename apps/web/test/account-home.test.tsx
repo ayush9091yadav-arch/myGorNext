@@ -215,7 +215,7 @@ describe('home', () => {
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'POST /auth/logout': [noContent] });
     await user.click(screen.getByRole('button', { name: 'Log out' }));
-    await screen.findByRole('heading', { name: 'Welcome, partner' });
+    await screen.findByRole('heading', { name: 'Sign in' });
     cleanup();
     const next = held(summary({ outstanding: '10.00' }));
     f.api({ 'GET /account/summary': [next.reply] });

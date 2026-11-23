@@ -83,9 +83,9 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
   return (
     <section className="step step-phone" aria-labelledby="t-phone">
       <h1 id="t-phone" className="title" tabIndex={-1}>
-        Welcome, partner
+        Sign in
       </h1>
-      <p className="lede">Sign in with your registered mobile number.</p>
+      <p className="lede">Enter your registered mobile number to get a code.</p>
       <form className="phone-form" noValidate onSubmit={(e) => void submit(e)}>
         <label className="label" htmlFor="phone">
           Mobile number

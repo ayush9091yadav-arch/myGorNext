@@ -970,3 +970,44 @@ category; otherwise Top picks. Two more list reads on opening Shop (all products
 7 to 8 a row beside the rail at 1500 px (`minmax(112px, 1fr)`), the same light tile and centred
 label; brands are photo tiles there too. Product cards on a phone-width page are compact as in (b).
 Why: owner's word. Undo: git history of the Shop tiles, `shop-menu.ts` and the catalogue CSS.
+
+## Ruling 392 (owner 23-11-2026): a white sign-in with real photos and real screens
+
+Owner 23-11-2026: "The login page is also not good!! Images not that great!!!" The five slides
+were drawn clip-art products on gold podiums on black with big capital headlines baked in; they
+clashed with the white app (Ruling 387) and showed nothing real. Decisions taken for the owner
+(owner autonomy, 19-11). Amends the direction F hero, the slide art of 58 and 301, and 105's
+"never committed" for these five pictures only. The web and the app alike.
+(a) **White, Amazon-like.** Phone: the myGroNext lockup (option A) and Help at the top, a
+visual band of at most 40% of the screen (a 1080 x 900 picture box, its headline, dots), then
+"Sign in", the mobile field and the 56 pt yellow button. `loginLayout()` (app) keeps the form
+above the fold on a 390 x 844 phone and smaller (375 x 667, 360 x 640) and, with the keyboard up,
+drops the band so "Get code" stays above the keys (tested); the web does the same on touch
+phones while the number field has focus. Computer (>= 900 px): the visual on a #F5F5F5 left
+column, the card on the right; later steps keep the simple card. The white bar of the later
+steps loses its yellow line (a hairline, as the app's top bar). Copy: "Sign in" (was "Welcome,
+partner"), "Enter your registered mobile number to get a code.", "New to myGroNext? Ask your
+GroNext sales contact." No role words. LockedStep is unchanged (Ruling 391's owner).
+(b) **Pictures from real material only.** Catalogue photos (HP, Midea, Toshiba, ASUS, Voltas,
+BPL) from the demo catalogue on white tiles, and real myGroNext web screens rendered at phone
+size for demo firm Bhavna Sales (product page with its customer offer, search results,
+Outstanding, an invoice, the "Need help? Call your GroNext team" card) in a plain phone outline,
+on #F5F5F5 with gold/amber accents. Screens: no prices (a role without prices), demo amounts,
+a desk line, no person's name or number, no stock, cost or serial. 1080 x 900 WebP (same files
+in the app and the web, under 150 KB, a test checks) plus AVIF for the web. The generator
+(Playwright + mocked API) is kept outside git with the design screenshots. Brand photos are the
+brands' own catalogue photos (114(b)); a brand that objects to its photo on the public sign-in
+gets it swapped. Server slides (46, 68) still override the set; whoever sets them follows the
+same rule.
+(c) **Headline as text.** No word is baked into a picture: the slide's alt is shown under it in
+Inter semibold, sentence case (screen readers hear the alt once; the text is hidden from them).
+New set: "All your brands in one place", "Customer offers, clear and simple", "Find any product
+in a few taps", "Your ledger and invoices, anytime", "Your GroNext team, one call away" (58's
+read-only rule still holds: no ordering words, so not "Order in a few taps").
+(d) **Carousel.** Moves on every 4 s (`SLIDE_AUTO_MS`), pauses under the pointer, a finger or
+keyboard focus and while the page or app is in the background, never moves by itself with Reduce
+Motion (`slideAutoAdvance`); swipe, dots (44 pt targets, the current one an amber pill) and the
+arrow keys still work. The picture box has a fixed ratio, so nothing jumps while one loads.
+(e) **Code step.** Unchanged in behaviour: one field drawn as 4 + 4 boxes with iOS
+`oneTimeCode` / Android `sms-otp` / web `one-time-code` autofill and paste of a whole message
+(the first 8 digits), now tested on the app too. Undo: git history of these files.
