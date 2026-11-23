@@ -96,6 +96,7 @@ export interface DocTotals {
   cgst: string;
   sgst: string;
   igst: string;
+  /** SAP's RoundDif plus any paise its per-line tax rounding leaves: the rows add up to DocTotal. */
   roundOff: string;
 }
 
@@ -554,14 +555,22 @@ function totalsOf(
     else if (t.StaType === -110) tax.sgst += money(t.TaxSum);
     else if (t.StaType === -120) tax.igst += money(t.TaxSum);
   }
+  const base = taxable.get(`${d.ObjType}:${d.DocEntry}`) ?? 0n;
+  const discount = money(d.DiscSum);
+  const charges = money(d.TotalExpns);
+  // SAP rounds the CGST / SGST rows of each line apart, so their sum can be a paisa off the
+  // header's tax and the summary would not add up to the document total. The round-off is what
+  // makes the rows add up to SAP's DocTotal exactly (RoundDif plus those paise; within ₹1 on
+  // every demo document, 23-11-2026).
+  const roundOff = money(d.DocTotal) - (base - discount + charges + tax.cgst + tax.sgst + tax.igst);
   return {
-    taxable: fromPaise(taxable.get(`${d.ObjType}:${d.DocEntry}`) ?? 0n),
-    discount: fromPaise(money(d.DiscSum)),
-    otherCharges: fromPaise(money(d.TotalExpns)),
+    taxable: fromPaise(base),
+    discount: fromPaise(discount),
+    otherCharges: fromPaise(charges),
     cgst: fromPaise(tax.cgst),
     sgst: fromPaise(tax.sgst),
     igst: fromPaise(tax.igst),
-    roundOff: fromPaise(money(d.RoundDif)),
+    roundOff: fromPaise(roundOff),
   };
 }
 

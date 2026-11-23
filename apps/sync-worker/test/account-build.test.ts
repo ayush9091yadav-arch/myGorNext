@@ -850,6 +850,22 @@ describe('document lines and totals (Ruling 346)', () => {
     expect(docs.find((d) => d.number === '5002')?.totals).toBeNull();
   });
 
+  it("totals: the round-off takes the paise SAP's per-line tax rounding leaves, so the rows add up", () => {
+    const rows = sapRows();
+    const d = rows.documents.find((x) => x.DocEntry === 501 && x.ObjType === 13);
+    if (!d) throw new Error('fixture');
+    d.DocTotal = '11800.010000';
+    d.TotalExpns = '0.010000';
+    d.RoundDif = '-0.020000';
+    const t = build(rows).documents.find((x) => x.number === '5001')?.totals;
+    expect(t).toMatchObject({ otherCharges: '0.01', roundOff: '0.00' });
+    const sum = ['taxable', 'otherCharges', 'cgst', 'sgst', 'igst', 'roundOff'].reduce(
+      (a, k) => a + Math.round(Number(t?.[k as keyof typeof t]) * 100),
+      -Math.round(Number(t?.discount) * 100),
+    );
+    expect(sum).toBe(1_180_001);
+  });
+
   it('free text, warehouse, serial and cost columns never reach a line', () => {
     const json = JSON.stringify(buildFirmDataset(sapRowsWithFreeText(), opts).documentLines);
     expect(json).not.toContain(SECRET);
