@@ -67,6 +67,8 @@ let statusDoc: (ids: string[]) => unknown = (ids) => ({
   unknown: ids,
 });
 let statusEvent: 'same' | 'other' = 'same';
+/** The highest status version the stub Sales Connect reads (an older one refuses v3). */
+let statusMaxV = 3;
 const received: { path: string; body: Buffer; verified: boolean }[] = [];
 let server: Server;
 let base: string;
@@ -135,7 +137,14 @@ beforeAll(async () => {
       received.push({ path: req.url ?? '', body, verified: v.ok });
       const ev = h('x-portal-event-id');
       if (!v.ok) return answer(res, 401, { error: 'unsigned' }, ev);
-      const doc = JSON.parse(body.toString()) as { id?: string; kind: string; ids?: string[] };
+      const doc = JSON.parse(body.toString()) as {
+        id?: string;
+        kind: string;
+        ids?: string[];
+        v?: number;
+      };
+      if (req.url === '/status' && (doc.v ?? 1) > statusMaxV)
+        return answer(res, 422, { error: 'version' }, ev);
       if (req.url === '/status')
         return answer(
           res,
@@ -873,14 +882,15 @@ describe('self-pickup (Ruling 402): push v2, status v3', () => {
   const pick = async (id: string) =>
     (
       await admin.query<{
+        state: string;
         pickup_state: string;
         pickup_state_at: Date | null;
         d: string;
         pickup_slot: string;
         pickup_slot_label: string;
       }>(
-        `SELECT pickup_state, pickup_state_at, to_char(pickup_date, 'YYYY-MM-DD') AS d, pickup_slot,
-                pickup_slot_label FROM dealer.order_request WHERE id = $1`,
+        `SELECT state, pickup_state, pickup_state_at, to_char(pickup_date, 'YYYY-MM-DD') AS d,
+                pickup_slot, pickup_slot_label FROM dealer.order_request WHERE id = $1`,
         [id],
       )
     ).rows[0]!;
@@ -893,8 +903,22 @@ describe('self-pickup (Ruling 402): push v2, status v3', () => {
     const p = bodies.find((b) => b['id'] === id)!;
     expect(OrderRequestPushV2.safeParse(p).success).toBe(true);
     expect(Object.keys(p)).toEqual([
-      'v', 'kind', 'id', 'ref', 'channel', 'firm', 'placedBy', 'createdAt', 'confirmedByCode',
-      'fulfilment', 'shipTo', 'pickup', 'partnerRef', 'remarks', 'lines', 'totalInclGst',
+      'v',
+      'kind',
+      'id',
+      'ref',
+      'channel',
+      'firm',
+      'placedBy',
+      'createdAt',
+      'confirmedByCode',
+      'fulfilment',
+      'shipTo',
+      'pickup',
+      'partnerRef',
+      'remarks',
+      'lines',
+      'totalInclGst',
     ]);
     expect(p).toMatchObject({
       v: 2,
@@ -915,7 +939,10 @@ describe('self-pickup (Ruling 402): push v2, status v3', () => {
     received.length = 0;
     const none = await pickupOrder([null, null, null]);
     await pushJob().runOnce();
-    const n = JSON.parse(received[0]!.body.toString()) as { id: string; pickup: { collector: unknown } };
+    const n = JSON.parse(received[0]!.body.toString()) as {
+      id: string;
+      pickup: { collector: unknown };
+    };
     expect([n.id, n.pickup.collector]).toEqual([none, null]);
   });
 
@@ -934,7 +961,11 @@ describe('self-pickup (Ruling 402): push v2, status v3', () => {
     ]);
     // billed but not collected: still asked
     received.length = 0;
-    statusDoc = v3(id, 'billed', { state: 'collected', at: '2026-11-22T09:00:00.000Z', ...booking });
+    statusDoc = v3(id, 'billed', {
+      state: 'collected',
+      at: '2026-11-22T09:00:00.000Z',
+      ...booking,
+    });
     expect(await statusJob().runOnce()).toMatchObject({ asked: 1, changed: 1 });
     const ev = await admin.query('SELECT state FROM dealer.order_event WHERE order_id = $1', [id]);
     expect(ev.rows.map((r: { state: string }) => r.state).sort()).toEqual([
@@ -990,8 +1021,47 @@ describe('self-pickup (Ruling 402): push v2, status v3', () => {
       pickup_slot_label: '4–6 PM',
     });
     expect((await row(del)).state).toBe('approved');
-    const d = await admin.query('SELECT pickup_state FROM dealer.order_request WHERE id = $1', [del]);
+    const d = await admin.query('SELECT pickup_state FROM dealer.order_request WHERE id = $1', [
+      del,
+    ]);
     expect(d.rows[0]).toEqual({ pickup_state: null });
+  });
+
+  it('a Sales Connect without v3 (not yet deployed) is asked v2 again; pickup orders still follow their state', async () => {
+    const id = await pickupOrder([null, null, null]);
+    await pushJob().runOnce();
+    statusMaxV = 2;
+    try {
+      received.length = 0;
+      statusDoc = (ids) => ({
+        v: 2,
+        kind: 'order_status',
+        generatedAt: NOW.toISOString(),
+        orders: ids.map((x) => ({
+          id: x,
+          firm: `OA-${tag}`,
+          state: 'approved',
+          stateAt: '2026-11-22T07:00:00.000Z',
+          lines: [],
+          invoices: [],
+          changes: [],
+        })),
+        unknown: [],
+      });
+      const job = statusJob();
+      expect(await job.runOnce()).toMatchObject({ outcome: 'ok', changed: 1 });
+      const asked = received
+        .filter((r) => r.path === '/status')
+        .map((r) => (JSON.parse(r.body.toString()) as { v: number }).v);
+      expect(asked).toEqual([3, 2]);
+      expect(await pick(id)).toMatchObject({ state: 'approved', pickup_state: 'booked' });
+      // the same process asks v2 straight away for a while (no refused v3 each run)
+      received.length = 0;
+      await job.runOnce();
+      expect(received.map((r) => (JSON.parse(r.body.toString()) as { v: number }).v)).toEqual([2]);
+    } finally {
+      statusMaxV = 3;
+    }
   });
 
   it('a v3 answer without the pickup key, or with an extra pickup field, is refused', async () => {
