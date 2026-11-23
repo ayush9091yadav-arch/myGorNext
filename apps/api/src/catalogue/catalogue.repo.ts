@@ -45,7 +45,7 @@ export interface CardRow {
 }
 
 export interface ProductRow extends CardRow {
-  /** Ruling 415: the stored key specs (null: none read, or not synced since migration 052). */
+  /** Ruling 415: the stored key specs (null: none read, or not synced since migration 054). */
   specs: unknown;
   part_no: string | null;
   warranty: string | null;

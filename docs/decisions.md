@@ -1471,7 +1471,7 @@ colour / mono, all-in-one), air coolers (litres, desert / personal / tower / win
 fans (sweep, BLDC). A reader says only what the name says; it never guesses (a "190L" fridge whose
 name gives no DC / FF cue has no cooling type).
 
-**Stored.** The catalogue sync writes `catalogue.item.specs` (jsonb, migration 052) for every item
+**Stored.** The catalogue sync writes `catalogue.item.specs` (jsonb, migration 054) for every item
 on every run, by its item group's name; null when the group has no reader or nothing was read. The
 API reads an item not synced since 052 from its name with the same readers.
 
@@ -1513,4 +1513,4 @@ Predator, Katana, Cyborg, Alienware, G15 / G16) as a backup. "gaming laptop" and
 as the two words. Graphics shows as the "Dedicated / Integrated" chip.
 
 Undo: drop the endpoint and the rows (the web and the app fall back to Ruling 387's group rail by
-reverting this branch); migration 052's column may stay.
+reverting this branch); migration 054's column may stay.

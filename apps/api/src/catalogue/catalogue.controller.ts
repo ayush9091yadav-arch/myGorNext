@@ -105,7 +105,7 @@ const slugs = (s: string | undefined): string[] | undefined =>
   s === undefined ? undefined : [...new Set(s.split(','))];
 
 /**
- * Ruling 415: an item's specs as the sync stored them; an item not synced since migration 052
+ * Ruling 415: an item's specs as the sync stored them; an item not synced since migration 054
  * (null) is read from its name here, with the same shared readers.
  */
 const specsOf = (stored: unknown, groupName: string, name: string) =>
