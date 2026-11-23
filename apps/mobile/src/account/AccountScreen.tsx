@@ -281,7 +281,7 @@ export function AccountScreen({
             Hello, {me.displayName}
           </Text>
           <Text style={a.lede}>
-            {me.firm.name}, {ROLE_NAME[me.role]}. Signed in with mobile ending {me.mobileLast4}.
+            {me.firm.name}. Signed in with mobile ending {me.mobileLast4}.
           </Text>
         </View>
       </View>

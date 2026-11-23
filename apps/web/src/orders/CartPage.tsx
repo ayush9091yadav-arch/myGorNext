@@ -179,9 +179,7 @@ export function CartPage() {
               Total ({cart.units} {cart.units === 1 ? 'unit' : 'units'}):{' '}
               <b className="sum-fig">{rupees(cart.totalInclGst)}</b>
             </p>
-            <p className="sum-note">
-              Incl. GST.
-            </p>
+            <p className="sum-note">Incl. GST.</p>
             {!cart.ready && (
               <p className="sum-warn">Some products cannot be sent as they are. See the notes.</p>
             )}

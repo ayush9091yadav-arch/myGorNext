@@ -599,3 +599,18 @@ describe('ordering words', () => {
     }
   });
 });
+
+describe('a role word is never shown as a person (byName)', () => {
+  it('drops raw and capitalised role words, keeps real names', async () => {
+    const { byName } = await import('../src/ordering/model');
+    for (const w of ['owner', 'Owner', 'purchaser', 'accounts', 'viewer', 'Partner', '', '  '])
+      expect(byName(w)).toBe('');
+    expect(byName('Asha Shah')).toBe(' by Asha Shah');
+  });
+
+  it('the firm band and switcher render no role', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../src/Home.tsx', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/ROLE_NAME/);
+  });
+});

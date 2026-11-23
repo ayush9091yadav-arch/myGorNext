@@ -13,7 +13,7 @@ import { thisFinancialYear } from './DateRange';
 import { Devices } from './Devices';
 import { formatAmount, formatInr } from './format';
 import { Icon, type IconName } from './icons';
-import { HelpCard, ROLE_NAME, SectionHeader, Short, Skeleton, TypeChip } from './ui';
+import { HelpCard, SectionHeader, Short, Skeleton, TypeChip } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 
 function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: string }) {
@@ -63,7 +63,7 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
             Hello, {me.displayName}
           </h1>
           <p className="you-sub">
-            {me.firm.name}, {ROLE_NAME[me.role]}. Signed in with mobile ending {me.mobileLast4}.
+            {me.firm.name}. Signed in with mobile ending {me.mobileLast4}.
           </p>
         </div>
       </div>

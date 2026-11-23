@@ -20,7 +20,7 @@ import { BackRow, Photo } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { errorText, orderingApi } from './api';
 import { OrderingContext } from './context';
-import { pastSteps, unitsText } from './model';
+import { byName, pastSteps, unitsText } from './model';
 import { Block, Btn, Row, StateBadge, o } from './ui';
 
 const when = (iso: string): string => {
@@ -72,7 +72,9 @@ export function OrdersView({
               k={`${unitsText(x.units)} · placed ${when(x.createdAt)}`}
               v={rupees(x.totalInclGst)}
             />
-            <Text style={o.sub}>By {x.placedBy}</Text>
+            {byName(x.placedBy) !== '' && (
+              <Text style={o.sub}>By{byName(x.placedBy).slice(3)}</Text>
+            )}
           </Pressable>
         ))
       )}
@@ -104,7 +106,8 @@ export function OrderView({
           Order {d.ref}
         </Text>
         <Text style={o.sub}>
-          Placed {when(d.createdAt)} by {d.placedBy}
+          Placed {when(d.createdAt)}
+          {byName(d.placedBy)}
           {d.partnerRef ? ` · Your reference ${d.partnerRef}` : ''}
         </Text>
         <View style={l.state}>
