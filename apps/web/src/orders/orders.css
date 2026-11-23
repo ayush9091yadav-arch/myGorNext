@@ -141,7 +141,6 @@
 .cart-sum,
 .co-form,
 .co-review,
-.co-confirm,
 .co-send,
 .or-list,
 .cart-empty,
@@ -367,24 +366,6 @@
 .co-facts dd {
   margin: 0;
 }
-.co-confirm {
-  display: grid;
-  gap: 8px;
-  border-top: 3px solid var(--amber-500);
-}
-.co-code {
-  display: grid;
-  gap: 6px;
-}
-.co-code-in {
-  max-width: 220px;
-  font-size: 22px;
-  letter-spacing: 0.3em;
-  text-align: center;
-}
-.co-resend {
-  justify-self: start;
-}
 
 /* ---------------- orders ---------------- */
 .or-list {
@@ -586,7 +567,6 @@
   .cart-sum,
   .co-form,
   .co-review,
-  .co-confirm,
   .co-send,
   .or-list,
   .cart-empty,
@@ -617,7 +597,7 @@
 }
 
 /* Review on a wide screen (Ruling 276): the form on the left, the order summary and the send
-   button in a column beside it that stays in view; the code step sits under the form. */
+   button in a column beside it that stays in view. */
 @media (min-width: 1024px) {
   .page-head.co-head {
     grid-template-columns: minmax(0, 1fr);
@@ -627,8 +607,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
     align-items: start;
   }
-  .co-form,
-  .co-confirm {
+  .co-form {
     grid-column: 1;
   }
   /* Under the sticky band and firm strip; a long order scrolls inside the column. */

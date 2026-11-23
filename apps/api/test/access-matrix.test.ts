@@ -73,7 +73,6 @@ const PLAN_13: Readonly<Record<string, Cell>> = {
   'POST /v1/cart/lines': PRICE,
   'POST /v1/orders': PRICE,
   'POST /v1/orders/:id/requests': PRICE,
-  'POST /v1/orders/confirm-code': PRICE,
   'POST /v1/orders/review': PRICE,
 };
 

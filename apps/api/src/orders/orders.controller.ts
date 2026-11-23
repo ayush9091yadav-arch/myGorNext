@@ -1,9 +1,6 @@
 import {
   ChangeRequestBody,
   CHANGE_REQUESTS_PER_ORDER,
-  CONFIRM_RESEND_SECONDS,
-  ConfirmCodeBody,
-  ConfirmCodeResponse,
   ORDERS_PER_PERSON_PER_DAY,
   OrderResponse,
   OrderReviewBody,
@@ -54,9 +51,6 @@ import {
 const Id = z.uuid();
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Not found' });
 const rupees = (inr: number) => BigInt(inr) * 100n;
-/** The last review's hash per person and firm: the code is only sent for it (30 minutes). */
-const REVIEW_TTL_S = 1800;
-const reviewKey = (s: SessionData) => `order-review:${s.firmId}:${s.personId}`;
 
 /** The start of today in IST, as the database computes it (orders' created_at is the DB's). */
 const IST_DAY = `date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`;
@@ -70,8 +64,7 @@ interface Built {
 /**
  * Order requests (plan 13, Rulings 247-257). Owner and Purchaser place (`orders.place`) and see
  * the firm's orders (`orders.view`). The order is what the server priced, never what the client
- * sent: the review returns a hash of exactly that, the confirmation code is bound to it, and the
- * submit recomputes it (409 cart_changed when anything moved). The same submit again answers the
+ * sent: the review returns a hash of exactly that and the submit recomputes it (409 cart_changed when anything moved). The same submit again answers the
  * same order (idempotent on firm, person and hash). 404 while ordering is off.
  */
 @Controller('orders')
@@ -152,19 +145,15 @@ export class OrdersController {
     if (!priced.cart.ready) throw new OrderError('cart_not_ready');
     const total = toPaise(priced.cart.totalInclGst);
     if (total > rupees(this.cfg.orders.maxOrderInr)) throw new OrderError('order_value_limit');
-    const day = await tx.query<{ firm: string; mine: string }>(
-      `SELECT coalesce(sum(total_incl_gst), 0)::numeric(14, 2)::text AS firm,
-              coalesce(sum(total_incl_gst) FILTER (WHERE person_id = $1), 0)::numeric(14, 2)::text AS mine
+    const day = await tx.query<{ firm: string }>(
+      `SELECT coalesce(sum(total_incl_gst), 0)::numeric(14, 2)::text AS firm
          FROM dealer.order_request
         WHERE created_at >= ${IST_DAY} AND state NOT IN ('cancelled', 'declined')
           AND push_state <> 'refused'`,
-      [s.personId],
     );
     const firmDay = toPaise(day.rows[0]?.firm ?? '0');
-    const mineDay = toPaise(day.rows[0]?.mine ?? '0');
     if (firmDay + total > rupees(this.cfg.orders.maxDayInr))
       throw new OrderError('order_day_limit');
-    const above = rupees(this.cfg.orders.confirmAboveInr);
     const shipTo = { id: ship.id, name: ship.sap_address, lines: ship.lines };
     return {
       priced,
@@ -177,9 +166,6 @@ export class OrdersController {
         remarks,
         partnerRef,
         payloadHash: payloadHash(priced, ship.id, remarks, partnerRef),
-        confirmNeeded: total > above || mineDay + total > above,
-        confirmReason: total > above ? 'order_value' : mineDay + total > above ? 'day_total' : null,
-        confirmAbove: fromPaise(above),
       },
     };
   }
@@ -195,8 +181,6 @@ export class OrdersController {
       return await fn();
     } catch (err) {
       if (err instanceof OrderError) {
-        if (err.code === 'confirm_wrong')
-          await audit(this.infra, s, 'order.confirm_wrong', {}, req);
         await audit(this.infra, s, action, { code: err.code }, req);
       }
       throw err;
@@ -215,56 +199,10 @@ export class OrdersController {
     const body = OrderReviewBody.safeParse(raw);
     if (!body.success) throw badRequest();
     const built = await this.db.run(s, (tx) => this.build(tx, s, body.data));
-    await this.infra.redis.set(reviewKey(s), built.review.payloadHash, 'EX', REVIEW_TTL_S);
-    await audit(
-      this.infra,
-      s,
-      'order.review',
-      { lines: built.review.lines.length, confirmNeeded: built.review.confirmNeeded },
-      req,
-    );
+    await audit(this.infra, s, 'order.review', { lines: built.review.lines.length }, req);
     return OrderReviewResponse.parse({
       data: built.review,
       asOf: built.priced.asOf.toISOString(),
-    });
-  }
-
-  // ------------------------------------------------------------------ confirmation code
-
-  @Post('confirm-code')
-  @HttpCode(200)
-  @RequirePermission('orders.place')
-  async confirmCode(
-    @CurrentSession() s: SessionData,
-    @Body() raw: unknown,
-    @Req() req: FastifyRequest,
-  ): Promise<ConfirmCodeResponse> {
-    requireOrdering(this.cfg);
-    const body = ConfirmCodeBody.safeParse(raw);
-    if (!body.success) throw badRequest();
-    // The code is only sent for the order the person reviewed last (and not for a guess).
-    if ((await this.infra.redis.get(reviewKey(s))) !== body.data.payloadHash)
-      throw new OrderError('cart_changed');
-    const r = await this.infra.authPool.query<{ outcome: string; expires_at: Date | null }>(
-      'SELECT outcome, expires_at FROM auth.request_order_confirm($1, $2, $3, $4)',
-      [s.personId, s.deviceId, s.firmId, body.data.payloadHash],
-    );
-    const out = r.rows[0];
-    if (out?.outcome === 'too_soon') throw new OrderError('confirm_too_soon');
-    if (out?.outcome === 'limited') throw new OrderError('confirm_limited');
-    if (out?.outcome !== 'accepted' || out.expires_at === null) throw notFound();
-    const m = await this.infra.authPool.query<{ mobile: string }>(
-      'SELECT mobile FROM auth.person WHERE id = $1',
-      [s.personId],
-    );
-    const last4 = (m.rows[0]?.mobile ?? '').slice(-4);
-    await audit(this.infra, s, 'order.confirm_code', {}, req);
-    return ConfirmCodeResponse.parse({
-      data: {
-        sentTo: `+91 ••••• •${last4}`,
-        expiresAt: out.expires_at.toISOString(),
-        resendAfterSeconds: CONFIRM_RESEND_SECONDS,
-      },
     });
   }
 
@@ -309,7 +247,7 @@ export class OrdersController {
         // here and then answers the order the first one stored.
         await tx.query(`SELECT pg_advisory_xact_lock(hashtext('order:' || $1::text))`, [s.firmId]);
         const raced = await this.existing(s, tx, hash);
-        if (raced !== null) return { id: raced, fresh: false, confirmed: false };
+        if (raced !== null) return { id: raced, fresh: false };
         // The cart row is held to the end (Ruling 272): a cart change in another tab either is in
         // this build (then the hash differs) or waits and finds the cart gone.
         await tx.query('SELECT 1 FROM dealer.cart WHERE person_id = $1 FOR UPDATE', [s.personId]);
@@ -322,21 +260,6 @@ export class OrdersController {
         );
         if ((n.rows[0]?.n ?? 0) >= ORDERS_PER_PERSON_PER_DAY)
           throw new OrderError('order_count_limit');
-        // The code is checked last and under the lock (Ruling 271): it is used up only by the
-        // post that stores the order, never by one that a limit or a changed cart refuses.
-        let confirmed = false;
-        if (b.review.confirmNeeded) {
-          if (body.data.code === undefined || body.data.code === '')
-            throw new OrderError('confirm_required');
-          const v = await this.infra.authPool.query<{ outcome: string }>(
-            'SELECT outcome FROM auth.verify_order_confirm($1, $2, $3, $4, $5)',
-            [s.personId, s.deviceId, s.firmId, hash, body.data.code],
-          );
-          const outcome = v.rows[0]?.outcome;
-          if (outcome === 'wrong') throw new OrderError('confirm_wrong');
-          if (outcome !== 'ok') throw new OrderError('confirm_expired');
-          confirmed = true;
-        }
         const o = await tx.query<{ id: string }>(
           `INSERT INTO dealer.order_request (firm_id, person_id, role, payload_hash, units,
              line_count, total_incl_gst, ship_to_address, ship_to_lines, remarks, partner_ref,
@@ -354,7 +277,9 @@ export class OrdersController {
             b.shipTo.lines,
             b.review.remarks,
             b.review.partnerRef,
-            confirmed,
+            // No code to place an order (owner 23-11-2026, Ruling 250 undone); the column stays
+            // for the orders placed before.
+            false,
           ],
         );
         const orderId = o.rows[0]?.id ?? '';
@@ -381,21 +306,14 @@ export class OrdersController {
           );
         }
         await tx.query('DELETE FROM dealer.cart WHERE person_id = $1', [s.personId]);
-        return { id: orderId, fresh: true, confirmed };
+        return { id: orderId, fresh: true };
       }),
     );
     if (!id.fresh) {
       void reply.status(200);
       return this.detail(s, id.id);
     }
-    await this.infra.redis.del(reviewKey(s));
-    await audit(
-      this.infra,
-      s,
-      'order.submit',
-      { orderId: id.id, confirmedByCode: id.confirmed },
-      req,
-    );
+    await audit(this.infra, s, 'order.submit', { orderId: id.id }, req);
     this.log.info({ order: id.id }, 'order request placed');
     void reply.status(201);
     return this.detail(s, id.id);

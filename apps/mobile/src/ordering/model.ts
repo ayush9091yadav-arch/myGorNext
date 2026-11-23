@@ -31,9 +31,6 @@ export type OrderRoute =
   | { name: 'orders' }
   | { name: 'order'; id: string };
 
-/** The review screen's step: the review itself, or the WhatsApp code. */
-export type ReviewStep = 'review' | 'confirm';
-
 /** Open a screen on top; the same screen again does nothing. Sent replaces the review. */
 export function pushOrder(stack: readonly OrderRoute[], r: OrderRoute): OrderRoute[] {
   const top = stack[stack.length - 1];
@@ -47,12 +44,12 @@ export function pushOrder(stack: readonly OrderRoute[], r: OrderRoute): OrderRou
 export const popOrder = (stack: readonly OrderRoute[]): OrderRoute[] => stack.slice(0, -1);
 
 /** The protected screen's name for the open ordering screen (Ruling 264). */
-export function orderCaptureScreen(r: OrderRoute, step: ReviewStep): CaptureScreen {
+export function orderCaptureScreen(r: OrderRoute): CaptureScreen {
   switch (r.name) {
     case 'cart':
       return 'cart';
     case 'review':
-      return step === 'confirm' ? 'order_confirm' : 'order_review';
+      return 'order_review';
     case 'sent':
       return 'order_sent';
     case 'orders':
@@ -122,13 +119,6 @@ export function stateTone(s: OrderState): 'ok' | 'wait' | 'stop' | 'done' {
   if (FINAL_ORDER_STATES.includes(s) || s === 'dispatched' || s === 'delivered') return 'done';
   return 'ok';
 }
-
-/** The 6-digit code as typed: digits only, at most 6. */
-export const cleanCode = (s: string): string => s.replace(/\D/g, '').slice(0, 6);
-
-/** Seconds left before a new code may be asked. */
-export const resendLeft = (sentAtMs: number, nowMs: number, after: number): number =>
-  Math.max(0, Math.ceil(after - (nowMs - sentAtMs) / 1000));
 
 /** "1 unit" / "3 units". */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;

@@ -1,8 +1,5 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import {
-  CONFIRM_CODE_RE,
-  CONFIRM_RESEND_SECONDS,
-  ConfirmCodeResponse,
   OrderResponse,
   OrderReviewResponse,
   PARTNER_REF_RE,
@@ -10,7 +7,6 @@ import {
   ShipToResponse,
   cleanPartnerRef,
   cleanRemarks,
-  confirmReasonText,
   orderErrorText,
   rupees,
   shipToLabel,
@@ -31,117 +27,6 @@ import './orders.css';
 export const justSent = new Map<string, OrderDetail>();
 
 const codeOf = (err: unknown) => (err instanceof ApiError ? err.code : undefined);
-
-/** The fresh WhatsApp code for an order above the value (Ruling 250). */
-function ConfirmStep({
-  review,
-  busy,
-  error,
-  onSend,
-}: {
-  review: OrderReview;
-  busy: boolean;
-  error: string | null;
-  onSend: (code: string) => void;
-}) {
-  const ids = useId();
-  const [sent, setSent] = useState<{ sentTo: string; at: number } | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [askError, setAskError] = useState<string | null>(null);
-  const [code, setCode] = useState('');
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!sent) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, [sent]);
-
-  const wait = sent ? Math.max(0, CONFIRM_RESEND_SECONDS - Math.floor((now - sent.at) / 1000)) : 0;
-
-  async function ask() {
-    if (asking) return;
-    setAsking(true);
-    setAskError(null);
-    try {
-      const r = await apiPost(
-        '/orders/confirm-code',
-        { payloadHash: review.payloadHash },
-        ConfirmCodeResponse,
-      );
-      setSent({ sentTo: r.data.sentTo, at: Date.now() });
-      setNow(Date.now());
-      setCode('');
-    } catch (err) {
-      setAskError(orderErrorText(codeOf(err)));
-    } finally {
-      setAsking(false);
-    }
-  }
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!CONFIRM_CODE_RE.test(code)) {
-      setAskError('Enter the 6-digit code.');
-      return;
-    }
-    setAskError(null);
-    onSend(code);
-  };
-
-  return (
-    <section className="mod co-confirm" aria-labelledby={`${ids}-h`}>
-      <SectionHeader id={`${ids}-h`} title="Confirm with a code" />
-      <p className="co-text">
-        {confirmReasonText(review.confirmReason ?? 'order_value', review.confirmAbove)}
-      </p>
-      {!sent ? (
-        <button
-          type="button"
-          className={cx('btn primary co-act', asking && 'busy')}
-          onClick={() => void ask()}
-        >
-          <span className="btn-label">Send code on WhatsApp</span>
-        </button>
-      ) : (
-        <form className="co-code" onSubmit={submit} noValidate>
-          <p className="co-text" role="status">
-            Code sent to {sent.sentTo}. It works for 5 minutes.
-          </p>
-          <label className="report-label" htmlFor={`${ids}-code`}>
-            6-digit code
-          </label>
-          <input
-            id={`${ids}-code`}
-            className="report-input co-code-in"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-          />
-          <button type="submit" className={cx('btn primary co-act', busy && 'busy')}>
-            <span className="btn-label">Confirm and send order request</span>
-          </button>
-          {wait > 0 ? (
-            <p className="co-hint">You can ask for a new code in {wait} s.</p>
-          ) : (
-            <button type="button" className="link co-resend" onClick={() => void ask()}>
-              Send a new code
-            </button>
-          )}
-        </form>
-      )}
-      <div aria-live="polite">
-        {(askError ?? error) && (
-          <p className="msg bad" role="alert">
-            {askError ?? error}
-          </p>
-        )}
-      </div>
-    </section>
-  );
-}
 
 /** The lines and the total of what goes: the cart before the review, the server's review after. */
 function SummaryLines({
@@ -185,7 +70,7 @@ function SummaryLines({
 /**
  * `#checkout` (plan 13, Rulings 247-253): deliver to one of the firm's SAP addresses, remarks and
  * the partner's own reference, then the server's review of exactly what goes (its prices, its
- * hash), a code above the value, and "Send order request". No payment terms, no CD, no Pay now:
+ * hash), and "Send order request" (never a code: owner 23-11-2026). No payment terms, no CD, no Pay now:
  * the salesperson completes the terms (Ruling 251). On a wide screen the order summary and the
  * send button stay in a column beside the form (Ruling 276).
  */
@@ -246,7 +131,7 @@ export function CheckoutPage() {
     }
   }
 
-  async function send(code?: string) {
+  async function send() {
     if (busy || !review || !chosen) return;
     setBusy(true);
     setSendError(null);
@@ -258,7 +143,6 @@ export function CheckoutPage() {
           ...(review.remarks ? { remarks: review.remarks } : {}),
           ...(review.partnerRef ? { partnerRef: review.partnerRef } : {}),
           payloadHash: review.payloadHash,
-          ...(code ? { code } : {}),
         },
         OrderResponse,
       );
@@ -438,24 +322,22 @@ export function CheckoutPage() {
               <button type="button" className="link" onClick={edit}>
                 Change
               </button>
-              {!review.confirmNeeded && (
-                <div className="co-send">
-                  <div aria-live="polite">
-                    {sendError && (
-                      <p className="msg bad" role="alert">
-                        {sendError}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className={cx('btn primary co-act', busy && 'busy')}
-                    onClick={() => void send()}
-                  >
-                    <span className="btn-label">Send order request</span>
-                  </button>
+              <div className="co-send">
+                <div aria-live="polite">
+                  {sendError && (
+                    <p className="msg bad" role="alert">
+                      {sendError}
+                    </p>
+                  )}
                 </div>
-              )}
+                <button
+                  type="button"
+                  className={cx('btn primary co-act', busy && 'busy')}
+                  onClick={() => void send()}
+                >
+                  <span className="btn-label">Send order request</span>
+                </button>
+              </div>
             </section>
           ) : (
             <section className="mod co-review co-cart" aria-labelledby={`${ids}-cs`}>
@@ -473,15 +355,6 @@ export function CheckoutPage() {
             </section>
           )}
         </aside>
-        {review?.confirmNeeded && (
-          <ConfirmStep
-            key={review.payloadHash}
-            review={review}
-            busy={busy}
-            error={sendError}
-            onSend={(c) => void send(c)}
-          />
-        )}
       </div>
       <HelpCard lead="Questions about this order?" text="Call your GroNext team" />
     </section>

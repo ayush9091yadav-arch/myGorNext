@@ -2,7 +2,7 @@ import { ScrollView } from 'react-native';
 import { orderRef } from '@mygronext/shared';
 import { BackRow } from '../shop/ui';
 import { CartScreen } from './CartScreen';
-import { orderBackLabel, type OrderRoute, type ReviewStep } from './model';
+import { orderBackLabel, type OrderRoute } from './model';
 import { OrderScreen, OrdersScreen } from './OrdersScreen';
 import { ReviewScreen, SentView } from './ReviewScreen';
 import { o } from './ui';
@@ -17,7 +17,6 @@ export function OrderingStack({
   open,
   back,
   close,
-  onStep,
   onDocument,
   onShop,
 }: {
@@ -26,7 +25,6 @@ export function OrderingStack({
   open: (r: OrderRoute) => void;
   back: () => void;
   close: () => void;
-  onStep: (s: ReviewStep) => void;
   onDocument: (n: string) => void;
   onShop: () => void;
 }) {
@@ -48,7 +46,6 @@ export function OrderingStack({
         <ReviewScreen
           backLabel={label}
           onBack={back}
-          onStep={onStep}
           onSent={(d) => open({ name: 'sent', id: d.id, ref: d.ref })}
         />
       );

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
@@ -25,7 +25,6 @@ let firmA: string;
 let firmB: string;
 let personA: string;
 let personB: string;
-let deviceA: string;
 const orders: Record<string, string> = {};
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -100,13 +99,6 @@ beforeAll(async () => {
   personB = await seed.person();
   await seed.membership(personA, firmA);
   await seed.membership(personB, firmB);
-  deviceA = (
-    await seed.admin.query<{ id: string }>(
-      `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family)
-       VALUES ($1, $2, 'Chrome on Windows', 'chrome') RETURNING id`,
-      [personA, Buffer.from(randomUUID())],
-    )
-  ).rows[0]!.id;
   for (const f of [firmA, firmB]) {
     await seed.sync.query(
       `INSERT INTO dealer.ship_to (firm_id, sap_address, lines, is_default)
@@ -133,9 +125,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await seed.admin.query('DELETE FROM auth.order_confirm WHERE person_id = ANY($1)', [
-    [personA, personB],
-  ]);
   await seed.admin.query('DELETE FROM auth.trusted_device WHERE person_id = ANY($1)', [
     [personA, personB],
   ]);
@@ -368,7 +357,6 @@ describe('ordering schema (migration 028)', () => {
       schema.orderEvent,
       schema.orderInvoice,
       schema.orderChange,
-      schema.orderConfirm,
       schema.notification,
     ]) {
       const cfg = getTableConfig(t);
@@ -383,105 +371,18 @@ describe('ordering schema (migration 028)', () => {
   });
 });
 
-describe('the order confirmation code (Ruling 250)', () => {
-  const payload = hash('confirm-1');
-
-  async function request(p = payload, device = deviceA, firm = firmA) {
-    return (
-      await auth.query<{ outcome: string }>(
-        'SELECT outcome FROM auth.request_order_confirm($1, $2, $3, $4)',
-        [personA, device, firm, p],
-      )
-    ).rows[0]?.outcome;
-  }
-  async function claimAndSet(code: string) {
-    const c = await seed.sync.query<{ confirm_id: string; mobile: string }>(
-      'SELECT confirm_id, mobile FROM auth.claim_order_confirm_sends(10)',
+describe('no code to place an order (owner 23-11-2026, migration 040)', () => {
+  it('the order confirmation table and its functions are gone', async () => {
+    const t = await seed.admin.query<{ t: string | null }>(
+      `SELECT to_regclass('auth.order_confirm')::text AS t`,
     );
-    const mine = c.rows.filter((r) => r.mobile.includes(seed.run));
-    expect(mine.length).toBe(1);
-    const ok = await seed.sync.query<{ ok: boolean }>(
-      'SELECT auth.set_order_confirm_code($1, $2) AS ok',
-      [mine[0]!.confirm_id, code],
+    expect(t.rows[0]?.t).toBeNull();
+    const f = await seed.admin.query<{ proname: string }>(
+      `SELECT proname FROM pg_proc
+        WHERE pronamespace = 'auth'::regnamespace AND proname LIKE '%order_confirm%'`,
     );
-    expect(ok.rows[0]?.ok).toBe(true);
-  }
-  async function verify(code: string, p = payload, firm = firmA) {
-    return (
-      await auth.query<{ outcome: string; tries_left: number | null }>(
-        'SELECT outcome, tries_left FROM auth.verify_order_confirm($1, $2, $3, $4, $5)',
-        [personA, deviceA, firm, p, code],
-      )
-    ).rows[0];
-  }
-  const reset = () =>
-    seed.admin.query('DELETE FROM auth.order_confirm WHERE person_id = $1', [personA]);
-
-  it('a code is bound to the person, device, firm and the exact order, and is used once', async () => {
-    await reset();
-    expect(await request()).toBe('accepted');
-    await claimAndSet('123456');
-    expect((await verify('123456', hash('other order')))?.outcome).toBe('expired');
-    expect((await verify('123456', payload, firmB))?.outcome).toBe('expired');
-    expect(await verify('654321')).toEqual({ outcome: 'wrong', tries_left: 2 });
-    expect((await verify('123456'))?.outcome).toBe('ok');
-    expect((await verify('123456'))?.outcome).toBe('expired');
-  });
-
-  it('three wrong tries void the code', async () => {
-    await reset();
-    expect(await request()).toBe('accepted');
-    await claimAndSet('111111');
-    for (const left of [2, 1, 0]) expect((await verify('000000'))?.tries_left).toBe(left);
-    expect((await verify('111111'))?.outcome).toBe('expired');
-  });
-
-  it('60 seconds apart, 5 a person per IST day; a foreign device or firm gets nothing', async () => {
-    await reset();
-    expect(await request()).toBe('accepted');
-    expect(await request()).toBe('too_soon');
-    for (let i = 0; i < 4; i++) {
-      await seed.admin.query(
-        `UPDATE auth.order_confirm SET created_at = created_at - interval '61 seconds'
-          WHERE person_id = $1`,
-        [personA],
-      );
-      expect(await request()).toBe('accepted');
-    }
-    await seed.admin.query(
-      `UPDATE auth.order_confirm SET created_at = created_at - interval '61 seconds'
-        WHERE person_id = $1`,
-      [personA],
-    );
-    expect(await request()).toBe('limited');
-    await reset();
-    expect(await request(payload, randomUUID())).toBe('not_found');
-    expect(await request(payload, deviceA, firmB)).toBe('not_found');
-    expect(await request('not-a-hash')).toBe('not_found');
-  });
-
-  it('the api role cannot read the table; each function runs only as its role', async () => {
-    await expect(auth.query('SELECT code_hmac FROM auth.order_confirm')).rejects.toThrow(
-      /permission denied/,
-    );
-    const EXEC: Record<string, string[]> = {
-      'auth.request_order_confirm': ['portal_auth'],
-      'auth.verify_order_confirm': ['portal_auth'],
-      'auth.claim_order_confirm_sends': ['portal_sync'],
-      'auth.set_order_confirm_code': ['portal_sync'],
-      'auth.fail_order_confirm_send': ['portal_sync'],
-    };
-    for (const [fn, allowed] of Object.entries(EXEC)) {
-      const r = await seed.admin.query<{ role: string; ok: boolean }>(
-        `SELECT r AS role, has_function_privilege(r, p.oid, 'EXECUTE') AS ok
-           FROM pg_proc p, unnest(ARRAY['public','portal_api','portal_auth','portal_sync']) r
-          WHERE p.proname = $1 AND p.pronamespace = 'auth'::regnamespace`,
-        [fn.slice(5)],
-      );
-      expect(
-        r.rows.filter((x) => x.ok).map((x) => x.role),
-        fn,
-      ).toEqual(allowed);
-    }
+    expect(f.rows).toEqual([]);
+    // The login retention still runs without the table.
+    await seed.admin.query('SELECT auth.purge_login_records()');
   });
 });

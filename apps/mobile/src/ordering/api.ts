@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   BuyAgainResponse,
   CartResponse,
-  ConfirmCodeResponse,
   OrderResponse,
   OrderReviewResponse,
   OrdersResponse,
@@ -47,8 +46,6 @@ export const orderingApi = {
   shipTo: async () => (await apiGet('/orders/ship-to', ShipToResponse)).data.items,
   review: async (body: OrderReviewBody) =>
     (await apiPost('/orders/review', body, OrderReviewResponse)).data,
-  confirmCode: async (payloadHash: string) =>
-    (await apiPost('/orders/confirm-code', { payloadHash }, ConfirmCodeResponse)).data,
   submit: async (body: OrderSubmit) => (await apiPost('/orders', body, OrderResponse)).data,
   orders: async () => (await apiGet('/orders', OrdersResponse)).data.items,
   order: async (id: string) => await apiGet(`/orders/${encodeURIComponent(id)}`, OrderResponse),

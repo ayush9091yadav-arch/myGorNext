@@ -184,11 +184,6 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-dealer leak: a review refuses another firm's ship-to address",
     roleTest: 'role: only owner and purchaser can review an order',
   },
-  'POST /v1/orders/confirm-code': {
-    leakTest:
-      'two-dealer leak: a confirmation code is bound to the session person, device and firm',
-    roleTest: 'role: only owner and purchaser can ask for a confirmation code',
-  },
   'POST /v1/orders': {
     leakTest: 'two-dealer leak: an order is placed under the session firm and person only',
     roleTest: 'role: only owner and purchaser can send an order',
