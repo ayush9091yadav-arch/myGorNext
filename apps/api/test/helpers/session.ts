@@ -422,7 +422,7 @@ export class Seeder {
   ): Promise<void> {
     await this.sync.query(
       `INSERT INTO dealer.document_line
-         (document_id, firm_id, line_no, item_code, item_name, quantity, rate, discount_pct,
+         (document_id, firm_id, line_no, item_code, item_name, units, rate, discount_pct,
           taxable, gst_pct, gst_amount, line_total)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [

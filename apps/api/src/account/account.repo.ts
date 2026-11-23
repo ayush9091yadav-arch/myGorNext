@@ -495,7 +495,7 @@ export class AccountRepo {
       line_total: string;
     }>(
       `SELECT l.item_name AS name, l.item_code, i.model, i.id AS product_id,
-              l.quantity::text AS units, l.rate::text AS rate, l.discount_pct::text AS discount_pct,
+              l.units::text AS units, l.rate::text AS rate, l.discount_pct::text AS discount_pct,
               l.taxable::text AS taxable, l.gst_pct::text AS gst_pct,
               l.gst_amount::text AS gst_amount, l.line_total::text AS line_total
          FROM dealer.document_line l
