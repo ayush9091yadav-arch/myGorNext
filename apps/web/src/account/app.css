@@ -3390,6 +3390,10 @@
   text-decoration-color: var(--line-300);
   text-underline-offset: 3px;
 }
+.dd-line-body .dd-line-name.link {
+  justify-self: start;
+  min-height: 0;
+}
 .dd-line-name.link:hover {
   text-decoration-color: currentColor;
 }
@@ -3574,9 +3578,6 @@
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     align-items: start;
   }
-  .dd-status:not(.has-facts) .dd-status-main {
-    max-width: 880px;
-  }
   .dd-status .dd-facts {
     padding: 0 0 0 32px;
     border-top: 0;
@@ -3588,10 +3589,10 @@
   .dd-main {
     grid-template-columns: minmax(0, 1fr) 300px;
   }
-  .dd-main > .dd-actions:only-child {
-    grid-column: 2;
+  .dd-main.no-items {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .dd-actions {
+  .dd-main > .dd-actions {
     position: sticky;
     top: 16px;
   }
