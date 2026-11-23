@@ -14,6 +14,8 @@ import { clearPdfs } from './account/pdf';
 import { openFirm } from './auth/firm-switch';
 import { logout as logoutCall } from './auth/login-api';
 import { tokenStore } from './auth/token-store';
+import { clearPendingNotice } from './push/pending';
+import { syncPush } from './push/push';
 
 type State =
   | { status: 'loading' }
@@ -52,6 +54,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signedOut = useCallback(() => {
     // Ruling 135: no PDF of this session stays in the phone's cache.
     clearPdfs();
+    // Plan 15: a tapped notice is not opened for the next person to sign in.
+    clearPendingNotice();
     setState({ status: 'signed_out' });
     setEpoch((e) => e + 1);
   }, []);
@@ -62,7 +66,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      setState({ status: 'signed_in', me: await apiGet('/me', Me) });
+      const me = await apiGet('/me', Me);
+      setState({ status: 'signed_in', me });
+      // Plan 15 (Ruling 313): this phone's token, told to the API; nothing while push is off.
+      if (me.features.push) void syncPush();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) signedOut();
       // Not a 401: the session may be fine, so do not send them to the login screen for it.

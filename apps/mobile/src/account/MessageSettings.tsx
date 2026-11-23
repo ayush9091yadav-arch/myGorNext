@@ -6,15 +6,20 @@ import {
   NotifyPrefsResponse,
   type NotifyCategory,
 } from '@mygronext/shared';
-import { apiGet, apiPut } from '../api/client';
+import { ApiError, apiGet, apiPut } from '../api/client';
+import { PushSwitch } from '../push/PushSwitch';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Chip, Pill, SectionHeader, Sheet } from './ui';
 
 /*
- * Ruling 197: the one account file that names WhatsApp. It is rendered only when the API reports
+ * Ruling 197: the one account file that names WhatsApp, and only while the API reports
  * `features.messages` (NOTIFY_MESSAGES_ENABLED, refused while PILOT_READ_ONLY), so the read-only
- * pilot never shows it (Ruling 58 still holds there). The wording test checks every other rule.
+ * pilot never shows those words (Ruling 58 still holds there). Plan 15: the section is the
+ * Alerts settings, also shown when push is offered (Rulings 315, 318). The wording test checks
+ * every other rule.
  */
+/** Stable props for the switch (its effect keys on them). */
+const PUSH_ON = { push: true } as const;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** A typed time as the number pad types it: digits only, the colon put in (HH:MM). */
@@ -31,12 +36,19 @@ export function quietProblem(on: boolean, from: string, to: string): string {
   return '';
 }
 
+/** The quiet-hours chip's words, for both channels (pure, for tests). */
+export const quietLabel = (on: boolean) =>
+  on
+    ? 'Quiet hours (India time): alerts wait until they end'
+    : 'Quiet hours off: alerts come at any time';
+
 /**
- * Message alert settings, only when the API says message alerts are on (never the pilot): the
- * groups, and the quiet hours on or off with their start and end typed as HH:MM (India time).
+ * The Alerts settings, when message alerts are on or push is offered: the phone's push switch,
+ * the groups ("Tell me about"), and the quiet hours on or off with their start and end typed as
+ * HH:MM (India time). A 404 (push offered only to the web) shows nothing.
  */
-export function MessageSettings() {
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
+export function MessageSettings({ messages, push }: { messages: boolean; push: boolean }) {
+  const [state, setState] = useState<'loading' | 'ok' | 'error' | 'none'>('loading');
   const [cats, setCats] = useState<NotifyCategory[]>([]);
   const [on, setOn] = useState<NotifyCategory[]>([]);
   const [quietOn, setQuietOn] = useState(true);
@@ -59,7 +71,8 @@ export function MessageSettings() {
         }
         setState('ok');
       },
-      () => live && setState('error'),
+      (err: unknown) =>
+        live && setState(err instanceof ApiError && err.status === 404 ? 'none' : 'error'),
     );
     return () => {
       live = false;
@@ -89,18 +102,25 @@ export function MessageSettings() {
     }
   };
 
+  if (state === 'none') return null;
   return (
-    <Sheet label="WhatsApp messages">
-      <SectionHeader title="WhatsApp messages" />
+    <Sheet label="Alerts">
+      <SectionHeader title="Alerts" />
       {state === 'loading' ? (
         <Text style={n.meta}>Loading…</Text>
       ) : state === 'error' ? (
-        <Text style={n.meta}>Your message settings did not load. Try again later.</Text>
+        <Text style={n.meta}>Your alert settings did not load. Try again later.</Text>
       ) : (
         <View style={n.settings}>
-          <Text style={n.body}>
-            We send a short WhatsApp message for the groups you choose. It names the document or the
-            brand and a date, never an amount. Reply STOP to stop them.
+          {push && <PushSwitch features={PUSH_ON} />}
+          {messages && (
+            <Text style={n.body}>
+              We send a short WhatsApp message for the groups you choose. It names the document or
+              the brand and a date, never an amount. Reply STOP to stop them.
+            </Text>
+          )}
+          <Text style={n.legend} accessibilityRole="header">
+            Tell me about
           </Text>
           <View style={n.chips}>
             {cats.map((c) => (
@@ -112,15 +132,7 @@ export function MessageSettings() {
               />
             ))}
           </View>
-          <Chip
-            label={
-              quietOn
-                ? 'Quiet hours (India time): messages wait until they end'
-                : 'Quiet hours off: messages come at any time'
-            }
-            on={quietOn}
-            onPress={() => setQuietOn((x) => !x)}
-          />
+          <Chip label={quietLabel(quietOn)} on={quietOn} onPress={() => setQuietOn((x) => !x)} />
           {quietOn && (
             <QuietTimes
               from={from}
@@ -199,6 +211,7 @@ const n = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   body: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  legend: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink700 },
   meta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   settings: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   NotificationCountResponse,
@@ -22,8 +22,9 @@ export const BELL_POLL_MS = 60_000;
  * The unread count for the band's bell. Memory only; the signed-in tree remounts on a firm switch
  * and sign-out, so the count goes with it. A failed ask keeps the last count, never an error.
  */
-export function useUnreadCount(): [number, (n: number) => void] {
+export function useUnreadCount(): [number, (n: number) => void, () => void] {
   const [n, setN] = useState(0);
+  const askRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     let live = true;
     const ask = () => {
@@ -33,6 +34,7 @@ export function useUnreadCount(): [number, (n: number) => void] {
         () => undefined,
       );
     };
+    askRef.current = ask;
     ask();
     const timer = setInterval(ask, BELL_POLL_MS);
     const sub = AppState.addEventListener('change', (st) => st === 'active' && ask());
@@ -42,7 +44,9 @@ export function useUnreadCount(): [number, (n: number) => void] {
       sub.remove();
     };
   }, []);
-  return [n, setN];
+  // Plan 15 (Ruling 320): a push while the app is in front asks again at once.
+  const askNow = useCallback(() => askRef.current(), []);
+  return [n, setN, askNow];
 }
 
 /** The bell before "Call GroNext": the count as a badge ("9+" past 9), none at 0. Pure. */
@@ -129,15 +133,31 @@ export function NotificationList({
  * the last 90 days for this firm and person, only the kinds this role may see, never an amount.
  * Opening one marks it read and goes to its screen.
  */
+/** Plan 15 (Ruling 326): the notice a tapped push names, if the list still has it. */
+export function noticeToOpen(
+  items: readonly Notification[],
+  openId: string | null,
+): Notification | null {
+  return openId === null ? null : (items.find((i) => i.id === openId) ?? null);
+}
+
 export function NotificationsScreen({
   firmName,
   messages,
+  push = false,
+  openId = null,
+  onOpened,
   onBack,
   onGo,
   onUnread,
 }: {
   firmName: string;
   messages: boolean;
+  /** Plan 15: push is offered on this phone (features.push). */
+  push?: boolean;
+  /** A tapped push: opened once the list has loaded, as a row tap does. */
+  openId?: string | null;
+  onOpened?: () => void;
   onBack: () => void;
   onGo: (l: NotificationLink) => void;
   onUnread: (n: number) => void;
@@ -161,6 +181,16 @@ export function NotificationsScreen({
     }
     onGo(i.link);
   };
+  const pending = useRef(openId);
+  pending.current = openId;
+  useEffect(() => {
+    if (pending.current === null || q.state !== 'ok') return;
+    const hit = noticeToOpen(items, pending.current);
+    pending.current = null;
+    onOpened?.();
+    if (hit !== null) open(hit);
+  }, [q.state, openId]);
+
   const markAll = async () => {
     setError('');
     try {
@@ -204,7 +234,7 @@ export function NotificationsScreen({
           </View>
         )}
       </Sheet>
-      {messages && <MessageSettings />}
+      {(messages || push) && <MessageSettings messages={messages} push={push} />}
       <View style={n.pad}>
         <HelpCard />
       </View>

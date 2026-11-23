@@ -87,6 +87,9 @@ export async function canAskAgain(mode: 'live' | 'fake'): Promise<boolean> {
   }
 }
 
+/** True when this build can do push on this phone (App.tsx listens for taps only then). */
+export const pushCapable = (): boolean => real.capable();
+
 /** The tap and in-front listeners of the real provider (App.tsx, once). */
 export const appPush = {
   onTap: (cb: Parameters<AppPushProvider['onTap']>[0]) => real.onTap(cb),

@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentRow, OpenItem, ProductCard, ProductsResponse } from '@mygronext/shared';
 import { flatten, rnMock } from './rn-shim';
 
+vi.mock('expo-notifications', async () => (await import('./rn-shim')).notificationsMock());
+// Plan 15: the Alerts settings reach the push provider, which reads the build's extra.
+vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: {} } } }));
 vi.mock('react-native', () => ({
   ...rnMock(),
   ScrollView: 'ScrollView',

@@ -7,6 +7,7 @@ import { rnMock } from './rn-shim';
 
 // Notifications on the phone (plan 10, Rulings 189, 195). Every firm, number and name is synthetic.
 
+vi.mock('expo-notifications', async () => (await import('./rn-shim')).notificationsMock());
 vi.mock('react-native', () => ({
   ...rnMock(),
   ScrollView: 'ScrollView',
@@ -100,7 +101,9 @@ describe('the bell (Ruling 195)', () => {
     // Settings only when the API says message alerts are on.
     expect(home).toMatch(/messages=\{me\.features\.messages\}/);
     const screen = src('account/NotificationsScreen.tsx');
-    expect(screen).toMatch(/\{messages && <MessageSettings \/>\}/);
+    expect(screen).toMatch(
+      /\{\(messages \|\| push\) && <MessageSettings messages=\{messages\} push=\{push\} \/>\}/,
+    );
     expect(screen).toMatch(/setInterval\(ask, BELL_POLL_MS\)/);
     expect(screen).toMatch(/AppState\.currentState !== 'active'/);
     expect(ns.BELL_POLL_MS).toBe(60_000);
@@ -138,5 +141,140 @@ describe('the list (Ruling 189)', () => {
         render(ns.NotificationList, { items: [], onOpen: vi.fn(), firmName: 'Shree Traders' }),
       ),
     ).toBe('Nothing new for Shree Traders. New invoices, credit notes and brand news show here.');
+  });
+});
+
+// ---- plan 15: Alerts, the phone push switch and a tapped push (Rulings 315-326)
+
+const sw = await import('../src/push/PushSwitch');
+const pend = await import('../src/push/pending');
+const N1 = '5e000000-0000-4000-8000-000000000001';
+const FA = '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b';
+const FB = '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c';
+const FX = '2d0a4c1f-5e3f-4a71-8c9d-3e4f5a6b7c8d';
+const meOf = (firms = [FA]) => ({ firm: { id: FA }, firms: firms.map((id) => ({ id })) });
+const view = (o: Partial<Parameters<typeof sw.PushSwitchView>[0]> = {}) =>
+  render(sw.PushSwitchView, {
+    on: false,
+    busy: false,
+    note: null,
+    showSettings: false,
+    onToggle: vi.fn(),
+    onOpenSettings: vi.fn(),
+    ...o,
+  });
+
+describe('Alerts on the phone (plan 15)', () => {
+  it('alerts: no switch, no settings and no call when neither messages nor push is offered', async () => {
+    const home = src('Home.tsx');
+    expect(home).toMatch(/push=\{me\.features\.push\}/);
+    const screen = src('account/NotificationsScreen.tsx');
+    expect(screen).toMatch(/\{\(messages \|\| push\) && <MessageSettings/);
+    // The switch's own read makes no call while push is not offered.
+    const { loadPush } = await import('../src/push/push');
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    try {
+      expect((await loadPush({ push: false })).state).toBe('hidden');
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('alerts: with push only the switch and groups show and WhatsApp is not named', () => {
+    const settings = src('account/MessageSettings.tsx');
+    expect(settings).toMatch(/<SectionHeader title="Alerts" \/>/);
+    expect(settings).toMatch(/\{push && <PushSwitch features=\{PUSH_ON\} \/>\}/);
+    expect(settings).toMatch(/Tell me about/);
+    // The only WhatsApp words sit inside `{messages && (...)}`.
+    const at = settings.indexOf('WhatsApp message for');
+    expect(at).toBeGreaterThan(0);
+    expect(settings.lastIndexOf('{messages && (', at)).toBeGreaterThan(
+      settings.lastIndexOf(')}', at),
+    );
+    expect((settings.match(/WhatsApp/g) ?? []).length).toBe(2); // the comment and the paragraph
+    expect(textOf(view())).not.toMatch(/whatsapp/i);
+  });
+
+  it('push switch: on asks once and shows on; a refusal shows the phone-settings line and the Open settings button only when it cannot ask again', () => {
+    const onToggle = vi.fn();
+    const off = all(view({ onToggle }));
+    const sw1 = off.find((e) => e.props['accessibilityRole'] === 'switch');
+    expect(sw1?.props['accessibilityLabel']).toBe('Notifications on this phone');
+    expect(sw1?.props['value']).toBe(false);
+    (sw1?.props['onValueChange'] as (v: boolean) => void)(true);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(
+      all(view({ on: true })).find((e) => e.props['accessibilityRole'] === 'switch')?.props[
+        'value'
+      ],
+    ).toBe(true);
+    const busy = all(view({ busy: true })).find((e) => e.props['accessibilityRole'] === 'switch');
+    expect(busy?.props['disabled']).toBe(true);
+    const blockedAsk = textOf(view({ note: 'blocked', showSettings: false }));
+    expect(blockedAsk).toContain("Notifications are off for myGroNext in your phone's settings.");
+    expect(blockedAsk).not.toContain('Open settings');
+    const onOpenSettings = vi.fn();
+    const blocked = all(view({ note: 'blocked', showSettings: true, onOpenSettings }));
+    const btn = blocked.find((e) => e.props['accessibilityRole'] === 'button');
+    expect(textOf(btn)).toBe('Open settings');
+    (btn?.props['onPress'] as () => void)();
+    expect(onOpenSettings).toHaveBeenCalled();
+    const failed = all(view({ note: 'failed' })).find(
+      (e) => e.props['accessibilityRole'] === 'alert',
+    );
+    expect(textOf(failed)).toBe('That did not go through. Try again.');
+    expect(src('push/PushSwitch.tsx')).toMatch(/Linking\.openSettings\(\)/);
+  });
+
+  it('tap: a notice of the open firm opens as a row tap does and is marked read', () => {
+    expect(pend.noticeAction({ n: N1, firm: FA }, meOf())).toBe('open');
+    const items = [note(1), note(2)];
+    expect(ns.noticeToOpen(items, items[1]!.id)).toBe(items[1]);
+    // The screen opens it with the same `open` a row tap uses (which marks it read).
+    const screen = src('account/NotificationsScreen.tsx');
+    expect(screen).toMatch(/const hit = noticeToOpen\(items, pending\.current\);/);
+    expect(screen).toMatch(/if \(hit !== null\) open\(hit\);/);
+    expect(screen).toMatch(/apiPost\('\/notifications\/read', \{ ids: \[i\.id\] \}/);
+  });
+
+  it('tap: a notice of my other firm switches the firm first, then opens', () => {
+    expect(pend.noticeAction({ n: N1, firm: FB }, meOf([FA, FB]))).toBe('switch');
+    const home = src('Home.tsx');
+    expect(home).toMatch(/if \(act === 'switch'\) \{\s+void switchRef\.current\(d\.firm\)/);
+    // The pending notice is only peeked before the switch, so it survives the remount.
+    expect(home.indexOf('peekPendingNotice()')).toBeLessThan(home.indexOf('takePendingNotice()'));
+  });
+
+  it('tap: a notice of a firm that is not mine, or one that is gone, opens the list', () => {
+    expect(pend.noticeAction({ n: N1, firm: FX }, meOf([FA, FB]))).toBe('list');
+    expect(ns.noticeToOpen([note(1)], N1.replace('1', '9'))).toBeNull();
+    expect(ns.noticeToOpen([note(1)], null)).toBeNull();
+    expect(src('Home.tsx')).toMatch(/setOpenNotice\(act === 'open' \? d\.n : null\);/);
+  });
+
+  it('tap: signed out, the notice opens after the sign-in; log out forgets it', () => {
+    pend.setPendingNotice({ n: N1, firm: FA });
+    // Nothing takes it until the signed-in Home mounts and handles it.
+    expect(pend.peekPendingNotice()).toEqual({ n: N1, firm: FA });
+    expect(src('Home.tsx')).toMatch(
+      /useEffect\(\(\) => \{\s+handleNotice\(\);\s+return onPendingNotice\(handleNotice\);/,
+    );
+    expect(src('App.tsx')).toMatch(/appPush\.initialTap\(\)/);
+    expect(src('App.tsx')).toMatch(/return appPush\.onTap\(setPendingNotice\);/);
+    expect(src('session.tsx')).toMatch(/clearPdfs\(\);\s+\/\/[^\n]*\n\s+clearPendingNotice\(\);/);
+    pend.clearPendingNotice();
+    expect(pend.takePendingNotice()).toBeNull();
+  });
+
+  it('in front: a push refreshes the bell and shows nothing', () => {
+    expect(src('Home.tsx')).toMatch(/appPush\.onReceive\(askUnread\)/);
+    expect(src('account/NotificationsScreen.tsx')).toMatch(/askRef\.current = ask;/);
+    expect(src('push/provider.ts')).toMatch(/shouldShowBanner: false/);
+  });
+
+  it('session: sync runs after sign-in only when features.push', () => {
+    expect(src('session.tsx')).toMatch(/if \(me\.features\.push\) void syncPush\(\);/);
   });
 });

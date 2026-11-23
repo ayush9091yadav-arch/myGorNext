@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callUrl, can, istToday, type Me, type NotificationLink } from '@mygronext/shared';
@@ -37,6 +37,14 @@ import {
 import { OrderingStack } from './ordering/OrderingStack';
 import { CartButton } from './ordering/ui';
 import { useSession } from './session';
+import {
+  clearPendingNotice,
+  noticeAction,
+  onPendingNotice,
+  peekPendingNotice,
+  takePendingNotice,
+} from './push/pending';
+import { appPush, pushCapable } from './push/push';
 import { fontFamily, t, TARGET } from './theme';
 
 /**
@@ -60,7 +68,9 @@ export function Home({ me }: { me: Me }) {
   const [reporting, setReporting] = useState(false);
   // Plan 10 (Ruling 195): the notification screen, under the Home tab.
   const [notifying, setNotifying] = useState(false);
-  const [unread, setUnread] = useUnreadCount();
+  const [unread, setUnread, askUnread] = useUnreadCount();
+  // Plan 15 (Ruling 326): the notice a tapped push names, opened once the list loads.
+  const [openNotice, setOpenNotice] = useState<string | null>(null);
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
   // Ruling 214: the number Documents opens searched for, and a key so each search starts fresh.
   const [docQuery, setDocQuery] = useState({ n: 0, q: '' });
@@ -213,8 +223,8 @@ export function Home({ me }: { me: Me }) {
   useProtectedScreen(shielded);
 
   const others = me.firms.filter((f) => f.id !== me.firm.id);
-  const doSwitch = async (firmId: string) => {
-    if (switching) return;
+  const doSwitch = async (firmId: string): Promise<boolean> => {
+    if (switching) return false;
     setSwitching(true);
     setError('');
     // On success the session drops this tree at once and remounts it on the new firm, with
@@ -222,8 +232,42 @@ export function Home({ me }: { me: Me }) {
     if (!(await switchFirm(firmId))) {
       setError('The firm was not switched. Try again.');
       setSwitching(false);
+      return false;
     }
+    return true;
   };
+
+  // Plan 15 (Ruling 326): a tapped push. The open firm's notice opens as a row tap does; another
+  // firm of mine is switched to first (the pending notice survives the remount, module memory);
+  // a firm that is not mine, or a failed switch, opens the list.
+  const switchRef = useRef(doSwitch);
+  switchRef.current = doSwitch;
+  const handleNotice = useCallback(() => {
+    const d = peekPendingNotice();
+    if (d === null) return;
+    const act = noticeAction(d, me);
+    if (act === 'switch') {
+      void switchRef.current(d.firm).then((ok) => {
+        if (ok) return;
+        clearPendingNotice();
+        setOpenNotice(null);
+        openNotifications();
+      });
+      return;
+    }
+    takePendingNotice();
+    setOpenNotice(act === 'open' ? d.n : null);
+    openNotifications();
+  }, [me, openNotifications]);
+  useEffect(() => {
+    handleNotice();
+    return onPendingNotice(handleNotice);
+  }, [handleNotice]);
+  // Ruling 320: a push while the app is in front shows nothing; the bell asks again.
+  useEffect(
+    () => (me.features.push && pushCapable() ? appPush.onReceive(askUnread) : undefined),
+    [me.features.push, askUnread],
+  );
 
   const doLogout = async () => {
     if (busy) return;
@@ -360,6 +404,9 @@ export function Home({ me }: { me: Me }) {
                 <NotificationsScreen
                   firmName={me.firm.name}
                   messages={me.features.messages}
+                  push={me.features.push}
+                  openId={openNotice}
+                  onOpened={() => setOpenNotice(null)}
                   onBack={() => setNotifying(false)}
                   onGo={goNotice}
                   onUnread={setUnread}

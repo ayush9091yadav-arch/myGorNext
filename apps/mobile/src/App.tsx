@@ -13,10 +13,22 @@ import { LoginScreen } from './login/LoginScreen';
 import { Button } from './login/ui';
 import { UpgradeScreen } from './security/UpgradeScreen';
 import { SessionProvider, useSession } from './session';
+import { setPendingNotice } from './push/pending';
+import { appPush, pushCapable } from './push/push';
 import { fontFamily, ink } from './theme';
 
 function Root() {
   const { state, epoch, reload } = useSession();
+  // Plan 15 (Ruling 326): a tapped push (now, or the one that started the app) waits in memory
+  // until a signed-in screen opens it. Only in a build that can do push.
+  useEffect(() => {
+    if (!pushCapable()) return;
+    void appPush.initialTap().then(
+      (d) => d !== null && setPendingNotice(d),
+      () => undefined,
+    );
+    return appPush.onTap(setPendingNotice);
+  }, []);
   const [fontsLoaded] = useFonts({
     [fontFamily.regular]: Inter_400Regular,
     [fontFamily.medium]: Inter_500Medium,
