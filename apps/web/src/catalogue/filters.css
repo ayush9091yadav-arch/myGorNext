@@ -227,19 +227,6 @@
   border-top: 1px solid var(--line-300);
 }
 
-/* the offer badge on a product photo (Ruling 343) */
-.pc-art .pc-offer {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  margin: 0;
-  padding: 2px 7px;
-  background: var(--amber-500);
-  color: var(--ink-900);
-  font-size: 11px;
-  line-height: 16px;
-}
-
 @media (min-width: 1024px) {
   .plist-layout {
     grid-template-columns: 240px minmax(0, 1fr);
