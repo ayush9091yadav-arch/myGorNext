@@ -269,6 +269,14 @@
   width: 100%;
   height: 84px;
   border-radius: var(--r-tile);
+  overflow: hidden;
+  aspect-ratio: auto;
+}
+/* the whole product shows, never cropped */
+.hh-card .ph-box.hh-card-ph img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .hh-name {
   overflow: hidden;
@@ -399,8 +407,10 @@
     padding: 0 16px 4px;
     gap: 16px;
   }
+  /* every card fits the row on a computer (no card cut at the edge) */
   .hh-card {
-    flex: 1 0 200px;
+    flex: 1 1 0;
+    min-width: 168px;
     max-width: 280px;
   }
   .hh-card a {
