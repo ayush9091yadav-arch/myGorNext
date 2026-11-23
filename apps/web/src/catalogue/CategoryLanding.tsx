@@ -5,6 +5,7 @@ import {
   brandTiles,
   can,
   freshFirst,
+  landingBundleLinks,
   landingCounts,
   landingPriceBands,
   landingRails,
@@ -82,6 +83,24 @@ export function RailFetch({ rail, report }: { rail: LandingRail; report: Report 
 }
 
 /**
+ * Ruling 403: the category's bundles named in the band ("Laptop bundles"; "<Category> bundles"
+ * when several types have them), from the category's own bundle read. Nothing while it loads,
+ * fails or is empty. A product count only: never a price or a saving (Ruling 122).
+ */
+function BundleLinks({ category, categoryName }: { category: CategoryCode; categoryName: string }) {
+  const q = useCatalogueQuery(productsPath({ category, has: 'bundle' }), ProductsResponse);
+  if (q.state !== 'ok' || !q.data) return null;
+  const links = landingBundleLinks({ category, categoryName, groups: q.data.facets.groups });
+  return links.map((x) => (
+    <a key={x.id} className="lp-band-bundle" href={listHash(x.query)}>
+      {x.title}
+      <span className="lp-band-bundle-n">{productsText(x.count)}</span>
+      <Icon name="chevron" size={16} />
+    </a>
+  ));
+}
+
+/**
  * A Shop category as a landing page (Ruling 373; amends 300), from the catalogue's own reads
  * only: a band with the category's name, counts and real product photos of its biggest groups;
  * "Shop by type" (each item group with a real product photo); "Shop by brand" (photo tiles,
@@ -141,10 +160,13 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
           </h2>
           <p className="lp-band-counts">{landingCounts(total, brands.length, offers)}</p>
           {!priceRole && <p className="lp-band-note">{NO_PRICE_ROLE}</p>}
-          <a className="lp-band-all" href={listHash({ category })}>
-            See all {productsText(total)}
-            <Icon name="chevron" size={16} />
-          </a>
+          <div className="lp-band-links">
+            <a className="lp-band-all" href={listHash({ category })}>
+              See all {productsText(total)}
+              <Icon name="chevron" size={16} />
+            </a>
+            {bundles && <BundleLinks category={category} categoryName={cat.name} />}
+          </div>
         </div>
         {bandPhotos.length > 0 && (
           <ul className="lp-band-art" aria-hidden="true">

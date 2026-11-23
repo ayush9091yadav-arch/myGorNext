@@ -3,6 +3,7 @@ import {
   BANNED_CATALOGUE_WORDS,
   Role,
   can,
+  landingBundleLinks,
   landingCounts,
   landingPriceBands,
   landingRails,
@@ -185,5 +186,60 @@ describe('fresh first (Ruling 373)', () => {
       { id: 'c', items: [card(2), card(4)] },
     ]);
     expect(again['c']).toEqual([]);
+  });
+});
+
+describe('category bundle links (Ruling 403)', () => {
+  const laptop = { slug: 'laptop', name: 'Laptop', count: 30 };
+  test('none without bundles in the category', () => {
+    expect(
+      landingBundleLinks({ category: 'CE', categoryName: 'Consumer electronics', groups: [] }),
+    ).toEqual([]);
+    expect(
+      landingBundleLinks({
+        category: 'CE',
+        categoryName: 'Consumer electronics',
+        groups: [g('tv', 0)],
+      }),
+    ).toEqual([]);
+  });
+  test('one type with bundles: "<Type> bundles", opening that type\'s bundles', () => {
+    expect(landingBundleLinks({ category: 'IT', categoryName: 'IT', groups: [laptop] })).toEqual([
+      {
+        id: 'bundles-laptop',
+        title: 'Laptop bundles',
+        count: 30,
+        query: { category: 'IT', group: 'laptop', has: 'bundle' },
+      },
+    ]);
+  });
+  test('several types: "<Category> bundles" first, then each type, biggest first', () => {
+    const links = landingBundleLinks({
+      category: 'IT',
+      categoryName: 'IT',
+      groups: [
+        { slug: 'aio', name: 'Aio', count: 2 },
+        laptop,
+        { slug: 'desktop', name: 'Desktop', count: 0 },
+      ],
+    });
+    expect(links.map((x) => [x.title, x.count])).toEqual([
+      ['IT bundles', 32],
+      ['Laptop bundles', 30],
+      ['Aio bundles', 2],
+    ]);
+    expect(links[0]!.query).toEqual({ category: 'IT', has: 'bundle' });
+    expect(links[2]!.query).toEqual({ category: 'IT', group: 'aio', has: 'bundle' });
+  });
+  test('never a price, a saving or a stock word in a title (Rulings 104, 122)', () => {
+    const links = landingBundleLinks({
+      category: 'IT',
+      categoryName: 'IT',
+      groups: [laptop, g('aio', 3)],
+    });
+    for (const x of links) {
+      expect(x.title).not.toMatch(/₹|save|saving|stock|free/i);
+      expect(x.title).not.toMatch(BANNED_CATALOGUE_WORDS);
+    }
   });
 });

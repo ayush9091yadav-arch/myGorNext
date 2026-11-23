@@ -9,11 +9,19 @@ import {
   OrderSubmit,
   OrdersResponse,
   type OrderReview,
+  type PickupChoice,
+  type PickupView,
   PARTNER_REF_RE,
+  PickupOptionsResponse,
   ShipToResponse,
   cleanPartnerRef,
+  cleanCollector,
   cleanRemarks,
+  collectorOk,
   fromPaise,
+  pickupDays,
+  pickupProblem,
+  slotText,
   istToday,
   remarksProblem,
   toPaise,
@@ -40,6 +48,7 @@ import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { type PricedCart, payloadHash, pricedCart } from './cart.repo.js';
+import { readPickupSettings } from './pickup.repo.js';
 import { audit, badRequest, OrderError, requireOrdering } from './ordering.js';
 import {
   canRequest,
@@ -59,7 +68,9 @@ const IST_DAY = `date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZO
 interface Built {
   priced: PricedCart;
   review: OrderReview;
-  shipTo: { id: string; name: string; lines: string[] };
+  /** Delivery: the address; null for a self-pickup (Ruling 402). */
+  shipTo: { id: string; name: string; lines: string[] } | null;
+  pickup: PickupView | null;
 }
 
 /**
@@ -118,13 +129,62 @@ export class OrdersController {
     });
   }
 
+  // ------------------------------------------------------------------ self-pickup (Ruling 402)
+
+  /** Where and when the partner can collect, as of now (Sales Connect's settings, else defaults). */
+  @Get('pickup-options')
+  @RequirePermission('orders.place')
+  async pickupOptions(@CurrentSession() s: SessionData): Promise<PickupOptionsResponse> {
+    requireOrdering(this.cfg);
+    const now = this.clock.now();
+    const settings = await this.db.run(s, (tx) => readPickupSettings(tx, now));
+    return PickupOptionsResponse.parse({
+      data: {
+        branches: settings.branches,
+        days: pickupDays(settings, now).map((d) => ({
+          date: d.date,
+          slots: d.slots.map((x) => ({ code: x.code, label: slotText(x.start, x.end) })),
+        })),
+      },
+      asOf: new Date(now).toISOString(),
+    });
+  }
+
+  /** The partner's pickup choice checked against the settings now; throws OrderError. */
+  private async pickupOf(tx: DealerTx, choice: PickupChoice | undefined): Promise<PickupView> {
+    if (choice === undefined) throw new OrderError('pickup_needed');
+    const now = this.clock.now();
+    const settings = await readPickupSettings(tx, now);
+    const problem = pickupProblem(settings, now, choice);
+    if (problem !== null) throw new OrderError(problem);
+    const collector = cleanCollector(choice.collector);
+    if (!collectorOk(collector)) throw new OrderError('pickup_collector');
+    const branch = settings.branches.find((b) => b.code === choice.branch);
+    const slot = settings.slots.find((x) => x.code === choice.slot);
+    if (branch === undefined || slot === undefined) throw new OrderError('pickup_branch');
+    return {
+      branch: branch.code,
+      branchName: branch.name,
+      date: choice.date,
+      slot: slot.code,
+      slotLabel: slotText(slot.start, slot.end),
+      collector,
+    };
+  }
+
   // ------------------------------------------------------------------ review
 
-  /** Prices the cart, checks the ship-to, remarks, reference and limits; throws OrderError. */
+  /** Prices the cart, checks the ship-to or pickup, remarks, reference and limits; throws OrderError. */
   private async build(
     tx: DealerTx,
     s: SessionData,
-    body: { shipToId: string; remarks?: string | undefined; partnerRef?: string | undefined },
+    body: {
+      shipToId?: string | undefined;
+      remarks?: string | undefined;
+      partnerRef?: string | undefined;
+      fulfilment?: 'delivery' | 'pickup' | undefined;
+      pickup?: PickupChoice | undefined;
+    },
   ): Promise<Built> {
     const remarksText = cleanRemarks(body.remarks ?? '');
     if (remarksProblem(remarksText) !== null) throw new OrderError('remarks_too_long');
@@ -132,16 +192,25 @@ export class OrdersController {
     const partnerRef = cleanPartnerRef(body.partnerRef);
     if (partnerRef !== null && !PARTNER_REF_RE.test(partnerRef))
       throw new OrderError('partner_ref_invalid');
-    const st = await tx.query<{
-      id: string;
-      sap_address: string;
-      lines: string[];
-      is_default: boolean;
-    }>('SELECT id, sap_address, lines, is_default FROM dealer.ship_to WHERE id = $1', [
-      body.shipToId,
-    ]);
-    const ship = st.rows[0];
-    if (ship === undefined) throw new OrderError('ship_to_unknown');
+    const fulfilment = body.fulfilment ?? 'delivery';
+    let ship: { id: string; sap_address: string; lines: string[]; is_default: boolean } | null =
+      null;
+    let pickup: PickupView | null = null;
+    if (fulfilment === 'delivery') {
+      if (body.shipToId === undefined) throw new OrderError('ship_to_unknown');
+      const st = await tx.query<{
+        id: string;
+        sap_address: string;
+        lines: string[];
+        is_default: boolean;
+      }>('SELECT id, sap_address, lines, is_default FROM dealer.ship_to WHERE id = $1', [
+        body.shipToId,
+      ]);
+      ship = st.rows[0] ?? null;
+      if (ship === null) throw new OrderError('ship_to_unknown');
+    } else {
+      pickup = await this.pickupOf(tx, body.pickup);
+    }
     const priced = await pricedCart(tx, s.personId, this.clock.now());
     if (priced.lines.length === 0) throw new OrderError('cart_empty');
     if (!priced.cart.ready) throw new OrderError('cart_not_ready');
@@ -156,18 +225,22 @@ export class OrdersController {
     const firmDay = toPaise(day.rows[0]?.firm ?? '0');
     if (firmDay + total > rupees(this.cfg.orders.maxDayInr))
       throw new OrderError('order_day_limit');
-    const shipTo = { id: ship.id, name: ship.sap_address, lines: ship.lines };
+    const shipTo =
+      ship === null ? null : { id: ship.id, name: ship.sap_address, lines: ship.lines };
     return {
       priced,
       shipTo,
+      pickup,
       review: {
         lines: priced.cart.lines,
         units: priced.cart.units,
         totalInclGst: fromPaise(total),
-        shipTo: { ...shipTo, isDefault: ship.is_default },
+        fulfilment,
+        shipTo: shipTo === null || ship === null ? null : { ...shipTo, isDefault: ship.is_default },
+        pickup,
         remarks,
         partnerRef,
-        payloadHash: payloadHash(priced, ship.id, remarks, partnerRef),
+        payloadHash: payloadHash(priced, shipTo?.id ?? null, remarks, partnerRef, pickup),
       },
     };
   }
@@ -249,7 +322,8 @@ export class OrdersController {
         // here and then answers the order the first one stored.
         await tx.query(`SELECT pg_advisory_xact_lock(hashtext('order:' || $1::text))`, [s.firmId]);
         const raced = await this.existing(s, tx, hash);
-        if (raced !== null) return { id: raced, fresh: false, lines: 0 };
+        if (raced !== null)
+          return { id: raced, fresh: false, lines: 0, mode: 'delivery' as 'delivery' | 'pickup' };
         // The cart row is held to the end (Ruling 272): a cart change in another tab either is in
         // this build (then the hash differs) or waits and finds the cart gone.
         await tx.query('SELECT 1 FROM dealer.cart WHERE person_id = $1 FOR UPDATE', [s.personId]);
@@ -265,8 +339,11 @@ export class OrdersController {
         const o = await tx.query<{ id: string }>(
           `INSERT INTO dealer.order_request (firm_id, person_id, role, payload_hash, units,
              line_count, total_incl_gst, ship_to_address, ship_to_lines, remarks, partner_ref,
-             confirmed_by_code)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+             confirmed_by_code, fulfilment, pickup_branch, pickup_branch_name, pickup_date,
+             pickup_slot, pickup_slot_label, collector_name, collector_phone, collector_vehicle,
+             pickup_state)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+                   $18, $19, $20, $21, $22) RETURNING id`,
           [
             s.firmId,
             s.personId,
@@ -275,13 +352,23 @@ export class OrdersController {
             b.review.units,
             b.priced.lines.length,
             b.review.totalInclGst,
-            b.shipTo.name,
-            b.shipTo.lines,
+            b.shipTo?.name ?? null,
+            b.shipTo?.lines ?? [],
             b.review.remarks,
             b.review.partnerRef,
             // No code to place an order (owner 23-11-2026, Ruling 250 undone); the column stays
             // for the orders placed before.
             false,
+            b.review.fulfilment,
+            b.pickup?.branch ?? null,
+            b.pickup?.branchName ?? null,
+            b.pickup?.date ?? null,
+            b.pickup?.slot ?? null,
+            b.pickup?.slotLabel ?? null,
+            b.pickup?.collector?.name ?? null,
+            b.pickup?.collector?.phone ?? null,
+            b.pickup?.collector?.vehicle ?? null,
+            b.pickup === null ? null : 'booked',
           ],
         );
         const orderId = o.rows[0]?.id ?? '';
@@ -308,7 +395,12 @@ export class OrdersController {
           );
         }
         await tx.query('DELETE FROM dealer.cart WHERE person_id = $1', [s.personId]);
-        return { id: orderId, fresh: true, lines: b.priced.lines.length };
+        return {
+          id: orderId,
+          fresh: true,
+          lines: b.priced.lines.length,
+          mode: b.review.fulfilment,
+        };
       }),
     );
     if (!id.fresh) {
@@ -316,11 +408,12 @@ export class OrdersController {
       return this.detail(s, id.id);
     }
     await audit(this.infra, s, 'order.submit', { orderId: id.id }, req);
-    // Ruling 398: the order id and its line count only (the value is in the order itself).
+    // Ruling 398: the order id and its line count only (the value is in the order itself);
+    // Ruling 402: and how the partner gets it.
     this.usage.record(s, String(req.id), {
       kind: 'order_placed',
       subject: { type: 'order', id: id.id },
-      props: { lines: Math.max(1, id.lines) },
+      props: { lines: Math.max(1, id.lines), delivery_mode: id.mode },
     });
     this.log.info({ order: id.id }, 'order request placed');
     void reply.status(201);

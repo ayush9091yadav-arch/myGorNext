@@ -57,7 +57,7 @@ import {
   type ShopNav,
 } from './model';
 import { FilterBar, FilterSheet, draftOf, draftQuery, type FilterDraft } from './Filters';
-import { BrandAndPrice, RailFetch, RailSheet, type Report } from './Landing';
+import { BrandAndPrice, BundleLinksRead, RailFetch, RailSheet, type Report } from './Landing';
 import {
   DetailFetch,
   NoResults,
@@ -373,6 +373,7 @@ function CategoryLanding({
   );
   return (
     <>
+      {bundles && <BundleLinksRead category={category} categoryName={cat.name} nav={nav} />}
       <BrandAndPrice
         brands={brands}
         bands={bands}

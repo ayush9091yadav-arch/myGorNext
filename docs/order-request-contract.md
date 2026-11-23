@@ -29,6 +29,18 @@ a credit limit, stock, a warehouse or the SAP Sales Order number. The order push
 `v: 1`. Backward compatibility (section 5, "Versions"): the portal asks with `v: 2`; Sales Connect answers in the
 version asked, so a v1 portal keeps getting v1 answers, and the portal still reads a v1 answer.
 
+**Self-pickup (Ruling 402, owner 23-11-2026)**: "While adding order there is option for delivery which he can
+choose! Self-pickup booking." Everything is additive:
+
+- **Order push v2**: a self-pickup order is sent as `"v": 2` with `"fulfilment": "pickup"`, `"shipTo": null` and a
+  `pickup` booking (branch, date, slot, and optionally who collects). A delivery order is still sent as v1, byte for
+  byte as before (the golden vector is unchanged). Sales Connect takes both.
+- **Status pull v3**: the portal asks with `v: 3`; a v3 answer is v2 plus `pickup` on every order (where a pickup
+  stands: `booked`, `ready`, `collected`; `null` for a delivery order). A billed pickup order is asked about until it
+  is collected (at most 30 days after billing).
+- **Pickup feed** (section 8): the branches, slots, cut-off and closed dates are Sales Connect's; the worker reads
+  them through a signed feed and the portal books against the last good copy (or the defaults).
+
 ## 1. Transport and signing (all three parts)
 
 - Two endpoints on Sales Connect, internal network only, called by the sync worker on portal-core; never published
@@ -156,8 +168,9 @@ All objects are strict: an unknown field anywhere is a different version.
 | `placedBy`        | The partner person who sent it.                                                                                                    | New "Placed by (partner)" fields: `ref` is the Partner User name the provisioning push used (`personRef`, or `null`); `name` the display name; `role` `owner` or `purchaser` (only those may order, Ruling 241). `raised_by` is a fixed system user for the portal, never a GroNext employee. |
 | `createdAt`       | When the partner sent it (UTC).                                                                                                    | SOA order date/time.                                                                                                                                                                                                                                                                          |
 | `confirmedByCode` | `true` when the partner entered a fresh WhatsApp code to send it (above the value threshold).                                      | Shown on the form (read-only). Informational: the portal already checked it.                                                                                                                                                                                                                  |
-| `fulfilment`      | Always `"delivery"` in v1 (Ruling 247).                                                                                            | SOA `delivery_type` = `delivery`. Counter pickup is not offered to partners in v1.                                                                                                                                                                                                            |
-| `shipTo`          | `sapAddress`: the SAP name (CRD1 `Address`, AdresType `S`) of one of the firm's ship-to addresses, as the portal read it from SAP. | A new SOA ship-to field; it becomes the SAP Sales Order `ShipToCode` when punched. A name the card no longer has: `422`.                                                                                                                                                                      |
+| `fulfilment`      | `"delivery"` in v1 (Ruling 247). In v2 (Ruling 402) `"pickup"`: the partner collects.                                             | SOA `delivery_type` = `delivery`, or `pickup` with the booking below.                                                                                                                                                                                                                         |
+| `shipTo`          | `sapAddress`: the SAP name (CRD1 `Address`, AdresType `S`) of one of the firm's ship-to addresses, as the portal read it from SAP. `null` for a pickup (v2). | A new SOA ship-to field; it becomes the SAP Sales Order `ShipToCode` when punched. A name the card no longer has: `422`.                                                                                                                                                                      |
+| `pickup`          | v2 only (Ruling 402): the booking, see below.                                                                                      | The SOA pickup fields; shown on the SOA and in the Pickups report.                                                                                                                                                                                                                            |
 | `partnerRef`      | The partner's own reference (their PO number), 1-30 characters of `A-Z a-z 0-9 space / . _ -`, or `null`.                          | A new field, shown on the form; may go to SAP `NumAtCard` when punched. Plain text.                                                                                                                                                                                                           |
 | `remarks`         | The partner's remarks, plain text, at most 300 characters (cleaned by the portal), or `null`.                                      | SOA `order_remarks`. **Plain text, escaped everywhere** (section 2).                                                                                                                                                                                                                          |
 | `lines`           | 1 to 40 lines.                                                                                                                     | SOA `items`, one child row per line, frozen after insert (as basket lines are).                                                                                                                                                                                                               |
@@ -175,6 +188,29 @@ Each line:
 | `units`            | 1 to 50 (a fixed cap per line, never a stock figure).                                                                        | Child `qty`.                                                                                                                                                                                                                                                                                                  |
 | `unitPriceInclGst` | The GST-inclusive unit price the partner saw (the catalogue NLC on the day; a bundle's price is the same).                   | Child `deal_price` (and `bundle_price` for a bundle). At or above NLC with no CD, the category auto-approves as in `basket/api.py`.                                                                                                                                                                           |
 | `bundle`           | For `kind: "bundle"`: `code` (the SC Sales Bundle) and `addOns` (1-5: `itemCode`, `name`, `units` 1-20). `null` for an item. | `bundle_id` / `sales_bundle` = `code`; one add-on row per `addOns` entry. A bundle that is no longer live: `422`.                                                                                                                                                                                             |
+
+**The pickup booking** (v2, Ruling 402). `pickup` is strict: exactly these keys.
+
+```json
+"fulfilment": "pickup",
+"shipTo": null,
+"pickup": {
+  "branch": "SRT",
+  "date": "2026-11-25",
+  "slot": "12-14",
+  "collector": { "name": "Ramesh", "phone": "9876543210", "vehicle": null }
+}
+```
+
+| Field       | Meaning                                                                                                                                                                       | Sales Connect                                                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`    | A branch code from the pickup feed (`SRT`, `AHM`, `BARODA` today), 1-10 of `A-Z 0-9 _ -`.                                                                                     | SOA pickup branch. A code it does not have (or has disabled): signed `422` `unknown_branch`.                                                        |
+| `date`      | `YYYY-MM-DD`, IST: an open date the portal offered (today before the cut-off, up to `daysAhead`; never a closed day).                                                       | SOA pickup date. Shape-checked only (not before the IST day of `createdAt`, at most 15 days after it): a day closed after the portal booked is **taken** and stored; the branch calls the partner. Never `422` for it. |
+| `slot`      | A slot code from the feed (`10-12`, `12-14`, `14-16`, `16-18`, `18-19` today).                                                                                                | SOA pickup slot. An unknown code: signed `422` `unknown_slot`.                                                                                      |
+| `collector` | `null`, or who collects: `name` (1-60, letters, spaces and `.'-`), `phone` (10 digits, 6-9 first) and `vehicle` (4-15 of `A-Z 0-9 space -`), each `null` or set, at least one set. | The SOA collector fields. **Plain text everywhere** (section 2). The partner typed it for the branch only: never in an e-mail, a list export or a message. |
+
+In v2, `fulfilment: "delivery"` with `pickup: null` and a `shipTo` object is also valid (the portal never sends it).
+The ack stays `v: 1`.
 
 **Not sent, decided by Sales Connect** (Ruling 251): payment terms, payment days, CD percent, discounts, schemes and
 free items. The salesperson completes them on the SOA as for any order; the partner never chooses them.
@@ -235,10 +271,10 @@ sends the request only after Sales Connect acknowledged the order (same endpoint
 Every 5 minutes the worker asks about up to 100 orders that Sales Connect acknowledged and that are not final
 (billed, cancelled, declined), the least recently checked first.
 
-Request (`v` is the highest answer version the portal reads: `2` since Ruling 397):
+Request (`v` is the highest answer version the portal reads: `3` since Ruling 402):
 
 ```json
-{ "v": 2, "kind": "order_status_request", "ids": ["00000000-0000-4000-8000-0000000000b1"] }
+{ "v": 3, "kind": "order_status_request", "ids": ["00000000-0000-4000-8000-0000000000b1"] }
 ```
 
 Answer (`200`, signed for the same event):
@@ -308,6 +344,16 @@ Rules for the answer:
 | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `1`         | `v: 1`, the seven v1 states only: `part_approved` is sent as `received` and `confirmed` as `approved`.                    |
 | `2`         | `v: 2`, all nine states. Same fields as v1: **no** approval list, approver, reason, credit figure or SAP document number. |
+| `3`         | `v: 3` (Ruling 402): v2 plus `pickup` on every order (below). Nothing else.                                               |
+
+**`pickup` (v3)**: `null` for a delivery order; for a pickup order, strict
+`{ "state": "booked" | "ready" | "collected", "at": "<UTC>" | null, "branch": "SRT", "date": "2026-11-25", "slot": "12-14" }`:
+where it stands and the booking as Sales Connect holds it now (the branch may move it; the portal follows). `at` is
+when it became `ready` or `collected`, `null` while `booked`. Sales Connect marks `ready` only once the SOA is punched
+(`docstatus = 1`) and `collected` only after `ready`. Never who marked it, an approver, a reason, a staff name or phone.
+The portal shows "Ready for pickup" (one notice) and then "Collected", and asks about a billed pickup order until
+it is collected (at most 30 days after billing). A v1 or v2 answer has no `pickup` key; a v3 answer without it is
+refused (strict shape).
 
 The portal reads both: a v1 answer with a v2 state, or an answer of any other version, is refused (`order_status_refused`).
 Deploy Sales Connect first (it answers both); the portal then asks with `v: 2`.
@@ -367,6 +413,9 @@ A line declined because nothing is in stock is `declined` like any other: the re
 
 ## 7. What Sales Connect must build (SC-7)
 
+Ruling 402 adds: accept order push v2 (the pickup booking on the SOA), answer status v3 (`pickup`), mark Ready /
+Collected for the branch's warehouse roles, a Pickups report, and the pickup feed (section 8).
+
 1. **Order receiver** (`ORDER_PUSH_URL`): verify the signature (section 1); dedupe on `id` (`client_request_id`);
    create one SOA per order with `order_source` Customer Portal, channel tag `myGroNext`, `raised_by` a portal system
    user, empty `employee`, the placed-by partner fields, `ref`, `partnerRef`, `confirmedByCode`, `delivery_type`
@@ -391,10 +440,45 @@ A line declined because nothing is in stock is `declined` like any other: the re
 11. **Never** send which approval is done or pending, a reason, a comment, the approver, the line type (stock item / back-to-back), a warehouse, stock or
     availability, a credit limit, or a staff member's phone, e-mail or WhatsApp.
 
+## 8. The pickup feed (Ruling 402)
+
+`GET /api/method/sales_connect.portal.pickup_feed?v=1`, signed exactly like the catalogue and offers feeds (the
+catalogue feed keys, `X-Catalogue-*` over an empty body, decision 117); the worker reads it every 30 minutes
+(`PICKUP_FEED_URL`; `PICKUP_SOURCE=fixture` reads `pickup.json` in development and test).
+
+```json
+{
+  "v": 1,
+  "kind": "pickup_settings",
+  "generatedAt": "2026-11-23T04:30:00.000Z",
+  "branches": [{ "code": "SRT", "name": "Surat" }, { "code": "AHM", "name": "Ahmedabad" }, { "code": "BARODA", "name": "Baroda" }],
+  "slots": [{ "code": "10-12", "label": "10 AM - 12 PM", "start": "10:00", "end": "12:00" }],
+  "sameDayCutoff": "12:00",
+  "leadMinutes": 120,
+  "daysAhead": 7,
+  "openDates": ["2026-11-23", "2026-11-24"]
+}
+```
+
+| Field           | Meaning                                                                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branches`      | 1-10 enabled branches in display order: `code` and `name` only (no address, phone or person).                                                             |
+| `slots`         | 1-12 enabled slots in time order: `code`, `label`, `start` < `end` (`HH:MM`, IST).                                                                         |
+| `sameDayCutoff` | Today can be booked only before this time (IST).                                                                                                          |
+| `leadMinutes`   | A slot today must start at least this long after the order is placed.                                                                                     |
+| `daysAhead`     | Dates from today to today + `daysAhead` (0-14) can be booked.                                                                                             |
+| `openDates`     | Those dates that are open: not a Holiday row (weekly offs included) of the Holiday List that covers the date. No list covers a date: only Sunday is closed. |
+
+All objects are strict; a stock-like key refuses it as the other feeds. The portal keeps the last good copy and uses
+it for 36 hours; without one it books against the defaults (the values above, every day but Sunday open). Owner values
+(23-11-2026): branches Surat (`SRT`), Ahmedabad (`AHM`), Baroda (`BARODA`, the owner's "BRD"); pickup hours 10:00-19:00
+in the slots 10-12, 12-2, 2-4, 4-6, 6-7 PM.
+
 ## Never sent, in either direction
 
 - stock, quantity on hand, warehouse or availability of any kind (the stock-key walk runs on every answer);
 - a credit limit or available credit; payment terms or CD chosen by the partner; schemes;
 - a reason for a hold, a decline or a change; approver names; Sales Connect comments; which approval (credit,
   price, category) is done or pending (Ruling 397);
-- a partner's or staff member's mobile, e-mail or WhatsApp; a device or an IP address.
+- a partner's or staff member's mobile, e-mail or WhatsApp; a device or an IP address. The one exception (Ruling 402)
+  is the optional phone of whoever collects a pickup, which the partner types for the branch.

@@ -1666,3 +1666,66 @@ as the two words. Graphics shows as the "Dedicated / Integrated" chip.
 
 Undo: drop the endpoint and the rows (the web and the app fall back to Ruling 387's group rail by
 reverting this branch); migration 054's column may stay.
+
+## Ruling 402 (owner 23-11-2026): delivery or self-pickup, chosen with the order
+
+"While adding order there is option for delivery which he can choose! Self-pickup booking." The partner
+chooses how the order comes, in myGroNext and in Sales Connect alike ("in sales order approval and over
+in mygronext both").
+(a) **The choice.** Checkout (web) and Review (phone) ask "How do you want it?": **Delivery to my shop**
+(the default; the firm's SAP ship-to, as before) or **I'll collect**: a branch, a day (chips: today
+while it can still be booked, up to 7 days ahead), a time slot (chips), and optionally who collects (a
+name, a 10-digit mobile number or a vehicle number, typed for the branch only). The review, the sent
+page, the order and its steps say "Self-pickup · Surat branch · Wed 25 Nov, 12–2 PM" or "Delivery to:
+…". A pickup order's steps are Received, Approved, Confirmed, Billed, Ready for pickup, Collected;
+which approval is pending is still never shown (Ruling 397).
+(b) **The settings are Sales Connect's, one source.** Branches (SRT Surat, AHM Ahmedabad, BARODA
+Baroda; "BRD" in speech is the BARODA code), slots (10–12, 12–2, 2–4, 4–6, 6–7 PM: hours 10:00-19:00),
+the same-day cut-off (12:00), the lead time (120 min) and days ahead (7) live in Sales Connect
+Settings; closed dates come from the ERPNext **Holiday List** covering the date (weekly offs
+included), not a list of our own. The worker reads them through a signed pickup feed
+(`sales_connect.portal.pickup_feed?v=1`, contract §8) into `catalogue.pickup_settings`; the API offers
+only open days and slots still bookable (start ≥ now + lead). A feed older than 36 hours, or none,
+falls back to the same defaults with Sundays closed. When no Holiday List covers a date, Sales
+Connect falls back to Sunday-closed and warns "No holiday list covers <date>: create one in Holiday
+List."
+(c) **The channel, additive.** A delivery order still goes as push v1, byte for byte. A pickup order
+goes as **v2**: `fulfilment: "pickup"` (the field Ruling 247 reserved), `shipTo: null` and a `pickup`
+object (branch, date, slot, optional collector). The status pull asks **v3**, which adds `pickup:
+{state: booked|ready|collected, at, branch, date, slot} | null`; v1/v2 answers are still read. A billed
+pickup order is asked about until it is collected, for at most 30 days. Ready sends one notice ("ready
+for pickup"); Collected is a step, not a notice. If the branch moves the booking, the order shows the
+new day and slot; who collects is never changed by Sales Connect.
+(d) **Storage.** Migration 047: the booking on `dealer.order_request` (fulfilment, branch and its name,
+date, slot and its words as booked, who collects, where the pickup stands), a CHECK that a delivery
+order has an address and no booking and a pickup order the reverse; the API inserts and reads, only the
+worker sets where the pickup stands. `collector_phone` is the one phone number an order keeps (asked by
+the owner; never sent anywhere but Sales Connect).
+(e) **Draft and offline.** The choice is part of the order draft: in memory per firm, kept when the
+partner goes back to the cart or loses the connection, cleared when the order goes, on sign-out and on
+a firm switch; never written to the device. Placing the order still needs a connection (Ruling 396).
+(f) **Usage and privacy.** `order_placed` carries `delivery_mode` (delivery | pickup). The privacy
+notice adds under "Information you give us": "for a pickup you book: the name, mobile number or
+vehicle number of the person who collects it, if you give them".
+(g) **Known gap.** Orders created inside Sales Connect (basket, Desk New Order, SOA form) carry the
+same choice there but do not appear in myGroNext: the status pull asks only about orders myGroNext
+pushed.
+Undo: revert this branch's merge; migration 047's columns stay empty for delivery orders.
+
+## Ruling 403 (owner 23-11-2026): a category page names its bundles ("Laptop bundles")
+
+Owner: "laptop bundles etc should be there!!!" Decisions taken for the owner (owner autonomy, 19-11).
+(a) **Where.** On a Shop category page (Ruling 373), web and phone, a category with bundles names them
+near the top: on the web in the band, beside "See all N products"; on the phone as a "Bundles" sheet of
+chips above "Shop by brand". Before this, the only entry on the category page was the "Sold as a bundle"
+rail at the very end, and `freshFirst` leaves a rail out when every product in it was already shown
+higher up: on the real IT page all the laptop bundles appear in "New arrivals" / "Laptop" first, so the
+category page showed no bundle entry at all. The rail, the Home "Bundles" rail and the Shop "Bundles"
+tile (Rulings 117-124) are unchanged.
+(b) **What.** From the category's own bundle read (`GET /catalogue/products?category=..&has=bundle`, its
+item-group facet), worked out once in shared `landingBundleLinks`: one type with bundles gives "<Type>
+bundles" (e.g. "Laptop bundles", opening `category=IT&group=laptop&has=bundle`); several give
+"<Category> bundles" first (the whole category's bundles), then each type, biggest first. A category
+without bundles shows nothing. The read is made only when the catalogue has any bundle (Home's list).
+(c) **Never a price.** Each entry carries a product count only ("30 products"), never an add-on price, a
+saving or a stock figure (Rulings 104, 122); prices stay on the cards for price roles as before.

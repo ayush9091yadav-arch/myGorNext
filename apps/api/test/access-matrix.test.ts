@@ -72,6 +72,8 @@ const PLAN_13: Readonly<Record<string, Cell>> = {
   'GET /v1/orders': PRICE,
   'GET /v1/orders/:id': PRICE,
   'GET /v1/orders/ship-to': PRICE,
+  // Ruling 402: the pickup branches, days and slots; Owner and Purchaser only, as ordering.
+  'GET /v1/orders/pickup-options': PRICE,
   'PATCH /v1/cart/lines/:id': PRICE,
   'POST /v1/cart/buy-again': PRICE,
   'POST /v1/cart/lines': PRICE,

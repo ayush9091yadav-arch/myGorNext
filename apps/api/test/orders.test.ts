@@ -388,7 +388,7 @@ describe('GET /v1/orders/ship-to', () => {
       const rv = await review(b, { shipToId: id });
       expect(rv.statusCode, rv.body).toBe(200);
       const st = OrderReviewResponse.parse(rv.json()).data.shipTo;
-      expect([st.name, st.lines]).toEqual(['Ship To-VIP Road,', lines]);
+      expect([st?.name, st?.lines]).toEqual(['Ship To-VIP Road,', lines]);
     } finally {
       await seed.sync.query('DELETE FROM dealer.ship_to WHERE id = $1', [id]);
     }
@@ -402,7 +402,7 @@ describe('POST /v1/orders/review', () => {
     const r = await review(a, { shipToId: shipB.main });
     expect([r.statusCode, code(r)]).toEqual([400, 'ship_to_unknown']);
     const ok = await review(a, { shipToId: shipA.godown });
-    expect(OrderReviewResponse.parse(ok.json()).data.shipTo.name).toBe('Godown');
+    expect(OrderReviewResponse.parse(ok.json()).data.shipTo?.name).toBe('Godown');
   });
 
   it('role: only owner and purchaser can review an order', async () => {
