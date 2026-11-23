@@ -546,6 +546,7 @@ why; undo.
 322. **Receipts and failures.** Expo tickets are kept in `core.push_ticket` and their receipts read after 15 minutes (every 15 minutes, 1000 a call): `DeviceNotRegistered` deletes the subscription; `InvalidCredentials`, `MismatchSenderId` or an HTTP 401/403 from Expo or a browser push service raise `push_sender_refused` (severity 2, once a day, the error class and channel only). Tickets go once read or after 24 hours. Why: Expo reports a dead token only in the receipt. Undo: nil.
 323. **The app build.** `expo-notifications` is added; app version 0.2.0 (a new native module, Ruling 227). The config plugin, the Android `POST_NOTIFICATIONS` permission, the notification icon and `extra.push` are present only when the build has `APP_PUSH=on`, which needs `EAS_PROJECT_ID` and, for Android, `GOOGLE_SERVICES_FILE` (a path outside the repository, never committed). Without it the push permissions the library declares are blocked (Ruling 235's rule) and the client never asks. One Android channel, "Alerts", default importance. Why: the store must see no notification permission until push really works. Undo: remove the dependency and return to 0.1.0's native set.
      Implementation note: with the owner change (Ruling 328) APP_PUSH=on needs no EAS_PROJECT_ID: the app registers the native token (`getDevicePushTokenAsync`; APNs hex lowercased). The plugin also gets `defaultChannel: alerts` and the iOS `mode` (production for preview and production builds, else development) for the aps-environment entitlement. expo-notifications 58.1.9 declares POST_NOTIFICATIONS and RECEIVE_BOOT_COMPLETED; RECEIVE_BOOT_COMPLETED is blocked always, POST_NOTIFICATIONS while push is off. iOS tap data is the whole APNs payload (expo reads `userInfo`), so the provider takes `n` and `firm` out of it before PushData checks them. The version line stays a literal because infra/rehearsal/smoke.mjs reads it.
+     Implementation note: amended by 335: library manifests merge at Gradle time, so the push-off build also blocks WAKE_LOCK and c2dm RECEIVE, every build blocks the badge and install-referrer permissions, and the compile check of both variants is done; by 336b the channel is created at default importance.
 324. **Fakes for development and tests.** `FakePushSender` (worker; refuses to exist outside development and test) shows on `GET /dev/push`. When the server reports mode `fake`, the app and the web use a fake provider (a made-up token, no system prompt), so the whole path runs locally and in tests without any account. Production treats a `fake` heartbeat as off. Why: provable now, real delivery later. Undo: nil.
 325. **Audit, logs, retention.** `push.on` and `push.off` are written to `audit.event` (person, firm, device, platform). Logs and alerts carry subscription ids, never a token, an endpoint or a key. Push rows follow the outbox's retention (30 days after they end, Ruling 196) and the firm purge; a subscription lives until Ruling 312 removes it. Why: data minimisation. Undo: nil.
 326. **The alert settings.** One section, "Alerts", shown when message alerts or push are offered: the push switch ("Notifications on this phone" / "Notifications in this browser") when push is offered on that client, the groups ("Tell me about"), the quiet hours, and the WhatsApp paragraph only when `features.messages` (Ruling 197 stands: the app's `MessageSettings.tsx` stays the one exempt file). Why: one place for alerts. Undo: two sections.
@@ -563,6 +564,68 @@ The owner, through the controller: "the app transport is direct Google FCM (HTTP
 330. **Dead tokens without receipts (replaces 322).** FCM answers each send at once: 404 `UNREGISTERED`, or 400 `INVALID_ARGUMENT` naming `message.token`, deletes the subscription. APNs: 410 `Unregistered`, 400 `BadDeviceToken` or `DeviceTokenNotForTopic` deletes it. 401 and 403 from FCM, APNs, the OAuth token endpoint or a browser push service raise `push_sender_refused` (severity 2, once a day, the channel and the error class only) and the message retries. 429 and 5xx retry on the outbox's backoff, never sooner than the service's `Retry-After` (at most an hour). There is no ticket table and no receipt job. Why: both platforms report a dead token in the answer to the send. Undo: nil.
      Implementation note: an FCM 400 counts as a dead token when its details name `message.token` (a `google.rpc.BadRequest` field violation) or carry `UNREGISTERED`; any other 400 is a failure. A target whose stored token or endpoint fails its shape is never sent and comes back gone. `Retry-After` is read as seconds or an HTTP date.
 331. **Rich alerts: ready in the sender, not used (owner; amends 318 for images only).** A push may carry an optional image address: https, on one of the configured catalogue photo hosts (`CATALOGUE_PHOTO_HOSTS`, the same check as product photos), no user part or port, at most 500 characters; otherwise the image is dropped and the text is sent. FCM gets it as `notification.image`; APNs as `mutable-content: 1` and an `image` field (an iPhone shows it only with a Notification Service Extension, a native target not built now: owner later). The web push does not carry it. No notice sends an image in this plan; the text rules of 318 stand for every push. Why: the owner wants marketing alerts later without changing the senders. Undo: drop the field.
+
+### Whole-branch review fixes (23-11-2026)
+
+The review of `feat/push` at `4dfd420` (approve with fixes) found four Important points and some minor ones. They are fixed by the rulings below, which amend the earlier ones going forward.
+
+332. **Dead tokens, narrowed (amends 330).** A subscription is deleted only when the service says the token itself is dead:
+     - FCM: 404 whose error code is `UNREGISTERED`, or 400 naming `message.token`.
+     - APNs: 410, or 400 `BadDeviceToken`.
+
+     These now keep the row instead:
+     - Any other FCM 404 (a wrong project id) is an ordinary failure and retries.
+     - APNs `DeviceTokenNotForTopic` means `APNS_BUNDLE_ID` is wrong. It becomes a refused-credentials failure (`push_sender_refused`, retry).
+     - FCM 403, including `SENDER_ID_MISMATCH`, stays a credentials failure.
+
+     After an APNs 401 or 403 the provider token is made again only when it is at least 20 minutes old. Apple refuses tokens renewed more often (`TooManyProviderTokenUpdates`).
+
+     `BadDeviceToken` is also what APNs answers when `APNS_ENV` does not match the build (a development build against production, or the reverse). The switch-on steps therefore check that `APNS_ENV` matches the build type before the first send.
+
+     Why: a mistyped setting on switch-on day must not delete every subscription. A deleted row comes back only when the person turns the switch on again (313), and nobody is told. Undo: nil.
+
+333. **The APNs connection is never reused once in doubt (amends 328).** The HTTP/2 session is destroyed and the next request opens a new one when any of these happens:
+     - a request on it times out (10 s; the transport's own timer, which also covers a peer that never completes the handshake);
+     - a request fails at the transport level;
+     - Apple sends GOAWAY;
+     - the session has had no stream for 5 minutes.
+
+     Tested against a silent peer and an HTTP/2 stand-in on 127.0.0.1.
+
+     Why: the FortiGate drops an idle TCP session silently after about an hour. A stale session would make every iPhone push wait out the timeout until the kernel gave up (about 15 minutes), delaying a notice by about half an hour. Undo: nil.
+
+334. **`push_unknown_host` at most once a day in total (amends 309).** One Redis key for the code, not one per host, and the alert names the first host of the day. Why: per host, a signed-in person could raise any number of alerts with made-up host names, and every alert reaches the alert recipients by WhatsApp and e-mail. Undo: nil.
+335. **Android permissions merged by Gradle (amends 323 and 235).**
+     - Every 0.2.0 build links `firebase-messaging` and `ShortcutBadger` (through `expo-notifications`' Gradle file). Their manifests merge at Gradle time, which `expo prebuild` cannot show.
+     - `blockedPermissions` therefore always blocks ShortcutBadger's 16 launcher-badge permissions (there is no badge, 327d).
+     - Without `APP_PUSH` it also blocks `POST_NOTIFICATIONS`, `WAKE_LOCK` and `com.google.android.c2dm.permission.RECEIVE`.
+     - With `APP_PUSH=on` exactly those three are allowed.
+     - `ACCESS_NETWORK_STATE` stays: React Native's own, already in 0.1.0.
+     - The Play install-referrer permission (`com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE`) is blocked in every build. It comes from `expo-application`, which `expo-notifications` pulls in, and the app never reads where it was installed from.
+     - **Compile check, done 23-11-2026 (closes the item carried in 232 and 235).** Ruling 232's method: `expo prebuild`, then `./gradlew :app:assembleDebug` in `reactnativecommunity/react-native-android:v22.0`. Maven Central was fetched through Google's public mirror because Central itself was slow here. A dummy `google-services.json` outside the repository was used and deleted after. `aapt2 dump permissions` gave:
+       - Without push: INTERNET, ACCESS_NETWORK_STATE, VIBRATE, DETECT_SCREEN_CAPTURE, and `in.gronext.my.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+       - With push: the same plus exactly POST_NOTIFICATIONS, WAKE_LOCK and `com.google.android.c2dm.permission.RECEIVE`.
+       - Both are debug builds, which also carry SYSTEM_ALERT_WINDOW and ACCESS_LOCAL_NETWORK (the dev menu and dev server, from React Native's debug library). A release build has neither.
+       - `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is the app's own signature permission (androidx.core). It is never shown to the person.
+       - No badge permission and no install-referrer permission appear in either build.
+       - No emulator was run.
+
+     Why: the store must see no notification permission until push really works, and no permission for a feature the app does not have. Undo: remove the entries.
+
+336. **Smaller fixes from the review.**
+     - (a) **App, tapped notice (amends 319's app note).** The tapped notice waits through a sign-in: a cold start without a session, or an expired one. Only a log out clears it.
+     - (b) **Android channel.** "Alerts" is created at default importance, as 323 says (it was high).
+     - (c) **Caps.** The 20-a-day and 2-a-week caps count a message once it reached the person: sent, or delivered to any device even while another device fails it. A message is never counted against its own retry.
+
+     The other minor points stay as they are:
+     - Web: a typed `#notice/<id>/<firm>` link switches firm without asking. Firm ids are random and the switch is audited.
+     - Web: a click while the tab is on the sign-in page loses the notice.
+     - A failed row delete at log out is logged; the row is removed later by revoke or the 90-day rule.
+     - A build without `APP_PUSH` still lists Order updates when the server offers app push. It shows no switch and no prompt.
+     - The outbox pace is 20 messages a run.
+     - The rehearsal has no push case; the worker config tests cover it.
+
+     Why: the review. Undo: per item.
 
 ## Carried to later plans
 

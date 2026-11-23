@@ -41,13 +41,17 @@ The script refuses a key path inside the repository, a missing file, or a key re
 
 ## Push (plan 15, Rulings 323, 328, 329)
 
-Version 0.2.0 is the first build that can carry push. Push is built in only with `APP_PUSH=on`; without it the build has no notifications plugin and blocks `POST_NOTIFICATIONS` (and `RECEIVE_BOOT_COMPLETED`, always: the app schedules no local notification).
+Version 0.2.0 is the first build that can carry push. Push is built in only with `APP_PUSH=on`. Without it the build has no notifications plugin and blocks `POST_NOTIFICATIONS`, `WAKE_LOCK` and `com.google.android.c2dm.permission.RECEIVE`. Every build blocks `RECEIVE_BOOT_COMPLETED` (the app schedules no local notification), the launcher-badge permissions and the install-referrer permission (Ruling 335).
 
 - `APP_PUSH=on`: adds `expo-notifications` (white notification icon, channel `alerts`, the iOS `aps-environment` entitlement: `production` for preview and production builds), `extra.push`, and unblocks `POST_NOTIFICATIONS` only.
 - `GOOGLE_SERVICES_FILE`: Firebase's `google-services.json` for the Android app `in.gronext.my`, by absolute path outside the repository (an EAS file secret). Required for a preview or production build with `APP_PUSH=on`; refused without it.
 - The app sends the phone's own token (FCM on Android, APNs on iPhone) to the API; the worker sends straight to Google and Apple. No Expo push token and no EAS project id are needed for push itself.
 - iPhone: the App ID `in.gronext.my` needs the Push Notifications capability; EAS credentials then make a provisioning profile with it. The APNs `.p8` key is for the worker (`docs/push-contract.md`), not for the build.
-- Permission check before submitting: `aapt2 dump permissions` on the APK must list only the Ruling 235 set plus `POST_NOTIFICATIONS`, `WAKE_LOCK` and `com.google.android.c2dm.permission.RECEIVE` (Firebase messaging).
+- Permission check before submitting (Ruling 335): `aapt2 dump permissions` on the release APK must list only:
+  - INTERNET, ACCESS_NETWORK_STATE, VIBRATE, DETECT_SCREEN_CAPTURE, and the app's own `in.gronext.my.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`;
+  - with `APP_PUSH=on`, also `POST_NOTIFICATIONS`, `WAKE_LOCK` and `com.google.android.c2dm.permission.RECEIVE` (Firebase messaging).
+
+  Every 0.2.0 build links firebase-messaging, ShortcutBadger and the install-referrer library through `expo-notifications`. `blockedPermissions` removes their permissions; a new one appearing means a dependency changed. Debug builds also show SYSTEM_ALERT_WINDOW and ACCESS_LOCAL_NETWORK (dev menu and dev server only).
 
 ```
 cd apps/mobile

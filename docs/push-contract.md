@@ -128,8 +128,8 @@ None of these limits the pilot: push may be on while `PILOT_READ_ONLY` is true (
   token and never read it back.
 - A subscription goes (Ruling 312) when: the switch is turned off on that device; the device logs
   out; "Log out everywhere"; "Log out this device" or the eviction of a fourth device (cascade);
-  the push service says the token is dead (Ruling 330: FCM 404 `UNREGISTERED` or 400 on the
-  token; APNs 410, `BadDeviceToken`, `DeviceTokenNotForTopic`; web 404 or 410); the device was not
+  the push service says the token is dead (Rulings 330, 332: FCM 404 with `UNREGISTERED` or 400 on
+  the token; APNs 410 or `BadDeviceToken`; web 404 or 410); the device was not
   used for 90 days; the person is deleted. A blocked person or an inactive firm or membership keeps
   the row and gets nothing.
 - A token belongs to one person at a time (Ruling 313): registering a token another row holds
@@ -138,8 +138,14 @@ None of these limits the pilot: push may be on while `PILOT_READ_ONLY` is true (
   it) so a retry sends only to the devices that failed. Backoff 1, 5, 30, 60 minutes (never sooner
   than a `Retry-After`); 5 tries; `notify_send_failed` once a day. A web push carries a `Topic`, an
   APNs push an `apns-collapse-id` and an FCM push a `collapse_key` (the notice id).
-- Credential errors (401/403) raise `push_sender_refused` (once a day, the error class and channel
-  only).
+- Credential errors (401/403, FCM `SENDER_ID_MISMATCH` and APNs `DeviceTokenNotForTopic`, a wrong
+  bundle id) raise `push_sender_refused` (once a day, the error class and channel only), retry and
+  keep the row (Ruling 332). Any other FCM 404 is an ordinary failure. After an APNs 401/403 the
+  provider token is made again at most once per 20 minutes.
+- The APNs HTTP/2 session is closed after 5 idle minutes and never reused after a timeout, a
+  transport error or GOAWAY (Ruling 333).
+- `push_unknown_host` is raised at most once a day in total, naming the first host (Ruling 334).
+- Caps count a message once it reached any device (Ruling 336).
 - Rich alerts (Ruling 331): a push may carry an image on a catalogue photo host; no notice uses it
   yet.
 
@@ -177,6 +183,10 @@ invisible.
    on the core VM outside the repository (mode 0600), mount it into the worker and set
    `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID=in.gronext.my`,
    `APNS_ENV=production`. The `.p8` can be downloaded only once: keep a sealed copy.
+   Check before the first send: `APNS_ENV` must match the build type. `production` is for preview
+   (TestFlight) and store builds. `sandbox` is only for a development build run from Xcode or EAS
+   development. A mismatch makes APNs answer `BadDeviceToken`, and that deletes the iPhone
+   subscriptions it touches (Ruling 332).
 3. The build with `APP_PUSH=on` carries the push entitlement (`aps-environment`).
 4. Later (Ruling 331): images on an iPhone need a Notification Service Extension (native target).
 
