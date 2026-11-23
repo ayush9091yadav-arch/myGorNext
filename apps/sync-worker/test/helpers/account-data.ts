@@ -28,6 +28,9 @@ export const PURGED_TABLES = [
   // Ruling 400: the Wish List and Saved for later go with the cart.
   'dealer.wish_item',
   'dealer.saved_line',
+  // Ruling 401: the firm's letter read marks and audience rows (the letters stay).
+  'dealer.letter_read',
+  'dealer.letter_firm',
   'dealer.ship_to',
   'core.account_sync_state',
 ] as const;
@@ -159,6 +162,22 @@ export async function fillFirm(
     `INSERT INTO dealer.saved_line (firm_id, person_id, item_code, item_name, units)
      VALUES ($1, $2, 'PURGE-2', 'Purge item', 3)`,
     [firmId, person],
+  );
+  // Ruling 401: a letter for this firm, its audience row and a read mark.
+  const l = await admin.query<{ id: string }>(
+    `INSERT INTO catalogue.letter (code, kind, title, letter_date, published_at, audience_all, ready)
+     VALUES ('PURGE-' || substr(md5($1::text), 1, 12), 'policy', 'Purge letter', '2026-11-20',
+             now(), false, true) RETURNING id`,
+    [firmId],
+  );
+  const letter = l.rows[0]!.id;
+  await admin.query('INSERT INTO dealer.letter_firm (letter_id, firm_id) VALUES ($1, $2)', [
+    letter,
+    firmId,
+  ]);
+  await admin.query(
+    'INSERT INTO dealer.letter_read (letter_id, firm_id, person_id) VALUES ($1, $2, $3)',
+    [letter, firmId, person],
   );
 }
 
