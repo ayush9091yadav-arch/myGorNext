@@ -714,3 +714,119 @@
     overflow-y: auto;
   }
 }
+
+/* ---------------- Wish List and Saved for later (Ruling 400) ---------------- */
+/* The product page: a quiet white pill under Add to cart; the heart fills red when on the list. */
+.wish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.app .wish-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-btn);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 500;
+}
+.app .wish-btn:hover {
+  background: var(--color-surface-2);
+}
+.wish-btn.on .ic,
+.wish-heart.on .ic {
+  color: var(--red-700);
+}
+.wish-btn.on .fl,
+.wish-heart.on .fl {
+  fill: currentColor;
+}
+.wish-go {
+  color: var(--color-accent);
+  font-size: 14px;
+  text-decoration: underline;
+}
+/* A card: a small round heart on the photo's top-right corner, outside the card's link. */
+.pc {
+  position: relative;
+}
+.wish-heart {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-300);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink-700);
+  cursor: pointer;
+}
+.wish-heart-inline {
+  position: static;
+  justify-self: start;
+}
+.wish-heart:hover {
+  color: var(--ink-900);
+}
+.wish-heart:focus-visible,
+.wish-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* The Wish List rows reuse the cart's; a product no longer in the Shop is greyed. */
+.wl .pc-price,
+.wl .pc-ask,
+.wl .pc-held {
+  font-size: 15px;
+}
+.app .wl-add {
+  min-height: 36px;
+  padding: 0 18px;
+}
+.wl-gone .cl-art {
+  opacity: 0.55;
+}
+.wl-gone-note {
+  color: var(--red-700);
+  font-size: 14px;
+  font-weight: 600;
+}
+.cart-saved {
+  margin-top: 12px;
+}
+.cart-saved .sec-title {
+  margin-bottom: 4px;
+}
+.app .sv-move {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+}
+.app .sv-move:not(:disabled):hover {
+  background: var(--color-surface-2);
+}
+@media (min-width: 768px) {
+  .cart-saved {
+    border: 1px solid var(--line-300);
+  }
+}

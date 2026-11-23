@@ -43,6 +43,7 @@ import {
 } from './ordering/model';
 import { OrderingStack } from './ordering/OrderingStack';
 import { CartScreen } from './ordering/CartScreen';
+import { WishlistScreen } from './wishlist/WishlistScreen';
 import { DeliverToRow, deliverToLabel, useShipTo } from './home/TopBar';
 import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
@@ -497,6 +498,16 @@ export function Home({ me }: { me: Me }) {
                                             }
                                             role={me.role}
                                             firmName={me.firm.name}
+                                          />
+                                        )}
+                                        {page === 'wishlist' && (
+                                          <WishlistScreen
+                                            onBack={backToYou}
+                                            openProduct={
+                                              mayShop
+                                                ? (id) => openShop({ name: 'product', id })
+                                                : undefined
+                                            }
                                           />
                                         )}
                                         {page === 'documents' && (

@@ -36,17 +36,35 @@ describe('tab bar', () => {
     expect(m.tabsFor('viewer')).toEqual(['home', 'shop', 'account']);
     expect(m.TAB_LABEL.account).toBe('You');
     // the old tabs are now pages over You; the ledger only with ledger.view (Ruling 130)
-    expect(m.youPagesFor('owner')).toEqual(['outstanding', 'ledger', 'documents']);
-    expect(m.youPagesFor('accounts')).toEqual(['outstanding', 'ledger', 'documents']);
-    expect(m.youPagesFor('purchaser')).toEqual(['outstanding', 'documents']);
-    expect(m.youPagesFor('viewer')).toEqual(['outstanding', 'documents']);
+    expect(m.youPagesFor('owner')).toEqual(['outstanding', 'ledger', 'documents', 'wishlist']);
+    expect(m.youPagesFor('accounts')).toEqual(['outstanding', 'ledger', 'documents', 'wishlist']);
+    expect(m.youPagesFor('purchaser')).toEqual(['outstanding', 'documents', 'wishlist']);
+    // Ruling 400: every role keeps a Wish List.
+    expect(m.youPagesFor('viewer')).toEqual(['outstanding', 'documents', 'wishlist']);
   });
 
   it('the You page buttons: Your Orders as ordering allows, the ledger with ledger.view', () => {
-    expect(m.youButtons('owner', true)).toEqual(['orders', 'outstanding', 'ledger', 'documents']);
-    expect(m.youButtons('purchaser', true)).toEqual(['orders', 'outstanding', 'documents']);
-    expect(m.youButtons('accounts', false)).toEqual(['outstanding', 'ledger', 'documents']);
-    expect(m.youButtons('viewer', false)).toEqual(['outstanding', 'documents']);
+    expect(m.youButtons('owner', true)).toEqual([
+      'orders',
+      'outstanding',
+      'ledger',
+      'documents',
+      'wishlist',
+    ]);
+    expect(m.youButtons('purchaser', true)).toEqual([
+      'orders',
+      'outstanding',
+      'documents',
+      'wishlist',
+    ]);
+    expect(m.youButtons('accounts', false)).toEqual([
+      'outstanding',
+      'ledger',
+      'documents',
+      'wishlist',
+    ]);
+    expect(m.youButtons('viewer', false)).toEqual(['outstanding', 'documents', 'wishlist']);
+    expect(m.youPageOf('wishlist')).toBe('wishlist');
     expect(m.youPageOf('ledger')).toBe('ledger');
     expect(m.youPageOf('account')).toBeNull();
   });

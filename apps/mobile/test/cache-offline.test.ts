@@ -231,6 +231,7 @@ describe('cart changes offline (Ruling 396)', () => {
     units: 3,
     totalInclGst: '140.50',
     ready: true,
+    saved: [],
   };
 
   it('applies units, removes and adds on the saved cart; new products wait', () => {

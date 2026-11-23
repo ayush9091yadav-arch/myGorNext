@@ -234,6 +234,7 @@ describe('the You page (Ruling 348)', () => {
       'Outstanding, ₹18,25,662.00 Dr',
       "Ledger, This year's statement",
       'Documents, Invoices, credit notes, returns',
+      'Wish List, Saved to buy later',
     ]);
     for (const b of btns) {
       const st = flatten(
@@ -251,7 +252,7 @@ describe('the You page (Ruling 348)', () => {
       all(viewer)
         .filter((e) => e.type === 'Pressable')
         .map((e) => String(e.props['accessibilityLabel']).split(',')[0]),
-    ).toEqual(['Outstanding', 'Documents']);
+    ).toEqual(['Outstanding', 'Documents', 'Wish List']);
   });
 
   it('Your Orders rail: number, date and state; nothing at all when there are no orders', () => {

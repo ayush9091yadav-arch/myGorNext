@@ -38,6 +38,7 @@ export type IconName =
   | 'help'
   | 'switch'
   | 'cart'
+  | 'heart'
   | 'filter'
   | 'percent'
   | 'truck'
@@ -63,6 +64,15 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
   const fl = { ...st, fill };
   const body = (() => {
     switch (name) {
+      // Ruling 400: the Wish List heart; `filled` fills it red (on the list).
+      case 'heart':
+        return (
+          <Path
+            {...st}
+            fill={filled ? t.red700 : 'none'}
+            d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"
+          />
+        );
       case 'home':
         return (
           <Path {...fl} d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
