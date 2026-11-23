@@ -157,7 +157,7 @@ describe('catalogue: product list', () => {
     expect(later).toHaveAttribute('width', '400');
     expect(later).toHaveAttribute('height', '400');
     expect(screen.getByRole('heading', { level: 1, name: 'Laptops' })).toBeInTheDocument();
-    expect(screen.queryByText('Prices are shown to Owner and Purchaser logins')).toBeNull();
+    expect(screen.queryByText('Prices are not shown on this login')).toBeNull();
     cleanup();
 
     f.api({ [`GET ${LAPTOPS}`]: [catList([plainCard(1), plainCard(2)])] });
@@ -165,7 +165,7 @@ describe('catalogue: product list', () => {
     const v = await screen.findByRole('link', { name: /Nimbus Book 1 i5/ });
     expect(v).not.toHaveTextContent('₹');
     expect(v).not.toHaveTextContent('incl. GST');
-    expect(screen.getByText('Prices are shown to Owner and Purchaser logins')).toBeInTheDocument();
+    expect(screen.getByText('Prices are not shown on this login')).toBeInTheDocument();
     expect(visible()).not.toMatch(/₹|Price on request|price limit/);
   });
 
@@ -428,7 +428,7 @@ describe('catalogue: product page', () => {
     f.api({ [`GET /catalogue/products/${PID(1)}`]: [ok({ data, asOf: body.asOf })] });
     await open(`#product/${PID(1)}`, as('viewer'));
     expect(
-      await screen.findByText('Prices are shown to Owner and Purchaser logins'),
+      await screen.findByText('Prices are not shown on this login'),
     ).toBeInTheDocument();
     expect(visible()).not.toMatch(/₹|Indicative|Price from/);
   });
@@ -563,7 +563,7 @@ describe('catalogue: home rails', () => {
     f.api({ 'GET /catalogue/home': [catHome()] });
     await open('#bought', as('viewer'));
     expect(
-      await screen.findByText('Prices are shown to Owner and Purchaser logins'),
+      await screen.findByText('Prices are not shown on this login'),
     ).toBeInTheDocument();
     expect(visible()).not.toMatch(/₹/);
   });

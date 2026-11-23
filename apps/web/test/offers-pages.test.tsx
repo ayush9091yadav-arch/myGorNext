@@ -308,6 +308,6 @@ describe('offers: product page', () => {
     await open(`#product/${PID(1)}`, as('viewer'));
     await screen.findByRole('region', { name: 'Sold as a bundle' });
     expect(visible()).not.toContain('Bundle price');
-    expect(visible()).toContain('Prices are shown to Owner and Purchaser logins');
+    expect(visible()).toContain('Prices are not shown on this login');
   });
 });

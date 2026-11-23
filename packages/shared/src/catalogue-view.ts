@@ -296,8 +296,8 @@ export const WITHHELD_TEXT: Readonly<Record<PriceWithheld, string>> = {
 /** "+ Laptop bag + 2 × Wireless mouse": a bundle's add-ons by name (decision 122). */
 export const withText = (b: ProductBundle): string => `+ ${b.addOns.map(addOnLabel).join(' + ')}`;
 
-/** The one quiet line for Accounts and Viewer logins (decision 102). */
-export const NO_PRICE_ROLE = 'Prices are shown to Owner and Purchaser logins';
+/** The one quiet line for a login without prices (decision 102); it names no role (owner 23-11). */
+export const NO_PRICE_ROLE = 'Prices are not shown on this login';
 
 /** When a price order was refused (stale prices) and the list fell back to the default order. */
 export const PRICE_ORDER_OFF = 'Price order cannot be shown right now';

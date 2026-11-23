@@ -167,7 +167,7 @@ describe('prices (decision 102, Ruling 114)', () => {
     );
     expect(viewer).not.toContain('₹');
     expect(viewer).not.toContain('Bundle price');
-    expect(viewer).toContain('Prices are shown to Owner and Purchaser logins');
+    expect(viewer).toContain('Prices are not shown on this login');
     const ask = textOf(
       render(ps.ProductView, {
         p: product({ price: { amountInclGst: null, from: null } }),
@@ -241,7 +241,7 @@ describe('offers (decisions 120, 124, Ruling 128)', () => {
     const viewer = textOf(
       render(os.OfferView, { o: full, products, role: 'viewer', nav: { open: vi.fn() } }),
     );
-    expect(viewer).toContain('Prices are shown to Owner and Purchaser logins');
+    expect(viewer).toContain('Prices are not shown on this login');
   });
 
   const data = (offers: OfferCard[]): OffersResponse['data'] => ({
@@ -382,7 +382,7 @@ describe('product list (Ruling 134)', () => {
     expect(owner).toContain('Show more');
     const viewer = textOf(render(ss.ProductListView, props({ role: 'viewer', items: [card()] })));
     expect(viewer).not.toContain('Price: low to high');
-    expect(viewer).toContain('Prices are shown to Owner and Purchaser logins');
+    expect(viewer).toContain('Prices are not shown on this login');
   });
 
   it('a refused price order says so', () => {
