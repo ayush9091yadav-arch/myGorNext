@@ -237,9 +237,12 @@
 }
 .hh-card {
   flex: 0 0 148px;
+  /* a long product name never widens the card (min-content) */
+  min-width: 0;
   scroll-snap-align: start;
 }
 .hh-card a {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -271,9 +274,12 @@
   border-radius: var(--r-tile);
   overflow: hidden;
   aspect-ratio: auto;
+  /* a block, not the square's grid: a grid row would size to the 400 px photo */
+  display: block;
 }
 /* the whole product shows, never cropped */
 .hh-card .ph-box.hh-card-ph img {
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   object-fit: contain;
