@@ -246,7 +246,7 @@ export function ProductView({
   /** Plan 13: the add block, shown under a price only (the screen passes it while ordering is on). */
   add?: ReactNode;
 }) {
-  // Ruling 386: placeholders ("#", "-", "NA", "0") are no value, so their rows are left out.
+  // Ruling 387: placeholders ("#", "-", "NA", "0") are no value, so their rows are left out.
   const specs = productSpecs(p, CATEGORY_NAMES[p.category]);
   const model = specValue(p.model);
   const partNo = specValue(p.partNo);
@@ -310,18 +310,16 @@ export function ProductView({
 }
 
 /**
- * Ruling 386, hook-free: the rails under a product, stacked: "Similar products", "More from
+ * Ruling 387, hook-free: the rails under a product, stacked: "Similar products", "More from
  * <brand>", "Customer offers in <group>". Never the product itself; fewer than 2 cards = no rail.
  */
 export function ProductRailsView({
   p,
-  role,
   similar,
   seen,
   nav,
 }: {
   p: Product;
-  role: Role;
   similar: ProductsResponse['data'];
   seen: Readonly<Record<string, readonly ProductCard[]>>;
   nav: Pick<ShopNav, 'open'>;
@@ -329,7 +327,6 @@ export function ProductRailsView({
   const rails = productRails(p, brandSlugOf(similar.facets.brands, p.brand));
   const items = productRailItems(
     p,
-    role,
     rails.map((r) => ({
       id: r.id,
       items: r.id === 'similar' ? similar.items : (seen[r.id] ?? []),
@@ -345,7 +342,7 @@ export function ProductRailsView({
 }
 
 /** The rails' list reads (the item group's first, for the brand's slug), then the view. */
-function ProductRails({ p, role, nav }: { p: Product; role: Role; nav: ShopNav }) {
+function ProductRails({ p, nav }: { p: Product; nav: ShopNav }) {
   const q = useAccountQuery(productsPath({ group: p.group.slug }), ProductsResponse);
   const similar = q.state === 'ok' ? q.data : undefined;
   const [seen, setSeen] = useState<Readonly<Record<string, readonly ProductCard[]>>>({});
@@ -359,7 +356,7 @@ function ProductRails({ p, role, nav }: { p: Product; role: Role; nav: ShopNav }
       {rails.map((r) =>
         r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
       )}
-      <ProductRailsView p={p} role={role} similar={similar} seen={seen} nav={nav} />
+      <ProductRailsView p={p} similar={similar} seen={seen} nav={nav} />
     </>
   );
 }
@@ -382,7 +379,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           add={ordering ? <AddToCart productId={p.id} /> : undefined}
         />
       )}
-      {p && <ProductRails p={p} role={role} nav={nav} />}
+      {p && <ProductRails p={p} nav={nav} />}
       {p && (
         <View style={m_.pad}>
           <CategoryTeam category={p.category} lead="Need details?" />

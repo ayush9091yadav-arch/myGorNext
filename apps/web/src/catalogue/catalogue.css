@@ -142,7 +142,7 @@
   margin-bottom: 6px;
 }
 .cg-tile a:hover .ph-box {
-  background: #efe9dc;
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
 }
 .cg-name {
   overflow: hidden;
@@ -175,7 +175,7 @@
   padding: 12%;
 }
 .cg-icon a:hover .ph-box {
-  background: #efe9dc;
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
 }
 .cg-icon .cg-name {
   display: -webkit-box;
@@ -541,7 +541,7 @@
 .pp-about .sec-title {
   margin-bottom: 8px;
 }
-/* Ruling 386: "About this item", the name's own list, one short point per line */
+/* Ruling 387: "About this item", the name's own list, one short point per line */
 .pp-points {
   display: grid;
   gap: 6px;
@@ -745,7 +745,7 @@
   .pp > .crumb {
     padding: 0;
   }
-  /* Ruling 386: two balanced columns. Left: the photos, then "About this item" and the
+  /* Ruling 387: two balanced columns. Left: the photos, then "About this item" and the
      specifications under them; right: the name, price, cart and offers. */
   .pp-top {
     display: grid;

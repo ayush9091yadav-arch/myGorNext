@@ -494,7 +494,7 @@ export function Home({ me }: { me: Me }) {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.floor },
-  /** Ruling 350: the band behind the search, under the status bar; white with a hairline (386). */
+  /** Ruling 350: the band behind the search, under the status bar; white with a hairline (387). */
   top: { backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.line300 },
   searchRow: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },

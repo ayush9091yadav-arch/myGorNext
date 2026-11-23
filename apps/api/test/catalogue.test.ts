@@ -729,7 +729,7 @@ describe('GET /v1/catalogue/products/:id', () => {
     }
   });
 
-  it('Ruling 386: SAP placeholders ("#", "", "-", "NA", "0") come back as no value', async () => {
+  it('Ruling 387: SAP placeholders ("#", "", "-", "NA", "0") come back as no value', async () => {
     const firm = await seed.firm();
     const s = await session(firm, 'owner');
     const before = await seed.sync.query<{ model: string; part_no: string; warranty: string }>(

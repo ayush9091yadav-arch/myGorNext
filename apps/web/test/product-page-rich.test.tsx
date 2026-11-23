@@ -16,7 +16,7 @@ import {
   plainCard,
 } from './helpers/fake-api';
 
-/** Ruling 386: the fuller product page (About this item, specs, rails) and the "#" warranty. */
+/** Ruling 387: the fuller product page (About this item, specs, rails) and the "#" warranty. */
 const NOW = new Date('2026-11-20T06:00:00.000Z');
 
 let f: ReturnType<typeof fakeApi>;
@@ -49,7 +49,7 @@ const cardNames = (name: string) =>
     .map((a) => a.getAttribute('href'))
     .filter((h) => h?.startsWith('#product/'));
 
-describe('product page (Ruling 386)', () => {
+describe('product page (Ruling 387)', () => {
   it('price role: About this item, no "#" warranty, and the rails without the product itself', async () => {
     f.api({
       [`GET /catalogue/products/${PID(1)}`]: [

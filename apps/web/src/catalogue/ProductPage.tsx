@@ -135,13 +135,12 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
 }
 
 /**
- * Ruling 386: under the product, full-width rails from the catalogue's own list reads: "Similar
+ * Ruling 387: under the product, full-width rails from the catalogue's own list reads: "Similar
  * products" (its item group; same brand, then nearest price, first), "More from <brand>" and
  * "Customer offers in <group>". Never the product itself; a rail of fewer than 2 cards is left
- * out; each rail opens on cards not shown higher up (shop-landing's freshFirst).
+ * out; each rail opens on cards not shown higher up (shop-landing's underItems).
  */
 export function ProductRails({ p }: { p: Product }) {
-  const me = useMe();
   const similar = useCatalogueQuery(productsPath({ group: p.group.slug }), ProductsResponse);
   const sd = similar.state === 'ok' ? similar.data : undefined;
   const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
@@ -154,7 +153,6 @@ export function ProductRails({ p }: { p: Product }) {
   const rails = productRails(p, brandSlugOf(sd.facets.brands, p.brand));
   const items = productRailItems(
     p,
-    me.role,
     rails.map((r) => ({ id: r.id, items: r.id === 'similar' ? sd.items : (seen[r.id] ?? []) })),
   );
   const shown = rails.filter((r) => (items[r.id] ?? []).length > 0);
@@ -181,7 +179,7 @@ export function ProductRails({ p }: { p: Product }) {
   );
 }
 
-/** Ruling 386: the item name's own bracketed list, verbatim; nothing when it has none. */
+/** Ruling 387: the item name's own bracketed list, verbatim; nothing when it has none. */
 function AboutItem({ p }: { p: Product }) {
   const points = aboutItem(p.name);
   if (points.length === 0) return null;
@@ -200,7 +198,7 @@ function AboutItem({ p }: { p: Product }) {
 }
 
 /**
- * `#product/<id>`. Ruling 386: on a computer two balanced columns (the photos, "About this item"
+ * `#product/<id>`. Ruling 387: on a computer two balanced columns (the photos, "About this item"
  * and the specifications on the left; name, price, cart and offers on the right), then the
  * rails across the page; on a phone the same sections stacked.
  */
@@ -222,7 +220,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
     href: listHash({ category: p.category, group: p.group.slug }),
     label: p.group.name,
   };
-  // Ruling 386: placeholders ("#", "-", "NA", "0") are no value, so the row is left out.
+  // Ruling 387: placeholders ("#", "-", "NA", "0") are no value, so the row is left out.
   const specs = productSpecs(p, CATEGORY_NAME[p.category]);
   const model = specValue(p.model);
   const partNo = specValue(p.partNo);

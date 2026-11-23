@@ -19,7 +19,7 @@ const cream = (hex: string) => {
   return r! - b! > 6 && g! - b! > 6;
 };
 
-describe('Ruling 386: a white page, Amazon-style', () => {
+describe('Ruling 387: a white page, Amazon-style', () => {
   it('the page, the app floor and the top bar are white', () => {
     expect(light.bg).toBe('#FFFFFF');
     expect(t.floor).toBe('#FFFFFF');

@@ -73,7 +73,7 @@
   z-index: 20;
   display: flex;
   flex-direction: column;
-  /* Ruling 386: a white top bar with a hairline under it; amber and gold are accents only */
+  /* Ruling 387: a white top bar with a hairline under it; amber and gold are accents only */
   background: var(--surface);
 }
 .band-in {
@@ -781,7 +781,7 @@
 }
 .due-card a:hover,
 .due-card .due-open:hover {
-  background: #efe9dc;
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
 }
 /* Ruling 385: an open bill that opens its document is a button styled as the card. */
 .due-card .due-open {
@@ -849,7 +849,7 @@
   transition: background-color 0.15s;
 }
 .tile a:hover .tile-art {
-  background: #efe9dc;
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
 }
 .tile-art .tchip {
   position: absolute;
@@ -1454,7 +1454,7 @@
 }
 
 @media (max-width: 767px) {
-  /* Ruling 386: white sheets on a white page are parted by a hairline, never by colour alone */
+  /* Ruling 387: white sheets on a white page are parted by a hairline, never by colour alone */
   .app .page > .mod,
   .app .page > .card,
   .app .page > .money-card,
@@ -2386,7 +2386,7 @@
   /* money band: lead figure left, ageing right, four cards along its lower edge */
   .money {
     border-radius: var(--r-card);
-    border: 1px solid #f3e2b4;
+    border: 1px solid var(--line-300);
   }
   .money-in {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -2515,7 +2515,7 @@
     border-top: 0;
   }
   .rows tr.row:hover td {
-    background: #fcfaf5;
+    background: #fafafa;
   }
   .rows .c-date,
   .rows .c-due,

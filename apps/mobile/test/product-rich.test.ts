@@ -67,7 +67,7 @@ const textOf = (node: unknown): string => {
 const render = (c: unknown, props: object): unknown =>
   expand(createElement(c as never, props as never) as ReactElement);
 
-/** Ruling 386: the fuller product page on the phone (About this item, specs, rails). */
+/** Ruling 387: the fuller product page on the phone (About this item, specs, rails). */
 const id = (n: number) => `7b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const NAME = 'Laptop Nova 15-AB12 (Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Silver)';
 const card = (n: number, over: Partial<ProductCard> = {}): ProductCard => ({
@@ -105,7 +105,7 @@ const headers = (tree: unknown) =>
     .filter((e) => e.props['accessibilityLabel'] && e.type === 'View' && 'children' in e.props)
     .map((e) => e.props['accessibilityLabel']);
 
-describe('product page on the phone (Ruling 386)', () => {
+describe('product page on the phone (Ruling 387)', () => {
   it('About this item from the name; no "#" warranty or empty part number', () => {
     const tree = render(ps.ProductView, { p: product(), role: 'owner', onOpen: vi.fn() });
     const text = textOf(tree);

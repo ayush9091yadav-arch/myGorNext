@@ -101,7 +101,7 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   id: row.id,
   name: row.name,
   brand: row.brand,
-  // Ruling 386: SAP's "#" (and "-", "NA", "0", "") is no value.
+  // Ruling 387: SAP's "#" (and "-", "NA", "0", "") is no value.
   model: specValue(row.model),
   photo: row.photo_id === null ? null : { id: row.photo_id },
   bundle: extras.get(row.id)?.bundle ?? null,

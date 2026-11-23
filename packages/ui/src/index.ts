@@ -4,7 +4,7 @@
  * apps/web/src/styles/tokens.css, and test/tokens-drift.test.ts fails when the two differ.
  *
  * Token values mirror apps/web/src/styles/tokens.css so web and app match.
- *  Light theme (21-11-2026), white page (Ruling 386, owner 23-11-2026: "the same as Amazon,
+ *  Light theme (21-11-2026), white page (Ruling 387, owner 23-11-2026: "the same as Amazon,
  *  white"): a white page and a white top bar with a hairline, white cards with a line-300 border,
  *  light neutral grey (#F5F5F5) for section bands and filled tiles; amber and gold are accents
  *  only. Light mode only. */
@@ -141,7 +141,7 @@ export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 /**
  * The account screens' tokens (design study 21-11-2026, decision 90), the same values as the
  * web's tokens.css: amber the only button colour (black text), gold for highlights only, a
- * red/green pair for owed and credit. Ruling 386: the page (`floor`) is white, `band` and `tile`
+ * red/green pair for owed and credit. Ruling 387: the page (`floor`) is white, `band` and `tile`
  * a light neutral grey and the lines neutral, never cream. Light mode only.
  */
 export const t = {

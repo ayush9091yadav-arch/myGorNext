@@ -1,9 +1,8 @@
-import type { Product, ProductCard } from './catalogue.js';
-import { can, type Role } from './roles.js';
-import { RAIL_ITEMS, freshFirst, type LandingRail } from './shop-landing.js';
+import { CATEGORY_NAMES, type Product, type ProductCard } from './catalogue.js';
+import { similarOrder, underItems, underRails, type LandingRail } from './shop-landing.js';
 
 /**
- * The product page's own parts (Ruling 386, owner 23-11-2026: "this is empty"), worked out
+ * The product page's own parts (Ruling 387, owner 23-11-2026: "this is empty"), worked out
  * without a UI so the web and the app build the same page from the catalogue's own reads.
  */
 
@@ -52,9 +51,6 @@ export function productSpecs(p: Product, categoryName: string): [string, string]
   return rows.filter((r): r is [string, string] => r[1] !== null && r[1] !== '');
 }
 
-/** A product rail needs this many cards (the product itself never counts). */
-export const PRODUCT_RAIL_MIN = 2;
-
 /**
  * The brand's slug from a list read's brand facet (the group read's facet ignores the brand
  * filter, so the product's own brand is in it); null when it is not there.
@@ -69,88 +65,28 @@ export function brandSlugOf(
 
 /**
  * The rails under a product, in page order: "Similar products" (its item group), "More from
- * <brand>" (only once the brand's slug is known) and "Customer offers in <group>". Each "See all"
- * opens the list it reads.
+ * <brand>" (once the brand's slug is known) and "Customer offers in <group>": the same rails a
+ * few search results get (`underRails`, Ruling 386), anchored on the product itself.
  */
 export function productRails(p: Product, brandSlug: string | null): LandingRail[] {
-  const group = p.group.slug;
-  return [
-    { id: 'similar', title: 'Similar products', query: { group }, source: 'read' },
-    ...(brandSlug
-      ? [
-          {
-            id: 'brand',
-            title: `More from ${p.brand}`,
-            query: { brand: brandSlug },
-            source: 'read' as const,
-          },
-        ]
-      : []),
-    {
-      id: 'group-offers',
-      title: `Customer offers in ${p.group.name}`,
-      query: { group, has: 'offer' },
-      source: 'read',
-    },
-  ];
-}
-
-const amount = (c: ProductCard): number | null => {
-  const a = c.price?.amountInclGst;
-  return a ? Number(a) : null;
-};
-
-/**
- * "Similar products": the same brand first, then, for a price role and a product with a price,
- * the nearest GST-inclusive price first (a card without a price after those with one). Ties keep
- * the read's order. The product itself is left out.
- */
-export function similarOrder(
-  items: readonly ProductCard[],
-  p: Pick<Product, 'id' | 'brand' | 'price'>,
-  role: Role,
-): ProductCard[] {
-  const own = p.price?.amountInclGst ? Number(p.price.amountInclGst) : null;
-  const byPrice = can(role, 'catalogue.price') && own !== null;
-  const brand = p.brand.trim().toLowerCase();
-  const gap = (c: ProductCard) => {
-    const a = amount(c);
-    return a === null ? Number.POSITIVE_INFINITY : Math.abs(a - own!);
-  };
-  return items
-    .filter((c) => c.id !== p.id)
-    .map((c, i) => ({ c, i }))
-    .sort((x, y) => {
-      const bx = x.c.brand.trim().toLowerCase() === brand ? 0 : 1;
-      const by = y.c.brand.trim().toLowerCase() === brand ? 0 : 1;
-      if (bx !== by) return bx - by;
-      if (byPrice) {
-        const d = gap(x.c) - gap(y.c);
-        if (d !== 0 && !Number.isNaN(d)) return d;
-      }
-      return x.i - y.i;
-    })
-    .map((x) => x.c);
+  return underRails({}, 1, false, CATEGORY_NAMES[p.category], {
+    group: { slug: p.group.slug, name: p.group.name },
+    ...(brandSlug ? { brand: { slug: brandSlug, name: p.brand } } : {}),
+  });
 }
 
 /**
- * Each rail's cards: the product itself never, "Similar products" in `similarOrder`, every rail
- * opening on cards not shown higher up (`freshFirst`), and a rail with fewer than
- * PRODUCT_RAIL_MIN cards left out (empty).
+ * Each rail's cards: never the product itself, "Similar products" with the product's brand
+ * first and then the nearest price (`similarOrder`; only price roles' cards carry one), every
+ * rail opening on cards not shown higher up, and a rail with fewer than RAIL_MIN_SHOWN (2) cards
+ * left out (empty), as under a few search results (`underItems`).
  */
 export function productRailItems(
-  p: Pick<Product, 'id' | 'brand' | 'price'>,
-  role: Role,
+  p: ProductCard,
   rails: readonly { id: string; items: readonly ProductCard[] }[],
 ): Record<string, ProductCard[]> {
-  const ordered = rails.map((r) => ({
-    id: r.id,
-    items: (r.id === 'similar'
-      ? similarOrder(r.items, p, role)
-      : r.items.filter((c) => c.id !== p.id)
-    ).slice(0, RAIL_ITEMS),
-  }));
-  const out = freshFirst(ordered);
-  for (const id of Object.keys(out)) if (out[id]!.length < PRODUCT_RAIL_MIN) out[id] = [];
-  return out;
+  return underItems(
+    [p],
+    rails.map((r) => (r.id === 'similar' ? { id: r.id, items: similarOrder(r.items, p) } : r)),
+  );
 }
