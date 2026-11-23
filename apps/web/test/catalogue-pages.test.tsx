@@ -427,9 +427,7 @@ describe('catalogue: product page', () => {
     void _p;
     f.api({ [`GET /catalogue/products/${PID(1)}`]: [ok({ data, asOf: body.asOf })] });
     await open(`#product/${PID(1)}`, as('viewer'));
-    expect(
-      await screen.findByText('Prices are not shown on this login'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Prices are not shown on this login')).toBeInTheDocument();
     expect(visible()).not.toMatch(/₹|Indicative|Price from/);
   });
 
@@ -562,9 +560,7 @@ describe('catalogue: home rails', () => {
     cleanup();
     f.api({ 'GET /catalogue/home': [catHome()] });
     await open('#bought', as('viewer'));
-    expect(
-      await screen.findByText('Prices are not shown on this login'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Prices are not shown on this login')).toBeInTheDocument();
     expect(visible()).not.toMatch(/₹/);
   });
 

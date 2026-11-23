@@ -216,52 +216,6 @@
   border-top: 1px solid var(--line-300);
 }
 
-/* the Home rail's offer cards (Ruling 343): dark, the headline in yellow */
-.oc-hero a {
-  gap: 8px;
-  min-height: 196px;
-  padding: 16px;
-  border: 0;
-  background: var(--ink-900);
-  color: #f2f2f2;
-}
-.oc-hero .oc-brand {
-  align-self: flex-start;
-  padding: 2px 8px;
-  border-radius: var(--r-badge);
-  background: #fff;
-  color: var(--ink-900);
-}
-.oc-hero .oc-head {
-  color: var(--gold-400);
-  font-size: 22px;
-  line-height: 28px;
-}
-.oc-hero .oc-title {
-  color: #f2f2f2;
-}
-.oc-hero .oc-chip {
-  background: rgb(255 255 255 / 0.12);
-  color: #e8e8e8;
-}
-.oc-hero .oc-date {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  color: #bdbdbd;
-}
-.oc-hero .oc-soon {
-  color: var(--amber-500);
-  font-weight: 700;
-}
-.oc-hero .oc-go {
-  color: var(--gold-400);
-  font-weight: 600;
-}
-.oc-hero a:hover .oc-title {
-  text-decoration: underline;
-}
-
 /* the offer badge on a product photo (Ruling 343) */
 .pc-art .pc-offer {
   position: absolute;

@@ -66,23 +66,17 @@ const OFFERS = [
 ];
 
 describe('offers: home and shop', () => {
-  it('home rails show brand offers and bundles and nothing when empty', async () => {
+  it('home rails show bundles, no brand offers, and nothing when empty', async () => {
     f.api({
       'GET /catalogue/home': [
         catHome({ offers: OFFERS, bundles: [plainCard(7, { bundle: BUNDLE, offerCount: 1 })] }),
       ],
     });
     await open('#');
-    const rail = await screen.findByRole('region', { name: 'Brand offers' });
-    const links = within(rail).getAllByRole('link');
-    expect(links[0]).toHaveAttribute('href', '#offers');
-    const first = within(rail).getByRole('link', { name: /Nimbus festive card cashback 1/ });
-    expect(first).toHaveAttribute('href', `#offer/${OID(1)}`);
-    expect(first).toHaveTextContent('Up to ₹3,000 cashback');
-    expect(first).toHaveTextContent('Card cashback');
-    expect(first).toHaveTextContent('For your customers');
-    expect(first).toHaveTextContent('Valid till 30-11-2026');
-    expect(within(rail).getByRole('link', { name: /Orbit TV/ })).toHaveTextContent('For partners');
+    // Ruling 344 (owner 23-11): brand offers are not on Home, even when there are live offers
+    await screen.findByRole('region', { name: 'Bundles' });
+    expect(screen.queryByRole('region', { name: 'Brand offers' })).toBeNull();
+    expect(visible()).not.toContain('Nimbus festive card cashback');
 
     const bundles = screen.getByRole('region', { name: 'Bundles' });
     expect(within(bundles).getByRole('link', { name: 'See all' })).toHaveAttribute(
@@ -93,7 +87,7 @@ describe('offers: home and shop', () => {
     expect(b).toHaveTextContent('Bundle');
     expect(b).toHaveTextContent('+ Laptop bag + 2 × Wireless mouse');
     expect(b).toHaveTextContent('Brand offer');
-    // rail order (Ruling 127): brand offers, shop by category, bundles, new launches, bought before
+    // rail order (Rulings 127, 344): shop by category, bundles, new launches, bought before
     const order = screen
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent)
@@ -102,13 +96,7 @@ describe('offers: home and shop', () => {
           t ?? '',
         ),
       );
-    expect(order).toEqual([
-      'Brand offers',
-      'Shop by category',
-      'Bundles',
-      'New launches',
-      'Bought before',
-    ]);
+    expect(order).toEqual(['Shop by category', 'Bundles', 'New launches', 'Bought before']);
     expect(visible()).not.toMatch(BANNED_OFFER_WORDS);
     cleanup();
 
@@ -272,11 +260,13 @@ describe('offers: product page', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['This product', 'Laptop bag', '2 × Wireless mouse']);
-    const offers = screen.getByRole('region', { name: 'Brand offers on this product' });
+    // offers from an older API (no lines): each headline, then See all offers
+    const offers = screen.getByRole('region', { name: 'Offers' });
     const rows = within(offers).getAllByRole('link');
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveAttribute('href', `#offer/${OID(1)}`);
     expect(rows[0]).toHaveTextContent('Up to ₹3,000 cashback');
+    expect(rows[2]).toHaveTextContent('See all offers');
     expect(visible()).not.toMatch(BANNED_OFFER_WORDS);
     cleanup();
 
@@ -284,7 +274,7 @@ describe('offers: product page', () => {
     await open(`#product/${PID(1)}`);
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('region', { name: 'Sold as a bundle' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Brand offers on this product' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Offers' })).toBeNull();
     expect(visible()).not.toMatch(/bundle|brand offer/i);
   });
 

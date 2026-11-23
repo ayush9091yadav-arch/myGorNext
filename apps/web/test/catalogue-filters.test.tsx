@@ -1,22 +1,25 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { BANNED_CATALOGUE_WORDS, type Me, type Role } from '@mygronext/shared';
+import { BANNED_CATALOGUE_WORDS, BANNED_OFFER_WORDS, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import {
   FIRM_A,
+  OID,
   apiError,
   card,
   catHome,
   catList,
+  catProduct,
   fakeApi,
   me,
+  offerCard,
   ok,
   plainCard,
 } from './helpers/fake-api';
 
-// Ruling 342: the product list's filters; Ruling 343: Home's brand offer cards and the badge.
+// Ruling 342: the product list's filters; Ruling 343: the offer badge; Ruling 344: product page offers.
 const NOW = new Date('2026-11-20T06:00:00.000Z'); // 11:30 IST
 
 let f: ReturnType<typeof fakeApi>;
@@ -181,32 +184,89 @@ describe('product list filters (Ruling 342)', () => {
   });
 });
 
-describe('home brand offers (Ruling 343)', () => {
-  it('the lead rail: dark offer cards with the end day; offer badge on product photos', async () => {
-    const home = catHome({
-      offers: [
-        {
-          id: '0f5a6b7c-8d9e-4f01-a234-56789abcdef0',
-          brand: { slug: 'nimbus', name: 'Nimbus' },
-          category: 'IT',
-          title: 'Winter card offer',
-          type: 'card_cashback',
-          audience: 'customers',
-          headline: 'Up to ₹5,000 cashback',
-          validFrom: '2026-11-01',
-          validTo: '2026-11-20',
-        },
+describe('product page offers (Ruling 344)', () => {
+  const PID = 'a0000000-0000-4000-8000-000000000001';
+  const line = (x: Record<string, unknown>) => ({
+    appliesTo: { kind: 'brand' },
+    upiCashback: null,
+    upiNote: null,
+    cardCashback: null,
+    cardCashbackPct: null,
+    cardLabel: null,
+    emiType: null,
+    emiTenures: null,
+    banks: null,
+    minBill: null,
+    slabCashback: null,
+    maxAmount: null,
+    benefitText: null,
+    validTo: null,
+    ...x,
+  });
+  const offers = [
+    offerCard(1, {
+      lines: [
+        line({ cardCashbackPct: 5, maxAmount: '5000.00', banks: 'ICICI Bank Credit Card' }),
+        line({
+          cardCashback: '700.00',
+          cardLabel: 'Credit card / No-cost EMI',
+          emiType: 'no_cost',
+          emiTenures: '3 Mo',
+          banks: 'Axis Bank Credit Card',
+        }),
       ],
-      newLaunches: [card(7, { offerCount: 2 })],
+    }),
+  ];
+  const product = (priced: boolean) => {
+    const body = catProduct({
+      id: PID,
+      price: { amountInclGst: '98000.00', from: '2026-11-01' },
+      offerCount: 1,
+      offers,
     });
+    if (!priced) delete (body.body as { data: Record<string, unknown> }).data['price'];
+    return body;
+  };
+
+  it('a price role: a row of cards with Buy for and EMI a month, the bank, the amount', async () => {
+    f.api({ [`GET /catalogue/products/${PID}`]: [product(true)] });
+    await open(`#product/${PID}`, as('owner'));
+    const region = within(await screen.findByRole('region', { name: 'Offers' }));
+    const cards = region.getAllByRole('listitem');
+    const buy = cards.find((c) => c.textContent?.includes('Buy for ₹93,100'));
+    expect(buy).toHaveTextContent('ICICI Bank Credit Card');
+    expect(buy).toHaveTextContent('₹4,900');
+    expect(buy?.querySelector('mark.bcard-lead')).toHaveTextContent('Buy for ₹93,100');
+    expect(within(buy!).getByRole('link')).toHaveAttribute('href', `#offer/${OID(1)}`);
+    const emi = cards.find((c) => c.textContent?.includes('EMI ₹32,433 × 3m'));
+    expect(emi).toHaveTextContent('−₹700');
+    expect(document.body.textContent).not.toMatch(BANNED_OFFER_WORDS);
+    expect(region.getByRole('link', { name: 'See all offers' })).toHaveAttribute(
+      'href',
+      `#offer/${OID(1)}`,
+    );
+  });
+
+  it('a role without prices: the brand-stated benefit only, never a computed figure', async () => {
+    for (const role of ['viewer', 'accounts'] as const) {
+      f.api({ [`GET /catalogue/products/${PID}`]: [product(false)] });
+      await open(`#product/${PID}`, as(role));
+      const region = await screen.findByRole('region', { name: 'Offers' });
+      expect(region).toHaveTextContent('5% cashback, up to ₹5,000');
+      expect(region).toHaveTextContent('No-cost EMI · 3 months');
+      expect(region).toHaveTextContent('₹700');
+      expect(region.textContent).not.toMatch(/Buy for|EMI ₹|98,000|93,100|4,900/);
+      cleanup();
+    }
+  });
+
+  it('a product card with an offer carries the badge on its photo; Home has no offer rail', async () => {
+    const home = catHome({ offers: [offerCard(2)], newLaunches: [card(7, { offerCount: 2 })] });
     f.api({ 'GET /catalogue/home': [home] });
     await open('#');
-    const rail = within(await screen.findByRole('list', { name: 'Brand offers' }));
-    const o = rail.getByRole('link', { name: /Up to ₹5,000 cashback/ });
-    expect(o).toHaveTextContent('Ends today');
-    expect(o).toHaveAttribute('href', '#offer/0f5a6b7c-8d9e-4f01-a234-56789abcdef0');
-    expect(o.closest('li')).toHaveClass('oc-hero');
     const p = await screen.findByRole('link', { name: /Nimbus Book 7 / });
     expect(p.querySelector('.pc-art .pc-offer')).toHaveTextContent('2 brand offers');
+    expect(screen.queryByRole('region', { name: 'Brand offers' })).toBeNull();
+    expect(document.body.textContent).not.toContain('Nimbus festive card cashback 2');
   });
 });

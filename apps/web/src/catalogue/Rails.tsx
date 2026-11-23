@@ -2,9 +2,8 @@ import { Fragment, type ReactNode } from 'react';
 import type { CatalogueHome } from '@mygronext/shared';
 import { SectionHeader } from '../account/ui';
 import { CategoryGrid, allGroups } from './CategoryGrid';
-import { OfferCard } from './OfferCard';
 import { ProductCard } from './ProductCard';
-import { listHash, offersHash, useCatalogueHome } from './useCatalogue';
+import { listHash, useCatalogueHome } from './useCatalogue';
 import './catalogue.css';
 
 type HomeData = CatalogueHome['data'];
@@ -55,29 +54,14 @@ function CardRail({
   );
 }
 
-/** Brand offers (decision 124): offer cards, ending soonest first; nothing when there are none. */
-function OfferRail({ offers }: { offers: HomeData['offers'] }) {
-  if (offers.length === 0) return null;
-  return (
-    <section className="mod rail-mod" aria-labelledby="h-offers">
-      <SectionHeader id="h-offers" title="Brand offers" href={offersHash()} />
-      <ul className="orail" aria-label="Brand offers">
-        {offers.map((o) => (
-          <OfferCard key={o.id} o={o} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /**
  * The Home rail registry (decisions 107, 111, 124, 127). A module adds an entry here; nothing is
  * listed for a module that is not built, and an empty rail renders nothing.
  */
 export const HOME_RAILS: readonly Rail[] = [
-  // Ruling 127: shop first. Time-bound brand offers lead, then the category entry points, then
-  // GroNext's bundles, what is new, and what the firm bought before.
-  { id: 'brand-offers', render: (d) => <OfferRail offers={d.offers} /> },
+  // Ruling 127: shop first. The category entry points, then GroNext's bundles, what is new,
+  // and what the firm bought before. Brand offers are not on Home (Ruling 344, owner 23-11):
+  // they are on each product page.
   { id: 'shop-by-category', render: (d) => <ShopByCategory d={d} /> },
   {
     id: 'bundles',

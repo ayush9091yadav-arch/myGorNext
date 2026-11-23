@@ -203,10 +203,10 @@ describe('home modules', () => {
   it('home is shop first: the rails, then one compact account card (Ruling 127)', async () => {
     await openAs('owner', { 'GET /catalogue/home': [catHome({ offers: [offerCard(1)] })] });
     const acct = await screen.findByRole('region', { name: 'Your account' });
-    await screen.findByRole('region', { name: 'Brand offers' });
+    await screen.findByRole('region', { name: 'Shop by category' });
     const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(order.slice(0, 5)).toEqual([
-      'Brand offers',
+    // Ruling 344: no brand offer rail on Home, even with live offers
+    expect(order.slice(0, 4)).toEqual([
       'Shop by category',
       'New launches',
       'Bought before',
