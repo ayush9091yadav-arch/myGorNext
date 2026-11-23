@@ -172,6 +172,7 @@ export function BrandAndPrice({
             tiles={brandTiles(brands, cards, category ? { category } : {})}
             onOpen={(x) => {
               if ('list' in x.open) nav.open({ name: 'products', query: x.open.list });
+              else if ('brand' in x.open) nav.open({ name: 'brand', slug: x.open.brand });
             }}
           />
         </Sheet>

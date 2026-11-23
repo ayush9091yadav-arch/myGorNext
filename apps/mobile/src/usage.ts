@@ -9,6 +9,7 @@ import {
   type ListQuery,
   type QueuedUsageEvent,
   type UsageSendResult,
+  type BrandStoreSection,
 } from '@mygronext/shared';
 import { ApiError, apiPost } from './api/client';
 import { queryCache } from './offline/cache';
@@ -45,8 +46,12 @@ export const usage = new UsageQueue({
   },
 });
 
-export function recordUsage(kind: ClientEventKind, subjectId?: string): void {
-  usage.record(kind, subjectId);
+export function recordUsage(
+  kind: ClientEventKind,
+  subjectId?: string,
+  section?: BrandStoreSection,
+): void {
+  usage.record(kind, subjectId, section);
   if (usage.size() >= 20 && !queryCache.getStatus().offline) void usage.flush();
 }
 

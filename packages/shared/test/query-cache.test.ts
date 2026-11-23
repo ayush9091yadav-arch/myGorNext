@@ -190,6 +190,9 @@ describe('QueryCache (Ruling 396)', () => {
       '/catalogue/products?category=IT',
       '/catalogue/products/0b6c2f0e-0000-4000-8000-000000000000',
       '/catalogue/offers?brand=x',
+      // Ruling 418: brand stores open offline like the other catalogue pages.
+      '/catalogue/brands/hp',
+      '/catalogue/brands/hp?group=laptops',
       '/account/outstanding',
       '/account/summary',
       '/documents?type=IN',

@@ -5,6 +5,7 @@ import {
   SimilarResponse,
   aboutItem,
   brandSlugOf,
+  visitStoreLabel,
   can,
   productRailItems,
   productRails,
@@ -33,7 +34,14 @@ import {
   WITHHELD_TEXT,
   rupees,
 } from './ProductCard';
-import { CATEGORY_NAME, backLink, listHash, productsPath, useCatalogueQuery } from './useCatalogue';
+import {
+  CATEGORY_NAME,
+  backLink,
+  brandHash,
+  listHash,
+  productsPath,
+  useCatalogueQuery,
+} from './useCatalogue';
 import './catalogue.css';
 import { useUsageView } from '../usage';
 
@@ -254,7 +262,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
     );
 
   // Ruling 299: back to where the product was opened from; the type crumb when opened directly.
-  const back = backLink(from, me.role, p.group) ?? {
+  const back = backLink(from, me.role, p.group, p.brand) ?? {
     href: listHash({ category: p.category, group: p.group.slug }),
     label: p.group.name,
   };
@@ -297,7 +305,14 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
         </div>
         <div className="pp-col pp-col-r">
           <div className="pp-info">
-            <p className="pp-brand">{p.brand}</p>
+            {/* Ruling 418: Amazon's "Visit the HP store" under the brand's name. */}
+            {p.brandSlug ? (
+              <a className="pp-brand pp-store" href={brandHash(p.brandSlug)}>
+                {visitStoreLabel(p.brand)}
+              </a>
+            ) : (
+              <p className="pp-brand">{p.brand}</p>
+            )}
             <h1 id="t-product" className="pp-name" tabIndex={-1}>
               {p.name}
             </h1>

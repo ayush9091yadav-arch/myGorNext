@@ -1,7 +1,11 @@
 import {
+  BRAND_STORE_RAIL_MAX,
+  BrandStoreResponse,
   can,
   CatalogueHome,
+  CatalogueSlug,
   HomeRecentResponse,
+  OFFER_LIMITS,
   istToday,
   normaliseSearchQuery,
   ProductResponse,
@@ -58,10 +62,12 @@ import {
   cardExtras,
   OFFERS_STALE_AFTER_MS,
   offersAsOf,
+  offersList,
   offersRail,
   productOffers,
 } from './offers.repo.js';
 import { PriceLog } from './price-log.js';
+import { storeBrand, storeCategories, storeGroups, storeNewestPhoto } from './brand-store.repo.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
 import { keepShopping, recentlyViewed, recordSearch } from './home-polish.repo.js';
 
@@ -194,6 +200,115 @@ export class CatalogueController {
         newLaunches: launches.map(card),
         boughtBefore: bought.map(card),
         offers,
+        bundles: bundles.map(card),
+      },
+      asOf: r.asOf.toISOString(),
+    });
+  }
+
+  /**
+   * A brand's store (Ruling 418): the brand, its categories, its item groups with counts, a
+   * banner photo, its live offers (ending soonest first, never a price), its bestsellers, new
+   * launches and bundles, in one snapshot. `group` (one of the brand's item group slugs) narrows
+   * the product rails and the count to that group; the chips and offers stay the brand's. Prices
+   * follow the card rules (102): only price roles' cards carry one. An unknown brand, or one with
+   * no listed product, is 404. Bestsellers come only from a fresh run (Ruling 408); offers and
+   * bundles only while the offers feed is fresh (decision 123).
+   */
+  @Get('brands/:slug')
+  @RequirePermission('catalogue.view')
+  async brandStore(
+    @CurrentSession() s: SessionData,
+    @Param('slug') slug: string,
+    @Query() raw: Record<string, unknown> | undefined,
+  ): Promise<BrandStoreResponse> {
+    const notStore = () => new NotFoundException({ code: 'not_found', message: 'Brand not found' });
+    if (!CatalogueSlug.safeParse(slug).success) throw notStore();
+    const keys = Object.keys(raw ?? {});
+    const group = raw?.group;
+    if (
+      keys.some((k) => k !== 'group') ||
+      (group !== undefined && !CatalogueSlug.safeParse(group).success)
+    )
+      throw new BadRequestException({ code: 'bad_query', message: 'Invalid store filter' });
+    const g = group as string | undefined;
+    const got = await this.read(s, async (tx, r) => {
+      const brand = await storeBrand(tx, slug);
+      if (brand === null) throw notStore();
+      const groups = await storeGroups(tx, brand.id);
+      if (g !== undefined && !groups.some((x) => x.slug === g)) throw notStore();
+      const rail = async (f: {
+        bestOnly?: boolean;
+        newOnly?: boolean;
+        bundle?: boolean;
+        sort: ProductSort;
+      }) =>
+        (
+          await productsPage(
+            tx,
+            {
+              plan: null,
+              brands: [slug],
+              groups: g === undefined ? undefined : [g],
+              bestOnly: f.bestOnly,
+              newOnly: f.newOnly,
+              sort: f.sort,
+              offers: { live: r.offersLive, has: f.bundle ? 'bundle' : undefined },
+            },
+            r.today,
+          )
+        ).rows.slice(0, BRAND_STORE_RAIL_MAX);
+      const all = await productsPage(
+        tx,
+        {
+          plan: null,
+          brands: [slug],
+          groups: g === undefined ? undefined : [g],
+          sort: 'newest',
+          offers: { live: r.offersLive },
+        },
+        r.today,
+      );
+      const best = await rail({ bestOnly: true, sort: 'bestseller' });
+      const launches = await rail({ newOnly: true, sort: 'newest' });
+      const bundles = r.offersLive ? await rail({ bundle: true, sort: 'newest' }) : [];
+      const offers = r.offersLive
+        ? (await offersList(tx, r.today, { brand: slug })).offers.slice(0, OFFER_LIMITS.rail)
+        : [];
+      const banner =
+        best.find((x) => x.photo_id !== null)?.photo_id ??
+        (await storeNewestPhoto(tx, brand.id, g));
+      return {
+        r,
+        brand,
+        groups,
+        total: all.total,
+        categories: await storeCategories(tx, brand.id),
+        best,
+        launches,
+        bundles,
+        offers,
+        banner,
+        extras: await this.extras(tx, r, [...best, ...launches, ...bundles]),
+      };
+    });
+    const { r, best, launches, bundles } = got;
+    const { card } = await this.pricer(s, [...best, ...launches, ...bundles], r, got.extras);
+    return BrandStoreResponse.parse({
+      data: {
+        brand: { slug: got.brand.slug, name: got.brand.name, code: got.brand.code },
+        categories: got.categories,
+        total: got.total,
+        groups: got.groups.map((x) => ({
+          slug: x.slug,
+          name: x.name,
+          count: x.count,
+          photo: x.photo_id === null ? null : { id: x.photo_id },
+        })),
+        banner: { photo: got.banner === null ? null : { id: got.banner } },
+        offers: got.offers,
+        bestsellers: best.map(card),
+        newLaunches: launches.map(card),
         bundles: bundles.map(card),
       },
       asOf: r.asOf.toISOString(),
@@ -333,6 +448,7 @@ export class CatalogueController {
         warranty: specValue(row.warranty),
         category: row.category,
         group: { slug: row.group_slug, name: row.group_name },
+        brandSlug: row.brand_slug,
         photos: row.photos.map((p) => ({ id: p })),
         offers,
         // Ruling 415: key specs read from the item name, as chips.

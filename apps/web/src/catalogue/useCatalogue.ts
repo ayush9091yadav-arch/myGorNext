@@ -1,4 +1,7 @@
 import {
+  BrandStoreResponse,
+  brandHash,
+  brandStorePath,
   CATEGORY_NAMES,
   CatalogueHome,
   CatalogueSlug,
@@ -59,6 +62,19 @@ export function listHash(q: ListQuery): string {
 }
 
 export const productHash = (id: string) => `#product/${id}`;
+
+// ---- brand stores (Ruling 418) ----
+
+export { brandHash };
+
+/** A brand's store, narrowed to one of its item groups when given. */
+export const useBrandStore = (slug: string, group?: string) =>
+  useAccountQuery(
+    group === undefined
+      ? brandStorePath(slug)
+      : `${brandStorePath(slug)}?group=${encodeURIComponent(group)}`,
+    BrandStoreResponse,
+  );
 
 // ---- brand offers (plan 7) ----
 
@@ -121,6 +137,7 @@ export function backLink(
   fromHash: string | null,
   role: Role,
   group: { slug: string; name: string },
+  brand?: string,
 ): BackLink | null {
   if (fromHash === null) return null;
   const h = fromHash.replace(/^#/, '');
@@ -154,6 +171,9 @@ export function backLink(
                   : 'All products';
     return { href, label };
   }
+  // Ruling 418: from a brand store, back to "HP store".
+  if (/^brand\/[a-z0-9-]{1,60}$/.test(h))
+    return { href, label: brand ? `${brand} store` : 'Store' };
   if (/^offer\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Brand offer' };
   if (/^offers\?/.test(h)) return { href, label: 'Brand offers' };
   if (/^(order|ordered)\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Order' };

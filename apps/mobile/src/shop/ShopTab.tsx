@@ -3,13 +3,9 @@ import type { Role } from '@mygronext/shared';
 import { ExplainScreen } from './ExplainScreen';
 import { OfferScreen, OffersScreen } from './OffersScreens';
 import { ProductScreen } from './ProductScreen';
-import {
-  BoughtScreen,
-  ProductListScreen,
-  ShopMenuScreen,
-  useListNames,
-} from './ShopScreens';
+import { BoughtScreen, ProductListScreen, ShopMenuScreen, useListNames } from './ShopScreens';
 import { StackView } from '../nav/StackView';
+import { BrandStoreScreen } from './BrandStoreScreen';
 import { t } from '../theme';
 import { backLabel, type ShopNav, type ShopRoute } from './model';
 
@@ -52,6 +48,8 @@ function Screen({
       return <BoughtScreen role={role} nav={nav} />;
     case 'explain':
       return <ExplainScreen route={route} nav={nav} firmName={firmName} />;
+    case 'brand':
+      return <BrandStoreScreen slug={route.slug} role={role} nav={nav} />;
   }
 }
 
@@ -67,6 +65,8 @@ export function ShopTab({
   open,
   back,
   findDocument,
+  openLetter,
+  openLetters,
   firmName = '',
 }: {
   stack: readonly ShopRoute[];
@@ -78,6 +78,9 @@ export function ShopTab({
   findDocument?: (n: string) => void;
   /** Ruling 416: "Ask at <firm>" on the offer explainer. */
   firmName?: string;
+  /** Ruling 418: a brand store's letters (a letter, or the list on the brand). */
+  openLetter?: (id: string) => void;
+  openLetters?: (brandCode: string) => void;
 }) {
   return (
     <View style={s.fill}>
@@ -88,6 +91,8 @@ export function ShopTab({
             open,
             back,
             backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop'),
+            openLetter,
+            openLetters,
             findDocument,
           };
           // Ruling 388: opened from Home, Back from the first screen goes to Home, never to the

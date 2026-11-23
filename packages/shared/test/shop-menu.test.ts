@@ -165,6 +165,11 @@ describe('tile navigation (Ruling 394)', () => {
     ]);
   });
 
+  test('Ruling 418: a brand tile with no filter opens the brand store', () => {
+    const t = brandTiles([{ slug: 'orbit', name: 'Orbit', count: 5 }], []);
+    expect(t.map((x) => x.open)).toEqual([{ brand: 'orbit' }]);
+  });
+
   test('customer offers: by type (Home photos) and by brand, each within has=offer', () => {
     const b = offerBlocks(home(), {
       items: [card(1, { photo: ph(8), offerCount: 1 })],

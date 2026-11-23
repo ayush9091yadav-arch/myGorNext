@@ -111,6 +111,8 @@ export class EventsController {
         if (extra === undefined) continue; // not this person's to see: dropped
         if (e.kind === 'document_view') props = { doc: extra };
         if (e.kind === 'notification_open') props = { kind: extra };
+        // Ruling 418: the brand store section followed.
+        if (e.kind === 'brand_view' && e.section !== undefined) props = { section: e.section };
         const code = (t === 'product' || t === 'group') && codes.get(`${t}:${e.subjectId ?? ''}`);
         if ((e.kind === 'product_view' || e.kind === 'group_view') && code)
           views.push({

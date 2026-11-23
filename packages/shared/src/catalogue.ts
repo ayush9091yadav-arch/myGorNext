@@ -95,6 +95,8 @@ export const Product = ProductCard.extend({
   offers: z.array(ProductOffer).max(OFFER_LIMITS.product),
   /** Ruling 415: key specs read from the item name, as labelled chips. */
   specs: z.array(SpecChip).max(8).optional(),
+  /** Ruling 418: the brand's slug, for "Visit the HP store" (absent from an older API). */
+  brandSlug: CatalogueSlug.optional(),
 });
 export type Product = z.infer<typeof Product>;
 export const ProductResponse = withAsOf(Product);

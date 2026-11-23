@@ -32,8 +32,8 @@ export interface MenuTile {
   key: string;
   label: string;
   photo: string | null;
-  /** The list it opens, or `product` for a product tile. */
-  open: { list: ListQuery } | { product: string } | { bought: true };
+  /** The list it opens, `product` for a product tile, `brand` for a brand's store (Ruling 418). */
+  open: { list: ListQuery } | { product: string } | { bought: true } | { brand: string };
   /** Spoken with the label: "42 products". */
   a11y?: string;
 }
@@ -185,7 +185,11 @@ export function brandPhotos(
   return out;
 }
 
-/** Brand tiles, most products first; `within` keeps a filter (a category, has=offer). */
+/**
+ * Brand tiles, most products first. Ruling 418: Shop's own "Shop by brand" tile opens the brand's
+ * store; inside a filter (a category landing, "Customer offers") it keeps opening that list
+ * narrowed to the brand.
+ */
 export function brandTiles(
   brands: readonly Count[],
   cards: readonly ProductCard[],
@@ -198,7 +202,8 @@ export function brandTiles(
     key: `b-${b.slug}`,
     label: b.name,
     photo: photos[b.slug] ?? null,
-    open: { list: { ...within, brand: b.slug } },
+    open:
+      Object.keys(within).length === 0 ? { brand: b.slug } : { list: { ...within, brand: b.slug } },
     a11y: productsText(b.count),
   }));
 }

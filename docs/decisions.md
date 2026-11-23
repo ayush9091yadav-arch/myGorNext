@@ -1821,3 +1821,36 @@ their own (pinned in the access matrix, leak and role tests in the route registr
 Undo: revert this branch's merge; `DROP TABLE dealer.recent_view, dealer.search_history; DROP
 FUNCTION analytics.trending_searches(int, int, int); DROP POLICY owner_trending ON
 analytics.event` removes the data.
+
+## Ruling 418 (owner 23-11-2026): brand stores, "Visit the HP store"
+
+One store page per brand, like Amazon's brand stores, on the web (`#brand/<slug>`) and the phone (the
+`brand` Shop route, on the Shop stack, so Back and the edge swipe work, Ruling 388).
+(a) **One read.** `GET /v1/catalogue/brands/:slug` (`catalogue.view`, the person's own firm only) returns
+the brand (slug, name, SAP code), its categories, its total, its item groups with counts (most first),
+a banner photo, its live offers (ending soonest first, at most the offers rail), Bestsellers (only from a
+fresh run, Ruling 408), New launches and Bundles (only while the offers feed is fresh), each at most
+20 cards. `?group=<slug>` narrows the store to one of the brand's groups; any other key is 400, a bad or
+foreign group 404, a brand with no listed product 404. Cards follow the card price rules (decision 102:
+prices only for `catalogue.price` roles; a stale catalogue withholds them). A brand offer never shows a
+"Buy for" price (Ruling 347). Never stock (decision 104).
+(b) **Top to bottom:** the band (the "Brand store" kicker, the brand's name set large as a wordmark, since
+logos stay text until a brand confirms them, decision 105; "Authorised GroNext partner brand · IT / CE /
+SDA" from its categories; its top product photo); type chips with counts (a chip narrows the whole store);
+Brand offers; Bestsellers; New launches; Bundles; All products (the ordinary list in place, with its sort
+and "Show more"; "Filters" opens the full list); Letters (the brand's latest 3 current letters for
+`letters.view` roles, "See all" opening Letters filtered to the brand, `#letters?brand=<code>`). Each
+section hides when empty; chips show only for 2+ groups. Each rail's "See all" opens the brand's list
+with that section's filter (`best=1`, `new=1`, `has=bundle`).
+(c) **Ways in:** Shop's "Shop by brand" tiles (inside a filter, such as a category landing or Customer
+offers, a brand tile still opens that list narrowed to the brand); "Visit the <brand> store" on the
+product page (from the product's new `brandSlug`; an older API without it keeps the plain name); a list
+of exactly one brand (a brand chip in search results); the brand on an offer page; an announcement's
+brand link. The Home "Shop by brand" shortcut is added when this branch rebases onto the rich Home.
+(d) **Usage:** `brand_view` once per store opened (Ruling 398) plus, once per section, `brand_view` with
+`props.section` (`groups`, `offers`, `bestsellers`, `new`, `bundles`, `all`, `letters`) when that section
+is followed. A section is accepted on `brand_view` only.
+(e) **Offline:** the phone keeps the store in its encrypted saved copies like the other catalogue pages
+(`/catalogue/brands/...`, Ruling 396).
+(f) **Look:** Ruling 410's tokens only (white sections on the grey-white page, the soft amber wash and
+amber edge on the band); no dark mode, no pull-to-refresh.

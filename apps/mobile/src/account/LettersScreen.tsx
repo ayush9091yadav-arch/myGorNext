@@ -91,13 +91,16 @@ export function LetterRow({
 export function LettersScreen({
   onBack,
   initialOpen = null,
+  initialBrand,
 }: {
   onBack: () => void;
   initialOpen?: string | null;
+  /** Ruling 418: opened from a brand store, on that brand's letters. */
+  initialBrand?: string;
 }) {
   const [open, setOpen] = useState<string | null>(initialOpen);
   const q = useAccountQuery('/letters', LettersResponse);
-  const [f, setF] = useState<Filter>({});
+  const [f, setF] = useState<Filter>(initialBrand === undefined ? {} : { brand: initialBrand });
   if (open !== null)
     return (
       <LetterScreen

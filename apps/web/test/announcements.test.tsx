@@ -119,9 +119,7 @@ describe('announcement bar (Ruling 411, web)', () => {
   it('links go to the shell pages', () => {
     expect(announcementHref({ target: 'product', id: ID })).toBe(`#product/${ID}`);
     expect(announcementHref({ target: 'offer', id: ID })).toBe(`#offer/${ID}`);
-    expect(announcementHref({ target: 'brand', slug: 'synthobrand' })).toBe(
-      '#products?brand=synthobrand',
-    );
+    expect(announcementHref({ target: 'brand', slug: 'synthobrand' })).toBe('#brand/synthobrand');
     expect(announcementHref({ target: 'orders' })).toBe('#orders');
     expect(announcementHref({ target: 'outstanding' })).toBe('#outstanding');
     expect(announcementHref({ target: 'help', page: 'report' })).toBe('#report');
