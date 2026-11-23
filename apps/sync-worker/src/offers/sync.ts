@@ -8,9 +8,11 @@
  * alert (reason + key paths, never values) is raised at most once in 24 hours. A network error
  * just fails the run.
  *
- * A good feed keeps only offers and bundles marked `showToPartners` (Sales Connect already
- * filters; defence in depth) that are not over (IST today). Every free text is cleaned and
- * checked (decision 118): an offer or bundle with markup, a link, a contact or a banned word is
+ * A good feed keeps every offer that is not over (IST today): an approved brand offer is always
+ * shown, there is no tick (Ruling 337; an older feed's `showToPartners` is ignored), and only
+ * bundles marked `showToPartners` (Sales Connect already filters; defence in depth). Every free
+ * text is cleaned and checked (decision 118): an offer or bundle with markup, a link, a contact or
+ * a banned word is
  * dropped from the run, the rest goes on, and one `offers_text_refused` alert a day names the
  * codes (never the text). Then ONE transaction upserts offers and bundles by code (their ids
  * stay, so links keep working), replaces their lines, line items and add-ons, deletes what the
@@ -53,27 +55,31 @@ export interface OffersSyncDeps {
   now?: () => Date;
 }
 
-/** A text cleaned for partners, or `false` when it may not be shown at all (decision 118). */
-function plain(text: string | null): string | null | false {
+/**
+ * A text cleaned for partners, or `false` when it may not be shown at all (decision 118).
+ * `brand`: the brand's own offer text, where "scheme" is allowed (Ruling 337).
+ */
+function plain(text: string | null, brand = false): string | null | false {
   if (text === null) return null;
   const t = cleanText(text);
   if (t === '') return null;
-  return plainTextProblem(t) === null ? t : false;
+  return plainTextProblem(t, { brandOfferText: brand }) === null ? t : false;
 }
 
 /** The offer with every text cleaned, or null when one text may not be shown. */
 function cleanOffer(o: FeedOffer): FeedOffer | null {
-  const title = plain(o.title);
+  // the title and line texts are the brand's; the note to partners is GroNext's own words
+  const title = plain(o.title, true);
   const note = plain(o.partnerNote);
   if (title === false || title === null || note === false) return null;
   const lines: FeedOfferLine[] = [];
   for (const l of o.lines) {
     const texts = {
-      upiNote: plain(l.upiNote),
-      cardLabel: plain(l.cardLabel),
-      emiTenures: plain(l.emiTenures),
-      banks: plain(l.banks),
-      benefitText: plain(l.benefitText),
+      upiNote: plain(l.upiNote, true),
+      cardLabel: plain(l.cardLabel, true),
+      emiTenures: plain(l.emiTenures, true),
+      banks: plain(l.banks, true),
+      benefitText: plain(l.benefitText, true),
     };
     if (Object.values(texts).some((t) => t === false)) return null;
     lines.push({ ...l, ...(texts as Record<keyof typeof texts, string | null>) });
@@ -154,12 +160,13 @@ export class OffersSync {
     if (duplicate(feed.offers.map((o) => o.code)) || duplicate(feed.bundles.map((b) => b.code)))
       return this.reject(now, 'duplicate_code');
 
-    // Shown to partners and not over (decision 119); then the plain-text check (118).
+    // Not over (decision 119); bundles also ticked; then the plain-text check (118). Offers have
+    // no tick: every approved offer Sales Connect sends is shown (Ruling 337).
     const today = istToday(now);
     const refused = { offers: [] as string[], bundles: [] as string[] };
     const offers: FeedOffer[] = [];
     for (const o of feed.offers) {
-      if (!o.showToPartners || o.validTo < today) continue;
+      if (o.validTo < today) continue;
       const clean = cleanOffer(o);
       if (clean === null) refused.offers.push(o.code);
       else offers.push(clean);

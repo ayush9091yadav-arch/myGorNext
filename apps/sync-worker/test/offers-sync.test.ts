@@ -213,16 +213,50 @@ describe('OffersSync', () => {
     expect(st.rows).toEqual([{ synced_at: NOW, offers: 1, bundles: 1 }]);
   });
 
-  it('only offers and bundles shown to partners are stored', async () => {
+  it('every offer is stored (no tick, Ruling 337); only bundles shown to partners are', async () => {
+    const noTick = offer('BO-3');
+    delete noTick.showToPartners;
     const s = setup(
       feed(
-        [offer('BO-1'), offer('BO-2', { showToPartners: false })],
+        [offer('BO-1'), offer('BO-2', { showToPartners: false }), noTick],
         [bundle('SB-1'), bundle('SB-2', { showToPartners: false })],
       ),
     );
     await s.run();
-    expect(await codes('offer')).toEqual(['BO-1']);
+    expect(await codes('offer')).toEqual(['BO-1', 'BO-2', 'BO-3']);
     expect(await codes('bundle')).toEqual(['SB-1']);
+  });
+
+  it("a brand offer's scheme wording is allowed; GroNext's own texts still refuse it (Ruling 337)", async () => {
+    const s = setup(
+      feed(
+        [
+          offer('BO-SCHEME', {
+            title: 'Dealer Scheme - Midea Pine Labs, Paytm Card & UPI Transaction Offer Sheet',
+            lines: [
+              line({ benefitText: 'Under the brand scheme' }),
+              line({ cardLabel: 'Schemes card' }),
+            ],
+          }),
+          offer('BO-NOTE', { partnerNote: 'Part of our dealer scheme' }),
+          offer('BO-SCHEME-STOCK', { title: 'Scheme while stocks last' }),
+        ],
+        [bundle('SB-SCHEME', { addOns: [{ item: 'X', name: 'Scheme bag', units: 1 }] })],
+      ),
+    );
+    expect(await s.run()).toEqual({ outcome: 'ok', offers: 1, bundles: 0, refused: 3 });
+    expect(await codes('offer')).toEqual(['BO-SCHEME']);
+  });
+
+  it('an offer with 42 lines (HP) is stored whole; over 100 lines rejects the run', async () => {
+    const many = (n: number) =>
+      Array.from({ length: n }, (_, i) => line({ cardCashback: 1000 + i }));
+    const s = setup(feed([offer('BO-HP', { lines: many(42) })]));
+    expect(await s.run()).toEqual({ outcome: 'ok', offers: 1, bundles: 0, refused: 0 });
+    const n = await admin.query('SELECT count(*)::int AS n FROM catalogue.offer_line');
+    expect(n.rows).toEqual([{ n: 42 }]);
+    s.source.value = feed([offer('BO-HP', { lines: many(101) })]);
+    expect(await s.run()).toEqual({ outcome: 'rejected', reason: 'bad_shape' });
   });
 
   it('expired offers and bundles are not stored; scheduled ones and the last day are', async () => {
