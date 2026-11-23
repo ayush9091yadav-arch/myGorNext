@@ -1,4 +1,12 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
 import {
   Image,
   Pressable,
@@ -407,18 +415,26 @@ export function SearchField({
   onChange,
   onSubmit,
   right,
+  focusKey = 0,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
   /** Ruling 393: what sits at the end of the band on Home (the bell), inside the same band. */
   right?: ReactNode;
+  /** App shortcuts (owner 23-11-2026): each new value above 0 focuses the box (the Search action). */
+  focusKey?: number;
 }) {
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (focusKey > 0) input.current?.focus();
+  }, [focusKey]);
   return (
     <View style={[u.searchBand, right !== undefined && u.searchBandTop]}>
       <View style={u.search}>
         <Icon name="search" size={20} color={t.ink700} />
         <TextInput
+          ref={input}
           value={value}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
