@@ -469,6 +469,7 @@ describe('account sync config', () => {
       source: 'fixture',
       fixtureDir: '/tmp/cat',
       offers: { fixtureDir: '/tmp/cat' },
+      pickup: { fixtureDir: '/tmp/cat' },
       team: { fixtureDir: '/tmp/cat' },
     });
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(
@@ -568,6 +569,25 @@ describe('offers feed config (plan 7)', () => {
     // only with the http catalogue source
     expect(() => loadConfig({ ...real, OFFERS_FEED_URL: url })).toThrow(/OFFERS_FEED_URL/);
     expect(loadConfig(fakes).catalogue.offers).toBeUndefined();
+  });
+});
+
+describe('pickup feed config (Ruling 402)', () => {
+  it('the pickup feed follows the catalogue source; the http url is https and optional', () => {
+    const catKey = `c1:${Buffer.alloc(32, 7).toString('base64')}`;
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: catKey,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.pickup).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.pickup_feed?v=1';
+    expect(loadConfig({ ...http, PICKUP_FEED_URL: url }).catalogue.pickup).toEqual({ url });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'not a url'])
+      expect(() => loadConfig({ ...http, PICKUP_FEED_URL: bad })).toThrow(/PICKUP_FEED_URL/);
+    expect(() => loadConfig({ ...real, PICKUP_FEED_URL: url })).toThrow(/PICKUP_FEED_URL/);
   });
 });
 

@@ -191,6 +191,7 @@ services:
       CATALOGUE_PHOTO_HOSTS: ${CATALOGUE_PHOTO_HOSTS:-}
       CATALOGUE_ALLOW_SHRINK: ${CATALOGUE_ALLOW_SHRINK:-false}
       OFFERS_FEED_URL: ${OFFERS_FEED_URL:-}
+      PICKUP_FEED_URL: ${PICKUP_FEED_URL:-}
       TEAM_FEED_URL: ${TEAM_FEED_URL:-}
       # Plan 9: "Report a problem" push to Sales Connect (SC-6), its own keys.
       ISSUE_PUSH: ${ISSUE_PUSH:-http}

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import type { z } from 'zod';
-import { CacheClearedError, QueryCache, type CacheEntry, type Fetcher } from '@mygronext/shared';
+import {
+  CacheClearedError,
+  QueryCache,
+  deliveryDraft,
+  type CacheEntry,
+  type Fetcher,
+} from '@mygronext/shared';
 import { ApiError, apiGetConditional } from '../api/client';
 import { useMe } from '../session';
 import { usage } from '../usage';
@@ -49,6 +55,8 @@ export function clearAccountCache(): void {
   firmOf.clear();
   // Ruling 398: unsent usage events belong to this firm's session; they go too.
   usage.wipe();
+  // Ruling 402: the delivery choice (memory only) is this session's too.
+  deliveryDraft.clear();
   void queryCache.clear();
   for (const fn of onClear) fn();
 }

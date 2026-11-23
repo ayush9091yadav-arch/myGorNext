@@ -387,7 +387,7 @@ describe('server-side usage events (Ruling 398)', () => {
       ['cart_qty', 'product', lap2, { units: 3 }],
       ['cart_remove', 'product', lap2, {}],
       ['cart_add', 'product', lap1, { units: 2 }],
-      ['order_placed', 'order', id, { lines: 1 }],
+      ['order_placed', 'order', id, { lines: 1, delivery_mode: 'delivery' }],
       ['cart_add', 'order', id, { source: 'buy_again', lines: 1 }],
     ]);
     for (const e of evs) expect(e.client).toBe('web');

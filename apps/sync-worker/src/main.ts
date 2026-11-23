@@ -16,6 +16,8 @@ import {
 import { CatalogueSync } from './catalogue/sync.js';
 import { FixtureOffersSource, HttpOffersSource } from './offers/source.js';
 import { OffersSync } from './offers/sync.js';
+import { FixturePickupSource, HttpPickupSource } from './pickup/source.js';
+import { PickupSync } from './pickup/sync.js';
 import { IssuePushJob } from './issues/push.js';
 import { FakeIssueReceiver, HttpIssueReceiver, type IssueReceiver } from './issues/receiver.js';
 import { purgeResolvedIssues } from './issues/retention.js';
@@ -261,6 +263,23 @@ async function main(): Promise<void> {
                 : new FixtureOffersSource(offersConfig.fixtureDir, config.nodeEnv),
             log,
           });
+    // Pickup settings (Ruling 402): with the offers, after each catalogue run.
+    const pickupConfig = config.catalogue.pickup;
+    const pickupSync =
+      pickupConfig === undefined ||
+      ('fixtureDir' in pickupConfig && !existsSync(join(pickupConfig.fixtureDir, 'pickup.json')))
+        ? null
+        : new PickupSync({
+            pool: db,
+            source:
+              'url' in pickupConfig
+                ? new HttpPickupSource({
+                    url: pickupConfig.url,
+                    keys: config.catalogue.http?.keys ?? new Map(),
+                  })
+                : new FixturePickupSource(pickupConfig.fixtureDir, config.nodeEnv),
+            log,
+          });
     const runBoth = async (): Promise<unknown> => {
       const out = await catalogueSync.run().catch((err: unknown) => {
         log.warn(
@@ -277,6 +296,16 @@ async function main(): Promise<void> {
           log.warn(
             {
               job: 'offers_sync',
+              reason: err instanceof Error ? err.constructor.name : 'unknown',
+            },
+            'job failed',
+          );
+        });
+      if (pickupSync !== null)
+        await pickupSync.run().catch((err: unknown) => {
+          log.warn(
+            {
+              job: 'pickup_sync',
               reason: err instanceof Error ? err.constructor.name : 'unknown',
             },
             'job failed',

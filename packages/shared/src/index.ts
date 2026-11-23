@@ -28,6 +28,7 @@ export * from './notifications.js';
 export * from './period.js';
 export * from './app-release.js';
 export * from './orders.js';
+export * from './pickup.js';
 export * from './product-offers.js';
 export * from './ledger-docs.js';
 export * from './product-page.js';

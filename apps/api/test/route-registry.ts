@@ -186,6 +186,11 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-dealer leak: ship-to lists only the session firm's SAP addresses",
     roleTest: 'role: only owner and purchaser read ship-to addresses',
   },
+  // Ruling 402: where and when a partner can collect (the same for every firm).
+  'GET /v1/orders/pickup-options': {
+    leakTest: 'two-dealer leak: pickup options are the same branches and days for every firm',
+    roleTest: 'role: only owner and purchaser read pickup options',
+  },
   'POST /v1/orders/review': {
     leakTest: "two-dealer leak: a review refuses another firm's ship-to address",
     roleTest: 'role: only owner and purchaser can review an order',
