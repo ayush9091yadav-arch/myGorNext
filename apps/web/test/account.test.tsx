@@ -87,6 +87,12 @@ async function signedIn(m: Me = me()) {
 }
 
 /** Devices from Home: the Account tab, then its Devices shortcut (Home has no quick actions). */
+async function openYou(user: ReturnType<typeof userEvent.setup>) {
+  const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+  await user.click(nav.getByRole('link', { name: 'Account' }));
+  await screen.findByRole('list', { name: 'Shortcuts' });
+}
+
 async function openDevices(user: ReturnType<typeof userEvent.setup>) {
   const nav = within(screen.getByRole('navigation', { name: 'Main' }));
   await user.click(nav.getByRole('link', { name: 'Account' }));
@@ -135,15 +141,22 @@ describe('session', () => {
     expect(await screen.findByRole('banner')).toHaveTextContent('Shree Traders');
   });
 
-  it('log out is reachable from every page', async () => {
+  it('Log out is not in the top band; it is the last row of You and works', async () => {
     const user = await signedIn();
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
-    api({ 'GET /me/devices': [ok({ devices: [] })] });
-    await openDevices(user);
-    await screen.findByRole('heading', { name: 'Your devices' });
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible();
+    expect(
+      within(screen.getByRole('banner')).queryByRole('button', { name: 'Log out' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
+    await openYou(user);
+    const you = screen.getByRole('region', { name: /Hello/ });
+    expect(
+      within(screen.getByRole('banner')).queryByRole('button', { name: 'Log out' }),
+    ).toBeNull();
+    const out = within(you).getByRole('button', { name: 'Log out' });
+    const last = you.lastElementChild as HTMLElement;
+    expect(last.contains(out)).toBe(true);
     api({ 'POST /auth/logout': [noContent] });
-    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    await user.click(out);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(sent('POST', '/auth/logout')).toHaveLength(1);
   });
@@ -155,7 +168,9 @@ describe('brand', () => {
     const bar = within(screen.getByRole('banner')).getByRole('img', { name: 'myGroNext' });
     expect(bar.getAttribute('src')).toMatch(/mygronext-lockup-light/);
     api({ 'POST /auth/logout': [noContent] });
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Log out' }));
+    const user = userEvent.setup();
+    await openYou(user);
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
     await screen.findByRole('heading', { name: 'Sign in' });
     const logos = screen.getAllByRole('img', { name: 'myGroNext' });
     expect(logos.length).toBeGreaterThan(0);
@@ -169,6 +184,7 @@ describe('log out', () => {
 
   it('a 401 from logout counts as logged out', async () => {
     const user = await signedIn();
+    await openYou(user);
     api({ 'POST /auth/logout': [unauth] });
     await user.click(screen.getByRole('button', { name: 'Log out' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
@@ -176,19 +192,21 @@ describe('log out', () => {
 
   it('a 5xx keeps them in the portal and says so', async () => {
     const user = await signedIn();
+    await openYou(user);
     api({
       'POST /auth/logout': [
         { status: 503, body: { error: { code: 'unavailable', message: 'x', requestId: 'r' } } },
       ],
     });
     await user.click(screen.getByRole('button', { name: 'Log out' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_OUT);
+    expect(await screen.findByText(NOT_OUT)).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('banner')).toHaveTextContent('Shree Traders');
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
   });
 
   it('a network failure keeps them in the portal and says so; a retry logs out', async () => {
     const user = await signedIn();
+    await openYou(user);
     const real = globalThis.fetch;
     let offline = true;
     vi.stubGlobal(
@@ -198,7 +216,7 @@ describe('log out', () => {
       ),
     );
     await user.click(screen.getByRole('button', { name: 'Log out' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_OUT);
+    expect(await screen.findByText(NOT_OUT)).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('banner')).toBeInTheDocument();
     offline = false;
     api({ 'POST /auth/logout': [noContent] });

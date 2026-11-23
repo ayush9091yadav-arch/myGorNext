@@ -78,10 +78,10 @@
 }
 .band-in {
   display: grid;
-  grid-template-columns: auto 1fr auto auto auto;
+  grid-template-columns: auto 1fr auto auto;
   grid-template-areas:
-    'logo . bell call out'
-    'search search search search search';
+    'logo . bell call'
+    'search search search search';
   align-items: center;
   gap: 8px 4px;
   padding: calc(8px + var(--sa-top)) calc(var(--gut) + var(--sa-r)) 10px
@@ -168,18 +168,7 @@
 .acct-menu {
   display: none;
 }
-.band-logout {
-  grid-area: out;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: transparent;
-  font-size: 15px;
-  font-weight: 500;
-}
-.band-call:hover,
-.band-logout:hover {
+.band-call:hover {
   background: rgba(23, 23, 23, 0.06);
 }
 
@@ -1743,6 +1732,17 @@ a.ann-text:focus-visible {
 .pill-link:hover {
   background: var(--tile-50);
 }
+.you-logout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 0 var(--gut) 8px;
+}
+.you-logout .msg {
+  margin: 0;
+}
 .you-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2150,6 +2150,9 @@ a.ann-text:focus-visible {
     height: 42px;
     font-size: 14px;
   }
+  .you-logout {
+    padding: 0;
+  }
   .band-call {
     padding: 0 12px;
   }
@@ -2202,15 +2205,6 @@ a.ann-text:focus-visible {
     font-size: 14px;
   }
   .menu a:hover {
-    background: var(--tile-50);
-  }
-  .band-logout {
-    padding: 0 14px;
-    border: 1px solid var(--line-300);
-    background: var(--surface);
-    font-size: 14px;
-  }
-  .band-logout:hover {
     background: var(--tile-50);
   }
 

@@ -166,14 +166,14 @@ const initials = (name: string) =>
 /**
  * The signed-in frame (design 22-11-2026, decision 107): a flat band with the logo, the product
  * search (a document-like number also offers "Find document"), a call to GroNext, the account
- * menu and a visible Log out on every page (security design); the firm strip with Switch firm
+ * menu (Ruling 417: no Log out in the band; it is the last row of the You page, as on the phone); the firm strip with Switch firm
  * (2+ firms); the six sections as a tab row in the band on a computer and a bottom tab bar on a
  * phone (one nav element). Account and catalogue reads go through `useAccountQuery`: held in
  * memory only and dropped on firm switch and log out.
  */
 export function Shell() {
   const me = useMe();
-  const { reload, logout } = useSession();
+  const { reload } = useSession();
   const orders = orderingOf(me);
   const features: Features = { deliveries: me.features.deliveries, orders };
   const [route, setRoute] = useState<Route>(() => routeFromHash(me.role, features));
@@ -182,8 +182,6 @@ export function Shell() {
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [logoutError, setLogoutError] = useState('');
-  const [leaving, setLeaving] = useState(false);
   const [search, setSearch] = useState('');
   const [docQuery, setDocQuery] = useState<{ q: string; n: number }>({ q: '', n: 0 });
   const [offer, setOffer] = useState(false);
@@ -262,18 +260,6 @@ export function Shell() {
     e.preventDefault();
     window.history.replaceState(null, '', p === 'home' ? '#' : `#${p}`);
     setRoute({ page: p, arg: '' });
-  };
-
-  const doLogout = async () => {
-    if (leaving) return;
-    setLeaving(true);
-    setLogoutError('');
-    const out = await logout();
-    if (out) clearAccountCache();
-    else {
-      setLogoutError('You were not logged out. Try again.');
-      setLeaving(false);
-    }
   };
 
   const others = me.firms.filter((f) => f.id !== me.firm.id);
@@ -432,14 +418,6 @@ export function Shell() {
               </ul>
             )}
           </div>
-          <button
-            type="button"
-            className="band-logout"
-            aria-busy={leaving ? 'true' : undefined}
-            onClick={() => void doLogout()}
-          >
-            Log out
-          </button>
         </div>
         <div className="firm-strip">
           <div className="firm-strip-in">
@@ -518,13 +496,6 @@ export function Shell() {
           </ul>
         </nav>
       </header>
-      <div className="app-alert" aria-live="assertive">
-        {logoutError && (
-          <p className="msg bad" role="alert">
-            {logoutError}
-          </p>
-        )}
-      </div>
       <main className="main">
         <NewDeviceBanner />
         <div key={me.firm.id}>
