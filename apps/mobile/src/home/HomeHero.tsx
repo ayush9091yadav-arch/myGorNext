@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import {
   BANNER_CARD_OVERLAP,
+  CatalogueHome,
+  WishlistResponse,
   DocumentsResponse,
   HOME_HERO_PATH,
   HomeHero as HomeHeroResponse,
@@ -10,7 +12,6 @@ import {
   heroCards,
   shortcutsFor,
   type BannerTarget,
-  type CatalogueHome,
   type HeroCard,
   type HomeBanner,
   type Me,
@@ -21,9 +22,7 @@ import { documentsPath, type Dest } from '../account/model';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { orderingApi } from '../ordering/api';
 import type { ShopRoute } from '../shop/model';
-import { useCatalogueHome } from '../shop/ShopScreens';
 import { recordUsage } from '../usage';
-import { useWishlist } from '../wishlist/WishlistScreen';
 import { BannerCarousel, HeroCardsView, ShortcutRowView, type ShortcutTile } from './Hero';
 
 /** Where a banner opens on the phone (a Shop screen). */
@@ -90,13 +89,15 @@ export function HomeHero({
   const mayCredit = can(role, 'credit.view');
   const mayDocs = can(role, 'documents.list');
   const qh = useAccountQuery(HOME_HERO_PATH, HomeHeroResponse);
-  const qc = useCatalogueHome();
+  // The same reads (and cache entries) as the rails and the Wish List; read here directly so
+  // Home does not load those screens' modules.
+  const qc = useAccountQuery('/catalogue/home', CatalogueHome);
   const qi = useAccountQuery(
     mayDocs ? documentsPath('IN', { from, to: today }, null) : null,
     DocumentsResponse,
   );
   const qo = useAccountQuery(mayCredit ? '/account/outstanding' : null, OutstandingResponse);
-  const qw = useWishlist();
+  const qw = useAccountQuery('/wishlist', WishlistResponse);
   const [list, setList] = useState<OrderSummary[] | null>(null);
   const mayOrders = orders !== undefined;
   useEffect(() => {

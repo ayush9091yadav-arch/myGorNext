@@ -69,6 +69,8 @@ describe('rich Home (Ruling 419, web)', () => {
       'GET /catalogue/home/hero': [heroReply([banner(1)], card(7))],
     });
     const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
+    // The photos come with the catalogue read; wait for it.
+    await until(() => nav.querySelectorAll('a')[2]?.querySelector('img'));
     const links = within(nav).getAllByRole('link');
     expect(links.map((a) => a.textContent)).toEqual([
       'Brand offers',
@@ -121,12 +123,14 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(region.textContent).toContain('2 offers live · till 14 Dec');
     expect(region.textContent).not.toMatch(/₹|buy for/i);
     expect(within(region).getAllByRole('button', { name: /^Banner \d of 3$/ })).toHaveLength(3);
-    await waitFor(() => expect(sent).toHaveBeenCalledWith('banner_view', 'offer-nimbus'));
+    const called = (kind: string, id: string) =>
+      sent.mock.calls.some((c) => c[0] === kind && c[1] === id);
+    await waitFor(() => expect(called('banner_view', 'offer-nimbus')).toBe(true));
     // The link would navigate (and its hashchange land in the next test): stop it.
     const a = slides[0]!;
     a.addEventListener('click', (e) => e.preventDefault(), { once: true });
     a.click();
-    expect(sent).toHaveBeenCalledWith('banner_click', 'offer-nimbus');
+    expect(called('banner_click', 'offer-nimbus')).toBe(true);
   });
 
   it('cards over the banner: offers for you, buy it again, outstanding due, wish list; each only with data', async () => {
