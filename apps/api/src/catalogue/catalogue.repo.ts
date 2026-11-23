@@ -1,4 +1,6 @@
 import {
+  BACK_DAYS,
+  BESTSELLER,
   CATALOGUE_PAGE,
   CATEGORY_NAMES,
   type CategoryCode,
@@ -37,6 +39,9 @@ export interface CardRow {
   nlc: string;
   nlc_from: string | null;
   is_new: boolean;
+  /** Ruling 408. */
+  is_bestseller: boolean;
+  is_back: boolean;
 }
 
 export interface ProductRow extends CardRow {
@@ -69,7 +74,20 @@ export const cardColumns = (today: string) => `
   i.id, i.name, b.name AS brand, i.model,
   (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
   i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from,
-  i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new`;
+  i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new,
+  ${bestsellerSql('i', today)} AS is_bestseller,
+  EXISTS (SELECT 1 FROM catalogue.item_presence ip
+           WHERE ip.code = i.code AND ip.back_at IS NOT NULL
+             AND (ip.back_at AT TIME ZONE 'Asia/Kolkata')::date > ${today} - ${BACK_DAYS}) AS is_back`;
+
+/**
+ * Ruling 408: the item is a bestseller of a fresh run (the worker's SAP read on or after
+ * `today` - BESTSELLER.staleDays, IST); an older run shows no bestseller at all.
+ */
+export const bestsellerSql = (alias: string, today: string) => `EXISTS (
+    SELECT 1 FROM catalogue.bestseller bs
+     WHERE bs.item_code = ${alias}.code
+       AND (bs.computed_at AT TIME ZONE 'Asia/Kolkata')::date >= ${today} - ${BESTSELLER.staleDays})`;
 
 /** Bound parameters numbered as they are used (Postgres refuses an unused untyped one). */
 class Params {
@@ -357,6 +375,8 @@ export interface ProductsFilter {
   price?: { min?: number | undefined; max?: number | undefined } | undefined;
   /** New launches only (decision 109). */
   newOnly?: boolean | undefined;
+  /** Bestsellers only (Ruling 408). */
+  bestOnly?: boolean | undefined;
   sort: ProductSort;
   /** The id of the previous page's last item (the decoded cursor). */
   after?: string | undefined;
@@ -415,6 +435,7 @@ export async function productsPage(
        ${min === undefined ? '' : `AND i.nlc_incl_gst >= ${p.add(min, 'numeric')}`}
        ${max === undefined ? '' : `AND i.nlc_incl_gst <= ${p.add(max, 'numeric')}`}
        ${f.newOnly ? `AND i.created_on > ${p.add(today, 'date')} - ${NEW_LAUNCH_DAYS}` : ''}
+       ${f.bestOnly ? `AND ${bestsellerSql('i', p.add(today, 'date'))}` : ''}
        ${termsSql(f.plan, p)}
        ${offers}`;
   };

@@ -12,6 +12,7 @@ import {
   Animated,
   Easing,
   PanResponder,
+  type GestureResponderEvent,
   Platform,
   StyleSheet,
   View,
@@ -19,14 +20,18 @@ import {
 } from 'react-native';
 import {
   canGoBack,
+  claimOnMove,
+  claimOnScroll,
   deepestBack,
+  moveTouch,
   shouldCompleteBack,
   stackChange,
-  startsBackSwipe,
+  startTouch,
   swipeProgress,
   tabFadeFor,
   transitionFor,
   type BackEntry,
+  type EdgeTouch,
 } from './stack';
 
 /** One screen on a stack. `lazy`: mounted only while it shows (on top, or revealed under it). */
@@ -179,10 +184,24 @@ export function StackView({
     };
   }, [parent, entry]);
 
+  // Ruling 412: the touch from its start (PanResponder's x0 is 0 until a grant), so the edge rule
+  // holds, and a scroll the finger started from the edge is taken before the ScrollView keeps it.
+  const touch = useRef<EdgeTouch | null>(null);
+  const mayClaim = () => live.current.swipe && deepestBack(children) === null;
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (e, g) =>
-        live.current.swipe && deepestBack(children) === null && startsBackSwipe(g.x0, g.dx, g.dy),
+      onStartShouldSetPanResponderCapture: (e) => {
+        touch.current = startTouch(
+          e.nativeEvent.touches.length,
+          e.nativeEvent.pageX,
+          e.nativeEvent.pageY,
+        );
+        return false;
+      },
+      onMoveShouldSetPanResponderCapture: (e) => {
+        touch.current = moveTouch(touch.current, e.nativeEvent.pageX, e.nativeEvent.pageY);
+        return mayClaim() && claimOnMove(touch.current);
+      },
       onPanResponderGrant: () => {
         progress.stopAnimation();
         progress.setValue(0);
@@ -232,8 +251,15 @@ export function StackView({
   const all = departing ? [...layers, departing] : layers;
   const top = all.length - 1;
   const moving = anim !== null || gesture || swiped;
+  // A scroll negotiates the touch too (React Native's responder system): asked of the stack first.
+  const onScrollCapture = (e: GestureResponderEvent) =>
+    e.touchHistory.numberActiveTouches === 1 && mayClaim() && claimOnScroll(touch.current);
   return (
-    <View style={s.fill} {...pan.panHandlers}>
+    <View
+      style={s.fill}
+      {...pan.panHandlers}
+      {...({ onScrollShouldSetResponderCapture: onScrollCapture } as object)}
+    >
       {all.map((l, i) => {
         const isTop = i === top;
         const isUnder = moving && i === top - 1;

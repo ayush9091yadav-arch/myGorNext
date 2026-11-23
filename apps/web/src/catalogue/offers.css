@@ -3,30 +3,7 @@
    caps, the headline figure in ink, the title, two quiet chips and the end date. The "deal"
    colour is amber-800 ink on the band, never red, never a countdown. */
 
-/* ---------------- product card marks ---------------- */
-.pc-tags {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.pc-tags .pc-new {
-  position: static;
-}
-.pc-bundle {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--r-badge);
-  background: var(--ink-900);
-  color: var(--surface);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
+/* product card marks: Badges.tsx and badges.css (Ruling 408) */
 .pc-with {
   display: -webkit-box;
   overflow: hidden;
@@ -37,17 +14,6 @@
   line-height: 16px;
   font-weight: 600;
   color: var(--ink-700);
-}
-.pc-offer {
-  align-self: flex-start;
-  margin-top: 4px;
-  padding: 1px 6px;
-  border-radius: var(--r-badge);
-  background: var(--band);
-  color: var(--amber-800);
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 700;
 }
 
 /* ---------------- offer card ---------------- */

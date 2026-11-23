@@ -53,6 +53,8 @@ const MAX_ALERT_PATHS = 10;
  * back later has a new id, so its price-view history starts again. One bad export must not do that.
  */
 const SHRINK_FLOOR = 0.5;
+/** Ruling 408: how long a gone item code's leave time is kept. */
+export const PRESENCE_KEEP_DAYS = 365;
 const SHRINK_MIN_ITEMS = 20;
 
 export type CatalogueRun =
@@ -378,6 +380,15 @@ export class CatalogueSync {
       );
 
       const I = items;
+      // Ruling 408: an item code coming back into the catalogue (it left it before: out of
+      // stock under Ruling 340, or hidden) is "Back in stock" for BACK_DAYS days.
+      await c.query(
+        `UPDATE catalogue.item_presence p SET back_at = $2
+          WHERE p.code = ANY($1::text[]) AND p.gone_at IS NOT NULL
+            AND (p.back_at IS NULL OR p.back_at < p.gone_at)
+            AND NOT EXISTS (SELECT 1 FROM catalogue.item i WHERE i.code = p.code)`,
+        [I.map((i) => i.code), now],
+      );
       await c.query(
         `INSERT INTO catalogue.item (code, name, model, part_no, warranty, brand_id, group_id,
                                      created_on, nlc_incl_gst, nlc_from, search, synced_at,
@@ -428,9 +439,19 @@ export class CatalogueSync {
         ],
       );
       // Gone from the feed: deleted, their photos and price views with them (ON DELETE CASCADE).
-      await c.query('DELETE FROM catalogue.item WHERE code <> ALL($1::text[])', [
-        I.map((i) => i.code),
-      ]);
+      // Ruling 408: when each code left is remembered (codes and times only), for a year.
+      await c.query(
+        `WITH gone AS (DELETE FROM catalogue.item WHERE code <> ALL($1::text[]) RETURNING code)
+         INSERT INTO catalogue.item_presence (code, gone_at) SELECT code, $2 FROM gone
+         ON CONFLICT (code) DO UPDATE SET gone_at = EXCLUDED.gone_at`,
+        [I.map((i) => i.code), now],
+      );
+      await c.query(
+        `DELETE FROM catalogue.item_presence p
+          WHERE GREATEST(p.gone_at, p.back_at) < $1::timestamptz - make_interval(days => $2)
+            AND NOT EXISTS (SELECT 1 FROM catalogue.item i WHERE i.code = p.code)`,
+        [now, PRESENCE_KEEP_DAYS],
+      );
       await c.query('DELETE FROM catalogue.brand WHERE code <> ALL($1::text[])', [
         B.map((b) => b.code),
       ]);

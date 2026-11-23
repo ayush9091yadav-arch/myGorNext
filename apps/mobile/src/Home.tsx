@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { can, istToday, type DocumentRow, type Me, type NotificationLink } from '@mygronext/shared';
+import {
+  can,
+  istToday,
+  type AppShortcutId,
+  type DocumentRow,
+  type Me,
+  type NotificationLink,
+} from '@mygronext/shared';
 import { AccountScreen } from './account/AccountScreen';
 import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
@@ -48,6 +55,7 @@ import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
 import { OfflineBar } from './offline/OfflineBar';
 import { useSession } from './session';
+import { shortcutInbox, shortcutPlan } from './shortcuts';
 import { fontFamily, t } from './theme';
 
 /**
@@ -149,6 +157,33 @@ export function Home({ me }: { me: Me }) {
     },
     [tab, tabs, page, pages],
   );
+
+  // App shortcuts (owner 23-11-2026): a long-press quick action, opened here (signed in only).
+  // Search: Home with the search box focused; Orders over the You tab; Wish List and Cart as
+  // their pages; a target the role may not see opens Home.
+  const [searchFocus, setSearchFocus] = useState(0);
+  const runShortcut = useCallback(
+    (id: AppShortcutId) => {
+      const plan = shortcutPlan(id, me);
+      setPicking(false);
+      if (plan.kind === 'search') {
+        go('home');
+        setSearchFocus((n) => n + 1);
+      } else if (plan.kind === 'orders') {
+        go('account');
+        setOrderStack([ORDERS_ROUTE]);
+      } else go(plan.dest);
+    },
+    [go, me],
+  );
+  useEffect(() => {
+    const run = () => {
+      const id = shortcutInbox.take();
+      if (id !== null) runShortcut(id);
+    };
+    run();
+    return shortcutInbox.subscribe(run);
+  }, [runShortcut]);
 
   /** Back from an account page to the You page (Ruling 348). */
   const backToYou = useCallback(() => setPage(null), []);
@@ -320,6 +355,7 @@ export function Home({ me }: { me: Me }) {
             <ShopSearch
               nav={{ open: openShop }}
               right={<BellButton count={unread} onPress={openNotifications} />}
+              focusKey={searchFocus}
             />
           </View>
         )}
@@ -578,8 +614,9 @@ export function Home({ me }: { me: Me }) {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.floor },
-  /** Ruling 350: the band behind the search, under the status bar; white with a hairline (387). */
-  top: { backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.line300 },
+  /** Ruling 350: the band behind the search, under the status bar; the light search band with a
+   *  hairline (Ruling 410). */
+  top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   grow: { flex: 1 },
   hidden: { display: 'none' },
   firmRole: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },

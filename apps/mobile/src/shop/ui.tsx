@@ -1,4 +1,12 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
 import {
   Image,
   Pressable,
@@ -15,6 +23,7 @@ import {
   AUDIENCE_LABEL,
   OFFER_TYPE_LABEL,
   WITHHELD_TEXT,
+  cardBadges,
   formatDmy,
   railCardWidth,
   rupees,
@@ -28,6 +37,7 @@ import {
   type PriceWithheld,
 } from '@mygronext/shared';
 import { apiUrl } from '../api/client';
+import { CardBadges, badgeWords } from './Badges';
 import { PrefetchFirst } from './prefetch';
 import { QuickAdd } from '../ordering/ui';
 import { Icon, type IconName } from '../account/icons';
@@ -136,8 +146,9 @@ export function CardPrice({ p }: { p: { price?: ProductPrice; priceWithheld?: Pr
 }
 
 /**
- * Study 1.7: a product card. Photo on a tile with "New" / "Bundle" tags, a 2-line name, the
- * model, the bundle's add-ons, the price for price roles and a "Brand offer" line (decision 124).
+ * Study 1.7: a product card. Photo on a tile with at most two badges (Ruling 408: Offer,
+ * Bestseller, New, Back in stock, Bundle), a 2-line name, the model, the bundle's add-ons and the
+ * price for price roles.
  */
 export function ProductTile({
   p,
@@ -152,22 +163,14 @@ export function ProductTile({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={p.name}
+      accessibilityLabel={`${p.name}${badgeWords(cardBadges(p))}`}
       onPress={() => onOpen(p.id)}
       style={[u.card, width === -1 ? u.cardFull : width !== undefined ? { width } : u.cardHalf]}
     >
       <View>
         <Photo id={p.photo?.id} style={u.cardPhoto} />
-        {(p.isNew || p.bundle) && (
-          <View style={u.tags}>
-            {p.isNew && <Text style={u.tagNew}>New</Text>}
-            {p.bundle && <Text style={u.tagBundle}>Bundle</Text>}
-          </View>
-        )}
-        {p.offerCount > 0 && (
-          // Ruling 343: the offer badge on the photo, as a deal badge on a marketplace card.
-          <Text style={u.tagOffer}>{offerBadge(p.offerCount)}</Text>
-        )}
+        {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
+        <CardBadges p={p} />
       </View>
       <Text style={u.name} numberOfLines={2}>
         {p.name}
@@ -280,9 +283,6 @@ export function OfferTile({
     </Pressable>
   );
 }
-
-/** "Brand offer" / "2 brand offers": the badge on a product card. */
-export const offerBadge = (n: number): string => (n === 1 ? 'Brand offer' : `${n} brand offers`);
 
 /** A compact offer row (the product page). */
 export function OfferRow({ o, onOpen }: { o: OfferCard; onOpen: (id: string) => void }) {
@@ -413,18 +413,26 @@ export function SearchField({
   onChange,
   onSubmit,
   right,
+  focusKey = 0,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
   /** Ruling 393: what sits at the end of the band on Home (the bell), inside the same band. */
   right?: ReactNode;
+  /** App shortcuts (owner 23-11-2026): each new value above 0 focuses the box (the Search action). */
+  focusKey?: number;
 }) {
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (focusKey > 0) input.current?.focus();
+  }, [focusKey]);
   return (
     <View style={[u.searchBand, right !== undefined && u.searchBandTop]}>
       <View style={u.search}>
         <Icon name="search" size={20} color={t.ink700} />
         <TextInput
+          ref={input}
           value={value}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
@@ -542,27 +550,6 @@ export const u = StyleSheet.create({
   card: { gap: 2, paddingBottom: 4 },
   cardHalf: { width: '48.5%' },
   cardFull: { width: '100%' },
-  tags: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', gap: 4 },
-  tagNew: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: r.badge,
-    overflow: 'hidden',
-    backgroundColor: t.gold400,
-    fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    color: t.ink900,
-  },
-  tagBundle: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: r.badge,
-    overflow: 'hidden',
-    backgroundColor: t.ink900,
-    fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    color: '#FFFFFF',
-  },
   name: {
     marginTop: 5,
     fontFamily: fontFamily.regular,
@@ -590,19 +577,6 @@ export const u = StyleSheet.create({
   gst: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink600 },
   ask: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   held: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
-  tagOffer: {
-    position: 'absolute',
-    left: 8,
-    bottom: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: r.badge,
-    overflow: 'hidden',
-    backgroundColor: t.amber500,
-    fontFamily: fontFamily.bold,
-    fontSize: 11,
-    color: t.ink900,
-  },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   rail: { gap: 10, paddingRight: 16 },
   ochips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -661,9 +635,9 @@ export const u = StyleSheet.create({
   paneTitle: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.ink900 },
   paneRule: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed', borderColor: t.line300 },
   /**
-   * Ruling 393 (owner 23-11: "search + bell icon not looking good"): one white band; the field is
-   * a filled light-grey pill without a border, and the bell sits inside the same band, centred
-   * on the field, so there is one colour and one hairline.
+   * Ruling 393 (owner 23-11: "search + bell icon not looking good"): one band with the bell
+   * inside it, centred on the field, one colour and one hairline. Ruling 410: the band is the
+   * light search band (t.searchBand) and the field is white (t.cardBg) with a grey edge.
    */
   searchBand: {
     flexDirection: 'row',
@@ -671,7 +645,7 @@ export const u = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: t.surface,
+    backgroundColor: t.searchBand,
     borderBottomWidth: 1,
     borderBottomColor: t.line300,
   },
@@ -685,7 +659,9 @@ export const u = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 12,
     borderRadius: r.search,
-    backgroundColor: t.band,
+    borderWidth: 1,
+    borderColor: t.btnSecondaryEdge,
+    backgroundColor: t.cardBg,
   },
   searchInput: {
     flex: 1,

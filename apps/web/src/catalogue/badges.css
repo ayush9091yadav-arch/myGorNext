@@ -1,0 +1,75 @@
+/* Product badges (Ruling 408). Small rounded labels in sentence case, one calm token colour per
+   kind (--badge-*, never yellow: the buttons are gold and amber). On a card they stack at the
+   top-left of the photo box, at most two; on the product page every one sits in a row. */
+.bdg-list {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.bdg-card {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: calc(100% - 44px); /* clear of the heart in the photo's top-right corner */
+}
+.bdg-page {
+  flex-wrap: wrap;
+  margin: 6px 0 2px;
+}
+.bdg {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 7px;
+  border-radius: var(--r-badge);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.bdg-page .bdg {
+  min-height: 24px;
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.bdg-k-offer {
+  background: var(--badge-offer-bg);
+  color: var(--badge-offer-fg);
+}
+.bdg-k-bestseller {
+  background: var(--badge-bestseller-bg);
+  color: var(--badge-bestseller-fg);
+}
+.bdg-k-new {
+  background: var(--badge-new-bg);
+  color: var(--badge-new-fg);
+}
+.bdg-k-back {
+  background: var(--badge-back-bg);
+  color: var(--badge-back-fg);
+}
+.bdg-k-bundle {
+  background: var(--badge-bundle-bg);
+  color: var(--badge-bundle-fg);
+}
+@media (forced-colors: active) {
+  .bdg {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* a Wish List line's photo holds its badges */
+.wl .cl-art {
+  position: relative;
+  display: block;
+}

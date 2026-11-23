@@ -135,8 +135,34 @@ export class CatalogueSeed {
   }
 
   /** Removes every catalogue row (photos and price views cascade). */
+  /** Ruling 408: a bestseller rank of a run computed at `at`. */
+  async bestseller(code: string, rank: number, at: string): Promise<void> {
+    await this.c.query(
+      `INSERT INTO catalogue.bestseller (item_code, group_rank, computed_at) VALUES ($1, $2, $3)
+       ON CONFLICT (item_code) DO UPDATE SET group_rank = $2, computed_at = $3`,
+      [code, rank, at],
+    );
+  }
+
+  /** Ruling 408: the code left the catalogue at `gone` and came back at `back`. */
+  async presence(code: string, gone: string | null, back: string | null): Promise<void> {
+    await this.c.query(
+      `INSERT INTO catalogue.item_presence (code, gone_at, back_at) VALUES ($1, $2, $3)
+       ON CONFLICT (code) DO UPDATE SET gone_at = $2, back_at = $3`,
+      [code, gone, back],
+    );
+  }
+
   async clear(): Promise<void> {
-    for (const t of ['item', 'brand', 'item_group', 'sync_state', 'search_miss'])
+    for (const t of [
+      'item',
+      'brand',
+      'item_group',
+      'sync_state',
+      'search_miss',
+      'bestseller',
+      'item_presence',
+    ])
       await this.c.query(`DELETE FROM catalogue.${t}`);
   }
 }

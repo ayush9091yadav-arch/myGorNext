@@ -21,6 +21,7 @@ import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
 import { WishButton } from '../orders/wish';
+import { PageBadges } from './Badges';
 import { BundleBlock, ProductOffers } from './BundleBlock';
 import { RailFetch, RailView } from './CategoryLanding';
 import { CATEGORY_GLYPH } from './CategoryGrid';
@@ -153,7 +154,10 @@ export function ProductRails({ p }: { p: Product }) {
   const sd = group.state === 'ok' ? group.data : undefined;
   const sim = useCatalogueQuery(`/catalogue/products/${p.id}/similar`, SimilarResponse);
   // A failed similar read only leaves that row out; the other rails still show.
-  const like = sim.state === 'ok' ? sim.data : { basis: 'specs' as const, items: [] };
+  const like = (sim.state === 'ok' ? sim.data : undefined) ?? {
+    basis: 'specs' as const,
+    items: [],
+  };
   const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
   const [totals, setTotals] = useState<Readonly<Record<string, number>>>({});
   const report = useCallback((id: string, items: readonly Card[], total: number) => {
@@ -297,10 +301,11 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
             <h1 id="t-product" className="pp-name" tabIndex={-1}>
               {p.name}
             </h1>
+            {/* Ruling 408: every badge that applies. */}
+            <PageBadges p={p} />
             <SpecChips chips={p.specs ?? []} />
-            {(model || partNo || p.isNew) && (
+            {(model || partNo) && (
               <ul className="pp-chips" aria-label="Identifiers">
-                {p.isNew && <li className="pc-new">New</li>}
                 {model && (
                   <li className="pp-chip">
                     <span>Model</span> {model}

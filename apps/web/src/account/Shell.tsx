@@ -80,7 +80,8 @@ const HOME: Route = { page: 'home', arg: '' };
 const isUuid = (s: string) => z.uuid().safeParse(s).success;
 
 /**
- * The page in the address. `#devices` (older links and the Devices shortcut) opens Account at its
+ * The page in the address. `#search` (the app shortcut) opens Home with the search focused.
+ * `#devices` (older links and the Devices shortcut) opens Account at its
  * devices section; `#notifications` the notification centre (under Home); `#report` is Report a problem and `#deliveries` Deliveries when on (both under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
  * are the catalogue (all under the Shop tab).
  */
@@ -97,6 +98,8 @@ function routeFromHash(role: Role, f: Features): Route {
       : { page: 'orders', arg: '' };
   }
   if (h === 'devices') return { page: 'account', arg: '' };
+  // App shortcuts (owner 23-11-2026): Search is Home with the band search focused.
+  if (h === 'search') return { page: 'home', arg: 'search' };
   if (h === 'wishlist') return { page: 'wishlist', arg: '' };
   if (h === 'report') return { page: 'report', arg: '' };
   // Plan 10 (Ruling 195): the notification centre, under Home.
@@ -215,6 +218,11 @@ export function Shell() {
     if (window.location.hash === '#devices')
       document.getElementById('devices')?.scrollIntoView?.({ block: 'start' });
     else window.scrollTo?.({ top: 0 });
+  }, [route]);
+
+  // App shortcuts: `#search` focuses the band search.
+  useEffect(() => {
+    if (route.page === 'home' && route.arg === 'search') searchRef.current?.focus();
   }, [route]);
 
   // Signed out by any route (log out, a 401 anywhere): nothing of this firm stays in memory.

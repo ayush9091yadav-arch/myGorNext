@@ -331,7 +331,7 @@ function BuyAgainButton({ id }: { id: string }) {
   }
   return (
     <div className="od-again">
-      <button type="button" className={cx('btn act', busy && 'busy')} onClick={() => void go()}>
+      <button type="button" className={cx('btn act buy', busy && 'busy')} onClick={() => void go()}>
         <span className="btn-label">Buy again</span>
       </button>
       <div aria-live="polite">

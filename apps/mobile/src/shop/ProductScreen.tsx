@@ -40,6 +40,7 @@ import { Sheet } from '../account/ui';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, t } from '../theme';
+import { PageBadges } from './Badges';
 import { mayPrice, type ShopNav, type ShopRoute } from './model';
 import { RailFetch, RailSheet } from './Landing';
 import { m_ } from './ShopScreens';
@@ -262,10 +263,11 @@ export function ProductView({
         <Text style={p_.name} accessibilityRole="header">
           {p.name}
         </Text>
+        {/* Ruling 408: every badge that applies. */}
+        <PageBadges p={p} />
         <SpecChips chips={p.specs ?? []} />
-        {(model || partNo || p.isNew) && (
+        {(model || partNo) && (
           <View style={p_.chips}>
-            {p.isNew && <Text style={p_.new}>New</Text>}
             {model && (
               <Text style={p_.chip}>
                 <Text style={p_.chipKey}>Model </Text>
@@ -479,16 +481,7 @@ const p_ = StyleSheet.create({
     color: t.ink900,
   },
   chipKey: { color: t.ink600 },
-  new: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-    overflow: 'hidden',
-    backgroundColor: t.gold400,
-    fontFamily: fontFamily.semibold,
-    fontSize: 12,
-    color: t.ink900,
-  },
+
   price: { marginTop: 14, gap: 2 },
   label: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   fig: {

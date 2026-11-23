@@ -292,6 +292,8 @@ const card = (over: Partial<ProductCard> = {}): ProductCard => ({
   isNew: false,
   bundle: null,
   offerCount: 0,
+  isBestseller: false,
+  isBack: false,
   ...over,
 });
 
@@ -753,6 +755,24 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
       }),
     );
     expect(dflt).toMatch(/^Your delivery address/);
+    // Owner 23-11-2026: a goods return is collected from the dealer; a credit note is not delivered.
+    const box = (code: 'IN' | 'CN' | 'GR', source: 'document' | 'default') =>
+      render(dd.ShipToBox, {
+        shipTo: { lines: ['12 Main Road'], source },
+        firmName: 'Synth Traders',
+        code,
+      });
+    for (const source of ['document', 'default'] as const) {
+      const gr = box('GR', source) as { props: Record<string, unknown> };
+      expect(textOf(gr)).toMatch(/^Pickup addressSynth Traders/);
+      expect(gr.props['accessibilityLabel']).toBe('Pickup address');
+      const cn = box('CN', source) as { props: Record<string, unknown> };
+      expect(textOf(cn)).toMatch(/^Your addressSynth Traders/);
+      expect(cn.props['accessibilityLabel']).toBe('Your address');
+    }
+    expect(
+      (box('IN', 'document') as { props: Record<string, unknown> }).props['accessibilityLabel'],
+    ).toBe('Delivered to');
     const onOpen = vi.fn();
     const rel = {
       id: '00000000-0000-4000-8000-0000000000c1',

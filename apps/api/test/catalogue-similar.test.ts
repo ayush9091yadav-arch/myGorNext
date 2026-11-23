@@ -14,7 +14,19 @@ const NOW = Date.parse('2026-11-20T06:00:00.000Z');
 const SYNCED = '2026-11-20T05:30:00.000Z';
 const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
-const CARD_KEYS = ['brand', 'bundle', 'id', 'isNew', 'model', 'name', 'offerCount', 'photo', 'why'];
+const CARD_KEYS = [
+  'brand',
+  'bundle',
+  'id',
+  'isBack',
+  'isBestseller',
+  'isNew',
+  'model',
+  'name',
+  'offerCount',
+  'photo',
+  'why',
+];
 
 const lap = (code: string, brand: string, name: string, nlc: number): SeedItem => ({
   code,

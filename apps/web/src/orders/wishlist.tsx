@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { WISHLIST_UNLISTED_TEXT, orderErrorText, type WishItem } from '@mygronext/shared';
+import {
+  CARD_BADGES_MAX,
+  WISHLIST_UNLISTED_TEXT,
+  orderErrorText,
+  type WishItem,
+} from '@mygronext/shared';
+import { BadgeList, BadgeWords } from '../catalogue/Badges';
 import { ApiError } from '../api/client';
 import { Icon } from '../account/icons';
 import { HelpCard, Skeleton, cx } from '../account/ui';
@@ -44,6 +50,8 @@ export function WishRow({
       {p.id !== null ? (
         <a className="cl-art" href={productHash(p.id)} tabIndex={-1} aria-hidden="true">
           {art}
+          {/* Ruling 408: the product's badges, two at most. */}
+          <BadgeList list={item.badges.slice(0, CARD_BADGES_MAX)} variant="card" />
         </a>
       ) : (
         <span className="cl-art" aria-hidden="true">
@@ -58,6 +66,7 @@ export function WishRow({
         ) : (
           <span className="cl-name">{p.name}</span>
         )}
+        <BadgeWords list={item.badges.slice(0, CARD_BADGES_MAX)} />
         {(p.brand || p.model) && (
           <p className="cl-sub">
             {p.brand}

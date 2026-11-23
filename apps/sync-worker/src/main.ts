@@ -14,6 +14,11 @@ import {
   HttpCatalogueSource,
 } from './catalogue/source.js';
 import { CatalogueSync } from './catalogue/sync.js';
+import {
+  BestsellerSync,
+  FixtureBestsellerSource,
+  SapBestsellerSource,
+} from './catalogue/bestsellers.js';
 import { FixtureOffersSource, HttpOffersSource } from './offers/source.js';
 import { OffersSync } from './offers/sync.js';
 import { IssuePushJob } from './issues/push.js';
@@ -230,6 +235,34 @@ async function main(): Promise<void> {
     );
   }
 
+  // Bestsellers (Ruling 408): SAP's units per item over 30 days, read every 6 hours and once at
+  // start, through the same reader (or account fixture directory) as the account sync; ranked
+  // again after every catalogue run. Only with the account sync and the catalogue both on.
+  const bestsellers =
+    config.accountSync.enabled && config.catalogue.source !== 'off'
+      ? new BestsellerSync({
+          pool: db,
+          source: config.accountSync.fixtureDir
+            ? new FixtureBestsellerSource(config.accountSync.fixtureDir, config.nodeEnv)
+            : new SapBestsellerSource(sap),
+          log,
+        })
+      : null;
+  const failed = (job: string) => (err: unknown) =>
+    log.warn(
+      { job, reason: err instanceof Error ? err.constructor.name : 'unknown' },
+      'job failed',
+    );
+  if (bestsellers !== null) {
+    let running: Promise<unknown> | null = null;
+    const runBestsellers = (): Promise<unknown> =>
+      (running ??= bestsellers.run().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('bestseller_sync', 6 * 60 * 60_000, runBestsellers, log));
+    runBestsellers().catch(failed('bestseller_sync'));
+  }
+
   // Catalogue (plan 6): the SC-2 feed every 30 minutes, plus once at start, unless off.
   if (config.catalogue.source !== 'off') {
     // loadConfig allows the fixture source only in development or test.
@@ -272,6 +305,8 @@ async function main(): Promise<void> {
         );
         return null;
       });
+      // Ruling 408: the stored sales against the products listed now.
+      if (bestsellers !== null) await bestsellers.rerank().catch(failed('bestseller_rerank'));
       if (offersSync !== null)
         await offersSync.run().catch((err: unknown) => {
           log.warn(

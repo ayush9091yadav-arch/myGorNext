@@ -14,7 +14,7 @@
   --edge: max(calc(var(--gut) + var(--sa-l)), calc((100% - var(--wrap)) / 2));
   min-height: 100svh;
   overflow-x: clip;
-  background: var(--floor-100);
+  background: var(--page-bg);
   color: var(--ink-900);
   font-size: 15px;
   line-height: 1.4;
@@ -73,8 +73,8 @@
   z-index: 20;
   display: flex;
   flex-direction: column;
-  /* Ruling 387: a white top bar with a hairline under it; amber and gold are accents only */
-  background: var(--surface);
+  /* Ruling 410: the light search band (Amazon-style), a hairline under it; the field is white */
+  background: var(--search-band);
 }
 .band-in {
   display: grid;
@@ -110,9 +110,9 @@
   min-width: 0;
   height: 42px;
   padding: 0 12px 0 40px;
-  border: 1px solid var(--line-300);
+  border: 1px solid var(--btn-secondary-edge);
   border-radius: var(--r-search);
-  background: var(--surface);
+  background: var(--card-bg);
   color: var(--ink-900);
   font-size: 16px;
   box-shadow: inset 0 1px 2px rgba(23, 23, 23, 0.04);
@@ -499,7 +499,7 @@
 }
 .badge-overdue {
   background: var(--red-700);
-  color: #fff;
+  color: var(--color-brand-white);
 }
 .badge-soon {
   background: var(--amber-100);
@@ -1098,7 +1098,7 @@
 .app .chip[aria-pressed='true'] {
   border-color: var(--ink-900);
   background: var(--ink-900);
-  color: #fff;
+  color: var(--color-brand-white);
 }
 .chip-n {
   font-size: 12px;
@@ -1129,15 +1129,16 @@
   padding: 0 22px;
   border: 0;
   border-radius: var(--r-pill);
-  background: var(--amber-500);
-  color: var(--ink-900);
+  background: var(--btn-primary);
+  color: var(--btn-text);
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   transition: background-color 0.15s;
 }
-.pill:not(:disabled):hover {
-  background: var(--amber-600);
+.pill:not(:disabled):hover,
+.pill:not(:disabled):active {
+  background: var(--btn-primary-pressed);
 }
 .pill:disabled {
   cursor: progress;
@@ -1602,7 +1603,7 @@
 .type-rail button[aria-pressed='true'] {
   border-color: var(--ink-900);
   background: var(--ink-900);
-  color: #fff;
+  color: var(--color-brand-white);
 }
 .tr-ic,
 .tr-full,
@@ -1813,14 +1814,27 @@
 .app .btn.act {
   min-height: 40px;
   margin: 0;
-  border: 1px solid var(--ink-500);
+  border: 1px solid var(--btn-secondary-edge);
   border-radius: var(--r-pill);
-  background: var(--surface);
+  background: var(--btn-secondary);
+  color: var(--btn-text);
   font-size: 14px;
   font-weight: 600;
+  box-shadow: var(--shadow-btn);
 }
-.app .btn.act:not(:disabled):hover {
-  background: var(--tile-50);
+.app .btn.act:not(:disabled):hover,
+.app .btn.act:not(:disabled):active {
+  background: var(--btn-secondary-pressed);
+}
+/* "Buy again": the stronger step, orange-yellow (Ruling 410) */
+.app .btn.act.buy {
+  border-color: var(--btn-buy);
+  background: var(--btn-buy);
+}
+.app .btn.act.buy:not(:disabled):hover,
+.app .btn.act.buy:not(:disabled):active {
+  border-color: var(--btn-buy-pressed);
+  background: var(--btn-buy-pressed);
 }
 .device .btn.act {
   grid-column: 1 / -1;
@@ -1842,12 +1856,13 @@
   min-height: 44px;
   margin: 0;
   border-radius: var(--r-pill);
-  background: var(--amber-500);
-  color: var(--ink-900);
+  background: var(--btn-buy);
+  color: var(--btn-text);
   font-size: 15px;
 }
-.app .btn.primary:not(:disabled):hover {
-  background: var(--amber-600);
+.app .btn.primary:not(:disabled):hover,
+.app .btn.primary:not(:disabled):active {
+  background: var(--btn-buy-pressed);
 }
 .confirm {
   display: grid;
@@ -1980,7 +1995,7 @@
 .range-preset[aria-pressed='true'] {
   border-color: var(--ink-900);
   background: var(--ink-900);
-  color: #fff;
+  color: var(--color-brand-white);
 }
 .range-dates {
   display: grid;
@@ -2030,13 +2045,14 @@
   padding: 0 24px;
   border: 0;
   border-radius: var(--r-pill);
-  background: var(--amber-500);
-  color: var(--ink-900);
+  background: var(--btn-primary);
+  color: var(--btn-text);
   font-size: 15px;
   font-weight: 600;
 }
-.range-apply:not(:disabled):hover {
-  background: var(--amber-600);
+.range-apply:not(:disabled):hover,
+.range-apply:not(:disabled):active {
+  background: var(--btn-primary-pressed);
 }
 .range-apply:disabled {
   background: var(--tile-50);
@@ -2143,7 +2159,7 @@
     padding: 0 var(--edge);
     border-top: 0;
     border-bottom: 1px solid var(--line-300);
-    background: var(--surface);
+    background: var(--search-band);
   }
   .tabbar ul {
     gap: 4px;
@@ -2608,13 +2624,14 @@
   min-height: 44px;
   padding: 0 16px;
   border-radius: var(--r-pill);
-  background: var(--amber-500);
-  color: var(--ink-900);
+  background: var(--btn-primary);
+  color: var(--btn-text);
   font-size: 14px;
   font-weight: 700;
 }
-.team-call:hover {
-  background: var(--amber-600);
+.team-call:hover,
+.team-call:active {
+  background: var(--btn-primary-pressed);
 }
 .team-report {
   display: flex;
@@ -2759,7 +2776,7 @@
   color: var(--ink-700);
 }
 .dlv-card {
-  background: var(--surface, #fff);
+  background: var(--card-bg);
   border: 1px solid var(--line-200);
   border-radius: 12px;
   padding: 12px 16px;
@@ -3310,10 +3327,10 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--line-300);
+  border: 1px solid var(--btn-secondary-edge);
   border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink-900);
+  background: var(--btn-secondary);
+  color: var(--btn-text);
   font-size: 14px;
   font-weight: 600;
   text-align: center;
@@ -3323,29 +3340,35 @@
     background-color 0.15s,
     border-color 0.15s;
 }
-.dd-btn:not(:disabled):hover {
+.dd-btn:not(:disabled):hover,
+.dd-btn:not(:disabled):active {
   border-color: var(--ink-500);
-  background: var(--tile-50);
+  background: var(--btn-secondary-pressed);
 }
 .dd-btn:disabled {
   color: var(--ink-600);
   cursor: progress;
 }
 .dd-btn.primary {
-  border-color: var(--amber-500);
-  background: var(--amber-500);
+  border-color: var(--btn-primary);
+  background: var(--btn-primary);
+  color: var(--btn-text);
 }
-.dd-btn.primary:not(:disabled):hover {
-  border-color: var(--amber-600);
-  background: var(--amber-600);
+.dd-btn.primary:not(:disabled):hover,
+.dd-btn.primary:not(:disabled):active {
+  border-color: var(--btn-primary-pressed);
+  background: var(--btn-primary-pressed);
 }
+/* "Buy it again": the stronger step (Ruling 410) */
 .dd-btn.gold {
-  border-color: var(--gold-400);
-  background: var(--gold-400);
+  border-color: var(--btn-buy);
+  background: var(--btn-buy);
+  color: var(--btn-text);
 }
-.dd-btn.gold:not(:disabled):hover {
-  border-color: var(--color-primary-hover);
-  background: var(--color-primary-hover);
+.dd-btn.gold:not(:disabled):hover,
+.dd-btn.gold:not(:disabled):active {
+  border-color: var(--btn-buy-pressed);
+  background: var(--btn-buy-pressed);
 }
 .dd-buy .dd-btn {
   min-height: 36px;

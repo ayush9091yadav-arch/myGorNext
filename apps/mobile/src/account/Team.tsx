@@ -165,7 +165,7 @@ const k = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 16,
     borderRadius: r.pill,
-    backgroundColor: t.amber500,
+    backgroundColor: t.btnPrimary,
   },
   callText: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
   report: {
