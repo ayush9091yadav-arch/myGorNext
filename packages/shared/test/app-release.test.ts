@@ -57,6 +57,8 @@ describe('protected screens (Rulings 220, 233, 264)', () => {
       'order_sent',
       'orders',
       'order',
+      // Ruling 400.
+      'wishlist',
     ]);
     // No code step any more (owner 23-11-2026): there is no order_confirm screen.
     expect(ScreenCaptureBody.safeParse({ screen: 'order_confirm', platform: 'ios' }).success).toBe(

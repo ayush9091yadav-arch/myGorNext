@@ -85,6 +85,9 @@ const PURGE_ORDER = [
   // are), and leave by the 3-year retention only.
   'dealer.cart_line',
   'dealer.cart',
+  // Ruling 400: the Wish List and Saved for later go with the cart.
+  'dealer.wish_item',
+  'dealer.saved_line',
   'dealer.ship_to',
   'core.account_sync_state',
 ] as const;

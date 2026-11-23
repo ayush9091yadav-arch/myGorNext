@@ -22,6 +22,7 @@ import { Deliveries } from './Deliveries';
 import { orderingOf } from '../orders/cart';
 import { CartButton, CartPage } from '../orders/CartPage';
 import { CheckoutPage } from '../orders/CheckoutPage';
+import { WishlistPage } from '../orders/wishlist';
 import { OrderPage, OrderSentPage, OrdersPage } from '../orders/OrdersPages';
 import { clearAccountCache } from './useAccountQuery';
 import './app.css';
@@ -42,7 +43,9 @@ type SubPage =
   | 'cart'
   | 'checkout'
   | 'order'
-  | 'ordered';
+  | 'ordered'
+  // Ruling 400: every role's own Wish List (under Account).
+  | 'wishlist';
 
 interface Route {
   page: Page | SubPage;
@@ -94,6 +97,7 @@ function routeFromHash(role: Role, f: Features): Route {
       : { page: 'orders', arg: '' };
   }
   if (h === 'devices') return { page: 'account', arg: '' };
+  if (h === 'wishlist') return { page: 'wishlist', arg: '' };
   if (h === 'report') return { page: 'report', arg: '' };
   // Plan 10 (Ruling 195): the notification centre, under Home.
   if (h === 'notifications') return { page: 'notifications', arg: '' };
@@ -128,7 +132,7 @@ const tabOf = (p: Route['page']): Page =>
     ? 'shop'
     : p === 'order' || p === 'ordered'
       ? 'orders'
-      : p === 'report' || p === 'deliveries'
+      : p === 'report' || p === 'deliveries' || p === 'wishlist'
         ? 'account'
         : p === 'notifications'
           ? 'home'
@@ -372,6 +376,12 @@ export function Shell() {
                   </a>
                 </li>
                 <li>
+                  <a href="#wishlist">
+                    <Icon name="heart" size={20} />
+                    Your Wish List
+                  </a>
+                </li>
+                <li>
                   <a href="#devices">
                     <Icon name="devices" size={20} />
                     Devices
@@ -498,6 +508,8 @@ export function Shell() {
             <Notifications onFindDocument={findDocument} />
           ) : page === 'deliveries' ? (
             <Deliveries />
+          ) : page === 'wishlist' ? (
+            <WishlistPage />
           ) : page === 'cart' ? (
             <CartPage />
           ) : page === 'checkout' ? (

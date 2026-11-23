@@ -18,6 +18,11 @@ export const SERVER_EVENT_KINDS = [
   'cart_add',
   'cart_remove',
   'cart_qty',
+  // Ruling 400: the Wish List and "Saved for later".
+  'wishlist_add',
+  'wishlist_remove',
+  'save_for_later',
+  'move_to_cart',
   'order_placed',
   'document_download',
 ] as const;
@@ -176,6 +181,11 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   ]),
   cart_remove: NoProps,
   cart_qty: z.strictObject({ units: Units }),
+  // Ruling 400 (subject: the product; none when it left the catalogue). A move keeps its units.
+  wishlist_add: NoProps,
+  wishlist_remove: NoProps,
+  save_for_later: z.strictObject({ units: Units }),
+  move_to_cart: z.strictObject({ units: Units }),
   order_placed: z.strictObject({ lines: z.number().int().min(1).max(100) }),
   order_view: NoProps,
   document_view: z.strictObject({ doc: DocCode }),

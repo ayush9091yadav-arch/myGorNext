@@ -47,6 +47,7 @@ export function useOrderingState(on: boolean, open: (r: OrderRoute) => void): Or
       units: x.units,
       totalInclGst: x.totalInclGst,
       ready: x.ready,
+      saved: x.saved,
     };
     const asOf = queryCache.peek<{ asOf?: string }>('/cart')?.data.asOf ?? new Date().toISOString();
     queryCache.set('/cart', { data: { data: c, asOf }, asOf });

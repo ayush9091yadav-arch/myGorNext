@@ -78,6 +78,20 @@ const PLAN_13: Readonly<Record<string, Cell>> = {
   'POST /v1/orders/review': PRICE,
 };
 
+/**
+ * Ruling 400 (23-11-2026): the Wish List for every role (each person keeps their own; a role
+ * that cannot order keeps one too but has no "Add to cart"), and "Saved for later" under the
+ * cart for the cart's roles only. No existing cell changes.
+ */
+const RULING_400: Readonly<Record<string, Cell>> = {
+  'DELETE /v1/cart/saved/:id': PRICE,
+  'DELETE /v1/wishlist/:id': ALL,
+  'GET /v1/wishlist': ALL,
+  'POST /v1/cart/lines/:id/save': PRICE,
+  'POST /v1/cart/saved/:id/move': PRICE,
+  'POST /v1/wishlist': ALL,
+};
+
 let app: NestFastifyApplication;
 let seed: Seeder;
 let firm: string;
@@ -141,8 +155,10 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13 routes', () => {
-    expect(listRoutes(app)).toEqual(Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13 }).sort());
+  it('the route set is exactly the routes before plan 13 plus the plan 13 and Ruling 400 routes', () => {
+    expect(listRoutes(app)).toEqual(
+      Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13, ...RULING_400 }).sort(),
+    );
   });
 
   it('every route before plan 13 keeps exactly its access', async () => {
@@ -177,6 +193,13 @@ describe('access matrix (Ruling 266)', () => {
   it('the plan 13 routes are for owner and purchaser only', async () => {
     for (const [route, want] of Object.entries(PLAN_13)) {
       expect(want, route).toEqual(PRICE);
+      expect(await observe(route), route).toEqual(want);
+    }
+  });
+
+  it("Ruling 400: the Wish List is every role's; Saved for later only the cart's roles", async () => {
+    for (const [route, want] of Object.entries(RULING_400)) {
+      expect(want, route).toEqual(route.includes('/wishlist') ? ALL : PRICE);
       expect(await observe(route), route).toEqual(want);
     }
   });

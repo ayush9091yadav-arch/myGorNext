@@ -174,6 +174,35 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-dealer leak: buy again never reads another firm's order",
     roleTest: 'role: only owner and purchaser can buy again',
   },
+  // Ruling 400: "Saved for later" under the cart (Owner and Purchaser, 404 while ordering is
+  // off); per person in the session firm, as the cart.
+  'POST /v1/cart/lines/:id/save': {
+    leakTest: "two-dealer leak: another firm's or person's cart line cannot be saved for later",
+    roleTest: 'role: only owner and purchaser can save for later',
+  },
+  'POST /v1/cart/saved/:id/move': {
+    leakTest:
+      "two-dealer leak: another firm's or person's saved line cannot be moved to the cart",
+    roleTest: 'role: only owner and purchaser can move a saved line to the cart',
+  },
+  'DELETE /v1/cart/saved/:id': {
+    leakTest: "two-dealer leak: another firm's or person's saved line cannot be deleted",
+    roleTest: 'role: only owner and purchaser can delete a saved line',
+  },
+  // Ruling 400: the Wish List, every role (catalogue.view), per person in the session firm.
+  'GET /v1/wishlist': {
+    leakTest: "two-dealer leak: the Wish List is the caller's own in the session firm",
+    roleTest: 'role: every role keeps a Wish List; only owner and purchaser get a price',
+  },
+  'POST /v1/wishlist': {
+    leakTest: "two-dealer leak: an add lands on the caller's list in the session firm only",
+    roleTest:
+      'role: every role can add to its Wish List; a bad body is 400; an unknown product is 404',
+  },
+  'DELETE /v1/wishlist/:id': {
+    leakTest: "two-dealer leak: another firm's or person's Wish List row cannot be removed",
+    roleTest: 'role: every role can remove from its own Wish List',
+  },
   'GET /v1/orders/ship-to': {
     leakTest: "two-dealer leak: ship-to lists only the session firm's SAP addresses",
     roleTest: 'role: only owner and purchaser read ship-to addresses',

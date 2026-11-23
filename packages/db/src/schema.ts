@@ -744,6 +744,41 @@ export const cartLine = dealer.table(
   ],
 );
 
+/** The Wish List, per person per firm (migration 044, Ruling 400). Forced RLS. */
+export const wishItem = dealer.table(
+  'wish_item',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    itemCode: text('item_code').notNull(),
+    itemName: text('item_name').notNull(),
+    brand: text('brand').notNull().default(''),
+    addedAt: ts('added_at').notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.firmId, t.personId, t.itemCode)],
+);
+
+/** "Saved for later" under the cart, per person per firm (migration 044, Ruling 400). Forced RLS. */
+export const savedLine = dealer.table(
+  'saved_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    itemCode: text('item_code').notNull(),
+    itemName: text('item_name').notNull(),
+    brand: text('brand').notNull().default(''),
+    units: smallint('units').notNull(),
+    savedAt: ts('saved_at').notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.firmId, t.personId, t.itemCode)],
+);
+
 /** SAP ship-to addresses (migration 028, Ruling 247; up to 7 lines, migration 035, Ruling 341). Forced RLS. */
 export const shipTo = dealer.table(
   'ship_to',

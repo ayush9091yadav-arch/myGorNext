@@ -13,6 +13,7 @@ import { istParts } from '../account/format';
 import { Icon, type IconName } from '../account/icons';
 import { cx } from '../account/ui';
 import { AddToCart } from '../orders/AddToCart';
+import { WishHeart } from '../orders/wish';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash, usePrefetchProduct } from './useCatalogue';
 import './filters.css';
@@ -121,6 +122,8 @@ export function ProductCard({
         {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
         <CardPrice price={p.price} withheld={p.priceWithheld} />
       </a>
+      {/* Ruling 400: the heart on the photo corner, outside the link. */}
+      <WishHeart productId={p.id} name={p.name} />
       {/* Plan 13 (Ruling 263): one unit, only with a figure and for a role that may order. */}
       <AddToCart
         compact

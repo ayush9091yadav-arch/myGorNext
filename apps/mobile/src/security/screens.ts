@@ -33,6 +33,7 @@ export function protectedScreenFor(
     case 'outstanding':
     case 'documents':
     case 'account':
+    case 'wishlist':
       return tab;
     default:
       return null;

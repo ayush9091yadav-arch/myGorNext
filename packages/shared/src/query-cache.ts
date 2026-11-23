@@ -392,8 +392,10 @@ export const PLACE_ORDER_OFFLINE = 'Connect to the internet to place the order';
  * cover every query variant.
  */
 export const INVALIDATES = {
-  /** A cart line added, changed or removed; buy again. */
+  /** A cart line added, changed or removed; buy again; saved for later or moved back. */
   cart: ['/cart'],
+  /** Ruling 400: a product added to or removed from the Wish List. */
+  wishlist: ['/wishlist'],
   /** An order placed or a change request sent: the cart empties, the orders list moves. */
   orderPlaced: ['/cart', '/orders', '/notifications', '/catalogue/home'],
   /** A delivery address changed (ship-to). */
@@ -407,13 +409,13 @@ export const PREFETCH_MAX = 4;
 
 /**
  * The reads the phone may keep on disk, encrypted (Ruling 396): who is signed in (so the app
- * opens offline), the catalogue, offers, the cart, the account's money reads and document
+ * opens offline), the catalogue, offers, the cart, the Wish List (Ruling 400), the account's money reads and document
  * detail, notifications. Never the login, devices, team, issues or anything else; partners are
  * never sent stock, serials or cost, so none of it can be kept. Ruling 399: never the ledger (it
  * is gone); a copy an older build saved is not loaded and is wiped from the file at start.
  */
 const PERSIST_RE =
-  /^\/(me|cart|notifications|account\/(outstanding|summary)|home\/credit|catalogue\/(home|products|offers)|documents)(?:$|[?/])/;
+  /^\/(me|cart|wishlist|notifications|account\/(outstanding|summary)|home\/credit|catalogue\/(home|products|offers)|documents)(?:$|[?/])/;
 export function persistableOffline(key: string): boolean {
   // Ruling 398: the phone's unsent usage events (USAGE_PENDING_KEY) wait with the saved copies,
   // encrypted, and are wiped with them.
