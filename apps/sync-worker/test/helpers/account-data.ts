@@ -48,6 +48,10 @@ export const KEPT_TABLES = [
   'dealer.order_event',
   'dealer.order_invoice',
   'dealer.order_change',
+  // Ruling 405: requests for help go with their order (kept as orders are, Ruling 267).
+  'dealer.order_issue',
+  'dealer.order_issue_photo',
+  'dealer.order_issue_reply',
   // Ruling 411: the announcements feed's audience, not account data: rewritten every 5 minutes
   // from Sales Connect, which names active myGroNext firms only.
   'dealer.announcement_firm',

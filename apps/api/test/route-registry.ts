@@ -293,15 +293,15 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
   },
   // Ruling 405: "Help with this order" (a Partner Issue in Sales Connect, never an RMA).
   'POST /v1/orders/:id/issues': {
-    leakTest: "two-dealer leak: firm B cannot raise or read help on firm A's order, nor list it",
-    roleTest: 'role: only owner and purchaser can raise or read help on an order',
+    leakTest: "two-dealer leak: firm B cannot raise help on firm A's order",
+    roleTest: 'role: only owner and purchaser can raise help on an order',
   },
   'GET /v1/orders/:id/issues': {
-    leakTest: "two-dealer leak: firm B cannot raise or read help on firm A's order, nor list it",
-    roleTest: 'role: only owner and purchaser can raise or read help on an order',
+    leakTest: "two-dealer leak: firm B cannot read the help on firm A's order",
+    roleTest: "role: only owner and purchaser can read an order's help",
   },
   'GET /v1/order-issues': {
     leakTest: "two-dealer leak: my issues lists the session firm's issues only, with their replies",
-    roleTest: 'role: only owner and purchaser can raise or read help on an order',
+    roleTest: "role: only owner and purchaser can list the firm's requests for help",
   },
 };

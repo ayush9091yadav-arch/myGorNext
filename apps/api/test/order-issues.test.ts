@@ -215,69 +215,102 @@ describe('raise a request for help on an order (Ruling 405)', () => {
     expect(JSON.stringify(au.rows)).not.toContain('secret');
   });
 
-  it("two-dealer leak: firm B cannot raise or read help on firm A's order, nor list it", async () => {
-    const a = await who('owner');
-    const b = await who('owner', firmB);
-    const o = await order(firmA, a.id);
-    await call('POST', `/v1/orders/${o}/issues`, a.cred, { type: 'other', note: 'A only' });
-    expect(
-      (await call('POST', `/v1/orders/${o}/issues`, b.cred, { type: 'other' })).statusCode,
-    ).toBe(404);
-    expect((await call('GET', `/v1/orders/${o}/issues`, b.cred)).statusCode).toBe(404);
-    const mine = OrderIssuesResponse.parse((await call('GET', '/v1/order-issues', b.cred)).json());
-    expect(mine.data.items).toEqual([]);
-    expect(JSON.stringify(mine)).not.toContain('A only');
-  });
-
-  it("two-dealer leak: my issues lists the session firm's issues only, with their replies", async () => {
-    const a = await who('purchaser');
-    const o = await order(firmA, a.id);
-    const r = await call('POST', `/v1/orders/${o}/issues`, a.cred, { type: 'invoice_price' });
-    const id = OrderIssueCreatedResponse.parse(r.json()).data.id;
-    await seed.sync.query(
-      `UPDATE dealer.order_issue SET push_state = 'sent', pushed_at = now(), sc_name = 'PI-1',
-              status = 'closed', status_at = now() WHERE id = $1`,
-      [id],
-    );
-    await seed.sync.query(
-      `INSERT INTO dealer.order_issue_reply (issue_id, firm_id, sc_id, body, at)
-       VALUES ($1, $2, 'c1', 'The price is corrected on the invoice', now())`,
-      [id, firmA],
-    );
-    const owner = await who('owner');
-    const list = OrderIssuesResponse.parse(
-      (await call('GET', '/v1/order-issues', owner.cred)).json(),
-    );
-    const it = list.data.items.find((x) => x.id === id);
-    expect(it).toMatchObject({
-      status: 'closed',
-      handover: 'received',
-      replies: [{ text: 'The price is corrected on the invoice' }],
-    });
-    for (const x of list.data.items) {
-      const f = await seed.admin.query<{ firm_id: string }>(
-        'SELECT firm_id FROM dealer.order_issue WHERE id = $1',
-        [x.id],
-      );
-      expect(f.rows[0]?.firm_id).toBe(firmA);
-    }
-  });
-
-  it('role: only owner and purchaser can raise or read help on an order', async () => {
+  /** Accounts and Viewer get 403 on the route; no session is 401. */
+  async function onlyOrderViewers(m: 'GET' | 'POST', u: (o: string) => string): Promise<void> {
     const owner = await who('owner');
     const o = await order(firmA, owner.id);
     for (const role of ['accounts', 'viewer'] as const) {
       const w = await who(role);
-      for (const [m, u] of [
-        ['POST', `/v1/orders/${o}/issues`],
-        ['GET', `/v1/orders/${o}/issues`],
-        ['GET', '/v1/order-issues'],
-      ] as const) {
-        const r = await call(m, u, w.cred, m === 'POST' ? { type: 'other' } : undefined);
-        expect([r.statusCode, code(r)], `${role} ${m} ${u}`).toEqual([403, 'forbidden']);
-      }
+      const r = await call(m, u(o), w.cred, m === 'POST' ? { type: 'other' } : undefined);
+      expect([r.statusCode, code(r)], `${role} ${m}`).toEqual([403, 'forbidden']);
     }
-    expect((await call('GET', '/v1/order-issues', null)).statusCode).toBe(401);
+    const p = await who('purchaser');
+    const ok = await call(m, u(o), p.cred, m === 'POST' ? { type: 'other' } : undefined);
+    expect(ok.statusCode).toBe(m === 'POST' ? 201 : 200);
+    expect(
+      (await call(m, u(o), null, m === 'POST' ? { type: 'other' } : undefined)).statusCode,
+    ).toBe(401);
+  }
+
+  describe('POST /v1/orders/:id/issues', () => {
+    it("two-dealer leak: firm B cannot raise help on firm A's order", async () => {
+      const a = await who('owner');
+      const b = await who('owner', firmB);
+      const o = await order(firmA, a.id);
+      expect(
+        (await call('POST', `/v1/orders/${o}/issues`, b.cred, { type: 'other' })).statusCode,
+      ).toBe(404);
+      const n = await seed.admin.query('SELECT 1 FROM dealer.order_issue WHERE order_id = $1', [o]);
+      expect(n.rowCount).toBe(0);
+    });
+
+    it('role: only owner and purchaser can raise help on an order', async () => {
+      await onlyOrderViewers('POST', (o) => `/v1/orders/${o}/issues`);
+    });
+  });
+
+  describe('GET /v1/orders/:id/issues', () => {
+    it("two-dealer leak: firm B cannot read the help on firm A's order", async () => {
+      const a = await who('owner');
+      const b = await who('owner', firmB);
+      const o = await order(firmA, a.id);
+      await call('POST', `/v1/orders/${o}/issues`, a.cred, { type: 'other', note: 'A only' });
+      const r = await call('GET', `/v1/orders/${o}/issues`, b.cred);
+      expect(r.statusCode).toBe(404);
+      expect(r.body).not.toContain('A only');
+    });
+
+    it("role: only owner and purchaser can read an order's help", async () => {
+      await onlyOrderViewers('GET', (o) => `/v1/orders/${o}/issues`);
+    });
+  });
+
+  describe('GET /v1/order-issues', () => {
+    it("two-dealer leak: my issues lists the session firm's issues only, with their replies", async () => {
+      const a = await who('purchaser');
+      const o = await order(firmA, a.id);
+      const r = await call('POST', `/v1/orders/${o}/issues`, a.cred, {
+        type: 'invoice_price',
+        note: 'A only',
+      });
+      const id = OrderIssueCreatedResponse.parse(r.json()).data.id;
+      await seed.sync.query(
+        `UPDATE dealer.order_issue SET push_state = 'sent', pushed_at = now(), sc_name = 'PH-1',
+                status = 'closed', status_at = now() WHERE id = $1`,
+        [id],
+      );
+      await seed.sync.query(
+        `INSERT INTO dealer.order_issue_reply (issue_id, firm_id, sc_id, body, at)
+         VALUES ($1, $2, 'c1', 'The price is corrected on the invoice', now())`,
+        [id, firmA],
+      );
+      const owner = await who('owner');
+      const list = OrderIssuesResponse.parse(
+        (await call('GET', '/v1/order-issues', owner.cred)).json(),
+      );
+      expect(list.data.items.find((x) => x.id === id)).toMatchObject({
+        status: 'closed',
+        handover: 'received',
+        replies: [{ text: 'The price is corrected on the invoice' }],
+      });
+      for (const x of list.data.items) {
+        const f = await seed.admin.query<{ firm_id: string }>(
+          'SELECT firm_id FROM dealer.order_issue WHERE id = $1',
+          [x.id],
+        );
+        expect(f.rows[0]?.firm_id).toBe(firmA);
+      }
+      const b = await who('owner', firmB);
+      const theirs = OrderIssuesResponse.parse(
+        (await call('GET', '/v1/order-issues', b.cred)).json(),
+      );
+      expect(theirs.data.items.some((x) => x.id === id)).toBe(false);
+      expect(JSON.stringify(theirs)).not.toContain('A only');
+    });
+
+    it("role: only owner and purchaser can list the firm's requests for help", async () => {
+      await onlyOrderViewers('GET', () => '/v1/order-issues');
+    });
   });
 
   it('a reply or closing notice names the order, opens it, and reaches order viewers only', async () => {
