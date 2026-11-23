@@ -434,6 +434,7 @@ export function Home({ me }: { me: Me }) {
                           open={openShop}
                           back={backShop}
                           findDocument={findDocument}
+                          firmName={me.firm.name}
                         />
                       )}
                       {tab === 'cart' && ordering && (

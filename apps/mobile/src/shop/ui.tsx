@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import {
   AUDIENCE_LABEL,
+  EXPLAIN_STRINGS,
   OFFER_TYPE_LABEL,
   WITHHELD_TEXT,
   formatDmy,
@@ -513,7 +514,36 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
   );
 }
 
+/** Ruling 416: "Explain to customer" (the product page's offers, the offer page). */
+export function ExplainLink({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [u.explain, pressed && u.explainOn]}
+    >
+      <Icon name="help" size={16} color={t.btnText} />
+      <Text style={u.explainText}>{EXPLAIN_STRINGS.en.button}</Text>
+    </Pressable>
+  );
+}
+
 export const u = StyleSheet.create({
+  explain: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 40,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: t.btnSecondaryEdge,
+    backgroundColor: t.btnSecondary,
+  },
+  explainOn: { backgroundColor: t.btnSecondaryPressed },
+  explainText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.btnText },
   photo: {
     aspectRatio: 1,
     borderRadius: r.tile,

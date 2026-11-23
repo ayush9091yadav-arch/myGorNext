@@ -41,6 +41,9 @@ export const CLIENT_EVENT_KINDS = [
   'brand_view',
   'offer_view',
   'offer_list_view',
+  // Ruling 416: "Explain to customer" opened, and shared (text or image), one per offer shown.
+  'offer_explain_view',
+  'offer_explain_share',
   'order_view',
   'document_view',
   'outstanding_view',
@@ -92,6 +95,8 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   brand_view: 'brand',
   offer_view: 'offer',
   offer_list_view: null,
+  offer_explain_view: 'offer',
+  offer_explain_share: 'offer',
   order_view: 'order',
   document_view: 'document',
   outstanding_view: null,
@@ -174,6 +179,9 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   brand_view: NoProps,
   offer_view: NoProps,
   offer_list_view: NoProps,
+  // Ruling 416: never the dealer's typed price, nor how it was shared.
+  offer_explain_view: NoProps,
+  offer_explain_share: NoProps,
   // A product added (subject: the product), or "Buy again" (subject: the order; lines added).
   cart_add: z.union([
     z.strictObject({ units: Units }),

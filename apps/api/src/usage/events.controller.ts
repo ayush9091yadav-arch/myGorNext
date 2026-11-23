@@ -28,6 +28,9 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
   brand_view: 'catalogue.view',
   offer_view: 'catalogue.view',
   offer_list_view: 'catalogue.view',
+  // Ruling 416: "Explain to customer" (every role that sees the offers).
+  offer_explain_view: 'catalogue.view',
+  offer_explain_share: 'catalogue.view',
   order_view: 'orders.view',
   document_view: 'documents.list',
   outstanding_view: 'credit.view',
@@ -116,7 +119,13 @@ export class EventsController {
     );
     await q(
       'offer',
-      ids(evs, 'offer_view'),
+      [
+        ...new Set([
+          ...ids(evs, 'offer_view'),
+          ...ids(evs, 'offer_explain_view'),
+          ...ids(evs, 'offer_explain_share'),
+        ]),
+      ],
       `SELECT id::text AS id FROM catalogue.offer WHERE id = ANY($1::uuid[])`,
     );
     await q(

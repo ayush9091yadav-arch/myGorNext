@@ -26,7 +26,9 @@ export type ShopRoute =
   | { name: 'product'; id: string }
   | { name: 'offers'; filter: OffersFilter }
   | { name: 'offer'; id: string }
-  | { name: 'bought' };
+  | { name: 'bought' }
+  // Ruling 416: "Explain to customer" for a product's offers, or one offer.
+  | { name: 'explain'; product?: string; offer?: string };
 
 export const SHOP_ROOT: ShopRoute = { name: 'shop' };
 
@@ -214,5 +216,7 @@ export function backLabel(prev: ShopRoute | undefined, from: 'home' | 'shop'): s
       return 'Brand offer';
     case 'bought':
       return 'Bought before';
+    case 'explain':
+      return 'Explain to customer';
   }
 }

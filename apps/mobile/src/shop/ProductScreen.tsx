@@ -17,6 +17,7 @@ import {
   aboutItem,
   addOnLabel,
   benefitCards,
+  customerOffers,
   brandSlugOf,
   formatDmy,
   productPath,
@@ -46,6 +47,7 @@ import {
   BackRow,
   CATEGORY_GLYPH,
   CatalogueNotice,
+  ExplainLink,
   Note,
   Photo,
   UpdatedLine,
@@ -229,6 +231,10 @@ export function ProductOffers({
         <Text style={p_.seeAllText}>See all offers</Text>
         <Icon name="chevron" size={14} color={t.amber800} />
       </Pressable>
+      {/* Ruling 416: never for partner-only offers (customerOffers). */}
+      {customerOffers(p.offers).length > 0 && (
+        <ExplainLink onPress={() => onOpen({ name: 'explain', product: p.id })} />
+      )}
     </View>
   );
 }
