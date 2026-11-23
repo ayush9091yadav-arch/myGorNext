@@ -18,7 +18,15 @@ const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
 const CARD_KEYS = ['brand', 'bundle', 'id', 'isNew', 'model', 'name', 'offerCount', 'photo'];
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
-const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'warranty'];
+const PRODUCT_EXTRA = [
+  'boughtTogether',
+  'category',
+  'group',
+  'offers',
+  'partNo',
+  'photos',
+  'warranty',
+];
 
 type Card = Record<string, unknown> & { id: string };
 const keys = (o: object) => Object.keys(o).sort();
@@ -722,6 +730,8 @@ describe('GET /v1/catalogue/products/:id', () => {
         bundle: null,
         offerCount: 0,
         offers: [],
+        // no affinity pairs in this file: the section is empty
+        boughtTogether: [],
       };
       if (PRICE_ROLES.includes(role))
         expected['price'] = { amountInclGst: '52000.00', from: '2026-11-01' };
