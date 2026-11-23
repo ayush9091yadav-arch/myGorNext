@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FAKE_APP_TOKEN_PREFIX,
   FAKE_WEB_PUSH_HOST,
   PUSH_BODY_MAX,
   PUSH_TITLE_MAX,
@@ -201,14 +202,34 @@ describe('push shapes', () => {
   const P256 = 'B'.repeat(87);
   const AUTH = 'a'.repeat(22);
   it('PushSubscriptionBody: an Expo token with its platform parses; a web body needs both keys in their exact lengths; unknown fields are refused; PushSyncBody takes { none: true }', () => {
-    const app = { platform: 'android', token: 'ExponentPushToken[abc_DEF-123]' };
+    const fcm = 'dQw4w9WgXcQ:APA91bH' + 'x_-'.repeat(40);
+    const apns = 'ab'.repeat(32);
+    const app = { platform: 'android', token: fcm };
     expect(PushSubscriptionBody.safeParse(app).success).toBe(true);
-    expect(PushSubscriptionBody.safeParse({ ...app, platform: 'ios' }).success).toBe(true);
+    expect(PushSubscriptionBody.safeParse({ platform: 'ios', token: apns }).success).toBe(true);
+    // an iPhone token is hex; an FCM token on ios, upper-case hex or an Expo token are refused
+    expect(PushSubscriptionBody.safeParse({ platform: 'ios', token: fcm }).success).toBe(false);
     expect(
-      PushSubscriptionBody.safeParse({ platform: 'ios', token: 'ExpoPushToken[x]' }).success,
-    ).toBe(true);
+      PushSubscriptionBody.safeParse({ platform: 'ios', token: apns.toUpperCase() }).success,
+    ).toBe(false);
+    expect(
+      PushSubscriptionBody.safeParse({ platform: 'android', token: 'ExponentPushToken[x]' })
+        .success,
+    ).toBe(false);
     expect(PushSubscriptionBody.safeParse({ platform: 'ios', token: 'abc' }).success).toBe(false);
     expect(PushSubscriptionBody.safeParse({ ...app, extra: 1 }).success).toBe(false);
+    expect(
+      PushSubscriptionBody.safeParse({
+        platform: 'ios',
+        token: FAKE_APP_TOKEN_PREFIX + 'c'.repeat(56),
+      }).success,
+    ).toBe(true);
+    expect(
+      PushSubscriptionBody.safeParse({
+        platform: 'android',
+        token: FAKE_APP_TOKEN_PREFIX + 'c'.repeat(56),
+      }).success,
+    ).toBe(true);
     const web = {
       platform: 'web',
       endpoint: 'https://fcm.googleapis.com/fcm/send/abc',

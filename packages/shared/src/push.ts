@@ -21,7 +21,15 @@ export type PushPlatform = z.infer<typeof PushPlatform>;
 export type PushChannel = 'app' | 'web';
 export const channelOf = (p: PushPlatform): PushChannel => (p === 'web' ? 'web' : 'app');
 
-export const EXPO_TOKEN_RE = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{1,200}\]$/;
+/** Ruling 328: the FCM registration token of an Android device. */
+export const FCM_TOKEN_RE = /^[A-Za-z0-9_:-]{32,1024}$/;
+/** Ruling 328: the APNs device token of an iPhone, in lower-case hex. */
+export const APNS_TOKEN_RE = /^[0-9a-f]{64,200}$/;
+/**
+ * Ruling 324: a fake app token starts with this (hex, so it fits both shapes); the API takes it
+ * only while the mode is fake and refuses it while live.
+ */
+export const FAKE_APP_TOKEN_PREFIX = 'fa4ef00d';
 /** 65 bytes, base64url. */
 export const P256DH_RE = /^[A-Za-z0-9_-]{87}$/;
 /** 16 bytes, base64url. */
@@ -64,7 +72,8 @@ export function webPushEndpointProblem(raw: string, allowFake: boolean): string 
 }
 
 export const PushSubscriptionBody = z.discriminatedUnion('platform', [
-  z.strictObject({ platform: z.enum(['ios', 'android']), token: z.string().regex(EXPO_TOKEN_RE) }),
+  z.strictObject({ platform: z.literal('ios'), token: z.string().regex(APNS_TOKEN_RE) }),
+  z.strictObject({ platform: z.literal('android'), token: z.string().regex(FCM_TOKEN_RE) }),
   z.strictObject({
     platform: z.literal('web'),
     endpoint: z.string().min(12).max(WEB_PUSH_ENDPOINT_MAX),
@@ -144,6 +153,6 @@ export function pushTextProblem(f: NotificationFields): string | null {
   return null;
 }
 
-/** What the token hash is taken of: the Expo token, or the endpoint. */
+/** What the token hash is taken of: the device token, or the endpoint. */
 export const pushTokenOf = (b: PushSubscriptionBody): string =>
   b.platform === 'web' ? b.endpoint : b.token;
