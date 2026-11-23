@@ -134,6 +134,9 @@ describe('shipTo (plan 13, Ruling 247)', () => {
     expect(sql).toMatch(/\bA\.AdresType = 'S'/);
     expect(sql).toMatch(/\bA\.CardCode = @card\b/);
     expect(sql).toMatch(/\bC\.ShipToDef\b/);
+    // GroNext keeps the main address lines in Address2/Address3 (Ruling 341).
+    expect(sql).toMatch(/\bA\.Address2\b/);
+    expect(sql).toMatch(/\bA\.Address3\b/);
     const cols = sql.replace(/'(?:[^']|'')*'/g, "''");
     expect(cols).not.toMatch(
       /\b(Phone1|Phone2|Cellular|Tel|Fax|E_Mail|GSTRegnNo|CntctPrsn|TaxCode)\b/i,
@@ -144,6 +147,9 @@ describe('shipTo (plan 13, Ruling 247)', () => {
     expect(ACCOUNT_PROBE_SQL).toMatch(/ShipToCount/);
     expect(ACCOUNT_PROBE_SQL).toMatch(/S\.AdresType = 'S'/);
     expect(ACCOUNT_PROBE_SQL).toMatch(/O\.ShipToDef/);
+    // An edit to Address2/Address3 alone must change the probe (Ruling 341).
+    expect(ACCOUNT_PROBE_SQL).toMatch(/S\.Address2/);
+    expect(ACCOUNT_PROBE_SQL).toMatch(/S\.Address3/);
   });
 });
 
@@ -188,7 +194,9 @@ describe('ACCOUNT_PROBE_SQL (Ruling 95)', () => {
     expect(() => assertReadOnlySql(ACCOUNT_PROBE_SQL)).not.toThrow();
     expect(sql).not.toMatch(/\b(CreditLine|Comments|Memo|LineMemo|Remarks|E_Mail|OnHand|OITW)\b/i);
     expect(sql).not.toMatch(/\b(ContraAct|IsCommited|OnOrder|OIBT|OSRN|OBTN|OSLP|SlpName|Ref2)\b/i);
-    expect(sql).not.toMatch(/\b(U_DeliveryMode|Dscription|Address2|Phone)\b/i);
+    expect(sql).not.toMatch(/\b(U_DeliveryMode|Dscription|Phone)\b/i);
+    // Address2/Address3 only as CRD1 ship-to address lines (Ruling 341), never a document's.
+    expect(sql.match(/\w+\.Address[23]\b/g)).toEqual(['S.Address2', 'S.Address3']);
     expect(sql).not.toMatch(/\bSELECT\s+\*|[\w\]]\s*\.\s*\*/i);
     expect(Object.values(ACCOUNT_QUERIES)).not.toContain(ACCOUNT_PROBE_SQL);
   });

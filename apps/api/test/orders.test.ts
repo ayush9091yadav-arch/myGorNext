@@ -368,6 +368,41 @@ describe('GET /v1/orders/ship-to', () => {
       else expect([r.statusCode, code(r)], role).toEqual([403, 'forbidden']);
     }
   });
+
+  it('all 7 SAP address lines reach the checkout; the SAP name is kept exactly (Ruling 341)', async () => {
+    const lines = [
+      'G-4,5, Western Shoppers',
+      'Opp. Shyambaba Mandir, Althan',
+      'VIP Road',
+      'Block 7',
+      'Synthetic Building',
+      'SURAT – 395007',
+      'Gujarat',
+    ];
+    const id = (
+      await seed.sync.query<{ id: string }>(
+        `INSERT INTO dealer.ship_to (firm_id, sap_address, lines) VALUES ($1, $2, $3) RETURNING id`,
+        [firmB, 'Ship To-VIP Road,', lines],
+      )
+    ).rows[0]!.id;
+    try {
+      const b = await who('owner', firmB);
+      const r = ShipToResponse.parse((await call('GET', '/v1/orders/ship-to', b.cred)).json());
+      expect(r.data.items.find((x) => x.id === id)).toEqual({
+        id,
+        name: 'Ship To-VIP Road,',
+        lines,
+        isDefault: false,
+      });
+      await add(b, [['LAP-1', 1]]);
+      const rv = await review(b, { shipToId: id });
+      expect(rv.statusCode, rv.body).toBe(200);
+      const st = OrderReviewResponse.parse(rv.json()).data.shipTo;
+      expect([st.name, st.lines]).toEqual(['Ship To-VIP Road,', lines]);
+    } finally {
+      await seed.sync.query('DELETE FROM dealer.ship_to WHERE id = $1', [id]);
+    }
+  });
 });
 
 describe('POST /v1/orders/review', () => {

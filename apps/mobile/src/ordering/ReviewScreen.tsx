@@ -10,6 +10,7 @@ import {
   confirmReasonText,
   remarksProblem,
   rupees,
+  shipToLabel,
   PARTNER_REF_RE,
   type ConfirmCodeResponse,
   type OrderDetail,
@@ -52,7 +53,7 @@ export function ShipToPicker({
             <View style={[v.radio, on && v.radioOn]}>{on && <View style={v.dot} />}</View>
             <View style={o.grow}>
               <Text style={v.addrName}>
-                {a.name}
+                {shipToLabel(a.name)}
                 {a.isDefault ? '  ·  Default' : ''}
               </Text>
               {a.lines.map((l, i) => (

@@ -695,7 +695,7 @@ export const cartLine = dealer.table(
   ],
 );
 
-/** SAP ship-to addresses (migration 028, Ruling 247). Forced RLS. */
+/** SAP ship-to addresses (migration 028, Ruling 247; up to 7 lines, migration 035, Ruling 341). Forced RLS. */
 export const shipTo = dealer.table(
   'ship_to',
   {

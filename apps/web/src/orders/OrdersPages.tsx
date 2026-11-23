@@ -13,6 +13,7 @@ import {
   cleanRemarks,
   orderErrorText,
   rupees,
+  shipToLabel,
   withText,
   type ChangeRequestState,
   type ChangeRequestType,
@@ -404,10 +405,7 @@ export function OrderPage({
         <dl className="co-facts">
           <div>
             <dt>Deliver to</dt>
-            <dd>
-              {o.shipTo.name}
-              {o.shipTo.lines.length > 0 ? `, ${o.shipTo.lines.join(', ')}` : ''}
-            </dd>
+            <dd>{[shipToLabel(o.shipTo.name), ...o.shipTo.lines].join(', ')}</dd>
           </div>
           {o.partnerRef && (
             <div>

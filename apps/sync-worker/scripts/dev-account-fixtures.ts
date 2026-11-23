@@ -937,10 +937,13 @@ function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): Dev
   rows.invoiceItems = [...last]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([ItemCode, LastOn]) => ({ ItemCode, LastOn }));
-  // Plan 13 (Ruling 247): two synthetic ship-to addresses, the shop SAP's default.
+  // Plan 13 (Rulings 247, 341): two synthetic ship-to addresses, the shop SAP's default, named
+  // and laid out as GroNext's SAP does (main lines in Address2/Address3).
   rows.shipTo = [
     {
-      Address: 'Shop',
+      Address: 'Ship To',
+      Address2: `Shop ${1 + (firm.cardCode.length % 9)}, Test Plaza,`,
+      Address3: 'Opp. Test Garden,',
       Building: null,
       Street: `${10 + (firm.cardCode.length % 9)} Market Lane`,
       Block: 'Near Test Circle',
@@ -950,8 +953,10 @@ function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): Dev
       IsDefault: 'Y',
     },
     {
-      Address: 'Godown',
-      Building: 'Unit 4, Test Estate',
+      Address: 'Ship To-Godown,',
+      Address2: 'Unit 4, Test Estate,',
+      Address3: null,
+      Building: '',
       Street: 'Ring Road',
       Block: null,
       City: 'Ahmedabad',

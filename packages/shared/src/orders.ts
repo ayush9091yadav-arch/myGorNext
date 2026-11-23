@@ -122,12 +122,31 @@ export type BuyAgainResponse = z.infer<typeof BuyAgainResponse>;
 
 // ---------------------------------------------------------------- ship-to (Ruling 247)
 
+/**
+ * Lines of one ship-to address (Ruling 341): Address2, Address3, Street, Block, Building,
+ * "City – PIN", state; the sync drops empty ones.
+ */
+export const SHIP_TO_MAX_LINES = 7;
+
+/**
+ * The address's name as a partner reads it (Ruling 341). Display only: an order still names
+ * the address by its exact SAP name. "Ship To-VIP Road," reads "VIP Road"; the plain
+ * "Ship To" reads "Main address".
+ */
+export function shipToLabel(name: string): string {
+  const rest = name
+    .trim()
+    .replace(/^ship\s*to\b[\s:-]*/iu, '')
+    .replace(/[\s,;:-]+$/u, '');
+  return rest === '' ? 'Main address' : rest;
+}
+
 /** One SAP ship-to address of the firm (OCRD/CRD1, AdresType 'S'), as SAP holds it. */
 export const ShipTo = z.strictObject({
   id: z.uuid(),
   /** CRD1.Address, the address's name in SAP (what Sales Connect maps back to). */
   name: z.string().min(1).max(50),
-  lines: z.array(z.string().min(1).max(100)).max(4),
+  lines: z.array(z.string().min(1).max(100)).max(SHIP_TO_MAX_LINES),
   isDefault: z.boolean(),
 });
 export type ShipTo = z.infer<typeof ShipTo>;
@@ -327,7 +346,7 @@ export type OrderSummary = z.infer<typeof OrderSummary>;
 
 export const OrderDetail = OrderSummary.extend({
   lines: z.array(OrderLine).max(CART_MAX_LINES),
-  shipTo: z.strictObject({ name: z.string(), lines: z.array(z.string()).max(4) }),
+  shipTo: z.strictObject({ name: z.string(), lines: z.array(z.string()).max(SHIP_TO_MAX_LINES) }),
   remarks: z.string().nullable(),
   partnerRef: z.string().nullable(),
   invoices: z.array(OrderInvoice).max(20),

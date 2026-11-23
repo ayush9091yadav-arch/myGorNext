@@ -106,11 +106,23 @@ const EMPTY_CART = cartOf([], { totalInclGst: '0.00' });
 const shipTo = ok({
   data: {
     items: [
-      { id: SHIP_1, name: 'Shop', lines: ['12 Market Road', 'Ahmedabad 380001'], isDefault: false },
+      {
+        id: SHIP_1,
+        name: 'Ship To',
+        lines: ['12 Market Road', 'Ahmedabad 380001'],
+        isDefault: false,
+      },
       {
         id: SHIP_2,
-        name: 'Godown',
-        lines: ['Plot 4, Estate Lane', 'Ahmedabad 380015'],
+        // SAP's name, kept exactly; shown tidied (Ruling 341).
+        name: 'Ship To-Godown,',
+        lines: [
+          'Plot 4, Estate Lane',
+          'Behind Test Bank',
+          'Ring Road',
+          'Ahmedabad – 380015',
+          'Gujarat',
+        ],
         isDefault: true,
       },
     ],
@@ -130,8 +142,14 @@ const reviewOf = (
       totalInclGst: '109980.00',
       shipTo: {
         id: SHIP_2,
-        name: 'Godown',
-        lines: ['Plot 4, Estate Lane', 'Ahmedabad 380015'],
+        name: 'Ship To-Godown,',
+        lines: [
+          'Plot 4, Estate Lane',
+          'Behind Test Bank',
+          'Ring Road',
+          'Ahmedabad – 380015',
+          'Gujarat',
+        ],
         isDefault: true,
       },
       remarks: null,
@@ -368,6 +386,19 @@ describe('#checkout', () => {
     const user = await open('#checkout');
     const godown = await screen.findByRole('radio', { name: /Godown/ });
     expect(godown).toBeChecked();
+    // Ruling 341: every SAP address line, the name tidied ("Ship To" reads "Main address").
+    const godownCard = within(godown.closest('label')!);
+    for (const l of [
+      'Godown',
+      'Plot 4, Estate Lane',
+      'Behind Test Bank',
+      'Ring Road',
+      'Ahmedabad – 380015',
+      'Gujarat',
+    ])
+      expect(godownCard.getByText(l)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^Main address12 Market Road/ })).not.toBeChecked();
+    expect(visible()).not.toMatch(/Ship To/);
     // Ruling 276: the summary column shows the cart before the review, the review with the
     // send button after; the reference's example is a hint, not a placeholder.
     const side = within(screen.getByRole('complementary', { name: 'Order summary' }));
@@ -384,6 +415,11 @@ describe('#checkout', () => {
     expect(side.getByRole('button', { name: 'Send order request' })).toBeInTheDocument();
     expect(side.queryByRole('heading', { name: 'In your cart' })).toBeNull();
     expect(bodies('POST', '/orders/review')).toEqual([{ shipToId: SHIP_2, partnerRef: 'PO 77' }]);
+    expect(
+      screen.getByText(
+        'Godown, Plot 4, Estate Lane, Behind Test Bank, Ring Road, Ahmedabad – 380015, Gujarat',
+      ),
+    ).toBeInTheDocument();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
     expect(visible()).not.toMatch(/pay now|payment days|cash discount/i);
     await user.click(screen.getByRole('button', { name: 'Send order request' }));

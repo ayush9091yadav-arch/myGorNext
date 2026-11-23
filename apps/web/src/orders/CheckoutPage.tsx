@@ -13,6 +13,7 @@ import {
   confirmReasonText,
   orderErrorText,
   rupees,
+  shipToLabel,
   withText,
   type CartLine,
   type OrderDetail,
@@ -334,7 +335,7 @@ export function CheckoutPage() {
                         }}
                       />
                       <span className="ship-body">
-                        <b>{a.name}</b>
+                        <b>{shipToLabel(a.name)}</b>
                         {a.isDefault && <span className="tag">Default</span>}
                         {a.lines.map((l, i) => (
                           <span key={i} className="ship-line">
@@ -419,9 +420,7 @@ export function CheckoutPage() {
               <dl className="co-facts">
                 <div>
                   <dt>Deliver to</dt>
-                  <dd>
-                    {review.shipTo.name}, {review.shipTo.lines.join(', ')}
-                  </dd>
+                  <dd>{[shipToLabel(review.shipTo.name), ...review.shipTo.lines].join(', ')}</dd>
                 </div>
                 {review.remarks && (
                   <div>
