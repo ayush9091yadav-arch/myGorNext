@@ -144,6 +144,14 @@ const PATHS = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  truck: (
+    <>
+      <path className="fl" d="M2.5 6.5h11v9.5h-11z" />
+      <path d="M13.5 9.5h4l3 3.2V16h-7" />
+      <circle cx="6.5" cy="17.5" r="1.6" />
+      <circle cx="16.5" cy="17.5" r="1.6" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="8.5" />

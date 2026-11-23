@@ -322,6 +322,18 @@ export function sapRows(): SapAccountRows {
         DocTotal: '11800.000000',
         CANCELED: 'N',
         TransId: 10,
+        // Ruling 345: dispatch details as SAP holds them (a VT transporter card, spaced plate).
+        LrNo: 'LR-77',
+        LrDate: '2026-04-06',
+        Trnsport: 'VT00012',
+        TrnsportName: 'Mark Express  Pvt Ltd',
+        Vehicle: 'gj05 cu-1767',
+        EWayBillNo: '602223636020',
+        EWayBillDate: '2026-04-05',
+        // Ruling 346: header totals.
+        DiscSum: '0.000000',
+        TotalExpns: '0.000000',
+        RoundDif: '0.000000',
       },
       {
         ObjType: 13,
@@ -342,6 +354,9 @@ export function sapRows(): SapAccountRows {
         DocTotal: '1180.000000',
         CANCELED: 'N',
         TransId: 13,
+        DiscSum: '0.000000',
+        TotalExpns: '0.000000',
+        RoundDif: '0.000000',
       },
       {
         ObjType: 14,
@@ -378,6 +393,67 @@ export function sapRows(): SapAccountRows {
     invoiceItems: [
       { ItemCode: 'CAT-0001', LastOn: '2026-04-10' },
       { ItemCode: 'CAT-0007', LastOn: '2026-04-05' },
+    ],
+    // Ruling 346: product lines of invoice 5001 (two items, one discounted) and CN 6001 (IGST).
+    documentLines: [
+      {
+        ObjType: 13,
+        DocEntry: 501,
+        LineNum: 0,
+        ItemCode: 'CAT-0001',
+        ItemName: 'Test  LED TV 43\u0007',
+        Quantity: '2.000',
+        Rate: '4000.00',
+        DiscPct: '0.00',
+        Taxable: '8000.00',
+        GstPct: '18.00',
+        GstAmount: '1440.00',
+      },
+      {
+        ObjType: 13,
+        DocEntry: 501,
+        LineNum: 1,
+        ItemCode: 'CAT-0007',
+        ItemName: 'Test Soundbar',
+        Quantity: '1.000',
+        Rate: '2500.00',
+        DiscPct: '20.00',
+        Taxable: '2000.00',
+        GstPct: '18.00',
+        GstAmount: '360.00',
+      },
+      {
+        ObjType: 14,
+        DocEntry: 601,
+        LineNum: 0,
+        ItemCode: 'CAT-0001',
+        ItemName: null,
+        Quantity: '0.500',
+        Rate: '2000.00',
+        DiscPct: '0.00',
+        Taxable: '1000.00',
+        GstPct: '18.00',
+        GstAmount: '180.00',
+      },
+      // A line of the cancellation document 5004: never stored.
+      {
+        ObjType: 13,
+        DocEntry: 504,
+        LineNum: 0,
+        ItemCode: 'CAT-0009',
+        ItemName: 'Never Shown',
+        Quantity: '1.000',
+        Rate: '1.00',
+        DiscPct: '0.00',
+        Taxable: '1.00',
+        GstPct: '0.00',
+        GstAmount: '0.00',
+      },
+    ],
+    documentTaxes: [
+      { ObjType: 13, DocEntry: 501, StaType: -100, TaxSum: '900.00' },
+      { ObjType: 13, DocEntry: 501, StaType: -110, TaxSum: '900.00' },
+      { ObjType: 14, DocEntry: 601, StaType: -120, TaxSum: '180.00' },
     ],
     // Plan 13: two ship-to addresses (synthetic), the second SAP's default. As GroNext's SAP holds
     // them (Ruling 341): the main lines in Address2/Address3, trailing commas and all.
@@ -426,6 +502,16 @@ export function sapRowsWithFreeText(): SapAccountRows {
     cheques: rows.cheques.map((r) => ({ ...r, ...note })),
     openItems: rows.openItems.map((r) => ({ ...r, ...note })),
     documents: rows.documents.map((r) => ({ ...r, ...note })),
+    documentLines: rows.documentLines.map((r) => ({
+      ...r,
+      ...note,
+      Dscription: SECRET,
+      FreeTxt: SECRET,
+      WhsCode: SECRET,
+      SerialNum: SECRET,
+      StockPrice: '1.00',
+      GrssProfit: '1.00',
+    })),
   };
 }
 

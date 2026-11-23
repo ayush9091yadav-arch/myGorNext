@@ -105,9 +105,10 @@ Rules (Ruling 164):
 - `PORTAL_API_PASSWORD` and `PORTAL_AUTH_PASSWORD` are the same on both VMs.
 - Each Redis has its own password.
 - `ACCOUNT_SYNC_ENABLED=false` for now (step 9). Leave `ACCOUNT_SYNC_MODE=incremental` (Ruling 95).
-- Deliveries stay off for the read-only pilot: `DELIVERIES_ENABLED=false` (DMZ) and
-  `DELIVERY_SOURCE=off` with `DELIVERY_FEED_URL` and `DELIVERY_FEED_KEYS` empty (core). Both
-  checks refuse a switch-on while `PILOT_READ_ONLY=true` (Rulings 92, 177).
+- Deliveries are off by default and allowed in the read-only pilot (Ruling 345): to switch on,
+  `DELIVERY_SOURCE=http` with `DELIVERY_FEED_URL` and `DELIVERY_FEED_KEYS` (core, the SC-3 feed
+  deployed first) and then `DELIVERIES_ENABLED=true` (DMZ). Off: `DELIVERIES_ENABLED=false` and
+  `DELIVERY_SOURCE=off` with the feed settings empty (Rulings 92, 177).
 - Message alerts stay off for the read-only pilot: `NOTIFY_MESSAGES_ENABLED=false` with
   `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` and `NOTIFY_WA_PHONE_NUMBER_ID` empty (DMZ), and
   `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` with the `NOTIFY_WA_*` empty (core). The checks refuse a

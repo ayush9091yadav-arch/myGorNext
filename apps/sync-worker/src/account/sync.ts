@@ -71,6 +71,7 @@ const PURGE_ORDER = [
   'core.notify_firm_state',
   'dealer.delivery_state',
   'dealer.document_pdf',
+  'dealer.document_line',
   'dealer.document',
   'dealer.ledger_line',
   'dealer.open_item',
@@ -528,13 +529,23 @@ export class AccountSync {
       await c.query(
         `INSERT INTO dealer.document
            (firm_id, sap_type, doc_entry, code, number, doc_date, due_on, total, cancelled,
-            lr_number, lr_date)
+            lr_number, lr_date, transporter, own_vehicle, vehicle_number, eway_bill_number,
+            eway_bill_date, taxable, discount, other_charges, cgst, sgst, igst, round_off)
          SELECT $1, * FROM unnest($2::smallint[], $3::int[], $4::text[], $5::text[], $6::date[],
-                                  $7::date[], $8::numeric[], $9::boolean[], $10::text[], $11::date[])
+                                  $7::date[], $8::numeric[], $9::boolean[], $10::text[], $11::date[],
+                                  $12::text[], $13::boolean[], $14::text[], $15::text[], $16::date[],
+                                  $17::numeric[], $18::numeric[], $19::numeric[], $20::numeric[],
+                                  $21::numeric[], $22::numeric[], $23::numeric[])
          ON CONFLICT (firm_id, sap_type, doc_entry) DO UPDATE SET
            code = EXCLUDED.code, number = EXCLUDED.number, doc_date = EXCLUDED.doc_date,
            due_on = EXCLUDED.due_on, total = EXCLUDED.total, cancelled = EXCLUDED.cancelled,
-           lr_number = EXCLUDED.lr_number, lr_date = EXCLUDED.lr_date`,
+           lr_number = EXCLUDED.lr_number, lr_date = EXCLUDED.lr_date,
+           transporter = EXCLUDED.transporter, own_vehicle = EXCLUDED.own_vehicle,
+           vehicle_number = EXCLUDED.vehicle_number, eway_bill_number = EXCLUDED.eway_bill_number,
+           eway_bill_date = EXCLUDED.eway_bill_date, taxable = EXCLUDED.taxable,
+           discount = EXCLUDED.discount, other_charges = EXCLUDED.other_charges,
+           cgst = EXCLUDED.cgst, sgst = EXCLUDED.sgst, igst = EXCLUDED.igst,
+           round_off = EXCLUDED.round_off`,
         [
           firmId,
           D.map((d) => d.sapType),
@@ -547,6 +558,14 @@ export class AccountSync {
           D.map((d) => d.cancelled),
           D.map((d) => d.lrNumber),
           D.map((d) => d.lrDate),
+          D.map((d) => d.transporter),
+          D.map((d) => d.ownVehicle),
+          D.map((d) => d.vehicleNumber),
+          D.map((d) => d.ewayBillNumber),
+          D.map((d) => d.ewayBillDate),
+          ...(
+            ['taxable', 'discount', 'otherCharges', 'cgst', 'sgst', 'igst', 'roundOff'] as const
+          ).map((k) => D.map((d) => d.totals?.[k] ?? null)),
         ],
       );
       await c.query(
@@ -554,6 +573,39 @@ export class AccountSync {
           WHERE firm_id = $1
             AND (sap_type, doc_entry) NOT IN (SELECT * FROM unnest($2::smallint[], $3::int[]))`,
         [firmId, D.map((d) => d.sapType), D.map((d) => d.docEntry)],
+      );
+
+      // Ruling 346: the documents' product lines, replaced with the rest of the firm's data.
+      const DL = ds.documentLines;
+      await c.query('DELETE FROM dealer.document_line WHERE firm_id = $1', [firmId]);
+      await c.query(
+        `INSERT INTO dealer.document_line
+           (document_id, firm_id, line_no, item_code, item_name, quantity, rate, discount_pct,
+            taxable, gst_pct, gst_amount, line_total)
+         SELECT d.id, $1, t.line_no, t.item_code, t.item_name, t.quantity, t.rate, t.discount_pct,
+                t.taxable, t.gst_pct, t.gst_amount, t.line_total
+           FROM unnest($2::smallint[], $3::int[], $4::int[], $5::text[], $6::text[], $7::numeric[],
+                       $8::numeric[], $9::numeric[], $10::numeric[], $11::numeric[], $12::numeric[],
+                       $13::numeric[])
+                AS t (sap_type, doc_entry, line_no, item_code, item_name, quantity, rate,
+                      discount_pct, taxable, gst_pct, gst_amount, line_total)
+           JOIN dealer.document d
+             ON d.firm_id = $1 AND d.sap_type = t.sap_type AND d.doc_entry = t.doc_entry`,
+        [
+          firmId,
+          DL.map((l) => l.sapType),
+          DL.map((l) => l.docEntry),
+          DL.map((l) => l.lineNo),
+          DL.map((l) => l.itemCode),
+          DL.map((l) => l.itemName),
+          DL.map((l) => l.quantity),
+          DL.map((l) => l.rate),
+          DL.map((l) => l.discountPct),
+          DL.map((l) => l.taxable),
+          DL.map((l) => l.gstPct),
+          DL.map((l) => l.gstAmount),
+          DL.map((l) => l.lineTotal),
+        ],
       );
 
       // Bought before (decision 109): the firm's invoiced item codes, replaced with the rest.

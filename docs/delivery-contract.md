@@ -5,11 +5,13 @@ invoices. It is version 1, read-only and signed. When this file and a plan disag
 The code that enforces it is `packages/shared/src/deliveries.ts` (`DeliveryFeedRequest`, `DeliveryFeedResponse`) and,
 on the portal side, the worker's `HttpDeliverySource` (`apps/sync-worker/src/deliveries/source.ts`).
 
-SC-3 does not exist yet. It is built in Sales Connect by a companion plan with its own process (Ruling 94). Until then
-the worker uses `DELIVERY_SOURCE=off` (the default) or, in development and test only, `fixture`.
+SC-3 is built on Sales Connect branch `feature/portal-delivery-feed` (Ruling 345, 23-11-2026):
+`POST /api/method/sales_connect.portal.delivery_feed`, keys in site_config `partner_portal_delivery_feed_keys`. Until it
+is deployed the worker uses `DELIVERY_SOURCE=off` (the default) or, in development and test only, `fixture`.
 
-Dispatch facts (LR number and LR date) do not come through this feed: the sync reads them from the SAP invoice
-(`OINV.U_LrNo`, `OINV.U_LRDate`, Ruling 93). The feed carries only what Sales Connect alone knows: whether the
+Dispatch facts (LR number and LR date; since Ruling 345 also the VT transporter's name, the vehicle number and the
+e-way bill) do not come through this feed: the sync reads them from the SAP invoice (`OINV.U_LrNo`, `OINV.U_LRDate`,
+`U_Trnsport` → `OCRD.CardName`, `U_Vehicle`, `U_EWayBillNo`, `U_EWayBillDat`; Rulings 93, 345). The feed carries only what Sales Connect alone knows: whether the
 Delivery Order is out for delivery or delivered, and since when.
 
 ## Transport
@@ -23,12 +25,12 @@ Delivery Order is out for delivery or delivered, and since when.
 
 ## Headers
 
-| Header                | Value                                                                        |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `X-Portal-Key-Id`     | The id of the key used, for example `k1`.                                    |
-| `X-Portal-Timestamp`  | Unix seconds as a decimal string, fresh on every call. Accept within ±300 s. |
-| `X-Portal-Event-Id`   | A UUID (v4), new for every call.                                             |
-| `X-Portal-Signature`  | base64 of HMAC-SHA256 over the signing string below.                         |
+| Header               | Value                                                                        |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `X-Portal-Key-Id`    | The id of the key used, for example `k1`.                                    |
+| `X-Portal-Timestamp` | Unix seconds as a decimal string, fresh on every call. Accept within ±300 s. |
+| `X-Portal-Event-Id`  | A UUID (v4), new for every call.                                             |
+| `X-Portal-Signature` | base64 of HMAC-SHA256 over the signing string below.                         |
 
 ## Signing
 

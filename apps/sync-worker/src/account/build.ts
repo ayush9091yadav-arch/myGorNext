@@ -10,6 +10,7 @@
  */
 import {
   bucketOpenItems,
+  EWAY_BILL_NUMBER,
   formatDmy,
   fromPaise,
   LR_NUMBER,
@@ -17,6 +18,8 @@ import {
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
   SHIP_TO_MAX_LINES,
+  TRANSPORTER_NAME,
+  VEHICLE_NUMBER,
 } from '@mygronext/shared';
 import type { DocType } from '@mygronext/shared';
 import type { SapAccountRows, SapLineRow, SapOpenItemRow } from './queries.js';
@@ -70,6 +73,80 @@ export interface DocRow {
   lrNumber: string | null;
   /** Invoices only: the LR date, dropped when it is before the invoice date. */
   lrDate: string | null;
+  /** Ruling 345, invoices only: a registered transporter's name (a VT card), else null. */
+  transporter: string | null;
+  /** U_Trnsport = SELF: GroNext's own vehicle took the goods. */
+  ownVehicle: boolean;
+  vehicleNumber: string | null;
+  ewayBillNumber: string | null;
+  /** The e-way bill date, dropped when it is before the invoice date. */
+  ewayBillDate: string | null;
+  /** Ruling 346: SAP's totals; null when the source holds none (a fixture written before 346). */
+  totals: DocTotals | null;
+}
+
+/** A document's totals (Ruling 346), 2-decimal strings. */
+export interface DocTotals {
+  /** Σ of the lines' taxable values. */
+  taxable: string;
+  /** The header discount (DiscSum). */
+  discount: string;
+  /** Freight and other charges on the document (TotalExpns). */
+  otherCharges: string;
+  cgst: string;
+  sgst: string;
+  igst: string;
+  roundOff: string;
+}
+
+/** One product line of a document (Ruling 346). */
+export interface DocLineRow {
+  sapType: 13 | 14;
+  docEntry: number;
+  lineNo: number;
+  itemCode: string | null;
+  itemName: string;
+  /** Up to 3 decimals, e.g. "2.000". */
+  quantity: string;
+  rate: string;
+  discountPct: string;
+  taxable: string;
+  gstPct: string;
+  gstAmount: string;
+  lineTotal: string;
+}
+
+/**
+ * Ruling 345: the dispatch details of an invoice header, each kept only when it is a checked
+ * reference. The transporter is the VT card's name (never U_DeliveryMode, which is typed text
+ * that holds people's names); runs of spaces are folded.
+ */
+export function dispatchOf(
+  d: SapAccountRows['documents'][number],
+): Pick<
+  DocRow,
+  'transporter' | 'ownVehicle' | 'vehicleNumber' | 'ewayBillNumber' | 'ewayBillDate'
+> {
+  if (d.ObjType !== 13)
+    return {
+      transporter: null,
+      ownVehicle: false,
+      vehicleNumber: null,
+      ewayBillNumber: null,
+      ewayBillDate: null,
+    };
+  const code = text(d.Trnsport).toUpperCase();
+  const name = text(d.TrnsportName).replace(/\s+/g, ' ');
+  const vehicle = text(d.Vehicle).toUpperCase().replace(/[\s-]/g, '');
+  const ewb = text(d.EWayBillNo).replace(/\s/g, '');
+  const ewbDate = d.EWayBillDate ?? null;
+  return {
+    transporter: code.startsWith('VT') && TRANSPORTER_NAME.test(name) ? name : null,
+    ownVehicle: code === 'SELF',
+    vehicleNumber: VEHICLE_NUMBER.test(vehicle) ? vehicle : null,
+    ewayBillNumber: EWAY_BILL_NUMBER.test(ewb) ? ewb : null,
+    ewayBillDate: ewbDate !== null && ewbDate >= d.DocDate ? ewbDate : null,
+  };
 }
 
 /** An item the firm was invoiced for (Bought before, decision 109). */
@@ -90,6 +167,8 @@ export interface FirmDataset {
   lines: LineRow[];
   openItems: OpenRow[];
   documents: DocRow[];
+  /** Ruling 346: the documents' product lines (only lines of a kept document). */
+  documentLines: DocLineRow[];
   /** Distinct item codes from live invoices in the window, newest purchase first. */
   boughtItems: BoughtRow[];
   /** SAP ship-to addresses (CRD1 'S'), by name; at most one default. */
@@ -411,8 +490,88 @@ function buildOpenItems(rows: SapAccountRows, windowStart: string): OpenRow[] {
   return [...listed, ...chequeRows].map((r, i) => ({ seq: i + 1, ...r }));
 }
 
+const ITEM_CODE = /^[A-Za-z0-9_./-]{1,50}$/;
+const QTY = /^-?\d{1,11}(\.\d{1,3})?$/;
+const PCT = /^-?\d{1,4}(\.\d{1,2})?$/;
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f]/g;
+
+/** "2.000000" -> "2.000"; anything not a plain decimal is refused. */
+function qty(v: string): string {
+  const t = v.trim();
+  if (!QTY.test(t.replace(/(\.\d{3})\d*$/, '$1'))) throw new TypeError('invalid quantity');
+  const [w, f = ''] = t.split('.');
+  return `${w}.${(f + '000').slice(0, 3)}`;
+}
+
+/** A percentage as a 2-decimal string. */
+function pct(v: string): string {
+  const p = fromPaise(sapPaise(v));
+  if (!PCT.test(p)) throw new TypeError('invalid percentage');
+  return p;
+}
+
+/** Ruling 346: the lines of the kept documents, the item master's name tidied. */
+function buildDocumentLines(rows: SapAccountRows, docs: DocRow[]): DocLineRow[] {
+  const kept = new Set(docs.map((d) => `${d.sapType}:${d.docEntry}`));
+  const out: DocLineRow[] = [];
+  for (const l of rows.documentLines) {
+    if (l.ObjType !== 13 && l.ObjType !== 14) continue;
+    if (!kept.has(`${l.ObjType}:${l.DocEntry}`)) continue;
+    const code = text(l.ItemCode);
+    const name = text(l.ItemName).replace(CONTROL, ' ').replace(/\s+/g, ' ').slice(0, 200).trim();
+    const taxable = money(l.Taxable);
+    const gst = money(l.GstAmount);
+    out.push({
+      sapType: l.ObjType,
+      docEntry: l.DocEntry,
+      lineNo: l.LineNum,
+      itemCode: ITEM_CODE.test(code) ? code : null,
+      itemName: name || (ITEM_CODE.test(code) ? code : 'Item'),
+      quantity: qty(l.Quantity),
+      rate: fromPaise(money(l.Rate)),
+      discountPct: pct(l.DiscPct),
+      taxable: fromPaise(taxable),
+      gstPct: pct(l.GstPct),
+      gstAmount: fromPaise(gst),
+      lineTotal: fromPaise(taxable + gst),
+    });
+  }
+  return out;
+}
+
+/** Ruling 346: each document's totals from its header, its lines and its tax rows. */
+function totalsOf(
+  d: SapAccountRows['documents'][number],
+  rows: SapAccountRows,
+  taxable: Map<string, bigint>,
+): DocTotals | null {
+  if (d.DiscSum === undefined || d.DiscSum === null) return null;
+  const tax = { cgst: 0n, sgst: 0n, igst: 0n };
+  for (const t of rows.documentTaxes) {
+    if (t.ObjType !== d.ObjType || t.DocEntry !== d.DocEntry) continue;
+    if (t.StaType === -100) tax.cgst += money(t.TaxSum);
+    else if (t.StaType === -110) tax.sgst += money(t.TaxSum);
+    else if (t.StaType === -120) tax.igst += money(t.TaxSum);
+  }
+  return {
+    taxable: fromPaise(taxable.get(`${d.ObjType}:${d.DocEntry}`) ?? 0n),
+    discount: fromPaise(money(d.DiscSum)),
+    otherCharges: fromPaise(money(d.TotalExpns)),
+    cgst: fromPaise(tax.cgst),
+    sgst: fromPaise(tax.sgst),
+    igst: fromPaise(tax.igst),
+    roundOff: fromPaise(money(d.RoundDif)),
+  };
+}
+
 function buildDocuments(rows: SapAccountRows): DocRow[] {
   const returns = new Set(rows.returns.map((r) => r.TransId));
+  const taxable = new Map<string, bigint>();
+  for (const l of rows.documentLines) {
+    const k = `${l.ObjType}:${l.DocEntry}`;
+    taxable.set(k, (taxable.get(k) ?? 0n) + money(l.Taxable));
+  }
   const out: DocRow[] = [];
   for (const d of rows.documents) {
     if (d.CANCELED === 'C') continue;
@@ -433,6 +592,8 @@ function buildDocuments(rows: SapAccountRows): DocRow[] {
       cancelled: d.CANCELED === 'Y',
       lrNumber: LR_NUMBER.test(lr) ? lr : null,
       lrDate: lrDate !== null && lrDate >= d.DocDate ? lrDate : null,
+      ...dispatchOf(d),
+      totals: totalsOf(d, rows, taxable),
     });
   }
   return out;
@@ -588,6 +749,7 @@ export function buildFirmDataset(
   );
   const openItems = buildOpenItems(rows, opts.windowStart);
   const outstandingLessCheques = ledgerBalanceOf(bucketOpenItems(openItems, opts.today));
+  const documents = buildDocuments(rows);
   return {
     account: {
       cardName: party.cardName,
@@ -599,7 +761,8 @@ export function buildFirmDataset(
     },
     lines,
     openItems,
-    documents: buildDocuments(rows),
+    documents,
+    documentLines: buildDocumentLines(rows, documents),
     boughtItems: buildBoughtItems(rows, opts.windowStart),
     shipTo: buildShipTo(rows),
     check: { ok: closing === sapBalance, expected: fromPaise(sapBalance), got: fromPaise(closing) },

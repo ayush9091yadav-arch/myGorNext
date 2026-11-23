@@ -112,7 +112,7 @@ describe('documents', () => {
     ).toBeInTheDocument();
     expect(rows[1]).toHaveTextContent('CN 77');
     expect(rows[1]).toHaveTextContent('Cancelled');
-    expect(within(rows[2] as HTMLElement).queryByRole('button')).toBeNull();
+    expect(within(rows[2] as HTMLElement).queryByRole('button', { name: /PDF/ })).toBeNull();
     expect(rows[2]).toHaveTextContent('PDF not available yet');
     expect(document.body.textContent).not.toMatch(/credit limit|available credit|stock|dealer/i);
   });
@@ -158,8 +158,10 @@ describe('documents', () => {
   it('viewer sees no PDF button', async () => {
     await open('viewer', { [`GET ${BASE}`]: [page([row(), row({ pdf: false })])] });
     const table = await screen.findByRole('table', { name: /Documents/ });
-    expect(within(table).queryByRole('button')).toBeNull();
+    expect(within(table).queryByRole('button', { name: /PDF/ })).toBeNull();
     expect(within(table).queryByText(/PDF/)).toBeNull();
+    // Ruling 346: the number still opens the document (its summary and delivery).
+    expect(within(table).getAllByRole('button', { name: /^Open / }).length).toBeGreaterThan(0);
   });
 
   it('load more appends the next page', async () => {
@@ -289,5 +291,100 @@ describe('documents', () => {
     const table = await screen.findByRole('table', { name: /Documents/ });
     expect(docRows(table)[0]).toHaveTextContent('Part paid');
     expect(document.body.textContent).not.toMatch(/balance|open amount/i);
+  });
+});
+
+describe('document detail and delivery on the invoice (Rulings 345, 346)', () => {
+  const delivery = {
+    state: 'delivered',
+    dispatchedOn: '2026-10-04',
+    outForDeliveryOn: null,
+    deliveredOn: '2026-10-06',
+    lrNumber: 'LR-77',
+    lrDate: '2026-10-04',
+    transporter: 'Mark Express Pvt Ltd',
+    ownVehicle: false,
+    vehicleNumber: null,
+    ewayBillNumber: '602223636020',
+    ewayBillDate: '2026-10-03',
+  };
+
+  it('a row shows the delivery chip; opening it shows the timeline, dispatch details, lines and totals', async () => {
+    const r = row({ number: '1234', delivery });
+    const user = await open('purchaser', {
+      [`GET ${BASE}`]: [page([r])],
+      [`GET /documents/${r.id}`]: [
+        ok({
+          data: {
+            document: r,
+            lines: [
+              {
+                name: 'Synth TV 43',
+                itemCode: 'TV-43',
+                model: 'ST-43X',
+                productId: '00000000-0000-4000-8000-000000000001',
+                units: '2',
+                rate: '4000.00',
+                discountPct: '0',
+                taxable: '8000.00',
+                gstPct: '18',
+                gstAmount: '1440.00',
+                lineTotal: '9440.00',
+              },
+            ],
+            totals: {
+              taxable: '10000.00',
+              discount: '0.00',
+              otherCharges: '0.01',
+              cgst: '900.00',
+              sgst: '900.00',
+              igst: '0.00',
+              roundOff: '-0.01',
+              total: '11800.00',
+            },
+          },
+          asOf: FRESH,
+        }),
+      ],
+    });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    expect(within(table).getByText('Delivered 06-10')).toBeInTheDocument();
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    await screen.findByRole('heading', { name: /Invoice 1234/ });
+    expect(await screen.findByText('Synth TV 43')).toHaveAttribute(
+      'href',
+      '#product/00000000-0000-4000-8000-000000000001',
+    );
+    const body = document.body.textContent ?? '';
+    for (const w of [
+      'Invoiced',
+      'Dispatched',
+      'Delivered',
+      'Dispatch details',
+      'Mark Express Pvt Ltd',
+      'LR-77',
+      '602223636020',
+      '2 × ₹4,000.00',
+      'Model ST-43X · TV-43',
+      'Taxable value',
+      'CGST',
+      'SGST',
+      '₹11,800.00',
+    ])
+      expect(body).toContain(w);
+    // A charge under ₹1 sits inside the round-off: 0.01 - 0.01 = 0, so neither line shows.
+    expect(body).not.toMatch(/Other charges|Round-off|IGST/);
+    expect(body).not.toMatch(/expected|arriv|estimat|stock|warehouse|serial/i);
+    await user.click(screen.getByRole('button', { name: 'Documents' }));
+    await screen.findByRole('table', { name: /Documents/ });
+  });
+
+  it('a viewer opens the summary and delivery but never asks for the lines', async () => {
+    const r = row({ number: '1234', delivery, pdf: false });
+    const user = await open('viewer', { [`GET ${BASE}`]: [page([r])] });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    expect(await screen.findByText('Mark Express Pvt Ltd')).toBeInTheDocument();
+    expect(f.sent('GET', `/documents/${r.id}`)).toHaveLength(0);
   });
 });

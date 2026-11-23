@@ -356,9 +356,12 @@ describe('wording rules', () => {
       // Ruling 213 (amends 135): a documents.pdf row without a PDF says "PDF not available yet";
       // that one phrase is about the file, not goods, so it alone is allowed.
       const said = words(src).replace(/PDF not available yet/g, '');
+      // Ruling 345 (owner 23-11-2026): the document detail shows the invoice's delivery, so it
+      // alone may say "delivery"; every other rule holds for it.
+      const deliver = f === join('account', 'DocumentDetail.tsx') ? '' : '|deliver';
       expect(said, f).not.toMatch(
         new RegExp(
-          `credit limit|available credit|pay now|${chat}reorder|coming soon|\\bstock\\b|availab|deliver|\\border\\b`,
+          `credit limit|available credit|pay now|${chat}reorder|coming soon|\\bstock\\b|availab${deliver}|\\border\\b`,
           'i',
         ),
       );

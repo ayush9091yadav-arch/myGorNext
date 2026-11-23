@@ -39,7 +39,8 @@ export type IconName =
   | 'switch'
   | 'cart'
   | 'filter'
-  | 'percent';
+  | 'percent'
+  | 'truck';
 
 interface P {
   name: IconName;
@@ -262,6 +263,15 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             <Path {...st} d="M18 6 6 18" />
             <Circle {...st} cx={7.5} cy={7.5} r={2.2} />
             <Circle {...st} cx={16.5} cy={16.5} r={2.2} />
+          </>
+        );
+      case 'truck':
+        return (
+          <>
+            <Path {...fl} d="M2.5 6.5h11v9.5h-11z" />
+            <Path {...st} d="M13.5 9.5h4l3 3.2V16h-7" />
+            <Circle {...st} cx="6.5" cy="17.5" r="1.6" />
+            <Circle {...st} cx="16.5" cy="17.5" r="1.6" />
           </>
         );
     }

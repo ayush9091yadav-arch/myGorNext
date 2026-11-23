@@ -28,6 +28,8 @@ describe('ACCOUNT_QUERIES', () => {
         'documents',
         'invoiceItems',
         'shipTo',
+        'documentLines',
+        'documentTaxes',
       ].sort(),
     );
     expect([...ACCOUNT_QUERY_NAMES].sort()).toEqual(Object.keys(ACCOUNT_QUERIES).sort());
@@ -213,6 +215,10 @@ describe('ACCOUNT_PROBE_SQL (Ruling 95)', () => {
     read.delete('OACT');
     // OITR is the header of the ITR1 lines the probe already sums (joined for its key only).
     read.delete('OITR');
+    // Ruling 346: a document's lines and tax rows (RIN1, INV4, RIN4) change only with their
+    // header, whose UpdateDate the probe hashes; OITM gives only the item master's name (a rename
+    // shows at the nightly full refresh).
+    for (const t of ['RIN1', 'INV4', 'RIN4', 'OITM']) read.delete(t);
     for (const t of read) expect(tables(ACCOUNT_PROBE_SQL), t).toContain(t);
     // Dispatch facts and the outstanding figures move the fingerprint.
     for (const col of ['U_LrNo', 'U_LRDate', 'PaidToDate', 'UpdateDate', 'CANCELED', 'Deposited'])

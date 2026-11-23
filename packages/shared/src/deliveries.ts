@@ -1,21 +1,14 @@
 import { z } from 'zod';
 import { isoDate } from './account.js';
 import { withAsOf } from './asof.js';
+import { DeliveryState, LR_NUMBER } from './dispatch.js';
 
 /**
- * Deliveries (Rulings 92-94). Only past facts: invoiced, dispatched (LR number or date on the
+ * Deliveries (Rulings 92-94; the invoice itself carries them since Ruling 345, see dispatch.ts).
+ * Only past facts: invoiced, dispatched (LR number or date on the
  * invoice), out for delivery (as reported, no time), delivered on a date. Never an ETA, an
  * expected date, a tracker of future steps, a transporter, a POD, serials or stock.
  */
-export const DeliveryState = z.enum(['invoiced', 'dispatched', 'out_for_delivery', 'delivered']);
-export type DeliveryState = z.infer<typeof DeliveryState>;
-
-/** `OINV.U_LrNo` is typed text: shown only when it is a plain reference (Ruling 93). */
-export const LR_NUMBER = /^[A-Za-z0-9/-]{1,30}$/;
-
-/** No delivery contract may carry a key that reads as a promise (Ruling 92). */
-export const NO_PROMISE_KEYS = /eta|expected|estimat|promise|arriv/i;
-
 export const DeliveryRow = z.object({
   id: z.uuid(),
   number: z.string(),

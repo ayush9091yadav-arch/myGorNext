@@ -391,6 +391,7 @@ export function Home({ me }: { me: Me }) {
                   today={today}
                   mayPdf={can(me.role, 'documents.pdf')}
                   initialQuery={docQuery.q}
+                  openProduct={mayShop ? (id) => openShop({ name: 'product', id }) : undefined}
                 />
               )}
               {tab === 'account' && reporting && (

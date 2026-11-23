@@ -149,6 +149,54 @@ export interface SapDocumentRow {
   LrNo?: string | null;
   /** OINV.U_LRDate; null for credit notes. */
   LrDate?: SapDate | null;
+  /**
+   * Ruling 345: the dispatch details on the invoice header (null for credit notes; optional:
+   * fixtures written before 345 have none). Trnsport is U_Trnsport as SAP holds it (SELF, a VT
+   * card code or typed text); TrnsportName is the CardName of the VT transporter card it points
+   * at, else null. Vehicle is U_Vehicle, EWayBillNo U_EWayBillNo, EWayBillDate U_EWayBillDat.
+   */
+  Trnsport?: string | null;
+  TrnsportName?: string | null;
+  Vehicle?: string | null;
+  EWayBillNo?: string | null;
+  EWayBillDate?: SapDate | null;
+  /**
+   * Ruling 346: header totals (null for fixtures written before 346). DiscSum is the header
+   * discount, TotalExpns the freight and other charges on the document, RoundDif the round-off.
+   */
+  DiscSum?: SapMoney | null;
+  TotalExpns?: SapMoney | null;
+  RoundDif?: SapMoney | null;
+}
+
+/**
+ * One product line of an invoice (INV1, ObjType 13) or a CN / GR (RIN1, ObjType 14), Ruling 346.
+ * The item's name is the item master's (OITM.ItemName), never the line's typed description.
+ * No warehouse, serial, cost, gross profit or remark.
+ */
+export interface SapDocumentLineRow {
+  ObjType: number;
+  DocEntry: number;
+  LineNum: number;
+  ItemCode: string | null;
+  ItemName: string | null;
+  /** 3 decimals. */
+  Quantity: SapMoney;
+  /** Unit price before the line discount, excluding GST (PriceBefDi), 2 decimals. */
+  Rate: SapMoney;
+  DiscPct: SapMoney;
+  /** Taxable value of the line (LineTotal), 2 decimals. */
+  Taxable: SapMoney;
+  GstPct: SapMoney;
+  GstAmount: SapMoney;
+}
+
+/** A document's GST by kind (INV4 / RIN4 summed per staType: -100 CGST, -110 SGST, -120 IGST). */
+export interface SapDocumentTaxRow {
+  ObjType: number;
+  DocEntry: number;
+  StaType: number;
+  TaxSum: SapMoney;
 }
 
 /** One item code from the card's live invoices in the window, with its last invoice date. */
@@ -194,6 +242,8 @@ export interface SapAccountRowTypes {
   documents: SapDocumentRow;
   invoiceItems: SapInvoiceItemRow;
   shipTo: SapShipToRow;
+  documentLines: SapDocumentLineRow;
+  documentTaxes: SapDocumentTaxRow;
 }
 
 export type AccountQueryName = keyof SapAccountRowTypes;
@@ -378,16 +428,24 @@ ORDER BY R.DocNum, R.LineID`,
    */
   openItems: OPEN_ITEMS_SQL,
 
-  // Ruling 93: dispatch facts (LR number and date) come from the invoice header.
+  // Ruling 93: dispatch facts (LR number and date) come from the invoice header; Ruling 345 adds
+  // the transporter (only a registered VT transporter card's name), the vehicle and the e-way
+  // bill. Never U_DelBoy, U_DelRmk, U_CustRmk, U_DeliveryMode (typed text) or a freight cost.
   documents: `SELECT CAST(H.ObjType AS int) AS ObjType, H.DocEntry, H.DocNum, ${day('H.DocDate')} AS DocDate,
   ${day('H.DocDueDate')} AS DocDueDate, ${money('H.DocTotal')} AS DocTotal, H.CANCELED, H.TransId,
-  H.U_LrNo AS LrNo, ${day('H.U_LRDate')} AS LrDate
+  H.U_LrNo AS LrNo, ${day('H.U_LRDate')} AS LrDate,
+  H.U_Trnsport AS Trnsport, T.CardName AS TrnsportName, H.U_Vehicle AS Vehicle,
+  H.U_EWayBillNo AS EWayBillNo, ${day('H.U_EWayBillDat')} AS EWayBillDate,
+  ${money('H.DiscSum')} AS DiscSum, ${money('H.TotalExpns')} AS TotalExpns, ${money('H.RoundDif')} AS RoundDif
 FROM OINV H
+LEFT JOIN OCRD T ON T.CardCode = H.U_Trnsport AND T.CardType = 'S' AND T.CardCode LIKE 'VT%'
 WHERE H.CardCode = @card AND H.DocDate >= ${START}
 UNION ALL
 SELECT CAST(H.ObjType AS int) AS ObjType, H.DocEntry, H.DocNum, ${day('H.DocDate')} AS DocDate,
   ${day('H.DocDueDate')} AS DocDueDate, ${money('H.DocTotal')} AS DocTotal, H.CANCELED, H.TransId,
-  NULL AS LrNo, NULL AS LrDate
+  NULL AS LrNo, NULL AS LrDate, NULL AS Trnsport, NULL AS TrnsportName, NULL AS Vehicle,
+  NULL AS EWayBillNo, NULL AS EWayBillDate,
+  ${money('H.DiscSum')} AS DiscSum, ${money('H.TotalExpns')} AS TotalExpns, ${money('H.RoundDif')} AS RoundDif
 FROM ORIN H
 WHERE H.CardCode = @card AND H.DocDate >= ${START}
 ORDER BY DocDate, ObjType, DocEntry`,
@@ -414,6 +472,48 @@ FROM CRD1 A
 JOIN OCRD C ON C.CardCode = A.CardCode
 WHERE A.CardCode = @card AND A.AdresType = 'S'
 ORDER BY A.Address`,
+
+  /*
+   * Ruling 346: the product lines of the card's invoices (INV1) and CNs / GRs (RIN1) in the
+   * window. The name is the item master's; a line without an item code has no name here.
+   * Never WhsCode, serials (SRI1/OSRN), cost (StockPrice, GrssProfit) or FreeTxt / Dscription.
+   */
+  documentLines: `SELECT CAST(13 AS int) AS ObjType, L.DocEntry, L.LineNum, L.ItemCode, I.ItemName,
+  ${money('CONVERT(NUMERIC(15,3), L.Quantity)')} AS Quantity,
+  ${money('CONVERT(NUMERIC(15,2), L.PriceBefDi)')} AS Rate,
+  ${money('CONVERT(NUMERIC(15,2), L.DiscPrcnt)')} AS DiscPct,
+  ${money('CONVERT(NUMERIC(15,2), L.LineTotal)')} AS Taxable,
+  ${money('CONVERT(NUMERIC(15,2), L.VatPrcnt)')} AS GstPct,
+  ${money('CONVERT(NUMERIC(15,2), L.VatSum)')} AS GstAmount
+FROM INV1 L JOIN OINV H ON H.DocEntry = L.DocEntry
+LEFT JOIN OITM I ON I.ItemCode = L.ItemCode
+WHERE H.CardCode = @card AND H.DocDate >= ${START}
+UNION ALL
+SELECT CAST(14 AS int) AS ObjType, L.DocEntry, L.LineNum, L.ItemCode, I.ItemName,
+  ${money('CONVERT(NUMERIC(15,3), L.Quantity)')} AS Quantity,
+  ${money('CONVERT(NUMERIC(15,2), L.PriceBefDi)')} AS Rate,
+  ${money('CONVERT(NUMERIC(15,2), L.DiscPrcnt)')} AS DiscPct,
+  ${money('CONVERT(NUMERIC(15,2), L.LineTotal)')} AS Taxable,
+  ${money('CONVERT(NUMERIC(15,2), L.VatPrcnt)')} AS GstPct,
+  ${money('CONVERT(NUMERIC(15,2), L.VatSum)')} AS GstAmount
+FROM RIN1 L JOIN ORIN H ON H.DocEntry = L.DocEntry
+LEFT JOIN OITM I ON I.ItemCode = L.ItemCode
+WHERE H.CardCode = @card AND H.DocDate >= ${START}
+ORDER BY ObjType, DocEntry, LineNum`,
+
+  // Ruling 346: each document's GST by kind (CGST / SGST / IGST), lines and charges together.
+  documentTaxes: `SELECT CAST(13 AS int) AS ObjType, T.DocEntry, CAST(T.staType AS int) AS StaType,
+  ${money('CONVERT(NUMERIC(15,2), SUM(T.TaxSum))')} AS TaxSum
+FROM INV4 T JOIN OINV H ON H.DocEntry = T.DocEntry
+WHERE H.CardCode = @card AND H.DocDate >= ${START}
+GROUP BY T.DocEntry, T.staType
+UNION ALL
+SELECT CAST(14 AS int) AS ObjType, T.DocEntry, CAST(T.staType AS int) AS StaType,
+  ${money('CONVERT(NUMERIC(15,2), SUM(T.TaxSum))')} AS TaxSum
+FROM RIN4 T JOIN ORIN H ON H.DocEntry = T.DocEntry
+WHERE H.CardCode = @card AND H.DocDate >= ${START}
+GROUP BY T.DocEntry, T.staType
+ORDER BY ObjType, DocEntry, StaType`,
 };
 
 export const ACCOUNT_QUERIES: Readonly<Record<AccountQueryName, string>> = Object.freeze(QUERIES);
@@ -495,7 +595,7 @@ CROSS JOIN (
 ) R
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, MAX(H.DocEntry) AS mx,
-    ${rowHash('H.DocEntry', 'H.DocNum', isoText('H.DocDate'), isoText('H.DocDueDate'), 'H.DocTotal', 'H.PaidToDate', 'H.CANCELED', isoText('H.UpdateDate'), 'H.TransId', 'H.U_LrNo', isoText('H.U_LRDate'))} AS ck
+    ${rowHash('H.DocEntry', 'H.DocNum', isoText('H.DocDate'), isoText('H.DocDueDate'), 'H.DocTotal', 'H.PaidToDate', 'H.CANCELED', isoText('H.UpdateDate'), 'H.TransId', 'H.U_LrNo', isoText('H.U_LRDate'), 'H.U_Trnsport', 'H.U_Vehicle', 'H.U_EWayBillNo', isoText('H.U_EWayBillDat'))} AS ck
   FROM OINV H WHERE H.CardCode = @card
 ) I
 CROSS JOIN (
