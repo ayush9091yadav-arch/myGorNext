@@ -28,13 +28,15 @@ describe('no on-device persistence of partner data', () => {
   const TOKEN_STORE = join('src', 'auth', 'token-store.ts');
   // Ruling 135: the PDF cache folder, and only through this one file.
   const PDF_CACHE = join('src', 'account', 'pdf.ts');
+  // Ruling 396: the encrypted offline copies, and only through this one file.
+  const OFFLINE_DISK = join('src', 'offline', 'disk.ts');
 
   it('SecureStore is imported only by token-store.ts', () => {
     const src = join(import.meta.dirname, '../src');
     const files = walk(src);
     expect(files.length).toBeGreaterThan(0);
     const offenders = files
-      .filter((f) => !f.endsWith(TOKEN_STORE) && !f.endsWith(PDF_CACHE))
+      .filter((f) => ![TOKEN_STORE, PDF_CACHE, OFFLINE_DISK].some((x) => f.endsWith(x)))
       .filter((f) => banned.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
     const store = readFileSync(join(import.meta.dirname, '..', TOKEN_STORE), 'utf8');
@@ -49,6 +51,38 @@ describe('the PDF cache (Ruling 135)', () => {
     expect(src).toMatch(/new Directory\(Paths\.cache, 'pdf'\)/);
     expect(src).not.toMatch(/Paths\.document|documentDirectory|Paths\.bundle/);
     expect(src.replace(/expo-file-system/g, '')).not.toMatch(banned);
+  });
+});
+
+describe('the offline copies (Ruling 396)', () => {
+  const read = (p: string) => readFileSync(join(import.meta.dirname, '../src', p), 'utf8');
+
+  it('disk.ts writes one file in the private document folder, only what the vault encrypts', () => {
+    const src = read('offline/disk.ts');
+    expect(src).toMatch(/new Directory\(Paths\.document, 'offline'\)/);
+    expect(src).toMatch(/new File\(folder\(\), 'cache\.bin'\)/);
+    expect(src).not.toMatch(/Paths\.cache|documentDirectory|Paths\.bundle|SecureStore/);
+    // The only writer is the vault (createVault); its file writes take encrypt()'s bytes.
+    expect(src).toMatch(/createVault\(/);
+    expect(read('offline/vault.ts')).toMatch(
+      /d\.file\.write\(encrypt\(hexToBytes\(hex\), ownerOf\(sid\), plain, d\.random\(NONCE\)\)\)/,
+    );
+    expect(src.replace(/expo-file-system/g, '')).not.toMatch(banned);
+  });
+
+  it('the key lives in the Keychain / Keystore through token-store.ts, this device only', () => {
+    const src = read('auth/token-store.ts');
+    expect(src).toMatch(/OFFLINE_KEY = 'ock'/);
+    expect(src).toMatch(/keychainAccessible: SecureStore\.WHEN_UNLOCKED_THIS_DEVICE_ONLY/);
+    expect(read('offline/disk.ts')).toMatch(/get: tokenStore\.getOfflineKey/);
+  });
+
+  it('only App.tsx attaches the file to the cache', () => {
+    const src = join(import.meta.dirname, '../src');
+    const users = walk(src).filter((f) =>
+      /from '\.\.?\/(offline\/)?disk'/.test(readFileSync(f, 'utf8')),
+    );
+    expect(users.map((f) => f.slice(src.length + 1))).toEqual(['App.tsx']);
   });
 });
 

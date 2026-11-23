@@ -12,6 +12,7 @@ import type { AppConfig } from './config.js';
 import { ErrorsFilter, sendError } from './errors.filter.js';
 import { systemClock, type Clock } from './infra.js';
 import { createLogger } from './logger.js';
+import { registerEtagHook } from './etag.hook.js';
 import { createRouteRecorder } from './routes.js';
 import { resolveRequestId } from './request-id.js';
 import { registerSecurityHooks } from './security.hooks.js';
@@ -72,6 +73,8 @@ export async function buildApp(
   registerSecurityHooks(fastify, cfg.portalOrigins);
   // Ruling 225: after the security hooks (request id, no-store), before every guard and route.
   registerAppVersionHook(fastify, cfg.minAppVersion);
+  // Ruling 396: ETag and 304 on the read-only JSON reads the apps cache.
+  registerEtagHook(fastify);
   // Parses the Cookie header for SessionGuard; no secret: the sid is unsigned random bits.
   await fastify.register(fastifyCookie);
 

@@ -5,15 +5,22 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { setOnUpgradeRequired } from './api/client';
+import { setOnNetwork, setOnUpgradeRequired } from './api/client';
 import { Home } from './Home';
 import { LoginScreen } from './login/LoginScreen';
 import { Button } from './login/ui';
 import { UpgradeScreen } from './security/UpgradeScreen';
+import { queryCache } from './offline/cache';
+import { diskVault } from './offline/disk';
 import { SessionProvider, useSession } from './session';
 import { fontFamily, ink } from './theme';
+
+// Ruling 396: the saved copies live in one encrypted file (attached before the session reads it).
+queryCache.setStorage(diskVault);
+// Any answer from the server means online; a call that could not reach it means offline.
+setOnNetwork((reached) => queryCache.setOffline(!reached));
 
 function Root() {
   const { state, epoch, reload } = useSession();
@@ -49,7 +56,14 @@ export default function App() {
   const [upgrade, setUpgrade] = useState(false);
   useEffect(() => {
     setOnUpgradeRequired(() => setUpgrade(true));
-    return () => setOnUpgradeRequired(null);
+    // Ruling 396: going to the background writes the saved copies now (not after the delay).
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background') void queryCache.flush();
+    });
+    return () => {
+      setOnUpgradeRequired(null);
+      sub.remove();
+    };
   }, []);
   return (
     <SafeAreaProvider>

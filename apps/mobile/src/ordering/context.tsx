@@ -1,6 +1,8 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useMemo } from 'react';
 import type { Cart } from '@mygronext/shared';
-import { errorText, orderingApi } from './api';
+import { queryCache } from '../offline/cache';
+import { errorText } from './api';
+import { changeCart, useCart } from './cart-store';
 import type { OrderRoute } from './model';
 
 /**
@@ -23,37 +25,45 @@ export interface Ordering {
 
 export const OrderingContext = createContext<Ordering | null>(null);
 
-/** The cart state of the signed-in tree: memory only, read once and after every change. */
+/**
+ * The cart state of the signed-in tree (Ruling 396): the query cache's `/cart` copy (saved
+ * encrypted for offline) with the changes made offline on it; a change made here goes to the
+ * server, or waits on the phone without a connection.
+ */
 export function useOrderingState(on: boolean, open: (r: OrderRoute) => void): Ordering | null {
-  const [cart, setCart] = useState<Cart | null>(null);
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!on) return;
-    let live = true;
-    orderingApi.cart().then(
-      (c) => {
-        if (live) setCart(c);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [on, n]);
-  const refresh = useCallback(() => setN((x) => x + 1), []);
+  const { cart, waitingAdds, q } = useCart(on);
   const add = useCallback(async (productId: string, units: number) => {
     try {
-      setCart(await orderingApi.add(productId, units));
+      await changeCart({ kind: 'add', productId, units });
       return null;
     } catch (err) {
       return errorText(err);
     }
   }, []);
+  const setCart = useCallback((x: Cart) => {
+    // Only the cart's own fields (buy again's answer also carries its counts).
+    const c: Cart = {
+      lines: x.lines,
+      units: x.units,
+      totalInclGst: x.totalInclGst,
+      ready: x.ready,
+    };
+    const asOf = queryCache.peek<{ asOf?: string }>('/cart')?.data.asOf ?? new Date().toISOString();
+    queryCache.set('/cart', { data: { data: c, asOf }, asOf });
+  }, []);
+  const refresh = q.retry;
   return useMemo(
     () =>
       on
-        ? { units: cart?.units ?? 0, lines: cart?.lines.length ?? 0, add, open, setCart, refresh }
+        ? {
+            units: (cart?.units ?? 0) + waitingAdds,
+            lines: cart?.lines.length ?? 0,
+            add,
+            open,
+            setCart,
+            refresh,
+          }
         : null,
-    [on, cart, add, open, refresh],
+    [on, cart, waitingAdds, add, open, setCart, refresh],
   );
 }

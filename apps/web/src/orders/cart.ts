@@ -1,7 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import { BuyAgainResponse, CartResponse, can, type Cart, type Me } from '@mygronext/shared';
+import {
+  BuyAgainResponse,
+  CartResponse,
+  INVALIDATES,
+  can,
+  type Cart,
+  type Me,
+} from '@mygronext/shared';
 import { apiDeleteFor, apiGet, apiPatch, apiPost } from '../api/client';
-import { onAccountCacheClear } from '../account/useAccountQuery';
+import { onAccountCacheClear, queryCache } from '../account/useAccountQuery';
 import { useMe } from '../session';
 
 /**
@@ -109,8 +116,12 @@ export async function buyAgain(firmId: string, orderId: string) {
   return { added, skipped };
 }
 
-/** After an order is sent the server deletes the cart (Ruling 248). */
+/**
+ * After an order is sent the server deletes the cart (Ruling 248); the orders, notifications
+ * and the home's bought-before re-read (Ruling 396).
+ */
 export function cartSent(firmId: string): void {
+  queryCache.invalidate(...INVALIDATES.orderPlaced);
   set({
     firmId,
     cart: { lines: [], units: 0, totalInclGst: '0.00', ready: false },

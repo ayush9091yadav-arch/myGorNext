@@ -33,3 +33,4 @@ export * from './ledger-docs.js';
 export * from './product-page.js';
 export * from './shop-menu.js';
 export * from './search.js';
+export * from './query-cache.js';

@@ -90,6 +90,16 @@ export function setOnUpgradeRequired(fn: (() => void) | null): void {
   onUpgradeRequired = fn;
 }
 
+let onNetwork: ((reached: boolean) => void) | null = null;
+
+/**
+ * Ruling 396: told after every call whether the server was reached (any answer) or not (no
+ * connection), so the offline bar and "Place order" follow the real connection.
+ */
+export function setOnNetwork(fn: ((reached: boolean) => void) | null): void {
+  onNetwork = fn;
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
@@ -117,6 +127,38 @@ export async function request<T>(
   body?: unknown,
   extra?: Record<string, string>,
 ): Promise<T> {
+  const r = await exchange(method, path, schema, body, extra);
+  if ('notModified' in r) throw new ApiError('http_304', 304);
+  return r.value;
+}
+
+/** A conditional GET's answer: the server's 304, or the body with its ETag. */
+export type Conditional<T> = { notModified: true } | { value: T; etag?: string };
+
+/**
+ * GET with `If-None-Match` from the app's own cache (Ruling 396): a 304 means the copy held is
+ * still right. Errors as `request`.
+ */
+export const apiGetConditional = <T>(
+  path: string,
+  schema: z.ZodType<T>,
+  etag?: string,
+): Promise<Conditional<T>> =>
+  exchange(
+    'GET',
+    path,
+    schema,
+    undefined,
+    etag === undefined ? undefined : { 'if-none-match': etag },
+  );
+
+async function exchange<T>(
+  method: Method,
+  path: string,
+  schema: z.ZodType<T>,
+  body?: unknown,
+  extra?: Record<string, string>,
+): Promise<Conditional<T>> {
   assertApiPath(path);
   const headers = new Headers({ accept: 'application/json', ...extra, ...appHeaders() });
   const sid = await tokenStore.getSession();
@@ -132,8 +174,11 @@ export async function request<T>(
   try {
     res = await fetch(`${BASE}${path}`, init);
   } catch {
+    onNetwork?.(false);
     throw new ApiError('network', 0);
   }
+  onNetwork?.(true);
+  if (res.status === 304 && headers.has('if-none-match')) return { notModified: true };
 
   const payload: unknown = await res.json().catch(() => undefined);
 
@@ -151,7 +196,8 @@ export async function request<T>(
 
   const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new ApiError('bad_response', res.status);
-  return parsed.data;
+  const etag = res.headers.get('etag');
+  return etag ? { value: parsed.data, etag } : { value: parsed.data };
 }
 
 export const apiGet = <T>(path: string, schema: z.ZodType<T>): Promise<T> =>

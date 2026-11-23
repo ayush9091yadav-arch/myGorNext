@@ -232,10 +232,12 @@ describe('who sees ordering (Rulings 241, 260)', () => {
     expect(home).not.toMatch(/<CartButton/);
     expect(home).toMatch(/if \(!mayViewOrders\(me\)\) return;/);
     const ctx = readFileSync(join(import.meta.dirname, '../src/ordering/context.tsx'), 'utf8');
-    expect(ctx).toMatch(
-      /\? \{ units: cart\?\.units \?\? 0, lines: cart\?\.lines\.length \?\? 0, add, open, setCart, refresh \}\s*: null/,
-    );
-    expect(ctx).toMatch(/if \(!on\) return;/);
+    // Ruling 396: the cart comes through the query cache, read only while ordering is on.
+    expect(ctx).toMatch(/on\s*\?\s*\{\s*units: \(cart\?\.units \?\? 0\) \+ waitingAdds,/);
+    expect(ctx).toMatch(/:\s*null,\s*\[on, cart/);
+    const store = readFileSync(join(import.meta.dirname, '../src/ordering/cart-store.ts'), 'utf8');
+    expect(store).toMatch(/useAccountQuery\(on \? CART_KEY : null, CartResponse\)/);
+    expect(store).toMatch(/if \(!on\) return;/);
     // the Shop's add controls render only when the screen hands them a context
     for (const f of ['ProductScreen.tsx', 'ShopScreens.tsx', 'OffersScreens.tsx']) {
       const src = readFileSync(join(import.meta.dirname, '../src/shop', f), 'utf8');
@@ -434,6 +436,56 @@ describe('review and sent (Rulings 247-253)', () => {
     error: '',
     onSend: vi.fn(),
     ...over,
+  });
+
+  it('offline: Send order request is disabled with the words; the order is never kept (Ruling 396)', () => {
+    const onSend = vi.fn();
+    const tree = render(rs.ReviewView, reviewProps({ onSend, offline: true }));
+    const send = byText(tree, 'Send order request');
+    expect((send?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
+    expect(send?.props['disabled']).toBe(true);
+    expect(textOf(tree)).toContain('Connect to the internet to place the order');
+    const online = render(rs.ReviewView, reviewProps({ onSend }));
+    expect(textOf(online)).not.toContain('Connect to the internet');
+    expect(
+      (byText(online, 'Send order request')?.props['accessibilityState'] as { disabled: boolean })
+        .disabled,
+    ).toBe(false);
+    // The screen returns before sending when offline, and nothing queues an order.
+    const src = readFileSync(join(import.meta.dirname, '../src/ordering/ReviewScreen.tsx'), 'utf8');
+    expect(src).toMatch(/if \(busy \|\| offline\) return;/);
+    for (const f of ['cart-store.ts', 'offline-cart.ts']) {
+      const o = readFileSync(join(import.meta.dirname, '../src/ordering', f), 'utf8');
+      expect(o).not.toMatch(/submit\(|\/orders['`]|apiPost\('\/orders/);
+    }
+  });
+
+  it('offline: the cart may change but Proceed to review is disabled with the words (Ruling 396)', () => {
+    const onReview = vi.fn();
+    const props = {
+      cart: cart(),
+      busy: false,
+      error: '',
+      onUnits: vi.fn(),
+      onRemove: vi.fn(),
+      onReview,
+      onOrders: vi.fn(),
+    };
+    const off = render(cs.CartView, { ...props, offline: true, waitingAdds: 2 });
+    const go = byText(off, 'Proceed to review');
+    expect((go?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
+    expect(textOf(off)).toContain('Connect to the internet to place the order');
+    expect(textOf(off)).toContain('2 units added on this phone will show here once you’re online.');
+    // The steppers and Remove still work offline.
+    const remove = all(off).find((e) => String(e.props['accessibilityLabel']).startsWith('Remove'));
+    expect(remove?.props['disabled']).toBe(false);
+    // Online with changes still being sent: wait for them.
+    const saving = render(cs.CartView, { ...props, pending: 1 });
+    expect(textOf(saving)).toContain('Saving your cart changes…');
+    expect(
+      (byText(saving, 'Proceed to review')?.props['accessibilityState'] as { disabled: boolean })
+        .disabled,
+    ).toBe(true);
   });
 
   it('ship-to from SAP only, remarks capped, no code however big the order (owner 23-11-2026)', () => {

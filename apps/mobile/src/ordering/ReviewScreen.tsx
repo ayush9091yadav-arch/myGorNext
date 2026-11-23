@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
+  INVALIDATES,
   ORDER_STATUS_DELAY_NOTE,
+  PLACE_ORDER_OFFLINE,
   REMARKS_MAX,
   addOnLabel,
   cleanPartnerRef,
@@ -18,6 +20,8 @@ import {
 import { Icon } from '../account/icons';
 import { BackRow } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { queryCache } from '../offline/cache';
+import { useOfflineStatus } from '../offline/useOffline';
 import { errorCode, errorText, orderingApi } from './api';
 import { unitsText } from './model';
 import { Block, Btn, Row, o } from './ui';
@@ -79,6 +83,7 @@ export function ReviewView({
   busy,
   error,
   onSend,
+  offline = false,
 }: {
   review: OrderReview;
   shipTos: readonly ShipTo[];
@@ -91,6 +96,8 @@ export function ReviewView({
   busy: boolean;
   error: string;
   onSend: () => void;
+  /** Ruling 396: no connection: the order cannot be sent (and is never kept to send later). */
+  offline?: boolean;
 }) {
   return (
     <>
@@ -174,10 +181,11 @@ export function ReviewView({
           <Btn
             label={busy ? 'Please wait…' : 'Send order request'}
             busy={busy}
-            disabled={shipToId === null}
+            disabled={shipToId === null || offline}
             onPress={onSend}
           />
         </View>
+        {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
       </Block>
     </>
   );
@@ -237,6 +245,7 @@ export function ReviewScreen({
   const [partnerRef, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { offline } = useOfflineStatus();
 
   useEffect(() => {
     let live = true;
@@ -287,7 +296,10 @@ export function ReviewScreen({
 
   const submit = async (b: OrderReviewBody, hash: string) => {
     try {
-      onSent(await orderingApi.submit({ ...b, payloadHash: hash }));
+      const sent = await orderingApi.submit({ ...b, payloadHash: hash });
+      // Ruling 396: the cart is empty now; the orders, notifications and home re-read.
+      queryCache.invalidate(...INVALIDATES.orderPlaced);
+      onSent(sent);
     } catch (err) {
       if (errorCode(err) === 'cart_changed') {
         // The cart or a price changed: read the review again and start from it.
@@ -302,7 +314,8 @@ export function ReviewScreen({
   };
 
   const onSend = async () => {
-    if (busy) return;
+    // Ruling 396: never queued: offline, nothing is sent now or later.
+    if (busy || offline) return;
     const b = bodyNow();
     if (typeof b === 'string') {
       setError(b);
@@ -350,6 +363,7 @@ export function ReviewScreen({
           busy={busy}
           error={error}
           onSend={() => void onSend()}
+          offline={offline}
         />
       )}
     </ScrollView>
