@@ -139,6 +139,7 @@ const cart = (over: Partial<Cart> = {}): Cart => ({
   units: 2,
   totalInclGst: '109980.00',
   ready: true,
+  saved: [],
   ...over,
 });
 const shipTo: ShipTo[] = [
@@ -155,7 +156,9 @@ const review = (over: Partial<OrderReview> = {}): OrderReview => ({
   lines: [line()],
   units: 2,
   totalInclGst: '109980.00',
+  fulfilment: 'delivery',
   shipTo: shipTo[0]!,
+  pickup: null,
   remarks: null,
   partnerRef: null,
   payloadHash: 'a'.repeat(64),
@@ -171,6 +174,7 @@ const summary: OrderSummary = {
   lineCount: 1,
   totalInclGst: '109980.00',
   placedBy: 'Partner One',
+  fulfilment: 'delivery',
   photos: [],
 };
 const detail = (over: Partial<OrderDetail> = {}): OrderDetail => ({
@@ -191,6 +195,7 @@ const detail = (over: Partial<OrderDetail> = {}): OrderDetail => ({
     },
   ],
   shipTo: { name: 'Ship To-Main shop,', lines: ['12 Market Road', 'Surat – 395009', 'Gujarat'] },
+  pickup: null,
   remarks: 'Please send by Monday',
   partnerRef: 'PO 17',
   invoices: [{ number: '20456', date: '2026-11-23', documentId: null }],
@@ -255,6 +260,8 @@ describe('who sees ordering (Rulings 241, 260)', () => {
       isNew: false,
       bundle: null,
       offerCount: 0,
+      isBestseller: false,
+      isBack: false,
       partNo: null,
       warranty: null,
       category: 'IT',
@@ -677,5 +684,154 @@ describe('a role word is never shown as a person (byName)', () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('../src/Home.tsx', import.meta.url), 'utf8');
     expect(src).not.toMatch(/ROLE_NAME/);
+  });
+});
+
+describe('self-pickup (Ruling 402)', () => {
+  const OPTS = {
+    branches: [
+      { code: 'SRT', name: 'Surat' },
+      { code: 'AHM', name: 'Ahmedabad' },
+      { code: 'BARODA', name: 'Baroda' },
+    ],
+    days: [
+      { date: '2026-11-23', slots: [{ code: '12-14', label: '12–2 PM' }] },
+      {
+        date: '2026-11-25',
+        slots: [
+          { code: '10-12', label: '10 AM–12 PM' },
+          { code: '12-14', label: '12–2 PM' },
+        ],
+      },
+    ],
+  };
+  const NOW = Date.parse('2026-11-23T03:30:00.000Z');
+  const base = (over: object = {}) => ({
+    review: review(),
+    shipTos: shipTo,
+    shipToId: ID,
+    onShipTo: vi.fn(),
+    remarks: '',
+    onRemarks: vi.fn(),
+    partnerRef: '',
+    onRef: vi.fn(),
+    busy: false,
+    error: '',
+    onSend: vi.fn(),
+    ...over,
+  });
+  const radio = (tree: unknown, label: string) =>
+    all(tree).find(
+      (e) => e.props['accessibilityRole'] === 'radio' && e.props['accessibilityLabel'] === label,
+    );
+
+  it('delivery is the default: the SAP addresses show under it', async () => {
+    const { emptyDeliveryDraft } = await import('@mygronext/shared');
+    const onDraft = vi.fn();
+    const tree = render(
+      rs.ReviewView,
+      base({ how: { draft: emptyDeliveryDraft(), onDraft, options: null, now: NOW } }),
+    );
+    expect(
+      (radio(tree, 'Delivery to my shop')?.props['accessibilityState'] as { checked: boolean })
+        .checked,
+    ).toBe(true);
+    expect(textOf(tree)).toContain('How do you want it?');
+    expect(textOf(tree)).toContain('Main address');
+    press(radio(tree, "I'll collect"));
+    expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ fulfilment: 'pickup' }));
+  });
+
+  it("I'll collect: branch, day chips (Today first), time chips, who collects; the booking line once complete", async () => {
+    const { emptyDeliveryDraft } = await import('@mygronext/shared');
+    const onDraft = vi.fn();
+    const draft = {
+      ...emptyDeliveryDraft(),
+      fulfilment: 'pickup' as const,
+      branch: 'SRT',
+      date: '2026-11-25',
+    };
+    const tree = render(rs.ReviewView, base({ how: { draft, onDraft, options: OPTS, now: NOW } }));
+    const said = textOf(tree);
+    expect(said).not.toContain('Main address');
+    expect(said).toContain('Surat branch');
+    expect(radio(tree, 'Today 23 Nov')).toBeDefined();
+    expect(radio(tree, 'Wed 25 Nov')).toBeDefined();
+    press(radio(tree, '12–2 PM'));
+    expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ slot: '12-14' }));
+    expect(said).toContain('Who will collect? (optional)');
+    expect(said).not.toMatch(BANNED_ORDER_WORDS);
+    // Send is not held back by the address once collecting
+    expect(
+      (byText(tree, 'Send order request')?.props['accessibilityState'] as { disabled: boolean })
+        .disabled,
+    ).toBe(false);
+    const full = render(
+      rs.ReviewView,
+      base({
+        shipToId: null,
+        how: {
+          draft: {
+            ...draft,
+            slot: '12-14',
+            collector: { name: 'Ramesh', phone: '', vehicle: 'gj05 ab 1234' },
+          },
+          onDraft,
+          options: OPTS,
+          now: NOW,
+        },
+      }),
+    );
+    expect(textOf(full)).toContain('Self-pickup · Surat branch · Wed 25 Nov, 12–2 PM');
+    expect(textOf(full)).toContain('Who collects: Ramesh · GJ05 AB 1234');
+  });
+
+  it('the order shows the pickup, Ready for pickup and its steps; never an approval detail', () => {
+    const d = detail({
+      state: 'ready_for_pickup',
+      fulfilment: 'pickup',
+      shipTo: null,
+      pickup: {
+        branch: 'SRT',
+        branchName: 'Surat',
+        date: '2026-11-25',
+        slot: '12-14',
+        slotLabel: '12–2 PM',
+        collector: null,
+        state: 'ready',
+        stateAt: '2026-11-24T06:00:00.000Z',
+      },
+      history: [
+        { state: 'received', at: '2026-11-23T03:25:00.000Z' },
+        { state: 'approved', at: '2026-11-23T05:00:00.000Z' },
+        { state: 'billed', at: '2026-11-24T05:00:00.000Z' },
+        { state: 'ready_for_pickup', at: '2026-11-24T06:00:00.000Z' },
+      ],
+    });
+    const tree = render(os.OrderView, {
+      d,
+      onDocument: vi.fn(),
+      onRequest: vi.fn(),
+      onBuyAgain: vi.fn(),
+      busy: false,
+      note: null,
+    });
+    const said = textOf(tree);
+    expect(said).toContain('Ready for pickup');
+    expect(said).toContain('Self-pickup · Surat branch · Wed 25 Nov, 12–2 PM');
+    expect(said).toContain('Collected');
+    expect(said).not.toMatch(/Delivered|Deliver to|approval|approver/i);
+    expect(said).not.toMatch(BANNED_ORDER_WORDS);
+    const delivery = textOf(
+      render(os.OrderView, {
+        d: detail(),
+        onDocument: vi.fn(),
+        onRequest: vi.fn(),
+        onBuyAgain: vi.fn(),
+        busy: false,
+        note: null,
+      }),
+    );
+    expect(delivery).toContain('Delivery to: Main shop, 12 Market Road, Surat – 395009, Gujarat');
   });
 });

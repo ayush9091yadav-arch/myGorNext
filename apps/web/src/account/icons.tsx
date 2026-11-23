@@ -204,7 +204,22 @@ const PATHS = {
       <path d="M6 4h12a1 1 0 0 1 1 1v15l-3-1.6-2.5 1.6-1.5-1-1.5 1L8 18.4 5 20V5a1 1 0 0 1 1-1zM9 9h6M9 12.5h6" />
     </>
   ),
+  // Ruling 400: the Wish List heart (filled by the CSS when the product is on the list).
+  heart: (
+    <path
+      className="fl"
+      d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"
+    />
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
+  // Ruling 401: Letters (an envelope) and Share (the file viewer).
+  letter: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="1.5" />
+      <path d="m4 7 8 6 8-6" />
+    </>
+  ),
+  share: <path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1" />,
   minus: <path d="M5 12h14" />,
   filter: (
     <>

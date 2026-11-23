@@ -1,4 +1,6 @@
 import {
+  BACK_DAYS,
+  BESTSELLER,
   CATALOGUE_PAGE,
   CATEGORY_NAMES,
   type CategoryCode,
@@ -17,7 +19,7 @@ import {
 } from '@mygronext/shared';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DealerTx } from '../scope/dealer-db.service.js';
-import { type OfferFilter, offerFilterSql } from './offers.repo.js';
+import { type OfferFilter, coverSql, offerFilterSql } from './offers.repo.js';
 
 /*
  * Catalogue reads (decisions 104-110). catalogue.* is the same for every partner (no firm, no
@@ -37,9 +39,14 @@ export interface CardRow {
   nlc: string;
   nlc_from: string | null;
   is_new: boolean;
+  /** Ruling 408. */
+  is_bestseller: boolean;
+  is_back: boolean;
 }
 
 export interface ProductRow extends CardRow {
+  /** Ruling 415: the stored key specs (null: none read, or not synced since migration 054). */
+  specs: unknown;
   part_no: string | null;
   warranty: string | null;
   category: CategoryCode;
@@ -67,7 +74,20 @@ export const cardColumns = (today: string) => `
   i.id, i.name, b.name AS brand, i.model,
   (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
   i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from,
-  i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new`;
+  i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new,
+  ${bestsellerSql('i', today)} AS is_bestseller,
+  EXISTS (SELECT 1 FROM catalogue.item_presence ip
+           WHERE ip.code = i.code AND ip.back_at IS NOT NULL
+             AND (ip.back_at AT TIME ZONE 'Asia/Kolkata')::date > ${today} - ${BACK_DAYS}) AS is_back`;
+
+/**
+ * Ruling 408: the item is a bestseller of a fresh run (the worker's SAP read on or after
+ * `today` - BESTSELLER.staleDays, IST); an older run shows no bestseller at all.
+ */
+export const bestsellerSql = (alias: string, today: string) => `EXISTS (
+    SELECT 1 FROM catalogue.bestseller bs
+     WHERE bs.item_code = ${alias}.code
+       AND (bs.computed_at AT TIME ZONE 'Asia/Kolkata')::date >= ${today} - ${BESTSELLER.staleDays})`;
 
 /** Bound parameters numbered as they are used (Postgres refuses an unused untyped one). */
 class Params {
@@ -104,6 +124,8 @@ export const containsPattern = (token: string): string =>
 interface TermMatch {
   patterns: string[];
   groupIds: string[];
+  /** Ruling 415: or an item whose stored specs say so ("gaming"). */
+  spec?: 'gaming' | null;
 }
 
 /** Item groups and brands the whole query names (Ruling 395 (d)): ranked first. */
@@ -168,6 +190,7 @@ export function searchPlan(
   const terms = expanded.map((t) => ({
     patterns: t.contains.map(containsPattern),
     groupIds: idsNamed(names.groups, t.means),
+    spec: t.spec,
   }));
   // Intent: every term names a group or a brand ("hp laptop", "fridge"), or the whole query
   // does ("instant heaters", "dell commercial").
@@ -206,6 +229,8 @@ function termsSql(plan: SearchPlan | null, p: Params): string {
       const alt = [
         ...t.patterns.map((pt) => `i.search ILIKE ${p.add(pt, 'text')}`),
         ...(t.groupIds.length === 0 ? [] : [`i.group_id = ANY(${p.add(t.groupIds, 'uuid[]')})`]),
+        // Ruling 415: the sync's own reading of the name (own graphics or a gaming series).
+        ...(t.spec === 'gaming' ? [`(i.specs ->> 'gaming') = 'true'`] : []),
       ];
       return `AND (${alt.length === 0 ? 'false' : alt.join(' OR ')})`;
     })
@@ -307,14 +332,40 @@ const norm = (col: string) =>
  * Keyset sort keys, all ascending (descending orders are negated), then `i.id`. Relevance with
  * a query (decision 108, Ruling 395): an exact model / part number hit, then an item of the
  * group or brand the whole query names, then trigram similarity, then newest. Relevance without a query is newest. Price-on-request items (NLC 0) sort after
- * priced ones. Nothing sorts on stock, sales or popularity.
+ * priced ones. Ruling 413: `bestseller` puts Ruling 408's bestsellers of a fresh run first, by
+ * their rank in their item group (never a quantity), then newest; `offers` puts the products a
+ * live brand offer covers first (none while the offers feed is stale, decision 123), then newest.
+ * Every expression reads `i` only (the cursor's keys are computed from `catalogue.item i` alone).
+ * Nothing sorts on stock.
  */
 function sortKeys(
   sort: ProductSort,
   search: { tokens: string; text: string; rank: string; intent: string } | null,
+  ctx: { today: () => string; offersLive: boolean },
 ): [string, string, string, string] {
   const newest = `-(i.created_on - DATE '2000-01-01')::numeric`;
   switch (sort) {
+    case 'bestseller': {
+      const today = ctx.today();
+      return [
+        `(CASE WHEN ${bestsellerSql('i', today)} THEN 0 ELSE 1 END)::numeric`,
+        `COALESCE((SELECT min(bs.group_rank) FROM catalogue.bestseller bs
+                    WHERE bs.item_code = i.code
+                      AND (bs.computed_at AT TIME ZONE 'Asia/Kolkata')::date
+                          >= ${today} - ${BESTSELLER.staleDays}), 0)::numeric`,
+        newest,
+        `''::text`,
+      ];
+    }
+    case 'offers':
+      if (!ctx.offersLive) return ['0::numeric', '0::numeric', newest, `''::text`];
+      return [
+        `(CASE WHEN i.id IN (SELECT c.item_id FROM (${coverSql(ctx.today())}) c)
+               THEN 0 ELSE 1 END)::numeric`,
+        '0::numeric',
+        newest,
+        `''::text`,
+      ];
     case 'relevance':
       if (search === null) return ['0::numeric', '0::numeric', newest, `''::text`];
       return [
@@ -350,6 +401,8 @@ export interface ProductsFilter {
   price?: { min?: number | undefined; max?: number | undefined } | undefined;
   /** New launches only (decision 109). */
   newOnly?: boolean | undefined;
+  /** Bestsellers only (Ruling 408). */
+  bestOnly?: boolean | undefined;
   sort: ProductSort;
   /** The id of the previous page's last item (the decoded cursor). */
   after?: string | undefined;
@@ -408,6 +461,7 @@ export async function productsPage(
        ${min === undefined ? '' : `AND i.nlc_incl_gst >= ${p.add(min, 'numeric')}`}
        ${max === undefined ? '' : `AND i.nlc_incl_gst <= ${p.add(max, 'numeric')}`}
        ${f.newOnly ? `AND i.created_on > ${p.add(today, 'date')} - ${NEW_LAUNCH_DAYS}` : ''}
+       ${f.bestOnly ? `AND ${bestsellerSql('i', p.add(today, 'date'))}` : ''}
        ${termsSql(f.plan, p)}
        ${offers}`;
   };
@@ -430,7 +484,12 @@ export async function productsPage(
           rank: p.add(f.plan.rankText, 'text'),
           intent: intentSql(f.plan.intent, p),
         };
-  const [k1, k2, k3, k4] = sortKeys(f.sort, search);
+  // Bound once, only for the sorts that read today (an unused parameter would be refused).
+  let todayParam: string | undefined;
+  const [k1, k2, k3, k4] = sortKeys(f.sort, search, {
+    today: () => (todayParam ??= p.add(today, 'date')),
+    offersLive: f.offers?.live === true,
+  });
   const keys = `${k1}, ${k2}, ${k3}, ${k4} COLLATE "C", i.id`;
   const after =
     f.after === undefined
@@ -488,7 +547,7 @@ export async function productsPage(
 
 export async function product(tx: DealerTx, id: string, today: string): Promise<ProductRow> {
   const r = await tx.query<ProductRow>(
-    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty,
+    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty, i.specs,
             COALESCE(i.category, g.category) AS category,
             g.slug AS group_slug, g.name AS group_name,
             ARRAY(SELECT p.id::text FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord)
@@ -592,4 +651,32 @@ export async function photoBytes(
     [id],
   );
   return r.rows[0]?.bytes ?? null;
+}
+
+/** A similar-products candidate: a card plus what ranks it (never sent as such). */
+export interface SimilarRow extends CardRow {
+  specs: unknown;
+  group_name: string;
+}
+
+/** At most this many items of one group are ranked for "Similar products" (Ruling 415). */
+export const SIMILAR_POOL = 3000;
+
+/**
+ * The other items of the product's item group (Ruling 415: same group always), with their specs
+ * and NLC for ranking only. Empty when the product is not in the catalogue.
+ */
+export async function similarPool(tx: DealerTx, id: string, today: string): Promise<SimilarRow[]> {
+  const r = await tx.query<SimilarRow>(
+    `SELECT ${cardColumns('$1::date')}, i.specs, g.name AS group_name
+       FROM catalogue.item a
+       JOIN catalogue.item i ON i.group_id = a.group_id
+       JOIN catalogue.brand b ON b.id = i.brand_id
+       JOIN catalogue.item_group g ON g.id = i.group_id
+      WHERE a.id = $2
+      ORDER BY i.id
+      LIMIT ${SIMILAR_POOL}`,
+    [today, id],
+  );
+  return r.rows;
 }

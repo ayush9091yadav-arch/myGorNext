@@ -6,6 +6,16 @@ import { fromPaise, toPaise } from './money.js';
 import { ProductBundle } from './offers.js';
 import { Role } from './roles.js';
 import { cleanIssueText } from './team.js';
+import { SAVED_MAX } from './wishlist.js';
+import {
+  Fulfilment,
+  PickupBranchCode,
+  PickupChoice,
+  PickupSlotCode,
+  PickupState,
+  PickupView,
+  PICKUP_ERROR_TEXT,
+} from './pickup.js';
 
 /**
  * Ordering (plan 13, rulings 239-268; wire rules in docs/order-request-contract.md).
@@ -98,6 +108,11 @@ export const Cart = z.strictObject({
   totalInclGst: Money,
   /** True when no line has a problem and there is at least one line. */
   ready: z.boolean(),
+  /**
+   * Ruling 400: "Saved for later", under the cart; never part of an order, its units or its
+   * total. A line keeps its units; one whose product left the catalogue is `not_listed`.
+   */
+  saved: z.array(CartLine).max(SAVED_MAX),
 });
 export type Cart = z.infer<typeof Cart>;
 export const CartResponse = withAsOf(Cart);
@@ -157,9 +172,13 @@ const PartnerRef = z.string().max(60);
 
 /** `POST /v1/orders/review`: what the partner is about to send. */
 export const OrderReviewBody = z.strictObject({
-  shipToId: z.uuid(),
+  /** Delivery (the default, as before Ruling 402): the firm's ship-to address. */
+  shipToId: z.uuid().optional(),
   remarks: Remarks.optional(),
   partnerRef: PartnerRef.optional(),
+  /** Ruling 402: "delivery" (default) or "pickup" with `pickup`. */
+  fulfilment: Fulfilment.optional(),
+  pickup: PickupChoice.optional(),
 });
 export type OrderReviewBody = z.infer<typeof OrderReviewBody>;
 
@@ -168,7 +187,10 @@ export const OrderReview = z.strictObject({
   lines: z.array(CartLine).max(CART_MAX_LINES),
   units: z.number().int().nonnegative(),
   totalInclGst: Money,
-  shipTo: ShipTo,
+  /** Ruling 402: how the partner gets it. Delivery has `shipTo`, pickup has `pickup`. */
+  fulfilment: Fulfilment.default('delivery'),
+  shipTo: ShipTo.nullable(),
+  pickup: PickupView.nullable().default(null),
   remarks: z.string().nullable(),
   partnerRef: z.string().nullable(),
   /** The server's hash of exactly this order; echoed back on the submit. */
@@ -201,6 +223,8 @@ export const OrderState = z.enum([
   'billed',
   'dispatched',
   'delivered',
+  'ready_for_pickup',
+  'collected',
   'cancelled',
   'declined',
   'not_sent',
@@ -217,6 +241,8 @@ export const ORDER_STATE_LABELS: Readonly<Record<OrderState, string>> = {
   billed: 'Billed',
   dispatched: 'Dispatched',
   delivered: 'Delivered',
+  ready_for_pickup: 'Ready for pickup',
+  collected: 'Collected',
   cancelled: 'Cancelled',
   declined: 'Declined by GroNext',
   not_sent: 'Not received by GroNext',
@@ -233,6 +259,8 @@ export const ORDER_STATE_NOTES: Readonly<Record<OrderState, string>> = {
   billed: 'This order is billed.',
   dispatched: 'This order is dispatched.',
   delivered: 'This order is delivered.',
+  ready_for_pickup: 'Your order is ready. Collect it at the branch on the day you chose.',
+  collected: 'You collected this order.',
   cancelled: 'This order request is cancelled.',
   declined: 'GroNext could not take this order request. Your GroNext team will call you.',
   not_sent: 'GroNext did not receive this order request. Please call your GroNext team.',
@@ -240,6 +268,9 @@ export const ORDER_STATE_NOTES: Readonly<Record<OrderState, string>> = {
 
 /** States after which nothing changes except deliveries. */
 export const FINAL_ORDER_STATES: readonly OrderState[] = ['billed', 'cancelled', 'declined'];
+
+/** Whether a shown state is the end of the road (no "updates can take minutes" line). */
+const SHOWN_FINAL: readonly OrderState[] = [...FINAL_ORDER_STATES, 'delivered', 'collected'];
 
 /** How often the worker asks Sales Connect where open orders stand (Rulings 256, 302). */
 export const ORDER_STATUS_PULL_MINUTES = 5;
@@ -252,7 +283,7 @@ export const ORDER_STATUS_DELAY_NOTE = `Updates from GroNext can take up to ${OR
 
 /** Whether the status-delay line belongs under this state. */
 export const orderStillMoving = (s: OrderState): boolean =>
-  !FINAL_ORDER_STATES.includes(s) && s !== 'not_sent';
+  !SHOWN_FINAL.includes(s) && s !== 'not_sent';
 
 /**
  * The chip colour of each state (Ruling 397): grey while it waits, amber for part-way or on
@@ -269,6 +300,8 @@ export const ORDER_STATE_TONE: Readonly<Record<OrderState, OrderTone>> = {
   billed: 'billed',
   dispatched: 'billed',
   delivered: 'billed',
+  ready_for_pickup: 'green',
+  collected: 'billed',
   cancelled: 'grey',
   declined: 'red',
   not_sent: 'red',
@@ -276,7 +309,16 @@ export const ORDER_STATE_TONE: Readonly<Record<OrderState, OrderTone>> = {
 
 /** The tracker's main steps, in order (Ruling 397); Delivered only while deliveries are on. */
 export const ORDER_STEPS = ['received', 'approved', 'confirmed', 'billed', 'delivered'] as const;
-export type OrderStepKey = (typeof ORDER_STEPS)[number];
+/** Ruling 402: a self-pickup order ends Ready for pickup -> Collected instead of Delivered. */
+export const PICKUP_ORDER_STEPS = [
+  'received',
+  'approved',
+  'confirmed',
+  'billed',
+  'ready',
+  'collected',
+] as const;
+export type OrderStepKey = (typeof ORDER_STEPS)[number] | (typeof PICKUP_ORDER_STEPS)[number];
 
 const STEP_LABELS: Readonly<Record<OrderStepKey, string>> = {
   received: 'Received',
@@ -284,6 +326,8 @@ const STEP_LABELS: Readonly<Record<OrderStepKey, string>> = {
   confirmed: 'Order confirmed',
   billed: 'Billed',
   delivered: 'Delivered',
+  ready: 'Ready for pickup',
+  collected: 'Collected',
 };
 
 /** One step of the tracker. `part`: under way (amber); `stop`: the order ended there. */
@@ -308,6 +352,8 @@ const STATE_STEP: Readonly<
   billed: { i: 3, done: true },
   dispatched: { i: 4, done: false, label: 'Dispatched' },
   delivered: { i: 4, done: true },
+  ready_for_pickup: { i: 4, done: true },
+  collected: { i: 5, done: true },
 };
 
 /** The history states that date each step (the latest one wins). */
@@ -317,6 +363,8 @@ const STEP_DATED_BY: Readonly<Record<OrderStepKey, readonly OrderState[]>> = {
   confirmed: ['confirmed'],
   billed: ['billed', 'part_billed'],
   delivered: ['delivered', 'dispatched'],
+  ready: ['ready_for_pickup'],
+  collected: ['collected'],
 };
 
 /**
@@ -332,11 +380,16 @@ export function orderTracker(
     state: OrderState;
     createdAt: string;
     history: readonly { state: OrderState; at: string }[];
+    /** Ruling 402: a pickup order's last steps are Ready for pickup and Collected. */
+    fulfilment?: 'delivery' | 'pickup';
   },
   deliveries: boolean,
 ): OrderTrackerStep[] {
   if (o.state === 'not_sent') return [];
-  const keys = ORDER_STEPS.filter((k) => k !== 'delivered' || deliveries);
+  const keys: readonly OrderStepKey[] =
+    o.fulfilment === 'pickup'
+      ? PICKUP_ORDER_STEPS
+      : ORDER_STEPS.filter((k) => k !== 'delivered' || deliveries);
   const latest = (states: readonly OrderState[]): string | null => {
     let at: string | null = null;
     for (const h of o.history)
@@ -428,6 +481,8 @@ export const OrderSummary = z.strictObject({
   lineCount: z.number().int().nonnegative(),
   totalInclGst: Money,
   placedBy: z.string(),
+  /** Ruling 402: delivery or self-pickup (an answer from before it: delivery). */
+  fulfilment: Fulfilment.default('delivery'),
   /** Up to 4 photos for the list row. */
   photos: z.array(z.strictObject({ id: z.uuid() })).max(4),
 });
@@ -435,7 +490,14 @@ export type OrderSummary = z.infer<typeof OrderSummary>;
 
 export const OrderDetail = OrderSummary.extend({
   lines: z.array(OrderLine).max(CART_MAX_LINES),
-  shipTo: z.strictObject({ name: z.string(), lines: z.array(z.string()).max(SHIP_TO_MAX_LINES) }),
+  /** Delivery: where to. Null for a self-pickup order. */
+  shipTo: z
+    .strictObject({ name: z.string(), lines: z.array(z.string()).max(SHIP_TO_MAX_LINES) })
+    .nullable(),
+  /** Ruling 402: the pickup booking and where it stands (Sales Connect's), or null. */
+  pickup: PickupView.extend({ state: PickupState, stateAt: z.iso.datetime().nullable() })
+    .nullable()
+    .default(null),
   remarks: z.string().nullable(),
   partnerRef: z.string().nullable(),
   invoices: z.array(OrderInvoice).max(20),
@@ -508,6 +570,10 @@ export function orderErrorText(code: string | undefined): string {
       return 'This product is price on request. Please call your GroNext team.';
     case 'cart_full':
       return `A cart holds at most ${CART_MAX_LINES} products.`;
+    case 'saved_full':
+      return `Saved for later holds at most ${SAVED_MAX} products. Delete some to save more.`;
+    case 'not_listed':
+      return 'No longer offered by GroNext.';
     case 'order_value_limit':
       return 'This order is above the value one order can have. Please split it or call your GroNext team.';
     case 'order_day_limit':
@@ -516,6 +582,12 @@ export function orderErrorText(code: string | undefined): string {
       return 'You have sent as many orders as we can take today. Please call your GroNext team.';
     case 'ship_to_unknown':
       return 'Choose a delivery address.';
+    case 'pickup_needed':
+    case 'pickup_branch':
+    case 'pickup_date':
+    case 'pickup_slot':
+    case 'pickup_collector':
+      return PICKUP_ERROR_TEXT[code];
     case 'remarks_too_long':
       return `Please keep remarks under ${REMARKS_MAX} characters.`;
     case 'partner_ref_invalid':
@@ -542,9 +614,7 @@ const Person = z.strictObject({
 });
 const WireMoney = z.string().regex(/^\d{1,12}\.\d{2}$/);
 
-/** One order request, portal-core -> Sales Connect (contract section 2). */
-export const OrderRequestPush = z.strictObject({
-  v: z.literal(1),
+const pushHead = {
   kind: z.literal('order_request'),
   id: z.uuid(),
   ref: z.string().regex(/^MG-[0-9A-F]{8}$/),
@@ -553,8 +623,8 @@ export const OrderRequestPush = z.strictObject({
   placedBy: Person,
   createdAt: z.iso.datetime(),
   confirmedByCode: z.boolean(),
-  fulfilment: z.literal('delivery'),
-  shipTo: z.strictObject({ sapAddress: z.string().min(1).max(50) }),
+};
+const pushTail = {
   partnerRef: z.string().min(1).max(30).nullable(),
   remarks: z
     .string()
@@ -591,7 +661,52 @@ export const OrderRequestPush = z.strictObject({
     .min(1)
     .max(CART_MAX_LINES),
   totalInclGst: WireMoney,
+};
+const WireShipTo = z.strictObject({ sapAddress: z.string().min(1).max(50) });
+
+/** The pickup booking on the wire (contract v2, Ruling 402). */
+export const WirePickup = z.strictObject({
+  branch: PickupBranchCode,
+  date: isoDate,
+  slot: PickupSlotCode,
+  collector: z
+    .strictObject({
+      name: z.string().min(1).max(60).nullable(),
+      phone: z
+        .string()
+        .regex(/^[6-9]\d{9}$/)
+        .nullable(),
+      vehicle: z
+        .string()
+        .regex(/^[A-Z0-9 -]{4,15}$/)
+        .nullable(),
+    })
+    .refine((c) => c.name !== null || c.phone !== null || c.vehicle !== null)
+    .nullable(),
 });
+export type WirePickup = z.infer<typeof WirePickup>;
+
+/**
+ * One order request, portal-core -> Sales Connect (contract section 3). A delivery order is v1,
+ * byte for byte as before Ruling 402; a self-pickup order is v2: `fulfilment: "pickup"`,
+ * `shipTo: null` and the `pickup` booking. Key order is the wire order (the golden vector).
+ */
+export const OrderRequestPushV1 = z.strictObject({
+  v: z.literal(1),
+  ...pushHead,
+  fulfilment: z.literal('delivery'),
+  shipTo: WireShipTo,
+  ...pushTail,
+});
+export const OrderRequestPushV2 = z.strictObject({
+  v: z.literal(2),
+  ...pushHead,
+  fulfilment: z.literal('pickup'),
+  shipTo: z.null(),
+  pickup: WirePickup,
+  ...pushTail,
+});
+export const OrderRequestPush = z.discriminatedUnion('v', [OrderRequestPushV1, OrderRequestPushV2]);
 export type OrderRequestPush = z.infer<typeof OrderRequestPush>;
 
 /** A cancel or change request on an order, portal-core -> Sales Connect (contract 3). */
@@ -624,8 +739,8 @@ export type OrderPushAck = z.infer<typeof OrderPushAck>;
 /** The status pull: portal-core asks for these orders (contract section 4). */
 export const ORDER_STATUS_BATCH = 100;
 export const OrderStatusRequest = z.strictObject({
-  /** The highest answer version the portal reads (2 since Ruling 397); Sales Connect answers in it. */
-  v: z.union([z.literal(1), z.literal(2)]),
+  /** The highest answer version the portal reads (3 since Ruling 402); Sales Connect answers in it. */
+  v: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   kind: z.literal('order_status_request'),
   ids: z.array(z.uuid()).min(1).max(ORDER_STATUS_BATCH),
 });
@@ -648,34 +763,57 @@ export const ScOrderStateV1 = z.enum([
 export const ScOrderState = z.enum([...ScOrderStateV1.options, 'part_approved', 'confirmed']);
 export type ScOrderState = z.infer<typeof ScOrderState>;
 
+const statusFields = <S extends z.ZodType<ScOrderState>>(state: S) => ({
+  id: z.uuid(),
+  firm: CardCode,
+  state,
+  stateAt: z.iso.datetime(),
+  lines: z
+    .array(
+      z.strictObject({
+        lineNo: z.number().int().min(1).max(CART_MAX_LINES),
+        outcome: LineOutcome,
+        approvedUnits: z.number().int().min(0).max(LINE_MAX_UNITS).nullable(),
+        approvedUnitPriceInclGst: WireMoney.nullable(),
+      }),
+    )
+    .max(CART_MAX_LINES),
+  invoices: z
+    .array(z.strictObject({ docNum: z.string().regex(/^[0-9]{1,12}$/), docDate: isoDate }))
+    .max(20),
+  changes: z
+    .array(z.strictObject({ id: z.uuid(), state: z.enum(['open', 'done', 'declined']) }))
+    .max(CHANGE_REQUESTS_PER_ORDER),
+});
 const statusEntry = <S extends z.ZodType<ScOrderState>>(state: S) =>
-  z.strictObject({
-    id: z.uuid(),
-    firm: CardCode,
-    state,
-    stateAt: z.iso.datetime(),
-    lines: z
-      .array(
-        z.strictObject({
-          lineNo: z.number().int().min(1).max(CART_MAX_LINES),
-          outcome: LineOutcome,
-          approvedUnits: z.number().int().min(0).max(LINE_MAX_UNITS).nullable(),
-          approvedUnitPriceInclGst: WireMoney.nullable(),
-        }),
-      )
-      .max(CART_MAX_LINES),
-    invoices: z
-      .array(z.strictObject({ docNum: z.string().regex(/^[0-9]{1,12}$/), docDate: isoDate }))
-      .max(20),
-    changes: z
-      .array(z.strictObject({ id: z.uuid(), state: z.enum(['open', 'done', 'declined']) }))
-      .max(CHANGE_REQUESTS_PER_ORDER),
-  });
+  z.strictObject(statusFields(state));
 
-export const OrderStatusEntry = statusEntry(ScOrderState);
+/**
+ * v3 (Ruling 402): where a self-pickup stands, as Sales Connect holds it now (the branch may
+ * move the booking); null for a delivery order. No person, no reason.
+ */
+export const WirePickupStatus = z.strictObject({
+  state: PickupState,
+  at: z.iso.datetime().nullable(),
+  branch: PickupBranchCode,
+  date: isoDate,
+  slot: PickupSlotCode,
+});
+export type WirePickupStatus = z.infer<typeof WirePickupStatus>;
+
+export const OrderStatusEntry = z.strictObject({
+  ...statusFields(ScOrderState),
+  /** v3 only: a v1/v2 answer has no such key (read as undefined). */
+  pickup: WirePickupStatus.nullable().optional(),
+});
 export type OrderStatusEntry = z.infer<typeof OrderStatusEntry>;
+const OrderStatusEntryV2 = statusEntry(ScOrderState);
+const OrderStatusEntryV3 = z.strictObject({
+  ...statusFields(ScOrderState),
+  pickup: WirePickupStatus.nullable(),
+});
 
-const statusAnswer = <V extends 1 | 2, E extends z.ZodType<OrderStatusEntry>>(v: V, entry: E) =>
+const statusAnswer = <V extends 1 | 2 | 3, E extends z.ZodType<OrderStatusEntry>>(v: V, entry: E) =>
   z.strictObject({
     v: z.literal(v),
     kind: z.literal('order_status'),
@@ -691,7 +829,8 @@ const statusAnswer = <V extends 1 | 2, E extends z.ZodType<OrderStatusEntry>>(v:
  */
 export const OrderStatusAnswer = z.discriminatedUnion('v', [
   statusAnswer(1, statusEntry(ScOrderStateV1)),
-  statusAnswer(2, OrderStatusEntry),
+  statusAnswer(2, OrderStatusEntryV2),
+  statusAnswer(3, OrderStatusEntryV3),
 ]);
 export type OrderStatusAnswer = z.infer<typeof OrderStatusAnswer>;
 

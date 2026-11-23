@@ -53,7 +53,7 @@
   padding: 0 14px 0 16px;
   border-radius: var(--r-pill);
   background: var(--ink-900);
-  color: #fff;
+  color: var(--color-brand-white);
   font-size: 14px;
   font-weight: 600;
 }
@@ -341,4 +341,12 @@
   .lp-rail .lp-mod-n {
     display: none;
   }
+}
+
+/* Ruling 415: a lower-confidence "Similar products" row says how it was matched. */
+.lp-mod-note {
+  margin: -4px 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
 }

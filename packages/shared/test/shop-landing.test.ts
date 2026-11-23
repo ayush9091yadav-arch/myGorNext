@@ -24,6 +24,8 @@ const card = (n: number, over: Partial<ProductCard> = {}): ProductCard => ({
   isNew: false,
   bundle: null,
   offerCount: 0,
+  isBestseller: false,
+  isBack: false,
   ...over,
 });
 const priced = (n: number, amount: string) =>

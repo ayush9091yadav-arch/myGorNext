@@ -44,7 +44,7 @@ import { Chip, HelpCard, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { OrderingContext } from '../ordering/context';
 import { ORDERS_ROUTE } from '../ordering/model';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { cardGap, fontFamily, r, t, TARGET } from '../theme';
 import {
   SORT_CHIP,
   cleanSearch,
@@ -88,11 +88,21 @@ type HomeData = CatalogueHome['data'];
 export const useCatalogueHome = () => useAccountQuery('/catalogue/home', CatalogueHome);
 
 /** The search field, opening "Results for …" (Ruling 132). */
-export function ShopSearch({ nav, right }: { nav: Pick<ShopNav, 'open'>; right?: ReactNode }) {
+export function ShopSearch({
+  nav,
+  right,
+  focusKey,
+}: {
+  nav: Pick<ShopNav, 'open'>;
+  right?: ReactNode;
+  /** App shortcuts: a new value focuses the box (SearchField). */
+  focusKey?: number;
+}) {
   const [text, setText] = useState('');
   return (
     <SearchField
       right={right}
+      focusKey={focusKey}
       value={text}
       onChange={setText}
       onSubmit={() => {
@@ -861,11 +871,11 @@ export const m_ = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 18,
     borderRadius: r.pill,
-    backgroundColor: t.amber500,
+    backgroundColor: t.btnPrimary,
     justifyContent: 'center',
   },
   docOfferBtnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
-  body: { gap: 8, paddingBottom: 16 },
+  body: { gap: cardGap, paddingBottom: 16 },
   head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
   sub: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },

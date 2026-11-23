@@ -10,8 +10,9 @@ import {
 import { BackRow, Photo, CATEGORY_GLYPH } from '../shop/ui';
 import { fontFamily, t } from '../theme';
 import { useOfflineStatus } from '../offline/useOffline';
-import { errorText } from './api';
-import { changeCart, useCart } from './cart-store';
+import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
+import { errorText, orderingApi } from './api';
+import { changeCart, keepCart, useCart } from './cart-store';
 import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
 import { Block, Btn, Row, Stepper, o } from './ui';
@@ -29,11 +30,14 @@ export function CartLineView({
   busy,
   onUnits,
   onRemove,
+  onSave,
 }: {
   l: CartLine;
   busy: boolean;
   onUnits: (n: number) => void;
   onRemove: () => void;
+  /** Ruling 400: out of the cart into Saved for later (not for a line no longer offered). */
+  onSave?: () => void;
 }) {
   return (
     <View style={c.line} accessibilityLabel={l.product.name}>
@@ -76,6 +80,87 @@ export function CartLineView({
           >
             <Text style={o.link}>Remove</Text>
           </Pressable>
+          {onSave && l.problem !== 'not_listed' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Save ${l.product.name} for later`}
+              disabled={busy}
+              onPress={onSave}
+              hitSlop={8}
+            >
+              <Text style={o.link}>Save for later</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** A saved line's note (never a stock word). */
+const SAVED_PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
+  not_listed: 'No longer offered by GroNext.',
+  price_on_request: 'Price on request. Call your GroNext team for this product.',
+  price_held: 'Prices are being updated. Try again in a while.',
+};
+
+/** Ruling 400: one Saved for later line, hook-free: its units, Move to cart and Delete. */
+export function SavedLineView({
+  l,
+  busy,
+  onMove,
+  onDelete,
+}: {
+  l: CartLine;
+  busy: boolean;
+  onMove: () => void;
+  onDelete: () => void;
+}) {
+  const movable = l.problem !== 'not_listed' && l.problem !== 'price_on_request';
+  return (
+    <View style={c.line} accessibilityLabel={l.product.name}>
+      <View style={[c.thumb, l.problem === 'not_listed' && c.gone]}>
+        <Photo
+          id={l.product.photo?.id}
+          glyph={CATEGORY_GLYPH[l.product.category]}
+          label={l.product.name}
+        />
+      </View>
+      <View style={c.main}>
+        {l.product.brand !== '' && <Text style={c.brand}>{l.product.brand}</Text>}
+        <Text style={c.name} numberOfLines={3}>
+          {l.product.name}
+        </Text>
+        {l.bundle && (
+          <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
+        )}
+        {l.unitPriceInclGst && (
+          <Text style={c.price}>
+            {rupees(l.unitPriceInclGst)} <Text style={o.sub}>each, incl. GST</Text>
+          </Text>
+        )}
+        <Text style={o.sub}>{unitsText(l.units)}</Text>
+        {l.problem && <Text style={o.error}>{SAVED_PROBLEM[l.problem]}</Text>}
+        <View style={c.controls}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Move ${l.product.name} to cart`}
+            accessibilityState={{ disabled: busy || !movable }}
+            disabled={busy || !movable}
+            onPress={onMove}
+            style={[c.move, (busy || !movable) && o.off]}
+          >
+            <Text style={c.moveText}>Move to cart</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${l.product.name}`}
+            disabled={busy}
+            onPress={onDelete}
+            hitSlop={8}
+          >
+            <Text style={o.link}>Delete</Text>
+          </Pressable>
         </View>
       </View>
     </View>
@@ -91,6 +176,9 @@ export function CartView({
   onRemove,
   onReview,
   onOrders,
+  onSave,
+  onMove,
+  onDeleteSaved,
   offline = false,
   pending = 0,
   waitingAdds = 0,
@@ -102,6 +190,10 @@ export function CartView({
   onRemove: (lineId: string) => void;
   onReview: () => void;
   onOrders: () => void;
+  /** Ruling 400: Save for later, Move to cart, Delete (absent: not offered). */
+  onSave?: (lineId: string) => void;
+  onMove?: (savedId: string) => void;
+  onDeleteSaved?: (savedId: string) => void;
   /** Ruling 396: no connection: the cart may be changed, but no order can be placed. */
   offline?: boolean;
   /** Changes made offline, not yet sent; the review waits for them. */
@@ -160,10 +252,27 @@ export function CartView({
                 busy={busy}
                 onUnits={(n) => onUnits(l.id, n)}
                 onRemove={() => onRemove(l.id)}
+                onSave={onSave ? () => onSave(l.id) : undefined}
               />
             ))}
           </Block>
         </>
+      )}
+      {cart.saved.length > 0 && (
+        <Block label="Saved for later">
+          <Text style={o.h2} accessibilityRole="header">
+            Saved for later ({cart.saved.length} {cart.saved.length === 1 ? 'product' : 'products'})
+          </Text>
+          {cart.saved.map((l) => (
+            <SavedLineView
+              key={l.id}
+              l={l}
+              busy={busy}
+              onMove={() => onMove?.(l.id)}
+              onDelete={() => onDeleteSaved?.(l.id)}
+            />
+          ))}
+        </Block>
       )}
       {error !== '' && (
         <Block>
@@ -197,6 +306,23 @@ export function CartScreen({
   const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Ruling 400: Saved for later needs a connection and no cart changes waiting on the phone.
+  const saved = async (fn: () => Promise<Cart>) => {
+    if (busy) return;
+    if (offline || pending > 0) {
+      setError(OFFLINE_TEXT);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      keepCart(await fn());
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   const state: 'loading' | 'ok' | 'error' =
     cart !== null ? 'ok' : q.state === 'loading' ? 'loading' : 'error';
   // Ruling 396: online, a change goes to the server; offline it waits on this phone.
@@ -231,6 +357,9 @@ export function CartScreen({
           error={error}
           onUnits={(id, units) => void change({ kind: 'set', lineId: id, units })}
           onRemove={(id) => void change({ kind: 'remove', lineId: id })}
+          onSave={(id) => void saved(() => orderingApi.saveForLater(id))}
+          onMove={(id) => void saved(() => orderingApi.moveToCart(id))}
+          onDeleteSaved={(id) => void saved(() => orderingApi.deleteSaved(id))}
           offline={offline}
           pending={pending}
           waitingAdds={waitingAdds}
@@ -268,7 +397,19 @@ const c = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   was: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
+  controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 8 },
+  gone: { opacity: 0.55 },
+  move: {
+    minHeight: 36,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moveText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   cta: { marginTop: 12 },
   ordersLink: { minHeight: 44, justifyContent: 'center' },
   notice: {

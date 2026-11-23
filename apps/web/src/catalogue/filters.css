@@ -131,7 +131,7 @@
 .fp-band[aria-pressed='true'] {
   border-color: var(--ink-900);
   background: var(--ink-900);
-  color: #fff;
+  color: var(--color-brand-white);
 }
 /* min, "to", max on one row and Go under them: in the 240px side panel a row of four squeezed
    the boxes to nothing (owner 23-11-2026) */
@@ -225,19 +225,6 @@
   gap: 12px;
   padding: 12px var(--gut) calc(12px + var(--sa-bot));
   border-top: 1px solid var(--line-300);
-}
-
-/* the offer badge on a product photo (Ruling 343) */
-.pc-art .pc-offer {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  margin: 0;
-  padding: 2px 7px;
-  background: var(--amber-500);
-  color: var(--ink-900);
-  font-size: 11px;
-  line-height: 16px;
 }
 
 @media (min-width: 1024px) {

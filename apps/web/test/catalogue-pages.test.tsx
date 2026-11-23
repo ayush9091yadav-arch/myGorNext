@@ -342,7 +342,10 @@ describe('catalogue: product list', () => {
     const values = within(sort)
       .getAllByRole('option')
       .map((o) => (o as HTMLOptionElement).value);
-    expect(values).toEqual(['newest', 'name', 'price_asc', 'price_desc']);
+    expect(values).toEqual(['newest', 'bestseller', 'offers', 'name', 'price_asc', 'price_desc']);
+    // Ruling 413: the new orders, with their words.
+    expect(within(sort).getByRole('option', { name: 'Bestsellers' })).toHaveValue('bestseller');
+    expect(within(sort).getByRole('option', { name: 'Offers first' })).toHaveValue('offers');
     await user.selectOptions(sort, 'price_asc');
     expect(await screen.findByRole('link', { name: /Nimbus Book 2 / })).toBeInTheDocument();
     cleanup();
@@ -354,7 +357,23 @@ describe('catalogue: product list', () => {
       within(s2)
         .getAllByRole('option')
         .map((o) => (o as HTMLOptionElement).value),
-    ).toEqual(['newest', 'name']);
+    ).toEqual(['newest', 'bestseller', 'offers', 'name']);
+  });
+
+  it('Ruling 413: Bestsellers and Offers first ask the API for that order, for a role without prices too', async () => {
+    f.api({
+      [`GET ${LAPTOPS}`]: [catList([plainCard(1)])],
+      [`GET ${LAPTOPS}&sort=bestseller`]: [catList([plainCard(2)])],
+      [`GET ${LAPTOPS}&sort=offers`]: [catList([plainCard(3)])],
+    });
+    const user = await open('#products?category=IT&group=laptops', as('viewer'));
+    const sort = await screen.findByRole('combobox', { name: 'Sort by' });
+    await user.selectOptions(sort, 'bestseller');
+    expect(await screen.findByRole('link', { name: /Nimbus Book 2 / })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#products?category=IT&group=laptops&sort=bestseller');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'offers');
+    expect(await screen.findByRole('link', { name: /Nimbus Book 3 / })).toBeInTheDocument();
+    expect(visible()).not.toMatch(/₹/);
   });
 
   it('a refused price order reloads in the default order and hides the price orders', async () => {
@@ -373,7 +392,7 @@ describe('catalogue: product list', () => {
       within(sort)
         .getAllByRole('option')
         .map((o) => (o as HTMLOptionElement).value),
-    ).toEqual(['newest', 'name']);
+    ).toEqual(['newest', 'bestseller', 'offers', 'name']);
     expect(visible()).not.toMatch(/could not be loaded/);
   });
 
@@ -385,7 +404,7 @@ describe('catalogue: product list', () => {
       within(sort)
         .getAllByRole('option')
         .map((o) => (o as HTMLOptionElement).value),
-    ).toEqual(['newest', 'name']);
+    ).toEqual(['newest', 'bestseller', 'offers', 'name']);
     expect(screen.queryByText('Price order cannot be shown right now')).toBeNull();
   });
 

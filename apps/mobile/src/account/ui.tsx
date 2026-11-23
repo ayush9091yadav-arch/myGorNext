@@ -17,7 +17,8 @@ import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 
 /**
- * A white sheet on the white floor, a hairline under it (Ruling 387). `dense` (Ruling 348):
+ * A white sheet (t.cardBg) on the grey-white page, parted by a t.cardGap band (Ruling 410,
+ * amends 387), a hairline under it. `dense` (Ruling 348):
  * the account pages' tighter sheet.
  */
 export function Sheet({
@@ -339,9 +340,9 @@ export function GroupHead({ name, meta }: { name: string; meta: string }) {
 }
 
 export const s = StyleSheet.create({
-  // Ruling 387: white sheets on the white floor are parted by a hairline, never by colour alone.
+  // Ruling 410: white sheets on the grey-white page, with a hairline too.
   sheet: {
-    backgroundColor: t.surface,
+    backgroundColor: t.cardBg,
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 14,
@@ -495,7 +496,7 @@ export const s = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 22,
     borderRadius: r.pill,
-    backgroundColor: t.amber500,
+    backgroundColor: t.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },

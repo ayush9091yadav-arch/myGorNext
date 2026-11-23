@@ -309,7 +309,8 @@ describe('product page offers (Ruling 344)', () => {
     f.api({ 'GET /catalogue/home': [home] });
     await open('#');
     const p = await screen.findByRole('link', { name: /Nimbus Book 7 / });
-    expect(p.querySelector('.pc-art .pc-offer')).toHaveTextContent('2 brand offers');
+    // Ruling 408: the offer is the first badge, top-left of the photo.
+    expect(p.querySelector('.pc-art .bdg-card .bdg-k-offer')).toHaveTextContent('Offer');
     expect(screen.queryByRole('region', { name: 'Brand offers' })).toBeNull();
     expect(document.body.textContent).not.toContain('Nimbus festive card cashback 2');
   });

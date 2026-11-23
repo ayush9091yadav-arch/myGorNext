@@ -64,13 +64,20 @@ interface PendingOrder {
   created_at: Date;
   push_tries: number;
   confirmed_by_code: boolean;
-  ship_to_address: string;
+  ship_to_address: string | null;
   partner_ref: string | null;
   remarks: string | null;
   total_incl_gst: string;
   card_code: string;
   display_name: string;
   ext_ref: string | null;
+  fulfilment: 'delivery' | 'pickup';
+  pickup_branch: string | null;
+  pickup_date: string | null;
+  pickup_slot: string | null;
+  collector_name: string | null;
+  collector_phone: string | null;
+  collector_vehicle: string | null;
 }
 
 interface LineRow {
@@ -98,6 +105,20 @@ interface PendingChange {
 }
 
 type Outcome = 'sent' | 'refused' | 'retry';
+
+/** The pickup booking as the v2 push carries it (contract section 3, Ruling 402). */
+function wirePickup(r: PendingOrder) {
+  const anyone =
+    r.collector_name !== null || r.collector_phone !== null || r.collector_vehicle !== null;
+  return {
+    branch: r.pickup_branch,
+    date: r.pickup_date,
+    slot: r.pickup_slot,
+    collector: anyone
+      ? { name: r.collector_name, phone: r.collector_phone, vehicle: r.collector_vehicle }
+      : null,
+  };
+}
 
 export class OrderPushJob {
   private readonly now: () => Date;
@@ -132,7 +153,9 @@ export class OrderPushJob {
     const orders = await c.query<PendingOrder>(
       `SELECT o.id, o.firm_id, o.role, o.created_at, o.push_tries, o.confirmed_by_code,
               o.ship_to_address, o.partner_ref, o.remarks, o.total_incl_gst::text,
-              f.card_code, pe.display_name, pe.ext_ref
+              f.card_code, pe.display_name, pe.ext_ref, o.fulfilment, o.pickup_branch,
+              to_char(o.pickup_date, 'YYYY-MM-DD') AS pickup_date, o.pickup_slot,
+              o.collector_name, o.collector_phone, o.collector_vehicle
          FROM dealer.order_request o
          JOIN core.firm f ON f.id = o.firm_id
          JOIN auth.person pe ON pe.id = o.person_id
@@ -148,8 +171,19 @@ export class OrderPushJob {
            FROM dealer.order_line WHERE order_id = $1 ORDER BY line_no`,
         [r.id],
       );
+      // A delivery order is v1 exactly as before; a self-pickup is v2 (Ruling 402).
+      const how =
+        r.fulfilment === 'pickup'
+          ? {
+              v: 2,
+              head: { fulfilment: 'pickup', shipTo: null, pickup: wirePickup(r) },
+            }
+          : {
+              v: 1,
+              head: { fulfilment: 'delivery', shipTo: { sapAddress: r.ship_to_address } },
+            };
       const parsed = OrderRequestPush.safeParse({
-        v: 1,
+        v: how.v,
         kind: 'order_request',
         id: r.id,
         ref: orderRef(r.id),
@@ -158,8 +192,7 @@ export class OrderPushJob {
         placedBy: { ref: r.ext_ref, name: r.display_name.slice(0, 200), role: r.role },
         createdAt: r.created_at.toISOString(),
         confirmedByCode: r.confirmed_by_code,
-        fulfilment: 'delivery',
-        shipTo: { sapAddress: r.ship_to_address },
+        ...how.head,
         partnerRef: r.partner_ref,
         remarks: r.remarks,
         lines: lines.rows.map((l) => ({

@@ -428,6 +428,31 @@ describe('documents', () => {
       ]);
     });
 
+    it('Ruling 401: as=view shows the PDF on the page (framed by the portal only), no download event', async () => {
+      const { personId, cred } = await sessionWithPerson(firmA, 'owner');
+      const id = idsA.get('IN-2001') ?? '';
+      const view = await get(cred, `/v1/documents/${id}/pdf?as=view`);
+      expect(view.statusCode).toBe(200);
+      expect(view.rawPayload.equals(PDF_A)).toBe(true);
+      expect(view.headers['content-disposition']).toMatch(/^inline; filename="IN-/);
+      expect(view.headers['content-security-policy']).toBe("frame-ancestors 'self'");
+      expect(view.headers['x-frame-options']).toBe('SAMEORIGIN');
+      expect(view.headers['cache-control']).toBe('no-store');
+      // the default and every other answer stay a download, never framed
+      const dl = await get(cred, `/v1/documents/${id}/pdf`);
+      expect(dl.headers['content-disposition']).toMatch(/^attachment;/);
+      expect(dl.headers['x-frame-options']).toBe('DENY');
+      expect(String(dl.headers['content-security-policy'])).toContain("frame-ancestors 'none'");
+      expect((await get(cred, `/v1/documents/${id}/pdf?as=x`)).statusCode).toBe(400);
+      expect((await get(cred, `/v1/documents/${idB}/pdf?as=view`)).statusCode).toBe(404);
+      await app.get(UsageEvents).flush();
+      const r = await seed.admin.query(
+        `SELECT kind FROM analytics.event WHERE person_id = $1 ORDER BY occurred_at`,
+        [personId],
+      );
+      expect(r.rows).toEqual([{ kind: 'document_download' }]);
+    });
+
     it('role: viewer lists documents but cannot download a PDF', async () => {
       const v = await session(firmA, 'viewer');
       expect((await get(v, '/v1/documents')).statusCode).toBe(200);

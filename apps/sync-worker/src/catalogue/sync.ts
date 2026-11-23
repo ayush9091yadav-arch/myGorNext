@@ -31,6 +31,7 @@ import {
   type CategoryCode,
   istToday,
   normaliseSearchText,
+  parseSpecs,
   stockKeysIn,
 } from '@mygronext/shared';
 import type pg from 'pg';
@@ -52,6 +53,8 @@ const MAX_ALERT_PATHS = 10;
  * back later has a new id, so its price-view history starts again. One bad export must not do that.
  */
 const SHRINK_FLOOR = 0.5;
+/** Ruling 408: how long a gone item code's leave time is kept. */
+export const PRESENCE_KEEP_DAYS = 365;
 const SHRINK_MIN_ITEMS = 20;
 
 export type CatalogueRun =
@@ -377,17 +380,26 @@ export class CatalogueSync {
       );
 
       const I = items;
+      // Ruling 408: an item code coming back into the catalogue (it left it before: out of
+      // stock under Ruling 340, or hidden) is "Back in stock" for BACK_DAYS days.
+      await c.query(
+        `UPDATE catalogue.item_presence p SET back_at = $2
+          WHERE p.code = ANY($1::text[]) AND p.gone_at IS NOT NULL
+            AND (p.back_at IS NULL OR p.back_at < p.gone_at)
+            AND NOT EXISTS (SELECT 1 FROM catalogue.item i WHERE i.code = p.code)`,
+        [I.map((i) => i.code), now],
+      );
       await c.query(
         `INSERT INTO catalogue.item (code, name, model, part_no, warranty, brand_id, group_id,
                                      created_on, nlc_incl_gst, nlc_from, search, synced_at,
-                                     category)
+                                     category, specs)
          SELECT v.code, v.name, v.model, v.part_no, v.warranty, b.id, g.id, v.created_on, v.nlc,
-                v.nlc_from, v.search, $12, v.category
+                v.nlc_from, v.search, $12, v.category, v.specs::jsonb
            FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
                        $7::text[], $8::date[], $9::numeric[], $10::date[], $11::text[],
-                       $13::text[])
+                       $13::text[], $14::text[])
                 AS v(code, name, model, part_no, warranty, brand, grp, created_on, nlc, nlc_from,
-                     search, category)
+                     search, category, specs)
            JOIN catalogue.brand b ON b.code = v.brand
            JOIN catalogue.item_group g ON g.code = v.grp
          ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, model = EXCLUDED.model,
@@ -395,7 +407,7 @@ export class CatalogueSync {
            brand_id = EXCLUDED.brand_id, group_id = EXCLUDED.group_id,
            created_on = EXCLUDED.created_on, nlc_incl_gst = EXCLUDED.nlc_incl_gst,
            nlc_from = EXCLUDED.nlc_from, search = EXCLUDED.search, synced_at = EXCLUDED.synced_at,
-           category = EXCLUDED.category`,
+           category = EXCLUDED.category, specs = EXCLUDED.specs`,
         [
           I.map((i) => i.code),
           I.map((i) => i.name),
@@ -419,12 +431,27 @@ export class CatalogueSync {
           ),
           now,
           I.map((i) => itemCategory(i)),
+          // Ruling 415: key specs from the item name, by its group's name (null: none read).
+          I.map((i) => {
+            const specs = parseSpecs(groups.get(i.group)?.name ?? '', i.name);
+            return specs === null ? null : JSON.stringify(specs);
+          }),
         ],
       );
       // Gone from the feed: deleted, their photos and price views with them (ON DELETE CASCADE).
-      await c.query('DELETE FROM catalogue.item WHERE code <> ALL($1::text[])', [
-        I.map((i) => i.code),
-      ]);
+      // Ruling 408: when each code left is remembered (codes and times only), for a year.
+      await c.query(
+        `WITH gone AS (DELETE FROM catalogue.item WHERE code <> ALL($1::text[]) RETURNING code)
+         INSERT INTO catalogue.item_presence (code, gone_at) SELECT code, $2 FROM gone
+         ON CONFLICT (code) DO UPDATE SET gone_at = EXCLUDED.gone_at`,
+        [I.map((i) => i.code), now],
+      );
+      await c.query(
+        `DELETE FROM catalogue.item_presence p
+          WHERE GREATEST(p.gone_at, p.back_at) < $1::timestamptz - make_interval(days => $2)
+            AND NOT EXISTS (SELECT 1 FROM catalogue.item i WHERE i.code = p.code)`,
+        [now, PRESENCE_KEEP_DAYS],
+      );
       await c.query('DELETE FROM catalogue.brand WHERE code <> ALL($1::text[])', [
         B.map((b) => b.code),
       ]);

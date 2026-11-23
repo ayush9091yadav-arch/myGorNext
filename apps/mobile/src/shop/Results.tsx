@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
+  cardBadges,
   CATEGORY_NAMES,
   CatalogueHome,
   ProductResponse,
@@ -31,6 +32,7 @@ import { QuickAdd } from '../ordering/ui';
 import { fontFamily, r, t } from '../theme';
 import { RailFetch, RailSheet, type Report } from './Landing';
 import type { ShopNav } from './model';
+import { CardBadges, badgeWords } from './Badges';
 import { CardPrice, Photo, TileGrid, priceView } from './ui';
 
 /*
@@ -72,18 +74,13 @@ export function ResultRowView({
     <View style={x.row}>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={p.name}
+        accessibilityLabel={`${p.name}${badgeWords(cardBadges(p))}`}
         onPress={() => onOpen(p.id)}
         style={x.press}
       >
         <View style={x.art}>
           <Photo id={p.photo?.id} />
-          {(p.isNew || p.bundle) && (
-            <View style={x.tags}>
-              {p.isNew && <Text style={x.tagNew}>New</Text>}
-              {p.bundle && <Text style={x.tagBundle}>Bundle</Text>}
-            </View>
-          )}
+          <CardBadges p={p} />
         </View>
         <View style={x.info}>
           <Text style={x.name}>{p.name}</Text>
@@ -331,27 +328,6 @@ const x = StyleSheet.create({
   },
   press: { flexDirection: 'row', gap: 12 },
   art: { width: 112 },
-  tags: { position: 'absolute', top: 6, left: 6, flexDirection: 'row', gap: 4 },
-  tagNew: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: r.badge,
-    overflow: 'hidden',
-    backgroundColor: t.gold400,
-    fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    color: t.ink900,
-  },
-  tagBundle: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: r.badge,
-    overflow: 'hidden',
-    backgroundColor: t.ink900,
-    fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    color: t.surface,
-  },
   info: { flex: 1, minWidth: 0, gap: 3 },
   name: {
     fontFamily: fontFamily.semibold,

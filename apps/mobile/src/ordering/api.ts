@@ -5,6 +5,7 @@ import {
   OrderResponse,
   OrderReviewResponse,
   OrdersResponse,
+  PickupOptionsResponse,
   ShipToResponse,
   orderErrorText,
   type Cart,
@@ -40,10 +41,28 @@ export const orderingApi = {
       await request('DELETE', `/cart/lines/${encodeURIComponent(lineId)}`, z.unknown()),
     );
   },
+  // Ruling 400: Saved for later. These need a connection (never kept to send later).
+  async saveForLater(lineId: string): Promise<Cart> {
+    return cartAfter(
+      await apiPost(`/cart/lines/${encodeURIComponent(lineId)}/save`, {}, z.unknown()),
+    );
+  },
+  async moveToCart(savedId: string): Promise<Cart> {
+    return cartAfter(
+      await apiPost(`/cart/saved/${encodeURIComponent(savedId)}/move`, {}, z.unknown()),
+    );
+  },
+  async deleteSaved(savedId: string): Promise<Cart> {
+    return cartAfter(
+      await request('DELETE', `/cart/saved/${encodeURIComponent(savedId)}`, z.unknown()),
+    );
+  },
   async buyAgain(orderId: string) {
     return (await apiPost('/cart/buy-again', { orderId }, BuyAgainResponse)).data;
   },
   shipTo: async () => (await apiGet('/orders/ship-to', ShipToResponse)).data.items,
+  /** Ruling 402: the branches, days and times a pickup can be booked for. */
+  pickupOptions: async () => (await apiGet('/orders/pickup-options', PickupOptionsResponse)).data,
   review: async (body: OrderReviewBody) =>
     (await apiPost('/orders/review', body, OrderReviewResponse)).data,
   submit: async (body: OrderSubmit) => (await apiPost('/orders', body, OrderResponse)).data,

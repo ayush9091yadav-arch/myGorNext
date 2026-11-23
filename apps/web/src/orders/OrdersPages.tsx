@@ -15,6 +15,7 @@ import {
   cleanRemarks,
   orderErrorText,
   rupees,
+  pickupLine,
   shipToLabel,
   withText,
   type ChangeRequestState,
@@ -35,6 +36,7 @@ import { productHash } from '../catalogue/useCatalogue';
 import { useMe } from '../session';
 import { buyAgain, byName, useOrdering } from './cart';
 import { justSent } from './CheckoutPage';
+import { PickupFacts } from './DeliveryChoice';
 import './orders.css';
 import { useUsageView } from '../usage';
 
@@ -331,7 +333,7 @@ function BuyAgainButton({ id }: { id: string }) {
   }
   return (
     <div className="od-again">
-      <button type="button" className={cx('btn act', busy && 'busy')} onClick={() => void go()}>
+      <button type="button" className={cx('btn act buy', busy && 'busy')} onClick={() => void go()}>
         <span className="btn-label">Buy again</span>
       </button>
       <div aria-live="polite">
@@ -387,6 +389,13 @@ export function OrderPage({
           </span>
         </p>
         <p className="od-note">{ORDER_STATE_NOTES[o.state]}</p>
+        <p className={cx('od-how', o.state === 'ready_for_pickup' && 'od-how-ready')}>
+          {o.pickup
+            ? pickupLine(o.pickup)
+            : o.shipTo
+              ? `Delivery to: ${[shipToLabel(o.shipTo.name), ...o.shipTo.lines].join(', ')}`
+              : ''}
+        </p>
         {orderStillMoving(o.state) && <p className="od-meta">{ORDER_STATUS_DELAY_NOTE}</p>}
         <OrderTracker steps={orderTracker(o, deliveries)} />
       </section>
@@ -447,10 +456,16 @@ export function OrderPage({
       <section className="mod" aria-labelledby="h-od-facts">
         <SectionHeader id="h-od-facts" title="Details" />
         <dl className="co-facts">
-          <div>
-            <dt>Deliver to</dt>
-            <dd>{[shipToLabel(o.shipTo.name), ...o.shipTo.lines].join(', ')}</dd>
-          </div>
+          {o.pickup ? (
+            <PickupFacts p={o.pickup} />
+          ) : (
+            o.shipTo && (
+              <div>
+                <dt>Deliver to</dt>
+                <dd>{[shipToLabel(o.shipTo.name), ...o.shipTo.lines].join(', ')}</dd>
+              </div>
+            )
+          )}
           {o.partnerRef && (
             <div>
               <dt>Your reference</dt>
@@ -510,6 +525,7 @@ export function OrderSentPage({ id }: { id: string }) {
           Your reference is <b>{o.ref}</b> · <StateChip state={o.state} />
         </p>
         <p className="co-text">{ORDER_STATE_NOTES[o.state]}</p>
+        {o.pickup && <p className="od-how">{pickupLine(o.pickup)}</p>}
         {orderStillMoving(o.state) && <p className="od-meta">{ORDER_STATUS_DELAY_NOTE}</p>}
         <p className="sum-line">
           Total ({o.units} {o.units === 1 ? 'unit' : 'units'}):{' '}
@@ -521,6 +537,11 @@ export function OrderSentPage({ id }: { id: string }) {
         <ol className="done-next">
           <li>Your salesperson checks it, confirms the price and terms and approves it.</li>
           <li>GroNext bills it. The invoice shows in Documents.</li>
+          {o.pickup && (
+            <li>
+              When it is ready we tell you here. Collect it at the branch on the day you chose.
+            </li>
+          )}
           <li>You get a notification at each step. You can follow it in Orders.</li>
         </ol>
         <div className="done-acts">

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import type { z } from 'zod';
-import { CacheClearedError, QueryCache, type CacheEntry, type Fetcher } from '@mygronext/shared';
+import {
+  CacheClearedError,
+  QueryCache,
+  deliveryDraft,
+  type CacheEntry,
+  type Fetcher,
+} from '@mygronext/shared';
 import { ApiError, apiGetConditional } from '../api/client';
 import { useMe } from '../session';
 import { usage } from '../usage';
@@ -49,6 +55,8 @@ export function clearAccountCache(): void {
   firmOf.clear();
   // Ruling 398: unsent usage events belong to this firm's session; they go too.
   usage.wipe();
+  // Ruling 402: the delivery choice (memory only) is this session's too.
+  deliveryDraft.clear();
   void queryCache.clear();
   for (const fn of onClear) fn();
 }
@@ -81,6 +89,15 @@ function usable<T>(
  */
 export function peekAccountCache<T>(path: string, firmId: string): T | undefined {
   return usable<T>(path, firmId)?.data.data;
+}
+
+/**
+ * Keep a server's answer to a change as this firm's copy of the read (Ruling 400: the Wish List
+ * answers the whole list after an add or a remove), so every page showing it updates at once.
+ */
+export function keepAccountCopy<T>(path: string, firmId: string, value: { data: T; asOf: string }) {
+  firmOf.set(path, firmId);
+  queryCache.set(path, { data: value, asOf: value.asOf });
 }
 
 /** The fetcher for an account read (`{ data, asOf }`): a conditional GET with the ETag held. */

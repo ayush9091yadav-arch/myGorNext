@@ -37,10 +37,14 @@ export function RailView({
   rail,
   items,
   total,
+  note,
 }: {
   rail: LandingRail;
-  items: readonly Card[];
+  /** Ruling 415: a similar card carries its "why similar" spec line. */
+  items: readonly (Card & { why?: string | null })[];
   total?: number;
+  /** A quiet line under the title (Ruling 415: a lower-confidence "Similar products"). */
+  note?: string;
 }) {
   const id = `h-lp-${rail.id}`;
   return (
@@ -58,9 +62,10 @@ export function RailView({
           <Icon name="chevron" size={16} />
         </a>
       </div>
+      {note && <p className="lp-mod-note">{note}</p>}
       <ul className="prail" aria-label={rail.title}>
         {items.map((p, i) => (
-          <ProductCard key={p.id} p={p} prefetch={i < PREFETCH_MAX} />
+          <ProductCard key={p.id} p={p} why={p.why} prefetch={i < PREFETCH_MAX} />
         ))}
       </ul>
     </section>

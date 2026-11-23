@@ -3,13 +3,15 @@ import { CatalogueController } from './catalogue.controller.js';
 import { OffersController } from './offers.controller.js';
 import { PhotosController } from './photos.controller.js';
 import { PriceLog } from './price-log.js';
+import { WishlistController } from './wishlist.controller.js';
 
 /**
  * The partner catalogue (plan 6): home rails, product list and page with role-gated prices
- * (no price-view limit, Ruling 114), the photos, and brand offers and bundles (plan 7).
+ * (no price-view limit, Ruling 114), the photos, brand offers and bundles (plan 7), and each
+ * person's Wish List (Ruling 400).
  */
 @Module({
-  controllers: [CatalogueController, OffersController, PhotosController],
+  controllers: [CatalogueController, OffersController, PhotosController, WishlistController],
   providers: [PriceLog],
 })
 export class CatalogueModule {}

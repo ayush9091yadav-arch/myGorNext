@@ -1,12 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 import type { Role } from '@mygronext/shared';
+import { ExplainScreen } from './ExplainScreen';
 import { OfferScreen, OffersScreen } from './OffersScreens';
 import { ProductScreen } from './ProductScreen';
 import {
   BoughtScreen,
   ProductListScreen,
   ShopMenuScreen,
-  ShopSearch,
   useListNames,
 } from './ShopScreens';
 import { StackView } from '../nav/StackView';
@@ -26,7 +26,17 @@ function ListWithNames({
   return <ProductListScreen query={route.query} role={role} nav={nav} names={names} />;
 }
 
-function Screen({ route, role, nav }: { route: ShopRoute; role: Role; nav: ShopNav }) {
+function Screen({
+  route,
+  role,
+  nav,
+  firmName,
+}: {
+  route: ShopRoute;
+  role: Role;
+  nav: ShopNav;
+  firmName: string;
+}) {
   switch (route.name) {
     case 'shop':
       return <ShopMenuScreen code={route.code} nav={nav} role={role} />;
@@ -40,6 +50,8 @@ function Screen({ route, role, nav }: { route: ShopRoute; role: Role; nav: ShopN
       return <OfferScreen id={route.id} role={role} nav={nav} />;
     case 'bought':
       return <BoughtScreen role={role} nav={nav} />;
+    case 'explain':
+      return <ExplainScreen route={route} nav={nav} firmName={firmName} />;
   }
 }
 
@@ -55,6 +67,7 @@ export function ShopTab({
   open,
   back,
   findDocument,
+  firmName = '',
 }: {
   stack: readonly ShopRoute[];
   role: Role;
@@ -63,10 +76,11 @@ export function ShopTab({
   back: () => void;
   /** Ruling 214: "Find document <n>" on a results screen opens Documents searched for n. */
   findDocument?: (n: string) => void;
+  /** Ruling 416: "Ask at <firm>" on the offer explainer. */
+  firmName?: string;
 }) {
   return (
     <View style={s.fill}>
-      <ShopSearch nav={{ open }} />
       <StackView
         onBack={back}
         layers={stack.map((route, i) => {
@@ -82,7 +96,7 @@ export function ShopTab({
             i === 0 && from === 'home' && stack.length > 1 ? (
               <View style={s.floor} />
             ) : (
-              <Screen route={route} role={role} nav={nav} />
+              <Screen route={route} role={role} nav={nav} firmName={firmName} />
             );
           return { key: `${i}-${JSON.stringify(route)}`, node };
         })}

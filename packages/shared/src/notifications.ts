@@ -23,13 +23,15 @@ export const NotificationKind = z.enum([
   'delivered',
   // Plan 13 (Ruling 259): an order request's state, in the in-app list only.
   'order',
+  // Ruling 401: a new letter (GroNext or a brand), in the in-app list only.
+  'letter',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 
 /** Kinds that only ever show in the in-app list: no message alert, no template (Ruling 259). */
-export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = ['order'];
+export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = ['order', 'letter'];
 /** The kinds a message alert can be sent for (each needs a template). */
-export type MessageKind = Exclude<NotificationKind, 'order'>;
+export type MessageKind = Exclude<NotificationKind, 'order' | 'letter'>;
 export const MESSAGE_KINDS = NotificationKind.options.filter(
   (k): k is MessageKind => !IN_APP_ONLY_KINDS.includes(k),
 );
@@ -48,6 +50,7 @@ export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | nul
   dispatched: 'deliveries',
   delivered: 'deliveries',
   order: null,
+  letter: null,
 };
 
 export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = {
@@ -74,6 +77,7 @@ export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permissi
   dispatched: 'deliveries.view',
   delivered: 'deliveries.view',
   order: 'orders.view',
+  letter: 'letters.view',
 };
 
 /**
@@ -90,6 +94,8 @@ export const NOTIFICATION_PRICE_BEARING: Readonly<Record<NotificationKind, boole
   delivered: false,
   // An order notice names the order and its state only, never an amount.
   order: false,
+  // A letter notice names the brand and, when it holds no figure, the letter's title.
+  letter: false,
 };
 
 const DELIVERY_KINDS: readonly NotificationKind[] = ['dispatched', 'delivered'];
@@ -147,7 +153,9 @@ export type OrderNoticeState =
   | 'part_billed'
   | 'billed'
   | 'cancelled'
-  | 'declined';
+  | 'declined'
+  // Ruling 402: a self-pickup order is ready at the branch.
+  | 'ready_for_pickup';
 
 const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: string }>> = {
   received: { title: 'received by GroNext', body: 'Your salesperson will confirm it.' },
@@ -162,6 +170,10 @@ const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: str
   billed: { title: 'billed', body: 'See it in Orders and Documents.' },
   cancelled: { title: 'cancelled', body: 'See it in Orders.' },
   declined: { title: 'declined by GroNext', body: 'Your GroNext team will call you.' },
+  ready_for_pickup: {
+    title: 'ready for pickup',
+    body: 'Collect it at the branch on the day you chose.',
+  },
 };
 
 const ref = (f: NotificationFields) => `${f.docCode ?? ''} ${f.docNumber ?? ''}`.trim();
@@ -209,6 +221,13 @@ export function notificationText(f: NotificationFields): { title: string; body: 
     }
     case 'launch':
       return { title: `New launch from ${f.brand ?? ''}`, body: f.name ?? '' };
+    case 'letter': {
+      const name = (f.name ?? '').trim();
+      return {
+        title: `New letter from ${f.brand ?? 'GroNext'}`,
+        body: name !== '' && amountFree(name) ? name : 'Open it in Letters.',
+      };
+    }
     case 'order': {
       const w = ORDER_NOTICE[f.orderState ?? 'received'];
       return { title: `Order ${f.orderRef ?? ''} ${w.title}`, body: w.body };
@@ -242,6 +261,7 @@ const DOC_REF: Readonly<Record<NotificationKind, RegExp | null>> = {
   offer: null,
   launch: null,
   order: null,
+  letter: null,
 };
 const DMY = /^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])-20\d\d$/;
 /** A brand name: letters first, then letters, spaces and `& . ' -`, at most 2 digits in all. */
@@ -330,6 +350,8 @@ export const NotificationLink = z.discriminatedUnion('page', [
   z.object({ page: z.literal('deliveries') }),
   // Plan 13: an order notice opens the order.
   z.object({ page: z.literal('order'), id: z.uuid() }),
+  // Ruling 401: a letter notice opens the letter.
+  z.object({ page: z.literal('letter'), id: z.uuid() }),
 ]);
 export type NotificationLink = z.infer<typeof NotificationLink>;
 
