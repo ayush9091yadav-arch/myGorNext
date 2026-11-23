@@ -1899,3 +1899,35 @@ docs/design-tokens.md). The product photo sits on a white plate.
 (f) **Usage:** `banner_view` (once per banner shown) and `banner_click`, subject `banner` with the
 banner id (`m1`-`m8`, `offer-<brand>`, `new`, `bundles`), `catalogue.view` (Ruling 398).
 Undo: revert this branch's merge; `DROP TABLE content.home_banner` removes the data.
+
+## Ruling 420 (owner 24-11-2026): myGroNext reads specs and decides "Similar" as Sales Connect does
+
+Owner: "the two apps agree". Sales Connect built the same readers (`ce_specs.py`, `spec_similar.py`)
+and checked them on 3,821 real SAP names (its report 2026-11-23-sc-gaming-similar.md). Where they
+differed, myGroNext now reads as Sales Connect does (`packages/shared/src/specs.ts`; the laptop
+reader `it-specs.ts` already agreed on all 2,740 names). A change to a reader or to a must-match rule
+is made in both apps.
+
+(a) **19 names read wrong, fixed** (checked against the makers' listings): Whirlpool FP 263D / 283D /
+313D / 343D Protton (9 names) are **triple door** (stored as `multi`, frost free); BPL BTW- (3) are
+**fully automatic** top load; BPL BFW- (3) and Kelvinator KWF- (4) are **front load**.
+(b) **AC unit.** New `unit` on AC specs: `complete` (default, so stored specs from before read back as
+a complete set), `indoor` or `outdoor` (IDU / ODU on the name, or a Vestar code sold alone: VAS indoor,
+VAO outdoor). The must-match rule adds the same unit: an indoor or outdoor unit alone never matches a
+complete set, nor each other. This applies to the specs stored from now; the demo catalogue was
+re-stored.
+(c) **TV Smart** is also read from the TV item group's name ("Led-TV-Smart" says Smart when the item
+name does not). `tvSpecs(name, groupName)`.
+(d) **Model codes read:** Vestar VWTFL / VWTTL / VWDTT / VWVTT (kg, load, automatic), Vestar VAS / VAO
+(split, unit), Whirlpool WM (30xxx / 31xxx) kg and automatic, Whirlpool "5S" stars and SP278 litres,
+Intex SF / SFF / SH TV resolution, Intex WMFT / WMA washing machines, and the other families Sales
+Connect lists. The fridge, AC, TV and washing machine readers are ports of Sales Connect's.
+(e) **Parity test.** `packages/shared/test/fixtures/sc-spec-values.json` holds Sales Connect's parsed
+values for its 3,821 names, exported by script from its fixture (not typed), and the must-match
+decision for 101,118 ordered pairs of same-group names (a sample per group: 13,619 matched).
+`sc-parity.test.ts` requires every name to parse to the same values (all fields, `gaming` too) and
+every pair to get the same decision. Result: **3,821 / 3,821 values and 101,118 / 101,118 decisions
+the same.** The distance (rank order) is not part of the test: myGroNext keeps its extra TV OS penalty.
+(f) **Spec lines in the test fixture changed** where the readers now read more: Vestar codes, the
+Smart group, Split on Vestar ACs.
+Undo: revert this branch's merge; re-store specs for the catalogue.
