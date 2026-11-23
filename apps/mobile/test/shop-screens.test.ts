@@ -325,37 +325,120 @@ describe('shop menu (decisions 106, 124)', () => {
     ...over,
   });
 
-  it('offer and bundle links only when there are any', () => {
-    const none = textOf(
-      render(ss.ShopMenuView, { d: d(), open: undefined, onPick: vi.fn(), nav: { open: vi.fn() } }),
-    );
-    expect(none).not.toContain('Brand offers');
-    expect(none).not.toContain('Bundles');
-    const some = textOf(
-      render(ss.ShopMenuView, {
-        d: d({ offers: [offer()], bundles: [card()] }),
-        open: undefined,
-        onPick: vi.fn(),
-        nav: { open: vi.fn() },
-      }),
-    );
-    expect(some).toContain('Brand offers');
-    expect(some).toContain('Bundles');
+  it('Customer offers (with All brand offers) and Bundles only when there are any', () => {
+    const none = render(ss.ShopMenuView, {
+      d: d(),
+      open: undefined,
+      onPick: vi.fn(),
+      nav: { open: vi.fn() },
+    });
+    const tabs = (t: unknown) =>
+      all(t)
+        .filter((e) => e.props['accessibilityRole'] === 'tab')
+        .map((x) => x.props['accessibilityLabel']);
+    expect(tabs(none)).not.toContain('Customer offers');
+    expect(textOf(none)).not.toContain('Bundles');
+    const open = vi.fn();
+    const some = render(ss.ShopMenuView, {
+      d: d({ offers: [offer()], bundles: [card()] }),
+      open: 'offers',
+      onPick: vi.fn(),
+      nav: { open },
+    });
+    expect(tabs(some)).toContain('Customer offers');
+    const link = all(some).find((e) => textOf(e) === 'All brand offers' && e.props['onPress']);
+    (link?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenCalledWith({ name: 'offers', filter: {} });
+    const top = render(ss.ShopMenuView, {
+      d: d({ bundles: [card()] }),
+      open: 'top',
+      onPick: vi.fn(),
+      nav: { open },
+    });
+    expect(textOf(top)).toContain('Bundles');
   });
 
-  it('the rail picks a category; its groups open the list', () => {
+  it('the rail (Ruling 394): Top picks, categories, Brands; the open one has the amber bar', () => {
     const open = vi.fn();
-    const tree = render(ss.ShopMenuView, { d: d(), open: 'CE', onPick: vi.fn(), nav: { open } });
+    const onPick = vi.fn();
+    const tree = render(ss.ShopMenuView, {
+      d: d(),
+      open: 'CE',
+      onPick,
+      nav: { open },
+      extra: { all: { items: [], brands: [{ slug: 'nova', name: 'Nova', count: 3 }] } },
+    });
     const tabs = all(tree).filter((e) => e.props['accessibilityRole'] === 'tab');
-    expect(tabs.map((x) => x.props['accessibilityLabel'])).toEqual(['IT', 'Consumer electronics']);
-    expect((tabs[1]?.props['accessibilityState'] as { selected: boolean }).selected).toBe(true);
+    expect(tabs.map((x) => x.props['accessibilityLabel'])).toEqual([
+      'Top picks',
+      'IT',
+      'Consumer electronics',
+      'Brands',
+    ]);
+    expect(
+      tabs.map((x) => (x.props['accessibilityState'] as { selected: boolean }).selected),
+    ).toEqual([false, false, true, false]);
+    (tabs[3]?.props['onPress'] as () => void)();
+    expect(onPick).toHaveBeenCalledWith('brands');
     const tile = all(tree).find((e) => e.props['accessibilityLabel'] === 'TVs, 1 item');
     (tile?.props['onPress'] as () => void)();
     expect(open).toHaveBeenCalledWith({
       name: 'products',
       query: { category: 'CE', group: 'tvs' },
     });
-    expect(textOf(tree)).toContain('See all in Consumer electronics');
+    const text = textOf(tree);
+    expect(text).toContain('See all in Consumer electronics');
+    expect(text).toContain('Shop by type');
+  });
+
+  it('tiles three to a row beside the rail at 390 px: no count line, no card box', () => {
+    const tree = render(ss.ShopMenuView, {
+      d: d(),
+      open: 'IT',
+      onPick: vi.fn(),
+      nav: { open: vi.fn() },
+    });
+    const tile = all(tree).find((e) => e.props['accessibilityLabel'] === 'Laptops, 4 items');
+    const style = Object.assign({}, ...(tile?.props['style'] as object[]).filter(Boolean));
+    expect(style.width).toBe(83); // (390 - 96 - 24 - 2 * 10) / 3
+    expect(style.borderWidth ?? 0).toBe(0);
+    expect(style.shadowOpacity ?? 0).toBe(0);
+    expect(textOf(tile)).toBe('Laptops');
+  });
+
+  it('Top picks: popular types, new arrivals; a product tile opens the product, See all the list', () => {
+    const open = vi.fn();
+    const tree = render(ss.ShopMenuView, {
+      d: d({ newLaunches: [card({ isNew: true })] }),
+      open: undefined,
+      onPick: vi.fn(),
+      nav: { open },
+    });
+    const text = textOf(tree);
+    expect(text).toContain('Popular types');
+    expect(text).toContain('New arrivals');
+    expect(text).not.toMatch(/stock|qty|warehouse|cost|₹/i);
+    const p = all(tree).find((e) => e.props['accessibilityLabel'] === card().name);
+    (p?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenCalledWith({ name: 'product', id: card().id });
+    const seeAll = all(tree).filter((e) => textOf(e) === 'See all' && e.props['onPress']);
+    (seeAll[0]?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenLastCalledWith({ name: 'products', query: { new: '1' } });
+  });
+
+  it('Brands: brand tiles open the brand list', () => {
+    const open = vi.fn();
+    const tree = render(ss.ShopMenuView, {
+      d: d(),
+      open: 'brands',
+      onPick: vi.fn(),
+      nav: { open },
+      extra: { all: { items: [card()], brands: [{ slug: 'nova', name: 'Nova', count: 3 }] } },
+    });
+    expect(textOf(tree)).toContain('Shop by brand');
+    const tile = all(tree).find((e) => e.props['accessibilityLabel'] === 'Nova, 3 products');
+    (tile?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenCalledWith({ name: 'products', query: { brand: 'nova' } });
   });
 });
 
@@ -398,6 +481,8 @@ describe('shop category landing (Ruling 373)', () => {
     });
     expect(textOf(tree)).toContain('Shop by brand');
     expect(textOf(tree)).toContain('Prices include GST');
+    // Ruling 394: a brand is a photo tile with its name only (the count is spoken)
+    expect(textOf(tree)).not.toContain('40 products');
     const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
     expect(links.map((e) => e.props['accessibilityLabel'])).toEqual([
       'Nova, 40 products',
@@ -944,8 +1029,8 @@ describe('few search results (Ruling 386)', () => {
     );
     expect(text).toContain('No products match “zzqx”');
     expect(text).toContain('Popular types');
-    expect(text.indexOf('Laptops42 products')).toBeLessThan(text.indexOf('Monitors17 products'));
-    expect(text.indexOf('Nova20 products')).toBeLessThan(text.indexOf('Orbit5 products'));
+    expect(text.indexOf('Laptops')).toBeLessThan(text.indexOf('Monitors'));
+    expect(text.indexOf('Nova')).toBeLessThan(text.indexOf('Orbit'));
     expect(text).toContain('New arrivals');
   });
 });

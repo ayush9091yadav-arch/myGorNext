@@ -1,13 +1,27 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import {
   AUDIENCE_LABEL,
   OFFER_TYPE_LABEL,
   WITHHELD_TEXT,
   formatDmy,
+  railCardWidth,
   rupees,
+  tileGrid,
   withText,
   type CategoryCode,
+  type MenuTile,
   type OfferCard,
   type ProductCard,
   type ProductPrice,
@@ -47,17 +61,23 @@ export function Photo({
   size = 'thumb',
   glyph = 'box',
   label,
+  style,
+  name,
 }: {
   id: string | null | undefined;
   size?: 'thumb' | 'full';
   glyph?: IconName;
   label?: string;
+  /** Ruling 394: the box's own size or shape (a tile's square, a shorter card photo). */
+  style?: StyleProp<ViewStyle>;
+  /** Ruling 394: no photo shows this name in the square (a brand: never a logo) for the glyph. */
+  name?: string;
 }) {
   const headers = useContext(PhotoAuth);
   const [failed, setFailed] = useState<string | null>(null);
   const show = id && headers && failed !== id;
   return (
-    <View style={u.photo}>
+    <View style={[u.photo, style]}>
       {show ? (
         <Image
           source={{
@@ -70,6 +90,10 @@ export function Photo({
           accessible={!!label}
           accessibilityLabel={label}
         />
+      ) : name ? (
+        <Text style={u.photoName} numberOfLines={2} adjustsFontSizeToFit>
+          {name}
+        </Text>
       ) : (
         <Icon name={glyph} size={size === 'full' ? 64 : 40} color={t.ink500} />
       )}
@@ -127,7 +151,7 @@ export function ProductTile({
       style={[u.card, width === -1 ? u.cardFull : width !== undefined ? { width } : u.cardHalf]}
     >
       <View>
-        <Photo id={p.photo?.id} />
+        <Photo id={p.photo?.id} style={u.cardPhoto} />
         {(p.isNew || p.bundle) && (
           <View style={u.tags}>
             {p.isNew && <Text style={u.tagNew}>New</Text>}
@@ -184,7 +208,7 @@ export function ProductGrid({
   );
 }
 
-/** A rail of cards, 2-up with the next one peeking (study 1.10). */
+/** A rail of cards, about 2.5 showing so it plainly scrolls (study 1.10; Ruling 394). */
 export function ProductRail({
   items,
   onOpen,
@@ -192,10 +216,11 @@ export function ProductRail({
   items: readonly ProductCard[];
   onOpen: (id: string) => void;
 }) {
+  const width = railCardWidth(useWindowDimensions().width);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
       {items.map((p) => (
-        <ProductTile key={p.id} p={p} onOpen={onOpen} width={156} />
+        <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} />
       ))}
     </ScrollView>
   );
@@ -269,32 +294,103 @@ export function OfferRow({ o, onOpen }: { o: OfferCard; onOpen: (id: string) => 
 
 const itemsText = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
-/** Item groups as photo tiles, 3 across (study 1.6 on Home, 1.18 in Shop). */
-export function GroupTiles({
-  groups,
+/**
+ * Ruling 394: tiles three to a row, Amazon's menu look: a photo in a light square (72–84 px,
+ * no card, border or shadow) and a centred 2-line label under it. `width`: the row's width
+ * (default the screen less a sheet's padding).
+ */
+export function TileGrid({
+  tiles,
   onOpen,
+  width,
+  glyph = 'box',
+  label,
 }: {
-  groups: readonly Group[];
-  onOpen: (g: Group) => void;
+  tiles: readonly MenuTile[];
+  onOpen: (tile: MenuTile) => void;
+  width?: number;
+  glyph?: IconName;
+  label?: string;
 }) {
+  const screen = useWindowDimensions().width;
+  const g = tileGrid(width ?? screen - 32);
   return (
-    <View style={u.tiles}>
-      {groups.map((g) => (
+    <View style={u.tiles} accessibilityLabel={label}>
+      {tiles.map((x) => (
         <Pressable
-          key={`${g.category}-${g.slug}`}
+          key={x.key}
           accessibilityRole="link"
-          accessibilityLabel={`${g.name}, ${itemsText(g.count)}`}
-          onPress={() => onOpen(g)}
-          style={u.tile}
+          accessibilityLabel={x.a11y ? `${x.label}, ${x.a11y}` : x.label}
+          onPress={() => onOpen(x)}
+          style={[u.tile, { width: g.tile }]}
         >
-          <Photo id={g.photo?.id} glyph={CATEGORY_GLYPH[g.category]} />
+          <Photo
+            id={x.photo}
+            glyph={glyph}
+            name={x.key.startsWith('b-') ? x.label : undefined}
+            style={{ width: g.photo, height: g.photo }}
+          />
           <Text style={u.tileName} numberOfLines={2}>
-            {g.name}
+            {x.label}
           </Text>
-          <Text style={u.sub}>{itemsText(g.count)}</Text>
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/** A section heading in the menu pane: the title, a dashed rule (Amazon's), and a link. */
+export function PaneHead({
+  title,
+  link,
+  onLink,
+}: {
+  title: string;
+  link?: string;
+  onLink?: () => void;
+}) {
+  return (
+    <View style={u.paneHead}>
+      <Text style={u.paneTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      <View style={u.paneRule} />
+      {link && onLink && (
+        <Pressable accessibilityRole="link" onPress={onLink} hitSlop={8}>
+          <Text style={u.link}>{link}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Item groups as photo tiles, 3 across (study 1.6 on Home, 1.18 in Shop; Ruling 394). */
+export function GroupTiles({
+  groups,
+  onOpen,
+  width,
+}: {
+  groups: readonly Group[];
+  onOpen: (g: Group) => void;
+  width?: number;
+}) {
+  const by = new Map(groups.map((g) => [`g-${g.category}-${g.slug}`, g]));
+  return (
+    <TileGrid
+      width={width}
+      glyph={groups[0] ? CATEGORY_GLYPH[groups[0].category] : 'box'}
+      tiles={groups.map((g) => ({
+        key: `g-${g.category}-${g.slug}`,
+        label: g.name,
+        photo: g.photo?.id ?? null,
+        open: { list: { category: g.category, group: g.slug } },
+        a11y: itemsText(g.count),
+      }))}
+      onOpen={(x) => {
+        const g = by.get(x.key);
+        if (g) onOpen(g);
+      }}
+    />
   );
 }
 
@@ -420,7 +516,17 @@ export const u = StyleSheet.create({
     overflow: 'hidden',
   },
   img: { width: '88%', height: '88%' },
-  card: { gap: 3, paddingBottom: 6 },
+  photoName: {
+    paddingHorizontal: 6,
+    textAlign: 'center',
+    fontFamily: fontFamily.bold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: t.ink900,
+  },
+  // Ruling 394: a shorter photo and tighter lines, so two cards a row do not look big.
+  cardPhoto: { aspectRatio: 1.25 },
+  card: { gap: 2, paddingBottom: 4 },
   cardHalf: { width: '48.5%' },
   cardFull: { width: '100%' },
   tags: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', gap: 4 },
@@ -445,18 +551,18 @@ export const u = StyleSheet.create({
     color: '#FFFFFF',
   },
   name: {
-    marginTop: 6,
+    marginTop: 5,
     fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 13,
+    lineHeight: 18,
     color: t.ink900,
   },
   sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
   with: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, color: t.ink700 },
   price: {
-    marginTop: 2,
+    marginTop: 1,
     fontFamily: fontFamily.bold,
-    fontSize: 16,
+    fontSize: 15,
     color: t.ink900,
     fontVariant: ['tabular-nums'],
   },
@@ -476,7 +582,7 @@ export const u = StyleSheet.create({
     fontSize: 11,
     color: t.ink900,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   rail: { gap: 10, paddingRight: 16 },
   ochips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   ochip: {
@@ -520,15 +626,19 @@ export const u = StyleSheet.create({
   orowHead: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   orowBrand: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   orowTitle: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { width: '31.5%', gap: 2 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 16 },
+  tile: { alignItems: 'center' },
   tileName: {
     marginTop: 6,
+    textAlign: 'center',
     fontFamily: fontFamily.regular,
     fontSize: 13,
     lineHeight: 17,
     color: t.ink900,
   },
+  paneHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
+  paneTitle: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  paneRule: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed', borderColor: t.line300 },
   /**
    * Ruling 393 (owner 23-11: "search + bell icon not looking good"): one white band; the field is
    * a filled light-grey pill without a border, and the bell sits inside the same band, centred

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   CatalogueHome,
   DOC_NUMBER_RE,
@@ -13,14 +13,25 @@ import {
   landingPriceBands,
   landingRails,
   listValues,
+  brandTiles,
+  menuEntries,
   newArrivals,
+  offerBlocks,
+  paneWidth,
+  pickSection,
+  topPicks,
+  MENU_RAIL,
   productsPath,
   uniqueCards,
   wideRows,
   withPriceRange,
   withoutFilters,
   type CategoryCode,
+  type LandingCount,
   type ListQuery,
+  type MenuBlock,
+  type MenuSection,
+  type MenuTile,
   type Product,
   type ProductCard,
   type ProductSort,
@@ -28,7 +39,7 @@ import {
   type Role,
 } from '@mygronext/shared';
 import { ApiError, apiGet } from '../api/client';
-import { Icon } from '../account/icons';
+import { Icon, type IconName } from '../account/icons';
 import { Chip, HelpCard, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { OrderingContext } from '../ordering/context';
@@ -54,9 +65,12 @@ import {
   CatalogueNotice,
   GroupTiles,
   Note,
+  PaneHead,
+  Photo,
   ProductGrid,
   SearchField,
   TextLink,
+  TileGrid,
   UpdatedLine,
 } from './ui';
 
@@ -81,10 +95,67 @@ export function ShopSearch({ nav, right }: { nav: Pick<ShopNav, 'open'>; right?:
   );
 }
 
+/** Ruling 394: what the menu reads besides the Home read (each optional while it loads). */
+export interface MenuExtra {
+  /** The list of all products: its brand facet and its newest cards (brand photos). */
+  all?: { items: readonly ProductCard[]; brands: readonly LandingCount[] };
+  /** The list of products with a customer offer (`has=offer`). */
+  offered?: {
+    items: readonly ProductCard[];
+    facets: { groups: readonly LandingCount[]; brands: readonly LandingCount[] };
+  };
+}
+
+const SECTION_GLYPH: Readonly<Record<'top' | 'brands' | 'offers', IconName>> = {
+  top: 'shop',
+  brands: 'box',
+  offers: 'percent',
+};
+
+/** Where a tile or a "See all" goes. */
+function openTarget(
+  nav: Pick<ShopNav, 'open'>,
+  to: MenuTile['open'] | NonNullable<MenuBlock['more']>,
+) {
+  if ('list' in to) nav.open({ name: 'products', query: to.list });
+  else if ('product' in to) nav.open({ name: 'product', id: to.product });
+  else if ('bought' in to) nav.open({ name: 'bought' });
+  else nav.open({ name: 'offers', filter: {} });
+}
+
+/** One block of the pane: a heading with its dashed rule and "See all", then the tiles. */
+function PaneBlock({
+  block,
+  width,
+  nav,
+}: {
+  block: MenuBlock;
+  width: number;
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  return (
+    <View style={m_.block}>
+      <PaneHead
+        title={block.title}
+        link={block.more ? 'See all' : undefined}
+        onLink={block.more ? () => openTarget(nav, block.more!) : undefined}
+      />
+      <TileGrid
+        tiles={block.tiles}
+        width={width}
+        label={block.title}
+        onOpen={(x) => openTarget(nav, x.open)}
+      />
+    </View>
+  );
+}
+
 /**
- * The Shop menu (decision 106, study 1.18), hook-free: the Brand offers and Bundles links when
- * there are any (decision 124), then a left rail of categories and the open category's item
- * groups as tiles, and "See all in …".
+ * The Shop menu (decision 106, study 1.18; Ruling 394, Amazon's app menu), hook-free but for the
+ * screen width: "Your orders", then a left rail of sections (Top picks, the categories, Brands,
+ * Customer offers), each a real product photo and its name, the open one white with an amber
+ * bar, the others light grey; beside it the section's tiles three to a row under headings with
+ * a dashed rule. A category opens on "See all" and "Shop by type"; its landing follows below.
  */
 export function ShopMenuView({
   d,
@@ -93,10 +164,11 @@ export function ShopMenuView({
   nav,
   onOrders,
   summary,
+  extra = {},
 }: {
   d: HomeData;
-  open: CategoryCode | undefined;
-  onPick: (c: CategoryCode) => void;
+  open: MenuSection | undefined;
+  onPick: (c: MenuSection) => void;
   nav: Pick<ShopNav, 'open'>;
   /** Plan 13: "Your orders" at the top (while ordering is on). */
   onOrders?: () => void;
@@ -105,9 +177,30 @@ export function ShopMenuView({
    * and "See all N products"; without it the plain head and "See all in …".
    */
   summary?: { counts: string; total: number; note?: string };
+  extra?: MenuExtra;
 }) {
-  const cats = d.categories;
-  const cat = cats.find((c) => c.code === open) ?? cats[0];
+  const entries = menuEntries(d, {
+    all: extra.all?.items,
+    brands: extra.all?.brands.length ?? 0,
+    offered: extra.offered?.items,
+  });
+  const sel = pickSection(entries, open);
+  const cat = d.categories.find((c) => c.code === sel);
+  const pane = paneWidth(useWindowDimensions().width);
+  const blocks: MenuBlock[] =
+    sel === 'top'
+      ? topPicks(d)
+      : sel === 'brands' && extra.all
+        ? [
+            {
+              id: 'brands',
+              title: 'Shop by brand',
+              tiles: brandTiles(extra.all.brands, extra.all.items),
+            },
+          ]
+        : sel === 'offers' && extra.offered
+          ? offerBlocks(d, extra.offered)
+          : [];
   return (
     <>
       {onOrders && (
@@ -121,91 +214,81 @@ export function ShopMenuView({
           </Pressable>
         </Sheet>
       )}
-      {(d.offers.length > 0 || d.bundles.length > 0) && (
-        <Sheet label="Offers and bundles">
-          {d.offers.length > 0 && (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => nav.open({ name: 'offers', filter: {} })}
-              style={m_.link}
-            >
-              <View style={m_.linkMain}>
-                <Text style={m_.linkTitle}>Brand offers</Text>
-                <Text style={m_.linkSub}>Cashback, EMI and exchange offers from brands</Text>
-              </View>
-              <Icon name="chevron" size={18} color={t.ink700} />
-            </Pressable>
-          )}
-          {d.bundles.length > 0 && (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => nav.open({ name: 'products', query: { has: 'bundle' } })}
-              style={[m_.link, m_.linkLast]}
-            >
-              <View style={m_.linkMain}>
-                <Text style={m_.linkTitle}>Bundles</Text>
-                <Text style={m_.linkSub}>Products sold together with add-ons</Text>
-              </View>
-              <Icon name="chevron" size={18} color={t.ink700} />
-            </Pressable>
-          )}
-        </Sheet>
-      )}
-      {cats.length === 0 && <Text style={m_.notice}>The catalogue is being set up.</Text>}
-      {cat && (
+      {d.categories.length === 0 && <Text style={m_.notice}>The catalogue is being set up.</Text>}
+      {sel && (
         <View style={m_.menu}>
-          <View style={m_.rail} accessibilityLabel="Categories">
-            {cats.map((c) => {
-              const on = c.code === cat.code;
+          <View style={m_.rail} accessibilityLabel="Shop sections">
+            {entries.map((e) => {
+              const on = e.id === sel;
+              const glyph =
+                e.id === 'top' || e.id === 'brands' || e.id === 'offers'
+                  ? SECTION_GLYPH[e.id]
+                  : CATEGORY_GLYPH[e.id];
               return (
                 <Pressable
-                  key={c.code}
+                  key={e.id}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={c.name}
-                  onPress={() => onPick(c.code)}
+                  accessibilityLabel={e.label}
+                  onPress={() => onPick(e.id)}
                   style={[m_.railItem, on && m_.railOn]}
                 >
                   {on && <View style={m_.railBar} />}
-                  <Icon name={CATEGORY_GLYPH[c.code]} size={28} color={t.ink900} filled={on} />
+                  <Photo id={e.photo} glyph={glyph} style={m_.railPhoto} />
                   <Text style={[m_.railLabel, on && m_.railLabelOn]} numberOfLines={2}>
-                    {c.name}
+                    {e.label}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
           <View style={m_.panel}>
-            {summary ? (
-              <View style={m_.band}>
-                <Text style={m_.bandTitle} accessibilityRole="header">
-                  {cat.name}
-                </Text>
-                <Text style={m_.bandCounts}>{summary.counts}</Text>
-                {summary.note && <Text style={m_.bandNote}>{summary.note}</Text>}
-              </View>
-            ) : (
-              <View style={m_.panelHead}>
-                <Text style={m_.panelTitle} accessibilityRole="header">
-                  {cat.name}
-                </Text>
-                <View style={m_.rule} />
-              </View>
+            {cat && (
+              <>
+                <View style={m_.catHead}>
+                  <Text style={m_.bandTitle} accessibilityRole="header">
+                    {cat.name}
+                  </Text>
+                  {summary && <Text style={m_.bandCounts}>{summary.counts}</Text>}
+                  {summary?.note && <Text style={m_.bandNote}>{summary.note}</Text>}
+                  <TextLink
+                    label={
+                      summary
+                        ? `See all ${summary.total} ${summary.total === 1 ? 'product' : 'products'}`
+                        : `See all in ${cat.name}`
+                    }
+                    onPress={() => nav.open({ name: 'products', query: { category: cat.code } })}
+                  />
+                </View>
+                <View style={m_.block}>
+                  <PaneHead title="Shop by type" />
+                  <GroupTiles
+                    width={pane}
+                    groups={cat.groups
+                      .filter((g) => g.count > 0)
+                      .map((g) => ({ ...g, category: cat.code }))}
+                    onOpen={(g) =>
+                      nav.open({
+                        name: 'products',
+                        query: { category: g.category, group: g.slug },
+                      })
+                    }
+                  />
+                </View>
+              </>
             )}
-            <GroupTiles
-              groups={cat.groups.map((g) => ({ ...g, category: cat.code }))}
-              onOpen={(g) =>
-                nav.open({ name: 'products', query: { category: g.category, group: g.slug } })
-              }
-            />
-            <TextLink
-              label={
-                summary
-                  ? `See all ${summary.total} ${summary.total === 1 ? 'product' : 'products'}`
-                  : `See all in ${cat.name}`
-              }
-              onPress={() => nav.open({ name: 'products', query: { category: cat.code } })}
-            />
+            {sel === 'offers' && d.offers.length > 0 && (
+              <TextLink
+                label="All brand offers"
+                onPress={() => nav.open({ name: 'offers', filter: {} })}
+              />
+            )}
+            {blocks.map((b) => (
+              <PaneBlock key={b.id} block={b} width={pane} nav={nav} />
+            ))}
+            {!cat && blocks.length === 0 && sel !== 'offers' && (
+              <Text style={m_.paneWait}>Loading…</Text>
+            )}
           </View>
         </View>
       )}
@@ -271,7 +354,13 @@ function CategoryLanding({
   );
   return (
     <>
-      <BrandAndPrice brands={brands} bands={bands} category={category} nav={nav} />
+      <BrandAndPrice
+        brands={brands}
+        bands={bands}
+        category={category}
+        nav={nav}
+        cards={uniqueCards([fd.items, ...Object.values(seen)])}
+      />
       {rails.map((r) =>
         r.source === 'read' ? <RailFetch key={`f-${r.id}`} rail={r} report={report} /> : null,
       )}
@@ -292,13 +381,32 @@ export function ShopMenuScreen({
   role: Role;
 }) {
   const q = useCatalogueHome();
-  const [open, setOpen] = useState<CategoryCode | undefined>(code);
+  // Ruling 394: the brand facet and the products with customer offers, for Brands and Offers.
+  const all = useAccountQuery(productsPath({}), ProductsResponse);
+  const offered = useAccountQuery(productsPath({ has: 'offer' }), ProductsResponse);
+  const [open, setOpen] = useState<MenuSection | undefined>(code);
   const [summary, setSummary] = useState<
     { code: CategoryCode; counts: string; total: number; note?: string } | undefined
   >();
   const ordering = useContext(OrderingContext);
   const d = q.state === 'ok' ? q.data : undefined;
-  const cat = d ? (d.categories.find((c) => c.code === open) ?? d.categories[0]) : undefined;
+  const ad = all.state === 'ok' ? all.data : undefined;
+  const od = offered.state === 'ok' ? offered.data : undefined;
+  const extra: MenuExtra = {
+    ...(ad ? { all: { items: ad.items, brands: ad.facets.brands } } : {}),
+    ...(od ? { offered: { items: od.items, facets: od.facets } } : {}),
+  };
+  const sel = d
+    ? pickSection(
+        menuEntries(d, {
+          all: extra.all?.items,
+          brands: extra.all?.brands.length ?? 0,
+          offered: extra.offered?.items,
+        }),
+        open,
+      )
+    : undefined;
+  const cat = d ? d.categories.find((c) => c.code === sel) : undefined;
   const catCode = cat?.code;
   const onSummary = useCallback(
     (s: { counts: string; total: number; note?: string } | undefined) =>
@@ -320,11 +428,12 @@ export function ShopMenuScreen({
       {d && (
         <ShopMenuView
           d={d}
-          open={open}
+          open={sel}
           onPick={setOpen}
           nav={nav}
           onOrders={ordering ? () => ordering.open(ORDERS_ROUTE) : undefined}
           summary={summary && summary.code === catCode ? summary : undefined}
+          extra={extra}
         />
       )}
       {d && cat && (
@@ -768,18 +877,18 @@ export const m_ = StyleSheet.create({
   linkMain: { flex: 1, gap: 2 },
   linkTitle: { fontFamily: fontFamily.bold, fontSize: 16, color: t.ink900 },
   linkSub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
-  menu: { flexDirection: 'row', backgroundColor: t.surface, minHeight: 360 },
-  rail: { width: 98, backgroundColor: t.tile, borderRightWidth: 1, borderRightColor: t.line200 },
+  menu: { flexDirection: 'row', backgroundColor: t.surface, minHeight: 420 },
+  // Ruling 394: Amazon's menu rail, 96 px (MENU_RAIL), light grey with the open one white.
+  rail: { width: MENU_RAIL, backgroundColor: t.tile },
   railItem: {
-    minHeight: 84,
+    minHeight: 92,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
     paddingHorizontal: 6,
     paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line200,
   },
+  railPhoto: { width: 44, height: 44, backgroundColor: 'transparent' },
   railOn: { backgroundColor: t.surface },
   railBar: {
     position: 'absolute',
@@ -799,28 +908,13 @@ export const m_ = StyleSheet.create({
     color: t.ink700,
   },
   railLabelOn: { fontFamily: fontFamily.bold, color: t.ink900 },
-  panel: { flex: 1, padding: 12, gap: 10 },
-  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  band: {
-    gap: 2,
-    marginHorizontal: -4,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderRadius: r.tile,
-    borderLeftWidth: 4,
-    borderLeftColor: t.gold400,
-    backgroundColor: t.amber100,
-  },
-  bandTitle: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 25, color: t.ink900 },
+  panel: { flex: 1, padding: 12, gap: 14 },
+  catHead: { gap: 2 },
+  block: { gap: 10 },
+  paneWait: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
+  bandTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 23, color: t.ink900 },
   bandCounts: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink700 },
   bandNote: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 15, color: t.ink600 },
-  panelTitle: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
-  rule: {
-    flex: 1,
-    borderTopWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: t.line300,
-  },
   filters: { backgroundColor: t.surface },
   chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center' },
   sortLabel: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink600 },
