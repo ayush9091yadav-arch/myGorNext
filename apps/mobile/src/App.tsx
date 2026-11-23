@@ -40,9 +40,7 @@ function Root() {
   if (state.status === 'unreachable')
     return (
       <View style={s.boot}>
-        <Text style={s.bootText}>
-          The partner portal could not be reached. Check your connection.
-        </Text>
+        <Text style={s.bootText}>myGroNext could not be reached. Check your connection.</Text>
         <Button label="Try again" onPress={() => void reload()} />
       </View>
     );

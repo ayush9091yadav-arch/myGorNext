@@ -282,9 +282,9 @@ export class MessageDispatcher {
       mail: (r: Recipient) => ({
         subject: `${BRAND.name}: new login`,
         text: r.self
-          ? `New login to your ${BRAND.name} partner portal account: ${device}${where}, ${at} IST.\n` +
+          ? `New login to your ${BRAND.name} account: ${device}${where}, ${at} IST.\n` +
             `Not you? Call ${phone}.`
-          : `New login by ${person.name} to your firm's ${BRAND.name} partner portal: ${device}${where}, ${at} IST.\n` +
+          : `New login by ${person.name} to your firm's ${BRAND.name}: ${device}${where}, ${at} IST.\n` +
             `Not expected? Call ${phone}.`,
       }),
     };
@@ -308,9 +308,9 @@ export class MessageDispatcher {
       recipients,
       params: [label, person.name, when, phone],
       mail: () => ({
-        subject: `${BRAND.name}: partner portal account change`,
+        subject: `${BRAND.name}: account change`,
         text:
-          `${label} for ${person.name} on the ${BRAND.name} partner portal. ` +
+          `${label} for ${person.name} on ${BRAND.name}. ` +
           `Takes effect: ${when}${p.effectiveAt ? ' IST' : ''}.\nNot expected? Call ${phone}.`,
       }),
     };
