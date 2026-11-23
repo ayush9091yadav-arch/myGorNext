@@ -17,6 +17,7 @@ import {
   type Role,
 } from '@mygronext/shared';
 import { fontFamily, t, TARGET } from '../theme';
+import { StackView } from '../nav/StackView';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { Icon } from './icons';
 import { lookUpDocument } from './lookUpDocument';
@@ -177,148 +178,167 @@ export function OutstandingScreen({
   };
 
   return (
-    <View style={o_.fill}>
-      {doc && (
-        <DocumentDetailScreen
-          row={doc}
-          today={today}
-          mayPdf={mayDetail}
-          onBack={() => setDoc(null)}
-          backLabel="Outstanding"
-          openProduct={openProduct}
-          role={role}
-          firmName={firmName}
-        />
-      )}
-      {/* Kept mounted under the document, so Back returns to the same scroll position. */}
-      <View style={doc ? o_.hidden : o_.fill}>
-        <ScrollView style={h.scroll} contentContainerStyle={h.body}>
-          <PageHead title="Outstanding" onBack={onBack} />
-          <Notice q={q} />
-          {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
-          {o && o.items.length > 0 && (
-            <>
-              <View style={o_.band}>
-                <View style={o_.money} accessibilityLabel="Total outstanding">
-                  <Text style={h.moneyLabel}>
-                    Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
-                  </Text>
-                  <BigAmount value={o.total} />
-                  <Text style={h.sub}>Amounts include GST</Text>
-                  <AgeingBar ageing={ageingOf(o.items, today)} />
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={h.rail}
-                  accessibilityLabel="At a glance"
-                >
-                  {glanceCards(o, lines, mayLedger, today).map((c) => (
-                    <Pressable
-                      key={c.title}
-                      accessibilityRole="link"
-                      onPress={() => go(c.to)}
-                      style={h.card}
+    <StackView
+      onBack={() => setDoc(null)}
+      layers={[
+        // Kept mounted under the document, so Back returns to the same scroll position.
+        {
+          key: 'list',
+          node: (
+            <View style={o_.fill}>
+              <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+                <PageHead title="Outstanding" onBack={onBack} />
+                <Notice q={q} />
+                {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
+                {o && o.items.length > 0 && (
+                  <>
+                    <View style={o_.band}>
+                      <View style={o_.money} accessibilityLabel="Total outstanding">
+                        <Text style={h.moneyLabel}>
+                          Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
+                        </Text>
+                        <BigAmount value={o.total} />
+                        <Text style={h.sub}>Amounts include GST</Text>
+                        <AgeingBar ageing={ageingOf(o.items, today)} />
+                      </View>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={h.rail}
+                        accessibilityLabel="At a glance"
+                      >
+                        {glanceCards(o, lines, mayLedger, today).map((c) => (
+                          <Pressable
+                            key={c.title}
+                            accessibilityRole="link"
+                            onPress={() => go(c.to)}
+                            style={h.card}
+                          >
+                            <Text style={h.cardTitle}>{c.title}</Text>
+                            <Text style={[h.cardValue, c.bad && h.red]}>
+                              {c.value === null
+                                ? '—'
+                                : 'money' in c.value
+                                  ? shortInr(c.value.money)
+                                  : String(c.value.count)}
+                            </Text>
+                            <Text style={h.cardNote}>{c.note}</Text>
+                          </Pressable>
+                        ))}
+                      </ScrollView>
+                    </View>
+
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={o_.chipsWrap}
+                      contentContainerStyle={o_.chips}
                     >
-                      <Text style={h.cardTitle}>{c.title}</Text>
-                      <Text style={[h.cardValue, c.bad && h.red]}>
-                        {c.value === null
-                          ? '—'
-                          : 'money' in c.value
-                            ? shortInr(c.value.money)
-                            : String(c.value.count)}
-                      </Text>
-                      <Text style={h.cardNote}>{c.note}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={o_.chipsWrap}
-                contentContainerStyle={o_.chips}
-              >
-                <Chip
-                  label="All"
-                  count={o.items.length}
-                  on={show === 'all'}
-                  onPress={() => setShow('all')}
-                />
-                {groups.map((g) => (
-                  <Chip
-                    key={g.key}
-                    label={g.label}
-                    count={g.rows.length}
-                    on={show === g.key}
-                    onPress={() => setShow(g.key)}
-                  />
-                ))}
-              </ScrollView>
-
-              <Sheet label="Open items" dense>
-                {visible.map((g) => (
-                  <View key={g.key}>
-                    <GroupHead
-                      name={g.label}
-                      meta={`${g.rows.length} ${g.rows.length === 1 ? 'item' : 'items'}, ${amount(sumMoney(g.rows.map((r) => r.open)))}`}
-                    />
-                    {g.rows.map((i) => (
-                      <OpenItemRow
-                        key={i.id}
-                        item={i}
-                        badge={badgeOf(i, g.key, today)}
-                        onOpen={openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined}
-                        busy={finding === i.id}
-                        note={note?.at === i.id ? note.text : undefined}
+                      <Chip
+                        label="All"
+                        count={o.items.length}
+                        on={show === 'all'}
+                        onPress={() => setShow('all')}
                       />
-                    ))}
-                  </View>
-                ))}
-              </Sheet>
+                      {groups.map((g) => (
+                        <Chip
+                          key={g.key}
+                          label={g.label}
+                          count={g.rows.length}
+                          on={show === g.key}
+                          onPress={() => setShow(g.key)}
+                        />
+                      ))}
+                    </ScrollView>
 
-              <Sheet label="Outstanding by due date" dense>
-                <Text style={o_.cardTitle} accessibilityRole="header">
-                  By due date
-                </Text>
-                {(
-                  [
-                    ['Overdue', o.overdue],
-                    ['Due in 7 days', o.dueIn7],
-                    ['Due later', o.dueLater],
-                    ['Cheques in hand', o.chequesInHand],
-                  ] as const
-                ).map(([label, v]) => (
-                  <View key={label} style={o_.bucket}>
-                    <Text style={o_.bucketLabel}>{label}</Text>
-                    <Text style={[o_.bucketFig, label === 'Overdue' && toPaise(v) > 0n && h.red]}>
-                      {amount(v)}
-                    </Text>
-                  </View>
-                ))}
-                <View style={[o_.bucket, o_.total]}>
-                  <Text style={[o_.bucketLabel, o_.strong]}>
-                    Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
-                  </Text>
-                  <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
-                </View>
-                {ledgerTieLine(o, amount) !== null && (
-                  <View style={o_.recon}>
-                    <Icon name="check" size={18} color={t.green700} />
-                    <Text style={o_.reconText}>{ledgerTieLine(o, amount)}</Text>
-                  </View>
+                    <Sheet label="Open items" dense>
+                      {visible.map((g) => (
+                        <View key={g.key}>
+                          <GroupHead
+                            name={g.label}
+                            meta={`${g.rows.length} ${g.rows.length === 1 ? 'item' : 'items'}, ${amount(sumMoney(g.rows.map((r) => r.open)))}`}
+                          />
+                          {g.rows.map((i) => (
+                            <OpenItemRow
+                              key={i.id}
+                              item={i}
+                              badge={badgeOf(i, g.key, today)}
+                              onOpen={
+                                openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined
+                              }
+                              busy={finding === i.id}
+                              note={note?.at === i.id ? note.text : undefined}
+                            />
+                          ))}
+                        </View>
+                      ))}
+                    </Sheet>
+
+                    <Sheet label="Outstanding by due date" dense>
+                      <Text style={o_.cardTitle} accessibilityRole="header">
+                        By due date
+                      </Text>
+                      {(
+                        [
+                          ['Overdue', o.overdue],
+                          ['Due in 7 days', o.dueIn7],
+                          ['Due later', o.dueLater],
+                          ['Cheques in hand', o.chequesInHand],
+                        ] as const
+                      ).map(([label, v]) => (
+                        <View key={label} style={o_.bucket}>
+                          <Text style={o_.bucketLabel}>{label}</Text>
+                          <Text
+                            style={[o_.bucketFig, label === 'Overdue' && toPaise(v) > 0n && h.red]}
+                          >
+                            {amount(v)}
+                          </Text>
+                        </View>
+                      ))}
+                      <View style={[o_.bucket, o_.total]}>
+                        <Text style={[o_.bucketLabel, o_.strong]}>
+                          Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
+                        </Text>
+                        <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
+                      </View>
+                      {ledgerTieLine(o, amount) !== null && (
+                        <View style={o_.recon}>
+                          <Icon name="check" size={18} color={t.green700} />
+                          <Text style={o_.reconText}>{ledgerTieLine(o, amount)}</Text>
+                        </View>
+                      )}
+                    </Sheet>
+                    <View style={o_.pad}>
+                      <HelpCard />
+                    </View>
+                  </>
                 )}
-              </Sheet>
-              <View style={o_.pad}>
-                <HelpCard />
-              </View>
-            </>
-          )}
-          {o && q.asOf && <AsOf asOf={q.asOf} />}
-        </ScrollView>
-      </View>
-    </View>
+                {o && q.asOf && <AsOf asOf={q.asOf} />}
+              </ScrollView>
+            </View>
+          ),
+        },
+        ...(doc
+          ? [
+              {
+                key: `doc-${doc.id}`,
+                node: (
+                  <DocumentDetailScreen
+                    row={doc}
+                    today={today}
+                    mayPdf={mayDetail}
+                    onBack={() => setDoc(null)}
+                    backLabel="Outstanding"
+                    openProduct={openProduct}
+                    role={role}
+                    firmName={firmName}
+                  />
+                ),
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 

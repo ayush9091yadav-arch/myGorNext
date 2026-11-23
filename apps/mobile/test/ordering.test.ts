@@ -226,7 +226,9 @@ describe('who sees ordering (Rulings 241, 260)', () => {
     expect(home).toMatch(/useOrderingState\(mayOrder\(me\), openOrdering\)/);
     // Ruling 348: the cart is the Cart tab (tabsFor with mayOrder), shown only with a context
     expect(home).toMatch(/tabsFor\(me\.role, mayOrder\(me\)\)/);
-    expect(home).toMatch(/tab === 'cart' && ordering && !orderTop && \(\s*<CartScreen/);
+    expect(home).toMatch(/tab === 'cart' && ordering && \(\s*<CartScreen/);
+    // Ruling 388: under the ordering screens the cart is mounted only while a swipe reveals it.
+    expect(home).toMatch(/lazy: tab === 'cart'/);
     expect(home).not.toMatch(/<CartButton/);
     expect(home).toMatch(/if \(!mayViewOrders\(me\)\) return;/);
     const ctx = readFileSync(join(import.meta.dirname, '../src/ordering/context.tsx'), 'utf8');

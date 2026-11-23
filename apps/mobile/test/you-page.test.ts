@@ -212,7 +212,10 @@ describe('ledger row opens its document (Ruling 349)', () => {
     const s = src('account/LedgerScreen.tsx');
     expect(s).toMatch(/onBack=\{\(\) => setDoc\(null\)\}/);
     expect(s).toMatch(/backLabel="Ledger"/);
-    expect(s).toMatch(/<View style=\{doc \? l\.hidden : l\.fill\}>/);
+    // Ruling 388: the ledger is the stack's bottom layer, kept mounted under the document.
+    expect(s).toMatch(
+      /<StackView\s+onBack=\{\(\) => setDoc\(null\)\}\s+layers=\{\[[\s\S]*?key: 'list'/,
+    );
   });
 });
 
@@ -524,8 +527,11 @@ describe('Outstanding rows open their document (Ruling 385)', () => {
   });
 
   it('the screen stays mounted under the document, so Back keeps the scroll', () => {
-    expect(src('account/OutstandingScreen.tsx')).toMatch(/doc \? o_\.hidden : o_\.fill/);
-    expect(src('account/HomeScreen.tsx')).toMatch(/doc \? h\.hidden : h\.fill/);
+    // Ruling 388: the list is the stack's bottom layer (StackView keeps every layer mounted).
+    for (const f of ['account/OutstandingScreen.tsx', 'account/HomeScreen.tsx'])
+      expect(src(f)).toMatch(
+        /<StackView\s+onBack=\{\(\) => setDoc\(null\)\}\s+layers=\{\[[\s\S]*?key: 'list'/,
+      );
   });
 
   it('a Home open bill with the detail opens it; without, it links to Outstanding', () => {

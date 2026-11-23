@@ -95,7 +95,10 @@ describe('the bell (Ruling 195)', () => {
     expect(home).toMatch(
       /right=\{[\s\S]*?<BellButton count=\{unread\} onPress=\{openNotifications\} \/>/,
     );
-    expect(home).toMatch(/tab === 'home' && notifying && \(\s+<NotificationsScreen/);
+    // Ruling 388: the notices are a screen on the Home tab's stack, over Home.
+    expect(home).toMatch(
+      /\.\.\.\(notifying\s*\?\s*\[\s*\{\s*key: 'notifications',\s*node: \(\s*<NotificationsScreen/,
+    );
     expect(home).toMatch(/if \(notifying\) \{\s+setNotifying\(false\);\s+return true;/);
     // Settings only when the API says message alerts are on.
     expect(home).toMatch(/messages=\{me\.features\.messages\}/);

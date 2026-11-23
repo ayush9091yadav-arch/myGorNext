@@ -211,7 +211,10 @@ describe('Report a problem', () => {
   it('opens from Account and from Home, under the Account tab; Back closes it', () => {
     const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
     const home = src('Home.tsx');
-    expect(home).toMatch(/tab === 'account' && page === null && reporting && \(?\s*<ReportScreen/);
+    // Ruling 388: Report a problem is a screen on the You tab's stack (when no page is open).
+    expect(home).toMatch(
+      /: reporting\s*\?\s*\[\s*\{\s*key: 'report',\s*node: <ReportScreen onBack=\{\(\) => setReporting\(false\)\} \/>/,
+    );
     expect(home).toMatch(/report=\{openReport\}/);
     expect(home).toMatch(/onReport=\{openReport\}/);
     expect(home).toMatch(/if \(reporting\) \{\s+setReporting\(false\);\s+return true;/);

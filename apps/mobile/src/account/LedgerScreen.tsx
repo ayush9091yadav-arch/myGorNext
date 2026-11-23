@@ -12,6 +12,7 @@ import {
   type Role,
 } from '@mygronext/shared';
 import { fontFamily, t, TARGET } from '../theme';
+import { StackView } from '../nav/StackView';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { Icon } from './icons';
 import { lookUpDocument } from './lookUpDocument';
@@ -213,98 +214,115 @@ export function LedgerScreen({
   };
 
   return (
-    <View style={l.fill}>
-      {doc && (
-        <DocumentDetailScreen
-          row={doc}
-          today={today}
-          mayPdf={mayDetail}
-          onBack={() => setDoc(null)}
-          backLabel="Ledger"
-          openProduct={openProduct}
-          role={role}
-          firmName={firmName}
-        />
-      )}
-      {/* Kept mounted under the document, so Back returns to the same scroll position. */}
-      <View style={doc ? l.hidden : l.fill}>
-        <ScrollView style={h.scroll} contentContainerStyle={h.body}>
-          <PageHead title="Ledger" onBack={onBack} />
-          {st && (
-            <View style={o_.money} accessibilityLabel="Closing balance">
-              <Text style={h.moneyLabel}>Closing balance</Text>
-              <BigAmount value={st.closing} />
-              <Text style={h.sub}>On {formatDmy(st.to)}. The ledger runs up to yesterday.</Text>
-              {mayPdf && (
-                <PdfButton
-                  path={`/ledger/pdf?from=${range.from}&to=${range.to}`}
-                  name={`ledger-${range.from}-${range.to}.pdf`}
-                  label="Ledger PDF"
-                  a11y={`Open the ledger PDF, ${formatDmy(range.from)} to ${formatDmy(range.to)}`}
-                />
-              )}
-            </View>
-          )}
-          <PeriodPicker
-            value={range}
-            today={today}
-            until="yesterday"
-            onChange={(x) => {
-              setRange(x);
-              setAll(false);
-            }}
-          />
-          <Notice q={q} />
-          {st && (
-            <>
-              <Sheet label="Statement totals" dense>
-                <View style={l.stat4}>
-                  {(
-                    [
-                      ['Opening', formatDrCr(st.opening)],
-                      ['Debit', formatInr(st.debit)],
-                      ['Credit', formatInr(st.credit)],
-                      ['Closing', formatDrCr(st.closing)],
-                    ] as const
-                  ).map(([k, v]) => (
-                    <View key={k} style={l.stat}>
-                      <Text style={h.sub}>{k}</Text>
-                      <Text style={[l.statFig, k === 'Credit' && h.green]}>{v}</Text>
-                    </View>
-                  ))}
-                </View>
-              </Sheet>
-              <Sheet label="Transactions" dense>
-                <Text style={o_.cardTitle}>Transactions</Text>
-                {st.lines.length === 0 ? (
-                  <Text style={h.empty}>No transactions in this period</Text>
-                ) : (
-                  ledgerRows(st, all ? null : PHONE_LINES).map((row, i) => (
-                    <LedgerRowView
-                      key={i}
-                      row={row}
-                      onMore={() => setAll(true)}
-                      onOpen={
-                        row.kind === 'line' && ledgerRowOpens(row.line, mayDetail)
-                          ? () => void openLine(row.line, i)
-                          : undefined
-                      }
-                      busy={finding === i}
-                      note={note?.at === i ? note.text : undefined}
-                    />
-                  ))
+    <StackView
+      onBack={() => setDoc(null)}
+      layers={[
+        // Kept mounted under the document, so Back returns to the same scroll position.
+        {
+          key: 'list',
+          node: (
+            <View style={l.fill}>
+              <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+                <PageHead title="Ledger" onBack={onBack} />
+                {st && (
+                  <View style={o_.money} accessibilityLabel="Closing balance">
+                    <Text style={h.moneyLabel}>Closing balance</Text>
+                    <BigAmount value={st.closing} />
+                    <Text style={h.sub}>
+                      On {formatDmy(st.to)}. The ledger runs up to yesterday.
+                    </Text>
+                    {mayPdf && (
+                      <PdfButton
+                        path={`/ledger/pdf?from=${range.from}&to=${range.to}`}
+                        name={`ledger-${range.from}-${range.to}.pdf`}
+                        label="Ledger PDF"
+                        a11y={`Open the ledger PDF, ${formatDmy(range.from)} to ${formatDmy(range.to)}`}
+                      />
+                    )}
+                  </View>
                 )}
-              </Sheet>
-              <CodesLegend />
-              <View style={o_.pad}>
-                <HelpCard />
-              </View>
-            </>
-          )}
-          {st && q.asOf && <AsOf asOf={q.asOf} />}
-        </ScrollView>
-      </View>
-    </View>
+                <PeriodPicker
+                  value={range}
+                  today={today}
+                  until="yesterday"
+                  onChange={(x) => {
+                    setRange(x);
+                    setAll(false);
+                  }}
+                />
+                <Notice q={q} />
+                {st && (
+                  <>
+                    <Sheet label="Statement totals" dense>
+                      <View style={l.stat4}>
+                        {(
+                          [
+                            ['Opening', formatDrCr(st.opening)],
+                            ['Debit', formatInr(st.debit)],
+                            ['Credit', formatInr(st.credit)],
+                            ['Closing', formatDrCr(st.closing)],
+                          ] as const
+                        ).map(([k, v]) => (
+                          <View key={k} style={l.stat}>
+                            <Text style={h.sub}>{k}</Text>
+                            <Text style={[l.statFig, k === 'Credit' && h.green]}>{v}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </Sheet>
+                    <Sheet label="Transactions" dense>
+                      <Text style={o_.cardTitle}>Transactions</Text>
+                      {st.lines.length === 0 ? (
+                        <Text style={h.empty}>No transactions in this period</Text>
+                      ) : (
+                        ledgerRows(st, all ? null : PHONE_LINES).map((row, i) => (
+                          <LedgerRowView
+                            key={i}
+                            row={row}
+                            onMore={() => setAll(true)}
+                            onOpen={
+                              row.kind === 'line' && ledgerRowOpens(row.line, mayDetail)
+                                ? () => void openLine(row.line, i)
+                                : undefined
+                            }
+                            busy={finding === i}
+                            note={note?.at === i ? note.text : undefined}
+                          />
+                        ))
+                      )}
+                    </Sheet>
+                    <CodesLegend />
+                    <View style={o_.pad}>
+                      <HelpCard />
+                    </View>
+                  </>
+                )}
+                {st && q.asOf && <AsOf asOf={q.asOf} />}
+              </ScrollView>
+            </View>
+          ),
+        },
+        ...(doc
+          ? [
+              {
+                key: `doc-${doc.id}`,
+                node: (
+                  <DocumentDetailScreen
+                    row={doc}
+                    today={today}
+                    mayPdf={mayDetail}
+                    onBack={() => setDoc(null)}
+                    backLabel="Ledger"
+                    openProduct={openProduct}
+                    role={role}
+                    firmName={firmName}
+                  />
+                ),
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
