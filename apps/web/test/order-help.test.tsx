@@ -49,7 +49,7 @@ async function open(hash: string, m: Me = as('owner')) {
   await screen.findByRole('banner');
   return userEvent.setup();
 }
-const emptyCart = { lines: [], units: 0, totalInclGst: '0.00', ready: false };
+const emptyCart = { lines: [], units: 0, totalInclGst: '0.00', ready: false, saved: [] };
 const visible = () => document.body.textContent ?? '';
 const bodies = (method: string, path: string): unknown[] =>
   (globalThis.fetch as unknown as Mock).mock.calls

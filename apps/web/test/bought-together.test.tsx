@@ -43,7 +43,7 @@ const price = (a: string) => ({ price: { amountInclGst: a, from: '2026-11-01' } 
 const BAG = card(11, { name: 'Lumen Laptop Bag', ...price('900.00') });
 const KB = card(12, { name: 'Lumen Keyboard Combo', ...price('1100.00') });
 const cartOk = ok({
-  data: { lines: [], units: 0, totalInclGst: '0.00', ready: false },
+  data: { lines: [], units: 0, totalInclGst: '0.00', ready: false, saved: [] },
   asOf: AS_OF,
 });
 const section = () => screen.findByRole('region', { name: 'Frequently bought together' });
