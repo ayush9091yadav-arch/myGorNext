@@ -459,6 +459,7 @@
   position: relative;
   display: grid;
   grid-template-columns: var(--node) minmax(0, 1fr);
+  align-content: start;
   gap: 12px;
   padding-bottom: 18px;
 }
