@@ -25,7 +25,6 @@ vi.mock('../src/api/client', () => ({
 vi.mock('../assets/brand/mygronext-lockup-light.png', () => ({ default: 1 }));
 
 const { reportScreenshot, resetScreenshotReports } = await import('../src/security/protect');
-const { Watermark, watermarkText } = await import('../src/security/Watermark');
 const { UPGRADE_TEXT, UPGRADE_TITLE, UpgradeScreen, storeLink } =
   await import('../src/security/UpgradeScreen');
 
@@ -46,22 +45,6 @@ describe('screenshot audit (Ruling 221)', () => {
       ['/me/screen-capture', { screen: 'ledger', platform: 'android' }],
       ['/me/screen-capture', { screen: 'documents', platform: 'android' }],
     ]);
-  });
-});
-
-describe('watermark (Ruling 222)', () => {
-  it('reads card code and date, never takes a touch and is hidden from screen readers', () => {
-    expect(watermarkText('C-DEV-0001', '2026-11-22')).toBe('C-DEV-0001 · 22-11-2026');
-    const tree = Watermark({ code: 'C-DEV-0001', today: '2026-11-22' });
-    const root = walk(tree)[0]!;
-    expect(root.props).toMatchObject({
-      pointerEvents: 'none',
-      accessibilityElementsHidden: true,
-      importantForAccessibility: 'no-hide-descendants',
-    });
-    const t = texts(tree);
-    expect(t.length).toBeGreaterThan(10);
-    expect(new Set(t)).toEqual(new Set(['C-DEV-0001 · 22-11-2026']));
   });
 });
 
@@ -101,11 +84,11 @@ describe('protected screens (Ruling 220)', async () => {
     expect(protectedScreenFor('account', 'report', undefined)).toBeNull();
   });
 
-  it('Home wires the block, the watermark and the version header on photos', async () => {
+  it('Home wires the block and the version header, and no watermark (Ruling 339)', async () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('../src/Home.tsx', import.meta.url), 'utf8');
     expect(src).toMatch(/useProtectedScreen\(shielded\)/);
-    expect(src).toMatch(/shielded !== null && <Watermark code=\{me\.firm\.code\}/);
+    expect(src).not.toMatch(/Watermark/);
     expect(src).toMatch(/authorization: `Bearer \$\{sid\}`, \.\.\.appHeaders\(\)/);
   });
 });

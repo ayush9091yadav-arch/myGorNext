@@ -16,7 +16,6 @@ import { appHeaders } from './api/client';
 import { tokenStore } from './auth/token-store';
 import { useProtectedScreen } from './security/protect';
 import { protectedScreenFor } from './security/screens';
-import { Watermark } from './security/Watermark';
 import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
 import { ShopTab } from './shop/ShopTab';
 import { ReportScreen } from './account/ReportScreen';
@@ -199,7 +198,7 @@ export function Home({ me }: { me: Me }) {
     return () => sub.remove();
   }, [tab, stack, backShop, picking, reporting, notifying, orderStack]);
 
-  // Rulings 220-222: the screenshot block, its audit and the firm-code watermark.
+  // Rulings 220-222: the screenshot block, and its audit (Ruling 339: no watermark).
   const shielded = protectedScreenFor(
     tab,
     notifying && tab === 'home'
@@ -412,7 +411,6 @@ export function Home({ me }: { me: Me }) {
                 />
               )}
             </View>
-            {shielded !== null && <Watermark code={me.firm.code} today={today} />}
           </View>
         </OrderingContext.Provider>
       </PhotoAuth.Provider>

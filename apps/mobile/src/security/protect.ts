@@ -21,7 +21,7 @@ import { apiPost } from '../api/client';
  *   recordings (best effort; Apple does not support it officially; proven only on a real iPhone);
  * - on iOS the app-switcher snapshot is blurred;
  * - a screenshot the system still reports (iOS; Android 14+) is sent to the API as an audit
- *   event with the screen's name only. The partner sees nothing: the watermark is the control.
+ *   event with the screen's name only. The partner sees nothing.
  * Report a problem, Notifications, the upgrade screen and the sign-in stay unprotected.
  */
 const KEY = 'mygronext-protected';
@@ -73,7 +73,7 @@ export function useProtectedScreen(screen: CaptureScreen | null): void {
     try {
       sub = addScreenshotListener(() => void reportScreenshot(screen));
     } catch {
-      sub = null; // no detection on this system; the block and the watermark still apply
+      sub = null; // no detection on this system; the block still applies
     }
     return () => sub?.remove();
   }, [screen, on]);

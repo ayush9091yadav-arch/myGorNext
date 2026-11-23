@@ -636,3 +636,5 @@ Plan 5a (rulings 153-175) closed every item below except those named in Ruling 1
 - Tailwind, TanStack Query, OpenAPI and OpenTelemetry from the architecture stack. (The shared `packages/ui` for design tokens is done: Ruling 210.)
 - The security spec's line-by-line human review of auth, RLS and migrations must happen before the pilot; the automated reviews do not replace it.
 - The commerce-first direction and the 01-12 schedule are the owner's call.
+
+339. **No watermark (supersedes 222).** The tiled "<card code> · <dd-mm-yyyy>" line over protected screens is removed from the app (the web never had one). Owner, 23-11-2026: "Amazon never does it; I do not want to see it" (asked why the firm code and a date showed on every screen). The screenshot block (Ruling 220), the screenshot report (221) and the app-switcher blur stay; they do not depend on the watermark. `/me` still returns `firm.code` (unused by the app now). Where 238 and 264 say the watermark covers a screen, read: the block and the report. Why: owner's word. Undo: restore `security/Watermark.tsx` and its mount in `Home.tsx` (git history, Ruling 222).
