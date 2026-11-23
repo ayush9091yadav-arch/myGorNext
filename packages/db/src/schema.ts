@@ -533,6 +533,51 @@ export const catalogueOfferSyncState = catalogue.table('offer_sync_state', {
   bundles: integer('bundles').notNull(),
 });
 
+/** "Frequently bought together" (migration 048): an item's partners, best first. Codes only. */
+export const catalogueItemAffinity = catalogue.table(
+  'item_affinity',
+  {
+    itemCode: text('item_code').notNull(),
+    rank: smallint('rank').notNull(),
+    withCode: text('with_code').notNull(),
+    confidence: numeric('confidence', { precision: 6, scale: 4 }).notNull(),
+    lift: numeric('lift', { precision: 12, scale: 4 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemCode, t.rank] }), unique().on(t.itemCode, t.withCode)],
+);
+
+/** An item group's partner groups, best first (the fallback when an item has little data). */
+export const catalogueGroupAffinity = catalogue.table(
+  'group_affinity',
+  {
+    groupCode: text('group_code').notNull(),
+    rank: smallint('rank').notNull(),
+    withGroup: text('with_group').notNull(),
+    confidence: numeric('confidence', { precision: 6, scale: 4 }).notNull(),
+    lift: numeric('lift', { precision: 12, scale: 4 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.groupCode, t.rank] }), unique().on(t.groupCode, t.withGroup)],
+);
+
+/** Per item group, its most bought items, best first. */
+export const catalogueGroupTop = catalogue.table(
+  'group_top',
+  {
+    groupCode: text('group_code').notNull(),
+    rank: smallint('rank').notNull(),
+    itemCode: text('item_code').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.groupCode, t.rank] }), unique().on(t.groupCode, t.itemCode)],
+);
+
+export const catalogueAffinitySyncState = catalogue.table('affinity_sync_state', {
+  id: boolean('id').primaryKey().default(true),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  computedAt: timestamp('computed_at', { withTimezone: true }),
+  items: integer('items').notNull(),
+  groups: integer('groups').notNull(),
+});
+
 /** Prices served to a firm per IST day: an audit log only (Ruling 114). Forced RLS on app.dealer_id. */
 export const priceView = dealer.table(
   'price_view',
