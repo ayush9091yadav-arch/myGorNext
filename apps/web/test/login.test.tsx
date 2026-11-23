@@ -253,7 +253,7 @@ describe('phone step', () => {
     expect(line()).toBe('You can try again now.');
     // Over: "Try again" goes back to the number, kept.
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(mobileInput()).toHaveValue('98250 00000');
 
     await user.click(getCode());
