@@ -314,7 +314,7 @@ export function SearchField({
           value={value}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
-          placeholder="Search products, models, part numbers"
+          placeholder="Search products, brands, model numbers"
           placeholderTextColor={t.ink600}
           returnKeyType="search"
           autoCorrect={false}

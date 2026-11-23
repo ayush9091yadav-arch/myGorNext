@@ -318,7 +318,7 @@ export function Shell() {
               id="band-search"
               type="search"
               enterKeyHint="search"
-              placeholder="Search products, models, brands"
+              placeholder="Search products, brands, model numbers"
               autoComplete="off"
               spellCheck={false}
               maxLength={120}

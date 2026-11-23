@@ -186,7 +186,6 @@ export function ShopMenuScreen({ code, nav }: { code?: CategoryCode; nav: ShopNa
       contentContainerStyle={m_.body}
       keyboardShouldPersistTaps="handled"
     >
-      <ShopSearch nav={nav} />
       <View style={m_.head}>
         <Text style={m_.title} accessibilityRole="header">
           Shop

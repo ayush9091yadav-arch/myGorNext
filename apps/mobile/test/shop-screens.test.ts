@@ -470,6 +470,13 @@ describe('home, shop first (Rulings 127, 137)', () => {
     expect(src).not.toMatch(/AgeingBar|glanceCards|BigAmount/);
   });
 
+  it('the search bar sits on top of every Shop screen (results, lists, product), once', () => {
+    const tab = readFileSync(join(import.meta.dirname, '../src/shop/ShopTab.tsx'), 'utf8');
+    expect(tab).toMatch(/<ShopSearch nav=\{\{ open \}\} \/>\s*\{stack\.map/);
+    const screens = readFileSync(join(import.meta.dirname, '../src/shop/ShopScreens.tsx'), 'utf8');
+    expect(screens).not.toMatch(/<ShopSearch nav=\{nav\}/);
+  });
+
   it('Switch firm only when the person has another firm (Ruling 136)', () => {
     const src = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
     expect(src).toMatch(/others\.length > 0 && \(/);
