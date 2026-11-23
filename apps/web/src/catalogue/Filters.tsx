@@ -22,7 +22,7 @@ import './filters.css';
  * Ruling 342: the product list's filters on the web, as Sales Connect's Stocks page has them,
  * partner-safe. On a computer a side panel that filters at once; on a narrow window the same
  * panel in a sheet with "Show results". Category, Item group, Brand, Price (price roles only:
- * five ranges and a min/max) and Show only (with brand offer, bundles, new launches). Never a
+ * five ranges and a min/max) and Show only (with brand offer, bundles, new launches, bestsellers: Ruling 408). Never a
  * stock or availability filter (decision 104).
  */
 
@@ -245,6 +245,14 @@ export function FilterPanel({
           />
           <span className="fp-label">New launches</span>
         </label>
+        <label className="fp-row">
+          <input
+            type="checkbox"
+            checked={query.best === '1'}
+            onChange={() => onChange({ ...query, best: query.best ? undefined : '1' })}
+          />
+          <span className="fp-label">Bestsellers</span>
+        </label>
       </fieldset>
     </div>
   );
@@ -357,6 +365,17 @@ export function FilterBar({
             onClick={() => onChange({ ...query, new: '1' })}
           >
             New launches
+          </button>
+        )}
+        {/* Ruling 408 */}
+        {!query.best && (
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={false}
+            onClick={() => onChange({ ...query, best: '1' })}
+          >
+            Bestsellers
           </button>
         )}
       </div>

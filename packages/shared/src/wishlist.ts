@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { withAsOf } from './asof.js';
+import { ProductBadge } from './badges.js';
 import { CategoryCode, PriceWithheld, ProductPrice } from './catalogue.js';
 
 /**
@@ -44,6 +45,11 @@ export const WishItem = z.strictObject({
   /** Price roles only, and only while listed (as a product card's `price`). */
   price: ProductPrice.optional(),
   priceWithheld: PriceWithheld.optional(),
+  /**
+   * Ruling 408: the product's badges, highest first (a card shows two), while listed; none
+   * when not listed. An older API sends none.
+   */
+  badges: z.array(ProductBadge).max(5).default([]),
   addedAt: z.iso.datetime(),
 });
 export type WishItem = z.infer<typeof WishItem>;

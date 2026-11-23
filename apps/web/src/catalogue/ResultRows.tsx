@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
+  cardBadges,
   ProductResponse,
   ProductsResponse,
   benefitCards,
@@ -22,6 +23,7 @@ import {
 import { AddToCart } from '../orders/AddToCart';
 import { WishHeart } from '../orders/wish';
 import { CardPrice, Photo } from './ProductCard';
+import { BadgeWords, CardBadges } from './Badges';
 import { TileList } from './CategoryGrid';
 import { RailFetch, RailView } from './CategoryLanding';
 import {
@@ -66,17 +68,13 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
     <li className="rr">
       <a className="rr-art" href={href} tabIndex={-1} aria-hidden="true">
         <Photo id={p.photo?.id} alt="" eager={eager} />
-        {(p.isNew || p.bundle) && (
-          <span className="pc-tags">
-            {p.isNew && <span className="pc-new">New</span>}
-            {p.bundle && <span className="pc-bundle">Bundle</span>}
-          </span>
-        )}
+        <CardBadges p={p} />
       </a>
       <div className="rr-info">
         <h2 className="rr-name">
           <a href={href}>{p.name}</a>
         </h2>
+        <BadgeWords list={cardBadges(p)} />
         <p className="rr-where">
           <span className="rr-brand">{p.brand}</span>
           {full && (

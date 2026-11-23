@@ -15,7 +15,18 @@ const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
 
 /** Exact raw keys (a zod parse could strip a leaked key, so bodies are checked raw). */
-const CARD_KEYS = ['brand', 'bundle', 'id', 'isNew', 'model', 'name', 'offerCount', 'photo'];
+const CARD_KEYS = [
+  'brand',
+  'bundle',
+  'id',
+  'isBack',
+  'isBestseller',
+  'isNew',
+  'model',
+  'name',
+  'offerCount',
+  'photo',
+];
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
 const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'warranty'];
@@ -256,6 +267,8 @@ describe('GET /v1/catalogue/home', () => {
       model: 'LB14-I5',
       photo: { id: photos['LB14I5-0'] },
       isNew: true,
+      isBestseller: false,
+      isBack: false,
       bundle: null,
       offerCount: 0,
     });
@@ -714,6 +727,8 @@ describe('GET /v1/catalogue/products/:id', () => {
         model: 'LB14-I5',
         photo: { id: photos['LB14I5-0'] },
         isNew: true,
+        isBestseller: false,
+        isBack: false,
         partNo: 'LB14I5-16-512',
         warranty: '1 year onsite',
         category: 'IT',

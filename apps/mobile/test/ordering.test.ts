@@ -256,6 +256,8 @@ describe('who sees ordering (Rulings 241, 260)', () => {
       isNew: false,
       bundle: null,
       offerCount: 0,
+      isBestseller: false,
+      isBack: false,
       partNo: null,
       warranty: null,
       category: 'IT',

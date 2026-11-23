@@ -1,10 +1,13 @@
 import {
+  BACK_DAYS,
   type CategoryCode,
+  NEW_LAUNCH_DAYS,
   WISHLIST_MAX,
   type WishItem,
   WishlistAdd,
   WishlistResponse,
   can,
+  productBadges,
   specValue,
   wishlistErrorText,
 } from '@mygronext/shared';
@@ -32,6 +35,8 @@ import { catalogueState } from '../orders/cart.repo.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
+import { bestsellerSql } from './catalogue.repo.js';
+import { cardExtras } from './offers.repo.js';
 import { PriceLog } from './price-log.js';
 
 const Id = z.uuid();
@@ -60,6 +65,10 @@ interface Row {
   photo_id: string | null;
   nlc: string | null;
   nlc_from: string | null;
+  /** Ruling 408: the card marks, false when not listed. */
+  is_new: boolean;
+  is_bestseller: boolean;
+  is_back: boolean;
 }
 
 /**
@@ -67,7 +76,7 @@ interface Row {
  * newest first, each joined to the catalogue item by code. A row whose item is gone keeps its
  * stored name and is `listed: false`.
  */
-async function rowsOf(tx: DealerTx, personId: string): Promise<Row[]> {
+async function rowsOf(tx: DealerTx, personId: string, today: string): Promise<Row[]> {
   return (
     await tx.query<Row>(
       `SELECT w.id, w.item_name, w.brand AS saved_brand, w.added_at,
@@ -75,7 +84,14 @@ async function rowsOf(tx: DealerTx, personId: string): Promise<Row[]> {
               COALESCE(i.category, g.category) AS category,
               (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id
                 ORDER BY p.ord LIMIT 1) AS photo_id,
-              i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from
+              i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from,
+              COALESCE(i.created_on > $2::date - ${NEW_LAUNCH_DAYS}, false) AS is_new,
+              (i.id IS NOT NULL AND ${bestsellerSql('i', '$2::date')}) AS is_bestseller,
+              (i.id IS NOT NULL AND EXISTS (
+                 SELECT 1 FROM catalogue.item_presence ip
+                  WHERE ip.code = i.code AND ip.back_at IS NOT NULL
+                    AND (ip.back_at AT TIME ZONE 'Asia/Kolkata')::date > $2::date - ${BACK_DAYS}))
+                AS is_back
          FROM dealer.wish_item w
          LEFT JOIN catalogue.item i ON i.code = w.item_code
          LEFT JOIN catalogue.brand b ON b.id = i.brand_id
@@ -83,7 +99,7 @@ async function rowsOf(tx: DealerTx, personId: string): Promise<Row[]> {
         WHERE w.person_id = $1
         ORDER BY w.added_at DESC, w.id
         LIMIT ${WISHLIST_MAX}`,
-      [personId],
+      [personId, today],
     )
   ).rows;
 }
@@ -114,7 +130,15 @@ export class WishlistController {
   /** The whole list, priced now for this role; logs the prices shown (Ruling 114). */
   private async list(tx: DealerTx, s: SessionData): Promise<WishlistResponse> {
     const st = await catalogueState(tx, this.clock.now());
-    const rows = await rowsOf(tx, s.personId);
+    const rows = await rowsOf(tx, s.personId, st.today);
+    // Ruling 408: offers and bundles only while the offers feed is fresh (decision 123).
+    const extras = st.offersLive
+      ? await cardExtras(
+          tx,
+          rows.flatMap((r) => (r.item_id === null ? [] : [r.item_id])),
+          st.today,
+        )
+      : new Map<string, { bundle: unknown; offerCount: number }>();
     const priced = can(s.role, 'catalogue.price');
     const items: WishItem[] = rows.map((r) => {
       const listed = r.item_id !== null;
@@ -138,6 +162,16 @@ export class WishlistController {
               photo: null,
             },
         listed,
+        badges:
+          r.item_id === null
+            ? []
+            : productBadges({
+                offerCount: extras.get(r.item_id)?.offerCount ?? 0,
+                isBestseller: r.is_bestseller,
+                isNew: r.is_new,
+                isBack: r.is_back,
+                bundle: extras.get(r.item_id)?.bundle ?? null,
+              }),
         addedAt: r.added_at.toISOString(),
       };
       if (!priced || !listed) return base;

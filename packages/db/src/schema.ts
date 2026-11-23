@@ -433,6 +433,36 @@ export const catalogueSearchMiss = catalogue.table(
   (t) => [primaryKey({ columns: [t.day, t.query] })],
 );
 
+// ---- Ruling 408 product badges (migration 051): codes, ranks and times only.
+
+/** The worker's own SAP aggregate (units over 30 days, distinct firms); the API cannot read it. */
+export const catalogueItemSales = catalogue.table('item_sales', {
+  itemCode: text('item_code').primaryKey(),
+  units: numeric('units', { precision: 14, scale: 3 }).notNull(),
+  buyers: integer('buyers').notNull(),
+});
+
+export const catalogueSalesState = catalogue.table('sales_state', {
+  id: boolean('id').primaryKey().default(true),
+  computedAt: timestamp('computed_at', { withTimezone: true }).notNull(),
+  since: date('since').notNull(),
+  items: integer('items').notNull(),
+});
+
+/** Bestsellers: rank within the item group (1 = most units). */
+export const catalogueBestseller = catalogue.table('bestseller', {
+  itemCode: text('item_code').primaryKey(),
+  groupRank: integer('group_rank').notNull(),
+  computedAt: timestamp('computed_at', { withTimezone: true }).notNull(),
+});
+
+/** When an item code left the catalogue and when it came back ("Back in stock"). */
+export const catalogueItemPresence = catalogue.table('item_presence', {
+  code: text('code').primaryKey(),
+  goneAt: timestamp('gone_at', { withTimezone: true }),
+  backAt: timestamp('back_at', { withTimezone: true }),
+});
+
 // ---- Plan 7 offers and bundles (migration 022): shown-to-partners only, joined by code.
 
 export const catalogueOffer = catalogue.table(

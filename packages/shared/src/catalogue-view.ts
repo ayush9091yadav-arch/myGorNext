@@ -37,6 +37,7 @@ const KEYS = [
   'offer',
   'has',
   'new',
+  'best',
   'minPrice',
   'maxPrice',
   'sort',
@@ -148,7 +149,8 @@ export function filterCount(q: ListQuery): number {
     (q.category ? 1 : 0) +
     (q.minPrice || q.maxPrice ? 1 : 0) +
     (q.has ? 1 : 0) +
-    (q.new ? 1 : 0)
+    (q.new ? 1 : 0) +
+    (q.best ? 1 : 0)
   );
 }
 
@@ -218,6 +220,11 @@ export function filterChips(
     delete without.new;
     chips.push({ key: 'new', label: 'New launches', without });
   }
+  if (q.best) {
+    const without = { ...q };
+    delete without.best;
+    chips.push({ key: 'best', label: 'Bestsellers', without });
+  }
   // Drop keys left undefined, so a chip's list is the same path as a typed one.
   return chips.map((c) => ({ ...c, without: tidy(c.without) }));
 }
@@ -247,6 +254,7 @@ export function parseListParams(get: (key: string) => string | null, role: Role)
   const has = get('has');
   if (has === 'bundle' || has === 'offer') out.has = has;
   if (get('new') === '1') out.new = '1';
+  if (get('best') === '1') out.best = '1';
   const min = PriceBound.safeParse(get('minPrice'));
   if (min.success) out.minPrice = min.data;
   const max = PriceBound.safeParse(get('maxPrice'));
