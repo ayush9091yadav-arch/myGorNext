@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
-  type LedgerStatement,
   type OpenItem,
   type Outstanding,
 } from '@mygronext/shared';
@@ -35,19 +34,17 @@ describe('tab bar', () => {
     expect(m.tabsFor('accounts')).toEqual(['home', 'shop', 'account']);
     expect(m.tabsFor('viewer')).toEqual(['home', 'shop', 'account']);
     expect(m.TAB_LABEL.account).toBe('You');
-    // the old tabs are now pages over You; the ledger only with ledger.view (Ruling 130)
-    expect(m.youPagesFor('owner')).toEqual(['outstanding', 'ledger', 'documents']);
-    expect(m.youPagesFor('accounts')).toEqual(['outstanding', 'ledger', 'documents']);
-    expect(m.youPagesFor('purchaser')).toEqual(['outstanding', 'documents']);
-    expect(m.youPagesFor('viewer')).toEqual(['outstanding', 'documents']);
+    // the old tabs are now pages over You; Ruling 399: no Ledger page for any role
+    expect(m.youPagesFor()).toEqual(['outstanding', 'documents']);
   });
 
-  it('the You page buttons: Your Orders as ordering allows, the ledger with ledger.view', () => {
-    expect(m.youButtons('owner', true)).toEqual(['orders', 'outstanding', 'ledger', 'documents']);
+  it('the You page buttons: Your Orders as ordering allows; Ruling 399: never a Ledger button', () => {
+    expect(m.youButtons('owner', true)).toEqual(['orders', 'outstanding', 'documents']);
     expect(m.youButtons('purchaser', true)).toEqual(['orders', 'outstanding', 'documents']);
-    expect(m.youButtons('accounts', false)).toEqual(['outstanding', 'ledger', 'documents']);
+    expect(m.youButtons('accounts', false)).toEqual(['outstanding', 'documents']);
     expect(m.youButtons('viewer', false)).toEqual(['outstanding', 'documents']);
-    expect(m.youPageOf('ledger')).toBe('ledger');
+    expect(m.youPageOf('outstanding')).toBe('outstanding');
+    expect(Object.keys(m.PAGE_LABEL)).toEqual(['outstanding', 'documents']);
     expect(m.youPageOf('account')).toBeNull();
   });
 
@@ -109,63 +106,8 @@ describe('tab bar', () => {
   });
 });
 
-const line = (date: string, n: number, over: Record<string, unknown> = {}) => ({
-  date,
-  code: 'IN' as const,
-  number: String(5000 + n),
-  narration: 'Sales',
-  debit: '100.00',
-  credit: '0.00',
-  balance: '100.00',
-  cancelled: false,
-  ...over,
-});
-
-const statement = (lines: ReturnType<typeof line>[]): LedgerStatement => ({
-  from: '2026-04-01',
-  to: '2026-11-19',
-  windowStart: '2026-04-01',
-  opening: '1000.00',
-  debit: '3000.00',
-  credit: '0.00',
-  closing: '4000.00',
-  lines,
-});
-
-describe('ledger rows (Ruling R16)', () => {
-  it('opening first, month headings, total and closing last', () => {
-    const rows = m.ledgerRows(
-      statement([line('2026-04-10', 1), line('2026-05-02', 2), line('2026-05-03', 3)]),
-      m.PHONE_LINES,
-    );
-    expect(rows.map((r) => r.kind)).toEqual([
-      'opening',
-      'month',
-      'line',
-      'month',
-      'line',
-      'line',
-      'total',
-      'closing',
-    ]);
-    expect(rows[3]).toMatchObject({ label: 'May 2026', n: 2, debit: '200.00' });
-  });
-
-  it('a phone shows the latest 25 lines with "Load more" for the earlier ones', () => {
-    const many = Array.from({ length: 30 }, (_, i) => line('2026-06-01', i));
-    const rows = m.ledgerRows(statement(many), m.PHONE_LINES);
-    const shown = rows.flatMap((r) => (r.kind === 'line' ? [r.line.number] : []));
-    expect(shown).toHaveLength(25);
-    expect(shown[0]).toBe('5005');
-    expect(rows[1]).toEqual({ kind: 'more', hidden: 5 });
-    // the month heading still counts the whole month
-    expect(rows[2]).toMatchObject({ kind: 'month', n: 30 });
-    const all = m.ledgerRows(statement(many), null);
-    expect(all.filter((r) => r.kind === 'line')).toHaveLength(30);
-    expect(all.some((r) => r.kind === 'more')).toBe(false);
-  });
-
-  it('presets end yesterday for the ledger, today for documents, held inside the window (Ruling 212)', () => {
+describe('period presets (Ruling 212)', () => {
+  it('presets end yesterday or today, held inside the window (Ruling 212)', () => {
     expect(m.periodChoices(TODAY, 'yesterday').map((p) => [p.label, p.range])).toEqual([
       ['This month', { from: '2026-11-01', to: '2026-11-19' }],
       ['Last month', { from: '2026-10-01', to: '2026-10-31' }],
@@ -246,8 +188,6 @@ describe('outstanding number cards (moved from Home, Ruling 127)', () => {
     dueLater: '0.00',
     chequesInHand: '-15000.00',
     total: '43000.00',
-    ledgerBalance: '58000.00',
-    tiesToLedger: true,
     items: [
       doc({}),
       doc({ number: '2', dueOn: '2026-11-25', overdueDays: null, open: '8000.00' }),
@@ -262,29 +202,17 @@ describe('outstanding number cards (moved from Home, Ruling 127)', () => {
     ],
   };
 
-  it('overdue, due in 7 days, last payment and cheques in hand', () => {
-    const lines = [line('2026-11-18', 1, { code: 'RCT', debit: '0.00', credit: '30000.00' })];
-    const cards = m.glanceCards(o, lines, true, TODAY);
-    expect(cards.map((c) => c.title)).toEqual([
-      'Overdue',
-      'Due in 7 days',
-      'Last payment',
-      'Cheques in hand',
-    ]);
+  it('overdue, due in 7 days and cheques in hand; Ruling 399: no last payment card', () => {
+    const cards = m.glanceCards(o, TODAY);
+    expect(cards.map((c) => c.title)).toEqual(['Overdue', 'Due in 7 days', 'Cheques in hand']);
     expect(cards[0]).toMatchObject({ bad: true, note: 'oldest 18 days' });
     expect(cards[1]?.note).toBe('1 bill, next 25-11');
-    expect(cards[2]).toMatchObject({ value: { money: '30000.00' }, note: 'RCT 18-11' });
-    expect(cards[3]).toMatchObject({ value: { count: 1 }, note: '₹15,000' });
-  });
-
-  it('no last payment card without the ledger', () => {
-    expect(m.glanceCards(o, undefined, false, TODAY).map((c) => c.title)).not.toContain(
-      'Last payment',
-    );
+    expect(cards[2]).toMatchObject({ value: { count: 1 }, note: '₹15,000' });
+    expect(cards.map((c) => c.to)).not.toContain('ledger');
   });
 });
 
-describe('rolled lines and the ledger tie (Rulings 98, 99)', () => {
+describe('rolled lines (Ruling 98)', () => {
   const item = (over: Partial<OpenItem>): OpenItem => ({
     id: '5f1e2d3c-4b5a-4968-8776-655443322119',
     kind: 'document',
@@ -298,7 +226,6 @@ describe('rolled lines and the ledger tie (Rulings 98, 99)', () => {
     cheque: null,
     ...over,
   });
-  const fmt = (v: string) => v;
 
   it('the rolled opening line reads Overdue; the rolled cheque line keeps its own name', () => {
     expect(m.openItemWhen(item({}))).toBe('Overdue');
@@ -320,21 +247,9 @@ describe('rolled lines and the ledger tie (Rulings 98, 99)', () => {
     expect(m.isRolled(cheque)).toBe(false);
   });
 
-  it('the R15 line only when the figures tie, with the API ledger figure', () => {
-    const o: Outstanding = {
-      overdue: '0.00',
-      dueIn7: '0.00',
-      dueLater: '0.00',
-      chequesInHand: '3400.00',
-      total: '7532.85',
-      ledgerBalance: '4132.85',
-      tiesToLedger: true,
-      items: [],
-    };
-    expect(m.ledgerTieLine(o, fmt)).toBe(
-      'Less cheques in hand, already credited in ledger: 3400.00 = Ledger balance ₹4,132.85 Dr',
-    );
-    expect(m.ledgerTieLine({ ...o, tiesToLedger: false }, fmt)).toBeNull();
+  it('Ruling 399: no ledger tie line any more', () => {
+    expect((m as Record<string, unknown>)['ledgerTieLine']).toBeUndefined();
+    expect((m as Record<string, unknown>)['ledgerRows']).toBeUndefined();
   });
 });
 
@@ -379,7 +294,7 @@ describe('wording rules', () => {
       const chat = f === join('account', 'MessageSettings.tsx') ? '' : 'whatsapp|';
       // Ruling 213 (amends 135): a documents.pdf row without a PDF says "PDF not available yet";
       // that one phrase is about the file, not goods, so it alone is allowed.
-      // Ruling 349: a ledger row whose document is not in the portal says "Details not available
+      // Ruling 385: a row whose document is not in the portal says "Details not available
       // for this document"; about the document, not goods, so it too is allowed.
       const said = words(src)
         .replace(/PDF not available yet/g, '')
@@ -397,9 +312,14 @@ describe('wording rules', () => {
     }
   });
 
-  it('the ledger screen never speaks of dues or ageing', () => {
-    const src = readFileSync(join(dir, 'account', 'LedgerScreen.tsx'), 'utf8');
-    expect(words(src)).not.toMatch(/overdue|\bdue\b|ageing|aging/i);
+  it('Ruling 399: no ledger screen, and no screen asks for the ledger or says "ledger"', () => {
+    expect(readdirSync(join(dir, 'account'))).not.toContain('LedgerScreen.tsx');
+    for (const [f, src] of files) {
+      expect(src, f).not.toMatch(/['`]\/ledger/);
+      // icons.tsx holds icon names only ('statement' is the STMT glyph), never words shown.
+      if (f === join('account', 'icons.tsx')) continue;
+      expect(words(src), f).not.toMatch(/\bledger\b|\bstatements?\b/i);
+    }
   });
 
   it('the documents screen has no open amount; a PDF only for PDF roles on rows with one', () => {
@@ -408,6 +328,6 @@ describe('wording rules', () => {
     expect(src).toMatch(/\{mayPdf && x\.pdf && \(/);
     const home = readFileSync(join(dir, 'Home.tsx'), 'utf8');
     expect(home).toMatch(/mayPdf=\{can\(me\.role, 'documents\.pdf'\)\}/);
-    expect(home).toMatch(/mayPdf=\{can\(me\.role, 'ledger\.pdf'\)\}/);
+    expect(home).not.toMatch(/ledger\.pdf/);
   });
 });

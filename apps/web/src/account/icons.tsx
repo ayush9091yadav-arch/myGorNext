@@ -19,12 +19,6 @@ const PATHS = {
       <path d="M7 6V4.5h10V6" />
     </>
   ),
-  ledger: (
-    <>
-      <path className="fl" d="M5 4.5h11.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z" />
-      <path d="M5 18a2 2 0 0 1 2-2h11.5M9 8.5h6M9 12h4" />
-    </>
-  ),
   documents: (
     <>
       <path

@@ -5,27 +5,20 @@ import {
   DocumentsResponse,
   DocumentsSummaryResponse,
   LOGIN_SLIDES_PATH,
-  LedgerResponse,
   LoginSlides,
   OutstandingResponse,
-  can,
   dueBadge,
   istToday,
-  ledgerCounts,
-  ledgerParticulars,
-  monthKey,
   monthStart,
   openItemOpens,
   owedItems,
   statusBadge,
   toPaise,
-  type LedgerLine,
   type LoginSlide,
   type OpenItem,
 } from '@mygronext/shared';
 import { apiGet } from '../api/client';
 import { CatalogueRails } from '../catalogue/Rails';
-import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
 import { thisFinancialYear } from './DateRange';
 import { formatDmy, formatInr } from './format';
@@ -133,27 +126,6 @@ function OfferRail() {
   );
 }
 
-/** One ledger line in the activity list: type, date, particulars, amount (credits in green). */
-function ActivityRow({ l }: { l: LedgerLine }) {
-  const credit = toPaise(l.credit) > 0n;
-  return (
-    <li className={cx('act-row', l.cancelled && 'void')}>
-      <TypeChip code={l.code} />
-      <span className="act-main">
-        <span className="act-text">{ledgerParticulars(l)}</span>
-        <span className="act-sub">
-          {formatDmy(l.date)}
-          {l.number ? `, ${l.code ? `${l.code} ` : ''}${l.number}` : ''}
-        </span>
-      </span>
-      <span className={cx('act-amt', credit && 'is-credit')}>
-        {credit ? formatInr(l.credit) : formatInr(l.debit)}
-        <span className="act-dc">{credit ? 'Cr' : 'Dr'}</span>
-      </span>
-    </li>
-  );
-}
-
 /**
  * The compact "Your account" card on Home (Ruling 127): the total outstanding (Dr/Cr), the
  * overdue amount in red when there is any, and a link to Outstanding. Quiet on purpose; the
@@ -192,18 +164,15 @@ function AccountCard({ s }: { s: AccountSummary }) {
  * Home, shop first (Ruling 127, owner 21-11-2026): the catalogue rails come first (Brand offers,
  * Shop by category, Bundles, New launches, Bought before; each only when it has something), then
  * the account part: the compact "Your account" card, open bills, this month's documents, recent
- * activity, the GroNext team, and offers from the slide table (only when the portal has them).
+ * documents, the GroNext team, and offers from the slide table (only when the portal has them).
  * No quick-action row (the tabs, the band search and the team card cover it). Never a credit
- * limit, stock or a delivery promise; amounts include GST; the ledger parts stop at yesterday and
- * show only to roles that may see the ledger. When the catalogue has nothing, the account card is
- * simply the first module.
+ * limit, stock or a delivery promise; amounts include GST. Ruling 399: no ledger part (no
+ * Receipts, Journals or Statement tiles, no ledger activity); every role sees its recent
+ * documents. When the catalogue has nothing, the account card is simply the first module.
  */
 export function Home() {
-  const me = useMe();
-  const mayLedger = can(me.role, 'ledger.view');
   const now = new Date();
   const today = istToday(now);
-  const fy = thisFinancialYear(now, 'yesterday');
   const docsFy = thisFinancialYear(now);
 
   const q = useAccountQuery('/account/summary', AccountSummaryResponse);
@@ -212,24 +181,14 @@ export function Home() {
     `/documents/summary?from=${monthStart(today)}&to=${today}`,
     DocumentsSummaryResponse,
   );
-  const ql = useAccountQuery(
-    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
-    LedgerResponse,
-  );
-  const qr = useAccountQuery(
-    mayLedger ? null : `/documents?from=${docsFy.from}&to=${docsFy.to}`,
-    DocumentsResponse,
-  );
+  const qr = useAccountQuery(`/documents?from=${docsFy.from}&to=${docsFy.to}`, DocumentsResponse);
 
   const s = q.state === 'ok' ? q.data : undefined;
   const o = qo.state === 'ok' ? qo.data : undefined;
-  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
 
   const owed = o ? owedItems(o.items) : [];
   // Ruling 385: an open bill opens its document, as an Outstanding row does.
   const doc = useDocumentOpener('Home');
-  const monthLines = lines?.filter((l) => monthKey(l.date) === monthKey(today)) ?? [];
-  const counts = ledgerCounts(monthLines);
   const ds = qd.state === 'ok' ? qd.data : undefined;
 
   return (
@@ -302,90 +261,33 @@ export function Home() {
                     </a>
                   </li>
                 ))}
-                {mayLedger &&
-                  (['RCT', 'JE'] as const).map((code) => (
-                    <li key={code} className="tile">
-                      <a href="#ledger">
-                        <span className="tile-art">
-                          <Icon name={DOC_GLYPH[code] ?? 'documents'} size={40} />
-                          <TypeChip code={code} />
-                        </span>
-                        <span className="tile-label">
-                          {code === 'RCT' ? 'Receipts' : 'Journals'}
-                        </span>
-                        <span className="tile-count">
-                          {lines ? (
-                            <>
-                              <b>{counts[code]}</b> to yesterday
-                            </>
-                          ) : (
-                            ' '
-                          )}
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                {mayLedger && (
-                  <li className="tile">
-                    <a href="#ledger">
-                      <span className="tile-art">
-                        <Icon name="statement" size={40} />
-                      </span>
-                      <span className="tile-label">Statement</span>
-                      <span className="tile-count">
-                        {formatDmy(fy.from).slice(0, 5)} to {formatDmy(fy.to).slice(0, 5)}
-                      </span>
-                    </a>
-                  </li>
-                )}
               </ul>
             </section>
 
-            {mayLedger ? (
-              <section className="mod act-mod" aria-labelledby="h-act">
-                <SectionHeader id="h-act" title="Recent activity" href="#ledger" />
-                {ql.state === 'loading' && <Skeleton rows={5} />}
-                {lines && lines.length === 0 && <p className="empty">No transactions this year</p>}
-                {lines && lines.length > 0 && (
-                  <>
-                    <ul className="act-list">
-                      {lines
-                        .slice(-5)
-                        .reverse()
-                        .map((l, i) => (
-                          <ActivityRow key={`${l.date}-${l.number}-${i}`} l={l} />
-                        ))}
-                    </ul>
-                    <CountLink href="#ledger">See full ledger ({lines.length} entries)</CountLink>
-                  </>
-                )}
-              </section>
-            ) : (
-              <section className="mod act-mod" aria-labelledby="h-act">
-                <SectionHeader id="h-act" title="Recent documents" href="#documents" />
-                {qr.state === 'loading' && <Skeleton rows={5} />}
-                {qr.state === 'ok' && qr.data && qr.data.items.length === 0 && (
-                  <p className="empty">No documents found</p>
-                )}
-                {qr.state === 'ok' && qr.data && qr.data.items.length > 0 && (
-                  <ul className="act-list">
-                    {qr.data.items.slice(0, 5).map((d) => (
-                      <li key={d.id} className={cx('act-row', d.cancelled && 'void')}>
-                        <TypeChip code={d.code} />
-                        <span className="act-main">
-                          <span className="act-text">{d.number}</span>
-                          <span className="act-sub">{formatDmy(d.date)}</span>
-                        </span>
-                        <span className="act-amt">
-                          {formatInr(d.total)}
-                          <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
+            <section className="mod act-mod" aria-labelledby="h-act">
+              <SectionHeader id="h-act" title="Recent documents" href="#documents" />
+              {qr.state === 'loading' && <Skeleton rows={5} />}
+              {qr.state === 'ok' && qr.data && qr.data.items.length === 0 && (
+                <p className="empty">No documents found</p>
+              )}
+              {qr.state === 'ok' && qr.data && qr.data.items.length > 0 && (
+                <ul className="act-list">
+                  {qr.data.items.slice(0, 5).map((d) => (
+                    <li key={d.id} className={cx('act-row', d.cancelled && 'void')}>
+                      <TypeChip code={d.code} />
+                      <span className="act-main">
+                        <span className="act-text">{d.number}</span>
+                        <span className="act-sub">{formatDmy(d.date)}</span>
+                      </span>
+                      <span className="act-amt">
+                        {formatInr(d.total)}
+                        <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
             <TeamModule />
           </div>

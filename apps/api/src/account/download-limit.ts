@@ -4,7 +4,7 @@ import type { Logger } from 'pino';
 import type { SessionData } from '../auth/session.store.js';
 import { type Clock, CLOCK, Infra, LOGGER } from '../infra.js';
 
-/** PDF downloads (documents and the ledger statement) per person per UTC clock hour (hh:30 IST). */
+/** PDF downloads (documents) per person per UTC clock hour (hh:30 IST). */
 export const DOWNLOADS_PER_PERSON_HOUR = 60;
 /** PDF downloads per firm per IST day. */
 export const DOWNLOADS_PER_FIRM_DAY = 300;
@@ -44,7 +44,7 @@ if redis.call('INCR', KEYS[2]) == 1 then redis.call('EXPIRE', KEYS[2], ARGV[4]) 
 return {0, ''}
 `;
 
-/** Download budget and audit for partner PDFs (documents, ledger statement). */
+/** Download budget and audit for partner PDFs (documents; Ruling 399: no ledger statement). */
 @Injectable()
 export class DownloadLimit {
   constructor(
@@ -110,7 +110,7 @@ export class DownloadLimit {
   /** audit.event with ids and dates only (never a document number or amount). */
   async audit(
     s: SessionData,
-    action: 'document.pdf' | 'ledger.pdf',
+    action: 'document.pdf',
     detail: Record<string, string>,
     requestId: string,
   ): Promise<void> {

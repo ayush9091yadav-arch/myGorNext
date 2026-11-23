@@ -40,48 +40,21 @@ export const OpenItem = z.object({
 });
 export type OpenItem = z.infer<typeof OpenItem>;
 
+/**
+ * Outstanding: the open documents and cheques in hand only. Ruling 399: no ledger balance or
+ * ledger tie (pending TDS or JE entries could make a ledger figure look wrong).
+ */
 export const Outstanding = z.object({
   overdue: Money,
   dueIn7: Money,
   dueLater: Money,
   chequesInHand: Money,
   total: Money,
-  /** Ruling 99: the ledger balance up to today (India time), and whether total − cheques ties to it. */
-  ledgerBalance: Money,
-  tiesToLedger: z.boolean(),
   items: z.array(OpenItem),
 });
 export type Outstanding = z.infer<typeof Outstanding>;
 export const OutstandingResponse = withAsOf(Outstanding);
 export type OutstandingResponse = z.infer<typeof OutstandingResponse>;
-
-export const LedgerLine = z.object({
-  date: isoDate,
-  code: DocType.nullable(),
-  number: z.string(),
-  narration: z.string(),
-  debit: Money,
-  credit: Money,
-  balance: Money,
-  cancelled: z.boolean(),
-});
-export type LedgerLine = z.infer<typeof LedgerLine>;
-
-export const LedgerStatement = z.object({
-  from: isoDate,
-  to: isoDate,
-  windowStart: isoDate,
-  opening: Money,
-  debit: Money,
-  credit: Money,
-  closing: Money,
-  lines: z.array(LedgerLine),
-});
-export type LedgerStatement = z.infer<typeof LedgerStatement>;
-export const LedgerResponse = withAsOf(LedgerStatement);
-export type LedgerResponse = z.infer<typeof LedgerResponse>;
-export const LedgerQuery = z.strictObject({ from: isoDate, to: isoDate });
-export type LedgerQuery = z.infer<typeof LedgerQuery>;
 
 /**
  * A document's settlement, worked out on the server from the open items (decision 90): never
@@ -164,7 +137,3 @@ export const DocumentsSummaryResponse = withAsOf(DocumentsSummary);
 export type DocumentsSummaryResponse = z.infer<typeof DocumentsSummaryResponse>;
 export const DocumentsSummaryQuery = z.strictObject({ from: isoDate, to: isoDate });
 export type DocumentsSummaryQuery = z.infer<typeof DocumentsSummaryQuery>;
-
-/** A ledger line's particulars, saying so when the entry was cancelled (web and PDF alike). */
-export const ledgerParticulars = (l: Pick<LedgerLine, 'narration' | 'cancelled'>): string =>
-  l.cancelled && !/cancel/i.test(l.narration) ? `${l.narration} (cancelled)` : l.narration;

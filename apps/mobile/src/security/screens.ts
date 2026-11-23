@@ -4,12 +4,12 @@ import type { ShopRoute } from '../shop/model';
 
 /**
  * Which open screen is protected (Rulings 220, 233), or null: Home (account figures and priced
- * rails), every Shop screen, Outstanding, Ledger, Documents and Account (this year's purchases,
- * recent receipts, cheques in hand). Notifications (under Home; a notice never carries an
+ * rails), every Shop screen, Outstanding, Documents and Account (the outstanding total, cheques
+ * in hand, recent invoices). Notifications (under Home; a notice never carries an
  * amount) and Report a problem (under Account) are not. Plan 13 (Ruling 264): an open ordering
  * screen (cart, review, the WhatsApp code, sent, the orders and an order) is always protected,
  * under its own name, whatever tab it opened over. Ruling 348: the Cart tab is the cart screen;
- * Outstanding, Ledger and Documents (pages over the You tab) keep their own names.
+ * Outstanding and Documents (pages over the You tab) keep their own names.
  */
 export function protectedScreenFor(
   tab: Tab | YouPage,
@@ -31,7 +31,6 @@ export function protectedScreenFor(
     case 'cart':
       return 'cart';
     case 'outstanding':
-    case 'ledger':
     case 'documents':
     case 'account':
       return tab;

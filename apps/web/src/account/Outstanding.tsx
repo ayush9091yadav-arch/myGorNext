@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import {
-  LedgerResponse,
   OutstandingResponse,
   ageingOf,
-  can,
   daysBetween,
   dueBadge,
   dueThisWeek,
@@ -14,7 +12,6 @@ import {
   OPENING_OPEN_LABEL,
   openGroupOf,
   owedItems,
-  receiptsOf,
   shortDm,
   sumMoney,
   toPaise,
@@ -24,10 +21,8 @@ import {
   type OpenItem,
 } from '@mygronext/shared';
 import { Amount } from './Amount';
-import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
-import { thisFinancialYear } from './DateRange';
-import { formatAmount, formatDrCr, formatInr } from './format';
+import { formatAmount, formatInr } from './format';
 import { Icon } from './icons';
 import { AgeingBar, BigAmount, HelpCard, Short, StatusBadge, TypeChip, cx } from './ui';
 import { useDocumentOpener } from './openDocument';
@@ -98,18 +93,10 @@ function SummaryCard({
 }
 
 /**
- * The four number cards (moved from Home, Ruling 127): Overdue, Due in 7 days, Last payment
- * (ledger roles only, from the ledger to yesterday) and Cheques in hand.
+ * The number cards (moved from Home, Ruling 127): Overdue, Due in 7 days and Cheques in hand.
+ * Ruling 399: no Last payment card (it was read from the ledger).
  */
 function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
-  const me = useMe();
-  const mayLedger = can(me.role, 'ledger.view');
-  const fy = thisFinancialYear(new Date(), 'yesterday');
-  const ql = useAccountQuery(
-    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
-    LedgerResponse,
-  );
-  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
   const overdueItems = owedItems(o.items).filter((i) => openGroupOf(i, today) === 'overdue');
   const oldest = overdueItems.reduce(
     (a, i) => (i.dueOn === null ? Math.max(a, 91) : Math.max(a, daysBetween(i.dueOn, today))),
@@ -117,7 +104,6 @@ function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
   );
   const week = dueThisWeek(o.items, today);
   const cheques = o.items.filter((i) => i.kind === 'cheque');
-  const lastRct = lines ? receiptsOf(lines, 1)[0] : undefined;
   return (
     <>
       <ul className="sum-rail" aria-label="At a glance">
@@ -144,20 +130,6 @@ function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
           }
           href="#outstanding"
         />
-        {mayLedger && (
-          <SummaryCard
-            title="Last payment"
-            value={lastRct ? <Short value={lastRct.credit} /> : '—'}
-            note={
-              lastRct
-                ? `RCT ${shortDm(lastRct.date)}`
-                : ql.state === 'ok'
-                  ? 'none this year'
-                  : 'loading'
-            }
-            href="#ledger"
-          />
-        )}
         <SummaryCard
           title="Cheques in hand"
           value={String(cheques.length)}
@@ -179,11 +151,11 @@ function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
 }
 
 /**
- * Outstanding (design 22-11-2026; Ruling 127): money first (the total, the ageing bar, the four
- * number cards moved from Home, the tie to the
- * ledger), then the buckets, then every open item grouped overdue first, with chips to narrow
- * the list. Under the total, one line ties it to the ledger (Ruling R15): cheques in hand are
- * already credited in the ledger, so total − cheques in hand = the ledger balance today.
+ * Outstanding (design 22-11-2026; Ruling 127): money first (the total, the ageing bar, the number
+ * cards moved from Home), then the buckets, then every open item grouped overdue first, with chips
+ * to narrow the list. Ruling 399: every figure is from the open documents and cheques in hand;
+ * no ledger balance or "= Ledger balance" line (pending TDS or JE entries could make it look
+ * wrong), and no link to a ledger.
  */
 export function Outstanding() {
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
@@ -191,7 +163,7 @@ export function Outstanding() {
   const o = q.state === 'ok' ? q.data : undefined;
   const today = istToday(new Date());
   const [show, setShow] = useState<OpenGroup | 'all'>('all');
-  // Ruling 385: an IN / CN / GR row opens its document as a ledger row does (Ruling 349).
+  // Ruling 385: an IN / CN / GR row opens its document.
   const doc = useDocumentOpener('Outstanding');
 
   const grouped = GROUPS.map((g) => ({
@@ -426,18 +398,6 @@ export function Outstanding() {
                         </dd>
                       </div>
                     </dl>
-                    {/* Ruling 99: only when Outstanding less cheques equals the real ledger figure. */}
-                    {o.tiesToLedger && (
-                      <p className="recon">
-                        <Icon name="check" size={18} />
-                        <span>
-                          Less cheques in hand, already credited in ledger:{' '}
-                          <span className="recon-fig">{formatAmount(o.chequesInHand)}</span> =
-                          Ledger balance{' '}
-                          <span className="recon-fig">{formatDrCr(o.ledgerBalance)}</span>
-                        </span>
-                      </p>
-                    )}
                   </section>
                   <HelpCard />
                 </aside>

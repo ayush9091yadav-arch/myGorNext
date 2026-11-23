@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { z } from 'zod';
-import { SwitchFirmResponse, callUrl, can, type Role } from '@mygronext/shared';
+import { SwitchFirmResponse, callUrl, type Role } from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { useMe, useSession } from '../session';
@@ -14,7 +14,6 @@ import { Account } from './Account';
 import { Documents } from './Documents';
 import { Home } from './Home';
 import { Icon, type IconName } from './icons';
-import { Ledger } from './Ledger';
 import { NewDeviceBanner } from './NewDeviceBanner';
 import { NotificationBell, Notifications } from './Notifications';
 import { Outstanding } from './Outstanding';
@@ -28,7 +27,7 @@ import { clearAccountCache } from './useAccountQuery';
 import './app.css';
 
 /** The tabs. */
-export type Page = 'home' | 'shop' | 'orders' | 'outstanding' | 'ledger' | 'documents' | 'account';
+export type Page = 'home' | 'shop' | 'orders' | 'outstanding' | 'documents' | 'account';
 /** Catalogue pages under the Shop tab. */
 type SubPage =
   | 'products'
@@ -52,15 +51,15 @@ interface Route {
 }
 
 /**
- * Decision 107 (amends 90.3): Home · Shop · Outstanding · Ledger · Documents · Account; plan 13
- * (Ruling 263) adds Orders after Shop, only while ordering is on and for a role that may order.
+ * Decision 107 (amends 90.3): Home · Shop · Outstanding · Documents · Account (Ruling 399 took the
+ * Ledger out; an old `#ledger` link opens Home); plan 13 (Ruling 263) adds Orders after Shop, only
+ * while ordering is on and for a role that may order.
  */
 const NAV: readonly { page: Page; label: string; icon: IconName }[] = [
   { page: 'home', label: 'Home', icon: 'home' },
   { page: 'shop', label: 'Shop', icon: 'shop' },
   { page: 'orders', label: 'Orders', icon: 'orders' },
   { page: 'outstanding', label: 'Outstanding', icon: 'dues' },
-  { page: 'ledger', label: 'Ledger', icon: 'ledger' },
   { page: 'documents', label: 'Documents', icon: 'documents' },
   { page: 'account', label: 'Account', icon: 'account' },
 ];
@@ -71,9 +70,8 @@ interface Features {
   orders: { place: boolean; view: boolean };
 }
 
-/** Pages this role may open; the ledger is for owner and accounts only, Orders as above. */
-const allowed = (role: Role, p: Page, f: Features) =>
-  p === 'ledger' ? can(role, 'ledger.view') : p === 'orders' ? f.orders.view : true;
+/** Pages this role may open: Orders as above, the rest for every role. */
+const allowed = (_role: Role, p: Page, f: Features) => (p === 'orders' ? f.orders.view : true);
 
 const HOME: Route = { page: 'home', arg: '' };
 const isUuid = (s: string) => z.uuid().safeParse(s).success;
@@ -514,8 +512,6 @@ export function Shell() {
             <Account onSwitchFirm={others.length > 0 ? () => setPicking(true) : undefined} />
           ) : page === 'outstanding' ? (
             <Outstanding />
-          ) : page === 'ledger' ? (
-            <Ledger />
           ) : page === 'documents' ? (
             <Documents key={docQuery.n} initialQuery={docQuery.q} />
           ) : (

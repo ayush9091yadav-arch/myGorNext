@@ -29,7 +29,7 @@ export * from './period.js';
 export * from './app-release.js';
 export * from './orders.js';
 export * from './product-offers.js';
-export * from './ledger-docs.js';
+export * from './doc-refs.js';
 export * from './product-page.js';
 export * from './shop-menu.js';
 export * from './search.js';

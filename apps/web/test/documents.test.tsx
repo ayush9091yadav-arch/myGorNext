@@ -469,8 +469,6 @@ describe('rich document detail (Ruling 351)', () => {
         dueLater: '0.00',
         chequesInHand: '0.00',
         total: '5000.00',
-        ledgerBalance: '5000.00',
-        tiesToLedger: true,
         items: [
           {
             id: '5f1e2d3c-4b5a-4968-8776-00000000a001',

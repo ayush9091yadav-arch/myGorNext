@@ -66,14 +66,6 @@ export function dayBefore(isoDate: string): string {
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
 
-/**
- * Owner decision 21-11-2026: the ledger statement runs up to yesterday only (India time);
- * today's entries are still being posted in SAP. The last day a ledger may show.
- */
-export function ledgerLastDay(today: string): string {
-  return dayBefore(today);
-}
-
 /** 1 April of the financial year containing the date. */
 export function financialYearStart(isoDate: string): string {
   const [y, m] = parseIso(isoDate);
@@ -83,8 +75,7 @@ export function financialYearStart(isoDate: string): string {
 /**
  * Owner decision 20-11-2026: nothing a partner sees is dated before this day (FY 2026-27
  * start). The ONE copy of the date: sync window, API range checks and the web picker use it.
- * Older SAP history reaches partners only as the ledger opening balance and one rolled-up
- * outstanding line. Undo: change this constant and resync.
+ * Older SAP history reaches partners only as one rolled-up outstanding line. Undo: change this constant and resync.
  */
 export const DATA_START = '2026-04-01';
 

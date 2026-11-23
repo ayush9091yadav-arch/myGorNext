@@ -1193,3 +1193,54 @@ showing the owner's full notice (`FULL_PRIVACY_NOTICE_MD` in `@mygronext/shared`
 `partner-portal/legal/myGroNext Privacy Notice.md`; its [placeholders] stay until the owner fills them).
 The consent mechanism is unchanged: only "I agree" continues. "partner portal" left the consent step.
 Undo: revert this branch's merge; `DROP SCHEMA analytics CASCADE` drops the data.
+
+## Ruling 399 (owner 23-11-2026): no ledger in myGroNext
+
+Owner: "We need to delete ledger in myGroNext, we do not want to show that! At times there can be TDS
+etc. entries pending, in rare cases." Decisions taken for the owner (owner autonomy, 19-11).
+(a) **What dealers no longer see, on the web and the phone, for every role.** The Ledger page (running
+balance, opening and closing, the period picker, "What the codes mean") and its PDF download; the Ledger
+tab on the web and the Ledger button on the phone's You page; on Home the Receipts, Journals and
+Statement tiles and "Recent activity" with "See full ledger" (every role now sees "Recent documents",
+as Purchaser and Viewer already did); on Outstanding the "Last payment" card and the R15 line "Less
+cheques in hand, already credited in ledger: ... = Ledger balance ..." (Ruling 99); on Account the
+"Statements" shortcut, "This financial year" (purchases, credits and payments added up from the ledger)
+and "Recent receipts". An old `#ledger` link opens Home. Amends Rulings 79, 99, 130, 212 (the ledger
+part), 349 (ledger rows) and 348 (the You buttons).
+(b) **The API cannot give it out.** `GET /v1/ledger` and `GET /v1/ledger/pdf` are removed (the
+controller, the PDF renderer, `buildLedger`, `ledgerHeader`; pdfkit, @fontsource/inter and the logo
+asset left the API), so both answer 404 to every role and with no session (pinned in the access matrix,
+Ruling 266; the route registry lost both). `GET /v1/account/outstanding` no longer carries
+`ledgerBalance` or `tiesToLedger`; the shared schema drops them, so an older API's answer still parses.
+(c) **Outstanding is unchanged otherwise, and does not depend on the ledger.** Its total, buckets
+(overdue, due in 7 days, later, cheques in hand), the Home "Your account" card, the summary and
+/v1/home/credit are all worked out from the open items (open documents and cheques in hand), never from
+ledger lines: kept. The rolled "Opening balance (before 1-Apr-2026)" line is an open-items line (the
+documents still open from before DATA_START), not the ledger's opening balance: kept. Conservative
+reading: anything summed from ledger lines (balance, tie, last payment, the year's tally, receipt
+amounts) is gone, because a pending TDS or JE entry could make it look wrong.
+(d) **Permissions.** `ledger.view` and `ledger.pdf` are gone. The one thing `ledger.view` still covered,
+the "Payment received" notice, moves to a new `receipts.view` with the same audience (Owner, Accounts),
+so nobody gains or loses a notice. The notice now opens Outstanding (link `{ page: 'outstanding' }`
+replaces `{ page: 'ledger' }`) and reads "Dated dd-mm-yyyy. Thank you." instead of "It is in your
+ledger." Its title and its WhatsApp/e-mail parameters (RCT number and date) are unchanged.
+(e) **Usage events (Ruling 398).** `ledger_view` and `ledger_download` are retired: never recorded
+again, dropped by POST /v1/events, listed as `RETIRED_EVENT_KINDS`. They stay in `USAGE_EVENT_KINDS` and
+in migration 043's check so rows already written still read back; no migration.
+(f) **Offline copies (Ruling 396).** `/ledger` is off the phone's persist list. A ledger copy an older
+build saved is not loaded and is wiped from the encrypted file at start (`hydrate` rewrites the file
+when it finds a key it may no longer keep). A ledger PDF an older build left in `cache/pdf/` goes with
+the folder, which is emptied at every start.
+(g) **Sync worker: unchanged.** `dealer.ledger_line` is still synced: it is not only for the ledger
+screen. It feeds the "Payment received" notices (derive), the check that hides a notice whose receipt
+was cancelled, the related documents of a document's detail (Ruling 351: "Against IN ..."), and the
+Outstanding-to-ledger tie (`os_ledger_gap`, an internal staff alert). Tables and migrations kept; no
+destructive migration.
+(h) **Words.** The login slide reads "Your invoices and outstanding, anytime"; the help line reads
+"Questions about a bill or a payment?". Privacy notice (code and the owner's file, kept chmod 600):
+"documents and statements you download" became "documents you download", and "see your firm's orders,
+documents and ledger" became "... documents and outstanding". "Ledger" stays where it names GroNext's
+records (what GroNext holds, keeps and runs the account from). The short consent text did not change,
+so its version stays `pilot-2`. The "Ledger mismatch" problem type stays: a dealer may still report
+that our figures differ from their books. The screenshot audit still accepts `ledger` from an older build.
+Undo: revert this branch's merge.

@@ -33,7 +33,7 @@ describe('slides', () => {
       'All your brands in one place',
       'Customer offers, clear and simple',
       'Find any product in a few taps',
-      'Your ledger and invoices, anytime',
+      'Your invoices and outstanding, anytime',
       'Your GroNext team, one call away',
     ]);
     expect(BUNDLED_SLIDE_ALTS.join(' ')).not.toMatch(/order|cart|track/i);

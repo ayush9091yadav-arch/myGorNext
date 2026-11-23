@@ -3,7 +3,8 @@ import { shareAsync } from 'expo-sharing';
 import { requestBytes } from '../api/client';
 
 /**
- * Opening a ledger or document PDF in the phone's own viewer (Ruling 135). This is the one file
+ * Opening a document PDF in the phone's own viewer (Ruling 135; the ledger PDF went with Ruling
+ * 399, and one an older build left behind is wiped when the app starts). This is the one file
  * allowed to touch the file system (test/no-device-storage.test.ts): a viewer app needs a file,
  * so the PDF is written into one cache folder, `cache/pdf/`, which is emptied before each new
  * PDF, on a firm switch, at sign-out and when the app starts. Nothing else is ever written. A
@@ -42,7 +43,7 @@ const folder = () => new Directory(Paths.cache, 'pdf');
 let cleared = 0;
 
 /**
- * Empty the PDF folder (it is never backed up; this keeps it from holding old statements), and
+ * Empty the PDF folder (it is never backed up; this keeps it from holding old PDFs), and
  * drop any PDF that is still being fetched.
  */
 export function clearPdfs(): void {

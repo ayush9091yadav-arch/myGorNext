@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { can, type DocumentRow, type LedgerLine, type Role as R } from '@mygronext/shared';
+import { can, type DocumentRow, type Role as R } from '@mygronext/shared';
 import { flatten, rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -56,7 +56,6 @@ vi.mock('../src/api/client', () => {
 });
 
 const m = await import('../src/account/model');
-const ls = await import('../src/account/LedgerScreen');
 const os = await import('../src/account/OutstandingScreen');
 const hs = await import('../src/account/HomeScreen');
 const lu = await import('../src/account/lookUpDocument');
@@ -65,7 +64,6 @@ const rail = await import('../src/ordering/OrdersRail');
 const top = await import('../src/home/TopBar');
 const shopUi = await import('../src/shop/ui');
 const { Role } = await import('@mygronext/shared');
-const client = await import('../src/api/client');
 const PERMS = (r: R) => can(r, 'documents.pdf');
 
 const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
@@ -118,18 +116,6 @@ const doc = (over: Partial<DocumentRow> = {}): DocumentRow => ({
   status: 'due',
   ...over,
 });
-const line = (over: Partial<LedgerLine> = {}): LedgerLine => ({
-  date: '2026-11-02',
-  code: 'IN',
-  number: '250012',
-  narration: '',
-  debit: '11800.00',
-  credit: '0.00',
-  balance: '11800.00',
-  cancelled: false,
-  ...over,
-});
-const lineRow = (l: LedgerLine) => ({ kind: 'line' as const, line: l });
 const docs = (items: DocumentRow[]) => ({
   data: { items, nextCursor: null },
   asOf: '2026-11-20T04:00:00.000Z',
@@ -137,85 +123,14 @@ const docs = (items: DocumentRow[]) => ({
 
 beforeEach(() => api.apiGet.mockReset());
 
-describe('ledger row opens its document (Ruling 349)', () => {
-  it('an IN row opens its invoice: found by type and number, the detail shown', async () => {
-    const inv = doc();
-    api.apiGet.mockResolvedValue(docs([doc({ number: '2500120' }), inv]));
-    expect(await ls.lookUpLedgerDocument(line())).toEqual({ doc: inv });
-    expect(api.apiGet.mock.calls[0]?.[0]).toBe('/documents?type=IN&q=250012');
-  });
-
-  it('a CN row opens its credit note', async () => {
-    const cn = doc({ id: '4b1f9f1b-1f5c-4b65-8e1f-2b3c4d5e6f70', code: 'CN', number: '7001' });
-    api.apiGet.mockResolvedValue(docs([cn]));
-    const x = line({ code: 'CN', number: '7001', debit: '0.00', credit: '500.00' });
-    expect(m.ledgerRowOpens(x, true)).toBe(true);
-    expect(await ls.lookUpLedgerDocument(x)).toEqual({ doc: cn });
-    expect(api.apiGet.mock.calls[0]?.[0]).toBe('/documents?type=CN&q=7001');
-  });
-
-  it('a GR row opens too; RCT, JE and rows with no code stay plain', () => {
-    expect(m.ledgerRowOpens(line({ code: 'GR' }), true)).toBe(true);
-    for (const code of ['RCT', 'JE', null] as const)
-      expect(m.ledgerRowOpens(line({ code }), true), String(code)).toBe(false);
-  });
-
-  it('a tappable row is a 44pt button with a subtle chevron; a press calls back', () => {
-    const onOpen = vi.fn();
-    const tree = render(ls.LedgerRowView, { row: lineRow(line()), onMore: vi.fn(), onOpen });
-    const btn = all(tree).find((e) => e.props['accessibilityRole'] === 'button');
-    expect(btn?.props['accessibilityLabel']).toBe('Open IN 250012');
-    expect(flatten(btn?.props['style'] as never)['minHeight']).toBeGreaterThanOrEqual(44);
-    expect(all(tree).some((e) => e.type === 'Path')).toBe(true); // the chevron
-    press(btn);
-    expect(onOpen).toHaveBeenCalledTimes(1);
-  });
-
-  it('a role without the document detail (no documents.pdf) sees plain rows, no chevron', () => {
-    for (const r of Role.options) {
-      const may = PERMS(r);
-      expect(m.ledgerRowOpens(line(), may), r).toBe(may);
-    }
-    expect(m.ledgerRowOpens(line(), false)).toBe(false);
-    const tree = render(ls.LedgerRowView, { row: lineRow(line()), onMore: vi.fn() });
-    expect(all(tree).some((e) => e.props['accessibilityRole'] === 'button')).toBe(false);
-    expect(all(tree).some((e) => e.type === 'Path')).toBe(false);
-    // the screen hands the row a press only through ledgerRowOpens(line, mayDetail)
-    expect(src('account/LedgerScreen.tsx')).toMatch(/ledgerRowOpens\(row\.line, mayDetail\)/);
-    expect(src('Home.tsx')).toMatch(/mayDetail=\{can\(me\.role, 'documents\.pdf'\)\}/);
-  });
-
-  it('a document not in the portal says so in the row, not as an error', async () => {
-    api.apiGet.mockResolvedValue(docs([]));
-    expect(await ls.lookUpLedgerDocument(line({ number: '190001' }))).toEqual({
-      note: 'Details not available for this document',
-    });
-    api.apiGet.mockRejectedValueOnce(new client.ApiError('not_found', 404));
-    expect(await ls.lookUpLedgerDocument(line())).toEqual({
-      note: 'Details not available for this document',
-    });
-    // a number the search cannot carry is not sent at all
-    expect(await ls.lookUpLedgerDocument(line({ number: 'A B' }))).toEqual({
-      note: 'Details not available for this document',
-    });
-    const tree = render(ls.LedgerRowView, {
-      row: lineRow(line()),
-      onMore: vi.fn(),
-      onOpen: vi.fn(),
-      note: m.LEDGER_DOC_MISSING,
-    });
-    expect(textOf(tree)).toContain('Details not available for this document');
-    expect(textOf(tree)).not.toMatch(/error|could not/i);
-  });
-
-  it('Back from the document returns to the ledger kept mounted (same scroll position)', () => {
-    const s = src('account/LedgerScreen.tsx');
-    expect(s).toMatch(/onBack=\{\(\) => setDoc\(null\)\}/);
-    expect(s).toMatch(/backLabel="Ledger"/);
-    // Ruling 388: the ledger is the stack's bottom layer, kept mounted under the document.
-    expect(s).toMatch(
-      /<StackView\s+onBack=\{\(\) => setDoc\(null\)\}\s+layers=\{\[[\s\S]*?key: 'list'/,
-    );
+describe('Ruling 399: no ledger on the phone', () => {
+  it('no Ledger screen, page, button or notice route', () => {
+    const h = src('Home.tsx');
+    expect(h).not.toMatch(/LedgerScreen|go\('ledger'\)|'ledger\.(view|pdf)'/);
+    // a payment-received notice opens Outstanding
+    expect(h).toMatch(/l\.page === 'outstanding'\) go\('outstanding'\)/);
+    expect(m.youButtons('owner', true)).not.toContain('ledger');
+    expect(m.youButtons('accounts', false)).not.toContain('ledger');
   });
 });
 
@@ -232,7 +147,6 @@ describe('the You page (Ruling 348)', () => {
     expect(btns.map((b) => String(b.props['accessibilityLabel']))).toEqual([
       'Your Orders, Status and history',
       'Outstanding, ₹18,25,662.00 Dr',
-      "Ledger, This year's statement",
       'Documents, Invoices, credit notes, returns',
     ]);
     for (const b of btns) {
@@ -245,7 +159,7 @@ describe('the You page (Ruling 348)', () => {
     const due = all(tree).find((e) => e.type === 'Text' && textOf(e) === '₹18,25,662.00 Dr');
     expect(JSON.stringify(due?.props['style'])).toContain('#B42318');
     press(btns[2]);
-    expect(onPick).toHaveBeenLastCalledWith('ledger');
+    expect(onPick).toHaveBeenLastCalledWith('documents');
     const viewer = render(ac.YouGrid, { items: m.youButtons('viewer', false), onPick });
     expect(
       all(viewer)
@@ -321,9 +235,9 @@ describe('the You page (Ruling 348)', () => {
     expect(s).not.toMatch(/\bstock\b|availab/i);
   });
 
-  it('every link to Outstanding, Ledger or Documents opens that page over the You tab', () => {
+  it('every link to Outstanding or Documents opens that page over the You tab', () => {
     const h = src('Home.tsx');
-    // go('outstanding' | 'ledger' | 'documents') sets the page and the You tab
+    // go('outstanding' | 'documents') sets the page and the You tab
     expect(h).toMatch(/const pg = youPageOf\(x\);[\s\S]*?setPage\(pg\);\s+setTab\('account'\);/);
     // a page the role lacks goes Home
     expect(h).toMatch(/if \(!pages\.includes\(pg\)\) \{\s+setPage\(null\);\s+setTab\('home'\);/);
@@ -331,8 +245,8 @@ describe('the You page (Ruling 348)', () => {
     expect(h).toMatch(
       /setDocQuery\(\(d\) => \(\{ n: d\.n \+ 1, q: n, open: null \}\)\);\s+setPage\('documents'\);\s+setTab\('account'\);/,
     );
-    // a ledger notice
-    expect(h).toMatch(/l\.page === 'ledger'\) go\('ledger'\)/);
+    // a payment-received notice (Ruling 399: Outstanding, no ledger)
+    expect(h).toMatch(/l\.page === 'outstanding'\) go\('outstanding'\)/);
     // Android Back closes the page first
     expect(h).toMatch(/if \(page !== null\) \{\s+setPage\(null\);\s+return true;/);
     // the open page is protected under its own name

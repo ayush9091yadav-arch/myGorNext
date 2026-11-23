@@ -66,13 +66,13 @@ describe('usage events on the phone (Ruling 398)', () => {
 
   it('rate limited: kept; refused: dropped', async () => {
     post.mockRejectedValueOnce(new ApiError('rate_limited', 429));
-    expect(await u.sendUsage([{ kind: 'ledger_view' }])).toBe('retry');
+    expect(await u.sendUsage([{ kind: 'outstanding_view' }])).toBe('retry');
     post.mockRejectedValueOnce(new ApiError('bad_request', 400));
-    expect(await u.sendUsage([{ kind: 'ledger_view' }])).toBe('drop');
+    expect(await u.sendUsage([{ kind: 'outstanding_view' }])).toBe('drop');
   });
 
   it('log out, a 401 and a firm switch wipe them with the saved copies', async () => {
-    u.usage.record('ledger_view');
+    u.usage.record('outstanding_view');
     expect(u.usage.size()).toBe(1);
     await wipeOffline();
     expect(u.usage.size()).toBe(0);
@@ -92,7 +92,8 @@ describe('usage events on the phone (Ruling 398)', () => {
     expect(src('account/DocumentDetail.tsx')).toMatch(
       /useUsageView\('document_view', current\.id\)/,
     );
-    expect(src('account/LedgerScreen.tsx')).toMatch(/useUsageView\('ledger_view'\)/);
+    // Ruling 399: ledger_view is retired; no screen records it.
+    expect(src('Home.tsx')).not.toMatch(/ledger_view/);
     expect(src('account/OutstandingScreen.tsx')).toMatch(/useUsageView\('outstanding_view'\)/);
     expect(src('account/NotificationsScreen.tsx')).toMatch(
       /recordUsage\('notification_open', i\.id\)/,

@@ -1143,7 +1143,7 @@
   cursor: progress;
 }
 
-/* ---------------- money card on Outstanding and Ledger ---------------- */
+/* ---------------- money card on Outstanding ---------------- */
 .money-card {
   display: grid;
   gap: 2px;
@@ -1152,12 +1152,6 @@
 }
 .money-card .ageing {
   margin-top: 14px;
-}
-.ledger-hero {
-  gap: 14px;
-}
-.ledger-hero .pill {
-  width: 100%;
 }
 
 /* split: one column on a phone */
@@ -1225,48 +1219,6 @@
 }
 .sfx:empty {
   display: none;
-}
-.recon {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin-top: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-200);
-  font-size: 13px;
-  color: var(--ink-700);
-}
-.recon .ic {
-  color: var(--green-700);
-}
-.recon-fig {
-  font-weight: 600;
-  color: var(--ink-900);
-  white-space: nowrap;
-}
-
-/* the ledger's four totals: 2 x 2 on a phone */
-.stat4 {
-  padding: 4px var(--gut);
-}
-.stat4 .buckets {
-  grid-template-columns: 1fr 1fr;
-  gap: 0 16px;
-}
-.stat4 .bucket {
-  flex-direction: column;
-  gap: 2px;
-  border-bottom: 0;
-}
-.stat4 .bucket dt {
-  font-size: 13px;
-  color: var(--ink-600);
-}
-.stat4 .bucket dd {
-  font-size: 17px;
-}
-.stat4 .bucket-total dd {
-  font-size: 17px;
 }
 
 .legend {
@@ -1371,7 +1323,7 @@
   color: var(--red-700, #b42318);
   font-weight: 600;
 }
-/* Ruling 385: an IN / CN / GR open item opens its document, as a ledger row does. */
+/* Ruling 385: an IN / CN / GR open item opens its document. */
 .open-rows .row.is-link {
   cursor: pointer;
 }
@@ -1536,73 +1488,7 @@
   .ph-only {
     display: inline;
   }
-  /* Ledger: line 1 document, particulars and amount; line 2 date and running balance */
-  .ledger-rows tr.row,
-  .ledger-rows tr.l-edge {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .ledger-rows .l-doc {
-    grid-area: 1 / 1;
-    white-space: nowrap;
-  }
-  .ledger-rows .l-text {
-    grid-area: 1 / 2;
-    overflow: hidden;
-    font-size: 14px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ledger-rows .l-amt {
-    grid-area: 1 / 3;
-    font-weight: 600;
-  }
-  .ledger-rows .l-amt.is-zero {
-    display: none;
-  }
-  .ledger-rows .l-date {
-    grid-area: 2 / 1 / 2 / 3;
-    font-size: 12px;
-  }
-  .ledger-rows .l-bal {
-    grid-area: 2 / 3;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--ink-600);
-  }
-  .ledger-rows .l-bal::before {
-    content: 'Balance ';
-  }
-  .ledger-rows .l-edge .l-text {
-    grid-area: 1 / 1 / 1 / 3;
-  }
-  .ledger-rows .l-edge .l-bal {
-    grid-area: 1 / 3;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--ink-900);
-  }
-  .ledger-rows .l-edge .l-bal::before {
-    content: '';
-  }
-  .ledger-rows .l-edge .l-date {
-    grid-area: 2 / 1 / 2 / 4;
-  }
-  .ledger-rows .l-total {
-    grid-template-columns: 1fr auto auto;
-  }
-  .ledger-rows .l-total .l-text {
-    grid-area: 1 / 1;
-  }
-  .ledger-rows .l-total .l-amt:nth-child(4) {
-    grid-area: 1 / 2;
-  }
-  .ledger-rows .l-total .l-amt:nth-child(5) {
-    grid-area: 1 / 3;
-    color: var(--green-700);
-  }
-  .ledger-rows .l-more {
-    display: block;
-  }
+
   /* Documents: line 1 document and total; line 2 badge, date and PDF */
   .doc-rows tr.row {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1799,34 +1685,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.stat3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border: 1px solid var(--line-300);
-  border-radius: var(--r-card);
-}
-.stat3 > div {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 12px;
-}
-.stat3 > div + div {
-  border-left: 1px solid var(--line-200);
-}
-.stat3 dt {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--ink-600);
-}
-.stat3 dd {
-  font-size: 18px;
-  font-weight: 600;
-  white-space: nowrap;
-}
+
 .mod-note {
   margin-top: 10px;
   font-size: 12px;
@@ -2406,7 +2265,7 @@
   }
   .sum-rail {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
     overflow: visible;
     padding: 0 28px 24px;
@@ -2435,13 +2294,7 @@
   .money-card {
     padding: 22px 24px;
   }
-  .ledger-hero {
-    grid-template-columns: 1fr auto;
-    align-items: end;
-  }
-  .ledger-hero .pill {
-    width: auto;
-  }
+
   .chips {
     flex-wrap: wrap;
     overflow: visible;
@@ -2453,16 +2306,7 @@
     left: auto;
     width: 360px;
   }
-  .stat4 {
-    padding: 4px 20px;
-  }
-  .stat4 .buckets {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .stat4 .bucket + .bucket {
-    padding-left: 16px;
-    border-left: 1px solid var(--line-200);
-  }
+
   .app .card {
     padding: 16px 18px;
   }
@@ -2525,9 +2369,7 @@
   .rows .num {
     white-space: nowrap;
   }
-  .ledger-rows .l-text {
-    width: 40%;
-  }
+
   .rows-cap {
     padding: 16px 18px 10px;
     border: 1px solid var(--line-300);
@@ -2539,15 +2381,7 @@
     border-top-left-radius: 0;
     border-top-right-radius: 0;
   }
-  .ledger-rows .l-edge td {
-    background: var(--tile-50);
-  }
-  .ledger-rows .l-closing td {
-    font-weight: 700;
-  }
-  .ledger-rows .l-more td {
-    text-align: center;
-  }
+
   .doc-rows .c-pdf {
     width: 1%;
   }

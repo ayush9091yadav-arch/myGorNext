@@ -89,7 +89,8 @@ describe('home', () => {
       'href',
       '#outstanding',
     );
-    expect(nav().getByRole('link', { name: 'Ledger' })).toHaveAttribute('href', '#ledger');
+    // Ruling 399: no Ledger tab.
+    expect(nav().queryByRole('link', { name: 'Ledger' })).toBeNull();
     expect(nav().getByRole('link', { name: 'Documents' })).toHaveAttribute('href', '#documents');
     // the pilot never offers ordering, paying or chat (Ruling 58)
     expect(document.body.textContent).not.toMatch(/pay now|order|whatsapp|coming soon/i);
@@ -116,35 +117,37 @@ describe('home', () => {
     ).toBeInTheDocument();
   });
 
-  it('ledger link hidden for purchaser and viewer', async () => {
-    for (const role of ['purchaser', 'viewer'] as const) {
+  it('Ruling 399: no ledger link anywhere on Home or in the nav, for every role', async () => {
+    for (const role of ['owner', 'accounts', 'purchaser', 'viewer'] as const) {
       f.api({ 'GET /account/summary': [summary()] });
       await signedIn(me({ role, firms: [{ ...FIRM_A, role }] }));
       await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
-      expect(screen.queryByRole('link', { name: 'Ledger' })).toBeNull();
-      expect(screen.queryByRole('link', { name: /ledger/i })).toBeNull();
-      expect(nav().getByRole('link', { name: 'Outstanding' })).toBeInTheDocument();
-      expect(nav().getByRole('link', { name: 'Documents' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /ledger|statement/i }), role).toBeNull();
+      expect(document.querySelector('a[href="#ledger"]'), role).toBeNull();
+      expect(
+        nav()
+          .getAllByRole('link')
+          .map((a) => a.textContent),
+        role,
+      ).toEqual(['Home', 'Shop', 'Outstanding', 'Documents', 'Account']);
+      const urls = vi.mocked(fetch).mock.calls.map(([u]) => String(u));
+      expect(
+        urls.filter((u) => u.includes('/ledger')),
+        role,
+      ).toEqual([]);
       cleanup();
     }
   });
 
-  it('accounts sees the ledger in the nav', async () => {
-    f.api({ 'GET /account/summary': [summary()] });
-    await signedIn(me({ role: 'accounts', firms: [{ ...FIRM_A, role: 'accounts' }] }));
-    expect(
-      nav()
-        .getAllByRole('link')
-        .map((a) => a.textContent),
-    ).toEqual(['Home', 'Shop', 'Outstanding', 'Ledger', 'Documents', 'Account']);
-  });
-
-  it('#ledger typed by a viewer shows Home, not the ledger', async () => {
-    window.history.replaceState(null, '', '/#ledger');
-    f.api({ 'GET /account/summary': [summary()] });
-    await signedIn(me({ role: 'viewer', firms: [{ ...FIRM_A, role: 'viewer' }] }));
-    await waitFor(() => expect(figures()).toBeInTheDocument());
-    expect(screen.queryByRole('heading', { name: 'Ledger' })).toBeNull();
+  it('an old #ledger link shows Home, for every role', async () => {
+    for (const role of ['owner', 'accounts', 'viewer'] as const) {
+      window.history.replaceState(null, '', '/#ledger');
+      f.api({ 'GET /account/summary': [summary()] });
+      await signedIn(me({ role, firms: [{ ...FIRM_A, role }] }));
+      await waitFor(() => expect(figures()).toBeInTheDocument());
+      expect(screen.queryByRole('heading', { name: 'Ledger' })).toBeNull();
+      cleanup();
+    }
   });
 
   it('stale response shows no figures', async () => {
@@ -276,13 +279,9 @@ describe('home', () => {
     expect(f.sent('GET', '/account/summary')).toHaveLength(2);
   });
 
-  it('the ledger and documents links open those pages', async () => {
+  it('the documents link opens that page', async () => {
     f.api({ 'GET /account/summary': [summary()] });
     const user = await signedIn();
-    await user.click(nav().getByRole('link', { name: 'Ledger' }));
-    expect(screen.getByRole('heading', { name: 'Ledger' })).toBeInTheDocument();
-    expect(screen.queryByText('Coming next')).toBeNull();
-    expect(screen.getByRole('button', { name: /01-04-2026 – 19-11-2026/ })).toBeInTheDocument();
     await user.click(nav().getByRole('link', { name: 'Documents' }));
     expect(screen.getByRole('heading', { name: 'Documents' })).toBeInTheDocument();
   });

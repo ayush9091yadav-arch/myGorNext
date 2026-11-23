@@ -43,7 +43,7 @@ describe('the stack (Ruling 388)', () => {
     expect(stackChange(['a', 'b', 'c'], ['a', 'b'])).toBe('pop');
     expect(stackChange(['a', 'b', 'c'], ['a'])).toBe('pop');
     expect(stackChange(['a', 'b'], ['a', 'b'])).toBe('none');
-    // Only the top changed (Ledger to Outstanding, the review to "Order sent"): forward.
+    // Only the top changed (Documents to Outstanding, the review to "Order sent"): forward.
     expect(stackChange(['tab', 'review'], ['tab', 'sent'])).toBe('push');
     // A different stack (a tab reset to another root): swapped at once.
     expect(stackChange(['a', 'b'], ['x'])).toBe('replace');
@@ -111,11 +111,7 @@ describe('the stack (Ruling 388)', () => {
 describe('the screens on the stack (Ruling 388)', () => {
   it('Shop, the documents, the account pages, the notices and the orders use StackView', () => {
     expect(src('shop/ShopTab.tsx')).toMatch(/<StackView\s+onBack=\{back\}/);
-    for (const f of [
-      'account/LedgerScreen.tsx',
-      'account/OutstandingScreen.tsx',
-      'account/HomeScreen.tsx',
-    ])
+    for (const f of ['account/OutstandingScreen.tsx', 'account/HomeScreen.tsx'])
       expect(src(f), f).toMatch(/<StackView\s+onBack=\{\(\) => setDoc\(null\)\}/);
     expect(src('account/DocumentsScreen.tsx')).toMatch(/<StackView\s+onBack=\{closeOpen\}/);
     const home = src('Home.tsx');

@@ -14,16 +14,11 @@ import logo from '../../assets/brand/mygronext-lockup-light.png';
 import {
   DeviceList,
   DocumentsResponse,
-  LedgerResponse,
   OutstandingResponse,
   callUrl,
-  can,
   formatDmy,
   formatDrCr,
   formatInr,
-  ledgerTally,
-  receiptsOf,
-  shortInr,
   toPaise,
   type Device,
   type DocumentRow,
@@ -37,7 +32,6 @@ import { DeliveryChip } from './DocumentDetail';
 import {
   documentsPath,
   periodBounds,
-  thisFinancialYear,
   youButtons,
   YOU_BUTTON_LABEL,
   type Dest,
@@ -231,7 +225,6 @@ export const RAIL_MAX = 8;
 const BUTTON_ICON: Record<YouButton, IconName> = {
   orders: 'orders',
   outstanding: 'dues',
-  ledger: 'ledger',
   documents: 'documents',
 };
 
@@ -239,7 +232,6 @@ const BUTTON_ICON: Record<YouButton, IconName> = {
 const BUTTON_SUB: Record<YouButton, string> = {
   orders: 'Status and history',
   outstanding: 'What is due',
-  ledger: "This year's statement",
   documents: 'Invoices, credit notes, returns',
 };
 
@@ -374,10 +366,9 @@ function RecentInvoices({
 
 /**
  * You (Ruling 348, the Amazon India "You" page; was Account): hello and the firm (Switch firm
- * for 2+ firms), the 2x2 buttons (Your Orders, Outstanding, Ledger, Documents, each as the role
- * may), the latest orders, the Outstanding card, the recent invoices, this financial year's
- * purchases, credits and payments (ledger roles, up to yesterday), receipts and cheques in hand,
- * the devices, the GroNext team and the account list. Never a credit limit; no "Pay now"; no role.
+ * for 2+ firms), the buttons (Your Orders, Outstanding, Documents, each as the role may), the
+ * latest orders, the Outstanding card, the recent invoices, cheques in hand, the devices (Ruling
+ * 399: no Ledger button, no year's tally from the ledger and no receipts list), the GroNext team and the account list. Never a credit limit; no "Pay now"; no role.
  */
 export function AccountScreen({
   me,
@@ -425,16 +416,7 @@ export function AccountScreen({
     if (b === 'orders') onOrders?.();
     else go(b);
   };
-  const mayLedger = can(me.role, 'ledger.view');
-  const fy = thisFinancialYear(today, 'yesterday');
-  const ql = useAccountQuery(
-    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
-    LedgerResponse,
-  );
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
-  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
-  const tally = lines ? ledgerTally(lines) : null;
-  const receipts = lines ? receiptsOf(lines, 3) : [];
   const cheques =
     qo.state === 'ok' ? (qo.data?.items.filter((i) => i.kind === 'cheque') ?? []) : [];
   const od = qo.state === 'ok' ? qo.data : undefined;
@@ -479,62 +461,8 @@ export function AccountScreen({
         <RecentInvoices today={today} onOpen={onDocument} onAll={() => go('documents')} />
       )}
 
-      {mayLedger && (
-        <Sheet label="This financial year">
-          <SectionHeader title="This financial year" />
-          {tally ? (
-            <View style={a.stat3}>
-              {(
-                [
-                  ['IN', 'Purchases', tally.purchases],
-                  ['CN', 'Credit notes and returns', tally.credits],
-                  ['RCT', 'Payments', tally.payments],
-                ] as const
-              ).map(([code, label, v], i) => (
-                <View key={code} style={[a.stat, i > 0 && a.statSep]}>
-                  <TypeChip code={code} />
-                  <Text style={h.sub}>{label}</Text>
-                  <Text
-                    style={[a.statFig, code === 'RCT' && h.green]}
-                    accessibilityLabel={formatInr(v)}
-                  >
-                    {shortInr(v)}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Text style={h.sub}>Loading…</Text>
-          )}
-          <Text style={[h.sub, a.note]}>
-            {formatDmy(fy.from)} to {formatDmy(fy.to)}, including GST. The ledger runs up to
-            yesterday.
-          </Text>
-        </Sheet>
-      )}
-
       <Sheet label="Your payments">
         <SectionHeader title="Your payments" />
-        {mayLedger && (
-          <View style={a.nest}>
-            <Text style={a.nestTitle}>Recent receipts</Text>
-            {receipts.length === 0 ? (
-              <Text style={h.sub}>{lines ? 'No receipts this year' : 'Loading…'}</Text>
-            ) : (
-              receipts.map((x, i) => (
-                <View key={`${x.number}-${i}`} style={a.nestTile}>
-                  <Icon name="receipt" size={22} color={t.ink700} />
-                  <View>
-                    <Text style={a.name}>{formatInr(x.credit)}</Text>
-                    <Text style={h.sub}>
-                      RCT {x.number}, {formatDmy(x.date)}
-                    </Text>
-                  </View>
-                </View>
-              ))
-            )}
-          </View>
-        )}
         <View style={a.nest}>
           <Text style={a.nestTitle}>Cheques in hand</Text>
           {cheques.length === 0 ? (

@@ -39,12 +39,12 @@ Events come only from data the syncs already hold. There are no new SAP reads.
   (Ruling 187).
 - **Roles.** Each kind needs a permission (`NOTIFICATION_PERMISSION` in `@mygronext/shared`):
 
-  | Kind                     | Permission                                   |
-  | ------------------------ | -------------------------------------------- |
-  | invoice and credit note  | `documents.list`                             |
-  | receipt                  | `ledger.view` (Owner, Accounts)              |
-  | offer and launch         | `catalogue.view`                             |
-  | dispatched and delivered | `deliveries.view`, and deliveries must be on |
+  | Kind                     | Permission                                    |
+  | ------------------------ | --------------------------------------------- |
+  | invoice and credit note  | `documents.list`                              |
+  | receipt                  | `receipts.view` (Owner, Accounts; Ruling 399) |
+  | offer and launch         | `catalogue.view`                              |
+  | dispatched and delivered | `deliveries.view`, and deliveries must be on  |
 
   No kind carries a price or an amount (Ruling 188).
 
@@ -61,7 +61,7 @@ Events come only from data the syncs already hold. There are no new SAP reads.
 A notice is `{ id, kind, title, body, at, read, link }`. `link` is one of:
 
 - `documents` (with the number)
-- `ledger`
+- `outstanding` (a receipt; Ruling 399, was `ledger`)
 - `offer` (with its id)
 - `product` (with its id)
 - `deliveries`

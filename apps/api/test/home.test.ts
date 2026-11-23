@@ -96,7 +96,7 @@ describe('GET /v1/home/credit', () => {
     });
   });
 
-  it('viewer can read credit, purchaser cannot read a ledger.view-only probe route', async () => {
+  it('viewer can read credit, purchaser cannot read a receipts.view-only probe route', async () => {
     const p = await seed.person();
     await seed.membership(p, firmA, 'viewer');
     const viewer = await loginAs(app, { personId: p, firmId: firmA, role: 'viewer', kind: 'pc' });
@@ -111,7 +111,7 @@ describe('GET /v1/home/credit', () => {
       kind: 'pc',
     });
     expect((await get(purchaser)).statusCode).toBe(200);
-    const denied = await get(purchaser, '/v1/test-probe/ledger');
+    const denied = await get(purchaser, '/v1/test-probe/receipts');
     expect(denied.statusCode).toBe(403);
     expect(ApiErrorBody.parse(denied.json()).error.code).toBe('forbidden');
     expect(denied.headers['cache-control']).toBe('no-store');
@@ -124,7 +124,7 @@ describe('GET /v1/home/credit', () => {
       role: 'accounts',
       kind: 'pc',
     });
-    expect((await get(accounts, '/v1/test-probe/ledger')).statusCode).toBe(200);
+    expect((await get(accounts, '/v1/test-probe/receipts')).statusCode).toBe(200);
   });
 
   it('404 not_synced when the firm has no snapshot', async () => {
@@ -167,7 +167,7 @@ describe('GET /v1/home/credit', () => {
     const p = await seed.person();
     await seed.membership(p, firmA, 'viewer');
     const s = await loginAs(app, { personId: p, firmId: firmA, role: 'viewer', kind: 'pc' });
-    for (const url of ['/v1/home/credit', '/v1/test-probe/ledger', '/v1/health']) {
+    for (const url of ['/v1/home/credit', '/v1/test-probe/receipts', '/v1/health']) {
       const res = await get(s, url);
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.headers['set-cookie']).toBeUndefined();

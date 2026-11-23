@@ -31,8 +31,6 @@ const outstanding = {
   dueLater: '12000.00',
   chequesInHand: '-15000.00',
   total: '35000.00',
-  ledgerBalance: '50000.00',
-  tiesToLedger: true,
   items: [
     doc({}),
     doc({
@@ -105,10 +103,8 @@ describe('outstanding', () => {
     expect(row(/^Total outstanding/)).toHaveTextContent(
       'Total outstanding (incl. cheques in hand)₹35,000.00 Dr',
     );
-    // Ruling R15: one line ties the total to the ledger (total − cheques in hand)
-    expect(within(buckets).getByText(/^Less cheques in hand/)).toHaveTextContent(
-      'Less cheques in hand, already credited in ledger: ₹15,000.00 Cr = Ledger balance ₹50,000.00 Dr',
-    );
+    // Ruling 399: no line ties the total to a ledger balance any more.
+    expect(within(buckets).queryByText(/^Less cheques in hand/)).toBeNull();
 
     // the total leads, with the ageing of what is owed under it
     const money = screen.getByRole('region', { name: 'Total outstanding' });
@@ -201,8 +197,6 @@ describe('outstanding', () => {
           dueLater: '0.00',
           chequesInHand: '0.00',
           total: '0.00',
-          ledgerBalance: '0.00',
-          tiesToLedger: true,
           items: [],
         },
         asOf: FRESH,
@@ -232,14 +226,16 @@ describe('outstanding', () => {
     expect(await screen.findByRole('table', { name: 'Open items' })).toBeInTheDocument();
   });
 
-  it('the ledger line shows only when the figures tie (Ruling 99)', async () => {
+  it('Ruling 399: no ledger figure, line or link on Outstanding, even if an old API sends one', async () => {
     await open(
-      ok({ data: { ...outstanding, ledgerBalance: '51000.00', tiesToLedger: false }, asOf: FRESH }),
+      ok({ data: { ...outstanding, ledgerBalance: '51000.00', tiesToLedger: true }, asOf: FRESH }),
     );
     const buckets = await screen.findByRole('region', { name: 'Outstanding by due date' });
     expect(within(buckets).queryByText(/^Less cheques in hand/)).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Ledger balance/);
-    // The figures themselves still show.
+    expect(document.body.textContent).not.toMatch(/ledger|statement|51,000/i);
+    expect(document.querySelector('a[href="#ledger"]')).toBeNull();
+    expect(screen.queryByText('Last payment')).toBeNull();
+    // The figures from the open documents still show.
     expect(
       within(buckets)
         .getByText(/^Total outstanding/)
@@ -263,11 +259,8 @@ describe('outstanding', () => {
     expect(cheques.querySelector('.c-doc')).toHaveTextContent(/^Cheques in hand \(before/);
     expect(cheques.querySelector('.c-due')).toHaveTextContent('—');
     expect(document.body.textContent).not.toMatch(/Cheque Cheques/);
-    // Ties: the R15 line shows the API's ledger figure.
-    const buckets = screen.getByRole('region', { name: 'Outstanding by due date' });
-    expect(within(buckets).getByText(/^Less cheques in hand/)).toHaveTextContent(
-      'Less cheques in hand, already credited in ledger: ₹3,400.00 = Ledger balance ₹4,132.85 Dr',
-    );
+    // Ruling 399: no ledger figure.
+    expect(document.body.textContent).not.toMatch(/Ledger balance|4,132\.85 Dr = /);
   });
 });
 

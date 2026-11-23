@@ -12,6 +12,7 @@ import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
  * `forbidden`, no session gets 401). Every route that existed before plan 13 is listed with the
  * access it had at e6c0625; plan 13 adds only the ordering routes, for owner and purchaser.
  * A change to any cell is a change of who sees what, and needs a reviewed edit here.
+ * Ruling 399 removed the two ledger routes: they now answer 404 to everyone (pinned below).
  */
 type Cell = 'public' | readonly Role[];
 const ALL: readonly Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
@@ -36,8 +37,7 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   'GET /v1/health': 'public',
   'GET /v1/home/credit': ALL,
   'GET /v1/issues': ALL,
-  'GET /v1/ledger': ['owner', 'accounts'],
-  'GET /v1/ledger/pdf': ['owner', 'accounts'],
+  // Ruling 399 (owner 23-11-2026): GET /v1/ledger and /v1/ledger/pdf (owner, accounts) removed.
   'GET /v1/me': ALL,
   'GET /v1/me/devices': ALL,
   'GET /v1/notifications': ALL,
@@ -148,6 +148,30 @@ describe('access matrix (Ruling 266)', () => {
   it('every route before plan 13 keeps exactly its access', async () => {
     for (const [route, want] of Object.entries(BEFORE_PLAN_13))
       expect(await observe(route), route).toEqual(want);
+  });
+
+  it('Ruling 399: the ledger routes are gone; 404 for every role and with no session', async () => {
+    const urls = [
+      '/v1/ledger',
+      '/v1/ledger?from=2026-04-01&to=2026-11-22',
+      '/v1/ledger/pdf',
+      '/v1/ledger/pdf?from=2026-04-01&to=2026-11-22',
+    ];
+    for (const url of urls) {
+      expect((await call('GET', url, null)).statusCode, `anon ${url}`).toBe(404);
+      for (const role of ALL) {
+        const cred = await loginAs(app, {
+          personId: persons.get(role) ?? '',
+          firmId: firm,
+          role,
+          kind: 'pc',
+        });
+        const res = await call('GET', url, cred);
+        expect(res.statusCode, `${role} ${url}`).toBe(404);
+        expect(res.body, `${role} ${url}`).not.toMatch(/opening|closing|balance|lines/i);
+      }
+    }
+    expect(listRoutes(app).filter((r) => r.includes('ledger'))).toEqual([]);
   });
 
   it('the plan 13 routes are for owner and purchaser only', async () => {

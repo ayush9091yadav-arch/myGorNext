@@ -10,6 +10,7 @@ import {
   NOTIFICATION_PERMISSION,
   NOTIFICATION_PRICE_BEARING,
   NotificationKind,
+  NotificationLink,
   NotificationReadRequest,
   NotificationsResponse,
   NotifyCategory,
@@ -85,7 +86,7 @@ describe('notification kinds and roles (Ruling 188)', () => {
     }
   });
 
-  it('receipts are for ledger roles only; deliveries only when the feature is on', () => {
+  it('receipts are for owner and accounts only (receipts.view); deliveries only when on', () => {
     expect(kindsFor('owner', OFF)).toEqual([
       'invoice',
       'credit_note',
@@ -99,6 +100,12 @@ describe('notification kinds and roles (Ruling 188)', () => {
     expect(kindsFor('viewer', ON)).toEqual(expect.arrayContaining(['dispatched', 'delivered']));
     for (const r of ROLES)
       for (const k of kindsFor(r, ON)) expect(can(r, NOTIFICATION_PERMISSION[k])).toBe(true);
+  });
+
+  it('Ruling 399: a receipt links to Outstanding; no notice links to a ledger', () => {
+    expect(NotificationLink.safeParse({ page: 'outstanding' }).success).toBe(true);
+    expect(NotificationLink.safeParse({ page: 'ledger' }).success).toBe(false);
+    expect(NOTIFICATION_PERMISSION.receipt).toBe('receipts.view');
   });
 
   it('categories per role follow the kinds', () => {
@@ -152,7 +159,7 @@ describe('notification text (Rulings 185, 189)', () => {
       }),
     ).toEqual({
       title: 'Payment received: RCT 456',
-      body: 'Dated 20-11-2026. It is in your ledger.',
+      body: 'Dated 20-11-2026. Thank you.',
     });
     expect(
       notificationText({

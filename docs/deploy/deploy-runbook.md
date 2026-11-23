@@ -241,7 +241,7 @@ Check:
 - No `probe_failed` alert. One means the probe query itself fails on live SAP (Ruling 181): every
   firm is still refreshed in full each tick, so the data is right, but the query must be fixed.
 - No `os_ledger_gap` alert, or each one explained by the owner (Ruling 99: Outstanding less cheques
-  does not equal the ledger; the R15 line is then hidden for that firm).
+  does not equal the ledger; an internal check only since Ruling 399, partners see no ledger figure).
 - The live check of the three partners' ledger against SAP matches, done by the owner.
 - Document PDFs (Rulings 282-296, `docs/pdf-store-contract.md`): `pdf-source.js check` prints
   `pdf source ok`. A `FAILED ... AccessDenied (HTTP 403)` is the reader key or its policy
@@ -265,7 +265,7 @@ pilot partner's number:
 - Shop
 - a product
 - Outstanding
-- the ledger and the ledger PDF
+- no Ledger page, tile or link, and /v1/ledger answers 404 (Ruling 399)
 - Documents: an invoice that shows a PDF opens it (a document Inkwell has not uploaded yet, or a
   B2C one, reads "PDF not available yet")
 - Report a problem, which arrives in Sales Connect once SC-6 is live
