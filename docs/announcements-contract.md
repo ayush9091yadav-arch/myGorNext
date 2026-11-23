@@ -40,7 +40,7 @@ event id, the answer signed with the request's key. Sales Connect endpoint:
 | Field | Rule |
 |---|---|
 | `code` | `[A-Za-z0-9._-]{1,64}`, unique in the document |
-| `text` | plain text, 1 to 140 characters after cleaning; never a price or amount (`₹`, `Rs` / `INR` with a number), never a percentage (a digit then `%`, `percent`, `per cent`), and the usual plain-text rule (no markup, link, phone, e-mail; docs/offers-contract.md decision 118) |
+| `text` | plain text, 1 to 140 characters (UTF-16 units) after cleaning; no markup, e-mail, link or phone number (the decision 118 checks); never a price or amount (the `₹` sign, `Rs` / `Rs.` / `INR` before a number, a number then `/-`); never a percentage (a number then `%`, `percent`, `per cent`). Unlike an offer text, order, delivery, dispatch, warehouse, stock and scheme words ARE allowed: a cut-off or holiday notice needs them |
 | `priority` | `urgent` or `normal` |
 | `link` | `null`, or `{ "target", "ref" }`: `product` (ref = item code), `offer` (offer code), `brand` (brand code), `letter` (letter code), `orders` (ref null), `outstanding` (ref null), `help` (ref = a help page: `report`, Report a problem) |
 | `validFrom`, `validTill` | `YYYY-MM-DD`, India days, both inclusive, both required; `validTill - validFrom` at most 30 days |
