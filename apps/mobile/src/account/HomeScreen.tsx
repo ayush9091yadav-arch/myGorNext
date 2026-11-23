@@ -32,6 +32,7 @@ import { accountLines, thisFinancialYear, type Dest } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import { TeamSheet } from './Team';
 import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
+import { LettersStrip } from './LettersScreen';
 
 /**
  * C9: an open document still owed, with its due badge. The line under the amount reads as the
@@ -145,7 +146,10 @@ export function HomeScreen({
   shop,
   report,
   orders,
+  letter,
 }: {
+  /** Ruling 401: open one letter (the New letters strip); absent for a role without Letters. */
+  letter?: (id: string) => void;
   me: Me;
   today: string;
   go: (t: Dest) => void;
@@ -199,6 +203,11 @@ export function HomeScreen({
               >
                 {/* Ruling 350: the search sits in the top band now; the rails, then the summary cards. */}
                 {shop && <CatalogueRails open={shop} />}
+                <LettersStrip
+                  may={letter !== undefined}
+                  onAll={() => go('letters')}
+                  onOpen={(id) => letter?.(id)}
+                />
                 <SummaryCards
                   today={today}
                   orders={orders !== undefined}

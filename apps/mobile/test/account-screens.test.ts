@@ -36,15 +36,26 @@ describe('tab bar', () => {
     expect(m.TAB_LABEL.account).toBe('You');
     // the old tabs are now pages over You; Ruling 399: no Ledger page for any role
     expect(m.youPagesFor()).toEqual(['outstanding', 'documents']);
+    // Ruling 401: Letters for Owner and Purchaser only
+    expect(m.youPagesFor('owner')).toEqual(['outstanding', 'documents', 'letters']);
+    expect(m.youPagesFor('purchaser')).toEqual(['outstanding', 'documents', 'letters']);
+    expect(m.youPagesFor('accounts')).toEqual(['outstanding', 'documents']);
+    expect(m.youPagesFor('viewer')).toEqual(['outstanding', 'documents']);
   });
 
   it('the You page buttons: Your Orders as ordering allows; Ruling 399: never a Ledger button', () => {
-    expect(m.youButtons('owner', true)).toEqual(['orders', 'outstanding', 'documents']);
-    expect(m.youButtons('purchaser', true)).toEqual(['orders', 'outstanding', 'documents']);
+    expect(m.youButtons('owner', true)).toEqual(['orders', 'outstanding', 'documents', 'letters']);
+    expect(m.youButtons('purchaser', true)).toEqual([
+      'orders',
+      'outstanding',
+      'documents',
+      'letters',
+    ]);
     expect(m.youButtons('accounts', false)).toEqual(['outstanding', 'documents']);
     expect(m.youButtons('viewer', false)).toEqual(['outstanding', 'documents']);
     expect(m.youPageOf('outstanding')).toBe('outstanding');
-    expect(Object.keys(m.PAGE_LABEL)).toEqual(['outstanding', 'documents']);
+    expect(Object.keys(m.PAGE_LABEL)).toEqual(['outstanding', 'documents', 'letters']);
+    expect(m.youPageOf('letters')).toBe('letters');
     expect(m.youPageOf('account')).toBeNull();
   });
 

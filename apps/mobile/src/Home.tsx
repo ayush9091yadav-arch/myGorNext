@@ -26,6 +26,7 @@ import { protectedScreenFor } from './security/screens';
 import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
 import { ShopTab } from './shop/ShopTab';
 import { ReportScreen } from './account/ReportScreen';
+import { LettersScreen } from './account/LettersScreen';
 import { BellButton, NotificationsScreen, useUnreadCount } from './account/NotificationsScreen';
 import { PhotoAuth } from './shop/ui';
 import { OrderingContext, useOrderingState } from './ordering/context';
@@ -63,7 +64,7 @@ export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
   const { logout, reload, switchFirm } = useSession();
   const tabs = tabsFor(me.role, mayOrder(me));
-  const pages = youPagesFor();
+  const pages = youPagesFor(me.role);
   const [tab, setTab] = useState<Tab>('home');
   // Ruling 348: the account page pushed over the You tab, if any.
   const [page, setPage] = useState<YouPage | null>(null);
@@ -86,6 +87,11 @@ export function Home({ me }: { me: Me }) {
     open: null,
   });
   const mayShop = tabs.includes('shop');
+  // Ruling 401: the letter a notice or the Home strip opens on the Letters page (a key per open).
+  const [letterOpen, setLetterOpen] = useState<{ n: number; id: string | null }>({
+    n: 0,
+    id: null,
+  });
   // Plan 13: the cart and the orders, on their own stack over the open tab (Owner, Purchaser,
   // and only while ordering is on).
   const [orderStack, setOrderStack] = useState<OrderRoute[]>([]);
@@ -129,6 +135,8 @@ export function Home({ me }: { me: Me }) {
           setTab('home');
           return;
         }
+        if (pg === 'letters' && page !== 'letters')
+          setLetterOpen((o) => ({ n: o.n + 1, id: null }));
         // Documents opened from a link starts unsearched (a search comes by findDocument).
         if (pg === 'documents' && page !== 'documents')
           setDocQuery((d) => ({ n: d.n + 1, q: '', open: null }));
@@ -200,6 +208,19 @@ export function Home({ me }: { me: Me }) {
     setTab('account');
   }, []);
 
+  /** Ruling 401: one letter (a notice, the Home strip), over the You tab; Back returns to it. */
+  const openLetter = useCallback(
+    (id: string) => {
+      if (!pages.includes('letters')) return;
+      setReporting(false);
+      setNotifying(false);
+      setLetterOpen((o) => ({ n: o.n + 1, id }));
+      setPage('letters');
+      setTab('account');
+    },
+    [pages],
+  );
+
   /** Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays). */
   const goNotice = useCallback(
     (l: NotificationLink) => {
@@ -215,8 +236,9 @@ export function Home({ me }: { me: Me }) {
       } else if (l.page === 'documents') findDocument(l.number);
       // Ruling 399: a payment received opens Outstanding (no ledger page).
       else if (l.page === 'outstanding') go('outstanding');
+      else if (l.page === 'letter') openLetter(l.id);
     },
-    [mayShop, openShop, go, findDocument, me],
+    [mayShop, openShop, go, findDocument, me, openLetter],
   );
 
   const backShop = useCallback(() => {
@@ -397,6 +419,7 @@ export function Home({ me }: { me: Me }) {
                                   go={go}
                                   shop={mayShop ? openShop : undefined}
                                   report={openReport}
+                                  letter={pages.includes('letters') ? openLetter : undefined}
                                   orders={
                                     mayViewOrders(me) ? () => openOrdering(ORDERS_ROUTE) : undefined
                                   }
@@ -482,6 +505,13 @@ export function Home({ me }: { me: Me }) {
                                             }
                                             role={me.role}
                                             firmName={me.firm.name}
+                                          />
+                                        )}
+                                        {page === 'letters' && (
+                                          <LettersScreen
+                                            key={letterOpen.n}
+                                            initialOpen={letterOpen.id}
+                                            onBack={backToYou}
                                           />
                                         )}
                                         {page === 'documents' && (

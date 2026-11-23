@@ -197,7 +197,7 @@ export function LetterPage({ id }: { id: string }) {
         )}
       </div>
       {q.state === 'not_found' ? (
-        <p className="empty">This letter is not available any more.</p>
+        <p className="empty">This letter is no longer shown.</p>
       ) : (
         <AccountNotice q={q} />
       )}

@@ -148,6 +148,8 @@ describe('the You page (Ruling 348)', () => {
       'Your Orders, Status and history',
       'Outstanding, ₹18,25,662.00 Dr',
       'Documents, Invoices, credit notes, returns',
+      // Ruling 401: the fourth tile fills the 2x2 grid for Owner and Purchaser
+      'Letters, Schemes, prices, notices',
     ]);
     for (const b of btns) {
       const st = flatten(
