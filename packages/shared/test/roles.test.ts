@@ -14,7 +14,9 @@ describe('roles and permissions', () => {
     expect([...PERMISSIONS.owner].sort()).toEqual([...Permission.options].sort());
     expect([...PERMISSIONS.accounts].sort()).toEqual(
       Permission.options
-        .filter((p) => !['catalogue.price', 'orders.place', 'orders.view'].includes(p))
+        .filter(
+          (p) => !['catalogue.price', 'orders.place', 'orders.view', 'letters.view'].includes(p),
+        )
         .sort(),
     );
   });
@@ -22,6 +24,10 @@ describe('roles and permissions', () => {
   test('only owner and purchaser may order or see orders (plan 13, Ruling 241)', () => {
     for (const p of ['orders.place', 'orders.view'] as const)
       expect(Role.options.filter((r) => can(r, p))).toEqual(['owner', 'purchaser']);
+  });
+
+  test('only owner and purchaser see letters (Ruling 401)', () => {
+    expect(Role.options.filter((r) => can(r, 'letters.view'))).toEqual(['owner', 'purchaser']);
   });
 
   test('only owner and purchaser can see prices', () => {
@@ -46,6 +52,7 @@ describe('roles and permissions', () => {
       'notifications.view',
       'orders.place',
       'orders.view',
+      'letters.view',
     ]);
     expect(PERMISSIONS.viewer).toEqual([
       'credit.view',

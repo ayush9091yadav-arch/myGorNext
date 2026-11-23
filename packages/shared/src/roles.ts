@@ -18,6 +18,8 @@ export const Permission = z.enum([
   'notifications.view',
   'orders.place',
   'orders.view',
+  // Ruling 401: letters (scheme and brand letters may carry prices): the price roles only.
+  'letters.view',
 ]);
 export type Permission = z.infer<typeof Permission>;
 
@@ -29,6 +31,8 @@ const ALL: readonly Permission[] = Permission.options;
  * are every role's (ruling 142), and so is `notifications.view` (each kind is then filtered by
  * its own permission, Ruling 188). `orders.place` and `orders.view` are Owner and Purchaser only
  * (plan 13, Ruling 241; security design 5: "Catalogue, price, orders: Owner, Purchaser").
+ * `letters.view` is Owner and Purchaser only (Ruling 401): a scheme or price-change letter can
+ * carry prices, so it follows `catalogue.price`.
  */
 export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   owner: ALL,
@@ -58,6 +62,7 @@ export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'notifications.view',
     'orders.place',
     'orders.view',
+    'letters.view',
   ],
   viewer: [
     'credit.view',

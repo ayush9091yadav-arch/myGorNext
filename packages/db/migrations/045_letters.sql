@@ -1,0 +1,145 @@
+-- 045: letters (owner 23-11-2026, Ruling 401, docs/letters-contract.md). 001-043 are untouched.
+--
+-- GroNext scheme letters and the brands' letters, from Sales Connect's letters feed (SC-8). A
+-- letter is kept only for the firms of its audience: `audience_all` (every firm, now and later)
+-- or one dealer.letter_firm row per firm. A partner session reads a letter, its files and its
+-- read marks only through RLS keyed on app.dealer_id: another firm's letter is invisible to the
+-- database itself, not only to the API's queries.
+--
+--   portal_api   SELECT on the three letter tables (RLS), INSERT its own read marks.
+--   portal_sync  (BYPASSRLS) writes the letters, their audience and files; reads everything.
+
+CREATE TABLE dealer.letter (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code          text NOT NULL UNIQUE CHECK (code ~ '^[A-Za-z0-9._-]{1,64}$'),
+  kind          text NOT NULL CHECK (kind IN ('gronext_scheme', 'brand_scheme', 'price_change',
+                                              'launch', 'policy', 'other')),
+  brand_code    text CHECK (length(brand_code) BETWEEN 1 AND 64),
+  category      text CHECK (category IN ('IT', 'CE', 'SDA')),
+  title         text NOT NULL CHECK (length(title) BETWEEN 1 AND 140),
+  note          text CHECK (length(note) BETWEEN 1 AND 1000),
+  letter_date   date NOT NULL,
+  valid_from    date,
+  valid_till    date,
+  published_at  timestamptz NOT NULL,
+  audience_all  boolean NOT NULL,
+  -- Every file of the letter is fetched and checked: until then the letter is not shown.
+  ready         boolean NOT NULL DEFAULT false,
+  first_seen_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (valid_from IS NULL OR valid_till IS NULL OR valid_from <= valid_till)
+);
+
+CREATE TABLE dealer.letter_firm (
+  letter_id uuid NOT NULL REFERENCES dealer.letter (id) ON DELETE CASCADE,
+  firm_id   uuid NOT NULL REFERENCES core.firm (id) ON DELETE CASCADE,
+  PRIMARY KEY (letter_id, firm_id)
+);
+CREATE INDEX letter_firm_firm_idx ON dealer.letter_firm (firm_id);
+
+CREATE TABLE dealer.letter_file (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  letter_id  uuid NOT NULL REFERENCES dealer.letter (id) ON DELETE CASCADE,
+  ord        smallint NOT NULL CHECK (ord BETWEEN 0 AND 4),
+  sha256     text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+  name       text NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+  type       text NOT NULL CHECK (type IN ('pdf', 'jpeg', 'png')),
+  bytes      int NOT NULL CHECK (bytes BETWEEN 1 AND 20971520),
+  -- Null until the worker has fetched and checked it.
+  content    bytea CHECK (content IS NULL OR octet_length(content) = bytes),
+  fetched_at timestamptz,
+  UNIQUE (letter_id, sha256)
+);
+
+-- Read state per person (the unread dot); a letter is read once its page is opened.
+CREATE TABLE dealer.letter_read (
+  letter_id uuid NOT NULL REFERENCES dealer.letter (id) ON DELETE CASCADE,
+  firm_id   uuid NOT NULL REFERENCES core.firm (id) ON DELETE CASCADE,
+  person_id uuid NOT NULL REFERENCES auth.person (id) ON DELETE CASCADE,
+  read_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (letter_id, person_id, firm_id)
+);
+
+CREATE TABLE dealer.letter_sync_state (
+  id        boolean PRIMARY KEY DEFAULT true CHECK (id),
+  synced_at timestamptz NOT NULL,
+  letters   int NOT NULL,
+  -- The first good run is a silent baseline: letters already published are not announced.
+  notices_from timestamptz NOT NULL
+);
+
+-- ---------------------------------------------------------------- row-level security
+-- A letter: one of the session firm's (its own row in letter_firm) or for every firm; never
+-- without a firm key. letter_firm's own policy limits the EXISTS to the session firm's rows.
+ALTER TABLE dealer.letter ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dealer.letter FORCE ROW LEVEL SECURITY;
+CREATE POLICY dealer_scope ON dealer.letter
+  USING (nullif(pg_catalog.current_setting('app.dealer_id', true), '') IS NOT NULL
+         AND (audience_all OR EXISTS (
+               SELECT 1 FROM dealer.letter_firm f
+                WHERE f.letter_id = letter.id
+                  AND f.firm_id = nullif(pg_catalog.current_setting('app.dealer_id', true), '')::uuid)));
+
+ALTER TABLE dealer.letter_firm ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dealer.letter_firm FORCE ROW LEVEL SECURITY;
+CREATE POLICY dealer_scope ON dealer.letter_firm
+  USING (firm_id = nullif(pg_catalog.current_setting('app.dealer_id', true), '')::uuid);
+
+-- A file: of a letter the session may see (the letter's own policy applies inside the EXISTS).
+ALTER TABLE dealer.letter_file ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dealer.letter_file FORCE ROW LEVEL SECURITY;
+CREATE POLICY dealer_scope ON dealer.letter_file
+  USING (EXISTS (SELECT 1 FROM dealer.letter l WHERE l.id = letter_file.letter_id));
+
+ALTER TABLE dealer.letter_read ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dealer.letter_read FORCE ROW LEVEL SECURITY;
+CREATE POLICY dealer_scope ON dealer.letter_read
+  USING (firm_id = nullif(pg_catalog.current_setting('app.dealer_id', true), '')::uuid
+         AND EXISTS (SELECT 1 FROM dealer.letter l WHERE l.id = letter_read.letter_id));
+
+-- ---------------------------------------------------------------- grants
+GRANT SELECT ON dealer.letter, dealer.letter_firm, dealer.letter_file TO portal_api;
+GRANT SELECT, INSERT (letter_id, firm_id, person_id) ON dealer.letter_read TO portal_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON dealer.letter, dealer.letter_firm, dealer.letter_file,
+  dealer.letter_sync_state TO portal_sync;
+GRANT SELECT, DELETE ON dealer.letter_read TO portal_sync;
+
+-- ---------------------------------------------------------------- notices and usage events
+-- One more in-app notice kind, `letter` (ref = the letter code), and two usage event kinds.
+ALTER TABLE dealer.notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE dealer.notification ADD CONSTRAINT notification_kind_check
+  CHECK (kind IN ('invoice', 'credit_note', 'receipt', 'offer', 'launch', 'dispatched',
+                  'delivered', 'order', 'letter'));
+ALTER TABLE dealer.notification DROP CONSTRAINT notification_ref_kind_check;
+ALTER TABLE dealer.notification ADD CONSTRAINT notification_ref_kind_check
+  CHECK ((kind IN ('offer', 'launch', 'letter')) = (ref IS NOT NULL));
+ALTER TABLE dealer.notification DROP CONSTRAINT notification_fields_check;
+ALTER TABLE dealer.notification ADD CONSTRAINT notification_fields_check
+  CHECK ((kind = 'order') = (order_id IS NOT NULL AND order_state IS NOT NULL)
+         AND (kind IN ('offer', 'launch', 'order', 'letter')
+              OR (doc_code IS NOT NULL AND doc_number IS NOT NULL AND doc_date IS NOT NULL)));
+
+DO $$
+DECLARE c record;
+BEGIN
+  FOR c IN SELECT conname FROM pg_catalog.pg_constraint
+            WHERE conrelid = 'analytics.event'::regclass AND contype = 'c'
+              AND (pg_catalog.pg_get_constraintdef(oid) LIKE '%session_resume%'
+                   OR pg_catalog.pg_get_constraintdef(oid) LIKE '%''notification''%') LOOP
+    EXECUTE format('ALTER TABLE analytics.event DROP CONSTRAINT %I', c.conname);
+  END LOOP;
+END
+$$;
+ALTER TABLE analytics.event ADD CONSTRAINT event_kind_check
+  CHECK (kind IN (
+    'login', 'session_resume', 'search',
+    'product_view', 'category_view', 'group_view', 'brand_view',
+    'offer_view', 'offer_list_view',
+    'cart_add', 'cart_remove', 'cart_qty',
+    'order_placed', 'order_view',
+    'document_view', 'document_download', 'ledger_view', 'ledger_download',
+    'outstanding_view', 'notification_open',
+    'letter_view', 'letter_download',
+    'scheme_view', 'scheme_join', 'scheme_progress_view'));
+ALTER TABLE analytics.event ADD CONSTRAINT event_subject_type_check
+  CHECK (subject_type IN ('product', 'category', 'group', 'brand', 'offer', 'order', 'document',
+                          'notification', 'scheme', 'letter'));
