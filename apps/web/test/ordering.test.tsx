@@ -651,3 +651,12 @@ describe('#orders and #order/<id>', () => {
     expect(hrefOf({ page: 'order', id: OID })).toBe(`#order/${OID}`);
   });
 });
+
+describe('a role word is never shown as a person (byName)', () => {
+  it('drops raw and capitalised role words, keeps real names', async () => {
+    const { byName } = await import('../src/orders/cart');
+    for (const w of ['owner', 'Owner', 'purchaser', 'accounts', 'viewer', 'Partner', '', '  '])
+      expect(byName(w)).toBe('');
+    expect(byName('Asha Shah')).toBe(' by Asha Shah');
+  });
+});

@@ -129,3 +129,12 @@ export const resendLeft = (sentAtMs: number, nowMs: number, after: number): numb
 
 /** "1 unit" / "3 units". */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
+
+/**
+ * " by Asha" for an order line, or "" when the person's name is empty or a bare role word
+ * ("owner", "Purchaser" …): a role is never shown to a partner as if it were a name.
+ */
+export const byName = (name: string | null | undefined): string => {
+  const n = (name ?? '').trim();
+  return n === '' || /^(owner|accounts?|purchaser|viewer|partner)$/i.test(n) ? '' : ` by ${n}`;
+};

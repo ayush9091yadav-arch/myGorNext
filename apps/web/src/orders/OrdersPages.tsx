@@ -28,7 +28,7 @@ import { useAccountQuery, type AccountQuery } from '../account/useAccountQuery';
 import { Photo } from '../catalogue/ProductCard';
 import { productHash } from '../catalogue/useCatalogue';
 import { useMe } from '../session';
-import { buyAgain, useOrdering } from './cart';
+import { buyAgain, byName, useOrdering } from './cart';
 import { justSent } from './CheckoutPage';
 import './orders.css';
 
@@ -104,7 +104,8 @@ function OrderRow({ o }: { o: OrderSummary }) {
             <StateChip state={o.state} />
           </span>
           <span className="or-meta">
-            Sent {day(o.createdAt)} by {o.placedBy}
+            Sent {day(o.createdAt)}
+            {byName(o.placedBy)}
           </span>
           <span className="or-meta">
             {o.lineCount} {o.lineCount === 1 ? 'product' : 'products'} · {o.units}{' '}
@@ -328,7 +329,8 @@ export function OrderPage({
         <p className="od-state-top">
           <StateChip state={o.state} />
           <span className="od-meta">
-            Sent {when(o.createdAt)} by {o.placedBy}
+            Sent {when(o.createdAt)}
+            {byName(o.placedBy)}
           </span>
         </p>
         <p className="od-note">{ORDER_STATE_NOTES[o.state]}</p>

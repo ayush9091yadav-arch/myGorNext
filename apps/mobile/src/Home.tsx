@@ -3,7 +3,7 @@ import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callUrl, can, istToday, type Me, type NotificationLink } from '@mygronext/shared';
 import logo from '../assets/brand/mygronext-lockup-light.png';
-import { AccountScreen, ROLE_NAME } from './account/AccountScreen';
+import { AccountScreen } from './account/AccountScreen';
 import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
 import { Icon } from './account/icons';
@@ -280,7 +280,6 @@ export function Home({ me }: { me: Me }) {
         <Text style={s.firmName} numberOfLines={1}>
           {me.firm.name}
         </Text>
-        <Text style={s.firmRole}>{ROLE_NAME[me.role]}</Text>
         {others.length > 0 && (
           <Pressable
             accessibilityRole="button"
@@ -303,7 +302,7 @@ export function Home({ me }: { me: Me }) {
               <Pressable
                 key={f.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${f.name}, ${ROLE_NAME[f.role]}${current ? ', open now' : ''}`}
+                accessibilityLabel={`${f.name}${current ? ', open now' : ''}`}
                 accessibilityState={{ selected: current, disabled: current || switching }}
                 disabled={current || switching}
                 onPress={() => void doSwitch(f.id)}
@@ -313,10 +312,7 @@ export function Home({ me }: { me: Me }) {
                   <Text style={s.pickName} numberOfLines={2}>
                     {f.name}
                   </Text>
-                  <Text style={s.firmRole}>
-                    {current ? 'Open now · ' : ''}
-                    {ROLE_NAME[f.role]}
-                  </Text>
+                  {current && <Text style={s.firmRole}>Open now</Text>}
                 </View>
                 {current && <Icon name="check" size={20} color={t.green700} />}
               </Pressable>

@@ -24,7 +24,6 @@ import { orderingOf } from '../orders/cart';
 import { CartButton, CartPage } from '../orders/CartPage';
 import { CheckoutPage } from '../orders/CheckoutPage';
 import { OrderPage, OrderSentPage, OrdersPage } from '../orders/OrdersPages';
-import { ROLE_NAME } from './ui';
 import { clearAccountCache } from './useAccountQuery';
 import './app.css';
 
@@ -403,7 +402,6 @@ export function Shell() {
             <Icon name="building" size={18} />
             <p className="firm-now">
               <span className="firm-name">{me.firm.name}</span>
-              <span className="firm-role">{ROLE_NAME[role]}</span>
             </p>
             {others.length > 0 && (
               <button
@@ -432,16 +430,17 @@ export function Shell() {
                         type="button"
                         className="firm-row"
                         aria-label={f.name}
-                        aria-describedby={`firm-sub-${f.id}`}
+                        aria-describedby={current ? `firm-sub-${f.id}` : undefined}
                         aria-current={current ? 'true' : undefined}
                         disabled={busy || current}
                         onClick={() => void switchTo(f.id)}
                       >
                         <span className="firm-row-name">{f.name}</span>
-                        <span className="firm-row-sub" id={`firm-sub-${f.id}`}>
-                          {current ? 'Open now · ' : ''}
-                          {ROLE_NAME[f.role]}
-                        </span>
+                        {current && (
+                          <span className="firm-row-sub" id={`firm-sub-${f.id}`}>
+                            Open now
+                          </span>
+                        )}
                         {current && <Icon name="check" size={18} className="tick" />}
                       </button>
                     </li>
