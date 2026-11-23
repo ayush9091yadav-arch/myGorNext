@@ -335,3 +335,71 @@ describe('ledger', () => {
     );
   });
 });
+
+describe('ledger rows open their document (Ruling 349)', () => {
+  const doc = (over: Record<string, unknown> = {}) => ({
+    id: '5f1e2d3c-4b5a-4968-8776-000000000901',
+    code: 'IN',
+    number: '1234',
+    date: '2026-04-10',
+    dueOn: '2026-05-10',
+    total: '50000.00',
+    cancelled: false,
+    status: 'due',
+    pdf: true,
+    ...over,
+  });
+  const found = (items: unknown[]) => ok({ data: { items, nextCursor: null }, asOf: FRESH });
+
+  it('tapping an IN row opens the invoice; Back returns to the ledger', async () => {
+    const user = await open({
+      [`GET ${THIS_FY}`]: [statement()],
+      'GET /documents?type=IN&q=1234': [found([doc({ number: '12345' }), doc()])],
+    });
+    const btn = await screen.findByRole('button', { name: 'Open IN 1234' });
+    // receipts stay plain rows
+    expect(screen.queryByRole('button', { name: /Open RCT/ })).toBeNull();
+    await user.click(btn);
+    expect(await screen.findByRole('heading', { name: /Invoice 1234/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ledger' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Ledger/ }));
+    expect(await screen.findByRole('heading', { name: 'Ledger' })).toBeInTheDocument();
+  });
+
+  it('tapping a CN row opens the credit note', async () => {
+    const cn = line({
+      date: '2026-06-01',
+      code: 'CN',
+      number: '77',
+      narration: 'Credit note',
+      debit: '0.00',
+      credit: '500.00',
+      balance: '39500.00',
+    });
+    const user = await open({
+      [`GET ${THIS_FY}`]: [statement({ lines: [cn] })],
+      'GET /documents?type=CN&q=77': [found([doc({ code: 'CN', number: '77', dueOn: null })])],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Open CN 77' }));
+    expect(await screen.findByRole('heading', { name: /Credit note 77/ })).toBeInTheDocument();
+  });
+
+  it('a role without the document detail sees plain rows (no button, no request)', async () => {
+    deny.add('documents.pdf');
+    await open();
+    await screen.findByText('Payment received');
+    expect(screen.queryByRole('button', { name: /^Open (IN|CN|GR) / })).toBeNull();
+    expect(f.sent('GET', '/documents?type=IN&q=1234')).toHaveLength(0);
+  });
+
+  it('a document not in the portal says so in the row, not as an error', async () => {
+    const user = await open({
+      [`GET ${THIS_FY}`]: [statement()],
+      'GET /documents?type=IN&q=1234': [found([])],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Open IN 1234' }));
+    expect(await screen.findByText('Details not available for this document')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Ledger' })).toBeInTheDocument();
+  });
+});

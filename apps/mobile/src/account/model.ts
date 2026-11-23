@@ -99,35 +99,13 @@ export function youButtons(role: Role, orders: boolean): YouButton[] {
   return [...(orders ? (['orders'] as const) : []), ...youPagesFor(role)];
 }
 
-/**
- * The ledger row a tap may open (Ruling 349): an invoice, credit note or goods return, for a
- * role that may read a document's detail (documents.pdf). Every other row stays plain.
- */
-export const ledgerRowOpens = (line: LedgerLine, mayDetail: boolean): boolean =>
-  mayDetail && (line.code === 'IN' || line.code === 'CN' || line.code === 'GR');
-
-/**
- * The documents search that finds a ledger row's document: its type and its number (the list's
- * number search, Ruling 213); null when the number cannot be searched.
- */
-export function ledgerDocPath(line: LedgerLine): string | null {
-  if (line.code !== 'IN' && line.code !== 'CN' && line.code !== 'GR') return null;
-  if (!DOC_SEARCH_RE.test(line.number)) return null;
-  const p = new URLSearchParams({ type: line.code, q: line.number });
-  return `/documents?${p.toString()}`;
-}
-
-/** The one document of the search that is the ledger row's own (same type, same number). */
-export function pickLedgerDoc<T extends { code: string; number: string }>(
-  items: readonly T[],
-  line: LedgerLine,
-): T | null {
-  const hits = items.filter((x) => x.code === line.code && x.number === line.number);
-  return hits.length === 1 ? (hits[0] ?? null) : null;
-}
-
-/** What a ledger row says when its document is not in the portal. */
-export const LEDGER_DOC_MISSING = 'Details not available for this document';
+/** Ruling 349: the ledger row helpers live in shared (the web uses them too). */
+export {
+  LEDGER_DOC_MISSING,
+  ledgerDocPath,
+  ledgerRowOpens,
+  pickLedgerDoc,
+} from '@mygronext/shared';
 
 export type { Range, Until } from '@mygronext/shared';
 

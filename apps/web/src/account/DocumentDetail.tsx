@@ -111,6 +111,7 @@ export function DocumentDetail({
   onBack,
   onDownload,
   busy,
+  backLabel = 'Documents',
 }: {
   row: DocumentRow;
   mayPdf: boolean;
@@ -118,6 +119,8 @@ export function DocumentDetail({
   onBack: () => void;
   onDownload: (d: DocumentRow) => void;
   busy: boolean;
+  /** The page the back button returns to (Documents, or the Ledger: Ruling 349). */
+  backLabel?: string;
 }) {
   const q = useAccountQuery(mayPdf ? `/documents/${row.id}` : null, DocumentDetailResponse);
   const d = q.state === 'ok' ? q.data : undefined;
@@ -131,7 +134,7 @@ export function DocumentDetail({
       <div className="page-head">
         <button type="button" className="dd-back" onClick={onBack}>
           <Icon name="chevron" size={16} className="flip" />
-          Documents
+          {backLabel}
         </button>
         <h1 id="t-doc" className="page-title" tabIndex={-1} ref={title}>
           <TypeChip code={doc.code} /> {`${TITLE[doc.code]} ${doc.number}`}

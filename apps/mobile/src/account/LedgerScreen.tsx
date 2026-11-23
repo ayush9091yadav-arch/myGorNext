@@ -8,6 +8,7 @@ import {
   formatInr,
   ledgerParticulars,
   toPaise,
+  LEDGER_DOC_FAILED,
   type DocumentRow,
   type LedgerLine,
 } from '@mygronext/shared';
@@ -156,10 +157,7 @@ export async function lookUpLedgerDocument(
     return hit ? { doc: hit } : { note: LEDGER_DOC_MISSING };
   } catch (err) {
     return {
-      note:
-        err instanceof ApiError && err.status === 404
-          ? LEDGER_DOC_MISSING
-          : 'The document could not be opened. Try again.',
+      note: err instanceof ApiError && err.status === 404 ? LEDGER_DOC_MISSING : LEDGER_DOC_FAILED,
     };
   }
 }
