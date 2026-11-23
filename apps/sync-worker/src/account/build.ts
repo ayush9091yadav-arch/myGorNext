@@ -516,11 +516,13 @@ const STATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 /**
- * One address part as a partner reads it (Ruling 341): cleaned, a space after a comma that runs
- * into a letter ("Circle,L.P.Savani" -> "Circle, L.P.Savani"), no trailing commas or stops.
+ * One address part as a partner reads it (Ruling 341): cleaned, no space before a comma
+ * ("No.75 , Fortune" -> "No.75, Fortune"), a space after a comma that runs into a letter
+ * ("Circle,L.P.Savani" -> "Circle, L.P.Savani"), no leading or trailing commas.
  */
 const addressPart = (v: unknown): string =>
   clean(v)
+    .replace(/\s+,/gu, ',')
     .replace(/,(?=\p{L})/gu, ', ')
     .replace(/[\s,;]+$/u, '')
     .replace(/^[\s,;]+/u, '');

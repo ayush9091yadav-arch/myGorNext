@@ -729,9 +729,16 @@ describe('ship-to addresses (plan 13, Ruling 247)', () => {
     const base = rows.shipTo[0]!;
     rows.shipTo = [
       { ...base, Address: 'A', Address2: 'Ring Road', Street: 'RING ROAD,', ZipCode: null },
+      {
+        ...base,
+        Address: 'C',
+        Address2: 'Shop No.75 , Fortune Landmark,',
+        Address3: ', Near Croma,',
+      },
       { ...base, Address: 'B', Address2: null, Address3: null, City: ' ', State: null },
     ];
-    const [a, b] = build(rows).shipTo;
+    const [a, b, c] = build(rows).shipTo;
+    expect(c!.lines.slice(0, 2)).toEqual(['Shop No.75, Fortune Landmark', 'Near Croma']);
     expect(a!.lines).toEqual(['Ring Road', 'Behind Test Bank', 'Ahmedabad', 'Gujarat']);
     expect(b!.lines).toEqual(['Ring Road', '380001']);
   });
