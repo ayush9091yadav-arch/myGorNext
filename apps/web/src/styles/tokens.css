@@ -1,15 +1,16 @@
 /* Design tokens. myGroNext brand (logo option A, 21-11-2026): black #171717, amber #F8A90D,
    gold #FFCC00, grey #888888. Light theme (owner 21-11-2026: "super light, attractive", in the
-   manner of a big shopping app): a near-white grey page, white cards with a hairline and a soft
-   1-2px shadow, 8px card radius, pill buttons (gold main, amber strong, white quiet), and a pale
-   gold-to-cream top bar. Text stays AA on every surface it sits on. Light mode only (token names
+   manner of a big shopping app), white page since Ruling 387 (owner 23-11-2026: "the same as
+   Amazon, white"): a white page and a white top bar with a hairline, white cards with a line-300
+   border, light neutral grey (#f5f5f5) for section bands and tiles, amber and gold as accents
+   only (logo, active tab, badges, buttons). Text stays AA on every surface it sits on. Light mode only (token names
    kept so a dark theme can return later). Inter is self-hosted from @fontsource/inter
    (400/500/600, imported in main.tsx); no font is loaded from a third-party host. */
 :root {
   color-scheme: light;
 
   /* colour: page and text */
-  --color-bg: #f7f8f8; /* the page behind the cards */
+  --color-bg: #ffffff; /* the page behind the cards: white (Ruling 387) */
   --color-surface: #ffffff; /* cards, panels, fields */
   --color-surface-2: #f0f2f2; /* bands inside a card: table head, totals, hover */
   --color-text: #0f1111; /* 18.9:1 on white */
@@ -37,12 +38,12 @@
   --color-tint-edge: #8a5a00;
   --color-note-bg: #fff8e1; /* the "updated at" and new-login notes */
   --color-note-edge: #f3dc9b;
-  --color-tab-active: #b87400; /* the open tab's bar, 3.6:1 on the cream bar */
+  --color-tab-active: #b87400; /* the open tab's bar, 3.8:1 on the white bar */
 
-  /* the top bar: pale gold into cream, top to bottom (bar, then tabs) */
-  --bar-top: #fff1c2;
-  --bar-mid: #fff6d9;
-  --bar-end: #fffaeb;
+  /* the top bar: white with a hairline under it (Ruling 387; was pale gold into cream) */
+  --bar-top: #ffffff;
+  --bar-mid: #ffffff;
+  --bar-end: #ffffff;
 
   /* elevation: cards sit just above the page; only floating panels cast more */
   --shadow-card: 0 1px 2px rgba(15, 17, 17, 0.08);
@@ -62,12 +63,12 @@
   --ink-700: #3f3b35; /* secondary text (11.1:1) */
   --ink-600: #5f5a52; /* muted text, labels, inactive tab (6.8:1 on white, 6.2:1 on floor) */
   --ink-500: #888888; /* brand grey: icons, dividers, disabled. Never text */
-  --line-300: #ddd8cc; /* card and chip borders */
-  --line-200: #ece8df; /* hairlines inside cards */
-  --floor-100: #f7f3ea; /* 8px section bands on phone, the page floor on desktop */
-  --tile-50: #f6f3ec; /* filled tiles: document tiles, nested tiles */
+  --line-300: #dddddd; /* card and chip borders: on a white page every card has one */
+  --line-200: #ebebeb; /* hairlines inside cards */
+  --floor-100: #ffffff; /* the page floor: white (Ruling 387) */
+  --tile-50: #f5f5f5; /* filled tiles: document tiles, nested tiles (light neutral grey) */
   --surface: #ffffff;
-  --band: #fff6de; /* the top band and the money band: flat, never a gradient */
+  --band: #f5f5f5; /* section bands (the money band): light neutral grey, never cream */
   --amber-500: #f8a90d; /* the one button colour (black text, 9.1:1); never text on white */
   --amber-600: #ec9a00; /* its hover */
   --amber-100: #fff0c7; /* icon circles, "due soon" badge */

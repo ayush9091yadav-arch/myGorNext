@@ -813,3 +813,34 @@ each a ready-made list. A filtered list with no results keeps its line.
 (d) **Filters (web).** A list of 4 products or fewer has no side panel on a computer; the
 Filters chip and the quick toggles stay on top, and Filters opens the sheet.
 No stock, no MRP or discount marks, no role words. Undo: git history of these files.
+
+## Ruling 387 (owner 23-11-2026): a white page, a fuller product page, SAP placeholders hidden
+
+Owner 23-11-2026 on the web product page of HP 15-FD1652TU at 1500 px: "This is empty" (the
+photo alone in the left column, Warranty "#") and "Should we change the background to the same
+as Amazon, white?". Decisions taken for the owner (owner autonomy, 19-11). Amends 89, 90 and 350
+(colours only) and 105 (one point, below). Real data only; the web and the app alike.
+(a) **White page.** Through the tokens (`packages/ui` and the web's `tokens.css`, the drift test
+green): the page and the app floor are white (`--color-bg`, `--floor-100`, `t.floor`
+#FFFFFF); the top bar is white with a hairline under it (no cream band); section bands (the
+money band) and filled tiles are a light neutral grey (`--band`, `--tile-50` #F5F5F5); lines are
+neutral (`--line-300` #DDDDDD, `--line-200` #EBEBEB) and every card keeps its `line-300` border.
+On a phone, white sheets are parted by a `line-300` hairline instead of cream floor bands.
+Amber and gold stay as accents only (the logo's "my", the open tab, badges, buttons). Text stays
+AA on every surface (tested); the sign-in screens are unchanged.
+(b) **Product page.** On a computer two balanced columns: left the photos (thumbnails when there
+are several), "About this item" and the Specifications; right brand, name, chips, price, Add to
+cart and the customer offers. Under them, across the page: "Similar products" (its item group,
+the same brand first, then the nearest GST-inclusive price for price roles), "More from
+<brand>" and "Customer offers in <group>", each with "See all", built with Ruling 386's shared
+helpers (`underRails`, `similarOrder`, `underItems`): never the product itself, a rail with
+fewer than 2 cards left out, each rail opening on cards not shown above. The phone stacks the
+same sections. No stock, no MRP or discount, no "Buy for" figure (347).
+(c) **About this item** shows the item name's own bracketed list as Sales Connect wrote it, one
+point per "/" part ("Intel Core 3 100U", "8Gb", "512Gb Ssd", …), verbatim: no label, unit or
+meaning added. A name without such a list shows no section. Decision 105 still holds for the
+Specifications table (listed fields only); this is the only use of the name's words.
+(d) **Placeholders.** "#", "-", "--", "NA", "N/A", "nil", "0" and "" (trimmed, any case) in the
+item master are no value: the API maps model, part number and warranty to null (product, cards,
+cart and document lines), and the screens check again (`specValue`), so the row or chip is
+left out. Undo: git history of these files.

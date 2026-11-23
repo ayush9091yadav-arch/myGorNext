@@ -105,7 +105,7 @@
   margin-bottom: 6px;
 }
 .cg-shop a:hover .ph-box {
-  background: #efe9dc;
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
 }
 .cg-shop .cg-name {
   display: -webkit-box;

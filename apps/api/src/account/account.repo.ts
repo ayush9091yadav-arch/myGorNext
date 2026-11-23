@@ -13,6 +13,7 @@ import {
   type DocumentDetail,
   type DocumentShipTo,
   type RelatedDocument,
+  specValue,
   trimDecimal,
   type InvoiceDelivery,
   type LedgerQuery,
@@ -543,7 +544,7 @@ export class AccountRepo {
       lines: lines.rows.map((l) => ({
         name: l.name,
         itemCode: l.item_code,
-        model: l.model,
+        model: specValue(l.model),
         productId: mayShop ? l.product_id : null,
         units: trimDecimal(l.units),
         rate: l.rate,

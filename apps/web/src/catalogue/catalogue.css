@@ -142,7 +142,7 @@
   margin-bottom: 6px;
 }
 .cg-tile a:hover .ph-box {
-  background: #efe9dc;
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
 }
 .cg-name {
   overflow: hidden;
@@ -175,7 +175,7 @@
   padding: 12%;
 }
 .cg-icon a:hover .ph-box {
-  background: #efe9dc;
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
 }
 .cg-icon .cg-name {
   display: -webkit-box;
@@ -532,8 +532,42 @@
   font-weight: 600;
   color: var(--ink-700);
 }
-.pp-specs .sec-title {
+.pp-more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pp-specs .sec-title,
+.pp-about .sec-title {
   margin-bottom: 8px;
+}
+/* Ruling 387: "About this item", the name's own list, one short point per line */
+.pp-points {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pp-points li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.pp-points li::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--amber-500);
+}
+.pp-rails {
+  padding: 8px var(--gut) 0;
 }
 .spec-table {
   width: 100%;
@@ -711,12 +745,14 @@
   .pp > .crumb {
     padding: 0;
   }
+  /* Ruling 387: two balanced columns. Left: the photos, then "About this item" and the
+     specifications under them; right: the name, price, cart and offers. */
   .pp-top {
     display: grid;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     grid-template-areas:
       'media info'
-      'media specs';
+      'more info';
     grid-template-rows: auto 1fr;
     gap: 16px;
     align-items: start;
@@ -727,8 +763,12 @@
   .pp-info {
     grid-area: info;
   }
-  .pp-specs {
-    grid-area: specs;
+  .pp-more {
+    grid-area: more;
+    gap: 16px;
+  }
+  .pp-rails {
+    padding: 8px 0 0;
   }
   .pp-media,
   .pp-info {
