@@ -108,6 +108,50 @@ describe('product list filters (Ruling 342)', () => {
     );
   });
 
+  it('IT > Aio (owner 23-11): every category is a normal row, IT included; more rails under it', async () => {
+    const AIO = '/catalogue/products?category=IT&group=aio';
+    const five = [1, 2, 3, 4, 5].map((n) => card(n));
+    f.api({
+      'GET /catalogue/home': [catHome()],
+      [`GET ${AIO}`]: [catList(five, { facets })],
+      'GET /catalogue/products?category=IT': [
+        catList([card(1), card(6), card(7, { offerCount: 1 })], { facets, total: 56 }),
+      ],
+      'GET /catalogue/products?category=IT&has=offer': [
+        catList(
+          [card(2, { offerCount: 1 }), card(7, { offerCount: 1 }), card(8, { offerCount: 1 })],
+          { facets },
+        ),
+      ],
+    });
+    await open('#products?category=IT&group=aio', as('owner'));
+    const p = await panel();
+    const cats = within(p.getByRole('group', { name: 'Category' }));
+    const it = cats.getByRole('checkbox', { name: /^IT/ });
+    expect(it).toBeChecked();
+    expect(it.closest('label')).toHaveTextContent('IT25');
+    expect(cats.getByRole('checkbox', { name: /Consumer electronics/ })).not.toBeChecked();
+    // the legends sit above their rows, never floated beside them (the squeezed rows of 23-11)
+    for (const legend of document.querySelectorAll('.fp-sec legend'))
+      expect(getComputedStyle(legend).float).not.toBe('left');
+    expect(
+      within(p.getByRole('group', { name: 'Item group' })).getByRole('checkbox', { name: /Aio/ }),
+    ).toBeChecked();
+    // Ruling 373: under the five, more of IT and its customer offers, without the five again
+    const more = within(await screen.findByRole('list', { name: 'More in IT' }));
+    expect(more.getAllByRole('link', { name: /Nimbus Book/ }).map((a) => a.textContent)).toEqual([
+      expect.stringContaining('Nimbus Book 6'),
+      expect.stringContaining('Nimbus Book 7'),
+    ]);
+    // a rail opens on products not shown above it; the listed five never repeat
+    const offers = within(await screen.findByRole('list', { name: 'Customer offers in IT' }));
+    expect(offers.getAllByRole('link', { name: /Nimbus Book/ }).map((a) => a.textContent)).toEqual([
+      expect.stringContaining('Nimbus Book 8'),
+      expect.stringContaining('Nimbus Book 7'),
+    ]);
+    expect(document.body.textContent).not.toMatch(BANNED_CATALOGUE_WORDS);
+  });
+
   it('a typed price range and the quick toggles', async () => {
     f.api({
       [`GET ${LAPTOPS}`]: [catList([card(1)], { facets })],

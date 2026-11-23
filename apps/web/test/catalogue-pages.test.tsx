@@ -79,40 +79,113 @@ describe('catalogue: shop', () => {
     expect(main().queryByRole('link', { name: /Laptops/ })).toBeNull();
   });
 
-  it("the open category's brands and newest products fill the page (Ruling 300)", async () => {
+  it('the open category is a landing page from real reads (Ruling 373)', async () => {
     f.api({
       'GET /catalogue/home': [catHome()],
       'GET /catalogue/products?category=IT': [
         catList(
-          Array.from({ length: 12 }, (_, i) => card(i + 1)),
+          [card(1, { isNew: true }), card(2, { isNew: true }), card(3, { offerCount: 1 }), card(4)],
           {
-            total: 31,
+            total: 59,
             facets: {
               brands: [
-                { slug: 'nimbus', name: 'Nimbus', count: 20 },
-                { slug: 'zephyr', name: 'Zephyr', count: 11 },
+                { slug: 'nimbus', name: 'Nimbus', count: 40 },
+                { slug: 'zephyr', name: 'Zephyr', count: 19 },
               ],
             },
           },
         ),
       ],
+      'GET /catalogue/products?category=IT&group=laptops': [
+        catList(
+          Array.from({ length: 6 }, (_, i) => card(i + 10)),
+          { total: 42 },
+        ),
+      ],
+      'GET /catalogue/products?category=IT&has=offer': [
+        catList([card(3, { offerCount: 1 }), card(30, { offerCount: 2 })], { total: 12 }),
+      ],
+      'GET /catalogue/products?category=IT&group=monitors': [
+        catList([card(40, { price: { amountInclGst: '8999.00', from: '2026-11-01' } })], {
+          total: 17,
+        }),
+      ],
     });
-    await open('#shop');
-    // the brand list is for a computer (CSS hides it on a phone, where the rail is narrow)
-    const brands = within(await screen.findByRole('list', { name: 'Brands in IT', hidden: true }));
-    expect(brands.getByRole('link', { name: /Nimbus/, hidden: true })).toHaveAttribute(
+    await open('#shop', as('owner'));
+    // the band: name, counts (the offers part once its read is in), See all
+    expect(await screen.findByRole('heading', { name: 'IT', level: 2 })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(visible()).toContain('59 products · 2 brands · 12 with customer offers'),
+    );
+    expect(main().getByRole('link', { name: /See all 59 products/ })).toHaveAttribute(
+      'href',
+      '#products?category=IT',
+    );
+    // Shop by type: real photo tiles with counts
+    const types = within(screen.getByRole('list', { name: 'Types in IT' }));
+    expect(types.getByRole('link', { name: /Laptops/ })).toHaveAttribute(
+      'href',
+      '#products?category=IT&group=laptops',
+    );
+    // Shop by brand: names as text with counts, each a filtered list
+    const brands = within(screen.getByRole('list', { name: 'Shop by brand' }));
+    expect(brands.getByRole('link', { name: /Nimbus 40 products/ })).toHaveAttribute(
       'href',
       '#products?category=IT&brand=nimbus',
     );
-    expect(brands.getByRole('link', { name: /Zephyr/, hidden: true })).toHaveTextContent('11');
-    const newest = within(screen.getByRole('list', { name: 'Newest in IT' }));
-    // at most two rows of five; CSS shows as many as fill two rows at each width
-    expect(newest.getAllByRole('listitem', { hidden: true })).toHaveLength(10);
-    expect(newest.getByRole('link', { name: /Nimbus Book 1 i5/ })).toHaveAttribute(
-      'href',
-      `#product/${PID(1)}`,
+    // rails in page order: new arrivals, the biggest group, customer offers, then the next group
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'IT',
+        'Shop by type',
+        'Shop by brand',
+        'Shop by price',
+        'New arrivals',
+        'Laptops',
+        'With customer offers',
+        'Monitors',
+      ]),
     );
-    expect(visible()).not.toMatch(/coming soon|placeholder/i);
+    expect(
+      within(screen.getByRole('list', { name: 'Laptops' })).getAllByRole('link', {
+        name: /Nimbus Book/,
+      }),
+    ).toHaveLength(6);
+    expect(
+      within(screen.getByRole('list', { name: 'New arrivals' })).getAllByRole('link', {
+        name: /Nimbus Book/,
+      }),
+    ).toHaveLength(2);
+    const offersRail = screen.getByRole('region', { name: 'With customer offers' });
+    expect(within(offersRail).getByRole('link', { name: 'See all' })).toHaveAttribute(
+      'href',
+      '#products?category=IT&has=offer',
+    );
+    // Shop by price: only ranges that hold a product seen (54,990 and 8,999), GST-inclusive
+    const price = within(screen.getByRole('list', { name: 'Shop by price' }));
+    expect(price.getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Under ₹10,000',
+      '₹50,000 to ₹1,00,000',
+    ]);
+    expect(price.getByRole('link', { name: 'Under ₹10,000' })).toHaveAttribute(
+      'href',
+      '#products?category=IT&maxPrice=10000',
+    );
+    expect(visible()).not.toMatch(BANNED_CATALOGUE_WORDS);
+    expect(visible()).not.toMatch(/mrp|% off|stock|warehouse|coming soon|placeholder/i);
+  });
+
+  it('a role without prices gets no price ranges and the quiet line, no role words', async () => {
+    f.api({
+      'GET /catalogue/home': [catHome()],
+      'GET /catalogue/products?category=IT': [catList([plainCard(1), plainCard(2)])],
+    });
+    await open('#shop', as('viewer'));
+    await screen.findByRole('list', { name: 'Shop by brand' });
+    expect(screen.queryByRole('heading', { name: 'Shop by price' })).toBeNull();
+    expect(visible()).toContain('Prices are not shown on this login');
+    expect(visible()).not.toMatch(/₹|viewer|dealer/i);
+    expect(f.sent('GET', '/catalogue/products?category=IT&minPrice=1')).toHaveLength(0);
   });
 
   it('a group photo loads lazily in a fixed box; the label names the tile', async () => {

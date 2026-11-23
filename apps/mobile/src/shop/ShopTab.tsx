@@ -27,7 +27,7 @@ function ListWithNames({
 function Screen({ route, role, nav }: { route: ShopRoute; role: Role; nav: ShopNav }) {
   switch (route.name) {
     case 'shop':
-      return <ShopMenuScreen code={route.code} nav={nav} />;
+      return <ShopMenuScreen code={route.code} nav={nav} role={role} />;
     case 'products':
       return <ListWithNames route={route} role={role} nav={nav} />;
     case 'product':

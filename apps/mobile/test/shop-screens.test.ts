@@ -46,6 +46,7 @@ const ss = await import('../src/shop/ShopScreens');
 const hr = await import('../src/shop/HomeRails');
 const sm = await import('../src/shop/model');
 const fl = await import('../src/shop/Filters');
+const ln = await import('../src/shop/Landing');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
 const LEAVES = new Set<unknown>([ui.Photo]);
@@ -345,6 +346,79 @@ describe('shop menu (decisions 106, 124)', () => {
       query: { category: 'CE', group: 'tvs' },
     });
     expect(textOf(tree)).toContain('See all in Consumer electronics');
+  });
+});
+
+describe('shop category landing (Ruling 373)', () => {
+  it('the band shows the counts, the no-price line and "See all N products"', () => {
+    const open = vi.fn();
+    const tree = render(ss.ShopMenuView, {
+      d: {
+        categories: [
+          { code: 'IT', name: 'IT', groups: [{ slug: 'aio', name: 'Aio', count: 5, photo: null }] },
+        ],
+        newLaunches: [],
+        boughtBefore: [],
+        offers: [],
+        bundles: [],
+      },
+      open: 'IT',
+      onPick: vi.fn(),
+      nav: { open },
+      summary: {
+        counts: '56 products · 3 brands · 12 with customer offers',
+        total: 56,
+        note: 'Prices are not shown on this login',
+      },
+    });
+    const text = textOf(tree);
+    expect(text).toContain('56 products · 3 brands · 12 with customer offers');
+    expect(text).toContain('Prices are not shown on this login');
+    expect(text).toContain('See all 56 products');
+    expect(text).not.toMatch(/viewer|dealer|stock|mrp|% off/i);
+  });
+
+  it('brands as text tiles and price ranges as chips open filtered lists', () => {
+    const open = vi.fn();
+    const tree = render(ln.BrandAndPrice, {
+      brands: [{ slug: 'nova', name: 'Nova', count: 40 }],
+      bands: [{ label: 'Under ₹10,000', query: { category: 'IT', maxPrice: '10000' } }],
+      category: 'IT',
+      nav: { open },
+    });
+    expect(textOf(tree)).toContain('Shop by brand');
+    expect(textOf(tree)).toContain('Prices include GST');
+    const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
+    expect(links.map((e) => e.props['accessibilityLabel'])).toEqual([
+      'Nova, 40 products',
+      'Under ₹10,000',
+    ]);
+    links.forEach((e) => (e.props['onPress'] as () => void)());
+    expect(open.mock.calls).toEqual([
+      [{ name: 'products', query: { category: 'IT', brand: 'nova' } }],
+      [{ name: 'products', query: { category: 'IT', maxPrice: '10000' } }],
+    ]);
+    // no brands and no price role: nothing at all
+    const none = render(ln.BrandAndPrice, { brands: [], bands: [], category: 'IT', nav: { open } });
+    expect(textOf(none)).toBe('');
+  });
+
+  it('a rail sheet: title, See all to its list, nothing when empty', () => {
+    const open = vi.fn();
+    const rail = {
+      id: 'new',
+      title: 'New arrivals',
+      query: { category: 'IT' as const, new: '1' as const },
+      source: 'first' as const,
+    };
+    const tree = render(ln.RailSheet, { rail, items: [card({ isNew: true })], nav: { open } });
+    expect(textOf(tree)).toContain('New arrivals');
+    const see = all(tree).find(
+      (e) => e.props['accessibilityRole'] === 'link' && textOf(e).includes('See all'),
+    );
+    (see?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenCalledWith({ name: 'products', query: { category: 'IT', new: '1' } });
+    expect(render(ln.RailSheet, { rail, items: [], nav: { open } })).toBeNull();
   });
 });
 

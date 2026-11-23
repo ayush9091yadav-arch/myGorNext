@@ -19,7 +19,8 @@ const countText = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 /**
  * The label names the tile, so its photo is decorative (alt "").
  * Item groups as photo tiles with a 2-line label and a count (study 1.6 on Home, 1.18 in Shop).
- * `variant="tile"`: the filled 3×3 tiles on Home; `"icon"`: the Shop panel's icon grid.
+ * `variant="tile"`: the filled 3×3 tiles on Home; `"icon"`: a round icon grid; `"shop"`: the
+ * Shop category page's "Shop by type" tiles, each a real product photo of the group (Ruling 373).
  */
 export function CategoryGrid({
   groups,
@@ -27,7 +28,7 @@ export function CategoryGrid({
   label,
 }: {
   groups: readonly Group[];
-  variant: 'tile' | 'icon';
+  variant: 'tile' | 'icon' | 'shop';
   label?: string;
 }) {
   return (
