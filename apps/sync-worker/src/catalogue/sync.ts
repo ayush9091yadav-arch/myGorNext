@@ -31,6 +31,7 @@ import {
   type CategoryCode,
   istToday,
   normaliseSearchText,
+  parseSpecs,
   stockKeysIn,
 } from '@mygronext/shared';
 import type pg from 'pg';
@@ -391,14 +392,14 @@ export class CatalogueSync {
       await c.query(
         `INSERT INTO catalogue.item (code, name, model, part_no, warranty, brand_id, group_id,
                                      created_on, nlc_incl_gst, nlc_from, search, synced_at,
-                                     category)
+                                     category, specs)
          SELECT v.code, v.name, v.model, v.part_no, v.warranty, b.id, g.id, v.created_on, v.nlc,
-                v.nlc_from, v.search, $12, v.category
+                v.nlc_from, v.search, $12, v.category, v.specs::jsonb
            FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
                        $7::text[], $8::date[], $9::numeric[], $10::date[], $11::text[],
-                       $13::text[])
+                       $13::text[], $14::text[])
                 AS v(code, name, model, part_no, warranty, brand, grp, created_on, nlc, nlc_from,
-                     search, category)
+                     search, category, specs)
            JOIN catalogue.brand b ON b.code = v.brand
            JOIN catalogue.item_group g ON g.code = v.grp
          ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, model = EXCLUDED.model,
@@ -406,7 +407,7 @@ export class CatalogueSync {
            brand_id = EXCLUDED.brand_id, group_id = EXCLUDED.group_id,
            created_on = EXCLUDED.created_on, nlc_incl_gst = EXCLUDED.nlc_incl_gst,
            nlc_from = EXCLUDED.nlc_from, search = EXCLUDED.search, synced_at = EXCLUDED.synced_at,
-           category = EXCLUDED.category`,
+           category = EXCLUDED.category, specs = EXCLUDED.specs`,
         [
           I.map((i) => i.code),
           I.map((i) => i.name),
@@ -430,6 +431,11 @@ export class CatalogueSync {
           ),
           now,
           I.map((i) => itemCategory(i)),
+          // Ruling 415: key specs from the item name, by its group's name (null: none read).
+          I.map((i) => {
+            const specs = parseSpecs(groups.get(i.group)?.name ?? '', i.name);
+            return specs === null ? null : JSON.stringify(specs);
+          }),
         ],
       );
       // Gone from the feed: deleted, their photos and price views with them (ON DELETE CASCADE).

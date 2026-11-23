@@ -1,5 +1,5 @@
 import { CATEGORY_NAMES, type Product, type ProductCard } from './catalogue.js';
-import { similarOrder, underItems, underRails, type LandingRail } from './shop-landing.js';
+import { underItems, underRails, type LandingRail } from './shop-landing.js';
 
 /**
  * The product page's own parts (Ruling 387, owner 23-11-2026: "this is empty"), worked out
@@ -76,17 +76,16 @@ export function productRails(p: Product, brandSlug: string | null): LandingRail[
 }
 
 /**
- * Each rail's cards: never the product itself, "Similar products" with the product's brand
- * first and then the nearest price (`similarOrder`; only price roles' cards carry one), every
- * rail opening on cards not shown higher up, and a rail with fewer than RAIL_MIN_SHOWN (2) cards
- * left out (empty), as under a few search results (`underItems`).
+ * Each rail's cards: never the product itself, every rail opening on cards not shown higher up,
+ * and a rail with fewer than RAIL_MIN_SHOWN (2) cards left out (empty), as under a few search
+ * results (`underItems`). Ruling 415: "Similar products" come from
+ * `GET /catalogue/products/:id/similar`, already matched on specs and ranked by the API (its
+ * order is kept; it is the first rail, so nothing above it reorders it). The cards keep their
+ * own fields (a similar card's `why` line).
  */
-export function productRailItems(
+export function productRailItems<T extends ProductCard>(
   p: ProductCard,
-  rails: readonly { id: string; items: readonly ProductCard[] }[],
-): Record<string, ProductCard[]> {
-  return underItems(
-    [p],
-    rails.map((r) => (r.id === 'similar' ? { id: r.id, items: similarOrder(r.items, p) } : r)),
-  );
+  rails: readonly { id: string; items: readonly T[] }[],
+): Record<string, T[]> {
+  return underItems([p], rails) as Record<string, T[]>;
 }

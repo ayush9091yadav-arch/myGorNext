@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
+import { SIMILAR_MAX, SpecChip } from './specs.js';
 import { OFFER_LIMITS, OfferBenefit, OfferCard, ProductBundle } from './offers.js';
 
 /**
@@ -79,7 +80,11 @@ export const ProductOffer = OfferCard.extend({
 });
 export type ProductOffer = z.infer<typeof ProductOffer>;
 
-/** Specs are the listed fields only (decision 105): nothing parsed from names. */
+/**
+ * Specs are the listed fields (decision 105) plus, since Ruling 415, the key specs read from the
+ * SAP item name (`specs`, chips under the title; absent or empty when nothing was read or from an older
+ * API).
+ */
 export const Product = ProductCard.extend({
   partNo: z.string().nullable(),
   warranty: z.string().nullable(),
@@ -88,10 +93,31 @@ export const Product = ProductCard.extend({
   photos: z.array(PhotoRef).max(6),
   /** The live brand offers covering this product, ending soonest first (decision 124). */
   offers: z.array(ProductOffer).max(OFFER_LIMITS.product),
+  /** Ruling 415: key specs read from the item name, as labelled chips. */
+  specs: z.array(SpecChip).max(8).optional(),
 });
 export type Product = z.infer<typeof Product>;
 export const ProductResponse = withAsOf(Product);
 export type ProductResponse = z.infer<typeof ProductResponse>;
+
+/**
+ * `GET /v1/catalogue/products/:id/similar` (Ruling 415): up to SIMILAR_MAX cards of the same
+ * item group that match the product on its must-match specs (`basis: 'specs'`), or, when its
+ * specs cannot be read, of a similar price (`basis: 'group'`, lower confidence). `why` is the
+ * card's own key specs ("Core i5 · 16 GB · 512 GB · 15.6\""). Prices follow the card rules (102):
+ * the price only ranks, and only price roles' cards carry one. Fewer than SIMILAR_MIN: no items.
+ */
+export const SimilarProduct = ProductCard.extend({
+  why: z.string().max(120).nullable().default(null),
+});
+export type SimilarProduct = z.infer<typeof SimilarProduct>;
+export const SimilarResponse = withAsOf(
+  z.object({
+    basis: z.enum(['specs', 'group']),
+    items: z.array(SimilarProduct).max(SIMILAR_MAX),
+  }),
+);
+export type SimilarResponse = z.infer<typeof SimilarResponse>;
 
 export const CategoryTile = z.object({
   code: CategoryCode,

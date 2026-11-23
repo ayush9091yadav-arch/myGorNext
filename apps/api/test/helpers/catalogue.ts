@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { parseSpecs } from '@mygronext/shared';
 import type pg from 'pg';
 
 /*
@@ -67,10 +68,12 @@ export class CatalogueSeed {
     const group = (i: SeedItem) => this.groups.get(i.group) ?? { id: '', name: '', category: '' };
     const r = await this.c.query<{ id: string; code: string }>(
       `INSERT INTO catalogue.item (code, name, model, part_no, warranty, brand_id, group_id,
-                                   created_on, nlc_incl_gst, nlc_from, search, synced_at)
-       SELECT v.*, now()
+                                   created_on, nlc_incl_gst, nlc_from, search, specs, synced_at)
+       SELECT v.c1, v.c2, v.c3, v.c4, v.c5, v.c6, v.c7, v.c8, v.c9, v.c10, v.c11, v.c12::jsonb,
+              now()
          FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::uuid[],
-                     $7::uuid[], $8::date[], $9::numeric[], $10::date[], $11::text[]) AS v
+                     $7::uuid[], $8::date[], $9::numeric[], $10::date[], $11::text[],
+                     $12::text[]) AS v(c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12)
        RETURNING id, code`,
       [
         items.map((i) => i.code),
@@ -86,6 +89,11 @@ export class CatalogueSeed {
         items.map((i) =>
           searchText([i.name, i.model, i.partNo, brand(i).name, group(i).name, group(i).category]),
         ),
+        // As the sync stores them (Ruling 415).
+        items.map((i) => {
+          const s = parseSpecs(group(i).name, i.name);
+          return s === null ? null : JSON.stringify(s);
+        }),
       ],
     );
     return new Map(r.rows.map((row) => [row.code, row.id]));

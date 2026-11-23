@@ -103,6 +103,12 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: a product page records the price view for the session firm only',
     roleTest: 'role: only owner and purchaser get a price on the product page',
   },
+  // Ruling 415: spec-based similar products; the NLC ranks only, prices per role as cards.
+  'GET /v1/catalogue/products/:id/similar': {
+    leakTest:
+      'two-dealer leak: similar products are the same for every firm and log only the session firm',
+    roleTest: 'role: every role gets similar products; only owner and purchaser get prices',
+  },
   // Plan 7. Offers and bundles are the same for every partner and carry no price of their own.
   'GET /v1/catalogue/offers': {
     leakTest: 'two-dealer leak: offers are the same for every firm and name none',

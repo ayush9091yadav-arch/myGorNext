@@ -42,3 +42,5 @@ export * from './usage.js';
 export * from './privacy-notice.js';
 export * from './letters.js';
 export * from './app-shortcuts.js';
+export * from './it-specs.js';
+export * from './specs.js';
