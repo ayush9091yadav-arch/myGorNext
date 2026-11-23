@@ -21,6 +21,7 @@ import { Outstanding } from './Outstanding';
 import { Report } from './Report';
 import { Deliveries } from './Deliveries';
 import { orderingOf } from '../orders/cart';
+import { NoticeMessage } from '../push/push';
 import { CartButton, CartPage } from '../orders/CartPage';
 import { CheckoutPage } from '../orders/CheckoutPage';
 import { OrderPage, OrderSentPage, OrdersPage } from '../orders/OrdersPages';
@@ -100,6 +101,8 @@ function routeFromHash(role: Role, f: Features): Route {
   if (h === 'report') return { page: 'report', arg: '' };
   // Plan 10 (Ruling 195): the notification centre, under Home.
   if (h === 'notifications') return { page: 'notifications', arg: '' };
+  // Plan 15 (Ruling 326): a tapped push; Shell resolves the notice and the firm.
+  if (h.startsWith('notice/')) return { page: 'notifications', arg: '' };
   // Plan 4 (Ruling 92): only when the API reports the feature on; otherwise Home.
   if (h === 'deliveries') return deliveries ? { page: 'deliveries', arg: '' } : HOME;
   const shop = /^shop(?:\/([A-Z]{2,5}))?$/.exec(h);
@@ -117,6 +120,34 @@ function routeFromHash(role: Role, f: Features): Route {
     return isUuid(offer[1]) ? { page: 'offer', arg: offer[1] } : { page: 'offers', arg: '' };
   const hit = NAV.find((n) => n.page === h && n.page !== 'home');
   return hit && allowed(role, hit.page, f) ? { page: hit.page, arg: '' } : HOME;
+}
+
+const NOTICE_LINK = /^#notice\/([^/]+)\/([^/]+)$/;
+
+/**
+ * Plan 15 (Ruling 326): `#notice/<n>/<firm>`. Of the open firm: the notice to open. Of another
+ * firm of mine: that firm to switch to first (the link stays, so the new firm's page opens it).
+ * Anything else: the list. The link is replaced by `#notifications`, so Back does not loop.
+ */
+function noticeLink(me: {
+  firm: { id: string };
+  firms: { id: string }[];
+}): { open: string | null; switchTo: string | null } | null {
+  const m = NOTICE_LINK.exec(window.location.hash);
+  if (!window.location.hash.startsWith('#notice/')) return null;
+  const [, n = '', firm = ''] = m ?? [];
+  if (
+    m !== null &&
+    isUuid(n) &&
+    isUuid(firm) &&
+    firm !== me.firm.id &&
+    me.firms.some((f) => f.id === firm)
+  )
+    return { open: null, switchTo: firm };
+  window.history.replaceState(null, '', '#notifications');
+  return m !== null && isUuid(n) && firm === me.firm.id
+    ? { open: n, switchTo: null }
+    : { open: null, switchTo: null };
 }
 
 /** The tab a page sits under. */
@@ -160,6 +191,8 @@ export function Shell() {
   const orders = orderingOf(me);
   const features: Features = { deliveries: me.features.deliveries, orders };
   const [route, setRoute] = useState<Route>(() => routeFromHash(me.role, features));
+  const meRef = useRef(me);
+  meRef.current = me;
   const page = route.page;
   const [picking, setPicking] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -170,6 +203,7 @@ export function Shell() {
   const [search, setSearch] = useState('');
   const [docQuery, setDocQuery] = useState<{ q: string; n: number }>({ q: '', n: 0 });
   const [offer, setOffer] = useState(false);
+  const [openNotice, setOpenNotice] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -182,6 +216,11 @@ export function Shell() {
       // the same route keeps its object, so the page is not remounted or scrolled
       setRoute((r) => (r.page === next.page && r.arg === next.arg ? r : next));
       setMenu(false);
+      const link = noticeLink(meRef.current);
+      if (link !== null) {
+        setOpenNotice(link.open);
+        if (link.switchTo !== null) void switchRef.current(link.switchTo, true);
+      }
     };
     on(); // the role can change with a firm switch
     window.addEventListener('hashchange', on);
@@ -191,6 +230,19 @@ export function Shell() {
       window.removeEventListener('popstate', on);
     };
   }, [role, deliveriesOn, place, view]);
+
+  // Plan 15: the service worker tells an open tab which notice was tapped (push on only).
+  const pushOn = me.features.push;
+  useEffect(() => {
+    const sw = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
+    if (!pushOn || sw === undefined) return;
+    const on = (e: MessageEvent) => {
+      const m = NoticeMessage.safeParse(e.data);
+      if (m.success) window.location.hash = `#notice/${m.data.n}/${m.data.firm}`;
+    };
+    sw.addEventListener('message', on);
+    return () => sw.removeEventListener('message', on);
+  }, [pushOn]);
 
   // Ruling 299: the hash of the page shown before this one, so a product page links back to it
   // (search results, Home, an offer …). Read at the first render of each product page, before the
@@ -255,7 +307,7 @@ export function Shell() {
   };
 
   const others = me.firms.filter((f) => f.id !== me.firm.id);
-  const switchTo = async (firmId: string) => {
+  const switchTo = async (firmId: string, forNotice = false) => {
     if (busy) return;
     setBusy(true);
     setError('');
@@ -265,11 +317,14 @@ export function Shell() {
       setPicking(false);
       await reload();
     } catch {
+      if (forNotice) window.history.replaceState(null, '', '#notifications');
       setError('The firm was not switched. Try again.');
     } finally {
       setBusy(false);
     }
   };
+  const switchRef = useRef(switchTo);
+  switchRef.current = switchTo;
 
   const term = search.trim().replace(/\s+/g, ' ');
   const docLike = DOC_NUMBER_RE.test(term);
@@ -498,7 +553,11 @@ export function Shell() {
           ) : page === 'report' ? (
             <Report />
           ) : page === 'notifications' ? (
-            <Notifications onFindDocument={findDocument} />
+            <Notifications
+              onFindDocument={findDocument}
+              openId={openNotice}
+              onOpened={() => setOpenNotice(null)}
+            />
           ) : page === 'deliveries' ? (
             <Deliveries />
           ) : page === 'cart' ? (

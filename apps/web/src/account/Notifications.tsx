@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   NOTIFY_CATEGORY_LABELS,
   NotificationCountResponse,
@@ -10,10 +10,11 @@ import {
   type NotifyCategory,
   type NotifyPrefs,
 } from '@mygronext/shared';
-import { apiGet, apiPost, apiPut } from '../api/client';
+import { ApiError, apiGet, apiPost, apiPut } from '../api/client';
 import { useMe } from '../session';
 import { istParts } from './format';
 import { Icon, type IconName } from './icons';
+import { PushSwitch } from './PushSwitch';
 import { HelpCard, SectionHeader, Skeleton, cx } from './ui';
 import { onAccountCacheClear, useAccountQuery } from './useAccountQuery';
 
@@ -151,12 +152,14 @@ function Row({ item, onOpen }: { item: Notification; onOpen: (item: Notification
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /**
- * Message alert settings (Rulings 190, 192): shown only when the API says message alerts are on
- * (never in the read-only pilot). The groups this role can have, and the quiet hours.
+ * Alert settings (Rulings 190, 192, 315, 318): shown when the API says message alerts are on or
+ * push is offered here. The browser push switch, the groups this role can have (both channels
+ * follow them), and the quiet hours; the WhatsApp words only while message alerts are on. The
+ * settings may answer 404 (push offered only to the app): then nothing is shown.
  */
-function MessageSettings() {
+function AlertSettings({ messages, push }: { messages: boolean; push: boolean }) {
   const ids = useId();
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [state, setState] = useState<'loading' | 'ok' | 'error' | 'none'>('loading');
   const [cats, setCats] = useState<NotifyCategory[]>([]);
   const [on, setOn] = useState<NotifyCategory[]>([]);
   const [quietOn, setQuietOn] = useState(true);
@@ -181,7 +184,8 @@ function MessageSettings() {
         }
         setState('ok');
       },
-      () => live && setState('error'),
+      (err: unknown) =>
+        live && setState(err instanceof ApiError && err.status === 404 ? 'none' : 'error'),
     );
     return () => {
       live = false;
@@ -211,26 +215,30 @@ function MessageSettings() {
     }
   };
 
+  if (state === 'none') return null;
   return (
     <section className="mod note-settings" aria-labelledby={`${ids}-h`}>
-      <SectionHeader id={`${ids}-h`} title="WhatsApp messages" level={3} />
+      <SectionHeader id={`${ids}-h`} title="Alerts" level={3} />
       {state === 'loading' ? (
         <Skeleton rows={3} />
       ) : state === 'error' ? (
         <p className="msg bad" role="alert">
-          Your message settings did not load.{' '}
+          Your alert settings did not load.{' '}
           <button type="button" className="link" onClick={() => setAttempt((a) => a + 1)}>
             Try again
           </button>
         </p>
       ) : (
         <form onSubmit={(e) => void save(e)}>
-          <p className="note-help">
-            We send a short WhatsApp message for the groups you choose. It names the document or the
-            brand and a date, never an amount. Reply STOP to stop them.
-          </p>
+          {push && <PushSwitch />}
+          {messages && (
+            <p className="note-help">
+              We send a short WhatsApp message for the groups you choose. It names the document or
+              the brand and a date, never an amount. Reply STOP to stop them.
+            </p>
+          )}
           <fieldset className="note-cats">
-            <legend className="sr-only">Send me a message for</legend>
+            <legend className="note-legend">Tell me about</legend>
             {cats.map((c) => (
               <label key={c} className="check-row">
                 <input
@@ -250,7 +258,7 @@ function MessageSettings() {
               checked={quietOn}
               onChange={(e) => setQuietOn(e.target.checked)}
             />
-            Quiet hours (India time): messages wait until they end
+            Quiet hours (India time): alerts wait until they end
           </label>
           {quietOn && (
             <div className="quiet-times">
@@ -291,7 +299,16 @@ function MessageSettings() {
  * firm and person, the kinds this role may see only, never an amount, a price or stock. Opening
  * one marks it read and goes to its page; "Mark all as read" marks every one shown.
  */
-export function Notifications({ onFindDocument }: { onFindDocument: (n: string) => void }) {
+export function Notifications({
+  onFindDocument,
+  openId = null,
+  onOpened,
+}: {
+  onFindDocument: (n: string) => void;
+  /** Plan 15 (Ruling 326): a notice to open once the list has loaded (a push was tapped). */
+  openId?: string | null;
+  onOpened?: () => void;
+}) {
   const me = useMe();
   const q = useAccountQuery('/notifications', NotificationsResponse);
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
@@ -317,6 +334,17 @@ export function Notifications({ onFindDocument }: { onFindDocument: (n: string) 
     if (item.link.page === 'documents') onFindDocument(item.link.number);
     else window.location.hash = hrefOf(item.link);
   };
+
+  // A tapped push: open its notice as a click does, once; a notice that is gone leaves the list.
+  const pending = useRef(openId);
+  pending.current = openId;
+  useEffect(() => {
+    if (pending.current === null || q.state !== 'ok') return;
+    const hit = items.find((i) => i.id === pending.current);
+    pending.current = null;
+    onOpened?.();
+    if (hit !== undefined) open(hit);
+  }, [q.state, openId]);
 
   const markAll = async () => {
     setError('');
@@ -370,7 +398,9 @@ export function Notifications({ onFindDocument }: { onFindDocument: (n: string) 
           </p>
         )}
       </section>
-      {me.features.messages && <MessageSettings />}
+      {(me.features.messages || me.features.push) && (
+        <AlertSettings messages={me.features.messages} push={me.features.push} />
+      )}
       <HelpCard />
     </section>
   );

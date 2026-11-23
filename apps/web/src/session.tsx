@@ -11,6 +11,7 @@ import {
 import { Me } from '@mygronext/shared';
 import { ApiError, apiGet, apiPost, setOnUnauthenticated } from './api/client';
 import { z } from 'zod';
+import { dropPush, startPush } from './push/push';
 
 type State =
   | { status: 'loading' }
@@ -55,6 +56,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const me = await apiGet('/me', Me);
       setState({ status: 'signed_in', me });
+      // Plan 15 (Ruling 313): what this browser holds, told to the API; nothing while push is off.
+      void startPush(me.features);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) signedOut();
       // Not a 401: the session may be fine, so do not send them to the login page for it.
@@ -63,6 +66,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [signedOut]);
 
   const logout = useCallback(async () => {
+    // Ruling 312: this browser's subscription goes too (best effort, at most 2 s).
+    await dropPush();
     try {
       await apiPost('/auth/logout', {}, z.unknown());
     } catch (err) {
