@@ -8,7 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
  *
  * - Catalogue, offers and notifications: `private, no-cache`. A browser may keep them and must
  *   ask again every time; a shared proxy may not keep them.
- * - Money reads (outstanding, summary, ledger, documents, home credit): `no-store` (as before) with
+ * - Money reads (outstanding, summary, documents, home credit): `no-store` (as before) with
  *   the ETag. The apps send If-None-Match from their own cache, so nothing is lost, and no
  *   browser or phone HTTP cache writes a statement to disk in plain text.
  *
@@ -25,7 +25,6 @@ export const ETAG_ROUTES: Readonly<Record<string, 'revalidate' | 'money'>> = {
   '/v1/account/outstanding': 'money',
   '/v1/account/summary': 'money',
   '/v1/home/credit': 'money',
-  '/v1/ledger': 'money',
   '/v1/documents': 'money',
   '/v1/documents/summary': 'money',
   '/v1/documents/:id': 'money',

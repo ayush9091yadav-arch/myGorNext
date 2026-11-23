@@ -30,7 +30,6 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
   offer_list_view: 'catalogue.view',
   order_view: 'orders.view',
   document_view: 'documents.list',
-  ledger_view: 'ledger.view',
   outstanding_view: 'credit.view',
   notification_open: 'notifications.view',
 };

@@ -70,7 +70,8 @@ export const DEFAULT_ON: readonly NotifyCategory[] = ['documents', 'payments', '
 export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permission>> = {
   invoice: 'documents.list',
   credit_note: 'documents.list',
-  receipt: 'ledger.view',
+  // Ruling 399: the old ledger audience (Owner, Accounts); the notice opens Outstanding.
+  receipt: 'receipts.view',
   offer: 'catalogue.view',
   launch: 'catalogue.view',
   dispatched: 'deliveries.view',
@@ -198,7 +199,7 @@ export function notificationText(f: NotificationFields): { title: string; body: 
     case 'receipt':
       return {
         title: `Payment received: ${ref(f)}`,
-        body: `Dated ${dmy(f.docDate)}. It is in your ledger.`,
+        body: `Dated ${dmy(f.docDate)}. Thank you.`,
       };
     case 'dispatched':
       return { title: `Invoice ${ref(f)} dispatched`, body: `Dispatched on ${dmy(f.docDate)}.` };
@@ -336,7 +337,8 @@ export const MESSAGE_MAX_TRIES = 5;
 
 export const NotificationLink = z.discriminatedUnion('page', [
   z.object({ page: z.literal('documents'), number: z.string().min(1).max(30) }),
-  z.object({ page: z.literal('ledger') }),
+  // Ruling 399: a receipt opens Outstanding (there is no ledger page any more).
+  z.object({ page: z.literal('outstanding') }),
   z.object({ page: z.literal('offer'), id: z.uuid() }),
   z.object({ page: z.literal('product'), id: z.uuid() }),
   z.object({ page: z.literal('deliveries') }),

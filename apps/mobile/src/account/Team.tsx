@@ -61,7 +61,7 @@ export function TeamSheetView({ team, onReport }: { team?: Team; onReport: () =>
       ) : (
         <>
           <Text style={k.text}>
-            Questions about a bill, a payment or your statement? Call us and we will sort it out.
+            Questions about a bill or a payment? Call us and we will sort it out.
           </Text>
           <HelpCard />
         </>

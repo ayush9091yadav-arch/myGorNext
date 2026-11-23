@@ -1,19 +1,9 @@
-import {
-  LedgerResponse,
-  OutstandingResponse,
-  callUrl,
-  can,
-  formatDmy,
-  ledgerTally,
-  receiptsOf,
-  OPENING_CHEQUES_LABEL,
-} from '@mygronext/shared';
+import { OutstandingResponse, callUrl, formatDmy, OPENING_CHEQUES_LABEL } from '@mygronext/shared';
 import { useMe } from '../session';
-import { thisFinancialYear } from './DateRange';
 import { Devices } from './Devices';
-import { formatAmount, formatInr } from './format';
+import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
-import { HelpCard, SectionHeader, Short, Skeleton, TypeChip } from './ui';
+import { HelpCard, SectionHeader } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 
 function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: string }) {
@@ -29,22 +19,13 @@ function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: 
 
 /**
  * Account, in the manner of a shopping app's "You" page (design 22-11-2026): who is signed in and
- * for which firm, shortcuts, this financial year's purchases, credits and payments (ledger roles,
- * up to yesterday), recent receipts and cheques in hand, the device list, and help. Never a
- * credit limit; no "Pay now".
+ * for which firm, shortcuts, cheques in hand, the device list, and help. Never a credit limit; no
+ * "Pay now". Ruling 399: no ledger part (no Statements shortcut, no year's tally from the ledger,
+ * no receipts list).
  */
 export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
   const me = useMe();
-  const mayLedger = can(me.role, 'ledger.view');
-  const fy = thisFinancialYear(new Date(), 'yesterday');
-  const ql = useAccountQuery(
-    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
-    LedgerResponse,
-  );
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
-  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
-  const tally = lines ? ledgerTally(lines) : null;
-  const receipts = lines ? receiptsOf(lines, 3) : [];
   const cheques =
     qo.state === 'ok' ? (qo.data?.items.filter((i) => i.kind === 'cheque') ?? []) : [];
 
@@ -69,7 +50,6 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
       </div>
 
       <ul className="pill-row" aria-label="Shortcuts">
-        {mayLedger && <Shortcut href="#ledger" icon="statement" label="Statements" />}
         <Shortcut href="#documents" icon="documents" label="Documents" />
         {me.features.deliveries && <Shortcut href="#deliveries" icon="box" label="Deliveries" />}
         <Shortcut href="#devices" icon="devices" label="Devices" />
@@ -86,51 +66,6 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
       </ul>
 
       <div className="you-grid">
-        {mayLedger && (
-          <section className="mod" aria-labelledby="h-fy">
-            <SectionHeader
-              id="h-fy"
-              title="This financial year"
-              href="#ledger"
-              linkLabel="Ledger"
-            />
-            {tally ? (
-              <dl className="stat3">
-                <div>
-                  <dt>
-                    <TypeChip code="IN" /> Purchases
-                  </dt>
-                  <dd>
-                    <Short value={tally.purchases} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    <TypeChip code="CN" /> Credit notes and returns
-                  </dt>
-                  <dd>
-                    <Short value={tally.credits} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    <TypeChip code="RCT" /> Payments
-                  </dt>
-                  <dd className="is-credit">
-                    <Short value={tally.payments} />
-                  </dd>
-                </div>
-              </dl>
-            ) : (
-              <Skeleton rows={2} className="skel-stat" />
-            )}
-            <p className="mod-note">
-              {formatDmy(fy.from)} to {formatDmy(fy.to)}, including GST. The ledger runs up to
-              yesterday.
-            </p>
-          </section>
-        )}
-
         <section className="mod" aria-labelledby="h-pay">
           <SectionHeader
             id="h-pay"
@@ -139,28 +74,6 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
             linkLabel="Outstanding"
           />
           <ul className="nest-rail">
-            {mayLedger && (
-              <li className="nest-card">
-                <h3 className="nest-title">Recent receipts</h3>
-                {receipts.length === 0 ? (
-                  <p className="nest-empty">{lines ? 'No receipts this year' : 'Loading…'}</p>
-                ) : (
-                  <ul className="nest-tiles">
-                    {receipts.map((r, i) => (
-                      <li key={`${r.number}-${i}`} className="nest-tile">
-                        <Icon name="receipt" size={24} />
-                        <span>
-                          <b>{formatInr(r.credit)}</b>
-                          <span className="nest-sub">
-                            RCT {r.number}, {formatDmy(r.date)}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            )}
             <li className="nest-card">
               <h3 className="nest-title">Cheques in hand</h3>
               {cheques.length === 0 ? (
@@ -194,7 +107,7 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
         <section className="mod" aria-labelledby="h-help">
           <SectionHeader id="h-help" title="Help" />
           <p className="team-text">
-            Questions about a bill, a payment or your statement? Call us and we will sort it out.
+            Questions about a bill or a payment? Call us and we will sort it out.
           </p>
           <HelpCard />
         </section>

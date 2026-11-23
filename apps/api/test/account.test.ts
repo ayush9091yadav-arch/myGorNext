@@ -14,6 +14,7 @@ const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const SUMMARY = '/v1/account/summary';
 const OUTSTANDING = '/v1/account/outstanding';
 const LEDGER = '/v1/ledger?from=2026-04-01&to=2026-11-20';
+const LEDGER_PDF = '/v1/ledger/pdf?from=2026-04-01&to=2026-11-20';
 
 const rawBody = (res: { json: () => unknown }): Record<string, unknown> =>
   res.json() as Record<string, unknown>;
@@ -89,8 +90,6 @@ describe('account data', () => {
     dueLater: '0.00',
     chequesInHand: '0.00',
     total: '77777.77',
-    ledgerBalance: '77777.77',
-    tiesToLedger: true,
     items: [
       {
         id: idsB[0],
@@ -196,8 +195,8 @@ describe('account data', () => {
       expect(rawBody(await get(next, SUMMARY))).toEqual(summaryB());
       const ob = rawBody(await get(next, OUTSTANDING));
       expect((ob['data'] as { total: string }).total).toBe('77777.77');
-      // viewer in firm B: no ledger there
-      expect((await get(next, LEDGER)).statusCode).toBe(403);
+      // Ruling 399: no ledger anywhere
+      expect((await get(next, LEDGER)).statusCode).toBe(404);
       expect((await get(s, SUMMARY)).statusCode).toBe(401);
     });
 
@@ -209,13 +208,10 @@ describe('account data', () => {
       await seed.account(exact, { syncedAt: atLimit });
       await seed.account(stale, { syncedAt: old });
       await seed.openItems(stale, ITEMS_B);
-      await seed.ledgerLines(stale, [
-        { postedOn: '2026-08-01', code: 'IN', number: 'IN-8001', debit: '77777.77' },
-      ]);
       const e = await owner(exact);
       expect((await get(e, SUMMARY)).statusCode).toBe(200);
       const s = await owner(stale);
-      for (const url of [SUMMARY, OUTSTANDING, LEDGER]) {
+      for (const url of [SUMMARY, OUTSTANDING]) {
         const res = await get(s, url);
         expect(res.statusCode, url).toBe(503);
         const err = ApiErrorBody.parse(res.json()).error;
@@ -230,7 +226,7 @@ describe('account data', () => {
     it('never-synced firm is 404 not_synced', async () => {
       const firmC = await seed.firm();
       const c = await owner(firmC);
-      for (const url of [SUMMARY, OUTSTANDING, LEDGER]) {
+      for (const url of [SUMMARY, OUTSTANDING]) {
         const res = await get(c, url);
         expect(res.statusCode, url).toBe(404);
         expect(ApiErrorBody.parse(res.json()).error.code, url).toBe('not_synced');
@@ -242,7 +238,6 @@ describe('account data', () => {
       const base = {
         [SUMMARY]: rawBody(await get(a, SUMMARY)),
         [OUTSTANDING]: rawBody(await get(a, OUTSTANDING)),
-        [LEDGER]: rawBody(await get(a, LEDGER)),
       };
       expect(JSON.stringify(base)).not.toContain('77777');
       for (const [url, body] of Object.entries(base)) {
@@ -316,34 +311,24 @@ describe('account data', () => {
       }
     });
 
-    it('outstanding ties only when the ledger agrees', async () => {
-      // Firm B: the sync found a tie and the ledger up to today (0 + 77777.77) equals
-      // Outstanding less cheques in hand: the R15 line can show the real ledger figure.
-      const b = rawBody(await get(await owner(firmB), OUTSTANDING))['data'];
-      expect(b).toMatchObject({ ledgerBalance: '77777.77', tiesToLedger: true });
-      // Firm A: no sync tie recorded (a plan 3 row), and 1000.00 is not 2810.25 + 400.00.
-      const a = rawBody(await get(await owner(firmA), OUTSTANDING))['data'];
-      expect(a).toMatchObject({ ledgerBalance: '1000.00', tiesToLedger: false });
-      // A firm whose stored tie says true but whose ledger up to today (100 + 150; the receipt
-      // dated tomorrow left out) is not Outstanding less cheques: the API's own check wins.
-      const c = await seed.firm();
-      await seed.account(c, { syncedAt: ASOF_A, opening: '100.00', osTies: true });
-      await seed.openItems(c, [
-        {
-          code: 'IN',
-          number: 'IN-7001',
-          postedOn: '2026-11-01',
-          dueOn: '2026-12-01',
-          open: '150.00',
-        },
-      ]);
-      await seed.ledgerLines(c, [
-        { postedOn: '2026-11-01', code: 'IN', number: 'IN-7001', debit: '150.00' },
-        // dated after today: not in the ledger up to today
-        { postedOn: '2026-11-21', code: 'RCT', number: 'RCT-1', credit: '100.00' },
-      ]);
-      const oc = rawBody(await get(await owner(c), OUTSTANDING))['data'];
-      expect(oc).toMatchObject({ total: '150.00', ledgerBalance: '250.00', tiesToLedger: false });
+    it('Ruling 399: outstanding carries no ledger figure; the ledger routes are 404', async () => {
+      // Firm B's sync recorded a ledger-to-today figure and a tie; neither leaves the API.
+      for (const role of ROLES) {
+        const s = await owner(firmB, role);
+        const res = await get(s, OUTSTANDING);
+        expect(res.statusCode, role).toBe(200);
+        const data = rawBody(res)['data'] as Record<string, unknown>;
+        expect(Object.keys(data).sort(), role).toEqual([
+          'chequesInHand',
+          'dueIn7',
+          'dueLater',
+          'items',
+          'overdue',
+          'total',
+        ]);
+        expect(res.body, role).not.toMatch(/ledger/i);
+        for (const url of [LEDGER, LEDGER_PDF]) expect((await get(s, url)).statusCode).toBe(404);
+      }
     });
 
     it('outstanding buckets match the Sales Connect rule', async () => {

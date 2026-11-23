@@ -36,6 +36,7 @@ export const SCREEN_CAPTURE_SCREENS = [
   'product',
   'offers',
   'outstanding',
+  // Retired (Ruling 399): no ledger screen any more; still accepted from an older build.
   'ledger',
   'documents',
   'account',

@@ -60,8 +60,8 @@ const MONEY = {
     asOf: '2026-11-23T06:30:00Z',
     fetchedAt: 1_000,
   },
-  '/ledger?from=2026-04-01&to=2026-11-23': {
-    data: { data: { lines: [{ number: 'IN-2001', debit: '98765.43' }] }, asOf: 'x' },
+  '/documents?from=2026-04-01&to=2026-11-23': {
+    data: { data: { items: [{ number: 'IN-2001', total: '98765.43' }] }, asOf: 'x' },
     fetchedAt: 1_000,
   },
 };
@@ -80,7 +80,14 @@ describe('the encrypted offline file (Ruling 396)', () => {
   it('money data is never written in plain text (figures, names, numbers, keys)', async () => {
     const { st, v } = phone();
     await v.save(MONEY);
-    for (const s of ['123456.78', 'Shree Traders', 'IN-2001', '98765.43', 'outstanding', 'ledger'])
+    for (const s of [
+      '123456.78',
+      'Shree Traders',
+      'IN-2001',
+      '98765.43',
+      'outstanding',
+      'documents',
+    ])
       expect(hasText(st.file, s), s).toBe(false);
     // The key never touches the file; the bearer is not in it either.
     expect(hasText(st.file, st.key ?? '')).toBe(false);

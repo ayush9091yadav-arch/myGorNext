@@ -1,4 +1,4 @@
-import { financialYearStart, formatDmy, istToday, ledgerLastDay, windowStart } from './money.js';
+import { dayBefore, financialYearStart, formatDmy, istToday, windowStart } from './money.js';
 
 /**
  * Statement periods shared by the web's DateRange and the app's period sheet (Ruling 212):
@@ -21,13 +21,13 @@ export const clampDate = (d: string, lo: string, hi: string): string =>
   d < lo ? lo : d > hi ? hi : d;
 
 /**
- * How far a period may run: documents up to today; the ledger up to yesterday only
- * (owner decision 21-11-2026).
+ * How far a period may run: up to today (documents), or up to yesterday (owner decision
+ * 21-11-2026, made for the ledger; the ledger itself went with Ruling 399).
  */
 export type Until = 'today' | 'yesterday';
 
 const lastDay_ = (now: Date, until: Until) =>
-  until === 'yesterday' ? ledgerLastDay(istToday(now)) : istToday(now);
+  until === 'yesterday' ? dayBefore(istToday(now)) : istToday(now);
 
 /** The sync window: from windowStart (never before DATA_START) to today or yesterday (India time). */
 export function rangeBounds(

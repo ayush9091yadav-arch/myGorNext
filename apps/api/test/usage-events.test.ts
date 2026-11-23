@@ -234,12 +234,8 @@ describe('POST /v1/events', () => {
       const res = await send(w, [{ kind: 'session_resume' }, { kind: 'ledger_view' }]);
       expect(res.statusCode, role).toBe(204);
       const kinds = (await eventsOf(w.id)).map((e) => e.kind).sort();
-      // A screen the role cannot open is not counted (only owner and accounts see the ledger).
-      expect(kinds, role).toEqual(
-        role === 'owner' || role === 'accounts'
-          ? ['ledger_view', 'session_resume']
-          : ['session_resume'],
-      );
+      // Ruling 399: ledger_view is retired; it is dropped for every role (no ledger screen).
+      expect(kinds, role).toEqual(['session_resume']);
     }
     const w = await who('owner');
     for (const bad of [
@@ -276,6 +272,9 @@ describe('POST /v1/events', () => {
       { kind: 'group_view', subjectId: 'no-such-group' },
       { kind: 'ledger_view', subjectId: docA },
       { kind: 'ledger_view', price: '1.00' },
+      // Ruling 399: retired kinds, even well formed.
+      { kind: 'ledger_view' },
+      { kind: 'ledger_download' },
       'x',
       { kind: 'group_view', subjectId: 'laptops' },
       { kind: 'brand_view', subjectId: 'synthobrand' },

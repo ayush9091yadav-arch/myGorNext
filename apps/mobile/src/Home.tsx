@@ -6,7 +6,6 @@ import { AccountScreen } from './account/AccountScreen';
 import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
 import { Icon } from './account/icons';
-import { LedgerScreen } from './account/LedgerScreen';
 import { NewLoginBanner } from './account/NewLoginBanner';
 import {
   PAGE_LABEL,
@@ -52,7 +51,8 @@ import { fontFamily, t } from './theme';
 
 /**
  * Ruling 348 (the Amazon India pattern): the bottom bar is Home · Shop · Cart · You; Outstanding,
- * Ledger, Documents and Your Orders are pages pushed over the You tab, each with a back arrow.
+ * Documents and Your Orders are pages pushed over the You tab, each with a back arrow (Ruling 399:
+ * no Ledger).
  *
  * The signed-in app (design 22-11-2026, plan 8): the band (logo, call GroNext, a visible Log
  * out), the firm strip with Switch firm for 2+ firms (Ruling 136), the open screen, and the
@@ -63,7 +63,7 @@ export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
   const { logout, reload, switchFirm } = useSession();
   const tabs = tabsFor(me.role, mayOrder(me));
-  const pages = youPagesFor(me.role);
+  const pages = youPagesFor();
   const [tab, setTab] = useState<Tab>('home');
   // Ruling 348: the account page pushed over the You tab, if any.
   const [page, setPage] = useState<YouPage | null>(null);
@@ -213,7 +213,8 @@ export function Home({ me }: { me: Me }) {
         setNotifying(false);
         openShop(l.page === 'offer' ? { name: 'offer', id: l.id } : { name: 'product', id: l.id });
       } else if (l.page === 'documents') findDocument(l.number);
-      else if (l.page === 'ledger') go('ledger');
+      // Ruling 399: a payment received opens Outstanding (no ledger page).
+      else if (l.page === 'outstanding') go('outstanding');
     },
     [mayShop, openShop, go, findDocument, me],
   );
@@ -471,25 +472,9 @@ export function Home({ me }: { me: Me }) {
                                         {page === 'outstanding' && (
                                           <OutstandingScreen
                                             today={today}
-                                            mayLedger={pages.includes('ledger')}
                                             go={go}
                                             onBack={backToYou}
                                             mayDetail={can(me.role, 'documents.pdf')}
-                                            openProduct={
-                                              mayShop
-                                                ? (id) => openShop({ name: 'product', id })
-                                                : undefined
-                                            }
-                                            role={me.role}
-                                            firmName={me.firm.name}
-                                          />
-                                        )}
-                                        {page === 'ledger' && pages.includes('ledger') && (
-                                          <LedgerScreen
-                                            today={today}
-                                            mayPdf={can(me.role, 'ledger.pdf')}
-                                            mayDetail={can(me.role, 'documents.pdf')}
-                                            onBack={backToYou}
                                             openProduct={
                                               mayShop
                                                 ? (id) => openShop({ name: 'product', id })

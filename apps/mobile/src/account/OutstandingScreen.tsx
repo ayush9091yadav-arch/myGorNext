@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  LedgerResponse,
   OutstandingResponse,
   ageingOf,
   dueBadge,
@@ -24,12 +23,10 @@ import { lookUpDocument } from './lookUpDocument';
 import {
   glanceCards,
   isRolled,
-  ledgerTieLine,
   openGroups,
   openItemOpens,
   openItemLabel,
   openItemWhen,
-  thisFinancialYear,
   type Dest,
 } from './model';
 import { useAccountQuery } from './useAccountQuery';
@@ -60,7 +57,7 @@ function badgeOf(i: OpenItem, g: OpenGroup, today: string): Badge {
 
 /**
  * One open item. Ruling 385: an IN, CN or GR item with `onOpen` is a button with a subtle
- * chevron that opens the document, as a ledger row (Ruling 349); `note` is the small line under
+ * chevron that opens the document (Ruling 385); `note` is the small line under
  * it (the document is not in myGroNext, or could not be read). Pure, for tests.
  */
 export function OpenItemRow({
@@ -127,13 +124,13 @@ export function OpenItemRow({
 }
 
 /**
- * Outstanding: the total and its ageing, the four number cards (moved from Home, Ruling 127), chips to narrow the list, every open item grouped
- * overdue first with a badge, then the buckets and the one line that ties the total to the
- * ledger (Ruling R15).
+ * Outstanding: the total and its ageing, the number cards (moved from Home, Ruling 127), chips to
+ * narrow the list, every open item grouped overdue first with a badge, then the buckets. Ruling
+ * 399: every figure is from the open documents and cheques in hand; no ledger balance, no
+ * "= Ledger balance" line and no link to a ledger.
  */
 export function OutstandingScreen({
   today,
-  mayLedger,
   go,
   onBack,
   mayDetail = false,
@@ -142,7 +139,6 @@ export function OutstandingScreen({
   firmName,
 }: {
   today: string;
-  mayLedger: boolean;
   go: (t: Dest) => void;
   /** Back to the You page (Ruling 348). */
   onBack?: () => void;
@@ -156,12 +152,6 @@ export function OutstandingScreen({
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
   useUsageView('outstanding_view');
   const o = q.state === 'ok' ? q.data : undefined;
-  const fy = thisFinancialYear(today, 'yesterday');
-  const ql = useAccountQuery(
-    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
-    LedgerResponse,
-  );
-  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
   const [show, setShow] = useState<OpenGroup | 'all'>('all');
   const groups = o ? openGroups(o.items, today) : [];
   const visible = show === 'all' ? groups : groups.filter((g) => g.key === show);
@@ -209,7 +199,7 @@ export function OutstandingScreen({
                         contentContainerStyle={h.rail}
                         accessibilityLabel="At a glance"
                       >
-                        {glanceCards(o, lines, mayLedger, today).map((c) => (
+                        {glanceCards(o, today).map((c) => (
                           <Pressable
                             key={c.title}
                             accessibilityRole="link"
@@ -303,12 +293,6 @@ export function OutstandingScreen({
                         </Text>
                         <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
                       </View>
-                      {ledgerTieLine(o, amount) !== null && (
-                        <View style={o_.recon}>
-                          <Icon name="check" size={18} color={t.green700} />
-                          <Text style={o_.reconText}>{ledgerTieLine(o, amount)}</Text>
-                        </View>
-                      )}
                     </Sheet>
                     <View style={o_.pad}>
                       <HelpCard />
@@ -391,14 +375,5 @@ export const o_ = StyleSheet.create({
   bucketFig: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   total: { borderBottomWidth: 0 },
   strong: { fontFamily: fontFamily.bold, color: t.ink900 },
-  recon: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: t.line200,
-  },
-  reconText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
   pad: { paddingHorizontal: 16 },
 });

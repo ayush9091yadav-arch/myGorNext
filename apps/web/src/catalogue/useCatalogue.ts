@@ -107,7 +107,6 @@ const PAGE_NAMES: Readonly<Record<string, string>> = {
   orders: 'Orders',
   notifications: 'Notifications',
   outstanding: 'Outstanding',
-  ledger: 'Ledger',
   documents: 'Documents',
   account: 'Account',
 };

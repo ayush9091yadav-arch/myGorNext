@@ -144,8 +144,8 @@ describe('#notifications', () => {
             note(3, {
               kind: 'receipt',
               title: 'Payment received: RCT 77',
-              body: 'Dated 21-11-2026. It is in your ledger.',
-              link: { page: 'ledger' },
+              body: 'Dated 21-11-2026. Thank you.',
+              link: { page: 'outstanding' },
             }),
           ],
           2,
@@ -167,6 +167,9 @@ describe('#notifications', () => {
       'Unread: Payment received: RCT 77',
     ]);
     expect(rows[0]).toHaveTextContent('22-11-2026, 10:30');
+    // Ruling 399: a payment received opens Outstanding; no notice links to a ledger.
+    expect(rows[2]?.querySelector('a')?.getAttribute('href')).toBe('#outstanding');
+    expect(document.querySelector('a[href="#ledger"]')).toBeNull();
     const page = document.querySelector('.note-page')?.textContent ?? '';
     expect(page).not.toMatch(/₹|http|www\.|stock|available|dealer|coming soon/i);
     expect(screen.getByRole('button', { name: 'Mark all as read' })).toBeVisible();

@@ -15,8 +15,7 @@ import { DocumentDetail } from './DocumentDetail';
 import { DOWNLOAD_FAILED, TOO_MANY_DOWNLOADS, downloadPdf } from './download';
 
 /**
- * Rulings 349 and 385: the document of a row (a ledger line, an Outstanding open item, a Home
- * open bill), by its type and number through the documents search; the row's note when it is
+ * Ruling 385: the document of a row (an Outstanding open item, a Home open bill), by its type and number through the documents search; the row's note when it is
  * not in myGroNext or could not be read.
  */
 export async function lookUpDocument(x: DocRef): Promise<{ doc: DocumentRow } | { note: string }> {
@@ -34,8 +33,7 @@ export async function lookUpDocument(x: DocRef): Promise<{ doc: DocumentRow } | 
 }
 
 /**
- * Ruling 385: a page whose rows open their document (Outstanding, Home), as the Ledger does
- * (Ruling 349): `open(row, key)` looks the document up and shows the detail over the page (kept
+ * Ruling 385: a page whose rows open their document (Outstanding, Home): `open(row, key)` looks the document up and shows the detail over the page (kept
  * mounted, `hidden`), or a small note on that row; Back returns to the same scroll position.
  */
 export function useDocumentOpener(backLabel: string) {

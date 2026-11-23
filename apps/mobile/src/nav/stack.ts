@@ -13,7 +13,7 @@ export function stackChange(prev: readonly string[], next: readonly string[]): S
   const prefix = (a: readonly string[], b: readonly string[]) => a.every((k, i) => k === b[i]);
   if (next.length > prev.length && prefix(prev, next)) return 'push';
   if (next.length < prev.length && next.length > 0 && prefix(next, prev)) return 'pop';
-  // Only the top screen changed (Ledger to Outstanding, the review to "Order sent"): forward.
+  // Only the top screen changed (Documents to Outstanding, the review to "Order sent"): forward.
   if (next.length === prev.length && next.length > 1 && prefix(next.slice(0, -1), prev))
     return 'push';
   // A tab reset or a different screen in place: swapped at once, never animated as a push.

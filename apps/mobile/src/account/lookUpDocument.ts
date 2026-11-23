@@ -10,7 +10,7 @@ import {
 import { ApiError, apiGet } from '../api/client';
 
 /**
- * Rulings 349 and 385: the document of a row (a ledger line, an Outstanding open item, a Home
+ * Ruling 385: the document of a row (an Outstanding open item, a Home
  * open bill), found by its type and number through the documents search; the row's note when it
  * is not in myGroNext (before the data start, say) or could not be read.
  */

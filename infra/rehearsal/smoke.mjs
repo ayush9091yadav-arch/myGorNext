@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rehearsal smoke test, phase B (Ruling 167): through nginx, as the app does (bearer, no cookies):
-// sign in with the fake WhatsApp sender, Home, Shop, a product, the ledger and a document PDF,
-// Outstanding, and "Report a problem" delivered to the fake receiver. Prints one line per step and
+// sign in with the fake WhatsApp sender, Home, Shop, a product, a document PDF, Outstanding, the
+// ledger routes answering 404 (Ruling 399), and "Report a problem" delivered to the fake receiver. Prints one line per step and
 // a JSON summary; exits 1 on the first failure. Never prints a code or a token.
 //
 // Usage: node infra/rehearsal/smoke.mjs <base-url> <worker-container> <mobile>
@@ -78,7 +78,6 @@ const inWorker = (path) =>
     }),
   );
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const ymd = (d) => d.toISOString().slice(0, 10);
 
 // 1. Public pages through nginx.
 const index = await call('GET', '/');
@@ -157,19 +156,13 @@ step(
 );
 const outstanding = await call('GET', '/v1/account/outstanding', { bearer: token });
 step('Outstanding report', outstanding.status === 200, `HTTP ${outstanding.status}`);
-const yesterday = new Date(Date.now() - 86_400_000);
-const ledger = await call('GET', `/v1/ledger?from=2026-04-01&to=${ymd(yesterday)}`, {
+// Ruling 399: no ledger in myGroNext; both ledger routes must answer 404.
+const ledger = await call('GET', '/v1/ledger?from=2026-04-01&to=2026-11-22', { bearer: token });
+step('Ledger is gone (404)', ledger.status === 404, `HTTP ${ledger.status}`);
+const ledgerPdf = await call('GET', '/v1/ledger/pdf?from=2026-04-01&to=2026-11-22', {
   bearer: token,
 });
-step('Ledger report', ledger.status === 200, `HTTP ${ledger.status}`);
-const pdf = await call('GET', `/v1/ledger/pdf?from=2026-04-01&to=${ymd(yesterday)}`, {
-  bearer: token,
-});
-step(
-  'Ledger PDF',
-  pdf.status === 200 && pdf.type.includes('pdf') && pdf.data.subarray(0, 5).toString() === '%PDF-',
-  `${pdf.data.length} bytes`,
-);
+step('Ledger PDF is gone (404)', ledgerPdf.status === 404, `HTTP ${ledgerPdf.status}`);
 const docs = await call('GET', '/v1/documents', { bearer: token });
 const withPdf = (docs.data?.items ?? []).find((d) => d.pdf === true);
 step('Documents list', docs.status === 200, `HTTP ${docs.status}`);

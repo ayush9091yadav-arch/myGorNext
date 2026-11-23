@@ -3,7 +3,7 @@ import { PERMISSIONS, Permission, Role, can } from '../src/index.js';
 
 describe('roles and permissions', () => {
   test('permission map matches security design §5', () => {
-    expect(can('purchaser', 'ledger.view')).toBe(false);
+    expect(can('purchaser', 'receipts.view')).toBe(false);
     expect(can('purchaser', 'documents.pdf')).toBe(true);
     expect(can('viewer', 'documents.pdf')).toBe(false);
     expect(can('viewer', 'documents.list')).toBe(true);
@@ -64,6 +64,11 @@ describe('roles and permissions', () => {
       'issues.report',
       'notifications.view',
     ]);
-    expect(can('viewer', 'ledger.pdf')).toBe(false);
+    expect(can('viewer', 'receipts.view')).toBe(false);
+  });
+
+  test('Ruling 399: no ledger permission; receipts.view keeps the old ledger audience', () => {
+    expect(Permission.options.filter((p) => p.startsWith('ledger'))).toEqual([]);
+    expect(Role.options.filter((r) => can(r, 'receipts.view'))).toEqual(['owner', 'accounts']);
   });
 });

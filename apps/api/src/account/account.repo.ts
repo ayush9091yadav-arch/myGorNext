@@ -3,7 +3,6 @@ import {
   bucketOpenItems,
   DATA_START,
   fromPaise,
-  ledgerLastDay,
   toPaise,
   type DocumentRow,
   type DocumentStatusFilter,
@@ -16,9 +15,6 @@ import {
   specValue,
   trimDecimal,
   type InvoiceDelivery,
-  type LedgerQuery,
-  type LedgerStatement,
-  ledgerBalanceOf,
   type OpenItem,
   type Outstanding,
 } from '@mygronext/shared';
@@ -55,14 +51,6 @@ interface OpenItemRow {
   cheque_number: string | null;
   cheque_bank: string | null;
   cheque_date: string | null;
-}
-
-interface LedgerTotalsRow {
-  window_start: string;
-  opening: string;
-  debit: string;
-  credit: string;
-  closing: string;
 }
 
 /** At most this many invoices on the Deliveries page (GET /v1/deliveries). */
@@ -106,13 +94,6 @@ const DOCS_WITH_STATUS = `
     FROM dealer.document d
     LEFT JOIN o ON d.code = 'IN' AND o.number = d.number
    WHERE d.firm_id = $1`;
-
-/** The ledger PDF letterhead fields, from the RLS-protected account row. */
-export interface LedgerHeader {
-  firmName: string;
-  cardCode: string;
-  gstin: string | null;
-}
 
 const iso = (sql: string, as: string) => `to_char(${sql}, 'YYYY-MM-DD') AS ${as}`;
 
@@ -246,24 +227,13 @@ export class AccountRepo {
       r.rows.map((o) => ({ kind: o.kind, open: o.open, dueOn: o.due_on })),
       today,
     );
-    // Ruling 99: the ledger up to IST today (opening + every line dated up to today) and the
-    // sync's own tie. The R15 line is shown only when both agree with Outstanding less cheques.
-    const l = await tx.query<{ ledger: string; os_ties: boolean | null }>(
-      `SELECT round(a.opening + coalesce(sum(l.debit - l.credit), 0), 2)::text AS ledger,
-              a.os_ties
-         FROM dealer.account a
-         LEFT JOIN dealer.ledger_line l ON l.firm_id = a.firm_id AND l.posted_on <= $2::date
-        WHERE a.firm_id = $1
-        GROUP BY a.firm_id, a.opening, a.os_ties`,
-      [firmId, today],
-    );
-    const ledger = l.rows[0];
-    if (ledger === undefined)
+    // Ruling 399: no ledger balance or ledger tie on Outstanding (pending TDS or JE entries could
+    // make a ledger figure look wrong); the figures are the open documents and cheques only.
+    const a = await tx.query(`SELECT 1 FROM dealer.account WHERE firm_id = $1`, [firmId]);
+    if (a.rows.length === 0)
       throw new NotFoundException({ code: 'not_synced', message: 'Account data not synced yet' });
     return {
       ...b,
-      ledgerBalance: ledger.ledger,
-      tiesToLedger: ledger.os_ties === true && ledger.ledger === ledgerBalanceOf(b),
       items: r.rows.map((o) => ({
         id: o.id,
         kind: o.kind,
@@ -316,70 +286,6 @@ export class AccountRepo {
         deliveredOn: x.deliveredOn,
       };
     });
-  }
-
-  /**
-   * The ledger statement for an already validated range (from <= to): clamped to the sync
-   * window and IST yesterday (owner decision 21-11-2026: ledger till yesterday only); opening = account.opening + Σ(debit − credit) before `from`.
-   * Shared with the ledger PDF.
-   */
-  async buildLedger(
-    tx: DealerTx,
-    firmId: string,
-    range: LedgerQuery,
-    today: string,
-  ): Promise<LedgerStatement> {
-    const w = await tx.query<{ window_start: string }>(
-      `SELECT ${iso('window_start', 'window_start')} FROM dealer.account WHERE firm_id = $1`,
-      [firmId],
-    );
-    const windowStart = w.rows[0]?.window_start;
-    if (windowStart === undefined)
-      throw new NotFoundException({ code: 'not_synced', message: 'Account data not synced yet' });
-    // ISO dates compare correctly as strings. Clamping both ends keeps from <= to.
-    const last = ledgerLastDay(today);
-    const clamp = (d: string) => (d < windowStart ? windowStart : d > last ? last : d);
-    const from = clamp(range.from);
-    const to = clamp(range.to);
-
-    const t = await tx.query<LedgerTotalsRow>(
-      `WITH a AS (SELECT opening, window_start FROM dealer.account WHERE firm_id = $1),
-            p AS (SELECT coalesce(sum(debit - credit), 0) AS d FROM dealer.ledger_line
-                   WHERE firm_id = $1 AND posted_on < $2::date),
-            r AS (SELECT coalesce(sum(debit), 0) AS dr, coalesce(sum(credit), 0) AS cr
-                    FROM dealer.ledger_line
-                   WHERE firm_id = $1 AND posted_on BETWEEN $2::date AND $3::date)
-       SELECT ${iso('a.window_start', 'window_start')},
-              round(a.opening + p.d, 2)::text AS opening,
-              round(r.dr, 2)::text AS debit,
-              round(r.cr, 2)::text AS credit,
-              round(a.opening + p.d + r.dr - r.cr, 2)::text AS closing
-         FROM a, p, r`,
-      [firmId, from, to],
-    );
-    const totals = t.rows[0];
-    if (totals === undefined)
-      throw new NotFoundException({ code: 'not_synced', message: 'Account data not synced yet' });
-    const lines = await tx.query<LedgerStatement['lines'][number]>(
-      `SELECT ${iso('posted_on', '"date"')}, code, number, narration,
-              debit::text AS debit, credit::text AS credit,
-              round($4::numeric + sum(debit - credit) OVER (ORDER BY seq), 2)::text AS balance,
-              cancelled
-         FROM dealer.ledger_line
-        WHERE firm_id = $1 AND posted_on BETWEEN $2::date AND $3::date
-        ORDER BY seq`,
-      [firmId, from, to, totals.opening],
-    );
-    return {
-      from,
-      to,
-      windowStart: totals.window_start,
-      opening: totals.opening,
-      debit: totals.debit,
-      credit: totals.credit,
-      closing: totals.closing,
-      lines: lines.rows,
-    };
   }
 
   /**
@@ -708,17 +614,6 @@ export class AccountRepo {
       [id, firmId],
     );
     return r.rows[0]?.bytes ?? null;
-  }
-
-  async ledgerHeader(tx: DealerTx, firmId: string): Promise<LedgerHeader> {
-    const r = await tx.query<{ card_name: string; card_code: string; gstin: string | null }>(
-      `SELECT card_name, card_code, gstin FROM dealer.account WHERE firm_id = $1`,
-      [firmId],
-    );
-    const a = r.rows[0];
-    if (a === undefined)
-      throw new NotFoundException({ code: 'not_synced', message: 'Account data not synced yet' });
-    return { firmName: a.card_name, cardCode: a.card_code, gstin: a.gstin };
   }
 
   private async bucketRows(tx: DealerTx, firmId: string) {

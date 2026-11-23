@@ -38,11 +38,11 @@ describe('screenshot audit (Ruling 221)', () => {
   it('posts the screen and platform only, at most once every 5 seconds', async () => {
     resetScreenshotReports();
     posts.length = 0;
-    expect(await reportScreenshot('ledger', 100_000)).toBe(true);
-    expect(await reportScreenshot('ledger', 102_000)).toBe(false);
+    expect(await reportScreenshot('outstanding', 100_000)).toBe(true);
+    expect(await reportScreenshot('outstanding', 102_000)).toBe(false);
     expect(await reportScreenshot('documents', 106_000)).toBe(true);
     expect(posts.map((p) => [p[0], p[1]])).toEqual([
-      ['/me/screen-capture', { screen: 'ledger', platform: 'android' }],
+      ['/me/screen-capture', { screen: 'outstanding', platform: 'android' }],
       ['/me/screen-capture', { screen: 'documents', platform: 'android' }],
     ]);
   });
@@ -78,8 +78,8 @@ describe('protected screens (Ruling 220)', async () => {
     expect(protectedScreenFor('shop', null, 'bought')).toBe('shop');
     expect(protectedScreenFor('shop', null, 'product')).toBe('product');
     expect(protectedScreenFor('shop', null, 'offer')).toBe('offers');
-    // Ruling 233: Account shows this year's totals, receipts and cheques in hand.
-    for (const t of ['outstanding', 'ledger', 'documents', 'account'] as const)
+    // Ruling 233: Account shows the outstanding total and cheques in hand (Ruling 399: no ledger).
+    for (const t of ['outstanding', 'documents', 'account'] as const)
       expect(protectedScreenFor(t, null, undefined)).toBe(t);
     expect(protectedScreenFor('account', 'report', undefined)).toBeNull();
   });

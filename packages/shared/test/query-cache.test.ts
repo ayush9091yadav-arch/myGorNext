@@ -113,12 +113,12 @@ describe('QueryCache (Ruling 396)', () => {
     await c.flush();
     expect(storage.saved()).not.toBeNull();
     const d = deferred<{ data: number }>();
-    const late = c.fetch('/ledger', () => d.promise);
+    const late = c.fetch('/documents', () => d.promise);
     await c.clear();
     d.resolve({ data: 9 });
     await expect(late).rejects.toBeInstanceOf(CacheClearedError);
     expect(c.size).toBe(0);
-    expect(c.get('/ledger')).toBeUndefined();
+    expect(c.get('/documents')).toBeUndefined();
     expect(storage.saved()).toBeNull();
     expect(storage.wipes).toBe(1);
     expect(c.getStatus()).toEqual({ offline: false, savedAt: null });
@@ -192,7 +192,6 @@ describe('QueryCache (Ruling 396)', () => {
       '/catalogue/offers?brand=x',
       '/account/outstanding',
       '/account/summary',
-      '/ledger?from=2026-04-01&to=2026-11-23',
       '/documents?type=IN',
       '/documents/abc',
       '/notifications',
@@ -208,8 +207,25 @@ describe('QueryCache (Ruling 396)', () => {
       '/notifications/prefs',
       '/public/login-slides',
       '/meta',
+      // Ruling 399: the ledger is gone and is never kept.
+      '/ledger',
+      '/ledger?from=2026-04-01&to=2026-11-23',
+      '/ledger/pdf?from=2026-04-01&to=2026-11-23',
     ])
       expect(persistableOffline(k), k).toBe(false);
+  });
+
+  it('Ruling 399: a ledger copy an older build saved is not loaded and is wiped at start', async () => {
+    const storage = memoryStorage();
+    await storage.save({
+      '/account/outstanding': { data: 5, asOf: 'x', fetchedAt: now() },
+      '/ledger?from=2026-04-01&to=2026-11-23': { data: { lines: [] }, fetchedAt: now() },
+    });
+    const c = new QueryCache({ now, storage, persist: persistableOffline });
+    expect(await c.hydrate()).toBe(true);
+    expect(c.get('/ledger?from=2026-04-01&to=2026-11-23')).toBeUndefined();
+    expect(c.get('/account/outstanding')?.data).toBe(5);
+    expect(Object.keys(storage.saved() ?? {})).toEqual(['/account/outstanding']);
   });
 
   it('words: the offline bar and the disabled Place order', () => {

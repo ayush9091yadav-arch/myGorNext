@@ -5,8 +5,6 @@
     "dueLater": "0.00",
     "chequesInHand": "3400.00",
     "total": "7532.85",
-    "ledgerBalance": "4132.85",
-    "tiesToLedger": true,
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000001",

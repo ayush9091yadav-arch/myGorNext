@@ -5,7 +5,7 @@ import { RequirePermission } from '../../src/scope/permission.decorator.js';
 export let probeWrites = 0;
 
 /**
- * Test-only routes: a ledger.view-only probe, a route with no permission declared, and a
+ * Test-only routes: a receipts.view-only probe (Owner, Accounts; was ledger.view, Ruling 399), a route with no permission declared, and a
  * real state-changing POST handler.
  */
 @Controller('test-probe')
@@ -17,9 +17,9 @@ class ProbeController {
     return { ok: true };
   }
 
-  @Get('ledger')
-  @RequirePermission('ledger.view')
-  ledger(): { ok: true } {
+  @Get('receipts')
+  @RequirePermission('receipts.view')
+  receipts(): { ok: true } {
     return { ok: true };
   }
 

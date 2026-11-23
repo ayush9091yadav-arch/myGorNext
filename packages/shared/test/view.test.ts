@@ -5,16 +5,12 @@ import {
   dueBadge,
   dueThisWeek,
   groupByMonth,
-  ledgerCounts,
-  ledgerTally,
   monthLabel,
   openGroupOf,
   owedItems,
-  receiptsOf,
   shortInr,
   statusBadge,
   sumMoney,
-  type LedgerLine,
   type OpenItem,
 } from '../src/index.js';
 
@@ -36,17 +32,6 @@ const item = (over: Partial<OpenItem>): OpenItem => {
     ...over,
   };
 };
-const line = (over: Partial<LedgerLine>): LedgerLine => ({
-  date: '2026-11-01',
-  code: 'IN',
-  number: '1',
-  narration: 'Sales',
-  debit: '0.00',
-  credit: '0.00',
-  balance: '0.00',
-  cancelled: false,
-  ...over,
-});
 
 describe('view helpers', () => {
   test('shortInr: lakh and crore spelt so they never read as credit', () => {
@@ -114,25 +99,6 @@ describe('view helpers', () => {
     expect(statusBadge('part_paid', '2026-12-02', TODAY).text).toBe('Part paid');
     expect(statusBadge('overdue', '2026-11-08', TODAY).text).toBe('Overdue 12 d');
     expect(statusBadge('credit', null, TODAY).tone).toBe('credit');
-  });
-
-  test('ledger tally, receipts and counts skip cancelled lines', () => {
-    const lines = [
-      line({ code: 'IN', debit: '100.00' }),
-      line({ code: 'IN', debit: '50.00', cancelled: true }),
-      line({ code: 'CN', credit: '10.00' }),
-      line({ code: 'GR', credit: '5.00' }),
-      line({ code: 'RCT', number: 'r1', credit: '40.00', date: '2026-11-02' }),
-      line({ code: 'RCT', number: 'r2', credit: '60.00', date: '2026-11-09' }),
-      line({ code: 'JE', debit: '1.00' }),
-    ];
-    expect(ledgerTally(lines)).toEqual({
-      purchases: '100.00',
-      credits: '15.00',
-      payments: '100.00',
-    });
-    expect(receiptsOf(lines, 5).map((l) => l.number)).toEqual(['r2', 'r1']);
-    expect(ledgerCounts(lines)).toEqual({ RCT: 2, JE: 1 });
   });
 
   test('month groups keep order and label months', () => {

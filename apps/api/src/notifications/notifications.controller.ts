@@ -61,7 +61,8 @@ interface Row {
 /**
  * The notices a person may see now (Rulings 188, 189): the session firm, the kinds of the role
  * (deliveries only while on), the last 90 days, and only while the thing itself is still there:
- * the document is listed and not cancelled, the receipt line is in the ledger, the offer is live,
+ * the document is listed and not cancelled, the receipt is in the synced SAP lines (kept for this
+ * check, Ruling 399, though no ledger is shown), the offer is live,
  * covers a listed product and the offers feed is fresh (Rulings 119-123), the item is in the
  * catalogue. $1 firm, $2 person, $3 kinds, $4 IST today, $5 now, $6 offers fresh after.
  */
@@ -123,7 +124,8 @@ function linkOf(r: Row): NotificationLink {
     case 'credit_note':
       return { page: 'documents', number: r.doc_number ?? '' };
     case 'receipt':
-      return { page: 'ledger' };
+      // Ruling 399: no ledger page; a payment received opens Outstanding.
+      return { page: 'outstanding' };
     case 'offer':
       return { page: 'offer', id: r.offer_id ?? '' };
     case 'launch':

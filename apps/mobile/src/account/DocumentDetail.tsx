@@ -374,7 +374,7 @@ export function DocumentDetailScreen({
   mayPdf: boolean;
   onBack: () => void;
   openProduct?: (id: string) => void;
-  /** The screen the back arrow returns to (Documents, the Ledger or You, Rulings 348-349). */
+  /** The screen the back arrow returns to (Documents, Outstanding or You, Ruling 348). */
   backLabel?: string;
   /** Ruling 351: what the person may do here (payment, help); never shown as a word. */
   role?: Role;

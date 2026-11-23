@@ -5,6 +5,7 @@ import {
   FULL_PRIVACY_NOTICE_MD,
   PRIVACY_NOTICE,
   RESERVED_EVENT_KINDS,
+  RETIRED_EVENT_KINDS,
   SERVER_EVENT_KINDS,
   USAGE_BATCH_MAX,
   USAGE_EVENT_KINDS,
@@ -27,7 +28,12 @@ const P = '11111111-1111-4111-8111-111111111111';
 
 describe('usage events (Ruling 398)', () => {
   it('every kind is server, client or reserved, once', () => {
-    const all = [...SERVER_EVENT_KINDS, ...CLIENT_EVENT_KINDS, ...RESERVED_EVENT_KINDS];
+    const all = [
+      ...SERVER_EVENT_KINDS,
+      ...CLIENT_EVENT_KINDS,
+      ...RESERVED_EVENT_KINDS,
+      ...RETIRED_EVENT_KINDS,
+    ];
     expect(new Set(all).size).toBe(all.length);
     expect([...USAGE_EVENT_KINDS].sort()).toEqual([...all].sort());
     expect(RESERVED_EVENT_KINDS).toEqual(['scheme_view', 'scheme_join', 'scheme_progress_view']);
@@ -39,6 +45,13 @@ describe('usage events (Ruling 398)', () => {
     for (const kind of [...RESERVED_EVENT_KINDS, 'search', 'order_placed', 'cart_add', 'nope'])
       expect(ClientUsageEvent.safeParse({ kind }).success).toBe(false);
     expect(ClientUsageEvent.safeParse({ kind: 'ledger_view', price: 1 }).success).toBe(false);
+    // Ruling 399: the ledger kinds are retired: kept for history, never sent or recorded.
+    expect(RETIRED_EVENT_KINDS).toEqual(['ledger_view', 'ledger_download']);
+    for (const kind of RETIRED_EVENT_KINDS) {
+      expect(ClientUsageEvent.safeParse({ kind }).success, kind).toBe(false);
+      expect(USAGE_EVENT_KINDS, kind).toContain(kind);
+      expect([...SERVER_EVENT_KINDS, ...CLIENT_EVENT_KINDS] as string[], kind).not.toContain(kind);
+    }
     expect(UsageEventsBody.safeParse({ events: [] }).success).toBe(false);
     expect(UsageEventsBody.safeParse({ events: Array(USAGE_BATCH_MAX + 1).fill({}) }).success).toBe(
       false,
@@ -52,7 +65,7 @@ describe('usage events (Ruling 398)', () => {
     expect(clientSubjectOk({ kind: 'group_view', subjectId: 'laptops' })).toBe(true);
     expect(clientSubjectOk({ kind: 'category_view', subjectId: 'IT' })).toBe(true);
     expect(clientSubjectOk({ kind: 'category_view', subjectId: 'XX' })).toBe(false);
-    expect(clientSubjectOk({ kind: 'ledger_view', subjectId: P })).toBe(false);
+    expect(clientSubjectOk({ kind: 'outstanding_view', subjectId: P })).toBe(false);
   });
 
   it('props never carry a price, stock, cost or location, and stay under 1 KB', () => {
@@ -135,7 +148,7 @@ describe('UsageQueue', () => {
   it('a bad subject is never queued', () => {
     const { q } = make([]);
     q.record('product_view', 'not-a-uuid');
-    q.record('ledger_view', P);
+    q.record('outstanding_view', P);
     expect(q.size()).toBe(0);
   });
 
@@ -147,7 +160,7 @@ describe('UsageQueue', () => {
           release = r;
         }),
     });
-    q.record('ledger_view');
+    q.record('offer_list_view');
     const f = q.flush();
     q.wipe();
     q.record('outstanding_view');
@@ -164,7 +177,7 @@ describe('UsageQueue', () => {
       send: async () => 'sent',
       store: { load: () => saved as never, save: (e) => (saved = e) },
     });
-    q.record('ledger_view');
+    q.record('outstanding_view');
     expect(saved).toHaveLength(1);
   });
 });
