@@ -1,16 +1,18 @@
 /* Design tokens. myGroNext brand (logo option A, 21-11-2026): black #171717, amber #F8A90D,
    gold #FFCC00, grey #888888. Light theme (owner 21-11-2026: "super light, attractive", in the
-   manner of a big shopping app), white page since Ruling 387 (owner 23-11-2026: "the same as
-   Amazon, white"): a white page and a white top bar with a hairline, white cards with a line-300
-   border, light neutral grey (#f5f5f5) for section bands and tiles, amber and gold as accents
-   only (logo, active tab, badges, buttons). Text stays AA on every surface it sits on. Light mode only (token names
+   manner of a big shopping app). Ruling 410 (owner 23-11-2026: "Amazon is grey-white with yellow
+   buttons"; amends Ruling 387's white page): a grey-white page (--page-bg) with content in white
+   cards (--card-bg) and small gaps, a light search band with a white field, Amazon's yellow
+   (--btn-primary) and orange-yellow (--btn-buy) buttons with dark text, white secondary buttons
+   with a grey edge. Amber and gold stay accents only (logo, links, active tab, badges); never a
+   button. Token list: docs/design-tokens.md. Text stays AA on every surface it sits on. Light mode only (token names
    kept so a dark theme can return later). Inter is self-hosted from @fontsource/inter
    (400/500/600, imported in main.tsx); no font is loaded from a third-party host. */
 :root {
   color-scheme: light;
 
   /* colour: page and text */
-  --color-bg: #ffffff; /* the page behind the cards: white (Ruling 387) */
+  --color-bg: #eaeded; /* the page behind the cards: grey-white (Ruling 410) */
   --color-surface: #ffffff; /* cards, panels, fields */
   --color-surface-2: #f0f2f2; /* bands inside a card: table head, totals, hover */
   --color-text: #0f1111; /* 18.9:1 on white */
@@ -21,11 +23,11 @@
   --color-input-edge: #888c8c; /* field edges, 3.4:1 (non-text) */
 
   /* colour: actions */
-  --color-primary: #ffcc00; /* gold pill: the main action */
-  --color-primary-hover: #f7c300;
+  --color-primary: #ffd814; /* Amazon yellow pill: the main action (Ruling 410) */
+  --color-primary-hover: #f7ca00;
   --color-on-primary: #0f1111;
-  --color-cta: #f8a90d; /* amber pill: a strong call to action */
-  --color-cta-hover: #ee9b00;
+  --color-cta: #ffa41c; /* orange-yellow pill: the stronger step (Ruling 410) */
+  --color-cta-hover: #fa8900;
   --color-on-cta: #0f1111;
   --color-accent: #8a5a00; /* links: dark amber, 5.9:1 on white */
   --color-accent-hover: #6b4600;
@@ -40,10 +42,10 @@
   --color-note-edge: #f3dc9b;
   --color-tab-active: #b87400; /* the open tab's bar, 3.8:1 on the white bar */
 
-  /* the top bar: white with a hairline under it (Ruling 387; was pale gold into cream) */
-  --bar-top: #ffffff;
-  --bar-mid: #ffffff;
-  --bar-end: #ffffff;
+  /* the top bar: the light search band with a hairline under it (Ruling 410) */
+  --bar-top: #eaeded;
+  --bar-mid: #eaeded;
+  --bar-end: #eaeded;
 
   /* elevation: cards sit just above the page; only floating panels cast more */
   --shadow-card: 0 1px 2px rgba(15, 17, 17, 0.08);
@@ -65,7 +67,7 @@
   --ink-500: #888888; /* brand grey: icons, dividers, disabled. Never text */
   --line-300: #dddddd; /* card and chip borders: on a white page every card has one */
   --line-200: #ebebeb; /* hairlines inside cards */
-  --floor-100: #ffffff; /* the page floor: white (Ruling 387) */
+  --floor-100: #eaeded; /* the page floor: grey-white (Ruling 410), same as --page-bg */
   --tile-50: #f5f5f5; /* filled tiles: document tiles, nested tiles (light neutral grey) */
   --photo-bg: #f7f7f7; /* Ruling 407: the box behind every product photo, Amazon-style */
   --surface: #ffffff;
@@ -81,6 +83,22 @@
   --red-50: #fdecea;
   --green-700: #0b6b3a; /* credits (RCT, CN, GR), "Paid" (6.6:1) */
   --green-50: #e7f3ec;
+
+  /* Ruling 410: the Amazon-style page, cards and buttons. The single place these colours live;
+     screens use these names, never a hex. AA: --btn-text is 13.5:1 on --btn-primary, 9.6:1 on
+     --btn-buy. */
+  --page-bg: #eaeded; /* the page behind the cards: Home, lists, Shop */
+  --card-bg: #ffffff; /* cards and sections on the page */
+  --card-gap: 8px; /* the gap between cards */
+  --search-band: #eaeded; /* the band behind the search field; the field is --card-bg */
+  --btn-primary: #ffd814; /* Add to cart and the other main buttons */
+  --btn-primary-pressed: #f7ca00;
+  --btn-buy: #ffa41c; /* the stronger step: Proceed to review, Send order request, Buy again */
+  --btn-buy-pressed: #fa8900;
+  --btn-text: #0f1111; /* text on btn-primary and btn-buy */
+  --btn-secondary: #ffffff; /* secondary buttons: white */
+  --btn-secondary-edge: #d5d9d9; /* with a light grey edge */
+  --btn-secondary-pressed: #f7fafa;
 
   --r-badge: 4px;
   --r-tile: 10px;

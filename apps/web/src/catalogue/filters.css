@@ -131,7 +131,7 @@
 .fp-band[aria-pressed='true'] {
   border-color: var(--ink-900);
   background: var(--ink-900);
-  color: #fff;
+  color: var(--color-brand-white);
 }
 /* min, "to", max on one row and Go under them: in the 240px side panel a row of four squeezed
    the boxes to nothing (owner 23-11-2026) */

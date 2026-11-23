@@ -352,7 +352,7 @@ const w = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: t.gold400,
+    backgroundColor: t.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },

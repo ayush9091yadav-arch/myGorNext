@@ -297,7 +297,7 @@ export function OrderView({
           </Text>
         )}
         <View style={l.btns}>
-          <Btn label="Buy again" tone="gold" busy={busy} onPress={onBuyAgain} />
+          <Btn label="Buy again" tone="amber" busy={busy} onPress={onBuyAgain} />
           {d.canRequest && (
             <>
               <Btn

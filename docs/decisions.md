@@ -1299,3 +1299,26 @@ the grey (multiply). A missing photo shows its glyph or brand name on the same g
 text under a tile stay white (Ruling 387). Decorative only: text on the box (a brand name) is still AA.
 Skeletons stay distinct: Ruling 406's `skeleton.fill` is `#EDEDED`, darker than the photo grey.
 Undo: revert this branch's merge.
+
+## Ruling 410 (owner 23-11-2026): Amazon's grey-white page and yellow buttons
+
+Owner: "Amazon is grey-white with yellow buttons etc; ours is pure white." This amends Ruling 387's
+white page (and the white top bar of Rulings 350 and 393). The page behind the content, on Home, Shop,
+lists and the cart, is Amazon's grey-white `pageBg` `#EAEDED`; content sits in white cards and sheets
+(`cardBg`) with an 8px gap (`cardGap`) between them, as on Amazon's Home and lists. The product page keeps
+its white body with grey separators. The top bar and the search band are the light `searchBand`
+(`#EAEDED`, a hairline under it) and the search field is white with a light grey edge. Buttons follow
+Amazon, not the brand: "Add to cart" and the other main buttons are `btnPrimary` `#FFD814` (pressed
+`#F7CA00`); the stronger step ("Proceed to review", "Send order request", "Buy again", "Buy it again")
+is `btnBuy` `#FFA41C` (pressed `#FA8900`); both with dark text `btnText` `#0F1111` (13.5:1 and 9.6:1,
+AA); secondary buttons are white `btnSecondary` with a `btnSecondaryEdge` `#D5D9D9` border. GroNext amber
+`#F8A90D` stays for brand marks (the logo's "my"), links and accents, badges and the active tab, never a
+button. Photo boxes stay `photoBg` `#F7F7F7` inside the white cards (Ruling 407). The sign-in screens
+(direction F) are unchanged. Light mode only; no dark mode, no pull-to-refresh.
+Tokens are the single place these colours live: `t.*` in @mygronext/ui (the app's theme.ts re-exports
+it) and the matching CSS custom properties in apps/web/src/styles/tokens.css (`--page-bg`, `--card-bg`,
+`--card-gap`, `--search-band`, `--btn-primary`, `--btn-primary-pressed`, `--btn-buy`, `--btn-buy-pressed`,
+`--btn-text`, `--btn-secondary`, `--btn-secondary-edge`, `--btn-secondary-pressed`); the drift test keeps
+them equal. The older names now carry the new values (`--color-bg`, `--floor-100`, `t.floor`, `light.bg`
+= page; `--color-primary` / `light.primary` = btnPrimary; `--color-cta` / `light.cta` = btnBuy); new
+screens use the new names. The list is in docs/design-tokens.md. Undo: revert this branch's merge.

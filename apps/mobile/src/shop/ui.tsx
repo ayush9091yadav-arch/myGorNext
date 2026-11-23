@@ -647,9 +647,9 @@ export const u = StyleSheet.create({
   paneTitle: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.ink900 },
   paneRule: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed', borderColor: t.line300 },
   /**
-   * Ruling 393 (owner 23-11: "search + bell icon not looking good"): one white band; the field is
-   * a filled light-grey pill without a border, and the bell sits inside the same band, centred
-   * on the field, so there is one colour and one hairline.
+   * Ruling 393 (owner 23-11: "search + bell icon not looking good"): one band with the bell
+   * inside it, centred on the field, one colour and one hairline. Ruling 410: the band is the
+   * light search band (t.searchBand) and the field is white (t.cardBg) with a grey edge.
    */
   searchBand: {
     flexDirection: 'row',
@@ -657,7 +657,7 @@ export const u = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: t.surface,
+    backgroundColor: t.searchBand,
     borderBottomWidth: 1,
     borderBottomColor: t.line300,
   },
@@ -671,7 +671,9 @@ export const u = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 12,
     borderRadius: r.search,
-    backgroundColor: t.band,
+    borderWidth: 1,
+    borderColor: t.btnSecondaryEdge,
+    backgroundColor: t.cardBg,
   },
   searchInput: {
     flex: 1,

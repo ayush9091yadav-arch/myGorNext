@@ -4,10 +4,12 @@
  * apps/web/src/styles/tokens.css, and test/tokens-drift.test.ts fails when the two differ.
  *
  * Token values mirror apps/web/src/styles/tokens.css so web and app match.
- *  Light theme (21-11-2026), white page (Ruling 387, owner 23-11-2026: "the same as Amazon,
- *  white"): a white page and a white top bar with a hairline, white cards with a line-300 border,
- *  light neutral grey (#F5F5F5) for section bands and filled tiles; amber and gold are accents
- *  only. Light mode only. */
+ *  Light theme (21-11-2026), Amazon-style page since Ruling 410 (owner 23-11-2026: "Amazon is
+ *  grey-white with yellow buttons"): a grey-white page (`pageBg`) with content in white cards
+ *  (`cardBg`) and small gaps between them, a light search band with a white field, Amazon's
+ *  yellow (`btnPrimary`, Add to cart) and orange-yellow (`btnBuy`, the stronger step) buttons with
+ *  dark text, white secondary buttons with a grey edge. GroNext amber stays for the logo, links
+ *  and accents, badges and the active tab. Light mode only. See docs/design-tokens.md. */
 export const space = { 1: 2, 2: 4, 3: 8, 4: 12, 5: 16, 6: 24, 7: 32 } as const;
 export const radius = { sm: 4, md: 6, lg: 8, pill: 999 } as const;
 /** `input` stays 16 to match web (phones never zoom a 16px field). */
@@ -70,7 +72,7 @@ export interface Palette {
 }
 
 export const light: Palette = {
-  bg: '#FFFFFF',
+  bg: '#EAEDED',
   surface: '#FFFFFF',
   surface2: '#F0F2F2',
   text: '#0F1111',
@@ -79,11 +81,11 @@ export const light: Palette = {
   border: '#E3E6E6',
   borderStrong: '#D5D9D9',
   inputEdge: '#888C8C',
-  primary: '#FFCC00',
-  primaryHover: '#F7C300',
+  primary: '#FFD814',
+  primaryHover: '#F7CA00',
   onPrimary: '#0F1111',
-  cta: '#F8A90D',
-  ctaHover: '#EE9B00',
+  cta: '#FFA41C',
+  ctaHover: '#FA8900',
   onCta: '#0F1111',
   accent: '#8A5A00',
   onAccent: '#FFFFFF',
@@ -94,9 +96,9 @@ export const light: Palette = {
   noteBg: '#FFF8E1',
   noteEdge: '#F3DC9B',
   tabActive: '#B87400',
-  barTop: '#FFFFFF',
-  barMid: '#FFFFFF',
-  barEnd: '#FFFFFF',
+  barTop: '#EAEDED',
+  barMid: '#EAEDED',
+  barEnd: '#EAEDED',
 };
 
 /** A card's shadow (iOS) and elevation (Android): 0 1px 2px rgba(15,17,17,.08) on the web. */
@@ -141,8 +143,10 @@ export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 /**
  * The account screens' tokens (design study 21-11-2026, decision 90), the same values as the
  * web's tokens.css: amber the only button colour (black text), gold for highlights only, a
- * red/green pair for owed and credit. Ruling 387: the page (`floor`) is white, `band` and `tile`
- * a light neutral grey and the lines neutral, never cream. Light mode only.
+ * red/green pair for owed and credit. Ruling 410 (amends 387): the page (`floor` = `pageBg`) is
+ * Amazon's grey-white and content sits in white cards (`cardBg`); `band` and `tile` stay a light
+ * neutral grey inside cards. Buttons use the `btn*` tokens below, never amber or gold; amber is
+ * for brand marks, accents, badges and the active tab. Light mode only.
  */
 export const t = {
   ink900: '#171717',
@@ -151,7 +155,7 @@ export const t = {
   ink500: '#888888',
   line300: '#DDDDDD',
   line200: '#EBEBEB',
-  floor: '#FFFFFF',
+  floor: '#EAEDED',
   tile: '#F5F5F5',
   /** Ruling 407: the box behind every product photo (Amazon-style); decorative, never text-only. */
   photoBg: '#F7F7F7',
@@ -170,7 +174,29 @@ export const t = {
   green50: '#E7F3EC',
   noteBg: '#FFF8E3',
   noteEdge: '#F0D58A',
+  /* Ruling 410: the Amazon-style page, cards and buttons. The single place these colours live. */
+  /** The page behind the cards (Home, lists, Shop): Amazon's grey-white. */
+  pageBg: '#EAEDED',
+  /** Cards and sections that sit on the page. */
+  cardBg: '#FFFFFF',
+  /** The band behind the search field and the top bar; the field itself is `cardBg`. */
+  searchBand: '#EAEDED',
+  /** "Add to cart" and the other main buttons: Amazon yellow, dark text (13.5:1). */
+  btnPrimary: '#FFD814',
+  btnPrimaryPressed: '#F7CA00',
+  /** The stronger step: "Proceed to review", "Send order request", "Buy again" (9.6:1). */
+  btnBuy: '#FFA41C',
+  btnBuyPressed: '#FA8900',
+  /** Text and icons on btnPrimary and btnBuy. */
+  btnText: '#0F1111',
+  /** Secondary buttons: white, light grey edge. */
+  btnSecondary: '#FFFFFF',
+  btnSecondaryEdge: '#D5D9D9',
+  btnSecondaryPressed: '#F7FAFA',
 } as const;
+
+/** The gap between white cards on the grey page (Amazon's Home and lists). */
+export const cardGap = 8;
 
 /** Radii of the account screens: badge 4, tile 10, card 12, sheet 16, search 10. */
 export const r = { badge: 4, tile: 10, card: 12, sheet: 16, search: 10, pill: 999 } as const;

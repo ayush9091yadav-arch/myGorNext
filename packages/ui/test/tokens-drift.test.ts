@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { brand, ink, light, r, radius, t } from '../src/index.js';
+import { brand, cardGap, ink, light, r, radius, t } from '../src/index.js';
 
 /**
  * Ruling 210: the web keeps its tokens as CSS custom properties, the app reads this package.
@@ -31,6 +31,19 @@ const MAP: [string, string | number][] = [
   ['--floor-100', t.floor],
   ['--tile-50', t.tile],
   ['--photo-bg', t.photoBg], // Ruling 407
+  // Ruling 410: Amazon-style page, cards and buttons
+  ['--page-bg', t.pageBg],
+  ['--card-bg', t.cardBg],
+  ['--card-gap', `${cardGap}px`],
+  ['--search-band', t.searchBand],
+  ['--btn-primary', t.btnPrimary],
+  ['--btn-primary-pressed', t.btnPrimaryPressed],
+  ['--btn-buy', t.btnBuy],
+  ['--btn-buy-pressed', t.btnBuyPressed],
+  ['--btn-text', t.btnText],
+  ['--btn-secondary', t.btnSecondary],
+  ['--btn-secondary-edge', t.btnSecondaryEdge],
+  ['--btn-secondary-pressed', t.btnSecondaryPressed],
   ['--surface', t.surface],
   ['--band', t.band],
   ['--amber-500', t.amber500],

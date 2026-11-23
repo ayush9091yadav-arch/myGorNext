@@ -652,7 +652,7 @@ const x = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 14,
     borderRadius: r.pill,
-    backgroundColor: t.gold400,
+    backgroundColor: t.btnBuy,
   },
   buyText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   buyMsg: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.green700 },
