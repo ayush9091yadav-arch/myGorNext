@@ -17,6 +17,7 @@ export * from './money.js';
 export * from './outstanding.js';
 export * from './view.js';
 export * from './catalogue.js';
+export * from './brand-store.js';
 export * from './badges.js';
 export * from './offers.js';
 export * from './catalogue-view.js';

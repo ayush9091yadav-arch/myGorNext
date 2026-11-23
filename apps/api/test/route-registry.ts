@@ -109,6 +109,12 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
       'two-dealer leak: similar products are the same for every firm and log only the session firm',
     roleTest: 'role: every role gets similar products; only owner and purchaser get prices',
   },
+  // Ruling 417: a brand's store, the same for every firm; prices per role as cards.
+  'GET /v1/catalogue/brands/:slug': {
+    leakTest:
+      'two-dealer leak: a brand store is the same for every firm and logs only the session firm',
+    roleTest: 'role: every role can open a brand store; signed out is 401',
+  },
   // Plan 7. Offers and bundles are the same for every partner and carry no price of their own.
   'GET /v1/catalogue/offers': {
     leakTest: 'two-dealer leak: offers are the same for every firm and name none',
