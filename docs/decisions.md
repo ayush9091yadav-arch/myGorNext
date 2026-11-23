@@ -1338,7 +1338,7 @@ its words name the order only: "GroNext replied about order MG-…" and "Your re
 MG-… is closed".
 (j) **Where it shows.**
 - On the order (web and phone), the section "Help with this order": each request's type, reference
-  (PI-…), status, note, photo count and hand-over (sending, or not received), GroNext's replies, and
+  (PH-…, the same as Sales Connect shows; "Report a problem" uses PI-), status, note, photo count and hand-over (sending, or not received), GroNext's replies, and
   "Your GroNext team will reply here, usually within 1 working day" while it is open.
 - Under Account / You, "Help with orders": the firm's requests from the last 6 months, each opening
   its order.

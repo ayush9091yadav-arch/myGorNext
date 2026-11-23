@@ -97,7 +97,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
 
 const issue = (over: Record<string, unknown> = {}) => ({
   id: IID,
-  ref: 'PI-5C000000',
+  ref: 'PH-5C000000',
   orderId: OID,
   orderRef: 'MG-3D000000',
   type: 'damaged_item',
@@ -156,7 +156,7 @@ describe('help with this order (Ruling 405)', () => {
         },
       ]),
     );
-    expect(await screen.findByText(/Sent\. Your reference is PI-5C000000\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Sent\. Your reference is PH-5C000000\./)).toBeInTheDocument();
     expect(visible()).toContain('Sending to GroNext.');
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
   });
@@ -208,7 +208,7 @@ describe('help with this order (Ruling 405)', () => {
           }),
           issue({
             id: '5c000000-0000-4000-8000-000000000002',
-            ref: 'PI-5C000002',
+            ref: 'PH-5C000002',
             type: 'wrong_item',
             note: null,
             photoCount: 0,

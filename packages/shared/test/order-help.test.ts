@@ -66,8 +66,8 @@ describe('order help types and words (Ruling 405)', () => {
     for (const w of words) expect(w).not.toMatch(/\bRMA\b|return request|replacement/i);
   });
 
-  it('refs read PI- and the first 8 hex digits', () => {
-    expect(orderIssueRef('1a2b3c4d-0000-4000-8000-000000000000')).toBe('PI-1A2B3C4D');
+  it('refs read PH- and the first 8 hex digits', () => {
+    expect(orderIssueRef('1a2b3c4d-0000-4000-8000-000000000000')).toBe('PH-1A2B3C4D');
   });
 });
 

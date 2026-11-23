@@ -99,7 +99,7 @@ describe('raise a request for help on an order (Ruling 405)', () => {
       handover: 'sending',
       replies: [],
     });
-    expect(issue.ref).toMatch(/^PI-[0-9A-F]{8}$/);
+    expect(issue.ref).toMatch(/^PH-[0-9A-F]{8}$/);
     const photos = await seed.admin.query<{ n: number; content_type: string }>(
       'SELECT n, content_type FROM dealer.order_issue_photo WHERE issue_id = $1 ORDER BY n',
       [issue.id],

@@ -78,8 +78,8 @@ export const ORDER_ISSUE_REPLY_LINE =
 export const ORDER_ISSUE_NOT_RMA_NOTE =
   'Your GroNext team looks into it and decides the next step. This is not a return request.';
 
-/** "PI-1A2B3C4D": the reference a partner can quote on a call. */
-export const orderIssueRef = (id: string): string => `PI-${id.slice(0, 8).toUpperCase()}`;
+/** "PH-1A2B3C4D": the reference a partner can quote on a call (Sales Connect shows the same; "Report a problem" uses PI-). */
+export const orderIssueRef = (id: string): string => `PH-${id.slice(0, 8).toUpperCase()}`;
 
 /** The note as it is stored: cleaned plain text, or null when nothing was written. */
 export function cleanOrderIssueNote(text: string | undefined | null): string | null {
@@ -171,7 +171,7 @@ export type OrderIssueReply = z.infer<typeof OrderIssueReply>;
 
 export const OrderIssue = z.strictObject({
   id: z.uuid(),
-  ref: z.string().regex(/^PI-[0-9A-F]{8}$/),
+  ref: z.string().regex(/^PH-[0-9A-F]{8}$/),
   orderId: z.uuid(),
   orderRef: z.string().regex(/^MG-[0-9A-F]{8}$/),
   type: OrderIssueType,

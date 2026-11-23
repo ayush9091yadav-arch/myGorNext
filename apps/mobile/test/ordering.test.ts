@@ -685,7 +685,7 @@ describe('help with this order (Ruling 405)', () => {
   const issue = (over: Record<string, unknown> = {}) =>
     ({
       id: '5c000000-0000-4000-8000-000000000001',
-      ref: 'PI-5C000000',
+      ref: 'PH-5C000000',
       orderId: ID,
       orderRef: 'MG-0B8F2A9E',
       type: 'damaged_item',
@@ -768,7 +768,7 @@ describe('help with this order (Ruling 405)', () => {
     await oapi.orderingApi.myIssues();
     expect(api.apiGet.mock.calls.at(-1)?.[0]).toBe('/order-issues');
     api.apiPost.mockResolvedValueOnce({ data: issue() });
-    expect((await oapi.orderingApi.raiseIssue(ID, { type: 'other' })).ref).toBe('PI-5C000000');
+    expect((await oapi.orderingApi.raiseIssue(ID, { type: 'other' })).ref).toBe('PH-5C000000');
     expect(api.apiPost.mock.calls.at(-1)?.slice(0, 2)).toEqual([
       `/orders/${ID}/issues`,
       { type: 'other' },
