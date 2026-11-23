@@ -99,6 +99,15 @@ const LETTERS: Readonly<Record<string, Cell>> = {
   'GET /v1/letters/:id/files/:fileId': PRICE,
 };
 
+/**
+ * Ruling 411 (decided on the owner's behalf 23-11-2026): the announcement bar for every role
+ * (it never carries a price); each person closes it for themselves. No existing cell changes.
+ */
+const RULING_411: Readonly<Record<string, Cell>> = {
+  'GET /v1/announcements/current': ALL,
+  'POST /v1/announcements/:id/dismiss': ALL,
+};
+
 let app: NestFastifyApplication;
 let seed: Seeder;
 let firm: string;
@@ -162,9 +171,15 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400 and letters routes', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters and Ruling 411 routes', () => {
     expect(listRoutes(app)).toEqual(
-      Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13, ...RULING_400, ...LETTERS }).sort(),
+      Object.keys({
+        ...BEFORE_PLAN_13,
+        ...PLAN_13,
+        ...RULING_400,
+        ...LETTERS,
+        ...RULING_411,
+      }).sort(),
     );
   });
 
@@ -212,6 +227,13 @@ describe('access matrix (Ruling 266)', () => {
   it("Ruling 400: the Wish List is every role's; Saved for later only the cart's roles", async () => {
     for (const [route, want] of Object.entries(RULING_400)) {
       expect(want, route).toEqual(route.includes('/wishlist') ? ALL : PRICE);
+      expect(await observe(route), route).toEqual(want);
+    }
+  });
+
+  it("Ruling 411: the announcement bar is every role's", async () => {
+    for (const [route, want] of Object.entries(RULING_411)) {
+      expect(want, route).toEqual(ALL);
       expect(await observe(route), route).toEqual(want);
     }
   });

@@ -27,6 +27,8 @@ export const SERVER_EVENT_KINDS = [
   'document_download',
   // Ruling 401: a letter's file downloaded (Download / Share), not an in-page view.
   'letter_download',
+  // Ruling 411: the announcement bar's ×, recorded by POST /v1/announcements/:id/dismiss.
+  'announcement_dismiss',
 ] as const;
 
 /**
@@ -43,12 +45,17 @@ export const CLIENT_EVENT_KINDS = [
   'brand_view',
   'offer_view',
   'offer_list_view',
+  // Ruling 416: "Explain to customer" opened, and shared (text or image), one per offer shown.
+  'offer_explain_view',
+  'offer_explain_share',
   'order_view',
   'document_view',
   'outstanding_view',
   'notification_open',
   // Ruling 401: a letter opened (its page shown).
   'letter_view',
+  // Ruling 411: the announcement bar shown (once per announcement per screen open).
+  'announcement_view',
 ] as const;
 
 /**
@@ -85,6 +92,7 @@ export const USAGE_SUBJECT_TYPES = [
   'notification',
   'scheme',
   'letter',
+  'announcement',
 ] as const;
 export type UsageSubjectType = (typeof USAGE_SUBJECT_TYPES)[number];
 
@@ -97,11 +105,14 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   brand_view: 'brand',
   offer_view: 'offer',
   offer_list_view: null,
+  offer_explain_view: 'offer',
+  offer_explain_share: 'offer',
   order_view: 'order',
   document_view: 'document',
   outstanding_view: null,
   notification_open: 'notification',
   letter_view: 'letter',
+  announcement_view: 'announcement',
 };
 
 /** At most this many events in one POST /v1/events. */
@@ -135,6 +146,7 @@ export const SUBJECT_ID: Readonly<Record<UsageSubjectType, z.ZodType<string>>> =
   notification: Uuid,
   scheme: Uuid,
   letter: Uuid,
+  announcement: Uuid,
 };
 
 /** One event as the web or the app sends it. `queuedSec`: how long it waited on the phone. */
@@ -181,6 +193,9 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   brand_view: NoProps,
   offer_view: NoProps,
   offer_list_view: NoProps,
+  // Ruling 416: never the dealer's typed price, nor how it was shared.
+  offer_explain_view: NoProps,
+  offer_explain_share: NoProps,
   // A product added (subject: the product), or "Buy again" (subject: the order; lines added).
   cart_add: z.union([
     z.strictObject({ units: Units }),
@@ -204,6 +219,9 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   notification_open: z.strictObject({ kind: z.string().regex(/^[a-z_]{1,30}$/) }),
   letter_view: NoProps,
   letter_download: z.strictObject({ type: z.enum(['pdf', 'jpeg', 'png']) }),
+  // Ruling 411 (subject: the announcement).
+  announcement_view: NoProps,
+  announcement_dismiss: NoProps,
   scheme_view: NoProps,
   scheme_join: NoProps,
   scheme_progress_view: NoProps,

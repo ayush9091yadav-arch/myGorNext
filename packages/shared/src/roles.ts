@@ -20,6 +20,8 @@ export const Permission = z.enum([
   'orders.view',
   // Ruling 401: letters (scheme and brand letters may carry prices): the price roles only.
   'letters.view',
+  // Ruling 411: the announcement bar, every role (it never carries a price).
+  'announcements.view',
 ]);
 export type Permission = z.infer<typeof Permission>;
 
@@ -33,6 +35,8 @@ const ALL: readonly Permission[] = Permission.options;
  * (plan 13, Ruling 241; security design 5: "Catalogue, price, orders: Owner, Purchaser").
  * `letters.view` is Owner and Purchaser only (Ruling 401): a scheme or price-change letter can
  * carry prices, so it follows `catalogue.price`.
+ * `announcements.view` is every role's (Ruling 411: the bar is how GroNext tells every dealer
+ * about cut-offs and holidays; it never carries a price, a scheme value or an approval status).
  * Ruling 399 (owner 23-11-2026): no ledger in myGroNext, so no `ledger.*` permission;
  * `receipts.view` (the payment-received notice) keeps the old ledger audience, Owner and Accounts.
  */
@@ -49,6 +53,7 @@ export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'team.view',
     'issues.report',
     'notifications.view',
+    'announcements.view',
   ],
   purchaser: [
     'credit.view',
@@ -64,6 +69,7 @@ export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'orders.place',
     'orders.view',
     'letters.view',
+    'announcements.view',
   ],
   viewer: [
     'credit.view',
@@ -74,6 +80,7 @@ export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'team.view',
     'issues.report',
     'notifications.view',
+    'announcements.view',
   ],
 };
 

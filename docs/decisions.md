@@ -1491,3 +1491,108 @@ adds the four tables (sync writes all; API reads `bestseller` and `item_presence
 the demo: with `ACCOUNT_FIXTURE_DIR`, the worker reads `<dir>/bestsellers.json` (rows exactly as SAP
 returns them; no file = off). Undo: revert this branch's merge; `DROP TABLE catalogue.item_sales,
 catalogue.sales_state, catalogue.bestseller, catalogue.item_presence`.
+
+## Ruling 413 (decided on the owner's behalf 23-11-2026): sort by Bestsellers, Newest and Offers first
+
+Photo zoom gallery: dropped by owner 23-11. (A full-screen product photo gallery with zoom was built
+on feat/gallery-sort first; the owner said "Photo zoom gallery not needed", so it was reverted on the
+branch and never reached demo/deliveries. The product photo stays as before: no tap-to-open, no zoom.)
+
+(a) **The orders.** Search results and every Shop product list (category, item group, brand, offer and
+bundle lists; web select "Sort by", phone sort chips) offer, next to the existing ones: **Bestsellers**
+(`sort=bestseller`), **Newest** (the existing `newest`, created in Sales Connect, newest first) and
+**Offers first** (`sort=offers`). Menu order (`listSorts`, shared): a search: Best match, Bestsellers,
+Newest, Offers first, Name, the price orders; a list: Newest, Bestsellers, Offers first, Name, the
+price orders. **The default order is unchanged**: Best match for a search, Newest for a list.
+(b) **Bestsellers** = Ruling 408's bestsellers of a fresh run (2 days, fail closed) first, by their
+`group_rank` within their item group (1 = top of its group; equal ranks of different groups by
+newest), then every other product newest first. **Offers first** = products a live brand offer covers
+first (Ruling 408's Offer badge, decision 121's cover), then the rest, newest first in each; while the
+offers feed is stale (decision 123) nothing counts as covered and the order is plain newest. Keyset
+paging as every sort (the keys read `catalogue.item i` only, so the cursor carries no rank).
+(c) **Rank only.** Amends Ruling 408's "there is still no popularity sort" for this order only: the
+rank decides the order server-side and is never sent: no rank, unit count, firm count or quantity in
+any answer (tested). Both orders are for every role: they show no price, and a role without prices
+still gets no price field. The price orders stay price roles only (decision 108).
+Undo: revert this branch's merge.
+
+## Ruling 411 (decided on the owner's behalf 23-11-2026, for go-live 1 Dec): the announcement bar
+
+"The only way to tell all dealers about launch-week issues, cut-offs and holidays." One thin bar under the
+"Deliver to" row on Home and Shop (web and phone), Amazon style. Wire contract: docs/announcements-contract.md
+(SC-9 v1). Migration 052.
+
+- **Made in Sales Connect, never in myGroNext.** Partner Announcement (maker-checker: the maker can never approve
+  their own; makers are the back office, the category heads and System Manager, checkers the heads and System
+  Manager). Text at most 140 characters; no price, scheme value or approval status: a rupee amount, `Rs`/`INR`
+  with a figure, `/-` after a figure, or a percent is refused with the reason, as are markup, an email, a web
+  link and a phone number. Valid from and till both required, at most 30 days apart. Priority Urgent or Normal.
+  Audience all dealers, or branches (SRT / AHM / BRD) and optionally categories (IT / CE / SDA); Sales Connect
+  resolves the audience to firms (a firm's branch is where its last 12 months' deliveries left from; none = SRT).
+  Withdraw takes it off the feed.
+- **Transport.** The SC-2 signed feed (`announcements.json`, same HMAC scheme and keys as the catalogue). The
+  worker syncs every 5 minutes: a bad feed is refused whole (alert `announcements_feed_rejected`); one with a
+  refused text is dropped (alert `announcements_text_refused`); expired ones and unknown firms are dropped;
+  anything not in the feed is deleted, so a withdrawn one leaves at the next sync.
+- **Storage.** `catalogue.announcement` (RLS: audience all, or the session firm in `dealer.announcement_firm`),
+  `dealer.announcement_dismissal` (per person within the firm; deleted with the person or firm by the account
+  purge), `catalogue.announcement_sync_state`.
+- **Access (no existing cell changes).** New permission `announcements.view` for every role.
+  `GET /v1/announcements/current` (ALL) answers one: the session firm's, current today (IST), not closed by this
+  person, urgent first then the newest; nothing when the feed has not been confirmed for 24 hours.
+  `POST /v1/announcements/:id/dismiss` (ALL) is the ×: idempotent, 404 for one this firm may not see. A link is
+  given only when the role may open its page (orders: owner and purchaser with ordering on; outstanding:
+  credit.view; product, offer, brand: catalogue.view; letter: letters.view, or catalogue.price before Letters;
+  help: Report a problem) and its target exists for this firm; else the bar is text only.
+- **The app.** One at a time. Under "Deliver to" (web: the firm row) on Home and Shop only: search band, then
+  Deliver to, then the bar. Urgent amber with a red bell, normal light grey, theme tokens only. The × hides it at
+  once and the server keeps it, so web and phone agree; the next one then shows. A tap opens the link. The bar
+  polls every 5 minutes and its saved copy shows offline (Ruling 396).
+- **Usage (Ruling 398).** `announcement_view` (client, once per one shown) and `announcement_dismiss` (server, once
+  per person). The privacy notice names "announcements you see or close".
+
+Undo: revert this branch's merge (and Sales Connect's feature/partner-announcements); migration 052's tables can
+stay empty.
+
+## Ruling 416 (owner 23-11-2026, "Add 6"): "Explain to customer", the EMI and cashback explainer
+
+Owner 23-11-2026: a dealer at the counter wants to explain a brand's consumer offer (bank
+cashback, no-cost EMI, UPI cashback…) to their customer in simple words, on screen or shared on
+WhatsApp. Details decided for the owner (owner autonomy, 19-11). Builds on Rulings 344, 347, 380
+and "brand offers always shown".
+(a) **Entry.** "Explain to customer" under the product page's Customer offers (web and phone) and
+on the offer page. Never for a partner-only offer (a dealer incentive is not the customer's);
+`customerOffers` drops them from the view as well. Web: a sheet (a centred panel on wide windows).
+Phone: a screen on the Shop stack (`{ name: 'explain' }`, protected as every Shop screen).
+(b) **Customer view.** The brand (as a wordmark: there are no brand logos in myGroNext), the product
+photo and name (or the offer's title from the offer page), then each benefit as one sentence
+built only from the brand's structured fields: card cashback by bank group with its bill slabs
+("Pay with Axis Bank, HDFC Bank or SBI Card: get ₹1,500 cashback on bills from ₹39,999 (₹2,500
+from ₹59,999, ₹4,000 from ₹89,999)"; bank groups with the same slabs are merged, every bank
+named), percent cashback, UPI cashback (with the brand's UPI note), no-cost / low-cost EMI ("for
+3, 6 or 9 months on listed bank cards", or "on the same bank cards"), then other benefit words as
+the brand wrote them. "Valid till <the last day of the lines>"; a part ending earlier says its
+own day. "Offer by <brand>. Terms by the brand and bank apply." "Ask at <firm>" at the bottom
+(default on, "Add my shop name").
+(c) **The dealer's price (dealer only).** "Your selling price ₹" is optional. It only picks the
+cashback slab that bill reaches: the dealer sees "At your price, the customer gets ₹2,500
+cashback." (or "the bill is under ₹39,999, so the card cashback does not apply"), and the
+customer view marks "For this bill: ₹2,500 cashback". The typed price lives in the screen's
+memory only: never sent to the server, never saved, never in a usage event; it is shown to the
+customer only with "Show my price" (default off), as "Our price: ₹65,000".
+(d) **Never.** No "Buy for", net, effective or after-cashback price is computed or shown (brand
+text with such words is dropped too); no GroNext price (NLC) or internal note, for any role: the
+view takes only the product's name and photo. Tests scan every output (view, text, image) for
+these.
+(e) **Share.** Web: "Copy text" (the WhatsApp text: *bold* title, bullets, validity, terms, shop)
+and "Download image" (the card drawn on a canvas, PNG; no library). Phone: "Share text" (the
+system share sheet) and "Share image" (the card drawn with react-native-svg, turned into a PNG on
+the phone and handed to the share sheet through the PDF cache folder, Ruling 219; no new
+dependency). The dealer's note is never in what is shared.
+(f) **Words.** Every string is in `EXPLAIN_STRINGS` (packages/shared/src/offer-explainer.ts), one
+table per language: English now; Gujarati and Hindi are a new table, no logic change.
+(g) **Usage events (Ruling 398).** `offer_explain_view` (the explainer shown) and
+`offer_explain_share` (text copied or shared, image saved or shared), client kinds, subject = the
+offer (one event per offer explained), no props, every role that sees offers. Migration 053 adds
+the two kinds to `analytics.event`'s check additively (it keeps whatever kinds the check already
+allows, so other branches' kinds survive whichever order they run in). Undo: git history.

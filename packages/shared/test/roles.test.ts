@@ -53,6 +53,7 @@ describe('roles and permissions', () => {
       'orders.place',
       'orders.view',
       'letters.view',
+      'announcements.view',
     ]);
     expect(PERMISSIONS.viewer).toEqual([
       'credit.view',
@@ -63,8 +64,13 @@ describe('roles and permissions', () => {
       'team.view',
       'issues.report',
       'notifications.view',
+      'announcements.view',
     ]);
     expect(can('viewer', 'receipts.view')).toBe(false);
+  });
+
+  test('Ruling 411: every role sees the announcement bar', () => {
+    expect(Role.options.filter((r) => can(r, 'announcements.view'))).toEqual(Role.options);
   });
 
   test('Ruling 399: no ledger permission; receipts.view keeps the old ledger audience', () => {

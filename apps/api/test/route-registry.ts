@@ -215,6 +215,16 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-dealer leak: another firm's or person's Wish List row cannot be removed",
     roleTest: 'role: every role can remove from its own Wish List',
   },
+  // Ruling 411: the announcement bar, every role; the × per person in the session firm.
+  'GET /v1/announcements/current': {
+    leakTest: "two-dealer leak: the announcement bar shows only the session firm's audience",
+    roleTest: 'role: every role sees the announcement bar; a link only for a role that may open it',
+  },
+  'POST /v1/announcements/:id/dismiss': {
+    leakTest:
+      "two-dealer leak: another firm's announcement cannot be dismissed; a dismissal is the caller's own",
+    roleTest: 'role: every role can dismiss an announcement; a bad id is 404',
+  },
   'GET /v1/orders/ship-to': {
     leakTest: "two-dealer leak: ship-to lists only the session firm's SAP addresses",
     roleTest: 'role: only owner and purchaser read ship-to addresses',

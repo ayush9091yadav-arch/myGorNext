@@ -15,6 +15,10 @@ import { requestBytes } from '../api/client';
  * where the partner can save it to Files or Drive or send it. The app itself never writes
  * outside `cache/pdf/` and never asks for storage permission; this is also the one file that
  * may import `expo-sharing`.
+ *
+ * Ruling 416: "Explain to customer" shares its image card the same way: the PNG (made on the
+ * phone from the card, no GroNext price in it) is written to the same folder, emptied first,
+ * and handed to the share sheet (WhatsApp and the rest).
  */
 
 /**
@@ -123,3 +127,26 @@ export const pdfMessage = (r: PdfResult, action: PdfAction = 'open'): string =>
         ? SHARE_FAILED
         : PDF_FAILED
       : '';
+
+/** Ruling 416: hand a PNG (the offer explainer's card) to the share sheet, via the cache folder. */
+export async function shareImage(png: Uint8Array, name: string): Promise<'ok' | 'failed'> {
+  const asked = cleared;
+  try {
+    wipe();
+    const d = folder();
+    d.create({ idempotent: true, intermediates: true });
+    const file = `${safePdfName(name).replace(/\.pdf$/, '')}.png`;
+    const f = new File(d, file);
+    f.create({ overwrite: true });
+    await f.write(png);
+    if (asked !== cleared) {
+      wipe();
+      return 'failed';
+    }
+    await shareAsync(f.uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: file });
+    return 'ok';
+  } catch {
+    wipe();
+    return 'failed';
+  }
+}

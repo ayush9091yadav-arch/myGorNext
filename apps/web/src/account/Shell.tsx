@@ -14,6 +14,7 @@ import { Account } from './Account';
 import { Documents } from './Documents';
 import { Home } from './Home';
 import { LetterPage, LettersPage } from './Letters';
+import { AnnouncementBar } from './AnnouncementBar';
 import { Icon, type IconName } from './icons';
 import { NewDeviceBanner } from './NewDeviceBanner';
 import { NotificationBell, Notifications } from './Notifications';
@@ -482,6 +483,8 @@ export function Shell() {
             </div>
           )}
         </div>
+        {/* Ruling 411: the announcement bar, under the firm row, on Home and Shop only. */}
+        {(page === 'home' || page === 'shop') && <AnnouncementBar />}
         <nav className="tabbar" aria-label="Main">
           <ul>
             {NAV.filter((n) => allowed(role, n.page, features)).map((n) => (

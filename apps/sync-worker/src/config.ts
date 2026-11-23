@@ -206,6 +206,13 @@ const Env = z.object({
   LETTER_READS_URL: optionalText,
   LETTER_READS_KEYS: optionalText,
   /**
+   * SC-9 announcements feed (docs/announcements-contract.md, Ruling 411), signed with
+   * CATALOGUE_KEYS; https outside development/test. With CATALOGUE_SOURCE=http and no
+   * ANNOUNCEMENTS_FEED_URL the bar is off. With CATALOGUE_SOURCE=fixture it is
+   * `<CATALOGUE_FIXTURE_DIR>/announcements.json`.
+   */
+  ANNOUNCEMENTS_FEED_URL: optionalText,
+  /**
    * "Report a problem" push to Sales Connect (plan 9): off (reports wait in the outbox), fake
    * (development/test: an in-memory receiver on `/dev/issues`) or http (SC-6, signed with its own
    * ISSUE_PUSH_KEYS). Production requires http.
@@ -435,6 +442,8 @@ export interface SyncConfig {
     team?: { url: string } | { fixtureDir: string };
     /** SC-8 letters (Ruling 401): right after each offers run; absent = off. */
     letters?: { url: string; fileUrl: string } | { fixtureDir: string };
+    /** SC-9 announcements (Ruling 411): every 5 minutes on its own; absent = off. */
+    announcements?: { url: string } | { fixtureDir: string };
   };
   /** Letter read counts to Sales Connect (Ruling 401). */
   letterReads:
@@ -660,6 +669,22 @@ export function loadConfig(
         issue('OFFERS_FEED_URL', 'OFFERS_FEED_URL must be https');
       else if (url.username !== '' || url.password !== '')
         issue('OFFERS_FEED_URL', 'OFFERS_FEED_URL must not carry credentials');
+    }
+    if (v.ANNOUNCEMENTS_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.ANNOUNCEMENTS_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      const K = 'ANNOUNCEMENTS_FEED_URL';
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue(K, `${K} must be a URL`);
+      else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
+      else if (url.username !== '' || url.password !== '')
+        issue(K, `${K} must not carry credentials`);
     }
     if (v.TEAM_FEED_URL !== undefined) {
       let url: URL | undefined;
@@ -1069,6 +1094,13 @@ export function loadConfig(
       ...(e.CATALOGUE_SOURCE === 'http' &&
         e.LETTERS_FEED_URL !== undefined && {
           letters: { url: e.LETTERS_FEED_URL, fileUrl: e.LETTER_FILE_URL ?? '' },
+        }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        announcements: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.ANNOUNCEMENTS_FEED_URL !== undefined && {
+          announcements: { url: e.ANNOUNCEMENTS_FEED_URL },
         }),
     },
     letterReads:

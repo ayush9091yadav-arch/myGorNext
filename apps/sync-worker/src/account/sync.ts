@@ -92,6 +92,8 @@ const PURGE_ORDER = [
   // themselves are content, kept for their other firms).
   'dealer.letter_read',
   'dealer.letter_firm',
+  // Ruling 411: a person's × on the announcement bar goes with the account too.
+  'dealer.announcement_dismissal',
   'dealer.ship_to',
   'core.account_sync_state',
 ] as const;

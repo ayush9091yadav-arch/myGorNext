@@ -358,6 +358,8 @@ describe('grants', () => {
       'dealer.saved_line': ['SELECT', 'DELETE'],
       // 045 (Ruling 401): read marks are the API's; the sync only purges them.
       'dealer.letter_read': ['SELECT', 'DELETE'],
+      // 052 (Ruling 411): the × is the API's; the sync only purges it.
+      'dealer.announcement_dismissal': ['SELECT', 'DELETE'],
       'dealer.order_request': ['SELECT', 'DELETE'],
       'dealer.order_line': ['SELECT', 'DELETE'],
       'dealer.order_change': ['SELECT', 'DELETE'],
