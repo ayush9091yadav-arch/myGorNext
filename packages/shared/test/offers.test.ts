@@ -227,7 +227,19 @@ describe('plain text (decision 118)', () => {
       expect(plainTextProblem(t, brand), t).toBeNull();
       expect(plainTextProblem(t), t).toBe('word');
     }
+    // Ruling 338: the brand's own promise words too; GroNext's texts keep refusing them
+    for (const t of [
+      'Assured Buyback up to 45% on your next ASUS purchase',
+      'Guaranteed cashback',
+      'New models coming soon',
+      'Launching soon, stay tuned',
+    ]) {
+      expect(plainTextProblem(t, brand), t).toBeNull();
+      expect(plainTextProblem(t), t).toBe('word');
+    }
     // every other check still applies to brand text
+    expect(plainTextProblem('Assured cashback, free delivery', brand)).toBe('word');
+    expect(plainTextProblem('Guaranteed: call 9876543210', brand)).toBe('phone');
     expect(plainTextProblem('Scheme while stocks last', brand)).toBe('word');
     expect(plainTextProblem('Free delivery scheme', brand)).toBe('word');
     expect(plainTextProblem('Scheme details at www.brand.example', brand)).toBe('link');

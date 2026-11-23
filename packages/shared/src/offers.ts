@@ -71,10 +71,17 @@ export const OFFER_LIMITS = {
 
 /**
  * Words a partner-facing offer or bundle text may not carry: stock, delivery and ordering
- * wording (decision 111) and promises GroNext does not make (decision 120).
+ * wording (decision 111).
  */
 const BANNED_TEXT =
-  /\bstocks?\b|\bin ?stock|instock|warehouse|quantit|\bqty\b|\bunits? (?:left|only|available)|supplies last|deliver\w*|\bshipp?(?:ing|ed|s)\b|dispatch|whats ?app|pre-?book|order now|buy now|add to cart|guarantee|assured|coming soon|launching soon|stay tuned/i;
+  /\bstocks?\b|\bin ?stock|instock|warehouse|quantit|\bqty\b|\bunits? (?:left|only|available)|supplies last|deliver\w*|\bshipp?(?:ing|ed|s)\b|dispatch|whats ?app|pre-?book|order now|buy now|add to cart/i;
+
+/**
+ * Promises GroNext does not make (decision 120). They hold for GroNext's own texts; a brand's
+ * own offer text may carry the brand's promise ("Assured Buyback …"), shown as the brand wrote
+ * it (Ruling 338).
+ */
+const PROMISE_TEXT = /guarantee|assured|coming soon|launching soon|stay tuned/i;
 
 /**
  * Scheme wording (decision 111). The "no schemes" rule is about GroNext's OWN dealer schemes, so
@@ -86,7 +93,9 @@ const SCHEME_TEXT = /scheme/i;
 export interface PlainTextOptions {
   /**
    * The text is the brand's own offer text (an offer's title or a line's texts), where the
-   * brand's "scheme" wording is allowed (Ruling 337). Every other check still applies.
+   * brand's "scheme" wording (Ruling 337) and the brand's own promise words (Ruling 338) are
+   * allowed. Markup, links, e-mail, phone numbers and the stock, delivery and ordering words
+   * are still refused.
    */
   brandOfferText?: boolean;
 }
@@ -109,7 +118,7 @@ export function plainTextProblem(text: string, options: PlainTextOptions = {}): 
   const digits = text.replace(/(?<=\d)[\s().-]+(?=[\d(])/g, '');
   if (/\d{10,}|\+91\d{5,}|\b18[06]0\d{6,7}\b/.test(digits)) return 'phone';
   if (BANNED_TEXT.test(text)) return 'word';
-  if (!options.brandOfferText && SCHEME_TEXT.test(text)) return 'word';
+  if (!options.brandOfferText && (SCHEME_TEXT.test(text) || PROMISE_TEXT.test(text))) return 'word';
   return null;
 }
 

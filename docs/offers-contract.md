@@ -156,6 +156,13 @@ removes control characters and collapses white space. Sales Connect should not s
 "Dealer Scheme - Midea …"; every other check above still applies to them. GroNext's own texts keep the full rule: the
 `partnerNote` (written by the category head) and bundle add-on names.
 
+**Brand offer text may carry the brand's own promise words (Ruling 338).** In the same brand texts, the promise words
+of decision 120 ("guarantee", "assured", "coming soon", "launching soon", "stay tuned") are allowed too, for example
+"Assured Buyback up to 45% on your next ASUS purchase": the offer is shown as the brand wrote it, under
+"<Brand>'s offer. <Brand>'s terms and dates apply.", and is the brand's promise, not GroNext's. Markup, links, e-mail,
+phone numbers and the stock, delivery and ordering words are still refused there, and GroNext's own texts (the
+`partnerNote`, add-on names) still refuse the promise words.
+
 ## Never sent
 
 The feed must never carry any of these, under any key name:

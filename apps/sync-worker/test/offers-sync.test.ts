@@ -227,7 +227,7 @@ describe('OffersSync', () => {
     expect(await codes('bundle')).toEqual(['SB-1']);
   });
 
-  it("a brand offer's scheme wording is allowed; GroNext's own texts still refuse it (Ruling 337)", async () => {
+  it("a brand offer's scheme and promise wording is allowed; GroNext's own texts still refuse it (Rulings 337, 338)", async () => {
     const s = setup(
       feed(
         [
@@ -239,13 +239,18 @@ describe('OffersSync', () => {
             ],
           }),
           offer('BO-NOTE', { partnerNote: 'Part of our dealer scheme' }),
+          // Ruling 338: the brand's own promise words are the brand's; GroNext's note may not
+          offer('BO-ASSURED', {
+            lines: [line({ benefitText: 'Assured Buyback up to 45% on your next ASUS purchase' })],
+          }),
+          offer('BO-NOTE-PROMISE', { partnerNote: 'Guaranteed cashback from GroNext' }),
           offer('BO-SCHEME-STOCK', { title: 'Scheme while stocks last' }),
         ],
         [bundle('SB-SCHEME', { addOns: [{ item: 'X', name: 'Scheme bag', units: 1 }] })],
       ),
     );
-    expect(await s.run()).toEqual({ outcome: 'ok', offers: 1, bundles: 0, refused: 3 });
-    expect(await codes('offer')).toEqual(['BO-SCHEME']);
+    expect(await s.run()).toEqual({ outcome: 'ok', offers: 2, bundles: 0, refused: 4 });
+    expect(await codes('offer')).toEqual(['BO-ASSURED', 'BO-SCHEME']);
   });
 
   it('an offer with 42 lines (HP) is stored whole; over 100 lines rejects the run', async () => {
