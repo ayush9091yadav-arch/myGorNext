@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   CATEGORY_OF,
-  IN_APP_ONLY_KINDS,
+  PUSH_ONLY_KINDS,
+  PUSH_ONLY_CATEGORIES,
+  NOTIFY_CATEGORY_LABELS,
   MESSAGE_KINDS,
   DEFAULT_ON,
   DEFAULT_QUIET,
@@ -34,15 +36,18 @@ const OFF = { deliveries: false };
 const ON = { deliveries: true };
 
 describe('order notices (plan 13, Ruling 259)', () => {
-  it('order is in-app only, for owner and purchaser, and only while ordering is on', () => {
-    expect(IN_APP_ONLY_KINDS).toEqual(['order']);
+  it('order is push only (no message), for owner and purchaser, and only while ordering is on', () => {
+    expect(PUSH_ONLY_KINDS).toEqual(['order']);
+    expect(PUSH_ONLY_CATEGORIES).toEqual(['orders']);
+    expect(CATEGORY_OF.order).toBe('orders');
+    expect(NOTIFY_CATEGORY_LABELS.orders).toBe('Order updates');
     expect(MESSAGE_KINDS).not.toContain('order');
     expect(NOTIFICATION_PERMISSION.order).toBe('orders.view');
     for (const r of ROLES) expect(kindsFor(r, OFF)).not.toContain('order');
     expect(
       ROLES.filter((r) => kindsFor(r, { deliveries: false, ordering: true }).includes('order')),
     ).toEqual(['owner', 'purchaser']);
-    // the message groups a person can set are unchanged by ordering
+    // the message groups a person can set are unchanged by ordering (push not offered)
     for (const r of ROLES)
       expect(categoriesFor(r, { deliveries: false, ordering: true })).toEqual(
         categoriesFor(r, OFF),
@@ -71,8 +76,7 @@ describe('order notices (plan 13, Ruling 259)', () => {
 describe('notification kinds and roles (Ruling 188)', () => {
   it('every kind has a category (or is in-app only) and a permission', () => {
     for (const k of NotificationKind.options) {
-      if (IN_APP_ONLY_KINDS.includes(k)) expect(CATEGORY_OF[k]).toBeNull();
-      else expect(NotifyCategory.options).toContain(CATEGORY_OF[k]);
+      expect(NotifyCategory.options).toContain(CATEGORY_OF[k]);
       expect(Object.keys(PERMISSIONS.owner)).toBeDefined();
       expect(NOTIFICATION_PERMISSION[k]).toBeDefined();
     }
@@ -109,8 +113,50 @@ describe('notification kinds and roles (Ruling 188)', () => {
 
   it('offers and launches are marketing and off by default (Ruling 192)', () => {
     expect(MARKETING_CATEGORIES).toEqual(['offers', 'launches']);
-    expect(DEFAULT_ON).toEqual(['documents', 'payments', 'deliveries']);
+    expect(DEFAULT_ON).toEqual(['documents', 'payments', 'deliveries', 'orders']);
     expect(DEFAULT_QUIET).toEqual({ from: '21:00', to: '09:00' });
+  });
+});
+
+describe('push groups (plan 15, Rulings 316, 317)', () => {
+  it('categoriesFor: Order updates only for order roles, only while ordering is on, only while push is offered', () => {
+    const ORD = { deliveries: false, ordering: true };
+    const both = { messages: true, push: true };
+    expect(ROLES.filter((r) => categoriesFor(r, ORD, both).includes('orders'))).toEqual([
+      'owner',
+      'purchaser',
+    ]);
+    for (const r of ROLES) {
+      // default channels: messages only, so no push-only group
+      expect(categoriesFor(r, ORD)).not.toContain('orders');
+      expect(categoriesFor(r, ORD, { messages: true, push: false })).not.toContain('orders');
+      expect(categoriesFor(r, OFF, both)).not.toContain('orders');
+    }
+    expect(categoriesFor('owner', ORD, { messages: false, push: true })).toEqual([
+      'documents',
+      'payments',
+      'offers',
+      'launches',
+      'orders',
+    ]);
+    expect(categoriesFor('accounts', ORD, both)).toEqual([
+      'documents',
+      'payments',
+      'offers',
+      'launches',
+    ]);
+  });
+
+  it('the role map still refuses a price-bearing kind without catalogue.price', () => {
+    for (const k of NotificationKind.options) {
+      if (NOTIFICATION_PRICE_BEARING[k]) expect(NOTIFICATION_PERMISSION[k]).toBe('catalogue.price');
+    }
+    expect(NOTIFICATION_PRICE_BEARING.order).toBe(false);
+  });
+
+  it('MESSAGE_KINDS has no order', () => {
+    expect(MESSAGE_KINDS).not.toContain('order');
+    expect(MESSAGE_KINDS).toHaveLength(NotificationKind.options.length - 1);
   });
 });
 
@@ -378,6 +424,11 @@ describe('API shapes', () => {
     expect(
       Me.parse({ ...base, features: { deliveries: false, messages: true } }).features.messages,
     ).toBe(true);
+    // Ruling 314: the push switch is shown only when the server says so
+    expect(Me.parse({ ...base, features: { deliveries: false } }).features.push).toBe(false);
+    expect(Me.parse({ ...base, features: { deliveries: false, push: true } }).features.push).toBe(
+      true,
+    );
   });
 });
 

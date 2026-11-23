@@ -412,6 +412,7 @@ describe('GET /v1/notifications/prefs', () => {
         deliveries: false,
         messages: true,
         ordering: false,
+        push: false,
       });
     } finally {
       await m.on.close();

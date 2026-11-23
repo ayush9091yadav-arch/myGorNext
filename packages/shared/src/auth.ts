@@ -105,6 +105,8 @@ export const Me = z.object({
     messages: z.boolean().default(false),
     /** Plan 13 (Ruling 260): the cart and orders are shown only when true (and for order roles). */
     ordering: z.boolean().default(false),
+    /** Ruling 314: the push switch is shown only when true. */
+    push: z.boolean().default(false),
   }),
 });
 export type Me = z.infer<typeof Me>;
