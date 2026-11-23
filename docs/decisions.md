@@ -1274,18 +1274,28 @@ than 30 items is a stock-up and is dropped. Confidence(A→B) = n(A,B)/n(A); lif
 feed keys and signing of the catalogue, offers and team feeds. It is not a catalogue field, because the
 catalogue schema is strict on both sides and an older portal would refuse a new field. The feed carries
 codes, confidence and lift only: no basket or customer counts, no card code and no stock key. The
-myGroNext sync worker stores it nightly and replaces it whole. A failed or empty read keeps the last
+myGroNext sync worker pulls it every 6 hours and replaces its copy whole. A failed or empty read keeps the last
 good copy.
-(d) **Display.** The product page shows the section on the web and the phone, Amazon style: a
-checkbox per item, the total, and "Add all N to cart". The rules:
-- Suggestions are only products that are listed, visible and in stock (in the catalogue feed,
-  Ruling 340).
-- The bundle's own add-ons are never suggested.
-- The section is hidden when fewer than 2 suggestions are left. At most 3 are shown.
-- Prices and the total show only to roles that see prices. Add to cart only where ordering is allowed
-  (Owner and Purchaser, ordering on).
-- Usage event `fbt_add`.
+(d) **Display.** The product page shows the section on the web and the phone, Amazon style. Which
+products are suggested:
+- **Order:** the product's own pairs first, then the best sellers of its group's partner groups.
+- **Allowed:** only products in the catalogue now (listed, visible, in stock: Ruling 340) and with a
+  price. A "price on request" item is never suggested.
+- **Never:** the product itself, its bundle add-ons, or products of its own item group.
+- **Count:** at most one per item group (unless that is the only way to reach 2), at most 3. The
+  section is hidden when fewer than 2 are left.
 
+What each role sees:
+- **Owner and Purchaser, ordering on:** the prices, a tick per product (all ticked at first), the
+  total, and "Add all N to cart" (or "Add both", "Add selected"). It adds 1 unit of each ticked
+  product. When the product on the page is price on request, it has no tick and only the
+  suggestions are added.
+- **Accounts and Viewer:** photos and names only. No prices, ticks, total or button.
+
+The worker stores codes only; the API checks the catalogue at read time. The feed is pulled every 6
+hours. A bad feed is refused whole and the last good copy stays (alert `affinity_feed_rejected`, at
+most once a day). The product detail gains an optional `boughtTogether` (at most 3), which older apps
+ignore. There is no usage event for it yet (a follow-up). Contract: docs/affinity-contract.md.
 A read-only check on live SAP (23-11) found:
 - laptops → laptop bags, wireless keyboard and mouse combos, earbuds;
 - ACs → vacuum cleaner, air cooler, refrigerator, TV.
