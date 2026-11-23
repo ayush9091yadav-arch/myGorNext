@@ -172,7 +172,7 @@ export function LetterPage({ id }: { id: string }) {
   const m = l ? letterMeta(l) : null;
   return (
     <section className="page letter" aria-labelledby="t-letter">
-      <div className="page-head">
+      <div className="page-head lt-page-head">
         <a className="dd-back" href="#letters">
           <Icon name="chevron" size={16} className="flip" />
           Letters

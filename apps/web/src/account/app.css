@@ -3659,6 +3659,10 @@ a.ann-text:focus-visible {
   color: var(--ink-600);
   font-size: 13px;
 }
+/* the letter's head sits under the Letters link on every width (as a document's) */
+.page-head.lt-page-head {
+  grid-template-columns: minmax(0, 1fr);
+}
 .lt-head {
   display: grid;
   grid-template-columns: 44px 1fr;
