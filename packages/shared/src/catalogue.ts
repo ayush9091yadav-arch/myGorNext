@@ -61,6 +61,12 @@ export const ProductCard = z.object({
   isNew: z.boolean(),
   bundle: ProductBundle.nullable(),
   offerCount: z.number().int().nonnegative(),
+  /**
+   * Ruling 408: a bestseller in its item group, and back in the catalogue in the last 7 days
+   * ("Back in stock"). Never a rank, a count or a date. An older API sends neither: false.
+   */
+  isBestseller: z.boolean().default(false),
+  isBack: z.boolean().default(false),
 });
 export type ProductCard = z.infer<typeof ProductCard>;
 
@@ -148,6 +154,8 @@ export const ProductsQuery = z.strictObject({
   minPrice: PriceBound.optional(),
   maxPrice: PriceBound.optional(),
   new: z.literal('1').optional(),
+  /** Ruling 408: `best=1`: bestsellers only. */
+  best: z.literal('1').optional(),
   /**
    * Ruling 395: `exact=1` searches the words as typed, without plurals, synonyms or a typo
    * correction ("Search instead for ...").

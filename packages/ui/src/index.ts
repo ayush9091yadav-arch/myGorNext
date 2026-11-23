@@ -183,3 +183,22 @@ export const lift = {
   shadowOffset: { width: 0, height: 2 },
   elevation: 3,
 } as const;
+
+/**
+ * Product badges (Ruling 408): one calm fill per kind, text AA or better on its fill. None is
+ * yellow or amber-bright, so a badge never reads as a button (the buttons are gold and amber).
+ * Bestseller is a dark amber-brown, Offer a deep red, New a green, Back in stock a blue,
+ * Bundle a quiet grey with ink text. The same values as the web's --badge-* tokens.
+ */
+export const badge = {
+  offerBg: '#B3123B', // white text 6.8:1
+  offerFg: '#FFFFFF',
+  bestsellerBg: '#7A3E00', // white text 8.3:1
+  bestsellerFg: '#FFFFFF',
+  newBg: '#0A6B4F', // white text 6.5:1
+  newFg: '#FFFFFF',
+  backBg: '#1D5EA8', // white text 6.5:1
+  backFg: '#FFFFFF',
+  bundleBg: '#E6E9EA', // ink text 15.5:1
+  bundleFg: '#0F1111',
+} as const;
