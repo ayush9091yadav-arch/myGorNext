@@ -112,6 +112,11 @@ const RULING_411: Readonly<Record<string, Cell>> = {
   'POST /v1/announcements/:id/dismiss': ALL,
 };
 
+/** Ruling 418 (owner 23-11-2026): brand stores, every role (cards carry a price only for price roles). */
+const RULING_418: Readonly<Record<string, Cell>> = {
+  'GET /v1/catalogue/brands/:slug': ALL,
+};
+
 let app: NestFastifyApplication;
 let seed: Seeder;
 let firm: string;
@@ -175,7 +180,7 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters and Ruling 411 routes', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters, Ruling 411 and Ruling 418 routes', () => {
     expect(listRoutes(app)).toEqual(
       Object.keys({
         ...BEFORE_PLAN_13,
@@ -183,8 +188,14 @@ describe('access matrix (Ruling 266)', () => {
         ...RULING_400,
         ...LETTERS,
         ...RULING_411,
+        ...RULING_418,
       }).sort(),
     );
+  });
+
+  it("Ruling 418: a brand store is every role's", async () => {
+    for (const [route, want] of Object.entries(RULING_418))
+      expect(await observe(route), route).toEqual(want);
   });
 
   it('Ruling 401: the letters routes are Owner and Purchaser only', async () => {

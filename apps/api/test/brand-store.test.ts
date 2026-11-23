@@ -119,7 +119,8 @@ afterAll(async () => {
   await seed.close();
 });
 
-describe('Ruling 418: GET /v1/catalogue/brands/:slug', () => {
+// Ruling 418.
+describe('GET /v1/catalogue/brands/:slug', () => {
   it('returns every section of the brand, and only that brand', async () => {
     const { body } = await store(await session('owner'));
     const d = body.data;

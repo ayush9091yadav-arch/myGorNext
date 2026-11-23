@@ -29,7 +29,16 @@ const CARD_KEYS = [
 ];
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
-const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'specs', 'warranty'];
+const PRODUCT_EXTRA = [
+  'brandSlug',
+  'category',
+  'group',
+  'offers',
+  'partNo',
+  'photos',
+  'specs',
+  'warranty',
+];
 
 type Card = Record<string, unknown> & { id: string };
 const keys = (o: object) => Object.keys(o).sort();
@@ -740,6 +749,7 @@ describe('GET /v1/catalogue/products/:id', () => {
         id: id('LB14I5'),
         name: 'Lumen Book 14 i5 16GB 512GB SSD Laptop',
         brand: 'Lumen',
+        brandSlug: 'lumen',
         model: 'LB14-I5',
         photo: { id: photos['LB14I5-0'] },
         isNew: true,
