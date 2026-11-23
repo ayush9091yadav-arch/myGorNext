@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { connectAs, Seeder } from './helpers/db.js';
 
-// Ruling 401 letters (migration 045): a firm sees only the letters of its audience, through RLS.
+// Ruling 401 letters (migration 045): a firm sees only the letters of its audience, through RLS;
+// the per-firm tables (letter_firm, letter_read) keep the dealer schema's canonical firm key.
 let seed: Seeder;
 let api: pg.Client;
 let firmA: string;
@@ -26,7 +27,7 @@ async function asApi<T>(dealerId: string | null, fn: (c: pg.Client) => Promise<T
 
 async function letter(code: string, all: boolean, firms: string[]): Promise<string> {
   const r = await seed.sync.query<{ id: string }>(
-    `INSERT INTO dealer.letter (code, kind, title, letter_date, published_at, audience_all, ready)
+    `INSERT INTO catalogue.letter (code, kind, title, letter_date, published_at, audience_all, ready)
      VALUES ($1, 'policy', 'A policy letter', '2026-11-23', now(), $2, true) RETURNING id`,
     [code, all],
   );
@@ -37,7 +38,7 @@ async function letter(code: string, all: boolean, firms: string[]): Promise<stri
       f,
     ]);
   await seed.sync.query(
-    `INSERT INTO dealer.letter_file (letter_id, ord, sha256, name, type, bytes, content, fetched_at)
+    `INSERT INTO catalogue.letter_file (letter_id, ord, sha256, name, type, bytes, content, fetched_at)
      VALUES ($1, 0, $2, 'letter.pdf', 'pdf', 5, '\\x255044462d'::bytea, now())`,
     [id, 'a'.repeat(64)],
   );
@@ -59,7 +60,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await seed.sync.query('DELETE FROM dealer.letter WHERE code LIKE $1', [`T-${tag}-%`]);
+  await seed.sync.query('DELETE FROM catalogue.letter WHERE code LIKE $1', [`T-${tag}-%`]);
   await api.end();
   await seed.close();
 });
@@ -67,14 +68,14 @@ afterAll(async () => {
 describe('letters schema (migration 045, Ruling 401)', () => {
   it("firm A never sees firm B's letter, its files or its audience rows", async () => {
     const mine = [forA, forAll].sort();
-    expect(await asApi(firmA, (c) => ids(c, 'SELECT id FROM dealer.letter'))).toEqual(
+    expect(await asApi(firmA, (c) => ids(c, 'SELECT id FROM catalogue.letter'))).toEqual(
       expect.arrayContaining(mine),
     );
-    const seenA = await asApi(firmA, (c) => ids(c, 'SELECT id FROM dealer.letter'));
+    const seenA = await asApi(firmA, (c) => ids(c, 'SELECT id FROM catalogue.letter'));
     expect(seenA).not.toContain(forB);
     const filesA = await asApi(firmA, (c) =>
       c
-        .query<{ letter_id: string }>('SELECT letter_id FROM dealer.letter_file')
+        .query<{ letter_id: string }>('SELECT letter_id FROM catalogue.letter_file')
         .then((r) => r.rows.map((x) => x.letter_id)),
     );
     expect(filesA).not.toContain(forB);
@@ -85,18 +86,18 @@ describe('letters schema (migration 045, Ruling 401)', () => {
         .then((r) => r.rows.map((x) => x.firm_id)),
     );
     expect(firmsA).toEqual([firmA]);
-    const seenB = await asApi(firmB, (c) => ids(c, 'SELECT id FROM dealer.letter'));
+    const seenB = await asApi(firmB, (c) => ids(c, 'SELECT id FROM catalogue.letter'));
     expect(seenB).toContain(forB);
     expect(seenB).toContain(forAll);
     expect(seenB).not.toContain(forA);
   });
 
   it('without a firm key nothing is visible, not even a letter for every firm', async () => {
-    expect(await asApi(null, (c) => ids(c, 'SELECT id FROM dealer.letter'))).toEqual([]);
-    expect(await asApi(null, (c) => ids(c, 'SELECT id FROM dealer.letter_file'))).toEqual([]);
+    expect(await asApi(null, (c) => ids(c, 'SELECT id FROM catalogue.letter'))).toEqual([]);
+    expect(await asApi(null, (c) => ids(c, 'SELECT id FROM catalogue.letter_file'))).toEqual([]);
   });
 
-  it('the api marks its own reads only, for letters it may see; it writes nothing else', async () => {
+  it('the api marks reads for its own firm only (the API checks the letter first); it writes nothing else', async () => {
     await asApi(firmA, (c) =>
       c.query(
         'INSERT INTO dealer.letter_read (letter_id, firm_id, person_id) VALUES ($1, $2, $3)',
@@ -107,25 +108,17 @@ describe('letters schema (migration 045, Ruling 401)', () => {
       asApi(firmA, (c) =>
         c.query(
           'INSERT INTO dealer.letter_read (letter_id, firm_id, person_id) VALUES ($1, $2, $3)',
-          [forB, firmA, personA],
-        ),
-      ),
-    ).rejects.toThrow(/row-level security/);
-    await expect(
-      asApi(firmA, (c) =>
-        c.query(
-          'INSERT INTO dealer.letter_read (letter_id, firm_id, person_id) VALUES ($1, $2, $3)',
           [forA, firmB, personA],
         ),
       ),
     ).rejects.toThrow(/row-level security/);
     for (const sql of [
-      `UPDATE dealer.letter SET title = 'x'`,
-      `DELETE FROM dealer.letter`,
+      `UPDATE catalogue.letter SET title = 'x'`,
+      `DELETE FROM catalogue.letter`,
       `INSERT INTO dealer.letter_firm (letter_id, firm_id) VALUES ('${forB}', '${firmA}')`,
-      `UPDATE dealer.letter_file SET name = 'x'`,
+      `UPDATE catalogue.letter_file SET name = 'x'`,
       `DELETE FROM dealer.letter_read`,
-      `SELECT * FROM dealer.letter_sync_state`,
+      `SELECT * FROM catalogue.letter_sync_state`,
     ])
       await expect(
         asApi(firmA, (c) => c.query(sql)),

@@ -17,7 +17,7 @@ Events come only from data the syncs already hold. There are no new SAP reads.
 | `launch`      | `catalogue.item` created in the last 7 days (IT, CE, SDA)       | `launch:<item code>`             | New launch from Lenovo                               |
 | `dispatched`  | `dealer.document.lr_date` (only when deliveries are on)         | `dispatched:<DocEntry>`          | Invoice IN 9 dispatched                              |
 | `delivered`   | `dealer.delivery_state` delivered (only when deliveries are on) | `delivered:<DocEntry>`           | Invoice IN 9 delivered                               |
-| `letter`      | `dealer.letter` (letters sync, Ruling 401), in-app only         | `letter:<letter code>`           | New letter from HP / New letter from GroNext         |
+| `letter`      | `catalogue.letter` (letters sync, Ruling 401), in-app only         | `letter:<letter code>`           | New letter from HP / New letter from GroNext         |
 
 - **Invoice timing.** An invoice notifies when it first appears in the document sync. The sync does
   not know the IRN, so no wording mentions it (Ruling 184).

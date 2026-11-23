@@ -139,7 +139,7 @@ export class EventsController {
     await q(
       'letter',
       ids(evs, 'letter_view'),
-      `SELECT id::text AS id FROM dealer.letter WHERE ready AND id = ANY($1::uuid[])`,
+      `SELECT id::text AS id FROM catalogue.letter WHERE ready AND id = ANY($1::uuid[])`,
     );
     await q(
       'order',

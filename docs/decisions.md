@@ -1304,7 +1304,7 @@ files and audience at the next sync. Files are fetched one by one (signed), chec
 type by their first bytes, and kept in the portal database; a letter shows only when all its files are
 held. Read counts go back with their own keys (`LETTER_READS_KEYS`, Ruling 155), counts only.
 (c) **Who sees it.** Owner and Purchaser (`letters.view`; a letter may carry prices). The audience is
-enforced by Postgres RLS (`dealer.letter`: all firms, or a `dealer.letter_firm` row of the session firm);
+enforced by Postgres RLS (`catalogue.letter`: all firms, or a `dealer.letter_firm` row of the session firm);
 another firm's letter or file is 404 like a missing one. Files are served only by the API
 (`GET /v1/letters/:id/files/:fileId`), never a Sales Connect or public link, within the download budget.
 (d) **Screens.** Web `#letters` (Home tab; Account link) and the phone's Letters page over You (a tile for
@@ -1325,7 +1325,7 @@ also shows in the app.
 (g) **Usage events** (Ruling 398): `letter_view` (the screen) and `letter_download` (the file as a
 download, with its type). The privacy notice (shared text and the owner's file) says "customer offers,
 orders, documents and letters you open".
-(h) **Storage** (migration 045): `dealer.letter`, `letter_firm`, `letter_file` (the bytes), `letter_read`
+(h) **Storage** (migration 045): `catalogue.letter`, `letter_firm`, `letter_file` (the bytes), `letter_read`
 and `letter_sync_state`; `portal_api` reads and marks its own reads; `portal_sync` writes. The notice kind
 `letter` (ref = the letter code).
 (i) **Access matrix** (Ruling 266): GET /v1/letters, /v1/letters/:id and /v1/letters/:id/files/:fileId for

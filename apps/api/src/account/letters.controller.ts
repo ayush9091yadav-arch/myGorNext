@@ -47,7 +47,7 @@ interface Row {
 }
 
 /**
- * The letters this session may read: RLS on dealer.letter keeps them to the firm's audience
+ * The letters this session may read: RLS on catalogue.letter keeps them to the firm's audience
  * (Ruling 401); here only letters whose files are all held (`ready`) and that are not over their
  * 12 months after valid-till. $1 person, $2 IST today.
  */
@@ -58,7 +58,7 @@ const LETTERS = `
          to_char(l.valid_till, 'YYYY-MM-DD') AS valid_till,
          NOT EXISTS (SELECT 1 FROM dealer.letter_read r
                       WHERE r.letter_id = l.id AND r.person_id = $1) AS unread
-    FROM dealer.letter l
+    FROM catalogue.letter l
     LEFT JOIN catalogue.brand b ON b.code = l.brand_code
    WHERE l.ready
      AND (l.valid_till IS NULL
@@ -168,7 +168,7 @@ export class LettersController {
         type: LetterFileType;
         bytes: number;
       }>(
-        'SELECT id, name, type, bytes FROM dealer.letter_file WHERE letter_id = $1 ORDER BY ord, id',
+        'SELECT id, name, type, bytes FROM catalogue.letter_file WHERE letter_id = $1 ORDER BY ord, id',
         [id],
       );
       await tx.query(
@@ -215,7 +215,7 @@ export class LettersController {
       if (ok.rowCount === 0) throw notFound();
       const row = (
         await tx.query<{ name: string; type: LetterFileType; content: Buffer | null }>(
-          `SELECT name, type, content FROM dealer.letter_file
+          `SELECT name, type, content FROM catalogue.letter_file
             WHERE id = $1 AND letter_id = $2 AND content IS NOT NULL`,
           [fileId, id],
         )
@@ -243,7 +243,7 @@ export class LettersController {
 
 async function syncedAt(tx: DealerTx, now: number): Promise<Date> {
   const r = await tx.query<{ at: Date | null }>(
-    'SELECT synced_at AS at FROM dealer.letter_sync_state WHERE id',
+    'SELECT synced_at AS at FROM catalogue.letter_sync_state WHERE id',
   );
   return r.rows[0]?.at ?? new Date(now);
 }

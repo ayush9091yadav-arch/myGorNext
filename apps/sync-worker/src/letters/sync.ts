@@ -1,5 +1,5 @@
 /**
- * Letters sync (Ruling 401, docs/letters-contract.md): one SC-8 letters feed -> dealer.letter*,
+ * Letters sync (Ruling 401, docs/letters-contract.md): one SC-8 letters feed -> catalogue.letter*,
  * then the files the feed names that the portal does not hold yet.
  *
  * Gate, as the offers sync: the raw JSON is walked for stock-like keys before the strict schema;
@@ -185,17 +185,17 @@ export class LettersSync {
     try {
       await c.query('BEGIN');
       const state = await c.query<{ notices_from: Date }>(
-        'SELECT notices_from FROM dealer.letter_sync_state WHERE id',
+        'SELECT notices_from FROM catalogue.letter_sync_state WHERE id',
       );
       const baseline = state.rows.length === 0;
-      const before = await c.query<{ code: string }>('SELECT code FROM dealer.letter');
+      const before = await c.query<{ code: string }>('SELECT code FROM catalogue.letter');
       const had = new Set(before.rows.map((r) => r.code));
-      await c.query('DELETE FROM dealer.letter WHERE code <> ALL($1::text[])', [
+      await c.query('DELETE FROM catalogue.letter WHERE code <> ALL($1::text[])', [
         K.map((k) => k.l.code),
       ]);
       const L = K.map((k) => k.l);
       const ids = await c.query<{ id: string; code: string }>(
-        `INSERT INTO dealer.letter (code, kind, brand_code, category, title, note, letter_date,
+        `INSERT INTO catalogue.letter (code, kind, brand_code, category, title, note, letter_date,
                                     valid_from, valid_till, published_at, audience_all, first_seen_at)
          SELECT v.*, $12::timestamptz
            FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
@@ -239,14 +239,14 @@ export class LettersSync {
         k.l.files.map((f, ord) => ({ letter: idOf.get(k.l.code)!, ord, f })),
       );
       await c.query(
-        `DELETE FROM dealer.letter_file x
+        `DELETE FROM catalogue.letter_file x
           WHERE x.letter_id = ANY($1::uuid[])
             AND NOT EXISTS (SELECT 1 FROM unnest($2::uuid[], $3::text[], $4::int[]) AS v(l, s, b)
                              WHERE v.l = x.letter_id AND v.s = x.sha256 AND v.b = x.bytes)`,
         [letterIds, F.map((x) => x.letter), F.map((x) => x.f.id), F.map((x) => x.f.bytes)],
       );
       await c.query(
-        `INSERT INTO dealer.letter_file (letter_id, ord, sha256, name, type, bytes)
+        `INSERT INTO catalogue.letter_file (letter_id, ord, sha256, name, type, bytes)
          SELECT * FROM unnest($1::uuid[], $2::smallint[], $3::text[], $4::text[], $5::text[],
                               $6::int[])
          ON CONFLICT (letter_id, sha256) DO UPDATE SET ord = EXCLUDED.ord, name = EXCLUDED.name,
@@ -261,8 +261,8 @@ export class LettersSync {
         ],
       );
       await c.query(
-        `UPDATE dealer.letter l
-            SET ready = NOT EXISTS (SELECT 1 FROM dealer.letter_file f
+        `UPDATE catalogue.letter l
+            SET ready = NOT EXISTS (SELECT 1 FROM catalogue.letter_file f
                                      WHERE f.letter_id = l.id AND f.content IS NULL)`,
       );
 
@@ -290,7 +290,7 @@ export class LettersSync {
         notices += r.rowCount ?? 0;
       }
       await c.query(
-        `INSERT INTO dealer.letter_sync_state (id, synced_at, letters, notices_from)
+        `INSERT INTO catalogue.letter_sync_state (id, synced_at, letters, notices_from)
          VALUES (true, $1, $2, $1)
          ON CONFLICT (id) DO UPDATE SET synced_at = EXCLUDED.synced_at, letters = EXCLUDED.letters`,
         [now, K.length],
@@ -313,7 +313,7 @@ export class LettersSync {
       bytes: number;
     }>(
       `SELECT f.id, l.code, f.sha256, f.type, f.bytes
-         FROM dealer.letter_file f JOIN dealer.letter l ON l.id = f.letter_id
+         FROM catalogue.letter_file f JOIN catalogue.letter l ON l.id = f.letter_id
         WHERE f.content IS NULL ORDER BY l.published_at DESC, f.ord LIMIT $1`,
       [FILES_PER_RUN],
     );
@@ -335,7 +335,7 @@ export class LettersSync {
         refused.push(w.code);
         continue;
       }
-      await c.query('UPDATE dealer.letter_file SET content = $2, fetched_at = $3 WHERE id = $1', [
+      await c.query('UPDATE catalogue.letter_file SET content = $2, fetched_at = $3 WHERE id = $1', [
         w.id,
         bytes,
         now,
@@ -343,8 +343,8 @@ export class LettersSync {
       stored += 1;
     }
     await c.query(
-      `UPDATE dealer.letter l
-          SET ready = NOT EXISTS (SELECT 1 FROM dealer.letter_file f
+      `UPDATE catalogue.letter l
+          SET ready = NOT EXISTS (SELECT 1 FROM catalogue.letter_file f
                                    WHERE f.letter_id = l.id AND f.content IS NULL)`,
     );
     if (refused.length > 0)

@@ -73,7 +73,7 @@ const VISIBLE = `
   LEFT JOIN dealer.document d ON d.id = n.doc_id
   LEFT JOIN catalogue.offer o ON n.kind = 'offer' AND o.code = n.ref
   LEFT JOIN catalogue.item i ON n.kind = 'launch' AND i.code = n.ref
-  LEFT JOIN dealer.letter lt ON n.kind = 'letter' AND lt.code = n.ref AND lt.ready
+  LEFT JOIN catalogue.letter lt ON n.kind = 'letter' AND lt.code = n.ref AND lt.ready
  WHERE n.firm_id = $1 AND n.kind = ANY($3::text[])
    AND n.created_at >= $5::timestamptz - make_interval(days => ${NOTIFY_LIST_DAYS})
    AND CASE n.kind

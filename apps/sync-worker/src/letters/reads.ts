@@ -90,7 +90,7 @@ export async function letterReadCounts(pool: pg.Pool, now: Date): Promise<Letter
     `SELECT l.code,
             count(DISTINCT e.firm_id) FILTER (WHERE e.kind = 'letter_view')::int AS opened,
             count(DISTINCT e.firm_id) FILTER (WHERE e.kind = 'letter_download')::int AS downloaded
-       FROM dealer.letter l
+       FROM catalogue.letter l
        LEFT JOIN analytics.event e
               ON e.subject_type = 'letter' AND e.subject_id = l.id::text
              AND e.kind IN ('letter_view', 'letter_download')

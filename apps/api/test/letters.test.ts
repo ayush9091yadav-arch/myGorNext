@@ -59,7 +59,7 @@ async function letter(
   },
 ): Promise<void> {
   const r = await seed.sync.query<{ id: string }>(
-    `INSERT INTO dealer.letter (code, kind, brand_code, title, note, letter_date, valid_till,
+    `INSERT INTO catalogue.letter (code, kind, brand_code, title, note, letter_date, valid_till,
                                 published_at, audience_all, ready)
      VALUES ($1, $2, $3, $4, 'Read before 1 December.', '2026-11-20', $5, now(), $6, $7)
      RETURNING id`,
@@ -81,7 +81,7 @@ async function letter(
     ]);
   const bytes = o.bytes ?? PDF;
   const fr = await seed.sync.query<{ id: string }>(
-    `INSERT INTO dealer.letter_file (letter_id, ord, sha256, name, type, bytes, content, fetched_at)
+    `INSERT INTO catalogue.letter_file (letter_id, ord, sha256, name, type, bytes, content, fetched_at)
      VALUES ($1, 0, $2, $3, $4, $5, $6, now()) RETURNING id`,
     [
       id,
@@ -100,13 +100,13 @@ beforeAll(async () => {
   seed = await Seeder.open();
   app = await makeApp({}, undefined, { clock: { now: () => NOW } });
   usage = app.get(UsageEvents);
-  await seed.sync.query('DELETE FROM dealer.letter');
+  await seed.sync.query('DELETE FROM catalogue.letter');
   await seed.sync.query('DELETE FROM catalogue.brand WHERE code = $1', ['LTB']);
   await seed.sync.query(
     `INSERT INTO catalogue.brand (code, slug, name) VALUES ('LTB', 'ltb-brand', 'Synthobrand')`,
   );
   await seed.sync.query(
-    `INSERT INTO dealer.letter_sync_state (id, synced_at, letters, notices_from)
+    `INSERT INTO catalogue.letter_sync_state (id, synced_at, letters, notices_from)
      VALUES (true, '2026-11-23T05:30:00Z', 5, '2026-11-01T00:00:00Z')
      ON CONFLICT (id) DO UPDATE SET synced_at = EXCLUDED.synced_at`,
   );
@@ -121,7 +121,7 @@ beforeAll(async () => {
   await letter('img', { firms: [firmA], bytes: PNG, type: 'png', kind: 'launch' });
 });
 afterAll(async () => {
-  await seed.sync.query('DELETE FROM dealer.letter');
+  await seed.sync.query('DELETE FROM catalogue.letter');
   await app.close();
   await seed.close();
 });

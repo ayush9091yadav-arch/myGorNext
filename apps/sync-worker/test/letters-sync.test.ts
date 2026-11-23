@@ -78,7 +78,7 @@ async function seen(firm: string): Promise<string[]> {
     await c.query('BEGIN');
     await c.query(`SELECT set_config('app.dealer_id', $1, true)`, [firm]);
     const r = await c.query<{ code: string }>(
-      'SELECT code FROM dealer.letter WHERE code LIKE $1 ORDER BY code',
+      'SELECT code FROM catalogue.letter WHERE code LIKE $1 ORDER BY code',
       [`${tag}-%`],
     );
     await c.query('ROLLBACK');
@@ -104,8 +104,8 @@ beforeAll(async () => {
   }
 });
 afterAll(async () => {
-  await sync.query('DELETE FROM dealer.letter');
-  await sync.query('DELETE FROM dealer.letter_sync_state');
+  await sync.query('DELETE FROM catalogue.letter');
+  await sync.query('DELETE FROM catalogue.letter_sync_state');
   await sync.query('DELETE FROM dealer.notification WHERE firm_id = ANY($1)', [firmIds]);
   await sync.query('DELETE FROM core.firm WHERE id = ANY($1)', [firmIds]);
   await Promise.all([sync.end(), admin.end(), api.end()]);
@@ -115,8 +115,8 @@ beforeEach(async () => {
   source = new MemorySource();
   source.files.set(sha(PDF), PDF);
   source.files.set(sha(PNG), PNG);
-  await sync.query('DELETE FROM dealer.letter');
-  await sync.query('DELETE FROM dealer.letter_sync_state');
+  await sync.query('DELETE FROM catalogue.letter');
+  await sync.query('DELETE FROM catalogue.letter_sync_state');
   await sync.query('DELETE FROM dealer.notification WHERE firm_id = ANY($1)', [firmIds]);
   await admin.query(`DELETE FROM audit.alert WHERE code LIKE 'letter%'`);
 });
@@ -136,7 +136,7 @@ describe('letters sync (Ruling 401)', () => {
   it('an inactive or unknown firm gets nothing; a letter with no known firm is not kept', async () => {
     source.value = doc([letter(C('X'), { firms: [card(3), 'NOPE-1'] })]);
     expect(await run()).toMatchObject({ outcome: 'ok', letters: 0 });
-    expect((await sync.query('SELECT 1 FROM dealer.letter')).rowCount).toBe(0);
+    expect((await sync.query('SELECT 1 FROM catalogue.letter')).rowCount).toBe(0);
   });
 
   it('a withdrawn letter (no longer in the feed) disappears at once, with its files', async () => {
@@ -146,7 +146,7 @@ describe('letters sync (Ruling 401)', () => {
     await run();
     expect(await seen(firmIds[0]!)).toEqual([C('A')]);
     expect(await seen(firmIds[1]!)).toEqual([]);
-    const files = await sync.query('SELECT 1 FROM dealer.letter_file');
+    const files = await sync.query('SELECT 1 FROM catalogue.letter_file');
     expect(files.rowCount).toBe(1);
   });
 
@@ -171,7 +171,7 @@ describe('letters sync (Ruling 401)', () => {
     ]);
     await run();
     const r = await sync.query<{ code: string; ready: boolean }>(
-      'SELECT code, ready FROM dealer.letter ORDER BY code',
+      'SELECT code, ready FROM catalogue.letter ORDER BY code',
     );
     expect(r.rows).toEqual([
       { code: C('A'), ready: false },
@@ -281,7 +281,7 @@ describe('letter read counts (contract section 3)', () => {
   it('counts distinct firms that opened and downloaded each letter', async () => {
     source.value = doc([letter(C('A'), { firms: [card(1), card(2)] })]);
     await run();
-    const id = (await sync.query<{ id: string }>('SELECT id FROM dealer.letter')).rows[0]!.id;
+    const id = (await sync.query<{ id: string }>('SELECT id FROM catalogue.letter')).rows[0]!.id;
     const person = randomUUID();
     await sync.query(
       `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1, $2, 'T', 'active')`,
