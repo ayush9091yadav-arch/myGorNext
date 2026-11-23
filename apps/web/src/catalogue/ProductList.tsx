@@ -312,7 +312,7 @@ export function ProductList({
         <div className="plist-main">
           {q.state === 'loading' || refused ? (
             <div className="mod">
-              <Skeleton rows={4} className="skel-cards" />
+              <Skeleton shape="grid" />
             </div>
           ) : (
             <CatalogueNotice q={q} />

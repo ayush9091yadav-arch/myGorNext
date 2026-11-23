@@ -1114,8 +1114,6 @@ a.ann-text:focus-visible {
 .skel-line {
   height: 14px;
   border-radius: var(--r-badge);
-  background: var(--tile-50);
-  animation: skel 1.4s ease-in-out infinite;
 }
 .skel-line:nth-child(2n) {
   width: 70%;
@@ -1126,11 +1124,6 @@ a.ann-text:focus-visible {
 }
 .skel-age .skel-line {
   background: rgba(23, 23, 23, 0.06);
-}
-@keyframes skel {
-  50% {
-    opacity: 0.55;
-  }
 }
 
 /* ---------------- chips (C13) ---------------- */
@@ -2632,12 +2625,6 @@ a.ann-text:focus-visible {
   }
   .nest-card {
     width: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skel-line {
-    animation: none;
   }
 }
 

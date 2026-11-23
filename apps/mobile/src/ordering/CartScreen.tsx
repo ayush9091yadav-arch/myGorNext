@@ -13,6 +13,7 @@ import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
 import { errorText, orderingApi } from './api';
 import { changeCart, keepCart, useCart } from './cart-store';
+import { warning } from '../haptics';
 import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
 import { Block, Btn, Row, Stepper, o } from './ui';
@@ -333,6 +334,7 @@ export function CartScreen({
     try {
       await changeCart(op);
     } catch (err) {
+      warning();
       setError(errorText(err));
     } finally {
       setBusy(false);

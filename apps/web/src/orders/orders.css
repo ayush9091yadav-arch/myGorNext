@@ -514,6 +514,12 @@
 .or-list {
   display: grid;
 }
+.or {
+  border-bottom: 1px solid var(--line-200);
+}
+.or:last-child {
+  border-bottom: 0;
+}
 .or-link {
   display: grid;
   /* A fixed photo cell, so rows line up whatever the number of photos. */
@@ -521,11 +527,12 @@
   align-items: center;
   gap: 12px;
   padding: 14px 0;
-  border-bottom: 1px solid var(--line-200);
   color: var(--ink-900);
 }
-.or:last-child .or-link {
-  border-bottom: 0;
+/* Ruling 406: Buy again under the row's text, beside (not inside) its link */
+.or-again {
+  margin: -6px 0 0;
+  padding: 0 0 14px 108px;
 }
 .or-photos {
   display: flex;
@@ -972,4 +979,57 @@
   .cart-saved {
     border: 1px solid var(--line-300);
   }
+/* ---------------- Buy again (Rulings 258, 406) ---------------- */
+.again {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.again-dd {
+  justify-items: stretch;
+}
+.again-msg-wrap:empty {
+  display: none;
+}
+.again-msg {
+  font-size: 13px;
+  color: var(--green-700);
+}
+.again-msg.bad {
+  color: var(--red-700);
+}
+.again-msg a {
+  color: var(--amber-800);
+  font-weight: 600;
+}
+.again-dd .again-msg {
+  display: block;
+  text-align: center;
+}
+.again-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--btn-buy);
+  border-radius: var(--r-pill);
+  background: var(--btn-buy); /* Ruling 410: Buy again is the stronger step */
+  color: var(--btn-text);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow-btn);
+}
+.again-btn:not(:disabled):hover,
+.again-btn:not(:disabled):active {
+  border-color: var(--btn-buy-pressed);
+  background: var(--btn-buy-pressed);
+}
+.again-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.co-line-again {
+  grid-column: 1 / -1;
+  margin-top: 6px;
 }

@@ -8,6 +8,7 @@ import { BoughtBefore, ProductList } from '../catalogue/ProductList';
 import { ProductPage } from '../catalogue/ProductPage';
 import { OfferPage } from '../catalogue/OfferPage';
 import { Offers } from '../catalogue/Offers';
+import { SearchHistory, searchMade } from '../catalogue/SearchHistory';
 import { Shop } from '../catalogue/Shop';
 import { DOC_NUMBER_RE, listHash } from '../catalogue/useCatalogue';
 import { Account } from './Account';
@@ -295,14 +296,24 @@ export function Shell() {
   const term = search.trim().replace(/\s+/g, ' ');
   const docLike = DOC_NUMBER_RE.test(term);
   /** Decision 107 (amends 90.10): the band searches products; Back returns to the page before. */
-  const onSearch = (e: FormEvent) => {
-    e.preventDefault();
+  const runSearch = (words: string) => {
     setOffer(false);
-    if (term === '') return;
-    const hash = listHash({ q: term });
+    if (words === '') return;
+    const hash = listHash({ q: words });
     if (window.location.hash !== hash) window.history.pushState(null, '', hash);
     setRoute({ page: 'products', arg: hash.slice('#products?'.length) });
     searchRef.current?.blur();
+    // Ruling 406: the API records it with the list's read; the history shows it at once.
+    searchMade(words);
+  };
+  const onSearch = (e: FormEvent) => {
+    e.preventDefault();
+    runSearch(term);
+  };
+  /** A recent or trending search, again: exactly as if typed and submitted. */
+  const searchAgain = (words: string) => {
+    setSearch(words);
+    runSearch(words.trim().replace(/\s+/g, ' '));
   };
   /** A document-like number also opens Documents with that number, as the band did before. */
   const findDocument = (n: string) => {
@@ -353,6 +364,11 @@ export function Shell() {
             <button type="submit" className="search-go">
               Search
             </button>
+            <SearchHistory
+              open={offer && search === ''}
+              inputRef={searchRef}
+              onPick={searchAgain}
+            />
             {offer && docLike && (
               <div className="search-offer">
                 <button

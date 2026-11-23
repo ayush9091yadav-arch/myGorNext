@@ -29,6 +29,8 @@ export const SERVER_EVENT_KINDS = [
   'letter_download',
   // Ruling 411: the announcement bar's ×, recorded by POST /v1/announcements/:id/dismiss.
   'announcement_dismiss',
+  // Ruling 406: the person cleared their search history ("Clear all"); no props.
+  'search_history_clear',
 ] as const;
 
 /**
@@ -216,6 +218,7 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   order_view: NoProps,
   document_view: z.strictObject({ doc: DocCode }),
   document_download: z.strictObject({ doc: DocCode }),
+  search_history_clear: NoProps,
   // Retired (Ruling 399): history only.
   ledger_view: NoProps,
   ledger_download: NoProps,

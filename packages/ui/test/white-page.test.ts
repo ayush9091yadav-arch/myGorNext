@@ -107,3 +107,11 @@ describe('Ruling 407: product photos on a light grey box, Amazon-style', () => {
       expect(contrast(fg, t.photoBg)).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe('Ruling 406: skeleton placeholders', () => {
+  it('the skeleton grey is distinct from the page greys and the photo boxes', async () => {
+    const { skeleton } = await import('../src/index.js');
+    for (const c of ['#FFFFFF', '#F7F7F7', '#F5F5F5', '#EAEDED', t.band, t.tile, light.surface2])
+      expect(contrast(skeleton.fill, c), c).toBeGreaterThan(1.1);
+  });
+});

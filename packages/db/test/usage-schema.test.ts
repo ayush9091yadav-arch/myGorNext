@@ -61,7 +61,12 @@ describe('usage events schema (migration 043, Ruling 398)', () => {
       `SELECT cmd, roles::text[] AS roles FROM pg_policies
         WHERE schemaname = 'analytics' AND tablename = 'event'`,
     );
-    expect(pol.rows).toEqual([{ cmd: 'INSERT', roles: ['portal_api'] }]);
+    // 055 (Ruling 406): portal_owner (the migration role, owner of the table) may read search
+    // events only, for analytics.trending_searches(); no runtime role gains a read.
+    expect(pol.rows.sort((a, b) => a.cmd.localeCompare(b.cmd))).toEqual([
+      { cmd: 'INSERT', roles: ['portal_api'] },
+      { cmd: 'SELECT', roles: ['portal_owner'] },
+    ]);
   });
 
   it('the API can only INSERT: no SELECT, UPDATE, DELETE or TRUNCATE', async () => {
@@ -103,10 +108,14 @@ describe('usage events schema (migration 043, Ruling 398)', () => {
     expect(await code(api.query(`${ev(firmA, personA)} RETURNING id`))).toBe('42501');
   });
 
-  it('auth and owner see nothing; sync (reporting) reads and deletes', async () => {
+  it('auth sees nothing, owner no event but a search; sync (reporting) reads and deletes', async () => {
     expect(await code(auth.query('SELECT 1 FROM analytics.event'))).toBe('42501');
     const o = await owner.query<{ n: number }>('SELECT count(*)::int AS n FROM analytics.event');
-    expect(o.rows[0]?.n).toBe(0); // FORCE RLS, no policy for the owner
+    expect(o.rows[0]?.n).toBe(0); // FORCE RLS; the owner's one policy covers search events only
+    const nonSearch = await owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM analytics.event WHERE kind <> 'search'`,
+    );
+    expect(nonSearch.rows[0]?.n).toBe(0);
     await api.query(ev(firmB, personA, 'login'));
     const s = await seed.sync.query<{ n: number }>(
       'SELECT count(*)::int AS n FROM analytics.event WHERE firm_id = ANY($1)',

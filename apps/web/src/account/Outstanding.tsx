@@ -24,7 +24,7 @@ import { Amount } from './Amount';
 import { AccountNotice, AsOf } from './AsOf';
 import { formatAmount, formatInr } from './format';
 import { Icon } from './icons';
-import { AgeingBar, BigAmount, HelpCard, Short, StatusBadge, TypeChip, cx } from './ui';
+import { AgeingBar, BigAmount, HelpCard, Short, Skeleton, StatusBadge, TypeChip, cx } from './ui';
 import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
 import { useUsageView } from '../usage';
@@ -193,7 +193,7 @@ export function Outstanding() {
             Outstanding
           </h1>
         </div>
-        <AccountNotice q={q} />
+        <AccountNotice q={q} loading={<Skeleton shape="outstanding" />} />
         {o && q.asOf && (
           <>
             {o.items.length === 0 ? (

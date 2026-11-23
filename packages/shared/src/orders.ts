@@ -124,8 +124,17 @@ export type CartAdd = z.infer<typeof CartAdd>;
 /** `PATCH /v1/cart/lines/:id`. */
 export const CartSetUnits = z.strictObject({ units: Units });
 export type CartSetUnits = z.infer<typeof CartSetUnits>;
-/** `POST /v1/cart/buy-again`: the lines of one of the firm's earlier orders (Ruling 258). */
-export const BuyAgain = z.strictObject({ orderId: z.uuid() });
+/**
+ * `POST /v1/cart/buy-again`: the lines of one of the firm's earlier orders (Ruling 258), one
+ * line of it (`lineNo`), or the lines of one of its invoices (Ruling 406).
+ */
+export const BuyAgain = z.union([
+  z.strictObject({
+    orderId: z.uuid(),
+    lineNo: z.number().int().min(1).max(CART_MAX_LINES).optional(),
+  }),
+  z.strictObject({ documentId: z.uuid() }),
+]);
 export type BuyAgain = z.infer<typeof BuyAgain>;
 export const BuyAgainResponse = withAsOf(
   Cart.extend({ added: z.number().int().nonnegative(), skipped: z.number().int().nonnegative() }),

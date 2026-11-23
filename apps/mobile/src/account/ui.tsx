@@ -255,13 +255,14 @@ export function staleText(asOf: string | undefined): string {
 }
 
 /** Loading, not yet synced, stale (no figures) or failed: what shows instead of figures. */
-export function Notice({ q }: { q: AccountQuery<unknown> }) {
+export function Notice({ q, loading }: { q: AccountQuery<unknown>; loading?: ReactNode }) {
   switch (q.state) {
     case 'ok':
     case 'off':
       return null;
     case 'loading':
-      return <Text style={s.notice}>Loading your account figures…</Text>;
+      // Ruling 406: the screen's skeleton on a first load, when it has one.
+      return loading ?? <Text style={s.notice}>Loading your account figures…</Text>;
     case 'not_synced':
       return <Text style={s.notice}>Your account is being set up. Please check back soon.</Text>;
     case 'stale':

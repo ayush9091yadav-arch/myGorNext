@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   BuyAgainResponse,
+  type BuyAgain,
   CartResponse,
   INVALIDATES,
   can,
@@ -137,10 +138,14 @@ export async function deleteSaved(firmId: string, savedId: string) {
   );
 }
 
-/** Ruling 258: the lines of an earlier order back into the cart. */
-export async function buyAgain(firmId: string, orderId: string) {
+/**
+ * Ruling 258: the lines of an earlier order back into the cart; Ruling 406: or one line of it
+ * (`{ orderId, lineNo }`), or every line of an invoice (`{ documentId }`). Answers what was added
+ * and what is no longer listed (`buyAgainSummary`).
+ */
+export async function buyAgain(firmId: string, body: BuyAgain) {
   const gen = generation;
-  const r = await apiPost('/cart/buy-again', { orderId }, BuyAgainResponse);
+  const r = await apiPost('/cart/buy-again', body, BuyAgainResponse);
   const { added, skipped, ...cart } = r.data;
   keep(firmId, gen, { data: cart, asOf: r.asOf });
   return { added, skipped };
