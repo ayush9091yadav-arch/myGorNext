@@ -293,7 +293,7 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
       return (
         <span className="hh-figs">
           <span className="hh-money">{formatInr(c.dueThisWeek)}</span>
-          <span className="hh-note">Due this week</span>
+          <span className="hh-note">Due this week, with overdue</span>
           {c.overdue !== '0.00' && (
             <span className="hh-note is-bad">{formatInr(c.overdue)} overdue</span>
           )}

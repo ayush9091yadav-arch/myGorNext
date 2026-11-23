@@ -433,7 +433,7 @@ function HeroCardBody({ c }: { c: HeroCard }) {
           <Text style={s.money} numberOfLines={1} adjustsFontSizeToFit>
             {formatInr(c.dueThisWeek)}
           </Text>
-          <Text style={s.figNote}>Due this week</Text>
+          <Text style={s.figNote}>Due this week, with overdue</Text>
           {c.overdue !== '0.00' && (
             <Text style={[s.figNote, s.red]} numberOfLines={1}>
               {formatInr(c.overdue)} overdue
