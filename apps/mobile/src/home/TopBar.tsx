@@ -131,7 +131,7 @@ export function deliveriesOf(items: readonly DocumentRow[]): Summary['deliveries
 
 /** Orders received and not yet approved; null when none. */
 export function waitingOf(items: readonly OrderSummary[]): Summary['orders'] {
-  const waiting = items.filter((x) => x.state === 'received').length;
+  const waiting = items.filter((x) => x.state === 'received' || x.state === 'part_approved').length;
   return waiting > 0 ? { waiting } : null;
 }
 

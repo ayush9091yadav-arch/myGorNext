@@ -97,7 +97,8 @@ export class OrderStatusJob {
     if (open.rows.length === 0) return { outcome: 'idle' };
     const asked = new Map(open.rows.map((r) => [r.id, r]));
     const body = Buffer.from(
-      JSON.stringify({ v: 1, kind: 'order_status_request', ids: [...asked.keys()] }),
+      // v2 (Ruling 397): Sales Connect may answer part_approved and confirmed; it answers v1 to v1
+      JSON.stringify({ v: 2, kind: 'order_status_request', ids: [...asked.keys()] }),
     );
     const answer = await this.deps.channel.status(body).catch((err: unknown) => ({
       kind: 'retry' as const,

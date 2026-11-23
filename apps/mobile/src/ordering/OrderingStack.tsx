@@ -19,6 +19,7 @@ export function OrderingStack({
   close,
   onDocument,
   onShop,
+  deliveries = false,
 }: {
   stack: readonly OrderRoute[];
   from: string;
@@ -27,6 +28,8 @@ export function OrderingStack({
   close: () => void;
   onDocument: (n: string) => void;
   onShop: () => void;
+  /** Deliveries on (Me features): the order tracker ends with Delivered. */
+  deliveries?: boolean;
 }) {
   const top = stack[stack.length - 1];
   if (!top) return null;
@@ -76,6 +79,7 @@ export function OrderingStack({
           backLabel={label}
           onBack={back}
           onDocument={onDocument}
+          deliveries={deliveries}
         />
       );
   }

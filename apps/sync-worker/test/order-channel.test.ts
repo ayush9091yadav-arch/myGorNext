@@ -516,7 +516,7 @@ describe('OrderStatusJob', () => {
     expect(received).toHaveLength(1);
     expect(received[0]!.verified).toBe(true);
     expect(JSON.parse(received[0]!.body.toString())).toEqual({
-      v: 1,
+      v: 2,
       kind: 'order_status_request',
       ids: [id],
     });
@@ -685,6 +685,82 @@ describe('OrderStatusJob', () => {
     expect((await row(id)).state).toBe('received');
   });
 
+  it('Ruling 397: a v2 answer moves an order through part_approved and confirmed, with steps and notices', async () => {
+    const id = await sent();
+    for (const state of ['part_approved', 'confirmed'] as const) {
+      statusDoc = () => ({
+        v: 2,
+        kind: 'order_status',
+        generatedAt: NOW.toISOString(),
+        orders: [entry(id, `OA-${tag}`, { state, stateAt: NOW.toISOString() })],
+        unknown: [],
+      });
+      expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 1 });
+      expect((await row(id)).state).toBe(state);
+    }
+    expect((await notices(id)).map((n) => n.order_state).sort()).toEqual([
+      'confirmed',
+      'part_approved',
+      'received',
+    ]);
+    const ev = await admin.query('SELECT state FROM dealer.order_event WHERE order_id = $1', [id]);
+    expect(ev.rows.map((r: { state: string }) => r.state).sort()).toEqual([
+      'confirmed',
+      'part_approved',
+      'received',
+    ]);
+  });
+
+  it('Ruling 397: a v1 answer is still applied; a v1 answer with a v2 state is refused', async () => {
+    const id = await sent();
+    statusDoc = () => ({
+      v: 1,
+      kind: 'order_status',
+      generatedAt: NOW.toISOString(),
+      orders: [entry(id, `OA-${tag}`, { state: 'confirmed' })],
+      unknown: [],
+    });
+    expect(await statusJob().runOnce()).toEqual({ outcome: 'failed', reason: 'bad_shape' });
+    expect((await row(id)).state).toBe('received');
+    statusDoc = () => ({
+      v: 1,
+      kind: 'order_status',
+      generatedAt: NOW.toISOString(),
+      orders: [entry(id, `OA-${tag}`, { state: 'approved' })],
+      unknown: [],
+    });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 1 });
+    expect((await row(id)).state).toBe('approved');
+  });
+
+  it('Ruling 397: approval detail (which check, approver, SAP order) refuses the answer', async () => {
+    const id = await sent();
+    for (const extra of [
+      { approvals: [{ check: 'credit', category: null, state: 'done' }] },
+      { approver: 'Credit Head' },
+      { sapSalesOrder: '26110001' },
+    ]) {
+      statusDoc = () => ({
+        v: 2,
+        kind: 'order_status',
+        generatedAt: NOW.toISOString(),
+        orders: [{ ...entry(id, `OA-${tag}`, { state: 'part_approved' }), ...extra }],
+        unknown: [],
+      });
+      expect(await statusJob().runOnce()).toEqual({ outcome: 'failed', reason: 'bad_shape' });
+    }
+    // and a stock-like key in it is still refused first
+    statusDoc = () => ({
+      v: 2,
+      kind: 'order_status',
+      generatedAt: NOW.toISOString(),
+      orders: [{ ...entry(id, `OA-${tag}`, { state: 'confirmed' }), warehouse: 'W1' }],
+      unknown: [],
+    });
+    expect(await statusJob().runOnce()).toEqual({ outcome: 'failed', reason: 'stock_key' });
+    expect((await row(id)).state).toBe('received');
+  });
+
   it('a signed answer for another request (other event id) does not count', async () => {
     const id = await sent();
     statusEvent = 'other';
@@ -737,6 +813,14 @@ describe('OrderStatusJob', () => {
     const a = await fake.status(Buffer.from(JSON.stringify({ ids: [id, randomUUID()] })));
     expect(a.kind).toBe('ok');
     if (a.kind === 'ok') expect(OrderStatusAnswer.safeParse(a.json).success).toBe(true);
+    // Ruling 397: a v2 state is answered to a v2 request, and mapped back for a v1 request
+    fake.setStatus(id, 'confirmed');
+    const v2 = await fake.status(Buffer.from(JSON.stringify({ v: 2, ids: [id] })));
+    const v1 = await fake.status(Buffer.from(JSON.stringify({ v: 1, ids: [id] })));
+    if (v2.kind !== 'ok' || v1.kind !== 'ok') throw new Error('fake answered retry');
+    expect(v2.json).toMatchObject({ v: 2, orders: [{ state: 'confirmed' }] });
+    expect(v1.json).toMatchObject({ v: 1, orders: [{ state: 'approved' }] });
+    expect(OrderStatusAnswer.safeParse(v1.json).success).toBe(true);
   });
 });
 
@@ -789,7 +873,7 @@ describe('SC-7 contract (docs/order-request-contract.md)', () => {
       ...keysOf(OrderChangePush.shape),
       ...keysOf(OrderStatusEntry.shape),
       ...keysOf(OrderStatusEntry.shape.lines.element.shape),
-      ...keysOf(OrderStatusAnswer.shape),
+      ...keysOf(OrderStatusAnswer.options[1].shape),
       'addOns',
       'sapAddress',
       'docNum',

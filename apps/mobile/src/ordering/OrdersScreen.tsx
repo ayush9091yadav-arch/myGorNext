@@ -4,8 +4,10 @@ import {
   CHANGE_REQUEST_LABELS,
   LINE_OUTCOME_LABELS,
   ORDER_STATE_NOTES,
+  ORDER_STATE_LABELS,
   ORDER_STATUS_DELAY_NOTE,
   orderStillMoving,
+  orderTracker,
   REMARKS_MAX,
   addOnLabel,
   cleanRemarks,
@@ -15,13 +17,15 @@ import {
   type ChangeRequestType,
   type OrderDetail,
   type OrderSummary,
+  type OrderTrackerStep,
 } from '@mygronext/shared';
+import { Icon } from '../account/icons';
 import { istParts } from '../account/ui';
 import { BackRow, Photo } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { errorText, orderingApi } from './api';
 import { OrderingContext } from './context';
-import { byName, pastSteps, unitsText } from './model';
+import { byName, unitsText } from './model';
 import { Block, Btn, Row, StateBadge, o } from './ui';
 
 const when = (iso: string): string => {
@@ -83,6 +87,69 @@ export function OrdersView({
   );
 }
 
+const STEP_SAID: Readonly<Record<OrderTrackerStep['status'], string>> = {
+  done: 'done',
+  part: 'in progress',
+  todo: 'not yet',
+  stop: '',
+};
+
+/**
+ * The order's progress, top to bottom (Ruling 397): Received → Approved → Order confirmed →
+ * Billed → Delivered. Done steps green with a check and their time, the step it is on amber with
+ * its part-way word ("Partially approved", "On hold", "Billed in part"), the ones to come grey;
+ * a declined order ends red. Nothing under a step: which approval is pending is never shown.
+ */
+export function TrackerView({ steps }: { steps: readonly OrderTrackerStep[] }) {
+  return (
+    <>
+      {steps.map((s, i) => {
+        const red = s.status === 'stop' && s.label === ORDER_STATE_LABELS.declined;
+        const nodeStyle =
+          s.status === 'done'
+            ? l.nodeDone
+            : s.status === 'part'
+              ? l.nodePart
+              : s.status === 'stop'
+                ? red
+                  ? l.nodeRed
+                  : l.nodeEnd
+                : l.nodeTodo;
+        return (
+          <View
+            key={s.key}
+            style={l.step}
+            testID={`step-${s.status}`}
+            accessible
+            accessibilityLabel={`${s.label}${STEP_SAID[s.status] ? `, ${STEP_SAID[s.status]}` : ''}${s.at ? `, ${when(s.at)}` : ''}`}
+          >
+            <View style={l.rail}>
+              <View style={[l.node, nodeStyle]}>
+                {s.status === 'done' && <Icon name="check" size={14} color={t.surface} />}
+                {s.status === 'stop' && <Icon name="close" size={14} color={t.surface} />}
+              </View>
+              {i < steps.length - 1 && <View style={[l.bar, s.status === 'done' && l.barDone]} />}
+            </View>
+            <View style={l.stepBody}>
+              <Text
+                style={[
+                  l.stepLabel,
+                  s.status === 'part' && l.labelPart,
+                  s.status === 'todo' && l.labelTodo,
+                  red && l.labelRed,
+                ]}
+              >
+                {s.label}
+              </Text>
+              {s.at && <Text style={o.sub}>{when(s.at)}</Text>}
+            </View>
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
 /** One order, hook-free: state, past steps, lines, invoices, requests and Buy again. */
 export function OrderView({
   d,
@@ -91,6 +158,7 @@ export function OrderView({
   onBuyAgain,
   busy,
   note,
+  deliveries = false,
 }: {
   d: OrderDetail;
   onDocument: (n: string) => void;
@@ -98,8 +166,10 @@ export function OrderView({
   onBuyAgain: () => void;
   busy: boolean;
   note: { ok: boolean; text: string } | null;
+  /** Deliveries on: the tracker ends with Delivered. */
+  deliveries?: boolean;
 }) {
-  const steps = pastSteps(d);
+  const steps = orderTracker(d, deliveries);
   return (
     <>
       <View style={o.head}>
@@ -122,18 +192,7 @@ export function OrderView({
           <Text style={o.h2} accessibilityRole="header">
             Progress
           </Text>
-          {steps.map((s, i) => (
-            <View key={s.state} style={l.step}>
-              <View style={l.rail}>
-                <View style={l.dot} />
-                {i < steps.length - 1 && <View style={l.bar} />}
-              </View>
-              <View style={l.stepBody}>
-                <Text style={l.stepLabel}>{s.label}</Text>
-                <Text style={o.sub}>{when(s.at)}</Text>
-              </View>
-            </View>
-          ))}
+          <TrackerView steps={steps} />
         </Block>
       )}
       <Block label="Products">
@@ -359,11 +418,14 @@ export function OrderScreen({
   backLabel,
   onBack,
   onDocument,
+  deliveries = false,
 }: {
   id: string;
   backLabel: string;
   onBack: () => void;
   onDocument: (n: string) => void;
+  /** Deliveries on (Me features): the tracker ends with Delivered. */
+  deliveries?: boolean;
 }) {
   const ordering = useContext(OrderingContext);
   const [d, setD] = useState<OrderDetail | null>(null);
@@ -465,6 +527,7 @@ export function OrderScreen({
           onBuyAgain={() => void buyAgain()}
           busy={busy}
           note={note}
+          deliveries={deliveries}
         />
       )}
       {state === 'ok' && asking && (
@@ -490,11 +553,27 @@ const l = StyleSheet.create({
   photo: { width: 56 },
   state: { marginTop: 12, marginBottom: 6 },
   step: { flexDirection: 'row', gap: 12 },
-  rail: { width: 14, alignItems: 'center' },
-  dot: { width: 12, height: 12, marginTop: 4, borderRadius: 6, backgroundColor: t.amber500 },
-  bar: { flex: 1, width: 2, backgroundColor: t.amber500 },
-  stepBody: { flex: 1, paddingBottom: 14 },
+  rail: { width: 24, alignItems: 'center' },
+  node: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nodeDone: { borderColor: t.green700, backgroundColor: t.green700 },
+  nodePart: { borderWidth: 7, borderColor: t.amber500, backgroundColor: t.surface },
+  nodeTodo: { borderColor: t.line300, backgroundColor: t.surface },
+  nodeRed: { borderColor: t.red700, backgroundColor: t.red700 },
+  nodeEnd: { borderColor: t.ink600, backgroundColor: t.ink600 },
+  bar: { flex: 1, width: 2, minHeight: 14, backgroundColor: t.line300 },
+  barDone: { backgroundColor: t.green700 },
+  stepBody: { flex: 1, paddingTop: 2, paddingBottom: 16 },
   stepLabel: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  labelPart: { color: t.amber800 },
+  labelTodo: { fontFamily: fontFamily.medium, color: t.ink600 },
+  labelRed: { color: t.red700 },
   line: {
     flexDirection: 'row',
     gap: 12,

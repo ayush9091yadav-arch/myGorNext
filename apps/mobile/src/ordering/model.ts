@@ -1,20 +1,19 @@
 /**
  * Ordering on the phone (plan 13, Rulings 239-268), worked out without React so it can be tested
  * in node: who sees it, the ordering screens' own stack, which screen is screenshot-protected,
- * the order tracker's past steps and the small rules the screens share with the web. An order is
+ * the order chip's tone and the small rules the screens share with the web. An order is
  * a REQUEST that the salesperson approves: no stock, availability, credit limit, payment terms
  * or "Pay now" anywhere (the words come from @mygronext/shared only).
  */
 import {
-  FINAL_ORDER_STATES,
   LINE_MAX_UNITS,
-  ORDER_STATE_LABELS,
+  ORDER_STATE_TONE,
   can,
   type CaptureScreen,
   type Me,
   type NotificationLink,
-  type OrderDetail,
   type OrderState,
+  type OrderTone,
 } from '@mygronext/shared';
 
 /** The cart and the orders show only while ordering is on and for Owner and Purchaser. */
@@ -100,25 +99,8 @@ export const clampUnits = (n: number): number =>
 export const cartBadge = (units: number): string | null =>
   units <= 0 ? null : units > 99 ? '99+' : String(units);
 
-/** The tracker's steps: past steps only, with their times (Ruling 254). */
-export function pastSteps(o: Pick<OrderDetail, 'history' | 'state'>): {
-  state: OrderState;
-  label: string;
-  at: string;
-}[] {
-  const seen = new Set<OrderState>();
-  return o.history
-    .filter((h) => (seen.has(h.state) ? false : (seen.add(h.state), true)))
-    .map((h) => ({ state: h.state, label: ORDER_STATE_LABELS[h.state], at: h.at }));
-}
-
-/** The badge tone of a state. */
-export function stateTone(s: OrderState): 'ok' | 'wait' | 'stop' | 'done' {
-  if (s === 'declined' || s === 'cancelled' || s === 'not_sent') return 'stop';
-  if (s === 'on_hold' || s === 'received') return 'wait';
-  if (FINAL_ORDER_STATES.includes(s) || s === 'dispatched' || s === 'delivered') return 'done';
-  return 'ok';
-}
+/** The chip tone of a state (Ruling 397, shared with the web). */
+export const stateTone = (s: OrderState): OrderTone => ORDER_STATE_TONE[s];
 
 /** "1 unit" / "3 units". */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;

@@ -303,6 +303,33 @@ describe('ordering schema (migration 028)', () => {
     ).rejects.toThrow(/check constraint/);
   });
 
+  it('042 (Ruling 397): part_approved and confirmed are states, steps and notices; nothing more', async () => {
+    const s = seed.sync;
+    for (const state of ['part_approved', 'confirmed']) {
+      await s.query(`UPDATE dealer.order_request SET state = $2, state_at = now() WHERE id = $1`, [
+        orders.a,
+        state,
+      ]);
+      await s.query(
+        `INSERT INTO dealer.order_event (order_id, firm_id, state, at) VALUES ($1, $2, $3, now())`,
+        [orders.a, firmA, state],
+      );
+      await s.query(
+        `INSERT INTO dealer.notification (firm_id, kind, event_key, order_id, order_state)
+         VALUES ($1, 'order', $2, $3, $4)`,
+        [firmA, `order:${orders.a}:${state}`, orders.a, state],
+      );
+    }
+    await expect(
+      s.query(`UPDATE dealer.order_request SET state = 'credit_pending' WHERE id = $1`, [orders.a]),
+    ).rejects.toThrow(/check constraint/);
+    const cols = await seed.admin.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'dealer' AND table_name IN ('order_request', 'order_event')`,
+    );
+    for (const c of cols.rows) expect(c.column_name).not.toMatch(/approv|credit|price_check|nlc/i);
+  });
+
   it('no column holds stock, availability, a reason or a phone', async () => {
     const r = await seed.admin.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns

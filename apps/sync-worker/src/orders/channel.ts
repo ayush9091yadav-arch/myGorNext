@@ -208,12 +208,26 @@ export class FakeOrderChannel implements OrderChannel {
   status(body: Buffer): Promise<StatusAnswer> {
     const forced = this.nextStatus.shift();
     if (forced !== undefined) return Promise.resolve(forced);
-    const req = JSON.parse(body.toString('utf8')) as { ids: string[] };
+    const req = JSON.parse(body.toString('utf8')) as { v?: number; ids: string[] };
+    // A v1 request gets a v1 answer, as Sales Connect does (Ruling 397).
+    const v1 = req.v === 1;
+    const asV1 = (e: OrderStatusEntry): OrderStatusEntry =>
+      !v1
+        ? e
+        : {
+            ...e,
+            state:
+              e.state === 'part_approved'
+                ? 'received'
+                : e.state === 'confirmed'
+                  ? 'approved'
+                  : e.state,
+          };
     const orders: OrderStatusEntry[] = [];
     const unknown: string[] = [];
     for (const id of req.ids) {
       const s = this.states.get(id);
-      if (s !== undefined) orders.push(s);
+      if (s !== undefined) orders.push(asV1(s));
       else if (this.firms.has(id))
         orders.push({
           id,
@@ -228,7 +242,13 @@ export class FakeOrderChannel implements OrderChannel {
     }
     return Promise.resolve({
       kind: 'ok',
-      json: { v: 1, kind: 'order_status', generatedAt: new Date().toISOString(), orders, unknown },
+      json: {
+        v: v1 ? 1 : 2,
+        kind: 'order_status',
+        generatedAt: new Date().toISOString(),
+        orders,
+        unknown,
+      },
     });
   }
 
