@@ -10,6 +10,9 @@ import {
   type DocumentsSummary,
   istToday,
   type DeliveryRow,
+  type DocumentDetail,
+  trimDecimal,
+  type InvoiceDelivery,
   type LedgerQuery,
   type LedgerStatement,
   ledgerBalanceOf,
@@ -88,6 +91,8 @@ const DOCS_WITH_STATUS = `
      WHERE firm_id = $1 AND kind = 'document' AND code = 'IN'
      GROUP BY number)
   SELECT d.id, d.firm_id, d.code, d.number, d.doc_date, d.due_on, d.total, d.cancelled,
+         d.lr_number, d.lr_date, d.transporter, d.own_vehicle, d.vehicle_number,
+         d.eway_bill_number, d.eway_bill_date,
          CASE WHEN d.cancelled THEN 'cancelled'
               WHEN d.code <> 'IN' THEN 'credit'
               WHEN o.open IS NULL OR o.open <= 0 THEN 'paid'
@@ -107,6 +112,62 @@ export interface LedgerHeader {
 }
 
 const iso = (sql: string, as: string) => `to_char(${sql}, 'YYYY-MM-DD') AS ${as}`;
+
+/**
+ * The dispatch columns of `d` (dealer.document) and `s` (dealer.delivery_state), past facts only:
+ * a date after `$today` (the given placeholder) is left out, and so is a state dated after it.
+ */
+const dispatchCols = (today: string) => `d.lr_number,
+       ${iso(`CASE WHEN d.lr_date <= ${today}::date THEN d.lr_date END`, 'lr_date')},
+       d.transporter, d.own_vehicle, d.vehicle_number, d.eway_bill_number,
+       ${iso(`CASE WHEN d.eway_bill_date <= ${today}::date THEN d.eway_bill_date END`, 'eway_bill_date')},
+       CASE WHEN s.state_on IS NULL OR s.state_on <= ${today}::date THEN s.state END AS dstate,
+       ${iso(`CASE WHEN s.state_on <= ${today}::date THEN s.state_on END`, 'state_on')}`;
+
+interface DispatchCols {
+  lr_number: string | null;
+  lr_date: string | null;
+  transporter: string | null;
+  own_vehicle: boolean;
+  vehicle_number: string | null;
+  eway_bill_number: string | null;
+  eway_bill_date: string | null;
+  dstate: 'out_for_delivery' | 'delivered' | null;
+  state_on: string | null;
+}
+
+/**
+ * An invoice's delivery (Rulings 93, 94, 345): delivered (with its date) > out for delivery >
+ * dispatched (an LR, a vehicle or an e-way bill on the invoice) > invoiced.
+ */
+export function deliveryOf(d: DispatchCols): InvoiceDelivery {
+  const delivered = d.dstate === 'delivered' && d.state_on !== null;
+  const dispatched =
+    d.lr_number !== null ||
+    d.lr_date !== null ||
+    d.vehicle_number !== null ||
+    d.eway_bill_number !== null ||
+    d.transporter !== null;
+  return {
+    state: delivered
+      ? 'delivered'
+      : d.dstate === 'out_for_delivery'
+        ? 'out_for_delivery'
+        : dispatched
+          ? 'dispatched'
+          : 'invoiced',
+    dispatchedOn: d.lr_date ?? d.eway_bill_date,
+    outForDeliveryOn: d.dstate === 'out_for_delivery' ? d.state_on : null,
+    deliveredOn: delivered ? d.state_on : null,
+    lrNumber: d.lr_number,
+    lrDate: d.lr_date,
+    transporter: d.transporter,
+    ownVehicle: d.own_vehicle,
+    vehicleNumber: d.vehicle_number,
+    ewayBillNumber: d.eway_bill_number,
+    ewayBillDate: d.eway_bill_date,
+  };
+}
 
 @Injectable()
 export class AccountRepo {
@@ -221,8 +282,8 @@ export class AccountRepo {
   /**
    * Deliveries (Rulings 92-93): the firm's live invoices dated `from`..`to` (validated), newest
    * first, at most DELIVERIES_LIMIT. Past facts only: a stored state dated after `today`, or an
-   * LR date after it, is left out. State: delivered > out for delivery > dispatched (an LR
-   * number or date) > invoiced. SAP keys are never selected.
+   * LR date after it, is left out. State as `deliveryOf` (Ruling 345: an LR, a vehicle or an
+   * e-way bill makes it dispatched). SAP keys are never selected.
    */
   async deliveries(
     tx: DealerTx,
@@ -230,19 +291,8 @@ export class AccountRepo {
     range: { from: string; to: string },
     today: string,
   ): Promise<DeliveryRow[]> {
-    const r = await tx.query<{
-      id: string;
-      number: string;
-      date: string;
-      lr_number: string | null;
-      lr_date: string | null;
-      state: 'out_for_delivery' | 'delivered' | null;
-      state_on: string | null;
-    }>(
-      `SELECT d.id, d.number, ${iso('d.doc_date', '"date"')}, d.lr_number,
-              ${iso('CASE WHEN d.lr_date <= $4::date THEN d.lr_date END', 'lr_date')},
-              CASE WHEN s.state_on IS NULL OR s.state_on <= $4::date THEN s.state END AS state,
-              ${iso('s.state_on', 'state_on')}
+    const r = await tx.query<DispatchCols & { id: string; number: string; date: string }>(
+      `SELECT d.id, d.number, ${iso('d.doc_date', '"date"')}, ${dispatchCols('$4')}
          FROM dealer.document d
          LEFT JOIN dealer.delivery_state s ON s.document_id = d.id AND s.firm_id = d.firm_id
         WHERE d.firm_id = $1 AND d.code = 'IN' AND NOT d.cancelled
@@ -252,22 +302,15 @@ export class AccountRepo {
       [firmId, range.from, range.to, today],
     );
     return r.rows.map((d) => {
-      const delivered = d.state === 'delivered' && d.state_on !== null;
-      const state: DeliveryRow['state'] = delivered
-        ? 'delivered'
-        : d.state === 'out_for_delivery'
-          ? 'out_for_delivery'
-          : d.lr_number !== null || d.lr_date !== null
-            ? 'dispatched'
-            : 'invoiced';
+      const x = deliveryOf(d);
       return {
         id: d.id,
         number: d.number,
         date: d.date,
-        state,
-        lrNumber: d.lr_number,
-        lrDate: d.lr_date,
-        deliveredOn: delivered ? d.state_on : null,
+        state: x.state,
+        lrNumber: x.lrNumber,
+        lrDate: x.lrDate,
+        deliveredOn: x.deliveredOn,
       };
     });
   }
@@ -347,30 +390,37 @@ export class AccountRepo {
     firmId: string,
     f: DocumentsFilter,
     today: string,
+    withDelivery = false,
+    onlyId: string | null = null,
   ): Promise<{ items: DocumentRow[]; last: { d: string; n: string; id: string } | null }> {
-    const r = await tx.query<{
-      id: string;
-      code: DocumentRow['code'];
-      number: string;
-      date: string;
-      due_on: string | null;
-      total: string;
-      cancelled: boolean;
-      pdf: boolean;
-      status: DocumentRow['status'];
-    }>(
+    const r = await tx.query<
+      DispatchCols & {
+        id: string;
+        code: DocumentRow['code'];
+        number: string;
+        date: string;
+        due_on: string | null;
+        total: string;
+        cancelled: boolean;
+        pdf: boolean;
+        status: DocumentRow['status'];
+      }
+    >(
       `WITH d AS (${DOCS_WITH_STATUS})
        SELECT d.id, d.code, d.number, ${iso('d.doc_date', '"date"')}, ${iso('d.due_on', 'due_on')},
               d.total::text AS total, d.cancelled, d.status,
               EXISTS (SELECT 1 FROM dealer.document_pdf p
-                       WHERE p.document_id = d.id AND p.firm_id = d.firm_id) AS pdf
+                       WHERE p.document_id = d.id AND p.firm_id = d.firm_id) AS pdf,
+              ${dispatchCols('$2')}
          FROM d
+         LEFT JOIN dealer.delivery_state s ON s.document_id = d.id AND s.firm_id = d.firm_id
         WHERE d.doc_date >= $11::date
           AND ($3::text IS NULL OR d.code = $3)
           AND ($4::date IS NULL OR d.doc_date >= $4::date)
           AND ($5::date IS NULL OR d.doc_date <= $5::date)
           AND ($6::text IS NULL OR starts_with(upper(d.number), upper($6)))
           AND ($12::text IS NULL OR d.status = $12)
+          AND ($13::uuid IS NULL OR d.id = $13::uuid)
           AND ($7::date IS NULL OR (d.doc_date, d.number COLLATE "C", d.id)
                                      < ($7::date, $8::text COLLATE "C", $9::uuid))
         ORDER BY d.doc_date DESC, d.number COLLATE "C" DESC, d.id DESC
@@ -388,6 +438,7 @@ export class AccountRepo {
         DOCUMENTS_PAGE + 1,
         DATA_START,
         f.status ?? null,
+        onlyId,
       ],
     );
     const rows = r.rows.slice(0, DOCUMENTS_PAGE);
@@ -403,11 +454,101 @@ export class AccountRepo {
         cancelled: d.cancelled,
         pdf: d.pdf,
         status: d.status,
+        // Ruling 345: only while deliveries are on, and only on a live invoice.
+        ...(withDelivery && {
+          delivery: d.code === 'IN' && !d.cancelled ? deliveryOf(d) : null,
+        }),
       })),
       last:
         r.rows.length > DOCUMENTS_PAGE && tail !== undefined
           ? { d: tail.date, n: tail.number, id: tail.id }
           : null,
+    };
+  }
+
+  /**
+   * One document with its product lines and totals (Ruling 346), or null when the session firm
+   * has no such document (another firm's id answers exactly like a missing one: RLS + firm id).
+   * A line links to its catalogue product only when `mayShop`.
+   */
+  async documentDetail(
+    tx: DealerTx,
+    firmId: string,
+    id: string,
+    today: string,
+    withDelivery: boolean,
+    mayShop: boolean,
+  ): Promise<DocumentDetail | null> {
+    const doc = (await this.documents(tx, firmId, {}, today, withDelivery, id)).items[0];
+    if (doc === undefined) return null;
+    const lines = await tx.query<{
+      name: string;
+      item_code: string | null;
+      model: string | null;
+      product_id: string | null;
+      units: string;
+      rate: string;
+      discount_pct: string;
+      taxable: string;
+      gst_pct: string;
+      gst_amount: string;
+      line_total: string;
+    }>(
+      `SELECT l.item_name AS name, l.item_code, i.model, i.id AS product_id,
+              l.quantity::text AS units, l.rate::text AS rate, l.discount_pct::text AS discount_pct,
+              l.taxable::text AS taxable, l.gst_pct::text AS gst_pct,
+              l.gst_amount::text AS gst_amount, l.line_total::text AS line_total
+         FROM dealer.document_line l
+         LEFT JOIN catalogue.item i ON i.code = l.item_code
+        WHERE l.document_id = $1 AND l.firm_id = $2
+        ORDER BY l.line_no`,
+      [id, firmId],
+    );
+    const t = (
+      await tx.query<{
+        taxable: string | null;
+        discount: string | null;
+        other_charges: string | null;
+        cgst: string | null;
+        sgst: string | null;
+        igst: string | null;
+        round_off: string | null;
+      }>(
+        `SELECT taxable::text, discount::text, other_charges::text, cgst::text, sgst::text,
+                igst::text, round_off::text
+           FROM dealer.document WHERE id = $1 AND firm_id = $2`,
+        [id, firmId],
+      )
+    ).rows[0];
+    const totals =
+      t?.taxable == null
+        ? null
+        : {
+            taxable: t.taxable,
+            discount: t.discount ?? '0.00',
+            otherCharges: t.other_charges ?? '0.00',
+            cgst: t.cgst ?? '0.00',
+            sgst: t.sgst ?? '0.00',
+            igst: t.igst ?? '0.00',
+            roundOff: t.round_off ?? '0.00',
+            total: doc.total,
+          };
+    return {
+      document: doc,
+      lines: lines.rows.map((l) => ({
+        name: l.name,
+        itemCode: l.item_code,
+        model: l.model,
+        productId: mayShop ? l.product_id : null,
+        units: trimDecimal(l.units),
+        rate: l.rate,
+        discountPct: trimDecimal(l.discount_pct),
+        taxable: l.taxable,
+        gstPct: trimDecimal(l.gst_pct),
+        gstAmount: l.gst_amount,
+        lineTotal: l.line_total,
+      })),
+      totals,
     };
   }
 

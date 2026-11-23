@@ -68,6 +68,11 @@ export class SapAccountSource implements AccountSource {
 }
 
 const CARD = /^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$/;
+/** Rows a fixture written before Ruling 346 does not hold: read as none. */
+const OPTIONAL_IN_FIXTURES: ReadonlySet<AccountQueryName> = new Set([
+  'documentLines',
+  'documentTaxes',
+]);
 const one = <T>(rows: T[]): T | undefined => (rows.length === 1 ? rows[0] : undefined);
 
 /** Reads `<dir>/<cardCode>.json` (SapAccountRows; unknown keys ignored). Development/test only. */
@@ -123,7 +128,8 @@ export class FixtureAccountSource implements AccountSource {
     const src = raw as Record<string, unknown>;
     const out: Partial<Record<AccountQueryName, unknown[]>> = {};
     for (const name of ACCOUNT_QUERY_NAMES) {
-      const v = src[name];
+      // Ruling 346: fixtures written before the document lines existed have none.
+      const v = OPTIONAL_IN_FIXTURES.has(name) && src[name] === undefined ? [] : src[name];
       if (!Array.isArray(v)) throw new Error(`fixture is missing the ${name} rows`);
       out[name] = v;
     }

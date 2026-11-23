@@ -369,6 +369,12 @@ describe('buildFirmDataset', () => {
       cancelled: true,
       lrNumber: null,
       lrDate: null,
+      transporter: null,
+      ownVehicle: false,
+      vehicleNumber: null,
+      ewayBillNumber: null,
+      ewayBillDate: null,
+      totals: null,
     });
     expect(docs.find((d) => d.number === '6002')).toMatchObject({
       code: 'CN',
@@ -761,5 +767,92 @@ describe('ship-to addresses (plan 13, Ruling 247)', () => {
     expect(out[0]!.lines[0]).toHaveLength(100);
     expect(out[1]!.lines[2]).toBe('tab here new');
     for (const a of out) expect(a.lines.length).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('dispatch details (Ruling 345)', () => {
+  it('keeps only checked references: the VT card name, the plate, the e-way bill', () => {
+    const d = build().documents.find((x) => x.number === '5001');
+    expect(d).toMatchObject({
+      lrNumber: 'LR-77',
+      lrDate: '2026-04-06',
+      transporter: 'Mark Express Pvt Ltd',
+      ownVehicle: false,
+      vehicleNumber: 'GJ05CU1767',
+      ewayBillNumber: '602223636020',
+      ewayBillDate: '2026-04-05',
+    });
+  });
+
+  it('SELF is our own vehicle; typed text, a non-VT code or a bad plate is dropped', () => {
+    const rows = sapRows();
+    const inv = rows.documents[0]!;
+    Object.assign(inv, {
+      Trnsport: 'SELF',
+      TrnsportName: null,
+      Vehicle: 'Mahendra Kaka',
+      EWayBillNo: '12345',
+      EWayBillDate: '2026-04-01',
+    });
+    expect(build(rows).documents[0]).toMatchObject({
+      transporter: null,
+      ownVehicle: true,
+      vehicleNumber: null,
+      ewayBillNumber: null,
+      ewayBillDate: null,
+    });
+    Object.assign(inv, { Trnsport: 'Ravi', TrnsportName: 'Ravi Kumar' });
+    expect(build(rows).documents[0]).toMatchObject({ transporter: null, ownVehicle: false });
+  });
+
+  it('a credit note carries no dispatch details', () => {
+    const cn = build().documents.find((x) => x.number === '6001');
+    expect(cn).toMatchObject({ transporter: null, vehicleNumber: null, ewayBillNumber: null });
+  });
+});
+
+describe('document lines and totals (Ruling 346)', () => {
+  it('lines of kept documents only, names tidied, line total = taxable + GST', () => {
+    const lines = build().documentLines;
+    expect(lines.map((l) => `${l.docEntry}:${l.lineNo}`)).toEqual(['501:0', '501:1', '601:0']);
+    expect(lines[0]).toEqual({
+      sapType: 13,
+      docEntry: 501,
+      lineNo: 0,
+      itemCode: 'CAT-0001',
+      itemName: 'Test LED TV 43',
+      quantity: '2.000',
+      rate: '4000.00',
+      discountPct: '0.00',
+      taxable: '8000.00',
+      gstPct: '18.00',
+      gstAmount: '1440.00',
+      lineTotal: '9440.00',
+    });
+    expect(lines[1]).toMatchObject({ discountPct: '20.00', lineTotal: '2360.00' });
+    // No item master name: the code stands in.
+    expect(lines[2]).toMatchObject({ itemName: 'CAT-0001', quantity: '0.500' });
+  });
+
+  it('totals: Σ taxable, CGST / SGST / IGST from the tax rows, header charges and round-off', () => {
+    const docs = build().documents;
+    expect(docs.find((d) => d.number === '5001')?.totals).toEqual({
+      taxable: '10000.00',
+      discount: '0.00',
+      otherCharges: '0.00',
+      cgst: '900.00',
+      sgst: '900.00',
+      igst: '0.00',
+      roundOff: '0.00',
+    });
+    expect(docs.find((d) => d.number === '6001')?.totals).toMatchObject({ igst: '180.00' });
+    // A fixture written before 346 holds no totals.
+    expect(docs.find((d) => d.number === '5002')?.totals).toBeNull();
+  });
+
+  it('free text, warehouse, serial and cost columns never reach a line', () => {
+    const json = JSON.stringify(buildFirmDataset(sapRowsWithFreeText(), opts).documentLines);
+    expect(json).not.toContain(SECRET);
+    expect(json).not.toMatch(/WhsCode|Serial|StockPrice|GrssProfit|Dscription|FreeTxt/);
   });
 });

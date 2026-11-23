@@ -37,7 +37,8 @@ export type IconName =
   | 'calendar'
   | 'help'
   | 'switch'
-  | 'cart';
+  | 'cart'
+  | 'truck';
 
 interface P {
   name: IconName;
@@ -246,6 +247,15 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
         return <Path {...st} d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />;
       case 'close':
         return <Path {...st} d="M6 6l12 12M18 6 6 18" />;
+      case 'truck':
+        return (
+          <>
+            <Path {...fl} d="M2.5 6.5h11v9.5h-11z" />
+            <Path {...st} d="M13.5 9.5h4l3 3.2V16h-7" />
+            <Circle {...st} cx="6.5" cy="17.5" r="1.6" />
+            <Circle {...st} cx="16.5" cy="17.5" r="1.6" />
+          </>
+        );
     }
   })();
   return (

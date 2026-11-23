@@ -158,6 +158,20 @@ export const document = dealer.table(
     /** Dispatch facts from the invoice (migration 024, Ruling 93); checked against LR_NUMBER. */
     lrNumber: text('lr_number'),
     lrDate: date('lr_date'),
+    /** Dispatch details from the invoice (migration 037, Ruling 345); checked references only. */
+    transporter: text('transporter'),
+    ownVehicle: boolean('own_vehicle').notNull().default(false),
+    vehicleNumber: text('vehicle_number'),
+    ewayBillNumber: text('eway_bill_number'),
+    ewayBillDate: date('eway_bill_date'),
+    /** Totals from SAP (migration 036, Ruling 346); null on rows stored before 036. */
+    taxable: money('taxable'),
+    discount: money('discount'),
+    otherCharges: money('other_charges'),
+    cgst: money('cgst'),
+    sgst: money('sgst'),
+    igst: money('igst'),
+    roundOff: money('round_off'),
   },
   (t) => [
     unique().on(t.firmId, t.sapType, t.docEntry),
@@ -182,6 +196,38 @@ export const documentPdf = dealer.table(
     sourceUploadedAt: text('source_uploaded_at'),
   },
   (t) => [
+    foreignKey({
+      columns: [t.documentId, t.firmId],
+      foreignColumns: [document.id, document.firmId],
+    }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * A document's product lines (migration 036, Ruling 346): item, quantity, rate, discount, taxable
+ * value and GST. Never a serial, warehouse, stock, cost or remark. Forced RLS; composite FK.
+ */
+export const documentLine = dealer.table(
+  'document_line',
+  {
+    documentId: uuid('document_id').notNull(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id),
+    lineNo: integer('line_no').notNull(),
+    itemCode: text('item_code'),
+    itemName: text('item_name').notNull(),
+    quantity: numeric('quantity', { precision: 14, scale: 3 }).notNull(),
+    rate: money('rate').notNull(),
+    discountPct: numeric('discount_pct', { precision: 6, scale: 2 }).notNull().default('0'),
+    taxable: money('taxable').notNull(),
+    gstPct: numeric('gst_pct', { precision: 5, scale: 2 }).notNull(),
+    gstAmount: money('gst_amount').notNull(),
+    lineTotal: money('line_total').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.documentId, t.lineNo] }),
+    index('document_line_firm_idx').on(t.firmId),
     foreignKey({
       columns: [t.documentId, t.firmId],
       foreignColumns: [document.id, document.firmId],

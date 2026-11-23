@@ -30,6 +30,7 @@ import { AsOf, Chip, GroupHead, HelpCard, Notice, Sheet, StatusBadge, TypeChip }
 import { h } from './HomeScreen';
 import { amount, o_ } from './OutstandingScreen';
 import { PdfButton } from './PdfButton';
+import { DeliveryChip, DocumentDetailScreen } from './DocumentDetail';
 
 /** The words under the search field when the term cannot be sent (Ruling 213). */
 export const DOC_TERM_PROBLEM = 'Use letters, numbers, / or - only.';
@@ -41,23 +42,43 @@ export const DOC_SEARCH_MS = 300;
  * that has one, and for documents.pdf roles the PDF control, or "PDF not available yet" as plain
  * text (not a control) on a row without one (Ruling 213). Pure, for tests.
  */
-export function DocRow({ x, today, mayPdf }: { x: DocumentRow; today: string; mayPdf: boolean }) {
+export function DocRow({
+  x,
+  today,
+  mayPdf,
+  onOpen,
+}: {
+  x: DocumentRow;
+  today: string;
+  mayPdf: boolean;
+  onOpen?: (x: DocumentRow) => void;
+}) {
   return (
     <View style={o_.row}>
-      <View style={o_.line}>
-        <View style={o_.doc}>
-          <TypeChip code={x.code} />
-          <Text style={[o_.no, x.cancelled && h.void]}>{x.number}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${x.code} ${x.number}`}
+        disabled={onOpen === undefined}
+        onPress={() => onOpen?.(x)}
+        style={d.open}
+      >
+        <View style={o_.line}>
+          <View style={o_.doc}>
+            <TypeChip code={x.code} />
+            <Text style={[o_.no, x.cancelled && h.void]}>{x.number}</Text>
+          </View>
+          <Text style={o_.open}>{amount(x.total)}</Text>
         </View>
-        <Text style={o_.open}>{amount(x.total)}</Text>
-      </View>
-      <View style={[o_.doc, d.left]}>
-        <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
-        <Text style={[h.sub, d.when]} numberOfLines={1}>
-          {formatDmy(x.date)}
-          {x.code === 'IN' && x.dueOn !== null ? ` · Due ${formatDmy(x.dueOn)}` : ''}
-        </Text>
-      </View>
+        <View style={[o_.doc, d.left]}>
+          <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
+          <Text style={[h.sub, d.when]} numberOfLines={1}>
+            {formatDmy(x.date)}
+            {x.code === 'IN' && x.dueOn !== null ? ` · Due ${formatDmy(x.dueOn)}` : ''}
+          </Text>
+          {onOpen && <Icon name="chevron" size={16} color={t.ink600} />}
+        </View>
+        {x.code === 'IN' && !x.cancelled && <DeliveryChip delivery={x.delivery} />}
+      </Pressable>
       {mayPdf && x.pdf && (
         <View style={d.acts}>
           <PdfButton
@@ -126,11 +147,15 @@ export function DocumentsScreen({
   today,
   mayPdf,
   initialQuery = '',
+  openProduct,
 }: {
   today: string;
   mayPdf: boolean;
   initialQuery?: string;
+  /** Opens a product page in Shop (Ruling 346: an item line links to its product). */
+  openProduct?: (id: string) => void;
 }) {
+  const [opened, setOpened] = useState<DocumentRow | null>(null);
   const [range, setRange] = useState<Range>(() => thisFinancialYear(today, 'today'));
   const [type, setType] = useState<'IN' | 'CN' | 'GR' | null>(null);
   const [status, setStatus] = useState<DocumentStatusFilter | null>(null);
@@ -196,6 +221,17 @@ export function DocumentsScreen({
       ? '1 document'
       : `${items.length} documents`;
 
+  if (opened !== null)
+    return (
+      <DocumentDetailScreen
+        row={opened}
+        today={today}
+        mayPdf={mayPdf}
+        onBack={() => setOpened(null)}
+        openProduct={openProduct}
+      />
+    );
+
   return (
     <ScrollView style={h.scroll} contentContainerStyle={h.body} keyboardShouldPersistTaps="handled">
       <View style={o_.head}>
@@ -260,7 +296,7 @@ export function DocumentsScreen({
                   }`}
                 />
                 {g.rows.map((x) => (
-                  <DocRow key={x.id} x={x} today={today} mayPdf={mayPdf} />
+                  <DocRow key={x.id} x={x} today={today} mayPdf={mayPdf} onOpen={setOpened} />
                 ))}
               </View>
             );
@@ -289,6 +325,7 @@ export function DocumentsScreen({
 
 const d = StyleSheet.create({
   when: { flexShrink: 1 },
+  open: { gap: 6 },
   acts: { alignItems: 'flex-end', marginTop: 6 },
   filters: { backgroundColor: t.surface },
   statusRow: { paddingTop: 0 },

@@ -349,13 +349,31 @@ export class Seeder {
       /** Dispatch facts (Ruling 93). */
       lrNumber?: string | null;
       lrDate?: string | null;
+      /** Dispatch details (Ruling 345). */
+      transporter?: string | null;
+      ownVehicle?: boolean;
+      vehicleNumber?: string | null;
+      ewayBillNumber?: string | null;
+      ewayBillDate?: string | null;
+      /** Totals (Ruling 346). */
+      totals?: {
+        taxable: string;
+        discount: string;
+        otherCharges: string;
+        cgst: string;
+        sgst: string;
+        igst: string;
+        roundOff: string;
+      };
     },
   ): Promise<string> {
     const r = await this.sync.query<{ id: string }>(
       `INSERT INTO dealer.document
          (firm_id, code, sap_type, doc_entry, number, doc_date, due_on, total, cancelled,
-          lr_number, lr_date)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+          lr_number, lr_date, transporter, own_vehicle, vehicle_number, eway_bill_number,
+          eway_bill_date, taxable, discount, other_charges, cgst, sgst, igst, round_off)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+               $19, $20, $21, $22, $23) RETURNING id`,
       [
         firmId,
         d.code,
@@ -368,9 +386,60 @@ export class Seeder {
         d.cancelled ?? false,
         d.lrNumber ?? null,
         d.lrDate ?? null,
+        d.transporter ?? null,
+        d.ownVehicle ?? false,
+        d.vehicleNumber ?? null,
+        d.ewayBillNumber ?? null,
+        d.ewayBillDate ?? null,
+        d.totals?.taxable ?? null,
+        d.totals?.discount ?? null,
+        d.totals?.otherCharges ?? null,
+        d.totals?.cgst ?? null,
+        d.totals?.sgst ?? null,
+        d.totals?.igst ?? null,
+        d.totals?.roundOff ?? null,
       ],
     );
     return r.rows[0]?.id ?? '';
+  }
+
+  /** A product line of one of the firm's documents (Ruling 346). */
+  async documentLine(
+    documentId: string,
+    firmId: string,
+    l: {
+      lineNo: number;
+      itemCode: string | null;
+      itemName: string;
+      quantity: string;
+      rate: string;
+      discountPct?: string;
+      taxable: string;
+      gstPct: string;
+      gstAmount: string;
+      lineTotal: string;
+    },
+  ): Promise<void> {
+    await this.sync.query(
+      `INSERT INTO dealer.document_line
+         (document_id, firm_id, line_no, item_code, item_name, quantity, rate, discount_pct,
+          taxable, gst_pct, gst_amount, line_total)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        documentId,
+        firmId,
+        l.lineNo,
+        l.itemCode,
+        l.itemName,
+        l.quantity,
+        l.rate,
+        l.discountPct ?? '0',
+        l.taxable,
+        l.gstPct,
+        l.gstAmount,
+        l.lineTotal,
+      ],
+    );
   }
 
   /** A delivery state reported by Sales Connect (Ruling 94) for one of the firm's documents. */
@@ -427,6 +496,7 @@ export class Seeder {
       'notify_pref',
       'delivery_state',
       'document_pdf',
+      'document_line',
       'document',
       'open_item',
       'ledger_line',

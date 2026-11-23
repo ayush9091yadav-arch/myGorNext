@@ -360,6 +360,9 @@ function simulate(firm: DevFirm, today: string, catalogue: CatalogueCode[]): Dev
     documents: [],
     invoiceItems: [],
     shipTo: [],
+    // Ruling 346: synthetic documents carry no product lines (the detail shows none).
+    documentLines: [],
+    documentTaxes: [],
   };
   const documents: DocRecord[] = [];
   const open: Openable[] = [];

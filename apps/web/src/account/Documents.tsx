@@ -20,6 +20,7 @@ import { DOWNLOAD_FAILED, TOO_MANY_DOWNLOADS, downloadPdf } from './download';
 import { formatAmount, formatDmy } from './format';
 import { Icon } from './icons';
 import { DOC_GLYPH, HelpCard, StatusBadge, TypeChip, cx } from './ui';
+import { DeliveryChip, DocumentDetail } from './DocumentDetail';
 import { useAccountQuery } from './useAccountQuery';
 
 type DocType = 'IN' | 'CN' | 'GR';
@@ -71,6 +72,9 @@ interface More {
 export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
   const role = useMe().role;
   const mayPdf = can(role, 'documents.pdf');
+  const mayShop = can(role, 'catalogue.view');
+  // Ruling 346: a document opens its detail (lines, totals, delivery) in place of the list.
+  const [opened, setOpened] = useState<DocumentRow | null>(null);
   const today = istToday(new Date());
   const [type, setType] = useState<DocType | null>(null);
   const [status, setStatus] = useState<DocumentStatusFilter | null>(null);
@@ -181,6 +185,18 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
   }
   const tail = items.at(-1);
   const lastMonth = tail ? monthKey(tail.date) : '';
+
+  if (opened !== null)
+    return (
+      <DocumentDetail
+        row={opened}
+        mayPdf={mayPdf}
+        mayShop={mayShop}
+        onBack={() => setOpened(null)}
+        onDownload={(d) => void download(d)}
+        busy={busyId !== null}
+      />
+    );
 
   return (
     <section className="page docs" aria-labelledby="t-documents">
@@ -359,7 +375,17 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
                             </td>
                             <td role="cell" className="c-doc">
                               <TypeChip code={d.code} />
-                              <span className="c-no">{d.number}</span>
+                              <button
+                                type="button"
+                                className="c-no doc-open"
+                                aria-label={`Open ${label}`}
+                                onClick={() => setOpened(d)}
+                              >
+                                {d.number}
+                              </button>
+                              {d.code === 'IN' && !d.cancelled && (
+                                <DeliveryChip delivery={d.delivery} />
+                              )}
                             </td>
                             <td role="cell" className={cx('c-due', !d.dueOn && 'c-none')}>
                               {d.dueOn ? formatDmy(d.dueOn) : '—'}

@@ -1,4 +1,6 @@
 import {
+  can,
+  DocumentDetailResponse,
   DocumentsQuery,
   DocumentsResponse,
   DocumentsSummaryQuery,
@@ -20,6 +22,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
+import type { AppConfig } from '../config.js';
+import { CONFIG } from '../infra.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { AccountRepo, type DocumentsFilter } from './account.repo.js';
 import { DownloadLimit } from './download-limit.js';
@@ -100,6 +104,7 @@ export class DocumentsController {
   constructor(
     @Inject(AccountRepo) private readonly repo: AccountRepo,
     @Inject(DownloadLimit) private readonly limit: DownloadLimit,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   @Get()
@@ -110,7 +115,10 @@ export class DocumentsController {
   ): Promise<DocumentsResponse> {
     const filter = parseDocumentsQuery(raw);
     return this.repo.read(s, async (tx, { asOf, today }) => {
-      const page = await this.repo.documents(tx, s.firmId, filter, today);
+      // Ruling 345: each invoice carries its dispatch details and delivery state while
+      // deliveries are on (DELIVERIES_ENABLED), for the roles that may see deliveries.
+      const withDelivery = this.cfg.features.deliveries && can(s.role, 'deliveries.view');
+      const page = await this.repo.documents(tx, s.firmId, filter, today, withDelivery);
       return DocumentsResponse.parse({
         data: {
           items: page.items,
@@ -135,6 +143,34 @@ export class DocumentsController {
         asOf: asOf.toISOString(),
       }),
     );
+  }
+
+  /**
+   * One document's detail (Ruling 346): the row (with its delivery while deliveries are on), the
+   * product lines and the totals. Another firm's id answers exactly like a missing one. The
+   * lines show what the document's PDF shows (rates and amounts), so the same roles as the PDF
+   * (documents.pdf: not the viewer).
+   */
+  @Get(':id')
+  @RequirePermission('documents.pdf')
+  async detail(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+  ): Promise<DocumentDetailResponse> {
+    if (!z.uuid().safeParse(id).success) throw notFound();
+    const withDelivery = this.cfg.features.deliveries && can(s.role, 'deliveries.view');
+    return this.repo.read(s, async (tx, { asOf, today }) => {
+      const d = await this.repo.documentDetail(
+        tx,
+        s.firmId,
+        id,
+        today,
+        withDelivery,
+        can(s.role, 'catalogue.view'),
+      );
+      if (d === null) throw notFound();
+      return DocumentDetailResponse.parse({ data: d, asOf: asOf.toISOString() });
+    });
   }
 
   /**

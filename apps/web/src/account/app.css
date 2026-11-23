@@ -3010,3 +3010,207 @@
     max-width: 760px;
   }
 }
+
+/* ---------- Document detail and delivery on the invoice (Rulings 345, 346) ---------- */
+.doc-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line-300, #c9c9c4);
+  text-underline-offset: 3px;
+}
+.doc-open:hover {
+  color: var(--amber-800);
+}
+.dlv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--amber-800);
+  white-space: nowrap;
+}
+.dlv-chip.done {
+  color: var(--green-700);
+}
+@media (max-width: 767px) {
+  .c-doc .dlv-chip {
+    display: flex;
+    margin: 4px 0 0;
+  }
+}
+.dd-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--amber-800);
+}
+.ic.flip {
+  transform: scaleX(-1);
+}
+.doc-detail .page-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dd-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 8px 0 12px;
+  color: var(--ink-700);
+}
+.dd-total {
+  margin-left: auto;
+  font-size: 20px;
+  color: var(--ink-900);
+}
+.dd-grid {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 1024px) {
+  .dd-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .dd-grid > .dd-card:first-child {
+    grid-row: span 2;
+  }
+}
+.dd-card {
+  background: var(--surface);
+}
+.dd-steps {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.dd-step {
+  position: relative;
+  display: grid;
+  padding: 0 0 14px 26px;
+}
+.dd-step::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--green-700);
+}
+.dd-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 16px;
+  bottom: 0;
+  width: 2px;
+  background: var(--green-700);
+}
+.dd-step.now .dd-step-label {
+  color: var(--green-700);
+}
+.dd-step-label {
+  font-weight: 600;
+}
+.dd-step-on,
+.dd-step-note,
+.dd-note,
+.dd-line-code,
+.dd-line-gst {
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.dd-note {
+  margin: 4px 0;
+}
+.dd-facts {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-200);
+}
+.dd-sub {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.dd-fact,
+.dd-totals .bucket {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+.dd-fact dt,
+.dd-totals dt {
+  color: var(--ink-600);
+}
+.dd-fact dd,
+.dd-totals dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.dd-totals .bucket {
+  border-bottom: 1px solid var(--line-200);
+}
+.dd-totals .bucket.strong {
+  border-bottom: 0;
+  font-weight: 700;
+}
+.dd-totals .bucket.strong dt,
+.dd-totals .bucket.strong dd {
+  color: var(--ink-900);
+  font-weight: 700;
+}
+.dd-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dd-line {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-200);
+}
+.dd-line:last-child {
+  border-bottom: 0;
+}
+.dd-line-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dd-line-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dd-line-name.link {
+  color: var(--amber-800);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dd-line-total {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dd-line-price {
+  font-size: 14px;
+  color: var(--ink-700);
+}

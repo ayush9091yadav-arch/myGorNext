@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { withAsOf } from './asof.js';
 import { DocType } from './doc-types.js';
+import { InvoiceDelivery } from './dispatch.js';
 
 /** Money is a 2-decimal string (numeric(14,2) in the database). */
 export const Money = z.string().regex(/^-?\d+\.\d{2}$/);
@@ -110,6 +111,12 @@ export const DocumentRow = z.object({
   cancelled: z.boolean(),
   pdf: z.boolean(),
   status: DocumentStatus,
+  /**
+   * Ruling 345: an invoice's dispatch details and delivery state, while deliveries are on
+   * (DELIVERIES_ENABLED); null on a credit note, a goods return or a cancelled invoice. Optional
+   * so an answer from an API built before 345 still parses.
+   */
+  delivery: InvoiceDelivery.nullable().optional(),
 });
 export type DocumentRow = z.infer<typeof DocumentRow>;
 

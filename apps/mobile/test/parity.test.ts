@@ -578,3 +578,103 @@ describe('small parity fixes (Ruling 218)', () => {
     expect(src('account/MessageSettings.tsx')).toMatch(/quiet: quietOn \? \{ from, to \} : null/);
   });
 });
+
+const dd = await import('../src/account/DocumentDetail');
+
+describe('delivery on the invoice and document detail (Rulings 345, 346)', () => {
+  const delivered = {
+    state: 'delivered' as const,
+    dispatchedOn: '2026-11-18',
+    outForDeliveryOn: null,
+    deliveredOn: '2026-11-19',
+    lrNumber: 'LR-77',
+    lrDate: '2026-11-18',
+    transporter: 'Mark Express Pvt Ltd',
+    ownVehicle: false,
+    vehicleNumber: null,
+    ewayBillNumber: '602223636020',
+    ewayBillDate: '2026-11-17',
+  };
+
+  it('an invoice row carries a short delivery chip; none before dispatch or on a CN', () => {
+    expect(
+      textOf(render(ds.DocRow, { x: doc({ delivery: delivered }), today: TODAY, mayPdf: false })),
+    ).toContain('Delivered 19-11');
+    const own = { ...delivered, state: 'dispatched' as const, deliveredOn: null };
+    expect(
+      textOf(render(ds.DocRow, { x: doc({ delivery: own }), today: TODAY, mayPdf: false })),
+    ).toContain('Dispatched 18-11');
+    const none = {
+      ...delivered,
+      state: 'invoiced' as const,
+      dispatchedOn: null,
+      deliveredOn: null,
+    };
+    expect(
+      textOf(render(ds.DocRow, { x: doc({ delivery: none }), today: TODAY, mayPdf: false })),
+    ).not.toMatch(/Dispatched|Delivered|Out for/);
+    const cn = doc({ code: 'CN', dueOn: null, status: 'credit', delivery: delivered });
+    expect(textOf(render(ds.DocRow, { x: cn, today: TODAY, mayPdf: false }))).not.toContain(
+      'Delivered',
+    );
+  });
+
+  it('the delivery block: past steps only, and every dispatch detail Xcelerate holds', () => {
+    const text = textOf(render(dd.DeliveryBlock, { date: '2026-11-17', delivery: delivered }));
+    for (const w of [
+      'Invoiced',
+      'Dispatched',
+      'Out for delivery',
+      'Delivered',
+      '19-11-2026',
+      'Dispatch details',
+      'Mark Express Pvt Ltd',
+      'LR-77',
+      'E-way bill number',
+      '602223636020',
+    ])
+      expect(text).toContain(w);
+    expect(text).not.toMatch(/expected|arriv|estimat/i);
+    const own = {
+      ...delivered,
+      state: 'dispatched' as const,
+      deliveredOn: null,
+      transporter: null,
+      ownVehicle: true,
+      vehicleNumber: 'GJ05CU1767',
+      lrNumber: null,
+      lrDate: null,
+    };
+    const t2 = textOf(render(dd.DeliveryBlock, { date: '2026-11-17', delivery: own }));
+    expect(t2).toContain('GroNext vehicle');
+    expect(t2).toContain('GJ 05 CU 1767');
+    // Not reached yet: never listed (no tracker of future steps).
+    expect(t2).not.toMatch(/Out for delivery|Delivered/);
+  });
+
+  it('a line links to its product only when there is one and the shop is open', () => {
+    const line = {
+      name: 'Synth TV 43',
+      itemCode: 'TV-43',
+      model: 'ST-43X',
+      productId: '00000000-0000-4000-8000-000000000001',
+      units: '2',
+      rate: '4000.00',
+      discountPct: '5',
+      taxable: '7600.00',
+      gstPct: '18',
+      gstAmount: '1368.00',
+      lineTotal: '8968.00',
+    };
+    const open = vi.fn();
+    const linked = render(dd.LineRow, { line, openProduct: open });
+    expect(textOf(linked)).toContain('2 × ₹4,000.00 · 5% off');
+    expect(textOf(linked)).toContain('Model ST-43X · TV-43');
+    expect(textOf(linked)).toContain('GST 18% ₹1,368.00');
+    const link = all(linked).find((e) => e.props['accessibilityRole'] === 'link');
+    (link?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenCalledWith(line.productId);
+    const plain = render(dd.LineRow, { line: { ...line, productId: null }, openProduct: open });
+    expect(all(plain).some((e) => e.props['accessibilityRole'] === 'link')).toBe(false);
+  });
+});
