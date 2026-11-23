@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
-import { OFFER_LIMITS, OfferCard, ProductBundle } from './offers.js';
+import { OFFER_LIMITS, OfferBenefit, OfferCard, ProductBundle } from './offers.js';
 
 /**
  * Catalogue contracts (plan 6, decisions 101-111). Two halves: the SC-2 feed that Sales
@@ -64,6 +64,15 @@ export const ProductCard = z.object({
 });
 export type ProductCard = z.infer<typeof ProductCard>;
 
+/**
+ * A live brand offer on a product page (Ruling 344): the card and the benefit lines that cover
+ * this product, brand-stated fields only. An older API sent no lines (empty).
+ */
+export const ProductOffer = OfferCard.extend({
+  lines: z.array(OfferBenefit).max(OFFER_LIMITS.lines).default([]),
+});
+export type ProductOffer = z.infer<typeof ProductOffer>;
+
 /** Specs are the listed fields only (decision 105): nothing parsed from names. */
 export const Product = ProductCard.extend({
   partNo: z.string().nullable(),
@@ -72,7 +81,7 @@ export const Product = ProductCard.extend({
   group: z.object({ slug: CatalogueSlug, name: z.string() }),
   photos: z.array(PhotoRef).max(6),
   /** The live brand offers covering this product, ending soonest first (decision 124). */
-  offers: z.array(OfferCard).max(OFFER_LIMITS.product),
+  offers: z.array(ProductOffer).max(OFFER_LIMITS.product),
 });
 export type Product = z.infer<typeof Product>;
 export const ProductResponse = withAsOf(Product);

@@ -336,14 +336,25 @@ export async function productOffers(
   tx: DealerTx,
   itemId: string,
   today: string,
-): Promise<OfferCard[]> {
+): Promise<(OfferCard & { lines: OfferBenefit[] })[]> {
   const rows = await liveOfferRows(
     tx,
     today,
     `AND o.id IN (SELECT offer_id FROM (${coverSql('$1::date')}) c2 WHERE c2.item_id = $2::uuid)`,
     [itemId],
   );
-  return cards(tx, rows.slice(0, OFFER_LIMITS.product), today, itemId);
+  const shown = rows.slice(0, OFFER_LIMITS.product);
+  // Ruling 344: the lines covering this product, for the product page's offer cards.
+  const lines = await liveLines(
+    tx,
+    shown.map((o) => o.id),
+    today,
+    itemId,
+  );
+  return shown.map((o) => {
+    const own = lines.get(o.id) ?? [];
+    return { ...card(o, own), lines: own.map(benefit) };
+  });
 }
 
 export interface OfferDetail extends OfferCard {

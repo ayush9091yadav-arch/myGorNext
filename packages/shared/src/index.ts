@@ -24,3 +24,4 @@ export * from './notifications.js';
 export * from './period.js';
 export * from './app-release.js';
 export * from './orders.js';
+export * from './product-offers.js';
