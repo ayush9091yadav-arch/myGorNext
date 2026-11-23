@@ -30,6 +30,7 @@ export * from './period.js';
 export * from './app-release.js';
 export * from './orders.js';
 export * from './wishlist.js';
+export * from './announcements.js';
 export * from './product-offers.js';
 export * from './doc-refs.js';
 export * from './product-page.js';

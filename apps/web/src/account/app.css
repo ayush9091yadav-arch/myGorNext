@@ -266,6 +266,75 @@
 .firm-toggle[aria-expanded='true'] .ic {
   transform: rotate(180deg);
 }
+/* Ruling 411: the announcement bar, one thin line under the firm row on Home and Shop. Normal is
+   a light grey band; urgent amber with a red bell. Tokens only. */
+.ann-bar {
+  background: var(--band);
+  border-bottom: 1px solid var(--line-200);
+}
+.ann-bar.ann-urgent {
+  background: var(--amber-100);
+  border-bottom-color: var(--amber-500);
+}
+.ann-in {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 calc(var(--gut) + var(--sa-r) - 8px) 0 calc(var(--gut) + var(--sa-l));
+  color: var(--ink-900);
+  font-size: 13px;
+}
+.ann-ic {
+  flex: none;
+  color: var(--ink-600);
+}
+.ann-urgent .ann-ic {
+  color: var(--red-700);
+}
+.ann-urgent .ann-text {
+  font-weight: 500;
+}
+.ann-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0;
+  color: var(--ink-900);
+  overflow-wrap: anywhere;
+}
+a.ann-text {
+  text-decoration: none;
+}
+a.ann-text:hover {
+  text-decoration: underline;
+}
+.ann-go {
+  margin-left: 4px;
+  color: var(--ink-700);
+}
+.ann-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-700);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ann-x:hover {
+  background: var(--line-200);
+}
+.ann-x:focus-visible,
+a.ann-text:focus-visible {
+  outline: 2px solid var(--ink-900);
+  outline-offset: 2px;
+}
 .firm-pick {
   padding: 4px calc(var(--gut) + var(--sa-r)) 12px calc(var(--gut) + var(--sa-l));
 }
@@ -2194,6 +2263,13 @@
   }
   .firm-strip {
     order: 3;
+  }
+  .ann-bar {
+    order: 4;
+  }
+  .ann-in {
+    padding-left: var(--edge);
+    padding-right: calc(var(--edge) - 8px);
   }
   .firm-strip-in,
   .firm-pick {

@@ -25,6 +25,8 @@ export const SERVER_EVENT_KINDS = [
   'move_to_cart',
   'order_placed',
   'document_download',
+  // Ruling 411: the announcement bar's ×, recorded by POST /v1/announcements/:id/dismiss.
+  'announcement_dismiss',
 ] as const;
 
 /**
@@ -45,6 +47,8 @@ export const CLIENT_EVENT_KINDS = [
   'document_view',
   'outstanding_view',
   'notification_open',
+  // Ruling 411: the announcement bar shown (once per announcement per screen open).
+  'announcement_view',
 ] as const;
 
 /**
@@ -80,6 +84,7 @@ export const USAGE_SUBJECT_TYPES = [
   'document',
   'notification',
   'scheme',
+  'announcement',
 ] as const;
 export type UsageSubjectType = (typeof USAGE_SUBJECT_TYPES)[number];
 
@@ -96,6 +101,7 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   document_view: 'document',
   outstanding_view: null,
   notification_open: 'notification',
+  announcement_view: 'announcement',
 };
 
 /** At most this many events in one POST /v1/events. */
@@ -128,6 +134,7 @@ export const SUBJECT_ID: Readonly<Record<UsageSubjectType, z.ZodType<string>>> =
   document: Uuid,
   notification: Uuid,
   scheme: Uuid,
+  announcement: Uuid,
 };
 
 /** One event as the web or the app sends it. `queuedSec`: how long it waited on the phone. */
@@ -195,6 +202,9 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   ledger_download: NoProps,
   outstanding_view: NoProps,
   notification_open: z.strictObject({ kind: z.string().regex(/^[a-z_]{1,30}$/) }),
+  // Ruling 411 (subject: the announcement).
+  announcement_view: NoProps,
+  announcement_dismiss: NoProps,
   scheme_view: NoProps,
   scheme_join: NoProps,
   scheme_progress_view: NoProps,
