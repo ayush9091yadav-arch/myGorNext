@@ -31,7 +31,7 @@ import type { ShopNav } from './model';
 import { CardPrice, Photo, priceView } from './ui';
 
 /*
- * Ruling 381 (owner 23-11-2026: one search result "looks a lot empty"), the app's version of
+ * Ruling 386 (owner 23-11-2026: one search result "looks a lot empty"), the app's version of
  * the web's ResultRows: a few results (1 to 4) as wide rows, the rails under them and a search
  * with no results that offers real lists. The row's group, part number, warranty and offers
  * come from the product's own read (the product screen's read and in-memory copy). No stock

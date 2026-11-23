@@ -29,7 +29,7 @@ const at = (n: number, amount: string, brand = 'Nimbus') =>
   card(n, { brand, price: { amountInclGst: amount, from: '2026-11-01' } });
 const c = (slug: string, count: number) => ({ slug, name: slug.toUpperCase(), count });
 
-describe('few results (Ruling 381)', () => {
+describe('few results (Ruling 386)', () => {
   test('wide rows for 1 to 4 products only', () => {
     expect(FEW_RESULTS).toBe(4);
     expect([0, 1, 4, 5].map(wideRows)).toEqual([false, true, true, false]);
@@ -105,7 +105,7 @@ describe('few results (Ruling 381)', () => {
   });
 });
 
-describe('offer summary line (Ruling 381)', () => {
+describe('offer summary line (Ruling 386)', () => {
   const b = (kind: BenefitCard['kind'], lead: string | null, text = ''): BenefitCard => ({
     key: `${kind}${lead}${text}`,
     offerId: 'o',

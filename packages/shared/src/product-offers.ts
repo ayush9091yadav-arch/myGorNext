@@ -245,7 +245,7 @@ export function seeAllOffers(
 const SUMMARY_TEXT = 40;
 
 /**
- * The one line under a search result (Ruling 381): the offer cards' benefits, at most `max`
+ * The one line under a search result (Ruling 386): the offer cards' benefits, at most `max`
  * ("Up to ₹4,000 card cashback · Up to ₹500 UPI cashback · No-cost EMI · +1 more"). Same
  * Ruling 347: only what the brand stated, never a figure worked from a price. Null for none.
  */

@@ -763,7 +763,29 @@ slab. The price only picks the slab; nothing is worked out from it (Ruling 347).
 now a rounded gold badge on its own line, with the details below (owner: "the yellow marking is
 not proper"). A percent cashback is its own card.
 
-## Ruling 381 (owner 23-11-2026): a few search results are wide rows, with rails under them
+## Ruling 385 (owner 23-11-2026): an Outstanding row opens its document, as a ledger row does
+
+On Outstanding (web and phone) an IN, CN or GR row ("IN 105067 · 28-10-2026 · Due 12-12-2026 ·
+₹2,71,800.00") opens that document's detail page (status bar, Delivered to / Payment / Summary,
+items with photos), exactly as a ledger row does (Ruling 349). The Home "Open bills" cards open it
+too; the You page Outstanding card shows totals only and still opens Outstanding.
+
+- Only documents.pdf roles; for others the rows stay plain (no chevron, no request, no error).
+- Cheques in hand, receipts, journals and the rolled-up opening lines (Ruling 98) never open.
+- A row that opens has a subtle chevron; on the web a hover tint and a pointer cursor, and a click
+  anywhere on the row opens it.
+- Back returns to Outstanding (or Home) at the same scroll position: the page stays mounted under
+  the detail.
+- A document not in myGroNext shows the same small line in the row: "Details not available for
+  this document".
+- The open item's `id` is the open item's own, not the document's (OutstandingResponse carries no
+  document id), so the document is found by type and number through the documents search, the
+  same look-up as the ledger.
+- The shared helpers now take anything with a type and number: `docRowOpens`, `docSearchPath`,
+  `pickDoc`, `openItemOpens`, `DOC_MISSING`, `DOC_FAILED`; the Ruling 349 `ledger*` names are
+  kept as aliases.
+
+## Ruling 386 (owner 23-11-2026): a few search results are wide rows, with rails under them
 
 Owner 23-11-2026, a screenshot of the search "883tu" at 1500 px (one narrow card, a Filters panel
 with only Price, a big empty page): "this looks a lot empty". Amends 373 (b) and 342 for a short

@@ -226,7 +226,7 @@ export function freshFirst(
   return out;
 }
 
-// ---- few results (owner 23-11-2026: one search result "looks a lot empty"; Ruling 381) ----
+// ---- few results (owner 23-11-2026: one search result "looks a lot empty"; Ruling 386) ----
 
 /** A list of this many products or fewer shows wide result rows (Amazon's few-results look). */
 export const FEW_RESULTS = 4;
@@ -263,7 +263,7 @@ export function fewAnchor(facets: {
 }
 
 /**
- * The rails under a short list (Rulings 373 and 381): a short list of one category keeps "More
+ * The rails under a short list (Rulings 373 and 386): a short list of one category keeps "More
  * in <category>" and its customer offers (`moreRails`). Any other list of FEW_RESULTS products or
  * fewer on one page (a search above all) gets "Similar products" (its item group), "More from
  * <brand>" and "Customer offers in <group>", each opening its own list. Nothing for an offer's
@@ -355,7 +355,7 @@ export function underItems(
 }
 
 /**
- * A search with no results (Ruling 381): the biggest item groups of the catalogue (from the Home
+ * A search with no results (Ruling 386): the biggest item groups of the catalogue (from the Home
  * read) and its biggest brands (from the list of all products), as ready-made lists to open.
  */
 export function popularGroups(

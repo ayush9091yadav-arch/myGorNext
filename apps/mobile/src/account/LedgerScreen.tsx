@@ -1,28 +1,23 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  DocumentsResponse,
   LedgerResponse,
   formatDmy,
   formatDrCr,
   formatInr,
   ledgerParticulars,
   toPaise,
-  LEDGER_DOC_FAILED,
   type DocumentRow,
   type LedgerLine,
   type Role,
 } from '@mygronext/shared';
-import { ApiError, apiGet } from '../api/client';
 import { fontFamily, t, TARGET } from '../theme';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { Icon } from './icons';
+import { lookUpDocument } from './lookUpDocument';
 import {
-  LEDGER_DOC_MISSING,
-  ledgerDocPath,
   ledgerRowOpens,
   ledgerRows,
-  pickLedgerDoc,
   PHONE_LINES,
   thisFinancialYear,
   type LedgerRow,
@@ -142,26 +137,8 @@ export function LedgerRowView({
   }
 }
 
-/**
- * Ruling 349: the document of a ledger row, found by its type and number through the documents
- * search; the row's note when it is not in the portal (before the data start, say) or could not
- * be read.
- */
-export async function lookUpLedgerDocument(
-  x: LedgerLine,
-): Promise<{ doc: DocumentRow } | { note: string }> {
-  const path = ledgerDocPath(x);
-  if (path === null) return { note: LEDGER_DOC_MISSING };
-  try {
-    const r = await apiGet(path, DocumentsResponse);
-    const hit = pickLedgerDoc(r.data.items, x);
-    return hit ? { doc: hit } : { note: LEDGER_DOC_MISSING };
-  } catch (err) {
-    return {
-      note: err instanceof ApiError && err.status === 404 ? LEDGER_DOC_MISSING : LEDGER_DOC_FAILED,
-    };
-  }
-}
+/** Ruling 349: the document of a ledger row (the same look-up as Outstanding, Ruling 385). */
+export const lookUpLedgerDocument = lookUpDocument;
 
 /** The ledger's type codes, as the web's "What the codes mean" card (Ruling 214). */
 export const LEDGER_CODES: readonly (readonly [string, string])[] = [

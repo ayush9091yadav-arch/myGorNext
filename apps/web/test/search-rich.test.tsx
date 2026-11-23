@@ -16,7 +16,7 @@ import {
   plainCard,
 } from './helpers/fake-api';
 
-// Ruling 381: a few search results as wide rows, rails under them, and a helpful empty search.
+// Ruling 386: a few search results as wide rows, rails under them, and a helpful empty search.
 const NOW = new Date('2026-11-20T06:00:00.000Z');
 
 let f: ReturnType<typeof fakeApi>;
@@ -110,7 +110,7 @@ function searchApi(priced: boolean) {
   });
 }
 
-describe('few search results (Ruling 381)', () => {
+describe('few search results (Ruling 386)', () => {
   it('a wide row: full name, brand, group, model, part no., warranty, offers line, price, no side panel', async () => {
     searchApi(true);
     await open('#products?q=883tu', as('owner'));
@@ -163,7 +163,7 @@ describe('few search results (Ruling 381)', () => {
   });
 });
 
-describe('a search with no results (Ruling 381)', () => {
+describe('a search with no results (Ruling 386)', () => {
   it('tips, the biggest item groups and brands, and new arrivals, all from real reads', async () => {
     f.api({
       'GET /catalogue/products?q=zzqx': [catList([], { facets: { brands: [] } })],

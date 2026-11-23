@@ -1,9 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   DATA_START,
-  DocumentsResponse,
-  LEDGER_DOC_FAILED,
-  LEDGER_DOC_MISSING,
   LedgerResponse,
   can,
   dayBefore,
@@ -14,18 +11,16 @@ import {
   monthLabel,
   monthStart,
   sumMoney,
-  ledgerDocPath,
   ledgerRowOpens,
-  pickLedgerDoc,
   toPaise,
   type DocumentRow,
   type LedgerLine,
 } from '@mygronext/shared';
-import { ApiError, apiGet } from '../api/client';
 import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
 import { DateRange, thisFinancialYear, type Range } from './DateRange';
 import { DocumentDetail } from './DocumentDetail';
+import { lookUpDocument } from './openDocument';
 import { DOWNLOAD_FAILED, TOO_MANY_DOWNLOADS, downloadPdf } from './download';
 import { formatDmy, formatDrCr, formatInr } from './format';
 import { Icon } from './icons';
@@ -34,25 +29,8 @@ import { useAccountQuery } from './useAccountQuery';
 
 const zero = (m: string) => toPaise(m) === 0n;
 
-/**
- * Ruling 349: the document of a ledger row, by its type and number through the documents
- * search; the row's note when it is not in the portal or could not be read.
- */
-export async function lookUpLedgerDocument(
-  x: LedgerLine,
-): Promise<{ doc: DocumentRow } | { note: string }> {
-  const path = ledgerDocPath(x);
-  if (path === null) return { note: LEDGER_DOC_MISSING };
-  try {
-    const r = await apiGet(path, DocumentsResponse);
-    const hit = pickLedgerDoc(r.data.items, x);
-    return hit ? { doc: hit } : { note: LEDGER_DOC_MISSING };
-  } catch (err) {
-    return {
-      note: err instanceof ApiError && err.status === 404 ? LEDGER_DOC_MISSING : LEDGER_DOC_FAILED,
-    };
-  }
-}
+/** Ruling 349: the document of a ledger row (the same look-up as Outstanding, Ruling 385). */
+export const lookUpLedgerDocument = lookUpDocument;
 const atLeastStart = (d: string) => (d < DATA_START ? DATA_START : d);
 
 /** The quick periods: this financial year, this month and last month, all up to yesterday. */

@@ -803,7 +803,7 @@ describe('home, shop first (Rulings 127, 137)', () => {
   });
 });
 
-describe('few search results (Ruling 381)', () => {
+describe('few search results (Ruling 386)', () => {
   const longName =
     'Nova Book 14 i5 16GB 512GB 14 inch FHD Windows 11 Office Home 2024 Natural Silver';
   const line = (x: Partial<OfferBenefit>): OfferBenefit =>

@@ -9,6 +9,7 @@ import {
   dueThisWeek,
   formatDmy,
   istToday,
+  openItemOpens,
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
   openGroupOf,
@@ -29,6 +30,7 @@ import { thisFinancialYear } from './DateRange';
 import { formatAmount, formatDrCr, formatInr } from './format';
 import { Icon } from './icons';
 import { AgeingBar, BigAmount, HelpCard, Short, StatusBadge, TypeChip, cx } from './ui';
+import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
 
 /**
@@ -187,6 +189,8 @@ export function Outstanding() {
   const o = q.state === 'ok' ? q.data : undefined;
   const today = istToday(new Date());
   const [show, setShow] = useState<OpenGroup | 'all'>('all');
+  // Ruling 385: an IN / CN / GR row opens its document as a ledger row does (Ruling 349).
+  const doc = useDocumentOpener('Outstanding');
 
   const grouped = GROUPS.map((g) => ({
     ...g,
@@ -207,206 +211,240 @@ export function Outstanding() {
   const visible = show === 'all' ? grouped : grouped.filter((g) => g.key === show);
 
   return (
-    <section className="page outst" aria-labelledby="t-outstanding">
-      <div className="page-head">
-        <h1 id="t-outstanding" className="page-title" tabIndex={-1}>
-          Outstanding
-        </h1>
-      </div>
-      <AccountNotice q={q} />
-      {o && q.asOf && (
-        <>
-          {o.items.length === 0 ? (
-            <p className="empty empty-big">Nothing outstanding</p>
-          ) : (
-            <div className="split">
-              <div className="split-main">
-                <section className="money" aria-label="Total outstanding">
-                  <div className="money-in">
-                    <div className="money-lead">
-                      <p className="money-label">
-                        <TotalOutstandingLabel />
-                      </p>
-                      <p className="money-fig">
-                        <BigAmount value={o.total} />
-                      </p>
-                      <p className="money-sub">Amounts include GST</p>
+    <>
+      {doc.detail}
+      <section className="page outst" aria-labelledby="t-outstanding" hidden={doc.opened !== null}>
+        <div className="page-head">
+          <h1 id="t-outstanding" className="page-title" tabIndex={-1}>
+            Outstanding
+          </h1>
+        </div>
+        <AccountNotice q={q} />
+        {o && q.asOf && (
+          <>
+            {o.items.length === 0 ? (
+              <p className="empty empty-big">Nothing outstanding</p>
+            ) : (
+              <div className="split">
+                <div className="split-main">
+                  <section className="money" aria-label="Total outstanding">
+                    <div className="money-in">
+                      <div className="money-lead">
+                        <p className="money-label">
+                          <TotalOutstandingLabel />
+                        </p>
+                        <p className="money-fig">
+                          <BigAmount value={o.total} />
+                        </p>
+                        <p className="money-sub">Amounts include GST</p>
+                      </div>
+                      <div className="money-age">
+                        <AgeingBar ageing={ageingOf(o.items, today)} />
+                      </div>
                     </div>
-                    <div className="money-age">
-                      <AgeingBar ageing={ageingOf(o.items, today)} />
-                    </div>
-                  </div>
-                  <AtAGlance o={o} today={today} />
-                </section>
+                    <AtAGlance o={o} today={today} />
+                  </section>
 
-                <div className="chips" role="group" aria-label="Show">
-                  <button
-                    type="button"
-                    className="chip"
-                    aria-pressed={show === 'all'}
-                    onClick={() => setShow('all')}
-                  >
-                    All <span className="chip-n">{o.items.length}</span>
-                  </button>
-                  {grouped.map((g) => (
+                  <div className="chips" role="group" aria-label="Show">
                     <button
-                      key={g.key}
                       type="button"
                       className="chip"
-                      aria-pressed={show === g.key}
-                      onClick={() => setShow(g.key)}
+                      aria-pressed={show === 'all'}
+                      onClick={() => setShow('all')}
                     >
-                      {g.label} <span className="chip-n">{g.rows.length}</span>
+                      All <span className="chip-n">{o.items.length}</span>
                     </button>
-                  ))}
-                </div>
+                    {grouped.map((g) => (
+                      <button
+                        key={g.key}
+                        type="button"
+                        className="chip"
+                        aria-pressed={show === g.key}
+                        onClick={() => setShow(g.key)}
+                      >
+                        {g.label} <span className="chip-n">{g.rows.length}</span>
+                      </button>
+                    ))}
+                  </div>
 
-                <table className="rows open-rows" role="table">
-                  <caption className="sr-only">Open items</caption>
-                  <thead role="rowgroup">
-                    <tr role="row">
-                      <th scope="col" role="columnheader">
-                        Document
-                      </th>
-                      <th scope="col" role="columnheader">
-                        Date
-                      </th>
-                      <th scope="col" role="columnheader">
-                        Due date
-                      </th>
-                      <th scope="col" role="columnheader">
-                        Status
-                      </th>
-                      <th scope="col" role="columnheader" className="num">
-                        Amount
-                      </th>
-                      <th scope="col" role="columnheader" className="num">
-                        Balance due
-                      </th>
-                    </tr>
-                  </thead>
-                  {visible.map((g) => (
-                    <tbody key={g.key} role="rowgroup" className={`grp-${g.key}`}>
-                      <tr role="row" className="grp">
-                        <th role="columnheader" scope="colgroup" colSpan={6}>
-                          <span className="grp-name">{g.label}</span>
-                          <span className="grp-rule" aria-hidden="true" />
-                          <span className="grp-meta">
-                            {g.rows.length} {g.rows.length === 1 ? 'item' : 'items'},{' '}
-                            {formatAmount(sumMoney(g.rows.map((r) => r.open)))}
-                          </span>
+                  <table className="rows open-rows" role="table">
+                    <caption className="sr-only">Open items</caption>
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th scope="col" role="columnheader">
+                          Document
+                        </th>
+                        <th scope="col" role="columnheader">
+                          Date
+                        </th>
+                        <th scope="col" role="columnheader">
+                          Due date
+                        </th>
+                        <th scope="col" role="columnheader">
+                          Status
+                        </th>
+                        <th scope="col" role="columnheader" className="num">
+                          Amount
+                        </th>
+                        <th scope="col" role="columnheader" className="num">
+                          Balance due
                         </th>
                       </tr>
-                      {g.rows.map((i) => {
-                        const part =
-                          i.kind === 'document' &&
-                          i.amount !== i.open &&
-                          toPaise(i.amount) > toPaise(i.open) &&
-                          toPaise(i.open) > 0n;
-                        const date =
-                          i.kind === 'cheque' ? (i.cheque?.date ?? i.postedOn) : i.postedOn;
-                        return (
-                          <tr key={i.id} role="row" className="row">
-                            <td role="cell" className={cx('c-doc', isRolled(i) && 'c-rolled')}>
-                              <TypeChip code={i.kind === 'cheque' ? null : i.code} />
-                              {i.kind === 'cheque' && (
-                                <Icon name="cheque" size={20} className="c-ic" />
-                              )}
-                              <span className="c-no">{docLabel(i)}</span>
-                              {i.kind === 'cheque' && !isRolled(i) && i.cheque?.bank && (
-                                <>
-                                  {' '}
-                                  <span className="c-bank">{i.cheque.bank}</span>
-                                </>
-                              )}
-                            </td>
-                            <td role="cell" className="c-date">
-                              {formatDmy(date)}
-                            </td>
-                            <td
-                              role="cell"
-                              className={cx(
-                                'c-due',
-                                !i.dueOn && i.number !== OPENING_OPEN_LABEL && 'c-none',
-                                !i.dueOn && i.number === OPENING_OPEN_LABEL && 'c-overdue',
-                              )}
+                    </thead>
+                    {visible.map((g) => (
+                      <tbody key={g.key} role="rowgroup" className={`grp-${g.key}`}>
+                        <tr role="row" className="grp">
+                          <th role="columnheader" scope="colgroup" colSpan={6}>
+                            <span className="grp-name">{g.label}</span>
+                            <span className="grp-rule" aria-hidden="true" />
+                            <span className="grp-meta">
+                              {g.rows.length} {g.rows.length === 1 ? 'item' : 'items'},{' '}
+                              {formatAmount(sumMoney(g.rows.map((r) => r.open)))}
+                            </span>
+                          </th>
+                        </tr>
+                        {g.rows.map((i) => {
+                          const part =
+                            i.kind === 'document' &&
+                            i.amount !== i.open &&
+                            toPaise(i.amount) > toPaise(i.open) &&
+                            toPaise(i.open) > 0n;
+                          const date =
+                            i.kind === 'cheque' ? (i.cheque?.date ?? i.postedOn) : i.postedOn;
+                          const opens = openItemOpens(i, doc.mayDetail);
+                          return (
+                            <tr
+                              key={i.id}
+                              role="row"
+                              className={cx('row', opens && 'is-link')}
+                              onClick={opens ? () => void doc.open(i, i.id) : undefined}
                             >
-                              {dueCell(i)}
-                            </td>
-                            <td role="cell" className="c-status">
-                              <StatusBadge badge={badgeOf(i, g.key, today)} />
-                            </td>
-                            <td role="cell" className={cx('num c-amt', !part && 'c-same')}>
-                              {part && <span className="ph-only">of </span>}
-                              {formatAmount(i.amount)}
-                            </td>
-                            <td role="cell" className="num c-open">
-                              {formatAmount(i.open)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  ))}
-                </table>
-              </div>
+                              <td role="cell" className={cx('c-doc', isRolled(i) && 'c-rolled')}>
+                                {opens ? (
+                                  <button
+                                    type="button"
+                                    className="l-open"
+                                    aria-label={`Open ${i.code ?? ''} ${i.number}`}
+                                    aria-busy={doc.finding === i.id ? 'true' : undefined}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void doc.open(i, i.id);
+                                    }}
+                                  >
+                                    <TypeChip code={i.code} />
+                                    <span className="c-no">{docLabel(i)}</span>
+                                    <Icon name="chevron" size={14} className="l-chev" />
+                                  </button>
+                                ) : (
+                                  <>
+                                    <TypeChip code={i.kind === 'cheque' ? null : i.code} />
+                                    {i.kind === 'cheque' && (
+                                      <Icon name="cheque" size={20} className="c-ic" />
+                                    )}
+                                    <span className="c-no">{docLabel(i)}</span>
+                                    {i.kind === 'cheque' && !isRolled(i) && i.cheque?.bank && (
+                                      <>
+                                        {' '}
+                                        <span className="c-bank">{i.cheque.bank}</span>
+                                      </>
+                                    )}
+                                  </>
+                                )}
+                                {doc.note?.at === i.id && (
+                                  <span className="l-note" role="status">
+                                    {doc.note.text}
+                                  </span>
+                                )}
+                              </td>
+                              <td role="cell" className="c-date">
+                                {formatDmy(date)}
+                              </td>
+                              <td
+                                role="cell"
+                                className={cx(
+                                  'c-due',
+                                  !i.dueOn && i.number !== OPENING_OPEN_LABEL && 'c-none',
+                                  !i.dueOn && i.number === OPENING_OPEN_LABEL && 'c-overdue',
+                                )}
+                              >
+                                {dueCell(i)}
+                              </td>
+                              <td role="cell" className="c-status">
+                                <StatusBadge badge={badgeOf(i, g.key, today)} />
+                              </td>
+                              <td role="cell" className={cx('num c-amt', !part && 'c-same')}>
+                                {part && <span className="ph-only">of </span>}
+                                {formatAmount(i.amount)}
+                              </td>
+                              <td role="cell" className="num c-open">
+                                {formatAmount(i.open)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    ))}
+                  </table>
+                </div>
 
-              <aside className="split-side">
-                <section className="card buckets-card" aria-label="Outstanding by due date">
-                  <h2 className="card-title">By due date</h2>
-                  <dl className="buckets">
-                    <div className="bucket">
-                      <dt>Overdue</dt>
-                      <dd className={cx(toPaise(o.overdue) > 0n && 'is-bad')}>
-                        <Amount value={o.overdue} />
-                      </dd>
-                    </div>
-                    <div className="bucket">
-                      <dt>Due in 7 days</dt>
-                      <dd>
-                        <Amount value={o.dueIn7} />
-                      </dd>
-                    </div>
-                    <div className="bucket">
-                      <dt>Due later</dt>
-                      <dd>
-                        <Amount value={o.dueLater} />
-                      </dd>
-                    </div>
-                    <div className="bucket">
-                      <dt>Cheques in hand</dt>
-                      <dd>
-                        <Amount value={o.chequesInHand} />
-                      </dd>
-                    </div>
-                    <div className="bucket bucket-total">
-                      <dt>
-                        <TotalOutstandingLabel />
-                      </dt>
-                      <dd>
-                        <Amount value={o.total} drcr />
-                      </dd>
-                    </div>
-                  </dl>
-                  {/* Ruling 99: only when Outstanding less cheques equals the real ledger figure. */}
-                  {o.tiesToLedger && (
-                    <p className="recon">
-                      <Icon name="check" size={18} />
-                      <span>
-                        Less cheques in hand, already credited in ledger:{' '}
-                        <span className="recon-fig">{formatAmount(o.chequesInHand)}</span> = Ledger
-                        balance <span className="recon-fig">{formatDrCr(o.ledgerBalance)}</span>
-                      </span>
-                    </p>
-                  )}
-                </section>
-                <HelpCard />
-              </aside>
-            </div>
-          )}
-          <AsOf asOf={q.asOf} />
-        </>
-      )}
-    </section>
+                <aside className="split-side">
+                  <section className="card buckets-card" aria-label="Outstanding by due date">
+                    <h2 className="card-title">By due date</h2>
+                    <dl className="buckets">
+                      <div className="bucket">
+                        <dt>Overdue</dt>
+                        <dd className={cx(toPaise(o.overdue) > 0n && 'is-bad')}>
+                          <Amount value={o.overdue} />
+                        </dd>
+                      </div>
+                      <div className="bucket">
+                        <dt>Due in 7 days</dt>
+                        <dd>
+                          <Amount value={o.dueIn7} />
+                        </dd>
+                      </div>
+                      <div className="bucket">
+                        <dt>Due later</dt>
+                        <dd>
+                          <Amount value={o.dueLater} />
+                        </dd>
+                      </div>
+                      <div className="bucket">
+                        <dt>Cheques in hand</dt>
+                        <dd>
+                          <Amount value={o.chequesInHand} />
+                        </dd>
+                      </div>
+                      <div className="bucket bucket-total">
+                        <dt>
+                          <TotalOutstandingLabel />
+                        </dt>
+                        <dd>
+                          <Amount value={o.total} drcr />
+                        </dd>
+                      </div>
+                    </dl>
+                    {/* Ruling 99: only when Outstanding less cheques equals the real ledger figure. */}
+                    {o.tiesToLedger && (
+                      <p className="recon">
+                        <Icon name="check" size={18} />
+                        <span>
+                          Less cheques in hand, already credited in ledger:{' '}
+                          <span className="recon-fig">{formatAmount(o.chequesInHand)}</span> =
+                          Ledger balance{' '}
+                          <span className="recon-fig">{formatDrCr(o.ledgerBalance)}</span>
+                        </span>
+                      </p>
+                    )}
+                  </section>
+                  <HelpCard />
+                </aside>
+              </div>
+            )}
+            <AsOf asOf={q.asOf} />
+          </>
+        )}
+      </section>
+    </>
   );
 }

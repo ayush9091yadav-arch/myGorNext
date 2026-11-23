@@ -83,8 +83,12 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-async function open(body: unknown) {
-  f.api({ 'GET /me': [ok(me({ role: 'viewer' }))], 'GET /account/outstanding': [body as never] });
+async function open(body: unknown, role: 'viewer' | 'owner' = 'viewer', routes = {}) {
+  f.api({
+    'GET /me': [ok(me({ role }))],
+    'GET /account/outstanding': [body as never],
+    ...routes,
+  });
   render(<App />);
   await screen.findByRole('heading', { name: 'Outstanding' });
 }
@@ -264,5 +268,78 @@ describe('outstanding', () => {
     expect(within(buckets).getByText(/^Less cheques in hand/)).toHaveTextContent(
       'Less cheques in hand, already credited in ledger: ₹3,400.00 = Ledger balance ₹4,132.85 Dr',
     );
+  });
+});
+
+describe('outstanding rows open their document (Ruling 385)', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: '5f1e2d3c-4b5a-4968-8776-000000000901',
+    code: 'IN',
+    number: '1234',
+    date: '2026-10-03',
+    dueOn: '2026-11-02',
+    total: '50000.00',
+    cancelled: false,
+    status: 'part_paid',
+    pdf: true,
+    ...over,
+  });
+  const found = (items: unknown[]) => ok({ data: { items, nextCursor: null }, asOf: FRESH });
+  const data = ok({ data: outstanding, asOf: FRESH });
+
+  it('an IN row opens the invoice; Back returns to Outstanding at the same scroll', async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    await open(data, 'owner', {
+      'GET /documents?type=IN&q=1234': [found([row({ number: '12345' }), row()])],
+    });
+    const user = userEvent.setup();
+    const btn = await screen.findByRole('button', { name: 'Open IN 1234' });
+    expect(btn.closest('tr')).toHaveClass('is-link');
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true });
+    await user.click(btn);
+    expect(await screen.findByRole('heading', { name: /Invoice 1234/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Outstanding' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Outstanding$/ }));
+    expect(await screen.findByRole('heading', { name: 'Outstanding' })).toBeInTheDocument();
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
+  it('a click anywhere on a CN row opens the credit note', async () => {
+    await open(data, 'owner', {
+      'GET /documents?type=CN&q=77': [found([row({ code: 'CN', number: '77', dueOn: null })])],
+    });
+    const user = userEvent.setup();
+    const btn = await screen.findByRole('button', { name: 'Open CN 77' });
+    await user.click(btn.closest('tr')?.querySelector('.c-open') as HTMLElement);
+    expect(await screen.findByRole('heading', { name: /Credit note 77/ })).toBeInTheDocument();
+    expect(f.sent('GET', '/documents?type=CN&q=77')).toHaveLength(1);
+  });
+
+  it('a cheque row stays plain', async () => {
+    await open(data, 'owner');
+    await screen.findByRole('button', { name: 'Open IN 1234' });
+    expect(screen.queryByRole('button', { name: /^Open (RCT|Cheque)/ })).toBeNull();
+    const cheque = screen.getByText('Cheque 004512').closest('tr');
+    expect(cheque).not.toHaveClass('is-link');
+  });
+
+  it("a viewer's rows are not clickable (no documents.pdf): no button, no request", async () => {
+    await open(data);
+    await screen.findByRole('table', { name: 'Open items' });
+    expect(screen.queryByRole('button', { name: /^Open / })).toBeNull();
+    expect(document.querySelector('tr.is-link')).toBeNull();
+    expect(f.sent('GET', '/documents?type=IN&q=1234')).toHaveLength(0);
+  });
+
+  it('a document not in myGroNext says so in the row, not as an error', async () => {
+    await open(data, 'owner', { 'GET /documents?type=IN&q=1234': [found([])] });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Open IN 1234' }));
+    expect(await screen.findByText('Details not available for this document')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Outstanding' })).toBeInTheDocument();
   });
 });

@@ -57,6 +57,9 @@ vi.mock('../src/api/client', () => {
 
 const m = await import('../src/account/model');
 const ls = await import('../src/account/LedgerScreen');
+const os = await import('../src/account/OutstandingScreen');
+const hs = await import('../src/account/HomeScreen');
+const lu = await import('../src/account/lookUpDocument');
 const ac = await import('../src/account/AccountScreen');
 const rail = await import('../src/ordering/OrdersRail');
 const top = await import('../src/home/TopBar');
@@ -442,5 +445,100 @@ describe('the Amazon-style top (Ruling 350)', () => {
     const words = src('home/TopBar.tsx');
     expect(words).not.toMatch(/\beta\b|expected|estimat|promise|arriv|\bstock\b|availab/i);
     expect(words).not.toMatch(/owner|purchaser|viewer|accounts role/i);
+  });
+});
+
+describe('Outstanding rows open their document (Ruling 385)', () => {
+  const item = (over: Record<string, unknown> = {}) =>
+    ({
+      id: '5f1e2d3c-4b5a-4968-8776-000000000001',
+      kind: 'document',
+      code: 'IN',
+      number: '105067',
+      postedOn: '2026-10-28',
+      dueOn: '2026-12-12',
+      overdueDays: null,
+      amount: '271800.00',
+      open: '271800.00',
+      cheque: null,
+      ...over,
+    }) as never;
+  const badge = { tone: 'neutral', text: 'Due' } as never;
+
+  it('an IN row opens its invoice: found by type and number, the row a 44pt button', async () => {
+    const inv = doc({ number: '105067' });
+    api.apiGet.mockResolvedValue(docs([doc({ number: '1050670' }), inv]));
+    expect(m.openItemOpens(item(), true)).toBe(true);
+    expect(await lu.lookUpDocument(item())).toEqual({ doc: inv });
+    expect(api.apiGet.mock.calls[0]?.[0]).toBe('/documents?type=IN&q=105067');
+    const onOpen = vi.fn();
+    const tree = render(os.OpenItemRow, { item: item(), badge, onOpen });
+    const btn = all(tree).find((e) => e.props['accessibilityRole'] === 'button');
+    expect(btn?.props['accessibilityLabel']).toBe('Open IN 105067');
+    expect(flatten(btn?.props['style'] as never)['minHeight']).toBeGreaterThanOrEqual(44);
+    expect(all(tree).some((e) => e.type === 'Path')).toBe(true); // the chevron
+    press(btn);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('a CN row opens its credit note', async () => {
+    const cn = doc({ id: '4b1f9f1b-1f5c-4b65-8e1f-2b3c4d5e6f70', code: 'CN', number: '7001' });
+    api.apiGet.mockResolvedValue(docs([cn]));
+    const x = item({ code: 'CN', number: '7001', amount: '-500.00', open: '-500.00' });
+    expect(m.openItemOpens(x, true)).toBe(true);
+    expect(await lu.lookUpDocument(x)).toEqual({ doc: cn });
+    expect(api.apiGet.mock.calls[0]?.[0]).toBe('/documents?type=CN&q=7001');
+  });
+
+  it("a viewer's rows and a cheque row stay plain: no button, no chevron", () => {
+    for (const r of Role.options) expect(m.openItemOpens(item(), PERMS(r)), r).toBe(PERMS(r));
+    const cheque = item({
+      kind: 'cheque',
+      code: 'RCT',
+      number: '88',
+      cheque: { number: '004512', bank: 'Test Bank', date: '2026-11-22' },
+    });
+    expect(m.openItemOpens(cheque, true)).toBe(false);
+    const tree = render(os.OpenItemRow, { item: cheque, badge });
+    expect(all(tree).some((e) => e.props['accessibilityRole'] === 'button')).toBe(false);
+    // the screen hands the row a press only through openItemOpens(i, mayDetail)
+    expect(src('account/OutstandingScreen.tsx')).toMatch(/openItemOpens\(i, mayDetail\)/);
+    expect(src('account/HomeScreen.tsx')).toMatch(/openItemOpens\(i, mayDetail\)/);
+    expect(src('Home.tsx')).toMatch(
+      /<OutstandingScreen[\s\S]*?mayDetail=\{can\(me\.role, 'documents\.pdf'\)\}/,
+    );
+  });
+
+  it('a document not in myGroNext says so in the row, not as an error', async () => {
+    api.apiGet.mockResolvedValue(docs([]));
+    expect(await lu.lookUpDocument(item({ number: '190001' }))).toEqual({
+      note: 'Details not available for this document',
+    });
+    const tree = render(os.OpenItemRow, {
+      item: item(),
+      badge,
+      onOpen: vi.fn(),
+      note: 'Details not available for this document',
+    });
+    expect(textOf(tree)).toContain('Details not available for this document');
+  });
+
+  it('the screen stays mounted under the document, so Back keeps the scroll', () => {
+    expect(src('account/OutstandingScreen.tsx')).toMatch(/doc \? o_\.hidden : o_\.fill/);
+    expect(src('account/HomeScreen.tsx')).toMatch(/doc \? h\.hidden : h\.fill/);
+  });
+
+  it('a Home open bill with the detail opens it; without, it links to Outstanding', () => {
+    const onOpen = vi.fn();
+    const onPress = vi.fn();
+    const open = all(render(hs.DueCard, { item: item(), today: '2026-11-23', onPress, onOpen }));
+    const card = open.find((e) => e.props['accessibilityRole'] === 'button');
+    expect(card?.props['accessibilityLabel']).toBe('Open IN 105067');
+    press(card);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+    const plain = all(render(hs.DueCard, { item: item(), today: '2026-11-23', onPress }));
+    press(plain.find((e) => e.props['accessibilityRole'] === 'link'));
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

@@ -252,7 +252,7 @@ describe('catalogue: product list', () => {
       ],
     });
     await open('#products?category=IT&group=laptops');
-    // Ruling 381: a few results are wide rows; the price sits in the row's buy box.
+    // Ruling 386: a few results are wide rows; the price sits in the row's buy box.
     expect(
       (await screen.findByRole('link', { name: /Nimbus Book 1 / })).closest('li'),
     ).toHaveTextContent('Price on request');
@@ -370,7 +370,7 @@ describe('catalogue: product list', () => {
   it('a photo that fails to load shows the neutral glyph', async () => {
     f.api({ [`GET ${LAPTOPS}`]: [catList([card(1)])] });
     await open('#products?category=IT&group=laptops');
-    // Ruling 381: a single result is a wide row; its photo link repeats the name link, so it is
+    // Ruling 386: a single result is a wide row; its photo link repeats the name link, so it is
     // hidden from screen readers and the photo carries no alt of its own.
     const row = (await screen.findByRole('link', { name: /Nimbus Book 1 / })).closest('li')!;
     const img = row.querySelector('img')!;

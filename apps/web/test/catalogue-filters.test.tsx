@@ -60,7 +60,7 @@ const facets = {
     { slug: 'aio', name: 'Aio', count: 6 },
   ],
 };
-// total 25: a list of 4 or fewer shows no side panel (Ruling 381).
+// total 25: a list of 4 or fewer shows no side panel (Ruling 386).
 const panel = async () => within(await screen.findByRole('region', { name: 'Filters' }));
 const hashAfter = async (want: string) => waitFor(() => expect(window.location.hash).toBe(want));
 

@@ -393,11 +393,11 @@ export function ProductListView({
   onFindDocument?: (n: string) => void;
   /** Plan 13: one-unit adds on the cards (bundle and offer lists, while ordering is on). */
   addable?: boolean;
-  /** Ruling 381: the products' own reads for the wide rows of a few results, by id. */
+  /** Ruling 386: the products' own reads for the wide rows of a few results, by id. */
   details?: Readonly<Record<string, Product>>;
-  /** Ruling 381: a one-unit add on each wide row (while ordering is on). */
+  /** Ruling 386: a one-unit add on each wide row (while ordering is on). */
   rowsAddable?: boolean;
-  /** Ruling 381: what a search with no results shows instead of the empty line. */
+  /** Ruling 386: what a search with no results shows instead of the empty line. */
   empty?: ReactNode;
 }) {
   const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
@@ -555,7 +555,7 @@ export function ProductListScreen({
 
   const items = first ? [...first.items, ...(more?.items ?? [])] : [];
   const next = more ? more.next : (first?.nextCursor ?? null);
-  // Ruling 381: a few results are wide rows with each product's own read.
+  // Ruling 386: a few results are wide rows with each product's own read.
   const [details, reportDetail] = useDetails();
   const rowIds = wideRows(items.length) && !next ? items.map((p) => p.id) : [];
   const withheld = items.some((p) => p.priceWithheld !== undefined);

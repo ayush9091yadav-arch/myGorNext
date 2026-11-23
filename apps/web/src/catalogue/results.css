@@ -1,4 +1,4 @@
-/* Ruling 381: a few results as wide rows (Amazon's few-results look), and a search with no
+/* Ruling 386: a few results as wide rows (Amazon's few-results look), and a search with no
    results. Decision 90's tokens only: the photo on its warm tile, the full name, the listed
    facts, one customer-offers line on a pale amber wash, the price and Add to cart. No stock,
    no MRP or discount marks. */
@@ -161,7 +161,7 @@
   display: grid;
 }
 
-/* the rails under a list keep the page's side gutter on a phone (Rulings 373, 381) */
+/* the rails under a list keep the page's side gutter on a phone (Rulings 373, 386) */
 @media (max-width: 767px) {
   .plist .lp-more {
     padding: 0 calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
@@ -220,7 +220,7 @@
   }
 }
 
-/* a few results: no side panel, so the Filters chip stays on top (Ruling 381) */
+/* a few results: no side panel, so the Filters chip stays on top (Ruling 386) */
 @media (min-width: 1024px) {
   .app .plist-few .fbar-open {
     display: inline-flex;
