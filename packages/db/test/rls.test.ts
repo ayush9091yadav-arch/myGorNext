@@ -359,6 +359,10 @@ describe('grants', () => {
       'dealer.order_event': ['SELECT', 'INSERT', 'DELETE'],
       'dealer.order_invoice': ['SELECT', 'INSERT', 'DELETE'],
       'auth.order_confirm': [],
+      // 032 (plan 15, Ruling 311): the API writes push subscriptions; the sync reads them to
+      // send and deletes dead or idle ones. The heartbeat is the sync's own (Ruling 314).
+      'auth.push_subscription': ['SELECT', 'DELETE'],
+      'core.push_channel': ['SELECT', 'INSERT', 'UPDATE'],
     };
     for (const row of r.rows) {
       const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);
