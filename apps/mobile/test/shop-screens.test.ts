@@ -47,6 +47,7 @@ const hr = await import('../src/shop/HomeRails');
 const sm = await import('../src/shop/model');
 const fl = await import('../src/shop/Filters');
 const ln = await import('../src/shop/Landing');
+const rs = await import('../src/shop/Results');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
 const LEAVES = new Set<unknown>([ui.Photo]);
@@ -147,6 +148,15 @@ describe('prices (decision 102, Ruling 114)', () => {
     expect(text).toContain('Bundle');
     expect(text).toContain('+ Laptop bag');
     expect(text).toContain('2 brand offers');
+    // a placeholder warranty in the item master is left out
+    const held = textOf(
+      render(rs.ResultRowView, {
+        p: card(),
+        full: product({ warranty: '#' }),
+        onOpen: () => {},
+      }),
+    );
+    expect(held).not.toContain('Warranty');
     const plain = textOf(render(ui.ProductTile, { p: card(), onOpen: vi.fn() }));
     expect(plain).not.toMatch(/₹|Bundle|offer/);
   });
@@ -790,5 +800,150 @@ describe('home, shop first (Rulings 127, 137)', () => {
     );
     expect(src).toMatch(/Switch firm/);
     expect(src).toMatch(/The firm was not switched\. Try again\./);
+  });
+});
+
+describe('few search results (Ruling 386)', () => {
+  const longName =
+    'Nova Book 14 i5 16GB 512GB 14 inch FHD Windows 11 Office Home 2024 Natural Silver';
+  const line = (x: Partial<OfferBenefit>): OfferBenefit =>
+    ({
+      appliesTo: { kind: 'brand' },
+      upiCashback: null,
+      upiNote: null,
+      cardCashback: null,
+      cardCashbackPct: null,
+      cardLabel: null,
+      emiType: null,
+      emiTenures: null,
+      banks: null,
+      minBill: null,
+      slabCashback: null,
+      maxAmount: null,
+      benefitText: null,
+      validTo: null,
+      ...x,
+    }) as OfferBenefit;
+  const full = product({
+    name: longName,
+    partNo: 'PN-883TU',
+    warranty: '1 year onsite',
+    offers: [
+      {
+        ...offer(),
+        lines: [
+          line({ cardCashback: '4000.00', banks: 'Axis Bank' }),
+          line({ cardCashback: '2500.00', banks: 'HDFC Bank' }),
+          line({ emiType: 'no_cost', emiTenures: '3 & 6 Mo' }),
+        ],
+      },
+    ],
+  });
+
+  it('a wide row: the full name, brand, group, model, part no., warranty, offers line, price', () => {
+    const text = textOf(
+      render(rs.ResultRowView, { p: card({ name: longName, price }), full, onOpen: () => {} }),
+    );
+    expect(text).toContain(longName);
+    expect(text).toContain('Nova · Laptops · IT');
+    expect(text).toContain('Model NB14-I5');
+    expect(text).toContain('Part no. PN-883TU');
+    expect(text).toContain('Warranty 1 year onsite');
+    expect(text).toContain('Customer offers ₹4,000 card cashback · No-cost EMI');
+    expect(text).toContain('₹54,990 incl. GST');
+    expect(text).not.toMatch(/Buy for|MRP|% off|stock|warehouse/i);
+    // the name is never cut to 2 lines in a row
+    const name = all(
+      render(rs.ResultRowView, { p: card({ name: longName }), onOpen: () => {} }),
+    ).find((e) => e.props.children === longName);
+    expect(name?.props.numberOfLines).toBeUndefined();
+  });
+
+  it('roles without prices: no figure; before the product read, the offer count', () => {
+    const text = textOf(render(rs.ResultRowView, { p: card({ offerCount: 2 }), onOpen: () => {} }));
+    expect(text).toContain('2 brand offers');
+    // a placeholder warranty in the item master is left out
+    const held = textOf(
+      render(rs.ResultRowView, {
+        p: card(),
+        full: product({ warranty: '#' }),
+        onOpen: () => {},
+      }),
+    );
+    expect(held).not.toContain('Warranty');
+    expect(text).not.toMatch(/₹|incl\. GST|Price on request/);
+  });
+
+  it('a list of 1 to 4 shows rows (no "Showing"), 5 or more the grid', () => {
+    const base = {
+      role: 'owner',
+      query: { q: 'nova' },
+      onQuery: () => {},
+      onFilters: () => {},
+      sort: 'relevance',
+      onSort: () => {},
+      priceOrderOff: false,
+      refusedNote: false,
+      next: null,
+      moreBusy: false,
+      moreError: '',
+      onMore: () => {},
+      onOpen: () => {},
+    };
+    const data = (n: number) => ({
+      items: [],
+      nextCursor: null,
+      total: n,
+      facets: { brands: [], categories: [], groups: [] },
+    });
+    const one = render(ss.ProductListView, {
+      ...base,
+      data: data(1),
+      items: [card({ name: longName, price })],
+      details: { [card().id]: full },
+    });
+    expect(textOf(one)).toContain('Part no. PN-883TU');
+    expect(textOf(one)).not.toContain('Showing');
+    const many = Array.from({ length: 5 }, (_, i) =>
+      card({ id: `7b0e8f0a-0f4b-4a54-9d0f-00000000000${i}`, price }),
+    );
+    expect(textOf(render(ss.ProductListView, { ...base, data: data(5), items: many }))).toContain(
+      'Showing 5 of 5',
+    );
+  });
+
+  it('a search with no results: tips, popular types, brands, new arrivals', () => {
+    const home = {
+      categories: [
+        {
+          code: 'IT',
+          name: 'IT',
+          groups: [
+            { slug: 'laptops', name: 'Laptops', count: 42, photo: null },
+            { slug: 'monitors', name: 'Monitors', count: 17, photo: null },
+          ],
+        },
+      ],
+      newLaunches: [card({ isNew: true }), card({ id: '7b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e70' })],
+      boughtBefore: [],
+      offers: [],
+      bundles: [],
+    } as unknown as CatalogueHome['data'];
+    const text = textOf(
+      render(rs.NoResultsView, {
+        term: 'zzqx',
+        home,
+        brands: [
+          { slug: 'orbit', name: 'Orbit', count: 5 },
+          { slug: 'nova', name: 'Nova', count: 20 },
+        ],
+        nav: { open: () => {} },
+      }),
+    );
+    expect(text).toContain('No products match “zzqx”');
+    expect(text).toContain('Popular types');
+    expect(text.indexOf('Laptops42 products')).toBeLessThan(text.indexOf('Monitors17 products'));
+    expect(text.indexOf('Nova20 products')).toBeLessThan(text.indexOf('Orbit5 products'));
+    expect(text).toContain('New arrivals');
   });
 });

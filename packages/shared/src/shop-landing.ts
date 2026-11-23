@@ -225,3 +225,154 @@ export function freshFirst(
   }
   return out;
 }
+
+// ---- few results (owner 23-11-2026: one search result "looks a lot empty"; Ruling 386) ----
+
+/** A list of this many products or fewer shows wide result rows (Amazon's few-results look). */
+export const FEW_RESULTS = 4;
+
+/** Wide rows for a list of 1 to FEW_RESULTS products; the grid for more. */
+export const wideRows = (shown: number): boolean => shown > 0 && shown <= FEW_RESULTS;
+
+/** A rail under a list needs this many products the list does not show, or it is left out. */
+export const RAIL_MIN_SHOWN = 2;
+
+export interface NamedSlug {
+  slug: string;
+  name: string;
+}
+
+/** The biggest of a facet (most products, then by name); undefined for none. */
+const biggest = (xs: readonly LandingCount[]): NamedSlug | undefined => {
+  const top = [...xs]
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0];
+  return top ? { slug: top.slug, name: top.name } : undefined;
+};
+
+/**
+ * What a few results are "like": the item group and the brand most of them are in, from the
+ * list's own facets (a facet counts the list without its own filter, so for a search they are
+ * the results' groups and brands).
+ */
+export function fewAnchor(facets: {
+  groups: readonly LandingCount[];
+  brands: readonly LandingCount[];
+}): { group?: NamedSlug; brand?: NamedSlug } {
+  return { group: biggest(facets.groups), brand: biggest(facets.brands) };
+}
+
+/**
+ * The rails under a short list (Rulings 373 and 386): a short list of one category keeps "More
+ * in <category>" and its customer offers (`moreRails`). Any other list of FEW_RESULTS products or
+ * fewer on one page (a search above all) gets "Similar products" (its item group), "More from
+ * <brand>" and "Customer offers in <group>", each opening its own list. Nothing for an offer's
+ * products. The screens leave out the cards already listed and a rail with fewer than
+ * RAIL_MIN_SHOWN products of its own.
+ */
+export function underRails(
+  query: ListQuery,
+  total: number,
+  hasMore: boolean,
+  categoryName: string,
+  anchor: { group?: NamedSlug; brand?: NamedSlug },
+): LandingRail[] {
+  const more = moreRails(query, total, hasMore, categoryName);
+  if (more.length > 0) return more;
+  if (query.offer || hasMore || !wideRows(total)) return [];
+  const rails: LandingRail[] = [];
+  const { group, brand } = anchor;
+  if (group)
+    rails.push({
+      id: 'similar',
+      title: 'Similar products',
+      query: { group: group.slug },
+      source: 'read',
+    });
+  if (brand)
+    rails.push({
+      id: 'brand',
+      title: `More from ${brand.name}`,
+      query: { brand: brand.slug },
+      source: 'read',
+    });
+  if (group && query.has !== 'offer')
+    rails.push({
+      id: 'group-offers',
+      title: `Customer offers in ${group.name}`,
+      query: { group: group.slug, has: 'offer' },
+      source: 'read',
+    });
+  return rails;
+}
+
+const priceOf = (p: ProductCard): number | null => {
+  const n = p.price?.amountInclGst ? Number(p.price.amountInclGst) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/**
+ * "Similar products" in order: the brand of the first result first, then the nearest price to
+ * it (price roles only: other roles' cards carry no price, so their order stays the API's).
+ */
+export function similarOrder(items: readonly ProductCard[], like: ProductCard): ProductCard[] {
+  const at = priceOf(like);
+  const gap = (p: ProductCard) => {
+    const n = priceOf(p);
+    return at === null || n === null ? Number.POSITIVE_INFINITY : Math.abs(n - at);
+  };
+  return items
+    .map((p, i) => ({ p, i }))
+    .sort(
+      (a, b) =>
+        Number(b.p.brand === like.brand) - Number(a.p.brand === like.brand) ||
+        gap(a.p) - gap(b.p) ||
+        a.i - b.i,
+    )
+    .map((x) => x.p);
+}
+
+/**
+ * The rails' products to show under a list: each rail without the listed cards, in its own
+ * order (`order`, e.g. `similarOrder`), then `freshFirst` across the rails, and a rail with
+ * fewer than RAIL_MIN_SHOWN products left is dropped.
+ */
+export function underItems(
+  listed: readonly ProductCard[],
+  rails: readonly { id: string; items: readonly ProductCard[] }[],
+): Record<string, ProductCard[]> {
+  const ids = new Set(listed.map((p) => p.id));
+  const ordered = freshFirst([
+    { id: '__list', items: listed },
+    ...rails.map((r) => ({ id: r.id, items: r.items.filter((p) => !ids.has(p.id)) })),
+  ]);
+  const out: Record<string, ProductCard[]> = {};
+  for (const r of rails) {
+    const got = ordered[r.id] ?? [];
+    out[r.id] = got.length >= RAIL_MIN_SHOWN ? got : [];
+  }
+  return out;
+}
+
+/**
+ * A search with no results (Ruling 386): the biggest item groups of the catalogue (from the Home
+ * read) and its biggest brands (from the list of all products), as ready-made lists to open.
+ */
+export function popularGroups(
+  categories: readonly { groups: readonly LandingCount[] }[],
+  n = 8,
+): LandingCount[] {
+  const seen = new Set<string>();
+  return categories
+    .flatMap((c) => c.groups)
+    .filter((g) => g.count > 0 && !seen.has(g.slug) && (seen.add(g.slug), true))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, n);
+}
+
+export function popularBrands(brands: readonly LandingCount[], n = 10): LandingCount[] {
+  return [...brands]
+    .filter((b) => b.count > 0)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, n);
+}

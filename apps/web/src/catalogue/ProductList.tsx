@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
+  FEW_RESULTS,
   ProductsResponse,
   SORT_LABEL,
   can,
   filterCount,
   forRole,
-  freshFirst,
   listValues,
-  moreRails,
   toggleValue,
+  wideRows,
   withPriceRange,
   type CatalogueHome,
   type Offer,
@@ -41,7 +41,7 @@ import {
   type ListQuery,
 } from './useCatalogue';
 import { FilterBar, FilterPanel, FilterSheet } from './Filters';
-import { RailFetch, RailView } from './CategoryLanding';
+import { NoResults, ResultRows, UnderRails } from './ResultRows';
 import './catalogue.css';
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
@@ -67,51 +67,6 @@ export function ProductGrid({ items, label }: { items: readonly Card[]; label: s
         <ProductCard key={p.id} p={p} eager={i < 4} />
       ))}
     </ul>
-  );
-}
-
-/**
- * Ruling 373: under a short list of one category, "More in <category>" and its customer offers
- * (shared `moreRails`), without the cards listed above; nothing when there is nothing more.
- */
-function MoreUnder({
-  query,
-  total,
-  hasMore,
-  items,
-}: {
-  query: ListQuery;
-  total: number;
-  hasMore: boolean;
-  items: readonly Card[];
-}) {
-  const rails = moreRails(
-    query,
-    total,
-    hasMore,
-    query.category ? CATEGORY_NAME[query.category] : '',
-  );
-  const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
-  const report = useCallback((id: string, got: readonly Card[]) => {
-    setSeen((x) => (x[id] === got ? x : { ...x, [id]: got }));
-  }, []);
-  if (rails.length === 0) return null;
-  // The listed cards count as shown: each rail opens on others, and one that would only repeat
-  // is left out (shared `freshFirst`).
-  const ordered = freshFirst([
-    { id: 'list', items },
-    ...rails.map((r) => ({ id: r.id, items: seen[r.id] ?? [] })),
-  ]);
-  return (
-    <div className="lp lp-more">
-      {rails.map((r) => (
-        <RailFetch key={`f-${r.id}`} rail={r} report={report} />
-      ))}
-      {rails.map((r) => {
-        const got = (ordered[r.id] ?? []).filter((p) => !items.some((x) => x.id === p.id));
-        return got.length > 0 ? <RailView key={r.id} rail={r} items={got} /> : null;
-      })}
-    </div>
   );
 }
 
@@ -248,9 +203,12 @@ export function ProductList({
   const facets = data?.facets ?? last?.facets;
   const filtered = filterCount(query) > 0;
   const docLike = query.q !== undefined && DOC_NUMBER_RE.test(query.q) && onFindDocument;
+  // Ruling 386: a few results (or none) need no side panel; the filters stay on top as chips.
+  const few = (data ?? last) !== undefined && (data ?? last)!.total <= FEW_RESULTS;
+  const rows = wideRows(items.length) && !next;
 
   return (
-    <section className="page plist" aria-labelledby="t-plist">
+    <section className={few ? 'page plist plist-few' : 'page plist'} aria-labelledby="t-plist">
       <div className="page-head plist-head">
         <div className="plist-title">
           {query.offer && (
@@ -336,7 +294,7 @@ export function ProductList({
       )}
 
       <div className="plist-layout">
-        {facets && (
+        {facets && !few && (
           <section className="plist-aside" aria-labelledby="h-filters">
             <h2 id="h-filters">Filters</h2>
             <FilterPanel
@@ -361,20 +319,28 @@ export function ProductList({
             <div className="mod plist-body">
               {!priced && <p className="cat-note">{NO_PRICE_ROLE}</p>}
               {items.length === 0 ? (
-                <p className="empty">
-                  {filtered
-                    ? 'No products match these filters. Take a filter off, or clear them all.'
-                    : query.q
-                      ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
+                query.q && !filtered ? (
+                  <NoResults term={query.q} />
+                ) : (
+                  <p className="empty">
+                    {filtered
+                      ? 'No products match these filters. Take a filter off, or clear them all.'
                       : 'No products in this list.'}
-                </p>
+                  </p>
+                )
               ) : (
                 <>
-                  <ProductGrid items={items} label="Products" />
+                  {rows ? (
+                    <ResultRows items={items} />
+                  ) : (
+                    <ProductGrid items={items} label="Products" />
+                  )}
                   <div className="plist-foot">
-                    <p className="plist-count" aria-live="polite">
-                      Showing {items.length} of {data.total}
-                    </p>
+                    {!rows && (
+                      <p className="plist-count" aria-live="polite">
+                        Showing {items.length} of {data.total}
+                      </p>
+                    )}
                     {next && (
                       <button
                         type="button"
@@ -397,7 +363,13 @@ export function ProductList({
             </div>
           )}
           {data && more === null && (
-            <MoreUnder query={query} total={data.total} hasMore={next !== null} items={items} />
+            <UnderRails
+              query={query}
+              total={data.total}
+              hasMore={next !== null}
+              items={items}
+              facets={data.facets}
+            />
           )}
         </div>
       </div>
