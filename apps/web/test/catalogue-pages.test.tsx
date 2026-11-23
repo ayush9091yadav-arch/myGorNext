@@ -5,6 +5,7 @@ import { BANNED_CATALOGUE_WORDS, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import {
+  BUNDLE,
   FIRM_A,
   FIRM_B,
   PH,
@@ -173,6 +174,44 @@ describe('catalogue: shop', () => {
     );
     expect(visible()).not.toMatch(BANNED_CATALOGUE_WORDS);
     expect(visible()).not.toMatch(/mrp|% off|stock|warehouse|coming soon|placeholder/i);
+  });
+
+  it('names the category bundles near the top: "Laptops bundles" (Ruling 403)', async () => {
+    const bundled = (n: number) => card(n, { bundle: BUNDLE });
+    f.api({
+      'GET /catalogue/home': [catHome({ bundles: [bundled(50)] })],
+      'GET /catalogue/products?category=IT': [catList([card(1), card(2)], { total: 59 })],
+      'GET /catalogue/products?category=IT&has=bundle': [
+        catList([bundled(50), bundled(51), bundled(52)], {
+          total: 3,
+          facets: {
+            brands: [{ slug: 'nimbus', name: 'Nimbus', count: 3 }],
+            groups: [{ slug: 'laptops', name: 'Laptops', count: 3 }],
+          },
+        }),
+      ],
+    });
+    await open('#shop', as('owner'));
+    const link = await screen.findByRole('link', { name: /Laptops bundles/ });
+    expect(link).toHaveAttribute('href', '#products?category=IT&group=laptops&has=bundle');
+    expect(link).toHaveTextContent('3 products');
+    // in the band, with the category's own "See all"
+    const band = screen.getByRole('heading', { name: 'IT', level: 2 }).closest('header')!;
+    expect(within(band as HTMLElement).getByRole('link', { name: /Laptops bundles/ })).toBe(link);
+    // never an add-on price or a saving (Ruling 122)
+    expect(link.textContent).not.toMatch(/₹|save|saving|free/i);
+  });
+
+  it('no bundle entry when the category has none (Ruling 403)', async () => {
+    f.api({
+      'GET /catalogue/home': [catHome({ bundles: [card(50, { bundle: BUNDLE })] })],
+      'GET /catalogue/products?category=IT': [catList([card(1)], { total: 59 })],
+      'GET /catalogue/products?category=IT&has=bundle': [catList([], { total: 0 })],
+    });
+    await open('#shop', as('owner'));
+    await screen.findByRole('heading', { name: 'IT', level: 2 });
+    await waitFor(() => expect(visible()).toContain('59 products'));
+    expect(screen.queryByRole('link', { name: /\w bundles/ })).toBeNull();
   });
 
   it('a role without prices gets no price ranges and the quiet line, no role words', async () => {

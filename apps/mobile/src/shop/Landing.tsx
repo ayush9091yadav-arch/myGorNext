@@ -4,7 +4,10 @@ import {
   ProductsResponse,
   RAIL_ITEMS,
   brandTiles,
+  landingBundleLinks,
   productsPath,
+  type CategoryCode,
+  type LandingBundleLink,
   type LandingPriceBand,
   type LandingRail,
   type ListQuery,
@@ -91,6 +94,55 @@ export function RailFetch({ rail, report }: { rail: LandingRail; report: Report 
     if (d) report(rail.id, d.items, d.total);
   }, [d, rail.id, report]);
   return null;
+}
+
+/**
+ * Ruling 403: the category's bundles as chips ("Laptop bundles"; "<Category> bundles" first when
+ * several types have them). A product count only, spoken: never a price or a saving (122).
+ */
+export function BundleChips({
+  links,
+  nav,
+}: {
+  links: readonly LandingBundleLink[];
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  if (links.length === 0) return null;
+  return (
+    <Sheet label="Bundles">
+      <SectionHeader title="Bundles" />
+      <View style={l.bands}>
+        {links.map((x) => (
+          <Pressable
+            key={x.id}
+            accessibilityRole="link"
+            accessibilityLabel={`${x.title}, ${x.count} ${x.count === 1 ? 'product' : 'products'}`}
+            onPress={() => nav.open({ name: 'products', query: x.query })}
+            style={l.band}
+          >
+            <Text style={l.bandText}>{x.title}</Text>
+            <Icon name="chevron" size={14} color={t.ink700} />
+          </Pressable>
+        ))}
+      </View>
+    </Sheet>
+  );
+}
+
+/** The category's own bundle read, then its chips; nothing while it loads, fails or is empty. */
+export function BundleLinksRead({
+  category,
+  categoryName,
+  nav,
+}: {
+  category: CategoryCode;
+  categoryName: string;
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  const q = useAccountQuery(productsPath({ category, has: 'bundle' }), ProductsResponse);
+  if (q.state !== 'ok' || !q.data) return null;
+  const links = landingBundleLinks({ category, categoryName, groups: q.data.facets.groups });
+  return <BundleChips links={links} nav={nav} />;
 }
 
 /**
