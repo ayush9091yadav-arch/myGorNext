@@ -470,6 +470,7 @@ describe('account sync config', () => {
       fixtureDir: '/tmp/cat',
       offers: { fixtureDir: '/tmp/cat' },
       team: { fixtureDir: '/tmp/cat' },
+      affinity: { fixtureDir: '/tmp/cat' },
     });
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(
       /CATALOGUE_FIXTURE_DIR/,
