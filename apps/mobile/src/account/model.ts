@@ -99,11 +99,16 @@ export function youButtons(role: Role, orders: boolean): YouButton[] {
   return [...(orders ? (['orders'] as const) : []), ...youPagesFor(role)];
 }
 
-/** Ruling 349: the ledger row helpers live in shared (the web uses them too). */
+/** Rulings 349 and 385: the row helpers live in shared (the web uses them too). */
 export {
+  DOC_MISSING,
   LEDGER_DOC_MISSING,
+  docRowOpens,
+  docSearchPath,
   ledgerDocPath,
   ledgerRowOpens,
+  openItemOpens,
+  pickDoc,
   pickLedgerDoc,
 } from '@mygronext/shared';
 
