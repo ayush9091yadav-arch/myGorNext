@@ -137,9 +137,14 @@ function BenefitTile({ c, onOpen }: { c: BenefitCard; onOpen: (id: string) => vo
       onPress={() => onOpen(c.offerId)}
       style={p_.bc}
     >
+      {c.lead !== null && (
+        <View style={p_.bcBadge}>
+          <Text style={p_.bcLead} numberOfLines={1}>
+            {c.lead}
+          </Text>
+        </View>
+      )}
       <Text style={p_.bcText} numberOfLines={3}>
-        {c.lead !== null && <Text style={p_.bcLead}>{c.lead}</Text>}
-        {c.lead !== null ? ' ' : ''}
         {c.text}
       </Text>
       <View style={p_.bcFoot}>
@@ -157,9 +162,18 @@ function BenefitTile({ c, onOpen }: { c: BenefitCard; onOpen: (id: string) => vo
  * the live brand offers covering this product, then "See all offers". Consumer offers: no figure is
  * worked out from GroNext's price (Ruling 347); nothing when there are no offers.
  */
-export function ProductOffers({ p, onOpen }: { p: Product; onOpen: (r: ShopRoute) => void }) {
+export function ProductOffers({
+  p,
+  role,
+  onOpen,
+}: {
+  p: Product;
+  role: Role;
+  onOpen: (r: ShopRoute) => void;
+}) {
   if (p.offers.length === 0) return null;
-  const cards = benefitCards(p.offers);
+  // The price only picks the cashback slab this product reaches (Ruling 380).
+  const cards = benefitCards(p.offers, mayPrice(role) ? (p.price?.amountInclGst ?? null) : null);
   const all = seeAllOffers(p.offers);
   const openOffer = (id: string) => onOpen({ name: 'offer', id });
   return (
@@ -258,7 +272,7 @@ export function ProductView({
         <PriceBlock p={p} priced={mayPrice(role)} />
         {add !== undefined && priceView(p)?.kind === 'price' && add}
         <BundleBlock p={p} />
-        <ProductOffers p={p} onOpen={onOpen} />
+        <ProductOffers p={p} role={role} onOpen={onOpen} />
       </Sheet>
       <Sheet label="Specifications">
         <Text style={p_.blockTitle} accessibilityRole="header">
@@ -379,8 +393,8 @@ const p_ = StyleSheet.create({
   },
   brow: { gap: 10, paddingRight: 16 },
   bc: {
-    width: 176,
-    minHeight: 112,
+    width: 208,
+    minHeight: 120,
     padding: 12,
     gap: 8,
     borderWidth: 1,
@@ -389,8 +403,15 @@ const p_ = StyleSheet.create({
     backgroundColor: t.surface,
     justifyContent: 'space-between',
   },
-  bcText: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: t.ink900 },
-  bcLead: { fontFamily: fontFamily.bold, backgroundColor: t.gold400, color: t.ink900 },
+  bcText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink700 },
+  bcBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: t.gold400,
+  },
+  bcLead: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.ink900 },
   bcFoot: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   bcBank: {
     flex: 1,

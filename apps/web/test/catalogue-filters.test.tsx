@@ -238,11 +238,11 @@ describe('product page offers (Ruling 344)', () => {
       await open(`#product/${PID}`, role === 'owner' ? as('owner') : as(role));
       const region = within(await screen.findByRole('region', { name: 'Customer offers' }));
       const text = region.getByRole('list').textContent ?? '';
-      expect(text).toContain('or up to 5%');
+      expect(text).toContain('5% cashback');
       expect(text).toContain('ICICI Bank Credit Card');
       expect(text).toContain('No-cost EMI');
       expect(text).toContain('up to 3 months');
-      expect(text).toContain('Up to ₹700 cashback');
+      expect(text).toContain('₹700 cashback');
       expect(text).not.toMatch(/Buy for|EMI ₹|× \dm|93,100|4,900/);
       const first = region.getAllByRole('listitem')[0]!;
       expect(within(first).getByRole('link')).toHaveAttribute('href', `#offer/${OID(1)}`);
