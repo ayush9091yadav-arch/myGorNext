@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fromPaise, toPaise } from './money.js';
 
 /**
  * "Frequently bought together" (owner 23-11-2026; docs/affinity-contract.md). Two halves, as the
@@ -129,4 +130,37 @@ export function pickBoughtTogether(input: BoughtTogetherInput): string[] {
       if (ok(code) && !picked.includes(code)) picked.push(code);
     }
   return picked.length >= BOUGHT_TOGETHER_MIN ? picked : [];
+}
+
+// ---------------------------------------------------------------- the section's footer
+
+/** One product in the section: its id and its GST-inclusive figure, null when none is shown. */
+export interface BoughtTogetherEntry {
+  id: string;
+  amount: string | null;
+}
+
+/**
+ * What the "Add ... to cart" button adds (the ticked products that show a figure, in order), its
+ * words and the total of those figures (null when nothing is ticked). A product with no figure
+ * (price on request, or a role that sees no price) is never added.
+ */
+export function boughtTogetherSelection(
+  entries: readonly BoughtTogetherEntry[],
+  ticked: ReadonlySet<string>,
+): { ids: string[]; label: string; total: string | null } {
+  const addable = entries.filter((x) => x.amount !== null);
+  const picked = addable.filter((x) => ticked.has(x.id));
+  const ids = picked.map((x) => x.id);
+  const total =
+    picked.length === 0 ? null : fromPaise(picked.reduce((s, x) => s + toPaise(x.amount!), 0n));
+  let label = 'Add to cart';
+  if (picked.length >= 2)
+    label =
+      picked.length < addable.length
+        ? 'Add selected to cart'
+        : picked.length === 2
+          ? 'Add both to cart'
+          : `Add all ${picked.length} to cart`;
+  return { ids, label, total };
 }

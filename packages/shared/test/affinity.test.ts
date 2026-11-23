@@ -4,6 +4,7 @@ import {
   BOUGHT_TOGETHER_MAX,
   BOUGHT_TOGETHER_MIN,
   type FbtCatalogueItem,
+  boughtTogetherSelection,
   pickBoughtTogether,
 } from '../src/index.js';
 
@@ -154,5 +155,40 @@ describe('pickBoughtTogether', () => {
       'BAG-1',
       'BAG-2',
     ]);
+  });
+});
+
+describe('boughtTogetherSelection (the section footer)', () => {
+  const e = (id: string, amount: string | null) => ({ id, amount });
+  const all = [e('p', '52000.00'), e('a', '900.00'), e('b', '1100.00')];
+
+  it('everything ticked: "Add all 3 to cart" and the total', () => {
+    expect(boughtTogetherSelection(all, new Set(['p', 'a', 'b']))).toEqual({
+      ids: ['p', 'a', 'b'],
+      label: 'Add all 3 to cart',
+      total: '54000.00',
+    });
+  });
+  it('two items, both ticked: "Add both to cart"', () => {
+    expect(boughtTogetherSelection(all.slice(0, 2), new Set(['p', 'a'])).label).toBe(
+      'Add both to cart',
+    );
+  });
+  it('some ticked: "Add selected to cart"; one: "Add to cart"; none: nothing to add', () => {
+    expect(boughtTogetherSelection(all, new Set(['p', 'b']))).toEqual({
+      ids: ['p', 'b'],
+      label: 'Add selected to cart',
+      total: '53100.00',
+    });
+    expect(boughtTogetherSelection(all, new Set(['a'])).label).toBe('Add to cart');
+    expect(boughtTogetherSelection(all, new Set())).toEqual({
+      ids: [],
+      label: 'Add to cart',
+      total: null,
+    });
+  });
+  it('an item without a figure is never added (price on request, no price role)', () => {
+    const s = boughtTogetherSelection([e('p', null), ...all.slice(1)], new Set(['p', 'a', 'b']));
+    expect(s).toEqual({ ids: ['a', 'b'], label: 'Add both to cart', total: '2000.00' });
   });
 });
