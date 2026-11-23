@@ -1,6 +1,9 @@
 import {
   type FirmChoice,
   type LoginSlide,
+  SLIDE_ASPECT,
+  SLIDE_AUTO_MS,
+  slideAutoAdvance,
   loginHint,
   type PrivacyNotice,
   wrongCodeMessage,
@@ -43,6 +46,69 @@ export function shownSlide<T>(
   const k = key(slide);
   if (k === null || !failed.has(k) || bundled.length === 0) return slide;
   return bundled[i % bundled.length] as T;
+}
+
+/**
+ * Ruling 392: the number step's layout on a phone, in points. The logo row, then the visual
+ * band (a 1080 x 900 picture box, its headline and dots), then the form. The band takes at most
+ * 40% of the screen, and only what the form leaves: title, lede, label, field, message line and
+ * the 56 pt button always fit above the fold. With the keyboard up the band goes, so "Get code"
+ * stays above the keys.
+ */
+export const LOGIN_LOGO_ROW = 56;
+/** The headline (one line of 24) and the dots (24) under the picture, with their gaps. */
+export const LOGIN_SLIDE_TEXT = 64;
+/** The form down to the bottom of "Get code": 20 + 37 + 34 + 28 + 52 + 26 + 64, and 29 spare. */
+export const LOGIN_FORM_MIN = 290;
+/** A picture box shorter than this is not worth showing (very short screens, large text). */
+const MIN_FRAME = 120;
+
+export interface LoginLayoutInput {
+  width: number;
+  height: number;
+  /** Safe-area insets. */
+  top: number;
+  bottom: number;
+  /** The keyboard's height, 0 when it is down. */
+  keyboard: number;
+  /** The side gutter (16 or 20). */
+  gutter: number;
+}
+export interface LoginLayout {
+  /** The picture box's height (its width is frame x 1.2); 0 = no visual. */
+  frame: number;
+  /** The whole band: picture box, headline and dots. */
+  band: number;
+  /** Where the form starts, from the top of the screen. */
+  formTop: number;
+  /** Where "Get code" ends at the latest. */
+  formBottom: number;
+}
+
+export function loginLayout(i: LoginLayoutInput): LoginLayout {
+  const head = i.top + LOGIN_LOGO_ROW;
+  const none = { frame: 0, band: 0, formTop: head, formBottom: head + LOGIN_FORM_MIN };
+  if (i.keyboard > 0) return none;
+  const room = Math.min(Math.floor(i.height * 0.4), i.height - i.bottom - head - LOGIN_FORM_MIN);
+  const frame = Math.floor(
+    Math.min((i.width - 2 * i.gutter) / SLIDE_ASPECT, room - LOGIN_SLIDE_TEXT),
+  );
+  if (frame < MIN_FRAME) return none;
+  const band = frame + LOGIN_SLIDE_TEXT;
+  return { frame, band, formTop: head + band, formBottom: head + band + LOGIN_FORM_MIN };
+}
+
+/**
+ * Ruling 392: the delay before the carousel moves on by itself, or null when it must not (Reduce
+ * Motion, a finger on it, the app in the background, one slide).
+ */
+export function slideAutoDelay(s: {
+  count: number;
+  reduced: boolean;
+  paused: boolean;
+  hidden?: boolean;
+}): number | null {
+  return slideAutoAdvance(s) ? SLIDE_AUTO_MS : null;
 }
 
 /** The slide follows the finger at 0.6x, and 0.25x when dragged past either end. */

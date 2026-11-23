@@ -1,17 +1,18 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import logoOnDark from '../assets/brand/mygronext-lockup-dark.svg';
-import { callUrl } from './contact';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { nextSlide, SLIDE_AUTO_MS, slideAutoAdvance } from '@mygronext/shared';
 import { BUNDLED_SLIDES, shownSlide, useLoginSlides } from './slides';
 
 /** How far a swipe must travel before it changes the slide (design: 60 px or 15% of the width). */
 const SWIPE_PX = 60;
 
 /**
- * The phone hero (design F): slides first, the sign-in sheet below. Swipe or tap a dot; no
- * auto-rotate. The slide follows the finger, then settles on the next one or springs back.
- * Hidden on desktop (the simple card) and after the number step.
+ * The sign-in visual (Ruling 392): real product photos and real myGroNext screens in a box of
+ * fixed ratio (no jump while a picture loads), the headline as real text under the picture, and
+ * dots. It moves on every 4 s, pauses while the pointer, a finger or keyboard focus is on it and
+ * never moves by itself with Reduce Motion. Swipe, the arrow keys or a dot change it by hand.
+ * Phones: under the logo row on the number step; computers: the left column.
  */
-export function Hero() {
+export function Hero({ reduced = false }: { reduced?: boolean }) {
   const slides = useLoginSlides();
   /** Server pictures that failed to load (12c M2): their position shows the bundled slide. */
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -22,6 +23,11 @@ export function Hero() {
   const [index, setIndex] = useState(0);
   const [enter, setEnter] = useState(1);
   const [dragX, setDragX] = useState<number | null>(null);
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [hidden, setHidden] = useState(
+    () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
+  );
   const drag = useRef<{
     x0: number;
     y0: number;
@@ -30,6 +36,27 @@ export function Hero() {
     w: number;
   } | null>(null);
   const current = Math.min(index, slides.length - 1);
+
+  useEffect(() => {
+    const on = () => setHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+
+  const auto = slideAutoAdvance({
+    count: slides.length,
+    reduced,
+    paused: hover || focus || dragX !== null,
+    hidden,
+  });
+  useEffect(() => {
+    if (!auto) return;
+    const id = setTimeout(() => {
+      setEnter(1);
+      setIndex((i) => nextSlide(Math.min(i, slides.length - 1), slides.length));
+    }, SLIDE_AUTO_MS);
+    return () => clearTimeout(id);
+  }, [auto, index, slides.length]);
 
   const go = (n: number, dir?: number) => {
     const next = Math.max(0, Math.min(slides.length - 1, n));
@@ -79,55 +106,75 @@ export function Hero() {
       className={`hero${dragX !== null ? ' dragging' : ''}`}
       aria-roledescription="carousel"
       aria-label="What you can do on myGroNext"
+      data-auto={auto ? 'on' : 'off'}
       style={{ ['--enter' as string]: String(enter) }}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false);
+      }}
       onKeyDown={key}
     >
-      <img className="hero-logo" src={logoOnDark} alt="myGroNext" width={140} height={25} />
-      <a className="help-pill" href={callUrl()}>
-        Help
-      </a>
-      {slides.map((server, i) => {
-        const s = shownSlide(server, i, failed);
-        return (
-          <div
-            key={`${server.order}-${server.image}`}
-            className={`slide${i === current ? ' on' : ''}`}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`${i + 1} of ${slides.length}`}
-            aria-hidden={i !== current}
-            style={
-              i === current && dragX !== null
-                ? { transform: `translate3d(${dragX}px,0,0)` }
-                : undefined
-            }
-          >
-            <img
-              src={s.image}
-              alt={s.alt}
-              loading={i === 0 ? 'eager' : 'lazy'}
-              decoding="async"
-              draggable={false}
-              onError={() => fail(s.image)}
-            />
-          </div>
-        );
-      })}
-      <div className="dots" role="group" aria-label="Choose a slide">
-        {slides.map((s, i) => (
-          <button
-            key={`${s.order}-${s.image}`}
-            type="button"
-            aria-label={`Slide ${i + 1} of ${slides.length}`}
-            aria-current={i === current}
-            onClick={() => go(i)}
-          />
-        ))}
+      <div className="hero-track">
+        {slides.map((server, i) => {
+          const s = shownSlide(server, i, failed);
+          return (
+            <div
+              key={`${server.order}-${server.image}`}
+              className={`slide${i === current ? ' on' : ''}`}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${i + 1} of ${slides.length}`}
+              aria-hidden={i !== current}
+            >
+              <div
+                className="slide-frame"
+                style={
+                  i === current && dragX !== null
+                    ? { transform: `translate3d(${dragX}px,0,0)` }
+                    : undefined
+                }
+              >
+                <picture>
+                  {s.avif && <source type="image/avif" srcSet={s.avif} />}
+                  <img
+                    src={s.image}
+                    alt={s.alt}
+                    width={1080}
+                    height={900}
+                    loading={i === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    draggable={false}
+                    onError={() => fail(s.image)}
+                  />
+                </picture>
+              </div>
+              {/* The headline as real text (the picture's alt already says it to screen readers). */}
+              <p className="slide-head" aria-hidden="true">
+                {s.alt}
+              </p>
+            </div>
+          );
+        })}
       </div>
+      {slides.length > 1 && (
+        <div className="dots" role="group" aria-label="Choose a slide">
+          {slides.map((s, i) => (
+            <button
+              key={`${s.order}-${s.image}`}
+              type="button"
+              aria-label={`Slide ${i + 1} of ${slides.length}`}
+              aria-current={i === current}
+              onClick={() => go(i)}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

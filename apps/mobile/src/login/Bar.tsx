@@ -12,7 +12,8 @@ interface Props {
 }
 
 /**
- * The white bar of the later sign-in steps (direction F): the top inset as padding, back
+ * The white bar of the later sign-in steps (Ruling 392: a hairline under it, as the app's top
+ * bar, no yellow line): the top inset as padding, back
  * chevron, 30pt logo, and "Help" that calls GroNext. Stateless, so it reads the insets only.
  */
 export function Bar({ back, onBack }: Props) {
@@ -59,8 +60,6 @@ export function Bar({ back, onBack }: Props) {
       >
         <Text style={styles.helpText}>Help</Text>
       </Pressable>
-      {/* The yellow line inside the bottom edge (`inset 0 -3px 0 #FECC00` on the web). */}
-      <View style={styles.line} pointerEvents="none" />
     </View>
   );
 }
@@ -69,7 +68,6 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: 3,
     backgroundColor: ink.white,
     borderBottomWidth: 1,
     borderBottomColor: ink.lineBar,
@@ -80,12 +78,4 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   help: { minHeight: TARGET, minWidth: TARGET, paddingHorizontal: 12, justifyContent: 'center' },
   helpText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ink.ink },
-  line: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 3,
-    backgroundColor: ink.yellow,
-  },
 });

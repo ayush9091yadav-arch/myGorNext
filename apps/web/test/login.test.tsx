@@ -113,7 +113,7 @@ async function expectLocked() {
   expect(screen.getByRole('link', { name: 'Call sales team' }).getAttribute('href')).toMatch(
     /^tel:\+91\d{10}$/,
   );
-  expect(screen.queryByRole('heading', { name: 'Welcome, partner' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
 }
 /** Text a sighted user sees: screen-reader-only text left out. */
 function visibleText(el: Element | null): string {
@@ -217,7 +217,7 @@ describe('phone step', () => {
     const expectHint = async (text: string) => {
       await user.click(getCode());
       expect(await screen.findByText(text)).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
       expect(getCode()).not.toHaveAttribute('aria-busy', 'true');
     };
     await expectHint('Too many code requests for now. Try again in 2 minutes.');
@@ -276,7 +276,7 @@ describe('code step', () => {
     await expectLocked();
     // "Use another number": back to an empty number step.
     await user.click(screen.getByRole('button', { name: 'Use another number' }));
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(mobileInput()).toHaveValue('');
   });
 
@@ -314,13 +314,13 @@ describe('code step', () => {
     expect(both).toHaveLength(2);
     expect(both[0]?.closest('.bar')).not.toBeNull();
     await user.click(both[0] as HTMLElement);
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(mobileInput()).toHaveValue('98250 00000');
     expect(document.querySelector('.bar')).toBeNull();
     await user.click(getCode());
     await screen.findByRole('heading', { name: 'Enter the 8-digit code' });
     await user.click(screen.getByText('Change number', { selector: '.card button' }));
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('back from the chat app: "Paste 1234 5678" takes the Sign in button\'s place', async () => {
@@ -545,7 +545,7 @@ describe('after the code', () => {
     const title = await screen.findByRole('heading', { name: 'Before you start' });
     await waitFor(() => expect(title).toHaveFocus());
     await user.click(screen.getByRole('button', { name: 'I agree' }));
-    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(
       screen.getByText('This sign-in has timed out. Enter your number again.'),
     ).toBeInTheDocument();
@@ -636,7 +636,7 @@ describe('layout and motion', () => {
     expect(getComputedStyle(document.querySelector('.step') as Element).animationName).toBe('none');
   });
 
-  it('hero slides: swipe or dots, no auto-rotate; Help pill calls', async () => {
+  it('hero slides (Ruling 392): every 4 s, paused on hover; swipe, dots, keys; logo-row Help', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<LoginPage onDone={() => undefined} />);
     const hero = screen.getByRole('region', { name: 'What you can do on myGroNext', hidden: true });
@@ -651,23 +651,62 @@ describe('layout and motion', () => {
       expect(getComputedStyle(dot).width).toBe('44px');
       expect(getComputedStyle(dot).height).toBe('44px');
     }
-    await act(async () => vi.advanceTimersByTime(30_000));
-    expect(current()).toBe(0);
-    // Swipe left: the next slide.
+    // It moves on by itself every 4 s, and wraps round after the last.
+    expect(hero).toHaveAttribute('data-auto', 'on');
+    await act(async () => vi.advanceTimersByTime(4_100));
+    expect(current()).toBe(1);
+    await act(async () => vi.advanceTimersByTime(4_100));
+    expect(current()).toBe(2);
+    // The mouse over it pauses it; leaving lets it go on.
+    fireEvent.pointerEnter(hero, { pointerType: 'mouse' });
+    expect(hero).toHaveAttribute('data-auto', 'off');
+    await act(async () => vi.advanceTimersByTime(12_000));
+    expect(current()).toBe(2);
+    fireEvent.pointerLeave(hero, { pointerType: 'mouse' });
+    await act(async () => vi.advanceTimersByTime(4_100));
+    expect(current()).toBe(3);
+    // Swipe left: the next slide; a short drag does nothing.
+    fireEvent.pointerEnter(hero, { pointerType: 'mouse' });
     fireEvent.pointerDown(hero, { clientX: 300, clientY: 100, pointerType: 'touch' });
     fireEvent.pointerMove(hero, { clientX: 180, clientY: 104, pointerType: 'touch' });
     fireEvent.pointerUp(hero, { clientX: 180, clientY: 104, pointerType: 'touch' });
-    expect(current()).toBe(1);
-    // A small drag springs back.
+    expect(current()).toBe(4);
     fireEvent.pointerDown(hero, { clientX: 300, clientY: 100, pointerType: 'touch' });
     fireEvent.pointerMove(hero, { clientX: 290, clientY: 100, pointerType: 'touch' });
     fireEvent.pointerUp(hero, { clientX: 290, clientY: 100, pointerType: 'touch' });
+    expect(current()).toBe(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Slide 2 of 5', hidden: true }));
     expect(current()).toBe(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Slide 4 of 5', hidden: true }));
-    expect(current()).toBe(3);
-    fireEvent.keyDown(hero, { key: 'ArrowLeft' });
+    fireEvent.keyDown(hero, { key: 'ArrowRight' });
     expect(current()).toBe(2);
-    expect(document.querySelector('.hero .help-pill')).toHaveAttribute('href', 'tel:+910000000000');
+    // The headline is real text under the picture, not read twice (the picture's alt says it).
+    const head = document.querySelector('.hero .slide.on .slide-head');
+    expect(head).toHaveTextContent('Find any product in a few taps');
+    expect(head).toHaveAttribute('aria-hidden', 'true');
+    // A box of the pictures' ratio, so nothing jumps while one loads.
+    const img = document.querySelector('.hero .slide.on img');
+    expect(img).toHaveAttribute('width', '1080');
+    expect(img).toHaveAttribute('height', '900');
+    expect(document.querySelector('.hero .slide.on source')).toHaveAttribute('type', 'image/avif');
+    // The logo row: the myGroNext lockup and Help, a call link.
+    expect(document.querySelector('.top .top-logo')).toHaveAttribute('alt', 'myGroNext');
+    expect(document.querySelector('.top .help-link')).toHaveAttribute('href', 'tel:+910000000000');
+  });
+
+  it('hero slides: no auto-advance with Reduce Motion (dots still work)', async () => {
+    stubMatchMedia(true);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<LoginPage onDone={() => undefined} />);
+    const hero = screen.getByRole('region', { name: 'What you can do on myGroNext', hidden: true });
+    const current = () =>
+      screen
+        .getAllByRole('button', { name: /^Slide \d of 5$/, hidden: true })
+        .findIndex((b) => b.getAttribute('aria-current') === 'true');
+    expect(hero).toHaveAttribute('data-auto', 'off');
+    await act(async () => vi.advanceTimersByTime(30_000));
+    expect(current()).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Slide 3 of 5', hidden: true }));
+    expect(current()).toBe(2);
   });
 
   it('the hero uses the server slides, or the bundled set when the fetch fails', async () => {
@@ -693,9 +732,9 @@ describe('layout and motion', () => {
     render(<LoginPage onDone={() => undefined} />);
     await waitFor(() => expect(calls.some((c) => c.url === '/public/login-slides')).toBe(true));
     expect(alts()).toEqual([
-      'All our brands, one partner',
-      'Live offers and cashback',
-      'New launches as they land',
+      'All your brands in one place',
+      'Customer offers, clear and simple',
+      'Find any product in a few taps',
       'Your ledger and invoices, anytime',
       'Your GroNext team, one call away',
     ]);
@@ -718,7 +757,7 @@ describe('layout and motion', () => {
     fireEvent.error(imgs()[1] as HTMLImageElement);
     // Picture and alt come from the bundled slide 2 together, so the alt still matches.
     await waitFor(() =>
-      expect(imgs().map((i) => i.alt)).toEqual(['First', 'Live offers and cashback']),
+      expect(imgs().map((i) => i.alt)).toEqual(['First', 'Customer offers, clear and simple']),
     );
     expect(imgs()[1]?.getAttribute('src')).not.toContain('cdn.example.test');
     expect(imgs()[0]?.getAttribute('src')).toBe('https://cdn.example.test/s/1.webp');

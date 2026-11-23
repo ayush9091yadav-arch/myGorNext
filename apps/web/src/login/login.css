@@ -1,7 +1,7 @@
-/* Partner portal sign-in, built to docs/design/login.html (direction F: option D's phone layout,
-   the accepted review fixes, no WhatsApp UI, safe areas). Values: docs/design/login-values.md.
-   Phones (< 900px): hero slides first, the sign-in sheet below; later steps get a white bar.
-   Desktop (>= 900px): the simple card (logo, one card, footer); no slides. */
+/* The myGroNext sign-in (Ruling 392, amends direction F): white, Amazon-like. Phones (< 900px):
+   the logo row, the visual (real photos and screens, headline as text, dots), then the form;
+   later steps get a white bar. Computers (>= 900px): the visual on the left, the card on the
+   right on the number step; later steps keep the simple card. */
 
 .login {
   --gut: 20px;
@@ -54,7 +54,7 @@
   white-space: nowrap;
 }
 
-/* ---------- frame: the hero takes whatever the sheet leaves ---------- */
+/* ---------- frame (Ruling 392): white, the logo row, the visual, then the form ---------- */
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -62,7 +62,7 @@
   min-height: 100svh;
 }
 .login[data-step='phone'] .page {
-  grid-template-rows: minmax(300px, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
 }
 .sheet {
   position: relative;
@@ -71,28 +71,9 @@
   flex-direction: column;
   min-height: 100svh;
   background: var(--color-surface);
-  animation-name: sheet-full;
-  animation-duration: 0.55s;
-  animation-timing-function: var(--ease-out-expo);
-  animation-fill-mode: both;
-}
-@keyframes sheet-full {
-  from {
-    transform: translate3d(0, 40svh, 0);
-  }
 }
 .login[data-step='phone'] .sheet {
   min-height: 0;
-  margin-top: -16px;
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18);
-  animation-name: sheet-up;
-  animation-duration: 0.8s;
-}
-@keyframes sheet-up {
-  from {
-    transform: translate3d(0, 40%, 0);
-  }
 }
 .inner {
   flex: 1;
@@ -101,130 +82,114 @@
   display: none;
 }
 .card {
-  padding: 24px calc(var(--gut) + var(--sa-r)) 20px calc(var(--gut) + var(--sa-l));
+  padding: 20px calc(var(--gut) + var(--sa-r)) 20px calc(var(--gut) + var(--sa-l));
 }
 .login:not([data-step='phone']) .card {
   padding-top: 28px;
 }
 
-/* ---------- hero (phones, number step only) ---------- */
+/* ---------- logo row (phones, number step) ---------- */
+.top {
+  display: flex;
+  align-items: center;
+  min-height: calc(56px + var(--sa-top));
+  padding: var(--sa-top) calc(8px + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  background: var(--color-surface);
+}
+.top-logo {
+  display: block;
+  height: 26px;
+  width: auto;
+}
+
+/* ---------- the visual (Ruling 392) ----------
+   A box of the pictures' ratio (1080 x 900) so nothing moves while one loads; at most 40% of a
+   phone's height with its headline and dots. The headline is real text under the picture. */
 .hero {
-  --head-top: max(76px, calc(var(--sa-top) + 66px));
+  --frame-h: min(calc((100vw - 2 * var(--gut)) / 1.2), calc(40svh - 64px));
   position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  background: #000;
+  padding: 0 calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  background: var(--color-surface);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
 }
-.hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    120% 70% at 50% 100%,
-    rgba(254, 204, 0, 0.16),
-    rgba(247, 167, 11, 0.05) 45%,
-    rgba(0, 0, 0, 0) 70%
-  );
-  pointer-events: none;
+.hero-track {
+  display: grid;
 }
-.hero-logo {
-  position: absolute;
-  z-index: 4;
-  top: max(20px, calc(var(--sa-top) + 10px));
-  left: calc(var(--gut) + var(--sa-l));
-  width: 140px;
-  height: auto;
-}
-.help-pill {
-  position: absolute;
-  z-index: 4;
-  top: max(12px, var(--sa-top));
-  right: calc(12px + var(--sa-r));
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 20px;
-  border-radius: 22px;
-  background: #1c1c1c;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.help-pill:hover {
-  background: #2a2a2a;
-}
-/* A slide is a picture (Ruling 46: {image, alt, order}); it sits under the logo row, anchored to
-   the bottom, and its side edges fade into the black so short or wide heroes never show a seam. */
 .slide {
-  position: absolute;
-  inset: calc(var(--head-top) - 20px) 0 0;
-  z-index: 2;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   opacity: 0;
   visibility: hidden;
-  transform: translate3d(calc(var(--enter, 1) * -48px), 0, 0);
   transition:
     opacity 0.35s ease,
-    transform 0.5s var(--ease-out-expo),
-    visibility 0s 0.45s;
+    visibility 0s 0.35s;
 }
 .slide.on {
   opacity: 1;
   visibility: visible;
-  transform: none;
   transition:
     opacity 0.45s ease,
-    transform 0.5s var(--ease-out-expo),
     visibility 0s;
+}
+.slide-frame {
+  height: var(--frame-h);
+  aspect-ratio: 1080 / 900;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #f5f5f5;
+}
+.slide.on .slide-frame {
   animation-name: slide-in;
-  animation-duration: 0.55s;
+  animation-duration: 0.5s;
   animation-timing-function: var(--ease-out-expo);
   animation-fill-mode: backwards;
 }
 @keyframes slide-in {
   from {
-    transform: translate3d(calc(var(--enter, 1) * 48px), 0, 0);
+    transform: translate3d(calc(var(--enter, 1) * 32px), 0, 0);
   }
 }
-.hero.dragging .slide.on {
+.hero.dragging .slide.on .slide-frame {
   transition: none;
+  animation: none;
 }
-.slide img {
+.slide-frame img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  object-position: 50% 100%;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
   pointer-events: none;
 }
+.slide-head {
+  min-height: 24px;
+  margin-top: 10px;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--color-ink);
+}
 .dots {
-  position: absolute;
-  z-index: 4;
-  left: 50%;
-  bottom: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
   height: 24px;
-  padding: 0;
-  border-radius: 12px;
-  transform: translateX(-50%);
-  background: rgba(0, 0, 0, 0.42);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  margin-top: 2px;
 }
-/* 44 x 44 px hit area per dot (the pill stays 24px tall; the drawn dot is 7px) */
+/* 44 x 44 px hit area per dot (the row stays 24px tall; the drawn dot is 7px) */
 .dots button {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  margin: -10px 0;
+  margin: -10px -8px;
   padding: 0;
   border: 0;
   background: none;
@@ -234,13 +199,13 @@
   width: 7px;
   height: 7px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.55);
+  background: #cfcfcf;
   transition:
     transform 0.3s var(--ease-out-expo),
     background-color 0.3s;
 }
 .dots button[aria-current='true']::before {
-  background: #fff;
+  background: #f8a90d;
   transform: scaleX(2.6);
 }
 .login .dots button:focus-visible {
@@ -840,11 +805,15 @@
 
 /* ---------- phones ---------- */
 @media (max-width: 899px) {
-  .login[data-step='phone'] .page {
-    grid-template-rows: minmax(280px, 1fr) auto;
-  }
   .login[data-step='phone'] .sheet {
     padding-bottom: var(--sa-bot);
+  }
+  /* A touch phone with the number field in use: the visual gives its room to the form, so
+     "Get code" stays above the keyboard (as the app does). */
+  @media (pointer: coarse) {
+    .login[data-step='phone']:has(#phone:focus) .hero {
+      display: none;
+    }
   }
   .login[data-step='phone'] .foot {
     display: none;
@@ -860,15 +829,11 @@
     padding: var(--sa-top) calc(8px + var(--sa-r)) 3px calc(16px + var(--sa-l));
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-line-bar);
-    box-shadow: inset 0 -3px 0 var(--color-yellow);
   }
 }
 @media (max-width: 374px) {
   .login {
     --gut: 16px;
-  }
-  .hero {
-    --head-top: max(68px, calc(var(--sa-top) + 62px));
   }
   .title {
     font-size: 24px;
@@ -893,29 +858,48 @@
     margin-left: 8px;
   }
 }
-@media (max-height: 700px) and (max-width: 899px) {
-  .login[data-step='phone'] .page {
-    grid-template-rows: minmax(240px, 1fr) auto;
-  }
-}
-
-/* ---------- desktop: the simple card ---------- */
+/* ---------- computers (Ruling 392): the visual on the left, the card on the right ---------- */
 @media (min-width: 900px) {
-  .page,
-  .login[data-step='phone'] .page {
+  .page {
     display: block;
   }
-  .hero {
+  .login[data-step='phone'] .page {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(440px, 1fr);
+    grid-template-rows: none;
+  }
+  .top {
     display: none;
+  }
+  .hero {
+    --frame-h: min(calc(100svh - 220px), 560px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100svh;
+    padding: 48px clamp(32px, 5vw, 80px);
+    background: #f5f5f5;
+  }
+  .slide-frame {
+    border-radius: 0;
+    max-width: min(100%, 680px);
+  }
+  .slide-head {
+    margin-top: 20px;
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .dots {
+    margin-top: 10px;
   }
   .sheet,
   .login[data-step='phone'] .sheet {
     min-height: 100svh;
     margin: 0;
     padding: 0 24px;
-    border-radius: 0;
-    box-shadow: none;
-    animation: none;
+  }
+  .login[data-step='phone'] .inner {
+    justify-content: center;
   }
   .inner {
     display: flex;
@@ -974,6 +958,7 @@
 .login.reduced-motion .otp.shake,
 .login.reduced-motion .slide,
 .login.reduced-motion .slide.on,
+.login.reduced-motion .slide-frame,
 .login.reduced-motion .state-ic,
 .login.reduced-motion .tick path {
   animation-name: none !important;

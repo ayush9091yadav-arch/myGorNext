@@ -28,11 +28,11 @@ describe('slides', () => {
     ]);
   });
 
-  it('the bundled set has the five Ruling 58 alts', () => {
+  it('the bundled set has the five Ruling 392 alts (no Ruling 58 ordering words)', () => {
     expect(BUNDLED_SLIDE_ALTS).toEqual([
-      'All our brands, one partner',
-      'Live offers and cashback',
-      'New launches as they land',
+      'All your brands in one place',
+      'Customer offers, clear and simple',
+      'Find any product in a few taps',
       'Your ledger and invoices, anytime',
       'Your GroNext team, one call away',
     ]);

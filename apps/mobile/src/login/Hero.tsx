@@ -1,50 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  AppState,
   Image,
-  Linking,
   PanResponder,
   Pressable,
   StyleSheet,
   Text,
   View,
-  type ImageSourcePropType,
-  type LayoutChangeEvent,
+  type GestureResponderHandlers,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { callUrl } from '@mygronext/shared';
-import logoOnDark from '../../assets/brand/mygronext-lockup-dark.png';
+import { nextSlide, SLIDE_ASPECT } from '@mygronext/shared';
 import { fontFamily, ink, TARGET } from '../theme';
-import { dragFactor, shownSlide, swipeResult } from './logic';
+import { dragFactor, shownSlide, slideAutoDelay, swipeResult } from './logic';
 import { easeOutExpo } from './motion';
-import { BUNDLED_SLIDES, slideKey, useLoginSlides } from './slides';
+import { BUNDLED_SLIDES, slideKey, useLoginSlides, type Slide } from './slides';
 
 /**
- * The number step's hero on phones (direction F): black ground with a yellow glow, the
- * myGroNext lockup for dark grounds, a Help pill that calls GroNext, and the slides. No auto-rotate: the partner
- * swipes (the slide follows at 0.6x, 0.25x past either end) or taps a dot. A new slide enters
- * 48pt from the side and fades in (native driver); with reduced motion it just changes.
+ * The number step's visual (Ruling 392): real catalogue photos and real myGroNext screens in a
+ * box of the pictures' ratio (1080 x 900, so nothing jumps while one loads), the headline as
+ * real text under it, and dots. It moves on every 4 s; a finger on it pauses it, the app in the
+ * background stops it, and with Reduce Motion it never moves by itself. Swipe (the slide
+ * follows at 0.6x, 0.25x past either end) or tap a dot. `frame` comes from loginLayout().
  */
-/** `side`: the sheet's gutter (16 below 375pt, else 20), so the logo lines up with it (design M6). */
-export function Hero({ reduced, side = 20 }: { reduced: boolean; side?: number }) {
-  const insets = useSafeAreaInsets();
+export function Hero({ reduced, frame }: { reduced: boolean; frame: number }) {
   const slides = useLoginSlides();
   const [index, setIndex] = useState(0);
-  const width = useRef(0);
-  // The slide box, and the picture's aspect ratio (bundled: from the asset; served: on load).
-  const [box, setBox] = useState({ w: 0, h: 0 });
-  const [ratios, setRatios] = useState<Record<number, number>>({});
+  const [held, setHeld] = useState(false);
+  const [away, setAway] = useState(AppState.currentState !== 'active');
   /** Served pictures that failed to load (12c M2): their position shows the bundled slide. */
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const x = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;
-  const state = useRef({ index: 0, count: slides.length, reduced });
-  state.current = { index, count: slides.length, reduced };
+  const state = useRef({ index: 0, count: slides.length, reduced, width: 0 });
+  state.current = { ...state.current, index, count: slides.length, reduced };
 
   useEffect(() => {
     if (index >= slides.length) setIndex(0);
   }, [slides.length, index]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setAway(s !== 'active'));
+    return () => sub.remove();
+  }, []);
 
   const go = (next: number, from: number) => {
     const dir = next > from ? 1 : -1;
@@ -54,18 +52,29 @@ export function Hero({ reduced, side = 20 }: { reduced: boolean; side?: number }
       opacity.setValue(1);
       return;
     }
-    x.setValue(48 * dir);
+    x.setValue(32 * dir);
     opacity.setValue(0);
     Animated.parallel([
-      Animated.timing(x, { toValue: 0, duration: 550, easing: easeOutExpo, useNativeDriver: true }),
+      Animated.timing(x, { toValue: 0, duration: 500, easing: easeOutExpo, useNativeDriver: true }),
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 450,
+        duration: 400,
         easing: easeOutExpo,
         useNativeDriver: true,
       }),
     ]).start();
   };
+
+  const delay = slideAutoDelay({ count: slides.length, reduced, paused: held, hidden: away });
+  useEffect(() => {
+    if (delay === null) return;
+    const id = setTimeout(() => {
+      const { index: i, count } = state.current;
+      go(nextSlide(Math.min(i, count - 1), count), -1);
+    }, delay);
+    return () => clearTimeout(id);
+    // `go` reads the live state; the timer restarts on every slide change.
+  }, [delay, index]);
 
   const pan = useMemo(
     () =>
@@ -77,8 +86,8 @@ export function Hero({ reduced, side = 20 }: { reduced: boolean; side?: number }
           x.setValue(g.dx * dragFactor(g.dx, i, count));
         },
         onPanResponderRelease: (_e, g) => {
-          const { index: i, count } = state.current;
-          const next = swipeResult(g.dx, width.current, i, count);
+          const { index: i, count, width } = state.current;
+          const next = swipeResult(g.dx, width, i, count);
           if (next !== i) go(next, i);
           else Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
         },
@@ -93,112 +102,110 @@ export function Hero({ reduced, side = 20 }: { reduced: boolean; side?: number }
   const at = Math.min(index, slides.length - 1);
   const served = slides[at];
   const current = served && shownSlide(served, at, failed, BUNDLED_SLIDES, slideKey);
-  const headTop = Math.max(76, insets.top + 66);
-
+  if (!current) return null;
   return (
-    <View
-      style={s.hero}
-      onLayout={(e: LayoutChangeEvent) => {
-        width.current = e.nativeEvent.layout.width;
+    <HeroView
+      slide={current}
+      index={at}
+      count={slides.length}
+      frame={frame}
+      panHandlers={pan.panHandlers}
+      x={x}
+      opacity={opacity}
+      onHold={setHeld}
+      onWidth={(w) => {
+        state.current.width = w;
       }}
-    >
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-        <Defs>
-          <RadialGradient id="glow" cx="50%" cy="100%" rx="80%" ry="70%">
-            <Stop offset="0" stopColor="#FECC00" stopOpacity={0.16} />
-            <Stop offset="0.45" stopColor="#F7A70B" stopOpacity={0.05} />
-            <Stop offset="1" stopColor="#000000" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#glow)" />
-      </Svg>
+      onDot={(i) => i !== at && go(i, at)}
+      onError={() => {
+        const k = slideKey(current);
+        if (k !== null) setFailed((f) => (f.has(k) ? f : new Set(f).add(k)));
+      }}
+    />
+  );
+}
 
+interface ViewProps {
+  slide: Slide;
+  index: number;
+  count: number;
+  /** The picture box's height in points; its width is frame x 1.2. */
+  frame: number;
+  panHandlers?: GestureResponderHandlers;
+  x?: Animated.Value;
+  opacity?: Animated.Value;
+  onHold?(held: boolean): void;
+  onWidth?(w: number): void;
+  onDot(i: number): void;
+  onError?(): void;
+}
+
+/** The band as drawn (no state, so a test can read it): fixed box, headline text, dots. */
+export function HeroView({
+  slide,
+  index,
+  count,
+  frame,
+  panHandlers,
+  x,
+  opacity,
+  onHold,
+  onWidth,
+  onDot,
+  onError,
+}: ViewProps) {
+  const width = Math.round(frame * SLIDE_ASPECT);
+  return (
+    <View style={s.band}>
       <View
-        style={[s.slides, { top: headTop - 20 }]}
-        {...pan.panHandlers}
+        {...panHandlers}
+        onTouchStart={() => onHold?.(true)}
+        onTouchEnd={() => onHold?.(false)}
+        onTouchCancel={() => onHold?.(false)}
+        onLayout={(e) => onWidth?.(e.nativeEvent.layout.width)}
+        style={[s.frame, { width, height: frame }]}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel={current?.alt}
-        accessibilityValue={{ text: `Slide ${index + 1} of ${slides.length}` }}
+        accessibilityLabel={slide.alt}
+        accessibilityValue={{ text: `Slide ${index + 1} of ${count}` }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => {
           const next = e.nativeEvent.actionName === 'increment' ? index + 1 : index - 1;
-          if (next >= 0 && next < slides.length) go(next, index);
+          if (next >= 0 && next < count) onDot(next);
         }}
       >
-        {current && (
-          <Animated.View
-            style={[s.slide, { opacity, transform: [{ translateX: x }] }]}
-            onLayout={(e: LayoutChangeEvent) => {
-              const { width: w, height: h } = e.nativeEvent.layout;
-              setBox({ w, h });
-            }}
-          >
-            {/* contain, anchored to the bottom (web: object-position 50% 100%). */}
-            <Image
-              source={current.source}
-              style={pictureSize(box, ratios[index] ?? assetRatio(current.source))}
-              resizeMode="contain"
-              onLoad={(e) => {
-                const src = e.nativeEvent.source;
-                if (src?.width && src.height)
-                  setRatios((r) => ({ ...r, [index]: src.width / src.height }));
-              }}
-              onError={() => {
-                const k = slideKey(current);
-                if (k !== null) setFailed((f) => (f.has(k) ? f : new Set(f).add(k)));
-              }}
-              accessibilityIgnoresInvertColors
-            />
-          </Animated.View>
-        )}
-        {/* Side edges fade to black (6%) so a short or wide hero shows no seam. */}
-        <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-          <Defs>
-            <LinearGradient id="edgeL" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor="#000" stopOpacity={1} />
-              <Stop offset="1" stopColor="#000" stopOpacity={0} />
-            </LinearGradient>
-            <LinearGradient id="edgeR" x1="1" y1="0" x2="0" y2="0">
-              <Stop offset="0" stopColor="#000" stopOpacity={1} />
-              <Stop offset="1" stopColor="#000" stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="6%" height="100%" fill="url(#edgeL)" />
-          <Rect x="94%" y="0" width="6%" height="100%" fill="url(#edgeR)" />
-        </Svg>
+        <Animated.View
+          style={[s.fill, x && opacity ? { opacity, transform: [{ translateX: x }] } : null]}
+        >
+          <Image
+            source={slide.source}
+            style={s.picture}
+            resizeMode="contain"
+            onError={onError}
+            accessibilityIgnoresInvertColors
+          />
+        </Animated.View>
       </View>
-
-      <Image
-        source={logoOnDark}
-        style={[s.logo, { top: Math.max(20, insets.top + 10), left: side + insets.left }]}
-        resizeMode="contain"
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel="myGroNext"
-      />
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="Help, call GroNext"
-        onPress={() => void Linking.openURL(callUrl())}
-        style={({ pressed }) => [
-          s.pill,
-          { top: Math.max(12, insets.top), right: 12 + insets.right },
-          pressed && s.pillPressed,
-        ]}
+      {/* The headline is real text (sharp, translatable); the box above already says it. */}
+      <Text
+        style={s.head}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
       >
-        <Text style={s.pillText}>Help</Text>
-      </Pressable>
-
-      {slides.length > 1 && (
+        {slide.alt}
+      </Text>
+      {count > 1 && (
         <View style={s.dots}>
-          {slides.map((sl, i) => (
+          {Array.from({ length: count }, (_, i) => (
             <Pressable
               key={i}
               accessibilityRole="button"
-              accessibilityLabel={`Slide ${i + 1} of ${slides.length}`}
+              accessibilityLabel={`Slide ${i + 1} of ${count}`}
               accessibilityState={{ selected: i === index }}
-              onPress={() => i !== index && go(i, index)}
+              onPress={() => onDot(i)}
               style={s.dotHit}
             >
               <View style={[s.dot, i === index && s.dotOn]} />
@@ -210,54 +217,32 @@ export function Hero({ reduced, side = 20 }: { reduced: boolean; side?: number }
   );
 }
 
-/** width / height of a bundled picture; served pictures report theirs on load. */
-function assetRatio(source: ImageSourcePropType): number {
-  const a = typeof source === 'number' ? Image.resolveAssetSource(source) : null;
-  return a && a.width && a.height ? a.width / a.height : 1080 / 1194;
-}
-
-/** The largest picture of that ratio that fits the box: contain, without letterbox space. */
-function pictureSize(box: { w: number; h: number }, ratio: number) {
-  if (box.w === 0 || box.h === 0) return { width: '100%' as const, height: '100%' as const };
-  const width = Math.min(box.w, box.h * ratio);
-  return { width, height: width / ratio };
-}
-
 const s = StyleSheet.create({
-  hero: { flex: 1, backgroundColor: ink.heroBg, overflow: 'hidden' },
-  // To the hero's bottom edge, as on the web; the sheet's 16pt overlap covers the foot.
-  slides: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  slide: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-  logo: { position: 'absolute', width: 140, height: 25 },
-  pill: {
-    position: 'absolute',
-    minHeight: TARGET,
-    borderRadius: 22,
-    paddingHorizontal: 20,
-    backgroundColor: ink.pill,
-    justifyContent: 'center',
-  },
-  pillPressed: { backgroundColor: '#2A2A2A' },
-  pillText: { fontFamily: fontFamily.semibold, fontSize: 15, color: ink.white },
-  dots: {
-    position: 'absolute',
-    bottom: 24,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
+  band: { alignItems: 'center' },
+  frame: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#F5F5F5' },
+  fill: { flex: 1 },
+  picture: { width: '100%', height: '100%' },
+  head: {
+    marginTop: 10,
     height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.42)',
+    fontFamily: fontFamily.semibold,
+    fontSize: 17,
+    lineHeight: 24,
+    letterSpacing: -0.2,
+    color: ink.ink,
+    textAlign: 'center',
   },
-  // 44pt targets that overhang the 24pt pill, as on the web (margin -10px 0).
+  dots: { flexDirection: 'row', alignItems: 'center', height: 24, marginTop: 2 },
+  // 44pt targets that overhang the 24pt row, as on the web.
   dotHit: {
     width: TARGET,
     height: TARGET,
     marginVertical: -10,
+    marginHorizontal: -8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: 'rgba(255,255,255,0.55)' },
-  // The design stretches the round dot (scaleX 2.6), so the current one is an oval pill.
-  dotOn: { backgroundColor: ink.white, transform: [{ scaleX: 2.6 }] },
+  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#CFCFCF' },
+  // The current dot is stretched into an amber pill (scaleX 2.6), as on the web.
+  dotOn: { backgroundColor: '#F8A90D', transform: [{ scaleX: 2.6 }] },
 });
