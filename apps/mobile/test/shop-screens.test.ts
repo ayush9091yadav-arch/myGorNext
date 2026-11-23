@@ -840,7 +840,7 @@ describe('few search results (Ruling 374)', () => {
     expect(text).toContain('Model NB14-I5');
     expect(text).toContain('Part no. PN-883TU');
     expect(text).toContain('Warranty 1 year onsite');
-    expect(text).toContain('Customer offers Up to ₹4,000 card cashback · No-cost EMI');
+    expect(text).toContain('Customer offers ₹4,000 card cashback · No-cost EMI');
     expect(text).toContain('₹54,990 incl. GST');
     expect(text).not.toMatch(/Buy for|MRP|% off|stock|warehouse/i);
     // the name is never cut to 2 lines in a row

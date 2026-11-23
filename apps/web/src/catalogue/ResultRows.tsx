@@ -45,7 +45,9 @@ const productsText = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
 function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
   const q = useCatalogueQuery(productPath(p.id), ProductResponse);
   const full = q.state === 'ok' ? q.data : undefined;
-  const summary = full ? offerSummary(benefitCards(full.offers)) : null;
+  const summary = full
+    ? offerSummary(benefitCards(full.offers, full.price?.amountInclGst ?? null))
+    : null;
   const facts: [string, string][] = [
     ...(p.model ? [['Model', p.model] as [string, string]] : []),
     ...(full?.partNo && full.partNo !== p.model

@@ -124,7 +124,7 @@ describe('few search results (Ruling 374)', () => {
       'href',
       '#products?group=laptops',
     );
-    expect(row).toHaveTextContent('Customer offersUp to ₹4,000 card cashback · No-cost EMI');
+    expect(row).toHaveTextContent('Customer offers₹4,000 card cashback · No-cost EMI');
     expect(row).toHaveTextContent('₹54,990 incl. GST');
     // no "Buy for" figure from the dealer price (Ruling 347), no MRP or discount, no stock
     expect(row.textContent).not.toMatch(/Buy for|MRP|% off|stock|warehouse/i);
@@ -158,7 +158,7 @@ describe('few search results (Ruling 374)', () => {
     const row = within(await screen.findByRole('list', { name: 'Products' })).getAllByRole(
       'listitem',
     )[0]!;
-    await waitFor(() => expect(row).toHaveTextContent('Up to ₹4,000 card cashback'));
+    await waitFor(() => expect(row).toHaveTextContent('₹4,000 card cashback'));
     expect(row.textContent).not.toMatch(/₹54,990|incl\. GST|Price on request/);
   });
 });

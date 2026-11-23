@@ -53,7 +53,9 @@ export function ResultRowView({
   /** While ordering is on: a one-unit add under a row with a price. */
   addable?: boolean;
 }) {
-  const summary = full ? offerSummary(benefitCards(full.offers)) : null;
+  const summary = full
+    ? offerSummary(benefitCards(full.offers, full.price?.amountInclGst ?? null))
+    : null;
   const facts: [string, string][] = [
     ...(p.model ? [['Model', p.model] as [string, string]] : []),
     ...(full?.partNo && full.partNo !== p.model
