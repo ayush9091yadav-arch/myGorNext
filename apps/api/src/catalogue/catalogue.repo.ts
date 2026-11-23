@@ -13,6 +13,7 @@ import {
   normaliseSearchText,
   searchShowing,
   searchTokens,
+  stemToken,
 } from '@mygronext/shared';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DealerTx } from '../scope/dealer-db.service.js';
@@ -144,6 +145,9 @@ export async function searchNames(tx: DealerTx): Promise<{ groups: Named[]; bran
 const idsNamed = (rows: Named[], phrases: readonly string[]) =>
   rows.filter((r) => phrases.some((ph) => nameMatches(r.name, ph))).map((r) => r.id);
 
+/** Words compared without spaces, punctuation or plural endings. */
+const sameWords = (s: string) => searchTokens(s).map(stemToken).join('');
+
 /** The plan of a query's tokens (see SearchPlan). */
 export function searchPlan(
   tokens: string[],
@@ -185,7 +189,9 @@ export function searchPlan(
     rankText: expanded.map((t) => t.means[0] ?? t.text).join(' '),
     intent,
     expandedTo:
-      expanded.some((t) => t.label !== null) && normaliseSearchText(showing) !== text
+      // No line when the label is only the typed words again ("A.C." = AC, "washing
+      // machines" = washing machine).
+      expanded.some((t) => t.label !== null) && sameWords(showing) !== sameWords(text)
         ? showing
         : null,
     expanded,
