@@ -829,8 +829,8 @@ On a phone, white sheets are parted by a `line-300` hairline instead of cream fl
 Amber and gold stay as accents only (the logo's "my", the open tab, badges, buttons). Text stays
 AA on every surface (tested); the sign-in screens are unchanged.
 (b) **Product page.** On a computer two balanced columns: left the photos (thumbnails when there
-are several), "About this item" and the Specifications; right brand, name, chips, price, Add to
-cart and the customer offers. Under them, across the page: "Similar products" (its item group,
+are several) and "About this item"; right brand, name, chips, price, Add to cart, the customer
+offers and the Specifications (left, under the photos, when there is no "About this item"). Under them, across the page: "Similar products" (its item group,
 the same brand first, then the nearest GST-inclusive price for price roles), "More from
 <brand>" and "Customer offers in <group>", each with "See all", built with Ruling 386's shared
 helpers (`underRails`, `similarOrder`, `underItems`): never the product itself, a rail with

@@ -532,10 +532,21 @@
   font-weight: 600;
   color: var(--ink-700);
 }
-.pp-more {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* a phone stacks the two columns' sections in reading order: photos, buy box, About, specs */
+.pp-col {
+  display: contents;
+}
+.pp-media {
+  order: 1;
+}
+.pp-info {
+  order: 2;
+}
+.pp-about {
+  order: 3;
+}
+.pp-specs {
+  order: 4;
 }
 .pp-specs .sec-title,
 .pp-about .sec-title {
@@ -745,27 +756,19 @@
   .pp > .crumb {
     padding: 0;
   }
-  /* Ruling 387: two balanced columns. Left: the photos, then "About this item" and the
-     specifications under them; right: the name, price, cart and offers. */
+  /* Ruling 387: two balanced columns. Left: the photos and "About this item"; right: name,
+     price, cart, offers and the specifications (left when there is no "About this item"). */
   .pp-top {
     display: grid;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    grid-template-areas:
-      'media info'
-      'more info';
-    grid-template-rows: auto 1fr;
     gap: 16px;
     align-items: start;
   }
-  .pp-media {
-    grid-area: media;
-  }
-  .pp-info {
-    grid-area: info;
-  }
-  .pp-more {
-    grid-area: more;
+  .pp-col {
+    display: flex;
+    flex-direction: column;
     gap: 16px;
+    min-width: 0;
   }
   .pp-rails {
     padding: 8px 0 0;
