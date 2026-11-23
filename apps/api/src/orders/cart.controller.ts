@@ -368,10 +368,10 @@ export class CartController {
     if (!Id.safeParse(id).success) throw notFound();
     const out = await this.db.run(s, async (tx) => {
       await touchCart(tx, s);
-      const r = await tx.query('DELETE FROM dealer.saved_line WHERE id = $1 AND person_id = $2', [
-        id,
-        s.personId,
-      ]);
+      const r = await tx.query(
+        'DELETE FROM dealer.saved_line WHERE id = $1 AND person_id = $2',
+        [id, s.personId],
+      );
       if (r.rowCount === 0) throw notFound();
       return pricedCart(tx, s.personId, this.clock.now());
     });

@@ -189,10 +189,7 @@ export class HttpCatalogueSource implements CatalogueSource {
 }
 
 /** X-Catalogue-* request headers: signed with the first configured key over an empty body. */
-export function requestSignature(
-  keys: Map<string, Buffer>,
-  now: () => number,
-): Record<string, string> {
+export function requestSignature(keys: Map<string, Buffer>, now: () => number): Record<string, string> {
   const [keyId, key] = [...keys][0] ?? [];
   if (keyId === undefined || key === undefined) return {};
   const timestamp = String(Math.floor(now() / 1000));
@@ -248,11 +245,7 @@ export async function fetchSignedFeed(o: SignedFeedRequest): Promise<unknown> {
 }
 
 /** The body, refused as soon as it passes `max` bytes (a lying Content-Length too). */
-export async function readCapped(
-  res: Response,
-  max: number,
-  tooLarge: () => Error,
-): Promise<Buffer> {
+export async function readCapped(res: Response, max: number, tooLarge: () => Error): Promise<Buffer> {
   const declared = Number(res.headers.get('content-length') ?? '0');
   if (declared > max) {
     await res.body?.cancel().catch(() => undefined);

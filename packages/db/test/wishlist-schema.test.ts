@@ -96,9 +96,7 @@ describe('wish list schema (migration 044, Ruling 400)', () => {
       );
       const by = Object.fromEntries(r.rows.map((x) => [x.p, x]));
       for (const p of PRIVS) {
-        expect(by[p]?.api, `${t} api ${p}`).toBe(
-          ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].includes(p),
-        );
+        expect(by[p]?.api, `${t} api ${p}`).toBe(['SELECT', 'INSERT', 'UPDATE', 'DELETE'].includes(p));
         expect(by[p]?.sync, `${t} sync ${p}`).toBe(['SELECT', 'DELETE'].includes(p));
         expect(by[p]?.auth, `${t} auth ${p}`).toBe(false);
       }
@@ -110,10 +108,7 @@ describe('wish list schema (migration 044, Ruling 400)', () => {
       const seen = await asApi(firmA, (c) =>
         c.query<{ firm_id: string }>(`SELECT firm_id FROM dealer.${t}`),
       );
-      expect(
-        seen.rows.map((r) => r.firm_id),
-        t,
-      ).toEqual([firmA]);
+      expect(seen.rows.map((r) => r.firm_id), t).toEqual([firmA]);
       const none = await asApi(null, (c) => c.query(`SELECT 1 FROM dealer.${t}`));
       expect(none.rowCount, t).toBe(0);
       const upd = await asApi(firmA, (c) =>

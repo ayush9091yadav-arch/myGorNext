@@ -256,7 +256,8 @@ export async function orderDetail(
       approvedUnitPriceInclGst:
         l.approved_unit_price === null ? null : fromPaise(toPaise(l.approved_unit_price)),
     })),
-    shipTo: o.ship_to_address === null ? null : { name: o.ship_to_address, lines: o.ship_to_lines },
+    shipTo:
+      o.ship_to_address === null ? null : { name: o.ship_to_address, lines: o.ship_to_lines },
     pickup: pickupOf(o),
     remarks: o.remarks,
     partnerRef: o.partner_ref,

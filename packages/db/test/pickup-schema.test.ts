@@ -13,11 +13,7 @@ let personB: string;
 
 const hash = (s: string) => createHash('sha256').update(`pickup-${s}-${Date.now()}`).digest('hex');
 
-async function asApi<T>(
-  firm: string,
-  fn: (c: pg.Client) => Promise<T>,
-  commit = false,
-): Promise<T> {
+async function asApi<T>(firm: string, fn: (c: pg.Client) => Promise<T>, commit = false): Promise<T> {
   await api.query('BEGIN');
   try {
     await api.query(`SELECT set_config('app.dealer_id', $1, true)`, [firm]);
@@ -79,11 +75,7 @@ describe('self-pickup schema (migration 047)', () => {
         [id],
       ),
     );
-    expect(r.rows[0]).toEqual({
-      fulfilment: 'pickup',
-      ship_to_address: null,
-      pickup_state: 'booked',
-    });
+    expect(r.rows[0]).toEqual({ fulfilment: 'pickup', ship_to_address: null, pickup_state: 'booked' });
     // another firm does not see it (RLS)
     const other = await asApi(firmB, (c) =>
       c.query('SELECT 1 FROM dealer.order_request WHERE id = $1', [id]),
@@ -127,9 +119,7 @@ describe('self-pickup schema (migration 047)', () => {
       ['x'.repeat(61), null, null],
     ])
       await expect(
-        asApi(firmA, (c) =>
-          c.query(PICKUP_INSERT, [firmA, personA, hash(`${n}${p}${v}`), n, p, v]),
-        ),
+        asApi(firmA, (c) => c.query(PICKUP_INSERT, [firmA, personA, hash(`${n}${p}${v}`), n, p, v])),
       ).rejects.toThrow(/check constraint/);
   });
 
@@ -139,10 +129,7 @@ describe('self-pickup schema (migration 047)', () => {
       `UPDATE dealer.order_request SET pickup_state_at = now()`,
       `INSERT INTO catalogue.pickup_settings (doc, synced_at) VALUES ('{}', now())`,
     ])
-      await expect(
-        asApi(firmA, (c) => c.query(sql)),
-        sql,
-      ).rejects.toThrow(/permission denied/);
+      await expect(asApi(firmA, (c) => c.query(sql)), sql).rejects.toThrow(/permission denied/);
     await expect(
       seed.sync.query(`UPDATE dealer.order_request SET collector_phone = '9999999999'`),
     ).rejects.toThrow(/permission denied/);
@@ -154,9 +141,7 @@ describe('self-pickup schema (migration 047)', () => {
        ON CONFLICT (id) DO UPDATE SET doc = EXCLUDED.doc, synced_at = EXCLUDED.synced_at`,
     );
     await expect(
-      seed.sync.query(
-        `INSERT INTO catalogue.pickup_settings (id, doc, synced_at) VALUES (2, '{}', now())`,
-      ),
+      seed.sync.query(`INSERT INTO catalogue.pickup_settings (id, doc, synced_at) VALUES (2, '{}', now())`),
     ).rejects.toThrow(/check constraint/);
     const r = await asApi(firmA, (c) => c.query('SELECT doc FROM catalogue.pickup_settings'));
     expect(r.rowCount).toBe(1);

@@ -59,13 +59,7 @@ async function who(role: Role, firm = firmA): Promise<Who> {
   return {
     id,
     firm,
-    cred: await loginAs(app, {
-      personId: id,
-      firmId: firm,
-      role,
-      kind: 'pc',
-      deviceId: randomUUID(),
-    }),
+    cred: await loginAs(app, { personId: id, firmId: firm, role, kind: 'pc', deviceId: randomUUID() }),
   };
 }
 
@@ -76,9 +70,7 @@ async function add(w: Who, c = 'LAP-1', units = 1) {
 
 /** A bookable day and slot from the server's own options (the first day's last slot). */
 async function bookable(w: Who): Promise<{ date: string; slot: string }> {
-  const o = PickupOptionsResponse.parse(
-    (await call('GET', '/v1/orders/pickup-options', w.cred)).json(),
-  );
+  const o = PickupOptionsResponse.parse((await call('GET', '/v1/orders/pickup-options', w.cred)).json());
   const d = o.data.days[0];
   const s = d?.slots[d.slots.length - 1];
   if (d === undefined || s === undefined) throw new Error('no pickup day');
@@ -126,14 +118,7 @@ beforeAll(async () => {
   await cat.brand('B1', 'Synthobrand', 'synthobrand');
   await cat.group('G1', 'Laptops', 'laptops', 'IT');
   items = await cat.items([
-    {
-      code: 'LAP-1',
-      name: 'Synth Laptop 14',
-      brand: 'B1',
-      group: 'G1',
-      createdOn: '2026-01-01',
-      nlc: 50_000,
-    },
+    { code: 'LAP-1', name: 'Synth Laptop 14', brand: 'B1', group: 'G1', createdOn: '2026-01-01', nlc: 50_000 },
   ]);
   await cat.syncedAt(new Date(clock - HOUR).toISOString());
   await offers.syncedAt(new Date(clock - HOUR).toISOString());
@@ -176,9 +161,7 @@ describe('GET /v1/orders/pickup-options', () => {
   it('no feed yet: the defaults (SRT, AHM, BARODA; Sundays closed), from the server clock', async () => {
     await storeFeed(null);
     const w = await who('owner');
-    const o = PickupOptionsResponse.parse(
-      (await call('GET', '/v1/orders/pickup-options', w.cred)).json(),
-    );
+    const o = PickupOptionsResponse.parse((await call('GET', '/v1/orders/pickup-options', w.cred)).json());
     expect(o.data.branches.map((b) => b.code)).toEqual(['SRT', 'AHM', 'BARODA']);
     const want = pickupDays(DEFAULT_PICKUP_SETTINGS, clock).map((d) => ({
       date: d.date,
@@ -192,9 +175,7 @@ describe('GET /v1/orders/pickup-options', () => {
     const closed = dayAfter(2);
     await storeFeed(feed({ openDates: feed().openDates.filter((d) => d !== closed) }));
     const w = await who('owner');
-    const o = PickupOptionsResponse.parse(
-      (await call('GET', '/v1/orders/pickup-options', w.cred)).json(),
-    );
+    const o = PickupOptionsResponse.parse((await call('GET', '/v1/orders/pickup-options', w.cred)).json());
     expect(o.data.branches.map((b) => b.code)).toEqual(['SRT', 'AHM']);
     expect(o.data.days.map((d) => d.date)).not.toContain(closed);
     await storeFeed(null);
@@ -222,10 +203,7 @@ describe('review and submit a self-pickup (Ruling 402)', () => {
       slot,
       collector: { name: 'Ramesh Patel', phone: '9876543210', vehicle: 'GJ05AB1234' },
     });
-    const sent = await call('POST', '/v1/orders', a.cred, {
-      ...body,
-      payloadHash: review.payloadHash,
-    });
+    const sent = await call('POST', '/v1/orders', a.cred, { ...body, payloadHash: review.payloadHash });
     expect(sent.statusCode, sent.body).toBe(201);
     const o = OrderResponse.parse(sent.json()).data;
     expect([o.fulfilment, o.shipTo, o.pickup?.state, o.pickup?.branchName]).toEqual([
@@ -249,11 +227,7 @@ describe('review and submit a self-pickup (Ruling 402)', () => {
     await add(a);
     const rv = await call('POST', '/v1/orders/review', a.cred, { shipToId: shipA.main });
     const review = OrderReviewResponse.parse(rv.json()).data;
-    expect([review.fulfilment, review.pickup, review.shipTo?.name]).toEqual([
-      'delivery',
-      null,
-      'Main shop',
-    ]);
+    expect([review.fulfilment, review.pickup, review.shipTo?.name]).toEqual(['delivery', null, 'Main shop']);
     const sent = await call('POST', '/v1/orders', a.cred, {
       shipToId: shipA.main,
       payloadHash: review.payloadHash,
@@ -305,10 +279,7 @@ describe('review and submit a self-pickup (Ruling 402)', () => {
     const rv = await call('POST', '/v1/orders/review', a.cred, pickupBody(date, slot));
     const hash = OrderReviewResponse.parse(rv.json()).data.payloadHash;
     await storeFeed(feed({ openDates: feed().openDates.filter((d) => d !== date) }));
-    const r = await call('POST', '/v1/orders', a.cred, {
-      ...pickupBody(date, slot),
-      payloadHash: hash,
-    });
+    const r = await call('POST', '/v1/orders', a.cred, { ...pickupBody(date, slot), payloadHash: hash });
     expect([r.statusCode, code(r)]).toEqual([400, 'pickup_date']);
     await storeFeed(null);
   });
@@ -338,9 +309,7 @@ describe('ready for pickup (Sales Connect, status v3)', () => {
     const rv = await call('POST', '/v1/orders/review', a.cred, pickupBody(date, slot));
     const hash = OrderReviewResponse.parse(rv.json()).data.payloadHash;
     const id = OrderResponse.parse(
-      (
-        await call('POST', '/v1/orders', a.cred, { ...pickupBody(date, slot), payloadHash: hash })
-      ).json(),
+      (await call('POST', '/v1/orders', a.cred, { ...pickupBody(date, slot), payloadHash: hash })).json(),
     ).data.id;
     const at = new Date(clock - 60_000);
     await seed.sync.query(
@@ -359,10 +328,7 @@ describe('ready for pickup (Sales Connect, status v3)', () => {
       at.toISOString(),
     ]);
     expect(JSON.stringify(ready)).not.toMatch(/approval|approver|credit/i);
-    await seed.sync.query(
-      `UPDATE dealer.order_request SET pickup_state = 'collected' WHERE id = $1`,
-      [id],
-    );
+    await seed.sync.query(`UPDATE dealer.order_request SET pickup_state = 'collected' WHERE id = $1`, [id]);
     const done = OrderResponse.parse((await call('GET', `/v1/orders/${id}`, a.cred)).json()).data;
     expect(done.state).toBe('collected');
     // another firm never sees it

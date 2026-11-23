@@ -404,7 +404,9 @@ export function Home({ me }: { me: Me }) {
           onPress={others.length > 0 ? () => setPicking((p) => !p) : undefined}
           expanded={picking}
           right={
-            searchOnTop ? undefined : <BellButton count={unread} onPress={openNotifications} />
+            searchOnTop ? undefined : (
+              <BellButton count={unread} onPress={openNotifications} />
+            )
           }
         />
         {barOn && <AnnouncementBar onOpen={openAnnouncement} />}
