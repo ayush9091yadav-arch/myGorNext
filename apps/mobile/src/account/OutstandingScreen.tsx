@@ -24,7 +24,7 @@ import {
   openItemLabel,
   openItemWhen,
   thisFinancialYear,
-  type Tab,
+  type Dest,
 } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import {
@@ -35,6 +35,7 @@ import {
   GroupHead,
   HelpCard,
   Notice,
+  PageHead,
   Sheet,
   StatusBadge,
   TypeChip,
@@ -59,10 +60,13 @@ export function OutstandingScreen({
   today,
   mayLedger,
   go,
+  onBack,
 }: {
   today: string;
   mayLedger: boolean;
-  go: (t: Tab) => void;
+  go: (t: Dest) => void;
+  /** Back to the You page (Ruling 348). */
+  onBack?: () => void;
 }) {
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
   const o = q.state === 'ok' ? q.data : undefined;
@@ -78,11 +82,7 @@ export function OutstandingScreen({
 
   return (
     <ScrollView style={h.scroll} contentContainerStyle={h.body}>
-      <View style={o_.head}>
-        <Text style={o_.title} accessibilityRole="header">
-          Outstanding
-        </Text>
-      </View>
+      <PageHead title="Outstanding" onBack={onBack} />
       <Notice q={q} />
       {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
       {o && o.items.length > 0 && (
@@ -146,7 +146,7 @@ export function OutstandingScreen({
             ))}
           </ScrollView>
 
-          <Sheet label="Open items">
+          <Sheet label="Open items" dense>
             {visible.map((g) => (
               <View key={g.key}>
                 <GroupHead
@@ -178,7 +178,7 @@ export function OutstandingScreen({
                       </View>
                       <View style={o_.line}>
                         <StatusBadge badge={badgeOf(i, g.key, today)} />
-                        <Text style={h.sub}>
+                        <Text style={o_.meta}>
                           {part ? `of ${amount(i.amount)}` : openItemWhen(i)}
                         </Text>
                       </View>
@@ -189,7 +189,7 @@ export function OutstandingScreen({
             ))}
           </Sheet>
 
-          <Sheet label="Outstanding by due date">
+          <Sheet label="Outstanding by due date" dense>
             <Text style={o_.cardTitle} accessibilityRole="header">
               By due date
             </Text>
@@ -232,10 +232,12 @@ export function OutstandingScreen({
 }
 
 export const o_ = StyleSheet.create({
-  head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
-  title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
+  head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
+  title: { fontFamily: fontFamily.bold, fontSize: 19, lineHeight: 24, color: t.ink900 },
+  /** Ruling 348: a row's second line on the compact account pages (13pt, never smaller). */
+  meta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
   emptyBig: {
-    padding: 40,
+    padding: 28,
     textAlign: 'center',
     fontFamily: fontFamily.regular,
     fontSize: 17,
@@ -243,12 +245,12 @@ export const o_ = StyleSheet.create({
     backgroundColor: t.surface,
   },
   band: { backgroundColor: t.band },
-  money: { backgroundColor: t.band, paddingHorizontal: 16, paddingVertical: 18, gap: 2 },
+  money: { backgroundColor: t.band, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
   chipsWrap: { backgroundColor: t.surface },
-  chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
   row: {
-    gap: 6,
-    paddingVertical: 12,
+    gap: 3,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
@@ -256,13 +258,13 @@ export const o_ = StyleSheet.create({
   doc: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   no: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   bank: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
-  open: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
-  cardTitle: { fontFamily: fontFamily.bold, fontSize: 17, marginBottom: 8, color: t.ink900 },
+  open: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  cardTitle: { fontFamily: fontFamily.bold, fontSize: 16, marginBottom: 4, color: t.ink900 },
   bucket: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 12,
-    paddingVertical: 10,
+    paddingVertical: 7,
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
@@ -273,8 +275,8 @@ export const o_ = StyleSheet.create({
   recon: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 6,
-    paddingTop: 10,
+    marginTop: 4,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: t.line200,
   },

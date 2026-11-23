@@ -1365,6 +1365,33 @@
 .l-text {
   overflow-wrap: break-word;
 }
+/* Ruling 349: an IN / CN / GR row opens its document; a subtle chevron marks it. */
+.l-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.l-open:hover .l-no,
+.l-open:focus-visible .l-no {
+  text-decoration: underline;
+}
+.l-open .l-chev {
+  color: var(--ink-500);
+}
+.l-note {
+  white-space: normal;
+  display: block;
+  font-size: 13px;
+  color: var(--ink-700);
+}
 .l-doc .tchip {
   margin-right: 2px;
 }

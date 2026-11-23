@@ -89,11 +89,11 @@ describe('the bell (Ruling 195)', () => {
     expect(label(at(42))).toBe('Notifications, more than 9 unread');
   });
 
-  it('sits in the band before Call GroNext and opens the screen under Home', () => {
+  it('sits beside the search on Home, at the end of the Deliver to row elsewhere (Ruling 350)', () => {
     const home = src('Home.tsx');
-    expect(home.indexOf('<BellButton')).toBeGreaterThan(0);
-    expect(home.indexOf('<BellButton')).toBeLessThan(
-      home.indexOf('accessibilityLabel="Call GroNext"'),
+    expect(home).toMatch(/<ShopSearch nav=\{\{ open: openShop \}\} \/>\s*<\/View>\s*<BellButton/);
+    expect(home).toMatch(
+      /right=\{[\s\S]*?<BellButton count=\{unread\} onPress=\{openNotifications\} \/>/,
     );
     expect(home).toMatch(/tab === 'home' && notifying && \(\s+<NotificationsScreen/);
     expect(home).toMatch(/if \(notifying\) \{\s+setNotifying\(false\);\s+return true;/);

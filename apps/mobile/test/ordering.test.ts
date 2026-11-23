@@ -227,11 +227,14 @@ describe('who sees ordering (Rulings 241, 260)', () => {
   it('Home shows the cart, the ordering screens and order notices only through mayOrder', () => {
     const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
     expect(home).toMatch(/useOrderingState\(mayOrder\(me\), openOrdering\)/);
-    expect(home).toMatch(/\{ordering && \(?\s*<CartButton/);
+    // Ruling 348: the cart is the Cart tab (tabsFor with mayOrder), shown only with a context
+    expect(home).toMatch(/tabsFor\(me\.role, mayOrder\(me\)\)/);
+    expect(home).toMatch(/tab === 'cart' && ordering && !orderTop && \(\s*<CartScreen/);
+    expect(home).not.toMatch(/<CartButton/);
     expect(home).toMatch(/if \(!mayViewOrders\(me\)\) return;/);
     const ctx = readFileSync(join(import.meta.dirname, '../src/ordering/context.tsx'), 'utf8');
     expect(ctx).toMatch(
-      /on \? \{ units: cart\?\.units \?\? 0, add, open, setCart, refresh \} : null/,
+      /\? \{ units: cart\?\.units \?\? 0, lines: cart\?\.lines\.length \?\? 0, add, open, setCart, refresh \}\s*: null/,
     );
     expect(ctx).toMatch(/if \(!on\) return;/);
     // the Shop's add controls render only when the screen hands them a context

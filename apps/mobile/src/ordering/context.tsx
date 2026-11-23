@@ -10,6 +10,8 @@ import type { OrderRoute } from './model';
 export interface Ordering {
   /** Units in the cart, for the badge. */
   units: number;
+  /** Lines in the cart, for the Cart tab's count (Ruling 348). */
+  lines: number;
   /** Adds the product; resolves to null when done, else the words of what went wrong. */
   add(productId: string, units: number): Promise<string | null>;
   /** Opens an ordering screen (the cart after an add). */
@@ -48,7 +50,10 @@ export function useOrderingState(on: boolean, open: (r: OrderRoute) => void): Or
     }
   }, []);
   return useMemo(
-    () => (on ? { units: cart?.units ?? 0, add, open, setCart, refresh } : null),
+    () =>
+      on
+        ? { units: cart?.units ?? 0, lines: cart?.lines.length ?? 0, add, open, setCart, refresh }
+        : null,
     [on, cart, add, open, refresh],
   );
 }

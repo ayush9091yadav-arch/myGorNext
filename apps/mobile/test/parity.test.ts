@@ -486,38 +486,36 @@ describe('new-login banner (Ruling 216)', () => {
   });
 });
 
-describe('Account shortcuts (Ruling 217)', () => {
-  it('Statements for ledger roles, Switch firm only for 2+ firms', () => {
-    expect(ac.accountShortcuts('owner', 2).map((x) => x.label)).toEqual([
-      'Statements',
-      'Documents',
+describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)', () => {
+  it('Message settings while messages are on, Switch firm only for 2+ firms, then Log out', () => {
+    expect(ac.youLinks(2, true).map((x) => x.label)).toEqual([
       'Your devices',
+      'Message settings',
       'Report a problem',
       'Call GroNext',
       'Switch firm',
+      'Log out',
     ]);
-    expect(ac.accountShortcuts('viewer', 1).map((x) => x.label)).toEqual([
-      'Documents',
+    expect(ac.youLinks(1, false).map((x) => x.label)).toEqual([
       'Your devices',
       'Report a problem',
       'Call GroNext',
+      'Log out',
     ]);
-    expect(ac.accountShortcuts('purchaser', 1).some((x) => x.key === 'statements')).toBe(false);
   });
 
-  it('each shortcut is a 44pt target that calls back with its key', () => {
+  it('each row is a 44pt target that calls back with its key', () => {
     const onPick = vi.fn();
-    const tree = render(ac.ShortcutRow, { items: ac.accountShortcuts('owner', 2), onPick });
-    const pills = all(tree).filter((e) => e.type === 'Pressable');
-    expect(pills).toHaveLength(6);
-    for (const p of pills)
+    const tree = render(ac.YouLinkList, { items: ac.youLinks(2, true), onPick });
+    const rows = all(tree).filter((e) => e.type === 'Pressable');
+    expect(rows).toHaveLength(6);
+    for (const p of rows)
       expect(flatten(p.props['style'] as never)['minHeight']).toBeGreaterThanOrEqual(44);
-    press(pills[0]);
-    expect(onPick).toHaveBeenLastCalledWith('statements');
-    press(pills[2]);
+    press(rows[0]);
     expect(onPick).toHaveBeenLastCalledWith('devices');
+    press(rows[5]);
+    expect(onPick).toHaveBeenLastCalledWith('logout');
     const s = src('account/AccountScreen.tsx');
-    expect(s).toMatch(/if \(k === 'statements'\) go\('ledger'\)/);
     expect(s).toMatch(/scroll\.current\?\.scrollTo\(\{ y: devicesAt\.current/);
     expect(src('Home.tsx')).toMatch(/onSwitchFirm=\{\(\) => setPicking\(true\)\}/);
   });

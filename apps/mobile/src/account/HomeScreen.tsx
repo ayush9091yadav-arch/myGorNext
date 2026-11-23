@@ -23,11 +23,11 @@ import {
 } from '@mygronext/shared';
 import { CatalogueRails } from '../shop/HomeRails';
 import type { ShopRoute } from '../shop/model';
-import { ShopSearch } from '../shop/ShopScreens';
+import { SummaryCards } from '../home/TopBar';
 import { fontFamily, lift, r, t } from '../theme';
 import { GroNextSlides } from './GroNextSlides';
 import { DOC_GLYPH, Icon } from './icons';
-import { accountLines, thisFinancialYear, type Tab } from './model';
+import { accountLines, thisFinancialYear, type Dest } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import { TeamSheet } from './Team';
 import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
@@ -145,14 +145,17 @@ export function HomeScreen({
   go,
   shop,
   report,
+  orders,
 }: {
   me: Me;
   today: string;
-  go: (t: Tab) => void;
+  go: (t: Dest) => void;
   /** Open Report a problem (under the Account tab). */
   report: () => void;
   /** Open a Shop screen (it switches to the Shop tab); absent for roles without the catalogue. */
   shop?: (r: ShopRoute) => void;
+  /** Open Your Orders; absent for a person who may not see orders (Ruling 350 summary card). */
+  orders?: () => void;
 }) {
   const mayLedger = can(me.role, 'ledger.view');
   const fy = thisFinancialYear(today, 'yesterday');
@@ -180,8 +183,15 @@ export function HomeScreen({
 
   return (
     <ScrollView style={h.scroll} contentContainerStyle={h.body} keyboardShouldPersistTaps="handled">
-      {shop && <ShopSearch nav={{ open: shop }} />}
+      {/* Ruling 350: the search sits in the top band now; the rails, then the summary cards. */}
       {shop && <CatalogueRails open={shop} />}
+      <SummaryCards
+        today={today}
+        orders={orders !== undefined}
+        onOutstanding={() => go('outstanding')}
+        onDeliveries={() => go('documents')}
+        onOrders={() => orders?.()}
+      />
       <Notice q={q} />
       {(q.state === 'ok' || q.state === 'loading') && (
         <>

@@ -182,7 +182,7 @@ export function PeriodPicker({
 }
 
 const ps = StyleSheet.create({
-  wrap: { backgroundColor: t.surface, paddingHorizontal: 16, paddingBottom: 12 },
+  wrap: { backgroundColor: t.surface, paddingHorizontal: 16, paddingBottom: 8 },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',

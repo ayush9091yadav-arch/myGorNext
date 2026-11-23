@@ -37,27 +37,75 @@ import {
   type Until,
 } from '@mygronext/shared';
 
-export type Tab = 'home' | 'shop' | 'outstanding' | 'ledger' | 'documents' | 'account';
+/**
+ * The bottom tabs (Ruling 348, amends 130; the Amazon India pattern): Home · Shop · Cart · You.
+ * The "account" tab is labelled You; Outstanding, Ledger, Documents and Your Orders are pages
+ * pushed over it from the You page, not tabs.
+ */
+export type Tab = 'home' | 'shop' | 'cart' | 'account';
+
+/** The account pages pushed over the You tab (each with a back arrow to You). */
+export type YouPage = 'outstanding' | 'ledger' | 'documents';
+
+/** Where a link may go: a tab, or an account page (which opens over the You tab). */
+export type Dest = Tab | YouPage;
 
 export const TAB_LABEL: Readonly<Record<Tab, string>> = {
   home: 'Home',
   shop: 'Shop',
+  cart: 'Cart',
+  account: 'You',
+};
+
+export const PAGE_LABEL: Readonly<Record<YouPage, string>> = {
   outstanding: 'Outstanding',
   ledger: 'Ledger',
   documents: 'Documents',
-  account: 'Account',
 };
 
+/** An account page, or null for a tab. */
+export const youPageOf = (d: Dest): YouPage | null =>
+  d === 'outstanding' || d === 'ledger' || d === 'documents' ? d : null;
+
 /**
- * The bottom tabs for a role (Ruling 130): Home · Shop · Outstanding · Ledger · Documents ·
- * Account. Shop with catalogue.view, the ledger only with ledger.view.
+ * The bottom tabs for a role (Ruling 348): Home · Shop · Cart · You. Shop with catalogue.view
+ * (as before); Cart only when `cart` (the ordering rule, mayOrder: ordering on and orders.place).
  */
-export function tabsFor(role: Role): Tab[] {
-  return (['home', 'shop', 'outstanding', 'ledger', 'documents', 'account'] as const).filter(
-    (x) =>
-      (x !== 'ledger' || can(role, 'ledger.view')) && (x !== 'shop' || can(role, 'catalogue.view')),
+export function tabsFor(role: Role, cart = false): Tab[] {
+  return (['home', 'shop', 'cart', 'account'] as const).filter(
+    (x) => (x !== 'shop' || can(role, 'catalogue.view')) && (x !== 'cart' || cart),
   );
 }
+
+/**
+ * The account pages a role may open (Ruling 348): Outstanding and Documents for every role, the
+ * ledger only with ledger.view (the rule of the old Ledger tab, Ruling 130).
+ */
+export function youPagesFor(role: Role): YouPage[] {
+  return (['outstanding', 'ledger', 'documents'] as const).filter(
+    (x) => x !== 'ledger' || can(role, 'ledger.view'),
+  );
+}
+
+/** The You page's 2x2 buttons (Ruling 348), in order; a hidden one closes the grid up. */
+export type YouButton = 'orders' | YouPage;
+export const YOU_BUTTON_LABEL: Readonly<Record<YouButton, string>> = {
+  orders: 'Your Orders',
+  outstanding: 'Outstanding',
+  ledger: 'Ledger',
+  documents: 'Documents',
+};
+export function youButtons(role: Role, orders: boolean): YouButton[] {
+  return [...(orders ? (['orders'] as const) : []), ...youPagesFor(role)];
+}
+
+/** Ruling 349: the ledger row helpers live in shared (the web uses them too). */
+export {
+  LEDGER_DOC_MISSING,
+  ledgerDocPath,
+  ledgerRowOpens,
+  pickLedgerDoc,
+} from '@mygronext/shared';
 
 export type { Range, Until } from '@mygronext/shared';
 
@@ -254,7 +302,7 @@ export interface GlanceCard {
   value: { money: string } | { count: number } | null;
   note: string;
   bad?: boolean;
-  to: Tab;
+  to: Dest;
 }
 
 /**

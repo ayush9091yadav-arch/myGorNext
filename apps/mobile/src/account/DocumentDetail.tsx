@@ -148,12 +148,15 @@ export function DocumentDetailScreen({
   mayPdf,
   onBack,
   openProduct,
+  backLabel = 'Documents',
 }: {
   row: DocumentRow;
   today: string;
   mayPdf: boolean;
   onBack: () => void;
   openProduct?: (id: string) => void;
+  /** The screen the back arrow returns to (Documents, the Ledger or You, Rulings 348-349). */
+  backLabel?: string;
 }) {
   const q = useAccountQuery(mayPdf ? `/documents/${row.id}` : null, DocumentDetailResponse);
   const d = q.state === 'ok' ? q.data : undefined;
@@ -164,13 +167,13 @@ export function DocumentDetailScreen({
       <View style={o_.head}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to documents"
+          accessibilityLabel={`Back to ${backLabel.toLowerCase()}`}
           onPress={onBack}
           style={x.back}
           hitSlop={6}
         >
           <Icon name="back" size={18} color={t.amber800} />
-          <Text style={x.backText}>Documents</Text>
+          <Text style={x.backText}>{backLabel}</Text>
         </Pressable>
         <View style={o_.doc}>
           <TypeChip code={doc.code} />

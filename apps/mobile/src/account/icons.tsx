@@ -40,7 +40,9 @@ export type IconName =
   | 'cart'
   | 'filter'
   | 'percent'
-  | 'truck';
+  | 'truck'
+  | 'orders'
+  | 'pin';
 
 interface P {
   name: IconName;
@@ -234,6 +236,23 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             <Path {...st} d="M3 4h2.2l2.4 10.2M6.5 7h13.5" />
             <Circle {...st} cx="10" cy="19.5" r="1.3" />
             <Circle {...st} cx="17" cy="19.5" r="1.3" />
+          </>
+        );
+      case 'pin':
+        return (
+          <>
+            <Path {...fl} d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+            <Circle {...st} cx={12} cy={10} r={2.25} />
+          </>
+        );
+      case 'orders':
+        return (
+          <>
+            <Path
+              {...fl}
+              d="M6 4h12a1 1 0 0 1 1 1v15l-3-1.6-2.5 1.6-1.5-1-1.5 1L8 18.4 5 20V5a1 1 0 0 1 1-1z"
+            />
+            <Path {...st} d="M9 9h6M9 12.5h6" />
           </>
         );
       case 'box':
