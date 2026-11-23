@@ -95,6 +95,25 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: bought before never shows firm B',
     roleTest: 'role: every role can browse the catalogue',
   },
+  // Ruling 406: the person's recent views ("Your recently viewed items", "Keep shopping for")
+  // and search history with Trending (words only).
+  'GET /v1/catalogue/home/recent': {
+    leakTest: "two-person leak: recent views never show a colleague's or another firm's",
+    roleTest: 'role: every role reads its recent views; only price roles get a price',
+  },
+  'GET /v1/catalogue/searches': {
+    leakTest:
+      "two-person leak: search history never shows a colleague's or another firm's searches",
+    roleTest: 'role: every role reads its own search history',
+  },
+  'POST /v1/catalogue/searches/remove': {
+    leakTest: "two-person leak: removing a search never touches a colleague's history",
+    roleTest: 'role: every role removes one of its own searches; a bad body is 400',
+  },
+  'DELETE /v1/catalogue/searches': {
+    leakTest: "two-person leak: clear all never touches a colleague's history",
+    roleTest: 'role: every role clears its own search history',
+  },
   'GET /v1/catalogue/products': {
     leakTest: 'two-dealer leak: price views are logged for the session firm only',
     roleTest: 'role: accounts and viewer never receive a price',

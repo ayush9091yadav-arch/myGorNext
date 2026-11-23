@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { PREFETCH_MAX, type CatalogueHome } from '@mygronext/shared';
-import { SectionHeader } from '../account/ui';
+import { SectionHeader, Skeleton } from '../account/ui';
 import { CategoryGrid, allGroups } from './CategoryGrid';
 import { ProductCard } from './ProductCard';
 import { listHash, useCatalogueHome } from './useCatalogue';
@@ -88,9 +88,13 @@ export const HOME_RAILS: readonly Rail[] = [
   },
 ];
 
-/** Home's catalogue part: the registry's rails; nothing at all until the catalogue has data. */
+/**
+ * Home's catalogue part: the registry's rails. While the catalogue loads (no copy held) a rail
+ * skeleton keeps their place (Ruling 406); nothing at all when it fails.
+ */
 export function CatalogueRails() {
   const q = useCatalogueHome();
+  if (q.state === 'loading') return <Skeleton shape="rail" />;
   if (q.state !== 'ok' || !q.data) return null;
   const d = q.data;
   return (

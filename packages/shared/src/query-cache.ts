@@ -406,6 +406,10 @@ export const INVALIDATES = {
   letterOpened: ['/letters', '/notifications'],
   /** Ruling 411: the announcement bar's × (the next one, if any, shows). */
   announcementDismissed: ['/announcements'],
+  /** Ruling 406: a product page shown; "Your recently viewed items" moves. */
+  productViewed: ['/catalogue/home/recent'],
+  /** Ruling 406: a search made, one removed or all cleared. */
+  searched: ['/catalogue/searches'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** At most this many product pages are fetched ahead from a list or rail. */
@@ -420,7 +424,7 @@ export const PREFETCH_MAX = 4;
  * is gone); a copy an older build saved is not loaded and is wiped from the file at start.
  */
 const PERSIST_RE =
-  /^\/(me|cart|wishlist|notifications|announcements|account\/(outstanding|summary)|home\/credit|catalogue\/(home|products|offers|brands)|documents|letters)(?:$|[?/])/;
+  /^\/(me|cart|wishlist|notifications|announcements|account\/(outstanding|summary)|home\/credit|catalogue\/(home|products|offers|brands|searches)|documents|letters)(?:$|[?/])/;
 export function persistableOffline(key: string): boolean {
   // Ruling 398: the phone's unsent usage events (USAGE_PENDING_KEY) wait with the saved copies,
   // encrypted, and are wiped with them.

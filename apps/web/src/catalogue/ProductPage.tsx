@@ -257,7 +257,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   if (!p)
     return (
       <section className="page pp" aria-label="Product">
-        <CatalogueNotice q={q} />
+        <CatalogueNotice q={q} shape="page" />
       </section>
     );
 

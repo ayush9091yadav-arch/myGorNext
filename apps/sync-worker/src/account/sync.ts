@@ -94,6 +94,9 @@ const PURGE_ORDER = [
   'dealer.letter_firm',
   // Ruling 411: a person's × on the announcement bar goes with the account too.
   'dealer.announcement_dismissal',
+  // Ruling 406: the person's recent views and searches go with the cart.
+  'dealer.recent_view',
+  'dealer.search_history',
   'dealer.ship_to',
   'core.account_sync_state',
 ] as const;

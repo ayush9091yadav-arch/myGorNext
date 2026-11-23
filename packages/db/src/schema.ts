@@ -818,6 +818,43 @@ export const savedLine = dealer.table(
   (t) => [unique().on(t.firmId, t.personId, t.itemCode)],
 );
 
+/** Recently viewed products and item groups, per person per firm (migration 055, Ruling 406). Forced RLS. */
+export const recentView = dealer.table(
+  'recent_view',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    ref: text('ref').notNull(),
+    viewedAt: ts('viewed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.firmId, t.personId, t.kind, t.ref),
+    index('recent_view_person_idx').on(t.firmId, t.personId, t.kind, t.viewedAt.desc()),
+  ],
+);
+
+/** The person's own searches, per firm (migration 055, Ruling 406). Forced RLS. */
+export const searchHistory = dealer.table(
+  'search_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    q: text('q').notNull(),
+    searchedAt: ts('searched_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.firmId, t.personId, t.q),
+    index('search_history_person_idx').on(t.firmId, t.personId, t.searchedAt.desc()),
+  ],
+);
+
 /** SAP ship-to addresses (migration 028, Ruling 247; up to 7 lines, migration 035, Ruling 341). Forced RLS. */
 export const shipTo = dealer.table(
   'ship_to',
@@ -862,7 +899,9 @@ export const orderRequest = dealer.table(
     statusCheckedAt: ts('status_checked_at'),
     // Ruling 402 (migration 047): delivery or self-pickup, the booking, who collects, and where
     // the pickup stands (Sales Connect's, written by the worker).
-    fulfilment: text('fulfilment', { enum: ['delivery', 'pickup'] }).notNull().default('delivery'),
+    fulfilment: text('fulfilment', { enum: ['delivery', 'pickup'] })
+      .notNull()
+      .default('delivery'),
     pickupBranch: text('pickup_branch'),
     pickupBranchName: text('pickup_branch_name'),
     pickupDate: date('pickup_date'),

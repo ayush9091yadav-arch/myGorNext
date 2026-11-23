@@ -6,6 +6,7 @@ import {
   CartAdd,
   CartResponse,
   CartSetUnits,
+  DATA_START,
   LINE_MAX_UNITS,
   SAVED_MAX,
   toPaise,
@@ -381,7 +382,9 @@ export class CartController {
   /**
    * Ruling 258: the lines of one of the firm's orders back into the cart. Only products still in
    * the catalogue with a price are added (capped at 50 units and 40 lines); the rest are counted
-   * as skipped, never named with a reason.
+   * as skipped, never named with a reason. Ruling 406: also one line of an order (`lineNo`), or
+   * every line of one of the firm's invoices (`documentId`, the units rounded as the invoice's
+   * own "Buy it again"); a product that left the catalogue (hidden, no stock) is skipped.
    */
   @Post('buy-again')
   @HttpCode(200)
@@ -392,18 +395,36 @@ export class CartController {
     @Req() req: FastifyRequest,
   ): Promise<BuyAgainResponse> {
     requireOrdering(this.cfg);
-    const body = BuyAgain.safeParse(raw);
-    if (!body.success) throw badRequest();
+    const parsed = BuyAgain.safeParse(raw);
+    if (!parsed.success) throw badRequest();
+    const body = parsed.data;
     const now = this.clock.now();
     const out = await this.db.run(s, async (tx) => {
-      const lines = await tx.query<{ item_code: string; units: number; nlc: string | null }>(
-        `SELECT l.item_code, l.units, i.nlc_incl_gst::text AS nlc
-           FROM dealer.order_request o
-           JOIN dealer.order_line l ON l.order_id = o.id
-           LEFT JOIN catalogue.item i ON i.code = l.item_code
-          WHERE o.id = $1 ORDER BY l.line_no`,
-        [body.data.orderId],
-      );
+      type Line = { item_code: string; units: number; nlc: string | null };
+      const lines =
+        'documentId' in body
+          ? await tx.query<Line>(
+              // RLS keeps the document to the session firm; an invoice only, not cancelled.
+              `SELECT l.item_code,
+                      least(greatest(round(l.units)::int, 1), ${LINE_MAX_UNITS}) AS units,
+                      i.nlc_incl_gst::text AS nlc
+                 FROM dealer.document d
+                 JOIN dealer.document_line l ON l.document_id = d.id
+                 LEFT JOIN catalogue.item i ON i.code = l.item_code
+                WHERE d.id = $1 AND d.code = 'IN' AND NOT d.cancelled
+                  AND d.doc_date >= $2::date AND l.item_code IS NOT NULL AND l.units > 0
+                ORDER BY l.line_no`,
+              [body.documentId, DATA_START],
+            )
+          : await tx.query<Line>(
+              `SELECT l.item_code, l.units, i.nlc_incl_gst::text AS nlc
+                 FROM dealer.order_request o
+                 JOIN dealer.order_line l ON l.order_id = o.id
+                 LEFT JOIN catalogue.item i ON i.code = l.item_code
+                WHERE o.id = $1 AND ($2::int IS NULL OR l.line_no = $2::int)
+                ORDER BY l.line_no`,
+              [body.orderId, body.lineNo ?? null],
+            );
       if (lines.rowCount === 0) throw notFound();
       const st = await catalogueState(tx, now);
       const cartId = await touchCart(tx, s);
@@ -420,17 +441,23 @@ export class CartController {
       }
       return { cart: await pricedCart(tx, s.personId, now), added, skipped };
     });
+    const from: Record<string, string | number> =
+      'documentId' in body ? { documentId: body.documentId } : { orderId: body.orderId };
+    if ('orderId' in body && body.lineNo !== undefined) from['lineNo'] = body.lineNo;
     await audit(
       this.infra,
       s,
       'cart.buy_again',
-      { orderId: body.data.orderId, added: out.added, skipped: out.skipped },
+      { ...from, added: out.added, skipped: out.skipped },
       req,
     );
     if (out.added > 0)
       this.usage.record(s, String(req.id), {
         kind: 'cart_add',
-        subject: { type: 'order', id: body.data.orderId },
+        subject:
+          'documentId' in body
+            ? { type: 'document', id: body.documentId }
+            : { type: 'order', id: body.orderId },
         props: { source: 'buy_again', lines: out.added },
       });
     return BuyAgainResponse.parse({

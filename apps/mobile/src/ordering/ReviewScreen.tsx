@@ -30,6 +30,7 @@ import { fontFamily, r, t, TARGET } from '../theme';
 import { queryCache } from '../offline/cache';
 import { DeliveryChoiceView, PickupBlockText } from './Delivery';
 import { useOfflineStatus } from '../offline/useOffline';
+import { success, warning } from '../haptics';
 import { errorCode, errorText, orderingApi } from './api';
 import { unitsText } from './model';
 import { Block, Btn, Row, o } from './ui';
@@ -400,6 +401,7 @@ export function ReviewScreen({
       // Ruling 396: the cart is empty now; the orders, notifications and home re-read.
       queryCache.invalidate(...INVALIDATES.orderPlaced);
       deliveryDraft.clear(firmId);
+      success();
       onSent(sent);
     } catch (err) {
       if (errorCode(err) === 'cart_changed') {
@@ -410,6 +412,7 @@ export function ReviewScreen({
           /* the message below says what to do */
         }
       }
+      warning();
       setError(errorText(err));
     }
   };
@@ -419,6 +422,7 @@ export function ReviewScreen({
     if (busy || offline) return;
     const b = bodyNow();
     if (typeof b === 'string') {
+      warning();
       setError(b);
       return;
     }
@@ -429,6 +433,7 @@ export function ReviewScreen({
       setReview(fresh);
       await submit(b, fresh.payloadHash);
     } catch (err) {
+      warning();
       setError(errorText(err));
     } finally {
       setBusy(false);

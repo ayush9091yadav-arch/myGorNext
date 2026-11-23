@@ -360,6 +360,9 @@ describe('grants', () => {
       'dealer.letter_read': ['SELECT', 'DELETE'],
       // 052 (Ruling 411): the × is the API's; the sync only purges it.
       'dealer.announcement_dismissal': ['SELECT', 'DELETE'],
+      // 055 (Ruling 406): recent views and search history are the API's, as the cart.
+      'dealer.recent_view': ['SELECT', 'DELETE'],
+      'dealer.search_history': ['SELECT', 'DELETE'],
       'dealer.order_request': ['SELECT', 'DELETE'],
       'dealer.order_line': ['SELECT', 'DELETE'],
       'dealer.order_change': ['SELECT', 'DELETE'],

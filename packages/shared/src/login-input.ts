@@ -74,7 +74,7 @@ export function loginHint(code: string, retryAfterSeconds?: number): string {
     case 'login_paused':
       return `Sign-in is paused for now. ${later(retryAfterSeconds)}`;
     case 'region_blocked':
-      return 'Sign-in to the partner portal works only from India.';
+      return 'Sign-in to myGroNext works only from India.';
     case 'turnstile_failed':
       return 'The security check did not pass. Try again.';
     case 'login_ticket_missing':

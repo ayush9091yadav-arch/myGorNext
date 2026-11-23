@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { badge, brand, cardGap, ink, light, r, radius, t } from '../src/index.js';
+import { badge, brand, cardGap, ink, light, r, radius, skeleton, t } from '../src/index.js';
 
 /**
  * Ruling 210: the web keeps its tokens as CSS custom properties, the app reads this package.
@@ -74,6 +74,9 @@ const MAP: [string, string | number][] = [
   ['--r-sheet', `${r.sheet}px`],
   ['--r-search', `${r.search}px`],
   ['--r-pill', `${r.pill}px`],
+  // Ruling 406: skeleton placeholders
+  ['--skel-fill', skeleton.fill],
+  ['--skel-pulse', `${skeleton.pulseMs}ms`],
   // light theme (decision 89)
   ['--color-bg', light.bg],
   ['--color-surface', light.surface],

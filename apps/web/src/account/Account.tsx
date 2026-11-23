@@ -5,12 +5,13 @@ import {
   formatDmy,
   OPENING_CHEQUES_LABEL,
 } from '@mygronext/shared';
-import { useMe } from '../session';
+import { useState } from 'react';
+import { useMe, useSession } from '../session';
 import { Devices } from './Devices';
 import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader } from './ui';
-import { useAccountQuery } from './useAccountQuery';
+import { clearAccountCache, useAccountQuery } from './useAccountQuery';
 
 function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: string }) {
   return (
@@ -25,15 +26,31 @@ function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: 
 
 /**
  * Account, in the manner of a shopping app's "You" page (design 22-11-2026): who is signed in and
- * for which firm, shortcuts, cheques in hand, the device list, and help. Never a credit limit; no
+ * for which firm, shortcuts, cheques in hand, the device list, help, and Log out last (Ruling 417). Never a credit limit; no
  * "Pay now". Ruling 399: no ledger part (no Statements shortcut, no year's tally from the ledger,
  * no receipts list).
  */
 export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
   const me = useMe();
+  const { logout } = useSession();
+  const [leaving, setLeaving] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
   const cheques =
     qo.state === 'ok' ? (qo.data?.items.filter((i) => i.kind === 'cheque') ?? []) : [];
+
+  // Ruling 417: Log out lives here, at the end of You (as on the phone), not in the top band.
+  const doLogout = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    setLogoutError('');
+    const out = await logout();
+    if (out) clearAccountCache();
+    else {
+      setLogoutError('You were not logged out. Try again.');
+      setLeaving(false);
+    }
+  };
 
   return (
     <section className="page you" aria-labelledby="t-account">
@@ -120,6 +137,23 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
           </p>
           <HelpCard />
         </section>
+      </div>
+
+      <div className="you-logout">
+        <button
+          type="button"
+          className="pill-link"
+          aria-busy={leaving ? 'true' : undefined}
+          onClick={() => void doLogout()}
+        >
+          <Icon name="logout" size={18} />
+          Log out
+        </button>
+        {logoutError && (
+          <p className="msg bad" role="alert">
+            {logoutError}
+          </p>
+        )}
       </div>
     </section>
   );
