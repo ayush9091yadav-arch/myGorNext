@@ -28,6 +28,7 @@ import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon, type IconName } from './icons';
 import { OrdersRail } from '../ordering/OrdersRail';
+import { MyOrderIssues } from '../ordering/OrderHelp';
 import { DeliveryChip } from './DocumentDetail';
 import {
   documentsPath,
@@ -446,6 +447,8 @@ export function AccountScreen({
       />
 
       {orders && onOrder && onOrders && <OrdersRail onOpen={onOrder} onAll={onOrders} />}
+      {/* Ruling 405: the firm's requests for help on orders. */}
+      {orders && onOrder && <MyOrderIssues onOrder={onOrder} />}
 
       {od && (
         <View style={a.duePad}>

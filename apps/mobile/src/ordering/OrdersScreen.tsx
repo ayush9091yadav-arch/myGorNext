@@ -28,6 +28,7 @@ import { OrderingContext } from './context';
 import { byName, unitsText } from './model';
 import { Block, Btn, Row, StateBadge, o } from './ui';
 import { useUsageView } from '../usage';
+import { OrderHelp } from './OrderHelp';
 
 const when = (iso: string): string => {
   const p = istParts(iso);
@@ -543,6 +544,8 @@ export function OrderScreen({
           onClose={() => setAsking(null)}
         />
       )}
+      {/* Ruling 405: help with an order GroNext received (Owner and Purchaser, like the order). */}
+      {state === 'ok' && d && <OrderHelp orderId={d.id} canAsk={d.state !== 'not_sent'} />}
     </ScrollView>
   );
 }

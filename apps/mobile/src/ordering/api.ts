@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   BuyAgainResponse,
   CartResponse,
+  OrderIssueCreatedResponse,
+  OrderIssuesResponse,
   OrderResponse,
   OrderReviewResponse,
   OrdersResponse,
@@ -9,6 +11,7 @@ import {
   orderErrorText,
   type Cart,
   type ChangeRequestBody,
+  type OrderIssueCreate,
   type OrderReviewBody,
   type OrderSubmit,
 } from '@mygronext/shared';
@@ -51,6 +54,13 @@ export const orderingApi = {
   order: async (id: string) => await apiGet(`/orders/${encodeURIComponent(id)}`, OrderResponse),
   request: async (id: string, body: ChangeRequestBody) =>
     apiPost(`/orders/${encodeURIComponent(id)}/requests`, body, z.unknown()),
+  /** Ruling 405: help with an order. */
+  issues: async (id: string) =>
+    (await apiGet(`/orders/${encodeURIComponent(id)}/issues`, OrderIssuesResponse)).data.items,
+  myIssues: async () => (await apiGet('/order-issues', OrderIssuesResponse)).data.items,
+  raiseIssue: async (id: string, body: OrderIssueCreate) =>
+    (await apiPost(`/orders/${encodeURIComponent(id)}/issues`, body, OrderIssueCreatedResponse))
+      .data,
 };
 
 /** The API's error code, or '' for a network or unknown error. */

@@ -195,6 +195,16 @@ export const OrderIssue = z.strictObject({
 });
 export type OrderIssue = z.infer<typeof OrderIssue>;
 
+/** What the partner reads about the hand-over (web and app); nothing once GroNext has it. */
+export const ORDER_ISSUE_HANDOVER_TEXT: Readonly<Record<OrderIssue['handover'], string | null>> = {
+  sending: 'Sending to GroNext. It goes as soon as GroNext has your order.',
+  received: null,
+  not_received: 'Not received by GroNext. Please call your GroNext team.',
+};
+
+/** The line above a reply (web and app). */
+export const ORDER_ISSUE_REPLY_BY = 'GroNext replied';
+
 export const OrderIssuesResponse = withAsOf(
   z.strictObject({ items: z.array(OrderIssue).max(ORDER_ISSUE_LIST_MAX) }),
 );

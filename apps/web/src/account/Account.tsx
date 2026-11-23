@@ -1,5 +1,7 @@
 import { OutstandingResponse, callUrl, formatDmy, OPENING_CHEQUES_LABEL } from '@mygronext/shared';
 import { useMe } from '../session';
+import { MyOrderIssues } from '../orders/OrderHelp';
+import { useOrdering } from '../orders/cart';
 import { Devices } from './Devices';
 import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
@@ -25,6 +27,7 @@ function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: 
  */
 export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
   const me = useMe();
+  const { view: seesOrders } = useOrdering();
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
   const cheques =
     qo.state === 'ok' ? (qo.data?.items.filter((i) => i.kind === 'cheque') ?? []) : [];
@@ -101,6 +104,9 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
             </li>
           </ul>
         </section>
+
+        {/* Ruling 405: the firm's requests for help on orders (Owner and Purchaser). */}
+        {seesOrders && <MyOrderIssues />}
 
         <Devices />
 

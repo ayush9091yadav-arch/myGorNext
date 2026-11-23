@@ -96,6 +96,7 @@ const GLYPH: Readonly<Record<Notification['kind'], IconName>> = {
   dispatched: 'documents',
   delivered: 'check',
   order: 'cart',
+  issue: 'help',
 };
 
 /** Where a notice opens; documents go through the shell's Find document. */

@@ -71,6 +71,7 @@ const ui = await import('../src/ordering/ui');
 const cs = await import('../src/ordering/CartScreen');
 const rs = await import('../src/ordering/ReviewScreen');
 const os = await import('../src/ordering/OrdersScreen');
+const oh = await import('../src/ordering/OrderHelp');
 const shopUi = await import('../src/shop/ui');
 const ps = await import('../src/shop/ProductScreen');
 const { protectedScreenFor } = await import('../src/security/screens');
@@ -677,5 +678,110 @@ describe('a role word is never shown as a person (byName)', () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('../src/Home.tsx', import.meta.url), 'utf8');
     expect(src).not.toMatch(/ROLE_NAME/);
+  });
+});
+
+describe('help with this order (Ruling 405)', () => {
+  const issue = (over: Record<string, unknown> = {}) =>
+    ({
+      id: '5c000000-0000-4000-8000-000000000001',
+      ref: 'PI-5C000000',
+      orderId: ID,
+      orderRef: 'MG-0B8F2A9E',
+      type: 'damaged_item',
+      note: 'One box was torn',
+      photoCount: 2,
+      status: 'open',
+      handover: 'received',
+      raisedBy: 'Partner One',
+      createdAt: '2026-11-23T05:00:00.000Z',
+      updatedAt: '2026-11-23T05:00:00.000Z',
+      replies: [],
+      ...over,
+    }) as never;
+
+  it('the form offers the 6 choices, a capped note, and says it is not a return', () => {
+    const onType = vi.fn();
+    const onSend = vi.fn();
+    const tree = render(oh.OrderHelpFormView, {
+      type: 'wrong_item',
+      onType,
+      note: '',
+      onNote: vi.fn(),
+      busy: false,
+      error: '',
+      onSend,
+      onClose: vi.fn(),
+    });
+    const radios = all(tree).filter((e) => e.props['accessibilityRole'] === 'radio');
+    expect(radios.map(textOf)).toEqual([
+      'Missing item',
+      'Damaged item',
+      'Wrong item',
+      'Delivery delay',
+      'Invoice / price question',
+      'Other',
+    ]);
+    expect(
+      radios
+        .filter((e) => (e.props['accessibilityState'] as { checked: boolean }).checked)
+        .map(textOf),
+    ).toEqual(['Wrong item']);
+    press(radios[0]);
+    expect(onType).toHaveBeenCalledWith('missing_item');
+    expect(all(tree).find((e) => e.type === 'TextInput')?.props['maxLength']).toBe(500);
+    expect(textOf(tree)).toContain('This is not a return request.');
+    press(byText(tree, 'Send to GroNext'));
+    expect(onSend).toHaveBeenCalled();
+  });
+
+  it('the order shows status, replies from GroNext and the hand-over; never asks on a lost order', () => {
+    const tree = render(oh.OrderHelpView, {
+      issues: [
+        issue({
+          status: 'closed',
+          replies: [{ text: 'A replacement goes out today.', at: '2026-11-23T05:30:00.000Z' }],
+        }),
+        issue({ id: '5c000000-0000-4000-8000-000000000002', handover: 'not_received', note: null }),
+      ],
+      canAsk: true,
+      sentRef: null,
+      onAsk: vi.fn(),
+    });
+    const said = textOf(tree);
+    expect(said).toContain('Closed');
+    expect(said).toContain('GroNext replied');
+    expect(said).toContain('A replacement goes out today.');
+    expect(said).toContain('2 photos');
+    expect(said).toContain('Not received by GroNext. Please call your GroNext team.');
+    expect(byText(tree, 'Ask about something else')).toBeDefined();
+    expect(
+      render(oh.OrderHelpView, { issues: [], canAsk: false, sentRef: null, onAsk: vi.fn() }),
+    ).toBeNull();
+  });
+
+  it('the API calls: read, raise and the account list', async () => {
+    api.apiGet.mockResolvedValueOnce({ data: { items: [] }, asOf: '2026-11-23T05:00:00.000Z' });
+    await oapi.orderingApi.issues(ID);
+    expect(api.apiGet.mock.calls.at(-1)?.[0]).toBe(`/orders/${ID}/issues`);
+    api.apiGet.mockResolvedValueOnce({ data: { items: [] }, asOf: '2026-11-23T05:00:00.000Z' });
+    await oapi.orderingApi.myIssues();
+    expect(api.apiGet.mock.calls.at(-1)?.[0]).toBe('/order-issues');
+    api.apiPost.mockResolvedValueOnce({ data: issue() });
+    expect((await oapi.orderingApi.raiseIssue(ID, { type: 'other' })).ref).toBe('PI-5C000000');
+    expect(api.apiPost.mock.calls.at(-1)?.slice(0, 2)).toEqual([
+      `/orders/${ID}/issues`,
+      { type: 'other' },
+    ]);
+  });
+
+  it('the account list opens the order', () => {
+    const onOrder = vi.fn();
+    const tree = render(oh.MyOrderIssuesView, { issues: [issue()], onOrder });
+    press(all(tree).find((e) => e.props['accessibilityLabel'] === 'Order MG-0B8F2A9E'));
+    expect(onOrder).toHaveBeenCalledWith(ID);
+    expect(textOf(render(oh.MyOrderIssuesView, { issues: [], onOrder }))).toContain(
+      'No requests for help in the last 6 months.',
+    );
   });
 });
