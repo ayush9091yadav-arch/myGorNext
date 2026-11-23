@@ -323,6 +323,14 @@
 .step-phone .lede {
   margin-bottom: 20px;
 }
+/* Ruling 391: the live "Try again in 12 min" line of the wait screens. */
+.step-locked .countdown {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 8px;
+}
 
 /* ---------- phone field ---------- */
 .label {

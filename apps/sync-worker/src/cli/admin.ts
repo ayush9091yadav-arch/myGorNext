@@ -20,7 +20,7 @@ import type { SapParam } from '../sap/sap-reader.js';
  *   pnpm admin firm:deactivate <CardCode>
  *   pnpm admin person:block <personRef>              kill switch 4
  *   pnpm admin person:unblock <personRef>            lifts the kill-switch-4 block only
- *   pnpm admin number:unlock <mobile>                lifts the 24 h number lock (Ruling 57)
+ *   pnpm admin number:unlock <mobile>                lifts the number lock (Rulings 57, 391)
  *   pnpm admin slides:list                           login slides, and why any would be left out
  *   pnpm admin slides:set <order> <image_url> <alt>  sets login slide 1-5 (Task 12c)
  *   pnpm admin slides:disable <order>                hides a login slide (the row stays)
@@ -368,7 +368,7 @@ async function personUnblock(deps: AdminDeps, personRef: string): Promise<number
 }
 
 /**
- * Lifts the 24 h number lock (both lanes) and forgets the burnt codes and new-device wrong
+ * Lifts the number lock (15 min, 1 h or 4 h, Ruling 391; both lanes) and forgets the burnt codes and new-device wrong
  * guesses behind it (Ruling 62), through
  * auth.unlock_number (portal_sync has no access to otp.*). Unlocking a number that is not
  * locked changes nothing and is still audited. Audit and logs carry the last 4 digits only.
@@ -397,7 +397,7 @@ async function numberUnlock(deps: AdminDeps, mobile: string): Promise<number> {
   const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
   write(
     `${r.was_locked ? 'Number unlocked.' : 'The number was not locked.'} ` +
-      'The request limits (3 codes in 15 minutes, 5 in 24 hours) still apply for up to 24 hours.\n',
+      'The request limits (3 codes in 15 minutes, 10 in 24 hours) still apply for up to 24 hours.\n',
   );
   return 0;
 }

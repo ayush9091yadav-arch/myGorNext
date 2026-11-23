@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  type LoginWait,
   codeDigitsFromPaste,
   formatResendTimer,
   LoginStep,
@@ -14,15 +15,15 @@ import {
 import { ApiError, apiPost } from '../api/client';
 import { callUrl } from './contact';
 import { AlertIcon, CallIcon, PasteIcon, ShieldIcon } from './icons';
-import { hintFor } from './messages';
+import { hintFor, waitFor } from './messages';
 import { getTurnstileToken } from './turnstile';
 
 interface Props {
   mobile: string;
   onBack(hint?: string): void;
   onStep(step: LoginStep): void;
-  /** `login_locked` from a verify or a resend (Ruling 57). */
-  onLocked(): void;
+  /** A wait screen from a verify or a resend: locked, limited or paused (Rulings 57, 391). */
+  onLocked(wait: LoginWait): void;
 }
 
 /** `n` makes a new node per message, so the same text twice is spoken twice (design M4). */
@@ -106,6 +107,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
         );
       } catch (err) {
         const e = err instanceof ApiError ? err : null;
+        const wait = waitFor(err);
         if (e?.code === 'otp_wrong') {
           const left = e.details?.triesLeft ?? 0;
           if (left <= 0) needNew(wrongCodeMessage(0));
@@ -118,8 +120,8 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
           }
         } else if (e?.code === 'otp_expired') {
           needNew(EXPIRED);
-        } else if (e?.code === 'login_locked') {
-          onLocked();
+        } else if (wait) {
+          onLocked(wait);
         } else {
           setMsg(say(hintFor(err), 'bad'));
           setCode('');
@@ -212,7 +214,9 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
       setMsg(say('New code sent.', 'good'));
       input.current?.focus({ preventScroll: true });
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'login_locked') onLocked();
+      // Code I2: over a code limit, the code already sent still works, so the step stays.
+      const wait = waitFor(err);
+      if (wait && wait.kind !== 'limited') onLocked(wait);
       else setMsg(say(hintFor(err), 'bad'));
     } finally {
       busyRef.current = false;

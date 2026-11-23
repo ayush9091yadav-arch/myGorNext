@@ -9,7 +9,12 @@ import {
   redisUrlProblem,
 } from './prod-checks.js';
 import { BUCKET as S3_BUCKET, REGION as S3_REGION, s3EndpointProblem } from './account/s3-rules.js';
-import { MESSAGE_KINDS, NotificationKind, type MessageKind } from '@mygronext/shared';
+import {
+  MESSAGE_KINDS,
+  NotificationKind,
+  OTP_GLOBAL_DAILY_CAP,
+  type MessageKind,
+} from '@mygronext/shared';
 import { parseKeys } from './provisioning/signature.js';
 
 const bool = z
@@ -95,6 +100,14 @@ const Env = z.object({
     z.coerce.number().int().min(0).default(3),
   ),
   DIGEST_EMAILS: list,
+  /**
+   * Ruling 391: real login codes in 24 h before new-device sign-in pauses for everyone
+   * (auth.login_control.otp_daily_cap, written at start). Alerts go out at 70 % and 90 %.
+   */
+  OTP_GLOBAL_DAILY_CAP: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(1_000_000).default(OTP_GLOBAL_DAILY_CAP),
+  ),
   /** Account sync (plan 3): scheduled every 15 minutes only when explicitly true. */
   ACCOUNT_SYNC_ENABLED: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -363,6 +376,8 @@ export interface SyncConfig {
   };
   /** Daily provisioning digest (security owner and business owner). */
   digestEmails: string[];
+  /** Ruling 391: the global daily cap of real login codes (OTP_GLOBAL_DAILY_CAP, default 2000). */
+  otpDailyCap: number;
   /** Login slides (Task 12c): the same rules as the API's public route. */
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
   /**
@@ -873,6 +888,7 @@ export function loadConfig(
       dailyContactChanges: e.PROVISIONING_DAILY_CONTACT_CHANGES,
     },
     digestEmails: e.DIGEST_EMAILS,
+    otpDailyCap: e.OTP_GLOBAL_DAILY_CAP,
     accountSync: {
       enabled: e.ACCOUNT_SYNC_ENABLED === 'true',
       mode: e.ACCOUNT_SYNC_MODE,

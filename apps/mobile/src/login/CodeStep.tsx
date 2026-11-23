@@ -14,6 +14,7 @@ import {
   callUrl,
   codeDigitsFromPaste,
   formatResendTimer,
+  type LoginWait,
   maskMobileForCode,
   NEVER_ASK_COPY,
   OTP_LENGTH,
@@ -34,8 +35,8 @@ interface Props {
   turnstile: RefObject<TurnstileHandle | null>;
   onBack(hint?: string): void;
   onStep(step: ScreenStep): void;
-  /** `login_locked` from Sign in or Resend (Ruling 57). */
-  onLocked(): void;
+  /** A wait screen from Sign in or Resend: locked or paused (Rulings 57, 391). */
+  onLocked(wait: LoginWait): void;
 }
 
 type Note = { text: string; kind: '' | 'bad' | 'good' };
@@ -102,7 +103,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
     (o: CodeOutcome) => {
       switch (o.kind) {
         case 'locked':
-          onLocked();
+          onLocked(o.wait);
           return;
         case 'new':
           needNew(o.text);

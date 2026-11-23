@@ -87,6 +87,24 @@ All objects are strict: an unknown field makes the event invalid.
 
 It ends every session of the person. Trusted devices stay.
 
+### `user.unlock_login` (Ruling 391)
+
+```json
+{
+  "type": "user.unlock_login",
+  "personRef": "PU-00001",
+  "seq": 3,
+  "unlockedBy": "bo.sda@gronext.in"
+}
+```
+
+"Unlock myGroNext login" on the Partner User. It lifts the sign-in lock of the person's current number (both lanes)
+and forgets the burnt codes, new-device wrong guesses and lock history behind it, like the admin CLI's `number:unlock`.
+Sessions and trusted devices stay; the daily code limits still apply. `unlockedBy` (1-140 characters) is the Sales
+Connect user who pressed it. portal-core writes a `provisioning.unlock_login` audit event with `unlockedBy`, the time,
+the `personRef` and the number's last 4 digits. It is `applied` (recorded as `unlock_login`, or `unlock_login:not_locked`
+when nothing was locked), or `rejected` (`stale`, `unknown_person`) as `user.logout_all`.
+
 ### `status.list` (every 15 minutes)
 
 ```json
@@ -140,6 +158,7 @@ It ends every session of the person. Trusted devices stay.
 | Owner demoted to another role                                                 | Applied at once, logged for 30 days, and told to the person and the firm's Owners.                                                                                                                                                                                                                            |
 | Other role changes, a new non-Owner firm, a name change                       | Applied at once.                                                                                                                                                                                                                                                                                              |
 | `user.logout_all`                                                             | Every session ends at once.                                                                                                                                                                                                                                                                                   |
+| `user.unlock_login`                                                           | The number's sign-in lock is lifted at once (Ruling 391). Audited with who and when.                                                                                                                                                                                                                          |
 
 - Ruling 49: an event signs the person out (raises `version`) only when access changes now: the person's status,
   a membership added or changed in role or status, the start of a contact-change hold, `user.logout_all`, or a

@@ -1,7 +1,10 @@
 import {
   type FirmChoice,
   type LoginSlide,
+  type LoginWait,
   loginHint,
+  loginWaitFor,
+  waitUntil,
   type PrivacyNotice,
   wrongCodeMessage,
 } from '@mygronext/shared';
@@ -128,13 +131,23 @@ export function isNumberLocked(err: unknown): boolean {
   );
 }
 
+/**
+ * Ruling 391: the wait screen (locked, limited or paused, with the retry time) an API error
+ * opens, or null when it is a hint. Duck-typed on api/client's ApiError, as isNumberLocked.
+ */
+export function waitOf(err: unknown): LoginWait | null {
+  const e = apiErrorOf(err);
+  return e === null ? null : loginWaitFor(e.code, e.details?.retryAfterSeconds);
+}
+
 /* ------------------------------------------------------------------ step transitions (code I2) */
 
 /** The sign-in screen's state. `mobile` is the number typed, kept across Back. */
 export type LoginState =
   | { step: 'phone'; mobile: string; hint?: string }
   | { step: 'code'; mobile: string }
-  | { step: 'locked'; mobile: string }
+  /** Ruling 391: `until` is when the wait ends (ms), fixed when the answer arrived. */
+  | { step: 'locked'; mobile: string; wait: LoginWait; until: number | null }
   | { step: 'privacy'; mobile: string; privacy: PrivacyNotice }
   | { step: 'pick_firm'; mobile: string; firms: FirmChoice[] }
   | { step: 'done'; mobile: string; firm: FirmChoice };
@@ -142,7 +155,8 @@ export type LoginState =
 export type LoginEvent =
   | { type: 'sent'; mobile: string }
   | { type: 'step'; step: ScreenStep }
-  | { type: 'locked' }
+  /** `at`: when the answer arrived (ms); `mobile`: the number typed, when it was not sent. */
+  | { type: 'locked'; wait: LoginWait; at: number; mobile?: string }
   | { type: 'back'; hint?: string }
   /** "Use another number" on the locked screen. */
   | { type: 'other' };
@@ -160,7 +174,12 @@ export function loginReducer(s: LoginState, e: LoginEvent): LoginState {
         return { step: 'pick_firm', mobile: s.mobile, firms: e.step.firms };
       return { step: 'done', mobile: s.mobile, firm: e.step.firm };
     case 'locked':
-      return { step: 'locked', mobile: s.mobile };
+      return {
+        step: 'locked',
+        mobile: e.mobile ?? s.mobile,
+        wait: e.wait,
+        until: waitUntil(e.wait, e.at),
+      };
     case 'back':
       return e.hint === undefined
         ? { step: 'phone', mobile: s.mobile }
@@ -189,7 +208,8 @@ export function hintFor(err: unknown): string {
 export const EXPIRED_COPY = 'This code has expired. Send a new code to continue.';
 
 export type CodeOutcome =
-  | { kind: 'locked' }
+  /** A wait screen: locked, or paused (Ruling 391). */
+  | { kind: 'locked'; wait: LoginWait }
   /** Shake, say the tries left, clear and refocus. */
   | { kind: 'wrong'; text: string }
   /** The boxes close; a new code is offered. */
@@ -201,7 +221,9 @@ export type CodeOutcome =
 
 /** What a failed Sign in does. */
 export function verifyFailure(err: unknown): CodeOutcome {
-  if (isNumberLocked(err)) return { kind: 'locked' };
+  // A limit on Sign in leaves the code as it is (code I2): only a lock or a pause leaves the step.
+  const wait = waitOf(err);
+  if (wait !== null && wait.kind !== 'limited') return { kind: 'locked', wait };
   const e = apiErrorOf(err);
   if (e?.code === 'otp_wrong') {
     const tries = e.details?.triesLeft ?? 0;
@@ -216,7 +238,9 @@ export function verifyFailure(err: unknown): CodeOutcome {
 /** What a failed resend does. */
 export function resendFailure(err: unknown): CodeOutcome {
   if (isTurnstileCancel(err)) return { kind: 'quiet' };
-  if (isNumberLocked(err)) return { kind: 'locked' };
+  // Code I2: over a code limit, the code already sent still works, so the step stays.
+  const wait = waitOf(err);
+  if (wait !== null && wait.kind !== 'limited') return { kind: 'locked', wait };
   return { kind: 'note', text: hintFor(err) };
 }
 

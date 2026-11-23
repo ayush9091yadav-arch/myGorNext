@@ -1,16 +1,44 @@
-import { Linking, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { callUrl, NUMBER_LOCKED_COPY, NUMBER_LOCKED_TITLE } from '@mygronext/shared';
-import { ink } from '../theme';
+import {
+  CALL_GRONEXT_LABEL,
+  callUrl,
+  LOGIN_WAIT_COPY,
+  LOGIN_WAIT_TITLE,
+  type LoginWait,
+  retryCountdown,
+  secondsLeft,
+} from '@mygronext/shared';
+import { fontFamily, ink } from '../theme';
 import { CallIcon } from './icons';
 import { Button, Lede, LinkButton, Title } from './ui';
 
+interface Props {
+  wait: LoginWait;
+  /** When the wait ends (ms), fixed when the answer arrived; null without a retry time. */
+  until: number | null;
+  onOther(): void;
+  /** Back to the number, once the wait is over. */
+  onRetry(): void;
+}
+
 /**
- * The number is locked (`login_locked`, Ruling 57: 3 codes used up by wrong tries in 24 h).
- * The design's locked screen, as on the web: the sales team can unlock it (a call, never
- * WhatsApp); another number can be used meanwhile.
+ * Ruling 391: the wait screen for a locked number (`login_locked`, Ruling 57: 15 min, 1 h or
+ * 4 h), a number over its code limits, or a paused sign-in, as on the web. The exact time left
+ * counts down live; GroNext can be called (a call, never WhatsApp; Sales Connect can unlock a
+ * number at once); another number can be used meanwhile.
  */
-export function LockedStep({ onOther }: { onOther(): void }) {
+export function LockedStep({ wait, until, onOther, onRetry }: Props) {
+  const [now, setNow] = useState(() => Date.now());
+  const left = secondsLeft(until, now);
+  const over = left === 0;
+  useEffect(() => {
+    if (until === null || over) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [until, over]);
+
   return (
     <View>
       <View
@@ -28,19 +56,26 @@ export function LockedStep({ onOther }: { onOther(): void }) {
           />
         </Svg>
       </View>
-      <Title>{NUMBER_LOCKED_TITLE}</Title>
-      <Lede>{NUMBER_LOCKED_COPY}</Lede>
+      <Title>{LOGIN_WAIT_TITLE[wait.kind]}</Title>
+      <Lede>{LOGIN_WAIT_COPY[wait.kind]}</Lede>
+      <Text style={s.countdown} accessibilityLiveRegion="polite">
+        {retryCountdown(left)}
+      </Text>
       <Button
         kind="act"
         style={s.wide}
-        label="Call sales team"
+        label={CALL_GRONEXT_LABEL}
         icon={<CallIcon />}
         onPress={() => void Linking.openURL(callUrl())}
       />
       {/* Centred, as the design's .meta (LinkButton itself sits at the start). */}
       <View style={s.meta}>
         <View style={s.center}>
-          <LinkButton label="Use another number" onPress={onOther} />
+          {over ? (
+            <LinkButton label="Try again" onPress={onRetry} />
+          ) : (
+            <LinkButton label="Use another number" onPress={onOther} />
+          )}
         </View>
       </View>
     </View>
@@ -56,6 +91,14 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: ink.tone,
+  },
+  countdown: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    lineHeight: 22,
+    color: ink.ink,
+    fontVariant: ['tabular-nums'],
+    marginTop: 4,
   },
   // The design's `.btn.act.wide`: 24 between the lede and the button. CSS collapses the
   // lede's 8 into the button's 24; React Native adds margins, so 8 + 16.

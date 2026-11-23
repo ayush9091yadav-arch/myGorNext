@@ -48,15 +48,28 @@ describe('loginReducer', () => {
       mobile: '9825000000',
       hint: 'h',
     });
-    const locked = loginReducer(code, { type: 'locked' });
-    expect(locked).toEqual({ step: 'locked', mobile: '9825000000' });
+    const wait = { kind: 'locked' as const, seconds: 900 };
+    const locked = loginReducer(code, { type: 'locked', wait, at: 1_000 });
+    expect(locked).toEqual({ step: 'locked', mobile: '9825000000', wait, until: 901_000 });
+    // From the number step, the number typed (never sent) is kept for "Try again".
+    expect(
+      loginReducer(INITIAL_LOGIN, { type: 'locked', wait, at: 0, mobile: '9825011111' }),
+    ).toMatchObject({ step: 'locked', mobile: '9825011111' });
+    expect(loginReducer(locked, { type: 'back' })).toEqual({ step: 'phone', mobile: '9825000000' });
     expect(loginReducer(locked, { type: 'other' })).toEqual({ step: 'phone', mobile: '' });
   });
 });
 
 describe('after a failed Sign in (verify)', () => {
   it('login_locked opens the locked screen', () => {
-    expect(verifyFailure(apiError('login_locked'))).toEqual({ kind: 'locked' });
+    expect(verifyFailure(apiError('login_locked', { retryAfterSeconds: 900 }))).toEqual({
+      kind: 'locked',
+      wait: { kind: 'locked', seconds: 900 },
+    });
+    expect(verifyFailure(apiError('login_paused', { retryAfterSeconds: 60 }))).toEqual({
+      kind: 'locked',
+      wait: { kind: 'paused', seconds: 60 },
+    });
   });
   it('a wrong code with tries left shakes and clears; with none, the boxes close', () => {
     expect(verifyFailure(apiError('otp_wrong', { triesLeft: 2 }))).toEqual({
@@ -91,10 +104,14 @@ describe('after a failed resend', () => {
     expect(resendFailure(turnstileCancelled())).toEqual({ kind: 'quiet' });
   });
   it('login_locked opens the locked screen; a limit says when to try again', () => {
-    expect(resendFailure(apiError('login_locked'))).toEqual({ kind: 'locked' });
-    expect(resendFailure(apiError('rate_limited', { retryAfterSeconds: 86_400 }))).toEqual({
+    expect(resendFailure(apiError('login_locked', { retryAfterSeconds: 3600 }))).toEqual({
+      kind: 'locked',
+      wait: { kind: 'locked', seconds: 3600 },
+    });
+    // Code I2: the code already sent still works, so a limit stays on the step as a note.
+    expect(resendFailure(apiError('rate_limited', { retryAfterSeconds: 7200 }))).toEqual({
       kind: 'note',
-      text: 'Too many code requests for now. Try again in 24 hours.',
+      text: 'Too many code requests for now. Try again in 2 hours.',
     });
   });
 });

@@ -882,3 +882,46 @@ then the older chain (tab to Home, then leave the app).
 do not fade; a swipe still follows the finger.
 (h) **No pull-to-refresh, like Amazon.** No screen has it (none had it before); data still
 reloads when a screen is opened. Undo: git history of these files.
+
+## Ruling 391 (owner 23-11-2026): softer login limits; a lock lasts minutes, not a day
+
+Owner 23-11-2026: "A partner not able to log in for 1 day is concerning!" Decisions taken for
+the owner (owner autonomy, 19-11). Supersedes the 24-hour lock of Rulings 57 and 62 and the
+daily figures of the security design §5 (send limits and global cap); everything else in those
+rulings stands (lanes, triggers, `number:unlock`).
+(a) **Escalating lock.** Same triggers as before: 3 codes used up by wrong tries, or 9
+new-device wrong guesses. Each lock now counts only what happened after the lane's previous
+lock (within 24 h), and lasts 15 min; a second lock of that lane within 24 h lasts 1 h; a third
+or later 4 h; never longer. A day without a lock starts again at 15 min. Migration 041
+(`otp.lock_log`, `auth.verify_otp`); `OTP_LOCK_STEPS_SECONDS` in `@mygronext/shared`.
+(b) **Per-number daily limit:** 10 codes in 24 h for trusted and new devices alike (was 5).
+New devices keep 1 per 60 s and 3 per 15 min; the IP and subnet limits are unchanged.
+(c) **Global cap:** 2000 real codes in 24 h (was 200), set by the sync worker's
+`OTP_GLOBAL_DAILY_CAP` (written to `auth.login_control.otp_daily_cap` at start, audited when it
+changes). At 70 % and 90 % an alert (`otp_global_cap_70`, severity 2; `otp_global_cap_90`,
+severity 1; sent by the alert dispatcher) and a Postgres warning, each at most once a day. Only
+at the cap is new-device sign-in paused for everyone; trusted devices go on, as before.
+(d) **Clear screens, web and app.** A lock, a code limit longer than the 1-minute resend gap
+(on Get code) and a pause each open a wait screen: the exact time left as a live countdown
+("Try again in 12 min", from `retryAfterSeconds`), "Call GroNext" (the shared help number,
+`CONTACT.phone`) and "Use another number", which becomes "Try again" when the time is up. On
+the code step a limit stays a hint, since the code already sent still works. The copy no
+longer says "24 hours": "Too many wrong tries, so this number is locked for a short while.
+Wait, or call GroNext to unlock it now."
+(e) **Unlock from Sales Connect.** A new provisioning event, `user.unlock_login` (personRef,
+seq, unlockedBy), on the channel Sales Connect already uses: portal-core lifts the number's lock
+in both lanes through `auth.unlock_number` (portal_sync only) and writes a
+`provisioning.unlock_login` audit event (who, when, personRef, last 4 digits). Sessions and
+trusted devices stay. In Sales Connect, "Unlock myGroNext login" on the Partner User, for the
+same approvers as Block and Log out everywhere (Partner User Checker or System Manager, never a
+sales role), with a reason.
+(f) **Security note.** A code is 8 digits (90 million values) with 3 tries, and a number gets
+at most 10 codes a day, so at most 30 guesses a day reach one number: about 1 in 3 million a
+day, about 1 in 8,000 a year for an attacker who keeps at it every day, and the IP (5 numbers,
+30 codes a day) and subnet limits, the spray breaker and the lock alerts stay in front of that.
+Shorter locks do not raise this ceiling; the daily code limit sets it.
+(g) **Sessions (checked, unchanged):** a phone session lasts 7 days idle and 30 days at most;
+a computer 2 h idle and 12 h at most; a trusted device is remembered for 90 days after last
+use, so signing in again from it needs only a code in its own lane. Recommendation (not done):
+a 90-day sliding phone session on a trusted device would spare partners the monthly code.
+Undo: git history of these files, and a migration restoring 027's bodies.

@@ -6,6 +6,7 @@ import type {
   ProvisioningEvent,
   StatusList,
   UserLogoutAll,
+  UserUnlockLogin,
   UserUpsert,
 } from './contract.js';
 
@@ -178,7 +179,9 @@ export async function applyEvent(
         ? await upsert(run, ev)
         : ev.type === 'user.logout_all'
           ? await logoutAll(run, ev)
-          : await statusList(run, ev);
+          : ev.type === 'user.unlock_login'
+            ? await unlockLogin(run, ev)
+            : await statusList(run, ev);
 
     if (r.outcome === 'quarantined') {
       await db.query(
@@ -617,6 +620,39 @@ async function logoutAll(run: Run, ev: UserLogoutAll): Promise<Result> {
   await setSeq(run.db, ev.personRef, ev.seq);
   await run.audit('provisioning.logout_all', { personRef: ev.personRef, personId: p.id });
   return { outcome: 'applied', changes: ['logout_all'], blocks: 0, personRef: ev.personRef };
+}
+
+/**
+ * Ruling 391: Sales Connect's "Unlock myGroNext login". Lifts the sign-in lock of the person's
+ * current number through auth.unlock_number (both lanes; the burnt codes, new-device wrong
+ * guesses and lock history go with it), as the admin CLI does. Audited with who pressed it, when
+ * and the number's last 4 digits (never the whole number). Sessions and trusted devices are
+ * left alone (no version bump); the daily request limits still apply (code M5).
+ */
+async function unlockLogin(run: Run, ev: UserUnlockLogin): Promise<Result> {
+  const p = await lockPerson(run.db, ev.personRef);
+  if (p === undefined) return rejected('unknown_person', ev.personRef);
+  if (ev.seq <= p.seq) return rejected('stale', ev.personRef);
+  const u = await run.db.query<{ was_locked: boolean; burnt: number }>(
+    'SELECT was_locked, burnt FROM auth.unlock_number($1)',
+    [p.mobile],
+  );
+  const row = u.rows[0] ?? { was_locked: false, burnt: 0 };
+  await setSeq(run.db, ev.personRef, ev.seq);
+  await run.audit('provisioning.unlock_login', {
+    personRef: ev.personRef,
+    personId: p.id,
+    mobileLast4: p.mobile.slice(-4),
+    unlockedBy: ev.unlockedBy,
+    wasLocked: row.was_locked,
+    burnt: row.burnt,
+  });
+  return {
+    outcome: 'applied',
+    changes: [row.was_locked ? 'unlock_login' : 'unlock_login:not_locked'],
+    blocks: 0,
+    personRef: ev.personRef,
+  };
 }
 
 /**
