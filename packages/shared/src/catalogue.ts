@@ -122,9 +122,19 @@ export type CatalogueHome = z.infer<typeof CatalogueHome>;
 
 /**
  * Sort allow-list (decision 108). `price_asc` / `price_desc` are for price roles only (the API
- * refuses them otherwise). There is no sort by popularity, sales or availability.
+ * refuses them otherwise). Ruling 413: `bestseller` (Ruling 408's bestsellers first, by their rank
+ * in their item group; never a quantity) and `offers` (products a live brand offer covers first),
+ * for every role. No sort by stock or availability.
  */
-export const ProductSort = z.enum(['relevance', 'newest', 'name', 'price_asc', 'price_desc']);
+export const ProductSort = z.enum([
+  'relevance',
+  'newest',
+  'name',
+  'price_asc',
+  'price_desc',
+  'bestseller',
+  'offers',
+]);
 export type ProductSort = z.infer<typeof ProductSort>;
 
 /** Ruling 342: one slug or up to 10, comma separated ("hp,asus"); any of them matches. */

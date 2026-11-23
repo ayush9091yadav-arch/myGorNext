@@ -1444,3 +1444,27 @@ adds the four tables (sync writes all; API reads `bestseller` and `item_presence
 the demo: with `ACCOUNT_FIXTURE_DIR`, the worker reads `<dir>/bestsellers.json` (rows exactly as SAP
 returns them; no file = off). Undo: revert this branch's merge; `DROP TABLE catalogue.item_sales,
 catalogue.sales_state, catalogue.bestseller, catalogue.item_presence`.
+
+## Ruling 413 (decided on the owner's behalf 23-11-2026): sort by Bestsellers, Newest and Offers first
+
+Photo zoom gallery: dropped by owner 23-11. (A full-screen product photo gallery with zoom was built
+on feat/gallery-sort first; the owner said "Photo zoom gallery not needed", so it was reverted on the
+branch and never reached demo/deliveries. The product photo stays as before: no tap-to-open, no zoom.)
+
+(a) **The orders.** Search results and every Shop product list (category, item group, brand, offer and
+bundle lists; web select "Sort by", phone sort chips) offer, next to the existing ones: **Bestsellers**
+(`sort=bestseller`), **Newest** (the existing `newest`, created in Sales Connect, newest first) and
+**Offers first** (`sort=offers`). Menu order (`listSorts`, shared): a search: Best match, Bestsellers,
+Newest, Offers first, Name, the price orders; a list: Newest, Bestsellers, Offers first, Name, the
+price orders. **The default order is unchanged**: Best match for a search, Newest for a list.
+(b) **Bestsellers** = Ruling 408's bestsellers of a fresh run (2 days, fail closed) first, by their
+`group_rank` within their item group (1 = top of its group; equal ranks of different groups by
+newest), then every other product newest first. **Offers first** = products a live brand offer covers
+first (Ruling 408's Offer badge, decision 121's cover), then the rest, newest first in each; while the
+offers feed is stale (decision 123) nothing counts as covered and the order is plain newest. Keyset
+paging as every sort (the keys read `catalogue.item i` only, so the cursor carries no rank).
+(c) **Rank only.** Amends Ruling 408's "there is still no popularity sort" for this order only: the
+rank decides the order server-side and is never sent: no rank, unit count, firm count or quantity in
+any answer (tested). Both orders are for every role: they show no price, and a role without prices
+still gets no price field. The price orders stay price roles only (decision 108).
+Undo: revert this branch's merge.
