@@ -27,9 +27,7 @@ export function DoneStep({
   const offset = useRef(new Animated.Value(reduced ? 0 : TICK)).current;
   const pop = useRef(new Animated.Value(reduced ? 1 : 0.6)).current;
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(
-      `You are signed in. Opening the partner portal for ${firm}.`,
-    );
+    AccessibilityInfo.announceForAccessibility(`You are signed in. Opening myGroNext for ${firm}.`);
     if (!reduced) {
       Animated.timing(pop, {
         toValue: 1,
@@ -74,7 +72,7 @@ export function DoneStep({
       </Animated.View>
       <Title>You are signed in</Title>
       <Text style={t.lede}>
-        Opening the partner portal for <Text style={s.firm}>{firm}</Text>.
+        Opening myGroNext for <Text style={s.firm}>{firm}</Text>.
       </Text>
     </View>
   );

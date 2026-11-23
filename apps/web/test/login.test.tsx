@@ -200,7 +200,7 @@ describe('phone step', () => {
     await user.type(mobileInput(), '9825000000');
     expect(mobileInput()).toHaveAttribute('aria-invalid', 'false');
     await user.click(getCode());
-    await screen.findByText('Sign-in to the partner portal works only from India.');
+    await screen.findByText('Sign-in to myGroNext works only from India.');
     expect(mobileInput()).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -221,7 +221,7 @@ describe('phone step', () => {
       expect(getCode()).not.toHaveAttribute('aria-busy', 'true');
     };
     await expectHint('Too many code requests for now. Try again in 45 seconds.');
-    await expectHint('Sign-in to the partner portal works only from India.');
+    await expectHint('Sign-in to myGroNext works only from India.');
   });
 
   it('Ruling 391: a longer limit and a pause open a wait screen with a live countdown', async () => {
