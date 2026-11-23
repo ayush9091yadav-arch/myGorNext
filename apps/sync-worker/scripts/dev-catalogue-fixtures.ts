@@ -463,7 +463,6 @@ export function devOffers(today: string, feed: Feed): OffersFeed {
     offerType,
     audience: 'customers',
     status: 'Live',
-    showToPartners: true,
     validFrom: from,
     validTo,
     partnerNote: null,
@@ -621,17 +620,18 @@ export function devOffers(today: string, feed: Feed): OffersFeed {
         benefitText: 'Free baking tray set from Fenwyn with every convection model',
       }),
     ]),
-    // Not shown: not ticked for partners, already over, a link in the text (dropped by the sync),
-    // and one that starts next month (stored, shown from its first day).
+    // Not shown: GroNext's own note says "scheme" (a brand's text may, Ruling 337), already
+    // over, a link in the text (dropped by the sync), and one that starts next month (stored,
+    // shown from its first day).
     offer(
       '090',
       'AURELON',
       'IT',
-      'Staff-only Aurelon note',
+      'Aurelon note with a GroNext scheme',
       'other',
       to(10),
       [benefit({ benefitText: 'Internal' })],
-      { showToPartners: false },
+      { partnerNote: 'Part of the GroNext dealer scheme' },
     ),
     offer(
       '091',

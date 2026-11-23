@@ -121,6 +121,16 @@ describe('offers schema (migration 022)', () => {
     for (const sql of bad) await expect(seed.sync.query(sql), sql).rejects.toThrow(/check/);
   });
 
+  it('an offer holds lines 0-99 (migration 033, Ruling 337: HP sends 42)', async () => {
+    const id = await offer(`BO-3-${tag}`);
+    const line = (ord: number) =>
+      `INSERT INTO catalogue.offer_line (offer_id, ord, applies_to, card_cashback)
+       VALUES ('${id}', ${ord}, 'brand', 100)`;
+    for (const ord of [29, 30, 41, 99]) await seed.sync.query(line(ord));
+    for (const ord of [-1, 100])
+      await expect(seed.sync.query(line(ord)), String(ord)).rejects.toThrow(/check/);
+  });
+
   it('no stock-like or price column on bundles; no stock-like column on offers', async () => {
     const r = await seed.admin.query<{ table_name: string; column_name: string }>(
       `SELECT table_name, column_name FROM information_schema.columns

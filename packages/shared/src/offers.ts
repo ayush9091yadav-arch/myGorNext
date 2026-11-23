@@ -59,8 +59,8 @@ export const OFFER_LIMITS = {
   rail: 12,
   /** Offers on one product page. */
   product: 20,
-  /** Lines of one offer. */
-  lines: 30,
+  /** Lines of one offer (Ruling 337: every benefit line is shown; HP sends 42). */
+  lines: 100,
   /** Item codes one line may name. */
   lineItems: 2000,
   /** Add-ons of one bundle. */
@@ -70,11 +70,35 @@ export const OFFER_LIMITS = {
 // ---- plain-text checks (decision 118) ----
 
 /**
- * Words a partner-facing offer or bundle text may not carry: stock, delivery, ordering and
- * scheme wording (decision 111) and promises GroNext does not make (decision 120).
+ * Words a partner-facing offer or bundle text may not carry: stock, delivery and ordering
+ * wording (decision 111).
  */
 const BANNED_TEXT =
-  /\bstocks?\b|\bin ?stock|instock|warehouse|quantit|\bqty\b|\bunits? (?:left|only|available)|supplies last|deliver\w*|\bshipp?(?:ing|ed|s)\b|dispatch|whats ?app|pre-?book|scheme|order now|buy now|add to cart|guarantee|assured|coming soon|launching soon|stay tuned/i;
+  /\bstocks?\b|\bin ?stock|instock|warehouse|quantit|\bqty\b|\bunits? (?:left|only|available)|supplies last|deliver\w*|\bshipp?(?:ing|ed|s)\b|dispatch|whats ?app|pre-?book|order now|buy now|add to cart/i;
+
+/**
+ * Promises GroNext does not make (decision 120). They hold for GroNext's own texts; a brand's
+ * own offer text may carry the brand's promise ("Assured Buyback …"), shown as the brand wrote
+ * it (Ruling 338).
+ */
+const PROMISE_TEXT = /guarantee|assured|coming soon|launching soon|stay tuned/i;
+
+/**
+ * Scheme wording (decision 111). The "no schemes" rule is about GroNext's OWN dealer schemes, so
+ * it applies to GroNext's texts (a partner note, a bundle add-on, a team name) but NOT to a
+ * brand's own offer text: a brand offer titled "Dealer Scheme - Midea …" is shown (Ruling 337).
+ */
+const SCHEME_TEXT = /scheme/i;
+
+export interface PlainTextOptions {
+  /**
+   * The text is the brand's own offer text (an offer's title or a line's texts), where the
+   * brand's "scheme" wording (Ruling 337) and the brand's own promise words (Ruling 338) are
+   * allowed. Markup, links, e-mail, phone numbers and the stock, delivery and ordering words
+   * are still refused.
+   */
+  brandOfferText?: boolean;
+}
 
 export type TextProblem = 'markup' | 'link' | 'email' | 'phone' | 'word';
 
@@ -87,13 +111,14 @@ const LINK =
  * markup, a link, an e-mail address, a phone-like number or a banned word. Phone numbers are
  * found with spaces, hyphens, dots and brackets removed (10+ digits), and toll-free 1800/1860.
  */
-export function plainTextProblem(text: string): TextProblem | null {
+export function plainTextProblem(text: string, options: PlainTextOptions = {}): TextProblem | null {
   if (/[<>]/.test(text)) return 'markup';
   if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return 'email';
   if (LINK.test(text)) return 'link';
   const digits = text.replace(/(?<=\d)[\s().-]+(?=[\d(])/g, '');
   if (/\d{10,}|\+91\d{5,}|\b18[06]0\d{6,7}\b/.test(digits)) return 'phone';
   if (BANNED_TEXT.test(text)) return 'word';
+  if (!options.brandOfferText && (SCHEME_TEXT.test(text) || PROMISE_TEXT.test(text))) return 'word';
   return null;
 }
 
@@ -174,8 +199,11 @@ export const FeedOffer = z
     audience: OfferAudience,
     /** Submitted offers only: Draft, Expired and Cancelled are never sent. */
     status: z.enum(['Live', 'Scheduled']),
-    /** The category head's tick; the worker keeps only true ones (defence in depth). */
-    showToPartners: z.boolean(),
+    /**
+     * Retired for offers (Ruling 337): an approved, in-date brand offer is always shown, so
+     * Sales Connect no longer sends it. Accepted (and ignored) so an older v1 feed still passes.
+     */
+    showToPartners: z.boolean().optional(),
     validFrom: isoDate,
     validTo: isoDate,
     /** A plain note to partners, written by the category head. */

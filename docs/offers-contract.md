@@ -41,7 +41,6 @@ All objects are strict: an unknown field anywhere makes the whole document inval
       "offerType": "card_cashback",
       "audience": "customers",
       "status": "Live",
-      "showToPartners": true,
       "validFrom": "2026-11-01",
       "validTo": "2026-11-30",
       "partnerNote": "Share with customers buying on credit cards.",
@@ -85,7 +84,9 @@ All objects are strict: an unknown field anywhere makes the whole document inval
 
 Sales Connect sends a Brand Offer only when **all** of these hold: it is submitted (approved by the category head,
 so the PDF review and the suspicious-text checks were done), its status is Live or Scheduled (never Draft, Expired or
-Cancelled; an amended offer's withdrawn original is Cancelled), and the new **Show to partners** tick is set.
+Cancelled; an amended offer's withdrawn original is Cancelled) and it is not over. There is **no "Show to partners"
+tick on a brand offer** (Ruling 337, owner 23-11-2026): brand offers are the brands' own consumer and cashback offers,
+and once approved in Sales Connect they are always shown to partners.
 
 | Field                   | Source in Sales Connect   | Rule                                                                                |
 | ----------------------- | ------------------------- | ----------------------------------------------------------------------------------- |
@@ -96,10 +97,10 @@ Cancelled; an amended offer's withdrawn original is Cancelled), and the new **Sh
 | `offerType`             | `offer_type`              | `card_cashback` (Bank / card cashback), `upi_cashback`, `emi`, `exchange`, `other`. |
 | `audience`              | new `partner_audience`    | `customers` (default: a consumer offer) or `partners` (a dealer offer).             |
 | `status`                | `status`                  | `Live` or `Scheduled`.                                                              |
-| `showToPartners`        | new `show_to_partners`    | Only `true` offers are kept by the portal.                                          |
+| `showToPartners`        | none (retired)            | Not sent (Ruling 337). An older v1 feed may still carry it: accepted and ignored.   |
 | `validFrom` / `validTo` | `valid_from` / `valid_to` | ISO dates, from ≤ to; live through the whole end date (IST).                        |
 | `partnerNote`           | new `partner_note`        | Plain text ≤ 300 or `null`, written by the category head.                           |
-| `lines[]`               | Brand Offer Line rows     | 1-30. "Rule text" rows are never sent.                                              |
+| `lines[]`               | Brand Offer Line rows     | 1-100 (Ruling 337: every benefit line, HP sends 42). "Rule text" rows never sent.   |
 
 Each line:
 
@@ -149,6 +150,19 @@ Every text field must be plain text. The portal drops an offer or bundle (the re
 address, a phone-like number, or stock, delivery, ordering, scheme or promise wording (`plainTextProblem`). It also
 removes control characters and collapses white space. Sales Connect should not send such text at all.
 
+**Brand offer text may say "scheme" (Ruling 337).** The "no schemes" rule is about GroNext's own dealer schemes
+(Scheme Master, not designed yet), not about the brands' offers. So an offer's `title` and its lines' `upiNote`,
+`cardLabel`, `emiTenures`, `banks` and `benefitText` (the brand's own text) may carry "scheme" or "schemes", for example
+"Dealer Scheme - Midea …"; every other check above still applies to them. GroNext's own texts keep the full rule: the
+`partnerNote` (written by the category head) and bundle add-on names.
+
+**Brand offer text may carry the brand's own promise words (Ruling 338).** In the same brand texts, the promise words
+of decision 120 ("guarantee", "assured", "coming soon", "launching soon", "stay tuned") are allowed too, for example
+"Assured Buyback up to 45% on your next ASUS purchase": the offer is shown as the brand wrote it, under
+"<Brand>'s offer. <Brand>'s terms and dates apply.", and is the brand's promise, not GroNext's. Markup, links, e-mail,
+phone numbers and the stock, delivery and ordering words are still refused there, and GroNext's own texts (the
+`partnerNote`, add-on names) still refuse the promise words.
+
 ## Never sent
 
 The feed must never carry any of these, under any key name:
@@ -158,7 +172,8 @@ The feed must never carry any of these, under any key name:
 - any price other than what this contract lists: no add-on price, NLC, cost, MOP or MRP;
 - the brand's PDF or a link to it, `rule_text`, `printed_code`, PDF pages, extraction or check flags, the review note
   or the withdrawal reason;
-- schemes of any kind;
+- GroNext's own dealer schemes (Scheme Master) of any kind; a brand offer whose own text says "scheme" is a brand
+  offer, not a GroNext scheme, and is sent (Ruling 337);
 - any person's name, mobile or e-mail (no "approved by").
 
 A raw JSON key anywhere in the document that matches `/qty|quantity|stock|warehouse|on_?hand|open_?box|available/i`

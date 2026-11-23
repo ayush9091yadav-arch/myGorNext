@@ -64,13 +64,17 @@ describe('dev catalogue fixtures', () => {
     for (const b of offers.bundles) expect(codes.has(b.mainItem), b.code).toBe(true);
     for (const o of offers.offers)
       for (const l of o.lines) for (const i of l.items) expect(codes.has(i), o.code).toBe(true);
-    // exactly one offer carries text the sync must refuse
-    const bad = offers.offers.filter((o) =>
-      [o.title, o.partnerNote, ...o.lines.map((l) => l.benefitText)].some(
-        (t) => t !== null && plainTextProblem(t) !== null,
-      ),
+    // exactly two offers carry text the sync must refuse: a link (092), and "scheme" in GroNext's
+    // own note (090; the brand's own text may say it, Ruling 337)
+    const brand = { brandOfferText: true };
+    const bad = offers.offers.filter(
+      (o) =>
+        (o.partnerNote !== null && plainTextProblem(o.partnerNote) !== null) ||
+        [o.title, ...o.lines.map((l) => l.benefitText)].some(
+          (t) => t !== null && plainTextProblem(t, brand) !== null,
+        ),
     );
-    expect(bad.map((o) => o.code)).toEqual(['BO-DEV-092']);
+    expect(bad.map((o) => o.code)).toEqual(['BO-DEV-090', 'BO-DEV-092']);
     expect(devOffers(TODAY, feed)).toEqual(offers);
   });
 
@@ -141,8 +145,8 @@ describe('dev catalogue fixtures', () => {
         log: createLogger({ write: () => undefined }, 'error'),
         now: () => new Date(`${TODAY}T06:00:00Z`),
       }).run();
-      // 12 live + 1 scheduled stored; unticked, expired and the link one dropped
-      expect(offers).toEqual({ outcome: 'ok', offers: 13, bundles: 6, refused: 1 });
+      // 12 live + 1 scheduled stored; expired dropped, the scheme-note and link ones refused
+      expect(offers).toEqual({ outcome: 'ok', offers: 13, bundles: 6, refused: 2 });
       // the team feed: only firms the portal has (none here but those the test adds)
       await admin.query(
         `INSERT INTO core.firm (card_code, name, group_key, active)

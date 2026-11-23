@@ -43,7 +43,6 @@ const offer = (over: Record<string, unknown> = {}) => ({
   offerType: 'card_cashback',
   audience: 'customers',
   status: 'Live',
-  showToPartners: true,
   validFrom: '2026-11-01',
   validTo: '2026-11-30',
   partnerNote: null,
@@ -115,12 +114,32 @@ describe('offers feed (SC-2 offers v1)', () => {
     expect(ok({ cardCashback: 10.5 })).toBe(false);
   });
 
-  test('offer dates are ordered; at most 30 lines', () => {
+  test('offer dates are ordered; at most 100 lines (Ruling 337: HP sends 42)', () => {
     expect(
       OffersFeed.safeParse(feed({ offers: [offer({ validFrom: '2026-12-01' })] })).success,
     ).toBe(false);
-    const many = Array.from({ length: 31 }, () => line());
-    expect(OffersFeed.safeParse(feed({ offers: [offer({ lines: many })] })).success).toBe(false);
+    const many = (n: number) => Array.from({ length: n }, () => line());
+    for (const n of [42, 100])
+      expect(OffersFeed.safeParse(feed({ offers: [offer({ lines: many(n) })] })).success).toBe(
+        true,
+      );
+    expect(OffersFeed.safeParse(feed({ offers: [offer({ lines: many(101) })] })).success).toBe(
+      false,
+    );
+  });
+
+  test('an offer has no tick (Ruling 337); an older feed with one still parses; a bundle keeps it', () => {
+    expect(OffersFeed.safeParse(feed()).success).toBe(true);
+    for (const showToPartners of [true, false])
+      expect(OffersFeed.safeParse(feed({ offers: [offer({ showToPartners })] })).success).toBe(
+        true,
+      );
+    expect(OffersFeed.safeParse(feed({ offers: [offer({ showToPartners: 1 })] })).success).toBe(
+      false,
+    );
+    const noTick: Record<string, unknown> = bundle();
+    delete noTick['showToPartners'];
+    expect(OffersFeed.safeParse(feed({ bundles: [noTick] })).success).toBe(false);
   });
 
   test('bundle add-ons carry units, never a price', () => {
@@ -198,6 +217,37 @@ describe('plain text (decision 118)', () => {
       expect(plainTextProblem(t), t).toBe('word');
   });
 
+  test("a brand offer's own text may say scheme; GroNext's texts may not (Ruling 337)", () => {
+    const brand = { brandOfferText: true };
+    for (const t of [
+      'Dealer Scheme - Midea Pine Labs, Paytm Card & UPI Transaction Offer Sheet',
+      'Schemes valid on HP laptops',
+      'Mega scheme',
+    ]) {
+      expect(plainTextProblem(t, brand), t).toBeNull();
+      expect(plainTextProblem(t), t).toBe('word');
+    }
+    // Ruling 338: the brand's own promise words too; GroNext's texts keep refusing them
+    for (const t of [
+      'Assured Buyback up to 45% on your next ASUS purchase',
+      'Guaranteed cashback',
+      'New models coming soon',
+      'Launching soon, stay tuned',
+    ]) {
+      expect(plainTextProblem(t, brand), t).toBeNull();
+      expect(plainTextProblem(t), t).toBe('word');
+    }
+    // every other check still applies to brand text
+    expect(plainTextProblem('Assured cashback, free delivery', brand)).toBe('word');
+    expect(plainTextProblem('Guaranteed: call 9876543210', brand)).toBe('phone');
+    expect(plainTextProblem('Scheme while stocks last', brand)).toBe('word');
+    expect(plainTextProblem('Free delivery scheme', brand)).toBe('word');
+    expect(plainTextProblem('Scheme details at www.brand.example', brand)).toBe('link');
+    expect(plainTextProblem('<b>Scheme</b>', brand)).toBe('markup');
+    expect(plainTextProblem('Scheme helpline 9876543210', brand)).toBe('phone');
+    expect(plainTextProblem('Scheme: write to offers@brand.example', brand)).toBe('email');
+  });
+
   test('clean text drops control characters and collapses spaces', () => {
     expect(cleanText('  Big\u0000 \n\t cashback\u200b ')).toBe('Big cashback');
   });
@@ -247,7 +297,7 @@ describe('partner-facing offers shapes', () => {
     validFrom: '2026-11-01',
     validTo: '2026-11-30',
   };
-  test('an offer has 1-30 lines with structured fields', () => {
+  test('an offer has 1-100 lines with structured fields', () => {
     const benefit = {
       appliesTo: { kind: 'brand' },
       upiCashback: null,
@@ -270,6 +320,13 @@ describe('partner-facing offers shapes', () => {
     expect(Offer.safeParse({ ...card, note: null, lines: [], productCount: 3 }).success).toBe(
       false,
     );
+    const rows = (n: number) => Array.from({ length: n }, () => benefit);
+    expect(Offer.safeParse({ ...card, note: null, lines: rows(42), productCount: 3 }).success).toBe(
+      true,
+    );
+    expect(
+      Offer.safeParse({ ...card, note: null, lines: rows(101), productCount: 3 }).success,
+    ).toBe(false);
   });
 
   test('queries are strict', () => {
