@@ -226,6 +226,7 @@ const BUTTON_ICON: Record<YouButton, IconName> = {
   orders: 'orders',
   outstanding: 'dues',
   documents: 'documents',
+  wishlist: 'heart',
   letters: 'letter',
 };
 
@@ -234,6 +235,7 @@ const BUTTON_SUB: Record<YouButton, string> = {
   orders: 'Status and history',
   outstanding: 'What is due',
   documents: 'Invoices, credit notes, returns',
+  wishlist: 'Saved to buy later',
   letters: 'Schemes, prices, notices',
 };
 

@@ -43,6 +43,7 @@ import {
 } from './ordering/model';
 import { OrderingStack } from './ordering/OrderingStack';
 import { CartScreen } from './ordering/CartScreen';
+import { WishlistScreen } from './wishlist/WishlistScreen';
 import { DeliverToRow, deliverToLabel, useShipTo } from './home/TopBar';
 import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
@@ -327,13 +328,16 @@ export function Home({ me }: { me: Me }) {
     }
   };
 
+  // Search first, then "Deliver to", on Home and on Shop (owner 23-11-2026).
+  const searchOnTop = (tab === 'home' || tab === 'shop') && mayShop && !notifying && !orderTop;
+
   return (
     <View style={s.screen}>
-      {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home, then the
-          thin "Deliver to" row that opens the firm switcher for 2+ firms. */}
+      {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home and Shop, then
+          the thin "Deliver to" row that opens the firm switcher for 2+ firms (owner 23-11-2026). */}
       <View style={[s.top, { paddingTop: insets.top }]}>
         <OfflineBar />
-        {tab === 'home' && mayShop && !notifying && !orderTop && (
+        {searchOnTop && (
           <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
             <ShopSearch
               nav={{ open: openShop }}
@@ -348,9 +352,7 @@ export function Home({ me }: { me: Me }) {
           onPress={others.length > 0 ? () => setPicking((p) => !p) : undefined}
           expanded={picking}
           right={
-            tab === 'home' && mayShop && !notifying && !orderTop ? undefined : (
-              <BellButton count={unread} onPress={openNotifications} />
-            )
+            searchOnTop ? undefined : <BellButton count={unread} onPress={openNotifications} />
           }
         />
       </View>
@@ -505,6 +507,16 @@ export function Home({ me }: { me: Me }) {
                                             }
                                             role={me.role}
                                             firmName={me.firm.name}
+                                          />
+                                        )}
+                                        {page === 'wishlist' && (
+                                          <WishlistScreen
+                                            onBack={backToYou}
+                                            openProduct={
+                                              mayShop
+                                                ? (id) => openShop({ name: 'product', id })
+                                                : undefined
+                                            }
                                           />
                                         )}
                                         {page === 'letters' && (

@@ -1244,3 +1244,45 @@ records (what GroNext holds, keeps and runs the account from). The short consent
 so its version stays `pilot-2`. The "Ledger mismatch" problem type stays: a dealer may still report
 that our figures differ from their books. The screenshot audit still accepts `ledger` from an older build.
 Undo: revert this branch's merge.
+
+## Ruling 400 (owner 23-11-2026): Wish List and Save for later, Amazon style
+
+Owner: an Amazon-style Wish List and "Save for later" in the cart. Decisions taken for the owner (owner
+autonomy, 19-11).
+(a) **Wish List.** A heart, "Add to Wish List" / "On your Wish List", on the product page, and a small heart
+on product cards and search rows (web) beside the card's link, never inside it. "Your Wish List" opens
+from the account menu and the Account page (web, `#wishlist`) and from a You tile (phone). Each row: photo,
+name, brand and model, the price as on a card (only `catalogue.price` roles get a price key, decision 102;
+`priceWithheld: 'stale'` over 24 hours; prices shown are logged, Ruling 114), "Add to cart" (the cart's
+own POST /v1/cart/lines, one unit) and "Remove". A product no longer in the feed (hidden, unlisted or, with
+Ruling 340, at zero stock) stays on the list with its saved name as "Currently unavailable" (the owner's
+words, used on the Wish List only), no product link and Add to cart disabled. Every role keeps a Wish
+List (`catalogue.view`), also while ordering is off; a role that cannot order (accounts, viewer) never
+sees Add to cart. At most 200 products (`WISHLIST_MAX`; 422 `wishlist_full`); adding one already there
+changes nothing.
+(b) **Save for later.** Each cart line has "Save for later": the line leaves the cart for a "Saved for
+later (n products)" section under the cart, with its units (merged with a saved line of the same product,
+at most 50). Each saved line: "Move to cart" (back with its units through the cart's own add: price on
+request and the cart's 20 lines refuse as in the cart) and "Delete". A bundle follows the cart: it is read
+from the main item at read time, so a saved line shows its bundle as the cart would. A line no longer
+offered cannot be saved; a saved line whose product left the feed says "No longer offered by GroNext."
+(the cart's words, never a stock word) and cannot move. At most 200 saved lines (422 `saved_full`).
+Owner and Purchaser only (`orders.place`), and only while ordering is on (404 otherwise), as the cart.
+Sending the order keeps the saved lines.
+(c) **Storage** (migration 044): `dealer.wish_item` and `dealer.saved_line`, per person per firm exactly as
+the cart (firm by FORCE RLS `dealer_scope` on `app.dealer_id`, person by `person_id`), keyed by the item
+code so a product that leaves and comes back keeps its row; the name and brand are kept for the
+"Currently unavailable" row. `portal_api` reads and writes; `portal_sync` reads and deletes; both purged
+with the firm's account data (Ruling 267).
+(d) **Offline** (Ruling 396): `/wishlist` is a saved copy (encrypted on the phone, wiped on log out, a 401
+and a firm switch); the saved lines ride in the cart's copy. A Wish List or Save for later change needs a
+connection: offline it shows the usual "No connection" text and nothing waits to be sent (only cart
+changes wait on the phone). Add to cart from the Wish List is a cart change and waits as one.
+(e) **Usage events** (Ruling 398): `wishlist_add`, `wishlist_remove` (the product; none when it left the
+feed), `save_for_later` and `move_to_cart` (the product and units). Deleting a saved line records none.
+The privacy notice (shared text and the owner's file) now says "items you add to or remove from your cart
+or wish list". Every change is audited.
+(f) **Access matrix** (Ruling 266): GET, POST /v1/wishlist and DELETE /v1/wishlist/:id for every role;
+POST /v1/cart/lines/:id/save, POST /v1/cart/saved/:id/move and DELETE /v1/cart/saved/:id for Owner and
+Purchaser. The phone's Wish List page is screenshot-protected under its own name (`wishlist`).
+Undo: revert this branch's merge; `DROP TABLE dealer.wish_item, dealer.saved_line` drops the data.

@@ -158,5 +158,8 @@ describe('letters schema (migration 045, Ruling 401)', () => {
     expect(defs).toContain('letter_view');
     expect(defs).toContain('letter_download');
     expect(defs).toContain("'letter'::text");
+    // migration 044's Wish List kinds stay (Ruling 400)
+    for (const k of ['wishlist_add', 'wishlist_remove', 'save_for_later', 'move_to_cart'])
+      expect(defs).toContain(k);
   });
 });

@@ -34,6 +34,7 @@ import {
 import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
 import { AddToCart } from '../ordering/ui';
+import { WishButton } from '../wishlist/WishlistScreen';
 import { Sheet } from '../account/ui';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -379,7 +380,13 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           role={role}
           onOpen={nav.open}
           gallery={<Gallery p={p} />}
-          add={ordering ? <AddToCart productId={p.id} /> : undefined}
+          add={
+            <>
+              {ordering && <AddToCart productId={p.id} />}
+              {/* Ruling 400: every role may keep a Wish List. */}
+              <WishButton productId={p.id} />
+            </>
+          }
         />
       )}
       {p && <ProductRails p={p} nav={nav} />}

@@ -61,6 +61,7 @@ export function applyOps(cart: Cart, ops: readonly CartOp[]): { cart: Cart; wait
       units: lines.reduce((s, l) => s + l.units, 0),
       totalInclGst: money(total),
       ready: lines.length > 0 && lines.every((l) => l.problem === null),
+      saved: cart.saved,
     },
     waitingAdds,
   };

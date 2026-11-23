@@ -2,13 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Role } from '@mygronext/shared';
 import { OfferScreen, OffersScreen } from './OffersScreens';
 import { ProductScreen } from './ProductScreen';
-import {
-  BoughtScreen,
-  ProductListScreen,
-  ShopMenuScreen,
-  ShopSearch,
-  useListNames,
-} from './ShopScreens';
+import { BoughtScreen, ProductListScreen, ShopMenuScreen, useListNames } from './ShopScreens';
 import { StackView } from '../nav/StackView';
 import { t } from '../theme';
 import { backLabel, type ShopNav, type ShopRoute } from './model';
@@ -66,7 +60,6 @@ export function ShopTab({
 }) {
   return (
     <View style={s.fill}>
-      <ShopSearch nav={{ open }} />
       <StackView
         onBack={back}
         layers={stack.map((route, i) => {

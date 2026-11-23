@@ -14,7 +14,15 @@ import { Photo } from '../catalogue/ProductCard';
 import { productHash } from '../catalogue/useCatalogue';
 import { useMe } from '../session';
 import { UnitsStepper } from './AddToCart';
-import { loadCart, removeLine, setLineUnits, useCartState } from './cart';
+import {
+  deleteSaved,
+  loadCart,
+  moveToCart,
+  removeLine,
+  saveForLater,
+  setLineUnits,
+  useCartState,
+} from './cart';
 import './orders.css';
 
 /** Why a line cannot go as it is (Ruling 244); never a stock reason. */
@@ -116,10 +124,132 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
           >
             Remove
           </button>
+          {/* Ruling 400: out of the cart, kept with its units under it. */}
+          {listed && (
+            <button
+              type="button"
+              className="link cl-remove"
+              disabled={busy}
+              aria-label={`Save ${p.name} for later`}
+              onClick={() => void run(() => saveForLater(firmId, line.id))}
+            >
+              Save for later
+            </button>
+          )}
         </div>
       </div>
       <p className="cl-total">{line.lineTotalInclGst !== null && rupees(line.lineTotalInclGst)}</p>
     </li>
+  );
+}
+
+/** Ruling 400: one "Saved for later" line: Move to cart (with its units) and Delete. */
+function SavedLine({ line, onError }: { line: CartLine; onError: (msg: string | null) => void }) {
+  const firmId = useMe().firm.id;
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    onError(null);
+    try {
+      await fn();
+    } catch (err) {
+      onError(orderErrorText(err instanceof ApiError ? err.code : undefined));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const p = line.product;
+  const listed = line.problem !== 'not_listed';
+  const movable = listed && line.problem !== 'price_on_request';
+  const art = <Photo id={p.photo?.id} alt="" glyph={CATEGORY_GLYPH[p.category]} />;
+  return (
+    <li className={cx('cl', line.problem && 'cl-problem')} aria-busy={busy || undefined}>
+      {listed ? (
+        <a className="cl-art" href={productHash(p.id)} tabIndex={-1} aria-hidden="true">
+          {art}
+        </a>
+      ) : (
+        <span className="cl-art" aria-hidden="true">
+          {art}
+        </span>
+      )}
+      <div className="cl-body">
+        {listed ? (
+          <a className="cl-name" href={productHash(p.id)}>
+            {p.name}
+          </a>
+        ) : (
+          <span className="cl-name">{p.name}</span>
+        )}
+        <p className="cl-sub">
+          {p.brand}
+          {p.model ? ` · ${p.model}` : ''}
+        </p>
+        {line.bundle && <p className="cl-with">Bundle {withText(line.bundle)}</p>}
+        {line.unitPriceInclGst !== null && (
+          <p className="cl-unit">
+            {rupees(line.unitPriceInclGst)} each <span className="cl-gst">incl. GST</span>
+          </p>
+        )}
+        <p className="cl-unit">
+          {line.units} {line.units === 1 ? 'unit' : 'units'}
+        </p>
+        {line.problem && <p className="cl-prob">{SAVED_PROBLEM_TEXT[line.problem]}</p>}
+        <div className="cl-acts">
+          <button
+            type="button"
+            className="btn sv-move"
+            disabled={busy || !movable}
+            aria-label={`Move ${p.name} to cart`}
+            onClick={() => void run(() => moveToCart(firmId, line.id))}
+          >
+            <span className="btn-label">Move to cart</span>
+          </button>
+          <button
+            type="button"
+            className="link cl-remove"
+            disabled={busy}
+            aria-label={`Delete ${p.name}`}
+            onClick={() => void run(() => deleteSaved(firmId, line.id))}
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** A saved line's note (never a stock word): it stays until moved or deleted. */
+export const SAVED_PROBLEM_TEXT: Readonly<Record<CartLineProblem, string>> = {
+  price_on_request: 'Price on request. Call your GroNext team for this one.',
+  price_held: 'Prices are being updated. Try again in a little while.',
+  not_listed: 'No longer offered by GroNext.',
+};
+
+/** Ruling 400: "Saved for later" under the cart (Amazon's place), only when it has lines. */
+function SavedForLater({ saved }: { saved: readonly CartLine[] }) {
+  const [error, setError] = useState<string | null>(null);
+  if (saved.length === 0) return null;
+  return (
+    <section className="mod cart-lines cart-saved" aria-labelledby="t-saved">
+      <h2 id="t-saved" className="sec-title">
+        Saved for later ({saved.length} {saved.length === 1 ? 'product' : 'products'})
+      </h2>
+      <div aria-live="polite">
+        {error && (
+          <p className="msg bad" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <ul className="cl-list" aria-label="Saved for later">
+        {saved.map((l) => (
+          <SavedLine key={l.id} line={l} onError={setError} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -195,6 +325,7 @@ export function CartPage() {
           </aside>
         </div>
       )}
+      {cart && <SavedForLater saved={cart.saved} />}
       <HelpCard lead="Need a product that is not here?" text="Call your GroNext team" />
     </section>
   );

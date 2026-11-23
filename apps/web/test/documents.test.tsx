@@ -626,6 +626,7 @@ describe('rich document detail (Ruling 351)', () => {
         units: 2,
         totalInclGst: '9440.00',
         ready: true,
+        saved: [],
       },
       asOf: FRESH,
     });

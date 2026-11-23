@@ -148,7 +148,8 @@ describe('the You page (Ruling 348)', () => {
       'Your Orders, Status and history',
       'Outstanding, ₹18,25,662.00 Dr',
       'Documents, Invoices, credit notes, returns',
-      // Ruling 401: the fourth tile fills the 2x2 grid for Owner and Purchaser
+      'Wish List, Saved to buy later',
+      // Ruling 401: Letters for Owner and Purchaser
       'Letters, Schemes, prices, notices',
     ]);
     for (const b of btns) {
@@ -167,7 +168,7 @@ describe('the You page (Ruling 348)', () => {
       all(viewer)
         .filter((e) => e.type === 'Pressable')
         .map((e) => String(e.props['accessibilityLabel']).split(',')[0]),
-    ).toEqual(['Outstanding', 'Documents']);
+    ).toEqual(['Outstanding', 'Documents', 'Wish List']);
   });
 
   it('Your Orders rail: number, date and state; nothing at all when there are no orders', () => {

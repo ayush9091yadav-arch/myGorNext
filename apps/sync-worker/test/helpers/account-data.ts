@@ -25,6 +25,9 @@ export const PURGED_TABLES = [
   'dealer.team_contact',
   'dealer.cart_line',
   'dealer.cart',
+  // Ruling 400: the Wish List and Saved for later go with the cart.
+  'dealer.wish_item',
+  'dealer.saved_line',
   'dealer.ship_to',
   'core.account_sync_state',
 ] as const;
@@ -144,6 +147,17 @@ export async function fillFirm(
     `WITH c AS (INSERT INTO dealer.cart (firm_id, person_id) VALUES ($1, $2) RETURNING id)
      INSERT INTO dealer.cart_line (cart_id, firm_id, item_code, units)
      SELECT c.id, $1, 'PURGE-1', 2 FROM c`,
+    [firmId, person],
+  );
+  // Ruling 400: a Wish List row and a saved line (the API's tables, so written as admin).
+  await admin.query(
+    `INSERT INTO dealer.wish_item (firm_id, person_id, item_code, item_name)
+     VALUES ($1, $2, 'PURGE-1', 'Purge item')`,
+    [firmId, person],
+  );
+  await admin.query(
+    `INSERT INTO dealer.saved_line (firm_id, person_id, item_code, item_name, units)
+     VALUES ($1, $2, 'PURGE-2', 'Purge item', 3)`,
     [firmId, person],
   );
 }

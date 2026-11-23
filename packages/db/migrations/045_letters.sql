@@ -137,6 +137,8 @@ ALTER TABLE analytics.event ADD CONSTRAINT event_kind_check
     'product_view', 'category_view', 'group_view', 'brand_view',
     'offer_view', 'offer_list_view',
     'cart_add', 'cart_remove', 'cart_qty',
+    -- Ruling 400 (migration 044): kept
+    'wishlist_add', 'wishlist_remove', 'save_for_later', 'move_to_cart',
     'order_placed', 'order_view',
     'document_view', 'document_download', 'ledger_view', 'ledger_download',
     'outstanding_view', 'notification_open',
