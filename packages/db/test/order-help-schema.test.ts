@@ -4,7 +4,7 @@ import type pg from 'pg';
 import * as schema from '../src/schema.js';
 import { connectAs, Seeder } from './helpers/db.js';
 
-// "Help with this order" (migration 057, Ruling 405).
+// "Help with this order" (migration 060, Ruling 405).
 const TABLES = ['order_issue', 'order_issue_photo', 'order_issue_reply'] as const;
 const PRIVS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -96,7 +96,7 @@ afterAll(async () => {
   await seed.close();
 });
 
-describe('order help schema (migration 057, Ruling 405)', () => {
+describe('order help schema (migration 060, Ruling 405)', () => {
   it('every table is forced RLS: a firm reads its own rows only, none without a firm', async () => {
     const r = await seed.admin.query<{ relname: string; on: boolean; forced: boolean }>(
       `SELECT relname, relrowsecurity AS on, relforcerowsecurity AS forced FROM pg_class

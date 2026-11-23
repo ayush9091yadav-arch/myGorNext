@@ -1,5 +1,5 @@
--- 057: "Help with this order" (owner 23-11-2026, Ruling 405; docs/order-request-contract.md section 9).
--- 001-056 are untouched; additive only.
+-- 060: "Help with this order" (owner 23-11-2026, Ruling 405; docs/order-request-contract.md section 9).
+-- 001-059 are untouched; additive only.
 --
 -- A partner who can see an order (Owner, Purchaser) asks GroNext for help with it. Sales Connect stores
 -- it as a Partner Issue (never an RMA); its status and the replies a person marked for the partner come

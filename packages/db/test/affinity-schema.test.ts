@@ -5,7 +5,7 @@ import type pg from 'pg';
 import * as schema from '../src/schema.js';
 import { connectAs, Seeder } from './helpers/db.js';
 
-// "Frequently bought together" (owner 23-11-2026): the SC-2 affinity feed's tables (migration 056).
+// "Frequently bought together" (owner 23-11-2026): the SC-2 affinity feed's tables (migration 059).
 const TABLES = ['item_affinity', 'group_affinity', 'group_top', 'affinity_sync_state'] as const;
 const PRIVS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
 
@@ -33,7 +33,7 @@ afterAll(async () => {
   }
 });
 
-describe('affinity schema (migration 056)', () => {
+describe('affinity schema (migration 059)', () => {
   it('readable by the api, written only by sync', async () => {
     const r = await seed.admin.query<{ t: string; role: string; priv: string; ok: boolean }>(
       `SELECT t, role, p AS priv, has_table_privilege(role, ('catalogue.' || t)::regclass, p) AS ok

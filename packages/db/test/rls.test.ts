@@ -368,7 +368,7 @@ describe('grants', () => {
       'dealer.order_change': ['SELECT', 'DELETE'],
       'dealer.order_event': ['SELECT', 'INSERT', 'DELETE'],
       'dealer.order_invoice': ['SELECT', 'INSERT', 'DELETE'],
-      // 057 (Ruling 405): issues and photos are the API's inserts (the sync updates status and
+      // 060 (Ruling 405): issues and photos are the API's inserts (the sync updates status and
       // push columns only, deletes photos once acknowledged, and prunes); replies are the sync's.
       'dealer.order_issue': ['SELECT', 'DELETE'],
       'dealer.order_issue_photo': ['SELECT', 'DELETE'],

@@ -572,7 +572,7 @@ export const catalogueOfferSyncState = catalogue.table('offer_sync_state', {
   bundles: integer('bundles').notNull(),
 });
 
-/** "Frequently bought together" (migration 056): an item's partners, best first. Codes only. */
+/** "Frequently bought together" (migration 059): an item's partners, best first. Codes only. */
 export const catalogueItemAffinity = catalogue.table(
   'item_affinity',
   {
@@ -712,7 +712,7 @@ export const notification = dealer.table(
     // 028 (Ruling 259): the order notices.
     orderId: uuid('order_id'),
     orderState: text('order_state'),
-    // 057 (Ruling 405): a reply to, or the closing of, a request for help on an order.
+    // 060 (Ruling 405): a reply to, or the closing of, a request for help on an order.
     issueId: uuid('issue_id'),
     issueEvent: text('issue_event'),
   },
@@ -1034,7 +1034,7 @@ export const orderChange = dealer.table('order_change', {
   scName: text('sc_name'),
 });
 
-/** "Help with this order" (migration 057, Ruling 405). Forced RLS; the push outbox too. */
+/** "Help with this order" (migration 060, Ruling 405). Forced RLS; the push outbox too. */
 export const orderIssue = dealer.table('order_issue', {
   id: uuid('id').primaryKey().defaultRandom(),
   orderId: uuid('order_id').notNull(),
@@ -1057,7 +1057,7 @@ export const orderIssue = dealer.table('order_issue', {
   statusCheckedAt: ts('status_checked_at'),
 });
 
-/** An issue's photos until Sales Connect acknowledged it (migration 057). Forced RLS. */
+/** An issue's photos until Sales Connect acknowledged it (migration 060). Forced RLS. */
 export const orderIssuePhoto = dealer.table(
   'order_issue_photo',
   {
@@ -1070,7 +1070,7 @@ export const orderIssuePhoto = dealer.table(
   (t) => [primaryKey({ columns: [t.issueId, t.n] })],
 );
 
-/** GroNext's replies marked for the partner (migration 057). Forced RLS. */
+/** GroNext's replies marked for the partner (migration 060). Forced RLS. */
 export const orderIssueReply = dealer.table(
   'order_issue_reply',
   {
