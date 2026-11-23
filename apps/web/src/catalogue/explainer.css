@@ -1,0 +1,223 @@
+/* Ruling 416: "Explain to customer". The sheet is filters.css's (.fsheet); a centred panel on wide windows. */
+.app .btn.act.xp-open {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 0 16px;
+}
+/* Its own backdrop: filters.css hides .fsheet-back on wide windows (no filter sheet there). */
+.xp-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(23 23 23 / 0.45);
+}
+.xp {
+  max-width: 640px;
+  margin: 0 auto;
+}
+@media (min-width: 900px) {
+  .xp-back {
+    align-items: center;
+  }
+  .xp {
+    border-radius: var(--r-sheet);
+    max-height: 88vh;
+  }
+}
+.xp-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  background: var(--page-bg);
+}
+.xp-dealer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--color-input-edge);
+  border-radius: var(--r-tile);
+  background: var(--card-bg);
+}
+.xp-only {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.xp-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.xp-price input {
+  flex: 1;
+  min-width: 0;
+  max-width: 220px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--color-input-edge);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+}
+.xp-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.xp-note {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-note-bg);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+}
+.xp-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14px;
+}
+.xp-tick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+}
+.xp-cv {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* the customer card */
+.xp-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px 16px 16px;
+  border-top: 6px solid var(--btn-primary);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-card);
+}
+.xp-brand {
+  justify-self: start;
+  padding: 2px 10px;
+  border: 2px solid var(--color-text);
+  border-radius: 6px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.xp-top {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.xp-photo {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--photo-bg);
+}
+.xp-name {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.xp-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+.xp-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+.xp-b {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.xp-tickmark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--btn-buy);
+  color: var(--btn-text);
+}
+.xp-applies {
+  display: block;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--gold-400);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.xp-ourprice {
+  font-size: 17px;
+  font-weight: 700;
+}
+.xp-valid {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+.xp-terms {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.xp-shop {
+  padding-top: 10px;
+  border-top: 1px solid var(--line-200);
+  font-size: 16px;
+  font-weight: 700;
+}
+.xp-foot {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.xp-msg {
+  flex: 1 1 100%;
+  font-size: 13px;
+  color: var(--color-text-2);
+}
+.xp-msg:empty {
+  display: none;
+}
+.app .xp-foot .btn.act {
+  width: auto;
+  padding: 0 16px;
+}
+.app .xp-foot .btn.act.xp-img {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-color: var(--btn-primary);
+  background: var(--btn-primary);
+}
+.app .xp-foot .btn.act.xp-img:not(:disabled):hover {
+  border-color: var(--btn-primary-pressed);
+  background: var(--btn-primary-pressed);
+}

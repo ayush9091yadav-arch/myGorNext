@@ -12,6 +12,7 @@ import { EVENTS_RATE_LIMIT } from '../src/auth/session-rate.js';
 import { UsageEvents, USAGE_BUFFER_MAX } from '../src/usage/usage-events.service.js';
 import { makeApp, ORIGIN } from './helpers.js';
 import { CatalogueSeed } from './helpers/catalogue.js';
+import { OfferSeed } from './helpers/offers.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
 
 // Ruling 398: usage events. Every firm, person, product and document is synthetic.
@@ -295,6 +296,42 @@ describe('POST /v1/events', () => {
     expect(
       (others?.occurred_at.getTime() ?? 0) - (out?.occurred_at.getTime() ?? 0),
     ).toBeGreaterThan(3_590_000);
+  });
+
+  // Ruling 416: "Explain to customer" opened and shared, naming the offer; never a price.
+  it('offer_explain_view and offer_explain_share record the offer for every role; never a price', async () => {
+    const offerId = await new OfferSeed(seed.sync).offer({
+      code: `OEX-${randomUUID().slice(0, 8)}`,
+      brand: 'B1',
+      category: 'IT',
+      title: 'Synthetic winter offer',
+      validFrom: '2026-11-01',
+      validTo: '2099-12-31',
+      lines: [{ appliesTo: 'brand', cardCashback: 2500, minBill: 59999, banks: 'Synth Bank' }],
+    });
+    try {
+      for (const role of ROLES) {
+        const w = await who(role);
+        const res = await send(w, [
+          { kind: 'offer_explain_view', subjectId: offerId },
+          { kind: 'offer_explain_share', subjectId: offerId },
+          { kind: 'offer_explain_share', subjectId: randomUUID() }, // no such offer
+          { kind: 'offer_explain_share' }, // no subject
+          { kind: 'offer_explain_view', subjectId: offerId, price: '65000' },
+        ]);
+        expect(res.statusCode, role).toBe(204);
+        const evs = await eventsOf(w.id);
+        expect(
+          evs.map((e) => [e.kind, e.subject_type, e.subject_id, e.props]).sort(),
+          role,
+        ).toEqual([
+          ['offer_explain_share', 'offer', offerId, {}],
+          ['offer_explain_view', 'offer', offerId, {}],
+        ]);
+      }
+    } finally {
+      await seed.sync.query('DELETE FROM catalogue.offer WHERE id = $1', [offerId]);
+    }
   });
 
   it('is rate limited per session in its own bucket', async () => {

@@ -28,6 +28,8 @@ export const PURGED_TABLES = [
   // Ruling 400: the Wish List and Saved for later go with the cart.
   'dealer.wish_item',
   'dealer.saved_line',
+  // Ruling 411: a person's × on the announcement bar.
+  'dealer.announcement_dismissal',
   'dealer.ship_to',
   'core.account_sync_state',
 ] as const;
@@ -40,6 +42,9 @@ export const KEPT_TABLES = [
   'dealer.order_event',
   'dealer.order_invoice',
   'dealer.order_change',
+  // Ruling 411: the announcements feed's audience, not account data: rewritten every 5 minutes
+  // from Sales Connect, which names active myGroNext firms only.
+  'dealer.announcement_firm',
 ] as const;
 
 /** A full sync of the fixture rows under `card`, then a PDF, a delivery state, a served price,
@@ -158,6 +163,17 @@ export async function fillFirm(
   await admin.query(
     `INSERT INTO dealer.saved_line (firm_id, person_id, item_code, item_name, units)
      VALUES ($1, $2, 'PURGE-2', 'Purge item', 3)`,
+    [firmId, person],
+  );
+  // Ruling 411: an announcement this person closed (the API's table, so written as admin).
+  await admin.query(
+    `WITH a AS (INSERT INTO catalogue.announcement (code, text, priority, valid_from, valid_till,
+                  published_at, audience_all)
+                VALUES ('PURGE-' || replace($1::text, '-', ''), 'Purge test', 'normal',
+                        current_date, current_date, now(), true)
+                ON CONFLICT (code) DO UPDATE SET text = EXCLUDED.text RETURNING id)
+     INSERT INTO dealer.announcement_dismissal (announcement_id, firm_id, person_id)
+     SELECT a.id, $1::uuid, $2 FROM a`,
     [firmId, person],
   );
 }

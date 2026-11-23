@@ -28,10 +28,15 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
   brand_view: 'catalogue.view',
   offer_view: 'catalogue.view',
   offer_list_view: 'catalogue.view',
+  // Ruling 416: "Explain to customer" (every role that sees the offers).
+  offer_explain_view: 'catalogue.view',
+  offer_explain_share: 'catalogue.view',
   order_view: 'orders.view',
   document_view: 'documents.list',
   outstanding_view: 'credit.view',
   notification_open: 'notifications.view',
+  // Ruling 411: the announcement bar, every role.
+  announcement_view: 'announcements.view',
 };
 
 const ids = (evs: readonly ClientUsageEvent[], kind: ClientEventKind): string[] => [
@@ -116,8 +121,20 @@ export class EventsController {
     );
     await q(
       'offer',
-      ids(evs, 'offer_view'),
+      [
+        ...new Set([
+          ...ids(evs, 'offer_view'),
+          ...ids(evs, 'offer_explain_view'),
+          ...ids(evs, 'offer_explain_share'),
+        ]),
+      ],
       `SELECT id::text AS id FROM catalogue.offer WHERE id = ANY($1::uuid[])`,
+    );
+    // Ruling 411: an announcement this firm may see (its RLS: the firm's audience).
+    await q(
+      'announcement',
+      ids(evs, 'announcement_view'),
+      `SELECT id::text AS id FROM catalogue.announcement WHERE id = ANY($1::uuid[])`,
     );
     await q(
       'group',

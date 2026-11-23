@@ -8,6 +8,7 @@ import {
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { useMe } from '../session';
+import { ExplainButton } from './OfferExplainer';
 import { offerHash, offersHash } from './useCatalogue';
 import './offers.css';
 
@@ -94,6 +95,8 @@ export function ProductOffers({ p }: { p: Product }) {
         See all offers
         <Icon name="chevron" size={14} />
       </a>
+      {/* Ruling 416: the product's name and photo only, never its price. */}
+      <ExplainButton offers={p.offers} product={{ name: p.name, photo: p.photo }} />
     </section>
   );
 }

@@ -57,7 +57,20 @@ export const SORT_LABEL: Readonly<Record<ProductSort, string>> = {
   name: 'Name, A to Z',
   price_asc: 'Price, low to high',
   price_desc: 'Price, high to low',
+  bestseller: 'Bestsellers',
+  offers: 'Offers first',
 };
+
+/**
+ * The sorts a list offers, in menu order (Ruling 413): the default first and unchanged (Best match
+ * for a search, Newest for a list), then Bestsellers, Newest and Offers first, then name and the
+ * price orders (`sortAllowed` still drops those for roles without prices).
+ */
+export function listSorts(search: boolean): ProductSort[] {
+  return search
+    ? ['relevance', 'bestseller', 'newest', 'offers', 'name', 'price_asc', 'price_desc']
+    : ['newest', 'bestseller', 'offers', 'name', 'price_asc', 'price_desc'];
+}
 
 /** `q=i5%2016gb&category=IT` in the fixed key order (spaces as %20). */
 export function listQueryString(q: ListQuery): string {

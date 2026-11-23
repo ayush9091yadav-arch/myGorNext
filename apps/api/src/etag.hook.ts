@@ -22,6 +22,8 @@ export const ETAG_ROUTES: Readonly<Record<string, 'revalidate' | 'money'>> = {
   '/v1/catalogue/offers': 'revalidate',
   '/v1/catalogue/offers/:id': 'revalidate',
   '/v1/notifications': 'revalidate',
+  // Ruling 411: the announcement bar (per person: the ETag carries who asks).
+  '/v1/announcements/current': 'revalidate',
   '/v1/account/outstanding': 'money',
   '/v1/account/summary': 'money',
   '/v1/home/credit': 'money',

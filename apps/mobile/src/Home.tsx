@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   can,
   istToday,
+  type AnnouncementLink,
   type AppShortcutId,
   type DocumentRow,
   type Me,
@@ -50,6 +51,7 @@ import {
 import { OrderingStack } from './ordering/OrderingStack';
 import { CartScreen } from './ordering/CartScreen';
 import { WishlistScreen } from './wishlist/WishlistScreen';
+import { AnnouncementBar } from './home/AnnouncementBar';
 import { DeliverToRow, deliverToLabel, useShipTo } from './home/TopBar';
 import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
@@ -343,6 +345,20 @@ export function Home({ me }: { me: Me }) {
 
   // Search first, then "Deliver to", on Home and on Shop (owner 23-11-2026).
   const searchOnTop = (tab === 'home' || tab === 'shop') && mayShop && !notifying && !orderTop;
+  // Ruling 411: the announcement bar, under "Deliver to", on Home and Shop only.
+  const barOn = (tab === 'home' || tab === 'shop') && !notifying && !orderTop;
+
+  /** Where an announcement's link goes; a page this role lacks does nothing (the API drops it). */
+  const openAnnouncement = (l: AnnouncementLink) => {
+    if (l.target === 'product' || l.target === 'offer') {
+      if (mayShop) openShop({ name: l.target, id: l.id });
+    } else if (l.target === 'brand') {
+      if (mayShop) openShop({ name: 'products', query: { brand: l.slug } });
+    } else if (l.target === 'orders') {
+      if (mayViewOrders(me)) openOrdering(ORDERS_ROUTE);
+    } else if (l.target === 'outstanding') go('outstanding');
+    else if (l.target === 'help') openReport();
+  };
 
   return (
     <View style={s.screen}>
@@ -371,6 +387,7 @@ export function Home({ me }: { me: Me }) {
             )
           }
         />
+        {barOn && <AnnouncementBar onOpen={openAnnouncement} />}
       </View>
       {picking && (
         <View style={[s.pick, { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
@@ -470,6 +487,7 @@ export function Home({ me }: { me: Me }) {
                           open={openShop}
                           back={backShop}
                           findDocument={findDocument}
+                          firmName={me.firm.name}
                         />
                       )}
                       {tab === 'cart' && ordering && (

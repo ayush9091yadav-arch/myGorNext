@@ -12,6 +12,7 @@ import {
   productPath,
   productsPath,
   rupees,
+  listSorts,
   sortAllowed,
   validText,
   withText,
@@ -62,6 +63,35 @@ describe('catalogue view helpers (shared by web and app)', () => {
     expect(sortAllowed('accounts', 'price_asc')).toBe(false);
     expect(sortAllowed('viewer', 'price_desc')).toBe(false);
     expect(sortAllowed('viewer', 'newest')).toBe(true);
+  });
+
+  test('Ruling 413: Bestsellers, Newest and Offers first next to the default, which stays first', () => {
+    expect(listSorts(true)).toEqual([
+      'relevance',
+      'bestseller',
+      'newest',
+      'offers',
+      'name',
+      'price_asc',
+      'price_desc',
+    ]);
+    expect(listSorts(false)).toEqual([
+      'newest',
+      'bestseller',
+      'offers',
+      'name',
+      'price_asc',
+      'price_desc',
+    ]);
+    expect(SORT_LABEL.bestseller).toBe('Bestsellers');
+    expect(SORT_LABEL.offers).toBe('Offers first');
+    // Rank only: no sales words; every role may use them (no price in them).
+    for (const s of ['bestseller', 'offers'] as const) {
+      expect(SORT_LABEL[s]).not.toMatch(BANNED_CATALOGUE_WORDS);
+      expect(SORT_LABEL[s]).not.toMatch(/sold|units|bought|sales|\d/i);
+      for (const r of ['owner', 'purchaser', 'accounts', 'viewer'] as const)
+        expect(sortAllowed(r, s)).toBe(true);
+    }
   });
 
   test('price words: whole rupees, bundle add-ons by name', () => {
