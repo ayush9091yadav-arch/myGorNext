@@ -1069,3 +1069,35 @@ describe('search fix line (Ruling 395)', () => {
     ).toBeNull();
   });
 });
+
+describe('Ruling 407: product photos on a light grey box, Amazon-style', () => {
+  it('the photo box is the photoBg token; the photo is contained, centred, with a small inset', async () => {
+    const theme = await import('../src/theme');
+    expect(theme.t.photoBg).toBe('#F7F7F7');
+    expect(ui.u.photo).toMatchObject({
+      backgroundColor: theme.t.photoBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      aspectRatio: 1,
+    });
+    expect(ui.u.img).toEqual({ width: '88%', height: '88%' });
+    const src = readFileSync(join(__dirname, '../src/shop/ui.tsx'), 'utf8');
+    expect(src).toMatch(/resizeMode="contain"/);
+  });
+  it('no product thumbnail wrapper paints its own background over the grey box', () => {
+    const dir = join(__dirname, '../src');
+    for (const f of [
+      'ordering/CartScreen.tsx',
+      'wishlist/WishlistScreen.tsx',
+      'ordering/OrdersScreen.tsx',
+      'account/DocumentDetail.tsx',
+      'shop/ProductScreen.tsx',
+      'shop/Results.tsx',
+    ]) {
+      const s = readFileSync(join(dir, f), 'utf8');
+      expect(s, f).toMatch(/<Photo\b/);
+      for (const m of s.matchAll(/^\s*(thumb|photo|photos):\s*\{[^}]*\}/gm))
+        expect(m[0], f).not.toMatch(/backgroundColor/);
+    }
+  });
+});

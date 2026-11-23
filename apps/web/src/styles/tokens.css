@@ -67,6 +67,7 @@
   --line-200: #ebebeb; /* hairlines inside cards */
   --floor-100: #ffffff; /* the page floor: white (Ruling 387) */
   --tile-50: #f5f5f5; /* filled tiles: document tiles, nested tiles (light neutral grey) */
+  --photo-bg: #f7f7f7; /* Ruling 407: the box behind every product photo, Amazon-style */
   --surface: #ffffff;
   --band: #f5f5f5; /* section bands (the money band): light neutral grey, never cream */
   --amber-500: #f8a90d; /* the one button colour (black text, 9.1:1); never text on white */

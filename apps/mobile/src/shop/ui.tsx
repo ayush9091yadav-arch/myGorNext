@@ -517,7 +517,7 @@ export const u = StyleSheet.create({
   photo: {
     aspectRatio: 1,
     borderRadius: r.tile,
-    backgroundColor: t.tile,
+    backgroundColor: t.photoBg, // Ruling 407: Amazon-style light grey photo box
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
