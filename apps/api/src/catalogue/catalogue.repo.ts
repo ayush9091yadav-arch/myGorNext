@@ -40,6 +40,8 @@ export interface CardRow {
 }
 
 export interface ProductRow extends CardRow {
+  /** Ruling 415: the stored key specs (null: none read, or not synced since migration 052). */
+  specs: unknown;
   part_no: string | null;
   warranty: string | null;
   category: CategoryCode;
@@ -104,6 +106,8 @@ export const containsPattern = (token: string): string =>
 interface TermMatch {
   patterns: string[];
   groupIds: string[];
+  /** Ruling 415: or an item whose stored specs say so ("gaming"). */
+  spec?: 'gaming' | null;
 }
 
 /** Item groups and brands the whole query names (Ruling 395 (d)): ranked first. */
@@ -168,6 +172,7 @@ export function searchPlan(
   const terms = expanded.map((t) => ({
     patterns: t.contains.map(containsPattern),
     groupIds: idsNamed(names.groups, t.means),
+    spec: t.spec,
   }));
   // Intent: every term names a group or a brand ("hp laptop", "fridge"), or the whole query
   // does ("instant heaters", "dell commercial").
@@ -206,6 +211,8 @@ function termsSql(plan: SearchPlan | null, p: Params): string {
       const alt = [
         ...t.patterns.map((pt) => `i.search ILIKE ${p.add(pt, 'text')}`),
         ...(t.groupIds.length === 0 ? [] : [`i.group_id = ANY(${p.add(t.groupIds, 'uuid[]')})`]),
+        // Ruling 415: the sync's own reading of the name (own graphics or a gaming series).
+        ...(t.spec === 'gaming' ? [`(i.specs ->> 'gaming') = 'true'`] : []),
       ];
       return `AND (${alt.length === 0 ? 'false' : alt.join(' OR ')})`;
     })
@@ -488,7 +495,7 @@ export async function productsPage(
 
 export async function product(tx: DealerTx, id: string, today: string): Promise<ProductRow> {
   const r = await tx.query<ProductRow>(
-    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty,
+    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty, i.specs,
             COALESCE(i.category, g.category) AS category,
             g.slug AS group_slug, g.name AS group_name,
             ARRAY(SELECT p.id::text FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord)
@@ -592,4 +599,32 @@ export async function photoBytes(
     [id],
   );
   return r.rows[0]?.bytes ?? null;
+}
+
+/** A similar-products candidate: a card plus what ranks it (never sent as such). */
+export interface SimilarRow extends CardRow {
+  specs: unknown;
+  group_name: string;
+}
+
+/** At most this many items of one group are ranked for "Similar products" (Ruling 415). */
+export const SIMILAR_POOL = 3000;
+
+/**
+ * The other items of the product's item group (Ruling 415: same group always), with their specs
+ * and NLC for ranking only. Empty when the product is not in the catalogue.
+ */
+export async function similarPool(tx: DealerTx, id: string, today: string): Promise<SimilarRow[]> {
+  const r = await tx.query<SimilarRow>(
+    `SELECT ${cardColumns('$1::date')}, i.specs, g.name AS group_name
+       FROM catalogue.item a
+       JOIN catalogue.item i ON i.group_id = a.group_id
+       JOIN catalogue.brand b ON b.id = i.brand_id
+       JOIN catalogue.item_group g ON g.id = i.group_id
+      WHERE a.id = $2
+      ORDER BY i.id
+      LIMIT ${SIMILAR_POOL}`,
+    [today, id],
+  );
+  return r.rows;
 }

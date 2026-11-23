@@ -8,6 +8,11 @@ import {
   ProductsQuery,
   ProductsResponse,
   type ProductSort,
+  parseSpecs,
+  rankSimilar,
+  readSpecs,
+  SimilarResponse,
+  specChips,
   specValue,
 } from '@mygronext/shared';
 import {
@@ -44,6 +49,7 @@ import {
   searchNames,
   searchPlan,
   searchTerms,
+  similarPool,
 } from './catalogue.repo.js';
 import {
   bundleCards,
@@ -97,6 +103,13 @@ const priceFilterUnavailable = () =>
 /** A comma list of slugs, without repeats (the query schema has checked each one). */
 const slugs = (s: string | undefined): string[] | undefined =>
   s === undefined ? undefined : [...new Set(s.split(','))];
+
+/**
+ * Ruling 415: an item's specs as the sync stored them; an item not synced since migration 052
+ * (null) is read from its name here, with the same shared readers.
+ */
+const specsOf = (stored: unknown, groupName: string, name: string) =>
+  readSpecs(stored) ?? (stored === null ? parseSpecs(groupName, name) : null);
 
 /** "Showing results for ..." (Ruling 395). */
 type SearchFix = NonNullable<ProductsResponse['data']['searchFix']>;
@@ -302,7 +315,69 @@ export class CatalogueController {
         group: { slug: row.group_slug, name: row.group_name },
         photos: row.photos.map((p) => ({ id: p })),
         offers,
+        // Ruling 415: key specs read from the item name, as chips.
+        specs: specChips(specsOf(row.specs, row.group_name, row.name)),
       },
+      asOf: r.asOf.toISOString(),
+    });
+  }
+
+  /**
+   * Ruling 415: "Similar products" by specs. Same item group always; the must-match specs and
+   * the ranking are `rankSimilar` (shared). The NLC only ranks (within ±20% first): a card
+   * carries a price for price roles only (decision 102), exactly as every other card.
+   */
+  @Get('products/:id/similar')
+  @RequirePermission('catalogue.view')
+  async similar(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+  ): Promise<SimilarResponse> {
+    if (!z.uuid().safeParse(id).success) throw notFound();
+    const { r, picked, basis, extras } = await this.read(s, async (tx, r) => {
+      const anchor = await product(tx, id, r.today);
+      const pool = await similarPool(tx, id, r.today);
+      const price = (nlc: string) => (Number(nlc) > 0 ? Number(nlc) : null);
+      const ranked = rankSimilar(
+        {
+          id: anchor.id,
+          name: anchor.name,
+          brand: anchor.brand,
+          price: price(anchor.nlc),
+          specs: specsOf(anchor.specs, anchor.group_name, anchor.name),
+        },
+        pool.map((c) => ({
+          id: c.id,
+          name: c.name,
+          brand: c.brand,
+          price: price(c.nlc),
+          specs: specsOf(c.specs, c.group_name, c.name),
+        })),
+      );
+      const byId = new Map(pool.map((c) => [c.id, c]));
+      const picked = ranked.items.flatMap((x) => {
+        const row = byId.get(x.id);
+        return row ? [{ row, why: x.why }] : [];
+      });
+      return {
+        r,
+        picked,
+        basis: ranked.basis,
+        extras: await this.extras(
+          tx,
+          r,
+          picked.map((x) => x.row),
+        ),
+      };
+    });
+    const { card } = await this.pricer(
+      s,
+      picked.map((x) => x.row),
+      r,
+      extras,
+    );
+    return SimilarResponse.parse({
+      data: { basis, items: picked.map((x) => ({ ...card(x.row), why: x.why })) },
       asOf: r.asOf.toISOString(),
     });
   }

@@ -144,7 +144,8 @@ export function ProductTile({
   onOpen,
   width,
 }: {
-  p: ProductCard;
+  /** Ruling 415: a "Similar products" card carries its key specs (`why`). */
+  p: ProductCard & { why?: string | null };
   onOpen: (id: string) => void;
   width?: number;
 }) {
@@ -171,6 +172,11 @@ export function ProductTile({
       <Text style={u.name} numberOfLines={2}>
         {p.name}
       </Text>
+      {p.why ? (
+        <Text style={u.why} numberOfLines={2}>
+          {p.why}
+        </Text>
+      ) : null}
       {p.model && (
         <Text style={u.sub} numberOfLines={1}>
           {p.model}
@@ -219,7 +225,7 @@ export function ProductRail({
   items,
   onOpen,
 }: {
-  items: readonly ProductCard[];
+  items: readonly (ProductCard & { why?: string | null })[];
   onOpen: (id: string) => void;
 }) {
   const width = railCardWidth(useWindowDimensions().width);
@@ -565,6 +571,14 @@ export const u = StyleSheet.create({
     color: t.ink900,
   },
   sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  // Ruling 415: a similar card's key specs.
+  why: {
+    marginTop: 2,
+    fontFamily: fontFamily.semibold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.ink700,
+  },
   with: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, color: t.ink700 },
   price: {
     marginTop: 1,

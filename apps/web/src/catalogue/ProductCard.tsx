@@ -89,8 +89,11 @@ export function ProductCard({
   p,
   eager,
   prefetch,
+  why,
 }: {
   p: Card;
+  /** Ruling 415: on a "Similar products" card, its key specs ("Core i5 · 16 GB · 512 GB"). */
+  why?: string | null;
   eager?: boolean;
   /** Ruling 396: one of the first few cards of a list or rail; its page is fetched ahead. */
   prefetch?: boolean;
@@ -118,6 +121,7 @@ export function ProductCard({
           )}
         </span>
         <span className="pc-name">{p.name}</span>
+        {why && <span className="pc-why">{why}</span>}
         {p.model && <span className="pc-sub">{p.model}</span>}
         {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
         <CardPrice price={p.price} withheld={p.priceWithheld} />

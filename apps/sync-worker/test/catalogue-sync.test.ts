@@ -163,6 +163,61 @@ describe('catalogue sync', () => {
     expect(lines.join('\n')).not.toContain('Laptop');
   });
 
+  it('stores the specs read from the item name (Ruling 415); none for a group without a reader', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed(
+      [
+        item('L1', {
+          group: 'LAPTOP',
+          name: 'Laptop MSI Katana 15 B13UDXK-107IN (I5-13420H/16Gb/1Tb Ssd/6Gb RTX3050/15.6" FHD/W11/Black)',
+        }),
+        item('F1', {
+          group: 'FRIDGE',
+          name: 'Refrigerator Midea 2 Star MRD190D3CBDB C Flower With Base Drawer DC-190L Blue',
+        }),
+        item('X1', { group: 'TV', name: 'Some thing without specs' }),
+      ],
+      {
+        groups: [
+          { code: 'LAPTOP', name: 'Laptop', listed: true, category: 'IT' },
+          { code: 'FRIDGE', name: 'Refrigerator', listed: true, category: 'CE' },
+          { code: 'TV', name: 'Led-TV-Smart', listed: true, category: 'CE' },
+        ],
+      },
+    );
+    await runner(src).run();
+    const r = await admin.query<{ code: string; specs: unknown }>(
+      'SELECT code, specs FROM catalogue.item ORDER BY code',
+    );
+    expect(r.rows).toEqual([
+      {
+        code: 'F1',
+        specs: {
+          kind: 'fridge',
+          litres: 190,
+          cooling: 'DC',
+          door: 'single',
+          star: 2,
+          inverter: null,
+          convertible: null,
+        },
+      },
+      {
+        code: 'L1',
+        specs: {
+          kind: 'computer',
+          processor: 'Core i5',
+          ram: '16 GB',
+          storage: '1 TB',
+          graphics: 'RTX 3050',
+          screen: '15.6"',
+          gaming: true,
+        },
+      },
+      { code: 'X1', specs: null },
+    ]);
+  });
+
   it('search text carries category names but never the code "other"', async () => {
     const src = new MemorySource();
     src.feedValue = feed([item('T1', { group: 'TV' }), item('A1')]);

@@ -18,7 +18,7 @@ const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
 const CARD_KEYS = ['brand', 'bundle', 'id', 'isNew', 'model', 'name', 'offerCount', 'photo'];
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
-const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'warranty'];
+const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'specs', 'warranty'];
 
 type Card = Record<string, unknown> & { id: string };
 const keys = (o: object) => Object.keys(o).sort();

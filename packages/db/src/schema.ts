@@ -387,6 +387,8 @@ export const catalogueItem = catalogue.table(
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
     /** Ruling 281: the item's own IT / CE / SDA (null only for a row stored before 030's backfill). */
     category: text('category', { enum: ['IT', 'CE', 'SDA'] }),
+    /** Ruling 415 (migration 052): key specs read from the item name by the sync. */
+    specs: jsonb('specs'),
   },
   (t) => [
     index('item_group_created_idx').on(t.groupId, t.createdOn.desc()),

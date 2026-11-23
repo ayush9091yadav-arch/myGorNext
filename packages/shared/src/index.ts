@@ -37,3 +37,5 @@ export * from './search.js';
 export * from './query-cache.js';
 export * from './usage.js';
 export * from './privacy-notice.js';
+export * from './it-specs.js';
+export * from './specs.js';

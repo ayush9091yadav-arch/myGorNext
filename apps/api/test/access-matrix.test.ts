@@ -28,6 +28,8 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   'GET /v1/catalogue/photos/:id': ALL,
   'GET /v1/catalogue/products': ALL,
   'GET /v1/catalogue/products/:id': ALL,
+  // Ruling 415 (added 23-11-2026): similar products, every role (prices per role).
+  'GET /v1/catalogue/products/:id/similar': ALL,
   'GET /v1/deliveries': ALL,
   'GET /v1/documents': ALL,
   'GET /v1/documents/:id/pdf': ['owner', 'accounts', 'purchaser'],
