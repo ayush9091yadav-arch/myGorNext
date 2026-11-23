@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 import {
   BRAND,
@@ -36,6 +36,10 @@ export interface BuildEnv {
   projectId: string | undefined;
   certificatePath: string;
   iosAppStoreId: string | undefined;
+  /** Plan 15 (Ruling 323): APP_PUSH=on builds the app with expo-notifications. */
+  push: boolean;
+  /** Ruling 329: Firebase's google-services.json for the Android build, by path (never in git). */
+  googleServicesFile: string | undefined;
 }
 
 export function buildEnv(env: Readonly<Record<string, string | undefined>>): BuildEnv {
@@ -51,7 +55,43 @@ export function buildEnv(env: Readonly<Record<string, string | undefined>>): Bui
     projectId: v('EAS_PROJECT_ID'),
     certificatePath: v('OTA_CERTIFICATE_PATH') ?? DEV_CERTIFICATE,
     iosAppStoreId: v('IOS_APP_STORE_ID'),
+    push: v('APP_PUSH') === 'on',
+    googleServicesFile: v('GOOGLE_SERVICES_FILE'),
   };
+}
+
+/** The repository root (two levels above apps/mobile). */
+const REPO_ROOT = resolve(import.meta.dirname, '../..');
+
+/**
+ * Ruling 329: GOOGLE_SERVICES_FILE must be an absolute path outside the repository to a readable
+ * regular file holding Firebase's JSON (with `project_info`), as the OTA key rule of Ruling 224.
+ */
+export function googleServicesProblem(
+  path: string,
+  read: (p: string) => string = (p) => readFileSync(p, 'utf8'),
+  real: (p: string) => string = realpathSync,
+  isFile: (p: string) => boolean = (p) => statSync(p).isFile(),
+): string | null {
+  if (!isAbsolute(path)) return 'GOOGLE_SERVICES_FILE must be an absolute path';
+  let at: string;
+  try {
+    at = real(path);
+    if (!isFile(at)) return 'GOOGLE_SERVICES_FILE is not a file';
+  } catch {
+    return 'GOOGLE_SERVICES_FILE cannot be read';
+  }
+  const rel = relative(real(REPO_ROOT), at);
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)))
+    return 'GOOGLE_SERVICES_FILE must be outside the repository';
+  try {
+    const j = JSON.parse(read(at)) as { project_info?: unknown } | null;
+    if (j === null || typeof j !== 'object' || typeof j.project_info !== 'object')
+      return 'GOOGLE_SERVICES_FILE is not a google-services.json';
+  } catch {
+    return 'GOOGLE_SERVICES_FILE is not a google-services.json';
+  }
+  return null;
 }
 
 /**
@@ -65,8 +105,19 @@ export function buildEnv(env: Readonly<Record<string, string | undefined>>): Bui
 export function appBuildProblem(
   b: BuildEnv,
   read: (path: string) => string = (p) => readFileSync(resolve(import.meta.dirname, p), 'utf8'),
+  services: (path: string) => string | null = (p) => googleServicesProblem(p),
 ): string | null {
   const store = b.profile === 'preview' || b.profile === 'production';
+  // Plan 15 (Rulings 323, 328, 329): push uses the native FCM and APNs tokens, so no EAS
+  // project id is needed for it; the Android build needs Firebase's file.
+  if (b.googleServicesFile !== undefined && !b.push)
+    return 'GOOGLE_SERVICES_FILE is set but APP_PUSH is not on';
+  if (b.push && store && b.googleServicesFile === undefined)
+    return 'the Android build needs GOOGLE_SERVICES_FILE';
+  if (b.googleServicesFile !== undefined) {
+    const p = services(b.googleServicesFile);
+    if (p !== null) return p;
+  }
   if (store) {
     let url: URL | null = null;
     try {
@@ -98,8 +149,28 @@ export function appBuildProblem(
   return null;
 }
 
+/**
+ * Ruling 220: the media permissions of expo-screen-capture. Ruling 235: the biometric ones of
+ * expo-secure-store. Plan 15 (Ruling 323): expo-notifications declares POST_NOTIFICATIONS and
+ * RECEIVE_BOOT_COMPLETED (its android/src/main/AndroidManifest.xml); the app schedules no local
+ * notification, so RECEIVE_BOOT_COMPLETED is always blocked, and POST_NOTIFICATIONS too while
+ * push is off.
+ */
+export function blockedPermissions(push: boolean): string[] {
+  return [
+    'android.permission.READ_EXTERNAL_STORAGE',
+    'android.permission.WRITE_EXTERNAL_STORAGE',
+    'android.permission.READ_MEDIA_IMAGES',
+    'android.permission.USE_BIOMETRIC',
+    'android.permission.USE_FINGERPRINT',
+    'android.permission.RECEIVE_BOOT_COMPLETED',
+    ...(push ? [] : ['android.permission.POST_NOTIFICATIONS']),
+  ];
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const b = buildEnv(process.env);
+  const store = b.profile === 'preview' || b.profile === 'production';
   const problem = appReleaseProblem(b.profile, CONTACT.phone, PRIVACY_NOTICE) ?? appBuildProblem(b);
   if (problem !== null) throw new Error(`release build refused: ${problem}`);
   return {
@@ -107,8 +178,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name: BRAND.name,
     slug: 'mygronext',
     // The app's version: sent as X-App-Version on every request and checked by the API against
-    // MIN_APP_VERSION (Ruling 225). Raise it for every store build.
-    version: '0.1.0',
+    // MIN_APP_VERSION (Ruling 225). Raise it for every store build. 0.2.0: the first build that
+    // can carry push (plan 15); infra/rehearsal/smoke.mjs reads this line.
+    version: '0.2.0',
     orientation: 'portrait',
     userInterfaceStyle: 'light',
     // myGroNext logo option A (21-11-2026): the 1024 icon; Android's adaptive foreground keeps
@@ -129,17 +201,31 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // DETECT_SCREEN_CAPTURE (Android 14+) stays.
       // Ruling 235: expo-secure-store declares the biometric permissions for its optional
       // `requireAuthentication`, which the app never uses (tokens only, no biometrics).
-      blockedPermissions: [
-        'android.permission.READ_EXTERNAL_STORAGE',
-        'android.permission.WRITE_EXTERNAL_STORAGE',
-        'android.permission.READ_MEDIA_IMAGES',
-        'android.permission.USE_BIOMETRIC',
-        'android.permission.USE_FINGERPRINT',
-      ],
+      blockedPermissions: blockedPermissions(b.push),
+      ...(b.push && b.googleServicesFile !== undefined
+        ? { googleServicesFile: b.googleServicesFile }
+        : {}),
     },
     // expo-secure-store (tokens only, Ruling 43): keep its Android backup rules, so the keystore
     // tokens are never in a cloud backup; no Face ID text, because the app does not use biometrics.
-    plugins: [['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }]],
+    plugins: [
+      ['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }],
+      // Plan 15 (Ruling 323): only in an APP_PUSH=on build. White mark on the amber tint; the
+      // Android channel 'alerts' is the FCM default; the iOS APNs entitlement follows the build.
+      ...(b.push
+        ? [
+            [
+              'expo-notifications',
+              {
+                icon: './assets/brand/notification-icon.png',
+                color: '#F8A90D',
+                defaultChannel: 'alerts',
+                mode: store ? 'production' : 'development',
+              },
+            ] as [string, unknown],
+          ]
+        : []),
+    ],
     // Ruling 224: signed updates. The certificate path comes from OTA_CERTIFICATE_PATH (the
     // committed one is for development only); the private key never enters this repository and
     // is given to `eas update` by path (scripts/ota-publish.mjs). Updates stay off until the
@@ -156,6 +242,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       apiBaseUrl: b.apiBaseUrl ?? 'https://my.gronext.in',
       ...(b.iosAppStoreId !== undefined ? { iosAppStoreId: b.iosAppStoreId } : {}),
       ...(b.projectId !== undefined ? { eas: { projectId: b.projectId } } : {}),
+      ...(b.push ? { push: true } : {}),
     },
   };
 };

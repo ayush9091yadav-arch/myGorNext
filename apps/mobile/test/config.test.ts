@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '@mygronext/shared';
@@ -9,6 +10,7 @@ import createConfig, {
   appReleaseProblem,
   buildEnv,
   DEV_CERTIFICATE,
+  googleServicesProblem,
 } from '../app.config';
 
 const root = join(import.meta.dirname, '../../..');
@@ -245,6 +247,128 @@ describe('build settings (OTA signing, project id, API address)', () => {
       if (before === undefined) delete process.env['EAS_PROJECT_ID'];
       else process.env['EAS_PROJECT_ID'] = before;
     }
+  });
+});
+
+describe('push build (plan 15, Rulings 323, 328, 329)', () => {
+  const cert = readFileSync(join(import.meta.dirname, '..', DEV_CERTIFICATE), 'utf8');
+  const read = () => cert;
+  const okFile = () => null;
+  const STORE = {
+    EAS_BUILD_PROFILE: 'production',
+    API_BASE_URL: 'https://my.gronext.in',
+    EAS_PROJECT_ID: '0f4c8a52-6f7e-4b55-9d3a-2c1b0e9f8a77',
+    OTA_CERTIFICATE_PATH: '/keys/prod.pem',
+  };
+  const withEnv = <T>(over: Record<string, string>, fn: () => T): T => {
+    const before: Record<string, string | undefined> = {};
+    for (const k of Object.keys(over)) {
+      before[k] = process.env[k];
+      process.env[k] = over[k];
+    }
+    try {
+      return fn();
+    } finally {
+      for (const [k, v] of Object.entries(before)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  };
+
+  it('config: the version is 0.2.0 and the runtime version follows it', () => {
+    expect(cfg.version).toBe('0.2.0');
+    expect(cfg.runtimeVersion).toEqual({ policy: 'appVersion' });
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {
+      version: string;
+    };
+    expect(pkg.version).toBe('0.2.0');
+  });
+
+  it('config: without APP_PUSH there is no notifications plugin, no extra.push, and POST_NOTIFICATIONS is blocked', () => {
+    expect(JSON.stringify(cfg.plugins)).not.toContain('expo-notifications');
+    expect(cfg.extra?.['push']).toBeUndefined();
+    expect(cfg.android?.googleServicesFile).toBeUndefined();
+    expect(cfg.android?.blockedPermissions).toEqual(
+      expect.arrayContaining([
+        'android.permission.POST_NOTIFICATIONS',
+        'android.permission.RECEIVE_BOOT_COMPLETED',
+      ]),
+    );
+    // Every permission the library's own manifest declares is blocked while push is off.
+    const manifest = readFileSync(
+      join(
+        import.meta.dirname,
+        '../node_modules/expo-notifications/android/src/main/AndroidManifest.xml',
+      ),
+      'utf8',
+    );
+    const declared = [...manifest.matchAll(/uses-permission android:name="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    expect(declared.length).toBeGreaterThan(0);
+    expect(cfg.android?.blockedPermissions).toEqual(expect.arrayContaining(declared));
+  });
+
+  it('config: APP_PUSH=on adds the plugin, the icon, extra.push and the google-services path, and unblocks POST_NOTIFICATIONS only', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'gs-'));
+    const file = join(outside, 'google-services.json');
+    writeFileSync(file, JSON.stringify({ project_info: { project_id: 'dummy' } }));
+    try {
+      const c = withEnv({ APP_PUSH: 'on', GOOGLE_SERVICES_FILE: file }, () => createConfig(ctx));
+      expect(c.plugins).toContainEqual([
+        'expo-notifications',
+        {
+          icon: './assets/brand/notification-icon.png',
+          color: '#F8A90D',
+          defaultChannel: 'alerts',
+          mode: 'development',
+        },
+      ]);
+      expect(c.extra?.['push']).toBe(true);
+      expect(c.android?.googleServicesFile).toBe(file);
+      const off = new Set(cfg.android?.blockedPermissions);
+      const on = new Set(c.android?.blockedPermissions);
+      expect([...off].filter((p) => !on.has(p))).toEqual(['android.permission.POST_NOTIFICATIONS']);
+      expect(on.has('android.permission.RECEIVE_BOOT_COMPLETED')).toBe(true);
+      expect(existsSync(join(import.meta.dirname, '../assets/brand/notification-icon.png'))).toBe(
+        true,
+      );
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('config: APP_PUSH=on needs no EAS_PROJECT_ID (native tokens); a store build without GOOGLE_SERVICES_FILE is refused; a path inside the repository is refused', () => {
+    // Owner change (Ruling 328): native FCM and APNs tokens need no EAS project id, so APP_PUSH=on
+    // without it is allowed; production still needs it for its own reasons (Ruling 224).
+    expect(appBuildProblem(buildEnv({ APP_PUSH: 'on' }), read, okFile)).toBeNull();
+    expect(
+      appBuildProblem(buildEnv({ ...STORE, APP_PUSH: 'on' }), (p) =>
+        p === '/keys/prod.pem' ? cert.replace('BEGIN CERTIFICATE', 'BEGIN CERTIFICATE\nX') : cert,
+      ),
+    ).toMatch(/GOOGLE_SERVICES_FILE/);
+    const inRepo = join(root, 'apps/mobile/package.json');
+    expect(googleServicesProblem(inRepo)).toMatch(/outside the repository/);
+    expect(googleServicesProblem('relative/google-services.json')).toMatch(/absolute/);
+    expect(googleServicesProblem('/nope/google-services.json')).toMatch(/read/);
+    const outside = mkdtempSync(join(tmpdir(), 'gs-'));
+    try {
+      const bad = join(outside, 'bad.json');
+      writeFileSync(bad, '{"type":"service_account"}');
+      expect(googleServicesProblem(bad)).toMatch(/not a google-services/);
+      const good = join(outside, 'google-services.json');
+      writeFileSync(good, '{"project_info":{"project_id":"x"}}');
+      expect(googleServicesProblem(good)).toBeNull();
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('config: GOOGLE_SERVICES_FILE without APP_PUSH=on is refused', () => {
+    expect(
+      appBuildProblem(buildEnv({ GOOGLE_SERVICES_FILE: '/x/google-services.json' }), read, okFile),
+    ).toMatch(/APP_PUSH/);
   });
 });
 
