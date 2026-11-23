@@ -148,6 +148,15 @@ describe('prices (decision 102, Ruling 114)', () => {
     expect(text).toContain('Bundle');
     expect(text).toContain('+ Laptop bag');
     expect(text).toContain('2 brand offers');
+    // a placeholder warranty in the item master is left out
+    const held = textOf(
+      render(rs.ResultRowView, {
+        p: card(),
+        full: product({ warranty: '#' }),
+        onOpen: () => {},
+      }),
+    );
+    expect(held).not.toContain('Warranty');
     const plain = textOf(render(ui.ProductTile, { p: card(), onOpen: vi.fn() }));
     expect(plain).not.toMatch(/₹|Bundle|offer/);
   });
@@ -794,7 +803,7 @@ describe('home, shop first (Rulings 127, 137)', () => {
   });
 });
 
-describe('few search results (Ruling 374)', () => {
+describe('few search results (Ruling 381)', () => {
   const longName =
     'Nova Book 14 i5 16GB 512GB 14 inch FHD Windows 11 Office Home 2024 Natural Silver';
   const line = (x: Partial<OfferBenefit>): OfferBenefit =>
@@ -853,6 +862,15 @@ describe('few search results (Ruling 374)', () => {
   it('roles without prices: no figure; before the product read, the offer count', () => {
     const text = textOf(render(rs.ResultRowView, { p: card({ offerCount: 2 }), onOpen: () => {} }));
     expect(text).toContain('2 brand offers');
+    // a placeholder warranty in the item master is left out
+    const held = textOf(
+      render(rs.ResultRowView, {
+        p: card(),
+        full: product({ warranty: '#' }),
+        onOpen: () => {},
+      }),
+    );
+    expect(held).not.toContain('Warranty');
     expect(text).not.toMatch(/₹|incl\. GST|Price on request/);
   });
 

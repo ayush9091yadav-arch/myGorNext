@@ -762,3 +762,32 @@ product's GST-inclusive price reaches ("₹2,500 cashback · bills from ₹59,99
 slab. The price only picks the slab; nothing is worked out from it (Ruling 347). The benefit is
 now a rounded gold badge on its own line, with the details below (owner: "the yellow marking is
 not proper"). A percent cashback is its own card.
+
+## Ruling 381 (owner 23-11-2026): a few search results are wide rows, with rails under them
+
+Owner 23-11-2026, a screenshot of the search "883tu" at 1500 px (one narrow card, a Filters panel
+with only Price, a big empty page): "this looks a lot empty". Amends 373 (b) and 342 for a short
+list. Real data only; shared `shop-landing.ts` and `product-offers.ts`, the web and the app alike.
+(a) **Wide rows.** A list of 1 to 4 products on one page (`FEW_RESULTS`) shows each as a wide
+row instead of a grid card: a big photo, the full name (never cut), brand, item group (a link to
+its list) and category, model, part number (when it differs from the model), warranty (left out
+when the item master holds a placeholder such as "#"), the bundle's add-ons, one "Customer
+offers" line, the price for price roles (GST-inclusive) and Add to cart; "Showing 1 of 1" is
+dropped. 5 or more keep the grid. The group, part number, warranty and offers come from the
+product's own read (`GET /catalogue/products/:id`, the product page's read and in-memory copy),
+so the list API is unchanged: at most 4 extra reads, the product page then opens at once. The
+offers line is the shared offer cards (Rulings 370, 380) summed to one line, at most 3 parts then
+"+N more" ("₹2,500 card cashback · No-cost EMI"): only what the brand stated, never a figure
+worked from the dealer price (347). Before the read is in, the row says "N brand offers".
+(b) **Rails under a few results.** "Similar products" (the results' biggest item group, the
+first result's brand first, then the nearest price for price roles), "More from <brand>" (the
+biggest brand) and "Customer offers in <group>", each with "See all". Ruling 373's "More in
+<category>" still serves a short list of one category (no duplicate rails). No rail repeats a
+listed product, each opens on products not shown above, and a rail with fewer than 2 products of
+its own is left out (this now holds for 373's rails too). Nothing for an offer's products.
+(c) **No results.** A search with no results (and no filters) says what to try, then shows the
+biggest item groups (Home read), the biggest brands (the list of all products) and New arrivals,
+each a ready-made list. A filtered list with no results keeps its line.
+(d) **Filters (web).** A list of 4 products or fewer has no side panel on a computer; the
+Filters chip and the quick toggles stay on top, and Filters opens the sheet.
+No stock, no MRP or discount marks, no role words. Undo: git history of these files.

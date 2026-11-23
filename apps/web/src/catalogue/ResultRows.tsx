@@ -31,7 +31,7 @@ import {
 import './results.css';
 
 /*
- * Ruling 374 (owner 23-11-2026: one search result "looks a lot empty"): a few results (1 to 4)
+ * Ruling 381 (owner 23-11-2026: one search result "looks a lot empty"): a few results (1 to 4)
  * as wide Amazon-style rows, rails under them, and a search with no results that offers real
  * lists to open. Real data only: the row's group, part number, warranty and offers come from
  * the product's own read (`GET /catalogue/products/:id`, the same read and in-memory copy the
@@ -53,7 +53,10 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
     ...(full?.partNo && full.partNo !== p.model
       ? [['Part no.', full.partNo] as [string, string]]
       : []),
-    ...(full?.warranty ? [['Warranty', full.warranty] as [string, string]] : []),
+    // a placeholder ("#", "-") in the item master is not a warranty
+    ...(full?.warranty && /[a-z0-9]/i.test(full.warranty)
+      ? [['Warranty', full.warranty] as [string, string]]
+      : []),
   ];
   const href = productHash(p.id);
   return (
@@ -200,7 +203,7 @@ const NEW_RAIL: LandingRail = {
 };
 
 /**
- * A search with no results (Ruling 374): what to try, then real lists to open: the catalogue's
+ * A search with no results (Ruling 381): what to try, then real lists to open: the catalogue's
  * biggest item groups (Home read), its biggest brands (the list of all products) and New
  * arrivals. Each block is left out while its read is not in.
  */

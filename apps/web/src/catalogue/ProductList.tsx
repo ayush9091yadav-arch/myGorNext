@@ -203,7 +203,7 @@ export function ProductList({
   const facets = data?.facets ?? last?.facets;
   const filtered = filterCount(query) > 0;
   const docLike = query.q !== undefined && DOC_NUMBER_RE.test(query.q) && onFindDocument;
-  // Ruling 374: a few results (or none) need no side panel; the filters stay on top as chips.
+  // Ruling 381: a few results (or none) need no side panel; the filters stay on top as chips.
   const few = (data ?? last) !== undefined && (data ?? last)!.total <= FEW_RESULTS;
   const rows = wideRows(items.length) && !next;
 
