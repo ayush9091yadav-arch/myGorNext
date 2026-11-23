@@ -130,6 +130,19 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     roleTest: 'role: every role can send a report; no session is 401',
   },
   // Plan 10. Notices are per firm, read marks and settings per person.
+  // Ruling 401: letters (Owner and Purchaser).
+  'GET /v1/letters': {
+    leakTest: "two-dealer leak: the letters list shows only the session firm's audience",
+    roleTest: 'role: only owner and purchaser can read letters',
+  },
+  'GET /v1/letters/:id': {
+    leakTest: "two-dealer leak: firm A cannot open firm B's letter by id",
+    roleTest: 'role: viewer and accounts cannot open a letter',
+  },
+  'GET /v1/letters/:id/files/:fileId': {
+    leakTest: "two-dealer leak: firm A cannot fetch firm B's letter file by id",
+    roleTest: 'role: only owner and purchaser can fetch a letter file; a download is a usage event',
+  },
   'GET /v1/notifications': {
     leakTest: "two-dealer leak: the list shows only the session firm's notices",
     roleTest: 'role: each role sees only the kinds it may see',

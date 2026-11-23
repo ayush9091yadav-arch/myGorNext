@@ -99,6 +99,8 @@ CREATE POLICY dealer_scope ON dealer.letter_read
 -- ---------------------------------------------------------------- grants
 GRANT SELECT ON dealer.letter, dealer.letter_firm, dealer.letter_file TO portal_api;
 GRANT SELECT, INSERT (letter_id, firm_id, person_id) ON dealer.letter_read TO portal_api;
+-- The as-of time only (the same for every firm).
+GRANT SELECT (id, synced_at) ON dealer.letter_sync_state TO portal_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON dealer.letter, dealer.letter_firm, dealer.letter_file,
   dealer.letter_sync_state TO portal_sync;
 GRANT SELECT, DELETE ON dealer.letter_read TO portal_sync;

@@ -78,6 +78,13 @@ const PLAN_13: Readonly<Record<string, Cell>> = {
   'POST /v1/orders/review': PRICE,
 };
 
+/** Ruling 401 (23-11-2026): letters, Owner and Purchaser only (they may carry prices). */
+const LETTERS: Readonly<Record<string, Cell>> = {
+  'GET /v1/letters': PRICE,
+  'GET /v1/letters/:id': PRICE,
+  'GET /v1/letters/:id/files/:fileId': PRICE,
+};
+
 let app: NestFastifyApplication;
 let seed: Seeder;
 let firm: string;
@@ -141,8 +148,15 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13 routes', () => {
-    expect(listRoutes(app)).toEqual(Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13 }).sort());
+  it('the route set is exactly the routes before plan 13 plus the plan 13 and letters routes', () => {
+    expect(listRoutes(app)).toEqual(
+      Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13, ...LETTERS }).sort(),
+    );
+  });
+
+  it('Ruling 401: the letters routes are Owner and Purchaser only', async () => {
+    for (const [route, want] of Object.entries(LETTERS))
+      expect(await observe(route), route).toEqual(want);
   });
 
   it('every route before plan 13 keeps exactly its access', async () => {

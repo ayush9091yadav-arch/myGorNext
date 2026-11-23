@@ -32,6 +32,7 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
   document_view: 'documents.list',
   outstanding_view: 'credit.view',
   notification_open: 'notifications.view',
+  letter_view: 'letters.view',
 };
 
 const ids = (evs: readonly ClientUsageEvent[], kind: ClientEventKind): string[] => [
@@ -134,6 +135,12 @@ export class EventsController {
       ['IT', 'CE', 'SDA', 'OTHER'].map((id) => ({ id })),
     );
     // Dealer rows: RLS keeps them to the session firm.
+    // Ruling 401: a letter of this firm's audience, shown (RLS: never another firm's).
+    await q(
+      'letter',
+      ids(evs, 'letter_view'),
+      `SELECT id::text AS id FROM dealer.letter WHERE ready AND id = ANY($1::uuid[])`,
+    );
     await q(
       'order',
       ids(evs, 'order_view'),
