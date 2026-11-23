@@ -91,7 +91,7 @@ export function Photo({
           accessibilityLabel={label}
         />
       ) : name ? (
-        <Text style={u.photoName} numberOfLines={2} adjustsFontSizeToFit>
+        <Text style={u.photoName} numberOfLines={3} adjustsFontSizeToFit>
           {name}
         </Text>
       ) : (
@@ -516,8 +516,8 @@ export const u = StyleSheet.create({
     paddingHorizontal: 6,
     textAlign: 'center',
     fontFamily: fontFamily.bold,
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 15,
     color: t.ink900,
   },
   // Ruling 394: a shorter photo and tighter lines, so two cards a row do not look big.
