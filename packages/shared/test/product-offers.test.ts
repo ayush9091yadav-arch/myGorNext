@@ -57,98 +57,100 @@ const slabs = [
   }),
 );
 
-describe('Rulings 344, 347: the product page offer cards (consumer offers, no computed price)', () => {
-  it('slabs: one card per slab, the cashback and the bill it needs, no "Buy for"', () => {
+describe('Rulings 344, 347, 370: offer cards sum many lines into one card per way to pay', () => {
+  it('HP slabs: one card, "Up to" the biggest cashback, the lowest bill, the banks once', () => {
     const t = benefitCards([offer(ID1, slabs)]);
-    expect(t.map((x) => [x.kind, x.lead, x.text, x.bank, x.amount])).toEqual([
-      [
-        'cashback',
-        '₹1,500 cashback',
-        'to your customer on card payment · bills from ₹39,999',
-        'Axis Bank, HDFC Bank, SBI Card',
-        null,
-      ],
-      [
-        'cashback',
-        '₹2,500 cashback',
-        'to your customer on card payment · bills from ₹59,999',
-        'Axis Bank, HDFC Bank, SBI Card',
-        null,
-      ],
-      [
-        'cashback',
-        '₹4,000 cashback',
-        'to your customer on card payment · bills from ₹89,999',
-        'Axis Bank, HDFC Bank, SBI Card',
-        null,
-      ],
+    expect(t).toEqual([
+      expect.objectContaining({
+        kind: 'cashback',
+        lead: 'Up to ₹4,000 cashback',
+        text: 'to your customer on card payment · bills from ₹39,999 · till 30-11',
+        bank: 'Axis Bank, HDFC Bank, SBI Card',
+        amount: null,
+        offerId: ID1,
+      }),
     ]);
-    expect(t[0]!.offerId).toBe(ID1);
   });
 
-  it('never a figure worked out from a price, on any card', () => {
+  it('one amount only: no "Up to"', () => {
+    const t = benefitCards([offer(ID1, [slabs[0]!])]);
+    expect(t[0]!.lead).toBe('₹1,500 cashback');
+  });
+
+  it('Midea-style model lines: card, UPI and EMI become three cards; never a computed price', () => {
     const lines = [
-      ...slabs,
-      line({ cardCashbackPct: 5, maxAmount: '4000.00', banks: 'ICICI Bank Credit Card' }),
-      line({ upiCashback: '750.00', upiNote: 'Pine Labs, Paytm' }),
       line({
-        emiType: 'no_cost',
-        emiTenures: '3 & 6 Mo',
-        banks: 'Axis Bank',
+        upiCashback: '500.00',
+        upiNote: 'Pine Labs, Paytm',
         cardCashback: '700.00',
-        cardLabel: 'No-cost EMI',
+        emiType: 'low_cost',
+        emiTenures: '3 & 6 Mo',
+        banks: 'HDFC Bank, ICICI Bank',
+      }),
+      line({
+        upiCashback: '1500.00',
+        upiNote: 'Paytm',
+        cardCashback: '1500.00',
+        emiType: 'low_cost',
+        emiTenures: '9 Mo',
+        banks: 'SBI Card, HDFC Bank',
       }),
     ];
-    const s = JSON.stringify(benefitCards([offer(ID1, lines)]));
-    expect(s).not.toMatch(/Buy for|EMI ₹|× \d+m/);
-    expect(benefitCards([offer(ID1, lines)]).every((c) => c.amount === null)).toBe(true);
+    const t = benefitCards([offer(ID1, lines, 'midea')]);
+    expect(t.map((x) => [x.kind, x.lead, x.text, x.bank])).toEqual([
+      [
+        'cashback',
+        'Up to ₹1,500 cashback',
+        'to your customer on card payment · till 30-11',
+        'HDFC Bank, ICICI Bank, SBI Card',
+      ],
+      [
+        'upi',
+        'Up to ₹1,500 cashback',
+        'to your customer on UPI payment · till 30-11',
+        'Pine Labs, Paytm',
+      ],
+      [
+        'emi',
+        'Low-cost EMI',
+        'for your customer · up to 9 months · till 30-11',
+        'HDFC Bank, ICICI Bank, SBI Card',
+      ],
+    ]);
+    expect(JSON.stringify(t)).not.toMatch(/Buy for|EMI ₹|× \d+m/);
+    expect(t.every((c) => c.amount === null)).toBe(true);
   });
 
-  it('a percent cashback with its cap, as the brand stated it', () => {
-    const l = line({ cardCashbackPct: 5, maxAmount: '4000.00', banks: 'ICICI Bank Credit Card' });
-    expect(benefitCards([offer(ID1, [l])])[0]).toMatchObject({
-      lead: '5% cashback',
-      text: 'to your customer on card payment · up to ₹4,000',
-      bank: 'ICICI Bank Credit Card',
+  it("a percent cashback; the line's max amount is never shown", () => {
+    const l = line({ cardCashbackPct: 5, maxAmount: '88539.00', banks: 'ICICI Bank Credit Card' });
+    const c = benefitCards([offer(ID1, [l])])[0]!;
+    expect(c).toMatchObject({ lead: '5% cashback', bank: 'ICICI Bank Credit Card' });
+    expect(JSON.stringify(c)).not.toContain('88,539');
+  });
+
+  it('two offers on one product are summed per way to pay, not added together', () => {
+    const a = offer(ID1, [line({ cardCashback: '1000.00', banks: 'Axis Bank' })]);
+    const b = offer(ID2, [line({ cardCashback: '2500.00', banks: 'HDFC Bank' })]);
+    const t = benefitCards([a, b]);
+    expect(t).toHaveLength(1);
+    expect(t[0]).toMatchObject({
+      lead: 'Up to ₹2,500 cashback',
+      bank: 'Axis Bank, HDFC Bank',
+      offerId: ID2,
     });
   });
 
-  it('UPI cashback (the Midea washing machine case): the cashback and the UPI apps, with the last day', () => {
-    const l = line({ upiCashback: '1500.00', upiNote: 'Pine Labs, Paytm', validTo: '2026-11-30' });
-    expect(benefitCards([offer(ID1, [l], 'midea')])).toEqual([
-      expect.objectContaining({
-        kind: 'upi',
-        lead: '₹1,500 cashback',
-        text: 'to your customer on UPI payment · till 30-11',
-        bank: 'Pine Labs, Paytm',
-        amount: null,
-      }),
-    ]);
+  it('banks beyond three are counted', () => {
+    const l = line({ cardCashback: '500.00', banks: 'A Bank, B Bank, C Bank, D Bank, E Bank' });
+    expect(benefitCards([offer(ID1, [l])])[0]!.bank).toBe('A Bank, B Bank, C Bank +2 more');
   });
 
-  it('EMI: the type and the tenures only', () => {
-    const noCost = line({ emiType: 'no_cost', emiTenures: '3 & 6 Mo', banks: 'Axis Bank' });
-    const low = line({ emiType: 'low_cost', emiTenures: '3 & 6 Mo, 9 Mo', banks: 'Yes Bank' });
-    expect(benefitCards([offer(ID1, [noCost, low])]).map((x) => [x.lead, x.text, x.bank])).toEqual([
-      ['No-cost EMI', 'for your customer · 3, 6 months', 'Axis Bank'],
-      ['Low-cost EMI', 'for your customer · 3, 6, 9 months', 'Yes Bank'],
-    ]);
-  });
-
-  it('card and UPI cashback on one line are two cards', () => {
-    const l = line({ upiCashback: '750.00', cardCashback: '700.00', banks: 'Yes Bank' });
-    expect(benefitCards([offer(ID1, [l])]).map((x) => [x.kind, x.lead])).toEqual([
-      ['cashback', '₹700 cashback'],
-      ['upi', '₹750 cashback'],
-    ]);
-  });
-
-  it('a text-only line shows its words; identical cards of one offer are shown once', () => {
+  it('text-only lines each show once in the brand words', () => {
     const text = line({ benefitText: 'Assured buyback up to 45%' });
-    const t = benefitCards([offer(ID1, [text, text, slabs[0]!, slabs[0]!])]);
+    const t = benefitCards([offer(ID1, [text, text, slabs[0]!])]);
     expect(t.map((x) => x.lead ?? x.text)).toEqual([
-      'Assured buyback up to 45%',
       '₹1,500 cashback',
+      'Assured buyback up to 45% · till 30-11',
     ]);
   });
 

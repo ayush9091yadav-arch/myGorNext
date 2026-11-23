@@ -683,3 +683,13 @@ stated: the cashback ("₹1,500 cashback"), how the customer gets it ("to your c
 payment"), the bill it needs, the banks or UPI apps, the EMI type and tenures, and the last day.
 Same for every role. The row is titled "Customer offers". Cost if wrong: dealers lose a quick
 "customer pays" figure; a later calculator on the dealer's own selling price can add it back.
+
+## Ruling 370 (owner 23-11-2026): many offer lines are summed up into a few simple cards
+
+HP has 42 lines (bank groups x bill slabs) and Midea one per model, which made a long row of
+near-identical cards. The product page now shows at most one card per way the customer pays:
+card cashback ("Up to ₹4,000 cashback · bills from ₹39,999 · Axis Bank, HDFC Bank, SBI Card"),
+UPI cashback, no-cost EMI, low-cost EMI ("up to 9 months"), then each other benefit in the
+brand's words. Lines of several offers on one product are summed the same way, never added
+together. A line's "max amount" is not shown until the brands confirm whether it caps the
+cashback or the bill (brand-offers research, 23-11). "See all offers" still opens every line.

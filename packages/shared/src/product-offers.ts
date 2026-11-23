@@ -57,91 +57,147 @@ const till = (d: string | null): string => {
 
 const join = (...parts: string[]): string => parts.filter((x) => x !== '').join(' · ');
 
-function lineCards(l: OfferBenefit, emit: (t: Omit<BenefitCard, 'key' | 'offerId'>) => void) {
-  let any = false;
-  const bill = paiseOf(l.minBill) > 0 ? `bills from ${money(paiseOf(l.minBill))}` : '';
-  const end = till(l.validTo);
-  const cardBank = l.banks ?? l.cardLabel;
-  const flat = paiseOf(l.cardCashback) || paiseOf(l.slabCashback);
-  const pct = l.cardCashbackPct !== null && l.cardCashbackPct > 0 ? l.cardCashbackPct : 0;
-  const cap = paiseOf(l.maxAmount);
-  if (flat > 0) {
-    emit({
-      kind: 'cashback',
-      lead: `${money(flat)} cashback`,
-      text: join('to your customer on card payment', bill, end),
-      bank: cardBank,
-      amount: null,
-    });
-    any = true;
-  } else if (pct > 0) {
-    emit({
-      kind: 'cashback',
-      lead: `${Number(pct.toFixed(2))}% cashback`,
-      text: join(
-        'to your customer on card payment',
-        cap > 0 ? `up to ${money(cap)}` : '',
-        bill,
-        end,
-      ),
-      bank: cardBank,
-      amount: null,
-    });
-    any = true;
+/** The latest of the lines' last days. */
+const lastDay = (ds: (string | null)[]): string =>
+  till(
+    ds
+      .filter((d): d is string => d !== null)
+      .sort()
+      .at(-1) ?? null,
+  );
+
+/** "Axis Bank, HDFC Bank, SBI Card +4 more" from the lines' bank texts, each bank once. */
+export function bankList(texts: (string | null)[], show = 3): string | null {
+  const seen = new Map<string, string>();
+  for (const t of texts)
+    for (const b of (t ?? '').split(/,|\/|&|\band\b/i)) {
+      const n = b.trim();
+      if (n !== '' && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n);
+    }
+  const all = [...seen.values()];
+  if (all.length === 0) return null;
+  return all.length > show
+    ? `${all.slice(0, show).join(', ')} +${all.length - show} more`
+    : all.join(', ');
+}
+
+interface Tagged {
+  l: OfferBenefit;
+  offerId: string;
+  end: string | null;
+}
+
+/** The offer of the line with the biggest benefit, for the card's link. */
+const bestOffer = (xs: Tagged[], size: (l: OfferBenefit) => number): string =>
+  xs.reduce((a, b) => (size(b.l) > size(a.l) ? b : a)).offerId;
+
+const minBillText = (xs: Tagged[]): string => {
+  const bills = xs.map((x) => paiseOf(x.l.minBill)).filter((n) => n > 0);
+  return bills.length === 0 ? '' : `bills from ${money(Math.min(...bills))}`;
+};
+
+const flatOf = (l: OfferBenefit) => paiseOf(l.cardCashback) || paiseOf(l.slabCashback);
+const pctOf = (l: OfferBenefit) =>
+  l.cardCashbackPct !== null && l.cardCashbackPct > 0 ? l.cardCashbackPct : 0;
+const pctText = (p: number) => `${Number(p.toFixed(2))}%`;
+
+/**
+ * The product page's offer cards (Rulings 344, 347, 370). A brand offer can have dozens of lines
+ * (HP: one per bank group and bill slab), so the lines of all the live offers covering the
+ * product are summed up into at most one card per way the customer pays: card cashback, UPI
+ * cashback, no-cost EMI, low-cost EMI, then each other benefit in the brand's words. A card says
+ * "Up to" the biggest cashback the brand states, the lowest bill it needs, the banks or apps and
+ * the last day; "See all offers" opens every line. Benefits are never added together (whether
+ * two offers combine is in the brand's terms), nothing is worked out from GroNext's price, and a
+ * line's "max amount" is not shown (it is not known whether it caps the cashback or the bill).
+ */
+export function benefitCards(offers: readonly ProductOffer[]): BenefitCard[] {
+  const lines: Tagged[] = offers.flatMap((o) =>
+    o.lines.map((l) => ({ l, offerId: o.id, end: l.validTo ?? o.validTo })),
+  );
+  const out: BenefitCard[] = [];
+  const add = (offerId: string, t: Omit<BenefitCard, 'key' | 'offerId'>) =>
+    out.push({ ...t, offerId, key: [t.kind, t.lead, t.text].join('|') });
+
+  const card = lines.filter((x) => flatOf(x.l) > 0 || pctOf(x.l) > 0);
+  if (card.length > 0) {
+    const topFlat = Math.max(0, ...card.map((x) => flatOf(x.l)));
+    const topPct = Math.max(0, ...card.map((x) => pctOf(x.l)));
+    const several = new Set(card.map((x) => `${flatOf(x.l)}~${pctOf(x.l)}`)).size > 1;
+    const upTo = several ? 'Up to ' : '';
+    add(
+      bestOffer(card, (l) => flatOf(l) || pctOf(l)),
+      {
+        kind: 'cashback',
+        lead:
+          topFlat > 0 ? `${upTo}${money(topFlat)} cashback` : `${upTo}${pctText(topPct)} cashback`,
+        text: join(
+          'to your customer on card payment',
+          topFlat > 0 && topPct > 0 ? `or up to ${pctText(topPct)}` : '',
+          minBillText(card),
+          lastDay(card.map((x) => x.end)),
+        ),
+        bank: bankList(card.map((x) => x.l.banks ?? x.l.cardLabel)),
+        amount: null,
+      },
+    );
   }
-  const upi = paiseOf(l.upiCashback);
-  if (upi > 0) {
-    emit({
-      kind: 'upi',
-      lead: `${money(upi)} cashback`,
-      text: join('to your customer on UPI payment', bill, end),
-      bank: l.upiNote,
-      amount: null,
-    });
-    any = true;
+
+  const upi = lines.filter((x) => paiseOf(x.l.upiCashback) > 0);
+  if (upi.length > 0) {
+    const top = Math.max(...upi.map((x) => paiseOf(x.l.upiCashback)));
+    const several = new Set(upi.map((x) => paiseOf(x.l.upiCashback))).size > 1;
+    add(
+      bestOffer(upi, (l) => paiseOf(l.upiCashback)),
+      {
+        kind: 'upi',
+        lead: `${several ? 'Up to ' : ''}${money(top)} cashback`,
+        text: join(
+          'to your customer on UPI payment',
+          minBillText(upi),
+          lastDay(upi.map((x) => x.end)),
+        ),
+        bank: bankList(upi.map((x) => x.l.upiNote)),
+        amount: null,
+      },
+    );
   }
-  if (l.emiType !== null) {
-    const months = emiMonths(l.emiTenures);
-    emit({
+
+  for (const type of ['no_cost', 'low_cost'] as const) {
+    const emi = lines.filter((x) => x.l.emiType === type);
+    if (emi.length === 0) continue;
+    const months = [...new Set(emi.flatMap((x) => emiMonths(x.l.emiTenures)))].sort(
+      (a, b) => a - b,
+    );
+    add(emi[0]!.offerId, {
       kind: 'emi',
-      lead: EMI_LABEL[l.emiType],
+      lead: EMI_LABEL[type],
       text: join(
         'for your customer',
-        months.length > 0 ? `${months.join(', ')} months` : '',
-        bill,
-        end,
+        months.length > 0 ? `up to ${months[months.length - 1]} months` : '',
+        minBillText(emi),
+        lastDay(emi.map((x) => x.end)),
       ),
-      bank: l.banks ?? l.cardLabel,
+      bank: bankList(emi.map((x) => x.l.banks ?? x.l.cardLabel)),
       amount: null,
     });
-    any = true;
   }
-  if (!any && l.benefitText)
-    emit({
+
+  const seen = new Set<string>();
+  for (const x of lines) {
+    const l = x.l;
+    const counted =
+      flatOf(l) > 0 || pctOf(l) > 0 || paiseOf(l.upiCashback) > 0 || l.emiType !== null;
+    const t = (l.benefitText ?? '').trim();
+    if (counted || t === '' || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    add(x.offerId, {
       kind: 'other',
       lead: null,
-      text: join(l.benefitText, end),
+      text: join(t, till(x.end)),
       bank: l.banks,
       amount: null,
     });
-}
-
-/**
- * The product page's offer cards (Rulings 344, 347): every benefit line of the live brand
- * offers, as the brand stated it, the same for every role. Identical cards of one offer are
- * shown once; at most BENEFIT_CARDS_MAX.
- */
-export function benefitCards(offers: readonly ProductOffer[]): BenefitCard[] {
-  const out: BenefitCard[] = [];
-  const seen = new Set<string>();
-  for (const o of offers) {
-    const emit = (t: Omit<BenefitCard, 'key' | 'offerId'>) => {
-      const key = [o.id, t.kind, t.lead, t.text, t.bank].join('|');
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push({ ...t, key, offerId: o.id });
-    };
-    for (const l of o.lines) lineCards(l, emit);
   }
   return out.slice(0, BENEFIT_CARDS_MAX);
 }
