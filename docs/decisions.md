@@ -1299,3 +1299,72 @@ the grey (multiply). A missing photo shows its glyph or brand name on the same g
 text under a tile stay white (Ruling 387). Decorative only: text on the box (a brand name) is still AA.
 Skeletons stay distinct: Ruling 406's `skeleton.fill` is `#EDEDED`, darker than the photo grey.
 Undo: revert this branch's merge.
+
+## Ruling 408 (owner 23-11-2026): product badges, Amazon style
+
+Owner: small badges on product cards and on the product page, as Amazon has them: New, Bestseller, Back
+in stock, Bundle and Offer. Decided on the owner's behalf where he left a choice (marked *).
+
+(a) **What each badge means** (`packages/shared/src/badges.ts`, one copy for the API, web and phone).
+**Offer**: a live brand offer covers the product (decision 121's `offerCount > 0`, only while the offers
+feed is fresh, decision 123); the badge never carries a price, a saving or "Buy for" (Ruling 347).
+**Bestseller**: see (b). **New**: decision 109's new launch, reused as is (created in Sales Connect in the
+last 60 days). **Back in stock**: see (c). **Bundle**: decision 122's live bundle, now a badge like the
+others (the "+ add-on" line under the name stays).
+
+(b) **Bestseller.** Source: SAP invoices, read-only, through the worker's own `SapReader` (the same path
+as "bought before", decision 109), one aggregate `SELECT` every 6 hours and once at start
+(`BESTSELLER_SQL`): units invoiced (`SUM(INV1.Quantity)`) and distinct buying cards per item over the last
+30 IST days. Left out exactly as Sales Connect's `EXCLUDED_SQL`: internal transfers (BP group 109, a
+`[0-9][0-9]INT%` series, partner GSTIN = our own), Replacement (sales person 17), cancelled invoices and
+their cancellation documents (`CANCELED <> 'N'`), service documents, and lines with no price or no
+quantity. Rule (`rankBestsellers`): an item needs at least **3 different firms** (one big order never
+makes a bestseller); then, within its **item group**, the top **10%** of the group's listed products
+(rounded up, at least 1) by units, ties by firms then item code. Items not listed are ignored. The raw
+aggregate stays with the worker (`catalogue.item_sales`, `catalogue.sales_state`; `portal_api` cannot
+read them); only the result `catalogue.bestseller (item_code, group_rank, computed_at)` is readable by the
+API, and partners get only `isBestseller: true/false` (never a rank, unit count or firm count). The ranks
+are worked out again after every catalogue run, so a product that leaves or joins its group moves the
+group's ranks at once. A run over **2 days** old shows no bestseller at all (fail closed). *Why the
+worker and not the Sales Connect affinity feed (`feat/fbt-order-help-fbt`, a new SC-2 kind)*: that feed is
+not merged and its contract is still moving; the worker already reads SAP read-only for bought before, so
+no new key, feed or Sales Connect change is needed. Should the affinity job later carry ranks, the API
+reads the same table. This amends decision 108 ("no sort by popularity") only by a **filter**: `best=1`
+lists bestsellers; there is still no popularity sort, and decision 111's "N bought" stays banned.
+
+(c) **Back in stock.** The catalogue sync records, per item code, when it left the catalogue (gone from
+a good feed: out of stock under Ruling 340, or hidden/unlisted) and when it came back
+(`catalogue.item_presence (code, gone_at, back_at)`, migration 051). A product shows **Back in stock**
+for **7 IST days** after it came back. A brand-new code never seen before is New, not Back in stock. Gone
+codes are forgotten after a year. No quantity or range is ever stored or sent: the only stock wording
+partners see is this one badge (amends Ruling 340's "no stock wording" and decision 111 for this badge
+only; `BANNED_CATALOGUE_WORDS` stays for every other text, and the page copy tests check the page without
+the badges). The card field is `isBack` (no stock word in any contract key: the `no-stock-fields` test).
+
+(d) **Display.** A card shows **at most two**, by priority **Offer > Bestseller > New > Back in stock >
+Bundle*** (Offer first because it is the brand's live money for the partner's customer; Bundle last
+because the "+ add-on" line already says it). The product page shows every badge that applies, in that
+order, under the name. Cards: the Shop grid, search results (cards and wide rows), Home rails, offer
+product lists, the Bundles list and the Wish List (whose lines carry `badges`, highest first; none when
+the product is no longer listed). Look: small rounded labels (4px radius, 11px semibold, sentence case),
+stacked at the **top-left of the photo box** clear of the Wish List heart; colours are theme tokens only
+(`badge` in @mygronext/ui, `--badge-*` in tokens.css, kept equal by the drift test): Offer deep red
+`#B3123B`, Bestseller dark amber-brown `#7A3E00`, New green `#0A6B4F`, Back in stock blue `#1D5EA8`, all
+with white text (6.5:1 to 8.3:1), Bundle grey `#E6E9EA` with ink text (15.5:1). None is yellow, so a
+badge never looks like a button (owner 23-11: buttons are Amazon yellow). Ruling 343's bottom "N brand
+offers" label on the photo becomes the Offer badge. Accessibility: each badge's visible word is hidden
+from screen readers and its full words are read instead ("Brand offer on this product", "Bestseller in
+its category", "New launch", "Back in stock", "Sold as a bundle"); where the photo is hidden from screen
+readers (a result row, a Wish List line) the words are given next to the name; on the phone they join the
+card's spoken name.
+
+(e) **Filters.** "Bestsellers" is a quick chip on the list's filter bar and a "Show only" box (web and
+phone), `best=1` in the list query, a removable chip when on. "New launches" (`new=1`) already existed
+and is kept as the New chip.
+
+(f) **Contracts.** `ProductCard` gains `isBestseller` and `isBack` (both default `false`, so an older
+API still parses); `WishItem` gains `badges` (default `[]`); `ProductsQuery` gains `best`. Migration 051
+adds the four tables (sync writes all; API reads `bestseller` and `item_presence` only). Development and
+the demo: with `ACCOUNT_FIXTURE_DIR`, the worker reads `<dir>/bestsellers.json` (rows exactly as SAP
+returns them; no file = off). Undo: revert this branch's merge; `DROP TABLE catalogue.item_sales,
+catalogue.sales_state, catalogue.bestseller, catalogue.item_presence`.
