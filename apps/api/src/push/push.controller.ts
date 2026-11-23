@@ -41,6 +41,8 @@ const unsupported = () =>
 const hashOf = (b: PushSubscriptionBody): Buffer =>
   createHash('sha256').update(pushTokenOf(b)).digest();
 /** Ruling 309: one alert a day per unknown host. */
+/** One key for the code (Ruling 334). */
+export const UNKNOWN_HOST_KEY = 'push-unknown-host';
 const UNKNOWN_HOST_SECONDS = 86_400;
 
 /**
@@ -135,13 +137,17 @@ export class PushController {
     if (b.token.startsWith(FAKE_APP_TOKEN_PREFIX) !== (o.mode === 'fake')) throw badRequest();
   }
 
-  /** The host name only, never the path; at most once a day per host. */
+  /**
+   * The host name only, never the path; at most once a day in total (Ruling 334), whatever the
+   * host, so a signed-in caller cannot flood the alert recipients with made-up hosts. The first
+   * host of the day is the one named.
+   */
   private async unknownHost(endpoint: string): Promise<void> {
     const host = /^[^:]+:\/\/([^/?#]*)/.exec(endpoint)?.[1]?.toLowerCase().slice(0, 253) ?? '';
     if (!/^[a-z0-9.-]+$/.test(host)) return;
     try {
       const first = await this.infra.redis.set(
-        `push-unknown-host:${host}`,
+        UNKNOWN_HOST_KEY,
         '1',
         'EX',
         UNKNOWN_HOST_SECONDS,

@@ -63,8 +63,7 @@ beforeEach(async () => {
   await seed.admin.query('TRUNCATE audit.alert');
   await seed.admin.query(`DELETE FROM audit.event WHERE action LIKE 'push.%'`);
   const redis = app.get(Infra).redis;
-  const keys = await redis.keys('push-unknown-host:*');
-  if (keys.length > 0) await redis.del(...keys);
+  await redis.del('push-unknown-host');
 });
 
 interface Who {
@@ -322,6 +321,20 @@ describe('push routes (plan 15)', () => {
     );
     expect(a.rows).toEqual([{ severity: 3, detail: { host: 'push.example.net' } }]);
     expect(await allRows()).toBe(0);
+  });
+
+  it('push: three different unknown hosts raise one push_unknown_host a day, naming the first (Ruling 334)', async () => {
+    const w = await who();
+    for (const host of ['a.example.net', 'b.example.net', 'c.example.org']) {
+      const res = await call('PUT', URL_, w.cred, webBody(host));
+      expect(res.statusCode).toBe(422);
+    }
+    const a = await seed.admin.query<{ detail: unknown }>(
+      `SELECT detail FROM audit.alert WHERE code = 'push_unknown_host'`,
+    );
+    expect(a.rows).toEqual([{ detail: { host: 'a.example.net' } }]);
+    const redis = app.get(Infra).redis;
+    expect(await redis.keys('push-unknown-host*')).toEqual(['push-unknown-host']);
   });
 
   it('push: http, a port, an IP address and localhost are refused', async () => {
