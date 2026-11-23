@@ -1,4 +1,4 @@
-import { createECDH, generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +11,7 @@ import {
   parseNotifyTemplates,
 } from '../src/config.js';
 import { buildHealthServer } from '../src/health.js';
+import { vapidPair } from '../src/notify/vapid-keys.js';
 import { devInboxSource } from '../src/notify/dev-inbox.js';
 import { FakeWhatsAppSender } from '../src/notify/whatsapp.js';
 
@@ -980,12 +981,11 @@ describe('push config (plan 15, Rulings 305, 308, 324, 328, 329)', () => {
     APNS_BUNDLE_ID: 'in.gronext.my',
   };
   const APP_KEYS = Object.keys(direct).filter((k) => k !== 'NOTIFY_PUSH');
-  const ecdh = createECDH('prime256v1');
-  ecdh.generateKeys();
+  const pair = vapidPair();
   const vapid = {
     WEB_PUSH: 'vapid',
-    WEB_PUSH_VAPID_PUBLIC_KEY: ecdh.getPublicKey('base64url'),
-    WEB_PUSH_VAPID_PRIVATE_KEY: ecdh.getPrivateKey('base64url'),
+    WEB_PUSH_VAPID_PUBLIC_KEY: pair.publicKey,
+    WEB_PUSH_VAPID_PRIVATE_KEY: pair.privateKey,
     WEB_PUSH_SUBJECT: 'https://my.gronext.in',
   };
   const WEB_KEYS = Object.keys(vapid).filter((k) => k !== 'WEB_PUSH');
@@ -1104,13 +1104,12 @@ describe('push config (plan 15, Rulings 305, 308, 324, 328, 329)', () => {
   });
 
   it('push: a VAPID private key that does not make the public key is refused', () => {
-    const other = createECDH('prime256v1');
-    other.generateKeys();
+    const other = vapidPair();
     expect(() =>
       loadConfig({
         ...fakes,
         ...vapid,
-        WEB_PUSH_VAPID_PRIVATE_KEY: other.getPrivateKey('base64url'),
+        WEB_PUSH_VAPID_PRIVATE_KEY: other.privateKey,
       }),
     ).toThrow(/WEB_PUSH_VAPID_PRIVATE_KEY does not match WEB_PUSH_VAPID_PUBLIC_KEY/);
   });
@@ -1138,19 +1137,18 @@ describe('push config (plan 15, Rulings 305, 308, 324, 328, 329)', () => {
   });
 
   it('push: no message names a key value', () => {
-    const other = createECDH('prime256v1');
-    other.generateKeys();
+    const other = vapidPair();
     const problems = configProblems({
       ...real,
       ...direct,
       ...vapid,
       APNS_KEY_FILE: write('open2.p8', P8, 0o644),
-      WEB_PUSH_VAPID_PRIVATE_KEY: other.getPrivateKey('base64url'),
+      WEB_PUSH_VAPID_PRIVATE_KEY: other.privateKey,
       WEB_PUSH_SUBJECT: 'mailto:secret-subject@example.test',
     }).join('\n');
     expect(problems).toMatch(/WEB_PUSH_VAPID_PRIVATE_KEY/);
     for (const v of [
-      other.getPrivateKey('base64url'),
+      other.privateKey,
       vapid.WEB_PUSH_VAPID_PUBLIC_KEY,
       'secret-subject',
       'BEGIN',
