@@ -16,6 +16,7 @@ import {
   OutstandingResponse,
   paymentFacts,
   reportPrefill,
+  shipToTitle,
   statusBadge,
   TeamResponse,
   teamCardLabel,
@@ -435,9 +436,7 @@ export function DocumentDetail({
         {d?.shipTo && (
           <section className="card dd-box" aria-labelledby="dd-to">
             <h2 id="dd-to" className="dd-box-title">
-              {doc.code === 'IN' && d.shipTo.source === 'document'
-                ? 'Delivered to'
-                : 'Your delivery address'}
+              {shipToTitle(doc.code, d.shipTo.source)}
             </h2>
             <p className="dd-firm">{me.firm.name}</p>
             <address className="dd-address">

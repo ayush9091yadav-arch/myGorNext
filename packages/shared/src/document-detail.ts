@@ -63,6 +63,20 @@ export const DocumentShipTo = z.object({
 export type DocumentShipTo = z.infer<typeof DocumentShipTo>;
 
 /**
+ * Ruling 412 (owner 23-11-2026: "in goods return it is pickup address"): the title of the address
+ * box. A goods return is collected from the dealer; a credit note is not delivered; an invoice is
+ * "Delivered to" its own ship-to, else the dealer's delivery address (Ruling 351).
+ */
+export function shipToTitle(
+  code: 'IN' | 'CN' | 'GR',
+  source: DocumentShipTo['source'],
+): 'Pickup address' | 'Your address' | 'Delivered to' | 'Your delivery address' {
+  if (code === 'GR') return 'Pickup address';
+  if (code === 'CN') return 'Your address';
+  return source === 'document' ? 'Delivered to' : 'Your delivery address';
+}
+
+/**
  * Ruling 351: a document linked to this one in the synced data: for an invoice, the credit notes
  * and goods returns made against it; for a CN or GR, the invoices it was made against (SAP's
  * RIN1 base, as the ledger line says "Against IN …"). Only documents in the portal are listed.
