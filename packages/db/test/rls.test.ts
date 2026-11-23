@@ -358,6 +358,11 @@ describe('grants', () => {
       'dealer.order_change': ['SELECT', 'DELETE'],
       'dealer.order_event': ['SELECT', 'INSERT', 'DELETE'],
       'dealer.order_invoice': ['SELECT', 'INSERT', 'DELETE'],
+      // 049 (Ruling 405): issues and photos are the API's inserts (the sync updates status and
+      // push columns only, deletes photos once acknowledged, and prunes); replies are the sync's.
+      'dealer.order_issue': ['SELECT', 'DELETE'],
+      'dealer.order_issue_photo': ['SELECT', 'DELETE'],
+      'dealer.order_issue_reply': ['SELECT', 'INSERT', 'DELETE'],
     };
     for (const row of r.rows) {
       const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);

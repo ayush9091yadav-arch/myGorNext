@@ -628,6 +628,9 @@ export const notification = dealer.table(
     // 028 (Ruling 259): the order notices.
     orderId: uuid('order_id'),
     orderState: text('order_state'),
+    // 049 (Ruling 405): a reply to, or the closing of, a request for help on an order.
+    issueId: uuid('issue_id'),
+    issueEvent: text('issue_event'),
   },
   (t) => [
     unique().on(t.firmId, t.eventKey),
@@ -858,3 +861,52 @@ export const orderChange = dealer.table('order_change', {
   pushedAt: ts('pushed_at'),
   scName: text('sc_name'),
 });
+
+/** "Help with this order" (migration 049, Ruling 405). Forced RLS; the push outbox too. */
+export const orderIssue = dealer.table('order_issue', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').notNull(),
+  firmId: firmRef(),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => person.id),
+  role: text('role').notNull(),
+  type: text('type').notNull(),
+  body: text('body'),
+  photoCount: smallint('photo_count').notNull().default(0),
+  status: text('status').notNull().default('open'),
+  statusAt: ts('status_at').notNull().defaultNow(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  pushState: text('push_state').notNull().default('pending'),
+  pushTries: integer('push_tries').notNull().default(0),
+  nextPushAt: ts('next_push_at').notNull().defaultNow(),
+  pushedAt: ts('pushed_at'),
+  scName: text('sc_name'),
+  statusCheckedAt: ts('status_checked_at'),
+});
+
+/** An issue's photos until Sales Connect acknowledged it (migration 049). Forced RLS. */
+export const orderIssuePhoto = dealer.table(
+  'order_issue_photo',
+  {
+    issueId: uuid('issue_id').notNull(),
+    firmId: firmRef(),
+    n: smallint('n').notNull(),
+    contentType: text('content_type').notNull(),
+    bytes: bytea('bytes').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.issueId, t.n] })],
+);
+
+/** GroNext's replies marked for the partner (migration 049). Forced RLS. */
+export const orderIssueReply = dealer.table(
+  'order_issue_reply',
+  {
+    issueId: uuid('issue_id').notNull(),
+    firmId: firmRef(),
+    scId: text('sc_id').notNull(),
+    body: text('body').notNull(),
+    at: ts('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.issueId, t.scId] })],
+);

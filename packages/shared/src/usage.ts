@@ -20,6 +20,8 @@ export const SERVER_EVENT_KINDS = [
   'cart_qty',
   'order_placed',
   'document_download',
+  // Ruling 405: a request for help on an order (its type and photo count only).
+  'issue_raised',
 ] as const;
 
 /**
@@ -177,6 +179,18 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   cart_remove: NoProps,
   cart_qty: z.strictObject({ units: Units }),
   order_placed: z.strictObject({ lines: z.number().int().min(1).max(100) }),
+  // Ruling 405: never the note, never a photo.
+  issue_raised: z.strictObject({
+    type: z.enum([
+      'missing_item',
+      'damaged_item',
+      'wrong_item',
+      'delivery_delay',
+      'invoice_price',
+      'other',
+    ]),
+    photos: z.number().int().min(0).max(4),
+  }),
   order_view: NoProps,
   document_view: z.strictObject({ doc: DocCode }),
   document_download: z.strictObject({ doc: DocCode }),
