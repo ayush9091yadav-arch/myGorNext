@@ -17,6 +17,7 @@ Events come only from data the syncs already hold. There are no new SAP reads.
 | `launch`      | `catalogue.item` created in the last 7 days (IT, CE, SDA)       | `launch:<item code>`             | New launch from Lenovo                               |
 | `dispatched`  | `dealer.document.lr_date` (only when deliveries are on)         | `dispatched:<DocEntry>`          | Invoice IN 9 dispatched                              |
 | `delivered`   | `dealer.delivery_state` delivered (only when deliveries are on) | `delivered:<DocEntry>`           | Invoice IN 9 delivered                               |
+| `letter`      | `dealer.letter` (letters sync, Ruling 401), in-app only         | `letter:<letter code>`           | New letter from HP / New letter from GroNext         |
 
 - **Invoice timing.** An invoice notifies when it first appears in the document sync. The sync does
   not know the IRN, so no wording mentions it (Ruling 184).
@@ -45,8 +46,13 @@ Events come only from data the syncs already hold. There are no new SAP reads.
   | receipt                  | `receipts.view` (Owner, Accounts; Ruling 399) |
   | offer and launch         | `catalogue.view`                              |
   | dispatched and delivered | `deliveries.view`, and deliveries must be on  |
+  | letter                   | `letters.view` (Owner, Purchaser; Ruling 401) |
 
   No kind carries a price or an amount (Ruling 188).
+- **Letters** (Ruling 401). The letters sync writes the notice itself, for each firm of a letter's
+  audience, when it first sees a letter published within the last 7 days (never on its first run);
+  never a WhatsApp or SMS message. The centre shows it only while the letter is held and ready, and
+  it opens the letter (`{ page: 'letter', id }`).
 
 ## 2. API
 
