@@ -9,6 +9,7 @@ import {
   openItemOf,
   paymentFacts,
   reportPrefill,
+  shipToTitle,
   type InvoiceDelivery,
 } from '../src/index.js';
 
@@ -205,5 +206,16 @@ describe('buy it again and report (Ruling 351)', () => {
       totals: null,
     });
     expect(r.success).toBe(true);
+  });
+});
+
+describe('the address box title (owner 23-11-2026: "in goods return it is pickup address")', () => {
+  test('GR: the pickup address; IN: delivered to or your delivery address; CN: your address', () => {
+    expect(shipToTitle('GR', 'document')).toBe('Pickup address');
+    expect(shipToTitle('GR', 'default')).toBe('Pickup address');
+    expect(shipToTitle('IN', 'document')).toBe('Delivered to');
+    expect(shipToTitle('IN', 'default')).toBe('Your delivery address');
+    expect(shipToTitle('CN', 'document')).toBe('Your address');
+    expect(shipToTitle('CN', 'default')).toBe('Your address');
   });
 });
