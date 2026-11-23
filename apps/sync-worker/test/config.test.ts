@@ -470,6 +470,7 @@ describe('account sync config', () => {
       fixtureDir: '/tmp/cat',
       offers: { fixtureDir: '/tmp/cat' },
       team: { fixtureDir: '/tmp/cat' },
+      affinity: { fixtureDir: '/tmp/cat' },
     });
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(
       /CATALOGUE_FIXTURE_DIR/,
@@ -587,6 +588,26 @@ describe('team feed config (plan 9)', () => {
       expect(() => loadConfig({ ...http, TEAM_FEED_URL: bad }), bad).toThrow(/TEAM_FEED_URL/);
     expect(() => loadConfig({ ...real, TEAM_FEED_URL: url })).toThrow(/TEAM_FEED_URL/);
     expect(loadConfig(fakes).catalogue.team).toBeUndefined();
+  });
+});
+
+describe('affinity feed config (Frequently bought together)', () => {
+  it('follows the catalogue source; the http url is https and optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.affinity).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.affinity_feed?v=1';
+    expect(loadConfig({ ...http, AFFINITY_FEED_URL: url }).catalogue.affinity).toEqual({ url });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, AFFINITY_FEED_URL: bad }), bad).toThrow(
+        /AFFINITY_FEED_URL/,
+      );
+    expect(() => loadConfig({ ...real, AFFINITY_FEED_URL: url })).toThrow(/AFFINITY_FEED_URL/);
   });
 });
 

@@ -34,6 +34,7 @@ import {
 import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
 import { AddToCart } from '../ordering/ui';
+import { BoughtTogether } from '../ordering/BoughtTogether';
 import { Sheet } from '../account/ui';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -380,6 +381,14 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           onOpen={nav.open}
           gallery={<Gallery p={p} />}
           add={ordering ? <AddToCart productId={p.id} /> : undefined}
+        />
+      )}
+      {p && (
+        <BoughtTogether
+          key={p.id}
+          p={p}
+          role={role}
+          onOpen={(pid) => nav.open({ name: 'product', id: pid })}
         />
       )}
       {p && <ProductRails p={p} nav={nav} />}
