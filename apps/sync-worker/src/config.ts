@@ -11,6 +11,7 @@ import {
 import { BUCKET as S3_BUCKET, REGION as S3_REGION, s3EndpointProblem } from './account/s3-rules.js';
 import { MESSAGE_KINDS, NotificationKind, type MessageKind } from '@mygronext/shared';
 import { parseKeys } from './provisioning/signature.js';
+import { type PushConfig, pushConfigOf, pushProblems } from './notify/push-config.js';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -236,6 +237,31 @@ const Env = z.object({
     z.enum(['off', 'on']).default('off'),
   ),
   /**
+   * Plan 15 push (Rulings 305, 308, 328, 329): the app straight to FCM and APNs, the web by VAPID.
+   * Off by default; fake only in development and test. Push may be on while PILOT_READ_ONLY is
+   * true (Ruling 305), so no pilot rule refuses these.
+   */
+  NOTIFY_PUSH: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fake', 'direct']).default('off'),
+  ),
+  FCM_SERVICE_ACCOUNT_FILE: optionalText,
+  APNS_KEY_FILE: optionalText,
+  APNS_KEY_ID: optionalText,
+  APNS_TEAM_ID: optionalText,
+  APNS_BUNDLE_ID: optionalText,
+  APNS_ENV: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.enum(['production', 'sandbox']).optional(),
+  ),
+  WEB_PUSH: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fake', 'vapid']).default('off'),
+  ),
+  WEB_PUSH_VAPID_PUBLIC_KEY: optionalText,
+  WEB_PUSH_VAPID_PRIVATE_KEY: optionalText,
+  WEB_PUSH_SUBJECT: optionalText,
+  /**
    * Let a feed through that keeps no item or under half of the last run's (the shrink guard
    * rejects it otherwise). Set only for a deliberate clear-out, then unset again.
    */
@@ -405,6 +431,8 @@ export interface SyncConfig {
     | { mode: 'http'; url: string; statusUrl: string; keys: Map<string, Buffer> };
   /** Message alerts for notifications (plan 10, Rulings 190-194). */
   notify: { whatsapp: NotifyWhatsAppConfig; email: boolean };
+  /** Push (plan 15, Rulings 328, 329, 308). */
+  push: PushConfig;
   /** Delivery states (plan 4, Ruling 177). */
   deliveries:
     | { source: 'off' }
@@ -732,6 +760,8 @@ export function loadConfig(
         'NOTIFY_EMAIL',
         'NOTIFY_EMAIL=on is refused while PILOT_READ_ONLY is true (only the fake mailer may carry it)',
       );
+    // Plan 15 push (Ruling 305: no PILOT_READ_ONLY rule).
+    for (const [key, message] of pushProblems(v, devOrTest)) issue(key, message);
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)
         if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
@@ -924,6 +954,7 @@ export function loadConfig(
           : { mode: e.NOTIFY_WHATSAPP },
       email: e.NOTIFY_EMAIL === 'on',
     },
+    push: pushConfigOf(e),
     deliveries:
       e.DELIVERY_SOURCE === 'http'
         ? {
