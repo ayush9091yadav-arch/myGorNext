@@ -19,6 +19,7 @@ import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
 import { WishButton } from '../orders/wish';
+import { PageBadges } from './Badges';
 import { BundleBlock, ProductOffers } from './BundleBlock';
 import { RailFetch, RailView } from './CategoryLanding';
 import { CATEGORY_GLYPH } from './CategoryGrid';
@@ -267,9 +268,10 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
             <h1 id="t-product" className="pp-name" tabIndex={-1}>
               {p.name}
             </h1>
-            {(model || partNo || p.isNew) && (
+            {/* Ruling 408: every badge that applies. */}
+            <PageBadges p={p} />
+            {(model || partNo) && (
               <ul className="pp-chips" aria-label="Identifiers">
-                {p.isNew && <li className="pc-new">New</li>}
                 {model && (
                   <li className="pp-chip">
                     <span>Model</span> {model}

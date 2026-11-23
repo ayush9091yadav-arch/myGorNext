@@ -674,7 +674,7 @@ const a = StyleSheet.create({
   },
   actText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   danger: { borderColor: t.red700 },
-  primary: { backgroundColor: t.amber500, borderColor: t.amber500 },
+  primary: { backgroundColor: t.btnPrimary, borderColor: t.btnPrimary },
   confirm: {
     gap: 6,
     padding: 16,

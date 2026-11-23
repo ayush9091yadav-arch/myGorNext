@@ -651,6 +651,25 @@ describe('rich document detail (Ruling 351)', () => {
     expect(f.sent('POST', '/cart/lines')).toHaveLength(1);
   });
 
+  it.each([
+    ['GR', 'Pickup address'],
+    ['CN', 'Your address'],
+  ] as const)('the address box on a %s is "%s" (owner 23-11-2026)', async (code, title) => {
+    const r = row({ code, status: 'credit', dueOn: null });
+    const user = await open('owner', {
+      [`GET ${BASE}`]: [page([r])],
+      [`GET /documents/${r.id}`]: [detail(r, { related: [] })],
+      'GET /account/outstanding': [outstanding('1234')],
+      'GET /team': [team()],
+    });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: `Open ${code} ${r.number}` }));
+    const box = await screen.findByRole('region', { name: title });
+    expect(box).toHaveTextContent('Plot 9, GIDC');
+    expect(screen.queryByRole('region', { name: 'Delivered to' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Your delivery address' })).toBeNull();
+  });
+
   it('a viewer sees status and payment, never items, address or related documents', async () => {
     const r = row({ number: '1234', delivery: delivered, pdf: false });
     const user = await open('viewer', {

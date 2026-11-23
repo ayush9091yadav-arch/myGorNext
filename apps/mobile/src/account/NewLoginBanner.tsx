@@ -127,7 +127,7 @@ const b = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 16,
     borderRadius: r.pill,
-    backgroundColor: t.amber500,
+    backgroundColor: t.btnPrimary,
     justifyContent: 'center',
   },
   outText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },

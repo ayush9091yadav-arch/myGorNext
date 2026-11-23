@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
+  CARD_BADGES_MAX,
   WISHLIST_UNLISTED_TEXT,
   WishlistResponse,
   wishRowOf,
@@ -14,6 +15,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { queryCache } from '../offline/cache';
 import { OrderingContext } from '../ordering/context';
 import { Block, o } from '../ordering/ui';
+import { BadgeList, badgeWords } from '../shop/Badges';
 import { BackRow, CATEGORY_GLYPH, CardPrice, Photo } from '../shop/ui';
 import { fontFamily, t } from '../theme';
 
@@ -134,12 +136,18 @@ export function WishRowView({
     <View style={w.row} accessibilityLabel={p.name}>
       <Pressable
         accessibilityRole={id !== null ? 'link' : undefined}
-        accessibilityLabel={id !== null ? `Open ${p.name}` : undefined}
+        accessibilityLabel={
+          id !== null
+            ? `Open ${p.name}${badgeWords(item.badges.slice(0, CARD_BADGES_MAX))}`
+            : undefined
+        }
         disabled={id === null}
         onPress={() => id !== null && onOpen(id)}
         style={[w.thumb, !item.listed && w.gone]}
       >
         <Photo id={p.photo?.id} glyph={CATEGORY_GLYPH[p.category]} label={p.name} />
+        {/* Ruling 408: the product's first two badges. */}
+        <BadgeList list={item.badges.slice(0, CARD_BADGES_MAX)} variant="card" />
       </Pressable>
       <View style={w.main}>
         {p.brand !== '' && <Text style={w.brand}>{p.brand}</Text>}
@@ -352,7 +360,7 @@ const w = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: t.gold400,
+    backgroundColor: t.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },

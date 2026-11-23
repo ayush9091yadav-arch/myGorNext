@@ -28,6 +28,7 @@ const item = (over: Partial<WishItem> = {}): WishItem => ({
   id: R,
   product: { id: P, name: 'Nova Book 14', brand: 'Nova', model: null, category: 'IT', photo: null },
   listed: true,
+  badges: [],
   addedAt: '2026-11-23T05:00:00.000Z',
   ...over,
 });
