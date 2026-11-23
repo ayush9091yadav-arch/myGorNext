@@ -7,6 +7,7 @@ import {
   ProductsQuery,
   ProductsResponse,
   type ProductSort,
+  specValue,
 } from '@mygronext/shared';
 import {
   BadRequestException,
@@ -100,7 +101,8 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   id: row.id,
   name: row.name,
   brand: row.brand,
-  model: row.model,
+  // Ruling 386: SAP's "#" (and "-", "NA", "0", "") is no value.
+  model: specValue(row.model),
   photo: row.photo_id === null ? null : { id: row.photo_id },
   bundle: extras.get(row.id)?.bundle ?? null,
   offerCount: extras.get(row.id)?.offerCount ?? 0,
@@ -246,8 +248,8 @@ export class CatalogueController {
     return ProductResponse.parse({
       data: {
         ...card(row),
-        partNo: row.part_no,
-        warranty: row.warranty,
+        partNo: specValue(row.part_no),
+        warranty: specValue(row.warranty),
         category: row.category,
         group: { slug: row.group_slug, name: row.group_name },
         photos: row.photos.map((p) => ({ id: p })),

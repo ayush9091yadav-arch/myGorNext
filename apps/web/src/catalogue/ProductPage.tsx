@@ -1,5 +1,17 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { ProductResponse, can, type Product } from '@mygronext/shared';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import {
+  ProductResponse,
+  ProductsResponse,
+  aboutItem,
+  brandSlugOf,
+  can,
+  productRailItems,
+  productRails,
+  productSpecs,
+  specValue,
+  type Product,
+  type ProductCard as Card,
+} from '@mygronext/shared';
 import { formatDmy } from '../account/format';
 import { Icon } from '../account/icons';
 import { CategoryTeamCard } from '../account/Team';
@@ -7,6 +19,7 @@ import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
 import { BundleBlock, ProductOffers } from './BundleBlock';
+import { RailFetch, RailView } from './CategoryLanding';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import {
   CatalogueAsOf,
@@ -16,7 +29,7 @@ import {
   WITHHELD_TEXT,
   rupees,
 } from './ProductCard';
-import { CATEGORY_NAME, backLink, listHash, useCatalogueQuery } from './useCatalogue';
+import { CATEGORY_NAME, backLink, listHash, productsPath, useCatalogueQuery } from './useCatalogue';
 import './catalogue.css';
 
 /**
@@ -121,7 +134,76 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
   );
 }
 
-/** `#product/<id>`: gallery, name, brand, model and part chips, price, specs, help. */
+/**
+ * Ruling 386: under the product, full-width rails from the catalogue's own list reads: "Similar
+ * products" (its item group; same brand, then nearest price, first), "More from <brand>" and
+ * "Customer offers in <group>". Never the product itself; a rail of fewer than 2 cards is left
+ * out; each rail opens on cards not shown higher up (shop-landing's freshFirst).
+ */
+export function ProductRails({ p }: { p: Product }) {
+  const me = useMe();
+  const similar = useCatalogueQuery(productsPath({ group: p.group.slug }), ProductsResponse);
+  const sd = similar.state === 'ok' ? similar.data : undefined;
+  const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
+  const [totals, setTotals] = useState<Readonly<Record<string, number>>>({});
+  const report = useCallback((id: string, items: readonly Card[], total: number) => {
+    setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
+    setTotals((x) => (x[id] === total ? x : { ...x, [id]: total }));
+  }, []);
+  if (!sd) return null;
+  const rails = productRails(p, brandSlugOf(sd.facets.brands, p.brand));
+  const items = productRailItems(
+    p,
+    me.role,
+    rails.map((r) => ({ id: r.id, items: r.id === 'similar' ? sd.items : (seen[r.id] ?? []) })),
+  );
+  const shown = rails.filter((r) => (items[r.id] ?? []).length > 0);
+  return (
+    <>
+      {rails.map((r) =>
+        r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
+      )}
+      {shown.length > 0 && (
+        <div className="lp pp-rails">
+          <div className="lp-rails">
+            {shown.map((r) => (
+              <RailView
+                key={r.id}
+                rail={r}
+                items={items[r.id] ?? []}
+                total={r.id === 'similar' ? sd.total : totals[r.id]}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Ruling 386: the item name's own bracketed list, verbatim; nothing when it has none. */
+function AboutItem({ p }: { p: Product }) {
+  const points = aboutItem(p.name);
+  if (points.length === 0) return null;
+  return (
+    <section className="mod pp-about" aria-labelledby="h-about">
+      <h2 id="h-about" className="sec-title">
+        About this item
+      </h2>
+      <ul className="pp-points">
+        {points.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * `#product/<id>`. Ruling 386: on a computer two balanced columns (the photos, "About this item"
+ * and the specifications on the left; name, price, cart and offers on the right), then the
+ * rails across the page; on a phone the same sections stacked.
+ */
 export function ProductPage({ id, from = null }: { id: string; from?: string | null }) {
   const me = useMe();
   const priced = can(me.role, 'catalogue.price');
@@ -140,14 +222,10 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
     href: listHash({ category: p.category, group: p.group.slug }),
     label: p.group.name,
   };
-  const specs: [string, ReactNode][] = [
-    ['Brand', p.brand],
-    ['Category', CATEGORY_NAME[p.category]],
-    ['Product type', p.group.name],
-    ['Model', p.model],
-    ['Part number', p.partNo],
-    ['Warranty', p.warranty],
-  ];
+  // Ruling 386: placeholders ("#", "-", "NA", "0") are no value, so the row is left out.
+  const specs = productSpecs(p, CATEGORY_NAME[p.category]);
+  const model = specValue(p.model);
+  const partNo = specValue(p.partNo);
 
   return (
     <article className="page pp" aria-labelledby="t-product">
@@ -164,17 +242,17 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           <h1 id="t-product" className="pp-name" tabIndex={-1}>
             {p.name}
           </h1>
-          {(p.model || p.partNo || p.isNew) && (
+          {(model || partNo || p.isNew) && (
             <ul className="pp-chips" aria-label="Identifiers">
               {p.isNew && <li className="pc-new">New</li>}
-              {p.model && (
+              {model && (
                 <li className="pp-chip">
-                  <span>Model</span> {p.model}
+                  <span>Model</span> {model}
                 </li>
               )}
-              {p.partNo && (
+              {partNo && (
                 <li className="pp-chip">
-                  <span>Part</span> {p.partNo}
+                  <span>Part</span> {partNo}
                 </li>
               )}
             </ul>
@@ -187,24 +265,26 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           />
           <ProductExtras product={p} />
         </div>
-        <section className="mod pp-specs" aria-labelledby="h-specs">
-          <h2 id="h-specs" className="sec-title">
-            Specifications
-          </h2>
-          <table className="spec-table" aria-labelledby="h-specs">
-            <tbody>
-              {specs
-                .filter(([, v]) => v !== null && v !== '')
-                .map(([k, v]) => (
+        <div className="pp-more">
+          <AboutItem p={p} />
+          <section className="mod pp-specs" aria-labelledby="h-specs">
+            <h2 id="h-specs" className="sec-title">
+              Specifications
+            </h2>
+            <table className="spec-table" aria-labelledby="h-specs">
+              <tbody>
+                {specs.map(([k, v]) => (
                   <tr key={k}>
                     <th scope="row">{k}</th>
                     <td>{v}</td>
                   </tr>
                 ))}
-            </tbody>
-          </table>
-        </section>
+              </tbody>
+            </table>
+          </section>
+        </div>
       </div>
+      <ProductRails p={p} />
       <CategoryTeamCard category={p.category} lead="Need details?" />
       <CatalogueAsOf asOf={q.asOf} />
     </article>

@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -13,13 +13,22 @@ import {
   CATEGORY_NAMES,
   NO_PRICE_ROLE,
   ProductResponse,
+  ProductsResponse,
+  aboutItem,
   addOnLabel,
   benefitCards,
+  brandSlugOf,
   formatDmy,
   productPath,
+  productRailItems,
+  productRails,
+  productSpecs,
+  productsPath,
   seeAllOffers,
+  specValue,
   type BenefitCard,
   type Product,
+  type ProductCard,
   type Role,
 } from '@mygronext/shared';
 import { CategoryTeam } from '../account/Team';
@@ -30,6 +39,7 @@ import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, t } from '../theme';
 import { mayPrice, type ShopNav, type ShopRoute } from './model';
+import { RailFetch, RailSheet } from './Landing';
 import { m_ } from './ShopScreens';
 import {
   BackRow,
@@ -236,14 +246,11 @@ export function ProductView({
   /** Plan 13: the add block, shown under a price only (the screen passes it while ordering is on). */
   add?: ReactNode;
 }) {
-  const specs: [string, string | null][] = [
-    ['Brand', p.brand],
-    ['Category', CATEGORY_NAMES[p.category]],
-    ['Product type', p.group.name],
-    ['Model', p.model],
-    ['Part number', p.partNo],
-    ['Warranty', p.warranty],
-  ];
+  // Ruling 386: placeholders ("#", "-", "NA", "0") are no value, so their rows are left out.
+  const specs = productSpecs(p, CATEGORY_NAMES[p.category]);
+  const model = specValue(p.model);
+  const partNo = specValue(p.partNo);
+  const about = aboutItem(p.name);
   return (
     <>
       <Sheet label="Product">
@@ -252,19 +259,19 @@ export function ProductView({
         <Text style={p_.name} accessibilityRole="header">
           {p.name}
         </Text>
-        {(p.model || p.partNo || p.isNew) && (
+        {(model || partNo || p.isNew) && (
           <View style={p_.chips}>
             {p.isNew && <Text style={p_.new}>New</Text>}
-            {p.model && (
+            {model && (
               <Text style={p_.chip}>
                 <Text style={p_.chipKey}>Model </Text>
-                {p.model}
+                {model}
               </Text>
             )}
-            {p.partNo && (
+            {partNo && (
               <Text style={p_.chip}>
                 <Text style={p_.chipKey}>Part </Text>
-                {p.partNo}
+                {partNo}
               </Text>
             )}
           </View>
@@ -274,24 +281,90 @@ export function ProductView({
         <BundleBlock p={p} />
         <ProductOffers p={p} role={role} onOpen={onOpen} />
       </Sheet>
+      {about.length > 0 && (
+        <Sheet label="About this item">
+          <Text style={p_.blockTitle} accessibilityRole="header">
+            About this item
+          </Text>
+          {about.map((x) => (
+            <View key={x} style={p_.point}>
+              <View style={p_.pointDot} />
+              <Text style={p_.pointText}>{x}</Text>
+            </View>
+          ))}
+        </Sheet>
+      )}
       <Sheet label="Specifications">
         <Text style={p_.blockTitle} accessibilityRole="header">
           Specifications
         </Text>
-        {specs
-          .filter((x): x is [string, string] => x[1] !== null && x[1] !== '')
-          .map(([k, v]) => (
-            <View key={k} style={p_.spec}>
-              <Text style={p_.specKey}>{k}</Text>
-              <Text style={p_.specVal}>{v}</Text>
-            </View>
-          ))}
+        {specs.map(([k, v]) => (
+          <View key={k} style={p_.spec}>
+            <Text style={p_.specKey}>{k}</Text>
+            <Text style={p_.specVal}>{v}</Text>
+          </View>
+        ))}
       </Sheet>
     </>
   );
 }
 
-/** `product`: gallery, the product's facts, help (as the web's `#product/<id>`). */
+/**
+ * Ruling 386, hook-free: the rails under a product, stacked: "Similar products", "More from
+ * <brand>", "Customer offers in <group>". Never the product itself; fewer than 2 cards = no rail.
+ */
+export function ProductRailsView({
+  p,
+  role,
+  similar,
+  seen,
+  nav,
+}: {
+  p: Product;
+  role: Role;
+  similar: ProductsResponse['data'];
+  seen: Readonly<Record<string, readonly ProductCard[]>>;
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  const rails = productRails(p, brandSlugOf(similar.facets.brands, p.brand));
+  const items = productRailItems(
+    p,
+    role,
+    rails.map((r) => ({
+      id: r.id,
+      items: r.id === 'similar' ? similar.items : (seen[r.id] ?? []),
+    })),
+  );
+  return (
+    <>
+      {rails.map((r) => (
+        <RailSheet key={r.id} rail={r} items={items[r.id] ?? []} nav={nav} />
+      ))}
+    </>
+  );
+}
+
+/** The rails' list reads (the item group's first, for the brand's slug), then the view. */
+function ProductRails({ p, role, nav }: { p: Product; role: Role; nav: ShopNav }) {
+  const q = useAccountQuery(productsPath({ group: p.group.slug }), ProductsResponse);
+  const similar = q.state === 'ok' ? q.data : undefined;
+  const [seen, setSeen] = useState<Readonly<Record<string, readonly ProductCard[]>>>({});
+  const report = useCallback((id: string, items: readonly ProductCard[]) => {
+    setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
+  }, []);
+  if (!similar) return null;
+  const rails = productRails(p, brandSlugOf(similar.facets.brands, p.brand));
+  return (
+    <>
+      {rails.map((r) =>
+        r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
+      )}
+      <ProductRailsView p={p} role={role} similar={similar} seen={seen} nav={nav} />
+    </>
+  );
+}
+
+/** `product`: gallery, the product's facts, the rails, help (as the web's `#product/<id>`). */
 export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: ShopNav }) {
   const q = useAccountQuery(productPath(id), ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
@@ -309,6 +382,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           add={ordering ? <AddToCart productId={p.id} /> : undefined}
         />
       )}
+      {p && <ProductRails p={p} role={role} nav={nav} />}
       {p && (
         <View style={m_.pad}>
           <CategoryTeam category={p.category} lead="Need details?" />
@@ -424,6 +498,21 @@ const p_ = StyleSheet.create({
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 10, minHeight: 32 },
   seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   item: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: t.ink900 },
+  point: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 3 },
+  pointDot: {
+    width: 5,
+    height: 5,
+    marginTop: 8,
+    borderRadius: 3,
+    backgroundColor: t.amber500,
+  },
+  pointText: {
+    flex: 1,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 21,
+    color: t.ink900,
+  },
   spec: {
     flexDirection: 'row',
     gap: 12,

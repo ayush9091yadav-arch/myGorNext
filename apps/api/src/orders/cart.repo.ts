@@ -8,6 +8,7 @@ import {
   istToday,
   lineTotal,
   OFFER_LIMITS,
+  specValue,
   toPaise,
 } from '@mygronext/shared';
 import { STALE_AFTER_MS } from '../account/account.repo.js';
@@ -163,7 +164,7 @@ function priceLine(r: LineRow, pricesStale: boolean): PricedLine {
             id: r.item_id ?? r.id,
             name: r.name ?? '',
             brand: r.brand ?? '',
-            model: r.model,
+            model: specValue(r.model),
             category: r.category ?? 'OTHER',
             photo: r.photo_id === null ? null : { id: r.photo_id },
           }

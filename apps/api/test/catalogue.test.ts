@@ -729,6 +729,37 @@ describe('GET /v1/catalogue/products/:id', () => {
     }
   });
 
+  it('Ruling 386: SAP placeholders ("#", "", "-", "NA", "0") come back as no value', async () => {
+    const firm = await seed.firm();
+    const s = await session(firm, 'owner');
+    const before = await seed.sync.query<{ model: string; part_no: string; warranty: string }>(
+      `SELECT model, part_no, warranty FROM catalogue.item WHERE code = 'LB14I5'`,
+    );
+    try {
+      for (const [model, partNo, warranty] of [
+        ['-', '', '#'],
+        ['NA', '0', ' # '],
+      ]) {
+        await seed.sync.query(
+          `UPDATE catalogue.item SET model = $1, part_no = $2, warranty = $3 WHERE code = 'LB14I5'`,
+          [model, partNo, warranty],
+        );
+        const res = await get(s, `/v1/catalogue/products/${id('LB14I5')}`);
+        expect(res.statusCode).toBe(200);
+        const d = body(res).data;
+        expect([d['model'], d['partNo'], d['warranty']]).toEqual([null, null, null]);
+        const list = await get(s, '/v1/catalogue/products?group=laptops');
+        expect(items(list).find((c) => c.id === id('LB14I5'))?.['model']).toBeNull();
+      }
+    } finally {
+      const b = before.rows[0]!;
+      await seed.sync.query(
+        `UPDATE catalogue.item SET model = $1, part_no = $2, warranty = $3 WHERE code = 'LB14I5'`,
+        [b.model, b.part_no, b.warranty],
+      );
+    }
+  });
+
   it('two-dealer leak: a product page records the price view for the session firm only', async () => {
     const a = await seed.firm();
     const b = await seed.firm();

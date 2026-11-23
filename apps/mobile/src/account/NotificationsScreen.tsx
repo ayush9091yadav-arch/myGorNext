@@ -223,7 +223,7 @@ const n = StyleSheet.create({
     paddingHorizontal: 5,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: t.band,
+    borderColor: t.surface,
     backgroundColor: t.amber500,
     alignItems: 'center',
     justifyContent: 'center',

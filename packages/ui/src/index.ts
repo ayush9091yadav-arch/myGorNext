@@ -4,8 +4,10 @@
  * apps/web/src/styles/tokens.css, and test/tokens-drift.test.ts fails when the two differ.
  *
  * Token values mirror apps/web/src/styles/tokens.css so web and app match.
- *  Light theme (21-11-2026): near-white grey page, white cards (8 radius, hairline, soft shadow),
- *  pill buttons (gold main, amber strong, white quiet), pale gold-to-cream top bar. Light mode only. */
+ *  Light theme (21-11-2026), white page (Ruling 386, owner 23-11-2026: "the same as Amazon,
+ *  white"): a white page and a white top bar with a hairline, white cards with a line-300 border,
+ *  light neutral grey (#F5F5F5) for section bands and filled tiles; amber and gold are accents
+ *  only. Light mode only. */
 export const space = { 1: 2, 2: 4, 3: 8, 4: 12, 5: 16, 6: 24, 7: 32 } as const;
 export const radius = { sm: 4, md: 6, lg: 8, pill: 999 } as const;
 /** `input` stays 16 to match web (phones never zoom a 16px field). */
@@ -68,7 +70,7 @@ export interface Palette {
 }
 
 export const light: Palette = {
-  bg: '#F7F8F8',
+  bg: '#FFFFFF',
   surface: '#FFFFFF',
   surface2: '#F0F2F2',
   text: '#0F1111',
@@ -92,9 +94,9 @@ export const light: Palette = {
   noteBg: '#FFF8E1',
   noteEdge: '#F3DC9B',
   tabActive: '#B87400',
-  barTop: '#FFF1C2',
-  barMid: '#FFF6D9',
-  barEnd: '#FFFAEB',
+  barTop: '#FFFFFF',
+  barMid: '#FFFFFF',
+  barEnd: '#FFFFFF',
 };
 
 /** A card's shadow (iOS) and elevation (Android): 0 1px 2px rgba(15,17,17,.08) on the web. */
@@ -138,20 +140,21 @@ export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 /**
  * The account screens' tokens (design study 21-11-2026, decision 90), the same values as the
- * web's tokens.css: warm neutrals, amber the only button colour (black text), gold for
- * highlights only, a red/green pair for owed and credit. Light mode only.
+ * web's tokens.css: amber the only button colour (black text), gold for highlights only, a
+ * red/green pair for owed and credit. Ruling 386: the page (`floor`) is white, `band` and `tile`
+ * a light neutral grey and the lines neutral, never cream. Light mode only.
  */
 export const t = {
   ink900: '#171717',
   ink700: '#3F3B35',
   ink600: '#5F5A52',
   ink500: '#888888',
-  line300: '#DDD8CC',
-  line200: '#ECE8DF',
-  floor: '#F7F3EA',
-  tile: '#F6F3EC',
+  line300: '#DDDDDD',
+  line200: '#EBEBEB',
+  floor: '#FFFFFF',
+  tile: '#F5F5F5',
   surface: '#FFFFFF',
-  band: '#FFF6DE',
+  band: '#F5F5F5',
   amber500: '#F8A90D',
   amber600: '#EC9A00',
   amber100: '#FFF0C7',
