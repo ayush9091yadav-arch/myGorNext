@@ -49,10 +49,10 @@ export function BuyAgainButton({
 
   const btnClass =
     look === 'btn'
-      ? cx('btn act', busy && 'busy')
+      ? cx('btn act buy', busy && 'busy')
       : look === 'dd'
         ? 'dd-btn gold'
-        : cx('again-btn', busy && 'busy');
+        : cx('again-pill', busy && 'busy');
   return (
     <div className={cx('again', `again-${look}`, className)}>
       <button
