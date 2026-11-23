@@ -59,7 +59,6 @@ const client = await import('../src/api/client');
 const m = await import('../src/account/model');
 const ps = await import('../src/account/PeriodSheet');
 const ds = await import('../src/account/DocumentsScreen');
-const ls = await import('../src/account/LedgerScreen');
 const hs = await import('../src/account/HomeScreen');
 const gs = await import('../src/account/GroNextSlides');
 const nb = await import('../src/account/NewLoginBanner');
@@ -206,8 +205,7 @@ describe('period sheet (Ruling 212)', () => {
     expect(all(tree).some((e) => e.props['accessibilityRole'] === 'alert')).toBe(true);
   });
 
-  it('the ledger runs to yesterday and documents to today; no native date picker', () => {
-    expect(src('account/LedgerScreen.tsx')).toMatch(/<PeriodPicker[\s\S]*?until="yesterday"/);
+  it('documents run to today; no native date picker (Ruling 399: no ledger period)', () => {
     expect(src('account/DocumentsScreen.tsx')).toMatch(/<PeriodPicker[^>]*until="today"/);
     expect(src('account/PeriodSheet.tsx')).not.toMatch(/datetimepicker|DatePicker/);
   });
@@ -350,19 +348,6 @@ describe('Find document (Ruling 214)', () => {
     expect(home).toMatch(/findDocument=\{findDocument\}/);
     expect(home).toMatch(/key=\{docQuery\.n\}[\s\S]*?initialQuery=\{docQuery\.q\}/);
   });
-
-  it('the ledger says what the codes mean, as the web', () => {
-    const text = textOf(render(ls.CodesLegend, {}));
-    expect(text).toContain('What the codes mean');
-    for (const w of [
-      'Invoice',
-      'Credit note',
-      'Goods return',
-      'Receipt (your payment)',
-      'Journal entry',
-    ])
-      expect(text).toContain(w);
-  });
 });
 
 const item = (over: Partial<OpenItem> = {}): OpenItem => ({
@@ -406,11 +391,11 @@ describe('Home parity (Ruling 215)', () => {
     );
   });
 
-  it('Statement tile for ledger roles; recent documents for the others; the slide rail', () => {
+  it('Ruling 399: recent documents for every role, no Statement tile; the slide rail', () => {
     const s = src('account/HomeScreen.tsx');
-    expect(s).toMatch(/\{mayLedger && \(\s+<Pressable[\s\S]*?Statement/);
-    expect(s).toMatch(/mayLedger \? null : `\/documents\?from=/);
-    expect(s).toMatch(/\) : \(\s+<RecentDocuments/);
+    expect(s).not.toMatch(/mayLedger|>Statement<|\/ledger|go\('ledger'\)/);
+    expect(s).toMatch(/useAccountQuery\(`\/documents\?from=\$\{docsFy\.from\}/);
+    expect(s).toMatch(/<RecentDocuments/);
     expect(s.indexOf('<TeamSheet')).toBeLessThan(s.indexOf('<GroNextSlides />'));
   });
 

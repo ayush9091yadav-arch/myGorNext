@@ -8,8 +8,8 @@ export const Permission = z.enum([
   'deliveries.view',
   'documents.list',
   'documents.pdf',
-  'ledger.view',
-  'ledger.pdf',
+  // Ruling 399: replaces ledger.view for the one thing it still covered, the receipt notice.
+  'receipts.view',
   'self.manage',
   'catalogue.view',
   'catalogue.price',
@@ -29,6 +29,8 @@ const ALL: readonly Permission[] = Permission.options;
  * are every role's (ruling 142), and so is `notifications.view` (each kind is then filtered by
  * its own permission, Ruling 188). `orders.place` and `orders.view` are Owner and Purchaser only
  * (plan 13, Ruling 241; security design 5: "Catalogue, price, orders: Owner, Purchaser").
+ * Ruling 399 (owner 23-11-2026): no ledger in myGroNext, so no `ledger.*` permission;
+ * `receipts.view` (the payment-received notice) keeps the old ledger audience, Owner and Accounts.
  */
 export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   owner: ALL,
@@ -37,8 +39,7 @@ export const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'deliveries.view',
     'documents.list',
     'documents.pdf',
-    'ledger.view',
-    'ledger.pdf',
+    'receipts.view',
     'self.manage',
     'catalogue.view',
     'team.view',

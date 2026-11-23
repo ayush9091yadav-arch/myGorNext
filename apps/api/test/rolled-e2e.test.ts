@@ -168,8 +168,9 @@ describe('rolled lines end to end (Ruling 98)', () => {
       TODAY,
     );
     expect(Number(b.overdue) - Number(withoutRoll.overdue)).toBeCloseTo(750, 2);
-    // Moving 750.00 to before DATA_START kept the tie: the R15 line can show.
-    expect(d).toMatchObject({ ledgerBalance: '4132.85', tiesToLedger: true });
+    // Ruling 399: no ledger figure on Outstanding (the sync still checks the tie for staff).
+    expect(d).not.toHaveProperty('ledgerBalance');
+    expect(d).not.toHaveProperty('tiesToLedger');
 
     // The web test renders this very body (ids replaced by stable ones).
     const stable = JSON.parse(
@@ -198,6 +199,5 @@ describe('rolled lines end to end (Ruling 98)', () => {
     const d = (await outstanding(firm)).data;
     expect(d.items.some((i) => i.number === OPENING_OPEN_LABEL)).toBe(false);
     expect(d.items.some((i) => i.number === OPENING_CHEQUES_LABEL)).toBe(false);
-    expect(d.tiesToLedger).toBe(true);
   });
 });

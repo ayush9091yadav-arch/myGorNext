@@ -12,6 +12,7 @@ import '../src/styles/base.css';
 
 const NOW = new Date('2026-11-20T06:00:00.000Z'); // 11:30 IST
 const FRESH = '2026-11-20T05:45:00.000Z';
+// Ruling 399: an old ledger read, still answered by this fake so a call would be seen.
 const FY = '/ledger?from=2026-04-01&to=2026-11-19';
 const MONTH = '/documents/summary?from=2026-11-01&to=2026-11-20';
 const DOCS_FY = '/documents?from=2026-04-01&to=2026-11-20';
@@ -42,8 +43,6 @@ const outstanding = () =>
       dueLater: '12000.00',
       chequesInHand: '-15000.00',
       total: '85000.00',
-      ledgerBalance: '100000.00',
-      tiesToLedger: true,
       items: [
         item({ number: '1234', open: '30000.00' }),
         item({ number: '1235', dueOn: '2026-11-10', overdueDays: 10 }),
@@ -87,6 +86,7 @@ const outstanding = () =>
     asOf: FRESH,
   });
 
+/** An old API's ledger answer: the app must never ask for it (Ruling 399). */
 const ledger = () =>
   ok({
     data: {
@@ -143,6 +143,34 @@ const ledger = () =>
     asOf: FRESH,
   });
 
+const recentDocs = () =>
+  ok({
+    data: {
+      items: [
+        {
+          id: '5f1e2d3c-4b5a-4968-8776-000000000099',
+          code: 'IN',
+          number: '1400',
+          date: '2026-11-19',
+          dueOn: '2026-12-19',
+          total: '11800.00',
+          cancelled: false,
+          status: 'due',
+          pdf: true,
+        },
+      ],
+      nextCursor: null,
+    },
+    asOf: FRESH,
+  });
+
+const ROLES: readonly Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
+const ledgerCalls = () =>
+  vi
+    .mocked(fetch)
+    .mock.calls.map(([u]) => String(u))
+    .filter((u) => u.includes('/ledger'));
+
 const monthDocs = () =>
   ok({
     data: {
@@ -192,6 +220,7 @@ async function openAs(role: Role, routes: Record<string, Reply[]> = {}, hash = '
     'GET /account/outstanding': [outstanding()],
     [`GET ${MONTH}`]: [monthDocs()],
     [`GET ${FY}`]: [ledger()],
+    [`GET ${DOCS_FY}`]: [recentDocs()],
     ...routes,
   });
   render(<App />);
@@ -236,7 +265,7 @@ describe('home modules', () => {
     expect(document.body.textContent).not.toMatch(/coming soon|soon/i);
   });
 
-  it('outstanding carries the money band: ageing bar and the four cards', async () => {
+  it('outstanding carries the money band: ageing bar and the three cards', async () => {
     await openAs('owner', {}, '#outstanding');
     const money = await screen.findByRole('region', { name: 'Total outstanding' });
     const ageing = await within(money).findByRole('region', { name: 'Ageing of what is owed' });
@@ -249,28 +278,29 @@ describe('home modules', () => {
     expect(cards.map((c) => c.querySelector('.sum-title')?.textContent)).toEqual([
       'Overdue',
       'Due in 7 days',
-      'Last payment',
       'Cheques in hand',
     ]);
     expect(cards[0]).toHaveTextContent('oldest 18 days');
     expect(cards[1]).toHaveTextContent('1 bill, next 25-11');
-    await waitFor(() => expect(cards[2]).toHaveTextContent('₹30,000.00'));
-    expect(cards[2]).toHaveTextContent('RCT 18-11');
-    expect(cards[3]).toHaveTextContent('1');
+    expect(cards[2]).toHaveTextContent('1');
   });
 
-  it('a purchaser sees three cards on Outstanding: no Last payment, no ledger call', async () => {
-    await openAs('purchaser', {}, '#outstanding');
-    const money = await screen.findByRole('region', { name: 'Total outstanding' });
-    const cards = within(within(money).getByRole('list', { name: 'At a glance' })).getAllByRole(
-      'listitem',
-    );
-    expect(cards.map((c) => c.querySelector('.sum-title')?.textContent)).toEqual([
-      'Overdue',
-      'Due in 7 days',
-      'Cheques in hand',
-    ]);
-    expect(f.sent('GET', FY)).toHaveLength(0);
+  it('Ruling 399: every role sees three cards on Outstanding: no Last payment, no ledger call', async () => {
+    for (const role of ROLES) {
+      await openAs(role, {}, '#outstanding');
+      const money = await screen.findByRole('region', { name: 'Total outstanding' });
+      const cards = within(within(money).getByRole('list', { name: 'At a glance' })).getAllByRole(
+        'listitem',
+      );
+      expect(
+        cards.map((c) => c.querySelector('.sum-title')?.textContent),
+        role,
+      ).toEqual(['Overdue', 'Due in 7 days', 'Cheques in hand']);
+      expect(document.body.textContent, role).not.toMatch(/ledger|statement|Last payment/i);
+      expect(document.querySelector('a[href="#ledger"]'), role).toBeNull();
+      expect(ledgerCalls(), role).toEqual([]);
+      cleanup();
+    }
   });
 
   it('due soon shows the four nearest owed items, overdue first', async () => {
@@ -290,63 +320,32 @@ describe('home modules', () => {
     expect(due).not.toHaveTextContent('004512');
   });
 
-  it('document tiles count this month; receipts and journals come from the ledger', async () => {
+  it('document tiles count this month: invoices, credit notes and goods returns only', async () => {
     await openAs('accounts');
     const tiles = await screen.findByRole('region', { name: 'Your documents this month' });
     await waitFor(() => expect(tiles).toHaveTextContent('Invoices4 this month'));
     expect(tiles).toHaveTextContent('Credit notes1 this month');
     expect(tiles).toHaveTextContent('Goods returns0 this month');
-    await waitFor(() => expect(tiles).toHaveTextContent('Receipts1 to yesterday'));
-    // this month only: the September journal is not counted
-    expect(tiles).toHaveTextContent('Journals0 to yesterday');
+    // Ruling 399: no Receipts, Journals or Statement tile (they were read from the ledger).
+    expect(within(tiles).getAllByRole('listitem')).toHaveLength(3);
+    expect(tiles).not.toHaveTextContent(/Receipts|Journals|Statement/);
   });
 
-  it('recent activity lists the latest ledger lines, newest first', async () => {
-    await openAs('owner');
-    const act = await screen.findByRole('region', { name: 'Recent activity' });
-    const rows = await within(act).findAllByRole('listitem');
-    expect(rows).toHaveLength(4);
-    expect(rows[0]).toHaveTextContent('RCT');
-    expect(rows[0]).toHaveTextContent('₹30,000.00');
-    expect(rows[0]).toHaveTextContent('Cr');
-    expect(rows[3]).toHaveTextContent('IN');
-    expect(
-      within(act).getByRole('link', { name: 'See full ledger (4 entries)' }),
-    ).toBeInTheDocument();
-  });
-
-  it('a purchaser sees recent documents instead, and no ledger anywhere', async () => {
-    await openAs('purchaser', {
-      [`GET ${DOCS_FY}`]: [
-        ok({
-          data: {
-            items: [
-              {
-                id: '5f1e2d3c-4b5a-4968-8776-000000000099',
-                code: 'IN',
-                number: '1400',
-                date: '2026-11-19',
-                dueOn: '2026-12-19',
-                total: '11800.00',
-                cancelled: false,
-                status: 'due',
-                pdf: true,
-              },
-            ],
-            nextCursor: null,
-          },
-          asOf: FRESH,
-        }),
-      ],
-    });
-    const recent = await screen.findByRole('region', { name: 'Recent documents' });
-    await waitFor(() => expect(recent).toHaveTextContent('IN 1400'));
-    expect(recent).toHaveTextContent('Due 19-12');
-    expect(screen.queryByRole('region', { name: 'Recent activity' })).toBeNull();
-    expect(screen.queryByText('Last payment')).toBeNull();
-    expect(screen.queryByText(/receipts|journals/i)).toBeNull();
-    expect(screen.queryByRole('link', { name: /statement/i })).toBeNull();
-    expect(f.sent('GET', FY)).toHaveLength(0);
+  it('Ruling 399: every role sees recent documents on Home, and no ledger anywhere', async () => {
+    for (const role of ROLES) {
+      await openAs(role);
+      const recent = await screen.findByRole('region', { name: 'Recent documents' });
+      await waitFor(() => expect(recent).toHaveTextContent('IN 1400'));
+      expect(recent).toHaveTextContent('Due 19-12');
+      expect(screen.queryByRole('region', { name: 'Recent activity' }), role).toBeNull();
+      expect(screen.queryByText('Last payment'), role).toBeNull();
+      expect(screen.queryByText(/receipts|journals/i), role).toBeNull();
+      expect(screen.queryByRole('link', { name: /statement|ledger/i }), role).toBeNull();
+      expect(document.querySelector('a[href="#ledger"]'), role).toBeNull();
+      expect(document.body.textContent, role).not.toMatch(/ledger/i);
+      expect(ledgerCalls(), role).toEqual([]);
+      cleanup();
+    }
   });
 
   it('the help card calls, and nothing offers ordering, paying or stock', async () => {
@@ -373,27 +372,28 @@ describe('home modules', () => {
 });
 
 describe('account page', () => {
-  it('greets the person and shows the year, payments, devices and help', async () => {
+  it('greets the person and shows payments (cheques in hand), devices and help', async () => {
     await openAs('owner', { 'GET /me/devices': [ok({ devices: [] })] }, '#account');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^Hello, /);
-    const fy = screen.getByRole('region', { name: 'This financial year' });
-    await waitFor(() => expect(fy).toHaveTextContent(/Purchases₹1.00 L₹1,00,000.00/));
-    expect(fy).toHaveTextContent(/Payments₹30,000₹30,000.00/);
     const pay = region('Your payments');
-    await waitFor(() => expect(pay).toHaveTextContent('RCT 2628017, 18-11-2026'));
-    expect(pay).toHaveTextContent('No. 004512, 22-11-2026');
+    await waitFor(() => expect(pay).toHaveTextContent('No. 004512, 22-11-2026'));
     expect(screen.getByRole('heading', { name: 'Your devices' })).toBeInTheDocument();
     expect(region('Help')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/credit limit|pay now|order/i);
   });
 
-  it('a viewer sees no ledger figures on the account page', async () => {
-    await openAs('viewer', { 'GET /me/devices': [ok({ devices: [] })] }, '#account');
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('region', { name: 'This financial year' })).toBeNull();
-    expect(screen.queryByText('Recent receipts')).toBeNull();
-    expect(screen.queryByRole('link', { name: /Statements/ })).toBeNull();
-    expect(f.sent('GET', FY)).toHaveLength(0);
+  it('Ruling 399: no role sees ledger figures, receipts or Statements on the account page', async () => {
+    for (const role of ROLES) {
+      await openAs(role, { 'GET /me/devices': [ok({ devices: [] })] }, '#account');
+      await screen.findByRole('heading', { level: 1 });
+      await waitFor(() => expect(region('Your payments')).toHaveTextContent('No. 004512'));
+      expect(screen.queryByRole('region', { name: 'This financial year' }), role).toBeNull();
+      expect(screen.queryByText('Recent receipts'), role).toBeNull();
+      expect(screen.queryByRole('link', { name: /Statements|ledger/i }), role).toBeNull();
+      expect(document.body.textContent, role).not.toMatch(/ledger|statement|RCT 2628017/i);
+      expect(ledgerCalls(), role).toEqual([]);
+      cleanup();
+    }
   });
 
   it('#devices opens the account page at the devices section', async () => {

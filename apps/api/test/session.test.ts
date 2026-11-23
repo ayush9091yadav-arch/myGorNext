@@ -257,7 +257,7 @@ describe('sessions and revocation', () => {
   it('a session whose stored role differs from the membership is rejected at once', async () => {
     const personId = await activePerson('viewer');
     const forged = await loginAs(app, { personId, firmId: firmA, role: 'owner', kind: 'pc' });
-    expect401(await get(forged, '/v1/test-probe/ledger'));
+    expect401(await get(forged, '/v1/test-probe/receipts'));
   });
 
   it('a session for a firm the person has no membership in is rejected', async () => {

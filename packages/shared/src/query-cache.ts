@@ -290,6 +290,9 @@ export class QueryCache {
     }
     this.trim();
     this.refreshSavedAt();
+    // Ruling 399: a stored copy that may no longer be kept (an older build's ledger, say) is
+    // wiped from the storage now, not left on disk until the next write.
+    if (Object.keys(stored).some((k) => !this.persistable(k))) await this.save();
     return true;
   }
 
@@ -406,10 +409,11 @@ export const PREFETCH_MAX = 4;
  * The reads the phone may keep on disk, encrypted (Ruling 396): who is signed in (so the app
  * opens offline), the catalogue, offers, the cart, the account's money reads and document
  * detail, notifications. Never the login, devices, team, issues or anything else; partners are
- * never sent stock, serials or cost, so none of it can be kept.
+ * never sent stock, serials or cost, so none of it can be kept. Ruling 399: never the ledger (it
+ * is gone); a copy an older build saved is not loaded and is wiped from the file at start.
  */
 const PERSIST_RE =
-  /^\/(me|cart|notifications|account\/(outstanding|summary)|home\/credit|ledger|catalogue\/(home|products|offers)|documents)(?:$|[?/])/;
+  /^\/(me|cart|notifications|account\/(outstanding|summary)|home\/credit|catalogue\/(home|products|offers)|documents)(?:$|[?/])/;
 export function persistableOffline(key: string): boolean {
   // Ruling 398: the phone's unsent usage events (USAGE_PENDING_KEY) wait with the saved copies,
   // encrypted, and are wiped with them.

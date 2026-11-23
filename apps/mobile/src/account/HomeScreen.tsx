@@ -4,22 +4,18 @@ import {
   AccountSummaryResponse,
   DocumentsResponse,
   DocumentsSummaryResponse,
-  LedgerResponse,
   OutstandingResponse,
   can,
   dueBadge,
   formatDmy,
   formatDrCr,
   formatInr,
-  ledgerCounts,
-  ledgerParticulars,
   monthStart,
   openItemOpens,
   owedItems,
   statusBadge,
   toPaise,
   type DocumentRow,
-  type LedgerLine,
   type Me,
   type OpenItem,
 } from '@mygronext/shared';
@@ -98,7 +94,7 @@ export function DueCard({
   );
 }
 
-/** "Recent documents" for roles without the ledger (Ruling 215): the latest five. Pure. */
+/** "Recent documents" (Ruling 215; every role since Ruling 399): the latest five. Pure. */
 export function RecentDocuments({
   items,
   today,
@@ -133,36 +129,12 @@ export function RecentDocuments({
   );
 }
 
-function ActivityRow({ l }: { l: LedgerLine }) {
-  const credit = toPaise(l.credit) > 0n;
-  return (
-    <View style={h.act}>
-      <View style={h.actChip}>
-        <TypeChip code={l.code} />
-      </View>
-      <View style={h.actMain}>
-        <Text style={[h.actText, l.cancelled && h.void]} numberOfLines={1}>
-          {ledgerParticulars(l)}
-        </Text>
-        <Text style={h.sub}>
-          {formatDmy(l.date)}
-          {l.code ? `, ${l.code} ${l.number}` : ''}
-        </Text>
-      </View>
-      <View style={h.actAmt}>
-        <Text style={[h.actFig, credit && h.green]}>{formatInr(credit ? l.credit : l.debit)}</Text>
-        <Text style={[h.actDc, credit && h.green]}>{credit ? 'Cr' : 'Dr'}</Text>
-      </View>
-    </View>
-  );
-}
-
 /**
  * Home, shop first (Rulings 127, 137): the product search, then the commerce rails (Brand
  * offers, Shop by category, Bundles, New launches, Bought before; each only when it has
  * something), then the compact "Your account" card (total outstanding Dr/Cr, overdue in red
- * when any, "View outstanding"), open bills, this month's documents with the Statement tile
- * (ledger roles), recent activity (ledger roles) or recent documents (the others), the GroNext
+ * when any, "View outstanding"), open bills, this month's documents, recent documents (Ruling
+ * 399: no Receipts, Journals or Statement tiles and no ledger activity, for any role), the GroNext
  * team, and "From GroNext" (the portal's slides, only when it has some; Ruling 215). The money band with the ageing bar and the four number cards is on
  * Outstanding. No stock, no ordering, no "Pay now".
  */
@@ -184,29 +156,18 @@ export function HomeScreen({
   /** Open Your Orders; absent for a person who may not see orders (Ruling 350 summary card). */
   orders?: () => void;
 }) {
-  const mayLedger = can(me.role, 'ledger.view');
-  const fy = thisFinancialYear(today, 'yesterday');
   const q = useAccountQuery('/account/summary', AccountSummaryResponse);
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
   const qd = useAccountQuery(
     `/documents/summary?from=${monthStart(today)}&to=${today}`,
     DocumentsSummaryResponse,
   );
-  const ql = useAccountQuery(
-    mayLedger ? `/ledger?from=${fy.from}&to=${fy.to}` : null,
-    LedgerResponse,
-  );
   const docsFy = thisFinancialYear(today, 'today');
-  const qr = useAccountQuery(
-    mayLedger ? null : `/documents?from=${docsFy.from}&to=${docsFy.to}`,
-    DocumentsResponse,
-  );
+  const qr = useAccountQuery(`/documents?from=${docsFy.from}&to=${docsFy.to}`, DocumentsResponse);
   const sum = q.state === 'ok' ? q.data : undefined;
   const o = qo.state === 'ok' ? qo.data : undefined;
-  const lines = ql.state === 'ok' ? ql.data?.lines : undefined;
   const ds = qd.state === 'ok' ? qd.data : undefined;
   const owed = o ? owedItems(o.items) : [];
-  const counts = ledgerCounts((lines ?? []).filter((l) => l.date >= monthStart(today)));
   // Ruling 385: an open bill opens its document, as an Outstanding row does.
   const mayDetail = can(me.role, 'documents.pdf');
   const [doc, setDoc] = useState<DocumentRow | null>(null);
@@ -348,87 +309,14 @@ export function HomeScreen({
                             </Text>
                           </Pressable>
                         ))}
-                        {mayLedger &&
-                          (['RCT', 'JE'] as const).map((code) => (
-                            <Pressable
-                              key={code}
-                              accessibilityRole="link"
-                              onPress={() => go('ledger')}
-                              style={h.tile}
-                            >
-                              <View style={h.tileArt}>
-                                <View style={h.tileChip}>
-                                  <TypeChip code={code} />
-                                </View>
-                                <Icon
-                                  name={DOC_GLYPH[code] ?? 'documents'}
-                                  size={30}
-                                  color={t.ink700}
-                                />
-                              </View>
-                              <Text style={h.tileLabel}>
-                                {code === 'RCT' ? 'Receipts' : 'Journals'}
-                              </Text>
-                              <Text style={h.sub}>
-                                {lines ? `${counts[code]} to yesterday` : ' '}
-                              </Text>
-                            </Pressable>
-                          ))}
-                        {mayLedger && (
-                          <Pressable
-                            accessibilityRole="link"
-                            accessibilityLabel={`Statement, ${formatDmy(fy.from)} to ${formatDmy(fy.to)}`}
-                            onPress={() => go('ledger')}
-                            style={h.tile}
-                          >
-                            <View style={h.tileArt}>
-                              <Icon name="statement" size={30} color={t.ink700} />
-                            </View>
-                            <Text style={h.tileLabel}>Statement</Text>
-                            <Text style={h.sub}>
-                              {formatDmy(fy.from).slice(0, 5)} to {formatDmy(fy.to).slice(0, 5)}
-                            </Text>
-                          </Pressable>
-                        )}
                       </View>
                     </Sheet>
 
-                    {mayLedger ? (
-                      <Sheet>
-                        <SectionHeader
-                          title="Recent activity"
-                          link="See all"
-                          onLink={() => go('ledger')}
-                        />
-                        {lines && lines.length === 0 && (
-                          <Text style={h.empty}>No transactions this year</Text>
-                        )}
-                        {lines &&
-                          lines
-                            .slice(-5)
-                            .reverse()
-                            .map((l, i) => (
-                              <ActivityRow key={`${l.date}-${l.number}-${i}`} l={l} />
-                            ))}
-                        {lines && lines.length > 0 && (
-                          <Pressable
-                            accessibilityRole="link"
-                            onPress={() => go('ledger')}
-                            style={h.count}
-                          >
-                            <Text style={h.countText}>
-                              See full ledger ({lines.length} entries)
-                            </Text>
-                          </Pressable>
-                        )}
-                      </Sheet>
-                    ) : (
-                      <RecentDocuments
-                        items={qr.state === 'ok' ? qr.data?.items : undefined}
-                        today={today}
-                        onSeeAll={() => go('documents')}
-                      />
-                    )}
+                    <RecentDocuments
+                      items={qr.state === 'ok' ? qr.data?.items : undefined}
+                      today={today}
+                      onSeeAll={() => go('documents')}
+                    />
                   </>
                 )}
                 {/* Always shown, also when the account figures cannot be (never an empty Home). */}
@@ -498,7 +386,6 @@ export const h = StyleSheet.create({
   },
   acctLabel: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   acctFig: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
-  green: { color: t.green700 },
   empty: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   dueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   fill: { flex: 1 },
@@ -545,5 +432,4 @@ export const h = StyleSheet.create({
   actAmt: { alignItems: 'flex-end' },
   actGap: { gap: 4 },
   actFig: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
-  actDc: { fontFamily: fontFamily.semibold, fontSize: 11, color: t.ink600 },
 });

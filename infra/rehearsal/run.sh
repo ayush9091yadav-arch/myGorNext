@@ -254,7 +254,7 @@ pass "synthetic PDFs uploaded with the writer key and $published published throu
 node "$here/smoke.mjs" http://127.0.0.1:80 "$wkc" "$mobile" | tee -a "$log" | grep -E '^(PASS|FAIL)' >/dev/null ||
   fail "smoke.mjs (see $log)"
 grep -q '^FAIL' "$log" && fail "smoke.mjs"
-pass "smoke.mjs: every step passed (sign in, Home, Shop, a product, Outstanding, ledger, ledger and document PDFs, Report a problem, sign out)"
+pass "smoke.mjs: every step passed (sign in, Home, Shop, a product, Outstanding, no ledger (404), document PDF, Report a problem, sign out)"
 grep -q '^PASS  Document PDF' "$log" || fail "smoke.mjs did not open a document PDF"
 out="$("${CB[@]}" exec -T sync-worker node dist/cli/pdf-source.js check 2>&1)" || fail "pdf-source check after the upload: $out"
 grep -q '^pdf source ok: one uploaded PDF read' <<<"$out" || fail "pdf-source check after the upload: $out"

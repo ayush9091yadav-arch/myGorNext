@@ -8,7 +8,6 @@ import { t } from '../theme';
 export type IconName =
   | 'home'
   | 'dues'
-  | 'ledger'
   | 'documents'
   | 'account'
   | 'phone'
@@ -72,13 +71,6 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
           <>
             <Rect {...fl} x={3.5} y={6} width={17} height={13} rx={2} />
             <Path {...st} d="M3.5 10h17M7.5 14.5h3M7 6V4.5h10V6" />
-          </>
-        );
-      case 'ledger':
-        return (
-          <>
-            <Path {...fl} d="M5 4.5h11.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z" />
-            <Path {...st} d="M5 18a2 2 0 0 1 2-2h11.5M9 8.5h6M9 12h4" />
           </>
         );
       case 'documents':

@@ -107,7 +107,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       note downloaded from the bucket (`node apps/sync-worker/dist/cli/pdf-source.js match
 <file.pdf> <DocNum> <customer GSTIN>`). Both must print `MATCH`; the files stay on that
       machine. Result: IN ______ CN ______ Date ______. If either says NO, documents stay
-      "PDF not available yet" until the label list is fixed (the ledger PDF works either way).
+      "PDF not available yet" until the label list is fixed (Ruling 399: there is no ledger PDF any more).
 - [ ] **Re-rendered PDFs** (Ruling 293, built): a copy Inkwell renders again later (IRN after the
       grace period, an edit in SAP) replaces the published one once it passes the same checks;
       each replacement is in the audit log (`document.pdf_replaced`). Nothing to decide; migration
@@ -139,7 +139,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       proves a missing PDF answers "not there", i.e. the policy has ListBucket), and a pilot firm's
       invoice opens its PDF (step 9)
 - [ ] Pilot firms activated (`firm:activate`), then `ACCOUNT_SYNC_ENABLED=true` and the worker restarted. The first sync shows ok per firm and no `sync_mismatch` alert; later ticks show quiet firms `unchanged`; any `os_ledger_gap` alert explained (step 9)
-- [ ] Real-device smoke tests: Android and iPhone (Turnstile, OTP on WhatsApp, Home, Shop, ledger PDF, a document PDF, Report a problem, the bell and Notifications, sign out) (step 10)
+- [ ] Real-device smoke tests: Android and iPhone (Turnstile, OTP on WhatsApp, Home, Shop, no Ledger anywhere (Ruling 399), a document PDF, Report a problem, the bell and Notifications, sign out) (step 10)
 - [ ] The rollback steps are read and the previous release's images are kept on both VMs (`docs/deploy/rollback-runbook.md`)
 
 ## C. After the day

@@ -1,6 +1,6 @@
 /**
  * What the account screens show, worked out without React so it can be tested in node: which
- * tabs a role has, the ledger's rows in order, the document chips, the Outstanding number cards and the Home account card. The screens
+ * tabs a role has, the document chips, the Outstanding number cards and the Home account card. The screens
  * only lay these out. Same rules as the web (decision 90).
  */
 import {
@@ -11,15 +11,12 @@ import {
   dayBefore,
   financialYearStart,
   formatDmy,
-  formatDrCr,
-  groupByMonth,
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
   openGroupOf,
   owedItems,
   periodPresets,
   rangeProblem,
-  receiptsOf,
   shortDm,
   shortInr,
   sumMoney,
@@ -27,8 +24,6 @@ import {
   windowStart,
   type DocumentStatusFilter,
   type DocumentsSummary,
-  type LedgerLine,
-  type LedgerStatement,
   type OpenGroup,
   type OpenItem,
   type Outstanding,
@@ -39,13 +34,13 @@ import {
 
 /**
  * The bottom tabs (Ruling 348, amends 130; the Amazon India pattern): Home · Shop · Cart · You.
- * The "account" tab is labelled You; Outstanding, Ledger, Documents and Your Orders are pages
- * pushed over it from the You page, not tabs.
+ * The "account" tab is labelled You; Outstanding, Documents and Your Orders are pages pushed over
+ * it from the You page, not tabs (Ruling 399 took the Ledger out).
  */
 export type Tab = 'home' | 'shop' | 'cart' | 'account';
 
 /** The account pages pushed over the You tab (each with a back arrow to You). */
-export type YouPage = 'outstanding' | 'ledger' | 'documents';
+export type YouPage = 'outstanding' | 'documents';
 
 /** Where a link may go: a tab, or an account page (which opens over the You tab). */
 export type Dest = Tab | YouPage;
@@ -59,13 +54,12 @@ export const TAB_LABEL: Readonly<Record<Tab, string>> = {
 
 export const PAGE_LABEL: Readonly<Record<YouPage, string>> = {
   outstanding: 'Outstanding',
-  ledger: 'Ledger',
   documents: 'Documents',
 };
 
 /** An account page, or null for a tab. */
 export const youPageOf = (d: Dest): YouPage | null =>
-  d === 'outstanding' || d === 'ledger' || d === 'documents' ? d : null;
+  d === 'outstanding' || d === 'documents' ? d : null;
 
 /**
  * The bottom tabs for a role (Ruling 348): Home · Shop · Cart · You. Shop with catalogue.view
@@ -78,13 +72,11 @@ export function tabsFor(role: Role, cart = false): Tab[] {
 }
 
 /**
- * The account pages a role may open (Ruling 348): Outstanding and Documents for every role, the
- * ledger only with ledger.view (the rule of the old Ledger tab, Ruling 130).
+ * The account pages a role may open (Ruling 348): Outstanding and Documents for every role.
+ * Ruling 399: no Ledger page for anyone.
  */
-export function youPagesFor(role: Role): YouPage[] {
-  return (['outstanding', 'ledger', 'documents'] as const).filter(
-    (x) => x !== 'ledger' || can(role, 'ledger.view'),
-  );
+export function youPagesFor(): YouPage[] {
+  return ['outstanding', 'documents'];
 }
 
 /** The You page's 2x2 buttons (Ruling 348), in order; a hidden one closes the grid up. */
@@ -92,37 +84,26 @@ export type YouButton = 'orders' | YouPage;
 export const YOU_BUTTON_LABEL: Readonly<Record<YouButton, string>> = {
   orders: 'Your Orders',
   outstanding: 'Outstanding',
-  ledger: 'Ledger',
   documents: 'Documents',
 };
 export function youButtons(role: Role, orders: boolean): YouButton[] {
-  return [...(orders ? (['orders'] as const) : []), ...youPagesFor(role)];
+  return [...(orders ? (['orders'] as const) : []), ...youPagesFor()];
 }
 
-/** Rulings 349 and 385: the row helpers live in shared (the web uses them too). */
-export {
-  DOC_MISSING,
-  LEDGER_DOC_MISSING,
-  docRowOpens,
-  docSearchPath,
-  ledgerDocPath,
-  ledgerRowOpens,
-  openItemOpens,
-  pickDoc,
-  pickLedgerDoc,
-} from '@mygronext/shared';
+/** Ruling 385: the row helpers live in shared (the web uses them too). */
+export { DOC_MISSING, docRowOpens, docSearchPath, openItemOpens, pickDoc } from '@mygronext/shared';
 
 export type { Range, Until } from '@mygronext/shared';
 
 /**
  * How far a period may run on the phone (Ruling 212): from the sync window start (never before
- * DATA_START) to today (documents) or yesterday (the ledger).
+ * DATA_START) to today (documents) or yesterday.
  */
 export function periodBounds(today: string, until: Until): { min: string; max: string } {
   return { min: windowStart(), max: until === 'yesterday' ? dayBefore(today) : today };
 }
 
-/** This financial year, up to yesterday (the ledger) or today (documents), from the window start. */
+/** This financial year, up to yesterday or today (documents), from the window start. */
 export function thisFinancialYear(today: string, until: Until): Range {
   const { min, max } = periodBounds(today, until);
   const from = financialYearStart(max);
@@ -183,42 +164,6 @@ export function typedPeriodProblem(
   if (p) return p;
   if (applying && (!f || !t_)) return 'Enter both dates.';
   return '';
-}
-
-/** How many ledger lines a phone shows before "Load more" (Ruling R16). */
-export const PHONE_LINES = 25;
-
-export type LedgerRow =
-  | { kind: 'opening'; date: string; balance: string }
-  | { kind: 'more'; hidden: number }
-  | { kind: 'month'; label: string; n: number; debit: string; credit: string }
-  | { kind: 'line'; line: LedgerLine }
-  | { kind: 'total'; debit: string; credit: string }
-  | { kind: 'closing'; date: string; balance: string };
-
-/**
- * Ruling R16: Opening balance first, then the lines (the latest `limit` with "Load more (N
- * earlier)" above them), each month headed with its count and totals, then Total and Closing.
- */
-export function ledgerRows(s: LedgerStatement, limit: number | null): LedgerRow[] {
-  const hidden = limit === null ? 0 : Math.max(0, s.lines.length - limit);
-  const shown = s.lines.slice(hidden);
-  const rows: LedgerRow[] = [{ kind: 'opening', date: s.from, balance: s.opening }];
-  if (hidden > 0) rows.push({ kind: 'more', hidden });
-  for (const g of groupByMonth(shown, (l) => l.date)) {
-    const all = s.lines.filter((l) => l.date.slice(0, 7) === g.key);
-    rows.push({
-      kind: 'month',
-      label: g.label,
-      n: all.length,
-      debit: sumMoney(all.map((l) => l.debit)),
-      credit: sumMoney(all.map((l) => l.credit)),
-    });
-    for (const line of g.rows) rows.push({ kind: 'line', line });
-  }
-  rows.push({ kind: 'total', debit: s.debit, credit: s.credit });
-  rows.push({ kind: 'closing', date: s.to, balance: s.closing });
-  return rows;
 }
 
 export const DOC_TYPES: readonly { value: 'IN' | 'CN' | 'GR' | null; label: string }[] = [
@@ -312,14 +257,9 @@ export interface GlanceCard {
 
 /**
  * The money band's number cards on Outstanding (moved from Home, Ruling 127): Overdue, Due in 7
- * days, Last payment (ledger roles), Cheques in hand.
+ * days, Cheques in hand. Ruling 399: no Last payment card (it was read from the ledger).
  */
-export function glanceCards(
-  o: Outstanding,
-  lines: readonly LedgerLine[] | undefined,
-  mayLedger: boolean,
-  today: string,
-): GlanceCard[] {
+export function glanceCards(o: Outstanding, today: string): GlanceCard[] {
   const owed = owedItems(o.items);
   const overdue = owed.filter((i) => openGroupOf(i, today) === 'overdue');
   const oldest = overdue.reduce(
@@ -328,7 +268,6 @@ export function glanceCards(
   );
   const week = owed.filter((i) => openGroupOf(i, today) === 'week');
   const cheques = o.items.filter((i) => i.kind === 'cheque');
-  const last = lines ? receiptsOf(lines, 1)[0] : undefined;
   const cards: GlanceCard[] = [
     {
       title: 'Overdue',
@@ -352,13 +291,6 @@ export function glanceCards(
       to: 'outstanding',
     },
   ];
-  if (mayLedger)
-    cards.push({
-      title: 'Last payment',
-      value: last ? { money: last.credit } : null,
-      note: last ? `RCT ${shortDm(last.date)}` : lines ? 'none this year' : 'loading',
-      to: 'ledger',
-    });
   cards.push({
     title: 'Cheques in hand',
     value: { count: cheques.length },
@@ -399,9 +331,3 @@ export const openItemWhen = (i: OpenItem): string =>
     : i.kind === 'cheque' && i.cheque?.date
       ? formatDmy(i.cheque.date)
       : formatDmy(i.postedOn);
-
-/** Ruling 99: the R15 line, only when Outstanding less cheques equals the real ledger figure. */
-export const ledgerTieLine = (o: Outstanding, amount: (v: string) => string): string | null =>
-  o.tiesToLedger
-    ? `Less cheques in hand, already credited in ledger: ${amount(o.chequesInHand)} = Ledger balance ${formatDrCr(o.ledgerBalance)}`
-    : null;

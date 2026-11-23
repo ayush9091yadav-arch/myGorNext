@@ -60,12 +60,12 @@ describe('usage events on the web (Ruling 398)', () => {
 
   it('events go in one batch to POST /v1/events; log out and a firm switch wipe them', async () => {
     f.api({ 'POST /events': [{ status: 204 }] });
-    usage.record('ledger_view');
+    usage.record('offer_list_view');
     usage.record('outstanding_view');
     await usage.flush();
     expect(f.sent('POST', '/events')).toHaveLength(1);
     expect(usage.size()).toBe(0);
-    usage.record('ledger_view');
+    usage.record('outstanding_view');
     clearAccountCache(); // log out and firm switch both clear it
     expect(usage.size()).toBe(0);
   });
@@ -75,7 +75,7 @@ describe('usage events on the web (Ruling 398)', () => {
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('offline'))),
     );
-    expect(await sendUsage([{ kind: 'ledger_view' }])).toBe('retry');
+    expect(await sendUsage([{ kind: 'outstanding_view' }])).toBe('retry');
     f = fakeApi();
     f.api({
       'POST /events': [
@@ -85,7 +85,7 @@ describe('usage events on the web (Ruling 398)', () => {
         },
       ],
     });
-    expect(await sendUsage([{ kind: 'ledger_view' }])).toBe('retry');
+    expect(await sendUsage([{ kind: 'outstanding_view' }])).toBe('retry');
     f.api({
       'POST /events': [
         {
@@ -94,7 +94,7 @@ describe('usage events on the web (Ruling 398)', () => {
         },
       ],
     });
-    expect(await sendUsage([{ kind: 'ledger_view' }])).toBe('drop');
+    expect(await sendUsage([{ kind: 'outstanding_view' }])).toBe('drop');
   });
 });
 

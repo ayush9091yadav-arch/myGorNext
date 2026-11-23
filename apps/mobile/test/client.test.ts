@@ -262,7 +262,12 @@ describe('login flow', () => {
       secure.set('sid', 'sid-3');
       return new Response('{}', { status: 401 });
     });
-    expect(await client.requestBytes('/ledger/pdf', 'application/pdf')).toEqual({
+    expect(
+      await client.requestBytes(
+        '/documents/3a0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f/pdf',
+        'application/pdf',
+      ),
+    ).toEqual({
       ok: false,
       status: 401,
     });
@@ -296,7 +301,7 @@ describe('app version and the upgrade answer (Rulings 225, 226)', () => {
     await apiGet('/me', Schema);
     expect(headersOf(0).get('x-app-version')).toBe('0.3.1');
     fetchMock.mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
-    await requestBytes('/ledger/pdf', 'application/pdf');
+    await requestBytes('/documents/3a0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f/pdf', 'application/pdf');
     expect(headersOf(1).get('x-app-version')).toBe('0.3.1');
   });
 

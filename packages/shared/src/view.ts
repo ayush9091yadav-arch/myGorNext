@@ -3,7 +3,7 @@
  * "due soon" list, short amounts, month groups and the financial-year tallies. All money is
  * integer paise (bigint), never floats. Nothing here adds data the API did not send.
  */
-import type { DocumentStatus, LedgerLine, OpenItem } from './account.js';
+import type { DocumentStatus, OpenItem } from './account.js';
 import { formatInr, fromPaise, toPaise } from './money.js';
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -203,41 +203,6 @@ export function statusBadge(status: DocumentStatus, dueOn: string | null, today:
   }
 }
 
-/** Ledger tallies for a period (cancelled lines left out): what the partner bought and paid. */
-export interface LedgerTally {
-  /** Invoices (IN) debited. */
-  purchases: string;
-  /** Credit notes and goods returns (CN + GR) credited. */
-  credits: string;
-  /** Receipts (RCT) credited. */
-  payments: string;
-}
-
-export function ledgerTally(lines: readonly LedgerLine[]): LedgerTally {
-  let purchases = 0n;
-  let credits = 0n;
-  let payments = 0n;
-  for (const l of lines) {
-    if (l.cancelled) continue;
-    if (l.code === 'IN') purchases += toPaise(l.debit) - toPaise(l.credit);
-    else if (l.code === 'CN' || l.code === 'GR') credits += toPaise(l.credit) - toPaise(l.debit);
-    else if (l.code === 'RCT') payments += toPaise(l.credit) - toPaise(l.debit);
-  }
-  return {
-    purchases: fromPaise(purchases),
-    credits: fromPaise(credits),
-    payments: fromPaise(payments),
-  };
-}
-
-/** The latest receipts (RCT credits, not cancelled), newest first. */
-export function receiptsOf(lines: readonly LedgerLine[], n: number): LedgerLine[] {
-  return lines
-    .filter((l) => l.code === 'RCT' && !l.cancelled && toPaise(l.credit) > 0n)
-    .slice(-n)
-    .reverse();
-}
-
 /** Lines grouped by month, in the order given, with each month's debit and credit totals. */
 export interface MonthGroup<T> {
   key: string;
@@ -254,15 +219,4 @@ export function groupByMonth<T>(rows: readonly T[], dateOf: (r: T) => string): M
     else out.push({ key, label: monthLabel(key), rows: [r] });
   }
   return out;
-}
-
-/** Counts of ledger lines per document type in a period (cancelled lines left out). */
-export function ledgerCounts(lines: readonly LedgerLine[]): Record<'RCT' | 'JE', number> {
-  const c = { RCT: 0, JE: 0 };
-  for (const l of lines) {
-    if (l.cancelled) continue;
-    if (l.code === 'RCT') c.RCT += 1;
-    else if (l.code === 'JE') c.JE += 1;
-  }
-  return c;
 }

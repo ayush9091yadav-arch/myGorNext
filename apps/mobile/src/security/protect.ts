@@ -14,7 +14,7 @@ import { apiPost } from '../api/client';
 /**
  * The screenshot block (Ruling 220) and its audit (Ruling 221).
  *
- * While a protected screen is open (Home, every Shop screen, Outstanding, Ledger, Documents and
+ * While a protected screen is open (Home, every Shop screen, Outstanding, Documents and
  * Account, Ruling 233):
  * - `preventScreenCaptureAsync` sets FLAG_SECURE on Android (screenshots and recordings come out
  *   black, the recents preview is blank) and, on iOS 13+, hides the window from screenshots and

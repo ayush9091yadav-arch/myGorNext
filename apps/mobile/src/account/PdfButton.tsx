@@ -5,7 +5,7 @@ import { Icon } from './icons';
 import { openPdf, pdfMessage, type PdfAction } from './pdf';
 
 /**
- * Opens a ledger or document PDF in the phone's viewer (Ruling 135), and beside it "Share" hands
+ * Opens a document PDF in the phone's viewer (Ruling 135), and beside it "Share" hands
  * the same file to the system share sheet to save or send (Ruling 219). Shown only to roles with
  * the PDF permission and, on Documents, only on rows that have a PDF.
  */

@@ -70,7 +70,7 @@ describe('GET /v1/public/login-slides (Ruling 46, Task 12c)', () => {
     await slide(1, 'https://evil.example/s/1.png', 'All our brands, one partner');
     await slide(2, `${CDN}/s/2.svg`, 'Live offers and cashback');
     await slide(3, `${CDN}/s/3.webp`, 'Order in one tap');
-    await slide(4, `${CDN}/s/4.webp`, 'Your ledger and invoices, anytime');
+    await slide(4, `${CDN}/s/4.webp`, 'Your invoices and outstanding, anytime');
     expect(LoginSlides.parse((await get()).json()).slides.map((s) => s.order)).toEqual([4]);
   });
 

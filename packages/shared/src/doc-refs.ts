@@ -3,8 +3,8 @@ import { DOC_SEARCH_RE } from './catalogue-view.js';
 import { OPENING_CHEQUES_LABEL, OPENING_OPEN_LABEL } from './outstanding.js';
 
 /**
- * Anything that names a document by its type and number: a ledger line (Ruling 349), an open
- * item on Outstanding or a Home open bill (Ruling 385).
+ * Anything that names a document by its type and number: an open item on Outstanding or a Home
+ * open bill (Ruling 385). (Ruling 349's ledger rows went with the ledger, Ruling 399.)
  */
 export interface DocRef {
   code: string | null;
@@ -41,10 +41,10 @@ export function pickDoc<T extends { code: string; number: string }>(
 }
 
 /**
- * Ruling 385: an Outstanding open item (or a Home open bill) opens like a ledger row: only a
+ * Ruling 385: an Outstanding open item (or a Home open bill) opens its document: only a
  * document (never a cheque in hand) that is an IN, CN or GR, never the one rolled-up line for
  * what is older than the data start. The item's own id is the open item's, not the document's,
- * so the document is found by type and number like a ledger row.
+ * so the document is found by type and number.
  */
 export const openItemOpens = (
   i: Pick<OpenItem, 'kind' | 'code' | 'number'>,
@@ -59,10 +59,3 @@ export const openItemOpens = (
 export const DOC_MISSING = 'Details not available for this document';
 /** What a row says when the document could not be read. */
 export const DOC_FAILED = 'The document could not be opened. Try again.';
-
-/** The Ruling 349 names, kept: the ledger rows use the same helpers. */
-export const ledgerRowOpens = docRowOpens;
-export const ledgerDocPath = docSearchPath;
-export const pickLedgerDoc = pickDoc;
-export const LEDGER_DOC_MISSING = DOC_MISSING;
-export const LEDGER_DOC_FAILED = DOC_FAILED;

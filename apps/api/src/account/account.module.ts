@@ -4,14 +4,14 @@ import { AccountRepo } from './account.repo.js';
 import { DeliveriesController } from './deliveries.controller.js';
 import { DocumentsController } from './documents.controller.js';
 import { DownloadLimit } from './download-limit.js';
-import { LedgerController } from './ledger.controller.js';
 
 /**
- * Partner account data: summary, outstanding, the ledger statement (JSON and PDF)
- * and documents with their PDFs (plan 3); deliveries behind DELIVERIES_ENABLED (plan 4).
+ * Partner account data: summary, outstanding and documents with their PDFs (plan 3); deliveries
+ * behind DELIVERIES_ENABLED (plan 4). Ruling 399: no ledger statement (JSON or PDF) any more;
+ * /v1/ledger and /v1/ledger/pdf are not routes, so they answer 404.
  */
 @Module({
-  controllers: [AccountController, LedgerController, DocumentsController, DeliveriesController],
+  controllers: [AccountController, DocumentsController, DeliveriesController],
   providers: [AccountRepo, DownloadLimit],
   exports: [AccountRepo],
 })

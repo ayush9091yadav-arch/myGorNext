@@ -115,7 +115,7 @@ export function PeriodSheetView(p: PeriodSheetViewProps) {
 }
 
 /**
- * The Ledger's (until yesterday) and Documents' (until today) period picker: presets held inside
+ * The Documents' (until today) period picker (until yesterday is kept for a page that needs it): presets held inside
  * the window, or two typed days checked with the web's words; no native date picker.
  */
 export function PeriodPicker({

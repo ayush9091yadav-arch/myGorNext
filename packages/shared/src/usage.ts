@@ -20,7 +20,6 @@ export const SERVER_EVENT_KINDS = [
   'cart_qty',
   'order_placed',
   'document_download',
-  'ledger_download',
 ] as const;
 
 /**
@@ -39,7 +38,6 @@ export const CLIENT_EVENT_KINDS = [
   'offer_list_view',
   'order_view',
   'document_view',
-  'ledger_view',
   'outstanding_view',
   'notification_open',
 ] as const;
@@ -50,10 +48,18 @@ export const CLIENT_EVENT_KINDS = [
  */
 export const RESERVED_EVENT_KINDS = ['scheme_view', 'scheme_join', 'scheme_progress_view'] as const;
 
+/**
+ * Retired (Ruling 399, owner 23-11-2026: no ledger in myGroNext). Never recorded again and
+ * dropped by POST /v1/events; kept in the enum (and the table's check) only so the rows already
+ * written still read back. No destructive migration.
+ */
+export const RETIRED_EVENT_KINDS = ['ledger_view', 'ledger_download'] as const;
+
 export const USAGE_EVENT_KINDS = [
   ...SERVER_EVENT_KINDS,
   ...CLIENT_EVENT_KINDS,
   ...RESERVED_EVENT_KINDS,
+  ...RETIRED_EVENT_KINDS,
 ] as const;
 export const UsageEventKind = z.enum(USAGE_EVENT_KINDS);
 export type UsageEventKind = z.infer<typeof UsageEventKind>;
@@ -83,7 +89,6 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   offer_list_view: null,
   order_view: 'order',
   document_view: 'document',
-  ledger_view: null,
   outstanding_view: null,
   notification_open: 'notification',
 };
@@ -175,6 +180,7 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   order_view: NoProps,
   document_view: z.strictObject({ doc: DocCode }),
   document_download: z.strictObject({ doc: DocCode }),
+  // Retired (Ruling 399): history only.
   ledger_view: NoProps,
   ledger_download: NoProps,
   outstanding_view: NoProps,

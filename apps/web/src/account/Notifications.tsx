@@ -103,8 +103,9 @@ export function hrefOf(link: NotificationLink): string {
   switch (link.page) {
     case 'documents':
       return '#documents';
-    case 'ledger':
-      return '#ledger';
+    // Ruling 399: a payment received opens Outstanding (no ledger page).
+    case 'outstanding':
+      return '#outstanding';
     case 'offer':
       return `#offer/${link.id}`;
     case 'product':

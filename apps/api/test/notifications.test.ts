@@ -200,7 +200,7 @@ describe('GET /v1/notifications', () => {
     ]);
     expect(la.items.map((i) => i.link)).toEqual([
       { page: 'product', id: itemId },
-      { page: 'ledger' },
+      { page: 'outstanding' },
       { page: 'documents', number: '5001' },
       { page: 'offer', id: offerId },
     ]);

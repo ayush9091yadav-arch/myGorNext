@@ -307,7 +307,7 @@ export function DocumentDetail({
   onBack: () => void;
   onDownload: (d: DocumentRow) => void;
   busy: boolean;
-  /** The page the back button returns to (Documents, or the Ledger: Ruling 349). */
+  /** The page the back button returns to (Documents, Outstanding or Home). */
   backLabel?: string;
 }) {
   // A related document opens over this one; Back returns to it.

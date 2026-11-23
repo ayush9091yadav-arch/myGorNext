@@ -121,13 +121,11 @@ describe('PDFs in the app (Ruling 135)', () => {
   });
 
   it('Share fetches into the same cache folder and hands the file to the share sheet (Ruling 219)', async () => {
-    fetchMock.mockResolvedValueOnce(pdfRes('ledger-2026-04-01-2026-11-20.pdf'));
-    expect(await pdf.openPdf('/ledger/pdf?from=2026-04-01&to=2026-11-20', 'l.pdf', 'share')).toBe(
-      'ok',
-    );
+    fetchMock.mockResolvedValueOnce(pdfRes('CN-7001.pdf'));
+    expect(await pdf.openPdf('/documents/cn/pdf', 'c.pdf', 'share')).toBe('ok');
     expect(shared.calls).toEqual([
       [
-        'file:///cache/pdf/ledger-2026-04-01-2026-11-20.pdf',
+        'file:///cache/pdf/CN-7001.pdf',
         expect.objectContaining({ mimeType: 'application/pdf', UTI: 'com.adobe.pdf' }),
       ],
     ]);
@@ -142,7 +140,7 @@ describe('PDFs in the app (Ruling 135)', () => {
 
   it('429 says too many downloads; other failures say it could not be opened', async () => {
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: 429 }));
-    const r = await pdf.openPdf('/ledger/pdf?from=2026-04-01&to=2026-11-19', 'ledger.pdf');
+    const r = await pdf.openPdf('/documents/in/pdf', 'in.pdf');
     expect(r).toBe('rate_limited');
     expect(pdf.pdfMessage(r)).toBe('Too many downloads. Try again later.');
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: 404 }));
@@ -169,9 +167,9 @@ describe('PDFs in the app (Ruling 135)', () => {
     expect(pdf.safePdfName('../../etc/passwd')).toBe('etc-passwd.pdf');
     expect(pdf.safePdfName('')).toBe('document.pdf');
     expect(client.dispositionName('attachment; filename="a/b.pdf"')).toBeNull();
-    fetchMock.mockResolvedValueOnce(pdfRes('ledger-2026-04-01-2026-11-19.pdf'));
-    await pdf.openPdf('/ledger/pdf?from=2026-04-01&to=2026-11-19', 'fallback.pdf');
-    expect(fsState.files.has('file:///cache/pdf/ledger-2026-04-01-2026-11-19.pdf')).toBe(true);
+    fetchMock.mockResolvedValueOnce(pdfRes('GR-2026-11-19.pdf'));
+    await pdf.openPdf('/documents/gr/pdf', 'fallback.pdf');
+    expect(fsState.files.has('file:///cache/pdf/GR-2026-11-19.pdf')).toBe(true);
   });
 
   it('clearPdfs empties the folder and never throws', () => {
@@ -220,7 +218,7 @@ describe('opening another firm (Rulings 135, 136)', () => {
 
   it('drops the old firm tree and its PDFs before /me is read with the new bearer', async () => {
     fsState.dirs.add('file:///cache/pdf');
-    fsState.files.set('file:///cache/pdf/ledger.pdf', new Uint8Array([1]));
+    fsState.files.set('file:///cache/pdf/IN-5001.pdf', new Uint8Array([1]));
     fetchMock.mockResolvedValueOnce(switched());
     const steps: string[] = [];
     const ok = await firm.openFirm(OTHER.id, {
