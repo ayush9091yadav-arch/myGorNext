@@ -1244,3 +1244,114 @@ records (what GroNext holds, keeps and runs the account from). The short consent
 so its version stays `pilot-2`. The "Ledger mismatch" problem type stays: a dealer may still report
 that our figures differ from their books. The screenshot audit still accepts `ledger` from an older build.
 Undo: revert this branch's merge.
+
+## Ruling 405 (owner 23-11-2026): Frequently bought together, and Help with this order
+
+The owner picked both features on 23-11-2026. The details below were decided on the owner's behalf
+(owner autonomy, 19-11).
+
+**A. Frequently bought together (FBT).**
+(a) **Source.** Real SAP A/R invoices from the last 12 months, read SELECT-only by a nightly Sales
+Connect job (`sales_connect.portal.affinity.nightly`, after the nightly sales job) through `SapReader`.
+The job leaves out:
+- internal transfers (`EXCLUDED_SQL` of documents.py: BP group 109, the `NNINT%` series, the same GSTIN);
+- Replacement documents (`SALES_EXCLUDED_SLP_CODE`);
+- cancelled documents, zero-price lines and non-stock items.
+
+Card codes are used only in memory to form baskets. They are never stored or sent.
+(b) **Baskets and scores.** A basket is one customer's invoices within 3 days of the basket's first
+invoice, so "the same invoice" and "the same customer within a few days" both count. A basket of more
+than 30 items is a stock-up and is dropped. Confidence(A→B) = n(A,B)/n(A); lift = confidence /
+(n(B)/N).
+- **Item pairs** need at least 3 baskets, at least 3 different customers, lift ≥ 1.5 and confidence
+  ≥ 0.02. B must be in another item group (a laptop is not "bought together" with another laptop). The
+  top 8 are kept.
+- **Group fallback** uses the same formulas on item groups: at least 3 baskets and 3 customers, lift
+  ≥ 1.5, confidence ≥ 0.01, top 5. It also keeps each group's 10 best sellers. When an item has too few
+  pairs of its own, its related groups supply the best-selling listed items that are in stock.
+- Only catalogue codes and listed groups leave Sales Connect.
+(c) **Transport.** A new SC-2 feed kind, `affinity` (`sales_connect.portal.affinity_feed?v=1`), on the
+feed keys and signing of the catalogue, offers and team feeds. It is not a catalogue field, because the
+catalogue schema is strict on both sides and an older portal would refuse a new field. The feed carries
+codes, confidence and lift only: no basket or customer counts, no card code and no stock key. The
+myGroNext sync worker stores it nightly and replaces it whole. A failed or empty read keeps the last
+good copy.
+(d) **Display.** The product page shows the section on the web and the phone, Amazon style: a
+checkbox per item, the total, and "Add all N to cart". The rules:
+- Suggestions are only products that are listed, visible and in stock (in the catalogue feed,
+  Ruling 340).
+- The bundle's own add-ons are never suggested.
+- The section is hidden when fewer than 2 suggestions are left. At most 3 are shown.
+- Prices and the total show only to roles that see prices. Add to cart only where ordering is allowed
+  (Owner and Purchaser, ordering on).
+- Usage event `fbt_add`.
+
+A read-only check on live SAP (23-11) found:
+- laptops → laptop bags, wireless keyboard and mouse combos, earbuds;
+- ACs → vacuum cleaner, air cooler, refrigerator, TV.
+
+**B. Help with this order.**
+(e) **What it is.** An Owner or Purchaser (the roles that see orders) can ask GroNext for help on any
+order of the firm that GroNext received:
+- **type:** Missing item, Damaged item, Wrong item, Delivery delay, Invoice / price question, or Other;
+- **note:** optional, plain text, 1-500 characters;
+- **photos:** up to 4.
+
+In Sales Connect it becomes a **Partner Issue** (source Partner Portal) linked to the customer, the
+order's SOA and its salesperson. It is **never an RMA**: dealers do not raise RMAs, and the sales team
+writes them (see myGroNext payments and RMA). The form says so ("This is not a return request").
+Limits:
+- 5 per order;
+- 10 per person per IST day;
+- none on an order GroNext never received (`not_sent`; the API answers 422 `issue_order_not_sent`).
+(f) **Who sees it.** Requests belong to the order and so to the firm. Every Owner and Purchaser of the
+firm sees an order's requests and replies, as they see the order (firm-wide, Ruling 255). Accounts and
+Viewer see nothing: the routes answer 403 (`orders.view`, pinned in the access matrix). RLS keeps
+every other firm out.
+(g) **Photos.**
+- **Web:** the browser shrinks each photo to at most 1,600 px on the long side and re-encodes it as
+  JPEG of at most 1 MB. Re-drawing it drops the camera's EXIF data (place and phone).
+- **API:** it checks each photo's bytes (JPEG, PNG or WebP magic) and size. The route's own body limit
+  is about 5.6 MB; the global limit stays 1 MB.
+- **Storage:** photos sit in `dealer.order_issue_photo`, which the API can only insert, never read
+  back. The worker deletes them in the transaction that records Sales Connect's ack, so the portal
+  keeps no copy. Sales Connect keeps them as the issue's private files.
+- **Phone:** it sends no photos for now. The app has no photo picker, and adding one
+  (expo-image-picker) is a new package that needs the owner's approval: a follow-up. The phone form
+  says photos can be added on the website.
+(h) **Transport.** These are sibling endpoints on the SC-7 order channel. They use its keys
+(`ORDER_KEYS`), signing, signed answers and signed refusals. The new URLs are `ORDER_ISSUE_PUSH_URL`
+and `ORDER_ISSUE_STATUS_URL`, both or neither. Without them, requests wait in their outbox. The body
+cap is 7 MB.
+- **Push.** An issue goes only after its order was acknowledged, and is refused if the order was
+  refused. Dedupe is on the issue id (a 409 counts as received). Retries back off as for orders;
+  after about a week the issue is refused and the partner reads "Not received by GroNext. Please call
+  your GroNext team."
+- **Status pull.** Every 5 minutes the worker asks about 20 acknowledged issues: open ones, and closed
+  ones for 7 days after they close. The answer is strict. It carries Open / Closed and only the
+  comments a GroNext person ticked **Visible to partner** (text and time). It never carries an
+  author, an internal comment or a closing note: an extra field or a stock-like key refuses the whole
+  answer. Contract: docs/order-request-contract.md section 8.
+(i) **Notices.** Each new reply, and the move to Closed, makes one in-app notice (new kind `issue`, in
+the app only, never a message, like `order`) for the firm's Owner and Purchaser. It opens the order and
+its words name the order only: "GroNext replied about order MG-…" and "Your request for help on order
+MG-… is closed".
+(j) **Where it shows.**
+- On the order (web and phone), the section "Help with this order": each request's type, reference
+  (PI-…), status, note, photo count and hand-over (sending, or not received), GroNext's replies, and
+  "Your GroNext team will reply here, usually within 1 working day" while it is open.
+- Under Account / You, "Help with orders": the firm's requests from the last 6 months, each opening
+  its order.
+- Usage event `issue_raised` (type and photo count only).
+- Audit `order.issue` (ids, type, counts; never the note).
+(k) **Privacy notice** (code and the owner's file, kept chmod 600): "change requests and problems you
+report, and photos you attach"; and the app reads no photos on the phone except the ones the partner
+chooses to attach to a problem.
+(l) **Access** (Ruling 266): GET /v1/orders/:id/issues, GET /v1/order-issues and POST
+/v1/orders/:id/issues behave as follows:
+- Owner and Purchaser: allowed while ordering is on;
+- Accounts and Viewer: 403;
+- no session: 401;
+- ordering off: 404, as for every ordering route.
+
+No existing route, screen or notice changes for any role.
