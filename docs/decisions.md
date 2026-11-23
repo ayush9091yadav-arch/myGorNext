@@ -1325,9 +1325,12 @@ also shows in the app.
 (g) **Usage events** (Ruling 398): `letter_view` (the screen) and `letter_download` (the file as a
 download, with its type). The privacy notice (shared text and the owner's file) says "customer offers,
 orders, documents and letters you open".
-(h) **Storage** (migration 045): `catalogue.letter`, `letter_firm`, `letter_file` (the bytes), `letter_read`
-and `letter_sync_state`; `portal_api` reads and marks its own reads; `portal_sync` writes. The notice kind
-`letter` (ref = the letter code).
+(h) **Storage** (migration 045): the content in the catalogue schema (`catalogue.letter`,
+`catalogue.letter_file` with the bytes, `catalogue.letter_sync_state`; RLS by audience on the first two),
+the per-firm rows in the dealer schema with the canonical firm key (`dealer.letter_firm`, the audience;
+`dealer.letter_read`, the read marks, written by the API only after it read the letter through RLS). Both
+dealer tables go with a retired firm's account data (Ruling 267). `portal_sync` writes the rest. The
+notice kind `letter` (ref = the letter code).
 (i) **Access matrix** (Ruling 266): GET /v1/letters, /v1/letters/:id and /v1/letters/:id/files/:fileId for
 Owner and Purchaser; every other cell unchanged.
 
