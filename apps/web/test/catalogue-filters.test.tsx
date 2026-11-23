@@ -60,6 +60,7 @@ const facets = {
     { slug: 'aio', name: 'Aio', count: 6 },
   ],
 };
+// total 25: a list of 4 or fewer shows no side panel (Ruling 374).
 const panel = async () => within(await screen.findByRole('region', { name: 'Filters' }));
 const hashAfter = async (want: string) => waitFor(() => expect(window.location.hash).toBe(want));
 
@@ -75,11 +76,11 @@ describe('product list filters (Ruling 342)', () => {
   afterEach(() => document.getElementById('wide')?.remove());
   it('the side panel: item group, brand, price for price roles, show only; each opens the list', async () => {
     f.api({
-      [`GET ${LAPTOPS}`]: [catList([card(1)], { facets })],
-      [`GET ${LAPTOPS}&brand=orbit`]: [catList([card(2)], { facets })],
-      [`GET ${LAPTOPS}&brand=nimbus%2Corbit`]: [catList([card(3)], { facets })],
+      [`GET ${LAPTOPS}`]: [catList([card(1)], { facets, total: 25 })],
+      [`GET ${LAPTOPS}&brand=orbit`]: [catList([card(2)], { facets, total: 25 })],
+      [`GET ${LAPTOPS}&brand=nimbus%2Corbit`]: [catList([card(3)], { facets, total: 25 })],
       [`GET ${LAPTOPS}&brand=nimbus%2Corbit&minPrice=25000&maxPrice=50000`]: [
-        catList([card(4)], { facets }),
+        catList([card(4)], { facets, total: 25 }),
       ],
     });
     const user = await open('#products?category=IT&group=laptops');
@@ -154,9 +155,11 @@ describe('product list filters (Ruling 342)', () => {
 
   it('a typed price range and the quick toggles', async () => {
     f.api({
-      [`GET ${LAPTOPS}`]: [catList([card(1)], { facets })],
-      [`GET ${LAPTOPS}&minPrice=5000&maxPrice=30000`]: [catList([card(2)], { facets })],
-      [`GET ${LAPTOPS}&has=offer&minPrice=5000&maxPrice=30000`]: [catList([card(3)], { facets })],
+      [`GET ${LAPTOPS}`]: [catList([card(1)], { facets, total: 25 })],
+      [`GET ${LAPTOPS}&minPrice=5000&maxPrice=30000`]: [catList([card(2)], { facets, total: 25 })],
+      [`GET ${LAPTOPS}&has=offer&minPrice=5000&maxPrice=30000`]: [
+        catList([card(3)], { facets, total: 25 }),
+      ],
     });
     const user = await open('#products?category=IT&group=laptops');
     const p = await panel();
@@ -172,7 +175,7 @@ describe('product list filters (Ruling 342)', () => {
 
   it('roles without prices: no price section, and a price range in a link is never sent', async () => {
     for (const [i, role] of (['viewer', 'accounts'] as Role[]).entries()) {
-      f.api({ [`GET ${LAPTOPS}`]: [catList([plainCard(1)], { facets })] });
+      f.api({ [`GET ${LAPTOPS}`]: [catList([plainCard(1)], { facets, total: 25 })] });
       await open('#products?category=IT&group=laptops&minPrice=1000&maxPrice=9000', as(role));
       const p = await panel();
       expect(p.getByText('Brand')).toBeInTheDocument();
@@ -188,8 +191,8 @@ describe('product list filters (Ruling 342)', () => {
 
   it('the narrow sheet keeps a draft until Show results', async () => {
     f.api({
-      [`GET ${LAPTOPS}`]: [catList([card(1)], { facets })],
-      [`GET ${LAPTOPS}&brand=orbit&new=1`]: [catList([card(2)], { facets })],
+      [`GET ${LAPTOPS}`]: [catList([card(1)], { facets, total: 25 })],
+      [`GET ${LAPTOPS}&brand=orbit&new=1`]: [catList([card(2)], { facets, total: 25 })],
     });
     const user = await open('#products?category=IT&group=laptops');
     await user.click(await screen.findByRole('button', { name: 'Filters (2)' }));
@@ -208,7 +211,9 @@ describe('product list filters (Ruling 342)', () => {
   it('a refused price range reloads without it and says so', async () => {
     f.api({
       [`GET ${LAPTOPS}&minPrice=1000`]: [apiError(400, 'price_filter_unavailable')],
-      [`GET ${LAPTOPS}`]: [catList([plainCard(1, { priceWithheld: 'stale' })], { facets })],
+      [`GET ${LAPTOPS}`]: [
+        catList([plainCard(1, { priceWithheld: 'stale' })], { facets, total: 25 }),
+      ],
     });
     await open('#products?category=IT&group=laptops&minPrice=1000');
     expect(await screen.findByText('Price order cannot be shown right now')).toBeInTheDocument();

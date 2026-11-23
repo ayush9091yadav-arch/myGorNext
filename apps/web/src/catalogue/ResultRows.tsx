@@ -1,0 +1,264 @@
+import { useCallback, useState } from 'react';
+import {
+  ProductResponse,
+  ProductsResponse,
+  benefitCards,
+  fewAnchor,
+  offerSummary,
+  popularBrands,
+  popularGroups,
+  productPath,
+  similarOrder,
+  underItems,
+  underRails,
+  withText,
+  type LandingCount,
+  type LandingRail,
+  type ProductCard as Card,
+} from '@mygronext/shared';
+import { AddToCart } from '../orders/AddToCart';
+import { CardPrice, Photo } from './ProductCard';
+import { RailFetch, RailView } from './CategoryLanding';
+import {
+  CATEGORY_NAME,
+  listHash,
+  productHash,
+  productsPath,
+  useCatalogueHome,
+  useCatalogueQuery,
+  type ListQuery,
+} from './useCatalogue';
+import './results.css';
+
+/*
+ * Ruling 374 (owner 23-11-2026: one search result "looks a lot empty"): a few results (1 to 4)
+ * as wide Amazon-style rows, rails under them, and a search with no results that offers real
+ * lists to open. Real data only: the row's group, part number, warranty and offers come from
+ * the product's own read (`GET /catalogue/products/:id`, the same read and in-memory copy the
+ * product page uses); no stock (decision 104), no MRP or discount (111), no figure worked from
+ * an offer (347).
+ */
+
+const productsText = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
+
+/** One wide result: a big photo, the full name, the listed facts, the offers line, the price. */
+function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
+  const q = useCatalogueQuery(productPath(p.id), ProductResponse);
+  const full = q.state === 'ok' ? q.data : undefined;
+  const summary = full ? offerSummary(benefitCards(full.offers)) : null;
+  const facts: [string, string][] = [
+    ...(p.model ? [['Model', p.model] as [string, string]] : []),
+    ...(full?.partNo && full.partNo !== p.model
+      ? [['Part no.', full.partNo] as [string, string]]
+      : []),
+    ...(full?.warranty ? [['Warranty', full.warranty] as [string, string]] : []),
+  ];
+  const href = productHash(p.id);
+  return (
+    <li className="rr">
+      <a className="rr-art" href={href} tabIndex={-1} aria-hidden="true">
+        <Photo id={p.photo?.id} alt="" eager={eager} />
+        {(p.isNew || p.bundle) && (
+          <span className="pc-tags">
+            {p.isNew && <span className="pc-new">New</span>}
+            {p.bundle && <span className="pc-bundle">Bundle</span>}
+          </span>
+        )}
+      </a>
+      <div className="rr-info">
+        <h2 className="rr-name">
+          <a href={href}>{p.name}</a>
+        </h2>
+        <p className="rr-where">
+          <span className="rr-brand">{p.brand}</span>
+          {full && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <a href={listHash({ group: full.group.slug })}>{full.group.name}</a>
+              <span aria-hidden="true"> · </span>
+              <span>{CATEGORY_NAME[full.category]}</span>
+            </>
+          )}
+        </p>
+        {facts.length > 0 && (
+          <dl className="rr-facts">
+            {facts.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {p.bundle && <p className="rr-with">{withText(p.bundle)}</p>}
+        {summary ? (
+          <p className="rr-offers">
+            <span className="rr-offers-k">Customer offers</span>
+            <span className="rr-offers-v">{summary}</span>
+            <a href={href}>See offers</a>
+          </p>
+        ) : (
+          !full &&
+          p.offerCount > 0 && (
+            <p className="rr-offers">
+              <span className="rr-offers-k">
+                {p.offerCount === 1 ? 'Brand offer' : `${p.offerCount} brand offers`}
+              </span>
+              <a href={href}>See offers</a>
+            </p>
+          )
+        )}
+      </div>
+      <div className="rr-buy">
+        <CardPrice price={p.price} withheld={p.priceWithheld} />
+        <AddToCart
+          compact
+          productId={p.id}
+          name={p.name}
+          priced={!p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+        />
+        <a className="rr-open" href={href}>
+          View details
+        </a>
+      </div>
+    </li>
+  );
+}
+
+/** A few results (shared `wideRows`) as wide rows; the grid takes over from 5. */
+export function ResultRows({ items }: { items: readonly Card[] }) {
+  return (
+    <ul className="rrows" aria-label="Products">
+      {items.map((p, i) => (
+        <ResultRow key={p.id} p={p} eager={i < 2} />
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The rails under a short list (shared `underRails`): Ruling 373's "More in <category>" for a
+ * short category list; else, for a few results, Similar products, More from <brand> and
+ * Customer offers in <group>. The listed cards are left out, each rail opens on products not
+ * shown above, and a rail with fewer than 2 of its own is dropped.
+ */
+export function UnderRails({
+  query,
+  total,
+  hasMore,
+  items,
+  facets,
+}: {
+  query: ListQuery;
+  total: number;
+  hasMore: boolean;
+  items: readonly Card[];
+  facets: { groups: readonly LandingCount[]; brands: readonly LandingCount[] };
+}) {
+  const rails = underRails(
+    query,
+    total,
+    hasMore,
+    query.category ? CATEGORY_NAME[query.category] : '',
+    fewAnchor(facets),
+  );
+  const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
+  const report = useCallback((id: string, got: readonly Card[]) => {
+    setSeen((x) => (x[id] === got ? x : { ...x, [id]: got }));
+  }, []);
+  if (rails.length === 0) return null;
+  const like = items[0];
+  const shown = underItems(
+    items,
+    rails.map((r) => {
+      const got = seen[r.id] ?? [];
+      return { id: r.id, items: r.id === 'similar' && like ? similarOrder(got, like) : got };
+    }),
+  );
+  return (
+    <div className="lp lp-more">
+      {rails.map((r) => (
+        <RailFetch key={`f-${r.id}`} rail={r} report={report} />
+      ))}
+      <div className="lp-rails">
+        {rails.map((r) => {
+          const got = shown[r.id] ?? [];
+          return got.length > 0 ? <RailView key={r.id} rail={r} items={got} /> : null;
+        })}
+      </div>
+    </div>
+  );
+}
+
+const NEW_RAIL: LandingRail = {
+  id: 'new',
+  title: 'New arrivals',
+  query: { new: '1' },
+  source: 'first',
+};
+
+/**
+ * A search with no results (Ruling 374): what to try, then real lists to open: the catalogue's
+ * biggest item groups (Home read), its biggest brands (the list of all products) and New
+ * arrivals. Each block is left out while its read is not in.
+ */
+export function NoResults({ term }: { term: string }) {
+  const home = useCatalogueHome();
+  const all = useCatalogueQuery(productsPath({}), ProductsResponse);
+  const hd = home.state === 'ok' ? home.data : undefined;
+  const groups = hd ? popularGroups(hd.categories) : [];
+  const brands = all.state === 'ok' && all.data ? popularBrands(all.data.facets.brands) : [];
+  const fresh = hd ? hd.newLaunches.slice(0, 12) : [];
+  return (
+    <div className="nores">
+      <div className="nores-head">
+        <h2 className="nores-title">No products match “{term}”</h2>
+        <p className="nores-tips">
+          Check the spelling, try fewer words, or search by a model or part number.
+        </p>
+      </div>
+      {groups.length > 0 && <Shortcuts id="types" title="Popular types" list={groups} by="group" />}
+      {brands.length > 0 && (
+        <Shortcuts id="brands" title="Shop by brand" list={brands} by="brand" />
+      )}
+      {fresh.length >= 2 && (
+        <div className="lp-rails">
+          <RailView rail={NEW_RAIL} items={fresh} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Shortcuts({
+  id,
+  title,
+  list,
+  by,
+}: {
+  id: string;
+  title: string;
+  list: readonly LandingCount[];
+  by: 'group' | 'brand';
+}) {
+  const h = `h-nores-${id}`;
+  return (
+    <section className="lp-mod" aria-labelledby={h}>
+      <div className="lp-mod-head">
+        <h3 id={h} className="lp-mod-title">
+          {title}
+        </h3>
+      </div>
+      <ul className="lp-brands" aria-labelledby={h}>
+        {list.map((x) => (
+          <li key={x.slug}>
+            <a href={listHash(by === 'group' ? { group: x.slug } : { brand: x.slug })}>
+              <span className="lp-brand-name">{x.name}</span>{' '}
+              <span className="lp-brand-n">{productsText(x.count)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

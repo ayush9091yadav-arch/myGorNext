@@ -210,3 +210,24 @@ export function seeAllOffers(
   const brands = new Set(offers.map((o) => o.brand.slug));
   return { brand: brands.size === 1 ? [...brands][0] : undefined };
 }
+
+/** The longest brand wording kept in a one-line summary. */
+const SUMMARY_TEXT = 40;
+
+/**
+ * The one line under a search result (Ruling 374): the offer cards' benefits, at most `max`
+ * ("Up to ₹4,000 card cashback · Up to ₹500 UPI cashback · No-cost EMI · +1 more"). Same
+ * Ruling 347: only what the brand stated, never a figure worked from a price. Null for none.
+ */
+export function offerSummary(cards: readonly BenefitCard[], max = 3): string | null {
+  const parts = cards.map((c) => {
+    if (c.kind === 'cashback' && c.lead) return c.lead.replace(/ cashback$/, ' card cashback');
+    if (c.kind === 'upi' && c.lead) return c.lead.replace(/ cashback$/, ' UPI cashback');
+    if (c.lead) return c.lead;
+    const t = c.text.split(' · ')[0] ?? c.text;
+    return t.length > SUMMARY_TEXT ? `${t.slice(0, SUMMARY_TEXT - 1).trimEnd()}…` : t;
+  });
+  if (parts.length === 0) return null;
+  const rest = parts.length - max;
+  return [...parts.slice(0, max), ...(rest > 0 ? [`+${rest} more`] : [])].join(' · ');
+}

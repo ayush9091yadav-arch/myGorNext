@@ -240,7 +240,7 @@ describe('offers: pages', () => {
     });
     await open('#products?has=bundle');
     expect(await screen.findByRole('heading', { level: 1, name: 'Bundles' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Nimbus Book 7/ })).toHaveTextContent(
+    expect(screen.getByRole('link', { name: /Nimbus Book 7/ }).closest('li')).toHaveTextContent(
       '+ Laptop bag + 2 × Wireless mouse',
     );
   });
