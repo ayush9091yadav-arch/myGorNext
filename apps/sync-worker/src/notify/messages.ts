@@ -284,7 +284,7 @@ export class NotificationMessages {
     }
     const prefs = prefsOf(r);
     const category = CATEGORY_OF[r.kind];
-    if (category === null || r.kind === 'order' || r.kind === 'letter') {
+    if (category === null || r.kind === 'order' || r.kind === 'issue' || r.kind === 'letter') {
       await this.finish(r.id, 'skipped', 'no_access');
       return false;
     }

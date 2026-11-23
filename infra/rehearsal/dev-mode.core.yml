@@ -14,4 +14,6 @@ services:
       ORDER_PUSH_URL: ''
       ORDER_STATUS_URL: ''
       ORDER_KEYS: ''
+      ORDER_ISSUE_PUSH_URL: ''
+      ORDER_ISSUE_STATUS_URL: ''
       PROVISIONING_KEYS: dev:bXlncm9uZXh0LWRldi1wcm92aXNpb25pbmcta2V5ISE=

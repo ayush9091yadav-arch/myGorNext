@@ -30,6 +30,7 @@ const CARD_KEYS = [
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
 const PRODUCT_EXTRA = [
+  'boughtTogether',
   'brandSlug',
   'category',
   'group',
@@ -763,6 +764,8 @@ describe('GET /v1/catalogue/products/:id', () => {
         bundle: null,
         offerCount: 0,
         offers: [],
+        // no affinity pairs in this file: the section is empty
+        boughtTogether: [],
         // Ruling 415: a name without the "/"-separated spec list gives no chips.
         specs: [],
       };

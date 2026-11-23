@@ -31,6 +31,7 @@ import { byName, unitsText } from './model';
 import { PickupBlockText } from './Delivery';
 import { Block, Btn, Row, StateBadge, o } from './ui';
 import { useUsageView } from '../usage';
+import { OrderHelp } from './OrderHelp';
 import { SkeletonListRows } from '../ui/Skeleton';
 
 const when = (iso: string): string => {
@@ -609,6 +610,8 @@ export function OrderScreen({
           onClose={() => setAsking(null)}
         />
       )}
+      {/* Ruling 405: help with an order GroNext received (Owner and Purchaser, like the order). */}
+      {state === 'ok' && d && <OrderHelp orderId={d.id} canAsk={d.state !== 'not_sent'} />}
     </ScrollView>
   );
 }

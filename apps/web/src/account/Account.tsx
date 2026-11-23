@@ -7,6 +7,8 @@ import {
 } from '@mygronext/shared';
 import { useState } from 'react';
 import { useMe, useSession } from '../session';
+import { MyOrderIssues } from '../orders/OrderHelp';
+import { useOrdering } from '../orders/cart';
 import { Devices } from './Devices';
 import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
@@ -32,6 +34,7 @@ function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: 
  */
 export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
   const me = useMe();
+  const { view: seesOrders } = useOrdering();
   const { logout } = useSession();
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState('');
@@ -127,6 +130,9 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
             </li>
           </ul>
         </section>
+
+        {/* Ruling 405: the firm's requests for help on orders (Owner and Purchaser). */}
+        {seesOrders && <MyOrderIssues />}
 
         <Devices />
 

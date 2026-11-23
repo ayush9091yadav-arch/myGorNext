@@ -37,6 +37,7 @@ import {
 import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
 import { AddToCart } from '../ordering/ui';
+import { BoughtTogether } from '../ordering/BoughtTogether';
 import { WishButton } from '../wishlist/WishlistScreen';
 import { Sheet } from '../account/ui';
 import { Icon } from '../account/icons';
@@ -443,6 +444,14 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
               <WishButton productId={p.id} />
             </>
           }
+        />
+      )}
+      {p && (
+        <BoughtTogether
+          key={p.id}
+          p={p}
+          role={role}
+          onOpen={(pid) => nav.open({ name: 'product', id: pid })}
         />
       )}
       {p && <ProductRails p={p} nav={nav} />}

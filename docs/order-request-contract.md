@@ -473,6 +473,62 @@ All objects are strict; a stock-like key refuses it as the other feeds. The port
 it for 36 hours; without one it books against the defaults (the values above, every day but Sunday open). Owner values
 (23-11-2026): branches Surat (`SRT`), Ahmedabad (`AHM`), Baroda (`BARODA`, the owner's "BRD"); pickup hours 10:00-19:00
 in the slots 10-12, 12-2, 2-4, 4-6, 6-7 PM.
+## 9. Help with an order (`order_issue`, Ruling 405)
+
+A partner (Owner or Purchaser) asks GroNext for help with one of the firm's orders. Sales Connect makes a **Partner
+Issue** (source Partner Portal) linked to the customer, the order's SOA and its salesperson. It is never an RMA.
+Two sibling endpoints use the same SC-7 keys (`ORDER_KEYS`) and the same signing and answer rules as section 1:
+`ORDER_ISSUE_PUSH_URL` (`sales_connect.portal.order_issue_push`) and `ORDER_ISSUE_STATUS_URL`
+(`sales_connect.portal.order_issue_status`). The worker runs these jobs only when both URLs are set. Until then,
+requests for help wait in their outbox.
+
+### 9.1 The push (`order_issue`)
+
+| Field | Meaning |
+| --- | --- |
+| `v` | `1` |
+| `kind` | `order_issue` |
+| `id` | the issue's uuid; Sales Connect dedupes on it (a repeat answers 409 with the same ack) |
+| `orderId` | the order's `id` (section 3). The worker sends an issue only after its order is acknowledged |
+| `firm` | the card code; Sales Connect checks that the order's SOA belongs to it |
+| `placedBy` | `ref`, `name`, `role` (`owner` / `purchaser`) of the partner who asked, as in section 3 |
+| `type` | `missing_item`, `damaged_item`, `wrong_item`, `delivery_delay`, `invoice_price` or `other` |
+| `text` | the partner's note, plain text of 1-500 characters, or `null` |
+| `photos` | 0-4 objects `{ contentType, data }`: `contentType` is `image/jpeg`, `image/png` or `image/webp`; `data` is base64 of at most 1 MB decoded, checked by its first bytes |
+| `createdAt` | when the partner asked (UTC ISO) |
+
+The body is at most 7 MB. The answer is a signed `order_issue_ack` `{ v, kind, id, name }` (`name` is the Partner
+Issue's name) with 200, or with 409 for a duplicate. A signed 400, 413 or 422 is final, for example
+`unknown_order` when the SOA of `orderId` is not known for `firm`; the partner then reads "Not received by
+GroNext". Anything else is retried with the backoff of section 1, for about a week at most. After the ack the
+portal deletes its copy of the photos, because Sales Connect keeps them as the issue's private files.
+
+### 9.2 The status pull (`order_issue_status_request` / `order_issue_status`)
+
+Every 5 minutes the worker asks about up to 20 acknowledged issues: open ones, and closed ones for 7 days after
+they close. It sends `{ v: 1, kind: "order_issue_status_request", ids }`. The signed answer, at most 2 MB, is:
+
+| Field | Meaning |
+| --- | --- |
+| `v`, `kind` | `1`, `order_issue_status` |
+| `generatedAt` | when the answer was made |
+| `issues` | one entry per known id: `id`, `firm` (card code), `status` (`open` / `closed`), `statusAt` (when it last changed), `replies` |
+| `replies` | only the comments a GroNext person marked **visible to partner**, oldest first, at most 50: `id` (the Comment name, stable), `text` (plain text, at most 1,000 characters), `at` |
+| `unknown` | the ids Sales Connect does not know |
+
+The shape is strict. An extra field (an author, an internal comment, a closing note) or any stock-like key refuses
+the whole answer. An entry naming another firm's card is ignored and alerted. Every new reply, and the move to
+`closed`, makes one in-app notice for the firm's Owner and Purchaser. It names only the order.
+
+### 9.3 What Sales Connect builds
+
+1. `order_issue_push`: verify the signature, dedupe on `id`, find the SOA by `orderId` for the card, and create the
+   Partner Issue. Use source Partner Portal, map the type, and set the customer, the SOA, the salesperson
+   resolved from it, the partner's name and role, the note, and the photos as private files. Answer the signed ack.
+2. A **Visible to partner** tick on Comments of a Partner Issue, off by default. Internal comments never leave
+   Sales Connect.
+3. `order_issue_status`: the signed answer of 9.2 for up to 100 ids, only for Partner Issues created by this
+   channel for the named card.
 
 ## Never sent, in either direction
 

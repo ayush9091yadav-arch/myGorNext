@@ -17,6 +17,7 @@ import {
   istToday,
   kindsFor,
   notificationText,
+  type IssueNoticeEvent,
   type OrderNoticeState,
   orderRef,
 } from '@mygronext/shared';
@@ -56,6 +57,7 @@ interface Row {
   item_id: string | null;
   order_id: string | null;
   order_state: OrderNoticeState | null;
+  issue_event: IssueNoticeEvent | null;
   letter_id: string | null;
 }
 
@@ -86,6 +88,7 @@ const VISIBLE = `
            AND o.id IN (SELECT c.offer_id FROM (${coverSql('$4::date')}) c)
          WHEN 'launch' THEN i.id IS NOT NULL
          WHEN 'order' THEN n.order_id IS NOT NULL
+         WHEN 'issue' THEN n.issue_id IS NOT NULL
          WHEN 'letter' THEN lt.id IS NOT NULL
          ELSE d.id IS NOT NULL AND NOT d.cancelled
        END`;
@@ -137,6 +140,7 @@ function linkOf(r: Row): NotificationLink {
     case 'delivered':
       return { page: 'deliveries' };
     case 'order':
+    case 'issue':
       return { page: 'order', id: r.order_id ?? '' };
     case 'letter':
       return { page: 'letter', id: r.letter_id ?? '' };
@@ -153,6 +157,7 @@ function toItem(r: Row): Notification {
     name: r.name,
     orderRef: r.order_id === null ? null : orderRef(r.order_id),
     orderState: r.order_state,
+    issueEvent: r.issue_event,
   });
   return {
     id: r.id,
@@ -208,7 +213,7 @@ export class NotificationsController {
           `SELECT n.id, n.kind, n.doc_code, n.doc_number,
                   to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date, n.brand, n.name, n.created_at,
                   (r.person_id IS NOT NULL) AS read, o.id AS offer_id, i.id AS item_id, lt.id AS letter_id,
-                  n.order_id, n.order_state
+                  n.order_id, n.order_state, n.issue_event
            ${VISIBLE}
            ORDER BY n.created_at DESC, n.id LIMIT ${NOTIFY_LIST_MAX}`,
           p,

@@ -193,6 +193,7 @@ services:
       OFFERS_FEED_URL: ${OFFERS_FEED_URL:-}
       PICKUP_FEED_URL: ${PICKUP_FEED_URL:-}
       TEAM_FEED_URL: ${TEAM_FEED_URL:-}
+      AFFINITY_FEED_URL: ${AFFINITY_FEED_URL:-}
       # Ruling 401: the letters feed and its files (SC-8, the catalogue keys), and the read counts
       # back to Sales Connect with their own keys. off until SC-8 is deployed.
       LETTERS_FEED_URL: ${LETTERS_FEED_URL:-}
@@ -216,6 +217,8 @@ services:
       ORDER_PUSH_URL: ${ORDER_PUSH_URL:-}
       ORDER_STATUS_URL: ${ORDER_STATUS_URL:-}
       ORDER_KEYS: ${ORDER_KEYS:-}
+      ORDER_ISSUE_PUSH_URL: ${ORDER_ISSUE_PUSH_URL:-}
+      ORDER_ISSUE_STATUS_URL: ${ORDER_ISSUE_STATUS_URL:-}
       # Plan 10 (Rulings 190, 191, 194): message alerts. off for the pilot: meta is refused while
       # PILOT_READ_ONLY is true, the fake outside development, the e-mail copy while
       # PILOT_READ_ONLY is true. The in-app notifications need no setting.

@@ -23,15 +23,17 @@ export const NotificationKind = z.enum([
   'delivered',
   // Plan 13 (Ruling 259): an order request's state, in the in-app list only.
   'order',
+  // Ruling 405: GroNext replied to, or closed, a partner's request for help on an order.
+  'issue',
   // Ruling 401: a new letter (GroNext or a brand), in the in-app list only.
   'letter',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 
 /** Kinds that only ever show in the in-app list: no message alert, no template (Ruling 259). */
-export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = ['order', 'letter'];
+export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = ['order', 'issue', 'letter'];
 /** The kinds a message alert can be sent for (each needs a template). */
-export type MessageKind = Exclude<NotificationKind, 'order' | 'letter'>;
+export type MessageKind = Exclude<NotificationKind, 'order' | 'issue' | 'letter'>;
 export const MESSAGE_KINDS = NotificationKind.options.filter(
   (k): k is MessageKind => !IN_APP_ONLY_KINDS.includes(k),
 );
@@ -50,6 +52,7 @@ export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | nul
   dispatched: 'deliveries',
   delivered: 'deliveries',
   order: null,
+  issue: null,
   letter: null,
 };
 
@@ -77,6 +80,7 @@ export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permissi
   dispatched: 'deliveries.view',
   delivered: 'deliveries.view',
   order: 'orders.view',
+  issue: 'orders.view',
   letter: 'letters.view',
 };
 
@@ -94,6 +98,8 @@ export const NOTIFICATION_PRICE_BEARING: Readonly<Record<NotificationKind, boole
   delivered: false,
   // An order notice names the order and its state only, never an amount.
   order: false,
+  // A help notice names the order and that GroNext replied or closed it, never the words.
+  issue: false,
   // A letter notice names the brand and, when it holds no figure, the letter's title.
   letter: false,
 };
@@ -115,7 +121,7 @@ export function kindsFor(role: Role, features: NotifyFeatures): NotificationKind
     (k) =>
       can(role, NOTIFICATION_PERMISSION[k]) &&
       (features.deliveries || !DELIVERY_KINDS.includes(k)) &&
-      (features.ordering === true || k !== 'order'),
+      (features.ordering === true || (k !== 'order' && k !== 'issue')),
   );
 }
 
@@ -141,7 +147,12 @@ export interface NotificationFields {
   /** Plan 13: the order's reference ("MG-1A2B3C4D") and its new state. */
   orderRef?: string | null;
   orderState?: OrderNoticeState | null;
+  /** Ruling 405: what happened to a request for help on the order. */
+  issueEvent?: IssueNoticeEvent | null;
 }
+
+/** Ruling 405: a reply marked for the partner arrived, or the issue was closed. */
+export type IssueNoticeEvent = 'reply' | 'closed';
 
 /** The order states that make a notice (Ruling 259). */
 export type OrderNoticeState =
@@ -232,6 +243,16 @@ export function notificationText(f: NotificationFields): { title: string; body: 
       const w = ORDER_NOTICE[f.orderState ?? 'received'];
       return { title: `Order ${f.orderRef ?? ''} ${w.title}`, body: w.body };
     }
+    case 'issue':
+      return f.issueEvent === 'closed'
+        ? {
+            title: `Your request for help on order ${f.orderRef ?? ''} is closed`,
+            body: 'See it in Orders.',
+          }
+        : {
+            title: `GroNext replied about order ${f.orderRef ?? ''}`,
+            body: 'Open the order to read the reply.',
+          };
   }
 }
 
@@ -261,6 +282,7 @@ const DOC_REF: Readonly<Record<NotificationKind, RegExp | null>> = {
   offer: null,
   launch: null,
   order: null,
+  issue: null,
   letter: null,
 };
 const DMY = /^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])-20\d\d$/;

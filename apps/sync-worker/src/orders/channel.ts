@@ -19,6 +19,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  MAX_ORDER_ISSUE_STATUS_BYTES,
+  OrderIssuePushAck,
+  type OrderIssueStatusEntry,
   OrderPushAck,
   type OrderChangePush,
   type OrderRequestPush,
@@ -48,9 +51,22 @@ export interface OrderChannel {
   status(body: Buffer): Promise<StatusAnswer>;
 }
 
+/**
+ * Ruling 405: "Help with this order", the two sibling endpoints on the same keys and signing:
+ * ORDER_ISSUE_PUSH_URL takes one `order_issue` (answer `order_issue_ack`), ORDER_ISSUE_STATUS_URL
+ * one `order_issue_status_request` (answer `order_issue_status`).
+ */
+export interface OrderIssueChannel {
+  pushIssue(id: string, body: Buffer): Promise<PushAnswer>;
+  issueStatus(body: Buffer): Promise<StatusAnswer>;
+}
+
 export interface HttpOrderChannelOptions {
   pushUrl: string;
   statusUrl: string;
+  /** Ruling 405: both or neither (the issue jobs run only with both). */
+  issuePushUrl?: string;
+  issueStatusUrl?: string;
   /** ORDER_KEYS: key id -> key; the first signs. */
   keys: Map<string, Buffer>;
   fetch?: typeof fetch;
@@ -59,7 +75,7 @@ export interface HttpOrderChannelOptions {
 
 type Signed = { kind: 'ok'; bytes: Buffer; status: number } | { kind: 'fail'; answer: PushAnswer };
 
-export class HttpOrderChannel implements OrderChannel {
+export class HttpOrderChannel implements OrderChannel, OrderIssueChannel {
   private readonly fetch: typeof fetch;
   private readonly now: () => number;
 
@@ -84,8 +100,32 @@ export class HttpOrderChannel implements OrderChannel {
     return { kind: 'ack', name: ack.data.name };
   }
 
+  async pushIssue(id: string, body: Buffer): Promise<PushAnswer> {
+    if (this.o.issuePushUrl === undefined) return { kind: 'retry', reason: 'no_url' };
+    const r = await this.call(this.o.issuePushUrl, body, MAX_ACK_BYTES, true);
+    if (r.kind === 'fail') return r.answer;
+    let json: unknown;
+    try {
+      json = JSON.parse(r.bytes.toString('utf8'));
+    } catch {
+      return { kind: 'retry', reason: 'answer_not_json' };
+    }
+    const ack = OrderIssuePushAck.safeParse(json);
+    if (!ack.success || ack.data.id !== id) return { kind: 'retry', reason: 'answer_bad_ack' };
+    return { kind: 'ack', name: ack.data.name };
+  }
+
+  async issueStatus(body: Buffer): Promise<StatusAnswer> {
+    if (this.o.issueStatusUrl === undefined) return { kind: 'retry', reason: 'no_url' };
+    return this.statusAt(this.o.issueStatusUrl, body, MAX_ORDER_ISSUE_STATUS_BYTES);
+  }
+
   async status(body: Buffer): Promise<StatusAnswer> {
-    const r = await this.call(this.o.statusUrl, body, MAX_STATUS_BYTES, false);
+    return this.statusAt(this.o.statusUrl, body, MAX_STATUS_BYTES);
+  }
+
+  private async statusAt(url: string, body: Buffer, cap: number): Promise<StatusAnswer> {
+    const r = await this.call(url, body, cap, false);
     if (r.kind === 'fail')
       return { kind: 'retry', reason: r.answer.kind === 'retry' ? r.answer.reason : 'refused' };
     try {
@@ -172,7 +212,7 @@ export interface ReceivedOrder {
 }
 
 /** Development/test: an in-memory Sales Connect. */
-export class FakeOrderChannel implements OrderChannel {
+export class FakeOrderChannel implements OrderChannel, OrderIssueChannel {
   private readonly got: ReceivedOrder[] = [];
   private readonly names = new Map<string, string>();
   private readonly states = new Map<string, OrderStatusEntry>();
@@ -207,7 +247,13 @@ export class FakeOrderChannel implements OrderChannel {
       this.firms.set(id, parsed.firm);
       const p = (parsed as { pickup?: { branch: string; date: string; slot: string } }).pickup;
       if (p !== undefined)
-        this.bookings.set(id, { state: 'booked', at: null, branch: p.branch, date: p.date, slot: p.slot });
+        this.bookings.set(id, {
+          state: 'booked',
+          at: null,
+          branch: p.branch,
+          date: p.date,
+          slot: p.slot,
+        });
     }
     return Promise.resolve({ kind: 'ack', name });
   }
@@ -300,5 +346,86 @@ export class FakeOrderChannel implements OrderChannel {
 
   recent(n: number): ReceivedOrder[] {
     return this.got.slice(-n).reverse();
+  }
+
+  // ---------------------------------------------------------------- Ruling 405: order help
+
+  private readonly issues = new Map<string, { firm: string; name: string }>();
+  private readonly issueStates = new Map<string, OrderIssueStatusEntry>();
+  /** The next issue pushes answer this instead of an ack (tests). */
+  nextIssueAnswers: PushAnswer[] = [];
+  /** The issue bodies received, newest last (no photo bytes kept: only their count). */
+  readonly gotIssues: { id: string; orderId: string; type: string; photos: number }[] = [];
+
+  pushIssue(id: string, body: Buffer): Promise<PushAnswer> {
+    const forced = this.nextIssueAnswers.shift();
+    if (forced !== undefined) return Promise.resolve(forced);
+    const p = JSON.parse(body.toString('utf8')) as {
+      orderId: string;
+      firm: string;
+      type: string;
+      photos: unknown[];
+    };
+    let known = this.issues.get(id);
+    if (known === undefined) {
+      this.n += 1;
+      known = { firm: p.firm, name: `PI-DEV-${String(this.n).padStart(5, '0')}` };
+      this.issues.set(id, known);
+      this.gotIssues.push({ id, orderId: p.orderId, type: p.type, photos: p.photos.length });
+      if (this.gotIssues.length > 200) this.gotIssues.shift();
+    }
+    return Promise.resolve({ kind: 'ack', name: known.name });
+  }
+
+  issueStatus(body: Buffer): Promise<StatusAnswer> {
+    const req = JSON.parse(body.toString('utf8')) as { ids: string[] };
+    const issues: OrderIssueStatusEntry[] = [];
+    const unknown: string[] = [];
+    for (const id of req.ids) {
+      const set = this.issueStates.get(id);
+      const known = this.issues.get(id);
+      if (set !== undefined) issues.push(set);
+      else if (known !== undefined)
+        issues.push({
+          id,
+          firm: known.firm,
+          status: 'open',
+          statusAt: new Date().toISOString(),
+          replies: [],
+        });
+      else unknown.push(id);
+    }
+    return Promise.resolve({
+      kind: 'ok',
+      json: {
+        v: 1,
+        kind: 'order_issue_status',
+        generatedAt: new Date().toISOString(),
+        issues,
+        unknown,
+      },
+    });
+  }
+
+  /** What Sales Connect says about a received issue (tests and `/dev/order-issues`). */
+  setIssue(
+    id: string,
+    status: 'open' | 'closed',
+    replies: { id: string; text: string; at?: string }[] = [],
+  ): boolean {
+    const known = this.issues.get(id);
+    if (known === undefined) return false;
+    this.issueStates.set(id, {
+      id,
+      firm: known.firm,
+      status,
+      statusAt: new Date().toISOString(),
+      replies: replies.map((r) => ({
+        id: r.id,
+        text: r.text,
+        at: r.at ?? new Date().toISOString(),
+      })),
+    });
+    return true;
   }
 }

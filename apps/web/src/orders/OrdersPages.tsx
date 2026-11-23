@@ -37,6 +37,7 @@ import { useMe } from '../session';
 import { BuyAgainButton } from './BuyAgain';
 import { byName, useOrdering } from './cart';
 import { justSent } from './CheckoutPage';
+import { OrderHelp } from './OrderHelp';
 import { PickupFacts } from './DeliveryChoice';
 import './orders.css';
 import { useUsageView } from '../usage';
@@ -482,6 +483,8 @@ export function OrderPage({
       )}
 
       {o.canRequest && place && <RequestForm order={o} onDone={setFresh} />}
+      {/* Ruling 405: help with an order GroNext received (Owner and Purchaser, like the order). */}
+      <OrderHelp orderId={o.id} canAsk={o.state !== 'not_sent'} />
       <HelpCard lead="Questions about this order?" text="Call your GroNext team" />
     </article>
   );

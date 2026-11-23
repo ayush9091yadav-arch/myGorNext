@@ -93,6 +93,12 @@ export const Product = ProductCard.extend({
   photos: z.array(PhotoRef).max(6),
   /** The live brand offers covering this product, ending soonest first (decision 124). */
   offers: z.array(ProductOffer).max(OFFER_LIMITS.product),
+  /**
+   * "Frequently bought together" (owner 23-11-2026): 2 or 3 products dealers usually buy with this
+   * one, from real GroNext invoices (affinity.ts), or none. The same cards as every rail, so a
+   * price only for price roles. An older API sends none (absent: no section).
+   */
+  boughtTogether: z.array(ProductCard).max(3).optional(),
   /** Ruling 415: key specs read from the item name, as labelled chips. */
   specs: z.array(SpecChip).max(8).optional(),
   /** Ruling 418: the brand's slug, for "Visit the HP store" (absent from an older API). */

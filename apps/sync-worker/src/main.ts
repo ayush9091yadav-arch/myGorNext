@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { Redis } from 'ioredis';
 import pg from 'pg';
-import { ORDER_STATUS_PULL_MINUTES } from '@mygronext/shared';
+import { ORDER_ISSUE_STATUS_PULL_MINUTES, ORDER_STATUS_PULL_MINUTES } from '@mygronext/shared';
 import { loadConfig, type SyncConfig } from './config.js';
 import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
 import { pdfSourceFor } from './account/pdf-source-config.js';
@@ -29,12 +29,21 @@ import { PickupSync } from './pickup/sync.js';
 import { IssuePushJob } from './issues/push.js';
 import { FakeIssueReceiver, HttpIssueReceiver, type IssueReceiver } from './issues/receiver.js';
 import { purgeResolvedIssues } from './issues/retention.js';
-import { FakeOrderChannel, HttpOrderChannel, type OrderChannel } from './orders/channel.js';
+import {
+  FakeOrderChannel,
+  HttpOrderChannel,
+  type OrderChannel,
+  type OrderIssueChannel,
+} from './orders/channel.js';
+import { OrderIssuePushJob } from './order-issues/push.js';
+import { OrderIssueStatusJob } from './order-issues/status.js';
 import { OrderPushJob } from './orders/push.js';
 import { purgeOldOrders } from './orders/retention.js';
 import { purgeOldUsageEvents } from './usage/usage.js';
 import { OrderStatusJob } from './orders/status.js';
 import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
+import { FixtureAffinitySource, HttpAffinitySource } from './affinity/source.js';
+import { AFFINITY_SYNC_EVERY_MS, AffinitySync } from './affinity/sync.js';
 import { FixtureAnnouncementsSource, HttpAnnouncementsSource } from './announcements/source.js';
 import { AnnouncementsSync } from './announcements/sync.js';
 import { TeamSync } from './team/sync.js';
@@ -445,6 +454,38 @@ async function main(): Promise<void> {
     );
   }
 
+  // "Frequently bought together": the SC-2 affinity feed every 6 hours, plus once at start. A
+  // fixture directory without affinity.json: simply off (no product page shows the section).
+  const affinityConfig = config.catalogue.affinity;
+  if (
+    affinityConfig !== undefined &&
+    !(
+      'fixtureDir' in affinityConfig &&
+      !existsSync(join(affinityConfig.fixtureDir, 'affinity.json'))
+    )
+  ) {
+    const affinitySync = new AffinitySync({
+      pool: db,
+      source:
+        'url' in affinityConfig
+          ? new HttpAffinitySource({
+              url: affinityConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureAffinitySource(affinityConfig.fixtureDir, config.nodeEnv),
+      log,
+    });
+    jobs.push(every('affinity_sync', AFFINITY_SYNC_EVERY_MS, () => affinitySync.run(), log));
+    affinitySync
+      .run()
+      .catch((err: unknown) =>
+        log.warn(
+          { job: 'affinity_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+          'job failed',
+        ),
+      );
+  }
+
   // Announcements (Ruling 411): the SC-9 feed every 5 minutes, plus once at start, so a
   // withdrawn one leaves the bar within minutes. A fixture directory without announcements.json:
   // the bar is simply off.
@@ -551,14 +592,35 @@ async function main(): Promise<void> {
   let fakeOrders: FakeOrderChannel | undefined;
   if (config.orderPush.mode !== 'off') {
     // loadConfig allows the fake only in development or test.
-    let channel: OrderChannel;
-    if (config.orderPush.mode === 'http')
+    let channel: OrderChannel & OrderIssueChannel;
+    let issuesOn = true;
+    if (config.orderPush.mode === 'http') {
       channel = new HttpOrderChannel({
         pushUrl: config.orderPush.url,
         statusUrl: config.orderPush.statusUrl,
         keys: config.orderPush.keys,
+        ...(config.orderPush.issueUrls !== undefined && {
+          issuePushUrl: config.orderPush.issueUrls.push,
+          issueStatusUrl: config.orderPush.issueUrls.status,
+        }),
       });
-    else channel = fakeOrders = new FakeOrderChannel(config.nodeEnv);
+      issuesOn = config.orderPush.issueUrls !== undefined;
+    } else channel = fakeOrders = new FakeOrderChannel(config.nodeEnv);
+    // Ruling 405: requests for help on an order, on the same channel: the outbox every 30
+    // seconds, the status pull every 5 minutes; they wait while their URLs are not set.
+    if (issuesOn) {
+      const issuePushJob = new OrderIssuePushJob({ pool: db, channel, log });
+      const issueStatusJob = new OrderIssueStatusJob({ pool: db, channel, log });
+      jobs.push(every('order_issue_push', 30_000, () => issuePushJob.runOnce(), log));
+      jobs.push(
+        every(
+          'order_issue_status',
+          ORDER_ISSUE_STATUS_PULL_MINUTES * 60_000,
+          () => issueStatusJob.runOnce(),
+          log,
+        ),
+      );
+    } else log.warn('order help: ORDER_ISSUE_* URLs not set; requests for help wait');
     const orderPush = new OrderPushJob({ pool: db, channel, log });
     const orderStatus = new OrderStatusJob({ pool: db, channel, log });
     jobs.push(every('order_push', 30_000, () => orderPush.runOnce(), log));

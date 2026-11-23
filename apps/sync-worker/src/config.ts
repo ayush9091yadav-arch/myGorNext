@@ -194,6 +194,13 @@ const Env = z.object({
    */
   TEAM_FEED_URL: optionalText,
   /**
+   * SC-2 affinity feed ("Frequently bought together", docs/affinity-contract.md), signed with
+   * CATALOGUE_KEYS; https outside development/test. With CATALOGUE_SOURCE=http and no
+   * AFFINITY_FEED_URL the section is off (no pairs). With CATALOGUE_SOURCE=fixture it is
+   * `<CATALOGUE_FIXTURE_DIR>/affinity.json`.
+   */
+  AFFINITY_FEED_URL: optionalText,
+  /**
    * SC-8 letters feed and file address (docs/letters-contract.md, Ruling 401), signed with
    * CATALOGUE_KEYS; https outside development/test; both or neither. With CATALOGUE_SOURCE=http
    * and neither, letters are off. With CATALOGUE_SOURCE=fixture they are
@@ -263,6 +270,12 @@ const Env = z.object({
   ORDER_STATUS_URL: optionalText,
   /** keyId:base64[,keyId:base64]: SC-7's own keys, never another channel's (Ruling 155). */
   ORDER_KEYS: optionalText,
+  /**
+   * Ruling 405: "Help with this order", two sibling endpoints on the SC-7 keys. Both or neither;
+   * without them (ORDER_PUSH http) requests for help wait in their outbox.
+   */
+  ORDER_ISSUE_PUSH_URL: optionalText,
+  ORDER_ISSUE_STATUS_URL: optionalText,
   /**
    * Message alerts for notifications (plan 10, Rulings 190-191): off (default), fake
    * (development/test: kept in memory and shown on `/dev/notifications`) or meta (the Cloud API
@@ -357,7 +370,7 @@ export function parseNotifyTemplates(text: string): Record<MessageKind, string> 
     .filter(Boolean)) {
     const [kind = '', name = '', ...rest] = part.split(':');
     // Plan 13 (Ruling 259): an in-app-only kind (order) has no message, so no template.
-    const k = NotificationKind.exclude(['order', 'letter']).safeParse(kind);
+    const k = NotificationKind.exclude(['order', 'issue', 'letter']).safeParse(kind);
     if (!k.success || rest.length > 0 || !/^[a-z0-9_]{1,512}$/.test(name))
       throw new Error('NOTIFY_WA_TEMPLATES must be kind:template pairs');
     if (out[k.data] !== undefined) throw new Error('NOTIFY_WA_TEMPLATES names a kind twice');
@@ -448,6 +461,8 @@ export interface SyncConfig {
     pickup?: { url: string } | { fixtureDir: string };
     /** SC-6 team feed (plan 9): every 15 minutes on its own; absent = off. */
     team?: { url: string } | { fixtureDir: string };
+    /** SC-2 affinity feed: every 6 hours on its own; absent = off. */
+    affinity?: { url: string } | { fixtureDir: string };
     /** SC-8 letters (Ruling 401): right after each offers run; absent = off. */
     letters?: { url: string; fileUrl: string } | { fixtureDir: string };
     /** SC-9 announcements (Ruling 411): every 5 minutes on its own; absent = off. */
@@ -467,7 +482,14 @@ export interface SyncConfig {
   orderPush:
     | { mode: 'off' }
     | { mode: 'fake' }
-    | { mode: 'http'; url: string; statusUrl: string; keys: Map<string, Buffer> };
+    | {
+        mode: 'http';
+        url: string;
+        statusUrl: string;
+        keys: Map<string, Buffer>;
+        /** Ruling 405: the order help endpoints, when set (both). */
+        issueUrls?: { push: string; status: string };
+      };
   /** Message alerts for notifications (plan 10, Rulings 190-194). */
   notify: { whatsapp: NotifyWhatsAppConfig; email: boolean };
   /** Delivery states (plan 4, Ruling 177). */
@@ -772,6 +794,22 @@ export function loadConfig(
       if (letterReadsKeys.size === 0)
         issue('LETTER_READS_KEYS', 'LETTER_READS_KEYS is required when LETTER_READS is http');
     }
+    if (v.AFFINITY_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.AFFINITY_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue('AFFINITY_FEED_URL', 'AFFINITY_FEED_URL is used only when CATALOGUE_SOURCE is http');
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('AFFINITY_FEED_URL', 'AFFINITY_FEED_URL must be a URL');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('AFFINITY_FEED_URL', 'AFFINITY_FEED_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('AFFINITY_FEED_URL', 'AFFINITY_FEED_URL must not carry credentials');
+    }
     if (v.ISSUE_PUSH === 'fake' && !devOrTest)
       issue('ISSUE_PUSH', 'the fake issue receiver is allowed only in development or test');
     if (prod && v.ISSUE_PUSH !== 'http')
@@ -803,10 +841,28 @@ export function loadConfig(
     if (v.ORDER_PUSH === 'fake' && !devOrTest)
       issue('ORDER_PUSH', 'the fake order receiver is allowed only in development or test');
     if (v.ORDER_PUSH !== 'http')
-      for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL', 'ORDER_KEYS'] as const)
+      for (const key of [
+        'ORDER_PUSH_URL',
+        'ORDER_STATUS_URL',
+        'ORDER_KEYS',
+        'ORDER_ISSUE_PUSH_URL',
+        'ORDER_ISSUE_STATUS_URL',
+      ] as const)
         if (v[key] !== undefined) issue(key, `${key} is used only when ORDER_PUSH is http`);
+    if (
+      v.ORDER_PUSH === 'http' &&
+      (v.ORDER_ISSUE_PUSH_URL === undefined) !== (v.ORDER_ISSUE_STATUS_URL === undefined)
+    )
+      issue(
+        'ORDER_ISSUE_PUSH_URL',
+        'set both ORDER_ISSUE_PUSH_URL and ORDER_ISSUE_STATUS_URL, or neither',
+      );
     if (v.ORDER_PUSH === 'http') {
-      for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL'] as const) {
+      const issueUrls =
+        v.ORDER_ISSUE_PUSH_URL === undefined
+          ? []
+          : (['ORDER_ISSUE_PUSH_URL', 'ORDER_ISSUE_STATUS_URL'] as const);
+      for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL', ...issueUrls] as const) {
         let url: URL | undefined;
         try {
           url = new URL(v[key] ?? '');
@@ -1065,6 +1121,10 @@ export function loadConfig(
             url: e.ORDER_PUSH_URL ?? '',
             statusUrl: e.ORDER_STATUS_URL ?? '',
             keys: parseKeys(e.ORDER_KEYS ?? '', 'ORDER_KEYS'),
+            ...(e.ORDER_ISSUE_PUSH_URL !== undefined &&
+              e.ORDER_ISSUE_STATUS_URL !== undefined && {
+                issueUrls: { push: e.ORDER_ISSUE_PUSH_URL, status: e.ORDER_ISSUE_STATUS_URL },
+              }),
           }
         : { mode: e.ORDER_PUSH },
     notify: {
@@ -1117,6 +1177,11 @@ export function loadConfig(
       }),
       ...(e.CATALOGUE_SOURCE === 'http' &&
         e.TEAM_FEED_URL !== undefined && { team: { url: e.TEAM_FEED_URL } }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        affinity: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.AFFINITY_FEED_URL !== undefined && { affinity: { url: e.AFFINITY_FEED_URL } }),
       ...(e.CATALOGUE_SOURCE === 'fixture' && {
         letters: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
       }),

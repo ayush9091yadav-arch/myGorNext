@@ -865,6 +865,95 @@
   }
 }
 
+/* Ruling 405: help with an order. White, quiet; the chosen type outlined like a selected option. */
+.oh-form {
+  display: grid;
+  gap: 10px;
+}
+.oh-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.oh-types legend {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.oh-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.oh-type input {
+  accent-color: var(--ink-900, #0f1111);
+  margin: 0;
+}
+.oh-type.on {
+  border-color: #e77600;
+  box-shadow: 0 0 0 2px rgba(228, 121, 17, 0.25);
+  background: #fffaf2;
+}
+.oh-photos {
+  display: grid;
+  gap: 8px;
+}
+.oh-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oh-thumb {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  font-size: 13px;
+}
+.oh-thumb img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--line-300);
+  border-radius: 6px;
+  background: #fff;
+}
+.app .oh-add {
+  width: auto;
+  justify-self: start;
+  margin: 0;
+  padding: 0 20px;
+  cursor: pointer;
+}
+.oh-replies {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  list-style: none;
+  border-left: 3px solid #e77600;
+  background: #f7f8f8;
+  border-radius: 0 6px 6px 0;
+}
+.oh-reply {
+  display: grid;
+  gap: 2px;
+}
+.report-reply.bad {
+  color: var(--bad-700, #b12704);
+}
+
 /* ---------------- Wish List and Saved for later (Ruling 400) ---------------- */
 /* The product page: a quiet white pill under Add to cart; the heart fills red when on the list. */
 .wish {

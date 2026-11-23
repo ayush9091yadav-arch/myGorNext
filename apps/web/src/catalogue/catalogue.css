@@ -877,6 +877,105 @@
   }
 }
 
+/* "Frequently bought together" (owner 23-11-2026): Amazon's block, on white. */
+.fbt {
+  margin-top: 16px;
+  padding: 16px;
+  border: var(--line);
+  border-radius: var(--r-card);
+  background: var(--color-surface);
+}
+.fbt-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: flex-start;
+}
+.fbt-pics {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fbt-pic {
+  display: flex;
+  align-items: center;
+}
+.fbt-pic .ph-box {
+  width: 112px;
+  height: 112px;
+}
+.fbt-pic.fbt-off .ph-box {
+  opacity: 0.35;
+}
+.fbt-plus {
+  display: inline-flex;
+  margin: 0 6px;
+  color: var(--color-text-muted);
+}
+.fbt-side {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.fbt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fbt-row + .fbt-row {
+  margin-top: 8px;
+}
+.fbt-tick {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.fbt-tick input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--color-accent);
+}
+.fbt-text {
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}
+.fbt-text .pc-price,
+.fbt-text .pc-ask {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.fbt-name {
+  overflow-wrap: anywhere;
+}
+a.fbt-name {
+  color: var(--color-accent);
+}
+.fbt-buy {
+  margin-top: 14px;
+}
+.fbt-total {
+  margin: 0 0 8px;
+  font-size: var(--text-lg);
+}
+.fbt-btn:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .fbt-pic .ph-box {
+    width: 76px;
+    height: 76px;
+  }
+  .fbt-plus {
+    margin: 0 2px;
+  }
+}
+
 /* Ruling 415: a "Similar products" card's key specs, under its name. */
 .pc-why {
   display: -webkit-box;

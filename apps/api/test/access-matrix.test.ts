@@ -82,6 +82,13 @@ const PLAN_13: Readonly<Record<string, Cell>> = {
   'POST /v1/orders/review': PRICE,
 };
 
+/** Ruling 405: "Help with this order", for the roles that see orders (Owner, Purchaser). */
+const ORDER_HELP: Readonly<Record<string, Cell>> = {
+  'GET /v1/order-issues': PRICE,
+  'GET /v1/orders/:id/issues': PRICE,
+  'POST /v1/orders/:id/issues': PRICE,
+};
+
 /**
  * Ruling 400 (23-11-2026): the Wish List for every role (each person keeps their own; a role
  * that cannot order keeps one too but has no "Add to cart"), and "Saved for later" under the
@@ -192,7 +199,7 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters, Ruling 411, Ruling 406 and Ruling 418 routes', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters, Ruling 411, Ruling 406, Ruling 418 and order help routes', () => {
     expect(listRoutes(app)).toEqual(
       Object.keys({
         ...BEFORE_PLAN_13,
@@ -200,6 +207,7 @@ describe('access matrix (Ruling 266)', () => {
         ...RULING_400,
         ...LETTERS,
         ...RULING_411,
+        ...ORDER_HELP,
         ...RULING_418,
         ...RULING_406,
       }).sort(),
@@ -257,6 +265,11 @@ describe('access matrix (Ruling 266)', () => {
       expect(want, route).toEqual(PRICE);
       expect(await observe(route), route).toEqual(want);
     }
+  });
+
+  it('Ruling 405: the order help routes are for owner and purchaser only', async () => {
+    for (const [route, want] of Object.entries(ORDER_HELP))
+      expect(await observe(route), route).toEqual(want);
   });
 
   it("Ruling 400: the Wish List is every role's; Saved for later only the cart's roles", async () => {

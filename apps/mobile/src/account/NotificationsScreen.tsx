@@ -79,6 +79,7 @@ const GLYPH: Readonly<Record<Notification['kind'], IconName>> = {
   delivered: 'check',
   // Plan 13 (Ruling 259): an order notice.
   order: 'cart',
+  issue: 'help',
   letter: 'letter',
 };
 

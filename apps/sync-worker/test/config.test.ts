@@ -471,6 +471,7 @@ describe('account sync config', () => {
       offers: { fixtureDir: '/tmp/cat' },
       pickup: { fixtureDir: '/tmp/cat' },
       team: { fixtureDir: '/tmp/cat' },
+      affinity: { fixtureDir: '/tmp/cat' },
       // Ruling 401: letters.json and letters/<sha256> in the same fixture folder
       letters: { fixtureDir: '/tmp/cat' },
       announcements: { fixtureDir: '/tmp/cat' },
@@ -635,6 +636,26 @@ describe('team feed config (plan 9)', () => {
   });
 });
 
+describe('affinity feed config (Frequently bought together)', () => {
+  it('follows the catalogue source; the http url is https and optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.affinity).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.affinity_feed?v=1';
+    expect(loadConfig({ ...http, AFFINITY_FEED_URL: url }).catalogue.affinity).toEqual({ url });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, AFFINITY_FEED_URL: bad }), bad).toThrow(
+        /AFFINITY_FEED_URL/,
+      );
+    expect(() => loadConfig({ ...real, AFFINITY_FEED_URL: url })).toThrow(/AFFINITY_FEED_URL/);
+  });
+});
+
 describe('issue push config (plan 9)', () => {
   it('off by default outside production; fake only in development or test; http in production', () => {
     expect(loadConfig(fakes).issuePush).toEqual({ mode: 'off' });
@@ -717,6 +738,29 @@ describe('order intake config (plan 13, Ruling 261)', () => {
     } catch (err) {
       expect(String(err)).not.toContain(okey);
     }
+  });
+
+  it('Ruling 405: the order help URLs are both or neither, https, only with http', () => {
+    const issue = {
+      ORDER_ISSUE_PUSH_URL: 'https://sc.internal.test/api/method/order_issue_push',
+      ORDER_ISSUE_STATUS_URL: 'https://sc.internal.test/api/method/order_issue_status',
+    };
+    const p = loadConfig({ ...real, ...http, ...issue }).orderPush;
+    expect(p.mode === 'http' && p.issueUrls).toEqual({
+      push: issue.ORDER_ISSUE_PUSH_URL,
+      status: issue.ORDER_ISSUE_STATUS_URL,
+    });
+    const none = loadConfig({ ...real, ...http }).orderPush;
+    expect(none.mode === 'http' && none.issueUrls).toBeUndefined();
+    expect(() =>
+      loadConfig({ ...real, ...http, ORDER_ISSUE_PUSH_URL: issue.ORDER_ISSUE_PUSH_URL }),
+    ).toThrow(/set both ORDER_ISSUE_PUSH_URL and ORDER_ISSUE_STATUS_URL/);
+    expect(() =>
+      loadConfig({ ...real, ...http, ...issue, ORDER_ISSUE_STATUS_URL: 'http://sc.test/x' }),
+    ).toThrow(/ORDER_ISSUE_STATUS_URL must be https/);
+    expect(() => loadConfig({ ...fakes, ...issue })).toThrow(
+      /ORDER_ISSUE_PUSH_URL is used only when ORDER_PUSH is http/,
+    );
   });
 
   it('the URLs and keys are refused unless the push is http (nothing half set)', () => {

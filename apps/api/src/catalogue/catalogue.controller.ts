@@ -69,6 +69,7 @@ import {
   offersRail,
   productOffers,
 } from './offers.repo.js';
+import { boughtTogether } from './bought-together.repo.js';
 import { PriceLog } from './price-log.js';
 import { storeBrand, storeCategories, storeGroups, storeNewestPhoto } from './brand-store.repo.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
@@ -442,16 +443,18 @@ export class CatalogueController {
     @Param('id') id: string,
   ): Promise<ProductResponse> {
     if (!z.uuid().safeParse(id).success) throw notFound();
-    const { r, row, offers, extras } = await this.read(s, async (tx, r) => {
+    const { r, row, offers, together, extras } = await this.read(s, async (tx, r) => {
       const row = await product(tx, id, r.today);
+      const together = await boughtTogether(tx, row.id, r.today);
       return {
         r,
         row,
         offers: r.offersLive ? await productOffers(tx, row.id, r.today) : [],
-        extras: await this.extras(tx, r, [row]),
+        together,
+        extras: await this.extras(tx, r, [row, ...together]),
       };
     });
-    const { card } = await this.pricer(s, [row], r, extras);
+    const { card } = await this.pricer(s, [row, ...together], r, extras);
     return ProductResponse.parse({
       data: {
         ...card(row),
@@ -462,6 +465,8 @@ export class CatalogueController {
         brandSlug: row.brand_slug,
         photos: row.photos.map((p) => ({ id: p })),
         offers,
+        // "Frequently bought together": 2 or 3 cards, or none (the section is hidden).
+        boughtTogether: together.map(card),
         // Ruling 415: key specs read from the item name, as chips.
         specs: specChips(specsOf(row.specs, row.group_name, row.name)),
       },
