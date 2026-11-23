@@ -31,6 +31,8 @@ import { AlertDispatcher } from './notify/alert-dispatcher.js';
 import { devInboxSource } from './notify/dev-inbox.js';
 import { NotificationDeriver, purgeOldNotifications } from './notify/derive.js';
 import { NotificationMessages } from './notify/messages.js';
+import { purgePush, pushModes, writePushHeartbeat } from './notify/push-jobs.js';
+import { buildPushSenders } from './notify/push-wiring.js';
 import {
   FakeNotifySender,
   MetaCloudNotifySender,
@@ -339,7 +341,12 @@ async function main(): Promise<void> {
       30,
       async () => {
         const deleted = await purgeOldNotifications(db, new Date());
-        log.info({ job: 'purge_notifications', ...deleted }, 'retention run');
+        // Ruling 312: push subscriptions of devices not used for 90 days.
+        const push = await purgePush(db, new Date());
+        log.info(
+          { job: 'purge_notifications', ...deleted, pushSubscriptions: push.subscriptions },
+          'retention run',
+        );
       },
       log,
     ),
@@ -359,13 +366,31 @@ async function main(): Promise<void> {
   let notifySender: NotifySender | undefined;
   if (nw.mode === 'meta') notifySender = new MetaCloudNotifySender(nw);
   else if (nw.mode === 'fake') notifySender = fakeNotify = new FakeNotifySender(config.nodeEnv);
-  if (notifySender !== undefined || config.notify.email) {
+  // Plan 15 (Rulings 314, 321, 328): push senders, the heartbeat every minute (always, so the
+  // API sees "off" too), and the outbox when any channel is on. Push may be on in the pilot (305).
+  const push = buildPushSenders(
+    config.push,
+    config.nodeEnv,
+    config.catalogue.http?.photoHosts ?? [],
+  );
+  const modes = pushModes(config.push);
+  const heartbeat = () => writePushHeartbeat(db, new Date(), modes.app, modes.web, modes.publicKey);
+  jobs.push(every('push_heartbeat', 60_000, heartbeat, log));
+  heartbeat().catch((err: unknown) =>
+    log.warn(
+      { job: 'push_heartbeat', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+      'job failed',
+    ),
+  );
+  const pushOn = push.app !== undefined || push.web !== undefined;
+  if (notifySender !== undefined || config.notify.email || pushOn) {
     const notifyMessages = new NotificationMessages({
       pool: db,
       log,
       deliveries: config.deliveries.source !== 'off',
       ...(notifySender && { sender: notifySender }),
       ...(config.notify.email && { mailer }),
+      push: { ...(push.app && { app: push.app }), ...(push.web && { web: push.web }) },
     });
     jobs.push(every('notify_messages', 30_000, () => notifyMessages.runOnce(), log));
   }
@@ -415,6 +440,7 @@ async function main(): Promise<void> {
     config.nodeEnv === 'development' ? fakeIssues : undefined,
     config.nodeEnv === 'development' ? fakeNotify : undefined,
     config.nodeEnv === 'development' ? fakeOrders : undefined,
+    config.nodeEnv === 'development' ? push.fakes : undefined,
   );
   await health.listen({ host: config.healthHost, port: config.healthPort });
   log.info(
@@ -425,6 +451,7 @@ async function main(): Promise<void> {
       catalogue: config.catalogue.source,
       notify: config.notify.whatsapp.mode,
       notifyEmail: config.notify.email,
+      push: { app: config.push.app.mode, web: config.push.web.mode },
     },
     'sync-worker started',
   );
