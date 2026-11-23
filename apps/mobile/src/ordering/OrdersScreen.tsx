@@ -171,7 +171,6 @@ export function OrderView({
         })}
         <View style={l.total}>
           <Row k="Order total (incl. GST)" v={rupees(d.totalInclGst)} strong />
-          <Text style={o.sub}>Indicative · invoice price is final</Text>
         </View>
       </Block>
       <Block label="Deliver to">

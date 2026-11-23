@@ -153,7 +153,7 @@ describe('prices (decision 102, Ruling 114)', () => {
     const owner = textOf(render(ps.ProductView, { p: bundled, role: 'owner', onOffer: vi.fn() }));
     expect(owner).toContain('Bundle price');
     expect(owner).toContain('₹54,990 incl. GST');
-    expect(owner).toContain('Indicative · invoice price is final');
+    expect(owner).not.toContain('Indicative');
     expect(owner).toContain('Price from 01-11-2026');
     expect(owner).toContain('Sold as a bundle');
     expect(owner).toContain('2 × Mouse');

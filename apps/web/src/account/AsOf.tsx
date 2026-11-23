@@ -11,6 +11,7 @@ const HOUR_MS = 60 * 60_000;
 export function AsOf({ asOf, extra }: { asOf: string; extra?: string }) {
   const { date, time } = istParts(asOf);
   const old = Date.now() - new Date(asOf).getTime() > HOUR_MS;
+  if (!old) return null;
   return (
     <div className="asof">
       {old && (

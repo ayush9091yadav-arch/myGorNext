@@ -230,7 +230,7 @@ describe('ledger', () => {
     expect(cancelled).toHaveClass('void');
     expect(cancelled).toHaveTextContent(/Sales \(cancelled\)/);
 
-    expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
+    expect(screen.queryByText(/^Updated /)).toBeNull();
     expect(document.body.textContent).not.toMatch(/overdue|due|ageing|aging/i);
     expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
   });

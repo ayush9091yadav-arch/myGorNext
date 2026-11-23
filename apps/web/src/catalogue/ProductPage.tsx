@@ -104,7 +104,6 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         <p className="pp-fig">
           <b>{rupees(p.price.amountInclGst)}</b> <span className="pp-gst">incl. GST</span>
         </p>
-        <p className="pp-note">Indicative · invoice price is final</p>
         {p.price.from && <p className="pp-from">Price from {formatDmy(p.price.from)}</p>}
       </>
     );

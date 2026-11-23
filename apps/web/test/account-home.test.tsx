@@ -82,7 +82,7 @@ describe('home', () => {
     expect(screen.queryByRole('list', { name: 'At a glance' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Quick actions' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Ageing of what is owed' })).toBeNull();
-    expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
+    expect(screen.queryByText(/^Updated /)).toBeNull();
     expect(screen.queryByText(/may not include/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
     expect(nav().getByRole('link', { name: 'Outstanding' })).toHaveAttribute(

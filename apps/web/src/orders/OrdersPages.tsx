@@ -377,7 +377,7 @@ export function OrderPage({
           Total ({o.units} {o.units === 1 ? 'unit' : 'units'}):{' '}
           <b className="sum-fig">{rupees(o.totalInclGst)}</b>
         </p>
-        <p className="sum-note">Incl. GST, as sent. The invoice price is final.</p>
+        <p className="sum-note">Incl. GST, as sent.</p>
         {place && <BuyAgainButton id={o.id} />}
       </section>
 

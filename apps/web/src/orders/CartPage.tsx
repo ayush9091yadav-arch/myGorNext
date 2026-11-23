@@ -180,8 +180,7 @@ export function CartPage() {
               <b className="sum-fig">{rupees(cart.totalInclGst)}</b>
             </p>
             <p className="sum-note">
-              Incl. GST · indicative. Your salesperson confirms the price and terms; the invoice
-              price is final.
+              Incl. GST.
             </p>
             {!cart.ready && (
               <p className="sum-warn">Some products cannot be sent as they are. See the notes.</p>

@@ -183,7 +183,7 @@ describe('outstanding', () => {
         .getAllByRole('row')
         .filter((r) => r.classList.contains('row')),
     ).toHaveLength(4);
-    expect(screen.getByText('Updated 20-11-2026, 11:15')).toBeInTheDocument();
+    expect(screen.queryByText(/^Updated /)).toBeNull();
     expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
     expect(document.body.textContent).not.toMatch(/pay now|order|whatsapp/i);
   });

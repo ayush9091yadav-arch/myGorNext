@@ -175,6 +175,7 @@ export function istParts(iso: string): { date: string; time: string } {
 export function AsOf({ asOf }: { asOf: string }) {
   const { date, time } = istParts(asOf);
   const old = Date.now() - new Date(asOf).getTime() > HOUR_MS;
+  if (!old) return null;
   return (
     <View style={s.asof}>
       {old && (

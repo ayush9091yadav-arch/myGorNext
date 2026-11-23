@@ -321,7 +321,7 @@ describe('catalogue: product list', () => {
 });
 
 describe('catalogue: product page', () => {
-  it('product page shows specs and the indicative note', async () => {
+  it('product page shows specs and no indicative note', async () => {
     f.api({ [`GET /catalogue/products/${PID(1)}`]: [catProduct()] });
     await open(`#product/${PID(1)}`);
     expect(
@@ -330,7 +330,7 @@ describe('catalogue: product page', () => {
     const price = screen.getByRole('region', { name: 'Price' });
     expect(price).toHaveTextContent('₹54,990');
     expect(price).toHaveTextContent('incl. GST');
-    expect(price).toHaveTextContent('Indicative · invoice price is final');
+    expect(price).not.toHaveTextContent(/Indicative|invoice price/);
     expect(price).toHaveTextContent('Price from 01-11-2026');
 
     const specs = within(screen.getByRole('table', { name: 'Specifications' }));

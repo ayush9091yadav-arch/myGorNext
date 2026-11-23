@@ -414,7 +414,7 @@ export function CheckoutPage() {
                 lines={review.lines}
                 units={review.units}
                 total={review.totalInclGst}
-                note="Incl. GST · indicative. This is an order request: your salesperson checks it, confirms the price and terms and approves it. The invoice price is final."
+                note="Incl. GST."
               />
               <dl className="co-facts">
                 <div>
@@ -468,7 +468,7 @@ export function CheckoutPage() {
                   lines={cart.lines}
                   units={cart.units}
                   total={cart.totalInclGst}
-                  note="Incl. GST · indicative. Choose the address and continue to check the order before you send it."
+                  note="Incl. GST. Choose the address and continue to check the order before you send it."
                 />
               )}
             </section>

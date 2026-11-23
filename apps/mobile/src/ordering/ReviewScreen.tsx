@@ -167,9 +167,6 @@ export function ReviewView({
       </Block>
       <Block label="Order total">
         <Row k="Order total (incl. GST)" v={rupees(review.totalInclGst)} strong />
-        <Text style={o.sub}>
-          Indicative · invoice price is final. Your salesperson confirms the order and the invoice.
-        </Text>
         {review.confirmNeeded && (
           <View style={v.otpNote}>
             <Icon name="devices" size={18} color={t.ink700} />

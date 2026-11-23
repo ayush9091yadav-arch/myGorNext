@@ -91,7 +91,6 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         <Text style={p_.fig}>
           {v.fig} <Text style={p_.gst}>incl. GST</Text>
         </Text>
-        <Text style={p_.note}>Indicative · invoice price is final</Text>
         {p.price?.from && <Text style={p_.from}>Price from {formatDmy(p.price.from)}</Text>}
       </>
     );

@@ -114,7 +114,6 @@ export function CartView({
         <>
           <Block label="Subtotal">
             <Row k="Subtotal (incl. GST)" v={rupees(cart.totalInclGst)} strong />
-            <Text style={o.sub}>Indicative · invoice price is final</Text>
             <View style={c.cta}>
               <Btn label="Proceed to review" onPress={onReview} disabled={!cart.ready || busy} />
             </View>

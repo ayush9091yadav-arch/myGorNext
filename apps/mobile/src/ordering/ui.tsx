@@ -118,7 +118,6 @@ export function AddToCartView({
           )}
         </View>
       )}
-      <Text style={o.small}>Your salesperson confirms each order. The invoice price is final.</Text>
     </View>
   );
 }
