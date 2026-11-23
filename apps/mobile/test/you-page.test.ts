@@ -214,23 +214,37 @@ describe('ledger row opens its document (Ruling 349)', () => {
 });
 
 describe('the You page (Ruling 348)', () => {
-  it('the 2x2 buttons: 44pt rounded pills, a hidden one closes the grid up', () => {
+  it('the 2x2 tiles: icon, title and a live line; a hidden one closes the grid up (Ruling 371)', () => {
     const onPick = vi.fn();
-    const tree = render(ac.YouGrid, { items: m.youButtons('owner', true), onPick });
+    const tree = render(ac.YouGrid, {
+      items: m.youButtons('owner', true),
+      onPick,
+      subs: { outstanding: '₹18,25,662.00 Dr' },
+      alert: { outstanding: true },
+    });
     const btns = all(tree).filter((e) => e.type === 'Pressable');
-    expect(btns.map(textOf)).toEqual(['Your Orders', 'Outstanding', 'Ledger', 'Documents']);
+    expect(btns.map((b) => String(b.props['accessibilityLabel']))).toEqual([
+      'Your Orders, Status and history',
+      'Outstanding, ₹18,25,662.00 Dr',
+      "Ledger, This year's statement",
+      'Documents, Invoices, credit notes, returns',
+    ]);
     for (const b of btns) {
-      const st = flatten(b.props['style'] as never);
+      const st = flatten(
+        (b.props['style'] as (x: { pressed: boolean }) => never)({ pressed: false }),
+      );
       expect(st['minHeight']).toBeGreaterThanOrEqual(44);
-      expect(st['borderRadius']).toBeGreaterThanOrEqual(20);
+      expect(st['borderRadius']).toBeGreaterThanOrEqual(12);
     }
+    const due = all(tree).find((e) => e.type === 'Text' && textOf(e) === '₹18,25,662.00 Dr');
+    expect(JSON.stringify(due?.props['style'])).toContain('#B42318');
     press(btns[2]);
     expect(onPick).toHaveBeenLastCalledWith('ledger');
     const viewer = render(ac.YouGrid, { items: m.youButtons('viewer', false), onPick });
     expect(
       all(viewer)
         .filter((e) => e.type === 'Pressable')
-        .map(textOf),
+        .map((e) => String(e.props['accessibilityLabel']).split(',')[0]),
     ).toEqual(['Outstanding', 'Documents']);
   });
 

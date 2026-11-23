@@ -693,3 +693,10 @@ UPI cashback, no-cost EMI, low-cost EMI ("up to 9 months"), then each other bene
 brand's words. Lines of several offers on one product are summed the same way, never added
 together. A line's "max amount" is not shown until the brands confirm whether it caps the
 cashback or the bill (brand-offers research, 23-11). "See all offers" still opens every line.
+
+## Ruling 371 (owner 23-11-2026): You page tiles instead of outlined pills
+
+The owner found the four outlined pill buttons on the You page (Your Orders, Outstanding, Ledger,
+Documents) did not look good. They are now 2x2 tiles: white card with a soft shadow, an amber
+icon disc, the title, and one line under it. Outstanding shows its live total (red when part is
+overdue); the others say what they hold. Same role rules; a hidden tile closes the grid up.

@@ -235,24 +235,54 @@ const BUTTON_ICON: Record<YouButton, IconName> = {
   documents: 'documents',
 };
 
-/** The 2x2 grid of rounded buttons (Ruling 348); a hidden one closes the grid up. Pure. */
+/** What each tile says under its title when there is no live figure. */
+const BUTTON_SUB: Record<YouButton, string> = {
+  orders: 'Status and history',
+  outstanding: 'What is due',
+  ledger: "This year's statement",
+  documents: 'Invoices, credit notes, returns',
+};
+
+/**
+ * The 2x2 tiles (Rulings 348, 371): an amber icon disc, the title, and one line under it (a live
+ * figure when there is one: the outstanding total, red when part is overdue). A hidden tile
+ * closes the grid up. Pure.
+ */
 export function YouGrid({
   items,
   onPick,
+  subs = {},
+  alert = {},
 }: {
   items: readonly YouButton[];
   onPick: (b: YouButton) => void;
+  subs?: Partial<Record<YouButton, string>>;
+  alert?: Partial<Record<YouButton, boolean>>;
 }) {
   return (
     <View style={a.grid} accessibilityLabel="Your account">
-      {items.map((b) => (
-        <Pressable key={b} accessibilityRole="link" onPress={() => onPick(b)} style={a.gridBtn}>
-          <Icon name={BUTTON_ICON[b]} size={18} color={t.ink900} />
-          <Text style={a.gridText} numberOfLines={1}>
-            {YOU_BUTTON_LABEL[b]}
-          </Text>
-        </Pressable>
-      ))}
+      {items.map((b) => {
+        const sub = subs[b] ?? BUTTON_SUB[b];
+        return (
+          <Pressable
+            key={b}
+            accessibilityRole="link"
+            accessibilityLabel={`${YOU_BUTTON_LABEL[b]}, ${sub}`}
+            onPress={() => onPick(b)}
+            style={({ pressed }) => [a.gridBtn, pressed && a.gridBtnOn]}
+          >
+            <View style={a.gridIcon}>
+              <Icon name={BUTTON_ICON[b]} size={20} color={t.ink900} />
+            </View>
+            <Text style={a.gridText} numberOfLines={1}>
+              {YOU_BUTTON_LABEL[b]}
+            </Text>
+            <Text style={[a.gridSub, alert[b] && a.gridSubAlert]} numberOfLines={1}>
+              {sub}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -426,7 +456,12 @@ export function AccountScreen({
           </Pressable>
         )}
       </View>
-      <YouGrid items={youButtons(me.role, orders)} onPick={pickButton} />
+      <YouGrid
+        items={youButtons(me.role, orders)}
+        onPick={pickButton}
+        subs={od ? { outstanding: formatDrCr(od.total) } : {}}
+        alert={od ? { outstanding: Number(od.overdue) > 0 } : {}}
+      />
 
       {orders && onOrder && onOrders && <OrdersRail onOpen={onOrder} onAll={onOrders} />}
 
@@ -577,22 +612,36 @@ const a = StyleSheet.create({
     rowGap: 8,
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: t.surface,
+    paddingTop: 4,
   },
   gridBtn: {
     width: '48.5%',
-    flexDirection: 'row',
+    minHeight: 96,
+    padding: 12,
+    gap: 2,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: 14,
+    backgroundColor: t.surface,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  gridBtnOn: { backgroundColor: t.amber100 },
+  gridIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    minHeight: TARGET,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: t.ink500,
-    borderRadius: r.pill,
-    backgroundColor: t.surface,
+    backgroundColor: t.amber100,
+    marginBottom: 6,
   },
-  gridText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
+  gridText: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  gridSub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
+  gridSubAlert: { color: t.red700, fontFamily: fontFamily.medium },
   rail: { gap: 8, paddingBottom: 4 },
   railCard: {
     width: 148,
