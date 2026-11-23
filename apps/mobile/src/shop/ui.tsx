@@ -303,13 +303,16 @@ export function SearchField({
   value,
   onChange,
   onSubmit,
+  right,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
+  /** Ruling 393: what sits at the end of the band on Home (the bell), inside the same band. */
+  right?: ReactNode;
 }) {
   return (
-    <View style={u.searchBand}>
+    <View style={[u.searchBand, right !== undefined && u.searchBandTop]}>
       <View style={u.search}>
         <Icon name="search" size={20} color={t.ink700} />
         <TextInput
@@ -326,6 +329,7 @@ export function SearchField({
           style={u.searchInput}
         />
       </View>
+      {right}
     </View>
   );
 }
@@ -525,23 +529,32 @@ export const u = StyleSheet.create({
     lineHeight: 17,
     color: t.ink900,
   },
+  /**
+   * Ruling 393 (owner 23-11: "search + bell icon not looking good"): one white band; the field is
+   * a filled light-grey pill without a border, and the bell sits inside the same band, centred
+   * on the field, so there is one colour and one hairline.
+   */
   searchBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: t.band,
+    paddingVertical: 8,
+    backgroundColor: t.surface,
     borderBottomWidth: 1,
     borderBottomColor: t.line300,
   },
+  /** On Home the band is the top bar itself, which already draws the hairline. */
+  searchBandTop: { paddingRight: 4, borderBottomWidth: 0 },
   search: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     minHeight: TARGET,
     paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: t.line300,
     borderRadius: r.search,
-    backgroundColor: t.surface,
+    backgroundColor: t.band,
   },
   searchInput: {
     flex: 1,

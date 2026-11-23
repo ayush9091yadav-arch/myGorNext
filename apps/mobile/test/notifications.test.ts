@@ -91,7 +91,12 @@ describe('the bell (Ruling 195)', () => {
 
   it('sits beside the search on Home, at the end of the Deliver to row elsewhere (Ruling 350)', () => {
     const home = src('Home.tsx');
-    expect(home).toMatch(/<ShopSearch nav=\{\{ open: openShop \}\} \/>\s*<\/View>\s*<BellButton/);
+    // Ruling 393: inside the search band itself, at its end.
+    expect(home).toMatch(
+      /<ShopSearch\s+nav=\{\{ open: openShop \}\}\s+right=\{<BellButton count=\{unread\} onPress=\{openNotifications\} \/>\}/,
+    );
+    const ui = src('shop/ui.tsx');
+    expect(ui).toMatch(/\{right\}\s*<\/View>\s*\);/);
     expect(home).toMatch(
       /right=\{[\s\S]*?<BellButton count=\{unread\} onPress=\{openNotifications\} \/>/,
     );
