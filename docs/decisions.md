@@ -753,3 +753,12 @@ on one row with Go under them.
 (d) **API.** An item group's photo on `/catalogue/home` is the newest item's photo among the
 items that have one (was: the newest item's, null when it had none). No shape change.
 Why: owner's word. Undo: the Shop panel and the filters.css of git history.
+## Ruling 380 (owner 23-11-2026): a cashback by bill slab shows the slab the product reaches
+
+HP's card cashback goes by bill slab (₹1,500 from ₹39,999 … ₹15,000 from ₹1,79,999). Summing it
+as "Up to ₹15,000" on a ₹64,000 laptop misled. For a price role the card now shows the slab the
+product's GST-inclusive price reaches ("₹2,500 cashback · bills from ₹59,999") and the next one up
+("₹4,000 on bills from ₹89,999"); below every slab, or for a role without prices, the lowest
+slab. The price only picks the slab; nothing is worked out from it (Ruling 347). The benefit is
+now a rounded gold badge on its own line, with the details below (owner: "the yellow marking is
+not proper"). A percent cashback is its own card.

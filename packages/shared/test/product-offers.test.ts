@@ -58,23 +58,45 @@ const slabs = [
 );
 
 describe('Rulings 344, 347, 370: offer cards sum many lines into one card per way to pay', () => {
-  it('HP slabs: one card, "Up to" the biggest cashback, the lowest bill, the banks once', () => {
-    const t = benefitCards([offer(ID1, slabs)]);
-    expect(t).toEqual([
+  it('HP slabs: the slab the price reaches and the next one, never the top slab (Ruling 380)', () => {
+    const hp = [
+      ['39999.00', '1500.00'],
+      ['59999.00', '2500.00'],
+      ['89999.00', '4000.00'],
+      ['179999.00', '15000.00'],
+    ].map(([minBill, cash]) =>
+      line({
+        slabCashback: cash!,
+        cardCashback: cash!,
+        minBill: minBill!,
+        banks: 'Axis Bank, HDFC Bank, SBI Card',
+      }),
+    );
+    const at60k = benefitCards([offer(ID1, hp)], '64000.00');
+    expect(at60k).toEqual([
       expect.objectContaining({
         kind: 'cashback',
-        lead: 'Up to ₹4,000 cashback',
-        text: 'to your customer on card payment · bills from ₹39,999 · till 30-11',
+        lead: '₹2,500 cashback',
+        text: 'to your customer on card payment · bills from ₹59,999 · ₹4,000 on bills from ₹89,999 · till 30-11',
         bank: 'Axis Bank, HDFC Bank, SBI Card',
         amount: null,
         offerId: ID1,
       }),
     ]);
+    expect(JSON.stringify(at60k)).not.toContain('15,000');
+    // the top slab only when the price reaches it
+    expect(benefitCards([offer(ID1, hp)], '185000.00')[0]!.lead).toBe('₹15,000 cashback');
+    // below every slab, or no price (a role without prices): the lowest slab
+    for (const price of ['30000.00', null])
+      expect(benefitCards([offer(ID1, hp)], price)[0]).toMatchObject({
+        lead: '₹1,500 cashback',
+        text: 'to your customer on card payment · bills from ₹39,999 · ₹2,500 on bills from ₹59,999 · till 30-11',
+      });
   });
 
-  it('one amount only: no "Up to"', () => {
-    const t = benefitCards([offer(ID1, [slabs[0]!])]);
-    expect(t[0]!.lead).toBe('₹1,500 cashback');
+  it('one amount only, no bill: just the cashback', () => {
+    const t = benefitCards([offer(ID1, [line({ cardCashback: '700.00', banks: 'Axis Bank' })])]);
+    expect(t[0]!.lead).toBe('₹700 cashback');
   });
 
   it('Midea-style model lines: card, UPI and EMI become three cards; never a computed price', () => {
@@ -100,9 +122,9 @@ describe('Rulings 344, 347, 370: offer cards sum many lines into one card per wa
     expect(t.map((x) => [x.kind, x.lead, x.text, x.bank])).toEqual([
       [
         'cashback',
-        'Up to ₹1,500 cashback',
+        '₹1,500 cashback',
         'to your customer on card payment · till 30-11',
-        'HDFC Bank, ICICI Bank, SBI Card',
+        'SBI Card, HDFC Bank',
       ],
       [
         'upi',
@@ -134,8 +156,8 @@ describe('Rulings 344, 347, 370: offer cards sum many lines into one card per wa
     const t = benefitCards([a, b]);
     expect(t).toHaveLength(1);
     expect(t[0]).toMatchObject({
-      lead: 'Up to ₹2,500 cashback',
-      bank: 'Axis Bank, HDFC Bank',
+      lead: '₹2,500 cashback',
+      bank: 'HDFC Bank',
       offerId: ID2,
     });
   });

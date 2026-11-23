@@ -183,7 +183,7 @@ describe('prices (decision 102, Ruling 114)', () => {
   it('bundle and offers blocks render nothing when there are none', () => {
     const p = product();
     expect(ps.BundleBlock({ p })).toBeNull();
-    expect(ps.ProductOffers({ p, onOpen: vi.fn() })).toBeNull();
+    expect(ps.ProductOffers({ p, role: 'owner', onOpen: vi.fn() })).toBeNull();
     const withOffer = textOf(
       render(ps.ProductView, {
         p: product({ offers: [{ ...offer(), lines: [] }] }),
@@ -681,23 +681,23 @@ describe('product page offers (Ruling 344)', () => {
   it('every role: the cashback details as the brand stated them, never a computed price (Ruling 347)', () => {
     for (const role of ['owner', 'viewer', 'accounts'] as const) {
       const onOpen = vi.fn();
-      const tree = render(ps.ProductOffers, { p, onOpen });
+      const tree = render(ps.ProductOffers, { p, role, onOpen });
       const text = textOf(tree);
       for (const w of [
         'Customer offers',
-        'or up to 5%',
+        '5% cashback',
         'ICICI Bank Credit Card',
-        'Up to ₹700 cashback',
+        '₹700 cashback',
         'No-cost EMI',
         'up to 3 months',
         'See all offers',
       ])
         expect(text, role).toContain(w);
       expect(text, role).not.toMatch(/Buy for|EMI ₹|× \dm|98,000|93,100|4,900/);
-      const lead = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Up to ₹700 cashback');
+      const lead = all(tree).find((e) => e.type === 'View' && textOf(e) === '₹700 cashback');
       expect(JSON.stringify(lead?.props['style'])).toContain('#FFCC00');
       const cardLink = all(tree).find((e) =>
-        String(e.props['accessibilityLabel']).startsWith('Up to ₹700 cashback'),
+        String(e.props['accessibilityLabel']).startsWith('₹700 cashback'),
       );
       (cardLink?.props['onPress'] as () => void)();
       expect(onOpen).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
