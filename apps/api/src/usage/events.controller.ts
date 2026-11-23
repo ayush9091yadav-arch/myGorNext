@@ -32,6 +32,8 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
   document_view: 'documents.list',
   outstanding_view: 'credit.view',
   notification_open: 'notifications.view',
+  // Ruling 411: the announcement bar, every role.
+  announcement_view: 'announcements.view',
 };
 
 const ids = (evs: readonly ClientUsageEvent[], kind: ClientEventKind): string[] => [
@@ -118,6 +120,12 @@ export class EventsController {
       'offer',
       ids(evs, 'offer_view'),
       `SELECT id::text AS id FROM catalogue.offer WHERE id = ANY($1::uuid[])`,
+    );
+    // Ruling 411: an announcement this firm may see (its RLS: the firm's audience).
+    await q(
+      'announcement',
+      ids(evs, 'announcement_view'),
+      `SELECT id::text AS id FROM catalogue.announcement WHERE id = ANY($1::uuid[])`,
     );
     await q(
       'group',
