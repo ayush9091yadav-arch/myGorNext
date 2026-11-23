@@ -353,6 +353,9 @@ describe('grants', () => {
       // prunes; events and invoices are the sync's.
       'dealer.cart': ['SELECT', 'DELETE'],
       'dealer.cart_line': ['SELECT', 'DELETE'],
+      // 044 (Ruling 400): the Wish List and Saved for later are the API's, as the cart.
+      'dealer.wish_item': ['SELECT', 'DELETE'],
+      'dealer.saved_line': ['SELECT', 'DELETE'],
       // 050 (Ruling 406): recent views and search history are the API's, as the cart.
       'dealer.recent_view': ['SELECT', 'DELETE'],
       'dealer.search_history': ['SELECT', 'DELETE'],

@@ -108,6 +108,36 @@ export async function removeLine(firmId: string, lineId: string) {
   );
 }
 
+/** Ruling 400: a cart line to Saved for later, keeping its units. */
+export async function saveForLater(firmId: string, lineId: string) {
+  const gen = generation;
+  return keep(
+    firmId,
+    gen,
+    await apiPost(`/cart/lines/${encodeURIComponent(lineId)}/save`, {}, CartResponse),
+  );
+}
+
+/** Ruling 400: a saved line back into the cart with its units. */
+export async function moveToCart(firmId: string, savedId: string) {
+  const gen = generation;
+  return keep(
+    firmId,
+    gen,
+    await apiPost(`/cart/saved/${encodeURIComponent(savedId)}/move`, {}, CartResponse),
+  );
+}
+
+/** Ruling 400: delete a saved line. */
+export async function deleteSaved(firmId: string, savedId: string) {
+  const gen = generation;
+  return keep(
+    firmId,
+    gen,
+    await apiDeleteFor(`/cart/saved/${encodeURIComponent(savedId)}`, CartResponse),
+  );
+}
+
 /**
  * Ruling 258: the lines of an earlier order back into the cart; Ruling 406: or one line of it
  * (`{ orderId, lineNo }`), or every line of an invoice (`{ documentId }`). Answers what was added
@@ -129,7 +159,14 @@ export function cartSent(firmId: string): void {
   queryCache.invalidate(...INVALIDATES.orderPlaced);
   set({
     firmId,
-    cart: { lines: [], units: 0, totalInclGst: '0.00', ready: false },
+    // Saved for later is never part of an order: it stays (Ruling 400).
+    cart: {
+      lines: [],
+      units: 0,
+      totalInclGst: '0.00',
+      ready: false,
+      saved: state.cart?.saved ?? [],
+    },
     asOf: state.asOf,
     status: 'ok',
   });

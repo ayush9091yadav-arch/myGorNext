@@ -41,6 +41,22 @@ export const orderingApi = {
       await request('DELETE', `/cart/lines/${encodeURIComponent(lineId)}`, z.unknown()),
     );
   },
+  // Ruling 400: Saved for later. These need a connection (never kept to send later).
+  async saveForLater(lineId: string): Promise<Cart> {
+    return cartAfter(
+      await apiPost(`/cart/lines/${encodeURIComponent(lineId)}/save`, {}, z.unknown()),
+    );
+  },
+  async moveToCart(savedId: string): Promise<Cart> {
+    return cartAfter(
+      await apiPost(`/cart/saved/${encodeURIComponent(savedId)}/move`, {}, z.unknown()),
+    );
+  },
+  async deleteSaved(savedId: string): Promise<Cart> {
+    return cartAfter(
+      await request('DELETE', `/cart/saved/${encodeURIComponent(savedId)}`, z.unknown()),
+    );
+  },
   /** Ruling 406: a whole order, one of its lines (`lineNo`) or the lines of an invoice. */
   async buyAgain(body: BuyAgain) {
     return (await apiPost('/cart/buy-again', body, BuyAgainResponse)).data;

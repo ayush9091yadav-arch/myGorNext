@@ -88,7 +88,7 @@
   --r-search: 10px;
   --r-pill: 999px;
   /* Ruling 406: skeleton placeholders (still when reduced motion is on) */
-  --skel-fill: #ededed;
+  --skel-fill: #dde1e1;
   --skel-pulse: 1400ms;
 
   /* only the summary cards that float over the money band, and floating menus, cast a shadow */

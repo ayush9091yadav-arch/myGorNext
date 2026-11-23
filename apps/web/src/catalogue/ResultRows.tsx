@@ -20,6 +20,7 @@ import {
   type ProductCard as Card,
 } from '@mygronext/shared';
 import { AddToCart } from '../orders/AddToCart';
+import { WishHeart } from '../orders/wish';
 import { CardPrice, Photo } from './ProductCard';
 import { TileList } from './CategoryGrid';
 import { RailFetch, RailView } from './CategoryLanding';
@@ -127,6 +128,8 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
         <a className="rr-open" href={href}>
           View details
         </a>
+        {/* Ruling 400: the Wish List heart, beside the row's own links. */}
+        <WishHeart productId={p.id} name={p.name} inline />
       </div>
     </li>
   );

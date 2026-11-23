@@ -446,7 +446,15 @@ describe('search history (Ruling 406)', () => {
 
 describe('Buy again (Ruling 406)', () => {
   const answer = (added: number, skipped: number) => ({
-    data: { lines: [], units: added, totalInclGst: '0.00', ready: false, added, skipped },
+    data: {
+      lines: [],
+      saved: [],
+      units: added,
+      totalInclGst: '0.00',
+      ready: false,
+      added,
+      skipped,
+    },
     asOf: '2026-11-23T10:00:00.000Z',
   });
 

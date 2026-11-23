@@ -744,6 +744,41 @@ export const cartLine = dealer.table(
   ],
 );
 
+/** The Wish List, per person per firm (migration 044, Ruling 400). Forced RLS. */
+export const wishItem = dealer.table(
+  'wish_item',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    itemCode: text('item_code').notNull(),
+    itemName: text('item_name').notNull(),
+    brand: text('brand').notNull().default(''),
+    addedAt: ts('added_at').notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.firmId, t.personId, t.itemCode)],
+);
+
+/** "Saved for later" under the cart, per person per firm (migration 044, Ruling 400). Forced RLS. */
+export const savedLine = dealer.table(
+  'saved_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    itemCode: text('item_code').notNull(),
+    itemName: text('item_name').notNull(),
+    brand: text('brand').notNull().default(''),
+    units: smallint('units').notNull(),
+    savedAt: ts('saved_at').notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.firmId, t.personId, t.itemCode)],
+);
+
 /** Recently viewed products and item groups, per person per firm (migration 050, Ruling 406). Forced RLS. */
 export const recentView = dealer.table(
   'recent_view',

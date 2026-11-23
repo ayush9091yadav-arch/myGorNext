@@ -6,6 +6,7 @@ import { fromPaise, toPaise } from './money.js';
 import { ProductBundle } from './offers.js';
 import { Role } from './roles.js';
 import { cleanIssueText } from './team.js';
+import { SAVED_MAX } from './wishlist.js';
 
 /**
  * Ordering (plan 13, rulings 239-268; wire rules in docs/order-request-contract.md).
@@ -98,6 +99,11 @@ export const Cart = z.strictObject({
   totalInclGst: Money,
   /** True when no line has a problem and there is at least one line. */
   ready: z.boolean(),
+  /**
+   * Ruling 400: "Saved for later", under the cart; never part of an order, its units or its
+   * total. A line keeps its units; one whose product left the catalogue is `not_listed`.
+   */
+  saved: z.array(CartLine).max(SAVED_MAX),
 });
 export type Cart = z.infer<typeof Cart>;
 export const CartResponse = withAsOf(Cart);
@@ -517,6 +523,10 @@ export function orderErrorText(code: string | undefined): string {
       return 'This product is price on request. Please call your GroNext team.';
     case 'cart_full':
       return `A cart holds at most ${CART_MAX_LINES} products.`;
+    case 'saved_full':
+      return `Saved for later holds at most ${SAVED_MAX} products. Delete some to save more.`;
+    case 'not_listed':
+      return 'No longer offered by GroNext.';
     case 'order_value_limit':
       return 'This order is above the value one order can have. Please split it or call your GroNext team.';
     case 'order_day_limit':

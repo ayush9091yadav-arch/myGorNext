@@ -40,7 +40,8 @@ import {
 export type Tab = 'home' | 'shop' | 'cart' | 'account';
 
 /** The account pages pushed over the You tab (each with a back arrow to You). */
-export type YouPage = 'outstanding' | 'documents';
+/** Ruling 400: the Wish List too, for every role. */
+export type YouPage = 'outstanding' | 'documents' | 'wishlist';
 
 /** Where a link may go: a tab, or an account page (which opens over the You tab). */
 export type Dest = Tab | YouPage;
@@ -55,11 +56,12 @@ export const TAB_LABEL: Readonly<Record<Tab, string>> = {
 export const PAGE_LABEL: Readonly<Record<YouPage, string>> = {
   outstanding: 'Outstanding',
   documents: 'Documents',
+  wishlist: 'Your Wish List',
 };
 
 /** An account page, or null for a tab. */
 export const youPageOf = (d: Dest): YouPage | null =>
-  d === 'outstanding' || d === 'documents' ? d : null;
+  d === 'outstanding' || d === 'documents' || d === 'wishlist' ? d : null;
 
 /**
  * The bottom tabs for a role (Ruling 348): Home · Shop · Cart · You. Shop with catalogue.view
@@ -73,10 +75,10 @@ export function tabsFor(role: Role, cart = false): Tab[] {
 
 /**
  * The account pages a role may open (Ruling 348): Outstanding and Documents for every role.
- * Ruling 399: no Ledger page for anyone.
+ * Ruling 399: no Ledger page for anyone. Ruling 400: the Wish List for every role.
  */
 export function youPagesFor(): YouPage[] {
-  return ['outstanding', 'documents'];
+  return ['outstanding', 'documents', 'wishlist'];
 }
 
 /** The You page's 2x2 buttons (Ruling 348), in order; a hidden one closes the grid up. */
@@ -85,6 +87,7 @@ export const YOU_BUTTON_LABEL: Readonly<Record<YouButton, string>> = {
   orders: 'Your Orders',
   outstanding: 'Outstanding',
   documents: 'Documents',
+  wishlist: 'Wish List',
 };
 export function youButtons(role: Role, orders: boolean): YouButton[] {
   return [...(orders ? (['orders'] as const) : []), ...youPagesFor()];

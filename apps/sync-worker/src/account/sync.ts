@@ -85,6 +85,9 @@ const PURGE_ORDER = [
   // are), and leave by the 3-year retention only.
   'dealer.cart_line',
   'dealer.cart',
+  // Ruling 400: the Wish List and Saved for later go with the cart.
+  'dealer.wish_item',
+  'dealer.saved_line',
   // Ruling 406: the person's recent views and searches go with the cart.
   'dealer.recent_view',
   'dealer.search_history',

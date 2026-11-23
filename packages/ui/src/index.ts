@@ -185,7 +185,9 @@ export const lift = {
 /**
  * Skeleton placeholders (Ruling 406): grey blocks shaped like the content while a first read
  * loads, instead of a spinner or a "Loading…" line, on the web and the phone. `fill` sits on
- * the white page and on white cards; the pulse dims it to `pulseMin` and back over `pulseMs`.
+ * white cards and on the light grey page; it is darker than both the page grey and the #F7F7F7
+ * photo boxes (owner 23-11: placeholders must not read as either). The pulse dims it to
+ * `pulseMin` and back over `pulseMs`.
  * With reduced motion on (the system setting) the blocks stay still: no pulse, no shimmer.
  */
-export const skeleton = { fill: '#EDEDED', pulseMs: 1400, pulseMin: 0.55 } as const;
+export const skeleton = { fill: '#DDE1E1', pulseMs: 1400, pulseMin: 0.55 } as const;

@@ -96,6 +96,7 @@ const cartOf = (lines: ReturnType<typeof line>[], over: Record<string, unknown> 
       units: lines.reduce((s, l) => s + l.units, 0),
       totalInclGst: '109980.00',
       ready: lines.length > 0 && lines.every((l) => l.problem === null),
+      saved: [],
       ...over,
     },
     asOf: AS_OF,
@@ -551,6 +552,7 @@ describe('#orders and #order/<id>', () => {
             units: 2,
             totalInclGst: '109980.00',
             ready: true,
+            saved: [],
             added: 1,
             skipped: 1,
           },
@@ -595,7 +597,15 @@ describe('#orders and #order/<id>', () => {
 
   const againReply = (added: number, skipped: number) =>
     ok({
-      data: { lines: [line(1)], units: 2, totalInclGst: '109980.00', ready: true, added, skipped },
+      data: {
+        lines: [line(1)],
+        saved: [],
+        units: 2,
+        totalInclGst: '109980.00',
+        ready: true,
+        added,
+        skipped,
+      },
       asOf: AS_OF,
     });
 

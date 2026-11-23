@@ -601,6 +601,7 @@ describe('rich document detail (Ruling 351)', () => {
         units: 2,
         totalInclGst: '9440.00',
         ready: true,
+        saved: [],
       },
       asOf: FRESH,
     });
@@ -637,7 +638,15 @@ describe('rich document detail (Ruling 351)', () => {
         [`GET /documents/${r.id}`]: [two],
         'POST /cart/buy-again': [
           ok({
-            data: { lines: [], units: 0, totalInclGst: '0.00', ready: false, added: 1, skipped: 1 },
+            data: {
+              lines: [],
+              saved: [],
+              units: 0,
+              totalInclGst: '0.00',
+              ready: false,
+              added: 1,
+              skipped: 1,
+            },
             asOf: FRESH,
           }),
         ],

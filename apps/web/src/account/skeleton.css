@@ -97,7 +97,7 @@
   background: var(--band);
 }
 .sk-money .sk {
-  background: #e4e4e4;
+  background: var(--skel-fill);
 }
 .sk-chips {
   display: flex;

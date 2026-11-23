@@ -18,6 +18,7 @@ import { CategoryTeamCard } from '../account/Team';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
+import { WishButton } from '../orders/wish';
 import { BundleBlock, ProductOffers } from './BundleBlock';
 import { RailFetch, RailView } from './CategoryLanding';
 import { CATEGORY_GLYPH } from './CategoryGrid';
@@ -287,6 +288,8 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
               productId={p.id}
               priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
             />
+            {/* Ruling 400: every role may keep a Wish List. */}
+            <WishButton productId={p.id} name={p.name} />
             <ProductExtras product={p} />
           </div>
           {about.length > 0 && specsBlock}
