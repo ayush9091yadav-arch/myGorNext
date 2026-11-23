@@ -61,7 +61,7 @@ describe('usage events schema (migration 043, Ruling 398)', () => {
       `SELECT cmd, roles::text[] AS roles FROM pg_policies
         WHERE schemaname = 'analytics' AND tablename = 'event'`,
     );
-    // 050 (Ruling 406): portal_owner (the migration role, owner of the table) may read search
+    // 055 (Ruling 406): portal_owner (the migration role, owner of the table) may read search
     // events only, for analytics.trending_searches(); no runtime role gains a read.
     expect(pol.rows.sort((a, b) => a.cmd.localeCompare(b.cmd))).toEqual([
       { cmd: 'INSERT', roles: ['portal_api'] },

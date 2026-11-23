@@ -4,7 +4,7 @@ import type pg from 'pg';
 import * as schema from '../src/schema.js';
 import { connectAs, Seeder } from './helpers/db.js';
 
-// Ruling 406 (migration 050): recent views and search history are per person within the firm,
+// Ruling 406 (migration 055): recent views and search history are per person within the firm,
 // forced RLS as the cart; Trending is a SECURITY DEFINER function returning words only.
 let seed: Seeder;
 let api: pg.Client;
@@ -68,7 +68,7 @@ afterAll(async () => {
   await seed.close();
 });
 
-describe('recent views and search history (migration 050, Ruling 406)', () => {
+describe('recent views and search history (migration 055, Ruling 406)', () => {
   it('both tables are forced-RLS with the dealer_scope policy', async () => {
     const r = await seed.admin.query<{ t: string; r: boolean; f: boolean; p: string[] }>(
       `SELECT c.relname AS t, c.relrowsecurity AS r, c.relforcerowsecurity AS f,

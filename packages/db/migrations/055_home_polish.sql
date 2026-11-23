@@ -1,4 +1,5 @@
--- 050: Home polish (owner 23-11-2026, Ruling 406). 001-049 are untouched.
+-- 055: Home polish (owner 23-11-2026, Ruling 406). 001-054 are untouched; runs after 052-054,
+-- whose event kind check it extends (052 rebuilds the list by hand).
 --
 -- "Your recently viewed items" and "Keep shopping for" on Home, and the app-wide search
 -- history with "Trending". Why two small per-person tables rather than reading

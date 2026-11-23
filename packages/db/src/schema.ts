@@ -779,7 +779,7 @@ export const savedLine = dealer.table(
   (t) => [unique().on(t.firmId, t.personId, t.itemCode)],
 );
 
-/** Recently viewed products and item groups, per person per firm (migration 050, Ruling 406). Forced RLS. */
+/** Recently viewed products and item groups, per person per firm (migration 055, Ruling 406). Forced RLS. */
 export const recentView = dealer.table(
   'recent_view',
   {
@@ -798,7 +798,7 @@ export const recentView = dealer.table(
   ],
 );
 
-/** The person's own searches, per firm (migration 050, Ruling 406). Forced RLS. */
+/** The person's own searches, per firm (migration 055, Ruling 406). Forced RLS. */
 export const searchHistory = dealer.table(
   'search_history',
   {

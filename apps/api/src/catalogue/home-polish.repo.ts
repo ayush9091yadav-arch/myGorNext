@@ -13,7 +13,7 @@ import type { DealerTx } from '../scope/dealer-db.service.js';
 import { cardColumns, type CardRow } from './catalogue.repo.js';
 
 /*
- * Ruling 406: the person's recent views and searches (migration 050). Every query runs in the
+ * Ruling 406: the person's recent views and searches (migration 055). Every query runs in the
  * request's DealerDb transaction (RLS: the session firm) AND names the session person, so one
  * person never sees a colleague's views or searches. Catalogue rows are joined by code, so a
  * product or group that left the catalogue (hidden, no stock: Rulings 280, 340) simply drops out.

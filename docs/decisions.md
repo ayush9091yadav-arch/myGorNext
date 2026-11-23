@@ -1290,12 +1290,13 @@ Undo: revert this branch's merge; `DROP TABLE dealer.wish_item, dealer.saved_lin
 
 Owner picked five changes (23-11-2026): "Your recently viewed" and "Keep shopping for" on Home,
 one-tap Buy again, skeleton loading, haptic feedback on the phone, and an app-wide search
-history. Decisions taken for the owner (owner autonomy, 19-11). Numbered 406 and migration 050
-because 400-405 and 044-049 are taken on other branches.
+history. Decisions taken for the owner (owner autonomy, 19-11). Numbered 406 and migration 055
+because 400-405 and 044-054 are taken on other branches (055 runs after 052, which rebuilds
+the event kind list by hand).
 (a) **Where the views and searches are kept, and why.** The API role may only INSERT usage
 events (Ruling 398 (d): a partner session can never read an event, its own included), and a
 person must be able to remove a search or clear them all, which an append-only analytics table
-cannot do. So migration 050 adds two small per-person tables, `dealer.recent_view` (product or
+cannot do. So migration 055 adds two small per-person tables, `dealer.recent_view` (product or
 item group, by catalogue CODE, newest time kept, the newest 50 of each kind per person) and
 `dealer.search_history` (the normalised words, the newest 10 per person), forced RLS on the firm
 key exactly as the cart, and every query also names the session person, so a colleague in the
