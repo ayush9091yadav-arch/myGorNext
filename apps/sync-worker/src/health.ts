@@ -35,6 +35,8 @@ async function safe(check: () => Promise<boolean>): Promise<boolean> {
  * (development with ORDER_PUSH=fake only) adds `GET /dev/orders`, the order and change requests
  * the fake Sales Connect got, and `POST /dev/orders/:id/state` (`{"state":"approved"}`), which sets
  * what the fake answers the next status pull with (to walk an order through its states locally).
+ * With it come `GET /dev/order-issues` and `POST /dev/order-issues/:id/status`
+ * (`{"status":"closed","replies":[{"id":"c1","text":"..."}]}`, Ruling 405).
  */
 export function buildHealthServer(
   checks: HealthChecks,
@@ -58,6 +60,29 @@ export function buildHealthServer(
         if (!state.success) return reply.code(400).send({ error: 'bad state' });
         if (!devOrders.setStatus(req.params.id, state.data))
           return reply.code(404).send({ error: 'no such order' });
+        return { ok: true };
+      },
+    );
+    // Ruling 405: requests for help the fake got, and a status (with replies) to answer them with.
+    app.get('/dev/order-issues', async () => ({
+      issues: devOrders.gotIssues.slice(-20).reverse(),
+    }));
+    app.post<{ Params: { id: string }; Body: unknown }>(
+      '/dev/order-issues/:id/status',
+      async (req, reply) => {
+        const b = (req.body ?? {}) as { status?: unknown; replies?: unknown };
+        const replies = Array.isArray(b.replies) ? b.replies : [];
+        if (
+          (b.status !== 'open' && b.status !== 'closed') ||
+          !replies.every(
+            (r: unknown) =>
+              typeof (r as { id?: unknown }).id === 'string' &&
+              typeof (r as { text?: unknown }).text === 'string',
+          )
+        )
+          return reply.code(400).send({ error: 'bad status' });
+        if (!devOrders.setIssue(req.params.id, b.status, replies as { id: string; text: string }[]))
+          return reply.code(404).send({ error: 'no such issue' });
         return { ok: true };
       },
     );

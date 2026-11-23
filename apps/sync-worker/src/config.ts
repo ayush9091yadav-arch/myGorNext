@@ -233,6 +233,12 @@ const Env = z.object({
   /** keyId:base64[,keyId:base64]: SC-7's own keys, never another channel's (Ruling 155). */
   ORDER_KEYS: optionalText,
   /**
+   * Ruling 405: "Help with this order", two sibling endpoints on the SC-7 keys. Both or neither;
+   * without them (ORDER_PUSH http) requests for help wait in their outbox.
+   */
+  ORDER_ISSUE_PUSH_URL: optionalText,
+  ORDER_ISSUE_STATUS_URL: optionalText,
+  /**
    * Message alerts for notifications (plan 10, Rulings 190-191): off (default), fake
    * (development/test: kept in memory and shown on `/dev/notifications`) or meta (the Cloud API
    * from the NOTIFICATION number, its own NOTIFY_WA_* settings). meta is refused while
@@ -326,7 +332,7 @@ export function parseNotifyTemplates(text: string): Record<MessageKind, string> 
     .filter(Boolean)) {
     const [kind = '', name = '', ...rest] = part.split(':');
     // Plan 13 (Ruling 259): an in-app-only kind (order) has no message, so no template.
-    const k = NotificationKind.exclude(['order']).safeParse(kind);
+    const k = NotificationKind.exclude(['order', 'issue']).safeParse(kind);
     if (!k.success || rest.length > 0 || !/^[a-z0-9_]{1,512}$/.test(name))
       throw new Error('NOTIFY_WA_TEMPLATES must be kind:template pairs');
     if (out[k.data] !== undefined) throw new Error('NOTIFY_WA_TEMPLATES names a kind twice');
@@ -427,7 +433,14 @@ export interface SyncConfig {
   orderPush:
     | { mode: 'off' }
     | { mode: 'fake' }
-    | { mode: 'http'; url: string; statusUrl: string; keys: Map<string, Buffer> };
+    | {
+        mode: 'http';
+        url: string;
+        statusUrl: string;
+        keys: Map<string, Buffer>;
+        /** Ruling 405: the order help endpoints, when set (both). */
+        issueUrls?: { push: string; status: string };
+      };
   /** Message alerts for notifications (plan 10, Rulings 190-194). */
   notify: { whatsapp: NotifyWhatsAppConfig; email: boolean };
   /** Delivery states (plan 4, Ruling 177). */
@@ -685,10 +698,28 @@ export function loadConfig(
     if (v.ORDER_PUSH === 'fake' && !devOrTest)
       issue('ORDER_PUSH', 'the fake order receiver is allowed only in development or test');
     if (v.ORDER_PUSH !== 'http')
-      for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL', 'ORDER_KEYS'] as const)
+      for (const key of [
+        'ORDER_PUSH_URL',
+        'ORDER_STATUS_URL',
+        'ORDER_KEYS',
+        'ORDER_ISSUE_PUSH_URL',
+        'ORDER_ISSUE_STATUS_URL',
+      ] as const)
         if (v[key] !== undefined) issue(key, `${key} is used only when ORDER_PUSH is http`);
+    if (
+      v.ORDER_PUSH === 'http' &&
+      (v.ORDER_ISSUE_PUSH_URL === undefined) !== (v.ORDER_ISSUE_STATUS_URL === undefined)
+    )
+      issue(
+        'ORDER_ISSUE_PUSH_URL',
+        'set both ORDER_ISSUE_PUSH_URL and ORDER_ISSUE_STATUS_URL, or neither',
+      );
     if (v.ORDER_PUSH === 'http') {
-      for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL'] as const) {
+      const issueUrls =
+        v.ORDER_ISSUE_PUSH_URL === undefined
+          ? []
+          : (['ORDER_ISSUE_PUSH_URL', 'ORDER_ISSUE_STATUS_URL'] as const);
+      for (const key of ['ORDER_PUSH_URL', 'ORDER_STATUS_URL', ...issueUrls] as const) {
         let url: URL | undefined;
         try {
           url = new URL(v[key] ?? '');
@@ -933,6 +964,10 @@ export function loadConfig(
             url: e.ORDER_PUSH_URL ?? '',
             statusUrl: e.ORDER_STATUS_URL ?? '',
             keys: parseKeys(e.ORDER_KEYS ?? '', 'ORDER_KEYS'),
+            ...(e.ORDER_ISSUE_PUSH_URL !== undefined &&
+              e.ORDER_ISSUE_STATUS_URL !== undefined && {
+                issueUrls: { push: e.ORDER_ISSUE_PUSH_URL, status: e.ORDER_ISSUE_STATUS_URL },
+              }),
           }
         : { mode: e.ORDER_PUSH },
     notify: {

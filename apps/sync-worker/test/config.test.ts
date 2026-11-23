@@ -674,6 +674,29 @@ describe('order intake config (plan 13, Ruling 261)', () => {
     }
   });
 
+  it('Ruling 405: the order help URLs are both or neither, https, only with http', () => {
+    const issue = {
+      ORDER_ISSUE_PUSH_URL: 'https://sc.internal.test/api/method/order_issue_push',
+      ORDER_ISSUE_STATUS_URL: 'https://sc.internal.test/api/method/order_issue_status',
+    };
+    const p = loadConfig({ ...real, ...http, ...issue }).orderPush;
+    expect(p.mode === 'http' && p.issueUrls).toEqual({
+      push: issue.ORDER_ISSUE_PUSH_URL,
+      status: issue.ORDER_ISSUE_STATUS_URL,
+    });
+    const none = loadConfig({ ...real, ...http }).orderPush;
+    expect(none.mode === 'http' && none.issueUrls).toBeUndefined();
+    expect(() =>
+      loadConfig({ ...real, ...http, ORDER_ISSUE_PUSH_URL: issue.ORDER_ISSUE_PUSH_URL }),
+    ).toThrow(/set both ORDER_ISSUE_PUSH_URL and ORDER_ISSUE_STATUS_URL/);
+    expect(() =>
+      loadConfig({ ...real, ...http, ...issue, ORDER_ISSUE_STATUS_URL: 'http://sc.test/x' }),
+    ).toThrow(/ORDER_ISSUE_STATUS_URL must be https/);
+    expect(() => loadConfig({ ...fakes, ...issue })).toThrow(
+      /ORDER_ISSUE_PUSH_URL is used only when ORDER_PUSH is http/,
+    );
+  });
+
   it('the URLs and keys are refused unless the push is http (nothing half set)', () => {
     for (const [k, v] of Object.entries(http).filter(([k]) => k !== 'ORDER_PUSH'))
       expect(() => loadConfig({ ...fakes, [k]: v }), k).toThrow(
