@@ -50,6 +50,13 @@ describe('app.config', () => {
     expect(cfg.updates?.url).toBeUndefined();
   });
 
+  it('keeps VIBRATE: the Android haptic taps need it (Ruling 406)', () => {
+    expect(cfg.android?.blockedPermissions ?? []).not.toContain('android.permission.VIBRATE');
+    // No explicit list either, or it names VIBRATE (Expo's default list includes it).
+    const asked = cfg.android?.permissions;
+    if (asked !== undefined) expect(asked).toContain('android.permission.VIBRATE');
+  });
+
   it('blocks the media permissions expo-screen-capture asks for (Ruling 220)', () => {
     expect(cfg.android?.blockedPermissions).toEqual(
       expect.arrayContaining([

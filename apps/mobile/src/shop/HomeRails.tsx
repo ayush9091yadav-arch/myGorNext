@@ -1,4 +1,7 @@
+import { useWindowDimensions } from 'react-native';
+import { railCardWidth } from '@mygronext/shared';
 import { SectionHeader, Sheet } from '../account/ui';
+import { SkeletonCardRail } from '../ui/Skeleton';
 import { homeRails, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
 import { GroupTiles, ProductRail } from './ui';
@@ -41,9 +44,19 @@ export function HomeRailsView({
   );
 }
 
-/** Nothing at all until the catalogue has data (an empty rail never shows a placeholder). */
+/** The Home rails' first-load shape, hook-free. */
+export function HomeRailsLoading({ cardWidth }: { cardWidth: number }) {
+  return <SkeletonCardRail cardWidth={cardWidth} rails={2} />;
+}
+
+/**
+ * Ruling 406: on a first load (no copy held) two rail-shaped skeletons; nothing when the read
+ * failed or the catalogue is not set up (an empty rail never shows a placeholder).
+ */
 export function CatalogueRails({ open }: { open: (r: ShopRoute) => void }) {
   const q = useCatalogueHome();
+  const cardWidth = railCardWidth(useWindowDimensions().width);
+  if (q.state === 'loading') return <HomeRailsLoading cardWidth={cardWidth} />;
   if (q.state !== 'ok' || !q.data) return null;
   return <HomeRailsView rails={homeRails(q.data)} open={open} />;
 }

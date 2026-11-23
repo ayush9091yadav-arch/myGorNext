@@ -121,30 +121,42 @@ ALTER TABLE dealer.notification ADD CONSTRAINT notification_fields_check
          AND (kind IN ('offer', 'launch', 'order', 'letter')
               OR (doc_code IS NOT NULL AND doc_number IS NOT NULL AND doc_date IS NOT NULL)));
 
+-- Additive (as 053): read the kinds and subject types the checks allow now and add the letter
+-- ones, so a database that already has a later migration (another branch's kinds) keeps them.
 DO $$
-DECLARE c record;
+DECLARE
+  c record;
+  kinds text[] := ARRAY['letter_view', 'letter_download'];
+  subjects text[] := ARRAY['letter'];
+  k text;
 BEGIN
-  FOR c IN SELECT conname FROM pg_catalog.pg_constraint
+  FOR c IN SELECT conname, pg_catalog.pg_get_constraintdef(oid) AS def
+             FROM pg_catalog.pg_constraint
             WHERE conrelid = 'analytics.event'::regclass AND contype = 'c'
-              AND (pg_catalog.pg_get_constraintdef(oid) LIKE '%session_resume%'
-                   OR pg_catalog.pg_get_constraintdef(oid) LIKE '%''notification''%') LOOP
+              AND pg_catalog.pg_get_constraintdef(oid) LIKE '%session_resume%' LOOP
+    FOR k IN SELECT m[1] FROM pg_catalog.regexp_matches(c.def, '''([a-z_]+)''', 'g') AS m LOOP
+      IF NOT k = ANY (kinds) THEN
+        kinds := kinds || k;
+      END IF;
+    END LOOP;
     EXECUTE format('ALTER TABLE analytics.event DROP CONSTRAINT %I', c.conname);
   END LOOP;
+  FOR c IN SELECT conname, pg_catalog.pg_get_constraintdef(oid) AS def
+             FROM pg_catalog.pg_constraint
+            WHERE conrelid = 'analytics.event'::regclass AND contype = 'c'
+              AND pg_catalog.pg_get_constraintdef(oid) LIKE '%''notification''%' LOOP
+    FOR k IN SELECT m[1] FROM pg_catalog.regexp_matches(c.def, '''([a-z_]+)''', 'g') AS m LOOP
+      IF NOT k = ANY (subjects) THEN
+        subjects := subjects || k;
+      END IF;
+    END LOOP;
+    EXECUTE format('ALTER TABLE analytics.event DROP CONSTRAINT %I', c.conname);
+  END LOOP;
+  -- IN lists of quoted literals, so the next additive migration can read them the same way.
+  EXECUTE format('ALTER TABLE analytics.event ADD CONSTRAINT event_kind_check CHECK (kind IN (%s))',
+    (SELECT pg_catalog.string_agg(pg_catalog.quote_literal(x), ', ') FROM unnest(kinds) AS x));
+  EXECUTE format(
+    'ALTER TABLE analytics.event ADD CONSTRAINT event_subject_type_check CHECK (subject_type IN (%s))',
+    (SELECT pg_catalog.string_agg(pg_catalog.quote_literal(x), ', ') FROM unnest(subjects) AS x));
 END
 $$;
-ALTER TABLE analytics.event ADD CONSTRAINT event_kind_check
-  CHECK (kind IN (
-    'login', 'session_resume', 'search',
-    'product_view', 'category_view', 'group_view', 'brand_view',
-    'offer_view', 'offer_list_view',
-    'cart_add', 'cart_remove', 'cart_qty',
-    -- Ruling 400 (migration 044): kept
-    'wishlist_add', 'wishlist_remove', 'save_for_later', 'move_to_cart',
-    'order_placed', 'order_view',
-    'document_view', 'document_download', 'ledger_view', 'ledger_download',
-    'outstanding_view', 'notification_open',
-    'letter_view', 'letter_download',
-    'scheme_view', 'scheme_join', 'scheme_progress_view'));
-ALTER TABLE analytics.event ADD CONSTRAINT event_subject_type_check
-  CHECK (subject_type IN ('product', 'category', 'group', 'brand', 'offer', 'order', 'document',
-                          'notification', 'scheme', 'letter'));

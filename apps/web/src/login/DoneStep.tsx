@@ -19,7 +19,7 @@ export function DoneStep({ firm, onOpen }: { firm: FirmChoice; onOpen(): void })
         You are signed in
       </h1>
       <p className="lede" role="status">
-        Opening the partner portal for <b>{firm.name}</b>.
+        Opening myGroNext for <b>{firm.name}</b>.
       </p>
     </section>
   );

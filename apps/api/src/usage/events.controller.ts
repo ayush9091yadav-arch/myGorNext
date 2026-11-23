@@ -17,6 +17,7 @@ import { type Clock, CLOCK, CONFIG } from '../infra.js';
 import { visibleNotificationKinds } from '../notifications/notifications.controller.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RateBucket, RequirePermission } from '../scope/permission.decorator.js';
+import { recordViews, type ViewRef } from '../catalogue/home-polish.repo.js';
 import { UsageEvents } from './usage-events.service.js';
 
 /** What a person must be allowed to see for a client event to count. */
@@ -43,6 +44,17 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
 const ids = (evs: readonly ClientUsageEvent[], kind: ClientEventKind): string[] => [
   ...new Set(evs.filter((e) => e.kind === kind).map((e) => e.subjectId ?? '')),
 ];
+
+/** The last view of each thing, in batch order (the newest last). */
+function dedupeViews(views: readonly ViewRef[]): ViewRef[] {
+  const last = new Map<string, ViewRef>();
+  for (const v of views) {
+    const k = `${v.kind}:${v.ref}`;
+    last.delete(k);
+    last.set(k, v);
+  }
+  return [...last.values()];
+}
 
 /**
  * POST /v1/events (Ruling 398): the web's and the app's views, in batches of at most 50. Every
@@ -82,8 +94,15 @@ export class EventsController {
       evs.push(p.data);
     }
     if (evs.length === 0) return;
-    const seen = await this.db.run(s, (tx) => this.visible(tx, s, evs), { snapshot: true });
-    for (const e of evs) {
+    const codes = new Map<string, string>();
+    const seen = await this.db.run(s, (tx) => this.visible(tx, s, evs, codes), {
+      snapshot: true,
+    });
+    // Ruling 406: a product or item group shown also goes to the person's recent views (Home's
+    // "Your recently viewed items" and "Keep shopping for"), by catalogue code.
+    const views: ViewRef[] = [];
+    const now = this.clock.now();
+    for (const [i, e] of evs.entries()) {
       const t = CLIENT_EVENT_SUBJECT[e.kind];
       let props: Record<string, unknown> = {};
       if (t !== null) {
@@ -92,6 +111,14 @@ export class EventsController {
         if (extra === undefined) continue; // not this person's to see: dropped
         if (e.kind === 'document_view') props = { doc: extra };
         if (e.kind === 'notification_open') props = { kind: extra };
+        const code = (t === 'product' || t === 'group') && codes.get(`${t}:${e.subjectId ?? ''}`);
+        if ((e.kind === 'product_view' || e.kind === 'group_view') && code)
+          views.push({
+            kind: e.kind === 'product_view' ? 'product' : 'group',
+            ref: code,
+            // The batch keeps the order the screens were shown in (1 ms apart at the least).
+            at: new Date(now - (e.queuedSec ?? 0) * 1000 - (evs.length - i)),
+          });
       }
       this.usage.record(s, String(req.id), {
         kind: e.kind,
@@ -100,6 +127,14 @@ export class EventsController {
         ...(e.queuedSec === undefined ? {} : { queuedSec: e.queuedSec }),
       });
     }
+    if (views.length > 0) {
+      // A failure never fails the call.
+      try {
+        await this.db.run(s, (tx) => recordViews(tx, s, dedupeViews(views)));
+      } catch {
+        // the views are a convenience; the events above are already queued
+      }
+    }
   }
 
   /** Per subject type, the ids this person may see (with what the event keeps of them). */
@@ -107,6 +142,7 @@ export class EventsController {
     tx: DealerTx,
     s: SessionData,
     evs: readonly ClientUsageEvent[],
+    codes: Map<string, string>,
   ): Promise<Map<string, Map<string, string>>> {
     const out = new Map<string, Map<string, string>>();
     const put = (type: string, rows: { id: string; x?: string | null }[]) =>
@@ -115,11 +151,17 @@ export class EventsController {
       if (list.length === 0) return;
       put(type, (await tx.query<{ id: string; x?: string }>(sql, [list])).rows);
     };
-    await q(
-      'product',
-      ids(evs, 'product_view'),
-      `SELECT id::text AS id FROM catalogue.item WHERE id = ANY($1::uuid[])`,
-    );
+    const products = ids(evs, 'product_view');
+    if (products.length > 0) {
+      const rows = (
+        await tx.query<{ id: string; code: string }>(
+          `SELECT id::text AS id, code FROM catalogue.item WHERE id = ANY($1::uuid[])`,
+          [products],
+        )
+      ).rows;
+      put('product', rows);
+      for (const r of rows) codes.set(`product:${r.id}`, r.code);
+    }
     await q(
       'offer',
       [
@@ -137,11 +179,17 @@ export class EventsController {
       ids(evs, 'announcement_view'),
       `SELECT id::text AS id FROM catalogue.announcement WHERE id = ANY($1::uuid[])`,
     );
-    await q(
-      'group',
-      ids(evs, 'group_view'),
-      `SELECT slug AS id FROM catalogue.item_group WHERE slug = ANY($1::text[])`,
-    );
+    const groups = ids(evs, 'group_view');
+    if (groups.length > 0) {
+      const rows = (
+        await tx.query<{ id: string; code: string }>(
+          `SELECT slug AS id, code FROM catalogue.item_group WHERE slug = ANY($1::text[])`,
+          [groups],
+        )
+      ).rows;
+      put('group', rows);
+      for (const r of rows) codes.set(`group:${r.id}`, r.code);
+    }
     await q(
       'brand',
       ids(evs, 'brand_view'),

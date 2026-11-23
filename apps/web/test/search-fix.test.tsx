@@ -41,7 +41,11 @@ describe('search fix line (Ruling 395)', () => {
       ],
     });
     await open('#products?q=refigerator');
-    const status = await screen.findByRole('status');
+    // Ruling 406: the loading skeleton is a status too; this is the search line's.
+    const status = await screen.findByText(
+      (_, el) =>
+        el?.getAttribute('role') === 'status' && /Showing results/.test(el.textContent ?? ''),
+    );
     expect(status).toHaveTextContent('Showing results for refrigerator');
     expect(status.querySelector('b')).toHaveTextContent('refrigerator');
     expect(screen.getByRole('link', { name: 'Search instead for refigerator' })).toHaveAttribute(

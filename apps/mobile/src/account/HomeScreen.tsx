@@ -20,6 +20,7 @@ import {
   type OpenItem,
 } from '@mygronext/shared';
 import { CatalogueRails } from '../shop/HomeRails';
+import { RecentRows } from '../shop/RecentRows';
 import type { ShopRoute } from '../shop/model';
 import { SummaryCards } from '../home/TopBar';
 import { cardGap, fontFamily, lift, r, t } from '../theme';
@@ -208,6 +209,8 @@ export function HomeScreen({
                   onAll={() => go('letters')}
                   onOpen={(id) => letter?.(id)}
                 />
+                {/* Ruling 406: Keep shopping for, then Your recently viewed items. */}
+                {shop && <RecentRows open={shop} />}
                 <SummaryCards
                   today={today}
                   orders={orders !== undefined}

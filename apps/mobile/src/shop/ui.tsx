@@ -6,6 +6,7 @@ import {
   useState,
   type ComponentRef,
   type ReactNode,
+  type Ref,
 } from 'react';
 import {
   Image,
@@ -17,6 +18,7 @@ import {
   View,
   useWindowDimensions,
   type StyleProp,
+  type TextInputInstance,
   type ViewStyle,
 } from 'react-native';
 import {
@@ -414,6 +416,9 @@ export function SearchField({
   onChange,
   onSubmit,
   right,
+  onFocus,
+  onBlur,
+  inputRef,
   focusKey = 0,
 }: {
   value: string;
@@ -421,6 +426,10 @@ export function SearchField({
   onSubmit: () => void;
   /** Ruling 393: what sits at the end of the band on Home (the bell), inside the same band. */
   right?: ReactNode;
+  /** Ruling 406: the search history shows while the field is focused and empty. */
+  onFocus?: () => void;
+  onBlur?: () => void;
+  inputRef?: Ref<TextInputInstance>;
   /** App shortcuts (owner 23-11-2026): each new value above 0 focuses the box (the Search action). */
   focusKey?: number;
 }) {
@@ -433,10 +442,16 @@ export function SearchField({
       <View style={u.search}>
         <Icon name="search" size={20} color={t.ink700} />
         <TextInput
-          ref={input}
+          ref={(el) => {
+            input.current = el;
+            if (typeof inputRef === 'function') inputRef(el);
+            else if (inputRef) inputRef.current = el;
+          }}
           value={value}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
+          onFocus={onFocus}
+          onBlur={onBlur}
           placeholder="Search products, brands, model numbers"
           placeholderTextColor={t.ink600}
           returnKeyType="search"
@@ -473,16 +488,19 @@ export function BackRow({ label, onPress }: { label: string; onPress: () => void
 export function CatalogueNotice({
   q,
   notFound = 'This product is not in the catalogue.',
+  loading,
 }: {
   q: AccountQuery<unknown>;
   notFound?: string;
+  /** Ruling 406: the screen's skeleton on a first load, in place of the line. */
+  loading?: ReactNode;
 }) {
   switch (q.state) {
     case 'ok':
     case 'off':
       return null;
     case 'loading':
-      return <Text style={u.notice}>Loading the catalogue…</Text>;
+      return loading ?? <Text style={u.notice}>Loading the catalogue…</Text>;
     case 'not_synced':
     case 'stale':
       return <Text style={u.notice}>The catalogue is being set up.</Text>;

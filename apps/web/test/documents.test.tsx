@@ -403,6 +403,7 @@ describe('document detail and delivery on the invoice (Rulings 345, 346)', () =>
 describe('rich document detail (Ruling 351)', () => {
   const PID = '00000000-0000-4000-8000-000000000001';
   const PHOTO = '00000000-0000-4000-8000-0000000000a1';
+  const PID2 = '00000000-0000-4000-8000-000000000002';
   const delivered = {
     state: 'delivered',
     dispatchedOn: '2026-10-04',
@@ -649,6 +650,68 @@ describe('rich document detail (Ruling 351)', () => {
     await user.click(buy[0]!);
     expect(await screen.findByText(/2 in your cart/)).toBeInTheDocument();
     expect(f.sent('POST', '/cart/lines')).toHaveLength(1);
+  });
+
+  it('Ruling 406: Buy all again is one server call for the invoice, with the summary', async () => {
+    const r = row({ number: '1234' });
+    const two = detail(r, {
+      lines: [lineOf(), lineOf({ name: 'Synth TV 55', productId: PID2 })],
+    });
+    const user = await open(
+      'owner',
+      {
+        [`GET ${BASE}`]: [page([r])],
+        [`GET /documents/${r.id}`]: [two],
+        'POST /cart/buy-again': [
+          ok({
+            data: {
+              lines: [],
+              saved: [],
+              units: 0,
+              totalInclGst: '0.00',
+              ready: false,
+              added: 1,
+              skipped: 1,
+            },
+            asOf: FRESH,
+          }),
+        ],
+      },
+      true,
+    );
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    // each line keeps its own Buy it again
+    expect(
+      await screen.findByRole('button', { name: 'Buy Synth TV 55 again' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Buy all 2 again' }));
+    expect(await screen.findByText('1 item added · 1 no longer listed')).toBeInTheDocument();
+    const sent = (
+      globalThis.fetch as unknown as { mock: { calls: [string, RequestInit?][] } }
+    ).mock.calls
+      .filter(([u, i]) => u === '/v1/cart/buy-again' && i?.method === 'POST')
+      .map(([, i]) => JSON.parse(String(i?.body)));
+    expect(sent).toEqual([{ documentId: r.id }]);
+    expect(f.sent('POST', '/cart/lines')).toHaveLength(0);
+  });
+
+  it('Ruling 406: accounts never sees Buy again on an invoice', async () => {
+    const r = row({ number: '1234' });
+    const user = await open(
+      'accounts',
+      {
+        [`GET ${BASE}`]: [page([r])],
+        [`GET /documents/${r.id}`]: [
+          detail(r, { lines: [lineOf(), lineOf({ name: 'Synth TV 55', productId: PID2 })] }),
+        ],
+      },
+      true,
+    );
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    await screen.findByText('Synth TV 55');
+    expect(screen.queryByRole('button', { name: /^Buy/ })).toBeNull();
   });
 
   it.each([

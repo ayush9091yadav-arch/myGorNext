@@ -572,7 +572,7 @@ export const catalogueOfferSyncState = catalogue.table('offer_sync_state', {
   bundles: integer('bundles').notNull(),
 });
 
-/** "Frequently bought together" (migration 055): an item's partners, best first. Codes only. */
+/** "Frequently bought together" (migration 056): an item's partners, best first. Codes only. */
 export const catalogueItemAffinity = catalogue.table(
   'item_affinity',
   {
@@ -712,7 +712,7 @@ export const notification = dealer.table(
     // 028 (Ruling 259): the order notices.
     orderId: uuid('order_id'),
     orderState: text('order_state'),
-    // 056 (Ruling 405): a reply to, or the closing of, a request for help on an order.
+    // 057 (Ruling 405): a reply to, or the closing of, a request for help on an order.
     issueId: uuid('issue_id'),
     issueEvent: text('issue_event'),
   },
@@ -866,6 +866,43 @@ export const savedLine = dealer.table(
   (t) => [unique().on(t.firmId, t.personId, t.itemCode)],
 );
 
+/** Recently viewed products and item groups, per person per firm (migration 055, Ruling 406). Forced RLS. */
+export const recentView = dealer.table(
+  'recent_view',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    ref: text('ref').notNull(),
+    viewedAt: ts('viewed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.firmId, t.personId, t.kind, t.ref),
+    index('recent_view_person_idx').on(t.firmId, t.personId, t.kind, t.viewedAt.desc()),
+  ],
+);
+
+/** The person's own searches, per firm (migration 055, Ruling 406). Forced RLS. */
+export const searchHistory = dealer.table(
+  'search_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    q: text('q').notNull(),
+    searchedAt: ts('searched_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.firmId, t.personId, t.q),
+    index('search_history_person_idx').on(t.firmId, t.personId, t.searchedAt.desc()),
+  ],
+);
+
 /** SAP ship-to addresses (migration 028, Ruling 247; up to 7 lines, migration 035, Ruling 341). Forced RLS. */
 export const shipTo = dealer.table(
   'ship_to',
@@ -997,7 +1034,7 @@ export const orderChange = dealer.table('order_change', {
   scName: text('sc_name'),
 });
 
-/** "Help with this order" (migration 056, Ruling 405). Forced RLS; the push outbox too. */
+/** "Help with this order" (migration 057, Ruling 405). Forced RLS; the push outbox too. */
 export const orderIssue = dealer.table('order_issue', {
   id: uuid('id').primaryKey().defaultRandom(),
   orderId: uuid('order_id').notNull(),
@@ -1020,7 +1057,7 @@ export const orderIssue = dealer.table('order_issue', {
   statusCheckedAt: ts('status_checked_at'),
 });
 
-/** An issue's photos until Sales Connect acknowledged it (migration 056). Forced RLS. */
+/** An issue's photos until Sales Connect acknowledged it (migration 057). Forced RLS. */
 export const orderIssuePhoto = dealer.table(
   'order_issue_photo',
   {
@@ -1033,7 +1070,7 @@ export const orderIssuePhoto = dealer.table(
   (t) => [primaryKey({ columns: [t.issueId, t.n] })],
 );
 
-/** GroNext's replies marked for the partner (migration 056). Forced RLS. */
+/** GroNext's replies marked for the partner (migration 057). Forced RLS. */
 export const orderIssueReply = dealer.table(
   'order_issue_reply',
   {

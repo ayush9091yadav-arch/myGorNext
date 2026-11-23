@@ -176,7 +176,7 @@ export class ProvisioningJobs {
       [now],
     );
     const lines = [
-      `${BRAND.name} partner portal: provisioning events, 24 h to ${formatIst(now)} IST`,
+      `${BRAND.name}: provisioning events, 24 h to ${formatIst(now)} IST`,
       '',
       'Counts (type, outcome, events):',
       ...(counts.rows.length === 0

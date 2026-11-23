@@ -69,8 +69,17 @@ const CHANGE_STATE = { open: 'sent', done: 'done', declined: 'declined' } as con
 const noZero = (price: string | null): string | null =>
   price === null || /^0+\.00$/.test(price) ? null : price;
 
+/** How long a refused v3 status request is not asked again (Sales Connect not yet deployed). */
+const V3_RETRY_MS = 60 * 60 * 1000;
+
 export class OrderStatusJob {
   private readonly now: () => Date;
+  /**
+   * When Sales Connect last refused a v3 request (it is not deployed with self-pickup yet): v2 is
+   * asked until an hour has passed, then v3 again. Pickup orders then follow their order state
+   * only; where the pickup stands waits for v3.
+   */
+  private v3RefusedAt: number | null = null;
 
   constructor(private readonly deps: OrderStatusDeps) {
     this.now = deps.now ?? (() => new Date());
@@ -112,15 +121,26 @@ export class OrderStatusJob {
     await this.staleAlert(now);
     if (open.rows.length === 0) return { outcome: 'idle' };
     const asked = new Map(open.rows.map((r) => [r.id, r]));
-    const body = Buffer.from(
-      // v3 (Ruling 402): v2 (Ruling 397: part_approved, confirmed) plus where a self-pickup
-      // stands; Sales Connect answers in the version asked
-      JSON.stringify({ v: 3, kind: 'order_status_request', ids: [...asked.keys()] }),
-    );
-    const answer = await this.deps.channel.status(body).catch((err: unknown) => ({
-      kind: 'retry' as const,
-      reason: err instanceof Error ? err.name : 'error',
-    }));
+    // v3 (Ruling 402): v2 (Ruling 397: part_approved, confirmed) plus where a self-pickup
+    // stands; Sales Connect answers in the version asked. One not yet deployed refuses v3 (422):
+    // ask v2 (additive contract), and v3 again after V3_RETRY_MS.
+    const ask = async (v: 2 | 3) =>
+      this.deps.channel
+        .status(
+          Buffer.from(JSON.stringify({ v, kind: 'order_status_request', ids: [...asked.keys()] })),
+        )
+        .catch((err: unknown) => ({
+          kind: 'retry' as const,
+          reason: err instanceof Error ? err.name : 'error',
+        }));
+    const nowMs = now.getTime();
+    const useV2 = this.v3RefusedAt !== null && nowMs - this.v3RefusedAt < V3_RETRY_MS;
+    let answer = await ask(useV2 ? 2 : 3);
+    if (!useV2 && answer.kind === 'retry' && answer.reason === 'http_422') {
+      this.v3RefusedAt = nowMs;
+      this.deps.log.warn({ job: 'order_status' }, 'status v3 refused: asking v2');
+      answer = await ask(2);
+    } else if (!useV2 && answer.kind === 'ok') this.v3RefusedAt = null;
     if (answer.kind === 'retry') {
       this.deps.log.warn(
         { job: 'order_status', reason: answer.reason },

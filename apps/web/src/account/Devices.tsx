@@ -101,9 +101,7 @@ export function Devices() {
           <span className="sec-count">{devices.length} signed in</span>
         )}
       </div>
-      <p className="lede">
-        The phones and computers where you are signed in to the partner portal.
-      </p>
+      <p className="lede">The phones and computers where you are signed in to myGroNext.</p>
       {error && (
         <p className="msg bad" role="alert">
           {error}

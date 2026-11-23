@@ -31,6 +31,8 @@ import {
   type TeamCard,
 } from '@mygronext/shared';
 import { OrderingContext } from '../ordering/context';
+import { BuyAgainButton } from '../ordering/BuyAgain';
+import { tap, warning } from '../haptics';
 import { Photo } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
@@ -459,8 +461,10 @@ function DocumentPage({
   const buyLine = async (i: number, line: DocumentLine) => {
     const units = buyAgainUnits(line.units);
     if (!ordering || line.productId === null || units === null || buy?.busy) return;
+    tap();
     setBuy({ i, busy: true, ok: true, text: '' });
     const problem = await ordering.add(line.productId, units);
+    if (problem !== null) warning();
     setBuy({
       i,
       busy: false,
@@ -517,6 +521,15 @@ function DocumentPage({
             <Text style={x.boxTitle} accessibilityRole="header">
               {d.lines.length === 1 ? '1 item' : `${d.lines.length} items`}
             </Text>
+            {mayBuy && d.lines.some((l) => l.productId !== null) && (
+              // Ruling 406: every line of the invoice still in the catalogue, in one go.
+              <View style={x.buyAll}>
+                <BuyAgainButton
+                  body={{ documentId: doc.id }}
+                  a11y={`Buy the items of ${docTitle} again`}
+                />
+              </View>
+            )}
             {d.lines.map((l, i) => (
               <LineRow
                 key={`${i}-${l.itemCode ?? ''}`}
@@ -591,6 +604,7 @@ function DocumentPage({
 }
 
 const x = StyleSheet.create({
+  buyAll: { marginBottom: 8 },
   fill: { flex: 1, backgroundColor: t.floor },
   roomForBar: { paddingBottom: 76 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },

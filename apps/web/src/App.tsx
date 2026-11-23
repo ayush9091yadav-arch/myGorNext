@@ -8,7 +8,7 @@ function Root() {
   if (state.status === 'unreachable')
     return (
       <main className="boot">
-        <p>The partner portal could not be reached. Check your connection.</p>
+        <p>myGroNext could not be reached. Check your connection.</p>
         <button type="button" className="btn primary" onClick={() => void reload()}>
           Try again
         </button>

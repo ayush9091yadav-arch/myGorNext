@@ -17,6 +17,7 @@ import {
 } from '@mygronext/shared';
 import { fontFamily, t, TARGET } from '../theme';
 import { StackView } from '../nav/StackView';
+import { SkeletonOutstanding } from '../ui/Skeleton';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { Icon } from './icons';
 import { lookUpDocument } from './lookUpDocument';
@@ -180,7 +181,7 @@ export function OutstandingScreen({
             <View style={o_.fill}>
               <ScrollView style={h.scroll} contentContainerStyle={h.body}>
                 <PageHead title="Outstanding" onBack={onBack} />
-                <Notice q={q} />
+                <Notice q={q} loading={<SkeletonOutstanding />} />
                 {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
                 {o && o.items.length > 0 && (
                   <>

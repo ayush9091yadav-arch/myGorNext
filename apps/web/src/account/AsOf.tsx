@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { istParts } from './format';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
@@ -33,14 +34,16 @@ export function AsOf({ asOf, extra }: { asOf: string; extra?: string }) {
 
 /**
  * What to show instead of figures: loading, not yet synced, stale (no figures at all) or a
- * failed load. Renders nothing once the figures are in.
+ * failed load. Renders nothing once the figures are in. `loading`: a page's own skeleton
+ * (Ruling 406) in place of the loading line.
  */
-export function AccountNotice({ q }: { q: AccountQuery<unknown> }) {
+export function AccountNotice({ q, loading }: { q: AccountQuery<unknown>; loading?: ReactNode }) {
   switch (q.state) {
     case 'ok':
     case 'off':
       return null;
     case 'loading':
+      if (loading !== undefined) return <>{loading}</>;
       return (
         <p className="acct-loading" role="status">
           Loading your account figures…

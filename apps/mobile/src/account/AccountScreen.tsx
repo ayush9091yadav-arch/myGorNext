@@ -93,9 +93,7 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
   return (
     <Sheet label="Your devices">
       <SectionHeader title="Your devices" />
-      <Text style={a.lede}>
-        The phones and computers where you are signed in to the partner portal.
-      </Text>
+      <Text style={a.lede}>The phones and computers where you are signed in to myGroNext.</Text>
       {devices === null && !error && <Text style={h.sub}>Loading…</Text>}
       {devices?.map((d) => {
         const at = istParts(d.lastUsedAt);

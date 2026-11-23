@@ -1,5 +1,13 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type TextInputInstance,
+} from 'react-native';
 import {
   CatalogueHome,
   DOC_NUMBER_RE,
@@ -57,7 +65,7 @@ import {
   type ShopNav,
 } from './model';
 import { FilterBar, FilterSheet, draftOf, draftQuery, type FilterDraft } from './Filters';
-import { BrandAndPrice, RailFetch, RailSheet, type Report } from './Landing';
+import { BrandAndPrice, BundleLinksRead, RailFetch, RailSheet, type Report } from './Landing';
 import {
   DetailFetch,
   NoResults,
@@ -81,13 +89,18 @@ import {
   UpdatedLine,
 } from './ui';
 import { useListView, useUsageView } from '../usage';
+import { SkeletonProductGrid } from '../ui/Skeleton';
+import { SearchHistoryRows, noteSearch } from './SearchHistory';
 
 type HomeData = CatalogueHome['data'];
 
 /** The one home read (categories and rails); Home and Shop each hold their own copy in memory. */
 export const useCatalogueHome = () => useAccountQuery('/catalogue/home', CatalogueHome);
 
-/** The search field, opening "Results for …" (Ruling 132). */
+/**
+ * The search field, opening "Results for …" (Ruling 132). Ruling 406: focused and empty, the
+ * search history shows under it, in flow; a search in it runs exactly as one typed and sent.
+ */
 export function ShopSearch({
   nav,
   right,
@@ -99,17 +112,37 @@ export function ShopSearch({
   focusKey?: number;
 }) {
   const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  const input = useRef<TextInputInstance>(null);
+  const search = (raw: string) => {
+    const q = cleanSearch(raw);
+    if (!q) return;
+    noteSearch(q);
+    nav.open({ name: 'products', query: { q } });
+  };
   return (
-    <SearchField
-      right={right}
-      focusKey={focusKey}
-      value={text}
-      onChange={setText}
-      onSubmit={() => {
-        const q = cleanSearch(text);
-        if (q) nav.open({ name: 'products', query: { q } });
-      }}
-    />
+    <>
+      <SearchField
+        right={right}
+        focusKey={focusKey}
+        value={text}
+        onChange={setText}
+        onSubmit={() => search(text)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        inputRef={input}
+      />
+      {focused && text === '' && (
+        <SearchHistoryRows
+          onPick={(q) => {
+            setText(q);
+            setFocused(false);
+            input.current?.blur();
+            search(q);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -304,9 +337,7 @@ export function ShopMenuView({
             {blocks.map((b) => (
               <PaneBlock key={b.id} block={b} width={pane} nav={nav} />
             ))}
-            {!cat && blocks.length === 0 && sel !== 'offers' && (
-              <Text style={m_.paneWait}>Loading…</Text>
-            )}
+            {!cat && blocks.length === 0 && sel !== 'offers' && <SkeletonProductGrid cards={4} />}
           </View>
         </View>
       )}
@@ -373,6 +404,7 @@ function CategoryLanding({
   );
   return (
     <>
+      {bundles && <BundleLinksRead category={category} categoryName={cat.name} nav={nav} />}
       <BrandAndPrice
         brands={brands}
         bands={bands}
@@ -443,7 +475,7 @@ export function ShopMenuScreen({
           Shop
         </Text>
       </View>
-      <CatalogueNotice q={q} />
+      <CatalogueNotice q={q} loading={<SkeletonProductGrid cards={6} />} />
       {d && (
         <ShopMenuView
           d={d}
@@ -740,9 +772,7 @@ export function ProductListScreen({
           {first && <Text style={m_.sub}>{countText(first.total, 'item', 'items')}</Text>}
           {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
         </View>
-        {(q.state === 'loading' || refused) && (
-          <Text style={m_.notice}>Loading the catalogue…</Text>
-        )}
+        {(q.state === 'loading' || refused) && <SkeletonProductGrid cards={6} />}
         {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
         {first && (
           <ProductListView
@@ -839,7 +869,7 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
           Bought before
         </Text>
       </View>
-      <CatalogueNotice q={q} />
+      <CatalogueNotice q={q} loading={<SkeletonProductGrid cards={6} />} />
       {q.state === 'ok' && (
         <Sheet label="Bought before">
           {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
@@ -933,7 +963,6 @@ export const m_ = StyleSheet.create({
   panel: { flex: 1, padding: 12, gap: 14 },
   catHead: { gap: 2 },
   block: { gap: 10 },
-  paneWait: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
   bandTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 23, color: t.ink900 },
   bandCounts: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink700 },
   bandNote: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 15, color: t.ink600 },

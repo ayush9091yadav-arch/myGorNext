@@ -1345,7 +1345,7 @@ test keeps them equal). The photo is `contain` (never cropped), centred, with a 
 web, 88% box on the phone) and the existing aspect ratios; on the web a white product shot blends into
 the grey (multiply). A missing photo shows its glyph or brand name on the same grey box. The page and the
 text under a tile stay white (Ruling 387). Decorative only: text on the box (a brand name) is still AA.
-Skeletons stay distinct: Ruling 406's `skeleton.fill` is `#EDEDED`, darker than the photo grey.
+Skeletons stay distinct: Ruling 406's `skeleton.fill` is `#DDE1E1`, darker than the photo grey.
 Undo: revert this branch's merge.
 
 ## Ruling 410 (owner 23-11-2026): Amazon's grey-white page and yellow buttons
@@ -1515,6 +1515,14 @@ rank decides the order server-side and is never sent: no rank, unit count, firm 
 any answer (tested). Both orders are for every role: they show no price, and a role without prices
 still gets no price field. The price orders stay price roles only (decision 108).
 Undo: revert this branch's merge.
+
+## Ruling 417 (owner 24-11-2026): Log out is the last row of You, not in the top band
+
+"Remove logout button from top; keep it in You at the end, there is an option to log out." On the web the top
+band no longer has a Log out button; the You (Account) page ends with a Log out row, after Switch firm and
+Call GroNext, as the phone's You list already does. Same behaviour as before: a failed or offline logout keeps
+the person signed in and says "You were not logged out. Try again."; a 401 counts as logged out. Devices keeps
+its own "Log out this device / all devices".
 
 ## Ruling 411 (decided on the owner's behalf 23-11-2026, for go-live 1 Dec): the announcement bar
 
@@ -1711,6 +1719,108 @@ vehicle number of the person who collects it, if you give them".
 same choice there but do not appear in myGroNext: the status pull asks only about orders myGroNext
 pushed.
 Undo: revert this branch's merge; migration 047's columns stay empty for delivery orders.
+
+## Ruling 403 (owner 23-11-2026): a category page names its bundles ("Laptop bundles")
+
+Owner: "laptop bundles etc should be there!!!" Decisions taken for the owner (owner autonomy, 19-11).
+(a) **Where.** On a Shop category page (Ruling 373), web and phone, a category with bundles names them
+near the top: on the web in the band, beside "See all N products"; on the phone as a "Bundles" sheet of
+chips above "Shop by brand". Before this, the only entry on the category page was the "Sold as a bundle"
+rail at the very end, and `freshFirst` leaves a rail out when every product in it was already shown
+higher up: on the real IT page all the laptop bundles appear in "New arrivals" / "Laptop" first, so the
+category page showed no bundle entry at all. The rail, the Home "Bundles" rail and the Shop "Bundles"
+tile (Rulings 117-124) are unchanged.
+(b) **What.** From the category's own bundle read (`GET /catalogue/products?category=..&has=bundle`, its
+item-group facet), worked out once in shared `landingBundleLinks`: one type with bundles gives "<Type>
+bundles" (e.g. "Laptop bundles", opening `category=IT&group=laptop&has=bundle`); several give
+"<Category> bundles" first (the whole category's bundles), then each type, biggest first. A category
+without bundles shows nothing. The read is made only when the catalogue has any bundle (Home's list).
+(c) **Never a price.** Each entry carries a product count only ("30 products"), never an add-on price, a
+saving or a stock figure (Rulings 104, 122); prices stay on the cards for price roles as before.
+
+## Ruling 406 (owner 23-11-2026): Home polish: recently viewed, keep shopping for, Buy again, skeletons, haptics, search history
+
+Owner picked five changes (23-11-2026): "Your recently viewed" and "Keep shopping for" on Home,
+one-tap Buy again, skeleton loading, haptic feedback on the phone, and an app-wide search
+history. Decisions taken for the owner (owner autonomy, 19-11). Numbered 406 and migration 055
+because 400-405 and 044-054 are taken on other branches (055 runs after 052, which rebuilds
+the event kind list by hand).
+(a) **Where the views and searches are kept, and why.** The API role may only INSERT usage
+events (Ruling 398 (d): a partner session can never read an event, its own included), and a
+person must be able to remove a search or clear them all, which an append-only analytics table
+cannot do. So migration 055 adds two small per-person tables, `dealer.recent_view` (product or
+item group, by catalogue CODE, newest time kept, the newest 50 of each kind per person) and
+`dealer.search_history` (the normalised words, the newest 10 per person), forced RLS on the firm
+key exactly as the cart, and every query also names the session person, so a colleague in the
+same firm never sees them. They are written alongside the event the API already records: a
+`product_view` / `group_view` of POST /v1/events (only a subject the person may see, at the time
+the screen was shown, a phone's queued view included) and the search of GET
+/v1/catalogue/products (first page). A failed write never fails the call. They go with the
+firm's account when it is purged (Ruling 267). Rejected: a SECURITY DEFINER reader over
+analytics.event per person (no delete, an unbounded scan, and it would widen Ruling 398's
+"never read back").
+(b) **Home rows** (`GET /v1/catalogue/home/recent`, every role, its own component on the web and
+the phone, after the catalogue rails; the rails registry is unchanged). "Your recently viewed
+items": the person's last 20 product views of the last 90 days, newest first, each product
+once, as ordinary cards (a price only for the price roles, decision 102). "Keep shopping for":
+up to 6 item groups browsed in the last 30 days (a group list opened or a product of it viewed)
+for which the firm placed no order with a product of that group since the last such view, each
+with 4 thumbnails (the person's viewed products of the group first, then the group's newest;
+photo and name only, never a price). A product that left the catalogue (hidden, Ruling 280; no
+stock, Ruling 340) simply drops out. Each row renders nothing when empty or on a failed read.
+Offline on the phone it is saved encrypted with the Home read (the `/catalogue/home` prefix of
+Ruling 396); an order placed marks it stale. Home sends waiting views first, so a product just
+seen is there.
+(c) **Search history** (`GET /v1/catalogue/searches`, `POST .../remove {q}`, `DELETE` = Clear
+all; every role, its own). With the search box focused and empty: "Your recent searches" (last
+10, tap to search again, × to remove one, Clear all) and "Trending". Stored on the server per
+person so the web and the phone match; the phone keeps an encrypted copy for offline (added to
+the persist list), the web keeps it in memory only (Ruling 396). **Wiped on logout** means the
+copies on the device (memory, the encrypted file and its key), as every other copy; the
+server's list stays, so it is there again at the next sign-in and on the other device. "Clear
+all" is the way to erase it, recorded as the usage event `search_history_clear` (no props; the
+check of migration 043 is rebuilt from the one in place so other branches' kinds are kept).
+The privacy notice is unchanged: "what you search for" already covers it (Ruling 398 (h)).
+(d) **Trending: words only, never a firm.** `analytics.trending_searches(days, min_firms,
+limit)`, SECURITY DEFINER, EXECUTE for portal_api only, returns one column of words: searches of
+the last 7 days that found something, as typed (a corrected search is left out: its words may be
+a typo), made by **at least two firms** (one firm's searches never show on their own; the
+minimum cannot be set below 2), ranked by the number of people, top 8. No firm, person, count or
+time leaves it. It reads under the forced RLS through one new policy, SELECT on search events for
+portal_owner (the migration role that owns the table; no runtime session gains a read; amends
+Ruling 398 (d) "owner sees nothing" for search events). The API caches the list 10 minutes.
+(e) **Buy again.** `POST /v1/cart/buy-again` now also takes one line of an order (`{orderId,
+lineNo}`) and an invoice (`{documentId}`: the firm's own, IN, not cancelled, from DATA_START;
+units rounded as the invoice's own "Buy it again", 1-50; service lines without an item are not
+products). Buttons: on each order in the orders list, on the order page (whole order, as
+before) and on each of its lines, and "Buy again" for a whole invoice (the web's client-side loop
+became the one call). The summary reads "4 items added · 1 no longer listed"
+(`buyAgainSummary`): the owner's example said "no longer available", but "available" is a
+banned order word (Rulings 254, 280) and a product that disappears is how no stock shows (Ruling
+340), so Ruling 340's "no longer listed" is used. Only roles with the cart (`orders.place`, while
+ordering is on) see the buttons; the API refuses the others (403), as before.
+(f) **Skeletons.** Grey blocks shaped like the content replace the "Loading…" lines and spinners
+on a first load: Home rails, the Shop grid, search results and product lists, the product page,
+the orders list and Outstanding. One component per platform (the web's `account/Skeleton.tsx`,
+the phone's `ui/Skeleton.tsx`); `packages/ui` holds the shared values (`skeleton`: fill #DDE1E1,
+a 1.4 s pulse to 55 %; owner 23-11: darker than the light grey page and the #F7F7F7 photo boxes,
+pinned by a test), mirrored in tokens.css and pinned by the drift test (packages/ui has no
+React, so no shared component lives there). With reduced motion on (the system setting) the
+blocks are still: no pulse, no shimmer. Colours come from the tokens only: every Buy again
+button is the stronger step of Ruling 410 (`--btn-buy` / `t.btnBuy`, #FFA41C, dark text), and the
+skeleton grey is darker than the #EAEDED page and the #F7F7F7 photo boxes.
+(g) **Haptics (phone).** expo-haptics is not a dependency and none was added (the install is
+offline and frozen). React Native's own Vibration is used on **Android only**: a 10 ms tap on
+Add to cart, the wishlist heart and quantity +/-, a short double pulse on a placed order, a
+firmer one on an error. **iOS gets none**: its Vibration ignores durations and buzzes for about
+400 ms, which is not a light tap; real iOS haptics need expo-haptics (a later dependency, if
+wanted). Every call is guarded so a device without vibration never fails an action; the VIBRATE
+permission comes with the Expo template and is not blocked (pinned by a test).
+(h) **Access (Ruling 266).** The four new routes are open to all four roles, each person only
+their own (pinned in the access matrix, leak and role tests in the route registry).
+Undo: revert this branch's merge; `DROP TABLE dealer.recent_view, dealer.search_history; DROP
+FUNCTION analytics.trending_searches(int, int, int); DROP POLICY owner_trending ON
+analytics.event` removes the data.
 ## Ruling 405 (owner 23-11-2026): Frequently bought together, and Help with this order
 
 The owner picked both features on 23-11-2026. The details below were decided on the owner's behalf

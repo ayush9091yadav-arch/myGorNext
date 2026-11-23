@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { tap, warning } from '../haptics';
 import { OrderingContext } from './context';
 import { cartBadge, clampUnits, stateTone } from './model';
 
@@ -34,7 +35,10 @@ export function Stepper({
         accessibilityLabel="One unit less"
         accessibilityState={{ disabled: less }}
         disabled={less}
-        onPress={() => onUnits(clampUnits(units - 1))}
+        onPress={() => {
+          tap();
+          onUnits(clampUnits(units - 1));
+        }}
         style={[o.stepBtn, less && o.stepOff]}
       >
         <Text style={o.stepSign}>−</Text>
@@ -45,7 +49,10 @@ export function Stepper({
         accessibilityLabel="One unit more"
         accessibilityState={{ disabled: more }}
         disabled={more}
-        onPress={() => onUnits(clampUnits(units + 1))}
+        onPress={() => {
+          tap();
+          onUnits(clampUnits(units + 1));
+        }}
         style={[o.stepBtn, more && o.stepOff]}
       >
         <Text style={o.stepSign}>+</Text>
@@ -140,9 +147,11 @@ export function AddToCart({ productId }: { productId: string }) {
   if (!ordering) return null;
   const onAdd = async () => {
     if (busy) return;
+    tap();
     setBusy(true);
     setNote(null);
     const problem = await ordering.add(productId, units);
+    if (problem !== null) warning();
     setBusy(false);
     setNote(problem === null ? { ok: true, text: 'Added to cart' } : { ok: false, text: problem });
   };
@@ -165,8 +174,11 @@ export function QuickAdd({ productId, name }: { productId: string; name: string 
   if (!ordering) return null;
   const onAdd = async () => {
     if (state === 'busy') return;
+    tap();
     setState('busy');
-    setState((await ordering.add(productId, 1)) === null ? 'added' : 'failed');
+    const problem = await ordering.add(productId, 1);
+    if (problem !== null) warning();
+    setState(problem === null ? 'added' : 'failed');
   };
   return (
     <Pressable

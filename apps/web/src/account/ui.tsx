@@ -139,16 +139,8 @@ export function HelpCard({
   );
 }
 
-/** C26: a placeholder the shape of the module, shown while it loads. */
-export function Skeleton({ rows = 3, className }: { rows?: number; className?: string }) {
-  return (
-    <div className={cx('skel', className)} aria-hidden="true">
-      {Array.from({ length: rows }, (_, i) => (
-        <span key={i} className="skel-line" />
-      ))}
-    </div>
-  );
-}
+/** C26: the shared skeleton (Ruling 406); `<Skeleton rows={3} />` stays the rows shape. */
+export { Skeleton, SkeletonBlock, type SkeletonShape } from './Skeleton';
 
 /** A document-type glyph for tiles (each type its own shape, not only its own colour). */
 export const DOC_GLYPH: Readonly<Record<string, IconName>> = {

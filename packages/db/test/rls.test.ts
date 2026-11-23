@@ -360,12 +360,15 @@ describe('grants', () => {
       'dealer.letter_read': ['SELECT', 'DELETE'],
       // 052 (Ruling 411): the × is the API's; the sync only purges it.
       'dealer.announcement_dismissal': ['SELECT', 'DELETE'],
+      // 055 (Ruling 406): recent views and search history are the API's, as the cart.
+      'dealer.recent_view': ['SELECT', 'DELETE'],
+      'dealer.search_history': ['SELECT', 'DELETE'],
       'dealer.order_request': ['SELECT', 'DELETE'],
       'dealer.order_line': ['SELECT', 'DELETE'],
       'dealer.order_change': ['SELECT', 'DELETE'],
       'dealer.order_event': ['SELECT', 'INSERT', 'DELETE'],
       'dealer.order_invoice': ['SELECT', 'INSERT', 'DELETE'],
-      // 056 (Ruling 405): issues and photos are the API's inserts (the sync updates status and
+      // 057 (Ruling 405): issues and photos are the API's inserts (the sync updates status and
       // push columns only, deletes photos once acknowledged, and prunes); replies are the sync's.
       'dealer.order_issue': ['SELECT', 'DELETE'],
       'dealer.order_issue_photo': ['SELECT', 'DELETE'],

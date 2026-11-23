@@ -34,7 +34,8 @@ import { useAccountQuery, type AccountQuery } from '../account/useAccountQuery';
 import { Photo } from '../catalogue/ProductCard';
 import { productHash } from '../catalogue/useCatalogue';
 import { useMe } from '../session';
-import { buyAgain, byName, useOrdering } from './cart';
+import { BuyAgainButton } from './BuyAgain';
+import { byName, useOrdering } from './cart';
 import { justSent } from './CheckoutPage';
 import { OrderHelp } from './OrderHelp';
 import { PickupFacts } from './DeliveryChoice';
@@ -117,9 +118,20 @@ export function OrderTracker({ steps }: { steps: readonly OrderTrackerStep[] }) 
   );
 }
 
-function Notice({ q, what }: { q: AccountQuery<unknown>; what: string }) {
+function Notice({
+  q,
+  what,
+  list = false,
+}: {
+  q: AccountQuery<unknown>;
+  what: string;
+  /** Ruling 406: the orders list loads as order rows. */
+  list?: boolean;
+}) {
   if (q.state === 'loading')
-    return (
+    return list ? (
+      <Skeleton shape="orders" rows={4} />
+    ) : (
       <div className="mod">
         <Skeleton rows={4} />
       </div>
@@ -169,6 +181,13 @@ function OrderRow({ o }: { o: OrderSummary }) {
         <b className="or-total">{rupees(o.totalInclGst)}</b>
         <Icon name="chevron" size={18} className="or-go" />
       </a>
+      {/* Ruling 406: beside the row's link, never inside it */}
+      <BuyAgainButton
+        body={{ orderId: o.id }}
+        look="small"
+        name={`Buy order ${o.ref} again`}
+        className="or-again"
+      />
     </li>
   );
 }
@@ -184,7 +203,7 @@ export function OrdersPage() {
           Orders
         </h1>
       </div>
-      <Notice q={q} what="Your orders" />
+      <Notice q={q} what="Your orders" list />
       {q.state === 'ok' &&
         (items.length === 0 ? (
           <div className="mod">
@@ -305,49 +324,6 @@ function RequestForm({ order, onDone }: { order: OrderDetail; onDone: (o: OrderD
   );
 }
 
-function BuyAgainButton({ id }: { id: string }) {
-  const firmId = useMe().firm.id;
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  async function go() {
-    if (busy) return;
-    setBusy(true);
-    setMsg(null);
-    try {
-      const r = await buyAgain(firmId, id);
-      const more =
-        r.skipped > 0
-          ? ` ${r.skipped} ${r.skipped === 1 ? 'is' : 'are'} no longer in the catalogue.`
-          : '';
-      setMsg({
-        ok: r.added > 0,
-        text:
-          r.added > 0
-            ? `Added ${r.added} ${r.added === 1 ? 'product' : 'products'} to your cart.${more}`
-            : `Nothing was added.${more}`,
-      });
-    } catch (err) {
-      setMsg({ ok: false, text: orderErrorText(err instanceof ApiError ? err.code : undefined) });
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="od-again">
-      <button type="button" className={cx('btn act buy', busy && 'busy')} onClick={() => void go()}>
-        <span className="btn-label">Buy again</span>
-      </button>
-      <div aria-live="polite">
-        {msg && (
-          <p className={cx('msg', msg.ok ? 'good' : 'bad')} role="status">
-            {msg.text} {msg.ok && <a href="#cart">Go to cart</a>}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** `#order/<id>`: the past steps, the lines and what came of them, invoices and requests. */
 export function OrderPage({
   id,
@@ -426,6 +402,15 @@ export function OrderPage({
                   {l.units} × {rupees(l.unitPriceInclGst)}
                 </span>
                 <b className="co-line-total">{rupees(l.lineTotalInclGst)}</b>
+                {/* Ruling 406: one line again, when it is a catalogue product */}
+                {l.productId && (
+                  <BuyAgainButton
+                    body={{ orderId: o.id, lineNo: l.lineNo }}
+                    look="small"
+                    name={`Buy ${l.itemName} again`}
+                    className="co-line-again"
+                  />
+                )}
               </li>
             );
           })}
@@ -435,7 +420,7 @@ export function OrderPage({
           <b className="sum-fig">{rupees(o.totalInclGst)}</b>
         </p>
         <p className="sum-note">Incl. GST, as sent.</p>
-        {place && <BuyAgainButton id={o.id} />}
+        <BuyAgainButton body={{ orderId: o.id }} className="od-again" />
       </section>
 
       {o.invoices.length > 0 && (

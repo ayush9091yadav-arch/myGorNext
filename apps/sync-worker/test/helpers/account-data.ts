@@ -33,6 +33,9 @@ export const PURGED_TABLES = [
   'dealer.letter_firm',
   // Ruling 411: a person's × on the announcement bar.
   'dealer.announcement_dismissal',
+  // Ruling 406: the person's recent views and searches go with the cart.
+  'dealer.recent_view',
+  'dealer.search_history',
   'dealer.ship_to',
   'core.account_sync_state',
 ] as const;
@@ -193,6 +196,15 @@ export async function fillFirm(
                 ON CONFLICT (code) DO UPDATE SET text = EXCLUDED.text RETURNING id)
      INSERT INTO dealer.announcement_dismissal (announcement_id, firm_id, person_id)
      SELECT a.id, $1::uuid, $2 FROM a`,
+    [firmId, person],
+  );
+  // Ruling 406: a recent view and a search (the API's tables, so written as admin).
+  await admin.query(
+    `INSERT INTO dealer.recent_view (firm_id, person_id, kind, ref) VALUES ($1, $2, 'product', 'PURGE-1')`,
+    [firmId, person],
+  );
+  await admin.query(
+    `INSERT INTO dealer.search_history (firm_id, person_id, q) VALUES ($1, $2, 'purge words')`,
     [firmId, person],
   );
 }
