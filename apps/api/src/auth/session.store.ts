@@ -194,6 +194,16 @@ export class SessionStore {
     return next;
   }
 
+  /**
+   * The session as stored, without touching it (Ruling 398: the usage writer names the person
+   * and device of a login that was just made). Null when missing or unreadable.
+   */
+  async peek(sid: string): Promise<SessionData | null> {
+    if (!SessionStore.isWellFormed(sid)) return null;
+    const parsed = Stored.safeParse(safeJson(await this.redis().get(keyOf(sid))));
+    return parsed.success ? parsed.data : null;
+  }
+
   /** Returns the live session and extends its idle window, or null (and deletes it if expired). */
   async get(sid: string): Promise<SessionData | null> {
     if (!SessionStore.isWellFormed(sid)) return null;

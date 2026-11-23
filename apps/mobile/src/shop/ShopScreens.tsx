@@ -80,6 +80,7 @@ import {
   TileGrid,
   UpdatedLine,
 } from './ui';
+import { useListView, useUsageView } from '../usage';
 
 type HomeData = CatalogueHome['data'];
 
@@ -322,6 +323,7 @@ function CategoryLanding({
   onSummary: (s: { counts: string; total: number; note?: string } | undefined) => void;
 }) {
   const category = cat.code;
+  useUsageView('category_view', category);
   const first = useAccountQuery(productsPath({ category }), ProductsResponse);
   const fd = first.state === 'ok' ? first.data : undefined;
   const [seen, setSeen] = useState<Readonly<Record<string, readonly ProductCard[]>>>({});
@@ -633,6 +635,8 @@ export function ProductListScreen({
   const [allGroups, setAllGroups] = useState(false);
   const [allBrands, setAllBrands] = useState(false);
   const q = useAccountQuery(productsPath(query), ProductsResponse);
+  // Ruling 398: the category, groups and brands shown (a search is the API's to record).
+  useListView(query);
   const ordering = useContext(OrderingContext);
   const addable = ordering !== null && (query.has === 'bundle' || query.offer !== undefined);
   const [more, setMore] = useState<{ items: ProductCard[]; next: string | null } | null>(null);

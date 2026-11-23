@@ -8,13 +8,19 @@ export const SESSION_RATE_LIMIT = 120;
  * 25-50 photos, so they would spend the 120 of every other route in two pages.
  */
 export const PHOTO_RATE_LIMIT = 600;
+/**
+ * Ruling 398: POST /v1/events has its own small bucket (the apps send a batch every 30 seconds
+ * or so), so usage events never spend the budget of the screens.
+ */
+export const EVENTS_RATE_LIMIT = 12;
 const WINDOW_SECONDS = 60;
 
 /** Which per-session counter a route spends (set with @RateBucket; default 'default'). */
-export type RateBucketName = 'default' | 'photos';
+export type RateBucketName = 'default' | 'photos' | 'events';
 const BUCKETS: Readonly<Record<RateBucketName, { prefix: string; limit: number }>> = {
   default: { prefix: 'rate:sess:', limit: SESSION_RATE_LIMIT },
   photos: { prefix: 'rate:sess:photo:', limit: PHOTO_RATE_LIMIT },
+  events: { prefix: 'rate:sess:events:', limit: EVENTS_RATE_LIMIT },
 };
 
 /**

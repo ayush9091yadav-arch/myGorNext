@@ -209,6 +209,14 @@ const Env = z.object({
     z.coerce.number().int().min(30).max(3650).default(730),
   ),
   /**
+   * Ruling 398: usage events (analytics.event) are deleted this many months after they happened.
+   * Default 24 (the privacy notice says 24 months); at least 1, at most 120.
+   */
+  USAGE_RETENTION_MONTHS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(120).default(24),
+  ),
+  /**
    * SC-7 order intake (plan 13, Ruling 261, docs/order-request-contract.md): off (order requests
    * wait in the outbox), fake (development/test: an in-memory Sales Connect on `/dev/orders`) or
    * http (signed with its own ORDER_KEYS). Production allows off or http; it must be http
@@ -413,6 +421,8 @@ export interface SyncConfig {
     { mode: 'off' } | { mode: 'fake' } | { mode: 'http'; url: string; keys: Map<string, Buffer> };
   /** Days a resolved partner report is kept (Ruling 157). */
   issueRetentionDays: number;
+  /** Months a usage event is kept (Ruling 398). */
+  usageRetentionMonths: number;
   /** SC-7 order intake (plan 13, Ruling 261): the push and the status pull. */
   orderPush:
     | { mode: 'off' }
@@ -915,6 +925,7 @@ export function loadConfig(
           }
         : { mode: e.ISSUE_PUSH },
     issueRetentionDays: e.ISSUE_RETENTION_DAYS,
+    usageRetentionMonths: e.USAGE_RETENTION_MONTHS,
     orderPush:
       e.ORDER_PUSH === 'http'
         ? {

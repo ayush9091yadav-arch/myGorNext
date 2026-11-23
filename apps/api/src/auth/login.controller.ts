@@ -13,6 +13,7 @@ import {
   OtpVerifyBody,
   SESSION_COOKIE,
 } from '@mygronext/shared';
+import { UsageEvents } from '../usage/usage-events.service.js';
 import {
   BadRequestException,
   Body,
@@ -67,6 +68,7 @@ export class LoginController {
     @Inject(LoginService) private readonly login: LoginService,
     @Inject(SessionStore) private readonly sessions: SessionStore,
     @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(UsageEvents) private readonly usage: UsageEvents,
   ) {}
 
   private ctx(req: FastifyRequest): LoginContext {
@@ -158,6 +160,13 @@ export class LoginController {
     reply: FastifyReply,
   ): Promise<LoginStep> {
     if (!r.done) return r.step;
+    // Ruling 398: a successful login as a usage event (the session names person and device).
+    void this.sessions.peek(r.sid).then(
+      (sd) => {
+        if (sd !== null) this.usage.record(sd, String(req.id), { kind: 'login' });
+      },
+      () => undefined,
+    );
     // The sid rotates at login (§4): a session this browser still presents ends now.
     const old = req.cookies[SESSION_COOKIE];
     if (old !== undefined) await this.sessions.destroy(old);

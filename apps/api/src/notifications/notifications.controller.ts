@@ -86,6 +86,37 @@ const VISIBLE = `
          ELSE d.id IS NOT NULL AND NOT d.cancelled
        END`;
 
+/** The parameters of VISIBLE ($1-$6) for this session at `now`. */
+function visibleParams(s: SessionData, cfg: AppConfig, now: Date): unknown[] {
+  return [
+    s.firmId,
+    s.personId,
+    kindsFor(s.role, { deliveries: cfg.features.deliveries, ordering: cfg.features.ordering }),
+    istToday(now),
+    now,
+    new Date(now.getTime() - OFFERS_STALE_MS),
+  ];
+}
+
+/**
+ * Ruling 398: of these notification ids, the ones this person may see now (the centre's own
+ * rule), with their kind. Used to check a `notification_open` usage event.
+ */
+export async function visibleNotificationKinds(
+  tx: DealerTx,
+  s: SessionData,
+  cfg: AppConfig,
+  now: Date,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const r = await tx.query<{ id: string; kind: string }>(
+    `SELECT n.id, n.kind ${VISIBLE} AND n.id = ANY($7::uuid[])`,
+    [...visibleParams(s, cfg, now), ids],
+  );
+  return new Map(r.rows.map((x) => [x.id, x.kind]));
+}
+
 function linkOf(r: Row): NotificationLink {
   switch (r.kind) {
     case 'invoice':
@@ -147,18 +178,7 @@ export class NotificationsController {
   ) {}
 
   private params(s: SessionData): unknown[] {
-    const now = new Date(this.clock.now());
-    return [
-      s.firmId,
-      s.personId,
-      kindsFor(s.role, {
-        deliveries: this.cfg.features.deliveries,
-        ordering: this.cfg.features.ordering,
-      }),
-      istToday(now),
-      now,
-      new Date(now.getTime() - OFFERS_STALE_MS),
-    ];
+    return visibleParams(s, this.cfg, new Date(this.clock.now()));
   }
 
   private async unread(tx: DealerTx, p: unknown[]): Promise<number> {

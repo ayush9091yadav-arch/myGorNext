@@ -22,6 +22,7 @@ import { CATEGORY_GLYPH, CategoryGrid, TileList } from './CategoryGrid';
 import { NO_PRICE_ROLE, Photo, ProductCard } from './ProductCard';
 import { listHash, productsPath, useCatalogueQuery } from './useCatalogue';
 import './landing.css';
+import { useUsageView } from '../usage';
 
 type Report = (id: string, items: readonly Card[], total: number) => void;
 
@@ -87,6 +88,7 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
   const me = useMe();
   const priceRole = can(me.role, 'catalogue.price');
   const category: CategoryCode = cat.code;
+  useUsageView('category_view', category);
   const first = useCatalogueQuery(productsPath({ category }), ProductsResponse);
   const fd = first.state === 'ok' ? first.data : undefined;
   const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});

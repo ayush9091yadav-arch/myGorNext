@@ -22,6 +22,7 @@ import { purgeResolvedIssues } from './issues/retention.js';
 import { FakeOrderChannel, HttpOrderChannel, type OrderChannel } from './orders/channel.js';
 import { OrderPushJob } from './orders/push.js';
 import { purgeOldOrders } from './orders/retention.js';
+import { purgeOldUsageEvents } from './usage/usage.js';
 import { OrderStatusJob } from './orders/status.js';
 import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
 import { TeamSync } from './team/sync.js';
@@ -157,6 +158,17 @@ async function main(): Promise<void> {
       async () => {
         const deleted = await purgeOldOrders(db);
         log.info({ job: 'purge_old_orders', deleted }, 'retention run');
+      },
+      log,
+    ),
+    // Ruling 398: usage events are deleted USAGE_RETENTION_MONTHS (default 24) after they happened.
+    dailyAtIst(
+      'purge_usage_events',
+      3,
+      25,
+      async () => {
+        const deleted = await purgeOldUsageEvents(db, config.usageRetentionMonths);
+        log.info({ job: 'purge_usage_events', deleted }, 'retention run');
       },
       log,
     ),

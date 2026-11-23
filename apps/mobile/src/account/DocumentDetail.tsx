@@ -39,6 +39,7 @@ import { PdfButton } from './PdfButton';
 import { ReportScreen } from './ReportScreen';
 import { useAccountQuery } from './useAccountQuery';
 import { AsOf, Notice, Sheet, StatusBadge, TypeChip } from './ui';
+import { useUsageView } from '../usage';
 
 const TITLE = DOCUMENT_TITLES;
 
@@ -387,6 +388,7 @@ export function DocumentDetailScreen({
     null,
   );
   const current = stack.at(-1) ?? row;
+  useUsageView('document_view', current.id);
   const q = useAccountQuery(mayPdf ? `/documents/${current.id}` : null, DocumentDetailResponse);
   const os = useAccountQuery(
     can(role, 'credit.view') ? '/account/outstanding' : null,

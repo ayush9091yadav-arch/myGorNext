@@ -16,6 +16,7 @@ import { istParts } from './format';
 import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader, Skeleton, cx } from './ui';
 import { onAccountCacheClear, useAccountQuery } from './useAccountQuery';
+import { recordUsage } from '../usage';
 
 /** The bell asks again this often while the page is visible (Ruling 195). */
 export const BELL_POLL_MS = 60_000;
@@ -310,6 +311,8 @@ export function Notifications({ onFindDocument }: { onFindDocument: (n: string) 
     );
 
   const open = (item: Notification) => {
+    // Ruling 398: which notice was opened (the API keeps only its kind).
+    recordUsage('notification_open', item.id);
     if (!item.read) {
       setRead((s) => new Set(s).add(item.id));
       void mark({ ids: [item.id] });

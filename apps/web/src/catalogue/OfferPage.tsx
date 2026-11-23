@@ -8,6 +8,7 @@ import { CatalogueNotice, NO_PRICE_ROLE } from './ProductCard';
 import { ProductGrid } from './ProductList';
 import { listHash, offersHash, productsPath, useCatalogueQuery, useOffer } from './useCatalogue';
 import './offers.css';
+import { useUsageView } from '../usage';
 
 /** The products an offer covers: its first page, and the whole list behind "See all". */
 function OfferProducts({ id }: { id: string }) {
@@ -42,6 +43,7 @@ function OfferProducts({ id }: { id: string }) {
  */
 export function OfferPage({ id }: { id: string }) {
   const q = useOffer(id);
+  useUsageView('offer_view', id);
   const o = q.state === 'ok' ? q.data : undefined;
   if (!o)
     return (

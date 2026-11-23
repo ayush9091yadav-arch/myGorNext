@@ -786,6 +786,11 @@ describe('production checks (plan 5a, Rulings 153-157)', () => {
     expect(() => loadConfig({ ...real, ISSUE_RETENTION_DAYS: '7' })).toThrow(
       /ISSUE_RETENTION_DAYS/,
     );
+    // Ruling 398: usage events, 24 months by default
+    expect(loadConfig(real).usageRetentionMonths).toBe(24);
+    expect(loadConfig({ ...real, USAGE_RETENTION_MONTHS: '' }).usageRetentionMonths).toBe(24);
+    expect(loadConfig({ ...real, USAGE_RETENTION_MONTHS: '36' }).usageRetentionMonths).toBe(36);
+    expect(() => loadConfig({ ...real, USAGE_RETENTION_MONTHS: '0' })).toThrow();
   });
 
   it('the CA file check goes through the injected reader', () => {

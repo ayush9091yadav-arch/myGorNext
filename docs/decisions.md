@@ -1134,3 +1134,62 @@ in part", "Dispatched") and nothing under it, the ones to come hollow grey. A de
 steps it reached and ends with a red (declined) or grey (cancelled) step; an order GroNext never received has no
 tracker. Vertical on a phone, across from 768 px on the web. An order billed under v1 shows Order confirmed as passed
 without a time. Undo: revert this branch's merge (the 042 constraints accept the v1 states, so no data changes).
+
+## Ruling 398 (owner 23-11-2026): usage events, recorded for analysis; no opt-out
+
+Owner: "OK, do it" (first-party usage events so GroNext can analyse dealer behaviour later; schemes come
+later), then "There must be NO option to opt out". Decisions taken for the owner (owner autonomy, 19-11).
+Extends decision 108 (the zero-result counter stays; the search event adds who searched).
+(a) **What is recorded.** Business-level events only, never a micro-interaction (no swipe, scroll or
+photo-gallery counts). Server-side, where the API already holds the request: `login` (success),
+`search` (the words normalised, at most 120 characters, the result count, whether they were widened or
+corrected, exact or not; first page only; the same words by the same person within 5 minutes are one
+search), `cart_add` / `cart_qty` / `cart_remove` (the product and units; Buy again: the order and the lines
+added), `order_placed` (the order id and its line count only; the value is in the order), `document_download`
+(the document and its type IN / CN / GR), `ledger_download`. Client-side, when the screen is actually
+shown: `session_resume` (the app or the tab opened on a saved session, or back after 30 minutes away),
+`product_view`, `category_view`, `group_view`, `brand_view` (a product list's category, groups and brands;
+never for a search), `offer_view`, `offer_list_view`, `order_view`, `document_view`, `ledger_view`,
+`outstanding_view`, `notification_open` (the API keeps the notice's kind). Reserved, never recorded until
+the scheme ruling: `scheme_view`, `scheme_join`, `scheme_progress_view` (the table already accepts them;
+POST /v1/events drops them). One list: `USAGE_EVENT_KINDS` in `@mygronext/shared` (`usage.ts`).
+(b) **Never in an event:** a price, stock, cost or amount, a location, contacts, a device fingerprint or an
+IP address (the IP stays only in the normal access logs), and no free text but the search words. Each
+kind's props are a strict schema (`USAGE_PROPS`), at most 1 KB, with a key blocklist (price, stock, cost,
+amount, total, value, location, ip ...) on top.
+(c) **Views are client-side** (instead of a "prefetch" header): the same reads feed the Home, the top bar and
+the badges (outstanding, ledger), the product pages are fetched ahead (Ruling 396) and joined by a screen
+that opens meanwhile, so a GET is never a view. A fetch ahead records nothing; the screen records once
+when shown (a re-render within 2 seconds is the same view).
+(d) **Storage** (migration 043): `analytics.event` (id, occurred_at = server time, firm, person, the
+login's device record id, client web | app, kind, subject type and id, props jsonb, request id),
+indexed on (firm, time), (kind, time) and time; not partitioned (a few hundred dealers). FORCE RLS with a
+single INSERT policy for `portal_api` and an INSERT-only grant: a partner session can never read an
+event, its own included. `portal_sync` is the reporting role (reads, deletes); auth and owner see
+nothing. Views for later dashboards, `portal_sync` only, `security_invoker`: `daily_active_dealers`,
+`zero_result_searches` (30 days), `product_views_vs_orders` (30 days) and `cart_abandonment` (no order
+within 7 days of the day's first add).
+(e) **Never slows or fails a request.** The API queues events in memory and writes them in batches of
+200 with one INSERT, every second, on its own one-connection pool with a 2-second statement timeout; at
+2,000 waiting, new events are dropped; a failed write drops its batch; both are counted and logged with
+counts only. POST /v1/events takes at most 50 events, is rate limited per session in its own bucket (12 a
+minute), answers 204, and drops silently any event of a kind not allowed, a shape that is wrong, a screen
+the role cannot open, or a subject the person may not see (another firm's order or document, an unknown
+product, a notice the centre would not show).
+(f) **The phone offline** (Ruling 396): events wait with the encrypted saved copies (`/usage/pending`,
+at most 200, the oldest dropped, older than 7 days not sent) and go once online, with the time they
+waited; log out, any 401 and a firm switch wipe them with every other copy. The web keeps them in memory
+only and wipes them on log out and firm switch.
+(g) **Retention:** 24 months, then the worker deletes them daily at 03:25 IST
+(`USAGE_RETENTION_MONTHS`, 1-120). **Export:** `pnpm admin usage:export --days N --out <file.csv>` writes
+the last N days as CSV for Excel (IST time, firm code and name, product or offer name; a cell starting
+with = + - @ is quoted against formulas), mode 600, audited with the row count.
+(h) **Privacy, no opt-out (owner).** The consent text (`PRIVACY_NOTICE.en`, now version `pilot-2`, so
+everyone agrees again once) adds in plain words: "myGroNext records which products, offers and documents
+you view, what you search for and what you order, to improve our service. This is part of how myGroNext
+works. We never sell it or share it with other companies." No setting, toggle or "turn off analytics"
+anywhere. The consent step on the web and the phone links "Read the full privacy notice" to a page
+showing the owner's full notice (`FULL_PRIVACY_NOTICE_MD` in `@mygronext/shared`, from
+`partner-portal/legal/myGroNext Privacy Notice.md`; its [placeholders] stay until the owner fills them).
+The consent mechanism is unchanged: only "I agree" continues. "partner portal" left the consent step.
+Undo: revert this branch's merge; `DROP SCHEMA analytics CASCADE` drops the data.

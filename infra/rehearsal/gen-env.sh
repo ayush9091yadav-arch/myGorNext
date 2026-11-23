@@ -97,6 +97,7 @@ CATALOGUE_SOURCE=off
 ISSUE_PUSH_URL=https://sc.rehearsal.test/api/method/partner_issue_receiver
 ISSUE_PUSH_KEYS=$(key ip1)
 ISSUE_RETENTION_DAYS=730
+USAGE_RETENTION_MONTHS=24
 ORDER_PUSH=http
 ORDER_PUSH_URL=https://sc.rehearsal.test/api/method/portal_order_receiver
 ORDER_STATUS_URL=https://sc.rehearsal.test/api/method/portal_order_status

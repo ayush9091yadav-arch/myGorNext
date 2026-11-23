@@ -36,6 +36,7 @@ import { useMe } from '../session';
 import { buyAgain, byName, useOrdering } from './cart';
 import { justSent } from './CheckoutPage';
 import './orders.css';
+import { useUsageView } from '../usage';
 
 /** Ruling 397: grey waiting, amber part-way or on hold, green approved, green + check billed, red declined. */
 const TONE: Readonly<Record<OrderTone, string>> = {
@@ -353,6 +354,7 @@ export function OrderPage({
   onFindDocument: (n: string) => void;
 }) {
   const q = useAccountQuery(`/orders/${encodeURIComponent(id)}`, OrderResponse);
+  useUsageView('order_view', id);
   const [fresh, setFresh] = useState<OrderDetail | null>(null);
   const { place } = useOrdering();
   const deliveries = useMe().features.deliveries;

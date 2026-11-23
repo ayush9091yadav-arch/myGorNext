@@ -16,6 +16,7 @@ import { HelpCard, Sheet, istParts } from './ui';
 import { MessageSettings } from './MessageSettings';
 import { useAccountQuery } from './useAccountQuery';
 import { queryCache } from '../offline/cache';
+import { recordUsage } from '../usage';
 
 /** As on the web (Ruling 195): asked on open and every 60 seconds while the app is in front. */
 export const BELL_POLL_MS = 60_000;
@@ -154,6 +155,8 @@ export function NotificationsScreen({
   const unread = items.filter((i) => !i.read).length;
 
   const open = (i: Notification) => {
+    // Ruling 398: which notice was opened (the API keeps only its kind).
+    recordUsage('notification_open', i.id);
     if (!i.read) {
       setRead((s) => new Set(s).add(i.id));
       apiPost('/notifications/read', { ids: [i.id] }, NotificationCountResponse).then(

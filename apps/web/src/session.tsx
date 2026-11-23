@@ -11,6 +11,7 @@ import {
 import { Me } from '@mygronext/shared';
 import { ApiError, apiGet, apiPost, setOnUnauthenticated } from './api/client';
 import { z } from 'zod';
+import { recordUsage, startUsageFlush, usage } from './usage';
 
 type State =
   | { status: 'loading' }
@@ -46,7 +47,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signedInRef = useRef(false);
   signedInRef.current = state.status === 'signed_in';
 
+  /** The first `/me` of this page load: signed in then means a session resumed (Ruling 398). */
+  const boot = useRef(true);
+
   const signedOut = useCallback(() => {
+    usage.wipe();
     setState({ status: 'signed_out' });
     setEpoch((e) => e + 1);
   }, []);
@@ -54,8 +59,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     try {
       const me = await apiGet('/me', Me);
+      if (boot.current) recordUsage('session_resume');
+      boot.current = false;
       setState({ status: 'signed_in', me });
     } catch (err) {
+      boot.current = false;
       if (err instanceof ApiError && err.status === 401) signedOut();
       // Not a 401: the session may be fine, so do not send them to the login page for it.
       else if (!signedInRef.current) setState({ status: 'unreachable' });
@@ -73,6 +81,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     signedOut();
     return true;
   }, [signedOut]);
+
+  // Ruling 398: send usage events while signed in; back on the tab after 30 minutes away is a
+  // session resumed.
+  const signedIn = state.status === 'signed_in';
+  useEffect(() => {
+    if (!signedIn) return;
+    const stop = startUsageFlush();
+    let hiddenAt: number | null = null;
+    const vis = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt !== null && Date.now() - hiddenAt >= 30 * 60_000) {
+        recordUsage('session_resume');
+        hiddenAt = null;
+      } else hiddenAt = null;
+    };
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', vis);
+    };
+  }, [signedIn]);
 
   useEffect(() => {
     setOnUnauthenticated(() => {

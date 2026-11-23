@@ -32,6 +32,7 @@ import { Icon } from './icons';
 import { AgeingBar, BigAmount, HelpCard, Short, StatusBadge, TypeChip, cx } from './ui';
 import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
+import { useUsageView } from '../usage';
 
 /**
  * Ruling R15: the email-identical total, named for what it holds: "Total outstanding (incl.
@@ -186,6 +187,7 @@ function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
  */
 export function Outstanding() {
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
+  useUsageView('outstanding_view');
   const o = q.state === 'ok' ? q.data : undefined;
   const today = istToday(new Date());
   const [show, setShow] = useState<OpenGroup | 'all'>('all');

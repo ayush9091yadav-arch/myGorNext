@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { AppState } from 'react-native';
 import { Me } from '@mygronext/shared';
 import { ApiError, apiGet, setOnUnauthenticated } from './api/client';
 import { clearPdfs } from './account/pdf';
@@ -15,6 +16,7 @@ import { openFirm } from './auth/firm-switch';
 import { logout as logoutCall } from './auth/login-api';
 import { tokenStore } from './auth/token-store';
 import { queryCache, wipeOffline } from './offline/cache';
+import { recordUsage, startUsageFlush, usage } from './usage';
 
 type State =
   | { status: 'loading' }
@@ -58,11 +60,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   signedInRef.current = state.status === 'signed_in';
   /** Signed in on the saved copy of `/me` (no connection at start): read it again once online. */
   const fromSaved = useRef(false);
+  /** The first `/me` since the app started: signed in then is a session resumed (Ruling 398). */
+  const boot = useRef(true);
 
   const signedOut = useCallback(() => {
     // Ruling 135: no PDF of this session stays in the phone's cache.
     clearPdfs();
-    // Ruling 396: nor any saved copy (memory, the encrypted file and its key).
+    // Ruling 396: nor any saved copy (memory, the encrypted file and its key); Ruling 398: nor
+    // any unsent usage event.
+    usage.wipe();
     void wipeOffline();
     setState({ status: 'signed_out' });
     setEpoch((e) => e + 1);
@@ -70,6 +76,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     if (!(await tokenStore.getSession())) {
+      boot.current = false;
       signedOut();
       return;
     }
@@ -77,6 +84,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const me = await apiGet('/me', Me);
       queryCache.set(ME_KEY, { data: me });
       fromSaved.current = false;
+      if (boot.current) recordUsage('session_resume');
+      boot.current = false;
       setState({ status: 'signed_in', me });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'network') queryCache.setOffline(true);
@@ -87,6 +96,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // the app on the saved copies (the offline bar says so). Never on another session's.
         const saved = err instanceof ApiError && err.code === 'network' ? savedMe() : null;
         fromSaved.current = saved !== null;
+        if (saved && boot.current) recordUsage('session_resume');
+        boot.current = false;
         setState(saved ? { status: 'signed_in', me: saved } : { status: 'unreachable' });
       }
     }
@@ -102,7 +113,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (firmId: string) =>
       openFirm(firmId, {
         drop: () => {
-          // Ruling 396: the old firm's saved copies go with its tree.
+          // Ruling 396: the old firm's saved copies go with its tree (Ruling 398: and its events).
+          usage.wipe();
           void wipeOffline();
           // Not signed in until `/me` answers for the new firm; a failed read then shows
           // "could not be reached" instead of the old firm's screens.
@@ -114,6 +126,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }),
     [reload],
   );
+
+  // Ruling 398: send usage events while signed in (every 30 s, once online, when the app goes
+  // to the background); back after 30 minutes in the background is a session resumed.
+  const signedIn = state.status === 'signed_in';
+  useEffect(() => {
+    if (!signedIn) return;
+    const stop = startUsageFlush();
+    let awayAt: number | null = null;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') {
+        awayAt = Date.now();
+        if (!queryCache.getStatus().offline) void usage.flush();
+      } else if (st === 'active') {
+        if (awayAt !== null && Date.now() - awayAt >= 30 * 60_000) recordUsage('session_resume');
+        awayAt = null;
+      }
+    });
+    return () => {
+      stop();
+      sub.remove();
+    };
+  }, [signedIn]);
 
   useEffect(() => {
     setOnUnauthenticated(() => {

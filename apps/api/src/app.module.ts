@@ -28,6 +28,8 @@ import { MeController } from './me/me.controller.js';
 import { SlidesController } from './public/slides.controller.js';
 import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from './infra.js';
 import { DealerDb } from './scope/dealer-db.service.js';
+import { EventsController } from './usage/events.controller.js';
+import { UsageEvents } from './usage/usage-events.service.js';
 
 @Module({})
 export class AppModule {
@@ -49,6 +51,7 @@ export class AppModule {
         ...(imports ?? []),
       ],
       controllers: [
+        EventsController,
         HealthController,
         HomeController,
         LoginController,
@@ -68,6 +71,7 @@ export class AppModule {
         LoginTicketStore,
         TrustedDeviceRepo,
         LoginService,
+        UsageEvents,
         { provide: TURNSTILE, useValue: turnstileFor(cfg, log) },
         { provide: APP_GUARD, useClass: SessionGuard },
       ],
@@ -80,6 +84,7 @@ export class AppModule {
         PersonVersionCache,
         DealerDb,
         TURNSTILE,
+        UsageEvents,
       ],
     };
   }

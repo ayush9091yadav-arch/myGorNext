@@ -27,6 +27,7 @@ import { errorText, orderingApi } from './api';
 import { OrderingContext } from './context';
 import { byName, unitsText } from './model';
 import { Block, Btn, Row, StateBadge, o } from './ui';
+import { useUsageView } from '../usage';
 
 const when = (iso: string): string => {
   const p = istParts(iso);
@@ -429,6 +430,7 @@ export function OrderScreen({
 }) {
   const ordering = useContext(OrderingContext);
   const [d, setD] = useState<OrderDetail | null>(null);
+  useUsageView('order_view', id);
   const [state, setState] = useState<'loading' | 'ok' | 'not_found' | 'error'>('loading');
   const [n, setN] = useState(0);
   const [busy, setBusy] = useState(false);
