@@ -5,7 +5,8 @@ import {
   benefitCards,
   fewAnchor,
   offerSummary,
-  popularBrands,
+  brandTiles,
+  groupTiles,
   popularGroups,
   productPath,
   similarOrder,
@@ -14,10 +15,12 @@ import {
   withText,
   type LandingCount,
   type LandingRail,
+  type MenuTile,
   type ProductCard as Card,
 } from '@mygronext/shared';
 import { AddToCart } from '../orders/AddToCart';
 import { CardPrice, Photo } from './ProductCard';
+import { TileList } from './CategoryGrid';
 import { RailFetch, RailView } from './CategoryLanding';
 import {
   CATEGORY_NAME,
@@ -38,8 +41,6 @@ import './results.css';
  * product page uses); no stock (decision 104), no MRP or discount (111), no figure worked from
  * an offer (347).
  */
-
-const productsText = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
 
 /** One wide result: a big photo, the full name, the listed facts, the offers line, the price. */
 function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
@@ -211,8 +212,10 @@ export function NoResults({ term }: { term: string }) {
   const home = useCatalogueHome();
   const all = useCatalogueQuery(productsPath({}), ProductsResponse);
   const hd = home.state === 'ok' ? home.data : undefined;
-  const groups = hd ? popularGroups(hd.categories) : [];
-  const brands = all.state === 'ok' && all.data ? popularBrands(all.data.facets.brands) : [];
+  // Ruling 394: photo tiles, nine (three rows of three on a phone).
+  const groups = hd ? groupTiles(hd, popularGroups(hd.categories, 9)) : [];
+  const brands =
+    all.state === 'ok' && all.data ? brandTiles(all.data.facets.brands, all.data.items, {}, 9) : [];
   const fresh = hd ? hd.newLaunches.slice(0, 12) : [];
   return (
     <div className="nores">
@@ -222,10 +225,8 @@ export function NoResults({ term }: { term: string }) {
           Check the spelling, try fewer words, or search by a model or part number.
         </p>
       </div>
-      {groups.length > 0 && <Shortcuts id="types" title="Popular types" list={groups} by="group" />}
-      {brands.length > 0 && (
-        <Shortcuts id="brands" title="Shop by brand" list={brands} by="brand" />
-      )}
+      {groups.length > 0 && <Shortcuts id="types" title="Popular types" tiles={groups} />}
+      {brands.length > 0 && <Shortcuts id="brands" title="Shop by brand" tiles={brands} />}
       {fresh.length >= 2 && (
         <div className="lp-rails">
           <RailView rail={NEW_RAIL} items={fresh} />
@@ -238,13 +239,11 @@ export function NoResults({ term }: { term: string }) {
 function Shortcuts({
   id,
   title,
-  list,
-  by,
+  tiles,
 }: {
   id: string;
   title: string;
-  list: readonly LandingCount[];
-  by: 'group' | 'brand';
+  tiles: readonly MenuTile[];
 }) {
   const h = `h-nores-${id}`;
   return (
@@ -254,16 +253,7 @@ function Shortcuts({
           {title}
         </h3>
       </div>
-      <ul className="lp-brands" aria-labelledby={h}>
-        {list.map((x) => (
-          <li key={x.slug}>
-            <a href={listHash(by === 'group' ? { group: x.slug } : { brand: x.slug })}>
-              <span className="lp-brand-name">{x.name}</span>{' '}
-              <span className="lp-brand-n">{productsText(x.count)}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <TileList tiles={tiles} label={title} />
     </section>
   );
 }

@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   ProductsResponse,
   RAIL_ITEMS,
+  brandTiles,
   productsPath,
   type LandingPriceBand,
   type LandingRail,
@@ -14,19 +15,17 @@ import { SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, r, t } from '../theme';
 import type { ShopNav } from './model';
-import { ProductRail } from './ui';
+import { ProductRail, TileGrid } from './ui';
 
 /*
  * Ruling 373: a Shop category as a landing page on the phone, Amazon-app density, from the
- * catalogue's own reads only: "Shop by brand" (names as text, decision 105) and, for price
+ * catalogue's own reads only: "Shop by brand" (photo tiles, Ruling 394) and, for price
  * roles, "Shop by price" as rows of chips; then one product rail per big item group, New
  * arrivals, With customer offers, brand rails and bundles, each with "See all". No stock
  * (decision 104), no MRP or discount (111), no figure worked from an offer (347).
  */
 
 export type Report = (id: string, items: readonly ProductCard[], total: number) => void;
-
-const productsText = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
 
 /** One rail as a white sheet: title with "See all", the cards scrolling sideways. */
 export function RailSheet({
@@ -89,43 +88,35 @@ export function RailFetch({ rail, report }: { rail: LandingRail; report: Report 
   return null;
 }
 
-/** Shop by brand and Shop by price, hook-free. */
+/**
+ * Shop by brand (Ruling 394: tiles three to a row, each a real product photo of the brand from
+ * the products the page has read, the name when none; never a logo) and Shop by price.
+ */
 export function BrandAndPrice({
   brands,
   bands,
   category,
   nav,
+  cards = [],
 }: {
   brands: readonly { slug: string; name: string; count: number }[];
   bands: readonly LandingPriceBand[];
   category: ListQuery['category'];
   nav: Pick<ShopNav, 'open'>;
+  cards?: readonly ProductCard[];
 }) {
   return (
     <>
       {brands.length > 0 && (
         <Sheet label="Shop by brand">
           <SectionHeader title="Shop by brand" />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={l.row}
-          >
-            {brands.map((b) => (
-              <Pressable
-                key={b.slug}
-                accessibilityRole="link"
-                accessibilityLabel={`${b.name}, ${productsText(b.count)}`}
-                onPress={() => nav.open({ name: 'products', query: { category, brand: b.slug } })}
-                style={l.brand}
-              >
-                <Text style={l.brandName} numberOfLines={1}>
-                  {b.name}
-                </Text>
-                <Text style={l.brandN}>{productsText(b.count)}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          <TileGrid
+            label="Shop by brand"
+            tiles={brandTiles(brands, cards, category ? { category } : {})}
+            onOpen={(x) => {
+              if ('list' in x.open) nav.open({ name: 'products', query: x.open.list });
+            }}
+          />
         </Sheet>
       )}
       {bands.length > 0 && (
@@ -153,22 +144,6 @@ export function BrandAndPrice({
 }
 
 const l = StyleSheet.create({
-  row: { gap: 8, paddingRight: 16 },
-  brand: {
-    minWidth: 112,
-    maxWidth: 168,
-    minHeight: 60,
-    justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: r.tile,
-    backgroundColor: t.surface,
-  },
-  brandName: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 20, color: t.ink900 },
-  brandN: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   gst: {
     marginTop: -6,
     marginBottom: 8,

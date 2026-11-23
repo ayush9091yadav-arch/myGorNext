@@ -23,6 +23,22 @@
   mix-blend-mode: multiply;
 }
 
+/* a brand without a photo: its name in the square (never a logo; Ruling 394) */
+.ph-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  padding: 0 6px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--ink-900);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 /* ---------------- product card (study 1.7) ---------------- */
 .pc a {
   display: flex;
@@ -104,7 +120,29 @@
 .pgrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px 10px;
+  gap: 16px 10px;
+}
+
+/* Ruling 394: on a phone the product cards are compact (a shorter photo, tighter lines), so two
+   a row do not look big */
+@media (max-width: 767px) {
+  .pc-art .ph-box {
+    aspect-ratio: 5 / 4;
+  }
+  .pc a {
+    gap: 2px;
+  }
+  .pc-art {
+    margin-bottom: 4px;
+  }
+  .pc-name {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .pc-price b {
+    font-size: 16px;
+    line-height: 21px;
+  }
 }
 
 /* a Home rail: 2-up cards with the next one peeking (study 1.3: the cut-off says it scrolls) */
@@ -123,7 +161,8 @@
 }
 .prail .pc {
   flex: none;
-  width: calc((100% - 2 * var(--gut) - 10px) / 2.3);
+  /* about 2.5 cards show, so the cut-off says it scrolls (Ruling 394) */
+  width: calc((100% - var(--gut) - 20px) / 2.5);
   scroll-snap-align: start;
 }
 
@@ -136,10 +175,25 @@
 .cg-tile {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px 8px;
+  gap: 16px 10px;
+}
+/* Ruling 394: Amazon's lighter tile, the photo in a light square and a centred 2-line label */
+.cg-tile a {
+  align-items: center;
+  text-align: center;
 }
 .cg-tile .ph-box {
+  width: min(100%, 84px);
   margin-bottom: 6px;
+}
+.cg-tile .cg-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 13px;
+  line-height: 17px;
+  white-space: normal;
 }
 .cg-tile a:hover .ph-box {
   background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */

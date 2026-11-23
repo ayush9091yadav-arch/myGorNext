@@ -31,6 +31,7 @@ export function Photo({
   glyph = 'box',
   eager,
   className,
+  name,
 }: {
   id: string | null | undefined;
   alt: string;
@@ -38,6 +39,8 @@ export function Photo({
   glyph?: IconName;
   eager?: boolean;
   className?: string;
+  /** Ruling 394: no photo shows this name in the square (a brand: never a logo). */
+  name?: string;
 }) {
   const px = size === 'thumb' ? 400 : 1200;
   const [failed, setFailed] = useState<string | null>(null);
@@ -53,6 +56,8 @@ export function Photo({
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
         />
+      ) : name ? (
+        <span className="ph-name">{name}</span>
       ) : (
         <Icon name={glyph} size={40} className="ph-glyph" />
       )}

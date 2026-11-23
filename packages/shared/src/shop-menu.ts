@@ -1,0 +1,299 @@
+import type { CatalogueHome, CategoryCode, ProductCard } from './catalogue.js';
+import type { ListQuery } from './catalogue-view.js';
+
+/**
+ * Ruling 394 (owner 23-11-2026: "what about 3 in a row for items? Ours is 2 and looks big"):
+ * the Shop menu as Amazon's app menu, worked out without a UI. A left rail of sections (Top
+ * picks, each category, Brands, Customer offers), each with a real product photo, and beside it
+ * the section's tiles three to a row. Real data only: the Home read, the list of all products
+ * and the list of products with customer offers. No stock, no figure on a tile.
+ */
+
+type HomeData = CatalogueHome['data'];
+
+/** The menu's sections: Top picks, a category, Brands, Customer offers. */
+export type MenuSection = 'top' | 'brands' | 'offers' | CategoryCode;
+
+export interface MenuEntry {
+  id: MenuSection;
+  label: string;
+  /** A real product photo for the rail; null shows the section's glyph. */
+  photo: string | null;
+}
+
+export interface Count {
+  slug: string;
+  name: string;
+  count: number;
+}
+
+/** One 3-per-row tile: a photo (or a name in the square) and a 2-line label; opens a list. */
+export interface MenuTile {
+  key: string;
+  label: string;
+  photo: string | null;
+  /** The list it opens, or `product` for a product tile. */
+  open: { list: ListQuery } | { product: string } | { bought: true };
+  /** Spoken with the label: "42 products". */
+  a11y?: string;
+}
+
+export interface MenuBlock {
+  id: string;
+  title: string;
+  tiles: MenuTile[];
+  /** "See all" under the heading. */
+  more?: { list: ListQuery } | { bought: true } | { offers: true };
+}
+
+const productsText = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
+
+/** Tiles of a 3-per-row block: whole rows where there are more than three (Amazon's look). */
+export const TOP_TILES = 9;
+/** Product tiles in a Top picks block. */
+export const TOP_PRODUCTS = 6;
+/** Brand tiles in the Brands section. */
+export const BRAND_TILES = 30;
+
+const byCount = <T extends Count>(xs: readonly T[]): T[] =>
+  [...xs]
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+/** The photo of a category: its biggest item group's that has one. */
+const categoryPhoto = (c: HomeData['categories'][number]): string | null =>
+  byCount(c.groups).find((g) => g.photo)?.photo?.id ?? null;
+
+const firstPhoto = (cards: readonly ProductCard[]): string | null =>
+  cards.find((p) => p.photo)?.photo?.id ?? null;
+
+/** Every item group of the Home read by slug, with its category and photo. */
+function groupIndex(home: HomeData) {
+  const out = new Map<string, { category: CategoryCode; photo: string | null }>();
+  for (const c of home.categories)
+    for (const g of c.groups) out.set(g.slug, { category: c.code, photo: g.photo?.id ?? null });
+  return out;
+}
+
+/**
+ * The rail, in Amazon's order: Top picks (while the Home read has groups or products), every
+ * category, Brands (while the list of all products has brands), Customer offers (while some
+ * product has one, or there is a live brand offer: brand offers are always shown). Each with a real photo: the newest launch, the category's biggest group,
+ * the newest product, the newest product with an offer.
+ */
+export function menuEntries(
+  home: HomeData,
+  extra: { all?: readonly ProductCard[]; brands: number; offered?: readonly ProductCard[] },
+): MenuEntry[] {
+  const top = topPicks(home);
+  const entries: MenuEntry[] = [];
+  if (top.length > 0)
+    entries.push({
+      id: 'top',
+      label: 'Top picks',
+      photo:
+        firstPhoto(home.newLaunches) ??
+        firstPhoto(home.boughtBefore) ??
+        (home.categories.map(categoryPhoto).find((p) => p) || null),
+    });
+  for (const c of home.categories)
+    entries.push({ id: c.code, label: c.name, photo: categoryPhoto(c) });
+  if (extra.brands > 0)
+    entries.push({ id: 'brands', label: 'Brands', photo: firstPhoto(extra.all ?? []) });
+  if ((extra.offered && extra.offered.length > 0) || home.offers.length > 0)
+    entries.push({
+      id: 'offers',
+      label: 'Customer offers',
+      photo: firstPhoto(extra.offered ?? []),
+    });
+  return entries;
+}
+
+/** The section open first: the asked one when the rail has it, else the rail's first. */
+export function pickSection(
+  entries: readonly MenuEntry[],
+  asked: MenuSection | undefined,
+): MenuSection | undefined {
+  return entries.find((e) => e.id === asked)?.id ?? entries[0]?.id;
+}
+
+const productTile = (p: ProductCard): MenuTile => ({
+  key: `p-${p.id}`,
+  label: p.name,
+  photo: p.photo?.id ?? null,
+  open: { product: p.id },
+});
+
+/**
+ * Top picks from what the data holds (there is no order count in the catalogue): the biggest
+ * item groups across the categories ("Popular types"), the newest launches, the firm's own
+ * "Bought before" (from its invoices) and bundles. A block with nothing is left out.
+ */
+export function topPicks(home: HomeData): MenuBlock[] {
+  const groups = home.categories
+    .flatMap((c) => c.groups.map((g) => ({ ...g, category: c.code })))
+    .filter((g) => g.count > 0)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, TOP_TILES);
+  const blocks: MenuBlock[] = [
+    {
+      id: 'popular',
+      title: 'Popular types',
+      tiles: groups.map((g) => ({
+        key: `g-${g.category}-${g.slug}`,
+        label: g.name,
+        photo: g.photo?.id ?? null,
+        open: { list: { category: g.category, group: g.slug } },
+        a11y: productsText(g.count),
+      })),
+    },
+    {
+      id: 'new',
+      title: 'New arrivals',
+      tiles: home.newLaunches.slice(0, TOP_PRODUCTS).map(productTile),
+      more: { list: { new: '1' } },
+    },
+    {
+      id: 'bought',
+      title: 'Bought before',
+      tiles: home.boughtBefore.slice(0, TOP_PRODUCTS).map(productTile),
+      more: { bought: true },
+    },
+    {
+      id: 'bundles',
+      title: 'Bundles',
+      tiles: home.bundles.slice(0, TOP_PRODUCTS).map(productTile),
+      more: { list: { has: 'bundle' } },
+    },
+  ];
+  return blocks.filter((b) => b.tiles.length > 0);
+}
+
+/**
+ * A brand's tile photo: a real product photo of the brand from the products already read (the
+ * brand's newest, as the reads come newest first). Never a logo (decision 105); none, the name.
+ */
+export function brandPhotos(
+  brands: readonly Count[],
+  cards: readonly ProductCard[],
+): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  for (const b of brands) {
+    const name = b.name.toLowerCase();
+    out[b.slug] = cards.find((p) => p.photo && p.brand.toLowerCase() === name)?.photo?.id ?? null;
+  }
+  return out;
+}
+
+/** Brand tiles, most products first; `within` keeps a filter (a category, has=offer). */
+export function brandTiles(
+  brands: readonly Count[],
+  cards: readonly ProductCard[],
+  within: ListQuery = {},
+  n = BRAND_TILES,
+): MenuTile[] {
+  const list = byCount(brands).slice(0, n);
+  const photos = brandPhotos(list, cards);
+  return list.map((b) => ({
+    key: `b-${b.slug}`,
+    label: b.name,
+    photo: photos[b.slug] ?? null,
+    open: { list: { ...within, brand: b.slug } },
+    a11y: productsText(b.count),
+  }));
+}
+
+/** Item-group tiles from a list's group facet, with the Home read's group photos. */
+export function groupTiles(
+  home: HomeData,
+  groups: readonly Count[],
+  within: ListQuery = {},
+): MenuTile[] {
+  const idx = groupIndex(home);
+  return byCount(groups).map((g) => ({
+    key: `g-${g.slug}`,
+    label: g.name,
+    photo: idx.get(g.slug)?.photo ?? null,
+    open: { list: { ...within, group: g.slug } },
+    a11y: productsText(g.count),
+  }));
+}
+
+/** A category's "Shop by type" tiles (every item group, as the Home read lists them). */
+export function categoryTiles(c: HomeData['categories'][number]): MenuTile[] {
+  return c.groups
+    .filter((g) => g.count > 0)
+    .map((g) => ({
+      key: `g-${c.code}-${g.slug}`,
+      label: g.name,
+      photo: g.photo?.id ?? null,
+      open: { list: { category: c.code, group: g.slug } },
+      a11y: productsText(g.count),
+    }));
+}
+
+/**
+ * Customer offers: "By type" and "By brand" from the facets of the list of products with a
+ * customer offer (`has=offer`), each tile opening that list narrowed to the group or brand.
+ */
+export function offerBlocks(
+  home: HomeData,
+  offered: {
+    items: readonly ProductCard[];
+    facets: { groups: readonly Count[]; brands: readonly Count[] };
+  },
+): MenuBlock[] {
+  const blocks: MenuBlock[] = [
+    {
+      id: 'offer-types',
+      title: 'By type',
+      tiles: groupTiles(home, offered.facets.groups, { has: 'offer' }),
+      more: { list: { has: 'offer' } },
+    },
+    {
+      id: 'offer-brands',
+      title: 'By brand',
+      tiles: brandTiles(offered.facets.brands, offered.items, { has: 'offer' }),
+    },
+  ];
+  return blocks.filter((b) => b.tiles.length > 0);
+}
+
+// ---- layout maths ----
+
+/** Phone tiles: three to a row (Amazon's menu), photo in a light square of 72 to 84 px. */
+export const PHONE_COLUMNS = 3;
+export const TILE_GAP = 10;
+export const TILE_PHOTO_MAX = 84;
+
+/**
+ * A row of `columns` tiles in `width` px with `gap` between them: each tile's width (whole px,
+ * so the row never wraps early) and its photo's size (the tile's width, kept to 72–84 px; a
+ * narrower tile takes its own width).
+ */
+export function tileGrid(
+  width: number,
+  columns = PHONE_COLUMNS,
+  gap = TILE_GAP,
+): { columns: number; tile: number; photo: number } {
+  const cols = Math.max(1, Math.floor(columns));
+  const tile = Math.max(0, Math.floor((width - gap * (cols - 1)) / cols));
+  const photo = Math.min(tile, TILE_PHOTO_MAX);
+  return { columns: cols, tile, photo };
+}
+
+/** The phone menu's left rail, Amazon's width. */
+export const MENU_RAIL = 96;
+
+/** The tile pane's inner width beside the rail: the screen less the rail and the pane's padding. */
+export const paneWidth = (screen: number, padding = 12): number =>
+  Math.max(0, screen - MENU_RAIL - padding * 2);
+
+/**
+ * A product rail's card width so about 2.5 cards show and the half card says it scrolls: the
+ * screen less the sheet's side padding (left only: the rail runs to the edge) and the gaps.
+ */
+export function railCardWidth(screen: number, visible = 2.5, padding = 16, gap = 10): number {
+  const w = (screen - padding - gap * Math.floor(visible)) / visible;
+  return Math.max(112, Math.floor(w));
+}

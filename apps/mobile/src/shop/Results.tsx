@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   CATEGORY_NAMES,
   CatalogueHome,
@@ -8,7 +8,8 @@ import {
   benefitCards,
   fewAnchor,
   offerSummary,
-  popularBrands,
+  brandTiles,
+  groupTiles,
   popularGroups,
   productPath,
   productsPath,
@@ -19,6 +20,7 @@ import {
   type LandingCount,
   type LandingRail,
   type ListQuery,
+  type MenuTile,
   type Product,
   type ProductCard,
 } from '@mygronext/shared';
@@ -28,7 +30,7 @@ import { QuickAdd } from '../ordering/ui';
 import { fontFamily, r, t } from '../theme';
 import { RailFetch, RailSheet, type Report } from './Landing';
 import type { ShopNav } from './model';
-import { CardPrice, Photo, priceView } from './ui';
+import { CardPrice, Photo, TileGrid, priceView } from './ui';
 
 /*
  * Ruling 386 (owner 23-11-2026: one search result "looks a lot empty"), the app's version of
@@ -37,8 +39,6 @@ import { CardPrice, Photo, priceView } from './ui';
  * come from the product's own read (the product screen's read and in-memory copy). No stock
  * (decision 104), no MRP or discount (111), no figure worked from an offer (347).
  */
-
-const productsText = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
 
 /** One wide result, hook-free: `full` is the product's own read once it is in. */
 export function ResultRowView({
@@ -209,43 +209,27 @@ const NEW_RAIL: LandingRail = {
   source: 'first',
 };
 
-/** A sheet of ready-made lists (names as text with their counts, decision 105). */
+/** A sheet of ready-made lists as tiles three to a row (Ruling 394). */
 function Shortcuts({
   title,
-  list,
-  by,
+  tiles,
   nav,
 }: {
   title: string;
-  list: readonly LandingCount[];
-  by: 'group' | 'brand';
+  tiles: readonly MenuTile[];
   nav: Pick<ShopNav, 'open'>;
 }) {
-  if (list.length === 0) return null;
+  if (tiles.length === 0) return null;
   return (
     <Sheet label={title}>
       <SectionHeader title={title} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={x.cuts}>
-        {list.map((c) => (
-          <Pressable
-            key={c.slug}
-            accessibilityRole="link"
-            accessibilityLabel={`${c.name}, ${productsText(c.count)}`}
-            onPress={() =>
-              nav.open({
-                name: 'products',
-                query: by === 'group' ? { group: c.slug } : { brand: c.slug },
-              })
-            }
-            style={x.cut}
-          >
-            <Text style={x.cutName} numberOfLines={1}>
-              {c.name}
-            </Text>
-            <Text style={x.cutN}>{productsText(c.count)}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+      <TileGrid
+        label={title}
+        tiles={tiles}
+        onOpen={(x) => {
+          if ('list' in x.open) nav.open({ name: 'products', query: x.open.list });
+        }}
+      />
     </Sheet>
   );
 }
@@ -255,14 +239,19 @@ export function NoResultsView({
   term,
   home,
   brands,
+  cards = [],
   nav,
 }: {
   term: string;
   home?: CatalogueHome['data'];
   brands: readonly LandingCount[];
+  /** The newest products read (brand tile photos). */
+  cards?: readonly ProductCard[];
   nav: Pick<ShopNav, 'open'>;
 }) {
   const fresh = home ? home.newLaunches.slice(0, 12) : [];
+  // Ruling 394: the popular types with their Home photos, nine (three rows of three).
+  const types = home ? groupTiles(home, popularGroups(home.categories, 9)) : [];
   return (
     <>
       <Sheet label="No results">
@@ -273,13 +262,8 @@ export function NoResultsView({
           Check the spelling, try fewer words, or search by a model or part number.
         </Text>
       </Sheet>
-      <Shortcuts
-        title="Popular types"
-        list={home ? popularGroups(home.categories) : []}
-        by="group"
-        nav={nav}
-      />
-      <Shortcuts title="Shop by brand" list={popularBrands(brands)} by="brand" nav={nav} />
+      <Shortcuts title="Popular types" tiles={types} nav={nav} />
+      <Shortcuts title="Shop by brand" tiles={brandTiles(brands, cards, {}, 9)} nav={nav} />
       {fresh.length >= 2 && <RailSheet rail={NEW_RAIL} items={fresh} nav={nav} />}
     </>
   );
@@ -294,6 +278,7 @@ export function NoResults({ term, nav }: { term: string; nav: Pick<ShopNav, 'ope
       term={term}
       home={home.state === 'ok' ? home.data : undefined}
       brands={all.state === 'ok' && all.data ? all.data.facets.brands : []}
+      cards={all.state === 'ok' && all.data ? all.data.items : []}
       nav={nav}
     />
   );
@@ -356,20 +341,4 @@ const x = StyleSheet.create({
     lineHeight: 20,
     color: t.ink700,
   },
-  cuts: { gap: 8, paddingRight: 16 },
-  cut: {
-    minWidth: 112,
-    maxWidth: 168,
-    minHeight: 60,
-    justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: r.tile,
-    backgroundColor: t.surface,
-  },
-  cutName: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 20, color: t.ink900 },
-  cutN: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
 });

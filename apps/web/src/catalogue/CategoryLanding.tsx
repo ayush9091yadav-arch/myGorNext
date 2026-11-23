@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ProductsResponse,
+  brandTiles,
   can,
   freshFirst,
   landingCounts,
@@ -16,7 +17,7 @@ import {
 import { Icon } from '../account/icons';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
-import { CATEGORY_GLYPH, CategoryGrid } from './CategoryGrid';
+import { CATEGORY_GLYPH, CategoryGrid, TileList } from './CategoryGrid';
 import { NO_PRICE_ROLE, Photo, ProductCard } from './ProductCard';
 import { listHash, productsPath, useCatalogueQuery } from './useCatalogue';
 import './landing.css';
@@ -76,8 +77,8 @@ export function RailFetch({ rail, report }: { rail: LandingRail; report: Report 
 /**
  * A Shop category as a landing page (Ruling 373; amends 300), from the catalogue's own reads
  * only: a band with the category's name, counts and real product photos of its biggest groups;
- * "Shop by type" (each item group with a real product photo); "Shop by brand" (names as text,
- * decision 105) and, for price roles, "Shop by price"; then product rails per big item group,
+ * "Shop by type" (each item group with a real product photo); "Shop by brand" (photo tiles,
+ * Ruling 394; never a logo) and, for price roles, "Shop by price"; then product rails per big item group,
  * New arrivals, With customer offers, brand rails and bundles. Never stock (decision 104), no
  * MRP or discount (111), no figure worked from an offer (347).
  */
@@ -166,16 +167,12 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
                   Shop by brand
                 </h2>
               </div>
-              <ul className="lp-brands" aria-labelledby="h-lp-brands">
-                {brands.map((b) => (
-                  <li key={b.slug}>
-                    <a href={listHash({ category, brand: b.slug })}>
-                      <span className="lp-brand-name">{b.name}</span>{' '}
-                      <span className="lp-brand-n">{productsText(b.count)}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <TileList
+                label="Shop by brand"
+                tiles={brandTiles(brands, uniqueCards([fd?.items ?? [], ...Object.values(seen)]), {
+                  category,
+                })}
+              />
             </section>
           )}
           {bands.length > 0 && (

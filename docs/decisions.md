@@ -844,3 +844,40 @@ Specifications table (listed fields only); this is the only use of the name's wo
 item master are no value: the API maps model, part number and warranty to null (product, cards,
 cart and document lines), and the screens check again (`specValue`), so the row or chip is
 left out. Undo: git history of these files.
+
+## Ruling 394 (owner 23-11-2026): tiles three to a row; the Shop tab as Amazon's menu
+
+Owner 23-11-2026, with a screenshot of Amazon India's iPhone "Menu" tab: "Also what about 3 in a
+row for items? Ours is 2 and looks big." Decisions taken for the owner (owner autonomy, 19-11).
+Amends 106 and 373 (the phone menu) and 386 (the no-results shortcuts). Real data only; no stock,
+quantity, warehouse or cost; prices only for price roles, GST-inclusive; white page (387).
+(a) **Tiles, three to a row.** On a phone every tile grid is three to a row and lighter: a real
+product photo (contain) in a light #F5F5F5 rounded square of 72–84 px, no card, border or shadow,
+and a centred 13 px label of up to 2 lines under it; the count is read out, not shown. This
+covers Shop by type, Shop by brand (a brand's tile is a real product photo of the brand from the
+products the page has read, its name in the square when none; never a logo, decision 105), the
+Home "Shop by category" tiles and the no-results "Popular types" and brands (nine each). Shared
+maths: `tileGrid` (3 columns, 10 px gaps, whole-px tiles, photo kept to 84 px; 83 px tiles beside
+the rail at 390 px). The You page's four tiles stay 2x2: each carries a sub-line ("Invoices,
+credit notes, returns", the live outstanding figure in red when overdue) that would be cut at a
+third of 390 px, and four tiles three to a row leave one alone.
+(b) **Products stay two a row** on a phone (the name and the price need the width), but compact:
+the photo 5:4 instead of square, 13 px 2-line name, 15–16 px price, tighter gaps. Rails show
+about 2.5 cards (`railCardWidth`) so the half card says it scrolls.
+(c) **Shop tab (phone) as Amazon's menu.** A 96 px left rail of sections, each a real product
+photo and its name, the open one white with an amber bar on its left edge, the others #F5F5F5:
+Top picks, every category, Brands (while the list of all products has brands) and Customer offers
+(while a product has one, or a brand offer is live). Top picks is built from what the data holds
+(there is no order count in the catalogue): "Popular types" (the nine biggest item groups),
+"New arrivals", the firm's own "Bought before" and "Bundles", each with "See all". A category
+shows "See all in <category>" (with the counts once its read is in) at the top of the pane,
+then "Shop by type"; its rich landing (Ruling 373: brands, price ranges, rails) follows below
+the menu. Brands: "Shop by brand", most products first. Customer offers: "All brand offers",
+then "By type" and "By brand" from the facets of `has=offer`, each tile opening that list. Pane
+headings carry a dashed rule like Amazon's. The Brand offers and Bundles links that sat above
+the menu now live in Customer offers and Top picks. Opening Shop from a category link opens that
+category; otherwise Top picks. Two more list reads on opening Shop (all products, has=offer).
+(d) **Web.** The layout is unchanged; the tile grids are denser: three to a row at 390 px, about
+7 to 8 a row beside the rail at 1500 px (`minmax(112px, 1fr)`), the same light tile and centred
+label; brands are photo tiles there too. Product cards on a phone-width page are compact as in (b).
+Why: owner's word. Undo: git history of the Shop tiles, `shop-menu.ts` and the catalogue CSS.

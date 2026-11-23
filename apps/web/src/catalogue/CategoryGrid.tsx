@@ -1,8 +1,8 @@
-import type { CategoryCode, CategoryTile } from '@mygronext/shared';
+import type { CategoryCode, CategoryTile, MenuTile } from '@mygronext/shared';
 import type { IconName } from '../account/icons';
 import { cx } from '../account/ui';
 import { Photo } from './ProductCard';
-import { listHash } from './useCatalogue';
+import { listHash, productHash } from './useCatalogue';
 
 /** A neutral glyph per category, for groups that have no photo yet. */
 export const CATEGORY_GLYPH: Readonly<Record<CategoryCode, IconName>> = {
@@ -38,7 +38,37 @@ export function CategoryGrid({
           <a href={listHash({ category: g.category, group: g.slug })}>
             <Photo id={g.photo?.id} alt="" glyph={CATEGORY_GLYPH[g.category]} />
             <span className="cg-name">{g.name}</span>
-            <span className="cg-count">{countText(g.count)}</span>
+            {/* Ruling 394: a lighter tile, the count is read out, not shown */}
+            <span className="cg-count sr-only">{countText(g.count)}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Ruling 394: ready-made lists as photo tiles (brands, popular types), the same look as "Shop
+ * by type": a real product photo (a brand's name in the square when none; never a logo) and a
+ * 2-line label; the count is read out.
+ */
+export function TileList({ tiles, label }: { tiles: readonly MenuTile[]; label?: string }) {
+  return (
+    <ul className="cg cg-shop" aria-label={label}>
+      {tiles.map((x) => (
+        <li key={x.key}>
+          <a
+            href={
+              'list' in x.open
+                ? listHash(x.open.list)
+                : 'product' in x.open
+                  ? productHash(x.open.product)
+                  : '#bought'
+            }
+          >
+            <Photo id={x.photo} alt="" name={x.key.startsWith('b-') ? x.label : undefined} />
+            <span className="cg-name">{x.label}</span>
+            {x.a11y && <span className="cg-count sr-only"> {x.a11y}</span>}
           </a>
         </li>
       ))}
