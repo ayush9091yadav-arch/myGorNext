@@ -143,6 +143,17 @@ function fieldsOf(r: DueRow): NotificationFields {
   };
 }
 
+/**
+ * Review fix (caps): a message counts toward the 20-a-day and 2-a-week caps once it reached the
+ * person: sent, or (push) delivered to any device even if another device then failed it.
+ * `now` is the query parameter holding the current time ($3 unless named).
+ */
+const REACHED_SINCE = (span: string, now = '$3') =>
+  `((m.state = 'sent' AND m.sent_at > ${now}::timestamptz - interval '${span}')
+     OR (m.channel = 'push' AND EXISTS (
+           SELECT 1 FROM jsonb_each_text(m.delivered) e
+            WHERE e.value::timestamptz > ${now}::timestamptz - interval '${span}')))`;
+
 export class NotificationMessages {
   private readonly now: () => Date;
 
@@ -398,10 +409,10 @@ export class NotificationMessages {
     }
     if (r.marketing) {
       const c = await this.deps.pool.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM core.notify_message
-          WHERE person_id = $1 AND channel = $2 AND marketing AND state = 'sent'
-            AND sent_at > $3::timestamptz - interval '7 days'`,
-        [r.person_id, r.channel, now],
+        `SELECT count(*)::int AS n FROM core.notify_message m
+          WHERE m.person_id = $1 AND m.channel = $2 AND m.marketing AND m.id <> $4
+            AND ${REACHED_SINCE('7 days')}`,
+        [r.person_id, r.channel, now, r.id],
       );
       if ((c.rows[0]?.n ?? 0) >= MARKETING_WEEKLY_CAP) {
         await this.finish(r.id, 'skipped', 'weekly_cap');
@@ -466,10 +477,10 @@ export class NotificationMessages {
     if (prefs === null) return false;
     if (!(await this.timely(r, prefs, now))) return false;
     const day = await this.deps.pool.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM core.notify_message
-        WHERE person_id = $1 AND channel = 'push' AND state = 'sent'
-          AND sent_at > $2::timestamptz - interval '24 hours'`,
-      [r.person_id, now],
+      `SELECT count(*)::int AS n FROM core.notify_message m
+        WHERE m.person_id = $1 AND m.channel = 'push' AND m.id <> $3
+          AND ${REACHED_SINCE('24 hours', '$2')}`,
+      [r.person_id, now, r.id],
     );
     if ((day.rows[0]?.n ?? 0) >= PUSH_DAILY_CAP) {
       await this.finish(r.id, 'skipped', 'daily_cap');

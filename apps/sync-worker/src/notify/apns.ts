@@ -1,5 +1,5 @@
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
-import { connect, constants, type ClientHttp2Session } from 'node:http2';
+import { connect, constants, type ClientHttp2Session, type ClientHttp2Stream } from 'node:http2';
 import { APNS_TOKEN_RE } from '@mygronext/shared';
 import {
   type PushNote,
@@ -12,8 +12,8 @@ import {
 /**
  * iPhone pushes straight to Apple (Ruling 328): APNs over HTTP/2 with a provider JWT (ES256,
  * the `.p8` key) renewed every 50 minutes (Apple refuses one older than an hour). HTTP/2 never
- * follows a redirect. Dead tokens come back in the answer (Ruling 330): 410 Unregistered, 400
- * BadDeviceToken or DeviceTokenNotForTopic.
+ * follows a redirect. Dead tokens come back in the answer (Rulings 330, 332): 410 Unregistered or
+ * 400 BadDeviceToken. DeviceTokenNotForTopic (a wrong bundle id) keeps the row.
  */
 
 export const APNS_HOSTS = {
@@ -22,6 +22,9 @@ export const APNS_HOSTS = {
 } as const;
 const JWT_LIFE_MS = 50 * 60_000;
 const TIMEOUT_MS = 10_000;
+const IDLE_MS = 5 * 60_000;
+/** Ruling 332: after a 403 a new provider token is made at most once per 20 minutes. */
+const JWT_RETRY_MS = 20 * 60_000;
 
 export interface ApnsRequest {
   authority: string;
@@ -124,10 +127,14 @@ export class ApnsSender {
     if (res.status === 200) return { status: 'ok' };
     const reason = apnsReason(res.body);
     if (res.status === 410) return { status: 'gone' };
-    if (res.status === 400 && (reason === 'BadDeviceToken' || reason === 'DeviceTokenNotForTopic'))
-      return { status: 'gone' };
+    // Ruling 332 (amends 330): BadDeviceToken is a dead token; DeviceTokenNotForTopic means
+    // APNS_BUNDLE_ID is wrong, so it is a refused-credentials failure and the row is kept.
+    if (res.status === 400 && reason === 'BadDeviceToken') return { status: 'gone' };
+    if (res.status === 400 && reason === 'DeviceTokenNotForTopic')
+      return { status: 'failed', reason: 'credentials', refused: true };
     if (res.status === 401 || res.status === 403) {
-      this.jwt = null;
+      // A bad key would otherwise mint a token per request (TooManyProviderTokenUpdates).
+      if (this.jwt !== null && this.now() - this.jwt.at >= JWT_RETRY_MS) this.jwt = null;
       return { status: 'failed', reason: 'credentials', refused: true };
     }
     const after = retryAfterSeconds(res.headers['retry-after'], this.now());
@@ -148,32 +155,54 @@ function apnsReason(body: string): string | null {
   }
 }
 
+export interface Http2TransportOptions {
+  /** Hosts this transport may reach (tests only; production: Apple's two). */
+  hosts?: readonly string[];
+  /** One request's limit (default 10 s). */
+  timeoutMs?: number;
+  /** A session idle this long is closed (default 5 min, well under the firewall's 1 h). */
+  idleMs?: number;
+}
+
 /**
- * The real transport: one HTTP/2 session per Apple host, opened again when it closes. Only the
- * two Apple hosts are ever contacted.
+ * The real transport: one HTTP/2 session per Apple host (review I1). A session is never reused
+ * once a request on it timed out or failed at the transport level, after GOAWAY, or after it sat
+ * idle for `idleMs`: a firewall drops an idle connection silently, and a stale session would make
+ * every iPhone push wait out the timeout until the kernel gives up on the socket.
  */
-export function http2Transport(): ApnsTransport {
+export function http2Transport(o: Http2TransportOptions = {}): ApnsTransport {
+  const hosts = o.hosts ?? Object.values(APNS_HOSTS);
+  const timeoutMs = o.timeoutMs ?? TIMEOUT_MS;
+  const idleMs = o.idleMs ?? IDLE_MS;
   const sessions = new Map<string, ClientHttp2Session>();
+  const drop = (authority: string, s: ClientHttp2Session) => {
+    if (sessions.get(authority) === s) sessions.delete(authority);
+    if (!s.destroyed) s.destroy();
+  };
   const session = (authority: string): ClientHttp2Session => {
     const s = sessions.get(authority);
     if (s !== undefined && !s.closed && !s.destroyed) return s;
     const c = connect(authority);
-    c.on('error', () => sessions.delete(authority));
-    c.on('close', () => sessions.delete(authority));
-    c.on('goaway', () => sessions.delete(authority));
+    c.on('error', () => drop(authority, c));
+    c.on('close', () => drop(authority, c));
+    c.on('goaway', () => drop(authority, c));
+    // No stream for idleMs: close it rather than trust it later.
+    c.setTimeout(idleMs, () => drop(authority, c));
     c.unref();
     sessions.set(authority, c);
     return c;
   };
   return (r) =>
     new Promise<ApnsResponse>((resolve, reject) => {
-      if (!(Object.values(APNS_HOSTS) as string[]).includes(r.authority)) {
+      if (!hosts.includes(r.authority)) {
         reject(new Error('not an APNs host'));
         return;
       }
-      let req;
+      let s: ClientHttp2Session;
+      let req: ClientHttp2Stream;
       try {
-        req = session(r.authority).request({
+        s = session(r.authority);
+        req = s.request({
           [constants.HTTP2_HEADER_METHOD]: 'POST',
           [constants.HTTP2_HEADER_PATH]: r.path,
           ...r.headers,
@@ -182,7 +211,17 @@ export function http2Transport(): ApnsTransport {
         reject(err instanceof Error ? err : new Error('http2'));
         return;
       }
-      req.setTimeout(TIMEOUT_MS, () => req.close(constants.NGHTTP2_CANCEL));
+      let done = false;
+      const fail = (why: string) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        drop(r.authority, s);
+        reject(new Error(why));
+      };
+      // Our own timer: it also covers a peer that never completes the HTTP/2 handshake.
+      const timer = setTimeout(() => fail('timeout'), timeoutMs);
+      timer.unref();
       let status = 0;
       const headers: Record<string, string | undefined> = {};
       let text = '';
@@ -196,10 +235,16 @@ export function http2Transport(): ApnsTransport {
         if (text.length < 4096) text += c;
       });
       req.on('end', () => {
-        if (status === 0) reject(new Error('no answer'));
-        else resolve({ status, headers, body: text });
+        if (done) return;
+        if (status === 0) {
+          fail('no answer');
+          return;
+        }
+        done = true;
+        clearTimeout(timer);
+        resolve({ status, headers, body: text });
       });
-      req.on('error', () => reject(new Error('http2')));
+      req.on('error', () => fail('http2'));
       req.end(r.body);
     });
 }

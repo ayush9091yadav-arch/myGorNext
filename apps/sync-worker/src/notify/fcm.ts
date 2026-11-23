@@ -13,7 +13,8 @@ import {
  * Android pushes straight to Google (Ruling 328): FCM HTTP v1, one call per device token, with an
  * OAuth 2 access token made from the service account by a signed JWT (RS256) and kept until a
  * minute before it ends. Redirects are errors; 10 s per call. Dead tokens come back in the answer
- * (Ruling 330): 404 UNREGISTERED, or 400 INVALID_ARGUMENT naming message.token.
+ * (Rulings 330, 332): 404 UNREGISTERED, or 400 INVALID_ARGUMENT naming message.token. A 403
+ * (SENDER_ID_MISMATCH included) is a credentials failure and keeps the row.
  */
 
 export const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -152,7 +153,8 @@ export class FcmSender {
     }
     const text = await res.text().catch(() => '');
     if (res.status === 200) return { status: 'ok' };
-    if (res.status === 404) return { status: 'gone' };
+    // Ruling 332 (amends 330): a 404 is a dead token only when Google says UNREGISTERED.
+    if (res.status === 404 && errorCode(text) === 'UNREGISTERED') return { status: 'gone' };
     if (res.status === 400 && namesToken(text)) return { status: 'gone' };
     if (res.status === 401 || res.status === 403) {
       this.cached = null;
@@ -165,6 +167,19 @@ export class FcmSender {
       ...(after !== undefined && { retryAfterSeconds: after }),
     };
   }
+}
+
+/** The FCM error code in an error body's details (`google.firebase.fcm.v1.FcmError`), if any. */
+function errorCode(text: string): string | null {
+  try {
+    const details = (JSON.parse(text) as { error?: { details?: unknown } } | null)?.error?.details;
+    if (!Array.isArray(details)) return null;
+    for (const d of details as { errorCode?: unknown }[])
+      if (typeof d?.errorCode === 'string') return d.errorCode;
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 /** A 400 whose error is about the token (INVALID_ARGUMENT on message.token, or UNREGISTERED). */

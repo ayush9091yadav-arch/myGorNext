@@ -1,4 +1,6 @@
 import { generateKeyPairSync, verify } from 'node:crypto';
+import { createServer as createH2Server } from 'node:http2';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import {
@@ -162,10 +164,25 @@ describe('push senders', () => {
       () => json(400, { error: { status: 'INVALID_ARGUMENT', details: [] } }),
       () => json(401, { error: { status: 'UNAUTHENTICATED' } }),
       () => json(403, { error: { status: 'PERMISSION_DENIED' } }),
+      // Ruling 332: a 404 without UNREGISTERED (a wrong project id) keeps the row.
+      () => json(404, { error: { status: 'NOT_FOUND', details: [] } }),
+      // Ruling 332: a token of another Firebase project is a credentials failure, row kept.
+      () =>
+        json(403, {
+          error: {
+            status: 'PERMISSION_DENIED',
+            details: [
+              {
+                '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError',
+                errorCode: 'SENDER_ID_MISMATCH',
+              },
+            ],
+          },
+        }),
     ]);
     const s = new FcmSender({ serviceAccount: SA, fetch: f });
     const out = await s.send(
-      ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => android(id)),
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => android(id)),
       NOTE,
     );
     expect(out).toEqual([
@@ -175,9 +192,11 @@ describe('push senders', () => {
       { status: 'failed', reason: 'http_400' },
       { status: 'failed', reason: 'credentials', refused: true },
       { status: 'failed', reason: 'credentials', refused: true },
+      { status: 'failed', reason: 'http_404' },
+      { status: 'failed', reason: 'credentials', refused: true },
     ]);
     const sends = calls.filter((c) => c.url !== SA.tokenUri);
-    expect(sends).toHaveLength(6);
+    expect(sends).toHaveLength(8);
     for (const c of sends) {
       expect(c.url).toBe('https://fcm.googleapis.com/v1/projects/mygronext-test/messages:send');
       expect((c.init.headers as Record<string, string>)['authorization']).toBe(
@@ -362,7 +381,35 @@ describe('push senders', () => {
     expect(s.providerToken()).not.toBe(a);
   });
 
-  it('apns: maps 410, BadDeviceToken and DeviceTokenNotForTopic to gone, 403 to refused, 429 and 5xx to failed with Retry-After; a transport error fails; nothing throws', async () => {
+  it('apns: after a 403 the provider token is made again at most once per 20 minutes (Ruling 332)', async () => {
+    let now = Date.parse('2026-11-23T06:00:00Z');
+    const auths: string[] = [];
+    const s = new ApnsSender({
+      ...APNS,
+      now: () => now,
+      transport: (x) => {
+        auths.push(x.headers['authorization'] ?? '');
+        return Promise.resolve({
+          status: 403,
+          headers: {},
+          body: '{"reason":"InvalidProviderToken"}',
+        });
+      },
+    });
+    await s.send([ios('a')], NOTE);
+    now += 60_000;
+    await s.send([ios('b')], NOTE);
+    now += 10 * 60_000;
+    await s.send([ios('c')], NOTE);
+    expect(new Set(auths).size).toBe(1);
+    now += 10 * 60_000; // 21 minutes after the first token
+    await s.send([ios('d')], NOTE); // this 403 drops the old token
+    await s.send([ios('e')], NOTE);
+    expect(auths[4]).not.toBe(auths[0]);
+    expect(new Set(auths).size).toBe(2);
+  });
+
+  it('apns: maps 410 and BadDeviceToken to gone, DeviceTokenNotForTopic and 403 to refused (row kept), 429 and 5xx to failed with Retry-After; a transport error fails; nothing throws', async () => {
     const answers: (ApnsResponse | Error)[] = [
       { status: 410, headers: {}, body: '{"reason":"Unregistered"}' },
       { status: 400, headers: {}, body: '{"reason":"BadDeviceToken"}' },
@@ -390,7 +437,7 @@ describe('push senders', () => {
     expect(out).toEqual([
       { status: 'gone' },
       { status: 'gone' },
-      { status: 'gone' },
+      { status: 'failed', reason: 'credentials', refused: true },
       { status: 'failed', reason: 'http_400' },
       { status: 'failed', reason: 'credentials', refused: true },
       { status: 'failed', reason: 'http_429', retryAfterSeconds: 30 },
@@ -410,6 +457,44 @@ describe('push senders', () => {
         body: '',
       }),
     ).rejects.toThrow(/not an APNs host/);
+  });
+
+  it('apns: a silent peer fails the request, and the next request opens a new connection (review I1)', async () => {
+    const sockets: Socket[] = [];
+    const server = createServer((sock) => {
+      sockets.push(sock); // accept and say nothing, as a firewall that dropped the session
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as AddressInfo).port;
+    const authority = `http://127.0.0.1:${port}`;
+    const t = http2Transport({ hosts: [authority], timeoutMs: 200 });
+    const ask = () => t({ authority, path: '/3/device/x', headers: {}, body: '{}' });
+    try {
+      await expect(ask()).rejects.toThrow();
+      await expect(ask()).rejects.toThrow();
+      expect(sockets).toHaveLength(2);
+    } finally {
+      for (const s of sockets) s.destroy();
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+
+  it('apns: an idle session is closed, so a later request opens a new connection', async () => {
+    const h2 = h2Stub();
+    await new Promise<void>((r) => h2.server.listen(0, '127.0.0.1', r));
+    const authority = `http://127.0.0.1:${(h2.server.address() as AddressInfo).port}`;
+    const t = http2Transport({ hosts: [authority], timeoutMs: 2000, idleMs: 100 });
+    const ask = () => t({ authority, path: '/3/device/x', headers: {}, body: '{}' });
+    try {
+      expect((await ask()).status).toBe(200);
+      expect((await ask()).status).toBe(200);
+      expect(h2.sessions()).toBe(1); // reused while busy
+      await new Promise((r) => setTimeout(r, 300));
+      expect((await ask()).status).toBe(200);
+      expect(h2.sessions()).toBe(2); // the idle one was closed
+    } finally {
+      await h2.close();
+    }
   });
 
   it('the app sender sends Android to FCM and iPhone to APNs, outcomes in order; a throwing sender fails its own targets only', async () => {
@@ -597,3 +682,28 @@ describe('push senders', () => {
     }
   });
 });
+
+/** A plain-text HTTP/2 stand-in on 127.0.0.1 answering 200, counting sessions. */
+function h2Stub() {
+  let n = 0;
+  const open = new Set<import('node:http2').ServerHttp2Session>();
+  const server = createH2Server();
+  server.on('session', (s) => {
+    n += 1;
+    open.add(s);
+    s.on('close', () => open.delete(s));
+  });
+  server.on('stream', (stream) => {
+    stream.respond({ ':status': 200 });
+    stream.end();
+  });
+  return {
+    server,
+    sessions: () => n,
+    close: () =>
+      new Promise<void>((r) => {
+        for (const s of open) s.destroy();
+        server.close(() => r());
+      }),
+  };
+}

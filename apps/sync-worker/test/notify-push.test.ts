@@ -358,6 +358,32 @@ describe('push send (Rulings 318, 321, 330)', () => {
     expect((await pushRows())[0]).toMatchObject({ state: 'expired' });
   });
 
+  it('push: a push that reached one device counts toward the caps even while another device fails it', async () => {
+    const t = await team();
+    await sub(t.viewer.id);
+    const b = await sub(t.viewer.id);
+    await admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{offers}')`,
+      [t.firm, t.viewer.id],
+    );
+    const { m, app, setNow } = setup();
+    app.failFor(b, { status: 'failed', reason: 'http_500' });
+    for (let i = 0; i < 3; i++) await note(t.firm, { kind: 'offer', brand: 'HP' });
+    await m.runOnce();
+    // Two offers reached the first device (still pending for the second); the third is capped.
+    expect(app.pushes).toHaveLength(2);
+    let r = await pushRows();
+    expect(r.filter((x) => x.reason === 'weekly_cap')).toHaveLength(1);
+    expect(r.filter((x) => x.state === 'pending')).toHaveLength(2);
+    // A retry of a capped-by-others message is not stopped by its own delivery.
+    app.failFor(b, null);
+    setNow(new Date(NOW.getTime() + 2 * 60_000));
+    await m.runOnce();
+    r = await pushRows();
+    expect(r.filter((x) => x.state === 'sent')).toHaveLength(2);
+    expect(app.pushes).toHaveLength(4);
+  });
+
   it('push: two devices each get it once; a retry after one failed sends only to the one that failed', async () => {
     const t = await team();
     const a = await sub(t.owner.id);
@@ -504,7 +530,10 @@ describe('push send (Rulings 318, 321, 330)', () => {
     const { m, app } = setup();
     await note(t.firm);
     await m.fanOut();
-    await sync.query(`UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`, [t.owner.id]);
+    await sync.query(
+      `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
+      [t.owner.id],
+    );
     await sync.query(
       `UPDATE auth.membership SET status = 'blocked' WHERE person_id = $1 AND firm_id = $2`,
       [t.accounts.id, t.firm],
