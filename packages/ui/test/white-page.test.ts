@@ -45,3 +45,16 @@ describe('Ruling 387: a white page, Amazon-style', () => {
     expect(contrast(light.inputEdge, light.bg)).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('Ruling 407: product photos on a light grey box, Amazon-style', () => {
+  it('photoBg is a very light neutral grey, set apart from the white page', () => {
+    expect(t.photoBg).toBe('#F7F7F7');
+    expect(cream(t.photoBg)).toBe(false);
+    expect(t.photoBg).not.toBe(t.floor);
+    expect(t.photoBg).not.toBe(light.bg);
+  });
+  it('decorative only: a brand name or text on the box stays AA', () => {
+    for (const fg of [t.ink900, t.ink700, t.ink600])
+      expect(contrast(fg, t.photoBg)).toBeGreaterThanOrEqual(4.5);
+  });
+});

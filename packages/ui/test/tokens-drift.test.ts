@@ -30,6 +30,7 @@ const MAP: [string, string | number][] = [
   ['--line-200', t.line200],
   ['--floor-100', t.floor],
   ['--tile-50', t.tile],
+  ['--photo-bg', t.photoBg], // Ruling 407
   ['--surface', t.surface],
   ['--band', t.band],
   ['--amber-500', t.amber500],
