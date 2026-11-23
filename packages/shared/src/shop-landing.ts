@@ -97,6 +97,50 @@ export function landingRails(args: {
   return [fresh, ...groups.slice(0, 1), offers, ...groups.slice(1), ...brands, ...bundles];
 }
 
+/** One "<Type> bundles" / "<Category> bundles" entry on a category page (Ruling 403). */
+export interface LandingBundleLink {
+  id: string;
+  title: string;
+  /** Products sold as a bundle behind the link (a product count, never stock). */
+  count: number;
+  /** The bundle list it opens. */
+  query: ListQuery;
+}
+
+/**
+ * Ruling 403 (owner 23-11-2026: "laptop bundles etc should be there!!!"): a category page names
+ * its bundles where a partner looks, near the top, from the category's own bundle read (the
+ * item-group facet of `has=bundle`). One type with bundles: "Laptop bundles". Several: "<Category>
+ * bundles" first, then each type, biggest first. None: nothing. Never a price or a saving (122).
+ */
+export function landingBundleLinks(args: {
+  category: CategoryCode;
+  categoryName: string;
+  /** The item-group facet of the category's `has=bundle` read. */
+  groups: readonly LandingCount[];
+}): LandingBundleLink[] {
+  const { category } = args;
+  const groups = args.groups
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const links: LandingBundleLink[] = groups.map((x) => ({
+    id: `bundles-${x.slug}`,
+    title: `${x.name} bundles`,
+    count: x.count,
+    query: { category, group: x.slug, has: 'bundle' },
+  }));
+  if (links.length < 2) return links;
+  return [
+    {
+      id: 'bundles',
+      title: `${args.categoryName} bundles`,
+      count: groups.reduce((n, x) => n + x.count, 0),
+      query: { category, has: 'bundle' },
+    },
+    ...links,
+  ];
+}
+
 /** New arrivals from the first page (newest first, so every new launch comes first). */
 export const newArrivals = (items: readonly ProductCard[]): ProductCard[] =>
   items.filter((p) => p.isNew).slice(0, RAIL_ITEMS);

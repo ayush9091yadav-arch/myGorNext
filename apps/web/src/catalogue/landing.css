@@ -60,6 +60,38 @@
 .lp .lp-band-all:hover {
   background: #000;
 }
+/* Ruling 403: the category's bundles beside "See all" (a product count, never a price) */
+.lp-band-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.lp .lp-band-links .lp-band-all {
+  margin-top: 0;
+}
+.lp .lp-band-bundle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--ink-900);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lp .lp-band-bundle:hover {
+  background: #fff8e1;
+}
+.lp-band-bundle-n {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--ink-700);
+}
 .lp-band-art {
   display: none;
   margin: 0;

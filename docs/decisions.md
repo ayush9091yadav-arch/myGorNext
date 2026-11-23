@@ -1244,3 +1244,21 @@ records (what GroNext holds, keeps and runs the account from). The short consent
 so its version stays `pilot-2`. The "Ledger mismatch" problem type stays: a dealer may still report
 that our figures differ from their books. The screenshot audit still accepts `ledger` from an older build.
 Undo: revert this branch's merge.
+
+## Ruling 403 (owner 23-11-2026): a category page names its bundles ("Laptop bundles")
+
+Owner: "laptop bundles etc should be there!!!" Decisions taken for the owner (owner autonomy, 19-11).
+(a) **Where.** On a Shop category page (Ruling 373), web and phone, a category with bundles names them
+near the top: on the web in the band, beside "See all N products"; on the phone as a "Bundles" sheet of
+chips above "Shop by brand". Before this, the only entry on the category page was the "Sold as a bundle"
+rail at the very end, and `freshFirst` leaves a rail out when every product in it was already shown
+higher up: on the real IT page all the laptop bundles appear in "New arrivals" / "Laptop" first, so the
+category page showed no bundle entry at all. The rail, the Home "Bundles" rail and the Shop "Bundles"
+tile (Rulings 117-124) are unchanged.
+(b) **What.** From the category's own bundle read (`GET /catalogue/products?category=..&has=bundle`, its
+item-group facet), worked out once in shared `landingBundleLinks`: one type with bundles gives "<Type>
+bundles" (e.g. "Laptop bundles", opening `category=IT&group=laptop&has=bundle`); several give
+"<Category> bundles" first (the whole category's bundles), then each type, biggest first. A category
+without bundles shows nothing. The read is made only when the catalogue has any bundle (Home's list).
+(c) **Never a price.** Each entry carries a product count only ("30 products"), never an add-on price, a
+saving or a stock figure (Rulings 104, 122); prices stay on the cards for price roles as before.

@@ -498,6 +498,34 @@ describe('shop category landing (Ruling 373)', () => {
     expect(textOf(none)).toBe('');
   });
 
+  it('the category bundles as chips: "Laptop bundles" opens that list (Ruling 403)', () => {
+    const open = vi.fn();
+    const links = [
+      {
+        id: 'bundles-laptop',
+        title: 'Laptop bundles',
+        count: 30,
+        query: { category: 'IT' as const, group: 'laptop', has: 'bundle' as const },
+      },
+    ];
+    const tree = render(ln.BundleChips, { links, nav: { open } });
+    const text = textOf(tree);
+    expect(text).toContain('Bundles');
+    expect(text).toContain('Laptop bundles');
+    expect(text).not.toMatch(/₹|save|saving|free|stock/i);
+    const chips = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
+    expect(chips.map((e) => e.props['accessibilityLabel'])).toEqual([
+      'Laptop bundles, 30 products',
+    ]);
+    (chips[0]!.props['onPress'] as () => void)();
+    expect(open).toHaveBeenCalledWith({
+      name: 'products',
+      query: { category: 'IT', group: 'laptop', has: 'bundle' },
+    });
+    // none in the category: nothing at all
+    expect(render(ln.BundleChips, { links: [], nav: { open } })).toBeNull();
+  });
+
   it('a rail sheet: title, See all to its list, nothing when empty', () => {
     const open = vi.fn();
     const rail = {
