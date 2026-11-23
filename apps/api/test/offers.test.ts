@@ -510,6 +510,20 @@ describe('offers and bundles on products', () => {
       const offers = p['offers'] as Json[];
       expect(offers.map((o) => o['title'])).toEqual(['Orbit two-line cashback']);
       expect(offers[0]?.['headline']).toBe('₹1,000 cashback');
+      // Ruling 344: the product's offer carries only its own lines, brand-stated fields only
+      const lines = offers[0]?.['lines'] as Json[];
+      expect(lines.map((l) => [l['cardCashback'], (l['appliesTo'] as Json)['kind']])).toEqual([
+        ['1000.00', 'items'],
+      ]);
+      // every role gets the same lines: nothing in them comes from a price
+      for (const role of ROLES) {
+        const r = data(
+          await get(await session(firmA, role), `/v1/catalogue/products/${id('OM24')}`),
+        );
+        expect((r['offers'] as Json[])[0]?.['lines'], role).toEqual(lines);
+        if (!PRICE_ROLES.includes(role))
+          expect(JSON.stringify(r), role).not.toMatch(/amountInclGst/);
+      }
       // the offer itself still lists both lines
       const one = data(await get(await session(firmA), `/v1/catalogue/offers/${both}`));
       expect(one['headline']).toBe('Up to ₹5,000 cashback');

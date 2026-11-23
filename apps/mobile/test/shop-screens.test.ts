@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   CatalogueHome,
   Offer,
+  OfferBenefit,
   OfferCard,
   OffersResponse,
   Product,
@@ -172,7 +173,7 @@ describe('prices (decision 102, Ruling 114)', () => {
       render(ps.ProductView, {
         p: product({ price: { amountInclGst: null, from: null } }),
         role: 'purchaser',
-        onOffer: vi.fn(),
+        onOpen: vi.fn(),
       }),
     );
     expect(ask).toContain('Price on request');
@@ -181,16 +182,18 @@ describe('prices (decision 102, Ruling 114)', () => {
   it('bundle and offers blocks render nothing when there are none', () => {
     const p = product();
     expect(ps.BundleBlock({ p })).toBeNull();
-    expect(ps.ProductOffers({ p, onOffer: vi.fn() })).toBeNull();
+    expect(ps.ProductOffers({ p, role: 'owner', onOpen: vi.fn() })).toBeNull();
     const withOffer = textOf(
       render(ps.ProductView, {
-        p: product({ offers: [offer()] }),
+        p: product({ offers: [{ ...offer(), lines: [] }] }),
         role: 'owner',
-        onOffer: vi.fn(),
+        onOpen: vi.fn(),
       }),
     );
-    expect(withOffer).toContain('Brand offers on this product');
-    expect(withOffer).toContain('₹2,000 cashback');
+    // an offer from an older API without lines: its headline, and See all offers
+    expect(withOffer).toContain('Offers');
+    expect(withOffer).toContain('Nova: ₹2,000 cashback');
+    expect(withOffer).toContain('See all offers');
   });
 });
 
@@ -568,24 +571,75 @@ describe('list filters (Ruling 342)', () => {
   });
 });
 
-describe('home brand offers (Ruling 343)', () => {
-  it('the offer card: brand as text, headline, title, when it ends, and it opens the offer', () => {
+describe('product page offers (Ruling 344)', () => {
+  const line = (x: Partial<OfferBenefit>): OfferBenefit => ({
+    appliesTo: { kind: 'brand' },
+    upiCashback: null,
+    upiNote: null,
+    cardCashback: null,
+    cardCashbackPct: null,
+    cardLabel: null,
+    emiType: null,
+    emiTenures: null,
+    banks: null,
+    minBill: null,
+    slabCashback: null,
+    maxAmount: null,
+    benefitText: null,
+    validTo: null,
+    ...x,
+  });
+  const lines = [
+    line({ cardCashbackPct: 5, maxAmount: '5000.00', banks: 'ICICI Bank Credit Card' }),
+    line({
+      cardCashback: '700.00',
+      cardLabel: 'Credit card / No-cost EMI',
+      emiType: 'no_cost',
+      emiTenures: '3 Mo',
+      banks: 'Axis Bank Credit Card',
+    }),
+  ];
+  const p = product({
+    price: { amountInclGst: '98000.00', from: '2026-11-01' },
+    offers: [{ ...offer(), lines }],
+  });
+
+  it('a price role: Buy for and EMI a month, the figure on a yellow mark, the bank, the amount', () => {
     const onOpen = vi.fn();
-    const tree = render(ui.OfferBanner, { o: offer(), today: '2026-11-20', onOpen });
+    const tree = render(ps.ProductOffers, { p, role: 'owner', onOpen });
     const text = textOf(tree);
-    for (const w of ['Nova', '₹2,000 cashback', 'Festive card offer', 'Valid till 30-11-2026'])
+    for (const w of [
+      'Offers',
+      'Buy for ₹93,100',
+      'ICICI Bank Credit Card',
+      '₹4,900',
+      'EMI ₹32,433 × 3m',
+      '−₹700',
+      'See all offers',
+    ])
       expect(text).toContain(w);
-    expect(textOf(render(ui.OfferBanner, { o: offer(), today: '2026-11-30', onOpen }))).toContain(
-      'Ends today',
+    const lead = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Buy for ₹93,100');
+    expect(JSON.stringify(lead?.props['style'])).toContain('#FFCC00');
+    const cardLink = all(tree).find((e) =>
+      String(e.props['accessibilityLabel']).startsWith('Buy for ₹93,100'),
     );
-    expect(textOf(render(ui.OfferBanner, { o: offer(), today: '2026-11-29', onOpen }))).toContain(
-      'Ends tomorrow',
+    (cardLink?.props['onPress'] as () => void)();
+    expect(onOpen).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
+    const seeAll = all(tree).find(
+      (e) => e.props['accessibilityRole'] === 'link' && textOf(e).startsWith('See all offers'),
     );
-    const card = all(tree).find((e) => e.props['accessibilityRole'] === 'link');
-    (card?.props['onPress'] as () => void)();
-    expect(onOpen).toHaveBeenCalledWith(offer().id);
-    // No logo image: the brand is text (decision 105).
-    expect(all(tree).some((e) => e.type === 'Image')).toBe(false);
+    (seeAll?.props['onPress'] as () => void)();
+    expect(onOpen).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
+  });
+
+  it('a role without prices: the brand-stated benefit only, never a computed figure', () => {
+    for (const role of ['viewer', 'accounts'] as const) {
+      const text = textOf(render(ps.ProductOffers, { p, role, onOpen: vi.fn() }));
+      expect(text, role).toContain('5% cashback, up to ₹5,000');
+      expect(text, role).toContain('No-cost EMI · 3 months');
+      expect(text, role).toContain('₹700');
+      expect(text, role).not.toMatch(/Buy for|EMI ₹|98,000|93,100|4,900/);
+    }
   });
 
   it('a product card with an offer carries the badge on its photo', () => {
@@ -639,23 +693,14 @@ describe('home, shop first (Rulings 127, 137)', () => {
     const heads = all(tree)
       .filter((e) => e.props['accessibilityRole'] === 'header')
       .map(textOf);
-    expect(heads).toEqual([
-      'Brand offers',
-      'Shop by category',
-      'Bundles',
-      'New launches',
-      'Bought before',
-    ]);
+    expect(heads).toEqual(['Shop by category', 'Bundles', 'New launches', 'Bought before']);
     const seeAll = all(tree).filter(
       (e) => e.props['accessibilityRole'] === 'link' && textOf(e).startsWith('See all'),
     );
-    (seeAll[4]?.props['onPress'] as () => void)();
+    (seeAll[3]?.props['onPress'] as () => void)();
     expect(open).toHaveBeenLastCalledWith({ name: 'bought' });
-    const offerCard = all(tree).find((e) =>
-      String(e.props['accessibilityLabel']).startsWith('Nova:'),
-    );
-    (offerCard?.props['onPress'] as () => void)();
-    expect(open).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
+    // Ruling 344 (owner 23-11): no brand offer on Home, even with live offers
+    expect(textOf(tree)).not.toMatch(/Festive card offer|₹2,000 cashback/);
   });
 
   it('home: search and rails first, then the account card; the band stays on Outstanding', () => {

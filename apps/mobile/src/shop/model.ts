@@ -96,7 +96,6 @@ export function topGroups(cats: readonly CategoryTile[], n = 9): Group[] {
 type HomeData = CatalogueHome['data'];
 
 export type HomeRail =
-  | { id: 'brand-offers'; kind: 'offers'; title: string; offers: OfferCard[]; more: ShopRoute }
   | { id: 'shop-by-category'; kind: 'tiles'; title: string; groups: Group[]; more: ShopRoute }
   | {
       id: 'bundles' | 'new-launches' | 'bought-before';
@@ -107,18 +106,11 @@ export type HomeRail =
     };
 
 /**
- * Home's commerce rails (Rulings 127, 137): Brand offers · Shop by category · Bundles · New
- * launches · Bought before. A rail with nothing to show is left out, never a placeholder.
+ * Home's commerce rails (Rulings 127, 137, 344): Shop by category · Bundles · New launches ·
+ * Bought before. Brand offers are not on Home (owner 23-11: they are on each product page). A rail with nothing to show is left out, never a placeholder.
  */
 export function homeRails(d: HomeData): HomeRail[] {
   const rails: HomeRail[] = [
-    {
-      id: 'brand-offers',
-      kind: 'offers',
-      title: 'Brand offers',
-      offers: d.offers,
-      more: { name: 'offers', filter: {} },
-    },
     {
       id: 'shop-by-category',
       kind: 'tiles',
@@ -148,13 +140,7 @@ export function homeRails(d: HomeData): HomeRail[] {
       more: { name: 'bought' },
     },
   ];
-  return rails.filter((r) =>
-    r.kind === 'offers'
-      ? r.offers.length > 0
-      : r.kind === 'tiles'
-        ? r.groups.length > 0
-        : r.items.length > 0,
-  );
+  return rails.filter((r) => (r.kind === 'tiles' ? r.groups.length > 0 : r.items.length > 0));
 }
 
 /**

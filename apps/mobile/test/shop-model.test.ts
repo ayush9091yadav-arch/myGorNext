@@ -88,16 +88,15 @@ describe('list titles and search', () => {
 });
 
 describe('home rails (Rulings 127, 137)', () => {
-  it('offers, categories, bundles, new launches, bought before', () => {
+  it('categories, bundles, new launches, bought before; no brand offers on Home (Ruling 344)', () => {
     const rails = m.homeRails(home());
     expect(rails.map((r) => r.id)).toEqual([
-      'brand-offers',
       'shop-by-category',
       'bundles',
       'new-launches',
       'bought-before',
     ]);
-    const tiles = rails[1];
+    const tiles = rails[0];
     expect(tiles?.kind === 'tiles' && tiles.groups.map((g) => g.slug)).toEqual(['laptops', 'tvs']);
   });
 

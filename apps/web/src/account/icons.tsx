@@ -211,6 +211,13 @@ const PATHS = {
       <circle cx="9" cy="17" r="2" />
     </>
   ),
+  percent: (
+    <>
+      <path d="M18 6 6 18" />
+      <circle cx="7.5" cy="7.5" r="2.2" />
+      <circle cx="16.5" cy="16.5" r="2.2" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;
