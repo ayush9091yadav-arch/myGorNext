@@ -766,7 +766,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.due-card a {
+.due-card a,
+.due-card .due-open {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -777,8 +778,21 @@
   background: var(--tile-50);
   transition: background-color 0.15s;
 }
-.due-card a:hover {
+.due-card a:hover,
+.due-card .due-open:hover {
   background: #efe9dc;
+}
+/* Ruling 385: an open bill that opens its document is a button styled as the card. */
+.due-card .due-open {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.due-card .due-open .l-chev {
+  color: var(--ink-500);
 }
 .due-doc {
   display: flex;
@@ -1355,6 +1369,17 @@
 .c-due.c-overdue {
   color: var(--red-700, #b42318);
   font-weight: 600;
+}
+/* Ruling 385: an IN / CN / GR open item opens its document, as a ledger row does. */
+.open-rows .row.is-link {
+  cursor: pointer;
+}
+.open-rows .row.is-link:hover td {
+  background: var(--tile-50);
+}
+.open-rows .l-open:hover .c-no,
+.open-rows .l-open:focus-visible .c-no {
+  text-decoration: underline;
 }
 .l-no {
   font-weight: 500;

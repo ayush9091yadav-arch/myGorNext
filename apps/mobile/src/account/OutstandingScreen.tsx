@@ -12,15 +12,20 @@ import {
   toPaise,
   type Badge,
   type OpenGroup,
+  type DocumentRow,
   type OpenItem,
+  type Role,
 } from '@mygronext/shared';
-import { fontFamily, t } from '../theme';
+import { fontFamily, t, TARGET } from '../theme';
+import { DocumentDetailScreen } from './DocumentDetail';
 import { Icon } from './icons';
+import { lookUpDocument } from './lookUpDocument';
 import {
   glanceCards,
   isRolled,
   ledgerTieLine,
   openGroups,
+  openItemOpens,
   openItemLabel,
   openItemWhen,
   thisFinancialYear,
@@ -52,6 +57,74 @@ function badgeOf(i: OpenItem, g: OpenGroup, today: string): Badge {
 }
 
 /**
+ * One open item. Ruling 385: an IN, CN or GR item with `onOpen` is a button with a subtle
+ * chevron that opens the document, as a ledger row (Ruling 349); `note` is the small line under
+ * it (the document is not in myGroNext, or could not be read). Pure, for tests.
+ */
+export function OpenItemRow({
+  item: i,
+  badge,
+  onOpen,
+  busy,
+  note,
+}: {
+  item: OpenItem;
+  badge: Badge;
+  onOpen?: () => void;
+  busy?: boolean;
+  note?: string;
+}) {
+  const part = i.kind === 'document' && toPaise(i.amount) > toPaise(i.open) && toPaise(i.open) > 0n;
+  const body = (
+    <>
+      <View style={o_.line}>
+        <View style={o_.doc}>
+          {i.kind === 'cheque' ? (
+            <Icon name="cheque" size={20} color={t.ink700} />
+          ) : (
+            <TypeChip code={i.code} />
+          )}
+          <Text style={o_.no} numberOfLines={isRolled(i) ? 2 : 1}>
+            {openItemLabel(i)}
+            {i.kind === 'cheque' && !isRolled(i) && i.cheque?.bank ? (
+              <Text style={o_.bank}> {i.cheque.bank}</Text>
+            ) : null}
+          </Text>
+        </View>
+        <View style={o_.right}>
+          <Text style={o_.open}>{amount(i.open)}</Text>
+          {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
+        </View>
+      </View>
+      <View style={o_.line}>
+        <StatusBadge badge={badge} />
+        <Text style={o_.meta}>{part ? `of ${amount(i.amount)}` : openItemWhen(i)}</Text>
+      </View>
+      {busy && <Text style={o_.meta}>Opening…</Text>}
+      {note !== undefined && (
+        <Text style={o_.note} accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      )}
+    </>
+  );
+  return onOpen ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${i.code ?? ''} ${i.number}`}
+      accessibilityState={{ busy: !!busy }}
+      disabled={busy}
+      onPress={onOpen}
+      style={[o_.row, o_.tap]}
+    >
+      {body}
+    </Pressable>
+  ) : (
+    <View style={o_.row}>{body}</View>
+  );
+}
+
+/**
  * Outstanding: the total and its ageing, the four number cards (moved from Home, Ruling 127), chips to narrow the list, every open item grouped
  * overdue first with a badge, then the buckets and the one line that ties the total to the
  * ledger (Ruling R15).
@@ -61,12 +134,22 @@ export function OutstandingScreen({
   mayLedger,
   go,
   onBack,
+  mayDetail = false,
+  openProduct,
+  role,
+  firmName,
 }: {
   today: string;
   mayLedger: boolean;
   go: (t: Dest) => void;
   /** Back to the You page (Ruling 348). */
   onBack?: () => void;
+  /** documents.pdf (the detail's own permission): IN / CN / GR rows open the document. */
+  mayDetail?: boolean;
+  openProduct?: (id: string) => void;
+  /** Ruling 351: passed to the document detail. */
+  role?: Role;
+  firmName?: string;
 }) {
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
   const o = q.state === 'ok' ? q.data : undefined;
@@ -79,155 +162,163 @@ export function OutstandingScreen({
   const [show, setShow] = useState<OpenGroup | 'all'>('all');
   const groups = o ? openGroups(o.items, today) : [];
   const visible = show === 'all' ? groups : groups.filter((g) => g.key === show);
+  // Ruling 385: the document a row opened, the row being looked up, and a row's note.
+  const [doc, setDoc] = useState<DocumentRow | null>(null);
+  const [finding, setFinding] = useState<string | null>(null);
+  const [note, setNote] = useState<{ at: string; text: string } | null>(null);
+  const openItem = async (i: OpenItem) => {
+    if (finding !== null) return;
+    setNote(null);
+    setFinding(i.id);
+    const r = await lookUpDocument(i);
+    setFinding(null);
+    if ('doc' in r) setDoc(r.doc);
+    else setNote({ at: i.id, text: r.note });
+  };
 
   return (
-    <ScrollView style={h.scroll} contentContainerStyle={h.body}>
-      <PageHead title="Outstanding" onBack={onBack} />
-      <Notice q={q} />
-      {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
-      {o && o.items.length > 0 && (
-        <>
-          <View style={o_.band}>
-            <View style={o_.money} accessibilityLabel="Total outstanding">
-              <Text style={h.moneyLabel}>
-                Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
-              </Text>
-              <BigAmount value={o.total} />
-              <Text style={h.sub}>Amounts include GST</Text>
-              <AgeingBar ageing={ageingOf(o.items, today)} />
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={h.rail}
-              accessibilityLabel="At a glance"
-            >
-              {glanceCards(o, lines, mayLedger, today).map((c) => (
-                <Pressable
-                  key={c.title}
-                  accessibilityRole="link"
-                  onPress={() => go(c.to)}
-                  style={h.card}
-                >
-                  <Text style={h.cardTitle}>{c.title}</Text>
-                  <Text style={[h.cardValue, c.bad && h.red]}>
-                    {c.value === null
-                      ? '—'
-                      : 'money' in c.value
-                        ? shortInr(c.value.money)
-                        : String(c.value.count)}
-                  </Text>
-                  <Text style={h.cardNote}>{c.note}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={o_.chipsWrap}
-            contentContainerStyle={o_.chips}
-          >
-            <Chip
-              label="All"
-              count={o.items.length}
-              on={show === 'all'}
-              onPress={() => setShow('all')}
-            />
-            {groups.map((g) => (
-              <Chip
-                key={g.key}
-                label={g.label}
-                count={g.rows.length}
-                on={show === g.key}
-                onPress={() => setShow(g.key)}
-              />
-            ))}
-          </ScrollView>
-
-          <Sheet label="Open items" dense>
-            {visible.map((g) => (
-              <View key={g.key}>
-                <GroupHead
-                  name={g.label}
-                  meta={`${g.rows.length} ${g.rows.length === 1 ? 'item' : 'items'}, ${amount(sumMoney(g.rows.map((r) => r.open)))}`}
-                />
-                {g.rows.map((i) => {
-                  const part =
-                    i.kind === 'document' &&
-                    toPaise(i.amount) > toPaise(i.open) &&
-                    toPaise(i.open) > 0n;
-                  return (
-                    <View key={i.id} style={o_.row}>
-                      <View style={o_.line}>
-                        <View style={o_.doc}>
-                          {i.kind === 'cheque' ? (
-                            <Icon name="cheque" size={20} color={t.ink700} />
-                          ) : (
-                            <TypeChip code={i.code} />
-                          )}
-                          <Text style={o_.no} numberOfLines={isRolled(i) ? 2 : 1}>
-                            {openItemLabel(i)}
-                            {i.kind === 'cheque' && !isRolled(i) && i.cheque?.bank ? (
-                              <Text style={o_.bank}> {i.cheque.bank}</Text>
-                            ) : null}
-                          </Text>
-                        </View>
-                        <Text style={o_.open}>{amount(i.open)}</Text>
-                      </View>
-                      <View style={o_.line}>
-                        <StatusBadge badge={badgeOf(i, g.key, today)} />
-                        <Text style={o_.meta}>
-                          {part ? `of ${amount(i.amount)}` : openItemWhen(i)}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            ))}
-          </Sheet>
-
-          <Sheet label="Outstanding by due date" dense>
-            <Text style={o_.cardTitle} accessibilityRole="header">
-              By due date
-            </Text>
-            {(
-              [
-                ['Overdue', o.overdue],
-                ['Due in 7 days', o.dueIn7],
-                ['Due later', o.dueLater],
-                ['Cheques in hand', o.chequesInHand],
-              ] as const
-            ).map(([label, v]) => (
-              <View key={label} style={o_.bucket}>
-                <Text style={o_.bucketLabel}>{label}</Text>
-                <Text style={[o_.bucketFig, label === 'Overdue' && toPaise(v) > 0n && h.red]}>
-                  {amount(v)}
-                </Text>
-              </View>
-            ))}
-            <View style={[o_.bucket, o_.total]}>
-              <Text style={[o_.bucketLabel, o_.strong]}>
-                Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
-              </Text>
-              <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
-            </View>
-            {ledgerTieLine(o, amount) !== null && (
-              <View style={o_.recon}>
-                <Icon name="check" size={18} color={t.green700} />
-                <Text style={o_.reconText}>{ledgerTieLine(o, amount)}</Text>
-              </View>
-            )}
-          </Sheet>
-          <View style={o_.pad}>
-            <HelpCard />
-          </View>
-        </>
+    <View style={o_.fill}>
+      {doc && (
+        <DocumentDetailScreen
+          row={doc}
+          today={today}
+          mayPdf={mayDetail}
+          onBack={() => setDoc(null)}
+          backLabel="Outstanding"
+          openProduct={openProduct}
+          role={role}
+          firmName={firmName}
+        />
       )}
-      {o && q.asOf && <AsOf asOf={q.asOf} />}
-    </ScrollView>
+      {/* Kept mounted under the document, so Back returns to the same scroll position. */}
+      <View style={doc ? o_.hidden : o_.fill}>
+        <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+          <PageHead title="Outstanding" onBack={onBack} />
+          <Notice q={q} />
+          {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
+          {o && o.items.length > 0 && (
+            <>
+              <View style={o_.band}>
+                <View style={o_.money} accessibilityLabel="Total outstanding">
+                  <Text style={h.moneyLabel}>
+                    Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
+                  </Text>
+                  <BigAmount value={o.total} />
+                  <Text style={h.sub}>Amounts include GST</Text>
+                  <AgeingBar ageing={ageingOf(o.items, today)} />
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={h.rail}
+                  accessibilityLabel="At a glance"
+                >
+                  {glanceCards(o, lines, mayLedger, today).map((c) => (
+                    <Pressable
+                      key={c.title}
+                      accessibilityRole="link"
+                      onPress={() => go(c.to)}
+                      style={h.card}
+                    >
+                      <Text style={h.cardTitle}>{c.title}</Text>
+                      <Text style={[h.cardValue, c.bad && h.red]}>
+                        {c.value === null
+                          ? '—'
+                          : 'money' in c.value
+                            ? shortInr(c.value.money)
+                            : String(c.value.count)}
+                      </Text>
+                      <Text style={h.cardNote}>{c.note}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={o_.chipsWrap}
+                contentContainerStyle={o_.chips}
+              >
+                <Chip
+                  label="All"
+                  count={o.items.length}
+                  on={show === 'all'}
+                  onPress={() => setShow('all')}
+                />
+                {groups.map((g) => (
+                  <Chip
+                    key={g.key}
+                    label={g.label}
+                    count={g.rows.length}
+                    on={show === g.key}
+                    onPress={() => setShow(g.key)}
+                  />
+                ))}
+              </ScrollView>
+
+              <Sheet label="Open items" dense>
+                {visible.map((g) => (
+                  <View key={g.key}>
+                    <GroupHead
+                      name={g.label}
+                      meta={`${g.rows.length} ${g.rows.length === 1 ? 'item' : 'items'}, ${amount(sumMoney(g.rows.map((r) => r.open)))}`}
+                    />
+                    {g.rows.map((i) => (
+                      <OpenItemRow
+                        key={i.id}
+                        item={i}
+                        badge={badgeOf(i, g.key, today)}
+                        onOpen={openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined}
+                        busy={finding === i.id}
+                        note={note?.at === i.id ? note.text : undefined}
+                      />
+                    ))}
+                  </View>
+                ))}
+              </Sheet>
+
+              <Sheet label="Outstanding by due date" dense>
+                <Text style={o_.cardTitle} accessibilityRole="header">
+                  By due date
+                </Text>
+                {(
+                  [
+                    ['Overdue', o.overdue],
+                    ['Due in 7 days', o.dueIn7],
+                    ['Due later', o.dueLater],
+                    ['Cheques in hand', o.chequesInHand],
+                  ] as const
+                ).map(([label, v]) => (
+                  <View key={label} style={o_.bucket}>
+                    <Text style={o_.bucketLabel}>{label}</Text>
+                    <Text style={[o_.bucketFig, label === 'Overdue' && toPaise(v) > 0n && h.red]}>
+                      {amount(v)}
+                    </Text>
+                  </View>
+                ))}
+                <View style={[o_.bucket, o_.total]}>
+                  <Text style={[o_.bucketLabel, o_.strong]}>
+                    Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
+                  </Text>
+                  <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
+                </View>
+                {ledgerTieLine(o, amount) !== null && (
+                  <View style={o_.recon}>
+                    <Icon name="check" size={18} color={t.green700} />
+                    <Text style={o_.reconText}>{ledgerTieLine(o, amount)}</Text>
+                  </View>
+                )}
+              </Sheet>
+              <View style={o_.pad}>
+                <HelpCard />
+              </View>
+            </>
+          )}
+          {o && q.asOf && <AsOf asOf={q.asOf} />}
+        </ScrollView>
+      </View>
+    </View>
   );
 }
 
@@ -255,6 +346,12 @@ export const o_ = StyleSheet.create({
     borderBottomColor: t.line200,
   },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  fill: { flex: 1 },
+  hidden: { display: 'none' },
+  /** Ruling 385: a row that opens its document is at least a 44pt target. */
+  tap: { minHeight: TARGET },
+  right: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  note: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink700 },
   doc: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   no: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   bank: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AccountSummaryResponse,
@@ -13,6 +14,7 @@ import {
   ledgerCounts,
   ledgerParticulars,
   monthStart,
+  openItemOpens,
   owedItems,
   statusBadge,
   toPaise,
@@ -25,8 +27,10 @@ import { CatalogueRails } from '../shop/HomeRails';
 import type { ShopRoute } from '../shop/model';
 import { SummaryCards } from '../home/TopBar';
 import { fontFamily, lift, r, t } from '../theme';
+import { DocumentDetailScreen } from './DocumentDetail';
 import { GroNextSlides } from './GroNextSlides';
 import { DOC_GLYPH, Icon } from './icons';
+import { lookUpDocument } from './lookUpDocument';
 import { accountLines, thisFinancialYear, type Dest } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import { TeamSheet } from './Team';
@@ -40,19 +44,35 @@ export function DueCard({
   item,
   today,
   onPress,
+  onOpen,
+  busy,
+  note,
 }: {
   item: OpenItem;
   today: string;
   onPress: () => void;
+  /** Ruling 385: an IN / CN / GR bill, for a role with the detail, opens its document. */
+  onOpen?: () => void;
+  busy?: boolean;
+  /** The small line when the document is not in myGroNext. */
+  note?: string;
 }) {
   const part = item.amount !== item.open && toPaise(item.amount) > toPaise(item.open);
   return (
-    <Pressable accessibilityRole="link" onPress={onPress} style={h.due}>
+    <Pressable
+      accessibilityRole={onOpen ? 'button' : 'link'}
+      accessibilityLabel={onOpen ? `Open ${item.code ?? ''} ${item.number}` : undefined}
+      accessibilityState={onOpen ? { busy: !!busy } : undefined}
+      disabled={busy}
+      onPress={onOpen ?? onPress}
+      style={h.due}
+    >
       <View style={h.dueDoc}>
         <TypeChip code={item.code} />
         <Text style={h.dueNo} numberOfLines={1}>
           {item.number}
         </Text>
+        {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
       </View>
       <Text style={h.dueAmt}>{formatInr(item.open)}</Text>
       <Text style={h.sub}>
@@ -67,6 +87,12 @@ export function DueCard({
         )}
       </Text>
       <StatusBadge badge={dueBadge(item.dueOn, today)} />
+      {busy && <Text style={h.sub}>Opening…</Text>}
+      {note !== undefined && (
+        <Text style={h.sub} accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -180,161 +206,220 @@ export function HomeScreen({
   const ds = qd.state === 'ok' ? qd.data : undefined;
   const owed = o ? owedItems(o.items) : [];
   const counts = ledgerCounts((lines ?? []).filter((l) => l.date >= monthStart(today)));
+  // Ruling 385: an open bill opens its document, as an Outstanding row does.
+  const mayDetail = can(me.role, 'documents.pdf');
+  const [doc, setDoc] = useState<DocumentRow | null>(null);
+  const [finding, setFinding] = useState<string | null>(null);
+  const [note, setNote] = useState<{ at: string; text: string } | null>(null);
+  const openItem = async (i: OpenItem) => {
+    if (finding !== null) return;
+    setNote(null);
+    setFinding(i.id);
+    const r = await lookUpDocument(i);
+    setFinding(null);
+    if ('doc' in r) setDoc(r.doc);
+    else setNote({ at: i.id, text: r.note });
+  };
 
   return (
-    <ScrollView style={h.scroll} contentContainerStyle={h.body} keyboardShouldPersistTaps="handled">
-      {/* Ruling 350: the search sits in the top band now; the rails, then the summary cards. */}
-      {shop && <CatalogueRails open={shop} />}
-      <SummaryCards
-        today={today}
-        orders={orders !== undefined}
-        onOutstanding={() => go('outstanding')}
-        onDeliveries={() => go('documents')}
-        onOrders={() => orders?.()}
-      />
-      <Notice q={q} />
-      {(q.state === 'ok' || q.state === 'loading') && (
-        <>
-          {sum && (
-            <Sheet label="Your account">
-              <SectionHeader title="Your account" />
-              {accountLines(sum).map((l) => (
-                <View key={l.label} style={h.acctLine}>
-                  <Text style={[h.acctLabel, l.bad && h.red]}>
-                    {l.label}
-                    {l.label === 'Total outstanding' && (
-                      <Text style={h.figSub}> (incl. cheques in hand)</Text>
-                    )}
-                  </Text>
-                  <Text style={[h.acctFig, l.bad && h.red]}>
-                    {l.bad ? formatInr(l.money) : formatDrCr(l.money)}
-                  </Text>
-                </View>
-              ))}
-              <Text style={h.sub}>Amounts include GST</Text>
-              <Pressable accessibilityRole="link" onPress={() => go('outstanding')} style={h.count}>
-                <Text style={h.countText}>View outstanding</Text>
-              </Pressable>
-            </Sheet>
-          )}
-
-          <Sheet>
-            <SectionHeader title="Open bills" link="See all" onLink={() => go('outstanding')} />
-            {o && owed.length === 0 && <Text style={h.empty}>Nothing outstanding</Text>}
-            {o && owed.length > 0 && (
-              <>
-                <View style={h.dueGrid}>
-                  {owed.slice(0, 4).map((i) => (
-                    <DueCard key={i.id} item={i} today={today} onPress={() => go('outstanding')} />
-                  ))}
-                </View>
-                <Pressable
-                  accessibilityRole="link"
-                  onPress={() => go('outstanding')}
-                  style={h.count}
-                >
-                  <Text style={h.countText}>
-                    Show all {owed.length} open {owed.length === 1 ? 'item' : 'items'}
-                  </Text>
-                </Pressable>
-              </>
-            )}
-          </Sheet>
-
-          <Sheet>
-            <SectionHeader
-              title="Your documents this month"
-              link="See all"
-              onLink={() => go('documents')}
-            />
-            <View style={h.tiles}>
-              {(['IN', 'CN', 'GR'] as const).map((code) => (
-                <Pressable
-                  key={code}
-                  accessibilityRole="link"
-                  onPress={() => go('documents')}
-                  style={h.tile}
-                >
-                  <View style={h.tileArt}>
-                    <View style={h.tileChip}>
-                      <TypeChip code={code} />
-                    </View>
-                    <Icon name={DOC_GLYPH[code] ?? 'documents'} size={30} color={t.ink700} />
-                  </View>
-                  <Text style={h.tileLabel} numberOfLines={1}>
-                    {code === 'IN' ? 'Invoices' : code === 'CN' ? 'Credit notes' : 'Goods returns'}
-                  </Text>
-                  <Text style={h.sub}>{ds ? `${ds.byType[code].count} this month` : ' '}</Text>
-                </Pressable>
-              ))}
-              {mayLedger &&
-                (['RCT', 'JE'] as const).map((code) => (
-                  <Pressable
-                    key={code}
-                    accessibilityRole="link"
-                    onPress={() => go('ledger')}
-                    style={h.tile}
-                  >
-                    <View style={h.tileArt}>
-                      <View style={h.tileChip}>
-                        <TypeChip code={code} />
-                      </View>
-                      <Icon name={DOC_GLYPH[code] ?? 'documents'} size={30} color={t.ink700} />
-                    </View>
-                    <Text style={h.tileLabel}>{code === 'RCT' ? 'Receipts' : 'Journals'}</Text>
-                    <Text style={h.sub}>{lines ? `${counts[code]} to yesterday` : ' '}</Text>
-                  </Pressable>
-                ))}
-              {mayLedger && (
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={`Statement, ${formatDmy(fy.from)} to ${formatDmy(fy.to)}`}
-                  onPress={() => go('ledger')}
-                  style={h.tile}
-                >
-                  <View style={h.tileArt}>
-                    <Icon name="statement" size={30} color={t.ink700} />
-                  </View>
-                  <Text style={h.tileLabel}>Statement</Text>
-                  <Text style={h.sub}>
-                    {formatDmy(fy.from).slice(0, 5)} to {formatDmy(fy.to).slice(0, 5)}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          </Sheet>
-
-          {mayLedger ? (
-            <Sheet>
-              <SectionHeader title="Recent activity" link="See all" onLink={() => go('ledger')} />
-              {lines && lines.length === 0 && (
-                <Text style={h.empty}>No transactions this year</Text>
-              )}
-              {lines &&
-                lines
-                  .slice(-5)
-                  .reverse()
-                  .map((l, i) => <ActivityRow key={`${l.date}-${l.number}-${i}`} l={l} />)}
-              {lines && lines.length > 0 && (
-                <Pressable accessibilityRole="link" onPress={() => go('ledger')} style={h.count}>
-                  <Text style={h.countText}>See full ledger ({lines.length} entries)</Text>
-                </Pressable>
-              )}
-            </Sheet>
-          ) : (
-            <RecentDocuments
-              items={qr.state === 'ok' ? qr.data?.items : undefined}
-              today={today}
-              onSeeAll={() => go('documents')}
-            />
-          )}
-        </>
+    <View style={h.fill}>
+      {doc && (
+        <DocumentDetailScreen
+          row={doc}
+          today={today}
+          mayPdf={mayDetail}
+          onBack={() => setDoc(null)}
+          backLabel="Home"
+          openProduct={shop ? (id) => shop({ name: 'product', id }) : undefined}
+          role={me.role}
+          firmName={me.firm.name}
+        />
       )}
-      {/* Always shown, also when the account figures cannot be (never an empty Home). */}
-      <TeamSheet onReport={report} />
-      <GroNextSlides />
-      {q.asOf && <AsOf asOf={q.asOf} />}
-    </ScrollView>
+      {/* Kept mounted under the document, so Back returns to the same scroll position. */}
+      <View style={doc ? h.hidden : h.fill}>
+        <ScrollView
+          style={h.scroll}
+          contentContainerStyle={h.body}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Ruling 350: the search sits in the top band now; the rails, then the summary cards. */}
+          {shop && <CatalogueRails open={shop} />}
+          <SummaryCards
+            today={today}
+            orders={orders !== undefined}
+            onOutstanding={() => go('outstanding')}
+            onDeliveries={() => go('documents')}
+            onOrders={() => orders?.()}
+          />
+          <Notice q={q} />
+          {(q.state === 'ok' || q.state === 'loading') && (
+            <>
+              {sum && (
+                <Sheet label="Your account">
+                  <SectionHeader title="Your account" />
+                  {accountLines(sum).map((l) => (
+                    <View key={l.label} style={h.acctLine}>
+                      <Text style={[h.acctLabel, l.bad && h.red]}>
+                        {l.label}
+                        {l.label === 'Total outstanding' && (
+                          <Text style={h.figSub}> (incl. cheques in hand)</Text>
+                        )}
+                      </Text>
+                      <Text style={[h.acctFig, l.bad && h.red]}>
+                        {l.bad ? formatInr(l.money) : formatDrCr(l.money)}
+                      </Text>
+                    </View>
+                  ))}
+                  <Text style={h.sub}>Amounts include GST</Text>
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => go('outstanding')}
+                    style={h.count}
+                  >
+                    <Text style={h.countText}>View outstanding</Text>
+                  </Pressable>
+                </Sheet>
+              )}
+
+              <Sheet>
+                <SectionHeader title="Open bills" link="See all" onLink={() => go('outstanding')} />
+                {o && owed.length === 0 && <Text style={h.empty}>Nothing outstanding</Text>}
+                {o && owed.length > 0 && (
+                  <>
+                    <View style={h.dueGrid}>
+                      {owed.slice(0, 4).map((i) => (
+                        <DueCard
+                          key={i.id}
+                          item={i}
+                          today={today}
+                          onPress={() => go('outstanding')}
+                          onOpen={openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined}
+                          busy={finding === i.id}
+                          note={note?.at === i.id ? note.text : undefined}
+                        />
+                      ))}
+                    </View>
+                    <Pressable
+                      accessibilityRole="link"
+                      onPress={() => go('outstanding')}
+                      style={h.count}
+                    >
+                      <Text style={h.countText}>
+                        Show all {owed.length} open {owed.length === 1 ? 'item' : 'items'}
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
+              </Sheet>
+
+              <Sheet>
+                <SectionHeader
+                  title="Your documents this month"
+                  link="See all"
+                  onLink={() => go('documents')}
+                />
+                <View style={h.tiles}>
+                  {(['IN', 'CN', 'GR'] as const).map((code) => (
+                    <Pressable
+                      key={code}
+                      accessibilityRole="link"
+                      onPress={() => go('documents')}
+                      style={h.tile}
+                    >
+                      <View style={h.tileArt}>
+                        <View style={h.tileChip}>
+                          <TypeChip code={code} />
+                        </View>
+                        <Icon name={DOC_GLYPH[code] ?? 'documents'} size={30} color={t.ink700} />
+                      </View>
+                      <Text style={h.tileLabel} numberOfLines={1}>
+                        {code === 'IN'
+                          ? 'Invoices'
+                          : code === 'CN'
+                            ? 'Credit notes'
+                            : 'Goods returns'}
+                      </Text>
+                      <Text style={h.sub}>{ds ? `${ds.byType[code].count} this month` : ' '}</Text>
+                    </Pressable>
+                  ))}
+                  {mayLedger &&
+                    (['RCT', 'JE'] as const).map((code) => (
+                      <Pressable
+                        key={code}
+                        accessibilityRole="link"
+                        onPress={() => go('ledger')}
+                        style={h.tile}
+                      >
+                        <View style={h.tileArt}>
+                          <View style={h.tileChip}>
+                            <TypeChip code={code} />
+                          </View>
+                          <Icon name={DOC_GLYPH[code] ?? 'documents'} size={30} color={t.ink700} />
+                        </View>
+                        <Text style={h.tileLabel}>{code === 'RCT' ? 'Receipts' : 'Journals'}</Text>
+                        <Text style={h.sub}>{lines ? `${counts[code]} to yesterday` : ' '}</Text>
+                      </Pressable>
+                    ))}
+                  {mayLedger && (
+                    <Pressable
+                      accessibilityRole="link"
+                      accessibilityLabel={`Statement, ${formatDmy(fy.from)} to ${formatDmy(fy.to)}`}
+                      onPress={() => go('ledger')}
+                      style={h.tile}
+                    >
+                      <View style={h.tileArt}>
+                        <Icon name="statement" size={30} color={t.ink700} />
+                      </View>
+                      <Text style={h.tileLabel}>Statement</Text>
+                      <Text style={h.sub}>
+                        {formatDmy(fy.from).slice(0, 5)} to {formatDmy(fy.to).slice(0, 5)}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              </Sheet>
+
+              {mayLedger ? (
+                <Sheet>
+                  <SectionHeader
+                    title="Recent activity"
+                    link="See all"
+                    onLink={() => go('ledger')}
+                  />
+                  {lines && lines.length === 0 && (
+                    <Text style={h.empty}>No transactions this year</Text>
+                  )}
+                  {lines &&
+                    lines
+                      .slice(-5)
+                      .reverse()
+                      .map((l, i) => <ActivityRow key={`${l.date}-${l.number}-${i}`} l={l} />)}
+                  {lines && lines.length > 0 && (
+                    <Pressable
+                      accessibilityRole="link"
+                      onPress={() => go('ledger')}
+                      style={h.count}
+                    >
+                      <Text style={h.countText}>See full ledger ({lines.length} entries)</Text>
+                    </Pressable>
+                  )}
+                </Sheet>
+              ) : (
+                <RecentDocuments
+                  items={qr.state === 'ok' ? qr.data?.items : undefined}
+                  today={today}
+                  onSeeAll={() => go('documents')}
+                />
+              )}
+            </>
+          )}
+          {/* Always shown, also when the account figures cannot be (never an empty Home). */}
+          <TeamSheet onReport={report} />
+          <GroNextSlides />
+          {q.asOf && <AsOf asOf={q.asOf} />}
+        </ScrollView>
+      </View>
+    </View>
   );
 }
 
@@ -376,6 +461,8 @@ export const h = StyleSheet.create({
   green: { color: t.green700 },
   empty: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   dueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  fill: { flex: 1 },
+  hidden: { display: 'none' },
   due: {
     width: '48.5%',
     flexGrow: 1,
