@@ -25,6 +25,8 @@ import { purgeOldOrders } from './orders/retention.js';
 import { purgeOldUsageEvents } from './usage/usage.js';
 import { OrderStatusJob } from './orders/status.js';
 import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
+import { FixtureAnnouncementsSource, HttpAnnouncementsSource } from './announcements/source.js';
+import { AnnouncementsSync } from './announcements/sync.js';
 import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
@@ -327,6 +329,42 @@ async function main(): Promise<void> {
     runTeamSync().catch((err: unknown) =>
       log.warn(
         { job: 'team_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+        'job failed',
+      ),
+    );
+  }
+
+  // Announcements (Ruling 411): the SC-9 feed every 5 minutes, plus once at start, so a
+  // withdrawn one leaves the bar within minutes. A fixture directory without announcements.json:
+  // the bar is simply off.
+  const annConfig = config.catalogue.announcements;
+  if (
+    annConfig !== undefined &&
+    !('fixtureDir' in annConfig && !existsSync(join(annConfig.fixtureDir, 'announcements.json')))
+  ) {
+    const annSync = new AnnouncementsSync({
+      pool: db,
+      source:
+        'url' in annConfig
+          ? new HttpAnnouncementsSource({
+              url: annConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureAnnouncementsSource(annConfig.fixtureDir, config.nodeEnv),
+      log,
+    });
+    let running: Promise<unknown> | null = null;
+    const runAnnSync = (): Promise<unknown> =>
+      (running ??= annSync.run().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('announcements_sync', 5 * 60_000, runAnnSync, log));
+    runAnnSync().catch((err: unknown) =>
+      log.warn(
+        {
+          job: 'announcements_sync',
+          reason: err instanceof Error ? err.constructor.name : 'unknown',
+        },
         'job failed',
       ),
     );
