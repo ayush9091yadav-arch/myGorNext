@@ -108,6 +108,13 @@ export const SEARCH_MISS_DAY_CAP = 5000;
 type Extras = ReadonlyMap<string, CardExtra>;
 const NO_EXTRAS: Extras = new Map();
 
+/** The card's marks after its price (Ruling 408 adds bestseller and back in stock). */
+const tail = (row: CardRow) => ({
+  isNew: row.is_new,
+  isBestseller: row.is_bestseller,
+  isBack: row.is_back,
+});
+
 const cardHead = (row: CardRow, extras: Extras) => ({
   id: row.id,
   name: row.name,
@@ -225,6 +232,7 @@ export class CatalogueController {
             brands: slugs(qy.brand),
             price: priceFilter ? { min, max } : undefined,
             newOnly: qy.new === '1',
+            bestOnly: qy.best === '1',
             sort,
             after,
             offers: { live: r.offersLive, offer: qy.offer, has: qy.has },
@@ -251,7 +259,14 @@ export class CatalogueController {
       }
       return { r, page, searchFix, extras: await this.extras(tx, r, page.rows) };
     });
-    if (terms !== null && page.total === 0 && after === undefined && !priceFilter && !qy.new)
+    if (
+      terms !== null &&
+      page.total === 0 &&
+      after === undefined &&
+      !priceFilter &&
+      !qy.new &&
+      !qy.best
+    )
       await this.searchMiss(r.today, terms);
     // Ruling 398: the search as a usage event (first page only; extends the miss counter above
     // with who searched, the result count and whether the words were widened or corrected).
@@ -353,9 +368,7 @@ export class CatalogueController {
   ): Promise<{ card: (row: CardRow) => ProductCard }> {
     const head = (row: CardRow) => cardHead(row, extras);
     // A card without any price key (roles without `catalogue.price`).
-    if (!can(s.role, 'catalogue.price'))
-      return { card: (row) => ({ ...head(row), isNew: row.is_new }) };
-    const tail = (row: CardRow) => ({ isNew: row.is_new });
+    if (!can(s.role, 'catalogue.price')) return { card: (row) => ({ ...head(row), ...tail(row) }) };
     if (this.isStale(r))
       return { card: (row) => ({ ...head(row), priceWithheld: 'stale', ...tail(row) }) };
 
