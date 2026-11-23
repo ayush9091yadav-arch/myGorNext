@@ -263,7 +263,16 @@ describe('Alerts on the phone (plan 15)', () => {
     );
     expect(src('App.tsx')).toMatch(/appPush\.initialTap\(\)/);
     expect(src('App.tsx')).toMatch(/return appPush\.onTap\(setPendingNotice\);/);
-    expect(src('session.tsx')).toMatch(/clearPdfs\(\);\s+\/\/[^\n]*\n\s+clearPendingNotice\(\);/);
+    const session = src('session.tsx');
+    // Cleared by a log out only: a 401 or a cold start without a session keeps it for the sign-in.
+    expect(session).toMatch(
+      /if \(out\) \{\s+(\/\/[^\n]*\n\s+)*clearPendingNotice\(\);\s+signedOut\(\);/,
+    );
+    const signedOut = session.slice(
+      session.indexOf('const signedOut'),
+      session.indexOf('const reload'),
+    );
+    expect(signedOut).not.toMatch(/clearPendingNotice/);
     pend.clearPendingNotice();
     expect(pend.takePendingNotice()).toBeNull();
   });

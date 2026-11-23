@@ -58,7 +58,7 @@ export const realProvider: AppPushProvider = {
     if (Platform.OS === 'android')
       await Notifications.setNotificationChannelAsync('alerts', {
         name: 'Alerts',
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: Notifications.AndroidImportance.DEFAULT,
       });
     const p = await Notifications.requestPermissionsAsync();
     return p.granted ? 'granted' : 'denied';

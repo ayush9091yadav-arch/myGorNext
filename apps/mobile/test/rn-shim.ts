@@ -41,7 +41,7 @@ export function walk(node: unknown, out: El[] = []): El[] {
 
 /** Plan 15: an inert expo-notifications for tests that render the Alerts settings. */
 export const notificationsMock = () => ({
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { HIGH: 4, DEFAULT: 3 },
   setNotificationHandler: () => undefined,
   getPermissionsAsync: async () => ({ granted: false, status: 'undetermined', canAskAgain: true }),
   requestPermissionsAsync: async () => ({ granted: false, status: 'denied', canAskAgain: true }),

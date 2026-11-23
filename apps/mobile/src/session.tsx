@@ -54,8 +54,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signedOut = useCallback(() => {
     // Ruling 135: no PDF of this session stays in the phone's cache.
     clearPdfs();
-    // Plan 15: a tapped notice is not opened for the next person to sign in.
-    clearPendingNotice();
     setState({ status: 'signed_out' });
     setEpoch((e) => e + 1);
   }, []);
@@ -79,7 +77,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     const out = await logoutCall();
-    if (out) signedOut();
+    if (out) {
+      // Plan 15 (Ruling 319): a tapped notice waits through a sign-in (a cold start without a
+      // session, or an expired one), but never outlives a log out.
+      clearPendingNotice();
+      signedOut();
+    }
     return out;
   }, [signedOut]);
 

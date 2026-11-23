@@ -18,7 +18,7 @@ const native = vi.hoisted(() => ({
   calls: [] as string[],
 }));
 vi.mock('expo-notifications', () => ({
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { HIGH: 4, DEFAULT: 3 },
   setNotificationHandler: (h: typeof native.handler) => {
     native.handler = h;
   },
@@ -219,5 +219,15 @@ describe('app push (plan 15)', () => {
     expect(p.peekPendingNotice()).toEqual({ n: N, firm: FIRM });
     expect(p.takePendingNotice()).toEqual({ n: N, firm: FIRM });
     expect(p.takePendingNotice()).toBeNull();
+  });
+});
+
+describe('Android channel (Ruling 323)', () => {
+  it('the one channel "Alerts" has default importance, not a heads-up banner', () => {
+    const p = readFileSync(join(import.meta.dirname, '../src/push/provider.ts'), 'utf8');
+    expect(p).toMatch(
+      /setNotificationChannelAsync\('alerts', \{\s+name: 'Alerts',\s+importance: Notifications\.AndroidImportance\.DEFAULT,/,
+    );
+    expect(p).not.toMatch(/AndroidImportance\.(HIGH|MAX)/);
   });
 });
