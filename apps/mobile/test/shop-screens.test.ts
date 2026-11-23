@@ -1034,3 +1034,31 @@ describe('few search results (Ruling 386)', () => {
     expect(text).toContain('New arrivals');
   });
 });
+
+describe('search fix line (Ruling 395)', () => {
+  const fix = { kind: 'corrected' as const, showing: 'refrigerator', original: 'refigerator' };
+
+  it('"Showing results for" the corrected words; "Search instead for" asks exactly', () => {
+    const asked: unknown[] = [];
+    const tree = render(rs.SearchFix, {
+      query: { q: 'refigerator', brand: 'zeno' },
+      fix,
+      onQuery: (q: unknown) => asked.push(q),
+    });
+    expect(textOf(tree)).toContain('Showing results for refrigerator');
+    const link = all(tree).find(
+      (e) => textOf(e) === 'Search instead for refigerator' && e.props['onPress'],
+    );
+    (link?.props['onPress'] as () => void)();
+    expect(asked).toEqual([{ q: 'refigerator', brand: 'zeno', exact: '1' }]);
+  });
+
+  it('nothing without a fix, or when the words were asked for exactly', () => {
+    expect(
+      render(rs.SearchFix, { query: { q: 'laptop' }, fix: undefined, onQuery: () => {} }),
+    ).toBeNull();
+    expect(
+      render(rs.SearchFix, { query: { q: 'fridge', exact: '1' }, fix, onQuery: () => {} }),
+    ).toBeNull();
+  });
+});

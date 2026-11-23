@@ -58,7 +58,14 @@ import {
 } from './model';
 import { FilterBar, FilterSheet, draftOf, draftQuery, type FilterDraft } from './Filters';
 import { BrandAndPrice, RailFetch, RailSheet, type Report } from './Landing';
-import { DetailFetch, NoResults, ResultRowView, UnderRails, useDetails } from './Results';
+import {
+  DetailFetch,
+  NoResults,
+  ResultRowView,
+  SearchFix,
+  UnderRails,
+  useDetails,
+} from './Results';
 import {
   BackRow,
   CATEGORY_GLYPH,
@@ -717,6 +724,7 @@ export function ProductListScreen({
             {title}
           </Text>
           {first && <Text style={m_.sub}>{countText(first.total, 'item', 'items')}</Text>}
+          {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
         </View>
         {(q.state === 'loading' || refused) && (
           <Text style={m_.notice}>Loading the catalogue…</Text>

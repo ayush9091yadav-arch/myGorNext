@@ -30,6 +30,7 @@ import {
   CatalogueFeed,
   type CategoryCode,
   istToday,
+  normaliseSearchText,
   stockKeysIn,
 } from '@mygronext/shared';
 import type pg from 'pg';
@@ -91,14 +92,13 @@ type PlannedPhoto =
   | { kind: 'keep'; id: string; ref: string; fromOrd: number }
   | { kind: 'new'; ref: string; enc: EncodedPhoto };
 
-/** Lower-case letters and digits of every part, everything else a single space (decision 108). */
+/**
+ * Lower-case letters and digits of every part, everything else a single space (decision 108):
+ * the shared `normaliseSearchText`, the same function the API normalises a query with (Ruling
+ * 395). The stored text is not stemmed; the query side matches a word or its stem.
+ */
 export function searchText(parts: (string | null)[]): string {
-  return parts
-    .filter((p): p is string => p !== null)
-    .join(' ')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+  return normaliseSearchText(parts.filter((p): p is string => p !== null).join(' '));
 }
 
 function slugBase(name: string, code: string): string {

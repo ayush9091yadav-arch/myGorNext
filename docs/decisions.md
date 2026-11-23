@@ -927,3 +927,43 @@ category; otherwise Top picks. Two more list reads on opening Shop (all products
 7 to 8 a row beside the rail at 1500 px (`minmax(112px, 1fr)`), the same light tile and centred
 label; brands are photo tiles there too. Product cards on a phone-width page are compact as in (b).
 Why: owner's word. Undo: git history of the Shop tiles, `shop-menu.ts` and the catalogue CSS.
+
+## Ruling 395 (owner 23-11-2026): forgiving search, Amazon style
+
+Owner: "Let's say laptops: you cannot search 'laptop' in such cases. How to do?" On the demo
+catalogue "laptop" found 46 products but "laptops", "notebook", "fridge", "geyser" and
+"refigerator" found none, and "ac" found 48 unrelated ones ("black", "pack"). Decisions taken
+for the owner (owner autonomy, 19-11). Amends 108 (search). No stock, cost or price change; the
+per-role card keys are unchanged.
+(a) **One normaliser, plurals on the query side.** Shared `search.ts`: `normaliseSearchText`
+(lower case, every run of non-letters/digits one space) is used by the sync worker to build
+`item.search` and by the API for the query, so "A.C." = "a c" and "Led-TV" = "led tv". A light
+stemmer for plurals (laptops -> laptop, batteries -> battery, boxes -> box, machines -> machine)
+runs on the query only: a word matches when the word OR its stem occurs in the search text. A
+word with a digit (a model or part number) or under 4 letters is never stemmed. The stored text
+is unchanged, so no migration and no re-sync.
+(b) **Dealer words** (`SEARCH_SYNONYMS`, maintained in code; editing them from Sales Connect is
+later work): notebook -> laptop; fridge/frig -> refrigerator; tv/television/smart tv -> LED TV;
+ac/aircon/air conditioner/split/window ac -> A.C.; geyser/water heater -> instant heater (and a
+storage heater group if one appears); all in one/desktop/pc/computer -> Aio and Desktop;
+washer/washing -> washing machine; mixer/grinder/mixie -> mixer grinder; dish washer ->
+dishwasher; airfryer -> air fryer; tab/ipad -> tablet; air cooler -> cooler. A dealer word is an
+OR: its own text, the meant words as text (when each is 3+ letters) or any item of the item
+groups whose name holds the meant words as whole words (or equals them without spaces). A 1-2
+letter dealer word ("ac", "tv", "pc") is not also a substring search. Plain "led" is left out
+(it already finds LED TVs and monitors by text). Brands need no list: "dell" names DELL
+COMMERCIAL by its first word.
+(c) **Typos.** Only when a search finds nothing: each word of 4+ letters without a digit that
+matches no product is replaced by the most similar word (pg_trgm similarity at least 0.4) among
+the item group and brand names, the dealer words and the words of the products' search text
+(found through the trigram index), and the corrected search is run. Deterministic, so "Show
+more" pages the same way. A search still empty is logged as typed (search_miss).
+(d) **Group and brand intent.** When every word names an item group or a brand ("fridge", "hp
+laptop") or the whole query does ("instant heaters", "dell commercial"), those products rank
+first, after an exact model or part number hit (kept first, never stemmed). The 6-word cap, the
+LIKE escaping and the per-role card are unchanged.
+(e) **"Showing results for".** The list answer carries `searchFix` (`expanded` for a dealer
+word, `corrected` for a typo; absent otherwise). The web and the app show "Showing results for
+**refrigerator**" under the count, with "Search instead for <typed words>": the same list with
+`exact=1`, which searches the words as typed (no plurals, dealer words or correction). The
+results layout of Ruling 386 is unchanged. Undo: git history of `search.ts` and `catalogue.repo.ts`.

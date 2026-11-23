@@ -5,6 +5,14 @@ import {
   type CategoryTile,
   NEW_LAUNCH_DAYS,
   type ProductSort,
+  SEARCH_MAX_TOKENS,
+  SEARCH_VOCABULARY,
+  type SearchTerm,
+  expandSearch,
+  nameMatches,
+  normaliseSearchText,
+  searchShowing,
+  searchTokens,
 } from '@mygronext/shared';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DealerTx } from '../scope/dealer-db.service.js';
@@ -77,19 +85,13 @@ export interface SearchTerms {
 }
 
 /**
- * Lower-cased, punctuation to spaces (exactly as the sync builds `item.search`), at most 6
- * tokens of at most 40 characters. Null when nothing searchable is left.
+ * Lower-cased, punctuation to spaces (exactly as the sync builds `item.search`, shared
+ * `normaliseSearchText`), at most 6 tokens of at most 40 characters. Null when nothing
+ * searchable is left.
  */
 export function searchTerms(q: string | undefined): SearchTerms | null {
   if (q === undefined) return null;
-  const tokens = q
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-    .split(' ')
-    .filter((t) => t.length > 0)
-    .slice(0, 6)
-    .map((t) => t.slice(0, 40));
+  const tokens = searchTokens(q);
   return tokens.length === 0 ? null : { tokens, text: tokens.join(' ') };
 }
 
@@ -97,30 +99,225 @@ export function searchTerms(q: string | undefined): SearchTerms | null {
 export const containsPattern = (token: string): string =>
   `%${token.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
+/** One query term as SQL: any pattern in the search text, or an item of one of the groups. */
+interface TermMatch {
+  patterns: string[];
+  groupIds: string[];
+}
+
+/** Item groups and brands the whole query names (Ruling 395 (d)): ranked first. */
+interface Intent {
+  /** Every part must hold: an item of one of the groups or brands. */
+  parts: { groupIds: string[]; brandIds: string[] }[];
+}
+
+/**
+ * How a query is searched (Ruling 395). `exact` = the words as typed (the old behaviour, every
+ * token a substring); otherwise each term also matches its stem and, for a dealer word, the
+ * item groups it means.
+ */
+export interface SearchPlan {
+  /** The (possibly corrected) tokens: exact model / part number hits. */
+  tokens: string[];
+  terms: TermMatch[];
+  /** Trigram ranking text: a synonym's meaning in place of the word. */
+  rankText: string;
+  intent: Intent | null;
+  /** "Showing results for ..." when a synonym widened the search, else null. */
+  expandedTo: string | null;
+  /** The expanded terms (the typo step corrects single words of terms that match nothing). */
+  expanded: SearchTerm[] | null;
+}
+
+interface Named {
+  id: string;
+  name: string;
+}
+
+/** Item group and brand names (small tables), once per request. */
+export async function searchNames(tx: DealerTx): Promise<{ groups: Named[]; brands: Named[] }> {
+  const g = await tx.query<Named>('SELECT id, name FROM catalogue.item_group ORDER BY code');
+  const b = await tx.query<Named>('SELECT id, name FROM catalogue.brand ORDER BY code');
+  return { groups: g.rows, brands: b.rows };
+}
+
+const idsNamed = (rows: Named[], phrases: readonly string[]) =>
+  rows.filter((r) => phrases.some((ph) => nameMatches(r.name, ph))).map((r) => r.id);
+
+/** The plan of a query's tokens (see SearchPlan). */
+export function searchPlan(
+  tokens: string[],
+  names: { groups: Named[]; brands: Named[] },
+  exact: boolean,
+): SearchPlan {
+  const text = tokens.join(' ');
+  if (exact)
+    return {
+      tokens,
+      terms: tokens.map((t) => ({ patterns: [containsPattern(t)], groupIds: [] })),
+      rankText: text,
+      intent: null,
+      expandedTo: null,
+      expanded: null,
+    };
+  const expanded = expandSearch(tokens);
+  const terms = expanded.map((t) => ({
+    patterns: t.contains.map(containsPattern),
+    groupIds: idsNamed(names.groups, t.means),
+  }));
+  // Intent: every term names a group or a brand ("hp laptop", "fridge"), or the whole query
+  // does ("instant heaters", "dell commercial").
+  const parts = expanded.map((t, k) => ({
+    groupIds: [...new Set([...idsNamed(names.groups, [t.text]), ...(terms[k]?.groupIds ?? [])])],
+    brandIds: idsNamed(names.brands, [t.text]),
+  }));
+  const whole = {
+    groupIds: idsNamed(names.groups, [text]),
+    brandIds: idsNamed(names.brands, [text]),
+  };
+  const named = (x: { groupIds: string[]; brandIds: string[] }) =>
+    x.groupIds.length + x.brandIds.length > 0;
+  const intent = parts.every(named) ? { parts } : named(whole) ? { parts: [whole] } : null;
+  const showing = searchShowing(expanded);
+  return {
+    tokens,
+    terms,
+    rankText: expanded.map((t) => t.means[0] ?? t.text).join(' '),
+    intent,
+    expandedTo:
+      expanded.some((t) => t.label !== null) && normaliseSearchText(showing) !== text
+        ? showing
+        : null,
+    expanded,
+  };
+}
+
+/** The search part of the WHERE clause: every term matches. */
+function termsSql(plan: SearchPlan | null, p: Params): string {
+  if (plan === null) return '';
+  return plan.terms
+    .map((t) => {
+      const alt = [
+        ...t.patterns.map((pt) => `i.search ILIKE ${p.add(pt, 'text')}`),
+        ...(t.groupIds.length === 0 ? [] : [`i.group_id = ANY(${p.add(t.groupIds, 'uuid[]')})`]),
+      ];
+      return `AND (${alt.length === 0 ? 'false' : alt.join(' OR ')})`;
+    })
+    .join(' ');
+}
+
+/** 1 for an item of the query's group / brand intent, else 0. */
+function intentSql(intent: Intent | null, p: Params): string {
+  if (intent === null) return '0';
+  const parts = intent.parts.map((x) => {
+    const alt = [
+      ...(x.groupIds.length === 0 ? [] : [`i.group_id = ANY(${p.add(x.groupIds, 'uuid[]')})`]),
+      ...(x.brandIds.length === 0 ? [] : [`i.brand_id = ANY(${p.add(x.brandIds, 'uuid[]')})`]),
+    ];
+    return `(${alt.join(' OR ')})`;
+  });
+  return `(CASE WHEN ${parts.join(' AND ')} THEN 1 ELSE 0 END)`;
+}
+
+/** A corrected word is at least this similar (pg_trgm similarity) to the typed one. */
+export const TYPO_SIMILARITY = 0.4;
+
+/**
+ * Ruling 395 (c): when a search finds nothing, each single word (4+ letters, no digit) of a
+ * term that matches no item at all is replaced by the most similar word (trigram similarity at
+ * least TYPO_SIMILARITY) among the item group and brand names, the synonym words and the words
+ * of the items' search text (found through the trigram index, `<%`). Null when nothing could
+ * be corrected.
+ */
+export async function correctedTokens(
+  tx: DealerTx,
+  plan: SearchPlan,
+  names: { groups: Named[]; brands: Named[] },
+): Promise<string[] | null> {
+  const expanded = plan.expanded;
+  if (expanded === null) return null;
+  const p = new Params();
+  const live = await tx.query<{ alive: boolean[] }>(
+    `SELECT ARRAY[${plan.terms
+      .map((t) => {
+        const one = termsSql({ ...plan, terms: [t] }, p).replace(/^AND /, '');
+        return `EXISTS (SELECT 1 FROM catalogue.item i WHERE ${one})`;
+      })
+      .join(', ')}]::boolean[] AS alive`,
+    p.values,
+  );
+  const alive = live.rows[0]?.alive ?? [];
+  const vocab = [
+    ...new Set([
+      ...SEARCH_VOCABULARY,
+      ...[...names.groups, ...names.brands].flatMap((n) =>
+        normaliseSearchText(n.name)
+          .split(' ')
+          .filter((w) => w.length >= 3 && !/\p{N}/u.test(w)),
+      ),
+    ]),
+  ];
+  await tx.query(`SELECT set_config('pg_trgm.word_similarity_threshold', $1, true)`, [
+    String(TYPO_SIMILARITY),
+  ]);
+  let changed = false;
+  const out: string[] = [];
+  for (const [k, term] of expanded.entries()) {
+    const word = term.text;
+    if (alive[k] !== false || word.includes(' ') || word.length < 4 || /\p{N}/u.test(word)) {
+      out.push(word);
+      continue;
+    }
+    const best = await tx.query<{ w: string }>(
+      `WITH cand AS (
+         SELECT w, 0 AS src FROM unnest($2::text[]) w
+         UNION ALL
+         SELECT DISTINCT w, 1 AS src
+           FROM catalogue.item i, regexp_split_to_table(i.search, ' ') w
+          WHERE $1::text OPERATOR(catalogue.<%) i.search
+       )
+       SELECT w FROM cand
+        WHERE length(w) >= 3 AND w !~ '[0-9]' AND w <> $1::text
+          AND catalogue.similarity($1::text, w) >= $3::real
+        ORDER BY catalogue.similarity($1::text, w) DESC, src, w
+        LIMIT 1`,
+      [word, vocab, TYPO_SIMILARITY],
+    );
+    const w = best.rows[0]?.w;
+    if (w === undefined) out.push(word);
+    else {
+      out.push(w);
+      changed = true;
+    }
+  }
+  return changed ? out.flatMap((t) => t.split(' ')).slice(0, SEARCH_MAX_TOKENS) : null;
+}
+
 /** A model or part number normalised like the search tokens (lower case, punctuation = space). */
 const norm = (col: string) =>
   `btrim(regexp_replace(lower(coalesce(${col}, '')), '[^[:alnum:]]+', ' ', 'g'))`;
 
 /**
  * Keyset sort keys, all ascending (descending orders are negated), then `i.id`. Relevance with
- * a query (decision 108): an exact model / part number hit, then trigram similarity, then
- * newest. Relevance without a query is newest. Price-on-request items (NLC 0) sort after
+ * a query (decision 108, Ruling 395): an exact model / part number hit, then an item of the
+ * group or brand the whole query names, then trigram similarity, then newest. Relevance without a query is newest. Price-on-request items (NLC 0) sort after
  * priced ones. Nothing sorts on stock, sales or popularity.
  */
 function sortKeys(
   sort: ProductSort,
-  search: { tokens: string; text: string } | null,
+  search: { tokens: string; text: string; rank: string; intent: string } | null,
 ): [string, string, string, string] {
   const newest = `-(i.created_on - DATE '2000-01-01')::numeric`;
   switch (sort) {
     case 'relevance':
       if (search === null) return ['0::numeric', '0::numeric', newest, `''::text`];
       return [
-        `-(CASE WHEN ${norm('i.model')} = ANY(${search.tokens})
+        `-(2 * (CASE WHEN ${norm('i.model')} = ANY(${search.tokens})
                   OR ${norm('i.part_no')} = ANY(${search.tokens})
                   OR ${norm('i.model')} = ${search.text}
-                  OR ${norm('i.part_no')} = ${search.text} THEN 1 ELSE 0 END)::numeric`,
-        `-round(catalogue.word_similarity(${search.text}, i.search)::numeric, 6)`,
+                  OR ${norm('i.part_no')} = ${search.text} THEN 1 ELSE 0 END)
+            + ${search.intent})::numeric`,
+        `-round(catalogue.word_similarity(${search.rank}, i.search)::numeric, 6)`,
         newest,
         `''::text`,
       ];
@@ -136,7 +333,8 @@ function sortKeys(
 }
 
 export interface ProductsFilter {
-  terms: SearchTerms | null;
+  /** The search (Ruling 395), null without a query. */
+  plan: SearchPlan | null;
   category?: CategoryCode | undefined;
   /** Item group slugs; any of them matches (Ruling 342). */
   groups?: readonly string[] | undefined;
@@ -167,8 +365,9 @@ export interface ProductsPage {
 type Facet = 'brand' | 'group' | 'category' | null;
 
 /**
- * One page of products. Every token must occur in `item.search` (ILIKE per token, served by
- * the trigram GIN index). Each facet counts the current filter without its own part (Ruling
+ * One page of products. Every search term must match (Ruling 395: the word or its stem occurs
+ * in `item.search`, ILIKE served by the trigram GIN index, or the item is in a group the dealer
+ * word means). Each facet counts the current filter without its own part (Ruling
  * 342): brands without the brand filter, groups without the group filter, categories without
  * the category and group filters. Keyset paging: the cursor names the previous page's last
  * item, whose sort keys are computed here with the same expressions (so the cursor carries no
@@ -183,7 +382,6 @@ export async function productsPage(
   const brands = f.brands ?? [];
   const groups = f.groups ?? [];
   const filter = (p: Params, omit: Facet) => {
-    const tokens = f.terms?.tokens ?? [];
     const o = f.offers;
     const offers =
       o === undefined || (o.offer === undefined && o.has === undefined)
@@ -204,7 +402,7 @@ export async function productsPage(
        ${min === undefined ? '' : `AND i.nlc_incl_gst >= ${p.add(min, 'numeric')}`}
        ${max === undefined ? '' : `AND i.nlc_incl_gst <= ${p.add(max, 'numeric')}`}
        ${f.newOnly ? `AND i.created_on > ${p.add(today, 'date')} - ${NEW_LAUNCH_DAYS}` : ''}
-       ${tokens.map((t) => `AND i.search ILIKE ${p.add(containsPattern(t), 'text')}`).join(' ')}
+       ${termsSql(f.plan, p)}
        ${offers}`;
   };
 
@@ -218,9 +416,14 @@ export async function productsPage(
   const from = filter(p, null);
   // Only relevance ranks by the query; another sort must not bind (unused, untyped) parameters.
   const search =
-    f.terms === null || f.sort !== 'relevance'
+    f.plan === null || f.sort !== 'relevance'
       ? null
-      : { tokens: p.add(f.terms.tokens, 'text[]'), text: p.add(f.terms.text, 'text') };
+      : {
+          tokens: p.add(f.plan.tokens, 'text[]'),
+          text: p.add(f.plan.tokens.join(' '), 'text'),
+          rank: p.add(f.plan.rankText, 'text'),
+          intent: intentSql(f.plan.intent, p),
+        };
   const [k1, k2, k3, k4] = sortKeys(f.sort, search);
   const keys = `${k1}, ${k2}, ${k3}, ${k4} COLLATE "C", i.id`;
   const after =
