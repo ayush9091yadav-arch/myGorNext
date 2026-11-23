@@ -252,7 +252,7 @@ describe('#notifications', () => {
       }),
     );
     expect(await screen.findByRole('heading', { name: 'Alerts' })).toBeVisible();
-    expect(screen.getByText(/never an amount\. Reply STOP to stop them/)).toBeVisible();
+    expect(await screen.findByText(/never an amount\. Reply STOP to stop them/)).toBeVisible();
     expect(screen.queryByRole('checkbox', { name: 'Notifications in this browser' })).toBeNull();
     expect(f.sent('GET', '/push/subscription')).toHaveLength(0);
     expect(screen.queryByRole('checkbox', { name: 'Payments received' })).toBeNull();
@@ -330,7 +330,8 @@ describe('Alerts (plan 15)', () => {
     });
     await open('#notifications', me({ features: PUSH }));
     await waitFor(() => expect(f.sent('GET', '/notifications/prefs')).toHaveLength(1));
-    expect(screen.queryByRole('heading', { name: 'Alerts' })).toBeNull();
+    // The heading shows while the settings load; the 404 then removes the whole section.
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Alerts' })).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
