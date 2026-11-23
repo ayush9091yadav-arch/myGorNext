@@ -29,6 +29,7 @@ import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
 import { DownloadLimit } from './download-limit.js';
+import { fileMode, inlineFramed } from './framed-file.js';
 
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Letter not found' });
 
@@ -205,8 +206,8 @@ export class LettersController {
   ): Promise<Buffer> {
     const uuid = z.uuid();
     if (!uuid.safeParse(id).success || !uuid.safeParse(fileId).success) throw notFound();
-    const as = raw?.['as'] ?? 'view';
-    if (as !== 'view' && as !== 'download')
+    const as = fileMode(raw?.['as'], 'view');
+    if (as === null)
       throw new BadRequestException({ code: 'bad_query', message: 'Invalid file request' });
     const today = istToday(new Date(this.clock.now()));
     const f = await this.db.run(s, async (tx) => {
@@ -229,13 +230,13 @@ export class LettersController {
         subject: { type: 'letter', id },
         props: { type: f.type },
       });
-    void reply
-      .header('content-type', LETTER_FILE_MIME[f.type])
-      .header(
-        'content-disposition',
-        `${as === 'download' ? 'attachment' : 'inline'}; filename="${safeName(f.name, f.type)}"`,
-      )
-      .header('cache-control', 'no-store');
+    const name = safeName(f.name, f.type);
+    if (as === 'view') inlineFramed(reply, LETTER_FILE_MIME[f.type], name);
+    else
+      void reply
+        .header('content-type', LETTER_FILE_MIME[f.type])
+        .header('content-disposition', `attachment; filename="${name}"`)
+        .header('cache-control', 'no-store');
     return f.content;
   }
 }

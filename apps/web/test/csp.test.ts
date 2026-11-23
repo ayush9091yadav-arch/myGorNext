@@ -55,6 +55,27 @@ describe('web CSP (nginx template, Task 12c)', () => {
   });
 });
 
+describe('file viewer (Ruling 401)', () => {
+  it('the portal may frame its own files; nothing else changes', () => {
+    const d = csp(render({ SLIDES_CDN_ORIGIN: '' }));
+    expect(d).toContain("frame-src 'self' https://challenges.cloudflare.com");
+    expect(d).toContain("frame-ancestors 'none'");
+    expect(d).toContain("object-src 'none'");
+  });
+
+  it('only the letter-file and document-PDF routes skip the portal CSP, and keep the other headers', () => {
+    const m = /location ~ \^\/v1\/\(([^)]+)\)\$ \{([\s\S]*?)\n {4}\}/.exec(template);
+    expect(m?.[1]).toBe('letters/[0-9a-f-]+/files/[0-9a-f-]+|documents/[0-9a-f-]+/pdf');
+    const block = m?.[2] ?? '';
+    expect(block).not.toContain('Content-Security-Policy');
+    expect(block).toContain('Strict-Transport-Security');
+    expect(block).toContain('X-Content-Type-Options "nosniff"');
+    expect(block).toContain('Referrer-Policy "no-referrer"');
+    expect(block).toContain('proxy_set_header cf-connecting-ip $http_cf_connecting_ip;');
+    expect(template.match(/location ~/g)).toHaveLength(1);
+  });
+});
+
 /** 12c review M3: the origin is checked before nginx substitutes it into the CSP. */
 describe('SLIDES_CDN_ORIGIN check before substitution (nginx entrypoint step 15)', () => {
   const script = fileURLToPath(new URL('infra/nginx/15-check-slides-origin.sh', root));

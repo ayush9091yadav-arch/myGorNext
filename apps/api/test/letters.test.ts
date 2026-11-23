@@ -213,6 +213,8 @@ describe('GET /v1/letters/:id/files/:fileId', () => {
     expect(view.headers['content-type']).toBe('application/pdf');
     expect(view.headers['content-disposition']).toBe('inline; filename="Letter a.pdf"');
     expect(view.headers['cache-control']).toBe('no-store');
+    expect(view.headers['content-security-policy']).toBe("frame-ancestors 'self'");
+    expect(view.headers['x-frame-options']).toBe('SAMEORIGIN');
     const img = await call('GET', `/v1/letters/${L['img']!.id}/files/${L['img']!.file}`, a.cred);
     expect(img.headers['content-type']).toBe('image/png');
     for (const [l, f] of [
