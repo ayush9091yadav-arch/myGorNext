@@ -121,7 +121,10 @@ describe('Ruling 395: forgiving search', () => {
         q,
       ).toBe(true);
     }
+    // The label is only the typed words again: no "Showing results for" line.
     expect((await search('ac')).searchFix ?? null).toBeNull();
+    expect((await search('A.C.')).searchFix ?? null).toBeNull();
+    expect((await search('washing machines')).searchFix ?? null).toBeNull();
   });
 
   it('a typo with no result is corrected ("refigerator" -> refrigerator)', async () => {
