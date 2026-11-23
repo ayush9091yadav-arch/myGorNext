@@ -75,6 +75,14 @@ const PLAN_13: Readonly<Record<string, Cell>> = {
   'POST /v1/orders/review': PRICE,
 };
 
+/** Plan 15 (Rulings 311-314): push on this device, for every role (each its own device). */
+const PLAN_15: Readonly<Record<string, Cell>> = {
+  'DELETE /v1/push/subscription': ALL,
+  'GET /v1/push/subscription': ALL,
+  'POST /v1/push/subscription/sync': ALL,
+  'PUT /v1/push/subscription': ALL,
+};
+
 let app: NestFastifyApplication;
 let seed: Seeder;
 let firm: string;
@@ -138,12 +146,19 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13 routes', () => {
-    expect(listRoutes(app)).toEqual(Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13 }).sort());
+  it('the route set is exactly the routes before plan 13 plus the plan 13 and plan 15 routes', () => {
+    expect(listRoutes(app)).toEqual(
+      Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13, ...PLAN_15 }).sort(),
+    );
   });
 
   it('every route before plan 13 keeps exactly its access', async () => {
     for (const [route, want] of Object.entries(BEFORE_PLAN_13))
+      expect(await observe(route), route).toEqual(want);
+  });
+
+  it('the plan 15 push routes pass the guard for every role', async () => {
+    for (const [route, want] of Object.entries(PLAN_15))
       expect(await observe(route), route).toEqual(want);
   });
 

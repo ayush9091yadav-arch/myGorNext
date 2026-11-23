@@ -29,6 +29,8 @@ import { SlidesController } from './public/slides.controller.js';
 import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from './infra.js';
 import { DealerDb } from './scope/dealer-db.service.js';
 import { PushOfferService } from './push/push-offer.service.js';
+import { PushModule } from './push/push.module.js';
+import { PushRepo } from './push/push.repo.js';
 
 @Module({})
 export class AppModule {
@@ -46,6 +48,7 @@ export class AppModule {
         CatalogueModule,
         NotificationsModule,
         OrdersModule,
+        PushModule,
         TeamModule,
         ...(imports ?? []),
       ],
@@ -70,6 +73,7 @@ export class AppModule {
         TrustedDeviceRepo,
         LoginService,
         PushOfferService,
+        PushRepo,
         { provide: TURNSTILE, useValue: turnstileFor(cfg, log) },
         { provide: APP_GUARD, useClass: SessionGuard },
       ],
@@ -83,6 +87,7 @@ export class AppModule {
         DealerDb,
         TURNSTILE,
         PushOfferService,
+        PushRepo,
       ],
     };
   }

@@ -7,6 +7,7 @@ import {
 } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PushOfferService } from '../src/push/push-offer.service.js';
 import { makeApp, ORIGIN } from './helpers.js';
 import { CatalogueSeed } from './helpers/catalogue.js';
 import { OfferSeed } from './helpers/offers.js';
@@ -481,6 +482,103 @@ describe('PUT /v1/notifications/prefs', () => {
         expect((await m.send('PUT', owner, bad)).statusCode, JSON.stringify(bad)).toBe(400);
     } finally {
       await m.on.close();
+    }
+  });
+});
+
+describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
+  it('prefs: answer when only push is offered; list Order updates for Owner and Purchaser only; refuse orders in a PUT while push is not offered; stay 404 when neither is offered', async () => {
+    const pushApp = await makeApp({ PUSH_WEB: 'on', ORDERING_ENABLED: 'true' }, undefined, {
+      clock: { now: () => clock },
+    });
+    const offer = pushApp.get(PushOfferService);
+    const beat = async (mode: string) => {
+      await seed.admin.query('TRUNCATE core.push_channel');
+      await seed.sync.query(
+        `INSERT INTO core.push_channel (channel, mode, public_key, seen_at)
+         VALUES ('app', 'off', NULL, now()), ('web', $1, NULL, now())`,
+        [mode],
+      );
+      offer.clear();
+    };
+    const login = async (role: Role) => {
+      const p = await seed.person();
+      await seed.membership(p, firmA, role);
+      return loginAs(pushApp, { personId: p, firmId: firmA, role, kind: 'pc' });
+    };
+    const send = (method: 'GET' | 'PUT', cred: string, payload?: unknown) =>
+      pushApp.inject({
+        method,
+        url: '/v1/notifications/prefs',
+        headers: {
+          cookie: cred,
+          'user-agent': CHROME_UA,
+          ...(method === 'PUT' && { 'x-portal-csrf': '1', origin: ORIGIN }),
+        },
+        ...(payload !== undefined && { payload: payload as Record<string, unknown> }),
+      });
+    try {
+      await beat('fake');
+      const groups: Record<string, unknown> = {};
+      const creds: Partial<Record<Role, string>> = {};
+      for (const role of ROLES) {
+        creds[role] = await login(role);
+        const res = await send('GET', creds[role]!);
+        expect(res.statusCode, role).toBe(200);
+        groups[role] = NotifyPrefsResponse.parse(res.json()).data.categories;
+      }
+      expect(groups).toEqual({
+        owner: ['documents', 'payments', 'offers', 'launches', 'orders'],
+        accounts: ['documents', 'payments', 'offers', 'launches'],
+        purchaser: ['documents', 'offers', 'launches', 'orders'],
+        viewer: ['documents', 'offers', 'launches'],
+      });
+      const owner = creds.owner!;
+      expect(NotifyPrefsResponse.parse((await send('GET', owner)).json()).data.on).toEqual([
+        'documents',
+        'payments',
+        'orders',
+      ]);
+      expect((await send('PUT', owner, { on: ['documents'], quiet: null })).statusCode).toBe(200);
+      // Push no longer offered: message alerts on keep the settings, without Order updates.
+      await beat('off');
+      expect((await send('GET', owner)).statusCode).toBe(404);
+      const msgs = await makeApp(
+        { PILOT_READ_ONLY: 'false', NOTIFY_MESSAGES_ENABLED: 'true', ORDERING_ENABLED: 'true' },
+        undefined,
+        { clock: { now: () => clock } },
+      );
+      try {
+        const p = await seed.person();
+        await seed.membership(p, firmA, 'owner');
+        const cred = await loginAs(msgs, { personId: p, firmId: firmA, role: 'owner', kind: 'pc' });
+        const put = (on: string[]) =>
+          msgs.inject({
+            method: 'PUT',
+            url: '/v1/notifications/prefs',
+            headers: {
+              cookie: cred,
+              'user-agent': CHROME_UA,
+              'x-portal-csrf': '1',
+              origin: ORIGIN,
+            },
+            payload: { on, quiet: null },
+          });
+        expect((await put(['orders'])).statusCode).toBe(400);
+        expect((await put(['payments'])).statusCode).toBe(200);
+        // The hidden groups (Deliveries while off, Order updates while push is not offered)
+        // keep their default (on) instead of being dropped.
+        const saved = await seed.admin.query<{ enabled: string[] }>(
+          'SELECT enabled FROM dealer.notify_pref WHERE person_id = $1',
+          [p],
+        );
+        expect(saved.rows[0]?.enabled).toEqual(['payments', 'deliveries', 'orders']);
+      } finally {
+        await msgs.close();
+      }
+    } finally {
+      await seed.admin.query('TRUNCATE core.push_channel');
+      await pushApp.close();
     }
   });
 });
