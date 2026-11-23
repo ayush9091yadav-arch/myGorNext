@@ -92,6 +92,16 @@
   font-size: 13px;
   color: var(--ink-700);
 }
+.lp .lp-band-bundle,
+.lp-band-bundle-n {
+  white-space: nowrap;
+}
+/* a phone: the chip keeps its name on one line; the count is left to the list it opens */
+@media (max-width: 640px) {
+  .lp-band-bundle-n {
+    display: none;
+  }
+}
 .lp-band-art {
   display: none;
   margin: 0;
