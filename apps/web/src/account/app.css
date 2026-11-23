@@ -1456,6 +1456,8 @@
 @media (max-width: 767px) {
   /* Ruling 387: white sheets on a white page are parted by a hairline, never by colour alone */
   .app .page > .mod,
+  .home-grid > .mod,
+  .you-grid > .mod,
   .app .page > .card,
   .app .page > .money-card,
   .app .page > .stat4,
