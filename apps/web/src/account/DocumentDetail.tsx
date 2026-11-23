@@ -61,7 +61,10 @@ export function DeliveryBlock({ date, delivery }: { date: string; delivery: Invo
   const facts = dispatchFacts(delivery);
   const note = dispatchNote(delivery);
   return (
-    <section className="card dd-status" aria-labelledby="dd-delivery">
+    <section
+      className={cx('card dd-status', facts.length > 0 && 'has-facts')}
+      aria-labelledby="dd-delivery"
+    >
       <div className="dd-status-main">
         <h2 id="dd-delivery" className={cx('dd-headline', `is-${p.tone}`)}>
           <Icon name={p.tone === 'done' ? 'check' : 'truck'} size={22} />

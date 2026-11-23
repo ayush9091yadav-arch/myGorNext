@@ -3122,6 +3122,11 @@
   color: var(--ink-900);
   font-variant-numeric: tabular-nums;
 }
+/* the sign-in screen's .card rule (max-width 400px) must not narrow these */
+.doc-detail .card {
+  width: auto;
+  max-width: none;
+}
 .dd-card,
 .dd-status,
 .dd-box,
@@ -3562,9 +3567,15 @@
   .doc-detail {
     gap: 16px;
   }
-  .app .dd-status {
+  .page-head.dd-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .dd-status.has-facts {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     align-items: start;
+  }
+  .dd-status:not(.has-facts) .dd-status-main {
+    max-width: 880px;
   }
   .dd-status .dd-facts {
     padding: 0 0 0 32px;
