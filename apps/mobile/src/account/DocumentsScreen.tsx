@@ -41,6 +41,7 @@ import {
 import { h } from './HomeScreen';
 import { amount, o_ } from './OutstandingScreen';
 import { PdfButton } from './PdfButton';
+import { StackView } from '../nav/StackView';
 import { DeliveryChip, DocumentDetailScreen } from './DocumentDetail';
 
 /** The words under the search field when the term cannot be sent (Ruling 213). */
@@ -247,25 +248,25 @@ export function DocumentsScreen({
       ? '1 document'
       : `${items.length} documents`;
 
-  if (opened !== null)
-    return (
-      <DocumentDetailScreen
-        row={opened}
-        today={today}
-        mayPdf={mayPdf}
-        onBack={() => {
-          if (outside && onCloseOpen) onCloseOpen();
-          else setOpened(null);
-          setOutside(false);
-        }}
-        backLabel={outside && onCloseOpen ? 'You' : 'Documents'}
-        openProduct={openProduct}
-        role={role}
-        firmName={firmName}
-      />
-    );
+  const closeOpen = () => {
+    if (outside && onCloseOpen) onCloseOpen();
+    else setOpened(null);
+    setOutside(false);
+  };
+  const detail = opened && (
+    <DocumentDetailScreen
+      row={opened}
+      today={today}
+      mayPdf={mayPdf}
+      onBack={closeOpen}
+      backLabel={outside && onCloseOpen ? 'You' : 'Documents'}
+      openProduct={openProduct}
+      role={role}
+      firmName={firmName}
+    />
+  );
 
-  return (
+  const list = (
     <ScrollView style={h.scroll} contentContainerStyle={h.body} keyboardShouldPersistTaps="handled">
       <PageHead title="Documents" sub="Totals include GST" onBack={onBack} />
       <View style={d.filters}>
@@ -348,6 +349,18 @@ export function DocumentsScreen({
         <HelpCard />
       </View>
     </ScrollView>
+  );
+
+  // Ruling 388: the list stays mounted under a document opened from it (its scroll and "Load
+  // more" pages are kept); a document opened from the You page has no list under it.
+  return (
+    <StackView
+      onBack={closeOpen}
+      layers={[
+        ...(outside && opened ? [] : [{ key: 'list', node: list }]),
+        ...(opened ? [{ key: `doc-${opened.id}`, node: detail }] : []),
+      ]}
+    />
   );
 }
 

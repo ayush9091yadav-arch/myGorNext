@@ -844,3 +844,41 @@ Specifications table (listed fields only); this is the only use of the name's wo
 item master are no value: the API maps model, part number and warranty to null (product, cards,
 cart and document lines), and the screens check again (`specValue`), so the row or chip is
 left out. Undo: git history of these files.
+
+## Ruling 388 (owner 23-11-2026): screens slide and swipe back, tabs fade, no pull-to-refresh
+
+Owner 23-11-2026: "Swipes back and front animations for iOS and android!!", then "Do not
+refresh, as Amazon does not have it." Phone app only; no new dependency (React Native's
+`Animated` with the native driver and `PanResponder`), no native rebuild. Decisions taken for
+the owner (owner autonomy, 19-11).
+(a) **One stack container.** `apps/mobile/src/nav/StackView.tsx` (the rules as pure functions in
+`nav/stack.ts`). The screens keep their own state; StackView is given the layers (bottom first)
+and reads a push or a pop from their keys. Every layer stays mounted under the top one (its
+scroll kept, as before) except `lazy` ones, mounted only while shown or revealed: the You page,
+Home under its notices, the cart and the ordering screens (still read fresh when they open).
+Used by: the Shop tab (Ruling 131), the document opened from Ledger, Outstanding, Home's open
+bills and Documents, the account pages and Report a problem over You, the notices over Home,
+and the ordering screens (cart review, orders, an order, "Order sent") over the open tab.
+(b) **Push / pop.** A deeper screen slides in from the right, ease-out, while the screen under
+it shifts 30% left under a light dim (12%) and a soft edge shadow; Back reverses it. iOS 280 ms;
+**Android the same slide at 250 ms** (not the fade-and-rise), so the motion matches the swipe on
+both. A change of only the top screen (Ledger to Outstanding, the review to "Order sent") slides
+in as a push; a reset to another stack (a tab change) is instant.
+(c) **Swipe back** on iOS and Android: a drag that starts in the 24 pt left edge and is clearly
+sideways moves the screen with the finger and reveals the one under it; let go past 35% of the
+width, or flicked right (0.5 pt/ms), it goes back, otherwise it snaps back. Rails, chips and the
+photo gallery further in keep their own drags. Off on a root screen and while the firm picker is
+open (the Filters sheet is a native modal, which takes every touch). Nested stacks: the deepest
+open one goes back first (a document closes before its page). From a Shop screen opened from
+Home, the swipe reveals a plain page (Back goes to Home, not to the Shop menu). With Android
+gesture navigation the system takes the edge and sends Back, which runs the same pop.
+(d) **Android Back** closes the firm picker, then pops the deepest open stack with the same
+motion (a document opened from Ledger, Outstanding or Home now closes to that list, not to You),
+then the older chain (tab to Home, then leave the app).
+(e) **Tabs** fade in (150 ms), never slide (Amazon does not slide tabs).
+(f) **Swipe forward:** none (iOS has none). The product photos already page sideways with dots
+(Ruling 387's gallery); screens have chip rows, not segment tabs, so nothing more is added.
+(g) **Reduce Motion** (iOS) / Remove animations (Android): push and pop swap at once and tabs
+do not fade; a swipe still follows the finger.
+(h) **No pull-to-refresh, like Amazon.** No screen has it (none had it before); data still
+reloads when a screen is opened. Undo: git history of these files.

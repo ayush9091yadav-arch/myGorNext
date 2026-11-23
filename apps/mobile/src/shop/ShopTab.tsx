@@ -9,6 +9,8 @@ import {
   ShopSearch,
   useListNames,
 } from './ShopScreens';
+import { StackView } from '../nav/StackView';
+import { t } from '../theme';
 import { backLabel, type ShopNav, type ShopRoute } from './model';
 
 function ListWithNames({
@@ -43,7 +45,8 @@ function Screen({ route, role, nav }: { route: ShopRoute; role: Role; nav: ShopN
 
 /**
  * The Shop tab (Ruling 131): every screen on the stack stays mounted (memory only) and only the
- * top one shows, so Back returns to the same list, scroll and "Show more" pages.
+ * top one shows, so Back returns to the same list, scroll and "Show more" pages. Ruling 388: the
+ * stack slides (push and pop) and goes back on a swipe from the left edge (StackView).
  */
 export function ShopTab({
   stack,
@@ -64,30 +67,31 @@ export function ShopTab({
   return (
     <View style={s.fill}>
       <ShopSearch nav={{ open }} />
-      {stack.map((route, i) => {
-        const nav: ShopNav = {
-          open,
-          back,
-          backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop'),
-          findDocument,
-        };
-        const top = i === stack.length - 1;
-        return (
-          <View
-            key={`${i}-${JSON.stringify(route)}`}
-            style={top ? s.fill : s.hidden}
-            importantForAccessibility={top ? 'auto' : 'no-hide-descendants'}
-            accessibilityElementsHidden={!top}
-          >
-            <Screen route={route} role={role} nav={nav} />
-          </View>
-        );
-      })}
+      <StackView
+        onBack={back}
+        layers={stack.map((route, i) => {
+          const nav: ShopNav = {
+            open,
+            back,
+            backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop'),
+            findDocument,
+          };
+          // Ruling 388: opened from Home, Back from the first screen goes to Home, never to the
+          // Shop menu, so a swipe reveals a plain page there instead of a menu it will not open.
+          const node =
+            i === 0 && from === 'home' && stack.length > 1 ? (
+              <View style={s.floor} />
+            ) : (
+              <Screen route={route} role={role} nav={nav} />
+            );
+          return { key: `${i}-${JSON.stringify(route)}`, node };
+        })}
+      />
     </View>
   );
 }
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  hidden: { display: 'none' },
+  floor: { flex: 1, backgroundColor: t.floor },
 });

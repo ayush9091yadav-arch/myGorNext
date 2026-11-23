@@ -1,0 +1,118 @@
+/**
+ * Ruling 388: the navigation motion, as pure functions (no React Native here, so the rules are
+ * tested in node). The screens keep their own state; `StackView` reads the keys of the layers it
+ * is given and works out from them whether a screen was pushed or popped.
+ */
+
+/** A push slides the new screen in from the right; a pop reverses it. */
+export type StackChange = 'push' | 'pop' | 'replace' | 'none';
+
+/** What changed between two renders of a stack, from the layer keys (bottom first). */
+export function stackChange(prev: readonly string[], next: readonly string[]): StackChange {
+  if (prev.length === next.length && prev.every((k, i) => k === next[i])) return 'none';
+  const prefix = (a: readonly string[], b: readonly string[]) => a.every((k, i) => k === b[i]);
+  if (next.length > prev.length && prefix(prev, next)) return 'push';
+  if (next.length < prev.length && next.length > 0 && prefix(next, prev)) return 'pop';
+  // Only the top screen changed (Ledger to Outstanding, the review to "Order sent"): forward.
+  if (next.length === prev.length && next.length > 1 && prefix(next.slice(0, -1), prev))
+    return 'push';
+  // A tab reset or a different screen in place: swapped at once, never animated as a push.
+  return 'replace';
+}
+
+/** A route stack (the Shop tab's, the orders'): push on top. */
+export function pushRoute<T>(stack: readonly T[], r: T): T[] {
+  return [...stack, r];
+}
+
+/** Back: the stack without its top, or null on the root (Back is blocked there). */
+export function popRoute<T>(stack: readonly T[]): T[] | null {
+  return stack.length > 1 ? stack.slice(0, -1) : null;
+}
+
+/** May the person go back from this stack (a swipe or Back)? Never on a root screen. */
+export function canGoBack(depth: number, enabled = true): boolean {
+  return enabled && depth > 1;
+}
+
+/** The left edge (pt) a back swipe must start in, so rails and photo galleries keep the drag. */
+export const EDGE = 24;
+/** Past this share of the width a released swipe completes the back. */
+export const BACK_SHARE = 0.35;
+/** A flick at least this fast (pt per ms, as PanResponder's vx) completes it whatever the distance. */
+export const FLICK = 0.5;
+/** Pixels moved before a drag counts as a swipe (a tap at the edge stays a tap). */
+export const SLOP = 10;
+
+/** Does this drag start a back swipe? Only from the left edge, and clearly sideways. */
+export function startsBackSwipe(x0: number, dx: number, dy: number, edge = EDGE): boolean {
+  return x0 <= edge && dx > SLOP && Math.abs(dx) > Math.abs(dy) * 1.5;
+}
+
+/** Where the screen is during a swipe: 0 in place, 1 fully off to the right. */
+export function swipeProgress(dx: number, width: number): number {
+  if (width <= 0) return 0;
+  return Math.min(1, Math.max(0, dx / width));
+}
+
+/**
+ * On release: back when dragged past 35% of the width or flicked right; a flick left, or a short
+ * slow drag, snaps the screen back.
+ */
+export function shouldCompleteBack(dx: number, vx: number, width: number): boolean {
+  if (width <= 0 || dx <= 0) return false;
+  if (vx >= FLICK) return true;
+  if (vx <= -FLICK) return false;
+  return dx >= BACK_SHARE * width;
+}
+
+export interface Transition {
+  /** 'slide': in from the right with the screen under it shifting left; 'none': an instant swap. */
+  kind: 'slide' | 'none';
+  duration: number;
+  /** How far (share of the width) the screen underneath shifts left. */
+  parallax: number;
+  /** The dim over the screen underneath at full cover. */
+  dim: number;
+}
+
+/** iOS 280 ms; Android the same slide, a little quicker (250 ms). */
+export const SLIDE_MS = { ios: 280, android: 250 } as const;
+/** A bottom tab change: a quick fade in, never a slide (Amazon does not slide tabs). */
+export const TAB_FADE_MS = 150;
+
+/** The push and pop motion: none at all with Reduce Motion on. */
+export function transitionFor(reduceMotion: boolean, os: string): Transition {
+  if (reduceMotion) return { kind: 'none', duration: 0, parallax: 0, dim: 0 };
+  return {
+    kind: 'slide',
+    duration: os === 'android' ? SLIDE_MS.android : SLIDE_MS.ios,
+    parallax: 0.3,
+    dim: 0.12,
+  };
+}
+
+/** The tab fade: none with Reduce Motion on. */
+export function tabFadeFor(reduceMotion: boolean): number {
+  return reduceMotion ? 0 : TAB_FADE_MS;
+}
+
+/**
+ * The back registry: each StackView registers with the one around it, but only from that one's
+ * top screen, so the deepest visible stack that can go back is found first (a swipe or Android
+ * Back closes a document before the page under it).
+ */
+export interface BackEntry {
+  canBack(): boolean;
+  back(): void;
+  children: Set<BackEntry>;
+}
+
+export function deepestBack(children: Set<BackEntry>): BackEntry | null {
+  for (const c of children) {
+    const inner = deepestBack(c.children);
+    if (inner) return inner;
+    if (c.canBack()) return c;
+  }
+  return null;
+}
