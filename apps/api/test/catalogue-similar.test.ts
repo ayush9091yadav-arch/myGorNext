@@ -204,7 +204,8 @@ afterAll(async () => {
   await seed.close();
 });
 
-describe('GET /v1/catalogue/products/:id/similar (Ruling 415)', () => {
+// Ruling 415.
+describe('GET /v1/catalogue/products/:id/similar', () => {
   it('role: every role gets similar products; only owner and purchaser get prices', async () => {
     for (const role of ROLES) {
       const { res, body } = await similar(await session(firmA, role), 'L-ANCHOR');
