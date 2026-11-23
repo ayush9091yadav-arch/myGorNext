@@ -86,9 +86,9 @@ The worker itself takes `PDF_SOURCE=s3` with the `PDF_S3_*` settings listed in `
 
 The worker's account sync is incremental by default (`ACCOUNT_SYNC_MODE=incremental`, Ruling 95): each tick runs a change probe per firm and a full refresh only when it changed, or on the first run of each IST day. `ACCOUNT_SYNC_MODE=full` refreshes every firm on every tick.
 
-### Deliveries (off by default)
+### Deliveries (off by default; allowed in the pilot since Ruling 345)
 
-The Deliveries page (Rulings 92-94, 177) is off in the pilot. The fixtures script also writes `.dev-data/deliveries/<CardCode>.json` (each invoice with an LR date: pending that day, out for delivery the next, delivered two days after), and `dev-account-sync` reads it. To see the page locally, set in `infra/dev/.env`: `PILOT_READ_ONLY=false`, `DELIVERIES_ENABLED=true` (API), and for a running worker `DELIVERY_SOURCE=fixture DELIVERY_FIXTURE_DIR=$PWD/.dev-data/deliveries`. Then Account shows a Deliveries shortcut (`#deliveries`). `DELIVERY_SOURCE=http` (the SC-3 feed, `DELIVERY_FEED_URL` + `DELIVERY_FEED_KEYS`) is refused while `PILOT_READ_ONLY=true`.
+Deliveries (Rulings 92-94, 177, 345) are off by default and allowed while `PILOT_READ_ONLY=true` (Ruling 345, owner 23-11-2026). When on, each invoice in Documents carries a delivery chip, and a document's detail (`GET /v1/documents/:id`, Ruling 346, with its items and totals) shows the delivery timeline and the dispatch details (transporter, vehicle, LR, e-way bill). The fixtures script also writes `.dev-data/deliveries/<CardCode>.json` (each invoice with an LR date: pending that day, out for delivery the next, delivered two days after), and `dev-account-sync` reads it. To see it locally, set in `infra/dev/.env`: `DELIVERIES_ENABLED=true` (API), and for a running worker `DELIVERY_SOURCE=fixture DELIVERY_FIXTURE_DIR=$PWD/.dev-data/deliveries`. Then Account shows a Deliveries shortcut (`#deliveries`). `DELIVERY_SOURCE=http` is the SC-3 feed (`DELIVERY_FEED_URL` = Sales Connect's `/api/method/sales_connect.portal.delivery_feed`, `DELIVERY_FEED_KEYS` = the same keys as Sales Connect's site_config `partner_portal_delivery_feed_keys`).
 
 ## Local catalogue
 

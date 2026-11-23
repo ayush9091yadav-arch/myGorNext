@@ -297,11 +297,8 @@ describe('account sync config', () => {
       );
     });
 
-    it('http is refused while the pilot is read-only', () => {
-      expect(() => loadConfig({ ...real, ...http })).toThrow(
-        /DELIVERY_SOURCE=http is refused while PILOT_READ_ONLY is true/,
-      );
-      expect(() => loadConfig({ ...fakes, ...http })).toThrow(/PILOT_READ_ONLY/);
+    it('http is allowed while the pilot is read-only (Ruling 345)', () => {
+      expect(loadConfig({ ...real, ...http }).deliveries.source).toBe('http');
     });
 
     it('the feed key is its own: never a provisioning, catalogue, push or dev key, never twice', () => {

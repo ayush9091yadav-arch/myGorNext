@@ -77,8 +77,10 @@ const Env = z.object({
     z.enum(['true', 'false']).default('true'),
   ),
   /**
-   * Ruling 92: the Deliveries page and `GET /v1/deliveries` (past facts only). Off by default;
-   * refused while PILOT_READ_ONLY is true (the read-only pilot promises nothing about delivery).
+   * Ruling 92: the Deliveries page and `GET /v1/deliveries` (past facts only); Ruling 345: each
+   * invoice in `GET /v1/documents` carries its dispatch details and delivery state. Off by
+   * default. Allowed while PILOT_READ_ONLY is true (the owner's change of 23-11-2026, Ruling 345,
+   * as for ordering on 22-11): still past facts only, never an expected date.
    */
   DELIVERIES_ENABLED: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -122,7 +124,7 @@ const Env = z.object({
    * Plan 13 (Ruling 260): the cart and order requests (`/v1/cart*`, `/v1/orders*`,
    * `features.ordering`). Off by default; every ordering route answers 404 while off. Allowed
    * while PILOT_READ_ONLY is true (the owner's change of 22-11-2026): the pilot still sends no
-   * message alerts, shows no deliveries and takes no payment.
+   * message alerts and takes no payment (deliveries: Ruling 345).
    */
   ORDERING_ENABLED: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -168,8 +170,8 @@ export interface AppConfig {
   /** The team card's desk lines (ruling 139). */
   team: { desks: DeskLines };
   /**
-   * Ruling 92: deliveries are shown only when true (never in the read-only pilot). Ruling 190:
-   * the message alert settings likewise.
+   * Ruling 92: deliveries are shown only when true (allowed in the read-only pilot since Ruling
+   * 345). Ruling 190: the message alert settings likewise (still refused in the pilot).
    */
   features: { deliveries: boolean; messages: boolean; ordering: boolean };
   /** Plan 13: the order value limits and the confirmation threshold (Rulings 250, 252). */
@@ -207,12 +209,6 @@ export function loadConfig(
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['SLIDES_CDN_ORIGIN'], message: problem });
     }
-    if (v.DELIVERIES_ENABLED === 'true' && v.PILOT_READ_ONLY === 'true')
-      ctx.addIssue({
-        code: 'custom',
-        path: ['DELIVERIES_ENABLED'],
-        message: 'DELIVERIES_ENABLED is refused while PILOT_READ_ONLY is true',
-      });
     if (v.ORDER_CONFIRM_ABOVE_INR > v.ORDER_MAX_VALUE_INR)
       ctx.addIssue({
         code: 'custom',

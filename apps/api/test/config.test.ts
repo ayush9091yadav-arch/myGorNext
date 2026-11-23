@@ -83,13 +83,16 @@ describe('loadConfig login settings', () => {
       ordering: false,
     });
     expect(loadConfig({ ...prod, DELIVERIES_ENABLED: '' }).features.deliveries).toBe(false);
-    // PILOT_READ_ONLY defaults to true: switching deliveries on alone is refused.
-    expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'true' })).toThrow(
-      /DELIVERIES_ENABLED is refused while PILOT_READ_ONLY is true/,
-    );
-    expect(() =>
-      loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'true' }),
-    ).toThrow(/PILOT_READ_ONLY/);
+    // Ruling 345 (owner 23-11-2026): allowed while the pilot is read-only, as ordering is.
+    expect(loadConfig({ ...prod, DELIVERIES_ENABLED: 'true' }).features).toEqual({
+      deliveries: true,
+      messages: false,
+      ordering: false,
+    });
+    expect(
+      loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'true' }).features
+        .deliveries,
+    ).toBe(true);
     expect(
       loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'false' }).features,
     ).toEqual({ deliveries: true, messages: false, ordering: false });

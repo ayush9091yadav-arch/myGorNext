@@ -136,8 +136,8 @@ const Env = z.object({
   /**
    * Delivery states (plan 4, Rulings 94 and 177): off (default), fixture (development/test:
    * `<DELIVERY_FIXTURE_DIR>/<card>.json`) or http (SC-3, docs/delivery-contract.md, its own
-   * DELIVERY_FEED_KEYS). Synced after each firm's account sync. http is refused while
-   * PILOT_READ_ONLY is true (Ruling 92: nothing about deliveries in the read-only pilot).
+   * DELIVERY_FEED_KEYS). Synced after each firm's account sync. http is allowed while
+   * PILOT_READ_ONLY is true (Ruling 345, owner 23-11-2026: delivery status on the invoice).
    */
   DELIVERY_SOURCE: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -545,8 +545,6 @@ export function loadConfig(
       for (const key of ['DELIVERY_FEED_URL', 'DELIVERY_FEED_KEYS'] as const)
         if (v[key] !== undefined) issue(key, `${key} is used only when DELIVERY_SOURCE is http`);
     if (v.DELIVERY_SOURCE === 'http') {
-      if (v.PILOT_READ_ONLY === 'true')
-        issue('DELIVERY_SOURCE', 'DELIVERY_SOURCE=http is refused while PILOT_READ_ONLY is true');
       let url: URL | undefined;
       try {
         url = new URL(v.DELIVERY_FEED_URL ?? '');

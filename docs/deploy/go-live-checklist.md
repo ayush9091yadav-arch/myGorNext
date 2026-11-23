@@ -102,7 +102,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       S3 bucket (`PDF_SOURCE=s3`) and publishes each one only after its own check. Before the day,
       the owner runs the real-PDF check on the build PC for one real invoice and one real credit
       note downloaded from the bucket (`node apps/sync-worker/dist/cli/pdf-source.js match
-  <file.pdf> <DocNum> <customer GSTIN>`). Both must print `MATCH`; the files stay on that
+<file.pdf> <DocNum> <customer GSTIN>`). Both must print `MATCH`; the files stay on that
       machine. Result: IN ______ CN ______ Date ______. If either says NO, documents stay
       "PDF not available yet" until the label list is fixed (the ledger PDF works either way).
 - [ ] **Re-rendered PDFs** (Ruling 293, built): a copy Inkwell renders again later (IRN after the
@@ -122,7 +122,8 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] TLS: private CA made, `ca.key` stored offline (step 2)
 - [ ] Env files filled on both VMs, `check-config` says `config ok` on both (step 3)
 - [ ] Core up: Postgres healthy, `migrate` run (001-028), `migrate status` shows 0 pending (step 4)
-- [ ] Deliveries off: `DELIVERIES_ENABLED=false` in dmz.env, `DELIVERY_SOURCE=off` in core.env (Rulings 92, 177)
+- [ ] Deliveries (Ruling 345, allowed in the pilot): either off (`DELIVERIES_ENABLED=false` in dmz.env, `DELIVERY_SOURCE=off` in core.env), or on with Sales Connect's SC-3 feed deployed (branch `feature/portal-delivery-feed`) and its keys in site_config `partner_portal_delivery_feed_keys`, then `DELIVERY_SOURCE=http` with `DELIVERY_FEED_URL` (https, internal) and the same `DELIVERY_FEED_KEYS` in core.env, then `DELIVERIES_ENABLED=true` in dmz.env. Check one test partner's invoice: the Documents chip and the detail's Dispatch details match the Delivery Order in Xcelerate
+- [ ] Migrations 036 (document lines) and 037 (dispatch details) applied; after the first full account sync a test invoice's detail shows its items and totals (Ruling 346)
 - [ ] Message alerts off: `NOTIFY_MESSAGES_ENABLED=false` and the `WA_WEBHOOK_*` / `NOTIFY_WA_PHONE_NUMBER_ID` empty in dmz.env; `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` and the `NOTIFY_WA_*` empty in core.env (Ruling 190). The in-app bell works with no setting
 - [ ] Ordering: either off on both VMs (`ORDERING_ENABLED=false` in dmz.env, `ORDER_PUSH=off` in core.env), or on with `ORDER_PUSH=http` in core.env **first** (with `ORDER_KEYS`, `ORDER_PUSH_URL`, `ORDER_STATUS_URL`), then `ORDERING_ENABLED=true` in dmz.env. The two checks cannot see each other (Ruling 261); one test order from the test partner reaches a Sales Order Approval in Sales Connect and comes back as Received
 - [ ] DMZ up: 4 API replicas and nginx healthy, through the tunnel `https://my.gronext.in/v1/health` = 200 (steps 5-6)
