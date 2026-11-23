@@ -431,6 +431,10 @@ export function Home({ me }: { me: Me }) {
                       mayLedger={pages.includes('ledger')}
                       go={go}
                       onBack={backToYou}
+                      mayDetail={can(me.role, 'documents.pdf')}
+                      openProduct={mayShop ? (id) => openShop({ name: 'product', id }) : undefined}
+                      role={me.role}
+                      firmName={me.firm.name}
                     />
                   )}
                   {page === 'ledger' && pages.includes('ledger') && (

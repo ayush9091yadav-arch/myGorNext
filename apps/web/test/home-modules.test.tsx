@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import type { Me, Role } from '@mygronext/shared';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { FIRM_A, catHome, fakeApi, me, offerCard, ok, type Reply } from './helpers/fake-api';
@@ -403,5 +404,46 @@ describe('account page', () => {
       'aria-current',
       'page',
     );
+  });
+});
+
+describe('home open bills open their document (Ruling 385)', () => {
+  const found = (over: Record<string, unknown> = {}) =>
+    ok({
+      data: {
+        items: [
+          {
+            id: '5f1e2d3c-4b5a-4968-8776-000000000901',
+            code: 'IN',
+            number: '1234',
+            date: '2026-10-03',
+            dueOn: '2026-11-02',
+            total: '50000.00',
+            cancelled: false,
+            status: 'overdue',
+            pdf: true,
+            ...over,
+          },
+        ],
+        nextCursor: null,
+      },
+      asOf: FRESH,
+    });
+
+  it('an open bill opens the invoice; Back returns to Home', async () => {
+    const user = userEvent.setup();
+    await openAs('owner', { 'GET /documents?type=IN&q=1234': [found()] });
+    await user.click(await screen.findByRole('button', { name: 'Open IN 1234' }));
+    expect(await screen.findByRole('heading', { name: /Invoice 1234/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Open bills' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Home$/ }));
+    expect(await screen.findByRole('region', { name: 'Open bills' })).toBeInTheDocument();
+  });
+
+  it("a viewer's open bills stay links to Outstanding", async () => {
+    await openAs('viewer');
+    const due = await screen.findByRole('region', { name: 'Open bills' });
+    await within(due).findAllByRole('listitem');
+    expect(within(due).queryByRole('button', { name: /^Open / })).toBeNull();
   });
 });

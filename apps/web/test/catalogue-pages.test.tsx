@@ -252,10 +252,11 @@ describe('catalogue: product list', () => {
       ],
     });
     await open('#products?category=IT&group=laptops');
-    expect(await screen.findByRole('link', { name: /Nimbus Book 1 / })).toHaveTextContent(
-      'Price on request',
-    );
-    expect(screen.getByRole('link', { name: /Nimbus Book 3 / })).toHaveTextContent(
+    // Ruling 386: a few results are wide rows; the price sits in the row's buy box.
+    expect(
+      (await screen.findByRole('link', { name: /Nimbus Book 1 / })).closest('li'),
+    ).toHaveTextContent('Price on request');
+    expect(screen.getByRole('link', { name: /Nimbus Book 3 / }).closest('li')).toHaveTextContent(
       'Prices are being updated',
     );
     expect(visible()).not.toMatch(/₹/);
@@ -325,9 +326,9 @@ describe('catalogue: product list', () => {
     await open('#products?category=IT&group=laptops&sort=price_desc');
     expect(await screen.findByText('Price order cannot be shown right now')).toBeInTheDocument();
     expect(window.location.hash).toBe('#products?category=IT&group=laptops');
-    expect(await screen.findByRole('link', { name: /Nimbus Book 1 / })).toHaveTextContent(
-      'Prices are being updated',
-    );
+    expect(
+      (await screen.findByRole('link', { name: /Nimbus Book 1 / })).closest('li'),
+    ).toHaveTextContent('Prices are being updated');
     const sort = screen.getByRole('combobox', { name: 'Sort by' });
     expect(
       within(sort)
@@ -369,11 +370,13 @@ describe('catalogue: product list', () => {
   it('a photo that fails to load shows the neutral glyph', async () => {
     f.api({ [`GET ${LAPTOPS}`]: [catList([card(1)])] });
     await open('#products?category=IT&group=laptops');
-    const link = await screen.findByRole('link', { name: /Nimbus Book 1 / });
-    const img = within(link).getByRole('img', { name: 'Nimbus Book 1 i5 16GB 512GB' });
+    // Ruling 386: a single result is a wide row; its photo link repeats the name link, so it is
+    // hidden from screen readers and the photo carries no alt of its own.
+    const row = (await screen.findByRole('link', { name: /Nimbus Book 1 / })).closest('li')!;
+    const img = row.querySelector('img')!;
     fireEvent.error(img);
-    expect(within(link).queryByRole('img', { name: 'Nimbus Book 1 i5 16GB 512GB' })).toBeNull();
-    expect(link.querySelector('.ph-glyph')).not.toBeNull();
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.querySelector('.ph-glyph')).not.toBeNull();
   });
 
   it('a price sort typed into the address by a viewer is not sent', async () => {

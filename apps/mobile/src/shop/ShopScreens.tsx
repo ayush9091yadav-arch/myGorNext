@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CatalogueHome,
@@ -6,7 +6,6 @@ import {
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   ProductsResponse,
-  CATEGORY_NAMES,
   filterCount,
   forRole,
   freshFirst,
@@ -14,14 +13,15 @@ import {
   landingPriceBands,
   landingRails,
   listValues,
-  moreRails,
   newArrivals,
   productsPath,
   uniqueCards,
+  wideRows,
   withPriceRange,
   withoutFilters,
   type CategoryCode,
   type ListQuery,
+  type Product,
   type ProductCard,
   type ProductSort,
   type ProductsResponse as ProductsData,
@@ -46,7 +46,8 @@ import {
   type ShopNav,
 } from './model';
 import { FilterBar, FilterSheet, draftOf, draftQuery, type FilterDraft } from './Filters';
-import { BrandAndPrice, RailFetch, RailRead, RailSheet, type Report } from './Landing';
+import { BrandAndPrice, RailFetch, RailSheet, type Report } from './Landing';
+import { DetailFetch, NoResults, ResultRowView, UnderRails, useDetails } from './Results';
 import {
   BackRow,
   CATEGORY_GLYPH,
@@ -346,39 +347,6 @@ export function ShopMenuScreen({
 }
 
 /**
- * Ruling 373: under a short list of one category, "More in <category>" and its customer offers
- * (shared `moreRails`), without the cards listed above; nothing when there is nothing more.
- */
-function MoreUnder({
-  query,
-  total,
-  hasMore,
-  items,
-  nav,
-}: {
-  query: ListQuery;
-  total: number;
-  hasMore: boolean;
-  items: readonly ProductCard[];
-  nav: Pick<ShopNav, 'open'>;
-}) {
-  const shown = useMemo(() => new Set(items.map((p) => p.id)), [items]);
-  const rails = moreRails(
-    query,
-    total,
-    hasMore,
-    query.category ? CATEGORY_NAMES[query.category] : '',
-  );
-  return (
-    <>
-      {rails.map((r) => (
-        <RailRead key={r.id} rail={r} nav={nav} exclude={shown} />
-      ))}
-    </>
-  );
-}
-
-/**
  * The list body, hook-free: the count, brand chips, sort chips, the no-price line for roles
  * without prices, the cards, and "Showing N of M" with Show more. Never a stock filter or sort.
  */
@@ -400,6 +368,9 @@ export function ProductListView({
   onOpen,
   onFindDocument,
   addable = false,
+  details = {},
+  rowsAddable = false,
+  empty,
 }: {
   role: Role;
   query: ListQuery;
@@ -422,10 +393,17 @@ export function ProductListView({
   onFindDocument?: (n: string) => void;
   /** Plan 13: one-unit adds on the cards (bundle and offer lists, while ordering is on). */
   addable?: boolean;
+  /** Ruling 386: the products' own reads for the wide rows of a few results, by id. */
+  details?: Readonly<Record<string, Product>>;
+  /** Ruling 386: a one-unit add on each wide row (while ordering is on). */
+  rowsAddable?: boolean;
+  /** Ruling 386: what a search with no results shows instead of the empty line. */
+  empty?: ReactNode;
 }) {
   const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
   const docTerm = query.q !== undefined && DOC_NUMBER_RE.test(query.q) ? query.q : null;
   const filtered = filterCount(query) > 0;
+  const rows = wideRows(items.length) && !next;
   return (
     <>
       {docTerm !== null && onFindDocument && (
@@ -457,38 +435,58 @@ export function ProductListView({
           )}
         </View>
       )}
-      <Sheet label="Products">
-        {refusedNote && <Note>{PRICE_ORDER_OFF}</Note>}
-        {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
-        {items.length === 0 ? (
-          <Text style={m_.empty}>
-            {filtered
-              ? 'No products match these filters. Take a filter off, or clear them all.'
-              : query.q
-                ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
-                : 'No products in this list.'}
-          </Text>
-        ) : (
-          <>
-            <ProductGrid items={items} onOpen={onOpen} addable={addable} />
-            <Text style={m_.count}>
-              Showing {items.length} of {data.total}
+      {items.length === 0 && empty ? (
+        empty
+      ) : (
+        <Sheet label="Products">
+          {refusedNote && <Note>{PRICE_ORDER_OFF}</Note>}
+          {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
+          {items.length === 0 ? (
+            <Text style={m_.empty}>
+              {filtered
+                ? 'No products match these filters. Take a filter off, or clear them all.'
+                : query.q
+                  ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
+                  : 'No products in this list.'}
             </Text>
-            {next && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ busy: moreBusy, disabled: moreBusy }}
-                disabled={moreBusy}
-                onPress={onMore}
-                style={m_.more}
-              >
-                <Text style={m_.moreText}>{moreBusy ? 'Loading…' : 'Show more'}</Text>
-              </Pressable>
-            )}
-            {moreError !== '' && <Text style={[m_.count, m_.bad]}>{moreError}</Text>}
-          </>
-        )}
-      </Sheet>
+          ) : (
+            <>
+              {rows ? (
+                <View accessibilityLabel="Products">
+                  {items.map((p) => (
+                    <ResultRowView
+                      key={p.id}
+                      p={p}
+                      full={details[p.id]}
+                      onOpen={onOpen}
+                      addable={addable || rowsAddable}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <ProductGrid items={items} onOpen={onOpen} addable={addable} />
+              )}
+              {!rows && (
+                <Text style={m_.count}>
+                  Showing {items.length} of {data.total}
+                </Text>
+              )}
+              {next && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ busy: moreBusy, disabled: moreBusy }}
+                  disabled={moreBusy}
+                  onPress={onMore}
+                  style={m_.more}
+                >
+                  <Text style={m_.moreText}>{moreBusy ? 'Loading…' : 'Show more'}</Text>
+                </Pressable>
+              )}
+              {moreError !== '' && <Text style={[m_.count, m_.bad]}>{moreError}</Text>}
+            </>
+          )}
+        </Sheet>
+      )}
     </>
   );
 }
@@ -557,6 +555,9 @@ export function ProductListScreen({
 
   const items = first ? [...first.items, ...(more?.items ?? [])] : [];
   const next = more ? more.next : (first?.nextCursor ?? null);
+  // Ruling 386: a few results are wide rows with each product's own read.
+  const [details, reportDetail] = useDetails();
+  const rowIds = wideRows(items.length) && !next ? items.map((p) => p.id) : [];
   const withheld = items.some((p) => p.priceWithheld !== undefined);
 
   const showMore = async () => {
@@ -630,14 +631,25 @@ export function ProductListScreen({
             onMore={() => void showMore()}
             onOpen={(id) => nav.open({ name: 'product', id })}
             onFindDocument={nav.findDocument}
+            details={details}
+            rowsAddable={ordering !== null}
+            empty={
+              query.q && filterCount(query) === 0 ? (
+                <NoResults term={query.q} nav={nav} />
+              ) : undefined
+            }
           />
         )}
+        {rowIds.map((id) => (
+          <DetailFetch key={id} id={id} report={reportDetail} />
+        ))}
         {first && more === null && (
-          <MoreUnder
+          <UnderRails
             query={query}
             total={first.total}
             hasMore={next !== null}
             items={first.items}
+            facets={first.facets}
             nav={nav}
           />
         )}

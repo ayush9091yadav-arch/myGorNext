@@ -762,3 +762,54 @@ product's GST-inclusive price reaches ("₹2,500 cashback · bills from ₹59,99
 slab. The price only picks the slab; nothing is worked out from it (Ruling 347). The benefit is
 now a rounded gold badge on its own line, with the details below (owner: "the yellow marking is
 not proper"). A percent cashback is its own card.
+
+## Ruling 385 (owner 23-11-2026): an Outstanding row opens its document, as a ledger row does
+
+On Outstanding (web and phone) an IN, CN or GR row ("IN 105067 · 28-10-2026 · Due 12-12-2026 ·
+₹2,71,800.00") opens that document's detail page (status bar, Delivered to / Payment / Summary,
+items with photos), exactly as a ledger row does (Ruling 349). The Home "Open bills" cards open it
+too; the You page Outstanding card shows totals only and still opens Outstanding.
+
+- Only documents.pdf roles; for others the rows stay plain (no chevron, no request, no error).
+- Cheques in hand, receipts, journals and the rolled-up opening lines (Ruling 98) never open.
+- A row that opens has a subtle chevron; on the web a hover tint and a pointer cursor, and a click
+  anywhere on the row opens it.
+- Back returns to Outstanding (or Home) at the same scroll position: the page stays mounted under
+  the detail.
+- A document not in myGroNext shows the same small line in the row: "Details not available for
+  this document".
+- The open item's `id` is the open item's own, not the document's (OutstandingResponse carries no
+  document id), so the document is found by type and number through the documents search, the
+  same look-up as the ledger.
+- The shared helpers now take anything with a type and number: `docRowOpens`, `docSearchPath`,
+  `pickDoc`, `openItemOpens`, `DOC_MISSING`, `DOC_FAILED`; the Ruling 349 `ledger*` names are
+  kept as aliases.
+
+## Ruling 386 (owner 23-11-2026): a few search results are wide rows, with rails under them
+
+Owner 23-11-2026, a screenshot of the search "883tu" at 1500 px (one narrow card, a Filters panel
+with only Price, a big empty page): "this looks a lot empty". Amends 373 (b) and 342 for a short
+list. Real data only; shared `shop-landing.ts` and `product-offers.ts`, the web and the app alike.
+(a) **Wide rows.** A list of 1 to 4 products on one page (`FEW_RESULTS`) shows each as a wide
+row instead of a grid card: a big photo, the full name (never cut), brand, item group (a link to
+its list) and category, model, part number (when it differs from the model), warranty (left out
+when the item master holds a placeholder such as "#"), the bundle's add-ons, one "Customer
+offers" line, the price for price roles (GST-inclusive) and Add to cart; "Showing 1 of 1" is
+dropped. 5 or more keep the grid. The group, part number, warranty and offers come from the
+product's own read (`GET /catalogue/products/:id`, the product page's read and in-memory copy),
+so the list API is unchanged: at most 4 extra reads, the product page then opens at once. The
+offers line is the shared offer cards (Rulings 370, 380) summed to one line, at most 3 parts then
+"+N more" ("₹2,500 card cashback · No-cost EMI"): only what the brand stated, never a figure
+worked from the dealer price (347). Before the read is in, the row says "N brand offers".
+(b) **Rails under a few results.** "Similar products" (the results' biggest item group, the
+first result's brand first, then the nearest price for price roles), "More from <brand>" (the
+biggest brand) and "Customer offers in <group>", each with "See all". Ruling 373's "More in
+<category>" still serves a short list of one category (no duplicate rails). No rail repeats a
+listed product, each opens on products not shown above, and a rail with fewer than 2 products of
+its own is left out (this now holds for 373's rails too). Nothing for an offer's products.
+(c) **No results.** A search with no results (and no filters) says what to try, then shows the
+biggest item groups (Home read), the biggest brands (the list of all products) and New arrivals,
+each a ready-made list. A filtered list with no results keeps its line.
+(d) **Filters (web).** A list of 4 products or fewer has no side panel on a computer; the
+Filters chip and the quick toggles stay on top, and Filters opens the sheet.
+No stock, no MRP or discount marks, no role words. Undo: git history of these files.
