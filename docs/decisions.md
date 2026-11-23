@@ -1346,3 +1346,32 @@ a stack: a swipe or Android Back returns to the previous document, as the back a
 (goods are collected from the dealer); CN "Your address" (a credit note is not delivered); IN
 unchanged ("Delivered to" its own ship-to, else "Your delivery address"). The accessibility
 label follows the title. Undo: git history of these files.
+
+## Ruling 414 (owner 23-11-2026): app shortcuts (long-press the app icon)
+
+Owner: "Add app shortcuts" like Amazon. Long-press the app icon for four quick actions, in this order:
+**Search** (Home with the search box focused), **Orders** (the orders list), **Wish List**, **Cart**. One
+list in @mygronext/shared (`APP_SHORTCUTS`) feeds the phone and the web.
+(a) **Phone, no library**: no quick-actions library is in the lockfile, so the in-repo config plugin
+`apps/mobile/plugins/app-shortcuts.ts` (applied in app.config.ts) writes them at `expo prebuild`: iOS
+`UIApplicationShortcutItems` (SF Symbols magnifyingglass, shippingbox, heart, cart) and Android static
+shortcuts (`res/xml/app_shortcuts.xml`, the main activity's `android.app.shortcuts` meta-data, simple
+vector icons, labels in strings.xml). The app gets the URL scheme `mygronext`; each shortcut opens
+`mygronext://search|orders|wishlist|cart`. On iOS (SDK 58 runs the scene life cycle) the plugin adds the
+handling to `SceneDelegate.swift`: while the app runs it opens the link (React Native's Linking `url`
+event); on a cold start it hands the link to JS as the `shortcutUrl` initial prop, because a `url` event
+sent before JS is up is lost. Android's intents carry the link to MainActivity (`getInitialURL` / `url`).
+(b) **Signed in first**: App.tsx puts every link into a memory-only inbox; only the signed-in Home takes
+it, so a shortcut used while signed out opens after sign-in. Only those four exact links are read (no
+path, query or fragment); any other `mygronext://` link does nothing.
+(c) **By role** (static shortcuts cannot depend on the role): Orders needs `orders.view` with ordering
+on, Cart needs `orders.place` with ordering on, Search needs the catalogue; otherwise the shortcut opens
+Home. Wish List is every role's (Ruling 400). Orders opens over the You tab, as from the You page.
+(d) **Web**: `manifest.webmanifest` gets the same four `shortcuts` (`/#search`, `/#orders`,
+`/#wishlist`, `/#cart`, the 192 icon). New route `#search` = Home with the band search focused; the
+other three already existed and already fall back to Home for a role that may not open them. The
+sign-in page keeps the address, so the target opens after sign-in.
+(e) **Build**: the native part only exists after a prebuild; the iPhone build must run
+`expo prebuild --clean` once (Info.plist, SceneDelegate.swift, the URL scheme). No server change, no
+access change: every target keeps its existing role checks.
+Undo: revert this branch's merge (and prebuild --clean again).

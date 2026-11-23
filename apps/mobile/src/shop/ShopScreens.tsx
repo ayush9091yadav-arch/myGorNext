@@ -88,11 +88,21 @@ type HomeData = CatalogueHome['data'];
 export const useCatalogueHome = () => useAccountQuery('/catalogue/home', CatalogueHome);
 
 /** The search field, opening "Results for …" (Ruling 132). */
-export function ShopSearch({ nav, right }: { nav: Pick<ShopNav, 'open'>; right?: ReactNode }) {
+export function ShopSearch({
+  nav,
+  right,
+  focusKey,
+}: {
+  nav: Pick<ShopNav, 'open'>;
+  right?: ReactNode;
+  /** App shortcuts: a new value focuses the box (SearchField). */
+  focusKey?: number;
+}) {
   const [text, setText] = useState('');
   return (
     <SearchField
       right={right}
+      focusKey={focusKey}
       value={text}
       onChange={setText}
       onSubmit={() => {

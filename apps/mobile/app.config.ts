@@ -8,7 +8,9 @@ import {
   PRIVACY_NOTICE,
   privacyProblem,
   type PrivacyNotice,
+  APP_SCHEME,
 } from '@mygronext/shared';
+import withAppShortcuts from './plugins/app-shortcuts.ts';
 
 /**
  * Task 14 Minor 1, mirroring the web's `build:release` guard: an EAS build with the `production`
@@ -102,10 +104,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const b = buildEnv(process.env);
   const problem = appReleaseProblem(b.profile, CONTACT.phone, PRIVACY_NOTICE) ?? appBuildProblem(b);
   if (problem !== null) throw new Error(`release build refused: ${problem}`);
-  return {
+  // App shortcuts (owner 23-11-2026): the long-press quick actions, written at `expo prebuild`.
+  return withAppShortcuts({
     ...config,
     name: BRAND.name,
     slug: 'mygronext',
+    // App shortcuts (owner 23-11-2026): the quick actions open mygronext://<id> (plugins/app-shortcuts.ts).
+    scheme: APP_SCHEME,
     // The app's version: sent as X-App-Version on every request and checked by the API against
     // MIN_APP_VERSION (Ruling 225). Raise it for every store build.
     version: '0.1.0',
@@ -157,5 +162,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...(b.iosAppStoreId !== undefined ? { iosAppStoreId: b.iosAppStoreId } : {}),
       ...(b.projectId !== undefined ? { eas: { projectId: b.projectId } } : {}),
     },
-  };
+  });
 };
