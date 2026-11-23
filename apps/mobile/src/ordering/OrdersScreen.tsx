@@ -11,6 +11,7 @@ import {
   cleanRemarks,
   formatDmy,
   rupees,
+  shipToLabel,
   type ChangeRequestType,
   type OrderDetail,
   type OrderSummary,
@@ -178,7 +179,7 @@ export function OrderView({
         <Text style={o.h2} accessibilityRole="header">
           Deliver to
         </Text>
-        <Text style={l.addrName}>{d.shipTo.name}</Text>
+        <Text style={l.addrName}>{shipToLabel(d.shipTo.name)}</Text>
         {d.shipTo.lines.map((x, i) => (
           <Text key={i} style={o.sub}>
             {x}

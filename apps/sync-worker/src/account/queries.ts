@@ -164,6 +164,9 @@ export interface SapInvoiceItemRow {
 export interface SapShipToRow {
   /** CRD1.Address: the address's name in SAP, what an order names (ShipToCode). */
   Address: string;
+  /** CRD1.Address2/Address3: GroNext keeps the first two address lines here (Ruling 341). */
+  Address2: string | null;
+  Address3: string | null;
   Building: string | null;
   Street: string | null;
   Block: string | null;
@@ -401,9 +404,11 @@ GROUP BY L.ItemCode`,
 
   /*
    * Ship-to addresses (plan 13, Ruling 247): the card's CRD1 rows of type 'S', address lines
-   * only, the default one marked. Never Phone, E_Mail, GSTRegnNo or CntctPrsn.
+   * only, the default one marked. Never Phone, E_Mail, GSTRegnNo or CntctPrsn. Address2 and
+   * Address3 hold GroNext's main address lines (Ruling 341).
    */
-  shipTo: `SELECT A.Address, A.Building, A.Street, A.Block, A.City, A.ZipCode, A.State,
+  shipTo: `SELECT A.Address, A.Address2, A.Address3, A.Building, A.Street, A.Block, A.City,
+  A.ZipCode, A.State,
   CASE WHEN A.Address = C.ShipToDef THEN 'Y' ELSE 'N' END AS IsDefault
 FROM CRD1 A
 JOIN OCRD C ON C.CardCode = A.CardCode
@@ -552,7 +557,7 @@ CROSS JOIN (
 ) A
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n,
-    ${rowHash('S.Address', 'S.Building', 'S.Street', 'S.Block', 'S.City', 'S.ZipCode', 'S.State', 'O.ShipToDef')} AS ck
+    ${rowHash('S.Address', 'S.Address2', 'S.Address3', 'S.Building', 'S.Street', 'S.Block', 'S.City', 'S.ZipCode', 'S.State', 'O.ShipToDef')} AS ck
   FROM CRD1 S
   JOIN OCRD O ON O.CardCode = S.CardCode
   WHERE S.CardCode = @card AND S.AdresType = 'S'

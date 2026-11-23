@@ -16,6 +16,7 @@ import {
   ledgerBalanceOf,
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
+  SHIP_TO_MAX_LINES,
 } from '@mygronext/shared';
 import type { DocType } from '@mygronext/shared';
 import type { SapAccountRows, SapLineRow, SapOpenItemRow } from './queries.js';
@@ -472,21 +473,93 @@ const clean = (v: unknown): string =>
     : '';
 
 /**
- * Ship-to addresses (Ruling 247): each SAP name once, its non-empty lines (building, street,
- * block, then "City ZipCode", then state), at most 4 and 100 characters each. A row whose name
- * is empty or too long is left out (an order could not name it back to SAP).
+ * SAP's state codes on GroNext's CRD1 rows (OCST, Country 'IN', read 23-11-2026), as a partner
+ * reads them. A code not here is shown as SAP holds it.
+ */
+const STATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  AN: 'Andaman and Nicobar Islands',
+  AP: 'Andhra Pradesh',
+  AR: 'Arunachal Pradesh',
+  AS: 'Assam',
+  BR: 'Bihar',
+  CG: 'Chhattisgarh',
+  CH: 'Chandigarh',
+  DD: 'Daman and Diu',
+  DL: 'Delhi',
+  DN: 'Dadra and Nagar Haveli',
+  GA: 'Goa',
+  GJ: 'Gujarat',
+  HP: 'Himachal Pradesh',
+  HR: 'Haryana',
+  JH: 'Jharkhand',
+  JK: 'Jammu and Kashmir',
+  KL: 'Kerala',
+  KT: 'Karnataka',
+  LD: 'Lakshadweep',
+  MH: 'Maharashtra',
+  ML: 'Meghalaya',
+  MN: 'Manipur',
+  MP: 'Madhya Pradesh',
+  MZ: 'Mizoram',
+  NL: 'Nagaland',
+  OR: 'Odisha',
+  PN: 'Punjab',
+  PY: 'Puducherry',
+  RJ: 'Rajasthan',
+  SK: 'Sikkim',
+  TL: 'Telangana',
+  TN: 'Tamil Nadu',
+  TR: 'Tripura',
+  UK: 'Uttarakhand',
+  UP: 'Uttar Pradesh',
+  WB: 'West Bengal',
+});
+
+/**
+ * One address part as a partner reads it (Ruling 341): cleaned, a space after a comma that runs
+ * into a letter ("Circle,L.P.Savani" -> "Circle, L.P.Savani"), no trailing commas or stops.
+ */
+const addressPart = (v: unknown): string =>
+  clean(v)
+    .replace(/,(?=\p{L})/gu, ', ')
+    .replace(/[\s,;]+$/u, '')
+    .replace(/^[\s,;]+/u, '');
+
+/**
+ * Ship-to addresses (Rulings 247, 341): each SAP name once, its non-empty lines in the order
+ * Address2, Address3, Street, Block, Building, "City – ZipCode", state name; a part equal to an
+ * earlier one (ignoring case) is dropped. At most SHIP_TO_MAX_LINES lines of 100 characters. A
+ * row whose name is empty or too long is left out (an order could not name it back to SAP).
  */
 function buildShipTo(rows: SapAccountRows): ShipToRow[] {
   const out = new Map<string, ShipToRow>();
   for (const r of rows.shipTo) {
     const name = clean(r.Address);
     if (name === '' || name.length > MAX_ADDRESS_NAME || out.has(name)) continue;
-    const cityPin = [clean(r.City), clean(r.ZipCode)].filter(Boolean).join(' ');
-    const lines = [clean(r.Building), clean(r.Street), clean(r.Block), cityPin, clean(r.State)]
-      .filter((l) => l !== '')
-      .map((l) => l.slice(0, MAX_ADDRESS_LINE))
-      .slice(0, 4);
-    out.set(name, { sapAddress: name, lines, isDefault: r.IsDefault === 'Y' });
+    const cityPin = [addressPart(r.City), addressPart(r.ZipCode)].filter(Boolean).join(' – ');
+    const state = addressPart(r.State);
+    const parts = [
+      addressPart(r.Address2),
+      addressPart(r.Address3),
+      addressPart(r.Street),
+      addressPart(r.Block),
+      addressPart(r.Building),
+      cityPin,
+      STATE_NAMES[state.toUpperCase()] ?? state,
+    ];
+    const seen = new Set<string>();
+    const lines: string[] = [];
+    for (const p of parts) {
+      const key = p.toLowerCase();
+      if (p === '' || seen.has(key)) continue;
+      seen.add(key);
+      lines.push(p.slice(0, MAX_ADDRESS_LINE));
+    }
+    out.set(name, {
+      sapAddress: name,
+      lines: lines.slice(0, SHIP_TO_MAX_LINES),
+      isDefault: r.IsDefault === 'Y',
+    });
   }
   const list = [...out.values()].sort((a, b) => byText(a.sapAddress, b.sapAddress));
   // One default at most: the first marked one.

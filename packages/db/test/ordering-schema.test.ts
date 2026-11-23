@@ -204,6 +204,34 @@ describe('ordering schema (migration 028)', () => {
     await expect(order(firmA, personA, hash('a'))).rejects.toThrow(/duplicate key/);
   });
 
+  it('a ship-to and an order hold up to 7 address lines (migration 035, Ruling 341)', async () => {
+    const lines = (n: number) =>
+      `ARRAY[${Array.from({ length: n }, (_, i) => `'L${i}'`).join(', ')}]`;
+    await seed.sync.query(
+      `INSERT INTO dealer.ship_to (firm_id, sap_address, lines) VALUES ($1, 'Seven', ${lines(7)})`,
+      [firmA],
+    );
+    await expect(
+      seed.sync.query(
+        `INSERT INTO dealer.ship_to (firm_id, sap_address, lines) VALUES ($1, 'Eight', ${lines(8)})`,
+        [firmA],
+      ),
+    ).rejects.toThrow(/check/);
+    const insertOrder = (n: number) =>
+      seed.admin.query(
+        `INSERT INTO dealer.order_request (firm_id, person_id, role, payload_hash, units,
+           line_count, total_incl_gst, ship_to_address, ship_to_lines, confirmed_by_code)
+         VALUES ($1, $2, 'owner', $3, 1, 1, '1.00', 'Seven', ${lines(n)}, false)`,
+        [firmA, personA, hash(`lines-${n}`)],
+      );
+    await insertOrder(7);
+    await expect(insertOrder(8)).rejects.toThrow(/check/);
+    await seed.admin.query(`DELETE FROM dealer.order_request WHERE payload_hash = $1`, [
+      hash('lines-7'),
+    ]);
+    await seed.sync.query(`DELETE FROM dealer.ship_to WHERE sap_address = 'Seven'`);
+  });
+
   it('the sync updates states, outcomes and push columns only', async () => {
     const s = seed.sync;
     await s.query(

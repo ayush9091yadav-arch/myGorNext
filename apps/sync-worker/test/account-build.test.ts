@@ -656,15 +656,84 @@ describe('ship-to addresses (plan 13, Ruling 247)', () => {
     expect(build().shipTo).toEqual([
       {
         sapAddress: 'Godown',
-        lines: ['Unit 4, Test Estate', 'Ring Road', 'Ahmedabad 380001', 'GJ'],
+        lines: [
+          'Unit 4, Test Estate',
+          'Behind Test Bank',
+          'Ring Road',
+          'Ahmedabad – 380001',
+          'Gujarat',
+        ],
         isDefault: false,
       },
       {
         sapAddress: 'Shop',
-        lines: ['12 Market Lane', 'Near Test Circle', 'Ahmedabad 380009', 'GJ'],
+        lines: ['12 Market Lane', 'Near Test Circle', 'Ahmedabad – 380009', 'Gujarat'],
         isDefault: true,
       },
     ]);
+  });
+
+  it("Address2 and Address3 come first, as GroNext's SAP holds the address (Ruling 341)", () => {
+    const rows = sapRows();
+    // C00899's "Ship To-VIP Road," as SAP holds it (read-only, 23-11-2026).
+    rows.shipTo = [
+      {
+        Address: 'Ship To-VIP Road,',
+        Address2: 'G-4,5, Western Shoppers,',
+        Address3: 'Opp. Shyambaba Mandir, Althan,',
+        Building: '',
+        Street: 'VIP Road',
+        Block: null,
+        City: 'SURAT',
+        ZipCode: '395007',
+        State: 'GJ',
+        IsDefault: 'N',
+      },
+      {
+        Address: 'Ship To',
+        Address2: 'G-4 Shivalik Western,',
+        Address3: 'Besides Bank of Baroda,',
+        Building: null,
+        Street: 'Riverdale Circle,L.P.Savani Road,Adajan,Surat',
+        Block: 'Adajan',
+        City: 'SURAT',
+        ZipCode: '395009',
+        State: 'ZZ',
+        IsDefault: 'Y',
+      },
+    ];
+    const out = build(rows).shipTo;
+    // The name is kept exactly: an order sends it back to SAP as ShipToCode.
+    expect(out.map((a) => a.sapAddress)).toEqual(['Ship To', 'Ship To-VIP Road,']);
+    expect(out[1]!.lines).toEqual([
+      'G-4,5, Western Shoppers',
+      'Opp. Shyambaba Mandir, Althan',
+      'VIP Road',
+      'SURAT – 395007',
+      'Gujarat',
+    ]);
+    // A space after a comma that runs into a letter; a part repeated (any case) is dropped
+    // only when equal to an earlier one; an unknown state code stays as SAP holds it.
+    expect(out[0]!.lines).toEqual([
+      'G-4 Shivalik Western',
+      'Besides Bank of Baroda',
+      'Riverdale Circle, L.P.Savani Road, Adajan, Surat',
+      'Adajan',
+      'SURAT – 395009',
+      'ZZ',
+    ]);
+  });
+
+  it('a part equal to an earlier one is dropped; only City or only PIN stands alone', () => {
+    const rows = sapRows();
+    const base = rows.shipTo[0]!;
+    rows.shipTo = [
+      { ...base, Address: 'A', Address2: 'Ring Road', Street: 'RING ROAD,', ZipCode: null },
+      { ...base, Address: 'B', Address2: null, Address3: null, City: ' ', State: null },
+    ];
+    const [a, b] = build(rows).shipTo;
+    expect(a!.lines).toEqual(['Ring Road', 'Behind Test Bank', 'Ahmedabad', 'Gujarat']);
+    expect(b!.lines).toEqual(['Ring Road', '380001']);
   });
 
   it('drops empty or over-long names and repeats, caps lines, keeps one default', () => {
@@ -673,7 +742,7 @@ describe('ship-to addresses (plan 13, Ruling 247)', () => {
     rows.shipTo = [
       { ...base, Address: '  ', IsDefault: 'Y' },
       { ...base, Address: 'X'.repeat(51) },
-      { ...base, Address: 'A', Building: 'b'.repeat(150), IsDefault: 'Y' },
+      { ...base, Address: 'A', Address2: 'b'.repeat(150), IsDefault: 'Y' },
       { ...base, Address: 'A', Street: 'again' },
       { ...base, Address: 'B', Street: 'tab\there\nnew', IsDefault: 'Y' },
     ];
@@ -683,7 +752,7 @@ describe('ship-to addresses (plan 13, Ruling 247)', () => {
       ['B', false],
     ]);
     expect(out[0]!.lines[0]).toHaveLength(100);
-    expect(out[1]!.lines[1]).toBe('tab here new');
-    for (const a of out) expect(a.lines.length).toBeLessThanOrEqual(4);
+    expect(out[1]!.lines[2]).toBe('tab here new');
+    for (const a of out) expect(a.lines.length).toBeLessThanOrEqual(7);
   });
 });

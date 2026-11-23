@@ -10,12 +10,15 @@ import {
   OrderRequestPush,
   OrderStatusAnswer,
   PARTNER_REF_RE,
+  SHIP_TO_MAX_LINES,
+  ShipTo,
   cleanPartnerRef,
   cleanRemarks,
   lineTotal,
   orderErrorText,
   orderRef,
   remarksProblem,
+  shipToLabel,
   stockKeysIn,
 } from '../src/index.js';
 
@@ -116,5 +119,24 @@ describe('ordering contract (plan 13)', () => {
     expect(cleanPartnerRef('   ')).toBeNull();
     expect(PARTNER_REF_RE.test('PO/2026-11.7')).toBe(true);
     expect(PARTNER_REF_RE.test('<script>')).toBe(false);
+  });
+
+  test('a ship-to name reads tidily; the SAP name itself is unchanged (Ruling 341)', () => {
+    expect(shipToLabel('Ship To')).toBe('Main address');
+    expect(shipToLabel('Ship To-VIP Road,')).toBe('VIP Road');
+    expect(shipToLabel('Ship To-Ichhapore Godown,')).toBe('Ichhapore Godown');
+    expect(shipToLabel('Ship To-Majura Gate')).toBe('Majura Gate');
+    expect(shipToLabel('SHIP TO - Vapi ')).toBe('Vapi');
+    expect(shipToLabel('Godown')).toBe('Godown');
+    expect(shipToLabel('Shipyard Road,')).toBe('Shipyard Road');
+    expect(shipToLabel(' , ')).toBe('Main address');
+  });
+
+  test('a ship-to holds up to 7 lines (Ruling 341)', () => {
+    const a = { id: ID, name: 'Ship To', isDefault: true };
+    const lines = (n: number) => Array.from({ length: n }, (_, i) => `Line ${i + 1}`);
+    expect(SHIP_TO_MAX_LINES).toBe(7);
+    expect(ShipTo.safeParse({ ...a, lines: lines(7) }).success).toBe(true);
+    expect(ShipTo.safeParse({ ...a, lines: lines(8) }).success).toBe(false);
   });
 });

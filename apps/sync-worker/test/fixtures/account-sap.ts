@@ -379,12 +379,15 @@ export function sapRows(): SapAccountRows {
       { ItemCode: 'CAT-0001', LastOn: '2026-04-10' },
       { ItemCode: 'CAT-0007', LastOn: '2026-04-05' },
     ],
-    // Plan 13: two ship-to addresses (synthetic), the second SAP's default.
+    // Plan 13: two ship-to addresses (synthetic), the second SAP's default. As GroNext's SAP holds
+    // them (Ruling 341): the main lines in Address2/Address3, trailing commas and all.
     shipTo: [
       {
         Address: 'Godown',
-        Building: 'Unit 4, Test Estate',
-        Street: 'Ring Road',
+        Address2: 'Unit 4, Test Estate,',
+        Address3: 'Behind Test Bank,',
+        Building: '',
+        Street: 'Ring Road,',
         Block: null,
         City: 'Ahmedabad',
         ZipCode: '380001',
@@ -393,6 +396,8 @@ export function sapRows(): SapAccountRows {
       },
       {
         Address: 'Shop',
+        Address2: null,
+        Address3: null,
         Building: null,
         Street: '12 Market Lane',
         Block: 'Near Test Circle',

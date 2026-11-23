@@ -142,11 +142,12 @@ const cart = (over: Partial<Cart> = {}): Cart => ({
   ...over,
 });
 const shipTo: ShipTo[] = [
-  { id: ID, name: 'Main shop', lines: ['12 Market Road', 'Ahmedabad 380001'], isDefault: true },
+  { id: ID, name: 'Ship To', lines: ['12 Market Road', 'Ahmedabad – 380001'], isDefault: true },
   {
     id: '2b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b',
-    name: 'Godown',
-    lines: ['Plot 4, GIDC'],
+    // SAP's name, kept exactly; shown tidied (Ruling 341).
+    name: 'Ship To-Godown,',
+    lines: ['Plot 4, GIDC', 'Behind Test Bank', 'Ring Road', 'Ahmedabad – 380015', 'Gujarat'],
     isDefault: false,
   },
 ];
@@ -192,7 +193,7 @@ const detail = (over: Partial<OrderDetail> = {}): OrderDetail => ({
       approvedUnitPriceInclGst: null,
     },
   ],
-  shipTo: { name: 'Main shop', lines: ['12 Market Road'] },
+  shipTo: { name: 'Ship To-Main shop,', lines: ['12 Market Road', 'Surat – 395009', 'Gujarat'] },
   remarks: 'Please send by Monday',
   partnerRef: 'PO 17',
   invoices: [{ number: '20456', date: '2026-11-23', documentId: null }],
@@ -453,6 +454,11 @@ describe('review, code and sent (Rulings 247-253)', () => {
     const inputs = all(tree).filter((e) => e.type === 'TextInput');
     expect(inputs.map((i) => i.props['maxLength'])).toEqual([300, 30]);
     const said = textOf(tree);
+    // Ruling 341: every SAP address line, the name tidied.
+    expect(said).toContain('Main address');
+    expect(said).toContain('Godown');
+    for (const l of shipTo[1]!.lines) expect(said).toContain(l);
+    expect(said).not.toMatch(/Ship To/);
     expect(said).toContain(
       'This order is above ₹1,00,000, so we send a fresh code on WhatsApp to your registered number, so only you can send it.',
     );
@@ -546,6 +552,9 @@ describe('orders (Rulings 254-258)', () => {
     expect(said).toContain('Updates from GroNext can take up to 5 minutes to show here.');
     expect(said).toContain('Declined by GroNext');
     expect(said).not.toMatch(/Billed|Dispatched|Delivered/);
+    // Ruling 341: the address name tidied, every line shown.
+    expect(said).toContain('Main shop12 Market RoadSurat – 395009Gujarat');
+    expect(said).not.toMatch(/Ship To/);
     expect(said).not.toMatch(BANNED_ORDER_WORDS);
     press(
       all(tree).find(
