@@ -182,7 +182,7 @@ describe('prices (decision 102, Ruling 114)', () => {
   it('bundle and offers blocks render nothing when there are none', () => {
     const p = product();
     expect(ps.BundleBlock({ p })).toBeNull();
-    expect(ps.ProductOffers({ p, role: 'owner', onOpen: vi.fn() })).toBeNull();
+    expect(ps.ProductOffers({ p, onOpen: vi.fn() })).toBeNull();
     const withOffer = textOf(
       render(ps.ProductView, {
         p: product({ offers: [{ ...offer(), lines: [] }] }),
@@ -191,7 +191,7 @@ describe('prices (decision 102, Ruling 114)', () => {
       }),
     );
     // an offer from an older API without lines: its headline, and See all offers
-    expect(withOffer).toContain('Offers');
+    expect(withOffer).toContain('Customer offers');
     expect(withOffer).toContain('Nova: ₹2,000 cashback');
     expect(withOffer).toContain('See all offers');
   });
@@ -604,41 +604,30 @@ describe('product page offers (Ruling 344)', () => {
     offers: [{ ...offer(), lines }],
   });
 
-  it('a price role: Buy for and EMI a month, the figure on a yellow mark, the bank, the amount', () => {
-    const onOpen = vi.fn();
-    const tree = render(ps.ProductOffers, { p, role: 'owner', onOpen });
-    const text = textOf(tree);
-    for (const w of [
-      'Offers',
-      'Buy for ₹93,100',
-      'ICICI Bank Credit Card',
-      '₹4,900',
-      'EMI ₹32,433 × 3m',
-      '−₹700',
-      'See all offers',
-    ])
-      expect(text).toContain(w);
-    const lead = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Buy for ₹93,100');
-    expect(JSON.stringify(lead?.props['style'])).toContain('#FFCC00');
-    const cardLink = all(tree).find((e) =>
-      String(e.props['accessibilityLabel']).startsWith('Buy for ₹93,100'),
-    );
-    (cardLink?.props['onPress'] as () => void)();
-    expect(onOpen).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
-    const seeAll = all(tree).find(
-      (e) => e.props['accessibilityRole'] === 'link' && textOf(e).startsWith('See all offers'),
-    );
-    (seeAll?.props['onPress'] as () => void)();
-    expect(onOpen).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
-  });
-
-  it('a role without prices: the brand-stated benefit only, never a computed figure', () => {
-    for (const role of ['viewer', 'accounts'] as const) {
-      const text = textOf(render(ps.ProductOffers, { p, role, onOpen: vi.fn() }));
-      expect(text, role).toContain('5% cashback, up to ₹5,000');
-      expect(text, role).toContain('No-cost EMI · 3 months');
-      expect(text, role).toContain('₹700');
-      expect(text, role).not.toMatch(/Buy for|EMI ₹|98,000|93,100|4,900/);
+  it('every role: the cashback details as the brand stated them, never a computed price (Ruling 347)', () => {
+    for (const role of ['owner', 'viewer', 'accounts'] as const) {
+      const onOpen = vi.fn();
+      const tree = render(ps.ProductOffers, { p, onOpen });
+      const text = textOf(tree);
+      for (const w of [
+        'Customer offers',
+        '5% cashback',
+        'up to ₹5,000',
+        'ICICI Bank Credit Card',
+        '₹700 cashback',
+        'No-cost EMI',
+        '3 months',
+        'See all offers',
+      ])
+        expect(text, role).toContain(w);
+      expect(text, role).not.toMatch(/Buy for|EMI ₹|× \dm|98,000|93,100|4,900/);
+      const lead = all(tree).find((e) => e.type === 'Text' && textOf(e) === '5% cashback');
+      expect(JSON.stringify(lead?.props['style'])).toContain('#FFCC00');
+      const cardLink = all(tree).find((e) =>
+        String(e.props['accessibilityLabel']).startsWith('5% cashback'),
+      );
+      (cardLink?.props['onPress'] as () => void)();
+      expect(onOpen).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
     }
   });
 

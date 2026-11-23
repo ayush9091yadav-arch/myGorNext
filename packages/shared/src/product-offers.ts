@@ -5,11 +5,13 @@ import { EMI_LABEL, type OfferBenefit } from './offers.js';
 /*
  * Ruling 344 (owner 23-11-2026): the product page's "Offers" row, one card per benefit of the
  * live brand offers covering the product (the marketplace pattern). Built from the structured
- * line fields only (decision 120). A computed figure ("Buy for", EMI a month) needs the
- * product's GST-inclusive price, which only a price role receives: called with `price` null
- * (any other role, a stale or price-on-request product) a card carries only what the brand
- * stated (a flat cashback, a percentage, the banks, the EMI tenures), never a figure derived
- * from GroNext's price.
+ * line fields only (decision 120).
+ *
+ * Ruling 347 (owner 23-11-2026): brand offers are CONSUMER offers (the reseller's customer pays
+ * by UPI or card and gets the cashback). A figure worked out from GroNext's price to the dealer
+ * ("Buy for ₹12,800 with cashback", "EMI ₹X a month") is misleading, so none is ever computed:
+ * each card states only what the brand stated (the cashback, how the customer pays, the bill it
+ * needs, the banks or apps, the EMI tenures, the last day).
  */
 
 export type BenefitCardKind = 'cashback' | 'upi' | 'emi' | 'other';
@@ -18,13 +20,13 @@ export interface BenefitCard {
   key: string;
   offerId: string;
   kind: BenefitCardKind;
-  /** The computed figure, shown bold on a yellow mark ("Buy for ₹97,900"); null when none. */
+  /** The benefit, shown bold on a yellow mark ("₹1,500 cashback", "No-cost EMI"); null when none. */
   lead: string | null;
-  /** The rest of the first line ("with cashback", "No-cost EMI", the brand's own text). */
+  /** How the customer gets it ("on UPI payment, bills from ₹39,999 · till 30-11"). */
   text: string;
-  /** The banks or the card the benefit is on, as the brand stated them. */
+  /** The banks, cards or payment apps, as the brand stated them. */
   bank: string | null;
-  /** Right-aligned: the cashback ("₹4,895") or the EMI saving ("−₹700"); null when none. */
+  /** Kept for the tile layout; never a figure derived from a price (Ruling 347). Always null. */
   amount: string | null;
 }
 
@@ -40,9 +42,6 @@ const paiseOf = (m: string | null): number => {
 /** "₹4,895" for whole rupees, "₹2,447.50" otherwise. */
 const money = (paise: number): string => formatInr((paise / 100).toFixed(2)).replace(/\.00$/, '');
 
-/** Whole rupees, rounded ("Buy for" and EMI a month). */
-const roundRupees = (paise: number): string => money(Math.round(paise / 100) * 100);
-
 /** EMI tenures in months from the brand's text ("3 & 6 Mo, 9 Mo, 12 Mo" -> [3, 6, 9, 12]). */
 export function emiMonths(text: string | null): number[] {
   if (!text) return [];
@@ -50,154 +49,101 @@ export function emiMonths(text: string | null): number[] {
   return [...new Set(out)].sort((a, b) => a - b);
 }
 
-const flatCash = (l: OfferBenefit): number => paiseOf(l.cardCashback) || paiseOf(l.slabCashback);
+/** "till 30-11" from a yyyy-mm-dd date; '' when none. */
+const till = (d: string | null): string => {
+  const m = d ? /^\d{4}-(\d{2})-(\d{2})/.exec(d) : null;
+  return m ? `till ${m[2]}-${m[1]}` : '';
+};
 
-/**
- * Slab lines ("₹2,500 on a bill of ₹59,999 or more"): with a price, only the highest slab the
- * price reaches applies, per offer and bank group; a slab above the price does not apply.
- * Without a price, one card per bank group says "Up to" the largest slab.
- */
-function slabGroups(o: ProductOffer, price: number | null) {
-  const plain: OfferBenefit[] = [];
-  const groups = new Map<string, OfferBenefit[]>();
-  for (const l of o.lines) {
-    if (paiseOf(l.minBill) === 0) {
-      plain.push(l);
-      continue;
-    }
-    if (price !== null && price < paiseOf(l.minBill)) continue;
-    const k = [l.banks, l.cardLabel, l.emiType, l.emiTenures, l.validTo].join('~');
-    groups.set(k, [...(groups.get(k) ?? []), l]);
-  }
-  return { plain, groups: [...groups.values()] };
-}
+const join = (...parts: string[]): string => parts.filter((x) => x !== '').join(' · ');
 
-function cashTiles(
-  l: OfferBenefit,
-  price: number | null,
-  emit: (t: Omit<BenefitCard, 'key' | 'offerId'>) => void,
-): boolean {
+function lineCards(l: OfferBenefit, emit: (t: Omit<BenefitCard, 'key' | 'offerId'>) => void) {
   let any = false;
-  const bank = l.banks ?? l.cardLabel;
-  const flat = flatCash(l);
+  const bill = paiseOf(l.minBill) > 0 ? `bills from ${money(paiseOf(l.minBill))}` : '';
+  const end = till(l.validTo);
+  const cardBank = l.banks ?? l.cardLabel;
+  const flat = paiseOf(l.cardCashback) || paiseOf(l.slabCashback);
   const pct = l.cardCashbackPct !== null && l.cardCashbackPct > 0 ? l.cardCashbackPct : 0;
   const cap = paiseOf(l.maxAmount);
-  let cash = flat;
-  if (cash === 0 && pct > 0 && price !== null) {
-    cash = Math.round((price * pct) / 100);
-    if (cap > 0) cash = Math.min(cash, cap);
-  }
-  if (cash > 0 && price !== null && price - cash > 0) {
+  if (flat > 0) {
     emit({
       kind: 'cashback',
-      lead: `Buy for ${roundRupees(price - cash)}`,
-      text: 'with cashback',
-      bank,
-      amount: money(cash),
+      lead: `${money(flat)} cashback`,
+      text: join('to your customer on card payment', bill, end),
+      bank: cardBank,
+      amount: null,
     });
     any = true;
-  } else if (flat > 0) {
-    emit({ kind: 'cashback', lead: null, text: 'Cashback', bank, amount: money(flat) });
-    any = true;
   } else if (pct > 0) {
-    const p = Number(pct.toFixed(2));
     emit({
       kind: 'cashback',
-      lead: null,
-      text: `${p}% cashback${cap > 0 ? `, up to ${money(cap)}` : ''}`,
-      bank,
+      lead: `${Number(pct.toFixed(2))}% cashback`,
+      text: join(
+        'to your customer on card payment',
+        cap > 0 ? `up to ${money(cap)}` : '',
+        bill,
+        end,
+      ),
+      bank: cardBank,
       amount: null,
     });
     any = true;
   }
   const upi = paiseOf(l.upiCashback);
   if (upi > 0) {
-    const ub = l.upiNote ? `UPI · ${l.upiNote}` : 'UPI';
-    if (price !== null && price - upi > 0)
-      emit({
-        kind: 'upi',
-        lead: `Buy for ${roundRupees(price - upi)}`,
-        text: 'with UPI cashback',
-        bank: ub,
-        amount: money(upi),
-      });
-    else emit({ kind: 'upi', lead: null, text: 'UPI cashback', bank: ub, amount: money(upi) });
+    emit({
+      kind: 'upi',
+      lead: `${money(upi)} cashback`,
+      text: join('to your customer on UPI payment', bill, end),
+      bank: l.upiNote,
+      amount: null,
+    });
     any = true;
   }
   if (l.emiType !== null) {
     const months = emiMonths(l.emiTenures);
-    // An EMI saving is the line's flat cashback when the brand says it is on EMI too.
-    const saving = /emi/i.test(l.cardLabel ?? '') ? flat : 0;
-    const n = months.length > 0 ? months[months.length - 1]! : 0;
-    // Only a no-cost EMI can be worked out: a low-cost EMI's interest is not stated.
-    if (l.emiType === 'no_cost' && price !== null && n > 0 && price - saving > 0)
-      emit({
-        kind: 'emi',
-        lead: `EMI ${roundRupees((price - saving) / n)} × ${n}m`,
-        text: EMI_LABEL.no_cost,
-        bank: l.banks ?? l.cardLabel,
-        amount: saving > 0 ? `−${money(saving)}` : null,
-      });
-    else
-      emit({
-        kind: 'emi',
-        lead: null,
-        text: `${EMI_LABEL[l.emiType]}${months.length > 0 ? ` · ${months.join(', ')} months` : ''}`,
-        bank: l.banks ?? l.cardLabel,
-        amount: null,
-      });
+    emit({
+      kind: 'emi',
+      lead: EMI_LABEL[l.emiType],
+      text: join(
+        'for your customer',
+        months.length > 0 ? `${months.join(', ')} months` : '',
+        bill,
+        end,
+      ),
+      bank: l.banks ?? l.cardLabel,
+      amount: null,
+    });
     any = true;
   }
-  return any;
+  if (!any && l.benefitText)
+    emit({
+      kind: 'other',
+      lead: null,
+      text: join(l.benefitText, end),
+      bank: l.banks,
+      amount: null,
+    });
 }
 
 /**
- * The product page's offer cards (Ruling 344). `price` is the product's GST-inclusive price
- * for a price role, else null. Cards from the same offer that say the same are shown once;
- * computed cards first, at most BENEFIT_CARDS_MAX.
+ * The product page's offer cards (Rulings 344, 347): every benefit line of the live brand
+ * offers, as the brand stated it, the same for every role. Identical cards of one offer are
+ * shown once; at most BENEFIT_CARDS_MAX.
  */
-export function benefitCards(offers: readonly ProductOffer[], price: string | null): BenefitCard[] {
-  const p = price === null ? null : paiseOf(price) || null;
+export function benefitCards(offers: readonly ProductOffer[]): BenefitCard[] {
   const out: BenefitCard[] = [];
   const seen = new Set<string>();
   for (const o of offers) {
     const emit = (t: Omit<BenefitCard, 'key' | 'offerId'>) => {
-      const key = [o.id, t.kind, t.lead, t.text, t.bank, t.amount].join('|');
+      const key = [o.id, t.kind, t.lead, t.text, t.bank].join('|');
       if (seen.has(key)) return;
       seen.add(key);
       out.push({ ...t, key, offerId: o.id });
     };
-    const { plain, groups } = slabGroups(o, p);
-    for (const l of plain) {
-      const any = cashTiles(l, p, emit);
-      if (!any && l.benefitText)
-        emit({ kind: 'other', lead: null, text: l.benefitText, bank: l.banks, amount: null });
-    }
-    for (const g of groups) {
-      const top = g.reduce((a, b) => (paiseOf(b.minBill) > paiseOf(a.minBill) ? b : a));
-      if (p !== null) {
-        cashTiles(top, p, emit);
-        continue;
-      }
-      const best = g.reduce((a, b) => (flatCash(b) > flatCash(a) ? b : a));
-      const low = Math.min(...g.map((l) => paiseOf(l.minBill)));
-      if (flatCash(best) > 0)
-        emit({
-          kind: 'cashback',
-          lead: null,
-          text: `Cashback on bills from ${money(low)}`,
-          bank: best.banks ?? best.cardLabel,
-          amount: `${g.length > 1 ? 'Up to ' : ''}${money(flatCash(best))}`,
-        });
-      else cashTiles(best, null, emit);
-    }
+    for (const l of o.lines) lineCards(l, emit);
   }
-  const rank = (t: BenefitCard) => (t.lead !== null ? 0 : t.amount !== null ? 1 : 2);
-  return out
-    .map((t, i) => ({ t, i }))
-    .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
-    .map((x) => x.t)
-    .slice(0, BENEFIT_CARDS_MAX);
+  return out.slice(0, BENEFIT_CARDS_MAX);
 }
 
 /** Where "See all offers" goes: the one offer, else the brand's offers, else all offers. */

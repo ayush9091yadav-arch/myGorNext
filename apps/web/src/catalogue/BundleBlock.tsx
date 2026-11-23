@@ -1,13 +1,11 @@
 import {
   addOnLabel,
   benefitCards,
-  can,
   seeAllOffers,
   type BenefitCard,
   type Product,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
-import { useMe } from '../session';
 import { offerHash, offersHash } from './useCatalogue';
 import './offers.css';
 
@@ -54,14 +52,12 @@ function BenefitTile({ c }: { c: BenefitCard }) {
 
 /**
  * Ruling 344 (owner 23-11): "Offers" on the product page, a row of cards, one per benefit of
- * the live brand offers covering this product, then "See all offers". A computed figure only
- * for a price role with a price; nothing when there are no offers.
+ * the live brand offers covering this product, then "See all offers". Consumer offers: no figure is
+ * worked out from GroNext's price (Ruling 347); nothing when there are no offers.
  */
 export function ProductOffers({ p }: { p: Product }) {
-  const me = useMe();
   if (p.offers.length === 0) return null;
-  const price = can(me.role, 'catalogue.price') ? (p.price?.amountInclGst ?? null) : null;
-  const cards = benefitCards(p.offers, price);
+  const cards = benefitCards(p.offers);
   const all = seeAllOffers(p.offers);
   const more =
     'offerId' in all ? offerHash(all.offerId) : offersHash(all.brand ? { brand: all.brand } : {});
@@ -71,7 +67,7 @@ export function ProductOffers({ p }: { p: Product }) {
         <span className="pp-pct" aria-hidden="true">
           <Icon name="percent" size={14} />
         </span>
-        Offers
+        Customer offers
       </h2>
       {cards.length > 0 ? (
         <ul className="bcards" aria-label="Offers on this product">

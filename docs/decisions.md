@@ -673,3 +673,13 @@ Plan 5a (rulings 153-175) closed every item below except those named in Ruling 1
 - The commerce-first direction and the 01-12 schedule are the owner's call.
 
 339. **No watermark (supersedes 222).** The tiled "<card code> · <dd-mm-yyyy>" line over protected screens is removed from the app (the web never had one). Owner, 23-11-2026: "Amazon never does it; I do not want to see it" (asked why the firm code and a date showed on every screen). The screenshot block (Ruling 220), the screenshot report (221) and the app-switcher blur stay; they do not depend on the watermark. `/me` still returns `firm.code` (unused by the app now). Where 238 and 264 say the watermark covers a screen, read: the block and the report. Why: owner's word. Undo: restore `security/Watermark.tsx` and its mount in `Home.tsx` (git history, Ruling 222).
+
+## Ruling 347 (owner 23-11-2026): brand offers are consumer offers, no computed price
+
+The product page's offer cards never show a figure worked out from GroNext's price to the dealer
+("Buy for ₹12,800 with cashback", "EMI ₹X a month"): the cashback goes to the reseller's
+customer, so subtracting it from the dealer price misleads. Each card states only what the brand
+stated: the cashback ("₹1,500 cashback"), how the customer gets it ("to your customer on UPI
+payment"), the bill it needs, the banks or UPI apps, the EMI type and tenures, and the last day.
+Same for every role. The row is titled "Customer offers". Cost if wrong: dealers lose a quick
+"customer pays" figure; a later calculator on the dealer's own selling price can add it back.

@@ -154,21 +154,12 @@ function BenefitTile({ c, onOpen }: { c: BenefitCard; onOpen: (id: string) => vo
 
 /**
  * Ruling 344 (owner 23-11): "Offers" on the product page, a row of cards, one per benefit of
- * the live brand offers covering this product, then "See all offers". A computed figure only
- * for a price role with a price; nothing when there are no offers.
+ * the live brand offers covering this product, then "See all offers". Consumer offers: no figure is
+ * worked out from GroNext's price (Ruling 347); nothing when there are no offers.
  */
-export function ProductOffers({
-  p,
-  role,
-  onOpen,
-}: {
-  p: Product;
-  role: Role;
-  onOpen: (r: ShopRoute) => void;
-}) {
+export function ProductOffers({ p, onOpen }: { p: Product; onOpen: (r: ShopRoute) => void }) {
   if (p.offers.length === 0) return null;
-  const price = mayPrice(role) ? (p.price?.amountInclGst ?? null) : null;
-  const cards = benefitCards(p.offers, price);
+  const cards = benefitCards(p.offers);
   const all = seeAllOffers(p.offers);
   const openOffer = (id: string) => onOpen({ name: 'offer', id });
   return (
@@ -178,7 +169,7 @@ export function ProductOffers({
           <Icon name="percent" size={14} color={t.ink900} />
         </View>
         <Text style={p_.blockTitleIn} accessibilityRole="header">
-          Offers
+          Customer offers
         </Text>
       </View>
       {cards.length > 0 ? (
@@ -267,7 +258,7 @@ export function ProductView({
         <PriceBlock p={p} priced={mayPrice(role)} />
         {add !== undefined && priceView(p)?.kind === 'price' && add}
         <BundleBlock p={p} />
-        <ProductOffers p={p} role={role} onOpen={onOpen} />
+        <ProductOffers p={p} onOpen={onOpen} />
       </Sheet>
       <Sheet label="Specifications">
         <Text style={p_.blockTitle} accessibilityRole="header">

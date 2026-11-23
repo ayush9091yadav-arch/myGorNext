@@ -228,34 +228,30 @@ describe('product page offers (Ruling 344)', () => {
     return body;
   };
 
-  it('a price role: a row of cards with Buy for and EMI a month, the bank, the amount', async () => {
-    f.api({ [`GET /catalogue/products/${PID}`]: [product(true)] });
-    await open(`#product/${PID}`, as('owner'));
-    const region = within(await screen.findByRole('region', { name: 'Offers' }));
-    const cards = region.getAllByRole('listitem');
-    const buy = cards.find((c) => c.textContent?.includes('Buy for ₹93,100'));
-    expect(buy).toHaveTextContent('ICICI Bank Credit Card');
-    expect(buy).toHaveTextContent('₹4,900');
-    expect(buy?.querySelector('mark.bcard-lead')).toHaveTextContent('Buy for ₹93,100');
-    expect(within(buy!).getByRole('link')).toHaveAttribute('href', `#offer/${OID(1)}`);
-    const emi = cards.find((c) => c.textContent?.includes('EMI ₹32,433 × 3m'));
-    expect(emi).toHaveTextContent('−₹700');
-    expect(document.body.textContent).not.toMatch(BANNED_OFFER_WORDS);
-    expect(region.getByRole('link', { name: 'See all offers' })).toHaveAttribute(
-      'href',
-      `#offer/${OID(1)}`,
-    );
-  });
-
-  it('a role without prices: the brand-stated benefit only, never a computed figure', async () => {
-    for (const role of ['viewer', 'accounts'] as const) {
-      f.api({ [`GET /catalogue/products/${PID}`]: [product(false)] });
-      await open(`#product/${PID}`, as(role));
-      const region = await screen.findByRole('region', { name: 'Offers' });
-      expect(region).toHaveTextContent('5% cashback, up to ₹5,000');
-      expect(region).toHaveTextContent('No-cost EMI · 3 months');
-      expect(region).toHaveTextContent('₹700');
-      expect(region.textContent).not.toMatch(/Buy for|EMI ₹|98,000|93,100|4,900/);
+  it('every role: the cashback details as the brand stated them, never a computed price (Ruling 347)', async () => {
+    for (const [role, priced] of [
+      ['owner', true],
+      ['viewer', false],
+      ['accounts', false],
+    ] as const) {
+      f.api({ [`GET /catalogue/products/${PID}`]: [product(priced)] });
+      await open(`#product/${PID}`, role === 'owner' ? as('owner') : as(role));
+      const region = within(await screen.findByRole('region', { name: 'Customer offers' }));
+      const text = region.getByRole('list').textContent ?? '';
+      expect(text).toContain('5% cashback');
+      expect(text).toContain('up to ₹5,000');
+      expect(text).toContain('ICICI Bank Credit Card');
+      expect(text).toContain('No-cost EMI');
+      expect(text).toContain('3 months');
+      expect(text).toContain('₹700 cashback');
+      expect(text).not.toMatch(/Buy for|EMI ₹|× \dm|93,100|4,900/);
+      const first = region.getAllByRole('listitem')[0]!;
+      expect(within(first).getByRole('link')).toHaveAttribute('href', `#offer/${OID(1)}`);
+      expect(document.body.textContent).not.toMatch(BANNED_OFFER_WORDS);
+      expect(region.getByRole('link', { name: 'See all offers' })).toHaveAttribute(
+        'href',
+        `#offer/${OID(1)}`,
+      );
       cleanup();
     }
   });
