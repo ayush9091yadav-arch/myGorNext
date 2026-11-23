@@ -28,6 +28,7 @@ import {
   type PriceWithheld,
 } from '@mygronext/shared';
 import { apiUrl } from '../api/client';
+import { PrefetchFirst } from './prefetch';
 import { QuickAdd } from '../ordering/ui';
 import { Icon, type IconName } from '../account/icons';
 import { istParts } from '../account/ui';
@@ -83,6 +84,10 @@ export function Photo({
           source={{
             uri: apiUrl(`/catalogue/photos/${encodeURIComponent(id)}?size=${size}`),
             headers,
+            // Ruling 396: a photo's id changes when its bytes do, so a saved copy is always
+            // right: iOS uses its disk copy at any age (offline too); Android's image pipeline
+            // (Fresco) keeps its own disk cache by URL.
+            cache: 'force-cache',
           }}
           onError={() => setFailed(id)}
           style={u.img}
@@ -194,6 +199,7 @@ export function ProductGrid({
 }) {
   return (
     <View style={u.grid} accessibilityLabel="Products">
+      <PrefetchFirst ids={items.map((p) => p.id)} />
       {items.map((p) =>
         addable && priceView(p)?.kind === 'price' ? (
           <View key={p.id} style={u.cardHalf}>
@@ -219,6 +225,7 @@ export function ProductRail({
   const width = railCardWidth(useWindowDimensions().width);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
+      <PrefetchFirst ids={items.map((p) => p.id)} />
       {items.map((p) => (
         <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} />
       ))}

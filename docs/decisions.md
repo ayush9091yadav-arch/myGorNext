@@ -927,3 +927,57 @@ category; otherwise Top picks. Two more list reads on opening Shop (all products
 7 to 8 a row beside the rail at 1500 px (`minmax(112px, 1fr)`), the same light tile and centred
 label; brands are photo tiles there too. Product cards on a phone-width page are compact as in (b).
 Why: owner's word. Undo: git history of the Shop tiles, `shop-menu.ts` and the catalogue CSS.
+
+## Ruling 396 (owner 23-11-2026): saved copies for speed, and the phone works offline
+
+Owner: "Can we add caching etc to increase speed? And offline storing etc." Decisions taken for
+the owner (owner autonomy, 19-11). Amends 43 (the phone kept nothing but tokens) and 83 (the
+web's 5-minute copy). Partners still never get stock, serials or cost; prices only for the price
+roles, GST-inclusive; no pull-to-refresh anywhere.
+(a) **One stale-while-revalidate cache** (`@mygronext/shared` query-cache), used by every data
+hook on the phone and the web (`useAccountQuery`, the catalogue reads, the cart). Key = API path
+with its query. A held copy shows at once and the server is always asked again; the new answer
+swaps in without a flicker (the loading lines show on a first load only). Two asks for one key
+share one request. A cart change, an order placed (cart, orders, notifications, the home's
+bought-before) and notifications read mark their keys stale; open screens re-read them. A
+sync error (not synced, data older than 24 hours, not found) drops the copy and says so, as
+before. The web keeps a copy for 30 minutes (was 5) and shows nothing synced over 24 hours ago.
+(b) **ETag / conditional GET.** The read-only JSON reads (catalogue home, lists, product, offers,
+offer, notifications; outstanding, account summary, home credit, ledger, documents list,
+summary and detail) answer with `ETag: W/"…"` and 304 on a matching If-None-Match. The tag
+hashes the person, the firm and the role with the body, so one firm's (or role's) tag never
+matches another's reply even when the bytes are the same. Catalogue-side reads carry
+`Cache-Control: private, no-cache` (always re-checked, never kept by a shared proxy). The money
+reads keep `no-store` with the ETag: the apps send If-None-Match from their own cache, and no
+browser or phone HTTP cache writes a statement to disk in plain text. The web reads with
+`cache: 'no-store'` and its in-memory tag; the phone with its own tag.
+(c) **Fetch ahead.** The first 4 cards of a list or rail have their product page fetched ahead
+(at most 4 in any 5 seconds over the whole app; a page held fresh is not fetched again);
+hovering or focusing a card on the web fetches it. The web skips this on mobile data or Data
+Saver (navigator.connection); the phone cannot tell Wi-Fi without a new dependency, so it counts
+as an unknown network and the cap keeps it small.
+(d) **Photos.** A photo's id changes when its bytes do, so the phone asks for photos with
+`cache: 'force-cache'` (iOS uses its disk copy at any age, offline too); Android's image pipeline
+keeps its own disk cache by URL. No extra file cache was needed.
+(e) **Offline on the phone.** The copies of the catalogue, product, offers, cart, who is signed
+in, and the account's money reads (outstanding, summary, ledger, documents, invoice detail,
+notifications) are saved in one file in the app's private documents, `offline/cache.bin`,
+ENCRYPTED with AES-256-GCM (@noble/ciphers, already in the lockfile store; no new native module).
+The key is 32 random bytes (the platform's getRandomValues, else expo's native UUIDs hashed;
+never a non-secure generator) held only in the Keychain / Keystore through token-store.ts,
+this device only; the file's additional data binds it to the session (a hash of the bearer), so
+another session's file never opens and is removed. Never saved: OTPs or tokens (only the
+Keychain holds those), devices, team, issues, orders, login data. Copies older than 7 days are
+not loaded. The app opens on the saved copies without a connection (only on a network error,
+only this session's file) and shows a slim bar "You’re offline · showing saved info from
+dd-mm hh:mm"; each money screen keeps its own "as of" time. The cart may be changed offline:
+the changes are kept (encrypted, at most 50) and sent in order once online; a product not yet in
+the cart shows as "added on this phone" until then. **Placing an order needs a connection**:
+Proceed to review and Send order request are disabled offline with "Connect to the internet to
+place the order"; an order is never queued or sent later.
+(f) **Wipes.** Log out, any 401 (session revoked, device removed, signed out elsewhere), a firm
+switch and no session at start drop every copy: memory, the file and its key (photos may stay in
+the system image cache; their ids say nothing about a firm). The web keeps everything in memory
+only (never browser storage, never the HTTP disk cache) and clears it on log out and firm switch.
+Undo: git history of `query-cache.ts`, `etag.hook.ts`, `apps/mobile/src/offline/` and the two
+`useAccountQuery.ts`.

@@ -46,6 +46,7 @@ import { CartScreen } from './ordering/CartScreen';
 import { DeliverToRow, deliverToLabel, useShipTo } from './home/TopBar';
 import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
+import { OfflineBar } from './offline/OfflineBar';
 import { useSession } from './session';
 import { fontFamily, t } from './theme';
 
@@ -308,6 +309,7 @@ export function Home({ me }: { me: Me }) {
       {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home, then the
           thin "Deliver to" row that opens the firm switcher for 2+ firms. */}
       <View style={[s.top, { paddingTop: insets.top }]}>
+        <OfflineBar />
         {tab === 'home' && mayShop && !notifying && !orderTop && (
           <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
             <ShopSearch

@@ -241,13 +241,13 @@ describe('home', () => {
     await waitFor(() => expect(figures()).toHaveTextContent('₹777.00 Dr'));
   });
 
-  it('a copy older than 5 minutes is not shown', async () => {
+  it('a copy older than 30 minutes is not shown (Ruling 396; was 5)', async () => {
     f.api({ 'GET /account/summary': [summary()] });
     const user = await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'GET /account/outstanding': [notSynced] });
     await user.click(nav().getByRole('link', { name: 'Outstanding' }));
-    vi.setSystemTime(NOW.getTime() + 6 * 60_000);
+    vi.setSystemTime(NOW.getTime() + 31 * 60_000);
     const later = held(summary({ outstanding: '1.00' }));
     f.api({ 'GET /account/summary': [later.reply] });
     await user.click(nav().getByRole('link', { name: 'Home' }));

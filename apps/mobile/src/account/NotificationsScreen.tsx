@@ -4,6 +4,7 @@ import {
   NotificationCountResponse,
   NotificationsResponse,
   bellCount,
+  INVALIDATES,
   type Notification,
   type NotificationLink,
 } from '@mygronext/shared';
@@ -14,6 +15,7 @@ import { Icon, type IconName } from './icons';
 import { HelpCard, Sheet, istParts } from './ui';
 import { MessageSettings } from './MessageSettings';
 import { useAccountQuery } from './useAccountQuery';
+import { queryCache } from '../offline/cache';
 
 /** As on the web (Ruling 195): asked on open and every 60 seconds while the app is in front. */
 export const BELL_POLL_MS = 60_000;
@@ -155,7 +157,11 @@ export function NotificationsScreen({
     if (!i.read) {
       setRead((s) => new Set(s).add(i.id));
       apiPost('/notifications/read', { ids: [i.id] }, NotificationCountResponse).then(
-        (x) => onUnread(x.data.unread),
+        (x) => {
+          // Ruling 396: the saved list re-reads, so a re-open never shows it unread again.
+          queryCache.invalidate(...INVALIDATES.notificationsRead);
+          onUnread(x.data.unread);
+        },
         () => undefined,
       );
     }
@@ -166,6 +172,7 @@ export function NotificationsScreen({
     try {
       const x = await apiPost('/notifications/read', { all: true }, NotificationCountResponse);
       setAllRead(true);
+      queryCache.invalidate(...INVALIDATES.notificationsRead);
       onUnread(x.data.unread);
     } catch {
       setError('They were not marked as read. Try again.');

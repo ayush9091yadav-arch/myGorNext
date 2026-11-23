@@ -1,10 +1,18 @@
-import { useContext, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { addOnLabel, rupees, type Cart, type CartLine } from '@mygronext/shared';
+import {
+  PLACE_ORDER_OFFLINE,
+  addOnLabel,
+  rupees,
+  type Cart,
+  type CartLine,
+} from '@mygronext/shared';
 import { BackRow, Photo, CATEGORY_GLYPH } from '../shop/ui';
 import { fontFamily, t } from '../theme';
-import { errorText, orderingApi } from './api';
-import { OrderingContext } from './context';
+import { useOfflineStatus } from '../offline/useOffline';
+import { errorText } from './api';
+import { changeCart, useCart } from './cart-store';
+import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
 import { Block, Btn, Row, Stepper, o } from './ui';
 
@@ -83,6 +91,9 @@ export function CartView({
   onRemove,
   onReview,
   onOrders,
+  offline = false,
+  pending = 0,
+  waitingAdds = 0,
 }: {
   cart: Cart;
   busy: boolean;
@@ -91,8 +102,15 @@ export function CartView({
   onRemove: (lineId: string) => void;
   onReview: () => void;
   onOrders: () => void;
+  /** Ruling 396: no connection: the cart may be changed, but no order can be placed. */
+  offline?: boolean;
+  /** Changes made offline, not yet sent; the review waits for them. */
+  pending?: number;
+  /** Units added offline of products not in the cart yet. */
+  waitingAdds?: number;
 }) {
-  const empty = cart.lines.length === 0;
+  const empty = cart.lines.length === 0 && waitingAdds === 0;
+  const blocked = offline || pending > 0;
   return (
     <>
       <View style={o.head}>
@@ -115,8 +133,19 @@ export function CartView({
           <Block label="Subtotal">
             <Row k="Subtotal (incl. GST)" v={rupees(cart.totalInclGst)} strong />
             <View style={c.cta}>
-              <Btn label="Proceed to review" onPress={onReview} disabled={!cart.ready || busy} />
+              <Btn
+                label="Proceed to review"
+                onPress={onReview}
+                disabled={!cart.ready || busy || blocked}
+              />
             </View>
+            {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
+            {!offline && pending > 0 && <Text style={o.sub}>Saving your cart changes…</Text>}
+            {waitingAdds > 0 && (
+              <Text style={o.sub}>
+                {unitsText(waitingAdds)} added on this phone will show here once you’re online.
+              </Text>
+            )}
             {!cart.ready && (
               <Text style={o.error}>
                 Some lines cannot be sent. Remove them or call your GroNext team.
@@ -164,34 +193,19 @@ export function CartScreen({
   onReview: () => void;
   onOrders: () => void;
 }) {
-  const ordering = useContext(OrderingContext);
-  const [cart, setCart] = useState<Cart | null>(null);
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const { q, cart, waitingAdds, pending } = useCart(true);
+  const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    let live = true;
-    orderingApi.cart().then(
-      (x) => {
-        if (!live) return;
-        setCart(x);
-        setState('ok');
-      },
-      () => live && setState('error'),
-    );
-    return () => {
-      live = false;
-    };
-  }, [n]);
-  const change = async (run: () => Promise<Cart>) => {
+  const state: 'loading' | 'ok' | 'error' =
+    cart !== null ? 'ok' : q.state === 'loading' ? 'loading' : 'error';
+  // Ruling 396: online, a change goes to the server; offline it waits on this phone.
+  const change = async (op: CartOp) => {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      const x = await run();
-      setCart(x);
-      ordering?.setCart(x);
+      await changeCart(op);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -205,7 +219,7 @@ export function CartScreen({
       {state === 'error' && (
         <View style={c.noticeBox}>
           <Text style={o.error}>Your cart could not be loaded.</Text>
-          <Pressable accessibilityRole="button" onPress={() => setN((x) => x + 1)}>
+          <Pressable accessibilityRole="button" onPress={q.retry}>
             <Text style={o.link}>Try again</Text>
           </Pressable>
         </View>
@@ -215,8 +229,11 @@ export function CartScreen({
           cart={cart}
           busy={busy}
           error={error}
-          onUnits={(id, units) => void change(() => orderingApi.setUnits(id, units))}
-          onRemove={(id) => void change(() => orderingApi.remove(id))}
+          onUnits={(id, units) => void change({ kind: 'set', lineId: id, units })}
+          onRemove={(id) => void change({ kind: 'remove', lineId: id })}
+          offline={offline}
+          pending={pending}
+          waitingAdds={waitingAdds}
           onReview={onReview}
           onOrders={onOrders}
         />

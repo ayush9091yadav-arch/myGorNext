@@ -322,3 +322,37 @@ describe('app version and the upgrade answer (Rulings 225, 226)', () => {
     setOnUpgradeRequired(null);
   });
 });
+
+describe('conditional GET and the connection (Ruling 396)', () => {
+  it('sends If-None-Match, answers notModified on 304, returns the ETag, reports the network', async () => {
+    const { apiGetConditional, apiGet, setOnNetwork, ApiError } =
+      await load('https://my.gronext.in');
+    const seen: boolean[] = [];
+    setOnNetwork((reached) => seen.push(reached));
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', etag: 'W/"t1"' },
+      }),
+    );
+    expect(await apiGetConditional('/home/credit', Schema)).toEqual({
+      value: { ok: true },
+      etag: 'W/"t1"',
+    });
+    expect(headersOf(0).get('if-none-match')).toBeNull();
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }));
+    expect(await apiGetConditional('/home/credit', Schema, 'W/"t1"')).toEqual({
+      notModified: true,
+    });
+    expect(headersOf(1).get('if-none-match')).toBe('W/"t1"');
+    // A plain GET never asks conditionally; a 304 it did not ask for is an error.
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }));
+    await expect(apiGet('/home/credit', Schema)).rejects.toBeInstanceOf(ApiError);
+    fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(apiGetConditional('/home/credit', Schema)).rejects.toMatchObject({
+      code: 'network',
+    });
+    expect(seen).toEqual([true, true, true, false]);
+    setOnNetwork(null);
+  });
+});

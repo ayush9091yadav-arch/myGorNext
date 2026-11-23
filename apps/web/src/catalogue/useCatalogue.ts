@@ -9,8 +9,11 @@ import {
   listQueryString,
   listValues,
   offersQueryString,
+  PREFETCH_MAX,
+  ProductResponse,
   parseListParams,
   offerPath,
+  productPath,
   offersPath,
   productsPath,
   sortAllowed,
@@ -19,7 +22,9 @@ import {
   type Role,
 } from '@mygronext/shared';
 import { API_BASE } from '../api/client';
-import { useAccountQuery } from '../account/useAccountQuery';
+import { useCallback } from 'react';
+import { onAccountCacheClear, prefetchAccount, useAccountQuery } from '../account/useAccountQuery';
+import { useMe } from '../session';
 
 /**
  * Catalogue reads go through the account query store: in memory only, dropped on a firm switch
@@ -154,4 +159,53 @@ export function backLink(
   if (/^offers\?/.test(h)) return { href, label: 'Brand offers' };
   if (/^(order|ordered)\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Order' };
   return null;
+}
+
+// ---- prefetch (Ruling 396) ----
+
+interface NetInfo {
+  saveData?: boolean;
+  type?: string;
+}
+
+/**
+ * Fetch ahead only on Wi-Fi, a wired line or an unknown network; never on mobile data or with
+ * Data Saver on (Chrome's navigator.connection; other browsers do not say: unknown).
+ */
+export function mayPrefetch(): boolean {
+  const c = (navigator as Navigator & { connection?: NetInfo }).connection;
+  if (!c) return true;
+  if (c.saveData === true) return false;
+  return c.type === undefined || !['cellular', 'bluetooth', 'wimax'].includes(c.type);
+}
+
+/** Automatic (first-visible) fetches ahead: at most PREFETCH_MAX per screen-sized window. */
+const AUTO_WINDOW_MS = 5_000;
+let autoTimes: number[] = [];
+
+/** True while the automatic budget allows one more (tests reset it with the cache). */
+function autoBudget(): boolean {
+  const now = Date.now();
+  autoTimes = autoTimes.filter((t) => now - t < AUTO_WINDOW_MS);
+  if (autoTimes.length >= PREFETCH_MAX) return false;
+  autoTimes.push(now);
+  return true;
+}
+onAccountCacheClear(() => {
+  autoTimes = [];
+});
+
+/**
+ * Fetches a product page ahead into the in-memory cache: a hovered or focused card always (on a
+ * fitting network), the first cards of a list or rail (`auto`) at most PREFETCH_MAX at a time.
+ */
+export function usePrefetchProduct(): (id: string, auto?: boolean) => void {
+  const firmId = useMe().firm.id;
+  return useCallback(
+    (id: string, auto = false) => {
+      if (!mayPrefetch() || (auto && !autoBudget())) return;
+      prefetchAccount(productPath(id), ProductResponse, firmId);
+    },
+    [firmId],
+  );
 }

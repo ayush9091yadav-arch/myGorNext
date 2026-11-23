@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  PREFETCH_MAX,
   ProductsResponse,
   brandTiles,
   can,
@@ -56,8 +57,8 @@ export function RailView({
         </a>
       </div>
       <ul className="prail" aria-label={rail.title}>
-        {items.map((p) => (
-          <ProductCard key={p.id} p={p} />
+        {items.map((p, i) => (
+          <ProductCard key={p.id} p={p} prefetch={i < PREFETCH_MAX} />
         ))}
       </ul>
     </section>

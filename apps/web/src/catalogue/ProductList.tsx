@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
+  PREFETCH_MAX,
   FEW_RESULTS,
   ProductsResponse,
   SORT_LABEL,
@@ -64,7 +65,7 @@ export function ProductGrid({ items, label }: { items: readonly Card[]; label: s
   return (
     <ul className="pgrid" aria-label={label}>
       {items.map((p, i) => (
-        <ProductCard key={p.id} p={p} eager={i < 4} />
+        <ProductCard key={p.id} p={p} eager={i < 4} prefetch={i < PREFETCH_MAX} />
       ))}
     </ul>
   );

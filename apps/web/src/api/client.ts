@@ -86,6 +86,50 @@ async function request<T>(
 export const apiGet = <T>(path: string, schema: z.ZodType<T>): Promise<T> =>
   request('GET', path, schema);
 
+/** A conditional GET's answer: the server's 304, or the body with its ETag. */
+export type Conditional<T> = { notModified: true } | { value: T; etag?: string };
+
+/**
+ * GET with `If-None-Match` from the in-memory cache (Ruling 396). `cache: 'no-store'` keeps the
+ * browser's own HTTP cache out of it: nothing read through here is written to the disk cache,
+ * and a 304 comes back to us as a 304 (the copy is ours, in memory). Errors as `apiGet`.
+ */
+export async function apiGetConditional<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  etag?: string,
+): Promise<Conditional<T>> {
+  assertApiPath(path);
+  const headers = new Headers({ accept: 'application/json' });
+  if (etag !== undefined) headers.set('if-none-match', etag);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method: 'GET',
+      credentials: 'include',
+      headers,
+      cache: 'no-store',
+    });
+  } catch {
+    throw new ApiError('network', 0);
+  }
+  if (res.status === 304) return { notModified: true };
+  const payload: unknown = await res.json().catch(() => undefined);
+  if (!res.ok) {
+    if (res.status === 401) onUnauthenticated?.();
+    const env = ApiErrorBody.safeParse(payload);
+    if (env.success) {
+      const { code, message, requestId, details } = env.data.error;
+      throw new ApiError(code, res.status, requestId, message, details);
+    }
+    throw new ApiError(`http_${res.status}`, res.status);
+  }
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) throw new ApiError('bad_response', res.status);
+  const tag = res.headers.get('etag');
+  return tag ? { value: parsed.data, etag: tag } : { value: parsed.data };
+}
+
 export const apiPost = <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> =>
   request('POST', path, schema, body);
 

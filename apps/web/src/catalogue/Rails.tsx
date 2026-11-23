@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import type { CatalogueHome } from '@mygronext/shared';
+import { PREFETCH_MAX, type CatalogueHome } from '@mygronext/shared';
 import { SectionHeader } from '../account/ui';
 import { CategoryGrid, allGroups } from './CategoryGrid';
 import { ProductCard } from './ProductCard';
@@ -46,8 +46,8 @@ function CardRail({
     <section className="mod rail-mod" aria-labelledby={`h-${id}`}>
       <SectionHeader id={`h-${id}`} title={title} href={href} />
       <ul className="prail" aria-label={title}>
-        {items.map((p) => (
-          <ProductCard key={p.id} p={p} />
+        {items.map((p, i) => (
+          <ProductCard key={p.id} p={p} prefetch={i < PREFETCH_MAX} />
         ))}
       </ul>
     </section>

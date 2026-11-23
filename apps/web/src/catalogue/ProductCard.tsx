@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
@@ -14,7 +14,7 @@ import { Icon, type IconName } from '../account/icons';
 import { cx } from '../account/ui';
 import { AddToCart } from '../orders/AddToCart';
 import type { AccountQuery } from '../account/useAccountQuery';
-import { photoSrc, productHash } from './useCatalogue';
+import { photoSrc, productHash, usePrefetchProduct } from './useCatalogue';
 import './filters.css';
 
 /** Price words are shared with the app (`@mygronext/shared` catalogue-view). */
@@ -84,10 +84,23 @@ export function CardPrice({ price, withheld }: { price?: ProductPrice; withheld?
  * marks (decision 124): a "Bundle" tag and the "+ add-on" line for a bundled model, and a
  * "Brand offer" line when a live offer covers it.
  */
-export function ProductCard({ p, eager }: { p: Card; eager?: boolean }) {
+export function ProductCard({
+  p,
+  eager,
+  prefetch,
+}: {
+  p: Card;
+  eager?: boolean;
+  /** Ruling 396: one of the first few cards of a list or rail; its page is fetched ahead. */
+  prefetch?: boolean;
+}) {
+  const ahead = usePrefetchProduct();
+  useEffect(() => {
+    if (prefetch) ahead(p.id, true);
+  }, [prefetch, ahead, p.id]);
   return (
     <li className="pc">
-      <a href={productHash(p.id)}>
+      <a href={productHash(p.id)} onMouseEnter={() => ahead(p.id)} onFocus={() => ahead(p.id)}>
         <span className="pc-art">
           <Photo id={p.photo?.id} alt={p.name} eager={eager} />
           {(p.isNew || p.bundle) && (

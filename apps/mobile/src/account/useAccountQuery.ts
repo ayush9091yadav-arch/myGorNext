@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import type { z } from 'zod';
-import { ApiError, apiGet } from '../api/client';
+import { CacheClearedError, type CacheEntry, type Fetcher } from '@mygronext/shared';
+import { ApiError, apiGetConditional } from '../api/client';
+import { queryCache } from '../offline/cache';
 
 /** `off`: the read was not asked for (the role may not see it). */
 export type AccountQueryState =
@@ -17,6 +19,7 @@ export interface AccountQuery<T> {
 }
 
 type Settled<T> = Omit<AccountQuery<T>, 'retry'>;
+type Body<T> = { data: T; asOf: string };
 
 /** data_stale carries when the figures were last synced (`details.asOf`), when the server says. */
 export function staleAsOf(err: ApiError): string | undefined {
@@ -24,39 +27,83 @@ export function staleAsOf(err: ApiError): string | undefined {
   return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : undefined;
 }
 
+/** Copies already checked against their schema in this run (a saved copy is checked once). */
+const checked = new WeakSet<object>();
+
+/** The read's copy when it still fits the schema; a saved copy that does not is dropped. */
+function heldCopy<T>(path: string, schema: z.ZodType<Body<T>>): CacheEntry<Body<T>> | undefined {
+  const e = queryCache.peek<Body<T>>(path);
+  if (e === undefined || checked.has(e)) return e;
+  if (schema.safeParse(e.data).success) {
+    checked.add(e);
+    return e;
+  }
+  queryCache.remove(path);
+  return undefined;
+}
+
+/** A conditional GET with the ETag held; a 304 keeps the copy (Ruling 396). */
+export function fetcherFor<T>(path: string, schema: z.ZodType<Body<T>>): Fetcher<Body<T>> {
+  return async (held) => {
+    const r = await apiGetConditional(path, schema, held?.etag);
+    if ('notModified' in r) return { notModified: true };
+    return { data: r.value, asOf: r.value.asOf, ...(r.etag ? { etag: r.etag } : {}) };
+  };
+}
+
+/** Fetch a read ahead (a product page a list is likely to open); errors are ignored. */
+export function prefetchQuery<T>(path: string, schema: z.ZodType<Body<T>>): void {
+  queryCache.prefetch(path, fetcherFor(path, schema));
+}
+
+type Failed<T> = Settled<T> & { path: string };
+
 /**
- * GET an account read (`{ data, asOf }`) and map the portal's sync errors to screen states, as
- * the web does. Memory only: nothing is kept on the phone (Ruling 43); the signed-in tree is
- * remounted on every firm switch and sign-out, so nothing carries over.
+ * GET an account or catalogue read (`{ data, asOf }`) through the phone's query cache
+ * (Ruling 396, replacing Ruling 43's memory-only rule for these reads): a held copy (from this
+ * run, or the encrypted saved copies) shows at once with its as-of time, and the server is asked
+ * again every time the screen opens or the read is invalidated. Without a connection the copy
+ * stays and the offline bar says so; without a copy the screen says it could not load. The sync
+ * errors map to screen states as on the web. Everything is wiped on sign-out, a 401 and a firm
+ * switch (session.tsx).
  */
 export function useAccountQuery<T>(
   path: string | null,
-  schema: z.ZodType<{ data: T; asOf: string }>,
+  schema: z.ZodType<Body<T>>,
 ): AccountQuery<T> {
-  const [result, setResult] = useState<Settled<T>>(() =>
-    path === null ? { state: 'off' } : { state: 'loading' },
-  );
+  const [, changed] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => (path === null ? undefined : queryCache.subscribe(path, changed)), [path]);
+  const entry = path === null ? undefined : heldCopy(path, schema);
+  const stale = path === null ? false : queryCache.isStale(path);
+  const [failed, setFailed] = useState<Failed<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
-    if (path === null) {
-      setResult({ state: 'off' });
-      return;
-    }
+    if (stale) retry();
+  }, [stale, retry]);
+
+  useEffect(() => {
+    if (path === null) return;
     let live = true;
-    setResult((r) => (r.state === 'ok' ? r : { state: 'loading' }));
-    apiGet(path, schema).then(
-      (r) => {
-        if (live) setResult({ state: 'ok', data: r.data, asOf: r.asOf });
+    setFailed((f) => (f?.path === path ? f : null));
+    queryCache.fetch(path, fetcherFor(path, schema)).then(
+      () => {
+        if (live) setFailed(null);
       },
       (err: unknown) => {
-        if (!live) return;
-        if (err instanceof ApiError && err.code === 'not_synced')
-          setResult({ state: 'not_synced' });
-        else if (err instanceof ApiError && err.code === 'data_stale')
-          setResult({ state: 'stale', asOf: staleAsOf(err) });
-        else if (err instanceof ApiError && err.status === 404) setResult({ state: 'not_found' });
-        else setResult({ state: 'error', code: err instanceof ApiError ? err.code : undefined });
+        if (!live || err instanceof CacheClearedError) return;
+        const fail = (s: Settled<T>) => setFailed({ ...s, path });
+        if (err instanceof ApiError && err.code === 'not_synced') {
+          queryCache.remove(path);
+          fail({ state: 'not_synced' });
+        } else if (err instanceof ApiError && err.code === 'data_stale') {
+          queryCache.remove(path);
+          fail({ state: 'stale', asOf: staleAsOf(err) });
+        } else if (err instanceof ApiError && err.status === 404) {
+          queryCache.remove(path);
+          fail({ state: 'not_found' });
+        } else fail({ state: 'error', code: err instanceof ApiError ? err.code : undefined });
       },
     );
     return () => {
@@ -64,6 +111,11 @@ export function useAccountQuery<T>(
     };
   }, [path, schema, attempt]);
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { ...result, retry };
+  if (path === null) return { state: 'off', retry };
+  const f = failed?.path === path ? failed : null;
+  // A network or server failure keeps the copy on screen (the offline bar says why).
+  if (f && f.state !== 'error') return { state: f.state, asOf: f.asOf, retry };
+  if (entry) return { state: 'ok', data: entry.data.data, asOf: entry.data.asOf, retry };
+  if (f) return { state: 'error', code: f.code, retry };
+  return { state: 'loading', retry };
 }
