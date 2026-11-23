@@ -27,7 +27,7 @@ function Mark({ brand }: { brand: string | null }) {
   );
 }
 
-function LetterRow({ l }: { l: LetterCard }) {
+export function LetterRow({ l }: { l: LetterCard }) {
   const m = letterMeta(l);
   return (
     <li className={cx('lt-row', l.unread && !l.older && 'is-unread')}>
@@ -58,9 +58,10 @@ type Filter = { kind?: LetterKind; brand?: string };
  * kind and by brand; the current letters first, then Older (ended, kept 12 months). One read of
  * the whole list (kept offline on the phone), filtered here.
  */
-export function LettersPage() {
+export function LettersPage({ brand }: { brand?: string } = {}) {
   const q = useAccountQuery('/letters', LettersResponse);
-  const [f, setF] = useState<Filter>({});
+  // Ruling 417: a brand store's "See all" opens the list on that brand (`#letters?brand=<code>`).
+  const [f, setF] = useState<Filter>(brand === undefined ? {} : { brand });
   const d = q.state === 'ok' ? q.data : undefined;
   const shown = (d?.letters ?? []).filter(
     (l) =>

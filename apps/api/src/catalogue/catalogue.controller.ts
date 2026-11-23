@@ -443,6 +443,7 @@ export class CatalogueController {
         warranty: specValue(row.warranty),
         category: row.category,
         group: { slug: row.group_slug, name: row.group_name },
+        brandSlug: row.brand_slug,
         photos: row.photos.map((p) => ({ id: p })),
         offers,
         // Ruling 415: key specs read from the item name, as chips.

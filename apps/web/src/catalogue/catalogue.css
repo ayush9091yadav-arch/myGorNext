@@ -920,3 +920,22 @@
   font-weight: 400;
   color: var(--ink-600);
 }
+
+/* Ruling 417: "Visit the HP store" (Amazon's link under the title's brand) */
+.pp .pp-store {
+  display: inline-block;
+  justify-self: start;
+  text-decoration: none;
+}
+.pp .pp-store:hover {
+  text-decoration: underline;
+}
+.plist .plist-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--amber-800);
+}

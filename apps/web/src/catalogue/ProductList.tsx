@@ -16,6 +16,7 @@ import {
   type Offer,
   type ProductCard as Card,
   type ProductSort,
+  visitStoreLabel,
 } from '@mygronext/shared';
 import { ApiError, apiGet } from '../api/client';
 import { Icon } from '../account/icons';
@@ -32,6 +33,7 @@ import {
 import {
   CATEGORY_NAME,
   DOC_NUMBER_RE,
+  brandHash,
   listHash,
   offerHash,
   offerPath,
@@ -72,6 +74,12 @@ export function ProductGrid({ items, label }: { items: readonly Card[]; label: s
     </ul>
   );
 }
+
+/** A brand's name from a list's brand facet. */
+const facetsBrand = (
+  d: { facets: { brands: readonly { slug: string; name: string }[] } } | undefined,
+  slug: string | undefined,
+) => d?.facets.brands.find((b) => b.slug === slug);
 
 /** Go to another list (a brand, a sort): a new hash entry, so Back returns to this one. */
 const goTo = (q: ListQuery) => {
@@ -202,6 +210,14 @@ export function ProductList({
     goTo({ ...query, sort: e.target.value as ProductSort });
 
   const brands = data?.facets.brands ?? [];
+  const brandSlugs = listValues(query.brand);
+  const oneBrand =
+    brandSlugs.length === 1
+      ? (facetsBrand(data ?? last, brandSlugs[0]) ?? {
+          slug: brandSlugs[0]!,
+          name: fromSlug(brandSlugs[0]!),
+        })
+      : undefined;
   const facets = data?.facets ?? last?.facets;
   const filtered = filterCount(query) > 0;
   const docLike = query.q !== undefined && DOC_NUMBER_RE.test(query.q) && onFindDocument;
@@ -234,6 +250,13 @@ export function ProductList({
             </p>
           )}
           {data && <SearchFix query={query} fix={data.searchFix} />}
+          {/* Ruling 417: a list of one brand (a brand chip, a search) links to its store. */}
+          {oneBrand && (
+            <a className="plist-store" href={brandHash(oneBrand.slug)}>
+              {visitStoreLabel(oneBrand.name)}
+              <Icon name="chevron" size={16} />
+            </a>
+          )}
         </div>
         {data && data.total > 0 && (
           <label className="sort">

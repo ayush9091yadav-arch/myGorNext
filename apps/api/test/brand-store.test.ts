@@ -235,6 +235,14 @@ describe('Ruling 417: GET /v1/catalogue/brands/:slug', () => {
   });
 });
 
+describe('Ruling 417: the product page names its brand store', () => {
+  it('a product carries its brand slug for "Visit the Kestrel store"', async () => {
+    const res = await get(await session('viewer'), `/v1/catalogue/products/${id('K-L1')}`);
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { data: { brandSlug: string } }).data.brandSlug).toBe('kestrel');
+  });
+});
+
 describe('Ruling 417: the brand store section on brand_view', () => {
   it('POST /v1/events keeps the section on brand_view and drops it elsewhere', async () => {
     const p = await seed.person();

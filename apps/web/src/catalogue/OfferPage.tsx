@@ -1,4 +1,4 @@
-import { ProductsResponse, brandTerms, can } from '@mygronext/shared';
+import { ProductsResponse, brandHash, brandTerms, can } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { CategoryTeamCard } from '../account/Team';
 import { useMe } from '../session';
@@ -70,7 +70,10 @@ export function OfferPage({ id }: { id: string }) {
         Brand offers
       </a>
       <header className="mod op-head">
-        <p className="oc-brand">{o.brand.name}</p>
+        {/* Ruling 417: the offer's brand opens its store. */}
+        <a className="oc-brand op-store" href={brandHash(o.brand.slug)}>
+          {o.brand.name}
+        </a>
         <h1 id="t-offer" className="op-title" tabIndex={-1}>
           {o.title}
         </h1>

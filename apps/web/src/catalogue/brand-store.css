@@ -1,0 +1,142 @@
+/* Ruling 417: a brand's store (`#brand/<slug>`). Ruling 410's tokens only (docs/design-tokens.md):
+   white cards on the grey-white page. The one bold element is the band: the brand's name set
+   large as a wordmark (no logo, decision 105) on a soft yellow wash, beside its top product
+   photo. Everything under it is the quiet white modules the rest of Shop uses. */
+
+.bs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+  min-width: 0;
+}
+.bs.is-busy .bs-sec {
+  opacity: 0.6;
+  transition: opacity 120ms linear;
+}
+
+/* ---------------- the band ---------------- */
+.bs .bs-head {
+  padding: 0;
+  overflow: hidden;
+  background: var(--card-bg);
+}
+.bs-banner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 18px var(--gut) 16px calc(var(--gut) + 6px);
+  background: linear-gradient(100deg, var(--color-yellow-soft) 0%, var(--card-bg) 78%);
+}
+/* a thin amber edge, as Amazon's store headers carry the brand's colour */
+.bs-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--amber-500);
+}
+.bs-banner-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bs-kicker {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--amber-800);
+}
+.bs-name {
+  overflow-wrap: anywhere;
+  font-size: clamp(32px, 7vw, 56px);
+  line-height: 1.02;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: var(--ink-900);
+}
+.bs-tag {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-700);
+}
+.bs-note {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+}
+.bs-banner-art {
+  width: 112px;
+}
+.bs-banner-art .ph-box {
+  border-radius: var(--r-tile);
+  background: var(--photo-bg);
+  box-shadow: var(--e1);
+}
+
+/* ---------------- type chips: the store's own menu ---------------- */
+.bs-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px var(--gut) 12px;
+  border-top: 1px solid var(--line-200);
+  scrollbar-width: none;
+}
+.bs-chips::-webkit-scrollbar {
+  display: none;
+}
+.bs-chips .chip {
+  flex: none;
+}
+
+/* ---------------- All products ---------------- */
+.bs-all-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.bs-all-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bs .bs-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (min-width: 768px) {
+  .bs-banner {
+    padding: 28px 32px 26px 40px;
+    gap: 24px;
+  }
+  .bs-banner::before {
+    width: 8px;
+  }
+  .bs-banner-art {
+    width: 200px;
+  }
+  .bs-tag {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .bs-chips {
+    padding: 12px 32px 14px;
+  }
+  .bs .pgrid {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bs.is-busy .bs-sec {
+    transition: none;
+  }
+}
