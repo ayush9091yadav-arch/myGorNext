@@ -138,6 +138,7 @@ function openTarget(
   if ('list' in to) nav.open({ name: 'products', query: to.list });
   else if ('product' in to) nav.open({ name: 'product', id: to.product });
   else if ('bought' in to) nav.open({ name: 'bought' });
+  else if ('brand' in to) nav.open({ name: 'brand', slug: to.brand });
   else nav.open({ name: 'offers', filter: {} });
 }
 

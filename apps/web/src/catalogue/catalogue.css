@@ -921,7 +921,7 @@
   color: var(--ink-600);
 }
 
-/* Ruling 417: "Visit the HP store" (Amazon's link under the title's brand) */
+/* Ruling 418: "Visit the HP store" (Amazon's link under the title's brand) */
 .pp .pp-store {
   display: inline-block;
   justify-self: start;

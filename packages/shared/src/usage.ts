@@ -156,7 +156,7 @@ export const ClientUsageEvent = z.strictObject({
   subjectId: z.string().min(1).max(64).optional(),
   queuedSec: z.number().int().min(0).max(USAGE_MAX_AGE_SEC).optional(),
   /**
-   * Ruling 417: a brand store's section the person followed (a product, an offer, a chip, "See
+   * Ruling 418: a brand store's section the person followed (a product, an offer, a chip, "See
    * all"), on `brand_view` only; any other kind with a section is dropped.
    */
   section: z.enum(BRAND_STORE_SECTIONS).optional(),
@@ -197,7 +197,7 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   product_view: NoProps,
   category_view: NoProps,
   group_view: NoProps,
-  // Ruling 417: from a brand store, the section followed; else nothing.
+  // Ruling 418: from a brand store, the section followed; else nothing.
   brand_view: z.union([NoProps, z.strictObject({ section: z.enum(BRAND_STORE_SECTIONS) })]),
   offer_view: NoProps,
   offer_list_view: NoProps,
@@ -286,7 +286,7 @@ export function listViewEvents(q: ListQuery): { kind: ClientEventKind; subjectId
 export interface QueuedUsageEvent {
   kind: ClientEventKind;
   subjectId?: string;
-  /** Ruling 417: the brand store section followed (brand_view only). */
+  /** Ruling 418: the brand store section followed (brand_view only). */
   section?: BrandStoreSection;
   at: number;
 }

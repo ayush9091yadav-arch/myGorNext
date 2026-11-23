@@ -46,7 +46,7 @@ const store = (over: Partial<BrandStore> = {}): BrandStore => ({
   ...over,
 });
 
-describe('brand store contract (Ruling 417)', () => {
+describe('brand store contract (Ruling 418)', () => {
   it('parses a store and keeps prices optional on cards', () => {
     const r = BrandStoreResponse.parse({
       data: store({ bestsellers: [card('00000000-0000-4000-8000-000000000001')] }),
@@ -127,7 +127,7 @@ describe('brand store contract (Ruling 417)', () => {
   });
 });
 
-describe('brand store usage section (Ruling 417)', () => {
+describe('brand store usage section (Ruling 418)', () => {
   it('a section rides on brand_view only', () => {
     const ok = ClientUsageEvent.parse({ kind: 'brand_view', subjectId: 'hp', section: 'offers' });
     expect(clientSubjectOk(ok)).toBe(true);

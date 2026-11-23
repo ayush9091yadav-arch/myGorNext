@@ -250,7 +250,7 @@ export function ProductList({
             </p>
           )}
           {data && <SearchFix query={query} fix={data.searchFix} />}
-          {/* Ruling 417: a list of one brand (a brand chip, a search) links to its store. */}
+          {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
           {oneBrand && (
             <a className="plist-store" href={brandHash(oneBrand.slug)}>
               {visitStoreLabel(oneBrand.name)}

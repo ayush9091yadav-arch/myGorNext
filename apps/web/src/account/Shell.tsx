@@ -34,7 +34,7 @@ import './app.css';
 export type Page = 'home' | 'shop' | 'orders' | 'outstanding' | 'documents' | 'account';
 /** Catalogue pages under the Shop tab. */
 type SubPage =
-  // Ruling 417: a brand's store.
+  // Ruling 418: a brand's store.
   | 'brand'
   | 'products'
   | 'product'
@@ -131,7 +131,7 @@ function routeFromHash(role: Role, f: Features): Route {
   if (one?.[1])
     return isUuid(one[1]) ? { page: 'product', arg: one[1] } : { page: 'shop', arg: '' };
   if (h === 'bought') return { page: 'bought', arg: '' };
-  // Ruling 417: `#brand/<slug>`; a malformed one opens Shop.
+  // Ruling 418: `#brand/<slug>`; a malformed one opens Shop.
   if (h.startsWith('brand/')) {
     const slug = brandFromHash(h);
     return slug === null ? { page: 'shop', arg: '' } : { page: 'brand', arg: slug };

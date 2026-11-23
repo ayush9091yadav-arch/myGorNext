@@ -33,7 +33,7 @@ import './brand-store.css';
 const productsText = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
 
 /**
- * Ruling 417: a section the person followed, once per section and visit (a usage event on
+ * Ruling 418: a section the person followed, once per section and visit (a usage event on
  * brand_view; never a scroll or a tap count).
  */
 function useSectionMark(slug: string): (s: BrandStoreSection) => void {
@@ -257,7 +257,7 @@ function StoreHead({
 }
 
 /**
- * Ruling 417 (`#brand/<slug>`): a brand's own store, like Amazon's "Visit the HP Store". Top to
+ * Ruling 418 (`#brand/<slug>`): a brand's own store, like Amazon's "Visit the HP Store". Top to
  * bottom: the brand band and its type chips (a chip narrows the store), the brand's live offers
  * (ending soonest first, never a price), Bestsellers, New launches, Bundles, All products and its
  * latest letters. Each section hides when empty. Prices only for price roles; never stock.

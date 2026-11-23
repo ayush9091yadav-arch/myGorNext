@@ -9,7 +9,7 @@ import { OfferSeed } from './helpers/offers.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
 
 /*
- * Ruling 417: brand stores. Brands, products, offers and amounts are made up.
+ * Ruling 418: brand stores. Brands, products, offers and amounts are made up.
  */
 const NOW = Date.parse('2026-11-20T06:00:00.000Z'); // 20-11 IST
 const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
@@ -119,7 +119,7 @@ afterAll(async () => {
   await seed.close();
 });
 
-describe('Ruling 417: GET /v1/catalogue/brands/:slug', () => {
+describe('Ruling 418: GET /v1/catalogue/brands/:slug', () => {
   it('returns every section of the brand, and only that brand', async () => {
     const { body } = await store(await session('owner'));
     const d = body.data;
@@ -235,7 +235,7 @@ describe('Ruling 417: GET /v1/catalogue/brands/:slug', () => {
   });
 });
 
-describe('Ruling 417: the product page names its brand store', () => {
+describe('Ruling 418: the product page names its brand store', () => {
   it('a product carries its brand slug for "Visit the Kestrel store"', async () => {
     const res = await get(await session('viewer'), `/v1/catalogue/products/${id('K-L1')}`);
     expect(res.statusCode).toBe(200);
@@ -243,7 +243,7 @@ describe('Ruling 417: the product page names its brand store', () => {
   });
 });
 
-describe('Ruling 417: the brand store section on brand_view', () => {
+describe('Ruling 418: the brand store section on brand_view', () => {
   it('POST /v1/events keeps the section on brand_view and drops it elsewhere', async () => {
     const p = await seed.person();
     await seed.membership(p, firmA, 'viewer');

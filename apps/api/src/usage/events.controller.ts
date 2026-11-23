@@ -92,7 +92,7 @@ export class EventsController {
         if (extra === undefined) continue; // not this person's to see: dropped
         if (e.kind === 'document_view') props = { doc: extra };
         if (e.kind === 'notification_open') props = { kind: extra };
-        // Ruling 417: the brand store section followed.
+        // Ruling 418: the brand store section followed.
         if (e.kind === 'brand_view' && e.section !== undefined) props = { section: e.section };
       }
       this.usage.record(s, String(req.id), {

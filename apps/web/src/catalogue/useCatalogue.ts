@@ -63,7 +63,7 @@ export function listHash(q: ListQuery): string {
 
 export const productHash = (id: string) => `#product/${id}`;
 
-// ---- brand stores (Ruling 417) ----
+// ---- brand stores (Ruling 418) ----
 
 export { brandHash };
 
@@ -171,7 +171,7 @@ export function backLink(
                   : 'All products';
     return { href, label };
   }
-  // Ruling 417: from a brand store, back to "HP store".
+  // Ruling 418: from a brand store, back to "HP store".
   if (/^brand\/[a-z0-9-]{1,60}$/.test(h))
     return { href, label: brand ? `${brand} store` : 'Store' };
   if (/^offer\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Brand offer' };

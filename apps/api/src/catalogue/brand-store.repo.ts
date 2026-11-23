@@ -2,7 +2,7 @@ import { BRAND_STORE_GROUPS_MAX, type CategoryCode } from '@mygronext/shared';
 import type { DealerTx } from '../scope/dealer-db.service.js';
 
 /**
- * Brand store reads (Ruling 417). The catalogue is shared by every firm (no firm column), so
+ * Brand store reads (Ruling 418). The catalogue is shared by every firm (no firm column), so
  * nothing here is firm-scoped; nothing reads or orders by stock (decision 104).
  */
 

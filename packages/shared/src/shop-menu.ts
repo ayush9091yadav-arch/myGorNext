@@ -32,7 +32,7 @@ export interface MenuTile {
   key: string;
   label: string;
   photo: string | null;
-  /** The list it opens, `product` for a product tile, `brand` for a brand's store (Ruling 417). */
+  /** The list it opens, `product` for a product tile, `brand` for a brand's store (Ruling 418). */
   open: { list: ListQuery } | { product: string } | { bought: true } | { brand: string };
   /** Spoken with the label: "42 products". */
   a11y?: string;
@@ -186,7 +186,7 @@ export function brandPhotos(
 }
 
 /**
- * Brand tiles, most products first. Ruling 417: a tile opens the brand's store; under "Customer
+ * Brand tiles, most products first. Ruling 418: a tile opens the brand's store; under "Customer
  * offers" (`within.has`) it keeps opening that list narrowed to the brand.
  */
 export function brandTiles(

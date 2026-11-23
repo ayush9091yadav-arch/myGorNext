@@ -305,7 +305,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
         </div>
         <div className="pp-col pp-col-r">
           <div className="pp-info">
-            {/* Ruling 417: Amazon's "Visit the HP store" under the brand's name. */}
+            {/* Ruling 418: Amazon's "Visit the HP store" under the brand's name. */}
             {p.brandSlug ? (
               <a className="pp-brand pp-store" href={brandHash(p.brandSlug)}>
                 {visitStoreLabel(p.brand)}

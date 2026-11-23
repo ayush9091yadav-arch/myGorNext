@@ -150,7 +150,7 @@ describe('tile navigation (Ruling 394)', () => {
     ]);
   });
 
-  test('a brand tile opens the brand store (Ruling 417), with a product photo of the brand', () => {
+  test('a brand tile opens the brand store (Ruling 418), with a product photo of the brand', () => {
     const t = brandTiles(
       [
         { slug: 'orbit', name: 'Orbit', count: 5 },

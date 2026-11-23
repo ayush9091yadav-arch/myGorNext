@@ -4,7 +4,7 @@ import { CatalogueSlug, CategoryCode, ProductCard } from './catalogue.js';
 import { OFFER_LIMITS, OfferCard } from './offers.js';
 
 /**
- * Brand stores (Ruling 417), like Amazon's "Visit the HP Store": one page per brand on the web
+ * Brand stores (Ruling 418), like Amazon's "Visit the HP Store": one page per brand on the web
  * (`#brand/<slug>`) and the phone (the `brand` Shop route). `GET /v1/catalogue/brands/:slug`
  * returns every section in one read; "All products" is the ordinary list
  * (`/catalogue/products?brand=<slug>`) and the letters are the Letters list filtered to the

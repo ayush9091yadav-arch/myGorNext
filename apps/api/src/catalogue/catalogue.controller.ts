@@ -205,7 +205,7 @@ export class CatalogueController {
   }
 
   /**
-   * A brand's store (Ruling 417): the brand, its categories, its item groups with counts, a
+   * A brand's store (Ruling 418): the brand, its categories, its item groups with counts, a
    * banner photo, its live offers (ending soonest first, never a price), its bestsellers, new
    * launches and bundles, in one snapshot. `group` (one of the brand's item group slugs) narrows
    * the product rails and the count to that group; the chips and offers stay the brand's. Prices

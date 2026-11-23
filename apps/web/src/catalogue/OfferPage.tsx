@@ -70,7 +70,7 @@ export function OfferPage({ id }: { id: string }) {
         Brand offers
       </a>
       <header className="mod op-head">
-        {/* Ruling 417: the offer's brand opens its store. */}
+        {/* Ruling 418: the offer's brand opens its store. */}
         <a className="oc-brand op-store" href={brandHash(o.brand.slug)}>
           {o.brand.name}
         </a>

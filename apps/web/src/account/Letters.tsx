@@ -60,7 +60,7 @@ type Filter = { kind?: LetterKind; brand?: string };
  */
 export function LettersPage({ brand }: { brand?: string } = {}) {
   const q = useAccountQuery('/letters', LettersResponse);
-  // Ruling 417: a brand store's "See all" opens the list on that brand (`#letters?brand=<code>`).
+  // Ruling 418: a brand store's "See all" opens the list on that brand (`#letters?brand=<code>`).
   const [f, setF] = useState<Filter>(brand === undefined ? {} : { brand });
   const d = q.state === 'ok' ? q.data : undefined;
   const shown = (d?.letters ?? []).filter(
