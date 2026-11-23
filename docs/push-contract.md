@@ -103,8 +103,14 @@ Worker (`core.env`, `infra/compose/core.yml`). The app goes directly to Google F
 | `WEB_PUSH_SUBJECT`           | an https address of the portal    | needed with `vapid`, refused otherwise                             |
 
 Each app setting is refused when `NOTIFY_PUSH` is not `direct`. The two key files are mounted
-read-only into the worker container (`/run/secrets/fcm-service-account.json` and
-`/run/secrets/apns-key.p8` by convention).
+read-only into the worker container by `infra/compose/core.push.yml`
+(`PUSH_KEYS_DIR` -> `/run/secrets/push`): `FCM_SERVICE_ACCOUNT_FILE=/run/secrets/push/fcm-service-account.json`,
+`APNS_KEY_FILE=/run/secrets/push/apns-key.p8`. In production each file must not be readable by
+group or others and must lie outside the repository; the service account must be an RSA key whose
+`token_uri` is Google's, the `.p8` an EC P-256 key. The worker logs only the modes, never a path, a
+token or a key. In mode `fake` an app token starts `fa4ef00d` and a web endpoint is on
+`fake.push.invalid`; the API accepts them only while the heartbeat says `fake`, and refuses them
+while it says `live`.
 
 API (`dmz.env`, `infra/compose/dmz.yml`): `PUSH_APP` and `PUSH_WEB`, `off` (default) or `on`.
 
@@ -144,14 +150,13 @@ invisible.
 
 **Common (both VMs)**
 
-1. FortiGate, core VM outbound 443 to: `fcm.googleapis.com`, `oauth2.googleapis.com` (Android);
+1. FortiGate, core VM outbound 443 to (the full list is in `infra/README.md`): `fcm.googleapis.com`, `oauth2.googleapis.com` (Android);
    `api.push.apple.com` (and `api.sandbox.push.apple.com` only for a development build) (iPhone);
    `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com`,
    `*.push.apple.com`, `*.notify.windows.com` (web).
 2. Privacy notice and store forms: name the push token (a device identifier kept until the person
    switches push off, logs out, or the device is unused for 90 days) and that Google, Apple, Mozilla
    and Microsoft carry the notice text.
-3. Confirm Ruling 305 (push on during the pilot) and Ruling 316 (Order updates on by default).
 
 **Android**
 
@@ -182,8 +187,8 @@ invisible.
 
 **Web**
 
-1. On the core VM: `node apps/sync-worker/dist/scripts/vapid-keys.js` (or the `tsx` script) once;
-   put both lines into `core.env`. Keep a sealed copy with the other secrets: losing the private
+1. On the core VM, once: `docker compose -f infra/compose/core.yml run --rm --no-deps sync-worker
+node dist/cli/vapid-keys.js`; put both lines into `core.env`. Keep a sealed copy with the other secrets: losing the private
    key means every browser must switch on again.
 2. `core.env`: `WEB_PUSH=vapid`, `WEB_PUSH_SUBJECT=https://my.gronext.in`. `dmz.env`:
    `PUSH_WEB=on`. Restart the worker first, then the API.

@@ -17,6 +17,7 @@ Events come only from data the syncs already hold. There are no new SAP reads.
 | `launch`      | `catalogue.item` created in the last 7 days (IT, CE, SDA)       | `launch:<item code>`             | New launch from Lenovo                               |
 | `dispatched`  | `dealer.document.lr_date` (only when deliveries are on)         | `dispatched:<DocEntry>`          | Invoice IN 9 dispatched                              |
 | `delivered`   | `dealer.delivery_state` delivered (only when deliveries are on) | `delivered:<DocEntry>`           | Invoice IN 9 delivered                               |
+| `order`       | `core.portal_order` state changes (only while ordering is on)   | the order and its state          | Order MG-1A2B3C4D approved                           |
 
 - **Invoice timing.** An invoice notifies when it first appears in the document sync. The sync does
   not know the IRN, so no wording mentions it (Ruling 184).
@@ -39,24 +40,25 @@ Events come only from data the syncs already hold. There are no new SAP reads.
   (Ruling 187).
 - **Roles.** Each kind needs a permission (`NOTIFICATION_PERMISSION` in `@mygronext/shared`):
 
-  | Kind                     | Permission                                   |
-  | ------------------------ | -------------------------------------------- |
-  | invoice and credit note  | `documents.list`                             |
-  | receipt                  | `ledger.view` (Owner, Accounts)              |
-  | offer and launch         | `catalogue.view`                             |
-  | dispatched and delivered | `deliveries.view`, and deliveries must be on |
+  | Kind                     | Permission                                    |
+  | ------------------------ | --------------------------------------------- |
+  | invoice and credit note  | `documents.list`                              |
+  | receipt                  | `ledger.view` (Owner, Accounts)               |
+  | offer and launch         | `catalogue.view`                              |
+  | dispatched and delivered | `deliveries.view`, and deliveries must be on  |
+  | order                    | `orders.view` (Owner, Purchaser), ordering on |
 
   No kind carries a price or an amount (Ruling 188).
 
 ## 2. API
 
-| Route                               | What                                                                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/notifications`             | The newest 50 of the last 90 days, plus `unread`. A notice is hidden while the thing it names is gone.               |
-| `GET /v1/notifications/count`       | `{ data: { unread } }`, capped at 99. The bell asks every 60 s while the page is visible.                            |
-| `POST /v1/notifications/read`       | `{ ids: [...] }` (1-50) or `{ all: true }`, for the caller only. Answers the new count.                              |
-| `GET`/`PUT /v1/notifications/prefs` | The groups this role can have, which are on, and the quiet hours. Answers 404 unless `NOTIFY_MESSAGES_ENABLED=true`. |
-| `GET`/`POST /v1/public/whatsapp`    | The Meta webhook (section 4). Answers 404 unless it is set.                                                          |
+| Route                               | What                                                                                                                                                                                                                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /v1/notifications`             | The newest 50 of the last 90 days, plus `unread`. A notice is hidden while the thing it names is gone.                                                                                                                                                                                           |
+| `GET /v1/notifications/count`       | `{ data: { unread } }`, capped at 99. The bell asks every 60 s while the page is visible.                                                                                                                                                                                                        |
+| `POST /v1/notifications/read`       | `{ ids: [...] }` (1-50) or `{ all: true }`, for the caller only. Answers the new count.                                                                                                                                                                                                          |
+| `GET`/`PUT /v1/notifications/prefs` | The groups this role can have, which are on, and the quiet hours. Answers 404 unless `NOTIFY_MESSAGES_ENABLED=true` or push is offered (plan 15). The Order updates group (`orders`, push only) is listed only while push is offered; a save keeps a group that is not shown at its saved value. |
+| `GET`/`POST /v1/public/whatsapp`    | The Meta webhook (section 4). Answers 404 unless it is set.                                                                                                                                                                                                                                      |
 
 A notice is `{ id, kind, title, body, at, read, link }`. `link` is one of:
 
@@ -65,8 +67,12 @@ A notice is `{ id, kind, title, body, at, read, link }`. `link` is one of:
 - `offer` (with its id)
 - `product` (with its id)
 - `deliveries`
+- `order` (with its id)
 
 ## 3. Message alerts (off in the pilot)
+
+Push (plan 15) is the third alert channel, with the same groups and quiet hours: see
+`docs/push-contract.md`. An order notice never makes a WhatsApp message or an e-mail copy.
 
 ### Worker settings (`core.env`)
 
