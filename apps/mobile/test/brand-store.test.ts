@@ -30,6 +30,10 @@ vi.mock('expo-secure-store', () => ({
 
 /* Ruling 418: the phone's brand store. Synthetic brands, products and figures. */
 
+// The PDF control (expo-file-system, expo-sharing) is tested in pdf.test.ts; here it is a plain
+// host element, so the Letters row this screen uses loads in node.
+vi.mock('../src/account/PdfButton', () => ({ PdfButton: 'PdfButton' }));
+
 const ui = await import('../src/shop/ui');
 const bs = await import('../src/shop/BrandStoreScreen');
 const sm = await import('../src/shop/model');
@@ -153,7 +157,11 @@ function view(
 const press = (tree: unknown, label: string) => {
   const el = all(tree).find(
     (e) =>
-      e.props['onPress'] && (e.props['accessibilityLabel'] === label || textOf(e).trim() === label),
+      e.props['onPress'] &&
+      (e.props['accessibilityLabel'] === label ||
+        // a letter row is read as "<title>, <kind>, <brand>, <date>"
+        String(e.props['accessibilityLabel'] ?? '').startsWith(`${label}, `) ||
+        textOf(e).trim() === label),
   );
   if (!el) throw new Error(`no ${label}`);
   (el.props['onPress'] as () => void)();

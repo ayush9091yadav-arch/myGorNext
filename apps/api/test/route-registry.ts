@@ -101,6 +101,12 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-person leak: recent views never show a colleague's or another firm's",
     roleTest: 'role: every role reads its recent views; only price roles get a price',
   },
+  // Ruling 419: the Home banners (the same for every firm but for the audience) and "Offers for
+  // you" (a brand the firm buys first; a price for price roles only).
+  'GET /v1/catalogue/home/hero': {
+    leakTest: "two-dealer leak: offers for you never follows firm B's purchases",
+    roleTest: 'role: every role reads the banners; only price roles get a price',
+  },
   'GET /v1/catalogue/searches': {
     leakTest:
       "two-person leak: search history never shows a colleague's or another firm's searches",

@@ -19,6 +19,7 @@ import {
 } from '@mygronext/shared';
 import { apiGet } from '../api/client';
 import { CatalogueRails } from '../catalogue/Rails';
+import { HomeHero } from './HomeHero';
 import { RecentRows } from '../catalogue/RecentRows';
 import { AccountNotice, AsOf } from './AsOf';
 import { thisFinancialYear } from './DateRange';
@@ -201,6 +202,8 @@ export function Home() {
           Home
         </h1>
 
+        {/* Ruling 419: shortcuts, the banner carousel and the cards over its foot. */}
+        <HomeHero />
         <CatalogueRails />
         <RecentRows />
 

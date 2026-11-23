@@ -105,7 +105,10 @@ describe('offers: home and shop', () => {
     await screen.findByRole('region', { name: 'New launches' });
     expect(screen.queryByRole('region', { name: 'Brand offers' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Bundles' })).toBeNull();
-    expect(visible()).not.toMatch(/brand offer|bundle/i);
+    // Ruling 419: the Home shortcut row always offers Brand offers and Bundles as ways in; the
+    // rails themselves say nothing of them when empty.
+    const rails = [...document.querySelectorAll('.home > :not(.hh)')].map((x) => x.textContent);
+    expect(rails.join(' ')).not.toMatch(/brand offer|bundle/i);
   });
 
   it('shop shows offer and bundle links only when there are any', async () => {

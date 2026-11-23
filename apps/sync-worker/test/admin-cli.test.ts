@@ -67,6 +67,7 @@ beforeEach(async () => {
        otp.challenge, otp.number_lock, otp.burnt_code`,
   );
   await admin.query('DELETE FROM content.login_slide');
+  await admin.query('DELETE FROM content.home_banner');
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
   lines = [];
   errOut = [];
@@ -561,5 +562,111 @@ describe('usage', () => {
   it('logs never carry a mobile', async () => {
     await run(['otp:pause']);
     expect(lines.join('\n')).not.toMatch(/\+91\d{10}/);
+  });
+});
+
+describe('banners:set, banners:disable, banners:list (Ruling 419)', () => {
+  async function bannerRows() {
+    const r = await admin.query<Record<string, unknown>>(
+      `SELECT slot, headline, sub, image_url, photo_item, target, audience,
+              to_char(active_from, 'YYYY-MM-DD') AS active_from,
+              to_char(active_to, 'YYYY-MM-DD') AS active_to, active
+         FROM content.home_banner ORDER BY slot`,
+    );
+    return r.rows;
+  }
+
+  it('set stores an active banner with a catalogue photo and audits it; the same slot again replaces it', async () => {
+    const set = [
+      'banners:set',
+      '2',
+      '--headline',
+      'Laptops for every desk',
+      '--photo',
+      'I0002043',
+      '--target',
+      'category:IT',
+    ];
+    expect(await run(set)).toBe(0);
+    expect(
+      await run([
+        'banners:set',
+        '2',
+        '--headline',
+        'Big screens',
+        '--sub',
+        'Televisions from 32 to 75 inch',
+        '--image',
+        `${CDN}/b/2.webp`,
+        '--target',
+        'offers:testavision',
+        '--audience',
+        'CE',
+        '--from',
+        '2026-11-25',
+        '--to',
+        '2026-12-10',
+      ]),
+    ).toBe(0);
+    expect(await bannerRows()).toEqual([
+      {
+        slot: 2,
+        headline: 'Big screens',
+        sub: 'Televisions from 32 to 75 inch',
+        image_url: `${CDN}/b/2.webp`,
+        photo_item: null,
+        target: 'offers:testavision',
+        audience: 'CE',
+        active_from: '2026-11-25',
+        active_to: '2026-12-10',
+        active: true,
+      },
+    ]);
+    const done = await audits('admin.banners_set');
+    expect(done.map((a) => (a.detail as { replaced: boolean }).replaced)).toEqual([false, true]);
+  });
+
+  it('set refuses a bad picture, target, audience, dates or a pilot word (exit 1, audited)', async () => {
+    const base = ['--headline', 'Laptops', '--photo', 'I0002043', '--target', 'category:IT'];
+    const bad: string[][] = [
+      ['--headline', 'Laptops', '--image', 'https://evil.example/b.png', '--target', 'new'],
+      ['--headline', 'Laptops', '--photo', 'I1', '--image', `${CDN}/b.png`, '--target', 'new'],
+      ['--headline', 'Laptops', '--photo', 'I1', '--target', 'shop'],
+      [...base, '--audience', 'OTHER'],
+      [...base, '--from', '2026-12-02', '--to', '2026-12-01'],
+      ['--headline', 'Order in one tap', '--photo', 'I1', '--target', 'new'],
+    ];
+    for (const b of bad) expect(await run(['banners:set', '1', ...b]), b.join(' ')).toBe(1);
+    expect(await bannerRows()).toEqual([]);
+    expect(await audits('admin.banners_set_refused')).toHaveLength(bad.length);
+  });
+
+  it('slot must be 1 to 8; missing flags are usage errors (exit 2)', async () => {
+    for (const o of ['0', '9', 'x'])
+      expect(
+        await run(['banners:set', o, '--headline', 'A', '--photo', 'I1', '--target', 'new']),
+      ).toBe(2);
+    expect(await run(['banners:set', '1', '--photo', 'I1', '--target', 'new'])).toBe(2);
+    expect(await run(['banners:set', '1', '--headline', 'A', '--photo', 'I1'])).toBe(2);
+    expect(await run(['banners:set', '1', '--headline', 'A', '--colour', 'red'])).toBe(2);
+    expect(errOut.join('')).toContain('admin banners:set <slot> --headline');
+    expect(await bannerRows()).toEqual([]);
+  });
+
+  it('disable keeps the row; list prints every banner and flags rows the API would leave out', async () => {
+    await run(['banners:set', '1', '--headline', 'Laptops', '--photo', 'I1', '--target', 'new']);
+    expect(await run(['banners:disable', '1'])).toBe(0);
+    expect((await bannerRows())[0]?.active).toBe(false);
+    expect(await run(['banners:disable', '4'])).toBe(1);
+    await admin.query(
+      `INSERT INTO content.home_banner (slot, headline, photo_item, target)
+       VALUES (3, 'Track your orders', 'I2', 'bundles')`,
+    );
+    expect(await run(['banners:list'])).toBe(0);
+    const out = stdOut.join('');
+    expect(out).toContain('1  disabled  Laptops  -> new  [all, … to …]  photo of I1');
+    expect(out).toMatch(
+      /3 {2}active {4}Track your orders .*\n {3}left out: the pilot is read-only/,
+    );
   });
 });

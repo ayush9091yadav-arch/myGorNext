@@ -59,6 +59,9 @@ export const CLIENT_EVENT_KINDS = [
   'letter_view',
   // Ruling 411: the announcement bar shown (once per announcement per screen open).
   'announcement_view',
+  // Ruling 419: a Home banner shown (once per banner per Home open) and opened.
+  'banner_view',
+  'banner_click',
 ] as const;
 
 /**
@@ -96,6 +99,7 @@ export const USAGE_SUBJECT_TYPES = [
   'scheme',
   'letter',
   'announcement',
+  'banner',
 ] as const;
 export type UsageSubjectType = (typeof USAGE_SUBJECT_TYPES)[number];
 
@@ -116,6 +120,8 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   notification_open: 'notification',
   letter_view: 'letter',
   announcement_view: 'announcement',
+  banner_view: 'banner',
+  banner_click: 'banner',
 };
 
 /** At most this many events in one POST /v1/events. */
@@ -150,6 +156,8 @@ export const SUBJECT_ID: Readonly<Record<UsageSubjectType, z.ZodType<string>>> =
   scheme: Uuid,
   letter: Uuid,
   announcement: Uuid,
+  // Ruling 419: m1..m8 (managed slots), offer-<brand>, new, bundles (home-hero BannerId).
+  banner: z.string().regex(/^(m[1-8]|offer-[a-z0-9-]{1,58}|new|bundles)$/),
 };
 
 /** One event as the web or the app sends it. `queuedSec`: how long it waited on the phone. */
@@ -236,6 +244,8 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   letter_download: z.strictObject({ type: z.enum(['pdf', 'jpeg', 'png']) }),
   // Ruling 411 (subject: the announcement).
   announcement_view: NoProps,
+  banner_view: NoProps,
+  banner_click: NoProps,
   announcement_dismiss: NoProps,
   scheme_view: NoProps,
   scheme_join: NoProps,

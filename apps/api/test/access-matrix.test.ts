@@ -124,6 +124,7 @@ const RULING_418: Readonly<Record<string, Cell>> = {
 const RULING_406: Readonly<Record<string, Cell>> = {
   'DELETE /v1/catalogue/searches': ALL,
   'GET /v1/catalogue/home/recent': ALL,
+  'GET /v1/catalogue/home/hero': ALL,
   'GET /v1/catalogue/searches': ALL,
   'POST /v1/catalogue/searches/remove': ALL,
 };

@@ -22,7 +22,7 @@ import {
 import { CatalogueRails } from '../shop/HomeRails';
 import { RecentRows } from '../shop/RecentRows';
 import type { ShopRoute } from '../shop/model';
-import { SummaryCards } from '../home/TopBar';
+import { HomeHero } from '../home/HomeHero';
 import { cardGap, fontFamily, lift, r, t } from '../theme';
 import { StackView } from '../nav/StackView';
 import { DocumentDetailScreen } from './DocumentDetail';
@@ -202,7 +202,9 @@ export function HomeScreen({
                 contentContainerStyle={h.body}
                 keyboardShouldPersistTaps="handled"
               >
-                {/* Ruling 350: the search sits in the top band now; the rails, then the summary cards. */}
+                {/* Ruling 419: shortcuts, the banner carousel and the cards over its foot (they
+                    replace Ruling 350's summary cards), then the rails. */}
+                <HomeHero me={me} today={today} go={go} shop={shop} orders={orders} />
                 {shop && <CatalogueRails open={shop} />}
                 <LettersStrip
                   may={letter !== undefined}
@@ -211,13 +213,6 @@ export function HomeScreen({
                 />
                 {/* Ruling 406: Keep shopping for, then Your recently viewed items. */}
                 {shop && <RecentRows open={shop} />}
-                <SummaryCards
-                  today={today}
-                  orders={orders !== undefined}
-                  onOutstanding={() => go('outstanding')}
-                  onDeliveries={() => go('documents')}
-                  onOrders={() => orders?.()}
-                />
                 <Notice q={q} />
                 {(q.state === 'ok' || q.state === 'loading') && (
                   <>

@@ -195,6 +195,24 @@ export const t = {
   btnSecondaryPressed: '#F7FAFA',
 } as const;
 
+/**
+ * Ruling 419: the Home banners. Each banner takes the next tone (a soft diagonal wash behind the
+ * words and the product photo on its white plate) and fades into the page (`fade` = pageBg) at
+ * its foot, under the white cards, as Amazon's do. Text on every tone is ink900 (13:1 or more).
+ */
+export const hero = {
+  tones: [
+    { from: '#FFF3D1', to: '#FFDF94' },
+    { from: '#E6EEF5', to: '#C9DAE8' },
+    { from: '#E9F4EE', to: '#CBE5D6' },
+  ],
+  fade: '#EAEDED',
+  /** An inactive carousel dot (non-text). */
+  dot: '#8D9696',
+  /** The web's Previous / Next hover wash. */
+  stepHover: '#0F11110F',
+} as const;
+
 /** The gap between white cards on the grey page (Amazon's Home and lists). */
 export const cardGap = 8;
 

@@ -903,9 +903,11 @@ describe('home, shop first (Rulings 127, 137)', () => {
     const at = (x: string) => src.indexOf(x);
     const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
     expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<DeliverToRow'));
-    expect(at('<CatalogueRails')).toBeGreaterThan(0);
-    expect(at('<CatalogueRails')).toBeLessThan(at('<SummaryCards'));
-    expect(at('<SummaryCards')).toBeLessThan(at('title="Your account"'));
+    // Ruling 419: shortcuts, banners and cards (they replace the summary cards), then the rails.
+    expect(at('<HomeHero')).toBeGreaterThan(0);
+    expect(at('<HomeHero')).toBeLessThan(at('<CatalogueRails'));
+    expect(at('<CatalogueRails')).toBeLessThan(at('title="Your account"'));
+    expect(src).not.toMatch(/<SummaryCards/);
     expect(src).not.toMatch(/AgeingBar|glanceCards|BigAmount/);
   });
 

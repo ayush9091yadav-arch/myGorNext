@@ -39,6 +39,9 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
   letter_view: 'letters.view',
   // Ruling 411: the announcement bar, every role.
   announcement_view: 'announcements.view',
+  // Ruling 419: the Home banners (every role that browses the catalogue sees them).
+  banner_view: 'catalogue.view',
+  banner_click: 'catalogue.view',
 };
 
 const ids = (evs: readonly ClientUsageEvent[], kind: ClientEventKind): string[] => [
@@ -196,6 +199,12 @@ export class EventsController {
       'brand',
       ids(evs, 'brand_view'),
       `SELECT slug AS id FROM catalogue.brand WHERE slug = ANY($1::text[])`,
+    );
+    // Ruling 419: a banner id names no firm's data (m1..m8, offer-<brand>, new, bundles), and
+    // its shape was checked (clientSubjectOk); it is kept as sent.
+    put(
+      'banner',
+      [...ids(evs, 'banner_view'), ...ids(evs, 'banner_click')].map((id) => ({ id })),
     );
     put(
       'category',
