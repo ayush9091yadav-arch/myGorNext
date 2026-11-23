@@ -893,3 +893,57 @@ export const orderChange = dealer.table('order_change', {
   pushedAt: ts('pushed_at'),
   scName: text('sc_name'),
 });
+
+// ---------------------------------------------------------------- Ruling 411: announcements (052)
+
+/** The announcement bar's lines from SC-9 (migration 052). RLS: the firm's audience only. */
+export const catalogueAnnouncement = catalogue.table('announcement', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  text: text('text').notNull(),
+  priority: text('priority').notNull(),
+  linkTarget: text('link_target'),
+  linkRef: text('link_ref'),
+  validFrom: date('valid_from').notNull(),
+  validTill: date('valid_till').notNull(),
+  publishedAt: ts('published_at').notNull(),
+  audienceAll: boolean('audience_all').notNull(),
+});
+
+/** Which firms get an announcement not for every firm (migration 052). Forced RLS. */
+export const announcementFirm = dealer.table(
+  'announcement_firm',
+  {
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => catalogueAnnouncement.id, { onDelete: 'cascade' }),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.firmId] })],
+);
+
+/** The ×, per person within the firm (migration 052). Forced RLS. */
+export const announcementDismissal = dealer.table(
+  'announcement_dismissal',
+  {
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => catalogueAnnouncement.id, { onDelete: 'cascade' }),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id, { onDelete: 'cascade' }),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    dismissedAt: ts('dismissed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.personId, t.firmId] })],
+);
+
+export const catalogueAnnouncementSyncState = catalogue.table('announcement_sync_state', {
+  id: boolean('id').primaryKey().default(true),
+  syncedAt: ts('synced_at').notNull(),
+  announcements: integer('announcements').notNull(),
+});
