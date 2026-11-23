@@ -167,6 +167,11 @@ export interface SapDocumentRow {
   DiscSum?: SapMoney | null;
   TotalExpns?: SapMoney | null;
   RoundDif?: SapMoney | null;
+  /**
+   * Ruling 351: OINV/ORIN.ShipToCode, the name of the card's CRD1 ship-to address the document
+   * names (as `SapShipToRow.Address`). Optional: fixtures written before 351 have none.
+   */
+  ShipToCode?: string | null;
 }
 
 /**
@@ -436,7 +441,8 @@ ORDER BY R.DocNum, R.LineID`,
   H.U_LrNo AS LrNo, ${day('H.U_LRDate')} AS LrDate,
   H.U_Trnsport AS Trnsport, T.CardName AS TrnsportName, H.U_Vehicle AS Vehicle,
   H.U_EWayBillNo AS EWayBillNo, ${day('H.U_EWayBillDat')} AS EWayBillDate,
-  ${money('H.DiscSum')} AS DiscSum, ${money('H.TotalExpns')} AS TotalExpns, ${money('H.RoundDif')} AS RoundDif
+  ${money('H.DiscSum')} AS DiscSum, ${money('H.TotalExpns')} AS TotalExpns, ${money('H.RoundDif')} AS RoundDif,
+  H.ShipToCode
 FROM OINV H
 LEFT JOIN OCRD T ON T.CardCode = H.U_Trnsport AND T.CardType = 'S' AND T.CardCode LIKE 'VT%'
 WHERE H.CardCode = @card AND H.DocDate >= ${START}
@@ -445,7 +451,8 @@ SELECT CAST(H.ObjType AS int) AS ObjType, H.DocEntry, H.DocNum, ${day('H.DocDate
   ${day('H.DocDueDate')} AS DocDueDate, ${money('H.DocTotal')} AS DocTotal, H.CANCELED, H.TransId,
   NULL AS LrNo, NULL AS LrDate, NULL AS Trnsport, NULL AS TrnsportName, NULL AS Vehicle,
   NULL AS EWayBillNo, NULL AS EWayBillDate,
-  ${money('H.DiscSum')} AS DiscSum, ${money('H.TotalExpns')} AS TotalExpns, ${money('H.RoundDif')} AS RoundDif
+  ${money('H.DiscSum')} AS DiscSum, ${money('H.TotalExpns')} AS TotalExpns, ${money('H.RoundDif')} AS RoundDif,
+  H.ShipToCode
 FROM ORIN H
 WHERE H.CardCode = @card AND H.DocDate >= ${START}
 ORDER BY DocDate, ObjType, DocEntry`,
@@ -595,12 +602,12 @@ CROSS JOIN (
 ) R
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, MAX(H.DocEntry) AS mx,
-    ${rowHash('H.DocEntry', 'H.DocNum', isoText('H.DocDate'), isoText('H.DocDueDate'), 'H.DocTotal', 'H.PaidToDate', 'H.CANCELED', isoText('H.UpdateDate'), 'H.TransId', 'H.U_LrNo', isoText('H.U_LRDate'), 'H.U_Trnsport', 'H.U_Vehicle', 'H.U_EWayBillNo', isoText('H.U_EWayBillDat'))} AS ck
+    ${rowHash('H.DocEntry', 'H.DocNum', isoText('H.DocDate'), isoText('H.DocDueDate'), 'H.DocTotal', 'H.PaidToDate', 'H.CANCELED', isoText('H.UpdateDate'), 'H.TransId', 'H.U_LrNo', isoText('H.U_LRDate'), 'H.U_Trnsport', 'H.U_Vehicle', 'H.U_EWayBillNo', isoText('H.U_EWayBillDat'), 'H.ShipToCode')} AS ck
   FROM OINV H WHERE H.CardCode = @card
 ) I
 CROSS JOIN (
   SELECT COUNT_BIG(*) AS n, MAX(H.DocEntry) AS mx,
-    ${rowHash('H.DocEntry', 'H.DocNum', isoText('H.DocDate'), isoText('H.DocDueDate'), 'H.DocTotal', 'H.PaidToDate', 'H.CANCELED', isoText('H.UpdateDate'), 'H.TransId')} AS ck
+    ${rowHash('H.DocEntry', 'H.DocNum', isoText('H.DocDate'), isoText('H.DocDueDate'), 'H.DocTotal', 'H.PaidToDate', 'H.CANCELED', isoText('H.UpdateDate'), 'H.TransId', 'H.ShipToCode')} AS ck
   FROM ORIN H WHERE H.CardCode = @card
 ) C
 CROSS JOIN (

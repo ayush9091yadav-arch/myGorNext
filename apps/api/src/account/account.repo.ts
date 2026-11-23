@@ -11,6 +11,8 @@ import {
   istToday,
   type DeliveryRow,
   type DocumentDetail,
+  type DocumentShipTo,
+  type RelatedDocument,
   trimDecimal,
   type InvoiceDelivery,
   type LedgerQuery,
@@ -493,8 +495,11 @@ export class AccountRepo {
       gst_pct: string;
       gst_amount: string;
       line_total: string;
+      photo_id: string | null;
     }>(
       `SELECT l.item_name AS name, l.item_code, i.model, i.id AS product_id,
+              (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id
+                ORDER BY p.ord LIMIT 1) AS photo_id,
               l.units::text AS units, l.rate::text AS rate, l.discount_pct::text AS discount_pct,
               l.taxable::text AS taxable, l.gst_pct::text AS gst_pct,
               l.gst_amount::text AS gst_amount, l.line_total::text AS line_total
@@ -547,9 +552,89 @@ export class AccountRepo {
         gstPct: trimDecimal(l.gst_pct),
         gstAmount: l.gst_amount,
         lineTotal: l.line_total,
+        photoId: mayShop ? l.photo_id : null,
       })),
       totals,
+      shipTo: await this.documentShipTo(tx, firmId, id),
+      related: await this.relatedDocuments(tx, firmId, doc),
     };
+  }
+
+  /**
+   * Ruling 351: the ship-to address the document names in SAP (its ShipToCode, matched to the
+   * firm's synced CRD1 ship-to addresses), else the firm's default ship-to address; null when
+   * the firm has none. Address lines only.
+   */
+  private async documentShipTo(
+    tx: DealerTx,
+    firmId: string,
+    id: string,
+  ): Promise<DocumentShipTo | null> {
+    const r = await tx.query<{ lines: string[]; named: boolean }>(
+      `SELECT s.lines, s.sap_address = d.ship_to_name AS named
+         FROM dealer.document d
+         JOIN dealer.ship_to s ON s.firm_id = d.firm_id
+        WHERE d.id = $1 AND d.firm_id = $2
+          AND (s.sap_address = d.ship_to_name OR s.is_default)
+          AND cardinality(s.lines) > 0
+        ORDER BY (s.sap_address = d.ship_to_name) IS TRUE DESC
+        LIMIT 1`,
+      [id, firmId],
+    );
+    const row = r.rows[0];
+    if (row === undefined) return null;
+    return { lines: row.lines, source: row.named ? 'document' : 'default' };
+  }
+
+  /**
+   * Ruling 351: documents linked to this one through SAP's credit-note base (the ledger line of a
+   * CN or GR reads "Against IN <n>[, <n>]", built by the sync from RIN1.BaseEntry): an invoice
+   * lists its CNs and GRs, a CN or GR its invoices. Only documents in the portal (from
+   * DATA_START), oldest first, at most 20.
+   */
+  private async relatedDocuments(
+    tx: DealerTx,
+    firmId: string,
+    doc: DocumentRow,
+  ): Promise<RelatedDocument[]> {
+    const against = `string_to_array(substring(l.narration from 'Against IN ([0-9A-Za-z/_-]+(?:, [0-9A-Za-z/_-]+)*)'), ', ')`;
+    const r = await tx.query<{
+      id: string;
+      code: DocumentRow['code'];
+      number: string;
+      date: string;
+      total: string;
+      cancelled: boolean;
+    }>(
+      doc.code === 'IN'
+        ? `SELECT DISTINCT d.id, d.code, d.number, ${iso('d.doc_date', '"date"')},
+                  d.total::text AS total, d.cancelled, d.doc_date
+             FROM dealer.ledger_line l
+             JOIN dealer.document d ON d.firm_id = l.firm_id AND d.code = l.code
+                                   AND d.number = l.number
+            WHERE l.firm_id = $1 AND l.code IN ('CN', 'GR') AND $2 = ANY(${against})
+              AND d.doc_date >= $3::date
+            ORDER BY d.doc_date, d.number LIMIT 20`
+        : `SELECT DISTINCT d.id, d.code, d.number, ${iso('d.doc_date', '"date"')},
+                  d.total::text AS total, d.cancelled, d.doc_date
+             FROM dealer.ledger_line l
+             JOIN dealer.document d ON d.firm_id = l.firm_id AND d.code = 'IN'
+                                   AND d.number = ANY(${against})
+            WHERE l.firm_id = $1 AND l.code = $4 AND l.number = $2
+              AND d.doc_date >= $3::date
+            ORDER BY d.doc_date, d.number LIMIT 20`,
+      doc.code === 'IN'
+        ? [firmId, doc.number, DATA_START]
+        : [firmId, doc.number, DATA_START, doc.code],
+    );
+    return r.rows.map((d) => ({
+      id: d.id,
+      code: d.code,
+      number: d.number,
+      date: d.date,
+      total: d.total,
+      cancelled: d.cancelled,
+    }));
   }
 
   /**

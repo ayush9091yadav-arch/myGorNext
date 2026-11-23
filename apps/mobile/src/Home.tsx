@@ -444,6 +444,8 @@ export function Home({ me }: { me: Me }) {
                       mayDetail={can(me.role, 'documents.pdf')}
                       onBack={backToYou}
                       openProduct={mayShop ? (id) => openShop({ name: 'product', id }) : undefined}
+                      role={me.role}
+                      firmName={me.firm.name}
                     />
                   )}
                   {page === 'documents' && (
@@ -456,6 +458,8 @@ export function Home({ me }: { me: Me }) {
                       onCloseOpen={backToYou}
                       onBack={backToYou}
                       openProduct={mayShop ? (id) => openShop({ name: 'product', id }) : undefined}
+                      role={me.role}
+                      firmName={me.firm.name}
                     />
                   )}
                 </View>

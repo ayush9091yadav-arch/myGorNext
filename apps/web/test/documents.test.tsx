@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Role } from '@mygronext/shared';
+import { DEV_DESK_LINES, resolveTeam, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { fakeApi, me, ok, type Reply } from './helpers/fake-api';
@@ -63,8 +63,19 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-async function open(role: Role, routes: Record<string, Reply[]>) {
-  f.api({ 'GET /me': [ok(me({ role }))], ...routes });
+async function open(role: Role, routes: Record<string, Reply[]>, ordering = false) {
+  f.api({
+    'GET /me': [
+      ok(
+        me({
+          role,
+          firms: [{ ...me().firms[0]!, role }],
+          features: { deliveries: false, messages: false, ordering },
+        }),
+      ),
+    ],
+    ...routes,
+  });
   render(<App />);
   await screen.findByRole('heading', { name: 'Documents' });
   return userEvent.setup();
@@ -385,6 +396,250 @@ describe('document detail and delivery on the invoice (Rulings 345, 346)', () =>
     const table = await screen.findByRole('table', { name: /Documents/ });
     await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
     expect(await screen.findByText('Mark Express Pvt Ltd')).toBeInTheDocument();
+    expect(f.sent('GET', `/documents/${r.id}`)).toHaveLength(0);
+  });
+});
+
+describe('rich document detail (Ruling 351)', () => {
+  const PID = '00000000-0000-4000-8000-000000000001';
+  const PHOTO = '00000000-0000-4000-8000-0000000000a1';
+  const delivered = {
+    state: 'delivered',
+    dispatchedOn: '2026-10-04',
+    outForDeliveryOn: null,
+    deliveredOn: '2026-10-06',
+    lrNumber: null,
+    lrDate: null,
+    transporter: null,
+    ownVehicle: false,
+    vehicleNumber: null,
+    ewayBillNumber: null,
+    ewayBillDate: null,
+  };
+  const lineOf = (over: Record<string, unknown> = {}) => ({
+    name: 'Synth TV 43',
+    itemCode: 'TV-43',
+    model: 'ST-43X',
+    productId: PID,
+    photoId: PHOTO,
+    units: '2',
+    rate: '4000.00',
+    discountPct: '0',
+    taxable: '8000.00',
+    gstPct: '18',
+    gstAmount: '1440.00',
+    lineTotal: '9440.00',
+    ...over,
+  });
+  const detail = (r: ReturnType<typeof row>, over: Record<string, unknown> = {}) =>
+    ok({
+      data: {
+        document: r,
+        lines: [
+          lineOf(),
+          lineOf({
+            name: 'Old Fan',
+            itemCode: 'FAN-1',
+            model: null,
+            productId: null,
+            photoId: null,
+          }),
+        ],
+        totals: null,
+        shipTo: { lines: ['Plot 9, GIDC', 'SURAT – 394221'], source: 'document' },
+        related: [
+          {
+            id: '5f1e2d3c-4b5a-4968-8776-00000000c001',
+            code: 'CN',
+            number: '9001',
+            date: '2026-10-20',
+            total: '1180.00',
+            cancelled: false,
+          },
+        ],
+        ...over,
+      },
+      asOf: FRESH,
+    });
+  const outstanding = (number: string) =>
+    ok({
+      data: {
+        overdue: '5000.00',
+        dueIn7: '0.00',
+        dueLater: '0.00',
+        chequesInHand: '0.00',
+        total: '5000.00',
+        ledgerBalance: '5000.00',
+        tiesToLedger: true,
+        items: [
+          {
+            id: '5f1e2d3c-4b5a-4968-8776-00000000a001',
+            kind: 'document',
+            code: 'IN',
+            number,
+            postedOn: '2026-10-03',
+            dueOn: '2026-11-02',
+            overdueDays: 18,
+            amount: '11800.00',
+            open: '5000.00',
+            cheque: null,
+          },
+        ],
+      },
+      asOf: FRESH,
+    });
+  const team = () => ok({ data: resolveTeam(null, DEV_DESK_LINES), asOf: FRESH });
+
+  it('status headline and bar, delivered to, payment from Outstanding, photo rows, actions, related', async () => {
+    const r = row({ number: '1234', delivery: delivered, status: 'part_paid' });
+    const user = await open('owner', {
+      [`GET ${BASE}`]: [page([r])],
+      [`GET /documents/${r.id}`]: [detail(r)],
+      'GET /account/outstanding': [outstanding('1234')],
+      'GET /team': [team()],
+    });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    expect(
+      await screen.findByRole('heading', { name: /Delivered 06-10-2026/ }),
+    ).toBeInTheDocument();
+    const bar = screen.getByRole('list', { name: 'Delivery progress' });
+    expect(
+      within(bar)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      'Invoiced03-10-2026',
+      'Dispatched04-10-2026',
+      'Out for delivery',
+      'Delivered06-10-2026',
+    ]);
+    // Only a delivered day and a dispatched day: the dispatch facts block shows just the latter.
+    expect(screen.getByText('Dispatched on')).toBeInTheDocument();
+    expect(screen.queryByText('Delivered on')).toBeNull();
+    const to = await screen.findByRole('region', { name: 'Delivered to' });
+    expect(to).toHaveTextContent('Plot 9, GIDC');
+    const pay = await screen.findByRole('region', { name: 'Payment' });
+    await waitFor(() => expect(pay).toHaveTextContent('Still due₹5,000.00'));
+    expect(pay).toHaveTextContent('Overdue 18 days');
+    // Photo thumbnail from the catalogue; a placeholder for an item not in it.
+    const imgs = document.querySelectorAll('.dd-thumb img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]?.getAttribute('src')).toContain(`/catalogue/photos/${PHOTO}?size=thumb`);
+    // Ordering off: no Buy it again.
+    expect(screen.queryByRole('button', { name: /^Buy/ })).toBeNull();
+    const actions = screen.getByRole('complementary', { name: 'Actions' });
+    expect(within(actions).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
+    expect(within(actions).getByRole('link', { name: /Call GroNext IT desk/ })).toHaveAttribute(
+      'href',
+      `tel:${DEV_DESK_LINES.it}`,
+    );
+    const body = document.body.textContent ?? '';
+    expect(body).not.toMatch(/expected|arriv|estimat|stock|warehouse|serial|owner/i);
+    // Related: the credit note opens over the invoice; Back returns to it.
+    f.api({
+      'GET /documents/5f1e2d3c-4b5a-4968-8776-00000000c001': [
+        detail(
+          row({
+            id: '5f1e2d3c-4b5a-4968-8776-00000000c001',
+            code: 'CN',
+            number: '9001',
+            status: 'credit',
+            dueOn: null,
+          }),
+          { related: [] },
+        ),
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: /Credit note 9001/ }));
+    await screen.findByRole('heading', { name: /Credit note 9001/ });
+    await user.click(screen.getByRole('button', { name: 'Invoice 1234' }));
+    await screen.findByRole('heading', { name: /Invoice 1234/ });
+  });
+
+  it('report a problem opens with the document named; Back returns to the document', async () => {
+    const r = row({ number: '1234', delivery: delivered });
+    const user = await open('accounts', {
+      [`GET ${BASE}`]: [page([r])],
+      [`GET /documents/${r.id}`]: [detail(r)],
+      'GET /issues': [ok({ data: { items: [] }, asOf: FRESH })],
+    });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Report a problem with this invoice' }),
+    );
+    expect(await screen.findByRole('textbox', { name: 'What happened?' })).toHaveValue(
+      'Invoice 1234 dated 03-10-2026: ',
+    );
+    await user.click(screen.getByRole('button', { name: 'Invoice 1234' }));
+    await screen.findByRole('heading', { name: /Invoice 1234/ });
+  });
+
+  it('buy it again: only for a role that may order, only items in the catalogue', async () => {
+    const r = row({ number: '1234' });
+    const cart = ok({
+      data: {
+        lines: [
+          {
+            id: '00000000-0000-4000-8000-0000000000c1',
+            product: {
+              id: PID,
+              name: 'Synth TV 43',
+              brand: 'Synth',
+              model: 'ST-43X',
+              category: 'CE',
+              photo: null,
+            },
+            units: 2,
+            unitPriceInclGst: '4720.00',
+            lineTotalInclGst: '9440.00',
+            priceWas: null,
+            bundle: null,
+            problem: null,
+          },
+        ],
+        units: 2,
+        totalInclGst: '9440.00',
+        ready: true,
+      },
+      asOf: FRESH,
+    });
+    const user = await open(
+      'purchaser',
+      {
+        [`GET ${BASE}`]: [page([r])],
+        [`GET /documents/${r.id}`]: [detail(r)],
+        'POST /cart/lines': [cart],
+      },
+      true,
+    );
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    const buy = await screen.findAllByRole('button', { name: /^Buy .*again/ });
+    // One line is in the catalogue: its own button, and no "Buy all".
+    expect(buy.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Buy Synth TV 43 again',
+    ]);
+    await user.click(buy[0]!);
+    expect(await screen.findByText(/2 in your cart/)).toBeInTheDocument();
+    expect(f.sent('POST', '/cart/lines')).toHaveLength(1);
+  });
+
+  it('a viewer sees status and payment, never items, address or related documents', async () => {
+    const r = row({ number: '1234', delivery: delivered, pdf: false });
+    const user = await open('viewer', {
+      [`GET ${BASE}`]: [page([r])],
+      'GET /account/outstanding': [outstanding('1234')],
+    });
+    const table = await screen.findByRole('table', { name: /Documents/ });
+    await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
+    expect(
+      await screen.findByRole('heading', { name: /Delivered 06-10-2026/ }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Payment' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Delivered to' })).toBeNull();
+    expect(screen.queryByText('Related documents')).toBeNull();
     expect(f.sent('GET', `/documents/${r.id}`)).toHaveLength(0);
   });
 });

@@ -646,8 +646,35 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
     const t2 = textOf(render(dd.DeliveryBlock, { date: '2026-11-17', delivery: own }));
     expect(t2).toContain('GroNext vehicle');
     expect(t2).toContain('GJ 05 CU 1767');
-    // Not reached yet: never listed (no tracker of future steps).
-    expect(t2).not.toMatch(/Out for delivery|Delivered/);
+    // Ruling 351: the bar names every stage; one not reached is grey, says "not yet" to a
+    // screen reader and never carries a date (no expected day, Ruling 92).
+    const tree = render(dd.DeliveryBlock, { date: '2026-11-17', delivery: own });
+    const stages = all(tree)
+      .map((e) => e.props['accessibilityLabel'])
+      .filter(
+        (l): l is string =>
+          typeof l === 'string' && /^(Invoiced|Dispatched|Out for|Delivered)/.test(l),
+      );
+    expect(stages).toEqual([
+      'Invoiced 17-11-2026',
+      'Dispatched 18-11-2026',
+      'Out for delivery, not yet',
+      'Delivered, not yet',
+    ]);
+    expect(t2).toMatch(/^Dispatched 18-11-2026/);
+    // Only a delivered day: no dispatch facts block, the headline says it.
+    const bare = {
+      ...delivered,
+      dispatchedOn: null,
+      lrNumber: null,
+      lrDate: null,
+      transporter: null,
+      ewayBillNumber: null,
+      ewayBillDate: null,
+    };
+    const t3 = textOf(render(dd.DeliveryBlock, { date: '2026-11-17', delivery: bare }));
+    expect(t3).toMatch(/^Delivered 19-11-2026/);
+    expect(t3).not.toContain('Dispatch details');
   });
 
   it('a line links to its product only when there is one and the shop is open', () => {
@@ -674,5 +701,90 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
     expect(open).toHaveBeenCalledWith(line.productId);
     const plain = render(dd.LineRow, { line: { ...line, productId: null }, openProduct: open });
     expect(all(plain).some((e) => e.props['accessibilityRole'] === 'link')).toBe(false);
+  });
+
+  it('Ruling 351: photo, Buy it again only with onBuy and a catalogue item', () => {
+    const line = {
+      name: 'Synth TV 43',
+      itemCode: 'TV-43',
+      model: 'ST-43X',
+      productId: '00000000-0000-4000-8000-000000000001',
+      photoId: '00000000-0000-4000-8000-0000000000a1',
+      units: '2',
+      rate: '4000.00',
+      discountPct: '0',
+      taxable: '8000.00',
+      gstPct: '18',
+      gstAmount: '1440.00',
+      lineTotal: '9440.00',
+    };
+    const onBuy = vi.fn();
+    const tree = render(dd.LineRow, {
+      line,
+      onBuy,
+      buyMsg: { ok: true, text: '2 added to your cart' },
+    });
+    const photo = all(tree).find((e) => e.type === shopUi.Photo);
+    expect(photo?.props['id']).toBe(line.photoId);
+    press(all(tree).find((e) => e.props['accessibilityLabel'] === 'Buy Synth TV 43 again'));
+    expect(onBuy).toHaveBeenCalledWith(line);
+    expect(textOf(tree)).toContain('2 added to your cart');
+    for (const props of [
+      { line },
+      { line: { ...line, productId: null }, onBuy },
+      { line: { ...line, units: '-1' }, onBuy },
+    ])
+      expect(textOf(render(dd.LineRow, props))).not.toContain('Buy it again');
+  });
+
+  it('Ruling 351: payment, ship-to, related documents and help boxes', () => {
+    const pay = textOf(
+      render(dd.PaymentBox, {
+        pay: {
+          title: 'Payment',
+          rows: [
+            { label: 'Invoice amount', value: '₹11,800.00' },
+            { label: 'Still due', value: '₹5,000.00', strong: true },
+          ],
+          badge: { tone: 'overdue', text: 'Overdue 18 days' },
+        },
+      }),
+    );
+    expect(pay).toContain('Still due₹5,000.00');
+    expect(pay).toContain('Overdue 18 days');
+    const to = textOf(
+      render(dd.ShipToBox, {
+        shipTo: { lines: ['Plot 9, GIDC', 'SURAT – 394221'], source: 'document' },
+        firmName: 'Synth Traders',
+        code: 'IN',
+      }),
+    );
+    expect(to).toMatch(/^Delivered toSynth TradersPlot 9, GIDC/);
+    const dflt = textOf(
+      render(dd.ShipToBox, {
+        shipTo: { lines: ['12 Main Road'], source: 'default' },
+        firmName: 'Synth Traders',
+        code: 'IN',
+      }),
+    );
+    expect(dflt).toMatch(/^Your delivery address/);
+    const onOpen = vi.fn();
+    const rel = {
+      id: '00000000-0000-4000-8000-0000000000c1',
+      code: 'CN' as const,
+      number: '9001',
+      date: '2026-11-20',
+      total: '1180.00',
+      cancelled: false,
+    };
+    const list = render(dd.RelatedList, { related: [rel], onOpen });
+    press(all(list).find((e) => e.props['accessibilityLabel'] === 'Open Credit note 9001'));
+    expect(onOpen).toHaveBeenCalledWith(rel);
+    expect(render(dd.RelatedList, { related: [], onOpen })).toBeNull();
+    const onReport = vi.fn();
+    const help = render(dd.HelpBox, { title: 'Invoice', onReport, cards: [] });
+    press(byText(help, 'Report a problem with this invoice'));
+    expect(onReport).toHaveBeenCalled();
+    expect(render(dd.HelpBox, { title: 'Invoice', cards: [] })).toBeNull();
   });
 });

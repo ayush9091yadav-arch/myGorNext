@@ -28,6 +28,7 @@ describe('document detail and delivery on the invoice', () => {
   let firmA: string;
   let firmB: string;
   let items: Map<string, string>;
+  let photo: string;
   const ids = new Map<string, string>();
 
   const get = (app: NestFastifyApplication, cred: string, url: string) =>
@@ -134,6 +135,42 @@ describe('document detail and delivery on the invoice', () => {
       rate: '2500.00',
       discountPct: '20.00',
     });
+    // Ruling 351: a catalogue photo, ship-to addresses, and CN-1 made against IN-1 (the ledger
+    // line the sync writes from RIN1's base). Firm B has a CN against its own "IN-1" too.
+    photo = await cat.photo(items.get('TV-43') ?? '', 0, 'tv43');
+    const shipTo = async (firm: string, name: string, lines: string[], dflt: boolean) =>
+      seed.sync.query(
+        `INSERT INTO dealer.ship_to (firm_id, sap_address, lines, is_default) VALUES ($1, $2, $3, $4)`,
+        [firm, name, lines, dflt],
+      );
+    await shipTo(firmA, 'Ship To', ['12 Main Road', 'SURAT – 395001', 'Gujarat'], true);
+    await shipTo(firmA, 'Godown 2', ['Plot 9, GIDC', 'SURAT – 394221'], false);
+    await shipTo(firmB, 'Godown 2', ['Firm B Secret Street'], true);
+    await seed.sync.query(`UPDATE dealer.document SET ship_to_name = 'Godown 2' WHERE id = $1`, [
+      ids.get('IN-1'),
+    ]);
+    await seed.sync.query(`UPDATE dealer.document SET ship_to_name = 'Gone' WHERE id = $1`, [
+      ids.get('IN-3'),
+    ]);
+    await add(firmB, 'CN-B', { code: 'CN', number: 'CN-B', date: '2026-11-16', total: '5.00' });
+    await add(firmB, 'IN-B1', { code: 'IN', number: 'IN-1', date: '2026-11-10', total: '9.00' });
+    await seed.ledgerLines(firmA, [
+      { postedOn: '2026-11-17', code: 'IN', number: 'IN-1', narration: 'Invoice' },
+      {
+        postedOn: '2026-11-15',
+        code: 'CN',
+        number: 'CN-1',
+        narration: 'Credit note · Against IN IN-1, IN-3',
+      },
+    ]);
+    await seed.ledgerLines(firmB, [
+      {
+        postedOn: '2026-11-16',
+        code: 'CN',
+        number: 'CN-B',
+        narration: 'Credit note · Against IN IN-1',
+      },
+    ]);
     await seed.documentLine(
       ids.get('IN-B') ?? '',
       firmB,
@@ -208,6 +245,7 @@ describe('document detail and delivery on the invoice', () => {
         gstPct: '18',
         gstAmount: '1440.00',
         lineTotal: '9440.00',
+        photoId: photo,
       },
       {
         name: 'Synth Soundbar',
@@ -221,6 +259,7 @@ describe('document detail and delivery on the invoice', () => {
         gstPct: '18',
         gstAmount: '360.00',
         lineTotal: '2360.00',
+        photoId: null,
       },
     ]);
     expect(d.totals).toEqual({ ...TOTALS, total: '11800.00' });
@@ -256,6 +295,61 @@ describe('document detail and delivery on the invoice', () => {
             items.get('TV-43'),
           );
       }
+    });
+  });
+
+  describe('Ruling 351: ship-to, photo and related documents', () => {
+    it("ship-to: the address the document names, else the default; never another firm's", async () => {
+      const s = await session(on, firmA);
+      const one = async (k: string) =>
+        DocumentDetailResponse.parse((await get(on, s, `/v1/documents/${ids.get(k)}`)).json()).data;
+      expect((await one('IN-1')).shipTo).toEqual({
+        lines: ['Plot 9, GIDC', 'SURAT – 394221'],
+        source: 'document',
+      });
+      // None named, or a name the firm no longer has: the default address.
+      for (const k of ['IN-2', 'IN-3'])
+        expect((await one(k)).shipTo, k).toEqual({
+          lines: ['12 Main Road', 'SURAT – 395001', 'Gujarat'],
+          source: 'default',
+        });
+      const b = await get(on, s, `/v1/documents/${ids.get('IN-1')}`);
+      expect(b.body).not.toContain('Firm B Secret Street');
+    });
+
+    it('related: an invoice lists the CN made against it; the CN lists its invoices', async () => {
+      const s = await session(on, firmA, 'accounts');
+      const inv = DocumentDetailResponse.parse(
+        (await get(on, s, `/v1/documents/${ids.get('IN-1')}`)).json(),
+      ).data;
+      expect(inv.related).toEqual([
+        {
+          id: ids.get('CN-1'),
+          code: 'CN',
+          number: 'CN-1',
+          date: '2026-11-15',
+          total: '1180.00',
+          cancelled: false,
+        },
+      ]);
+      const cn = DocumentDetailResponse.parse(
+        (await get(on, s, `/v1/documents/${ids.get('CN-1')}`)).json(),
+      ).data;
+      expect(cn.related?.map((r) => r.number)).toEqual(['IN-1', 'IN-3']);
+      expect(cn.related?.map((r) => r.id)).not.toContain(ids.get('IN-B1'));
+      // Nothing linked: an empty list.
+      const two = DocumentDetailResponse.parse(
+        (await get(on, s, `/v1/documents/${ids.get('IN-2')}`)).json(),
+      ).data;
+      expect(two.related).toEqual([]);
+    });
+
+    it("two-dealer leak: firm B's same-numbered invoice never lists firm A's CN", async () => {
+      const res = await get(on, await session(on, firmB), `/v1/documents/${ids.get('IN-B1')}`);
+      const d = DocumentDetailResponse.parse(res.json()).data;
+      expect(d.related?.map((r) => r.number)).toEqual(['CN-B']);
+      expect(res.body).not.toContain(ids.get('CN-1'));
+      expect(res.body).not.toContain('Plot 9');
     });
   });
 

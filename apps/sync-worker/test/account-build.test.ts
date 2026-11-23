@@ -5,7 +5,7 @@ import {
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
 } from '@mygronext/shared';
-import { buildFirmDataset, RefusedFirm, sapPaise } from '../src/account/build.js';
+import { buildFirmDataset, RefusedFirm, sapPaise, shipToNameOf } from '../src/account/build.js';
 import type { SapAccountRows } from '../src/account/queries.js';
 import {
   CARD,
@@ -375,6 +375,7 @@ describe('buildFirmDataset', () => {
       ewayBillNumber: null,
       ewayBillDate: null,
       totals: null,
+      shipToName: null,
     });
     expect(docs.find((d) => d.number === '6002')).toMatchObject({
       code: 'CN',
@@ -848,6 +849,23 @@ describe('document lines and totals (Ruling 346)', () => {
     expect(docs.find((d) => d.number === '6001')?.totals).toMatchObject({ igst: '180.00' });
     // A fixture written before 346 holds no totals.
     expect(docs.find((d) => d.number === '5002')?.totals).toBeNull();
+  });
+
+  it('ship-to name (Ruling 351): ShipToCode trimmed, kept at 1-50 characters, else null', () => {
+    const rows = sapRows();
+    const inv = rows.documents.find((x) => x.DocEntry === 501 && x.ObjType === 13);
+    const cn = rows.documents.find((x) => x.ObjType === 14);
+    if (!inv || !cn) throw new Error('fixture');
+    inv.ShipToCode = '  Ship To  ';
+    cn.ShipToCode = 'X'.repeat(51);
+    const docs = build(rows).documents;
+    expect(docs.find((d) => d.number === '5001')?.shipToName).toBe('Ship To');
+    expect(docs.find((d) => d.sapType === 14 && d.docEntry === cn.DocEntry)?.shipToName).toBeNull();
+    // A fixture written before 351 has no ShipToCode.
+    expect(docs.find((d) => d.number === '5002')?.shipToName).toBeNull();
+    expect(shipToNameOf('')).toBeNull();
+    expect(shipToNameOf(null)).toBeNull();
+    expect(shipToNameOf('B'.repeat(50))).toBe('B'.repeat(50));
   });
 
   it("totals: the round-off takes the paise SAP's per-line tax rounding leaves, so the rows add up", () => {

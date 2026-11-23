@@ -365,15 +365,18 @@ export class Seeder {
         igst: string;
         roundOff: string;
       };
+      /** The CRD1 ship-to address name the document names (Ruling 351). */
+      shipToName?: string | null;
     },
   ): Promise<string> {
     const r = await this.sync.query<{ id: string }>(
       `INSERT INTO dealer.document
          (firm_id, code, sap_type, doc_entry, number, doc_date, due_on, total, cancelled,
           lr_number, lr_date, transporter, own_vehicle, vehicle_number, eway_bill_number,
-          eway_bill_date, taxable, discount, other_charges, cgst, sgst, igst, round_off)
+          eway_bill_date, taxable, discount, other_charges, cgst, sgst, igst, round_off,
+          ship_to_name)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-               $19, $20, $21, $22, $23) RETURNING id`,
+               $19, $20, $21, $22, $23, $24) RETURNING id`,
       [
         firmId,
         d.code,
@@ -398,6 +401,7 @@ export class Seeder {
         d.totals?.sgst ?? null,
         d.totals?.igst ?? null,
         d.totals?.roundOff ?? null,
+        d.shipToName ?? null,
       ],
     );
     return r.rows[0]?.id ?? '';

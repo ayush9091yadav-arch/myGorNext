@@ -16,6 +16,7 @@ import {
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { istParts } from './format';
+import { Icon } from './icons';
 import { HelpCard, SectionHeader, Skeleton, cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 
@@ -56,10 +57,20 @@ function ReportRow({ issue }: { issue: Issue }) {
  * this firm. Sales Connect routes it; the partner sees Open / In progress / Resolved and the reply
  * line, never a countdown or the staff's notes.
  */
-export function Report() {
+export function Report({
+  initialText = '',
+  onBack,
+  backLabel,
+}: {
+  /** Ruling 351: the text a document's "Report a problem" starts with (its type and number). */
+  initialText?: string;
+  /** Ruling 351: opened from a document, a back button returns there. */
+  onBack?: () => void;
+  backLabel?: string;
+} = {}) {
   const ids = useId();
   const [type, setType] = useState<IssueType | ''>('');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<Issue | null>(null);
@@ -96,6 +107,12 @@ export function Report() {
   return (
     <section className="page report" aria-labelledby="t-report">
       <div className="page-head">
+        {onBack && (
+          <button type="button" className="dd-back" onClick={onBack}>
+            <Icon name="chevron" size={16} className="flip" />
+            {backLabel ?? 'Back'}
+          </button>
+        )}
         <h1 id="t-report" className="page-title" tabIndex={-1}>
           Report a problem
         </h1>
