@@ -44,6 +44,7 @@ const os = await import('../src/shop/OffersScreens');
 const ss = await import('../src/shop/ShopScreens');
 const hr = await import('../src/shop/HomeRails');
 const sm = await import('../src/shop/model');
+const fl = await import('../src/shop/Filters');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
 const LEAVES = new Set<unknown>([ui.Photo]);
@@ -221,7 +222,7 @@ describe('offers (decisions 120, 124, Ruling 128)', () => {
     items: [card({ price })],
     nextCursor: null,
     total: 3,
-    facets: { brands: [] },
+    facets: { brands: [], categories: [], groups: [] },
   };
 
   it('the offer page shows benefits, dates, the note, the brand terms and its products', () => {
@@ -349,15 +350,19 @@ describe('product list (Ruling 134)', () => {
     items: [card({ price })],
     nextCursor: 'c1',
     total: 30,
-    facets: { brands: [{ slug: 'nova', name: 'Nova', count: 30 }] },
+    facets: {
+      brands: [{ slug: 'nova', name: 'Nova', count: 30 }],
+      categories: [{ code: 'IT', count: 30 }],
+      groups: [{ slug: 'laptops', name: 'Laptops', count: 30 }],
+    },
   };
   const props = (over: object = {}) => ({
     role: 'owner',
     query: { category: 'IT' },
     data,
     items: data.items,
-    brand: undefined,
-    onBrand: vi.fn(),
+    onQuery: vi.fn(),
+    onFilters: vi.fn(),
     sort: 'newest',
     onSort: vi.fn(),
     priceOrderOff: false,
@@ -396,6 +401,198 @@ describe('product list (Ruling 134)', () => {
       ),
     );
     expect(text).toContain('No products match “zz”');
+  });
+});
+
+describe('list filters (Ruling 342)', () => {
+  const facets: ProductsResponse['data']['facets'] = {
+    brands: [
+      { slug: 'nova', name: 'Nova', count: 20 },
+      { slug: 'zeta', name: 'Zeta', count: 10 },
+    ],
+    categories: [
+      { code: 'IT', count: 25 },
+      { code: 'CE', count: 5 },
+    ],
+    groups: [
+      { slug: 'laptops', name: 'Laptops', count: 22 },
+      { slug: 'aio', name: 'Aio', count: 8 },
+    ],
+  };
+  const sheet = (role: string, over: object = {}) => ({
+    role,
+    draft: fl.draftOf({ category: 'IT' }),
+    facets,
+    sorts: sm.sortChips(role as never, {}, false),
+    sort: 'newest',
+    priceOff: false,
+    allGroups: false,
+    allBrands: false,
+    onDraft: vi.fn(),
+    onSort: vi.fn(),
+    onAllGroups: vi.fn(),
+    onAllBrands: vi.fn(),
+    onClose: vi.fn(),
+    onShow: vi.fn(),
+    onClear: vi.fn(),
+    ...over,
+  });
+
+  it('the sheet: sort, category, item group, brand, price for price roles, show only', () => {
+    const owner = textOf(render(fl.FilterSheetView, sheet('owner')));
+    for (const w of [
+      'Filters (1)',
+      'Sort by',
+      'Category',
+      'Consumer electronics',
+      'Item group',
+      'Laptops',
+      'Brand',
+      'Zeta',
+      'Price (incl. GST)',
+      'Under ₹10,000',
+      '₹1,00,000 and above',
+      'Price: low to high',
+      'Show only',
+      'With brand offer',
+      'Bundles',
+      'New launches',
+      'Clear all',
+      'Show results',
+    ])
+      expect(owner, w).toContain(w);
+    for (const role of ['viewer', 'accounts']) {
+      const text = textOf(render(fl.FilterSheetView, sheet(role)));
+      expect(text, role).not.toContain('Price');
+      expect(text, role).not.toContain('₹');
+      expect(text, role).toContain('Brand');
+    }
+    // Prices being updated: no price section even for a price role.
+    expect(textOf(render(fl.FilterSheetView, sheet('owner', { priceOff: true })))).not.toContain(
+      'Price (incl. GST)',
+    );
+  });
+
+  it('a tick adds a brand; a category clears the item groups; a band fills the price boxes', () => {
+    const onDraft = vi.fn();
+    const tree = render(fl.FilterSheetView, sheet('owner', { onDraft }));
+    const press = (label: string) =>
+      (
+        all(tree).find((e) => String(e.props['accessibilityLabel']).startsWith(label))?.props[
+          'onPress'
+        ] as () => void
+      )();
+    press('Zeta, 10');
+    expect(onDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: { category: 'IT', brand: 'zeta' } }),
+    );
+    press('Consumer electronics, 5');
+    expect(onDraft.mock.lastCall?.[0].query).toEqual(
+      expect.objectContaining({ category: 'CE', group: undefined }),
+    );
+    const band = all(tree).find(
+      (e) => e.props['accessibilityRole'] === 'button' && textOf(e) === '₹10,000 to ₹25,000',
+    );
+    (band?.props['onPress'] as () => void)();
+    expect(onDraft).toHaveBeenLastCalledWith({
+      query: { category: 'IT', minPrice: '10000', maxPrice: '25000' },
+      minText: '10000',
+      maxText: '25000',
+    });
+  });
+
+  it('typed prices become the range; roles without prices never send one', () => {
+    const d = { query: { brand: 'nova' }, minText: '25,000', maxText: '5000' };
+    expect(fl.draftQuery(d, 'owner')).toEqual({
+      brand: 'nova',
+      minPrice: '5000',
+      maxPrice: '25000',
+    });
+    expect(fl.draftQuery(d, 'viewer')).toEqual({ brand: 'nova' });
+    expect(fl.rupeesOf('₹ 1,00,000')).toBe(100000);
+    expect(fl.rupeesOf('0')).toBeUndefined();
+    expect(fl.rupeesOf('abc')).toBeUndefined();
+  });
+
+  it('the bar: Filters with a count, quick toggles, removable chips and Clear all', () => {
+    const onQuery = vi.fn();
+    const onFilters = vi.fn();
+    const q = { category: 'IT' as const, brand: 'nova,zeta', new: '1' as const };
+    const tree = render(fl.FilterBar, { query: q, facets, onQuery, onFilters });
+    const text = textOf(tree);
+    expect(text).toContain('Filters (4)');
+    expect(text).toContain('With brand offer');
+    for (const w of ['IT', 'Nova', 'Zeta', 'New launches', 'Clear all']) expect(text).toContain(w);
+    const remove = all(tree).find((e) => e.props['accessibilityLabel'] === 'Remove Zeta');
+    (remove?.props['onPress'] as () => void)();
+    expect(onQuery).toHaveBeenLastCalledWith({ category: 'IT', brand: 'nova', new: '1' });
+    const clear = all(tree).find(
+      (e) => e.props['accessibilityRole'] === 'button' && textOf(e) === 'Clear all',
+    );
+    (clear?.props['onPress'] as () => void)();
+    expect(onQuery).toHaveBeenLastCalledWith({});
+    const open = all(tree).find((e) => e.props['accessibilityLabel'] === 'Filters, 4 on');
+    (open?.props['onPress'] as () => void)();
+    expect(onFilters).toHaveBeenCalled();
+  });
+
+  it('a filter that finds nothing says how to get products back', () => {
+    const text = textOf(
+      render(ss.ProductListView, {
+        role: 'owner',
+        query: { category: 'IT', brand: 'zeta' },
+        data: { items: [], nextCursor: null, total: 0, facets },
+        items: [],
+        onQuery: vi.fn(),
+        onFilters: vi.fn(),
+        sort: 'newest',
+        onSort: vi.fn(),
+        priceOrderOff: false,
+        refusedNote: false,
+        next: null,
+        moreBusy: false,
+        moreError: '',
+        onMore: vi.fn(),
+        onOpen: vi.fn(),
+      }),
+    );
+    expect(text).toContain('No products match these filters');
+    expect(text).toContain('Filters (2)');
+  });
+
+  it('the heading keeps the group or category a filter is added to', () => {
+    expect(sm.listTitle({ group: 'laptops', has: 'offer' }, { group: 'Laptops' })).toBe('Laptops');
+    expect(sm.listTitle({ category: 'CE', new: '1' })).toBe('Consumer electronics');
+    expect(sm.listTitle({ group: 'laptops,aio', category: 'IT' })).toBe('IT');
+    expect(sm.listTitle({ new: '1' })).toBe('New launches');
+  });
+});
+
+describe('home brand offers (Ruling 343)', () => {
+  it('the offer card: brand as text, headline, title, when it ends, and it opens the offer', () => {
+    const onOpen = vi.fn();
+    const tree = render(ui.OfferBanner, { o: offer(), today: '2026-11-20', onOpen });
+    const text = textOf(tree);
+    for (const w of ['Nova', '₹2,000 cashback', 'Festive card offer', 'Valid till 30-11-2026'])
+      expect(text).toContain(w);
+    expect(textOf(render(ui.OfferBanner, { o: offer(), today: '2026-11-30', onOpen }))).toContain(
+      'Ends today',
+    );
+    expect(textOf(render(ui.OfferBanner, { o: offer(), today: '2026-11-29', onOpen }))).toContain(
+      'Ends tomorrow',
+    );
+    const card = all(tree).find((e) => e.props['accessibilityRole'] === 'link');
+    (card?.props['onPress'] as () => void)();
+    expect(onOpen).toHaveBeenCalledWith(offer().id);
+    // No logo image: the brand is text (decision 105).
+    expect(all(tree).some((e) => e.type === 'Image')).toBe(false);
+  });
+
+  it('a product card with an offer carries the badge on its photo', () => {
+    const tree = render(ui.ProductTile, { p: card({ offerCount: 1 }), onOpen: vi.fn() });
+    const badge = all(tree).find((e) => textOf(e) === 'Brand offer' && e.type === 'Text');
+    expect(badge).toBeDefined();
+    expect((badge?.props['style'] as Record<string, unknown>)['position']).toBe('absolute');
   });
 });
 

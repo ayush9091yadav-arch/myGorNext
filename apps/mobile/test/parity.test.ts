@@ -302,15 +302,15 @@ describe('Find document (Ruling 214)', () => {
     items: [],
     nextCursor: null,
     total: 0,
-    facets: { brands: [] },
+    facets: { brands: [], categories: [], groups: [] },
   };
   const props = (q: string, over: object = {}) => ({
     role: 'viewer',
     query: { q },
     data,
     items: [] as ProductCard[],
-    brand: undefined,
-    onBrand: vi.fn(),
+    onQuery: vi.fn(),
+    onFilters: vi.fn(),
     sort: 'relevance',
     onSort: vi.fn(),
     priceOrderOff: false,

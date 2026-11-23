@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CatalogueHome,
@@ -6,7 +6,12 @@ import {
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   ProductsResponse,
+  filterCount,
+  forRole,
+  listValues,
   productsPath,
+  withPriceRange,
+  withoutFilters,
   type CategoryCode,
   type ListQuery,
   type ProductCard,
@@ -32,6 +37,7 @@ import {
   sortChips,
   type ShopNav,
 } from './model';
+import { FilterBar, FilterSheet, draftOf, draftQuery, type FilterDraft } from './Filters';
 import {
   BackRow,
   CATEGORY_GLYPH,
@@ -220,8 +226,8 @@ export function ProductListView({
   query,
   data,
   items,
-  brand,
-  onBrand,
+  onQuery,
+  onFilters,
   sort,
   onSort,
   priceOrderOff,
@@ -238,8 +244,10 @@ export function ProductListView({
   query: ListQuery;
   data: ProductsData['data'];
   items: readonly ProductCard[];
-  brand: string | undefined;
-  onBrand: (b: string | undefined) => void;
+  /** Ruling 342: another filter (a quick toggle, a chip taken off, Clear all). */
+  onQuery: (q: ListQuery) => void;
+  /** Open the filter sheet. */
+  onFilters: () => void;
   sort: ProductSort;
   onSort: (s: ProductSort) => void;
   priceOrderOff: boolean;
@@ -254,9 +262,9 @@ export function ProductListView({
   /** Plan 13: one-unit adds on the cards (bundle and offer lists, while ordering is on). */
   addable?: boolean;
 }) {
-  const brands = data.facets.brands;
   const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
   const docTerm = query.q !== undefined && DOC_NUMBER_RE.test(query.q) ? query.q : null;
+  const filtered = filterCount(query) > 0;
   return (
     <>
       {docTerm !== null && onFindDocument && (
@@ -271,36 +279,21 @@ export function ProductListView({
           </Pressable>
         </View>
       )}
-      {data.total > 0 && (
+      {(data.total > 0 || filtered) && (
         <View style={m_.filters}>
-          {brands.length > 0 && (
+          <FilterBar query={query} facets={data.facets} onFilters={onFilters} onQuery={onQuery} />
+          {data.total > 0 && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={m_.chips}
             >
-              <Chip label="All brands" on={!brand} onPress={() => onBrand(undefined)} />
-              {brands.map((b) => (
-                <Chip
-                  key={b.slug}
-                  label={b.name}
-                  count={b.count}
-                  on={brand === b.slug}
-                  onPress={() => onBrand(b.slug)}
-                />
+              <Text style={m_.sortLabel}>Sort</Text>
+              {sorts.map((s) => (
+                <Chip key={s} label={SORT_CHIP[s]} on={sort === s} onPress={() => onSort(s)} />
               ))}
             </ScrollView>
           )}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={m_.chips}
-          >
-            <Text style={m_.sortLabel}>Sort</Text>
-            {sorts.map((s) => (
-              <Chip key={s} label={SORT_CHIP[s]} on={sort === s} onPress={() => onSort(s)} />
-            ))}
-          </ScrollView>
         </View>
       )}
       <Sheet label="Products">
@@ -308,9 +301,11 @@ export function ProductListView({
         {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
         {items.length === 0 ? (
           <Text style={m_.empty}>
-            {query.q
-              ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
-              : 'No products in this list.'}
+            {filtered
+              ? 'No products match these filters. Take a filter off, or clear them all.'
+              : query.q
+                ? `No products match “${query.q}”. Try fewer words, or a model or part number.`
+                : 'No products in this list.'}
           </Text>
         ) : (
           <>
@@ -353,22 +348,28 @@ export function ProductListScreen({
   nav: ShopNav;
   names?: { group?: string; offer?: string };
 }) {
-  const [brand, setBrand] = useState(start.brand);
-  const [sortPick, setSortPick] = useState<ProductSort | undefined>(start.sort);
+  // Ruling 342: the list's filters, on top of the screen's own list (a group, a search ...).
+  const [query, setQueryRaw] = useState<ListQuery>(() => forRole(start, role));
+  const setQuery = useCallback((q: ListQuery) => setQueryRaw(forRole(q, role)), [role]);
   const [priceOff, setPriceOff] = useState(false);
   const [refusedNote, setRefusedNote] = useState(false);
-  const query = useMemo<ListQuery>(
-    () => ({ ...start, brand, sort: sortPick }),
-    [start, brand, sortPick],
-  );
+  const [sheet, setSheet] = useState<FilterDraft | null>(null);
+  const [allGroups, setAllGroups] = useState(false);
+  const [allBrands, setAllBrands] = useState(false);
   const q = useAccountQuery(productsPath(query), ProductsResponse);
   const ordering = useContext(OrderingContext);
-  const addable = ordering !== null && (start.has === 'bundle' || start.offer !== undefined);
+  const addable = ordering !== null && (query.has === 'bundle' || query.offer !== undefined);
   const [more, setMore] = useState<{ items: ProductCard[]; next: string | null } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState('');
   const first = q.state === 'ok' ? q.data : undefined;
-  // The page 1 on screen: a "Show more" answer for an earlier brand or order is dropped.
+  // The last page 1 that came back: the filter bar and the sheet keep its counts while the
+  // next list loads.
+  const [last, setLast] = useState(first);
+  useEffect(() => {
+    if (first) setLast(first);
+  }, [first]);
+  // The page 1 on screen: a "Show more" answer for an earlier filter or order is dropped.
   const shown = useRef(first);
   shown.current = first;
   useEffect(() => {
@@ -376,12 +377,19 @@ export function ProductListScreen({
     setMoreError('');
   }, [first]);
 
+  /** Prices are being updated: no price order and no price range until the next visit. */
   const fallBack = useCallback(() => {
     setPriceOff(true);
     setRefusedNote(true);
-    setSortPick(undefined);
+    setQueryRaw((x) => {
+      const out = withPriceRange(x);
+      if (out.sort === 'price_asc' || out.sort === 'price_desc') delete out.sort;
+      return out;
+    });
   }, []);
-  const refused = q.state === 'error' && q.code === 'price_sort_unavailable';
+  const refused =
+    q.state === 'error' &&
+    (q.code === 'price_sort_unavailable' || q.code === 'price_filter_unavailable');
   useEffect(() => {
     if (refused) fallBack();
   }, [refused, fallBack]);
@@ -404,7 +412,11 @@ export function ProductListScreen({
       }));
     } catch (err) {
       if (shown.current !== page) return;
-      if (err instanceof ApiError && err.code === 'price_sort_unavailable') fallBack();
+      if (
+        err instanceof ApiError &&
+        (err.code === 'price_sort_unavailable' || err.code === 'price_filter_unavailable')
+      )
+        fallBack();
       else if (err instanceof ApiError && err.code === 'bad_cursor') {
         // The list changed under the cursor (a sync): start again from page 1.
         setMore(null);
@@ -415,47 +427,81 @@ export function ProductListScreen({
     }
   };
 
-  const title = listTitle(start, names);
-  const sort = sortPick ?? defaultSort(query);
+  const title = listTitle(query, {
+    ...names,
+    ...(listValues(query.group).length === 1 && listValues(query.group)[0] !== start.group
+      ? { group: last?.facets.groups.find((g) => g.slug === query.group)?.name }
+      : {}),
+  });
+  const sort = query.sort ?? defaultSort(query);
+  const shownData = first ?? last;
+  const priceOrderOff = priceOff || withheld;
   return (
-    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
-      <BackRow label={nav.backLabel} onPress={nav.back} />
-      <View style={m_.head}>
-        <Text style={m_.title} accessibilityRole="header">
-          {title}
-        </Text>
-        {first && <Text style={m_.sub}>{countText(first.total, 'item', 'items')}</Text>}
-      </View>
-      {(q.state === 'loading' || refused) && <Text style={m_.notice}>Loading the catalogue…</Text>}
-      {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
-      {first && (
-        <ProductListView
-          addable={addable}
+    <>
+      <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+        <BackRow label={nav.backLabel} onPress={nav.back} />
+        <View style={m_.head}>
+          <Text style={m_.title} accessibilityRole="header">
+            {title}
+          </Text>
+          {first && <Text style={m_.sub}>{countText(first.total, 'item', 'items')}</Text>}
+        </View>
+        {(q.state === 'loading' || refused) && (
+          <Text style={m_.notice}>Loading the catalogue…</Text>
+        )}
+        {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
+        {first && (
+          <ProductListView
+            addable={addable}
+            role={role}
+            query={query}
+            data={first}
+            items={items}
+            onQuery={setQuery}
+            onFilters={() => setSheet(draftOf(query))}
+            sort={sort}
+            onSort={(s) => setQuery({ ...query, sort: s })}
+            priceOrderOff={priceOrderOff}
+            refusedNote={refusedNote}
+            next={next}
+            moreBusy={moreBusy}
+            moreError={moreError}
+            onMore={() => void showMore()}
+            onOpen={(id) => nav.open({ name: 'product', id })}
+            onFindDocument={nav.findDocument}
+          />
+        )}
+        {first && (
+          <View style={m_.pad}>
+            <HelpCard />
+          </View>
+        )}
+        <UpdatedLine asOf={q.asOf} what="Catalogue" />
+      </ScrollView>
+      {shownData && (
+        <FilterSheet
+          visible={sheet !== null}
           role={role}
-          query={query}
-          data={first}
-          items={items}
-          brand={brand}
-          onBrand={setBrand}
-          sort={sort}
-          onSort={(s) => setSortPick(s)}
-          priceOrderOff={priceOff || withheld}
-          refusedNote={refusedNote}
-          next={next}
-          moreBusy={moreBusy}
-          moreError={moreError}
-          onMore={() => void showMore()}
-          onOpen={(id) => nav.open({ name: 'product', id })}
-          onFindDocument={nav.findDocument}
+          draft={sheet ?? draftOf(query)}
+          facets={shownData.facets}
+          sorts={sortChips(role, { ...(sheet?.query ?? query) }, priceOrderOff)}
+          sort={sheet?.query.sort ?? defaultSort(sheet?.query ?? query)}
+          priceOff={priceOrderOff}
+          allGroups={allGroups}
+          allBrands={allBrands}
+          onDraft={setSheet}
+          onSort={(s) => setSheet((d) => (d ? { ...d, query: { ...d.query, sort: s } } : d))}
+          onAllGroups={() => setAllGroups((x) => !x)}
+          onAllBrands={() => setAllBrands((x) => !x)}
+          onClose={() => setSheet(null)}
+          onClear={() => setSheet(draftOf(withoutFilters(sheet?.query ?? query)))}
+          onShow={() => {
+            if (sheet) setQuery(draftQuery(sheet, role));
+            setSheet(null);
+          }}
         />
       )}
-      {first && (
-        <View style={m_.pad}>
-          <HelpCard />
-        </View>
-      )}
-      <UpdatedLine asOf={q.asOf} what="Catalogue" />
-    </ScrollView>
+    </>
   );
 }
 

@@ -134,6 +134,10 @@ export function ProductTile({
             {p.bundle && <Text style={u.tagBundle}>Bundle</Text>}
           </View>
         )}
+        {p.offerCount > 0 && (
+          // Ruling 343: the offer badge on the photo, as a deal badge on a marketplace card.
+          <Text style={u.tagOffer}>{offerBadge(p.offerCount)}</Text>
+        )}
       </View>
       <Text style={u.name} numberOfLines={2}>
         {p.name}
@@ -149,11 +153,6 @@ export function ProductTile({
         </Text>
       )}
       <CardPrice p={p} />
-      {p.offerCount > 0 && (
-        <Text style={u.offer}>
-          {p.offerCount === 1 ? 'Brand offer' : `${p.offerCount} brand offers`}
-        </Text>
-      )}
     </Pressable>
   );
 }
@@ -240,6 +239,66 @@ export function OfferTile({
       </Text>
       <OfferChips o={o} />
       <Text style={u.sub}>Valid to {formatDmy(o.validTo)}</Text>
+    </Pressable>
+  );
+}
+
+/** "Brand offer" / "2 brand offers": the badge on a product card. */
+export const offerBadge = (n: number): string => (n === 1 ? 'Brand offer' : `${n} brand offers`);
+
+/** "Ends today", "Ends tomorrow", else "Valid till dd-mm-yyyy" (IST days). */
+export function validTill(validTo: string, today: string): string {
+  if (validTo === today) return 'Ends today';
+  const next = new Date(`${today}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  if (validTo === next.toISOString().slice(0, 10)) return 'Ends tomorrow';
+  return `Valid till ${formatDmy(validTo)}`;
+}
+
+/**
+ * Ruling 343: Home's brand offer card, the lead rail. Dark card, the brand's name as text (no
+ * logo, decision 105), the headline in yellow, the offer's title, type and audience, and when
+ * it ends. The whole card opens the offer.
+ */
+export function OfferBanner({
+  o,
+  today,
+  onOpen,
+  width = 284,
+}: {
+  o: OfferCard;
+  today: string;
+  onOpen: (id: string) => void;
+  width?: number;
+}) {
+  const ends = validTill(o.validTo, today);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${o.brand.name}: ${o.headline}. ${o.title}. ${ends}`}
+      onPress={() => onOpen(o.id)}
+      style={[u.ob, { width }]}
+    >
+      <View style={u.obTop}>
+        <Text style={u.obBrand} numberOfLines={1}>
+          {o.brand.name}
+        </Text>
+        <Text style={u.obType}>{OFFER_TYPE_LABEL[o.type]}</Text>
+      </View>
+      <Text style={u.obHead} numberOfLines={2}>
+        {o.headline}
+      </Text>
+      <Text style={u.obTitle} numberOfLines={2}>
+        {o.title}
+      </Text>
+      <Text style={u.obAud}>{AUDIENCE_LABEL[o.audience]}</Text>
+      <View style={u.obFoot}>
+        <Text style={[u.obEnds, ends.startsWith('Ends') && u.obEndsSoon]}>{ends}</Text>
+        <View style={u.obGo}>
+          <Text style={u.obGoText}>View offer</Text>
+          <Icon name="chevron" size={14} color={t.gold400} />
+        </View>
+      </View>
     </Pressable>
   );
 }
@@ -457,7 +516,55 @@ export const u = StyleSheet.create({
   gst: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink600 },
   ask: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   held: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
-  offer: { fontFamily: fontFamily.semibold, fontSize: 12, color: t.amber800 },
+  tagOffer: {
+    position: 'absolute',
+    left: 8,
+    bottom: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: r.badge,
+    overflow: 'hidden',
+    backgroundColor: t.amber500,
+    fontFamily: fontFamily.bold,
+    fontSize: 11,
+    color: t.ink900,
+  },
+  ob: {
+    gap: 8,
+    padding: 16,
+    minHeight: 188,
+    borderRadius: r.card,
+    backgroundColor: t.ink900,
+  },
+  obTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  obBrand: {
+    flexShrink: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: r.badge,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    fontFamily: fontFamily.bold,
+    fontSize: 12,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: t.ink900,
+  },
+  obType: { fontFamily: fontFamily.medium, fontSize: 12, color: '#BDBDBD' },
+  obHead: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 27, color: t.gold400 },
+  obTitle: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: '#F2F2F2' },
+  obFoot: {
+    marginTop: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  obEnds: { fontFamily: fontFamily.medium, fontSize: 12, color: '#BDBDBD' },
+  obEndsSoon: { fontFamily: fontFamily.bold, color: t.amber500 },
+  obGo: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  obGoText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.gold400 },
+  obAud: { fontFamily: fontFamily.regular, fontSize: 11, color: '#9E9E9E' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
   rail: { gap: 10, paddingRight: 16 },
   ochips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

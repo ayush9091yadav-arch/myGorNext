@@ -1,11 +1,20 @@
 import { ScrollView, StyleSheet } from 'react-native';
+import { istToday } from '@mygronext/shared';
 import { SectionHeader, Sheet } from '../account/ui';
 import { homeRails, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
-import { GroupTiles, OfferTile, ProductRail } from './ui';
+import { GroupTiles, OfferBanner, ProductRail } from './ui';
 
 /** One Home rail as a white sheet with a "See all" header (study 1.10). */
-function Rail({ rail, open }: { rail: HomeRail; open: (r: ShopRoute) => void }) {
+function Rail({
+  rail,
+  open,
+  today,
+}: {
+  rail: HomeRail;
+  open: (r: ShopRoute) => void;
+  today: string;
+}) {
   return (
     <Sheet label={rail.title}>
       <SectionHeader title={rail.title} link="See all" onLink={() => open(rail.more)} />
@@ -16,7 +25,12 @@ function Rail({ rail, open }: { rail: HomeRail; open: (r: ShopRoute) => void }) 
           contentContainerStyle={s.rail}
         >
           {rail.offers.map((o) => (
-            <OfferTile key={o.id} o={o} width={260} onOpen={(id) => open({ name: 'offer', id })} />
+            <OfferBanner
+              key={o.id}
+              o={o}
+              today={today}
+              onOpen={(id) => open({ name: 'offer', id })}
+            />
           ))}
         </ScrollView>
       )}
@@ -37,14 +51,17 @@ function Rail({ rail, open }: { rail: HomeRail; open: (r: ShopRoute) => void }) 
 export function HomeRailsView({
   rails,
   open,
+  today = istToday(new Date()),
 }: {
   rails: readonly HomeRail[];
   open: (r: ShopRoute) => void;
+  /** IST today, for "Ends today" on an offer (Ruling 343). */
+  today?: string;
 }) {
   return (
     <>
       {rails.map((r) => (
-        <Rail key={r.id} rail={r} open={open} />
+        <Rail key={r.id} rail={r} open={open} today={today} />
       ))}
     </>
   );

@@ -7,6 +7,7 @@
 import {
   CATEGORY_NAMES,
   can,
+  listValues,
   sortAllowed,
   type CatalogueHome,
   type CategoryCode,
@@ -54,14 +55,20 @@ export const topOf = (stack: readonly ShopRoute[]): ShopRoute =>
 export const fromSlug = (s: string): string =>
   s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ');
 
-/** The product list's heading, as on the web. */
+/**
+ * The product list's heading, as on the web: a search, an offer, then what the list is of (one
+ * item group, a category), then bundles / offers / new launches (Ruling 342: a filter added on
+ * top of a group or category keeps that heading; the chips say what else is on).
+ */
 export function listTitle(q: ListQuery, names: { group?: string; offer?: string } = {}): string {
   if (q.q) return `Results for “${q.q}”`;
   if (q.offer) return names.offer ?? 'Products in this offer';
+  const groups = listValues(q.group);
+  if (groups.length === 1 && groups[0]) return names.group ?? fromSlug(groups[0]);
+  if (q.category) return CATEGORY_NAMES[q.category];
   if (q.has === 'bundle') return 'Bundles';
   if (q.has === 'offer') return 'Products with brand offers';
-  if (q.group) return names.group ?? fromSlug(q.group);
-  if (q.category) return CATEGORY_NAMES[q.category];
+  if (q.new) return 'New launches';
   return q.sort === 'newest' ? 'Newest products' : 'All products';
 }
 
