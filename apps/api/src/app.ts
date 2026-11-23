@@ -6,6 +6,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { DestinationStream } from 'pino';
+import { ORDER_ISSUE_BODY_LIMIT } from '@mygronext/shared';
 import { AppModule } from './app.module.js';
 import { registerAppVersionHook } from './app-version.hook.js';
 import type { AppConfig } from './config.js';
@@ -49,6 +50,11 @@ export async function buildApp(
   // Must be registered before Nest registers its routes (during app.init()).
   const recorder = createRouteRecorder();
   adapter.getInstance().addHook('onRoute', recorder.onRoute);
+  // Ruling 405: a request for help may carry up to 4 photos; only that route takes more than 1 MB.
+  adapter.getInstance().addHook('onRoute', (route) => {
+    if (route.method === 'POST' && route.url === '/v1/orders/:id/issues')
+      route.bodyLimit = ORDER_ISSUE_BODY_LIMIT;
+  });
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(cfg, log, opts.clock ?? systemClock, opts.imports),
     adapter,

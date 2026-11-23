@@ -181,8 +181,12 @@ export const OrderIssue = z.strictObject({
     .nullable(),
   photoCount: z.number().int().min(0).max(ORDER_ISSUE_PHOTOS_MAX),
   status: OrderIssueStatus,
-  /** False while the portal has not handed it to GroNext yet ("Sending"). */
-  received: z.boolean(),
+  /**
+   * Whether GroNext has it: `sending` while the portal has not handed it over yet, `received`
+   * once Sales Connect acknowledged it, `not_received` when it was refused (the partner is asked
+   * to call).
+   */
+  handover: z.enum(['sending', 'received', 'not_received']),
   /** The person who raised it (a firm's own login), as the firm's orders name people. */
   raisedBy: z.string(),
   createdAt: z.iso.datetime(),

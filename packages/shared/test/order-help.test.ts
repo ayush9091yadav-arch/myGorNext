@@ -204,7 +204,7 @@ describe('the wire (SC-7 sibling)', () => {
       note: null,
       photoCount: 0,
       status: 'closed',
-      received: true,
+      handover: 'received',
       raisedBy: 'Partner One',
       createdAt: '2026-11-23T08:00:00.000Z',
       updatedAt: '2026-11-23T09:00:00.000Z',
