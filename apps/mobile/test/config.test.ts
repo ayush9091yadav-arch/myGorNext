@@ -7,10 +7,12 @@ import { BRAND } from '@mygronext/shared';
 import type { ConfigContext } from 'expo/config';
 import createConfig, {
   appBuildProblem,
+  BADGE_PERMISSIONS,
   appReleaseProblem,
   buildEnv,
   DEV_CERTIFICATE,
   googleServicesProblem,
+  PUSH_ONLY_PERMISSIONS,
 } from '../app.config';
 
 const root = join(import.meta.dirname, '../../..');
@@ -310,6 +312,29 @@ describe('push build (plan 15, Rulings 323, 328, 329)', () => {
     expect(cfg.android?.blockedPermissions).toEqual(expect.arrayContaining(declared));
   });
 
+  it('config: library permissions merged by Gradle (Ruling 335): no badge permission in any build, no FCM permission without push, network state kept', () => {
+    const on = withEnv({ APP_PUSH: 'on' }, () => createConfig(ctx));
+    for (const c of [cfg, on]) {
+      const blocked = c.android?.blockedPermissions ?? [];
+      expect(blocked).toEqual(expect.arrayContaining([...BADGE_PERMISSIONS]));
+      expect(blocked).toContain(
+        'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+      );
+      expect(blocked).not.toContain('android.permission.ACCESS_NETWORK_STATE');
+      expect(blocked).not.toContain('android.permission.INTERNET');
+    }
+    expect(cfg.android?.blockedPermissions).toEqual(
+      expect.arrayContaining([...PUSH_ONLY_PERMISSIONS]),
+    );
+    // ShortcutBadger and firebase-messaging come in through expo-notifications' Gradle file.
+    const gradle = readFileSync(
+      join(import.meta.dirname, '../node_modules/expo-notifications/android/build.gradle'),
+      'utf8',
+    );
+    expect(gradle).toMatch(/me\.leolin:ShortcutBadger:1\.1\.22/);
+    expect(gradle).toMatch(/com\.google\.firebase:firebase-messaging:/);
+  });
+
   it('config: APP_PUSH=on adds the plugin, the icon, extra.push and the google-services path, and unblocks POST_NOTIFICATIONS only', () => {
     const outside = mkdtempSync(join(tmpdir(), 'gs-'));
     const file = join(outside, 'google-services.json');
@@ -329,7 +354,12 @@ describe('push build (plan 15, Rulings 323, 328, 329)', () => {
       expect(c.android?.googleServicesFile).toBe(file);
       const off = new Set(cfg.android?.blockedPermissions);
       const on = new Set(c.android?.blockedPermissions);
-      expect([...off].filter((p) => !on.has(p))).toEqual(['android.permission.POST_NOTIFICATIONS']);
+      // Ruling 335: push unblocks exactly what FCM needs, nothing else.
+      expect([...off].filter((p) => !on.has(p)).sort()).toEqual([
+        'android.permission.POST_NOTIFICATIONS',
+        'android.permission.WAKE_LOCK',
+        'com.google.android.c2dm.permission.RECEIVE',
+      ]);
       expect(on.has('android.permission.RECEIVE_BOOT_COMPLETED')).toBe(true);
       expect(existsSync(join(import.meta.dirname, '../assets/brand/notification-icon.png'))).toBe(
         true,

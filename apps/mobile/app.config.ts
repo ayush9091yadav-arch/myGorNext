@@ -154,7 +154,9 @@ export function appBuildProblem(
  * expo-secure-store. Plan 15 (Ruling 323): expo-notifications declares POST_NOTIFICATIONS and
  * RECEIVE_BOOT_COMPLETED (its android/src/main/AndroidManifest.xml); the app schedules no local
  * notification, so RECEIVE_BOOT_COMPLETED is always blocked, and POST_NOTIFICATIONS too while
- * push is off.
+ * push is off. Ruling 335: the libraries expo-notifications links (firebase-messaging,
+ * ShortcutBadger, the install referrer through expo-application) merge their manifests at Gradle
+ * time; checked with `aapt2 dump permissions` on both variants (23-11-2026).
  */
 export function blockedPermissions(push: boolean): string[] {
   return [
@@ -164,9 +166,44 @@ export function blockedPermissions(push: boolean): string[] {
     'android.permission.USE_BIOMETRIC',
     'android.permission.USE_FINGERPRINT',
     'android.permission.RECEIVE_BOOT_COMPLETED',
-    ...(push ? [] : ['android.permission.POST_NOTIFICATIONS']),
+    // Ruling 335: no badge number (327d), so ShortcutBadger's launcher permissions never ship.
+    ...BADGE_PERMISSIONS,
+    // Ruling 335: expo-application (pulled in by expo-notifications) links the Play install
+    // referrer library; the app never reads where it was installed from.
+    'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+    // Ruling 335: firebase-messaging is linked into every 0.2.0 build (expo-notifications'
+    // Gradle file); its manifest merges at Gradle time. Without push none of its pushing
+    // permissions ship; ACCESS_NETWORK_STATE stays (React Native's own, already in 0.1.0).
+    ...(push ? [] : PUSH_ONLY_PERMISSIONS),
   ];
 }
+
+/** Ruling 335: what FCM needs only when the build pushes (POST_NOTIFICATIONS: Android 13+). */
+export const PUSH_ONLY_PERMISSIONS = [
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.WAKE_LOCK',
+  'com.google.android.c2dm.permission.RECEIVE',
+] as const;
+
+/** ShortcutBadger 1.1.22 (pulled in by expo-notifications): launcher badge permissions. */
+export const BADGE_PERMISSIONS = [
+  'com.sec.android.provider.badge.permission.READ',
+  'com.sec.android.provider.badge.permission.WRITE',
+  'com.htc.launcher.permission.READ_SETTINGS',
+  'com.htc.launcher.permission.UPDATE_SHORTCUT',
+  'com.sonyericsson.home.permission.BROADCAST_BADGE',
+  'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+  'com.anddoes.launcher.permission.UPDATE_COUNT',
+  'com.majeur.launcher.permission.UPDATE_BADGE',
+  'com.huawei.android.launcher.permission.CHANGE_BADGE',
+  'com.huawei.android.launcher.permission.READ_SETTINGS',
+  'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+  'android.permission.READ_APP_BADGE',
+  'com.oppo.launcher.permission.READ_SETTINGS',
+  'com.oppo.launcher.permission.WRITE_SETTINGS',
+  'me.everything.badger.permission.BADGE_COUNT_READ',
+  'me.everything.badger.permission.BADGE_COUNT_WRITE',
+] as const;
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const b = buildEnv(process.env);
