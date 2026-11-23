@@ -558,6 +558,13 @@ export const catalogueBundleAddOn = catalogue.table(
   (t) => [primaryKey({ columns: [t.bundleId, t.ord] })],
 );
 
+/** The last good SC pickup feed, one row (migration 047, Ruling 402). */
+export const cataloguePickupSettings = catalogue.table('pickup_settings', {
+  id: smallint('id').primaryKey().default(1),
+  doc: jsonb('doc').notNull(),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+});
+
 export const catalogueOfferSyncState = catalogue.table('offer_sync_state', {
   id: boolean('id').primaryKey().default(true),
   syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
@@ -838,7 +845,8 @@ export const orderRequest = dealer.table(
     units: integer('units').notNull(),
     lineCount: smallint('line_count').notNull(),
     totalInclGst: numeric('total_incl_gst', { precision: 14, scale: 2 }).notNull(),
-    shipToAddress: text('ship_to_address').notNull(),
+    // Null for a self-pickup order (migration 047, Ruling 402).
+    shipToAddress: text('ship_to_address'),
     shipToLines: text('ship_to_lines').array().notNull(),
     remarks: text('remarks'),
     partnerRef: text('partner_ref'),
@@ -852,6 +860,19 @@ export const orderRequest = dealer.table(
     pushedAt: ts('pushed_at'),
     scName: text('sc_name'),
     statusCheckedAt: ts('status_checked_at'),
+    // Ruling 402 (migration 047): delivery or self-pickup, the booking, who collects, and where
+    // the pickup stands (Sales Connect's, written by the worker).
+    fulfilment: text('fulfilment', { enum: ['delivery', 'pickup'] }).notNull().default('delivery'),
+    pickupBranch: text('pickup_branch'),
+    pickupBranchName: text('pickup_branch_name'),
+    pickupDate: date('pickup_date'),
+    pickupSlot: text('pickup_slot'),
+    pickupSlotLabel: text('pickup_slot_label'),
+    collectorName: text('collector_name'),
+    collectorPhone: text('collector_phone'),
+    collectorVehicle: text('collector_vehicle'),
+    pickupState: text('pickup_state', { enum: ['booked', 'ready', 'collected'] }),
+    pickupStateAt: ts('pickup_state_at'),
   },
   (t) => [
     unique().on(t.firmId, t.personId, t.payloadHash),

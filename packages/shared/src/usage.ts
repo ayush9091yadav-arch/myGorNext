@@ -208,7 +208,11 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   wishlist_remove: NoProps,
   save_for_later: z.strictObject({ units: Units }),
   move_to_cart: z.strictObject({ units: Units }),
-  order_placed: z.strictObject({ lines: z.number().int().min(1).max(100) }),
+  // Ruling 402: how the partner gets the order.
+  order_placed: z.strictObject({
+    lines: z.number().int().min(1).max(100),
+    delivery_mode: z.enum(['delivery', 'pickup']),
+  }),
   order_view: NoProps,
   document_view: z.strictObject({ doc: DocCode }),
   document_download: z.strictObject({ doc: DocCode }),

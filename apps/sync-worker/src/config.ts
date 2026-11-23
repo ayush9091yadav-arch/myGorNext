@@ -181,6 +181,12 @@ const Env = z.object({
    */
   OFFERS_FEED_URL: optionalText,
   /**
+   * Ruling 402: the Sales Connect pickup feed (branches, slots, cut-off, open dates), signed with
+   * CATALOGUE_KEYS; https outside development/test. Absent with CATALOGUE_SOURCE=http: the API
+   * books against the defaults. With CATALOGUE_SOURCE=fixture: `<dir>/pickup.json` when present.
+   */
+  PICKUP_FEED_URL: optionalText,
+  /**
    * SC-6 team feed (docs/team-issues-contract.md, plan 9), signed with CATALOGUE_KEYS; https
    * outside development/test. With CATALOGUE_SOURCE=http and no TEAM_FEED_URL, the team feed is
    * off (every card shows the desks). With CATALOGUE_SOURCE=fixture it is
@@ -438,6 +444,8 @@ export interface SyncConfig {
     allowShrink?: true;
     /** Offers feed (plan 7): pulled right after each catalogue run; absent = off. */
     offers?: { url: string } | { fixtureDir: string };
+    /** Pickup feed (Ruling 402): pulled right after each catalogue run; absent = off. */
+    pickup?: { url: string } | { fixtureDir: string };
     /** SC-6 team feed (plan 9): every 15 minutes on its own; absent = off. */
     team?: { url: string } | { fixtureDir: string };
     /** SC-8 letters (Ruling 401): right after each offers run; absent = off. */
@@ -685,6 +693,22 @@ export function loadConfig(
       else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
       else if (url.username !== '' || url.password !== '')
         issue(K, `${K} must not carry credentials`);
+    }
+    if (v.PICKUP_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.PICKUP_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue('PICKUP_FEED_URL', 'PICKUP_FEED_URL is used only when CATALOGUE_SOURCE is http');
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('PICKUP_FEED_URL', 'PICKUP_FEED_URL must be a URL');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('PICKUP_FEED_URL', 'PICKUP_FEED_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('PICKUP_FEED_URL', 'PICKUP_FEED_URL must not carry credentials');
     }
     if (v.TEAM_FEED_URL !== undefined) {
       let url: URL | undefined;
@@ -1083,6 +1107,11 @@ export function loadConfig(
       }),
       ...(e.CATALOGUE_SOURCE === 'http' &&
         e.OFFERS_FEED_URL !== undefined && { offers: { url: e.OFFERS_FEED_URL } }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        pickup: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.PICKUP_FEED_URL !== undefined && { pickup: { url: e.PICKUP_FEED_URL } }),
       ...(e.CATALOGUE_SOURCE === 'fixture' && {
         team: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
       }),

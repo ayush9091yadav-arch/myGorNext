@@ -330,14 +330,15 @@ describe('ordering schema (migration 028)', () => {
     for (const c of cols.rows) expect(c.column_name).not.toMatch(/approv|credit|price_check|nlc/i);
   });
 
-  it('no column holds stock, availability, a reason or a phone', async () => {
+  it('no column holds stock, availability, a reason or a phone (but who collects a pickup)', async () => {
     const r = await seed.admin.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'dealer' AND table_name = ANY($1)`,
       [[...TABLES]],
     );
     expect(r.rows.length).toBeGreaterThan(0);
-    for (const c of r.rows)
+    // Ruling 402: the one phone is the one the partner types for whoever collects a pickup.
+    for (const c of r.rows.filter((x) => x.column_name !== 'collector_phone'))
       expect(c.column_name).not.toMatch(
         /stock|qty|quantity|warehouse|availab|reason|phone|mobile|mail|whatsapp/i,
       );

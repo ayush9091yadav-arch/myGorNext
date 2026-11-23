@@ -153,7 +153,9 @@ export type OrderNoticeState =
   | 'part_billed'
   | 'billed'
   | 'cancelled'
-  | 'declined';
+  | 'declined'
+  // Ruling 402: a self-pickup order is ready at the branch.
+  | 'ready_for_pickup';
 
 const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: string }>> = {
   received: { title: 'received by GroNext', body: 'Your salesperson will confirm it.' },
@@ -168,6 +170,10 @@ const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: str
   billed: { title: 'billed', body: 'See it in Orders and Documents.' },
   cancelled: { title: 'cancelled', body: 'See it in Orders.' },
   declined: { title: 'declined by GroNext', body: 'Your GroNext team will call you.' },
+  ready_for_pickup: {
+    title: 'ready for pickup',
+    body: 'Collect it at the branch on the day you chose.',
+  },
 };
 
 const ref = (f: NotificationFields) => `${f.docCode ?? ''} ${f.docNumber ?? ''}`.trim();
