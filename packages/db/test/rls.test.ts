@@ -356,6 +356,8 @@ describe('grants', () => {
       // 044 (Ruling 400): the Wish List and Saved for later are the API's, as the cart.
       'dealer.wish_item': ['SELECT', 'DELETE'],
       'dealer.saved_line': ['SELECT', 'DELETE'],
+      // 045 (Ruling 401): read marks are the API's; the sync only purges them.
+      'dealer.letter_read': ['SELECT', 'DELETE'],
       // 052 (Ruling 411): the × is the API's; the sync only purges it.
       'dealer.announcement_dismissal': ['SELECT', 'DELETE'],
       'dealer.order_request': ['SELECT', 'DELETE'],

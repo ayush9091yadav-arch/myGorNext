@@ -402,6 +402,8 @@ export const INVALIDATES = {
   address: ['/orders/ship-to'],
   /** Notifications read. */
   notificationsRead: ['/notifications'],
+  /** Ruling 401: a letter opened (its unread dot, the Home strip, its notice). */
+  letterOpened: ['/letters', '/notifications'],
   /** Ruling 411: the announcement bar's × (the next one, if any, shows). */
   announcementDismissed: ['/announcements'],
 } as const satisfies Record<string, readonly string[]>;
@@ -412,12 +414,13 @@ export const PREFETCH_MAX = 4;
 /**
  * The reads the phone may keep on disk, encrypted (Ruling 396): who is signed in (so the app
  * opens offline), the catalogue, offers, the cart, the Wish List (Ruling 400), the account's money reads and document
- * detail, notifications, the announcement bar (Ruling 411). Never the login, devices, team, issues or anything else; partners are
+ * detail, notifications, the letters list and letter (Ruling 401; never a letter's file), the
+ * announcement bar (Ruling 411). Never the login, devices, team, issues or anything else; partners are
  * never sent stock, serials or cost, so none of it can be kept. Ruling 399: never the ledger (it
  * is gone); a copy an older build saved is not loaded and is wiped from the file at start.
  */
 const PERSIST_RE =
-  /^\/(me|cart|wishlist|notifications|announcements|account\/(outstanding|summary)|home\/credit|catalogue\/(home|products|offers)|documents)(?:$|[?/])/;
+  /^\/(me|cart|wishlist|notifications|announcements|account\/(outstanding|summary)|home\/credit|catalogue\/(home|products|offers)|documents|letters)(?:$|[?/])/;
 export function persistableOffline(key: string): boolean {
   // Ruling 398: the phone's unsent usage events (USAGE_PENDING_KEY) wait with the saved copies,
   // encrypted, and are wiped with them.

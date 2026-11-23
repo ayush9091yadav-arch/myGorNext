@@ -3572,3 +3572,158 @@ a.ann-text:focus-visible {
     display: none;
   }
 }
+
+/* ---------------- Letters and the file viewer (Ruling 401) ---------------- */
+.lt-lede {
+  color: var(--ink-600);
+  font-size: 14px;
+}
+.lt-list {
+  display: grid;
+}
+.lt-row + .lt-row {
+  border-top: 1px solid var(--line-200);
+}
+.lt-row a {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 0;
+}
+.lt-row a:hover .lt-title {
+  color: var(--amber-800);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lt-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile);
+  background: var(--tile-50);
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.lt-mark.is-gronext {
+  border-color: var(--amber-500);
+  background: var(--amber-100);
+  color: var(--amber-800);
+}
+.lt-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lt-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lt-row.is-unread .lt-title {
+  font-weight: 700;
+}
+.lt-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber-600);
+}
+.lt-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.lt-kind {
+  color: var(--ink-900);
+  font-weight: 600;
+}
+.lt-valid {
+  color: var(--green-700);
+}
+.lt-valid.is-ended {
+  color: var(--ink-600);
+}
+.lt-note {
+  margin: -6px 0 6px;
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.lt-head {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.lt-head .lt-sub {
+  margin-top: 4px;
+}
+.lt-text {
+  white-space: pre-line;
+  max-width: 72ch;
+}
+
+.fv {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.fv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.fv-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.fv-acts {
+  display: flex;
+  gap: 8px;
+}
+.fv-page {
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile);
+  background: var(--tile-50);
+  overflow: hidden;
+}
+.fv-frame {
+  display: block;
+  width: 100%;
+  height: min(78vh, 1000px);
+  min-height: 420px;
+  border: 0;
+  background: #fff;
+}
+.fv-img {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.fv-pic {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.fv-page .empty {
+  padding: 24px;
+}
+.dd-viewer {
+  padding: 16px calc(var(--gut) + var(--sa-r)) 16px calc(var(--gut) + var(--sa-l));
+}

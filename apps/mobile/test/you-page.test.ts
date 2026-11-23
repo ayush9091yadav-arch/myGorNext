@@ -149,6 +149,8 @@ describe('the You page (Ruling 348)', () => {
       'Outstanding, ₹18,25,662.00 Dr',
       'Documents, Invoices, credit notes, returns',
       'Wish List, Saved to buy later',
+      // Ruling 401: Letters for Owner and Purchaser
+      'Letters, Schemes, prices, notices',
     ]);
     for (const b of btns) {
       const st = flatten(

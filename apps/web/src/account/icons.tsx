@@ -212,6 +212,14 @@ const PATHS = {
     />
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  // Ruling 401: Letters (an envelope) and Share (the file viewer).
+  letter: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="1.5" />
+      <path d="m4 7 8 6 8-6" />
+    </>
+  ),
+  share: <path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1" />,
   minus: <path d="M5 12h14" />,
   filter: (
     <>

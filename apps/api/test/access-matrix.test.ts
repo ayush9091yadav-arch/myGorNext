@@ -94,6 +94,13 @@ const RULING_400: Readonly<Record<string, Cell>> = {
   'POST /v1/wishlist': ALL,
 };
 
+/** Ruling 401 (23-11-2026): letters, Owner and Purchaser only (they may carry prices). */
+const LETTERS: Readonly<Record<string, Cell>> = {
+  'GET /v1/letters': PRICE,
+  'GET /v1/letters/:id': PRICE,
+  'GET /v1/letters/:id/files/:fileId': PRICE,
+};
+
 /**
  * Ruling 411 (decided on the owner's behalf 23-11-2026): the announcement bar for every role
  * (it never carries a price); each person closes it for themselves. No existing cell changes.
@@ -166,10 +173,21 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400 and Ruling 411 routes', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters and Ruling 411 routes', () => {
     expect(listRoutes(app)).toEqual(
-      Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13, ...RULING_400, ...RULING_411 }).sort(),
+      Object.keys({
+        ...BEFORE_PLAN_13,
+        ...PLAN_13,
+        ...RULING_400,
+        ...LETTERS,
+        ...RULING_411,
+      }).sort(),
     );
+  });
+
+  it('Ruling 401: the letters routes are Owner and Purchaser only', async () => {
+    for (const [route, want] of Object.entries(LETTERS))
+      expect(await observe(route), route).toEqual(want);
   });
 
   it('every route before plan 13 keeps exactly its access', async () => {

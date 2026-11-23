@@ -138,6 +138,26 @@ describe('PDFs in the app (Ruling 135)', () => {
     expect(fsState.files.size).toBe(0);
   });
 
+  it('Ruling 401: a letter picture goes the same way, with its own type and extension', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
+        status: 200,
+        headers: { 'content-disposition': 'attachment; filename="Poster.png"' },
+      }),
+    );
+    expect(await pdf.openPdf('/letters/l/files/f?as=download', 'x.png', 'share', 'png')).toBe('ok');
+    const h = new Headers((fetchMock.mock.calls[0] as [string, RequestInit])[1].headers);
+    expect(h.get('accept')).toBe('image/png');
+    expect(shared.calls).toEqual([
+      [
+        'file:///cache/pdf/Poster.png',
+        expect.objectContaining({ mimeType: 'image/png', UTI: 'public.png' }),
+      ],
+    ]);
+    expect(pdf.safePdfName('Price list.JPEG', 'jpeg')).toBe('Price-list.jpg');
+    expect(pdf.safePdfName('IN 5001.pdf')).toBe('IN-5001.pdf');
+  });
+
   // Ruling 416: the offer explainer's image card goes the same way, through the same folder.
   it('shareImage writes the PNG into the emptied cache folder and hands it to the share sheet', async () => {
     fsState.dirs.add('file:///cache/pdf');

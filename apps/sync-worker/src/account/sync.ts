@@ -88,6 +88,10 @@ const PURGE_ORDER = [
   // Ruling 400: the Wish List and Saved for later go with the cart.
   'dealer.wish_item',
   'dealer.saved_line',
+  // Ruling 401: the firm's letter read marks and its place in letter audiences (the letters
+  // themselves are content, kept for their other firms).
+  'dealer.letter_read',
+  'dealer.letter_firm',
   // Ruling 411: a person's × on the announcement bar goes with the account too.
   'dealer.announcement_dismissal',
   'dealer.ship_to',

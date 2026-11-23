@@ -189,7 +189,7 @@ export class HttpCatalogueSource implements CatalogueSource {
 }
 
 /** X-Catalogue-* request headers: signed with the first configured key over an empty body. */
-function requestSignature(keys: Map<string, Buffer>, now: () => number): Record<string, string> {
+export function requestSignature(keys: Map<string, Buffer>, now: () => number): Record<string, string> {
   const [keyId, key] = [...keys][0] ?? [];
   if (keyId === undefined || key === undefined) return {};
   const timestamp = String(Math.floor(now() / 1000));

@@ -25,6 +25,8 @@ export const SERVER_EVENT_KINDS = [
   'move_to_cart',
   'order_placed',
   'document_download',
+  // Ruling 401: a letter's file downloaded (Download / Share), not an in-page view.
+  'letter_download',
   // Ruling 411: the announcement bar's ×, recorded by POST /v1/announcements/:id/dismiss.
   'announcement_dismiss',
 ] as const;
@@ -50,6 +52,8 @@ export const CLIENT_EVENT_KINDS = [
   'document_view',
   'outstanding_view',
   'notification_open',
+  // Ruling 401: a letter opened (its page shown).
+  'letter_view',
   // Ruling 411: the announcement bar shown (once per announcement per screen open).
   'announcement_view',
 ] as const;
@@ -87,6 +91,7 @@ export const USAGE_SUBJECT_TYPES = [
   'document',
   'notification',
   'scheme',
+  'letter',
   'announcement',
 ] as const;
 export type UsageSubjectType = (typeof USAGE_SUBJECT_TYPES)[number];
@@ -106,6 +111,7 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   document_view: 'document',
   outstanding_view: null,
   notification_open: 'notification',
+  letter_view: 'letter',
   announcement_view: 'announcement',
 };
 
@@ -139,6 +145,7 @@ export const SUBJECT_ID: Readonly<Record<UsageSubjectType, z.ZodType<string>>> =
   document: Uuid,
   notification: Uuid,
   scheme: Uuid,
+  letter: Uuid,
   announcement: Uuid,
 };
 
@@ -210,6 +217,8 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   ledger_download: NoProps,
   outstanding_view: NoProps,
   notification_open: z.strictObject({ kind: z.string().regex(/^[a-z_]{1,30}$/) }),
+  letter_view: NoProps,
+  letter_download: z.strictObject({ type: z.enum(['pdf', 'jpeg', 'png']) }),
   // Ruling 411 (subject: the announcement).
   announcement_view: NoProps,
   announcement_dismiss: NoProps,
@@ -389,7 +398,7 @@ export class UsageQueue {
  * the service. The full notice is FULL_PRIVACY_NOTICE.
  */
 export const USAGE_PRIVACY_LINE =
-  'myGroNext records which products, offers and documents you view, what you search for and what you order, to improve our service. This is part of how myGroNext works. We never sell it or share it with other companies.';
+  'myGroNext records which products, offers, documents and letters you view, what you search for and what you order, to improve our service. This is part of how myGroNext works. We never sell it or share it with other companies.';
 
 /** The link under the consent text. */
 export const FULL_NOTICE_LINK = 'Read the full privacy notice';

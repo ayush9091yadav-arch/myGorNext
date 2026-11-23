@@ -470,6 +470,8 @@ describe('account sync config', () => {
       fixtureDir: '/tmp/cat',
       offers: { fixtureDir: '/tmp/cat' },
       team: { fixtureDir: '/tmp/cat' },
+      // Ruling 401: letters.json and letters/<sha256> in the same fixture folder
+      letters: { fixtureDir: '/tmp/cat' },
       announcements: { fixtureDir: '/tmp/cat' },
     });
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
-import { openPdf, pdfMessage, type PdfAction } from './pdf';
+import { openPdf, pdfMessage, type FileType, type PdfAction } from './pdf';
 
 /**
  * Opens a document PDF in the phone's viewer (Ruling 135), and beside it "Share" hands
@@ -15,7 +15,10 @@ export function PdfButton({
   label,
   a11y,
   compact,
+  type = 'pdf',
 }: {
+  /** Ruling 401: a letter's picture opens and shares the same way. */
+  type?: FileType;
   path: string;
   name: string;
   label: string;
@@ -28,7 +31,7 @@ export function PdfButton({
     if (busy) return;
     setBusy(action);
     setMsg('');
-    setMsg(pdfMessage(await openPdf(path, name, action), action));
+    setMsg(pdfMessage(await openPdf(path, name, action, type), action));
     setBusy(null);
   };
   const what = a11y ?? label;

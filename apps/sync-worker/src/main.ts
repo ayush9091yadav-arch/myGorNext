@@ -21,6 +21,9 @@ import {
 } from './catalogue/bestsellers.js';
 import { FixtureOffersSource, HttpOffersSource } from './offers/source.js';
 import { OffersSync } from './offers/sync.js';
+import { FixtureLettersSource, HttpLettersSource } from './letters/source.js';
+import { LettersSync } from './letters/sync.js';
+import { FakeLetterReads, HttpLetterReads, LetterReadsJob } from './letters/reads.js';
 import { IssuePushJob } from './issues/push.js';
 import { FakeIssueReceiver, HttpIssueReceiver, type IssueReceiver } from './issues/receiver.js';
 import { purgeResolvedIssues } from './issues/retention.js';
@@ -296,6 +299,37 @@ async function main(): Promise<void> {
                 : new FixtureOffersSource(offersConfig.fixtureDir, config.nodeEnv),
             log,
           });
+    // Letters (Ruling 401): right after the offers run. A fixture directory without letters.json:
+    // letters are simply off (development only).
+    const lettersConfig = config.catalogue.letters;
+    const lettersSync =
+      lettersConfig === undefined ||
+      ('fixtureDir' in lettersConfig && !existsSync(join(lettersConfig.fixtureDir, 'letters.json')))
+        ? null
+        : new LettersSync({
+            pool: db,
+            source:
+              'url' in lettersConfig
+                ? new HttpLettersSource({
+                    url: lettersConfig.url,
+                    fileUrl: lettersConfig.fileUrl,
+                    keys: config.catalogue.http?.keys ?? new Map(),
+                  })
+                : new FixtureLettersSource(lettersConfig.fixtureDir, config.nodeEnv),
+            log,
+          });
+    const readsConfig = config.letterReads;
+    const letterReads =
+      readsConfig.mode === 'off' || lettersSync === null
+        ? null
+        : new LetterReadsJob({
+            pool: db,
+            sender:
+              readsConfig.mode === 'http'
+                ? new HttpLetterReads({ url: readsConfig.url, keys: readsConfig.keys })
+                : new FakeLetterReads(),
+            log,
+          });
     const runBoth = async (): Promise<unknown> => {
       const out = await catalogueSync.run().catch((err: unknown) => {
         log.warn(
@@ -319,6 +353,19 @@ async function main(): Promise<void> {
             'job failed',
           );
         });
+      if (lettersSync !== null)
+        await lettersSync
+          .run()
+          .then(() => letterReads?.run())
+          .catch((err: unknown) => {
+            log.warn(
+              {
+                job: 'letters_sync',
+                reason: err instanceof Error ? err.constructor.name : 'unknown',
+              },
+              'job failed',
+            );
+          });
       return out;
     };
     // Single flight: the start-up run and a tick never overlap (the run's advisory lock also

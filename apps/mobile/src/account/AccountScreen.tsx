@@ -227,6 +227,7 @@ const BUTTON_ICON: Record<YouButton, IconName> = {
   outstanding: 'dues',
   documents: 'documents',
   wishlist: 'heart',
+  letters: 'letter',
 };
 
 /** What each tile says under its title when there is no live figure. */
@@ -235,6 +236,7 @@ const BUTTON_SUB: Record<YouButton, string> = {
   outstanding: 'What is due',
   documents: 'Invoices, credit notes, returns',
   wishlist: 'Saved to buy later',
+  letters: 'Schemes, prices, notices',
 };
 
 /**

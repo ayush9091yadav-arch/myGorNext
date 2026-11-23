@@ -1288,6 +1288,53 @@ POST /v1/cart/lines/:id/save, POST /v1/cart/saved/:id/move and DELETE /v1/cart/s
 Purchaser. The phone's Wish List page is screenshot-protected under its own name (`wishlist`).
 Undo: revert this branch's merge; `DROP TABLE dealer.wish_item, dealer.saved_line` drops the data.
 
+## Ruling 401 (owner 23-11-2026): Letters, and one file viewer for letters and documents
+
+Owner: GroNext's scheme letters and the brands' letters and circulars go to dealers in myGroNext; a letter
+and an invoice, credit note or goods return open ON the web page, with Download kept. Decisions taken for
+the owner (owner autonomy, 19-11). Contract: `docs/letters-contract.md` (v1).
+(a) **Sales Connect publishes** a Partner Letter (title, kind GroNext scheme / Brand scheme / Price change /
+Launch / Policy / Other, optional brand and category, letter date, optional valid from / till, 1-5 PDF or
+image files of at most 20 MB each, a short note) for an audience: all myGroNext firms, a brand's dealers
+(bought it in the last N months), territories, a category, or chosen firms. Draft, Awaiting Approval,
+Published, Withdrawn; the maker never approves their own; the approver must tick "OK to show to dealers";
+roles as Brand Offers. Read counts ("Firms opened", "Firms downloaded") come back from myGroNext.
+(b) **Feed** (SC-8, catalogue keys, `X-Catalogue-*`): only published, ticked, not withdrawn letters, with
+their firm list; a withdrawn or ended-over-a-year letter leaves the feed and the portal deletes it with its
+files and audience at the next sync. Files are fetched one by one (signed), checked for size, sha-256 and
+type by their first bytes, and kept in the portal database; a letter shows only when all its files are
+held. Read counts go back with their own keys (`LETTER_READS_KEYS`, Ruling 155), counts only.
+(c) **Who sees it.** Owner and Purchaser (`letters.view`; a letter may carry prices). The audience is
+enforced by Postgres RLS (`catalogue.letter`: all firms, or a `dealer.letter_firm` row of the session firm);
+another firm's letter or file is 404 like a missing one. Files are served only by the API
+(`GET /v1/letters/:id/files/:fileId`), never a Sales Connect or public link, within the download budget.
+(d) **Screens.** Web `#letters` (Home tab; Account link) and the phone's Letters page over You (a tile for
+Owner and Purchaser): chips by kind and by brand, Current then Older (valid till passed; kept 12 months),
+a brand tile with the brand's initials (no logos are synced) or the GroNext mark, an amber dot on an
+unread current letter (per person; opening marks it read). Home shows "New letters" (at most 3) only
+when there are unread current letters. A new letter is an in-app notice ("New letter from <brand or
+GroNext>", never WhatsApp or SMS) that opens the letter; the notice hides when the letter is gone. The
+phone's Letters page is not screenshot-protected (a dealer may keep and pass on a letter).
+(e) **One file viewer** (web): a letter's files and an IN / CN / GR PDF ("View PDF" on the document) open
+on the page: a PDF in a frame (the browser's own PDF view), a picture as an image; Download (and Share
+where the browser can share a file) beside it. `?as=view` answers inline with `frame-ancestors 'self'`
+and `X-Frame-Options: SAMEORIGIN` for that answer only; nginx serves just those two file routes without
+the portal CSP header (its own HSTS, nosniff, referrer), and the portal CSP allows `frame-src 'self'`.
+The phone keeps the system viewer and Share (through `pdf.ts`, now also for pictures); a letter's picture
+also shows in the app.
+(f) **Offline** (Ruling 396): the letters list and a letter are saved copies; a letter's file never is.
+(g) **Usage events** (Ruling 398): `letter_view` (the screen) and `letter_download` (the file as a
+download, with its type). The privacy notice (shared text and the owner's file) says "customer offers,
+orders, documents and letters you open".
+(h) **Storage** (migration 045): the content in the catalogue schema (`catalogue.letter`,
+`catalogue.letter_file` with the bytes, `catalogue.letter_sync_state`; RLS by audience on the first two),
+the per-firm rows in the dealer schema with the canonical firm key (`dealer.letter_firm`, the audience;
+`dealer.letter_read`, the read marks, written by the API only after it read the letter through RLS). Both
+dealer tables go with a retired firm's account data (Ruling 267). `portal_sync` writes the rest. The
+notice kind `letter` (ref = the letter code).
+(i) **Access matrix** (Ruling 266): GET /v1/letters, /v1/letters/:id and /v1/letters/:id/files/:fileId for
+Owner and Purchaser; every other cell unchanged.
+
 ## Ruling 407 (owner 23-11-2026): product photos on a light grey box, Amazon style
 
 Owner: "Background of item is grey like Amazon, that would be better, right?" Yes. Every product photo

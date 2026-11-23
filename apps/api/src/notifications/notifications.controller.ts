@@ -56,6 +56,7 @@ interface Row {
   item_id: string | null;
   order_id: string | null;
   order_state: OrderNoticeState | null;
+  letter_id: string | null;
 }
 
 /**
@@ -72,6 +73,7 @@ const VISIBLE = `
   LEFT JOIN dealer.document d ON d.id = n.doc_id
   LEFT JOIN catalogue.offer o ON n.kind = 'offer' AND o.code = n.ref
   LEFT JOIN catalogue.item i ON n.kind = 'launch' AND i.code = n.ref
+  LEFT JOIN catalogue.letter lt ON n.kind = 'letter' AND lt.code = n.ref AND lt.ready
  WHERE n.firm_id = $1 AND n.kind = ANY($3::text[])
    AND n.created_at >= $5::timestamptz - make_interval(days => ${NOTIFY_LIST_DAYS})
    AND CASE n.kind
@@ -84,6 +86,7 @@ const VISIBLE = `
            AND o.id IN (SELECT c.offer_id FROM (${coverSql('$4::date')}) c)
          WHEN 'launch' THEN i.id IS NOT NULL
          WHEN 'order' THEN n.order_id IS NOT NULL
+         WHEN 'letter' THEN lt.id IS NOT NULL
          ELSE d.id IS NOT NULL AND NOT d.cancelled
        END`;
 
@@ -135,6 +138,8 @@ function linkOf(r: Row): NotificationLink {
       return { page: 'deliveries' };
     case 'order':
       return { page: 'order', id: r.order_id ?? '' };
+    case 'letter':
+      return { page: 'letter', id: r.letter_id ?? '' };
   }
 }
 
@@ -202,7 +207,7 @@ export class NotificationsController {
         const r = await tx.query<Row>(
           `SELECT n.id, n.kind, n.doc_code, n.doc_number,
                   to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date, n.brand, n.name, n.created_at,
-                  (r.person_id IS NOT NULL) AS read, o.id AS offer_id, i.id AS item_id,
+                  (r.person_id IS NOT NULL) AS read, o.id AS offer_id, i.id AS item_id, lt.id AS letter_id,
                   n.order_id, n.order_state
            ${VISIBLE}
            ORDER BY n.created_at DESC, n.id LIMIT ${NOTIFY_LIST_MAX}`,

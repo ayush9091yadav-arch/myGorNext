@@ -21,6 +21,8 @@ export const ETAG_ROUTES: Readonly<Record<string, 'revalidate' | 'money'>> = {
   '/v1/catalogue/products/:id': 'revalidate',
   '/v1/catalogue/offers': 'revalidate',
   '/v1/catalogue/offers/:id': 'revalidate',
+  // Ruling 401: the letters list (per person: the unread dots).
+  '/v1/letters': 'revalidate',
   '/v1/notifications': 'revalidate',
   // Ruling 411: the announcement bar (per person: the ETag carries who asks).
   '/v1/announcements/current': 'revalidate',
