@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { connectAs, Seeder } from './helpers/db.js';
@@ -154,5 +155,52 @@ describe('letters schema (migration 045, Ruling 401)', () => {
     // migration 044's Wish List kinds stay (Ruling 400)
     for (const k of ['wishlist_add', 'wishlist_remove', 'save_for_later', 'move_to_cart'])
       expect(defs).toContain(k);
+  });
+
+  it('045 is additive: applied after a later migration, it keeps that one\'s kinds and subjects', async () => {
+    const sql = readFileSync(new URL('../migrations/045_letters.sql', import.meta.url), 'utf8');
+    const start = sql.indexOf('-- Additive (as 053)');
+    const block = sql.slice(start, sql.indexOf('$$;', start) + 3);
+    expect(start).toBeGreaterThan(0);
+    const defs = async () =>
+      (
+        await seed.admin.query<{ def: string }>(
+          `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+            WHERE conrelid = 'analytics.event'::regclass AND contype = 'c'`,
+        )
+      ).rows
+        .map((r) => r.def)
+        .join('\n');
+    await seed.admin.query('BEGIN');
+    try {
+      // a later migration's kind and subject type (another branch merged before letters)
+      const now = await defs();
+      const kinds = [...now.matchAll(/'([a-z_]+)'::text/g)].map((m) => m[1]);
+      await seed.admin.query(`DO $$ BEGIN
+        EXECUTE (SELECT string_agg(format('ALTER TABLE analytics.event DROP CONSTRAINT %I', conname), '; ')
+                   FROM pg_constraint WHERE conrelid = 'analytics.event'::regclass AND contype = 'c'
+                    AND (pg_get_constraintdef(oid) LIKE '%session_resume%'
+                         OR pg_get_constraintdef(oid) LIKE '%''notification''%'));
+      END $$`);
+      const later = kinds.filter((k) => k !== 'letter_view' && k !== 'letter_download');
+      await seed.admin.query(
+        `ALTER TABLE analytics.event ADD CONSTRAINT event_kind_check CHECK (kind IN (${[
+          ...later,
+          'later_kind',
+        ]
+          .map((k) => `'${k}'`)
+          .join(', ')}, 'session_resume'))`,
+      );
+      await seed.admin.query(
+        `ALTER TABLE analytics.event ADD CONSTRAINT event_subject_type_check
+           CHECK (subject_type IN ('product', 'notification', 'later_subject'))`,
+      );
+      await seed.admin.query(block);
+      const after = await defs();
+      for (const k of ['later_kind', 'later_subject', 'letter_view', 'letter_download', "'letter'"])
+        expect(after).toContain(k);
+    } finally {
+      await seed.admin.query('ROLLBACK');
+    }
   });
 });
