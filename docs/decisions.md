@@ -882,3 +882,11 @@ then the older chain (tab to Home, then leave the app).
 do not fade; a swipe still follows the finger.
 (h) **No pull-to-refresh, like Amazon.** No screen has it (none had it before); data still
 reloads when a screen is opened. Undo: git history of these files.
+
+## Ruling 393 (owner 23-11-2026): the search and the bell share one band
+
+Owner: "search + bell icon is not looking good". The search sat in its own grey band with its
+own hairline while the bell sat outside it on white, so the two did not line up. Now one white
+band: the field is a filled light-grey pill (#F5F5F5, no border, radius 10, 44pt) and the bell
+sits inside the same band at its end, centred on the field; on Home the top bar draws the only
+hairline. The Shop screen's own search band is the same white band with its hairline.

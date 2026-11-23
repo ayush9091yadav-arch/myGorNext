@@ -309,11 +309,11 @@ export function Home({ me }: { me: Me }) {
           thin "Deliver to" row that opens the firm switcher for 2+ firms. */}
       <View style={[s.top, { paddingTop: insets.top }]}>
         {tab === 'home' && mayShop && !notifying && !orderTop && (
-          <View style={[s.searchRow, { paddingLeft: insets.left, paddingRight: 4 + insets.right }]}>
-            <View style={s.grow}>
-              <ShopSearch nav={{ open: openShop }} />
-            </View>
-            <BellButton count={unread} onPress={openNotifications} />
+          <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
+            <ShopSearch
+              nav={{ open: openShop }}
+              right={<BellButton count={unread} onPress={openNotifications} />}
+            />
           </View>
         )}
       </View>
@@ -578,7 +578,6 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.floor },
   /** Ruling 350: the band behind the search, under the status bar; white with a hairline (387). */
   top: { backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.line300 },
-  searchRow: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
   hidden: { display: 'none' },
   firmRole: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
