@@ -744,6 +744,43 @@ export const cartLine = dealer.table(
   ],
 );
 
+/** Recently viewed products and item groups, per person per firm (migration 050, Ruling 406). Forced RLS. */
+export const recentView = dealer.table(
+  'recent_view',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    ref: text('ref').notNull(),
+    viewedAt: ts('viewed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.firmId, t.personId, t.kind, t.ref),
+    index('recent_view_person_idx').on(t.firmId, t.personId, t.kind, t.viewedAt.desc()),
+  ],
+);
+
+/** The person's own searches, per firm (migration 050, Ruling 406). Forced RLS. */
+export const searchHistory = dealer.table(
+  'search_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    q: text('q').notNull(),
+    searchedAt: ts('searched_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.firmId, t.personId, t.q),
+    index('search_history_person_idx').on(t.firmId, t.personId, t.searchedAt.desc()),
+  ],
+);
+
 /** SAP ship-to addresses (migration 028, Ruling 247; up to 7 lines, migration 035, Ruling 341). Forced RLS. */
 export const shipTo = dealer.table(
   'ship_to',

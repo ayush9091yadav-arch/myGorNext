@@ -36,6 +36,7 @@ import {
   UpdatedLine,
 } from './ui';
 import { useUsageView } from '../usage';
+import { SkeletonListRows } from '../ui/Skeleton';
 
 /**
  * The Offers list, hook-free (decision 124, Ruling 128): category chips (only categories that
@@ -145,7 +146,7 @@ export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopN
           <Text style={m_.sub}>{countText(d.offers.length, 'offer', 'offers')}</Text>
         )}
       </View>
-      <CatalogueNotice q={q} />
+      <CatalogueNotice q={q} loading={<SkeletonListRows rows={4} thumb={false} />} />
       {d && <OffersView d={d} f={f} onFilter={setF} nav={nav} />}
       {d && d.offers.length > 0 && (
         <View style={m_.pad}>

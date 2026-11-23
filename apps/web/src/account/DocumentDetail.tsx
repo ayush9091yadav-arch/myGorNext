@@ -27,6 +27,7 @@ import {
 } from '@mygronext/shared';
 import { ApiError } from '../api/client';
 import { photoSrc } from '../catalogue/useCatalogue';
+import { BuyAgainButton } from '../orders/BuyAgain';
 import { addToCart, useOrdering } from '../orders/cart';
 import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
@@ -176,57 +177,20 @@ function BuyAgain({ line }: { line: DocumentLine }) {
   );
 }
 
-/** "Buy all again": every line still in the catalogue into the cart, one after another. */
-function BuyAll({ lines }: { lines: readonly DocumentLine[] }) {
-  const firmId = useMe().firm.id;
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const todo = lines.flatMap((l) => {
-    const u = buyAgainUnits(l.units);
-    return l.productId !== null && u !== null ? [{ id: l.productId, units: u }] : [];
-  });
-  if (todo.length < 2) return null;
-  async function add() {
-    if (busy) return;
-    setBusy(true);
-    setMsg(null);
-    let added = 0;
-    let error: string | null = null;
-    for (const t of todo) {
-      try {
-        await addToCart(firmId, t.id, t.units);
-        added += 1;
-      } catch (err) {
-        error = orderErrorText(err instanceof ApiError ? err.code : undefined);
-      }
-    }
-    setMsg(
-      error === null
-        ? { ok: true, text: `${added} products added to your cart` }
-        : { ok: added > 0, text: `${added} of ${todo.length} added. ${error}` },
-    );
-    setBusy(false);
-  }
+/**
+ * "Buy all again" (Ruling 406): every line of the invoice still in the catalogue into the cart
+ * with one server call; the answer says what was added and what is no longer listed.
+ */
+function BuyAll({ documentId, lines }: { documentId: string; lines: readonly DocumentLine[] }) {
+  const n = lines.filter((l) => l.productId !== null && buyAgainUnits(l.units) !== null).length;
+  if (n < 2) return null;
   return (
-    <>
-      <button
-        type="button"
-        className="dd-btn gold"
-        aria-busy={busy ? 'true' : undefined}
-        disabled={busy}
-        onClick={() => void add()}
-      >
-        <Icon name="cart" size={18} />
-        {`Buy all ${todo.length} again`}
-      </button>
-      <span aria-live="polite">
-        {msg && (
-          <span className={cx('dd-buy-msg', !msg.ok && 'bad')} role={msg.ok ? 'status' : 'alert'}>
-            {msg.text}
-          </span>
-        )}
-      </span>
-    </>
+    <BuyAgainButton
+      body={{ documentId }}
+      look="dd"
+      label={`Buy all ${n} again`}
+      className="dd-buy-all"
+    />
   );
 }
 
@@ -370,7 +334,7 @@ export function DocumentDetail({
   const actions = (
     <aside className={cx('card dd-actions', !hasItems && 'dd-box')} aria-label="Actions">
       {pdfButton}
-      {buyable && d && <BuyAll lines={d.lines} />}
+      {buyable && d && <BuyAll documentId={doc.id} lines={d.lines} />}
       {buyable && (
         <a className="dd-btn" href="#cart">
           <Icon name="cart" size={18} />

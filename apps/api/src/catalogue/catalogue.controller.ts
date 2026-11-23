@@ -1,6 +1,7 @@
 import {
   can,
   CatalogueHome,
+  HomeRecentResponse,
   istToday,
   normaliseSearchQuery,
   ProductResponse,
@@ -56,6 +57,7 @@ import {
 } from './offers.repo.js';
 import { PriceLog } from './price-log.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
+import { keepShopping, recentlyViewed, recordSearch } from './home-polish.repo.js';
 
 /** The page cursor: the sort it belongs to and the previous page's last item. Opaque to clients. */
 const Cursor = z.strictObject({
@@ -256,12 +258,15 @@ export class CatalogueController {
     // Ruling 398: the search as a usage event (first page only; extends the miss counter above
     // with who searched, the result count and whether the words were widened or corrected).
     const words = terms === null ? '' : normaliseSearchQuery(qy.q ?? '');
-    if (words !== '' && after === undefined)
+    if (words !== '' && after === undefined) {
       this.usage.record(s, String(req.id), {
         kind: 'search',
         props: { q: words, results: page.total, fix: searchFix?.kind ?? 'none', exact },
         onceKey: `${exact ? 'x' : 's'}:${words}`,
       });
+      // Ruling 406: the person's own search history, written alongside the event.
+      await this.rememberSearch(s, words);
+    }
     const { card } = await this.pricer(s, page.rows, r, extras);
     return ProductsResponse.parse({
       data: {
@@ -305,6 +310,40 @@ export class CatalogueController {
       },
       asOf: r.asOf.toISOString(),
     });
+  }
+
+  /**
+   * Ruling 406: "Your recently viewed items" (the person's last 20 product views, newest first,
+   * still in the catalogue; priced as every card, decision 102) and "Keep shopping for" (item
+   * groups browsed in the last 30 days and not ordered since, 4 thumbnails each, no price).
+   * Per person: a colleague in the same firm never sees them.
+   */
+  @Get('home/recent')
+  @RequirePermission('catalogue.view')
+  async recent(@CurrentSession() s: SessionData): Promise<HomeRecentResponse> {
+    const { r, viewed, keep, extras } = await this.read(s, async (tx, r) => {
+      const viewed = await recentlyViewed(tx, s, r.today);
+      return {
+        r,
+        viewed,
+        keep: await keepShopping(tx, s),
+        extras: await this.extras(tx, r, viewed),
+      };
+    });
+    const { card } = await this.pricer(s, viewed, r, extras);
+    return HomeRecentResponse.parse({
+      data: { recentlyViewed: viewed.map(card), keepShopping: keep },
+      asOf: r.asOf.toISOString(),
+    });
+  }
+
+  /** Ruling 406: a failure is logged and never fails the search. */
+  private async rememberSearch(s: SessionData, words: string): Promise<void> {
+    try {
+      await this.db.run(s, (tx) => recordSearch(tx, s, words));
+    } catch (err) {
+      this.log.error({ err }, 'could not record search history');
+    }
   }
 
   /** One snapshot read (REPEATABLE READ READ ONLY); 404 not_synced before the first sync. */

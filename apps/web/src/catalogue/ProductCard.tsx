@@ -11,7 +11,7 @@ import {
 } from '@mygronext/shared';
 import { istParts } from '../account/format';
 import { Icon, type IconName } from '../account/icons';
-import { cx } from '../account/ui';
+import { Skeleton, cx, type SkeletonShape } from '../account/ui';
 import { AddToCart } from '../orders/AddToCart';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash, usePrefetchProduct } from './useCatalogue';
@@ -146,17 +146,20 @@ export function CatalogueAsOf({ asOf }: { asOf?: string }) {
 }
 
 /** Loading, not set up yet, not listed, or failed: the calm line in place of the page. */
-export function CatalogueNotice({ q }: { q: AccountQuery<unknown> }) {
+export function CatalogueNotice({
+  q,
+  shape = 'grid',
+}: {
+  q: AccountQuery<unknown>;
+  /** Ruling 406: the skeleton shown while it loads. */
+  shape?: SkeletonShape;
+}) {
   switch (q.state) {
     case 'ok':
     case 'off':
       return null;
     case 'loading':
-      return (
-        <p className="acct-loading" role="status">
-          Loading the catalogue…
-        </p>
-      );
+      return <Skeleton shape={shape} label="Loading the catalogue…" />;
     case 'not_synced':
     case 'stale':
       return (

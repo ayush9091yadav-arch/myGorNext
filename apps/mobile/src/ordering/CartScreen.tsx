@@ -10,6 +10,7 @@ import {
 import { BackRow, Photo, CATEGORY_GLYPH } from '../shop/ui';
 import { fontFamily, t } from '../theme';
 import { useOfflineStatus } from '../offline/useOffline';
+import { warning } from '../haptics';
 import { errorText } from './api';
 import { changeCart, useCart } from './cart-store';
 import type { CartOp } from './offline-cart';
@@ -207,6 +208,7 @@ export function CartScreen({
     try {
       await changeCart(op);
     } catch (err) {
+      warning();
       setError(errorText(err));
     } finally {
       setBusy(false);

@@ -1,0 +1,172 @@
+/* Ruling 406: Home's "Keep shopping for" cards and the band search's history panel. Decision
+   90's tokens only: photos on warm tile-50 squares, hairline cards, amber-800 links. */
+
+/* ---------------- Keep shopping for: group cards with a 2 x 2 photo grid ---------------- */
+.ks-list {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--gut));
+  padding: 0 var(--gut) 4px;
+  scroll-padding: 0 var(--gut);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.ks-list::-webkit-scrollbar {
+  display: none;
+}
+.ks-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  flex: none;
+  /* about 1.6 cards on a phone, so the cut-off says it scrolls */
+  width: calc((100% - var(--gut) - 10px) / 1.6);
+  padding: 10px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  scroll-snap-align: start;
+}
+.ks-name {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-900);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ks-thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.ks-thumbs a {
+  display: block;
+  border-radius: var(--r-tile);
+}
+.ks-thumbs .ph-box .ph-glyph {
+  width: 28px;
+  height: 28px;
+  color: var(--ink-500);
+}
+.ks-thumbs a:hover .ph-box {
+  background: #ebebeb;
+}
+
+@media (min-width: 768px) {
+  .ks-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  .ks-card {
+    width: auto;
+  }
+}
+@media (min-width: 1024px) {
+  .ks-list {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* ---------------- the band search's history (as the Find document offer) ---------------- */
+.search-hist {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 6px 4px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-search);
+  background: var(--surface);
+  box-shadow: var(--e-pop);
+}
+.sh-sec + .sh-sec {
+  padding-top: 4px;
+  border-top: 1px solid var(--line-200);
+}
+.sh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px 2px;
+}
+.sh-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-600);
+}
+.sh-clear {
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--amber-800);
+  font-size: 13px;
+  font-weight: 500;
+}
+.sh-clear:hover {
+  text-decoration: underline;
+}
+.sh-row {
+  display: flex;
+  align-items: center;
+}
+.sh-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-900);
+  font-size: 15px;
+  text-align: left;
+}
+.sh-ic {
+  color: var(--ink-500);
+}
+.sh-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-600);
+}
+.sh-pick:hover,
+.sh-x:hover {
+  background: var(--tile-50);
+}
+.sh-pick:focus-visible,
+.sh-x:focus-visible,
+.sh-clear:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}

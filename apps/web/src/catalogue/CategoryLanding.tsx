@@ -16,7 +16,7 @@ import {
   type ProductCard as Card,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
-import { cx } from '../account/ui';
+import { Skeleton, cx } from '../account/ui';
 import { useMe } from '../session';
 import { CATEGORY_GLYPH, CategoryGrid, TileList } from './CategoryGrid';
 import { NO_PRICE_ROLE, Photo, ProductCard } from './ProductCard';
@@ -201,6 +201,8 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
         </div>
       )}
 
+      {/* Ruling 406: the rails' place while the category's first read comes */}
+      {first.state === 'loading' && <Skeleton shape="rail" />}
       {rails.map((r) =>
         r.source === 'read' ? <RailFetch key={r.id} rail={r} report={report} /> : null,
       )}

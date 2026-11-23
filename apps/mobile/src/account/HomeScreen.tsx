@@ -20,6 +20,7 @@ import {
   type OpenItem,
 } from '@mygronext/shared';
 import { CatalogueRails } from '../shop/HomeRails';
+import { RecentRows } from '../shop/RecentRows';
 import type { ShopRoute } from '../shop/model';
 import { SummaryCards } from '../home/TopBar';
 import { fontFamily, lift, r, t } from '../theme';
@@ -199,6 +200,8 @@ export function HomeScreen({
               >
                 {/* Ruling 350: the search sits in the top band now; the rails, then the summary cards. */}
                 {shop && <CatalogueRails open={shop} />}
+                {/* Ruling 406: Keep shopping for, then Your recently viewed items. */}
+                {shop && <RecentRows open={shop} />}
                 <SummaryCards
                   today={today}
                   orders={orders !== undefined}

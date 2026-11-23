@@ -1244,3 +1244,83 @@ records (what GroNext holds, keeps and runs the account from). The short consent
 so its version stays `pilot-2`. The "Ledger mismatch" problem type stays: a dealer may still report
 that our figures differ from their books. The screenshot audit still accepts `ledger` from an older build.
 Undo: revert this branch's merge.
+
+## Ruling 406 (owner 23-11-2026): Home polish: recently viewed, keep shopping for, Buy again, skeletons, haptics, search history
+
+Owner picked five changes (23-11-2026): "Your recently viewed" and "Keep shopping for" on Home,
+one-tap Buy again, skeleton loading, haptic feedback on the phone, and an app-wide search
+history. Decisions taken for the owner (owner autonomy, 19-11). Numbered 406 and migration 050
+because 400-405 and 044-049 are taken on other branches.
+(a) **Where the views and searches are kept, and why.** The API role may only INSERT usage
+events (Ruling 398 (d): a partner session can never read an event, its own included), and a
+person must be able to remove a search or clear them all, which an append-only analytics table
+cannot do. So migration 050 adds two small per-person tables, `dealer.recent_view` (product or
+item group, by catalogue CODE, newest time kept, the newest 50 of each kind per person) and
+`dealer.search_history` (the normalised words, the newest 10 per person), forced RLS on the firm
+key exactly as the cart, and every query also names the session person, so a colleague in the
+same firm never sees them. They are written alongside the event the API already records: a
+`product_view` / `group_view` of POST /v1/events (only a subject the person may see, at the time
+the screen was shown, a phone's queued view included) and the search of GET
+/v1/catalogue/products (first page). A failed write never fails the call. They go with the
+firm's account when it is purged (Ruling 267). Rejected: a SECURITY DEFINER reader over
+analytics.event per person (no delete, an unbounded scan, and it would widen Ruling 398's
+"never read back").
+(b) **Home rows** (`GET /v1/catalogue/home/recent`, every role, its own component on the web and
+the phone, after the catalogue rails; the rails registry is unchanged). "Your recently viewed
+items": the person's last 20 product views of the last 90 days, newest first, each product
+once, as ordinary cards (a price only for the price roles, decision 102). "Keep shopping for":
+up to 6 item groups browsed in the last 30 days (a group list opened or a product of it viewed)
+for which the firm placed no order with a product of that group since the last such view, each
+with 4 thumbnails (the person's viewed products of the group first, then the group's newest;
+photo and name only, never a price). A product that left the catalogue (hidden, Ruling 280; no
+stock, Ruling 340) simply drops out. Each row renders nothing when empty or on a failed read.
+Offline on the phone it is saved encrypted with the Home read (the `/catalogue/home` prefix of
+Ruling 396); an order placed marks it stale. Home sends waiting views first, so a product just
+seen is there.
+(c) **Search history** (`GET /v1/catalogue/searches`, `POST .../remove {q}`, `DELETE` = Clear
+all; every role, its own). With the search box focused and empty: "Your recent searches" (last
+10, tap to search again, × to remove one, Clear all) and "Trending". Stored on the server per
+person so the web and the phone match; the phone keeps an encrypted copy for offline (added to
+the persist list), the web keeps it in memory only (Ruling 396). **Wiped on logout** means the
+copies on the device (memory, the encrypted file and its key), as every other copy; the
+server's list stays, so it is there again at the next sign-in and on the other device. "Clear
+all" is the way to erase it, recorded as the usage event `search_history_clear` (no props; the
+check of migration 043 is rebuilt from the one in place so other branches' kinds are kept).
+The privacy notice is unchanged: "what you search for" already covers it (Ruling 398 (h)).
+(d) **Trending: words only, never a firm.** `analytics.trending_searches(days, min_firms,
+limit)`, SECURITY DEFINER, EXECUTE for portal_api only, returns one column of words: searches of
+the last 7 days that found something, as typed (a corrected search is left out: its words may be
+a typo), made by **at least two firms** (one firm's searches never show on their own; the
+minimum cannot be set below 2), ranked by the number of people, top 8. No firm, person, count or
+time leaves it. It reads under the forced RLS through one new policy, SELECT on search events for
+portal_owner (the migration role that owns the table; no runtime session gains a read; amends
+Ruling 398 (d) "owner sees nothing" for search events). The API caches the list 10 minutes.
+(e) **Buy again.** `POST /v1/cart/buy-again` now also takes one line of an order (`{orderId,
+lineNo}`) and an invoice (`{documentId}`: the firm's own, IN, not cancelled, from DATA_START;
+units rounded as the invoice's own "Buy it again", 1-50; service lines without an item are not
+products). Buttons: on each order in the orders list, on the order page (whole order, as
+before) and on each of its lines, and "Buy again" for a whole invoice (the web's client-side loop
+became the one call). The summary reads "4 items added · 1 no longer listed"
+(`buyAgainSummary`): the owner's example said "no longer available", but "available" is a
+banned order word (Rulings 254, 280) and a product that disappears is how no stock shows (Ruling
+340), so Ruling 340's "no longer listed" is used. Only roles with the cart (`orders.place`, while
+ordering is on) see the buttons; the API refuses the others (403), as before.
+(f) **Skeletons.** Grey blocks shaped like the content replace the "Loading…" lines and spinners
+on a first load: Home rails, the Shop grid, search results and product lists, the product page,
+the orders list and Outstanding. One component per platform (the web's `account/Skeleton.tsx`,
+the phone's `ui/Skeleton.tsx`); `packages/ui` holds the shared values (`skeleton`: fill #EDEDED,
+a 1.4 s pulse to 55 %), mirrored in tokens.css and pinned by the drift test (packages/ui has no
+React, so no shared component lives there). With reduced motion on (the system setting) the
+blocks are still: no pulse, no shimmer.
+(g) **Haptics (phone).** expo-haptics is not a dependency and none was added (the install is
+offline and frozen). React Native's own Vibration is used on **Android only**: a 10 ms tap on
+Add to cart, the wishlist heart and quantity +/-, a short double pulse on a placed order, a
+firmer one on an error. **iOS gets none**: its Vibration ignores durations and buzzes for about
+400 ms, which is not a light tap; real iOS haptics need expo-haptics (a later dependency, if
+wanted). Every call is guarded so a device without vibration never fails an action; the VIBRATE
+permission comes with the Expo template and is not blocked (pinned by a test).
+(h) **Access (Ruling 266).** The four new routes are open to all four roles, each person only
+their own (pinned in the access matrix, leak and role tests in the route registry).
+Undo: revert this branch's merge; `DROP TABLE dealer.recent_view, dealer.search_history; DROP
+FUNCTION analytics.trending_searches(int, int, int); DROP POLICY owner_trending ON
+analytics.event` removes the data.

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   BuyAgainResponse,
+  type BuyAgain,
   CartResponse,
   OrderResponse,
   OrderReviewResponse,
@@ -40,8 +41,9 @@ export const orderingApi = {
       await request('DELETE', `/cart/lines/${encodeURIComponent(lineId)}`, z.unknown()),
     );
   },
-  async buyAgain(orderId: string) {
-    return (await apiPost('/cart/buy-again', { orderId }, BuyAgainResponse)).data;
+  /** Ruling 406: a whole order, one of its lines (`lineNo`) or the lines of an invoice. */
+  async buyAgain(body: BuyAgain) {
+    return (await apiPost('/cart/buy-again', body, BuyAgainResponse)).data;
   },
   shipTo: async () => (await apiGet('/orders/ship-to', ShipToResponse)).data.items,
   review: async (body: OrderReviewBody) =>

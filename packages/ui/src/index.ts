@@ -181,3 +181,11 @@ export const lift = {
   shadowOffset: { width: 0, height: 2 },
   elevation: 3,
 } as const;
+
+/**
+ * Skeleton placeholders (Ruling 406): grey blocks shaped like the content while a first read
+ * loads, instead of a spinner or a "Loading…" line, on the web and the phone. `fill` sits on
+ * the white page and on white cards; the pulse dims it to `pulseMin` and back over `pulseMs`.
+ * With reduced motion on (the system setting) the blocks stay still: no pulse, no shimmer.
+ */
+export const skeleton = { fill: '#EDEDED', pulseMs: 1400, pulseMin: 0.55 } as const;

@@ -17,6 +17,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
  */
 export const ETAG_ROUTES: Readonly<Record<string, 'revalidate' | 'money'>> = {
   '/v1/catalogue/home': 'revalidate',
+  // Ruling 406: per person (the tag hashes the person).
+  '/v1/catalogue/home/recent': 'revalidate',
+  '/v1/catalogue/searches': 'revalidate',
   '/v1/catalogue/products': 'revalidate',
   '/v1/catalogue/products/:id': 'revalidate',
   '/v1/catalogue/offers': 'revalidate',

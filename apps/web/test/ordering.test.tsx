@@ -588,11 +588,82 @@ describe('#orders and #order/<id>', () => {
     expect(main().getByText('Cancel requested')).toBeInTheDocument();
 
     await user.click(main().getByRole('button', { name: 'Buy again' }));
-    expect(
-      await screen.findByText(/Added 1 product to your cart\. 1 is no longer in the catalogue\./),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('1 item added · 1 no longer listed')).toBeInTheDocument();
     expect(bodies('POST', '/cart/buy-again')).toEqual([{ orderId: OID }]);
     expect(screen.getByRole('link', { name: 'Cart, 2 units' })).toBeInTheDocument();
+  });
+
+  const againReply = (added: number, skipped: number) =>
+    ok({
+      data: { lines: [line(1)], units: 2, totalInclGst: '109980.00', ready: true, added, skipped },
+      asOf: AS_OF,
+    });
+
+  it('Ruling 406: Buy again on a list row adds the whole order, beside the row link', async () => {
+    const { lines: _l, ...summary } = detail({ state: 'billed' });
+    void _l;
+    const listed = Object.fromEntries(
+      Object.entries(summary).filter(
+        ([k]) =>
+          ![
+            'shipTo',
+            'remarks',
+            'partnerRef',
+            'invoices',
+            'requests',
+            'canRequest',
+            'history',
+          ].includes(k),
+      ),
+    );
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /orders': [ok({ data: { items: [listed] }, asOf: AS_OF })],
+      'POST /cart/buy-again': [againReply(4, 1)],
+    });
+    const user = await open('#orders');
+    const btn = await main().findByRole('button', { name: 'Buy order MG-3D000000 again' });
+    expect(btn.closest('a')).toBeNull();
+    await user.click(btn);
+    expect(await main().findByText('4 items added · 1 no longer listed')).toBeInTheDocument();
+    expect(bodies('POST', '/cart/buy-again')).toEqual([{ orderId: OID }]);
+    expect(main().getByRole('link', { name: 'Go to cart' })).toHaveAttribute('href', '#cart');
+    expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
+  });
+
+  it('Ruling 406: Buy again on one order line sends its line number', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      [`GET /orders/${OID}`]: [
+        orderOf({
+          lines: [
+            detail().lines[0],
+            { ...detail().lines[0], lineNo: 2, productId: null, itemName: 'Old Fan' },
+          ],
+        }),
+      ],
+      'POST /cart/buy-again': [againReply(1, 0)],
+    });
+    const user = await open(`#order/${OID}`);
+    await screen.findByRole('heading', { level: 1, name: 'Order MG-3D000000' });
+    // Only the line with a product has its own button.
+    expect(main().queryByRole('button', { name: 'Buy Old Fan again' })).toBeNull();
+    await user.click(main().getByRole('button', { name: 'Buy Nimbus Book 1 i5 16GB 512GB again' }));
+    expect(await main().findByText('1 item added')).toBeInTheDocument();
+    expect(bodies('POST', '/cart/buy-again')).toEqual([{ orderId: OID, lineNo: 1 }]);
+  });
+
+  it('Ruling 406: a failed Buy again says why, with the order error words', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      [`GET /orders/${OID}`]: [orderOf()],
+      'POST /cart/buy-again': [apiError(409, 'cart_full')],
+    });
+    const user = await open(`#order/${OID}`);
+    await screen.findByRole('heading', { level: 1, name: 'Order MG-3D000000' });
+    await user.click(main().getByRole('button', { name: 'Buy again' }));
+    await waitFor(() => expect(f.sent('POST', '/cart/buy-again')).toHaveLength(1));
+    expect(main().queryByRole('link', { name: 'Go to cart' })).toBeNull();
   });
 
   it.each([

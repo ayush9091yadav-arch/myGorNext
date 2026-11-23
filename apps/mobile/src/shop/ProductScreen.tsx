@@ -51,6 +51,7 @@ import {
   priceView,
 } from './ui';
 import { useUsageView } from '../usage';
+import { SkeletonProductPage } from '../ui/Skeleton';
 
 /** Photos: swipe with dots (one photo: no dots). */
 function Gallery({ p }: { p: Product }) {
@@ -372,7 +373,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
   return (
     <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
       <BackRow label={nav.backLabel} onPress={nav.back} />
-      <CatalogueNotice q={q} />
+      <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
       {p && (
         <ProductView
           p={p}

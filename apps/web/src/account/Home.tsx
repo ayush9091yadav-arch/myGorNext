@@ -19,6 +19,7 @@ import {
 } from '@mygronext/shared';
 import { apiGet } from '../api/client';
 import { CatalogueRails } from '../catalogue/Rails';
+import { RecentRows } from '../catalogue/RecentRows';
 import { AccountNotice, AsOf } from './AsOf';
 import { thisFinancialYear } from './DateRange';
 import { formatDmy, formatInr } from './format';
@@ -200,6 +201,7 @@ export function Home() {
         </h1>
 
         <CatalogueRails />
+        <RecentRows />
 
         <AccountNotice q={q} />
         {(q.state === 'ok' || q.state === 'loading') && (

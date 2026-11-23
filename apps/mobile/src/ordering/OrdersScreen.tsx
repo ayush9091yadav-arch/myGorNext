@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   CHANGE_REQUEST_LABELS,
@@ -24,10 +24,12 @@ import { istParts } from '../account/ui';
 import { BackRow, Photo } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { errorText, orderingApi } from './api';
+import { BuyAgainButton, runBuyAgain } from './BuyAgain';
 import { OrderingContext } from './context';
 import { byName, unitsText } from './model';
 import { Block, Btn, Row, StateBadge, o } from './ui';
 import { useUsageView } from '../usage';
+import { SkeletonListRows } from '../ui/Skeleton';
 
 const when = (iso: string): string => {
   const p = istParts(iso);
@@ -38,9 +40,12 @@ const when = (iso: string): string => {
 export function OrdersView({
   items,
   onOpen,
+  buyAgain,
 }: {
   items: readonly OrderSummary[];
   onOpen: (id: string) => void;
+  /** Ruling 406: each row's Buy again (only while ordering is on). */
+  buyAgain?: (x: OrderSummary) => ReactNode;
 }) {
   return (
     <>
@@ -56,32 +61,34 @@ export function OrdersView({
         </Block>
       ) : (
         items.map((x) => (
-          <Pressable
-            key={x.id}
-            accessibilityRole="link"
-            accessibilityLabel={`Order ${x.ref}`}
-            onPress={() => onOpen(x.id)}
-            style={l.card}
-          >
-            <View style={l.top}>
-              <Text style={l.ref}>{x.ref}</Text>
-              <StateBadge state={x.state} />
-            </View>
-            <View style={l.photos}>
-              {x.photos.map((p) => (
-                <View key={p.id} style={l.photo}>
-                  <Photo id={p.id} />
-                </View>
-              ))}
-            </View>
-            <Row
-              k={`${unitsText(x.units)} · placed ${when(x.createdAt)}`}
-              v={rupees(x.totalInclGst)}
-            />
-            {byName(x.placedBy) !== '' && (
-              <Text style={o.sub}>By{byName(x.placedBy).slice(3)}</Text>
-            )}
-          </Pressable>
+          <View key={x.id} style={l.cardBox}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`Order ${x.ref}`}
+              onPress={() => onOpen(x.id)}
+              style={l.card}
+            >
+              <View style={l.top}>
+                <Text style={l.ref}>{x.ref}</Text>
+                <StateBadge state={x.state} />
+              </View>
+              <View style={l.photos}>
+                {x.photos.map((p) => (
+                  <View key={p.id} style={l.photo}>
+                    <Photo id={p.id} />
+                  </View>
+                ))}
+              </View>
+              <Row
+                k={`${unitsText(x.units)} · placed ${when(x.createdAt)}`}
+                v={rupees(x.totalInclGst)}
+              />
+              {byName(x.placedBy) !== '' && (
+                <Text style={o.sub}>By{byName(x.placedBy).slice(3)}</Text>
+              )}
+            </Pressable>
+            {buyAgain && <View style={l.rowBuy}>{buyAgain(x)}</View>}
+          </View>
         ))
       )}
     </>
@@ -160,13 +167,23 @@ export function OrderView({
   busy,
   note,
   deliveries = false,
+  onCart,
+  lineBuyAgain,
 }: {
   d: OrderDetail;
   onDocument: (n: string) => void;
   onRequest: (type: ChangeRequestType) => void;
   onBuyAgain: () => void;
   busy: boolean;
-  note: { ok: boolean; text: string } | null;
+  /**
+   * What happened; Ruling 406: Buy again's summary ("4 items added · 1 no longer listed") with
+   * `cart`, which adds "Go to cart".
+   */
+  note: { ok: boolean; text: string; cart?: boolean } | null;
+  /** "Go to cart" after Buy again added something. */
+  onCart?: () => void;
+  /** Ruling 406: a line's own Buy again (a line still naming a catalogue product). */
+  lineBuyAgain?: (lineNo: number, name: string) => ReactNode;
   /** Deliveries on: the tracker ends with Delivered. */
   deliveries?: boolean;
 }) {
@@ -227,6 +244,9 @@ export function OrderView({
                       ? ` × ${rupees(x.approvedUnitPriceInclGst)}`
                       : ''}
                   </Text>
+                )}
+                {lineBuyAgain && x.productId !== null && (
+                  <View style={l.lineBuy}>{lineBuyAgain(x.lineNo, x.itemName)}</View>
                 )}
               </View>
               <Text style={o.rowVal}>{rupees(x.lineTotalInclGst)}</Text>
@@ -292,9 +312,20 @@ export function OrderView({
       )}
       <Block>
         {note && (
-          <Text style={note.ok ? l.ok : o.error} accessibilityLiveRegion="polite">
-            {note.text}
-          </Text>
+          <View style={l.noteRow}>
+            <Text
+              style={note.ok ? l.ok : o.error}
+              accessibilityRole={note.ok ? undefined : 'alert'}
+              accessibilityLiveRegion="polite"
+            >
+              {note.text}
+            </Text>
+            {note.ok && note.cart && onCart && (
+              <Pressable accessibilityRole="link" onPress={onCart} style={l.cartLink} hitSlop={6}>
+                <Text style={o.link}>Go to cart</Text>
+              </Pressable>
+            )}
+          </View>
         )}
         <View style={l.btns}>
           <Btn label="Buy again" tone="gold" busy={busy} onPress={onBuyAgain} />
@@ -383,6 +414,7 @@ export function OrdersScreen({
   onBack?: () => void;
   onOpen: (id: string) => void;
 }) {
+  const ordering = useContext(OrderingContext);
   const [items, setItems] = useState<OrderSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [n, setN] = useState(0);
@@ -400,7 +432,7 @@ export function OrdersScreen({
   return (
     <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
       {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
-      {!items && !failed && <Text style={l.notice}>Loading your orders…</Text>}
+      {!items && !failed && <SkeletonListRows rows={4} />}
       {failed && (
         <View style={l.noticeBox}>
           <Text style={o.error}>Your orders could not be loaded.</Text>
@@ -409,7 +441,23 @@ export function OrdersScreen({
           </Pressable>
         </View>
       )}
-      {items && <OrdersView items={items} onOpen={onOpen} />}
+      {items && (
+        <OrdersView
+          items={items}
+          onOpen={onOpen}
+          buyAgain={
+            ordering
+              ? (x) => (
+                  <BuyAgainButton
+                    body={{ orderId: x.id }}
+                    a11y={`Buy order ${x.ref} again`}
+                    compact
+                  />
+                )
+              : undefined
+          }
+        />
+      )}
     </ScrollView>
   );
 }
@@ -434,7 +482,7 @@ export function OrderScreen({
   const [state, setState] = useState<'loading' | 'ok' | 'not_found' | 'error'>('loading');
   const [n, setN] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string; cart?: boolean } | null>(null);
   const [asking, setAsking] = useState<ChangeRequestType | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -458,27 +506,12 @@ export function OrderScreen({
   }, [id, n]);
 
   const buyAgain = async () => {
-    if (busy) return;
+    if (busy || !ordering) return;
     setBusy(true);
     setNote(null);
-    try {
-      const x = await orderingApi.buyAgain(id);
-      ordering?.setCart(x);
-      setNote({
-        ok: x.added > 0,
-        text:
-          x.added === 0
-            ? 'None of these products can be added now. Call your GroNext team.'
-            : x.skipped > 0
-              ? `${x.added} added to your cart; ${x.skipped} could not be added.`
-              : `${x.added} added to your cart.`,
-      });
-      if (x.added > 0) ordering?.open({ name: 'cart' });
-    } catch (err) {
-      setNote({ ok: false, text: errorText(err) });
-    } finally {
-      setBusy(false);
-    }
+    // Ruling 406: the summary and "Go to cart" (the cart no longer opens by itself).
+    setNote({ ...(await runBuyAgain({ orderId: id }, ordering)), cart: true });
+    setBusy(false);
   };
 
   const sendRequest = async () => {
@@ -506,7 +539,7 @@ export function OrderScreen({
   return (
     <ScrollView style={o.scroll} contentContainerStyle={o.gap} keyboardShouldPersistTaps="handled">
       <BackRow label={backLabel} onPress={onBack} />
-      {state === 'loading' && <Text style={l.notice}>Loading the order…</Text>}
+      {state === 'loading' && <SkeletonListRows rows={3} />}
       {state === 'not_found' && (
         <Text style={l.notice}>This order is not in your firm’s orders.</Text>
       )}
@@ -530,6 +563,18 @@ export function OrderScreen({
           busy={busy}
           note={note}
           deliveries={deliveries}
+          onCart={ordering ? () => ordering.open({ name: 'cart' }) : undefined}
+          lineBuyAgain={
+            ordering
+              ? (lineNo, name) => (
+                  <BuyAgainButton
+                    body={{ orderId: id, lineNo }}
+                    a11y={`Buy ${name} again`}
+                    compact
+                  />
+                )
+              : undefined
+          }
         />
       )}
       {state === 'ok' && asking && (
@@ -548,7 +593,12 @@ export function OrderScreen({
 }
 
 const l = StyleSheet.create({
+  cardBox: { backgroundColor: t.surface },
   card: { gap: 6, padding: 16, backgroundColor: t.surface },
+  rowBuy: { paddingHorizontal: 16, paddingBottom: 14 },
+  lineBuy: { marginTop: 8 },
+  noteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
+  cartLink: { minHeight: TARGET, justifyContent: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ref: { fontFamily: fontFamily.bold, fontSize: 16, letterSpacing: 0.5, color: t.ink900 },
   photos: { flexDirection: 'row', gap: 8 },
