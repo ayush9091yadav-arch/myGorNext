@@ -180,8 +180,7 @@ export function ProductRails({ p }: { p: Product }) {
 }
 
 /** Ruling 387: the item name's own bracketed list, verbatim; nothing when it has none. */
-function AboutItem({ p }: { p: Product }) {
-  const points = aboutItem(p.name);
+function AboutItem({ points }: { points: readonly string[] }) {
   if (points.length === 0) return null;
   return (
     <section className="mod pp-about" aria-labelledby="h-about">
@@ -198,9 +197,10 @@ function AboutItem({ p }: { p: Product }) {
 }
 
 /**
- * `#product/<id>`. Ruling 387: on a computer two balanced columns (the photos, "About this item"
- * and the specifications on the left; name, price, cart and offers on the right), then the
- * rails across the page; on a phone the same sections stacked.
+ * `#product/<id>`. Ruling 387: on a computer two balanced columns (the photos and "About this
+ * item" on the left; name, price, cart, offers and the specifications on the right; the
+ * specifications go left when there is no "About this item"), then the rails across the page.
+ * On a phone the same sections stacked: photos, name and price, About, Specifications.
  */
 export function ProductPage({ id, from = null }: { id: string; from?: string | null }) {
   const me = useMe();
@@ -224,6 +224,24 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   const specs = productSpecs(p, CATEGORY_NAME[p.category]);
   const model = specValue(p.model);
   const partNo = specValue(p.partNo);
+  const about = aboutItem(p.name);
+  const specsBlock = (
+    <section className="mod pp-specs" aria-labelledby="h-specs">
+      <h2 id="h-specs" className="sec-title">
+        Specifications
+      </h2>
+      <table className="spec-table" aria-labelledby="h-specs">
+        <tbody>
+          {specs.map(([k, v]) => (
+            <tr key={k}>
+              <th scope="row">{k}</th>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
 
   return (
     <article className="page pp" aria-labelledby="t-product">
@@ -231,55 +249,44 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
         <Icon name="chevron" size={16} className="crumb-ic" />
         {back.label}
       </a>
-      <div className="pp-top">
-        <div className="pp-media">
-          <Gallery p={p} />
+      <div className={cx('pp-top', about.length > 0 && 'pp-top-about')}>
+        <div className="pp-col pp-col-l">
+          <div className="pp-media">
+            <Gallery p={p} />
+          </div>
+          <AboutItem points={about} />
+          {about.length === 0 && specsBlock}
         </div>
-        <div className="pp-info">
-          <p className="pp-brand">{p.brand}</p>
-          <h1 id="t-product" className="pp-name" tabIndex={-1}>
-            {p.name}
-          </h1>
-          {(model || partNo || p.isNew) && (
-            <ul className="pp-chips" aria-label="Identifiers">
-              {p.isNew && <li className="pc-new">New</li>}
-              {model && (
-                <li className="pp-chip">
-                  <span>Model</span> {model}
-                </li>
-              )}
-              {partNo && (
-                <li className="pp-chip">
-                  <span>Part</span> {partNo}
-                </li>
-              )}
-            </ul>
-          )}
-          <PriceBlock p={p} priced={priced} />
-          {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
-          <AddToCart
-            productId={p.id}
-            priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
-          />
-          <ProductExtras product={p} />
-        </div>
-        <div className="pp-more">
-          <AboutItem p={p} />
-          <section className="mod pp-specs" aria-labelledby="h-specs">
-            <h2 id="h-specs" className="sec-title">
-              Specifications
-            </h2>
-            <table className="spec-table" aria-labelledby="h-specs">
-              <tbody>
-                {specs.map(([k, v]) => (
-                  <tr key={k}>
-                    <th scope="row">{k}</th>
-                    <td>{v}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+        <div className="pp-col pp-col-r">
+          <div className="pp-info">
+            <p className="pp-brand">{p.brand}</p>
+            <h1 id="t-product" className="pp-name" tabIndex={-1}>
+              {p.name}
+            </h1>
+            {(model || partNo || p.isNew) && (
+              <ul className="pp-chips" aria-label="Identifiers">
+                {p.isNew && <li className="pc-new">New</li>}
+                {model && (
+                  <li className="pp-chip">
+                    <span>Model</span> {model}
+                  </li>
+                )}
+                {partNo && (
+                  <li className="pp-chip">
+                    <span>Part</span> {partNo}
+                  </li>
+                )}
+              </ul>
+            )}
+            <PriceBlock p={p} priced={priced} />
+            {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
+            <AddToCart
+              productId={p.id}
+              priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+            />
+            <ProductExtras product={p} />
+          </div>
+          {about.length > 0 && specsBlock}
         </div>
       </div>
       <ProductRails p={p} />
