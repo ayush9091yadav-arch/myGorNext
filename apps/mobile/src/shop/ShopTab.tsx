@@ -6,7 +6,6 @@ import {
   BoughtScreen,
   ProductListScreen,
   ShopMenuScreen,
-  ShopSearch,
   useListNames,
 } from './ShopScreens';
 import { StackView } from '../nav/StackView';
@@ -66,7 +65,6 @@ export function ShopTab({
 }) {
   return (
     <View style={s.fill}>
-      <ShopSearch nav={{ open }} />
       <StackView
         onBack={back}
         layers={stack.map((route, i) => {

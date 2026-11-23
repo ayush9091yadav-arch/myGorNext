@@ -873,9 +873,16 @@ describe('home, shop first (Rulings 127, 137)', () => {
 
   it('the search bar sits on top of every Shop screen (results, lists, product), once', () => {
     const tab = readFileSync(join(import.meta.dirname, '../src/shop/ShopTab.tsx'), 'utf8');
-    expect(tab).toMatch(
-      /<ShopSearch nav=\{\{ open \}\} \/>\s*<StackView[\s\S]*?layers=\{stack\.map/,
+    // Owner 23-11-2026: on Home and Shop the search band comes first, then "Deliver to"; the
+    // band is drawn once by Home.tsx above the Deliver to row, so the Shop tab has none of its own.
+    expect(tab).not.toMatch(/<ShopSearch/);
+    const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
+    expect(home).toMatch(
+      /const searchOnTop = \(tab === 'home' \|\| tab === 'shop'\) && mayShop && !notifying && !orderTop;/,
     );
+    expect(home.indexOf('{searchOnTop && (')).toBeGreaterThan(0);
+    expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<DeliverToRow'));
+    expect(home).toMatch(/right=\{\s*searchOnTop \? undefined : \(/);
     const screens = readFileSync(join(import.meta.dirname, '../src/shop/ShopScreens.tsx'), 'utf8');
     expect(screens).not.toMatch(/<ShopSearch nav=\{nav\}/);
   });
