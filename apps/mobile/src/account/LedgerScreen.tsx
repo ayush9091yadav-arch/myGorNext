@@ -11,6 +11,7 @@ import {
   LEDGER_DOC_FAILED,
   type DocumentRow,
   type LedgerLine,
+  type Role,
 } from '@mygronext/shared';
 import { ApiError, apiGet } from '../api/client';
 import { fontFamily, t, TARGET } from '../theme';
@@ -202,6 +203,8 @@ export function LedgerScreen({
   mayDetail = false,
   onBack,
   openProduct,
+  role,
+  firmName,
 }: {
   today: string;
   mayPdf: boolean;
@@ -210,6 +213,9 @@ export function LedgerScreen({
   /** Back to the You page (Ruling 348). */
   onBack?: () => void;
   openProduct?: (id: string) => void;
+  /** Ruling 351: passed to the document detail. */
+  role?: Role;
+  firmName?: string;
 }) {
   const [range, setRange] = useState<Range>(() => thisFinancialYear(today, 'yesterday'));
   const [all, setAll] = useState(false);
@@ -239,6 +245,8 @@ export function LedgerScreen({
           onBack={() => setDoc(null)}
           backLabel="Ledger"
           openProduct={openProduct}
+          role={role}
+          firmName={firmName}
         />
       )}
       {/* Kept mounted under the document, so Back returns to the same scroll position. */}

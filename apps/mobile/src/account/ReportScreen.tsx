@@ -97,9 +97,18 @@ export function TypePicker({
  * Report a problem (plan 9, ruling 141), opened from Account and from Home's team sheet. Every
  * role may report; the firm and the person come from the session. Plain text only.
  */
-export function ReportScreen({ onBack }: { onBack: () => void }) {
+export function ReportScreen({
+  onBack,
+  initialText = '',
+  backLabel = 'Account',
+}: {
+  onBack: () => void;
+  /** Ruling 351: opened from a document, the text starts with its type and number. */
+  initialText?: string;
+  backLabel?: string;
+}) {
   const [type, setType] = useState<IssueType | ''>('');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<Issue | null>(null);
@@ -130,7 +139,7 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <ScrollView style={q.scroll} contentContainerStyle={q.body} keyboardShouldPersistTaps="handled">
-      <BackRow label="Account" onPress={onBack} />
+      <BackRow label={backLabel} onPress={onBack} />
       <View style={q.head}>
         <Text style={q.title} accessibilityRole="header">
           Report a problem

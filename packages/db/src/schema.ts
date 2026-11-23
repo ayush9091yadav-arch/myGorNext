@@ -172,6 +172,8 @@ export const document = dealer.table(
     sgst: money('sgst'),
     igst: money('igst'),
     roundOff: money('round_off'),
+    /** The CRD1 ship-to address the document names (migration 038, Ruling 351). */
+    shipToName: text('ship_to_name'),
   },
   (t) => [
     unique().on(t.firmId, t.sapType, t.docEntry),

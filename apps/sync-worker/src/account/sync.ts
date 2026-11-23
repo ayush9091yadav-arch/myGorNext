@@ -530,12 +530,13 @@ export class AccountSync {
         `INSERT INTO dealer.document
            (firm_id, sap_type, doc_entry, code, number, doc_date, due_on, total, cancelled,
             lr_number, lr_date, transporter, own_vehicle, vehicle_number, eway_bill_number,
-            eway_bill_date, taxable, discount, other_charges, cgst, sgst, igst, round_off)
+            eway_bill_date, taxable, discount, other_charges, cgst, sgst, igst, round_off,
+            ship_to_name)
          SELECT $1, * FROM unnest($2::smallint[], $3::int[], $4::text[], $5::text[], $6::date[],
                                   $7::date[], $8::numeric[], $9::boolean[], $10::text[], $11::date[],
                                   $12::text[], $13::boolean[], $14::text[], $15::text[], $16::date[],
                                   $17::numeric[], $18::numeric[], $19::numeric[], $20::numeric[],
-                                  $21::numeric[], $22::numeric[], $23::numeric[])
+                                  $21::numeric[], $22::numeric[], $23::numeric[], $24::text[])
          ON CONFLICT (firm_id, sap_type, doc_entry) DO UPDATE SET
            code = EXCLUDED.code, number = EXCLUDED.number, doc_date = EXCLUDED.doc_date,
            due_on = EXCLUDED.due_on, total = EXCLUDED.total, cancelled = EXCLUDED.cancelled,
@@ -545,7 +546,7 @@ export class AccountSync {
            eway_bill_date = EXCLUDED.eway_bill_date, taxable = EXCLUDED.taxable,
            discount = EXCLUDED.discount, other_charges = EXCLUDED.other_charges,
            cgst = EXCLUDED.cgst, sgst = EXCLUDED.sgst, igst = EXCLUDED.igst,
-           round_off = EXCLUDED.round_off`,
+           round_off = EXCLUDED.round_off, ship_to_name = EXCLUDED.ship_to_name`,
         [
           firmId,
           D.map((d) => d.sapType),
@@ -566,6 +567,7 @@ export class AccountSync {
           ...(
             ['taxable', 'discount', 'otherCharges', 'cgst', 'sgst', 'igst', 'roundOff'] as const
           ).map((k) => D.map((d) => d.totals?.[k] ?? null)),
+          D.map((d) => d.shipToName),
         ],
       );
       await c.query(

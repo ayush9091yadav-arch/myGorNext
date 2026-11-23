@@ -83,6 +83,8 @@ export interface DocRow {
   ewayBillDate: string | null;
   /** Ruling 346: SAP's totals; null when the source holds none (a fixture written before 346). */
   totals: DocTotals | null;
+  /** Ruling 351: the CRD1 ship-to address name the document names (1-50 characters), else null. */
+  shipToName: string | null;
 }
 
 /** A document's totals (Ruling 346), 2-decimal strings. */
@@ -603,9 +605,19 @@ function buildDocuments(rows: SapAccountRows): DocRow[] {
       lrDate: lrDate !== null && lrDate >= d.DocDate ? lrDate : null,
       ...dispatchOf(d),
       totals: totalsOf(d, rows, taxable),
+      shipToName: shipToNameOf(d.ShipToCode),
     });
   }
   return out;
+}
+
+/**
+ * Ruling 351: a document's ShipToCode, trimmed; kept only when it can name a CRD1 address
+ * (1-50 characters, as dealer.ship_to.sap_address), else null.
+ */
+export function shipToNameOf(v: string | null | undefined): string | null {
+  const t = typeof v === 'string' ? v.trim() : '';
+  return t.length >= 1 && t.length <= 50 ? t : null;
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;

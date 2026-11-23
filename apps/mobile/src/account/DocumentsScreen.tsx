@@ -9,6 +9,7 @@ import {
   sumMoney,
   type DocumentRow,
   type DocumentStatusFilter,
+  type Role,
 } from '@mygronext/shared';
 import { apiGet } from '../api/client';
 import { fontFamily, r, t, TARGET } from '../theme';
@@ -161,6 +162,8 @@ export function DocumentsScreen({
   initialOpen = null,
   onCloseOpen,
   onBack,
+  role,
+  firmName,
 }: {
   today: string;
   mayPdf: boolean;
@@ -173,6 +176,9 @@ export function DocumentsScreen({
   onBack?: () => void;
   /** Opens a product page in Shop (Ruling 346: an item line links to its product). */
   openProduct?: (id: string) => void;
+  /** Ruling 351: passed to the document detail. */
+  role?: Role;
+  firmName?: string;
 }) {
   const [opened, setOpened] = useState<DocumentRow | null>(initialOpen);
   const [outside, setOutside] = useState(initialOpen !== null);
@@ -254,6 +260,8 @@ export function DocumentsScreen({
         }}
         backLabel={outside && onCloseOpen ? 'You' : 'Documents'}
         openProduct={openProduct}
+        role={role}
+        firmName={firmName}
       />
     );
 
