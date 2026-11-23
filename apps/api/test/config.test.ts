@@ -96,6 +96,15 @@ describe('loadConfig login settings', () => {
     expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'yes' })).toThrow(/DELIVERIES_ENABLED/);
   });
 
+  it('config: PUSH_APP and PUSH_WEB default off, take on, refuse anything else, and are allowed while PILOT_READ_ONLY is true', () => {
+    expect(loadConfig(prod).push).toEqual({ app: false, web: false, allowFake: false });
+    const on = loadConfig({ ...prod, PUSH_APP: 'on', PUSH_WEB: 'on', PILOT_READ_ONLY: 'true' });
+    expect(on.push).toEqual({ app: true, web: true, allowFake: false });
+    expect(loadConfig({ ...prod, PUSH_APP: '', PUSH_WEB: 'off' }).push.app).toBe(false);
+    expect(() => loadConfig({ ...prod, PUSH_APP: 'true' })).toThrow(/PUSH_APP/);
+    expect(() => loadConfig({ ...prod, PUSH_WEB: 'yes' })).toThrow(/PUSH_WEB/);
+  });
+
   it('ordering is off by default, allowed in the read-only pilot, with checked limits (Ruling 260)', () => {
     expect(loadConfig(prod).orders).toEqual({
       confirmAboveInr: 100_000,

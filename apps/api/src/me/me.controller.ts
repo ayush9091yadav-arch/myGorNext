@@ -33,6 +33,7 @@ import { SESSION_COOKIE_OPTIONS, type SessionData, SessionStore } from '../auth/
 import { TrustedDeviceRepo } from '../auth/trusted-device.repo.js';
 import type { AppConfig } from '../config.js';
 import { CONFIG, Infra } from '../infra.js';
+import { PushOfferService } from '../push/push-offer.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 
 const DeviceId = z.uuid();
@@ -53,6 +54,7 @@ export class MeController {
     @Inject(SessionStore) private readonly sessions: SessionStore,
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(PushOfferService) private readonly push: PushOfferService,
   ) {}
 
   @Get()
@@ -73,6 +75,8 @@ export class MeController {
       throw unauthenticated();
     }
     const banner = await this.devices.newestUnacknowledged(s.personId, s.deviceId);
+    // Ruling 314: the push switch only where the caller's own channel is offered.
+    const push = (await this.push.for(this.push.channelOf(s))).offered;
     return Me.parse({
       displayName: fresh.person.displayName,
       mobileLast4: fresh.person.mobile.slice(-4),
@@ -90,6 +94,7 @@ export class MeController {
         messages: this.cfg.features.messages,
         // Plan 13 (Ruling 260): ORDERING_ENABLED, shown only to the roles that may order.
         ordering: this.cfg.features.ordering && can(s.role, 'orders.place'),
+        push,
       },
     });
   }

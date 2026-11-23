@@ -83,6 +83,10 @@ services:
       ORDER_CONFIRM_ABOVE_INR: ${ORDER_CONFIRM_ABOVE_INR:-100000}
       ORDER_MAX_VALUE_INR: ${ORDER_MAX_VALUE_INR:-1000000}
       ORDER_DAY_MAX_VALUE_INR: ${ORDER_DAY_MAX_VALUE_INR:-2000000}
+      # Plan 15 (Ruling 314): push on the app and the web. off until the worker's sender is on
+      # (NOTIFY_PUSH / WEB_PUSH on the core VM); the worker's heartbeat must agree as well.
+      PUSH_APP: ${PUSH_APP:-off}
+      PUSH_WEB: ${PUSH_WEB:-off}
       # Plan 11 (Ruling 225): the oldest app build served (x.y.z); older apps get 426. 0.0.0 = off.
       MIN_APP_VERSION: ${MIN_APP_VERSION:-0.1.0}
     depends_on:
