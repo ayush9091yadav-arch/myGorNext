@@ -342,3 +342,23 @@ describe('band search history (Ruling 406)', () => {
     void user;
   });
 });
+
+describe('Buy again buttons on the Ruling 410 tokens (Ruling 406)', () => {
+  const read = (p: string) => readFileSync(join(import.meta.dirname, '../src', p), 'utf8');
+  it('every Buy again is the stronger step (btn-buy), and its wrapper is never painted as a button', () => {
+    const tsx = read('orders/BuyAgain.tsx');
+    expect(tsx).toContain("cx('btn act buy'");
+    // The wrapper is `again again-<look>` (again-btn, again-small, again-dd): no button class
+    // may share one of those names, or the wrapper is painted as a second button.
+    expect(tsx).toContain("look?: 'btn' | 'small' | 'dd'");
+    expect(tsx).toContain("cx('again-pill'");
+    const css = read('orders/orders.css');
+    expect(css).not.toMatch(/\.again-btn\b/);
+    const pill = css.slice(
+      css.indexOf('.again-pill {'),
+      css.indexOf('}', css.indexOf('.again-pill {')),
+    );
+    expect(pill).toContain('background: var(--btn-buy)');
+    expect(pill).toContain('color: var(--btn-text)');
+  });
+});
