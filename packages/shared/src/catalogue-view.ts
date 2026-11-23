@@ -1,4 +1,12 @@
-import type { ProductSort, ProductsQuery, PriceWithheld } from './catalogue.js';
+import {
+  CATEGORY_NAMES,
+  CategoryCode,
+  PriceBound,
+  ProductSort,
+  SlugList,
+  type PriceWithheld,
+  type ProductsQuery,
+} from './catalogue.js';
 import { formatDmy, formatInr } from './money.js';
 import {
   EMI_LABEL,
@@ -19,7 +27,18 @@ import { can, type Role } from './roles.js';
 export type ListQuery = Omit<ProductsQuery, 'cursor'>;
 
 /** Fixed key order, so one filter is always one path (and one in-memory copy). */
-const KEYS = ['q', 'category', 'group', 'brand', 'offer', 'has', 'sort'] as const;
+const KEYS = [
+  'q',
+  'category',
+  'group',
+  'brand',
+  'offer',
+  'has',
+  'new',
+  'minPrice',
+  'maxPrice',
+  'sort',
+] as const;
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
 
@@ -44,6 +63,196 @@ export function listQueryString(q: ListQuery): string {
     return v ? [`${k}=${encodeURIComponent(v)}`] : [];
   }).join('&');
 }
+
+// ---- the list filters (Ruling 342) ----
+
+/** The values of a comma list ("hp,asus"), without repeats; [] when absent. */
+export const listValues = (s: string | undefined): string[] =>
+  s ? [...new Set(s.split(',').filter(Boolean))] : [];
+
+/** A comma list in one fixed order (one filter = one path), at most 10; undefined when empty. */
+export function joinValues(values: readonly string[]): string | undefined {
+  const v = [...new Set(values)].sort().slice(0, 10);
+  return v.length > 0 ? v.join(',') : undefined;
+}
+
+/** The comma list with `v` added, or removed when it is there. */
+export const toggleValue = (s: string | undefined, v: string): string | undefined => {
+  const now = listValues(s);
+  return joinValues(now.includes(v) ? now.filter((x) => x !== v) : [...now, v]);
+};
+
+/** Ready-made price ranges (whole rupees, GST-inclusive), Amazon style; a range is [min, max). */
+export const PRICE_BANDS: readonly { min?: number; max?: number }[] = [
+  { max: 10000 },
+  { min: 10000, max: 25000 },
+  { min: 25000, max: 50000 },
+  { min: 50000, max: 100000 },
+  { min: 100000 },
+];
+
+const wholeRupees = (n: number): string => `₹${n.toLocaleString('en-IN')}`;
+
+/** "Under ₹10,000", "₹10,000 to ₹25,000", "₹1,00,000 and above". */
+export function priceRangeLabel(min: number | undefined, max: number | undefined): string {
+  if (min !== undefined && max !== undefined) return `${wholeRupees(min)} to ${wholeRupees(max)}`;
+  if (max !== undefined) return `Under ${wholeRupees(max)}`;
+  if (min !== undefined) return `${wholeRupees(min)} and above`;
+  return 'Any price';
+}
+
+/** The price range of a list as numbers (undefined = open end). */
+export const priceRange = (q: ListQuery): { min?: number; max?: number } => ({
+  ...(q.minPrice ? { min: Number(q.minPrice) } : {}),
+  ...(q.maxPrice ? { max: Number(q.maxPrice) } : {}),
+});
+
+/** The list with this price range (an open end = no bound); a range given backwards is turned. */
+export function withPriceRange(q: ListQuery, min?: number, max?: number): ListQuery {
+  const ok = (n: number | undefined) =>
+    n !== undefined && Number.isInteger(n) && PriceBound.safeParse(String(n)).success;
+  let lo = ok(min) ? min : undefined;
+  let hi = ok(max) ? max : undefined;
+  if (lo !== undefined && hi !== undefined && lo > hi) [lo, hi] = [hi, lo];
+  const out: ListQuery = { ...q };
+  delete out.minPrice;
+  delete out.maxPrice;
+  if (lo !== undefined) out.minPrice = String(lo);
+  if (hi !== undefined) out.maxPrice = String(hi);
+  return out;
+}
+
+/**
+ * A list as this role may ask for it: no price range and no price order without
+ * `catalogue.price` (the API refuses both), and a range given backwards turned round.
+ */
+export function forRole(q: ListQuery, role: Role): ListQuery {
+  const out: ListQuery = { ...q };
+  if (!can(role, 'catalogue.price')) {
+    delete out.minPrice;
+    delete out.maxPrice;
+    if (out.sort !== undefined && PRICE_SORTS.has(out.sort)) delete out.sort;
+    return out;
+  }
+  const r = priceRange(out);
+  return withPriceRange(out, r.min, r.max);
+}
+
+/** How many filters are on (each brand and item group counts once; the price range once). */
+export function filterCount(q: ListQuery): number {
+  return (
+    listValues(q.brand).length +
+    listValues(q.group).length +
+    (q.category ? 1 : 0) +
+    (q.minPrice || q.maxPrice ? 1 : 0) +
+    (q.has ? 1 : 0) +
+    (q.new ? 1 : 0)
+  );
+}
+
+/** "Clear all": the search, the offer and the order stay; every filter goes. */
+export function withoutFilters(q: ListQuery): ListQuery {
+  const out: ListQuery = {};
+  if (q.q) out.q = q.q;
+  if (q.offer) out.offer = q.offer;
+  if (q.sort) out.sort = q.sort;
+  return out;
+}
+
+/** One applied filter as a removable chip: its words and the list without it. */
+export interface FilterChip {
+  key: string;
+  label: string;
+  without: ListQuery;
+}
+
+/** "air-conditioners" -> "Air conditioners", when the own name is not at hand. */
+const fromSlug = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ');
+
+/**
+ * The filters on, as chips under the list's heading (Amazon's applied refinements). Names come
+ * from the list's facets; a value not in them shows its slug in words.
+ */
+export function filterChips(
+  q: ListQuery,
+  names: {
+    brands?: readonly { slug: string; name: string }[];
+    groups?: readonly { slug: string; name: string }[];
+  } = {},
+): FilterChip[] {
+  const chips: FilterChip[] = [];
+  if (q.category) {
+    const without = { ...q };
+    delete without.category;
+    chips.push({ key: 'category', label: CATEGORY_NAMES[q.category], without });
+  }
+  for (const g of listValues(q.group))
+    chips.push({
+      key: `group:${g}`,
+      label: names.groups?.find((x) => x.slug === g)?.name ?? fromSlug(g),
+      without: { ...q, group: toggleValue(q.group, g) },
+    });
+  for (const b of listValues(q.brand))
+    chips.push({
+      key: `brand:${b}`,
+      label: names.brands?.find((x) => x.slug === b)?.name ?? fromSlug(b),
+      without: { ...q, brand: toggleValue(q.brand, b) },
+    });
+  if (q.minPrice || q.maxPrice) {
+    const r = priceRange(q);
+    chips.push({ key: 'price', label: priceRangeLabel(r.min, r.max), without: withPriceRange(q) });
+  }
+  if (q.has) {
+    const without = { ...q };
+    delete without.has;
+    chips.push({
+      key: 'has',
+      label: q.has === 'offer' ? 'With brand offer' : 'Bundles',
+      without,
+    });
+  }
+  if (q.new) {
+    const without = { ...q };
+    delete without.new;
+    chips.push({ key: 'new', label: 'New launches', without });
+  }
+  // Drop keys left undefined, so a chip's list is the same path as a typed one.
+  return chips.map((c) => ({ ...c, without: tidy(c.without) }));
+}
+
+const tidy = (q: ListQuery): ListQuery =>
+  Object.fromEntries(Object.entries(q).filter(([, v]) => v !== undefined)) as ListQuery;
+
+/**
+ * A list filter back from a link (`#products?…` on the web): anything the API would refuse (an
+ * unknown key, a bad slug or price, a price filter or order for a role without prices, an
+ * over-long search) is dropped, so an old or typed link still opens a list.
+ */
+export function parseListParams(get: (key: string) => string | null, role: Role): ListQuery {
+  const out: ListQuery = {};
+  const q = get('q')?.trim().replace(/\s+/g, ' ');
+  if (q) out.q = q.slice(0, 120);
+  const cat = CategoryCode.safeParse(get('category'));
+  if (cat.success) out.category = cat.data;
+  const group = SlugList.safeParse(get('group'));
+  if (group.success) out.group = joinValues(listValues(group.data));
+  const brand = SlugList.safeParse(get('brand'));
+  if (brand.success) out.brand = joinValues(listValues(brand.data));
+  const offer = UUID_RE.exec(get('offer') ?? '');
+  if (offer) out.offer = offer[0].toLowerCase();
+  const has = get('has');
+  if (has === 'bundle' || has === 'offer') out.has = has;
+  if (get('new') === '1') out.new = '1';
+  const min = PriceBound.safeParse(get('minPrice'));
+  if (min.success) out.minPrice = min.data;
+  const max = PriceBound.safeParse(get('maxPrice'));
+  if (max.success) out.maxPrice = max.data;
+  const sort = ProductSort.safeParse(get('sort'));
+  if (sort.success) out.sort = sort.data;
+  return forRole(out, role);
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The API path for one page of a list. */
 export function productsPath(q: ListQuery, cursor?: string): string {

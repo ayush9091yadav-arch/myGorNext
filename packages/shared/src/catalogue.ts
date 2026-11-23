@@ -112,19 +112,38 @@ export type CatalogueHome = z.infer<typeof CatalogueHome>;
 export const ProductSort = z.enum(['relevance', 'newest', 'name', 'price_asc', 'price_desc']);
 export type ProductSort = z.infer<typeof ProductSort>;
 
+/** Ruling 342: one slug or up to 10, comma separated ("hp,asus"); any of them matches. */
+export const SlugList = z.string().regex(/^[a-z0-9-]{1,60}(,[a-z0-9-]{1,60}){0,9}$/);
+
+/** A price bound in whole rupees as a query string carries it: 1 to 99,99,99,999. */
+export const PriceBound = z.string().regex(/^[1-9]\d{0,8}$/);
+
 export const ProductsQuery = z.strictObject({
   q: z.string().max(120).optional(),
   category: CategoryCode.optional(),
-  group: CatalogueSlug.optional(),
-  brand: CatalogueSlug.optional(),
+  /** Item groups (Ruling 342: one or several). */
+  group: SlugList.optional(),
+  /** Brands (Ruling 342: one or several). */
+  brand: SlugList.optional(),
   sort: ProductSort.optional(),
   cursor: z.string().max(200).optional(),
   /** Products a live brand offer covers (decision 124). */
   offer: z.uuid().optional(),
   /** Only products with a live bundle, or covered by any live offer. */
   has: z.enum(['bundle', 'offer']).optional(),
+  /**
+   * Ruling 342: the list filters. Price range in whole rupees, GST-inclusive, for
+   * `catalogue.price` roles only (the API refuses it otherwise, and while prices are withheld);
+   * a price filter leaves out price-on-request items. `new=1`: new launches only (decision 109).
+   */
+  minPrice: PriceBound.optional(),
+  maxPrice: PriceBound.optional(),
+  new: z.literal('1').optional(),
 });
 export type ProductsQuery = z.infer<typeof ProductsQuery>;
+
+/** Filters a price role may use and others may not (Ruling 342). */
+export const PRICE_FILTER_KEYS = ['minPrice', 'maxPrice'] as const;
 
 /** Items per list page (decision 103; kept by Ruling 114). */
 export const CATALOGUE_PAGE = 25;
@@ -134,10 +153,28 @@ export const ProductsResponse = withAsOf(
     items: z.array(ProductCard).max(CATALOGUE_PAGE),
     nextCursor: z.string().nullable(),
     total: z.number().int().nonnegative(),
+    /**
+     * Counts for the filter panel (Ruling 342). Each facet counts the current filter without its
+     * own part (brands ignore the brand filter, groups the group filter, categories the
+     * category and group filters), so picking one more value never empties the panel. There is
+     * no stock or availability facet (decision 104) and no price facet.
+     */
     facets: z.object({
       brands: z.array(
         z.object({ slug: CatalogueSlug, name: z.string(), count: z.number().int().nonnegative() }),
       ),
+      categories: z
+        .array(z.object({ code: CategoryCode, count: z.number().int().nonnegative() }))
+        .default([]),
+      groups: z
+        .array(
+          z.object({
+            slug: CatalogueSlug,
+            name: z.string(),
+            count: z.number().int().nonnegative(),
+          }),
+        )
+        .default([]),
     }),
   }),
 );

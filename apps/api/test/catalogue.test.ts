@@ -354,7 +354,7 @@ describe('GET /v1/catalogue/products', () => {
         items: [],
         nextCursor: null,
         total: 0,
-        facets: { brands: [] },
+        facets: { brands: [], categories: [], groups: [] },
       });
     }
     const r = await seed.sync.query(
@@ -373,9 +373,16 @@ describe('GET /v1/catalogue/products', () => {
     const raw = body(res);
     expect(keys(raw)).toEqual(['asOf', 'data']);
     expect(keys(raw.data)).toEqual(['facets', 'items', 'nextCursor', 'total']);
-    expect(keys(raw.data['facets'] as object)).toEqual(['brands']);
-    for (const b of (raw.data['facets'] as { brands: object[] }).brands)
-      expect(keys(b)).toEqual(['count', 'name', 'slug']);
+    // Ruling 342: brand, category and item group counts only; no stock, availability or price.
+    expect(keys(raw.data['facets'] as object)).toEqual(['brands', 'categories', 'groups']);
+    const facets = raw.data['facets'] as {
+      brands: object[];
+      categories: object[];
+      groups: object[];
+    };
+    for (const b of facets.brands) expect(keys(b)).toEqual(['count', 'name', 'slug']);
+    for (const g of facets.groups) expect(keys(g)).toEqual(['count', 'name', 'slug']);
+    for (const c of facets.categories) expect(keys(c)).toEqual(['code', 'count']);
     for (const c of items(res)) {
       expect(keys(c)).toEqual(PRICED_KEYS);
       if (c['photo'] !== null) expect(keys(c['photo'] as object)).toEqual(['id']);
@@ -400,9 +407,108 @@ describe('GET /v1/catalogue/products', () => {
         { slug: 'orbit', name: 'Orbit', count: 2 },
         { slug: 'vexa', name: 'Vexa', count: 1 },
       ],
+      // Ruling 342: categories ignore the category (and group) filter, groups the group filter.
+      categories: [
+        { code: 'IT', count: 2 },
+        { code: 'SDA', count: 1 },
+        { code: 'OTHER', count: 28 },
+      ],
+      groups: [{ slug: 'monitors', name: 'Monitors', count: 2 }],
     });
     const tv = body(await get(s, '/v1/catalogue/products?group=televisions')).data;
     expect((tv['items'] as Card[]).map((c) => c.id)).toEqual([id('VT55')]);
+  });
+
+  it('Ruling 342: several brands and item groups, any of them matches; facets ignore their own part', async () => {
+    const s = await session(firmA, 'viewer');
+    const two = body(await get(s, '/v1/catalogue/products?category=IT&brand=lumen,vexa')).data;
+    expect((two['items'] as Card[]).map((c) => c.id)).toEqual([
+      id('LB14I5'),
+      id('VA15I7'),
+      id('LB14I3'),
+    ]);
+    expect(two['total']).toBe(3);
+    const f = two['facets'] as Record<string, unknown>;
+    expect(f['brands']).toEqual([
+      { slug: 'lumen', name: 'Lumen', count: 2 },
+      { slug: 'orbit', name: 'Orbit', count: 2 },
+      { slug: 'vexa', name: 'Vexa', count: 1 },
+    ]);
+    expect(f['groups']).toEqual([{ slug: 'laptops', name: 'Laptops', count: 3 }]);
+    const groups = body(
+      await get(s, '/v1/catalogue/products?group=laptops,monitors&brand=orbit,orbit'),
+    ).data;
+    expect((groups['items'] as Card[]).map((c) => c.id)).toEqual([id('OM24S'), id('OM24')]);
+    expect(groups['total']).toBe(2);
+    expect((groups['facets'] as Record<string, unknown>)['groups']).toEqual([
+      { slug: 'cables', name: 'Cables', count: 28 },
+      { slug: 'monitors', name: 'Monitors', count: 2 },
+      { slug: 'mixers', name: 'Mixers', count: 1 },
+    ]);
+  });
+
+  it('Ruling 342: new=1 lists new launches only, for every role', async () => {
+    for (const role of ROLES) {
+      const res = await get(await session(firmA, role), '/v1/catalogue/products?category=IT&new=1');
+      expect(res.statusCode, role).toBe(200);
+      expect(items(res).map((c) => c.id)).toEqual([id('LB14I5'), id('VA15I7')]);
+      expect(body(res).data['total']).toBe(2);
+    }
+  });
+
+  it('Ruling 342: a price range is for price roles only and leaves out price on request', async () => {
+    for (const role of PRICE_ROLES) {
+      const s = await session(firmA, role);
+      const mid = await get(s, '/v1/catalogue/products?category=IT&minPrice=9000&maxPrice=40000');
+      expect(mid.statusCode, role).toBe(200);
+      expect(items(mid).map((c) => c.id)).toEqual([id('OM24'), id('LB14I3')]);
+      expect(body(mid).data['total']).toBe(2);
+      const under = await get(
+        s,
+        '/v1/catalogue/products?category=IT&maxPrice=10000&sort=price_asc',
+      );
+      // VA15I7 (price on request, NLC 0) is not "under ₹10,000".
+      expect(items(under).map((c) => c.id)).toEqual([id('OM24S'), id('OM24')]);
+      const over = await get(s, '/v1/catalogue/products?category=IT&minPrice=50000');
+      expect(items(over).map((c) => c.id)).toEqual([id('LB14I5')]);
+    }
+    for (const role of ['accounts', 'viewer'] as Role[]) {
+      const s = await session(firmA, role);
+      for (const q of ['minPrice=9000', 'maxPrice=40000', 'minPrice=1&maxPrice=99999']) {
+        const res = await get(s, `/v1/catalogue/products?category=IT&${q}`);
+        expect(res.statusCode, `${role} ${q}`).toBe(400);
+        expect(errorOf(res).code).toBe('bad_filter');
+        expect(res.json()).not.toHaveProperty('data');
+        expect(res.body).not.toContain('Lumen');
+      }
+      // Without a price filter the same list has no price key and no price facet.
+      const list = await get(s, '/v1/catalogue/products?category=IT');
+      expect(keys(body(list).data['facets'] as object)).toEqual(['brands', 'categories', 'groups']);
+      expect(list.body).not.toContain('"price');
+      expect(list.body).not.toContain('nlc');
+    }
+  });
+
+  it('Ruling 342: a price range given backwards or out of bounds is 400 bad_query', async () => {
+    const s = await session(firmA, 'owner');
+    for (const q of [
+      'minPrice=40000&maxPrice=9000',
+      'minPrice=0',
+      'minPrice=-5',
+      'maxPrice=1.5',
+      'maxPrice=1000000000',
+      'minPrice=abc',
+      'new=0',
+      'new=true',
+      `brand=${Array.from({ length: 11 }, (_, n) => `b${n}`).join(',')}`,
+      'brand=lumen,',
+      'group=laptops,,monitors',
+      'group=Laptops',
+    ]) {
+      const res = await get(s, `/v1/catalogue/products?${q}`);
+      expect(res.statusCode, q).toBe(400);
+      expect(errorOf(res).code, q).toBe('bad_query');
+    }
   });
 
   it('every sort pages through all items once with an opaque cursor', async () => {
@@ -514,6 +620,26 @@ describe('GET /v1/catalogue/products', () => {
           expect(res.json()).not.toHaveProperty('data');
           expect(res.body).not.toContain('Lumen');
         }
+      expect(await priceViews(firm)).toBe(0);
+    } finally {
+      await cat.syncedAt(SYNCED);
+    }
+  });
+
+  it('Ruling 342: a price range is refused when stale', async () => {
+    const firm = await seed.firm();
+    await cat.syncedAt(new Date(NOW - 25 * 3_600_000).toISOString());
+    try {
+      for (const role of PRICE_ROLES) {
+        const res = await get(
+          await session(firm, role),
+          '/v1/catalogue/products?category=IT&minPrice=1000',
+        );
+        expect(res.statusCode, role).toBe(400);
+        expect(errorOf(res).code).toBe('price_filter_unavailable');
+        expect(res.json()).not.toHaveProperty('data');
+        expect(res.body).not.toContain('Lumen');
+      }
       expect(await priceViews(firm)).toBe(0);
     } finally {
       await cat.syncedAt(SYNCED);

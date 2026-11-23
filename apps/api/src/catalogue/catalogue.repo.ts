@@ -138,8 +138,14 @@ function sortKeys(
 export interface ProductsFilter {
   terms: SearchTerms | null;
   category?: CategoryCode | undefined;
-  group?: string | undefined;
-  brand?: string | undefined;
+  /** Item group slugs; any of them matches (Ruling 342). */
+  groups?: readonly string[] | undefined;
+  /** Brand slugs; any of them matches (Ruling 342). */
+  brands?: readonly string[] | undefined;
+  /** GST-inclusive NLC range in whole rupees; price-on-request items are left out (Ruling 342). */
+  price?: { min?: number | undefined; max?: number | undefined } | undefined;
+  /** New launches only (decision 109). */
+  newOnly?: boolean | undefined;
   sort: ProductSort;
   /** The id of the previous page's last item (the decoded cursor). */
   after?: string | undefined;
@@ -153,35 +159,51 @@ export interface ProductsPage {
   lastId: string | null;
   total: number;
   brands: { slug: string; name: string; count: number }[];
+  categories: { code: CategoryCode; count: number }[];
+  groups: { slug: string; name: string; count: number }[];
 }
+
+/** The filter part a facet leaves out, so it counts what picking one of its values would give. */
+type Facet = 'brand' | 'group' | 'category' | null;
 
 /**
  * One page of products. Every token must occur in `item.search` (ILIKE per token, served by
- * the trigram GIN index). Facets count brands for the current filter without its brand part.
- * Keyset paging: the cursor names the previous page's last item, whose sort keys are computed
- * here with the same expressions (so the cursor carries no price, name or score); a cursor item
- * no longer in the catalogue is 400 bad_cursor.
+ * the trigram GIN index). Each facet counts the current filter without its own part (Ruling
+ * 342): brands without the brand filter, groups without the group filter, categories without
+ * the category and group filters. Keyset paging: the cursor names the previous page's last
+ * item, whose sort keys are computed here with the same expressions (so the cursor carries no
+ * price, name or score); a cursor item no longer in the catalogue is 400 bad_cursor. No part of
+ * any filter, facet or order reads stock (decision 104): the tables have no such column.
  */
 export async function productsPage(
   tx: DealerTx,
   f: ProductsFilter,
   today: string,
 ): Promise<ProductsPage> {
-  // The filter without its brand part: shared by the page, the total and the brand facets.
-  const filter = (p: Params) => {
+  const brands = f.brands ?? [];
+  const groups = f.groups ?? [];
+  const filter = (p: Params, omit: Facet) => {
     const tokens = f.terms?.tokens ?? [];
     const o = f.offers;
     const offers =
       o === undefined || (o.offer === undefined && o.has === undefined)
         ? ''
         : offerFilterSql(o, o.live ? p.add(today, 'date') : '', (v, t) => p.add(v, t));
+    const min = f.price?.min;
+    const max = f.price?.max;
+    const priced = min !== undefined || max !== undefined;
     return `
       FROM catalogue.item i
       JOIN catalogue.brand b ON b.id = i.brand_id
       JOIN catalogue.item_group g ON g.id = i.group_id
      WHERE true
-       ${f.category === undefined ? '' : `AND COALESCE(i.category, g.category) = ${p.add(f.category, 'text')}`}
-       ${f.group === undefined ? '' : `AND g.slug = ${p.add(f.group, 'text')}`}
+       ${f.category === undefined || omit === 'category' ? '' : `AND COALESCE(i.category, g.category) = ${p.add(f.category, 'text')}`}
+       ${groups.length === 0 || omit === 'group' || omit === 'category' ? '' : `AND g.slug = ANY(${p.add(groups, 'text[]')})`}
+       ${brands.length === 0 || omit === 'brand' ? '' : `AND b.slug = ANY(${p.add(brands, 'text[]')})`}
+       ${priced ? 'AND i.nlc_incl_gst > 0' : ''}
+       ${min === undefined ? '' : `AND i.nlc_incl_gst >= ${p.add(min, 'numeric')}`}
+       ${max === undefined ? '' : `AND i.nlc_incl_gst <= ${p.add(max, 'numeric')}`}
+       ${f.newOnly ? `AND i.created_on > ${p.add(today, 'date')} - ${NEW_LAUNCH_DAYS}` : ''}
        ${tokens.map((t) => `AND i.search ILIKE ${p.add(containsPattern(t), 'text')}`).join(' ')}
        ${offers}`;
   };
@@ -193,7 +215,7 @@ export async function productsPage(
   }
 
   const p = new Params();
-  const from = filter(p);
+  const from = filter(p, null);
   // Only relevance ranks by the query; another sort must not bind (unused, untyped) parameters.
   const search =
     f.terms === null || f.sort !== 'relevance'
@@ -201,7 +223,6 @@ export async function productsPage(
       : { tokens: p.add(f.terms.tokens, 'text[]'), text: p.add(f.terms.text, 'text') };
   const [k1, k2, k3, k4] = sortKeys(f.sort, search);
   const keys = `${k1}, ${k2}, ${k3}, ${k4} COLLATE "C", i.id`;
-  const brand = f.brand === undefined ? '' : `AND b.slug = ${p.add(f.brand, 'text')}`;
   const after =
     f.after === undefined
       ? ''
@@ -209,29 +230,50 @@ export async function productsPage(
                            WHERE i.id = ${p.add(f.after, 'uuid')})`;
   const items = await tx.query<CardRow>(
     `SELECT ${cardColumns(p.add(today, 'date'))}
-       ${from} ${brand} ${after}
+       ${from} ${after}
       ORDER BY ${keys}
       LIMIT ${p.add(CATALOGUE_PAGE + 1, 'int')}`,
     p.values,
   );
 
-  const q = new Params();
-  const counts = await tx.query<{ slug: string; name: string; count: number }>(
+  const qb = new Params();
+  const brandCounts = await tx.query<{ slug: string; name: string; count: number }>(
     `SELECT b.slug, b.name, count(*)::int AS count
-       ${filter(q)}
+       ${filter(qb, 'brand')}
       GROUP BY b.slug, b.name
       ORDER BY count(*) DESC, b.name, b.slug`,
-    q.values,
+    qb.values,
+  );
+  const qg = new Params();
+  const groupCounts = await tx.query<{ slug: string; name: string; count: number }>(
+    `SELECT g.slug, g.name, count(*)::int AS count
+       ${filter(qg, 'group')}
+      GROUP BY g.slug, g.name
+      ORDER BY count(*) DESC, g.name, g.slug`,
+    qg.values,
+  );
+  const qc = new Params();
+  const categoryCounts = await tx.query<{ code: CategoryCode; count: number }>(
+    `SELECT COALESCE(i.category, g.category) AS code, count(*)::int AS count
+       ${filter(qc, 'category')}
+      GROUP BY 1`,
+    qc.values,
   );
   const rows = items.rows.slice(0, CATALOGUE_PAGE);
+  const counted =
+    brands.length === 0
+      ? brandCounts.rows
+      : brandCounts.rows.filter((b) => brands.includes(b.slug));
   return {
     rows,
     lastId: items.rows.length > CATALOGUE_PAGE ? (rows.at(-1)?.id ?? null) : null,
-    total:
-      f.brand === undefined
-        ? counts.rows.reduce((n, b) => n + b.count, 0)
-        : (counts.rows.find((b) => b.slug === f.brand)?.count ?? 0),
-    brands: counts.rows,
+    total: counted.reduce((n, b) => n + b.count, 0),
+    brands: brandCounts.rows,
+    groups: groupCounts.rows,
+    categories: CATEGORY_ORDER.flatMap((code) => {
+      const c = categoryCounts.rows.find((r) => r.code === code);
+      return c ? [{ code, count: c.count }] : [];
+    }),
   };
 }
 

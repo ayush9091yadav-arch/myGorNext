@@ -78,6 +78,17 @@ const priceSortUnavailable = () =>
     message: 'Price order cannot be shown right now',
   });
 
+/** Ruling 342: a price range while prices are withheld (stale) is refused like a price order. */
+const priceFilterUnavailable = () =>
+  new BadRequestException({
+    code: 'price_filter_unavailable',
+    message: 'Price filter cannot be used right now',
+  });
+
+/** A comma list of slugs, without repeats (the query schema has checked each one). */
+const slugs = (s: string | undefined): string[] | undefined =>
+  s === undefined ? undefined : [...new Set(s.split(','))];
+
 /** Distinct zero-result queries stored per IST day (catalogue.search_miss). */
 export const SEARCH_MISS_DAY_CAP = 5000;
 
@@ -168,6 +179,14 @@ export class CatalogueController {
     const priceSort = PRICE_SORTS.has(sort);
     if (priceSort && !can(s.role, 'catalogue.price'))
       throw new BadRequestException({ code: 'bad_sort', message: 'Sort not allowed' });
+    // Ruling 342: a price range is price information, for price roles only.
+    const min = qy.minPrice === undefined ? undefined : Number(qy.minPrice);
+    const max = qy.maxPrice === undefined ? undefined : Number(qy.maxPrice);
+    const priceFilter = min !== undefined || max !== undefined;
+    if (priceFilter && !can(s.role, 'catalogue.price'))
+      throw new BadRequestException({ code: 'bad_filter', message: 'Filter not allowed' });
+    if (min !== undefined && max !== undefined && min > max)
+      throw new BadRequestException({ code: 'bad_query', message: 'Invalid product filter' });
     const after = qy.cursor === undefined ? undefined : decodeCursor(qy.cursor, sort);
     const terms = searchTerms(qy.q);
 
@@ -175,13 +194,16 @@ export class CatalogueController {
       // A price order is price information too: with the prices withheld as stale (decision
       // 110), a price sort is refused before any item is read.
       if (priceSort && this.isStale(r)) throw priceSortUnavailable();
+      if (priceFilter && this.isStale(r)) throw priceFilterUnavailable();
       const page = await productsPage(
         tx,
         {
           terms,
           category: qy.category,
-          group: qy.group,
-          brand: qy.brand,
+          groups: slugs(qy.group),
+          brands: slugs(qy.brand),
+          price: priceFilter ? { min, max } : undefined,
+          newOnly: qy.new === '1',
           sort,
           after,
           offers: { live: r.offersLive, offer: qy.offer, has: qy.has },
@@ -190,7 +212,7 @@ export class CatalogueController {
       );
       return { r, page, extras: await this.extras(tx, r, page.rows) };
     });
-    if (terms !== null && page.total === 0 && after === undefined)
+    if (terms !== null && page.total === 0 && after === undefined && !priceFilter && !qy.new)
       await this.searchMiss(r.today, terms);
     const { card } = await this.pricer(s, page.rows, r, extras);
     return ProductsResponse.parse({
@@ -198,7 +220,7 @@ export class CatalogueController {
         items: page.rows.map(card),
         nextCursor: page.lastId === null ? null : encodeCursor(sort, page.lastId),
         total: page.total,
-        facets: { brands: page.brands },
+        facets: { brands: page.brands, categories: page.categories, groups: page.groups },
       },
       asOf: r.asOf.toISOString(),
     });
