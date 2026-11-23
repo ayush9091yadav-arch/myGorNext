@@ -18,6 +18,7 @@ import { CategoryTeamCard } from '../account/Team';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
+import { BoughtTogether } from './BoughtTogether';
 import { BundleBlock, ProductOffers } from './BundleBlock';
 import { RailFetch, RailView } from './CategoryLanding';
 import { CATEGORY_GLYPH } from './CategoryGrid';
@@ -292,6 +293,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           {about.length > 0 && specsBlock}
         </div>
       </div>
+      <BoughtTogether key={p.id} p={p} />
       <ProductRails p={p} />
       <CategoryTeamCard category={p.category} lead="Need details?" />
       <CatalogueAsOf asOf={q.asOf} />
