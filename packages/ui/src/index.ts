@@ -153,6 +153,8 @@ export const t = {
   line200: '#EBEBEB',
   floor: '#FFFFFF',
   tile: '#F5F5F5',
+  /** Ruling 407: the box behind every product photo (Amazon-style); decorative, never text-only. */
+  photoBg: '#F7F7F7',
   surface: '#FFFFFF',
   band: '#F5F5F5',
   amber500: '#F8A90D',

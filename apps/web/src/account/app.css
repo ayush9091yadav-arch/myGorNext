@@ -3236,14 +3236,15 @@
   overflow: hidden;
   border: 1px solid var(--line-200);
   border-radius: var(--r-tile);
-  background: var(--tile-50);
+  background: var(--photo-bg); /* Ruling 407: the same grey photo box as the Shop */
   color: var(--ink-500);
 }
 .dd-thumb img {
   width: 100%;
   height: 100%;
+  padding: 8%;
   object-fit: contain;
-  background: var(--surface);
+  mix-blend-mode: multiply;
 }
 .dd-line-body {
   display: grid;

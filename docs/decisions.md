@@ -1286,3 +1286,16 @@ or wish list". Every change is audited.
 POST /v1/cart/lines/:id/save, POST /v1/cart/saved/:id/move and DELETE /v1/cart/saved/:id for Owner and
 Purchaser. The phone's Wish List page is screenshot-protected under its own name (`wishlist`).
 Undo: revert this branch's merge; `DROP TABLE dealer.wish_item, dealer.saved_line` drops the data.
+
+## Ruling 407 (owner 23-11-2026): product photos on a light grey box, Amazon style
+
+Owner: "Background of item is grey like Amazon, that would be better, right?" Yes. Every product photo
+shown as a tile or thumbnail (Shop grid, search results, Home rails, offer product lists, Wish List, cart
+and Save for later, order and document lines, the product page gallery) sits on one light neutral grey
+box, `photoBg` `#F7F7F7` (`t.photoBg` in @mygronext/ui, `--photo-bg` in the web's tokens.css; the drift
+test keeps them equal). The photo is `contain` (never cropped), centred, with a small inset (8% on the
+web, 88% box on the phone) and the existing aspect ratios; on the web a white product shot blends into
+the grey (multiply). A missing photo shows its glyph or brand name on the same grey box. The page and the
+text under a tile stay white (Ruling 387). Decorative only: text on the box (a brand name) is still AA.
+Skeletons stay distinct: Ruling 406's `skeleton.fill` is `#EDEDED`, darker than the photo grey.
+Undo: revert this branch's merge.
