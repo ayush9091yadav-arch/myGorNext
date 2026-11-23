@@ -14,6 +14,7 @@ export const PURGED_TABLES = [
   'core.notify_firm_state',
   'dealer.delivery_state',
   'dealer.document_pdf',
+  'dealer.document_line',
   'dealer.document',
   'dealer.ledger_line',
   'dealer.open_item',

@@ -228,29 +228,35 @@ describe('document detail and delivery on the invoice', () => {
     expect(res.body).not.toMatch(/quantity|warehouse|serial|stock/i);
   });
 
-  it("two-dealer leak: firm A cannot read firm B's document detail by id", async () => {
-    const s = await session(on, firmA);
-    const res = await get(on, s, `/v1/documents/${ids.get('IN-B')}`);
-    expect(res.statusCode).toBe(404);
-    expect(res.body).not.toContain('Firm B Secret Line');
-    expect(res.body).not.toContain('77777');
-    expect((await get(on, s, '/v1/documents/not-a-uuid')).statusCode).toBe(404);
-    // Firm B sees its own.
-    const b = await get(on, await session(on, firmB), `/v1/documents/${ids.get('IN-B')}`);
-    expect(b.statusCode).toBe(200);
-  });
+  describe('GET /v1/documents/:id', () => {
+    it("two-dealer leak: firm A cannot read firm B's document detail by id", async () => {
+      const s = await session(on, firmA);
+      const res = await get(on, s, `/v1/documents/${ids.get('IN-B')}`);
+      expect(res.statusCode).toBe(404);
+      expect(res.body).not.toContain('Firm B Secret Line');
+      expect(res.body).not.toContain('77777');
+      expect((await get(on, s, '/v1/documents/not-a-uuid')).statusCode).toBe(404);
+      // Firm B sees its own.
+      const b = await get(on, await session(on, firmB), `/v1/documents/${ids.get('IN-B')}`);
+      expect(b.statusCode).toBe(200);
+    });
 
-  it('role: viewer cannot read a document detail; owner, accounts and purchaser can', async () => {
-    for (const role of ROLES) {
-      const res = await get(on, await session(on, firmA, role), `/v1/documents/${ids.get('IN-1')}`);
-      expect(res.statusCode, role).toBe(role === 'viewer' ? 403 : 200);
-      if (role === 'accounts')
-        // Accounts may not browse prices in the shop, but sees its own documents; the shop
-        // link follows catalogue.view, which accounts has.
-        expect(DocumentDetailResponse.parse(res.json()).data.lines[0]?.productId, role).toBe(
-          items.get('TV-43'),
+    it('role: viewer cannot read a document detail; owner, accounts and purchaser can', async () => {
+      for (const role of ROLES) {
+        const res = await get(
+          on,
+          await session(on, firmA, role),
+          `/v1/documents/${ids.get('IN-1')}`,
         );
-    }
+        expect(res.statusCode, role).toBe(role === 'viewer' ? 403 : 200);
+        if (role === 'accounts')
+          // Accounts may not browse prices in the shop, but sees its own documents; the shop
+          // link follows catalogue.view, which accounts has.
+          expect(DocumentDetailResponse.parse(res.json()).data.lines[0]?.productId, role).toBe(
+            items.get('TV-43'),
+          );
+      }
+    });
   });
 
   it('a document without stored totals or lines answers with none', async () => {

@@ -217,7 +217,8 @@ export const documentLine = dealer.table(
     lineNo: integer('line_no').notNull(),
     itemCode: text('item_code'),
     itemName: text('item_name').notNull(),
-    quantity: numeric('quantity', { precision: 14, scale: 3 }).notNull(),
+    /** Units billed (SAP INV1/RIN1.Quantity); never named like a stock figure (decision 104). */
+    units: numeric('units', { precision: 14, scale: 3 }).notNull(),
     rate: money('rate').notNull(),
     discountPct: numeric('discount_pct', { precision: 6, scale: 2 }).notNull().default('0'),
     taxable: money('taxable').notNull(),

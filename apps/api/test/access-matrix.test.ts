@@ -30,6 +30,8 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   'GET /v1/deliveries': ALL,
   'GET /v1/documents': ALL,
   'GET /v1/documents/:id/pdf': ['owner', 'accounts', 'purchaser'],
+  // Ruling 346: a document's lines and totals, the PDF's roles (added 23-11-2026).
+  'GET /v1/documents/:id': ['owner', 'accounts', 'purchaser'],
   'GET /v1/documents/summary': ALL,
   'GET /v1/health': 'public',
   'GET /v1/home/credit': ALL,

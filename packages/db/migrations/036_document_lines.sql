@@ -5,7 +5,8 @@
 -- The product lines and tax totals of each invoice, credit note and goods return, from SAP
 -- (INV1/INV4 for an invoice, RIN1/RIN4 for a CN or GR), shown on the document's detail (owner
 -- 23-11-2026). Never a serial number, a warehouse, stock, a cost, a margin or a remark: a line
--- holds only the item, quantity, rate, discount, taxable value and GST.
+-- holds only the item, units billed, rate, discount, taxable value and GST (the count is `units`:
+-- no dealer column is named like a stock figure, decision 104).
 
 -- The document's totals, as SAP holds them on the header and its tax rows. Nullable: rows
 -- stored before 036 carry none until the next sync run.
@@ -27,7 +28,7 @@ CREATE TABLE dealer.document_line (
   line_no      int NOT NULL CHECK (line_no >= 0),
   item_code    text CHECK (item_code ~ '^[A-Za-z0-9_./-]{1,50}$'),
   item_name    text NOT NULL CHECK (length(item_name) BETWEEN 1 AND 200),
-  quantity     numeric(14, 3) NOT NULL,
+  units        numeric(14, 3) NOT NULL,
   rate         numeric(14, 2) NOT NULL,
   discount_pct numeric(6, 2) NOT NULL DEFAULT 0,
   taxable      numeric(14, 2) NOT NULL,

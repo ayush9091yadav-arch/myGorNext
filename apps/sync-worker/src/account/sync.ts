@@ -580,14 +580,14 @@ export class AccountSync {
       await c.query('DELETE FROM dealer.document_line WHERE firm_id = $1', [firmId]);
       await c.query(
         `INSERT INTO dealer.document_line
-           (document_id, firm_id, line_no, item_code, item_name, quantity, rate, discount_pct,
+           (document_id, firm_id, line_no, item_code, item_name, units, rate, discount_pct,
             taxable, gst_pct, gst_amount, line_total)
-         SELECT d.id, $1, t.line_no, t.item_code, t.item_name, t.quantity, t.rate, t.discount_pct,
+         SELECT d.id, $1, t.line_no, t.item_code, t.item_name, t.units, t.rate, t.discount_pct,
                 t.taxable, t.gst_pct, t.gst_amount, t.line_total
            FROM unnest($2::smallint[], $3::int[], $4::int[], $5::text[], $6::text[], $7::numeric[],
                        $8::numeric[], $9::numeric[], $10::numeric[], $11::numeric[], $12::numeric[],
                        $13::numeric[])
-                AS t (sap_type, doc_entry, line_no, item_code, item_name, quantity, rate,
+                AS t (sap_type, doc_entry, line_no, item_code, item_name, units, rate,
                       discount_pct, taxable, gst_pct, gst_amount, line_total)
            JOIN dealer.document d
              ON d.firm_id = $1 AND d.sap_type = t.sap_type AND d.doc_entry = t.doc_entry`,
