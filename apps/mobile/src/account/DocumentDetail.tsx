@@ -16,6 +16,7 @@ import {
   OutstandingResponse,
   paymentFacts,
   reportPrefill,
+  shipToTitle,
   statusBadge,
   TeamResponse,
   teamCardLabel,
@@ -42,6 +43,7 @@ import { ReportScreen } from './ReportScreen';
 import { useAccountQuery } from './useAccountQuery';
 import { AsOf, Notice, Sheet, StatusBadge, TypeChip } from './ui';
 import { useUsageView } from '../usage';
+import { StackView } from '../nav/StackView';
 
 const TITLE = DOCUMENT_TITLES;
 
@@ -214,7 +216,11 @@ export function LineRow({
   );
 }
 
-/** "Delivered to": the ship-to address of the document (Ruling 351). Pure, for tests. */
+/**
+ * The address box (Ruling 351): "Delivered to" an invoice's own ship-to, else "Your delivery
+ * address"; "Pickup address" on a goods return and "Your address" on a credit note (Ruling 412).
+ * Pure, for tests.
+ */
 export function ShipToBox({
   shipTo,
   firmName,
@@ -224,11 +230,11 @@ export function ShipToBox({
   firmName: string;
   code: DocumentRow['code'];
 }) {
-  const named = code === 'IN' && shipTo.source === 'document';
+  const title = shipToTitle(code, shipTo.source);
   return (
-    <Sheet label={named ? 'Delivered to' : 'Your delivery address'} dense>
+    <Sheet label={title} dense>
       <Text style={x.boxTitle} accessibilityRole="header">
-        {named ? 'Delivered to' : 'Your delivery address'}
+        {title}
       </Text>
       <Text style={x.firm}>{firmName}</Text>
       {shipTo.lines.map((l, i) => (
@@ -354,23 +360,7 @@ const rowOf = (d: RelatedDocument): DocumentRow => ({
   status: d.cancelled ? 'cancelled' : d.code === 'IN' ? 'due' : 'credit',
 });
 
-/**
- * A document's detail (Rulings 345, 346, 351), Amazon "Order details" style, stacked for the
- * phone: the status with a horizontal stepper and dispatch facts, the items with photos and
- * "Buy it again", Delivered to, Payment, Summary, related documents, help, and a bottom bar with
- * Download PDF and Share. The lines, totals, address and related documents are read for the
- * roles that may open the PDF; a viewer sees the summary, the payment and the delivery.
- */
-export function DocumentDetailScreen({
-  row,
-  today,
-  mayPdf,
-  onBack,
-  openProduct,
-  backLabel = 'Documents',
-  role = 'viewer',
-  firmName = '',
-}: {
+interface DetailProps {
   row: DocumentRow;
   today: string;
   mayPdf: boolean;
@@ -382,14 +372,60 @@ export function DocumentDetailScreen({
   role?: Role;
   /** Ruling 351: the firm's name over the delivery address. */
   firmName?: string;
-}) {
-  const ordering = useContext(OrderingContext);
+}
+
+/**
+ * A document's detail (Rulings 345, 346, 351), Amazon "Order details" style, stacked for the
+ * phone: the status with a horizontal stepper and dispatch facts, the items with photos and
+ * "Buy it again", Delivered to, Payment, Summary, related documents, help, and a bottom bar with
+ * Download PDF and Share. The lines, totals, address and related documents are read for the
+ * roles that may open the PDF; a viewer sees the summary, the payment and the delivery.
+ *
+ * Ruling 412: a related document opens as a screen of its own on a stack (Ruling 388), so a swipe
+ * from the left edge or Android Back returns to the previous document, as its back arrow does;
+ * on the first document they close it as before.
+ */
+export function DocumentDetailScreen(props: DetailProps) {
+  const { row, onBack } = props;
   const [stack, setStack] = useState<DocumentRow[]>([row]);
+  return (
+    <StackView
+      onBack={() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))}
+      layers={stack.map((d, i) => ({
+        key: `${i}-${d.id}`,
+        node: (
+          <DocumentPage
+            {...props}
+            row={d}
+            prev={stack[i - 1]}
+            onBack={i > 0 ? () => setStack((s) => s.slice(0, i)) : onBack}
+            onRelated={(rel) => setStack((s) => [...s.slice(0, i + 1), rowOf(rel)])}
+          />
+        ),
+      }))}
+    />
+  );
+}
+
+/** One document on the stack; `prev` is the document under it, when one is. */
+function DocumentPage({
+  row,
+  prev,
+  today,
+  mayPdf,
+  onBack,
+  onRelated,
+  openProduct,
+  backLabel = 'Documents',
+  role = 'viewer',
+  firmName = '',
+}: DetailProps & { prev?: DocumentRow; onRelated: (rel: RelatedDocument) => void }) {
+  const ordering = useContext(OrderingContext);
   const [reporting, setReporting] = useState(false);
   const [buy, setBuy] = useState<{ i: number; busy: boolean; ok: boolean; text: string } | null>(
     null,
   );
-  const current = stack.at(-1) ?? row;
+  const current = row;
   useUsageView('document_view', current.id);
   const q = useAccountQuery(mayPdf ? `/documents/${current.id}` : null, DocumentDetailResponse);
   const os = useAccountQuery(
@@ -402,11 +438,9 @@ export function DocumentDetailScreen({
   const delivery = doc.code === 'IN' && !doc.cancelled ? doc.delivery : null;
   const title = TITLE[doc.code];
   const docTitle = `${title} ${doc.number}`;
-  const prev = stack.at(-2);
   const back = () => {
     setBuy(null);
-    if (stack.length > 1) setStack((s) => s.slice(0, -1));
-    else onBack();
+    onBack();
   };
 
   if (reporting)
@@ -543,7 +577,7 @@ export function DocumentDetailScreen({
             related={d.related}
             onOpen={(rel) => {
               setBuy(null);
-              setStack((s) => [...s, rowOf(rel)]);
+              onRelated(rel);
             }}
           />
         )}
@@ -666,7 +700,7 @@ const x = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 14,
     borderRadius: r.pill,
-    backgroundColor: t.gold400,
+    backgroundColor: t.btnBuy,
   },
   buyText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   buyMsg: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.green700 },

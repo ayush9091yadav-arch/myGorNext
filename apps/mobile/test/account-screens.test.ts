@@ -35,23 +35,35 @@ describe('tab bar', () => {
     expect(m.tabsFor('viewer')).toEqual(['home', 'shop', 'account']);
     expect(m.TAB_LABEL.account).toBe('You');
     // the old tabs are now pages over You; Ruling 399: no Ledger page for any role;
-    // Ruling 400: every role keeps a Wish List.
+    // Ruling 400: every role keeps a Wish List; Ruling 401: Letters for Owner and Purchaser only.
     expect(m.youPagesFor()).toEqual(['outstanding', 'documents', 'wishlist']);
+    expect(m.youPagesFor('owner')).toEqual(['outstanding', 'documents', 'wishlist', 'letters']);
+    expect(m.youPagesFor('purchaser')).toEqual(['outstanding', 'documents', 'wishlist', 'letters']);
+    expect(m.youPagesFor('accounts')).toEqual(['outstanding', 'documents', 'wishlist']);
+    expect(m.youPagesFor('viewer')).toEqual(['outstanding', 'documents', 'wishlist']);
   });
 
   it('the You page buttons: Your Orders as ordering allows; Ruling 399: never a Ledger button', () => {
-    expect(m.youButtons('owner', true)).toEqual(['orders', 'outstanding', 'documents', 'wishlist']);
+    expect(m.youButtons('owner', true)).toEqual([
+      'orders',
+      'outstanding',
+      'documents',
+      'wishlist',
+      'letters',
+    ]);
     expect(m.youButtons('purchaser', true)).toEqual([
       'orders',
       'outstanding',
       'documents',
       'wishlist',
+      'letters',
     ]);
     expect(m.youButtons('accounts', false)).toEqual(['outstanding', 'documents', 'wishlist']);
     expect(m.youButtons('viewer', false)).toEqual(['outstanding', 'documents', 'wishlist']);
     expect(m.youPageOf('outstanding')).toBe('outstanding');
     expect(m.youPageOf('wishlist')).toBe('wishlist');
-    expect(Object.keys(m.PAGE_LABEL)).toEqual(['outstanding', 'documents', 'wishlist']);
+    expect(m.youPageOf('letters')).toBe('letters');
+    expect(Object.keys(m.PAGE_LABEL)).toEqual(['outstanding', 'documents', 'wishlist', 'letters']);
     expect(m.youPageOf('account')).toBeNull();
   });
 

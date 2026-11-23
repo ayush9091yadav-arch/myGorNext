@@ -49,6 +49,45 @@ export function startsBackSwipe(x0: number, dx: number, dy: number, edge = EDGE)
   return x0 <= edge && dx > SLOP && Math.abs(dx) > Math.abs(dy) * 1.5;
 }
 
+/**
+ * Ruling 412: the touch a back swipe is judged on, in page coordinates, tracked by StackView from
+ * its start. PanResponder's `x0` cannot be used for this: it is 0 until a responder is granted, so
+ * the edge rule never applied.
+ */
+export interface EdgeTouch {
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+}
+
+/** A touch starts: tracked for one finger only (a pinch or a second finger is never a swipe). */
+export function startTouch(touches: number, x: number, y: number): EdgeTouch | null {
+  return touches === 1 ? { x0: x, y0: y, x, y } : null;
+}
+
+/** The finger moved. */
+export function moveTouch(t: EdgeTouch | null, x: number, y: number): EdgeTouch | null {
+  return t ? { ...t, x, y } : null;
+}
+
+/** On a move: the back swipe starts (from the left edge, clearly sideways, past the slop). */
+export function claimOnMove(t: EdgeTouch | null, edge = EDGE): boolean {
+  return t !== null && startsBackSwipe(t.x0, t.x - t.x0, t.y - t.y0, edge);
+}
+
+/**
+ * On a scroll while touched: iOS starts to scroll the screen under the finger as soon as it moves
+ * a little up or down, and React Native's ScrollView then takes the touch and never gives it back
+ * (owner 23-11-2026: a swipe inside a document did nothing). A drag that started in the left edge
+ * and is going right at least as much as up or down is a back swipe: the stack takes it first.
+ */
+export function claimOnScroll(t: EdgeTouch | null, edge = EDGE): boolean {
+  if (t === null || t.x0 > edge) return false;
+  const dx = t.x - t.x0;
+  return dx > 0 && dx >= Math.abs(t.y - t.y0);
+}
+
 /** Where the screen is during a swipe: 0 in place, 1 fully off to the right. */
 export function swipeProgress(dx: number, width: number): number {
   if (width <= 0) return 0;

@@ -15,10 +15,21 @@ const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
 
 /** Exact raw keys (a zod parse could strip a leaked key, so bodies are checked raw). */
-const CARD_KEYS = ['brand', 'bundle', 'id', 'isNew', 'model', 'name', 'offerCount', 'photo'];
+const CARD_KEYS = [
+  'brand',
+  'bundle',
+  'id',
+  'isBack',
+  'isBestseller',
+  'isNew',
+  'model',
+  'name',
+  'offerCount',
+  'photo',
+];
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
-const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'warranty'];
+const PRODUCT_EXTRA = ['category', 'group', 'offers', 'partNo', 'photos', 'specs', 'warranty'];
 
 type Card = Record<string, unknown> & { id: string };
 const keys = (o: object) => Object.keys(o).sort();
@@ -256,6 +267,8 @@ describe('GET /v1/catalogue/home', () => {
       model: 'LB14-I5',
       photo: { id: photos['LB14I5-0'] },
       isNew: true,
+      isBestseller: false,
+      isBack: false,
       bundle: null,
       offerCount: 0,
     });
@@ -515,7 +528,15 @@ describe('GET /v1/catalogue/products', () => {
   it('every sort pages through all items once with an opaque cursor', async () => {
     const s = await session(await seed.firm(), 'owner');
     const cables = ITEMS.filter((i) => i.group === 'CAB').map((i) => id(i.code));
-    for (const sort of ['relevance', 'newest', 'name', 'price_asc', 'price_desc']) {
+    for (const sort of [
+      'relevance',
+      'newest',
+      'name',
+      'price_asc',
+      'price_desc',
+      'bestseller',
+      'offers',
+    ]) {
       const got = await allPages(s, `group=cables&sort=${sort}`);
       expect(got.map((c) => c.id).sort(), sort).toEqual([...cables].sort());
       if (sort === 'name')
@@ -540,7 +561,15 @@ describe('GET /v1/catalogue/products', () => {
       }
     }
     // the search text pages too, in every sort
-    for (const sort of ['relevance', 'newest', 'name', 'price_asc', 'price_desc'])
+    for (const sort of [
+      'relevance',
+      'newest',
+      'name',
+      'price_asc',
+      'price_desc',
+      'bestseller',
+      'offers',
+    ])
       expect((await allPages(s, `q=patch%20cable&sort=${sort}`)).length, sort).toBe(cables.length);
   });
 
@@ -714,6 +743,8 @@ describe('GET /v1/catalogue/products/:id', () => {
         model: 'LB14-I5',
         photo: { id: photos['LB14I5-0'] },
         isNew: true,
+        isBestseller: false,
+        isBack: false,
         partNo: 'LB14I5-16-512',
         warranty: '1 year onsite',
         category: 'IT',
@@ -722,6 +753,8 @@ describe('GET /v1/catalogue/products/:id', () => {
         bundle: null,
         offerCount: 0,
         offers: [],
+        // Ruling 415: a name without the "/"-separated spec list gives no chips.
+        specs: [],
       };
       if (PRICE_ROLES.includes(role))
         expected['price'] = { amountInclGst: '52000.00', from: '2026-11-01' };

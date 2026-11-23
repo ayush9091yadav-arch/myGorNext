@@ -142,6 +142,8 @@ const card = (over: Partial<ProductCard> = {}): ProductCard => ({
   isNew: false,
   bundle: null,
   offerCount: 0,
+  isBestseller: false,
+  isBack: false,
   ...over,
 });
 
@@ -528,7 +530,12 @@ describe('Buy again (Ruling 406)', () => {
     expect(textOf(busy)).toContain('Adding…');
     for (const t of [idle, busy]) {
       const b = all(t).find((e) => e.props['accessibilityRole'] === 'button');
-      expect(flat(b?.props['style'])['minHeight']).toBeGreaterThanOrEqual(44);
+      const st: unknown = b?.props['style'];
+      expect(
+        flat(typeof st === 'function' ? (st as (x: object) => unknown)({ pressed: false }) : st)[
+          'minHeight'
+        ],
+      ).toBeGreaterThanOrEqual(44);
     }
   });
 
@@ -549,6 +556,7 @@ describe('Buy again (Ruling 406)', () => {
     totalInclGst: '109980.00',
     placedBy: 'Partner One',
     photos: [],
+    fulfilment: 'delivery',
   };
   const line = (lineNo: number, productId: string | null) => ({
     lineNo,
@@ -567,6 +575,7 @@ describe('Buy again (Ruling 406)', () => {
     ...summary,
     lines: [line(1, ID), line(2, null)],
     shipTo: { name: 'Main shop', lines: ['12 Market Road'] },
+    pickup: null,
     remarks: null,
     partnerRef: null,
     invoices: [],

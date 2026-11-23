@@ -7,11 +7,14 @@ import {
   ShipToResponse,
   cleanPartnerRef,
   cleanRemarks,
+  deliveryDraft,
+  draftBody,
   orderErrorText,
   rupees,
   shipToLabel,
   withText,
   type CartLine,
+  type DeliveryDraft,
   type OrderDetail,
   type OrderReview,
 } from '@mygronext/shared';
@@ -21,6 +24,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { useMe } from '../session';
 import { cartSent, useCartState } from './cart';
 import { PROBLEM_TEXT } from './CartPage';
+import { DeliveryChoice, PickupFacts } from './DeliveryChoice';
 import './orders.css';
 
 /** The order just sent, so the success page shows at once (memory only; the page also asks). */
@@ -86,6 +90,14 @@ export function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  // Ruling 402: delivery or self-pickup, part of the order draft (memory, per firm).
+  const [draft, setDraftState] = useState<DeliveryDraft>(() => deliveryDraft.get(firmId));
+  const setDraft = (d: DeliveryDraft) => {
+    deliveryDraft.set(firmId, d);
+    setDraftState(d);
+    edit();
+  };
+  const pickup = draft.fulfilment === 'pickup';
 
   const addresses = ship.state === 'ok' ? (ship.data?.items ?? []) : [];
   const chosen = shipToId ?? addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id ?? null;
@@ -99,7 +111,12 @@ export function CheckoutPage() {
   async function doReview(e?: FormEvent, again = false) {
     e?.preventDefault();
     if (busy && !again) return;
-    if (!chosen) {
+    const how = pickup ? draftBody(draft) : null;
+    if (how !== null && !how.ok) {
+      setError(orderErrorText(how.code));
+      return;
+    }
+    if (!pickup && !chosen) {
       setError(orderErrorText('ship_to_unknown'));
       return;
     }
@@ -117,7 +134,7 @@ export function CheckoutPage() {
     setSendError(null);
     try {
       const body = {
-        shipToId: chosen,
+        ...(how !== null && how.ok ? how.body : { shipToId: chosen }),
         ...(remarks.trim() ? { remarks } : {}),
         ...(pr ? { partnerRef: pr } : {}),
       };
@@ -132,14 +149,16 @@ export function CheckoutPage() {
   }
 
   async function send() {
-    if (busy || !review || !chosen) return;
+    if (busy || !review) return;
+    const how = pickup ? draftBody(draft) : null;
+    if ((how !== null && !how.ok) || (!pickup && !chosen)) return;
     setBusy(true);
     setSendError(null);
     try {
       const r = await apiPost(
         '/orders',
         {
-          shipToId: chosen,
+          ...(how !== null && how.ok ? how.body : { shipToId: chosen }),
           ...(review.remarks ? { remarks: review.remarks } : {}),
           ...(review.partnerRef ? { partnerRef: review.partnerRef } : {}),
           payloadHash: review.payloadHash,
@@ -147,6 +166,7 @@ export function CheckoutPage() {
         OrderResponse,
       );
       justSent.set(r.data.id, r.data);
+      deliveryDraft.clear(firmId);
       cartSent(firmId);
       window.location.hash = `#ordered/${r.data.id}`;
     } catch (err) {
@@ -194,46 +214,48 @@ export function CheckoutPage() {
 
       <div className="co-cols">
         <form className="mod co-form" onSubmit={(e) => void doReview(e)} noValidate>
-          <fieldset className="co-ship" disabled={busy}>
-            <legend className="sec-title">Deliver to</legend>
-            {ship.state === 'loading' ? (
-              <Skeleton rows={2} />
-            ) : addresses.length === 0 ? (
-              <p className="co-text">
-                Your firm has no delivery address with GroNext yet. Call your GroNext team to add
-                one.
-              </p>
-            ) : (
-              <ul className="ship-list">
-                {addresses.map((a) => (
-                  <li key={a.id}>
-                    <label className={cx('ship', chosen === a.id && 'ship-on')}>
-                      <input
-                        type="radio"
-                        name={`${ids}-ship`}
-                        value={a.id}
-                        checked={chosen === a.id}
-                        onChange={() => {
-                          setShipToId(a.id);
-                          edit();
-                        }}
-                      />
-                      <span className="ship-body">
-                        <b>{shipToLabel(a.name)}</b>
-                        {a.isDefault && <span className="tag">Default</span>}
-                        {a.lines.map((l, i) => (
-                          <span key={i} className="ship-line">
-                            {l}
-                          </span>
-                        ))}
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="co-hint">Addresses are the ones GroNext holds for your firm.</p>
-          </fieldset>
+          <DeliveryChoice draft={draft} onDraft={setDraft} disabled={busy} now={Date.now()}>
+            <div className="co-ship">
+              <p className="pk-label">Deliver to</p>
+              {ship.state === 'loading' ? (
+                <Skeleton rows={2} />
+              ) : addresses.length === 0 ? (
+                <p className="co-text">
+                  Your firm has no delivery address with GroNext yet. Call your GroNext team to add
+                  one.
+                </p>
+              ) : (
+                <ul className="ship-list">
+                  {addresses.map((a) => (
+                    <li key={a.id}>
+                      <label className={cx('ship', chosen === a.id && 'ship-on')}>
+                        <input
+                          type="radio"
+                          name={`${ids}-ship`}
+                          value={a.id}
+                          checked={chosen === a.id}
+                          onChange={() => {
+                            setShipToId(a.id);
+                            edit();
+                          }}
+                        />
+                        <span className="ship-body">
+                          <b>{shipToLabel(a.name)}</b>
+                          {a.isDefault && <span className="tag">Default</span>}
+                          {a.lines.map((l, i) => (
+                            <span key={i} className="ship-line">
+                              {l}
+                            </span>
+                          ))}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="co-hint">Addresses are the ones GroNext holds for your firm.</p>
+            </div>
+          </DeliveryChoice>
 
           <label className="report-label" htmlFor={`${ids}-rem`}>
             Remarks for your salesperson (optional)
@@ -284,7 +306,7 @@ export function CheckoutPage() {
             <button
               type="submit"
               className={cx('btn primary co-act', busy && 'busy')}
-              disabled={addresses.length === 0}
+              disabled={!pickup && addresses.length === 0}
             >
               <span className="btn-label">Continue</span>
             </button>
@@ -302,10 +324,18 @@ export function CheckoutPage() {
                 note="Incl. GST."
               />
               <dl className="co-facts">
-                <div>
-                  <dt>Deliver to</dt>
-                  <dd>{[shipToLabel(review.shipTo.name), ...review.shipTo.lines].join(', ')}</dd>
-                </div>
+                {review.pickup ? (
+                  <PickupFacts p={review.pickup} />
+                ) : (
+                  review.shipTo && (
+                    <div>
+                      <dt>Deliver to</dt>
+                      <dd>
+                        {[shipToLabel(review.shipTo.name), ...review.shipTo.lines].join(', ')}
+                      </dd>
+                    </div>
+                  )
+                )}
                 {review.remarks && (
                   <div>
                     <dt>Remarks</dt>
@@ -349,7 +379,11 @@ export function CheckoutPage() {
                   lines={cart.lines}
                   units={cart.units}
                   total={cart.totalInclGst}
-                  note="Incl. GST. Choose the address and continue to check the order before you send it."
+                  note={
+                    pickup
+                      ? 'Incl. GST. Choose the branch, day and time, and continue to check the order before you send it.'
+                      : 'Incl. GST. Choose the address and continue to check the order before you send it.'
+                  }
                 />
               )}
             </section>

@@ -8,19 +8,27 @@ import {
   addOnLabel,
   cleanPartnerRef,
   cleanRemarks,
+  deliveryDraft,
+  draftBody,
+  fitDraft,
+  orderErrorText,
   remarksProblem,
   rupees,
   shipToLabel,
   PARTNER_REF_RE,
+  type DeliveryDraft,
   type OrderDetail,
   type OrderReview,
   type OrderReviewBody,
+  type PickupOptions,
+  type PickupView,
   type ShipTo,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { BackRow } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { queryCache } from '../offline/cache';
+import { DeliveryChoiceView, PickupBlockText } from './Delivery';
 import { useOfflineStatus } from '../offline/useOffline';
 import { success, warning } from '../haptics';
 import { errorCode, errorText, orderingApi } from './api';
@@ -71,6 +79,28 @@ export function ShipToPicker({
   );
 }
 
+/** The booking as chosen, in the words the order will show (null until it is complete). */
+function bookedView(dr: DeliveryDraft, opts: PickupOptions): PickupView | null {
+  const ok = draftBody(dr);
+  if (!ok.ok) return null;
+  const p = ok.body.pickup;
+  const branch = opts.branches.find((b) => b.code === p.branch);
+  const slot = opts.days.find((x) => x.date === p.date)?.slots.find((x) => x.code === p.slot);
+  if (!branch || !slot) return null;
+  const c = p.collector;
+  return {
+    branch: p.branch,
+    branchName: branch.name,
+    date: p.date,
+    slot: p.slot,
+    slotLabel: slot.label,
+    collector:
+      c === undefined
+        ? null
+        : { name: c.name ?? null, phone: c.phone ?? null, vehicle: c.vehicle ?? null },
+  };
+}
+
 /** Review & submit, hook-free (Rulings 247-253). */
 export function ReviewView({
   review,
@@ -85,6 +115,7 @@ export function ReviewView({
   error,
   onSend,
   offline = false,
+  how,
 }: {
   review: OrderReview;
   shipTos: readonly ShipTo[];
@@ -99,7 +130,24 @@ export function ReviewView({
   onSend: () => void;
   /** Ruling 396: no connection: the order cannot be sent (and is never kept to send later). */
   offline?: boolean;
+  /** Ruling 402: delivery or self-pickup; without it, delivery only (as before). */
+  how?: {
+    draft: DeliveryDraft;
+    onDraft: (d: DeliveryDraft) => void;
+    options: PickupOptions | null;
+    optionsError?: boolean;
+    now: number;
+  };
 }) {
+  const pickup = how?.draft.fulfilment === 'pickup';
+  const addresses = (
+    <>
+      <ShipToPicker items={shipTos} value={shipToId} onPick={onShipTo} disabled={busy} />
+      <Text style={o.sub}>
+        Addresses come from your GroNext account. To add one, call your GroNext team.
+      </Text>
+    </>
+  );
   return (
     <>
       <View style={o.head}>
@@ -111,15 +159,32 @@ export function ReviewView({
           {review.lines.length === 1 ? 'product' : 'products'}
         </Text>
       </View>
-      <Block label="Deliver to">
-        <Text style={o.h2} accessibilityRole="header">
-          Deliver to
-        </Text>
-        <ShipToPicker items={shipTos} value={shipToId} onPick={onShipTo} disabled={busy} />
-        <Text style={o.sub}>
-          Addresses come from your GroNext account. To add one, call your GroNext team.
-        </Text>
-      </Block>
+      {how ? (
+        <Block label="How do you want it?">
+          <DeliveryChoiceView
+            draft={how.draft}
+            onDraft={how.onDraft}
+            options={how.options}
+            optionsError={how.optionsError ?? false}
+            disabled={busy}
+            now={how.now}
+          >
+            {addresses}
+          </DeliveryChoiceView>
+          {pickup && how.options && bookedView(how.draft, how.options) && (
+            <View style={v.booked} accessibilityLabel="Your pickup">
+              <PickupBlockText p={bookedView(how.draft, how.options)!} />
+            </View>
+          )}
+        </Block>
+      ) : (
+        <Block label="Deliver to">
+          <Text style={o.h2} accessibilityRole="header">
+            Deliver to
+          </Text>
+          {addresses}
+        </Block>
+      )}
       <Block label="Products">
         <Text style={o.h2} accessibilityRole="header">
           Products
@@ -182,7 +247,7 @@ export function ReviewView({
           <Btn
             label={busy ? 'Please wait…' : 'Send order request'}
             busy={busy}
-            disabled={shipToId === null || offline}
+            disabled={(!pickup && shipToId === null) || offline}
             onPress={onSend}
           />
         </View>
@@ -247,6 +312,39 @@ export function ReviewScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { offline } = useOfflineStatus();
+  // One firm at a time on the phone: a firm switch or sign-out clears the draft (session.tsx).
+  const firmId = 'app';
+  // Ruling 402: the delivery choice is part of the order draft (memory, per firm).
+  const [draft, setDraftState] = useState<DeliveryDraft>(() => deliveryDraft.get(firmId));
+  const [options, setOptions] = useState<PickupOptions | null>(null);
+  const [optionsError, setOptionsError] = useState(false);
+  const setDraft = (d: DeliveryDraft) => {
+    const fitted = options ? fitDraft(d, options) : d;
+    deliveryDraft.set(firmId, fitted);
+    setDraftState(fitted);
+    setError('');
+  };
+
+  useEffect(() => {
+    if (draft.fulfilment !== 'pickup' || options !== null) return;
+    let live = true;
+    void (async () => {
+      try {
+        const o = await orderingApi.pickupOptions();
+        if (!live) return;
+        setOptions(o);
+        setOptionsError(false);
+        const fitted = fitDraft(draft, o);
+        deliveryDraft.set(firmId, fitted);
+        setDraftState(fitted);
+      } catch {
+        if (live) setOptionsError(true);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [draft, options, firmId]);
 
   useEffect(() => {
     let live = true;
@@ -282,14 +380,16 @@ export function ReviewScreen({
 
   /** The body as the partner left it; null with the words when it cannot go. */
   const bodyNow = (): OrderReviewBody | string => {
-    if (shipToId === null) return 'Choose a delivery address.';
+    const how = draft.fulfilment === 'pickup' ? draftBody(draft) : null;
+    if (how !== null && !how.ok) return orderErrorText(how.code);
+    if (how === null && shipToId === null) return 'Choose a delivery address.';
     const rm = cleanRemarks(remarks);
     if (remarksProblem(rm)) return `Please keep remarks under ${REMARKS_MAX} characters.`;
     const ref = cleanPartnerRef(partnerRef);
     if (ref !== null && !PARTNER_REF_RE.test(ref))
       return 'Your reference can use letters, numbers, spaces and / . _ - (up to 30).';
     return {
-      shipToId,
+      ...(how !== null && how.ok ? how.body : { shipToId: shipToId ?? '' }),
       ...(rm !== '' ? { remarks: rm } : {}),
       ...(ref !== null ? { partnerRef: ref } : {}),
     };
@@ -300,6 +400,7 @@ export function ReviewScreen({
       const sent = await orderingApi.submit({ ...b, payloadHash: hash });
       // Ruling 396: the cart is empty now; the orders, notifications and home re-read.
       queryCache.invalidate(...INVALIDATES.orderPlaced);
+      deliveryDraft.clear(firmId);
       success();
       onSent(sent);
     } catch (err) {
@@ -369,6 +470,7 @@ export function ReviewScreen({
           error={error}
           onSend={() => void onSend()}
           offline={offline}
+          how={{ draft, onDraft: setDraft, options, optionsError, now: Date.now() }}
         />
       )}
     </ScrollView>
@@ -434,6 +536,13 @@ const v = StyleSheet.create({
     color: t.ink600,
   },
   cta: { marginTop: 14, marginBottom: 8 },
+  booked: {
+    marginTop: 10,
+    padding: 12,
+    gap: 2,
+    borderRadius: r.tile,
+    backgroundColor: t.noteBg,
+  },
   sentHead: { alignItems: 'center', gap: 8, paddingVertical: 28 },
   tick: {
     width: 56,

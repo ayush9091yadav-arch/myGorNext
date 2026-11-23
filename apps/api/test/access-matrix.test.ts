@@ -28,6 +28,8 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   'GET /v1/catalogue/photos/:id': ALL,
   'GET /v1/catalogue/products': ALL,
   'GET /v1/catalogue/products/:id': ALL,
+  // Ruling 415 (added 23-11-2026): similar products, every role (prices per role).
+  'GET /v1/catalogue/products/:id/similar': ALL,
   'GET /v1/deliveries': ALL,
   'GET /v1/documents': ALL,
   'GET /v1/documents/:id/pdf': ['owner', 'accounts', 'purchaser'],
@@ -70,6 +72,8 @@ const PLAN_13: Readonly<Record<string, Cell>> = {
   'GET /v1/orders': PRICE,
   'GET /v1/orders/:id': PRICE,
   'GET /v1/orders/ship-to': PRICE,
+  // Ruling 402: the pickup branches, days and slots; Owner and Purchaser only, as ordering.
+  'GET /v1/orders/pickup-options': PRICE,
   'PATCH /v1/cart/lines/:id': PRICE,
   'POST /v1/cart/buy-again': PRICE,
   'POST /v1/cart/lines': PRICE,
@@ -90,6 +94,22 @@ const RULING_400: Readonly<Record<string, Cell>> = {
   'POST /v1/cart/lines/:id/save': PRICE,
   'POST /v1/cart/saved/:id/move': PRICE,
   'POST /v1/wishlist': ALL,
+};
+
+/** Ruling 401 (23-11-2026): letters, Owner and Purchaser only (they may carry prices). */
+const LETTERS: Readonly<Record<string, Cell>> = {
+  'GET /v1/letters': PRICE,
+  'GET /v1/letters/:id': PRICE,
+  'GET /v1/letters/:id/files/:fileId': PRICE,
+};
+
+/**
+ * Ruling 411 (decided on the owner's behalf 23-11-2026): the announcement bar for every role
+ * (it never carries a price); each person closes it for themselves. No existing cell changes.
+ */
+const RULING_411: Readonly<Record<string, Cell>> = {
+  'GET /v1/announcements/current': ALL,
+  'POST /v1/announcements/:id/dismiss': ALL,
 };
 
 /**
@@ -166,10 +186,22 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400 and Ruling 406 routes', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters, Ruling 411 and Ruling 406 routes', () => {
     expect(listRoutes(app)).toEqual(
-      Object.keys({ ...BEFORE_PLAN_13, ...PLAN_13, ...RULING_400, ...RULING_406 }).sort(),
+      Object.keys({
+        ...BEFORE_PLAN_13,
+        ...PLAN_13,
+        ...RULING_400,
+        ...LETTERS,
+        ...RULING_411,
+        ...RULING_406,
+      }).sort(),
     );
+  });
+
+  it('Ruling 401: the letters routes are Owner and Purchaser only', async () => {
+    for (const [route, want] of Object.entries(LETTERS))
+      expect(await observe(route), route).toEqual(want);
   });
 
   it('Ruling 406: recent views and search history are open to every role', async () => {
@@ -218,6 +250,13 @@ describe('access matrix (Ruling 266)', () => {
   it("Ruling 400: the Wish List is every role's; Saved for later only the cart's roles", async () => {
     for (const [route, want] of Object.entries(RULING_400)) {
       expect(want, route).toEqual(route.includes('/wishlist') ? ALL : PRICE);
+      expect(await observe(route), route).toEqual(want);
+    }
+  });
+
+  it("Ruling 411: the announcement bar is every role's", async () => {
+    for (const [route, want] of Object.entries(RULING_411)) {
+      expect(want, route).toEqual(ALL);
       expect(await observe(route), route).toEqual(want);
     }
   });

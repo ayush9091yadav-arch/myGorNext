@@ -15,7 +15,27 @@ import { requestBytes } from '../api/client';
  * where the partner can save it to Files or Drive or send it. The app itself never writes
  * outside `cache/pdf/` and never asks for storage permission; this is also the one file that
  * may import `expo-sharing`.
+ *
+ * Ruling 416: "Explain to customer" shares its image card the same way: the PNG (made on the
+ * phone from the card, no GroNext price in it) is written to the same folder, emptied first,
+ * and handed to the share sheet (WhatsApp and the rest).
  */
+
+/**
+ * Ruling 401: a letter's file may also be a picture; it goes the same way (the same folder, the
+ * same clears), with its own type.
+ */
+export type FileType = 'pdf' | 'jpeg' | 'png';
+const MIME: Record<FileType, string> = {
+  pdf: 'application/pdf',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+};
+const UTI: Record<FileType, string> = {
+  pdf: 'com.adobe.pdf',
+  jpeg: 'public.jpeg',
+  png: 'public.png',
+};
 
 /** Open in the phone's viewer, or hand to the share sheet (save or send). */
 export type PdfAction = 'open' | 'share';
@@ -28,13 +48,14 @@ export const PDF_FAILED = 'The PDF could not be opened. Try again.';
 export const SHARE_FAILED = 'The PDF could not be shared. Try again.';
 
 /** A plain file name: letters, digits, dot, dash and underscore, ending ".pdf". */
-export function safePdfName(name: string): string {
+export function safePdfName(name: string, type: FileType = 'pdf'): string {
+  const ext = type === 'jpeg' ? 'jpg' : type;
   const base = name
-    .replace(/\.pdf$/i, '')
+    .replace(/\.(pdf|jpe?g|png)$/i, '')
     .replace(/[^A-Za-z0-9._-]+/g, '-')
     .replace(/^[.-]+|[.-]+$/g, '')
     .slice(0, 80);
-  return `${base || 'document'}.pdf`;
+  return `${base || 'document'}.${ext}`;
 }
 
 const folder = () => new Directory(Paths.cache, 'pdf');
@@ -65,9 +86,10 @@ export async function openPdf(
   path: string,
   fallbackName: string,
   action: PdfAction = 'open',
+  type: FileType = 'pdf',
 ): Promise<PdfResult> {
   const asked = cleared;
-  const r = await requestBytes(path, 'application/pdf');
+  const r = await requestBytes(path, MIME[type]);
   // Signed out or switched firm while it was on its way: this PDF belongs to the last session.
   if (asked !== cleared) return 'failed';
   if (!r.ok) return r.status === 429 ? 'rate_limited' : 'failed';
@@ -75,7 +97,7 @@ export async function openPdf(
     wipe();
     const d = folder();
     d.create({ idempotent: true, intermediates: true });
-    const name = safePdfName(r.fileName ?? fallbackName);
+    const name = safePdfName(r.fileName ?? fallbackName, type);
     const f = new File(d, name);
     f.create({ overwrite: true });
     await f.write(r.bytes);
@@ -85,11 +107,11 @@ export async function openPdf(
     }
     if (action === 'share')
       await shareAsync(f.uri, {
-        mimeType: 'application/pdf',
-        UTI: 'com.adobe.pdf',
+        mimeType: MIME[type],
+        UTI: UTI[type],
         dialogTitle: name,
       });
-    else await f.preview({ mimeType: 'application/pdf', title: name });
+    else await f.preview({ mimeType: MIME[type], title: name });
     return 'ok';
   } catch {
     wipe(); // a file that could not be written or opened is not left behind
@@ -105,3 +127,26 @@ export const pdfMessage = (r: PdfResult, action: PdfAction = 'open'): string =>
         ? SHARE_FAILED
         : PDF_FAILED
       : '';
+
+/** Ruling 416: hand a PNG (the offer explainer's card) to the share sheet, via the cache folder. */
+export async function shareImage(png: Uint8Array, name: string): Promise<'ok' | 'failed'> {
+  const asked = cleared;
+  try {
+    wipe();
+    const d = folder();
+    d.create({ idempotent: true, intermediates: true });
+    const file = `${safePdfName(name).replace(/\.pdf$/, '')}.png`;
+    const f = new File(d, file);
+    f.create({ overwrite: true });
+    await f.write(png);
+    if (asked !== cleared) {
+      wipe();
+      return 'failed';
+    }
+    await shareAsync(f.uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: file });
+    return 'ok';
+  } catch {
+    wipe();
+    return 'failed';
+  }
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { z } from 'zod';
-import { SwitchFirmResponse, callUrl, type Role } from '@mygronext/shared';
+import { SwitchFirmResponse, callUrl, can, type Role } from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { useMe, useSession } from '../session';
@@ -14,6 +14,8 @@ import { DOC_NUMBER_RE, listHash } from '../catalogue/useCatalogue';
 import { Account } from './Account';
 import { Documents } from './Documents';
 import { Home } from './Home';
+import { LetterPage, LettersPage } from './Letters';
+import { AnnouncementBar } from './AnnouncementBar';
 import { Icon, type IconName } from './icons';
 import { NewDeviceBanner } from './NewDeviceBanner';
 import { NotificationBell, Notifications } from './Notifications';
@@ -40,6 +42,9 @@ type SubPage =
   | 'report'
   | 'deliveries'
   | 'notifications'
+  // Ruling 401: Letters (under Home; Owner and Purchaser).
+  | 'letters'
+  | 'letter'
   // Plan 13: the cart and the order pages.
   | 'cart'
   | 'checkout'
@@ -81,7 +86,8 @@ const HOME: Route = { page: 'home', arg: '' };
 const isUuid = (s: string) => z.uuid().safeParse(s).success;
 
 /**
- * The page in the address. `#devices` (older links and the Devices shortcut) opens Account at its
+ * The page in the address. `#search` (the app shortcut) opens Home with the search focused.
+ * `#devices` (older links and the Devices shortcut) opens Account at its
  * devices section; `#notifications` the notification centre (under Home); `#report` is Report a problem and `#deliveries` Deliveries when on (both under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
  * are the catalogue (all under the Shop tab).
  */
@@ -98,10 +104,19 @@ function routeFromHash(role: Role, f: Features): Route {
       : { page: 'orders', arg: '' };
   }
   if (h === 'devices') return { page: 'account', arg: '' };
+  // App shortcuts (owner 23-11-2026): Search is Home with the band search focused.
+  if (h === 'search') return { page: 'home', arg: 'search' };
   if (h === 'wishlist') return { page: 'wishlist', arg: '' };
   if (h === 'report') return { page: 'report', arg: '' };
   // Plan 10 (Ruling 195): the notification centre, under Home.
   if (h === 'notifications') return { page: 'notifications', arg: '' };
+  // Ruling 401: Letters, only for a role that may read them; else Home.
+  if (h === 'letters') return can(role, 'letters.view') ? { page: 'letters', arg: '' } : HOME;
+  const letter = /^letter\/(.+)$/.exec(h);
+  if (letter?.[1]) {
+    if (!can(role, 'letters.view')) return HOME;
+    return isUuid(letter[1]) ? { page: 'letter', arg: letter[1] } : { page: 'letters', arg: '' };
+  }
   // Plan 4 (Ruling 92): only when the API reports the feature on; otherwise Home.
   if (h === 'deliveries') return deliveries ? { page: 'deliveries', arg: '' } : HOME;
   const shop = /^shop(?:\/([A-Z]{2,5}))?$/.exec(h);
@@ -135,7 +150,7 @@ const tabOf = (p: Route['page']): Page =>
       ? 'orders'
       : p === 'report' || p === 'deliveries' || p === 'wishlist'
         ? 'account'
-        : p === 'notifications'
+        : p === 'notifications' || p === 'letters' || p === 'letter'
           ? 'home'
           : p;
 
@@ -216,6 +231,11 @@ export function Shell() {
     if (window.location.hash === '#devices')
       document.getElementById('devices')?.scrollIntoView?.({ block: 'start' });
     else window.scrollTo?.({ top: 0 });
+  }, [route]);
+
+  // App shortcuts: `#search` focuses the band search.
+  useEffect(() => {
+    if (route.page === 'home' && route.arg === 'search') searchRef.current?.focus();
   }, [route]);
 
   // Signed out by any route (log out, a 401 anywhere): nothing of this firm stays in memory.
@@ -479,6 +499,8 @@ export function Shell() {
             </div>
           )}
         </div>
+        {/* Ruling 411: the announcement bar, under the firm row, on Home and Shop only. */}
+        {(page === 'home' || page === 'shop') && <AnnouncementBar />}
         <nav className="tabbar" aria-label="Main">
           <ul>
             {NAV.filter((n) => allowed(role, n.page, features)).map((n) => (
@@ -520,6 +542,10 @@ export function Shell() {
             <OfferPage key={route.arg} id={route.arg} />
           ) : page === 'report' ? (
             <Report />
+          ) : page === 'letters' ? (
+            <LettersPage />
+          ) : page === 'letter' ? (
+            <LetterPage key={route.arg} id={route.arg} />
           ) : page === 'notifications' ? (
             <Notifications onFindDocument={findDocument} />
           ) : page === 'deliveries' ? (

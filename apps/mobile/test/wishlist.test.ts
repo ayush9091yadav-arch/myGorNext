@@ -114,6 +114,7 @@ const item = (over: Partial<WishItem> = {}): WishItem => ({
     photo: null,
   },
   listed: true,
+  badges: [],
   price: { amountInclGst: '54990.00', from: null },
   addedAt: '2026-11-23T05:00:00.000Z',
   ...over,
@@ -282,5 +283,23 @@ describe('Saved for later (Ruling 400)', () => {
     );
     expect(disabled(move)).toBe(true);
     expect(textOf(tree)).not.toMatch(BANNED_ORDER_WORDS);
+  });
+});
+
+describe('Ruling 408: badges on the Wish List (phone)', () => {
+  it('a listed row shows its first two badges on the photo and says them; a gone row none', () => {
+    const tree = view({
+      list: { items: [item({ badges: ['offer', 'new', 'back'] }), gone] },
+    });
+    const texts = all(tree)
+      .filter((e) => e.type === 'Text')
+      .map((e) => textOf(e));
+    expect(texts).toContain('Offer');
+    expect(texts).toContain('New');
+    expect(texts).not.toContain('Back in stock');
+    const link = all(tree).find((e) => String(e.props['accessibilityLabel']).startsWith('Open '));
+    expect(String(link?.props['accessibilityLabel'])).toContain(
+      ', Brand offer on this product, New launch',
+    );
   });
 });

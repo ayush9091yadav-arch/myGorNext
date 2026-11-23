@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { brand, ink, light, r, radius, skeleton, t } from '../src/index.js';
+import { badge, brand, cardGap, ink, light, r, radius, skeleton, t } from '../src/index.js';
 
 /**
  * Ruling 210: the web keeps its tokens as CSS custom properties, the app reads this package.
@@ -21,6 +21,17 @@ function cssVars(text: string): Map<string, string> {
 const vars = cssVars(css);
 
 const MAP: [string, string | number][] = [
+  // product badges (Ruling 408)
+  ['--badge-offer-bg', badge.offerBg],
+  ['--badge-offer-fg', badge.offerFg],
+  ['--badge-bestseller-bg', badge.bestsellerBg],
+  ['--badge-bestseller-fg', badge.bestsellerFg],
+  ['--badge-new-bg', badge.newBg],
+  ['--badge-new-fg', badge.newFg],
+  ['--badge-back-bg', badge.backBg],
+  ['--badge-back-fg', badge.backFg],
+  ['--badge-bundle-bg', badge.bundleBg],
+  ['--badge-bundle-fg', badge.bundleFg],
   // account screens (decision 90)
   ['--ink-900', t.ink900],
   ['--ink-700', t.ink700],
@@ -30,6 +41,20 @@ const MAP: [string, string | number][] = [
   ['--line-200', t.line200],
   ['--floor-100', t.floor],
   ['--tile-50', t.tile],
+  ['--photo-bg', t.photoBg], // Ruling 407
+  // Ruling 410: Amazon-style page, cards and buttons
+  ['--page-bg', t.pageBg],
+  ['--card-bg', t.cardBg],
+  ['--card-gap', `${cardGap}px`],
+  ['--search-band', t.searchBand],
+  ['--btn-primary', t.btnPrimary],
+  ['--btn-primary-pressed', t.btnPrimaryPressed],
+  ['--btn-buy', t.btnBuy],
+  ['--btn-buy-pressed', t.btnBuyPressed],
+  ['--btn-text', t.btnText],
+  ['--btn-secondary', t.btnSecondary],
+  ['--btn-secondary-edge', t.btnSecondaryEdge],
+  ['--btn-secondary-pressed', t.btnSecondaryPressed],
   ['--surface', t.surface],
   ['--band', t.band],
   ['--amber-500', t.amber500],

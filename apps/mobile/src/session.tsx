@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
-import { Me } from '@mygronext/shared';
+import { Me, deliveryDraft } from '@mygronext/shared';
 import { ApiError, apiGet, setOnUnauthenticated } from './api/client';
 import { clearPdfs } from './account/pdf';
 import { openFirm } from './auth/firm-switch';
@@ -70,6 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // any unsent usage event.
     usage.wipe();
     void wipeOffline();
+    deliveryDraft.clear(); // Ruling 402: the delivery choice (memory) goes too
     setState({ status: 'signed_out' });
     setEpoch((e) => e + 1);
   }, []);
@@ -116,6 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // Ruling 396: the old firm's saved copies go with its tree (Ruling 398: and its events).
           usage.wipe();
           void wipeOffline();
+          deliveryDraft.clear(); // Ruling 402: the delivery choice (memory) goes too
           // Not signed in until `/me` answers for the new firm; a failed read then shows
           // "could not be reached" instead of the old firm's screens.
           signedInRef.current = false;

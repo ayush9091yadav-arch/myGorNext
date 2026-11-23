@@ -25,6 +25,10 @@ export const SERVER_EVENT_KINDS = [
   'move_to_cart',
   'order_placed',
   'document_download',
+  // Ruling 401: a letter's file downloaded (Download / Share), not an in-page view.
+  'letter_download',
+  // Ruling 411: the announcement bar's ×, recorded by POST /v1/announcements/:id/dismiss.
+  'announcement_dismiss',
   // Ruling 406: the person cleared their search history ("Clear all"); no props.
   'search_history_clear',
 ] as const;
@@ -43,10 +47,17 @@ export const CLIENT_EVENT_KINDS = [
   'brand_view',
   'offer_view',
   'offer_list_view',
+  // Ruling 416: "Explain to customer" opened, and shared (text or image), one per offer shown.
+  'offer_explain_view',
+  'offer_explain_share',
   'order_view',
   'document_view',
   'outstanding_view',
   'notification_open',
+  // Ruling 401: a letter opened (its page shown).
+  'letter_view',
+  // Ruling 411: the announcement bar shown (once per announcement per screen open).
+  'announcement_view',
 ] as const;
 
 /**
@@ -82,6 +93,8 @@ export const USAGE_SUBJECT_TYPES = [
   'document',
   'notification',
   'scheme',
+  'letter',
+  'announcement',
 ] as const;
 export type UsageSubjectType = (typeof USAGE_SUBJECT_TYPES)[number];
 
@@ -94,10 +107,14 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   brand_view: 'brand',
   offer_view: 'offer',
   offer_list_view: null,
+  offer_explain_view: 'offer',
+  offer_explain_share: 'offer',
   order_view: 'order',
   document_view: 'document',
   outstanding_view: null,
   notification_open: 'notification',
+  letter_view: 'letter',
+  announcement_view: 'announcement',
 };
 
 /** At most this many events in one POST /v1/events. */
@@ -130,6 +147,8 @@ export const SUBJECT_ID: Readonly<Record<UsageSubjectType, z.ZodType<string>>> =
   document: Uuid,
   notification: Uuid,
   scheme: Uuid,
+  letter: Uuid,
+  announcement: Uuid,
 };
 
 /** One event as the web or the app sends it. `queuedSec`: how long it waited on the phone. */
@@ -176,6 +195,9 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   brand_view: NoProps,
   offer_view: NoProps,
   offer_list_view: NoProps,
+  // Ruling 416: never the dealer's typed price, nor how it was shared.
+  offer_explain_view: NoProps,
+  offer_explain_share: NoProps,
   // A product added (subject: the product), or "Buy again" (subject: the order; lines added).
   cart_add: z.union([
     z.strictObject({ units: Units }),
@@ -188,7 +210,11 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   wishlist_remove: NoProps,
   save_for_later: z.strictObject({ units: Units }),
   move_to_cart: z.strictObject({ units: Units }),
-  order_placed: z.strictObject({ lines: z.number().int().min(1).max(100) }),
+  // Ruling 402: how the partner gets the order.
+  order_placed: z.strictObject({
+    lines: z.number().int().min(1).max(100),
+    delivery_mode: z.enum(['delivery', 'pickup']),
+  }),
   order_view: NoProps,
   document_view: z.strictObject({ doc: DocCode }),
   document_download: z.strictObject({ doc: DocCode }),
@@ -198,6 +224,11 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   ledger_download: NoProps,
   outstanding_view: NoProps,
   notification_open: z.strictObject({ kind: z.string().regex(/^[a-z_]{1,30}$/) }),
+  letter_view: NoProps,
+  letter_download: z.strictObject({ type: z.enum(['pdf', 'jpeg', 'png']) }),
+  // Ruling 411 (subject: the announcement).
+  announcement_view: NoProps,
+  announcement_dismiss: NoProps,
   scheme_view: NoProps,
   scheme_join: NoProps,
   scheme_progress_view: NoProps,
@@ -374,7 +405,7 @@ export class UsageQueue {
  * the service. The full notice is FULL_PRIVACY_NOTICE.
  */
 export const USAGE_PRIVACY_LINE =
-  'myGroNext records which products, offers and documents you view, what you search for and what you order, to improve our service. This is part of how myGroNext works. We never sell it or share it with other companies.';
+  'myGroNext records which products, offers, documents and letters you view, what you search for and what you order, to improve our service. This is part of how myGroNext works. We never sell it or share it with other companies.';
 
 /** The link under the consent text. */
 export const FULL_NOTICE_LINK = 'Read the full privacy notice';

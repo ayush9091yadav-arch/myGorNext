@@ -58,7 +58,7 @@ describe('haptics (Ruling 406, phone only, no new dependency)', () => {
     // Add to cart (product page) and the one-unit add: a tap, a warning on a problem
     expect(ui.match(/if \(problem !== null\) warning\(\);/g)).toHaveLength(2);
     const review = src('ordering/ReviewScreen.tsx');
-    expect(review).toMatch(/INVALIDATES\.orderPlaced\);\s*success\(\);\s*onSent\(sent\)/);
+    expect(review).toMatch(/INVALIDATES\.orderPlaced\);[^;]*;?\s*success\(\);\s*onSent\(sent\)/);
     expect(review.match(/warning\(\);\s*setError\(/g)?.length).toBeGreaterThanOrEqual(3);
     expect(src('ordering/CartScreen.tsx')).toMatch(/warning\(\);\s*setError\(errorText\(err\)\)/);
     expect(src('ordering/BuyAgain.tsx')).toMatch(/tap\(\);[\s\S]*warning\(\);/);

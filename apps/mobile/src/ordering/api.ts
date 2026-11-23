@@ -6,6 +6,7 @@ import {
   OrderResponse,
   OrderReviewResponse,
   OrdersResponse,
+  PickupOptionsResponse,
   ShipToResponse,
   orderErrorText,
   type Cart,
@@ -62,6 +63,8 @@ export const orderingApi = {
     return (await apiPost('/cart/buy-again', body, BuyAgainResponse)).data;
   },
   shipTo: async () => (await apiGet('/orders/ship-to', ShipToResponse)).data.items,
+  /** Ruling 402: the branches, days and times a pickup can be booked for. */
+  pickupOptions: async () => (await apiGet('/orders/pickup-options', PickupOptionsResponse)).data,
   review: async (body: OrderReviewBody) =>
     (await apiPost('/orders/review', body, OrderReviewResponse)).data,
   submit: async (body: OrderSubmit) => (await apiPost('/orders', body, OrderResponse)).data,

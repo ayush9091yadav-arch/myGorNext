@@ -230,7 +230,7 @@ const ps = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 22,
     borderRadius: r.pill,
-    backgroundColor: t.amber500,
+    backgroundColor: t.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -18,8 +18,11 @@
 import {
   ORDER_STATUS_BATCH,
   OrderStatusAnswer,
+  pickupSettingsFrom,
+  slotText,
   stockKeysIn,
   type OrderStatusEntry,
+  type PickupState,
   type ScOrderState,
 } from '@mygronext/shared';
 import type pg from 'pg';
@@ -31,6 +34,8 @@ import { orderAlert } from './push.js';
 const LOCK_KEY = 'order_status';
 const MAX_ALERT_IDS = 20;
 const STALE_HOURS = 2;
+/** Ruling 402: a billed pickup order is still asked about until collected, at most this long. */
+const PICKUP_FOLLOW_DAYS = 30;
 
 export type OrderStatusRun =
   | { outcome: 'ok'; asked: number; changed: number; unknown: number; ignored: number }
@@ -51,6 +56,12 @@ interface OpenOrder {
   card_code: string;
   state: ScOrderState;
 }
+
+const PICKUP_STEP: Readonly<Record<PickupState, 'ready_for_pickup' | 'collected' | null>> = {
+  booked: null,
+  ready: 'ready_for_pickup',
+  collected: 'collected',
+};
 
 const CHANGE_STATE = { open: 'sent', done: 'done', declined: 'declined' } as const;
 
@@ -88,17 +99,23 @@ export class OrderStatusJob {
     const open = await c.query<OpenOrder>(
       `SELECT o.id, o.firm_id, f.card_code, o.state
          FROM dealer.order_request o JOIN core.firm f ON f.id = o.firm_id
-        WHERE o.push_state = 'sent' AND o.state NOT IN ('billed', 'cancelled', 'declined')
+        WHERE o.push_state = 'sent'
+          AND (o.state NOT IN ('billed', 'cancelled', 'declined')
+               -- Ruling 402: a billed pickup until it is collected (at most 30 days)
+               OR (o.fulfilment = 'pickup' AND o.state = 'billed'
+                   AND o.pickup_state IS DISTINCT FROM 'collected'
+                   AND o.state_at > $2::timestamptz - make_interval(days => $3)))
         ORDER BY o.status_checked_at NULLS FIRST, o.created_at, o.id
         LIMIT $1`,
-      [ORDER_STATUS_BATCH],
+      [ORDER_STATUS_BATCH, now, PICKUP_FOLLOW_DAYS],
     );
     await this.staleAlert(now);
     if (open.rows.length === 0) return { outcome: 'idle' };
     const asked = new Map(open.rows.map((r) => [r.id, r]));
     const body = Buffer.from(
-      // v2 (Ruling 397): Sales Connect may answer part_approved and confirmed; it answers v1 to v1
-      JSON.stringify({ v: 2, kind: 'order_status_request', ids: [...asked.keys()] }),
+      // v3 (Ruling 402): v2 (Ruling 397: part_approved, confirmed) plus where a self-pickup
+      // stands; Sales Connect answers in the version asked
+      JSON.stringify({ v: 3, kind: 'order_status_request', ids: [...asked.keys()] }),
     );
     const answer = await this.deps.channel.status(body).catch((err: unknown) => ({
       kind: 'retry' as const,
@@ -215,8 +232,9 @@ export class OrderStatusJob {
           o.id,
           CHANGE_STATE[ch.state],
         ]);
+      const pickupMoved = await this.applyPickup(c, o, e);
       await c.query('COMMIT');
-      return moved ? 'moved' : 'same';
+      return moved || pickupMoved ? 'moved' : 'same';
     } catch (err) {
       await c.query('ROLLBACK').catch(() => undefined);
       this.deps.log.warn(
@@ -225,6 +243,70 @@ export class OrderStatusJob {
       );
       return 'failed';
     }
+  }
+
+  /**
+   * Ruling 402 (status v3): where a self-pickup stands, and its booking if the branch moved it.
+   * Ready and Collected become steps of the order; Ready makes one notice. A delivery order, or
+   * an answer without the key (v1/v2), changes nothing.
+   */
+  private async applyPickup(c: pg.PoolClient, o: OpenOrder, e: OrderStatusEntry): Promise<boolean> {
+    const p = e.pickup;
+    if (p === undefined || p === null) return false;
+    const cur = await c.query<{
+      fulfilment: string;
+      pickup_state: PickupState | null;
+      pickup_branch: string | null;
+      pickup_date: string | null;
+      pickup_slot: string | null;
+    }>(
+      `SELECT fulfilment, pickup_state, pickup_branch, to_char(pickup_date, 'YYYY-MM-DD') AS pickup_date,
+              pickup_slot FROM dealer.order_request WHERE id = $1`,
+      [o.id],
+    );
+    const was = cur.rows[0];
+    if (was === undefined || was.fulfilment !== 'pickup') return false;
+    if (was.pickup_branch !== p.branch || was.pickup_date !== p.date || was.pickup_slot !== p.slot) {
+      // The branch moved the booking: keep the words the partner reads from the settings now.
+      const st = await c.query<{ doc: unknown; synced_at: Date }>(
+        'SELECT doc, synced_at FROM catalogue.pickup_settings WHERE id = 1',
+      );
+      const row = st.rows[0];
+      const settings = pickupSettingsFrom(
+        row === undefined ? null : { doc: row.doc, syncedAt: row.synced_at },
+        this.now().getTime(),
+      );
+      const branch = settings.branches.find((b) => b.code === p.branch);
+      const slot = settings.slots.find((x) => x.code === p.slot);
+      await c.query(
+        `UPDATE dealer.order_request SET pickup_branch = $2, pickup_branch_name = $3,
+                pickup_date = $4, pickup_slot = $5, pickup_slot_label = $6 WHERE id = $1`,
+        [
+          o.id,
+          p.branch,
+          (branch?.name ?? p.branch).slice(0, 40),
+          p.date,
+          p.slot,
+          (slot === undefined ? p.slot : slotText(slot.start, slot.end)).slice(0, 30),
+        ],
+      );
+    }
+    if (was.pickup_state === p.state) return false;
+    const at = p.at ?? this.now().toISOString();
+    await c.query(
+      'UPDATE dealer.order_request SET pickup_state = $2, pickup_state_at = $3 WHERE id = $1',
+      [o.id, p.state, p.at],
+    );
+    const step = PICKUP_STEP[p.state];
+    if (step !== null) {
+      await c.query(
+        `INSERT INTO dealer.order_event (order_id, firm_id, state, at)
+         VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+        [o.id, o.firm_id, step, at],
+      );
+      if (step === 'ready_for_pickup') await orderNotice(c, o.firm_id, o.id, step);
+    }
+    return true;
   }
 
   private async staleAlert(now: Date): Promise<void> {

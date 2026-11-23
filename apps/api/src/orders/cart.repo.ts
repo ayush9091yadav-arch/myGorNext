@@ -12,6 +12,7 @@ import {
   specValue,
   toPaise,
 } from '@mygronext/shared';
+import type { PickupView } from '@mygronext/shared';
 import { STALE_AFTER_MS } from '../account/account.repo.js';
 import { liveBundleSql, OFFERS_STALE_AFTER_MS } from '../catalogue/offers.repo.js';
 import type { DealerTx } from '../scope/dealer-db.service.js';
@@ -225,9 +226,11 @@ function priceLine(r: LineRow, pricesStale: boolean): PricedLine {
  */
 export function payloadHash(
   c: PricedCart,
-  shipToId: string,
+  shipToId: string | null,
   remarks: string | null,
   partnerRef: string | null,
+  /** Ruling 402: a pickup's booking and who collects; a delivery hashes exactly as before. */
+  pickup: PickupView | null = null,
 ): string {
   const canonical = JSON.stringify({
     cartId: c.cartId,
@@ -244,6 +247,7 @@ export function payloadHash(
     shipToId,
     remarks,
     partnerRef,
+    ...(pickup === null ? {} : { pickup }),
   });
   return createHash('sha256').update(canonical).digest('hex');
 }

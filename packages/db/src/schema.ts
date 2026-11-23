@@ -387,6 +387,8 @@ export const catalogueItem = catalogue.table(
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
     /** Ruling 281: the item's own IT / CE / SDA (null only for a row stored before 030's backfill). */
     category: text('category', { enum: ['IT', 'CE', 'SDA'] }),
+    /** Ruling 415 (migration 054): key specs read from the item name by the sync. */
+    specs: jsonb('specs'),
   },
   (t) => [
     index('item_group_created_idx').on(t.groupId, t.createdOn.desc()),
@@ -432,6 +434,36 @@ export const catalogueSearchMiss = catalogue.table(
   },
   (t) => [primaryKey({ columns: [t.day, t.query] })],
 );
+
+// ---- Ruling 408 product badges (migration 051): codes, ranks and times only.
+
+/** The worker's own SAP aggregate (units over 30 days, distinct firms); the API cannot read it. */
+export const catalogueItemSales = catalogue.table('item_sales', {
+  itemCode: text('item_code').primaryKey(),
+  units: numeric('units', { precision: 14, scale: 3 }).notNull(),
+  buyers: integer('buyers').notNull(),
+});
+
+export const catalogueSalesState = catalogue.table('sales_state', {
+  id: boolean('id').primaryKey().default(true),
+  computedAt: timestamp('computed_at', { withTimezone: true }).notNull(),
+  since: date('since').notNull(),
+  items: integer('items').notNull(),
+});
+
+/** Bestsellers: rank within the item group (1 = most units). */
+export const catalogueBestseller = catalogue.table('bestseller', {
+  itemCode: text('item_code').primaryKey(),
+  groupRank: integer('group_rank').notNull(),
+  computedAt: timestamp('computed_at', { withTimezone: true }).notNull(),
+});
+
+/** When an item code left the catalogue and when it came back ("Back in stock"). */
+export const catalogueItemPresence = catalogue.table('item_presence', {
+  code: text('code').primaryKey(),
+  goneAt: timestamp('gone_at', { withTimezone: true }),
+  backAt: timestamp('back_at', { withTimezone: true }),
+});
 
 // ---- Plan 7 offers and bundles (migration 022): shown-to-partners only, joined by code.
 
@@ -525,6 +557,13 @@ export const catalogueBundleAddOn = catalogue.table(
   },
   (t) => [primaryKey({ columns: [t.bundleId, t.ord] })],
 );
+
+/** The last good SC pickup feed, one row (migration 047, Ruling 402). */
+export const cataloguePickupSettings = catalogue.table('pickup_settings', {
+  id: smallint('id').primaryKey().default(1),
+  doc: jsonb('doc').notNull(),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+});
 
 export const catalogueOfferSyncState = catalogue.table('offer_sync_state', {
   id: boolean('id').primaryKey().default(true),
@@ -843,7 +882,8 @@ export const orderRequest = dealer.table(
     units: integer('units').notNull(),
     lineCount: smallint('line_count').notNull(),
     totalInclGst: numeric('total_incl_gst', { precision: 14, scale: 2 }).notNull(),
-    shipToAddress: text('ship_to_address').notNull(),
+    // Null for a self-pickup order (migration 047, Ruling 402).
+    shipToAddress: text('ship_to_address'),
     shipToLines: text('ship_to_lines').array().notNull(),
     remarks: text('remarks'),
     partnerRef: text('partner_ref'),
@@ -857,6 +897,21 @@ export const orderRequest = dealer.table(
     pushedAt: ts('pushed_at'),
     scName: text('sc_name'),
     statusCheckedAt: ts('status_checked_at'),
+    // Ruling 402 (migration 047): delivery or self-pickup, the booking, who collects, and where
+    // the pickup stands (Sales Connect's, written by the worker).
+    fulfilment: text('fulfilment', { enum: ['delivery', 'pickup'] })
+      .notNull()
+      .default('delivery'),
+    pickupBranch: text('pickup_branch'),
+    pickupBranchName: text('pickup_branch_name'),
+    pickupDate: date('pickup_date'),
+    pickupSlot: text('pickup_slot'),
+    pickupSlotLabel: text('pickup_slot_label'),
+    collectorName: text('collector_name'),
+    collectorPhone: text('collector_phone'),
+    collectorVehicle: text('collector_vehicle'),
+    pickupState: text('pickup_state', { enum: ['booked', 'ready', 'collected'] }),
+    pickupStateAt: ts('pickup_state_at'),
   },
   (t) => [
     unique().on(t.firmId, t.personId, t.payloadHash),
@@ -929,4 +984,58 @@ export const orderChange = dealer.table('order_change', {
   nextPushAt: ts('next_push_at').notNull().defaultNow(),
   pushedAt: ts('pushed_at'),
   scName: text('sc_name'),
+});
+
+// ---------------------------------------------------------------- Ruling 411: announcements (052)
+
+/** The announcement bar's lines from SC-9 (migration 052). RLS: the firm's audience only. */
+export const catalogueAnnouncement = catalogue.table('announcement', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  text: text('text').notNull(),
+  priority: text('priority').notNull(),
+  linkTarget: text('link_target'),
+  linkRef: text('link_ref'),
+  validFrom: date('valid_from').notNull(),
+  validTill: date('valid_till').notNull(),
+  publishedAt: ts('published_at').notNull(),
+  audienceAll: boolean('audience_all').notNull(),
+});
+
+/** Which firms get an announcement not for every firm (migration 052). Forced RLS. */
+export const announcementFirm = dealer.table(
+  'announcement_firm',
+  {
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => catalogueAnnouncement.id, { onDelete: 'cascade' }),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.firmId] })],
+);
+
+/** The ×, per person within the firm (migration 052). Forced RLS. */
+export const announcementDismissal = dealer.table(
+  'announcement_dismissal',
+  {
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => catalogueAnnouncement.id, { onDelete: 'cascade' }),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firm.id, { onDelete: 'cascade' }),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    dismissedAt: ts('dismissed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.personId, t.firmId] })],
+);
+
+export const catalogueAnnouncementSyncState = catalogue.table('announcement_sync_state', {
+  id: boolean('id').primaryKey().default(true),
+  syncedAt: ts('synced_at').notNull(),
+  announcements: integer('announcements').notNull(),
 });

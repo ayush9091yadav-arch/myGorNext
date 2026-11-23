@@ -7,16 +7,21 @@ import {
   SLIDE_MS,
   TAB_FADE_MS,
   canGoBack,
+  claimOnMove,
+  claimOnScroll,
   deepestBack,
+  moveTouch,
   popRoute,
   pushRoute,
   shouldCompleteBack,
   stackChange,
   startsBackSwipe,
   swipeProgress,
+  startTouch,
   tabFadeFor,
   transitionFor,
   type BackEntry,
+  type EdgeTouch,
 } from '../src/nav/stack';
 
 const dir = join(import.meta.dirname, '../src');
@@ -105,6 +110,145 @@ describe('the stack (Ruling 388)', () => {
     const page = entry(true, [closed]);
     expect(deepestBack(new Set([page]))).toBe(page);
     expect(deepestBack(new Set([entry(false)]))).toBeNull();
+  });
+});
+
+/**
+ * A model of React Native's responder negotiation for one finger on an iPhone, with a StackView
+ * around a vertical ScrollView (a document's detail). The StackView asks first (capture phase);
+ * the ScrollView takes the touch on its first scroll while touched and, once it has scrolled,
+ * never gives it up (ScrollView.js `_handleResponderTerminationRequest`).
+ */
+type Ev = { kind: 'start' | 'move' | 'scroll'; x: number; y: number };
+function negotiate(
+  stack: {
+    start?: (x: number, y: number) => void;
+    move: (x: number, y: number) => boolean;
+    scroll?: () => boolean;
+  },
+  events: Ev[],
+): 'stack' | 'scroll' | null {
+  let owner: 'stack' | 'scroll' | null = null;
+  for (const e of events) {
+    if (owner === 'stack') break;
+    if (e.kind === 'start') stack.start?.(e.x, e.y);
+    else if (e.kind === 'move' && stack.move(e.x, e.y) && owner !== 'scroll') owner = 'stack';
+    else if (e.kind === 'scroll') {
+      if (stack.scroll?.()) owner = 'stack';
+      else owner = 'scroll';
+    }
+  }
+  return owner;
+}
+
+/** StackView's rules as wired before the fix: PanResponder's x0 is 0 until a grant, no scroll. */
+function before() {
+  let x0 = 0;
+  let y0 = 0;
+  return {
+    start: (x: number, y: number) => {
+      x0 = x;
+      y0 = y;
+    },
+    move: (x: number, y: number) => startsBackSwipe(0, x - x0, y - y0),
+  };
+}
+
+/** StackView's rules now: the touch tracked from its start, and a scroll that is a back swipe. */
+function now() {
+  let t: EdgeTouch | null = null;
+  return {
+    start: (x: number, y: number) => {
+      t = startTouch(1, x, y);
+    },
+    move: (x: number, y: number) => {
+      t = moveTouch(t, x, y);
+      return claimOnMove(t);
+    },
+    scroll: () => claimOnScroll(t),
+  };
+}
+
+// A thumb from the left edge of an iPhone: a little down at first, so UIKit starts to scroll the
+// document (a scroll event) before the drag is 10 pt sideways; then clearly to the right.
+const edgeSwipe: Ev[] = [
+  { kind: 'start', x: 6, y: 300 },
+  { kind: 'move', x: 9, y: 302 },
+  { kind: 'move', x: 12, y: 304 },
+  { kind: 'scroll', x: 12, y: 304 },
+  { kind: 'move', x: 30, y: 307 },
+  { kind: 'move', x: 90, y: 310 },
+  { kind: 'move', x: 200, y: 312 },
+];
+
+describe('the swipe back over a scrolling screen (owner 23-11-2026: a document did not go back)', () => {
+  it('before: the document ScrollView took the edge swipe, so the swipe did nothing', () => {
+    expect(negotiate(before(), edgeSwipe)).toBe('scroll');
+  });
+
+  it('now: the stack takes the edge swipe before the ScrollView keeps it', () => {
+    expect(negotiate(now(), edgeSwipe)).toBe('stack');
+  });
+
+  it('a scroll down that starts at the edge stays a scroll', () => {
+    const down: Ev[] = [
+      { kind: 'start', x: 8, y: 300 },
+      { kind: 'move', x: 9, y: 290 },
+      { kind: 'scroll', x: 9, y: 290 },
+      { kind: 'move', x: 12, y: 200 },
+    ];
+    expect(negotiate(now(), down)).toBe('scroll');
+  });
+
+  it('a drag that starts further in keeps its own (a rail, the photo gallery)', () => {
+    const rail: Ev[] = [
+      { kind: 'start', x: 120, y: 300 },
+      { kind: 'move', x: 126, y: 300 },
+      { kind: 'scroll', x: 126, y: 300 },
+      { kind: 'move', x: 200, y: 301 },
+    ];
+    expect(negotiate(now(), rail)).toBe('scroll');
+    // Before, PanResponder's x0 (0 until a grant) made every sideways drag a back swipe.
+    const flat = rail.filter((e) => e.kind !== 'scroll');
+    expect(negotiate(before(), flat)).toBe('stack');
+    expect(negotiate(now(), flat)).toBeNull();
+  });
+
+  it('a second finger is never a back swipe', () => {
+    expect(startTouch(2, 5, 100)).toBeNull();
+    expect(claimOnMove(moveTouch(null, 40, 100))).toBe(false);
+    expect(claimOnScroll(null)).toBe(false);
+  });
+
+  it('StackView reads the tracked touch, never PanResponder x0, and claims on a scroll too', () => {
+    const view = src('nav/StackView.tsx');
+    expect(view).not.toMatch(/g\.x0/);
+    expect(view).toMatch(/onStartShouldSetPanResponderCapture/);
+    expect(view).toMatch(/onScrollShouldSetResponderCapture/);
+    expect(view).toMatch(/claimOnScroll\(/);
+  });
+});
+
+describe('a related document opened inside a document (Ruling 351)', () => {
+  it('is a layer of its own stack, so a swipe or Back returns to the previous document', () => {
+    const dd = src('account/DocumentDetail.tsx');
+    expect(dd).toMatch(/<StackView[\s\S]*?layers=\{stack\.map/);
+    // The registry: the related-document stack is inside the open document, so it goes first.
+    const inner = (can: boolean): BackEntry => ({
+      canBack: () => can,
+      back: vi.fn(),
+      children: new Set(),
+    });
+    const related = inner(true);
+    const docs: BackEntry = { canBack: () => true, back: vi.fn(), children: new Set([related]) };
+    expect(deepestBack(new Set([docs]))).toBe(related);
+    // One document open: the Documents stack closes it.
+    const single: BackEntry = {
+      canBack: () => true,
+      back: vi.fn(),
+      children: new Set([inner(false)]),
+    };
+    expect(deepestBack(new Set([single]))).toBe(single);
   });
 });
 

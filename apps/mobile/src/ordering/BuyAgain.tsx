@@ -59,9 +59,9 @@ export function BuyAgainView({
         accessibilityState={{ busy, disabled: busy }}
         disabled={busy}
         onPress={onPress}
-        style={[compact ? b.small : b.btn, busy && b.off]}
+        style={({ pressed }) => [compact ? b.small : b.btn, pressed && b.on, busy && b.off]}
       >
-        <Icon name="cart" size={compact ? 16 : 18} color={t.ink900} />
+        <Icon name="cart" size={compact ? 16 : 18} color={t.btnText} />
         <Text style={compact ? b.smallText : b.btnText}>{busy ? 'Adding…' : label}</Text>
       </Pressable>
       {note && (
@@ -131,9 +131,11 @@ const b = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 16,
     borderRadius: r.pill,
-    backgroundColor: t.gold400,
+    backgroundColor: t.btnBuy,
   },
-  btnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  // Ruling 410: Buy again is the stronger step, Amazon's orange-yellow, pressed a shade darker.
+  on: { backgroundColor: t.btnBuyPressed, borderColor: t.btnBuyPressed },
+  btnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.btnText },
   small: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -142,10 +144,10 @@ const b = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: r.pill,
     borderWidth: 1,
-    borderColor: t.line300,
-    backgroundColor: t.surface,
+    borderColor: t.btnBuy,
+    backgroundColor: t.btnBuy,
   },
-  smallText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
+  smallText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.btnText },
   off: { opacity: 0.6 },
   note: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
   noteText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.green700 },

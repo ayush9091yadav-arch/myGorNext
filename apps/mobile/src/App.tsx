@@ -5,7 +5,7 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setOnNetwork, setOnUpgradeRequired } from './api/client';
 import { Home } from './Home';
@@ -15,6 +15,7 @@ import { UpgradeScreen } from './security/UpgradeScreen';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
 import { SessionProvider, useSession } from './session';
+import { shortcutInbox } from './shortcuts';
 import { fontFamily, ink } from './theme';
 
 // Ruling 396: the saved copies live in one encrypted file (attached before the session reads it).
@@ -51,7 +52,22 @@ function Root() {
   return <Home key={`${epoch}-${state.me.firm.id}`} me={state.me} />;
 }
 
-export default function App() {
+/**
+ * `shortcutUrl`: the deep link of an iOS quick action that cold-started the app (SceneDelegate,
+ * plugins/app-shortcuts.ts); absent otherwise.
+ */
+export default function App({ shortcutUrl }: { shortcutUrl?: string }) {
+  // App shortcuts (owner 23-11-2026): every way a quick action arrives goes into the inbox; the
+  // signed-in Home opens it, so one that came while signed out opens after sign-in.
+  useEffect(() => {
+    shortcutInbox.put(shortcutUrl);
+    Linking.getInitialURL()
+      .then((u) => shortcutInbox.put(u))
+      .catch(() => undefined);
+    const link = Linking.addEventListener('url', (e) => shortcutInbox.put(e.url));
+    return () => link.remove();
+    // The launch prop is read once, at start.
+  }, []);
   // Ruling 226: once the API says this app is too old, nothing else is shown until it is updated.
   const [upgrade, setUpgrade] = useState(false);
   useEffect(() => {

@@ -8,6 +8,10 @@ import {
   ORDER_STATE_NOTES,
   OrderChangePush,
   OrderRequestPush,
+  OrderRequestPushV1,
+  OrderRequestPushV2,
+  WirePickup,
+  WirePickupStatus,
   OrderStatusAnswer,
   OrderStatusEntry,
 } from '@mygronext/shared';
@@ -516,7 +520,7 @@ describe('OrderStatusJob', () => {
     expect(received).toHaveLength(1);
     expect(received[0]!.verified).toBe(true);
     expect(JSON.parse(received[0]!.body.toString())).toEqual({
-      v: 2,
+      v: 3,
       kind: 'order_status_request',
       ids: [id],
     });
@@ -824,6 +828,217 @@ describe('OrderStatusJob', () => {
   });
 });
 
+describe('self-pickup (Ruling 402): push v2, status v3', () => {
+  /** A pickup order as the API writes it (one line). */
+  async function pickupOrder(collector: [string | null, string | null, string | null]) {
+    const id = (
+      await admin.query<{ id: string }>(
+        `INSERT INTO dealer.order_request (firm_id, person_id, role, payload_hash, units, line_count,
+           total_incl_gst, ship_to_address, ship_to_lines, remarks, partner_ref, confirmed_by_code,
+           created_at, state_at, next_push_at, fulfilment, pickup_branch, pickup_branch_name,
+           pickup_date, pickup_slot, pickup_slot_label, collector_name, collector_phone,
+           collector_vehicle, pickup_state)
+         VALUES ($1, $2, 'owner', encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 1, 1,
+                 '30500.00', NULL, '{}', NULL, NULL, false, $3, $3, $3, 'pickup', 'SRT', 'Surat',
+                 '2026-11-25', '12-14', '12–2 PM', $4, $5, $6, 'booked')
+         RETURNING id`,
+        [firmA, personA, NOW, ...collector],
+      )
+    ).rows[0]!.id;
+    await admin.query(
+      `INSERT INTO dealer.order_line (order_id, firm_id, line_no, item_code, item_name, brand,
+         category, units, unit_price_incl_gst) VALUES ($1, $2, 1, 'LP-1', 'Laptop 14', 'Brand A', 'IT', 1, '30500.00')`,
+      [id, firmA],
+    );
+    return id;
+  }
+  const v3 = (id: string, state: string, pickup: unknown) => () => ({
+    v: 3,
+    kind: 'order_status',
+    generatedAt: NOW.toISOString(),
+    orders: [
+      {
+        id,
+        firm: `OA-${tag}`,
+        state,
+        stateAt: '2026-11-22T07:00:00.000Z',
+        lines: [],
+        invoices: [],
+        changes: [],
+        pickup,
+      },
+    ],
+    unknown: [],
+  });
+  const pick = async (id: string) =>
+    (
+      await admin.query<{
+        pickup_state: string;
+        pickup_state_at: Date | null;
+        d: string;
+        pickup_slot: string;
+        pickup_slot_label: string;
+      }>(
+        `SELECT pickup_state, pickup_state_at, to_char(pickup_date, 'YYYY-MM-DD') AS d, pickup_slot,
+                pickup_slot_label FROM dealer.order_request WHERE id = $1`,
+        [id],
+      )
+    ).rows[0]!;
+
+  it('a pickup order goes as v2: fulfilment pickup, shipTo null, the booking and who collects', async () => {
+    const id = await pickupOrder(['Ramesh', '9876543210', null]);
+    const del = await order();
+    expect(await pushJob().runOnce()).toMatchObject({ outcome: 'ok', sent: 2 });
+    const bodies = received.map((r) => JSON.parse(r.body.toString()) as Record<string, unknown>);
+    const p = bodies.find((b) => b['id'] === id)!;
+    expect(OrderRequestPushV2.safeParse(p).success).toBe(true);
+    expect(Object.keys(p)).toEqual([
+      'v', 'kind', 'id', 'ref', 'channel', 'firm', 'placedBy', 'createdAt', 'confirmedByCode',
+      'fulfilment', 'shipTo', 'pickup', 'partnerRef', 'remarks', 'lines', 'totalInclGst',
+    ]);
+    expect(p).toMatchObject({
+      v: 2,
+      fulfilment: 'pickup',
+      shipTo: null,
+      pickup: {
+        branch: 'SRT',
+        date: '2026-11-25',
+        slot: '12-14',
+        collector: { name: 'Ramesh', phone: '9876543210', vehicle: null },
+      },
+    });
+    // a delivery order is the v1 body as before: no pickup key at all
+    const d = bodies.find((b) => b['id'] === del)!;
+    expect([d['v'], 'pickup' in d, d['fulfilment']]).toEqual([1, false, 'delivery']);
+    expect(OrderRequestPushV1.safeParse(d).success).toBe(true);
+    // nobody collecting named: collector null
+    received.length = 0;
+    const none = await pickupOrder([null, null, null]);
+    await pushJob().runOnce();
+    const n = JSON.parse(received[0]!.body.toString()) as { id: string; pickup: { collector: unknown } };
+    expect([n.id, n.pickup.collector]).toEqual([none, null]);
+  });
+
+  it('status v3: ready makes a step and a notice; a billed pickup is asked until collected', async () => {
+    const id = await pickupOrder([null, null, 'GJ05AB1234']);
+    await pushJob().runOnce();
+    const booking = { branch: 'SRT', date: '2026-11-25', slot: '12-14' };
+    statusDoc = v3(id, 'billed', { state: 'ready', at: '2026-11-22T08:00:00.000Z', ...booking });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 1 });
+    expect(await pick(id)).toMatchObject({ pickup_state: 'ready' });
+    expect((await pick(id)).pickup_state_at?.toISOString()).toBe('2026-11-22T08:00:00.000Z');
+    expect((await notices(id)).map((x) => x.order_state).sort()).toEqual([
+      'billed',
+      'ready_for_pickup',
+      'received',
+    ]);
+    // billed but not collected: still asked
+    received.length = 0;
+    statusDoc = v3(id, 'billed', { state: 'collected', at: '2026-11-22T09:00:00.000Z', ...booking });
+    expect(await statusJob().runOnce()).toMatchObject({ asked: 1, changed: 1 });
+    const ev = await admin.query('SELECT state FROM dealer.order_event WHERE order_id = $1', [id]);
+    expect(ev.rows.map((r: { state: string }) => r.state).sort()).toEqual([
+      'billed',
+      'collected',
+      'ready_for_pickup',
+      'received',
+    ]);
+    // collected: final, never asked again; no notice for collected
+    received.length = 0;
+    expect(await statusJob().runOnce()).toEqual({ outcome: 'idle' });
+    expect(received).toHaveLength(0);
+    expect((await notices(id)).map((x) => x.order_state)).not.toContain('collected');
+  });
+
+  it('a booking the branch moved is followed, with its words; a delivery order ignores pickup null', async () => {
+    const id = await pickupOrder([null, null, null]);
+    const del = await order();
+    await pushJob().runOnce();
+    statusDoc = () => ({
+      v: 3,
+      kind: 'order_status',
+      generatedAt: NOW.toISOString(),
+      orders: [
+        {
+          id,
+          firm: `OA-${tag}`,
+          state: 'confirmed',
+          stateAt: NOW.toISOString(),
+          lines: [],
+          invoices: [],
+          changes: [],
+          pickup: { state: 'booked', at: null, branch: 'SRT', date: '2026-11-26', slot: '16-18' },
+        },
+        {
+          id: del,
+          firm: `OA-${tag}`,
+          state: 'approved',
+          stateAt: NOW.toISOString(),
+          lines: [],
+          invoices: [],
+          changes: [],
+          pickup: null,
+        },
+      ],
+      unknown: [],
+    });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok' });
+    expect(await pick(id)).toMatchObject({
+      pickup_state: 'booked',
+      d: '2026-11-26',
+      pickup_slot: '16-18',
+      pickup_slot_label: '4–6 PM',
+    });
+    expect((await row(del)).state).toBe('approved');
+    const d = await admin.query('SELECT pickup_state FROM dealer.order_request WHERE id = $1', [del]);
+    expect(d.rows[0]).toEqual({ pickup_state: null });
+  });
+
+  it('a v3 answer without the pickup key, or with an extra pickup field, is refused', async () => {
+    const id = await pickupOrder([null, null, null]);
+    await pushJob().runOnce();
+    statusDoc = () => {
+      const doc = v3(id, 'billed', null)() as { orders: Record<string, unknown>[] };
+      delete doc.orders[0]!['pickup'];
+      return doc;
+    };
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'failed', reason: 'bad_shape' });
+    statusDoc = v3(id, 'billed', {
+      state: 'ready',
+      at: null,
+      branch: 'SRT',
+      date: '2026-11-25',
+      slot: '12-14',
+      markedBy: 'someone',
+    });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'failed', reason: 'bad_shape' });
+    expect((await pick(id)).pickup_state).toBe('booked');
+  });
+
+  it('the fake channel answers v3 with the booking, and /dev/orders can mark it ready', async () => {
+    const fake = new FakeOrderChannel('test');
+    const id = await pickupOrder([null, null, null]);
+    await pushJob(NOW, fake).runOnce();
+    const { buildHealthServer } = await import('../src/health.js');
+    const app = buildHealthServer(
+      { checkRedis: async () => true, checkDb: async () => true },
+      undefined,
+      undefined,
+      undefined,
+      fake,
+    );
+    const r = await app.inject({
+      method: 'POST',
+      url: `/dev/orders/${id}/state`,
+      payload: { state: 'billed', pickup: 'ready' },
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    await statusJob(NOW, fake).runOnce();
+    expect((await pick(id)).pickup_state).toBe('ready');
+    await app.close();
+  });
+});
+
 describe('order retention (Ruling 267)', () => {
   it('orders older than 3 years go with their rows and notices; newer ones stay', async () => {
     const old = await order(firmA, personA, { created: new Date('2023-11-01T00:00:00Z') });
@@ -867,9 +1082,14 @@ describe('SC-7 contract (docs/order-request-contract.md)', () => {
   it('every field of the wire shapes is documented', () => {
     const keysOf = (shape: Record<string, unknown>): string[] => Object.keys(shape);
     const fields = new Set([
-      ...keysOf(OrderRequestPush.shape),
-      ...keysOf(OrderRequestPush.shape.lines.element.shape),
-      ...keysOf(OrderRequestPush.shape.placedBy.shape),
+      ...keysOf(OrderRequestPushV1.shape),
+      ...keysOf(OrderRequestPushV2.shape),
+      ...keysOf(WirePickup.shape),
+      ...keysOf(WirePickupStatus.shape),
+      'collector',
+      'vehicle',
+      ...keysOf(OrderRequestPushV1.shape.lines.element.shape),
+      ...keysOf(OrderRequestPushV1.shape.placedBy.shape),
       ...keysOf(OrderChangePush.shape),
       ...keysOf(OrderStatusEntry.shape),
       ...keysOf(OrderStatusEntry.shape.lines.element.shape),

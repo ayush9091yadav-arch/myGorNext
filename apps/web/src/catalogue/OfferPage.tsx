@@ -3,6 +3,7 @@ import { Icon } from '../account/icons';
 import { CategoryTeamCard } from '../account/Team';
 import { useMe } from '../session';
 import { OfferChips, benefitRows, validText } from './OfferCard';
+import { ExplainButton } from './OfferExplainer';
 import { OffersAsOf } from './Offers';
 import { CatalogueNotice, NO_PRICE_ROLE } from './ProductCard';
 import { ProductGrid } from './ProductList';
@@ -76,6 +77,8 @@ export function OfferPage({ id }: { id: string }) {
         <p className="op-headline">{o.headline}</p>
         <OfferChips o={o} />
         <p className="op-dates">{validText(o.validFrom, o.validTo)}</p>
+        {/* Ruling 416: none for a partner-only offer (customerOffers). */}
+        <ExplainButton offers={[o]} product={null} />
       </header>
       <section className="mod op-gives" aria-labelledby="h-op-gives">
         <h2 id="h-op-gives" className="sec-title">

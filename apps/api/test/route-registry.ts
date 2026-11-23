@@ -122,6 +122,12 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: a product page records the price view for the session firm only',
     roleTest: 'role: only owner and purchaser get a price on the product page',
   },
+  // Ruling 415: spec-based similar products; the NLC ranks only, prices per role as cards.
+  'GET /v1/catalogue/products/:id/similar': {
+    leakTest:
+      'two-dealer leak: similar products are the same for every firm and log only the session firm',
+    roleTest: 'role: every role gets similar products; only owner and purchaser get prices',
+  },
   // Plan 7. Offers and bundles are the same for every partner and carry no price of their own.
   'GET /v1/catalogue/offers': {
     leakTest: 'two-dealer leak: offers are the same for every firm and name none',
@@ -149,6 +155,19 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     roleTest: 'role: every role can send a report; no session is 401',
   },
   // Plan 10. Notices are per firm, read marks and settings per person.
+  // Ruling 401: letters (Owner and Purchaser).
+  'GET /v1/letters': {
+    leakTest: "two-dealer leak: the letters list shows only the session firm's audience",
+    roleTest: 'role: only owner and purchaser can read letters',
+  },
+  'GET /v1/letters/:id': {
+    leakTest: "two-dealer leak: firm A cannot open firm B's letter by id",
+    roleTest: 'role: viewer and accounts cannot open a letter',
+  },
+  'GET /v1/letters/:id/files/:fileId': {
+    leakTest: "two-dealer leak: firm A cannot fetch firm B's letter file by id",
+    roleTest: 'role: only owner and purchaser can fetch a letter file; a download is a usage event',
+  },
   'GET /v1/notifications': {
     leakTest: "two-dealer leak: the list shows only the session firm's notices",
     roleTest: 'role: each role sees only the kinds it may see',
@@ -200,8 +219,7 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     roleTest: 'role: only owner and purchaser can save for later',
   },
   'POST /v1/cart/saved/:id/move': {
-    leakTest:
-      "two-dealer leak: another firm's or person's saved line cannot be moved to the cart",
+    leakTest: "two-dealer leak: another firm's or person's saved line cannot be moved to the cart",
     roleTest: 'role: only owner and purchaser can move a saved line to the cart',
   },
   'DELETE /v1/cart/saved/:id': {
@@ -222,9 +240,24 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-dealer leak: another firm's or person's Wish List row cannot be removed",
     roleTest: 'role: every role can remove from its own Wish List',
   },
+  // Ruling 411: the announcement bar, every role; the × per person in the session firm.
+  'GET /v1/announcements/current': {
+    leakTest: "two-dealer leak: the announcement bar shows only the session firm's audience",
+    roleTest: 'role: every role sees the announcement bar; a link only for a role that may open it',
+  },
+  'POST /v1/announcements/:id/dismiss': {
+    leakTest:
+      "two-dealer leak: another firm's announcement cannot be dismissed; a dismissal is the caller's own",
+    roleTest: 'role: every role can dismiss an announcement; a bad id is 404',
+  },
   'GET /v1/orders/ship-to': {
     leakTest: "two-dealer leak: ship-to lists only the session firm's SAP addresses",
     roleTest: 'role: only owner and purchaser read ship-to addresses',
+  },
+  // Ruling 402: where and when a partner can collect (the same for every firm).
+  'GET /v1/orders/pickup-options': {
+    leakTest: 'two-dealer leak: pickup options are the same branches and days for every firm',
+    roleTest: 'role: only owner and purchaser read pickup options',
   },
   'POST /v1/orders/review': {
     leakTest: "two-dealer leak: a review refuses another firm's ship-to address",

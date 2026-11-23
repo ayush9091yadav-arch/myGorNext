@@ -25,6 +25,8 @@ const card = (n: number, over: Partial<ProductCard> = {}): ProductCard => ({
   isNew: false,
   bundle: null,
   offerCount: 0,
+  isBestseller: false,
+  isBack: false,
   ...over,
 });
 const ph = (n: number) => ({ id: uuid(900 + n) });

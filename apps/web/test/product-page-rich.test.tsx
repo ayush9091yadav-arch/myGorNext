@@ -10,6 +10,7 @@ import {
   card,
   catList,
   catProduct,
+  catSimilar,
   fakeApi,
   me,
   ok,
@@ -66,6 +67,14 @@ describe('product page (Ruling 387)', () => {
       'GET /catalogue/products?brand=nimbus': [
         catList([card(1), card(3), card(4), card(7, { name: 'Nimbus Tab 7' })]),
       ],
+      // Ruling 415: the API's spec match, in its order.
+      [`GET /catalogue/products/${PID(1)}/similar`]: [
+        catSimilar([
+          card(4, { ...price('65000.00'), why: 'Core 3 · 8 GB · 512 GB · 15.6"' }),
+          card(2, { brand: 'Orbit', ...price('64500.00'), why: 'Core 3 · 8 GB · 256 GB · 15.6"' }),
+          card(3, { ...price('90000.00'), why: null }),
+        ]),
+      ],
       'GET /catalogue/products?group=laptops&has=offer': [catList([card(1), card(2)])],
     });
     await open(`#product/${PID(1)}`);
@@ -84,9 +93,10 @@ describe('product page (Ruling 387)', () => {
     expect(specs.queryByRole('rowheader', { name: 'Part number' })).toBeNull();
     expect(screen.getByRole('table', { name: 'Specifications' })).not.toHaveTextContent('#');
 
-    // Similar: same brand first, nearest price first; never the product itself.
+    // Similar (Ruling 415): the API's spec match in its order, each with its spec line.
     await screen.findByRole('region', { name: 'Similar products' });
-    expect(cardNames('Similar products')).toEqual([4, 3, 2].map((n) => `#product/${PID(n)}`));
+    expect(cardNames('Similar products')).toEqual([4, 2, 3].map((n) => `#product/${PID(n)}`));
+    expect(rail('Similar products')).toHaveTextContent('Core 3 · 8 GB · 256 GB · 15.6"');
     expect(within(rail('Similar products')).getByRole('link', { name: /See all/ })).toHaveAttribute(
       'href',
       '#products?group=laptops',
@@ -109,6 +119,7 @@ describe('product page (Ruling 387)', () => {
         catList([plainCard(1), plainCard(2), plainCard(3)]),
       ],
       'GET /catalogue/products?brand=nimbus': [catList([plainCard(1), plainCard(2)])],
+      [`GET /catalogue/products/${PID(1)}/similar`]: [catSimilar([plainCard(2), plainCard(3)])],
       'GET /catalogue/products?group=laptops&has=offer': [
         catList([plainCard(5), plainCard(6), plainCard(1)]),
       ],

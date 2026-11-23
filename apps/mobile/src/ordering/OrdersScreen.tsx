@@ -13,6 +13,7 @@ import {
   cleanRemarks,
   formatDmy,
   rupees,
+  pickupLine,
   shipToLabel,
   type ChangeRequestType,
   type OrderDetail,
@@ -27,6 +28,7 @@ import { errorText, orderingApi } from './api';
 import { BuyAgainButton, runBuyAgain } from './BuyAgain';
 import { OrderingContext } from './context';
 import { byName, unitsText } from './model';
+import { PickupBlockText } from './Delivery';
 import { Block, Btn, Row, StateBadge, o } from './ui';
 import { useUsageView } from '../usage';
 import { SkeletonListRows } from '../ui/Skeleton';
@@ -203,6 +205,17 @@ export function OrderView({
           <StateBadge state={d.state} />
         </View>
         <Text style={o.body}>{ORDER_STATE_NOTES[d.state]}</Text>
+        {d.pickup ? (
+          <Text style={[o.sub, d.state === 'ready_for_pickup' && l.ready]}>
+            {pickupLine(d.pickup)}
+          </Text>
+        ) : (
+          d.shipTo && (
+            <Text style={o.sub}>
+              Delivery to: {[shipToLabel(d.shipTo.name), ...d.shipTo.lines].join(', ')}
+            </Text>
+          )
+        )}
         {orderStillMoving(d.state) && <Text style={o.sub}>{ORDER_STATUS_DELAY_NOTE}</Text>}
       </View>
       {steps.length > 0 && (
@@ -257,16 +270,24 @@ export function OrderView({
           <Row k="Order total (incl. GST)" v={rupees(d.totalInclGst)} strong />
         </View>
       </Block>
-      <Block label="Deliver to">
+      <Block label={d.pickup ? 'Self-pickup' : 'Deliver to'}>
         <Text style={o.h2} accessibilityRole="header">
-          Deliver to
+          {d.pickup ? 'Self-pickup' : 'Deliver to'}
         </Text>
-        <Text style={l.addrName}>{shipToLabel(d.shipTo.name)}</Text>
-        {d.shipTo.lines.map((x, i) => (
-          <Text key={i} style={o.sub}>
-            {x}
-          </Text>
-        ))}
+        {d.pickup ? (
+          <PickupBlockText p={d.pickup} />
+        ) : (
+          d.shipTo && (
+            <>
+              <Text style={l.addrName}>{shipToLabel(d.shipTo.name)}</Text>
+              {d.shipTo.lines.map((x, i) => (
+                <Text key={i} style={o.sub}>
+                  {x}
+                </Text>
+              ))}
+            </>
+          )
+        )}
         {d.remarks && (
           <>
             <Text style={[o.h2, l.gapTop]}>Your remarks</Text>
@@ -328,7 +349,7 @@ export function OrderView({
           </View>
         )}
         <View style={l.btns}>
-          <Btn label="Buy again" tone="gold" busy={busy} onPress={onBuyAgain} />
+          <Btn label="Buy again" tone="amber" busy={busy} onPress={onBuyAgain} />
           {d.canRequest && (
             <>
               <Btn
@@ -593,6 +614,7 @@ export function OrderScreen({
 }
 
 const l = StyleSheet.create({
+  ready: { fontFamily: fontFamily.semibold, color: t.green700 },
   cardBox: { backgroundColor: t.surface },
   card: { gap: 6, padding: 16, backgroundColor: t.surface },
   rowBuy: { paddingHorizontal: 16, paddingBottom: 14 },

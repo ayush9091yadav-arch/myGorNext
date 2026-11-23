@@ -16,6 +16,7 @@ import {
   OutstandingResponse,
   paymentFacts,
   reportPrefill,
+  shipToTitle,
   statusBadge,
   TeamResponse,
   teamCardLabel,
@@ -36,6 +37,7 @@ import { Icon } from './icons';
 import { Report } from './Report';
 import { StatusBadge, TypeChip, cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
+import { FileViewer } from './FileViewer';
 import { useUsageView } from '../usage';
 
 const TITLE = DOCUMENT_TITLES;
@@ -277,6 +279,8 @@ export function DocumentDetail({
   // A related document opens over this one; Back returns to it.
   const [stack, setStack] = useState<DocumentRow[]>([row]);
   const [reporting, setReporting] = useState(false);
+  // Ruling 401: the PDF shown on this page, in the shared file viewer.
+  const [viewing, setViewing] = useState<string | null>(null);
   const current = stack.at(-1) ?? row;
   useUsageView('document_view', current.id);
   const me = useMe();
@@ -317,10 +321,34 @@ export function DocumentDetail({
   const mayReport = can(me.role, 'issues.report');
   const cards = team.state === 'ok' ? (team.data?.home ?? []) : [];
 
-  const pdfButton = mayPdf && doc.pdf && (
+  const showing = viewing === doc.id;
+  const viewButton = mayPdf && doc.pdf && (
     <button
       type="button"
       className="dd-btn primary"
+      aria-expanded={showing}
+      aria-controls="dd-viewer"
+      onClick={() => setViewing(showing ? null : doc.id)}
+    >
+      <Icon name="documents" size={18} />
+      {showing ? 'Hide PDF' : 'View PDF'}
+    </button>
+  );
+  const viewer = showing && (
+    <section className="card dd-viewer" id="dd-viewer" aria-label={`${docTitle} PDF`}>
+      <FileViewer
+        title={`${docTitle} PDF`}
+        type="pdf"
+        viewPath={`/documents/${doc.id}/pdf?as=view`}
+        downloadPath={`/documents/${doc.id}/pdf`}
+        fileName={`${doc.code}-${doc.number}.pdf`}
+      />
+    </section>
+  );
+  const pdfButton = mayPdf && doc.pdf && (
+    <button
+      type="button"
+      className="dd-btn"
       aria-busy={busy ? 'true' : undefined}
       disabled={busy}
       onClick={() => onDownload(doc)}
@@ -333,6 +361,7 @@ export function DocumentDetail({
   const hasItems = d !== undefined && d.lines.length > 0;
   const actions = (
     <aside className={cx('card dd-actions', !hasItems && 'dd-box')} aria-label="Actions">
+      {viewButton}
       {pdfButton}
       {buyable && d && <BuyAll documentId={doc.id} lines={d.lines} />}
       {buyable && (
@@ -379,11 +408,12 @@ export function DocumentDetail({
           </div>
           <div className="dd-head-end">
             <strong className="dd-total">{formatAmount(doc.total)}</strong>
-            {pdfButton && <span className="dd-head-pdf">{pdfButton}</span>}
+            {viewButton && <span className="dd-head-pdf">{viewButton}</span>}
           </div>
         </div>
       </div>
 
+      {viewer}
       {delivery && <DeliveryBlock date={doc.date} delivery={delivery} />}
       {doc.cancelled && (
         <section className="card dd-status" aria-labelledby="dd-cancelled">
@@ -399,9 +429,7 @@ export function DocumentDetail({
         {d?.shipTo && (
           <section className="card dd-box" aria-labelledby="dd-to">
             <h2 id="dd-to" className="dd-box-title">
-              {doc.code === 'IN' && d.shipTo.source === 'document'
-                ? 'Delivered to'
-                : 'Your delivery address'}
+              {shipToTitle(doc.code, d.shipTo.source)}
             </h2>
             <p className="dd-firm">{me.firm.name}</p>
             <address className="dd-address">

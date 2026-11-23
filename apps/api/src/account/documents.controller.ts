@@ -28,6 +28,7 @@ import { CONFIG } from '../infra.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { AccountRepo, type DocumentsFilter } from './account.repo.js';
 import { DownloadLimit } from './download-limit.js';
+import { fileMode, inlineFramed } from './framed-file.js';
 
 /** `n` is a document number: the same alphabet as numbers, so no NUL or control character. */
 const Cursor = z.strictObject({
@@ -184,10 +185,16 @@ export class DocumentsController {
   async pdf(
     @CurrentSession() s: SessionData,
     @Param('id') id: string,
+    @Query() q: Record<string, unknown> | undefined,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Buffer> {
     if (!z.uuid().safeParse(id).success) throw notFound();
+    // Ruling 401: `as=view` shows the PDF on the page (the web's file viewer); the default stays
+    // the saved file.
+    const as = fileMode(q?.['as'], 'download');
+    if (as === null)
+      throw new BadRequestException({ code: 'bad_query', message: 'Invalid file request' });
     const { doc, bytes } = await this.repo.read(s, async (tx) => {
       const found = await this.repo.documentWithPdf(tx, s.firmId, id);
       if (found === null) throw notFound();
@@ -197,6 +204,12 @@ export class DocumentsController {
       return { doc: found, bytes: pdf };
     });
     await this.limit.audit(s, 'document.pdf', { document_id: id }, String(req.id));
+    const name = `${fileToken(doc.code)}-${fileToken(doc.number)}.pdf`;
+    if (as === 'view') {
+      // Shown on the page: the client's document_view already counts it.
+      inlineFramed(reply, 'application/pdf', name);
+      return bytes;
+    }
     // Ruling 398: the download as a usage event (never awaited).
     this.usage.record(s, String(req.id), {
       kind: 'document_download',
@@ -205,10 +218,7 @@ export class DocumentsController {
     });
     void reply
       .header('content-type', 'application/pdf')
-      .header(
-        'content-disposition',
-        `attachment; filename="${fileToken(doc.code)}-${fileToken(doc.number)}.pdf"`,
-      )
+      .header('content-disposition', `attachment; filename="${name}"`)
       .header('cache-control', 'no-store');
     return bytes;
   }

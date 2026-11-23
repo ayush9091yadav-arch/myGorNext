@@ -12,6 +12,7 @@ import type {
   ProductCard,
   ProductsResponse,
 } from '@mygronext/shared';
+import { badge } from '@mygronext/ui';
 import { rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -94,6 +95,8 @@ const card = (over: Partial<ProductCard> = {}): ProductCard => ({
   isNew: false,
   bundle: null,
   offerCount: 0,
+  isBestseller: false,
+  isBack: false,
   ...over,
 });
 const offer = (over: Partial<OfferCard> = {}): OfferCard => ({
@@ -144,10 +147,11 @@ describe('prices (decision 102, Ruling 114)', () => {
     });
     const text = textOf(tree);
     expect(text).toContain('₹54,990 incl. GST');
+    // Ruling 408: two badges at most, by priority (Offer, then New; the bundle shows as its line)
+    expect(text).toContain('Offer');
     expect(text).toContain('New');
-    expect(text).toContain('Bundle');
+    expect(text).not.toContain('Bundle');
     expect(text).toContain('+ Laptop bag');
-    expect(text).toContain('2 brand offers');
     // a placeholder warranty in the item master is left out
     const held = textOf(
       render(rs.ResultRowView, {
@@ -801,9 +805,15 @@ describe('product page offers (Ruling 344)', () => {
 
   it('a product card with an offer carries the badge on its photo', () => {
     const tree = render(ui.ProductTile, { p: card({ offerCount: 1 }), onOpen: vi.fn() });
-    const badge = all(tree).find((e) => textOf(e) === 'Brand offer' && e.type === 'Text');
+    // Ruling 408: "Offer", first in the badge stack at the photo's top-left.
+    const badge = all(tree).find((e) => textOf(e) === 'Offer' && e.type === 'Text');
     expect(badge).toBeDefined();
-    expect((badge?.props['style'] as Record<string, unknown>)['position']).toBe('absolute');
+    const stack = all(tree).find(
+      (e) =>
+        e.type === 'View' &&
+        String(e.props['accessibilityLabel']) === 'Brand offer on this product',
+    );
+    expect((stack?.props['style'] as Record<string, unknown>)['position']).toBe('absolute');
   });
 });
 
@@ -1067,5 +1077,101 @@ describe('search fix line (Ruling 395)', () => {
     expect(
       render(rs.SearchFix, { query: { q: 'fridge', exact: '1' }, fix, onQuery: () => {} }),
     ).toBeNull();
+  });
+});
+
+describe('Ruling 407: product photos on a light grey box, Amazon-style', () => {
+  it('the photo box is the photoBg token; the photo is contained, centred, with a small inset', async () => {
+    const theme = await import('../src/theme');
+    expect(theme.t.photoBg).toBe('#F7F7F7');
+    expect(ui.u.photo).toMatchObject({
+      backgroundColor: theme.t.photoBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      aspectRatio: 1,
+    });
+    expect(ui.u.img).toEqual({ width: '88%', height: '88%' });
+    const src = readFileSync(join(__dirname, '../src/shop/ui.tsx'), 'utf8');
+    expect(src).toMatch(/resizeMode="contain"/);
+  });
+  it('no product thumbnail wrapper paints its own background over the grey box', () => {
+    const dir = join(__dirname, '../src');
+    for (const f of [
+      'ordering/CartScreen.tsx',
+      'wishlist/WishlistScreen.tsx',
+      'ordering/OrdersScreen.tsx',
+      'account/DocumentDetail.tsx',
+      'shop/ProductScreen.tsx',
+      'shop/Results.tsx',
+    ]) {
+      const s = readFileSync(join(dir, f), 'utf8');
+      expect(s, f).toMatch(/<Photo\b/);
+      for (const m of s.matchAll(/^\s*(thumb|photo|photos):\s*\{[^}]*\}/gm))
+        expect(m[0], f).not.toMatch(/backgroundColor/);
+    }
+  });
+});
+
+describe('Ruling 408: product badges on the phone', () => {
+  const badgeTexts = (tree: unknown) =>
+    all(tree)
+      .filter(
+        (e) =>
+          e.type === 'Text' &&
+          ['Offer', 'Bestseller', 'New', 'Back in stock', 'Bundle'].includes(textOf(e)),
+      )
+      .map((e) => textOf(e));
+  const ALL = {
+    offerCount: 1,
+    isBestseller: true,
+    isNew: true,
+    isBack: true,
+    bundle: { addOns: [{ name: 'Sleeve', units: 1 }] },
+  };
+
+  it('a card: at most two by priority, top-left, theme colours, words in its spoken name', () => {
+    const tree = render(ui.ProductTile, { p: card(ALL), onOpen: vi.fn() });
+    expect(badgeTexts(tree)).toEqual(['Offer', 'Bestseller']);
+    const link = all(tree).find((e) => e.type === 'Pressable');
+    expect(link?.props['accessibilityLabel']).toBe(
+      'Nova Book 14 i5 16GB 512GB, Brand offer on this product, Bestseller in its category',
+    );
+    const best = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Bestseller');
+    expect(JSON.stringify(best?.props['style'])).toContain(badge.bestsellerBg);
+    expect(
+      badgeTexts(
+        render(ui.ProductTile, { p: card({ isBack: true, isNew: true }), onOpen: vi.fn() }),
+      ),
+    ).toEqual(['New', 'Back in stock']);
+    expect(badgeTexts(render(ui.ProductTile, { p: card(), onOpen: vi.fn() }))).toEqual([]);
+  });
+
+  it('a result row shows the card badges', () => {
+    const tree = render(rs.ResultRowView, {
+      p: card({ isBack: true, bundle: ALL.bundle }),
+      onOpen: () => {},
+    });
+    expect(badgeTexts(tree)).toEqual(['Back in stock', 'Bundle']);
+  });
+
+  it('the product page shows every badge, in order', () => {
+    const tree = render(ps.ProductView, { p: product(ALL), role: 'viewer', onOpen: vi.fn() });
+    expect(badgeTexts(tree)).toEqual(['Offer', 'Bestseller', 'New', 'Back in stock', 'Bundle']);
+  });
+
+  it('the bar has a Bestsellers quick chip; on, it is a removable chip', () => {
+    const onQuery = vi.fn();
+    const facets = { brands: [], categories: [], groups: [] };
+    const off = render(fl.FilterBar, { query: {}, facets, onQuery, onFilters: vi.fn() });
+    const chip = all(off).find((e) => e.type === 'Pressable' && textOf(e) === 'Bestsellers');
+    (chip?.props['onPress'] as () => void)();
+    expect(onQuery).toHaveBeenLastCalledWith({ best: '1' });
+    const on = render(fl.FilterBar, { query: { best: '1' }, facets, onQuery, onFilters: vi.fn() });
+    expect(all(on).some((e) => e.props['accessibilityLabel'] === 'Remove Bestsellers')).toBe(true);
+  });
+
+  it('Badges.tsx takes every colour from the theme (no literal colour)', () => {
+    const src = readFileSync(join(import.meta.dirname, '../src/shop/Badges.tsx'), 'utf8');
+    expect(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(/i);
   });
 });

@@ -28,6 +28,7 @@ import { Amount } from './Amount';
 import { TotalOutstandingLabel } from './Outstanding';
 import { CountLink, DOC_GLYPH, SectionHeader, Skeleton, StatusBadge, TypeChip, cx } from './ui';
 import { TeamModule } from './Team';
+import { LettersStrip } from './Letters';
 import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
 
@@ -202,6 +203,8 @@ export function Home() {
 
         <CatalogueRails />
         <RecentRows />
+
+        <LettersStrip />
 
         <AccountNotice q={q} />
         {(q.state === 'ok' || q.state === 'loading') && (

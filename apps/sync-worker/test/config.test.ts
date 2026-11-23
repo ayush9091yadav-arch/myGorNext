@@ -469,7 +469,11 @@ describe('account sync config', () => {
       source: 'fixture',
       fixtureDir: '/tmp/cat',
       offers: { fixtureDir: '/tmp/cat' },
+      pickup: { fixtureDir: '/tmp/cat' },
       team: { fixtureDir: '/tmp/cat' },
+      // Ruling 401: letters.json and letters/<sha256> in the same fixture folder
+      letters: { fixtureDir: '/tmp/cat' },
+      announcements: { fixtureDir: '/tmp/cat' },
     });
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(
       /CATALOGUE_FIXTURE_DIR/,
@@ -571,6 +575,25 @@ describe('offers feed config (plan 7)', () => {
   });
 });
 
+describe('pickup feed config (Ruling 402)', () => {
+  it('the pickup feed follows the catalogue source; the http url is https and optional', () => {
+    const catKey = `c1:${Buffer.alloc(32, 7).toString('base64')}`;
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: catKey,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.pickup).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.pickup_feed?v=1';
+    expect(loadConfig({ ...http, PICKUP_FEED_URL: url }).catalogue.pickup).toEqual({ url });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'not a url'])
+      expect(() => loadConfig({ ...http, PICKUP_FEED_URL: bad })).toThrow(/PICKUP_FEED_URL/);
+    expect(() => loadConfig({ ...real, PICKUP_FEED_URL: url })).toThrow(/PICKUP_FEED_URL/);
+  });
+});
+
 describe('team feed config (plan 9)', () => {
   it('the team feed follows the catalogue source; the http team url is https and optional', () => {
     const http = {
@@ -587,6 +610,28 @@ describe('team feed config (plan 9)', () => {
       expect(() => loadConfig({ ...http, TEAM_FEED_URL: bad }), bad).toThrow(/TEAM_FEED_URL/);
     expect(() => loadConfig({ ...real, TEAM_FEED_URL: url })).toThrow(/TEAM_FEED_URL/);
     expect(loadConfig(fakes).catalogue.team).toBeUndefined();
+  });
+
+  it('Ruling 411: the announcements feed follows the catalogue source; https, optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.announcements).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.announcements_feed';
+    expect(loadConfig({ ...http, ANNOUNCEMENTS_FEED_URL: url }).catalogue.announcements).toEqual({
+      url,
+    });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, ANNOUNCEMENTS_FEED_URL: bad }), bad).toThrow(
+        /ANNOUNCEMENTS_FEED_URL/,
+      );
+    expect(() => loadConfig({ ...real, ANNOUNCEMENTS_FEED_URL: url })).toThrow(
+      /ANNOUNCEMENTS_FEED_URL/,
+    );
   });
 });
 
