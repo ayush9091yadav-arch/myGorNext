@@ -32,6 +32,7 @@ export * from './orders.js';
 export * from './wishlist.js';
 export * from './announcements.js';
 export * from './product-offers.js';
+export * from './offer-explainer.js';
 export * from './doc-refs.js';
 export * from './product-page.js';
 export * from './shop-menu.js';

@@ -1506,3 +1506,46 @@ Undo: revert this branch's merge.
 
 Undo: revert this branch's merge (and Sales Connect's feature/partner-announcements); migration 052's tables can
 stay empty.
+
+## Ruling 416 (owner 23-11-2026, "Add 6"): "Explain to customer", the EMI and cashback explainer
+
+Owner 23-11-2026: a dealer at the counter wants to explain a brand's consumer offer (bank
+cashback, no-cost EMI, UPI cashback…) to their customer in simple words, on screen or shared on
+WhatsApp. Details decided for the owner (owner autonomy, 19-11). Builds on Rulings 344, 347, 380
+and "brand offers always shown".
+(a) **Entry.** "Explain to customer" under the product page's Customer offers (web and phone) and
+on the offer page. Never for a partner-only offer (a dealer incentive is not the customer's);
+`customerOffers` drops them from the view as well. Web: a sheet (a centred panel on wide windows).
+Phone: a screen on the Shop stack (`{ name: 'explain' }`, protected as every Shop screen).
+(b) **Customer view.** The brand (as a wordmark: there are no brand logos in myGroNext), the product
+photo and name (or the offer's title from the offer page), then each benefit as one sentence
+built only from the brand's structured fields: card cashback by bank group with its bill slabs
+("Pay with Axis Bank, HDFC Bank or SBI Card: get ₹1,500 cashback on bills from ₹39,999 (₹2,500
+from ₹59,999, ₹4,000 from ₹89,999)"; bank groups with the same slabs are merged, every bank
+named), percent cashback, UPI cashback (with the brand's UPI note), no-cost / low-cost EMI ("for
+3, 6 or 9 months on listed bank cards", or "on the same bank cards"), then other benefit words as
+the brand wrote them. "Valid till <the last day of the lines>"; a part ending earlier says its
+own day. "Offer by <brand>. Terms by the brand and bank apply." "Ask at <firm>" at the bottom
+(default on, "Add my shop name").
+(c) **The dealer's price (dealer only).** "Your selling price ₹" is optional. It only picks the
+cashback slab that bill reaches: the dealer sees "At your price, the customer gets ₹2,500
+cashback." (or "the bill is under ₹39,999, so the card cashback does not apply"), and the
+customer view marks "For this bill: ₹2,500 cashback". The typed price lives in the screen's
+memory only: never sent to the server, never saved, never in a usage event; it is shown to the
+customer only with "Show my price" (default off), as "Our price: ₹65,000".
+(d) **Never.** No "Buy for", net, effective or after-cashback price is computed or shown (brand
+text with such words is dropped too); no GroNext price (NLC) or internal note, for any role: the
+view takes only the product's name and photo. Tests scan every output (view, text, image) for
+these.
+(e) **Share.** Web: "Copy text" (the WhatsApp text: *bold* title, bullets, validity, terms, shop)
+and "Download image" (the card drawn on a canvas, PNG; no library). Phone: "Share text" (the
+system share sheet) and "Share image" (the card drawn with react-native-svg, turned into a PNG on
+the phone and handed to the share sheet through the PDF cache folder, Ruling 219; no new
+dependency). The dealer's note is never in what is shared.
+(f) **Words.** Every string is in `EXPLAIN_STRINGS` (packages/shared/src/offer-explainer.ts), one
+table per language: English now; Gujarati and Hindi are a new table, no logic change.
+(g) **Usage events (Ruling 398).** `offer_explain_view` (the explainer shown) and
+`offer_explain_share` (text copied or shared, image saved or shared), client kinds, subject = the
+offer (one event per offer explained), no props, every role that sees offers. Migration 053 adds
+the two kinds to `analytics.event`'s check additively (it keeps whatever kinds the check already
+allows, so other branches' kinds survive whichever order they run in). Undo: git history.
