@@ -1304,4 +1304,36 @@ Undo: revert this branch's merge.
 
 "The only way to tell all dealers about launch-week issues, cut-offs and holidays." One thin bar under the
 "Deliver to" row on Home and Shop (web and phone), Amazon style. Wire contract: docs/announcements-contract.md
-(SC-9 v1). Details of storage, access and the app follow below as they are built. Migration 052.
+(SC-9 v1). Migration 052.
+
+- **Made in Sales Connect, never in myGroNext.** Partner Announcement (maker-checker: the maker can never approve
+  their own; makers are the back office, the category heads and System Manager, checkers the heads and System
+  Manager). Text at most 140 characters; no price, scheme value or approval status: a rupee amount, `Rs`/`INR`
+  with a figure, `/-` after a figure, or a percent is refused with the reason, as are markup, an email, a web
+  link and a phone number. Valid from and till both required, at most 30 days apart. Priority Urgent or Normal.
+  Audience all dealers, or branches (SRT / AHM / BRD) and optionally categories (IT / CE / SDA); Sales Connect
+  resolves the audience to firms (a firm's branch is where its last 12 months' deliveries left from; none = SRT).
+  Withdraw takes it off the feed.
+- **Transport.** The SC-2 signed feed (`announcements.json`, same HMAC scheme and keys as the catalogue). The
+  worker syncs every 5 minutes: a bad feed is refused whole (alert `announcements_feed_rejected`); one with a
+  refused text is dropped (alert `announcements_text_refused`); expired ones and unknown firms are dropped;
+  anything not in the feed is deleted, so a withdrawn one leaves at the next sync.
+- **Storage.** `catalogue.announcement` (RLS: audience all, or the session firm in `dealer.announcement_firm`),
+  `dealer.announcement_dismissal` (per person within the firm; deleted with the person or firm by the account
+  purge), `catalogue.announcement_sync_state`.
+- **Access (no existing cell changes).** New permission `announcements.view` for every role.
+  `GET /v1/announcements/current` (ALL) answers one: the session firm's, current today (IST), not closed by this
+  person, urgent first then the newest; nothing when the feed has not been confirmed for 24 hours.
+  `POST /v1/announcements/:id/dismiss` (ALL) is the ×: idempotent, 404 for one this firm may not see. A link is
+  given only when the role may open its page (orders: owner and purchaser with ordering on; outstanding:
+  credit.view; product, offer, brand: catalogue.view; letter: letters.view, or catalogue.price before Letters;
+  help: Report a problem) and its target exists for this firm; else the bar is text only.
+- **The app.** One at a time. Under "Deliver to" (web: the firm row) on Home and Shop only: search band, then
+  Deliver to, then the bar. Urgent amber with a red bell, normal light grey, theme tokens only. The × hides it at
+  once and the server keeps it, so web and phone agree; the next one then shows. A tap opens the link. The bar
+  polls every 5 minutes and its saved copy shows offline (Ruling 396).
+- **Usage (Ruling 398).** `announcement_view` (client, once per one shown) and `announcement_dismiss` (server, once
+  per person). The privacy notice names "announcements you see or close".
+
+Undo: revert this branch's merge (and Sales Connect's feature/partner-announcements); migration 052's tables can
+stay empty.
