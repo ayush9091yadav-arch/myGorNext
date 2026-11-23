@@ -1,5 +1,6 @@
 import { useContext, useState, type ReactNode } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,8 +14,11 @@ import {
   NO_PRICE_ROLE,
   ProductResponse,
   addOnLabel,
+  benefitCards,
   formatDmy,
   productPath,
+  seeAllOffers,
+  type BenefitCard,
   type Product,
   type Role,
 } from '@mygronext/shared';
@@ -22,16 +26,16 @@ import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
 import { AddToCart } from '../ordering/ui';
 import { Sheet } from '../account/ui';
+import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, t } from '../theme';
-import { mayPrice, type ShopNav } from './model';
+import { mayPrice, type ShopNav, type ShopRoute } from './model';
 import { m_ } from './ShopScreens';
 import {
   BackRow,
   CATEGORY_GLYPH,
   CatalogueNotice,
   Note,
-  OfferRow,
   Photo,
   UpdatedLine,
   priceView,
@@ -123,17 +127,91 @@ export function BundleBlock({ p }: { p: Product }) {
   );
 }
 
-/** The live brand offers on this product (decision 124); nothing when there are none. */
-export function ProductOffers({ p, onOffer }: { p: Product; onOffer: (id: string) => void }) {
+/** One benefit card: the figure on a yellow mark, the words, the bank, the amount (Ruling 344). */
+function BenefitTile({ c, onOpen }: { c: BenefitCard; onOpen: (id: string) => void }) {
+  const said = [c.lead, c.text].filter(Boolean).join(' ');
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={[said, c.bank, c.amount].filter(Boolean).join('. ')}
+      onPress={() => onOpen(c.offerId)}
+      style={p_.bc}
+    >
+      <Text style={p_.bcText} numberOfLines={3}>
+        {c.lead !== null && <Text style={p_.bcLead}>{c.lead}</Text>}
+        {c.lead !== null ? ' ' : ''}
+        {c.text}
+      </Text>
+      <View style={p_.bcFoot}>
+        <Text style={p_.bcBank} numberOfLines={2}>
+          {c.bank ?? ''}
+        </Text>
+        {c.amount !== null && <Text style={p_.bcAmount}>{c.amount}</Text>}
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * Ruling 344 (owner 23-11): "Offers" on the product page, a row of cards, one per benefit of
+ * the live brand offers covering this product, then "See all offers". A computed figure only
+ * for a price role with a price; nothing when there are no offers.
+ */
+export function ProductOffers({
+  p,
+  role,
+  onOpen,
+}: {
+  p: Product;
+  role: Role;
+  onOpen: (r: ShopRoute) => void;
+}) {
   if (p.offers.length === 0) return null;
+  const price = mayPrice(role) ? (p.price?.amountInclGst ?? null) : null;
+  const cards = benefitCards(p.offers, price);
+  const all = seeAllOffers(p.offers);
+  const openOffer = (id: string) => onOpen({ name: 'offer', id });
   return (
     <View style={p_.block}>
-      <Text style={p_.blockTitle} accessibilityRole="header">
-        Brand offers on this product
-      </Text>
-      {p.offers.map((o) => (
-        <OfferRow key={o.id} o={o} onOpen={onOffer} />
-      ))}
+      <View style={p_.bhead}>
+        <View style={p_.pct}>
+          <Icon name="percent" size={14} color={t.ink900} />
+        </View>
+        <Text style={p_.blockTitleIn} accessibilityRole="header">
+          Offers
+        </Text>
+      </View>
+      {cards.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={p_.brow}
+        >
+          {cards.map((c) => (
+            <BenefitTile key={c.key} c={c} onOpen={openOffer} />
+          ))}
+        </ScrollView>
+      ) : (
+        p.offers.map((o) => (
+          <Text key={o.id} style={p_.item} onPress={() => openOffer(o.id)}>
+            {o.brand.name}: {o.headline}
+          </Text>
+        ))
+      )}
+      <Pressable
+        accessibilityRole="link"
+        onPress={() =>
+          onOpen(
+            'offerId' in all
+              ? { name: 'offer', id: all.offerId }
+              : { name: 'offers', filter: all.brand ? { brand: all.brand } : {} },
+          )
+        }
+        style={p_.seeAll}
+      >
+        <Text style={p_.seeAllText}>See all offers</Text>
+        <Icon name="chevron" size={14} color={t.amber800} />
+      </Pressable>
     </View>
   );
 }
@@ -142,13 +220,13 @@ export function ProductOffers({ p, onOffer }: { p: Product; onOffer: (id: string
 export function ProductView({
   p,
   role,
-  onOffer,
+  onOpen,
   gallery,
   add,
 }: {
   p: Product;
   role: Role;
-  onOffer: (id: string) => void;
+  onOpen: (r: ShopRoute) => void;
   gallery?: ReactNode;
   /** Plan 13: the add block, shown under a price only (the screen passes it while ordering is on). */
   add?: ReactNode;
@@ -189,7 +267,7 @@ export function ProductView({
         <PriceBlock p={p} priced={mayPrice(role)} />
         {add !== undefined && priceView(p)?.kind === 'price' && add}
         <BundleBlock p={p} />
-        <ProductOffers p={p} onOffer={onOffer} />
+        <ProductOffers p={p} role={role} onOpen={onOpen} />
       </Sheet>
       <Sheet label="Specifications">
         <Text style={p_.blockTitle} accessibilityRole="header">
@@ -221,7 +299,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
         <ProductView
           p={p}
           role={role}
-          onOffer={(o) => nav.open({ name: 'offer', id: o })}
+          onOpen={nav.open}
           gallery={<Gallery p={p} />}
           add={ordering ? <AddToCart productId={p.id} /> : undefined}
         />
@@ -298,6 +376,41 @@ const p_ = StyleSheet.create({
     gap: 4,
   },
   blockTitle: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  bhead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  blockTitleIn: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  pct: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: t.amber500,
+  },
+  brow: { gap: 10, paddingRight: 16 },
+  bc: {
+    width: 176,
+    minHeight: 112,
+    padding: 12,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: 8,
+    backgroundColor: t.surface,
+    justifyContent: 'space-between',
+  },
+  bcText: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: t.ink900 },
+  bcLead: { fontFamily: fontFamily.bold, backgroundColor: t.gold400, color: t.ink900 },
+  bcFoot: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  bcBank: {
+    flex: 1,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.ink600,
+  },
+  bcAmount: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 10, minHeight: 32 },
+  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   item: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: t.ink900 },
   spec: {
     flexDirection: 'row',
