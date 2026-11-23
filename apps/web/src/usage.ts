@@ -7,6 +7,7 @@ import {
   type ClientEventKind,
   type UsageSendResult,
   type ClientUsageEvent,
+  type BrandStoreSection,
 } from '@mygronext/shared';
 import { ApiError, apiPost } from './api/client';
 
@@ -30,8 +31,12 @@ export async function sendUsage(events: ClientUsageEvent[]): Promise<UsageSendRe
 
 export const usage = new UsageQueue({ send: sendUsage });
 
-export function recordUsage(kind: ClientEventKind, subjectId?: string): void {
-  usage.record(kind, subjectId);
+export function recordUsage(
+  kind: ClientEventKind,
+  subjectId?: string,
+  section?: BrandStoreSection,
+): void {
+  usage.record(kind, subjectId, section);
   if (usage.size() >= 20) void usage.flush();
 }
 

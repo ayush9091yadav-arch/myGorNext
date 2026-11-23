@@ -233,6 +233,10 @@
     align-items: start;
     gap: 24px;
   }
+  /* Ruling 406: the list keeps the wide column while the filters are still loading (the skeleton). */
+  .plist-main {
+    grid-column: -2 / -1;
+  }
   .plist-aside {
     display: block;
     position: sticky;

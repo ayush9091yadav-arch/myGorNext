@@ -101,6 +101,12 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-person leak: recent views never show a colleague's or another firm's",
     roleTest: 'role: every role reads its recent views; only price roles get a price',
   },
+  // Ruling 419: the Home banners (the same for every firm but for the audience) and "Offers for
+  // you" (a brand the firm buys first; a price for price roles only).
+  'GET /v1/catalogue/home/hero': {
+    leakTest: "two-dealer leak: offers for you never follows firm B's purchases",
+    roleTest: 'role: every role reads the banners; only price roles get a price',
+  },
   'GET /v1/catalogue/searches': {
     leakTest:
       "two-person leak: search history never shows a colleague's or another firm's searches",
@@ -127,6 +133,12 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest:
       'two-dealer leak: similar products are the same for every firm and log only the session firm',
     roleTest: 'role: every role gets similar products; only owner and purchaser get prices',
+  },
+  // Ruling 418: a brand's store, the same for every firm; prices per role as cards.
+  'GET /v1/catalogue/brands/:slug': {
+    leakTest:
+      'two-dealer leak: a brand store is the same for every firm and logs only the session firm',
+    roleTest: 'role: every role can open a brand store; signed out is 401',
   },
   // Plan 7. Offers and bundles are the same for every partner and carry no price of their own.
   'GET /v1/catalogue/offers': {

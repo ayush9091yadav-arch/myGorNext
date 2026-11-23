@@ -1068,6 +1068,8 @@
   .cart-saved {
     border: 1px solid var(--line-300);
   }
+}
+
 /* ---------------- Buy again (Rulings 258, 406) ---------------- */
 .again {
   display: grid;
@@ -1095,7 +1097,7 @@
   display: block;
   text-align: center;
 }
-.again-btn {
+.again-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1109,12 +1111,12 @@
   font-weight: 600;
   box-shadow: var(--shadow-btn);
 }
-.again-btn:not(:disabled):hover,
-.again-btn:not(:disabled):active {
+.again-pill:not(:disabled):hover,
+.again-pill:not(:disabled):active {
   border-color: var(--btn-buy-pressed);
   background: var(--btn-buy-pressed);
 }
-.again-btn:disabled {
+.again-pill:disabled {
   opacity: 0.6;
   cursor: progress;
 }

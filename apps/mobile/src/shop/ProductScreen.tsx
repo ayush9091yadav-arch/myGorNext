@@ -32,6 +32,7 @@ import {
   type Product,
   type ProductCard,
   type Role,
+  visitStoreLabel,
 } from '@mygronext/shared';
 import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
@@ -267,7 +268,18 @@ export function ProductView({
     <>
       <Sheet label="Product">
         {gallery}
-        <Text style={p_.brand}>{p.brand}</Text>
+        {/* Ruling 418: Amazon's "Visit the HP store" under the gallery. */}
+        {p.brandSlug ? (
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            onPress={() => onOpen({ name: 'brand', slug: p.brandSlug ?? '', title: p.brand })}
+          >
+            <Text style={[p_.brand, p_.store]}>{visitStoreLabel(p.brand)}</Text>
+          </Pressable>
+        ) : (
+          <Text style={p_.brand}>{p.brand}</Text>
+        )}
         <Text style={p_.name} accessibilityRole="header">
           {p.name}
         </Text>
@@ -470,6 +482,8 @@ const p_ = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingTop: 10 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: t.line300 },
   dotOn: { backgroundColor: t.ink900 },
+  // Ruling 418: the store link reads as a link (amber ink, sentence case).
+  store: { letterSpacing: 0, textTransform: 'none', fontSize: 14, color: t.amber800 },
   brand: {
     marginTop: 14,
     fontFamily: fontFamily.semibold,

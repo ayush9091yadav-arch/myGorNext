@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { z } from 'zod';
-import { SwitchFirmResponse, callUrl, can, type Role } from '@mygronext/shared';
+import { SwitchFirmResponse, brandFromHash, callUrl, can, type Role } from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { useMe, useSession } from '../session';
 import { BoughtBefore, ProductList } from '../catalogue/ProductList';
+import { BrandStorePage } from '../catalogue/BrandStore';
 import { ProductPage } from '../catalogue/ProductPage';
 import { OfferPage } from '../catalogue/OfferPage';
 import { Offers } from '../catalogue/Offers';
@@ -34,6 +35,8 @@ import './app.css';
 export type Page = 'home' | 'shop' | 'orders' | 'outstanding' | 'documents' | 'account';
 /** Catalogue pages under the Shop tab. */
 type SubPage =
+  // Ruling 418: a brand's store.
+  | 'brand'
   | 'products'
   | 'product'
   | 'bought'
@@ -111,7 +114,9 @@ function routeFromHash(role: Role, f: Features): Route {
   // Plan 10 (Ruling 195): the notification centre, under Home.
   if (h === 'notifications') return { page: 'notifications', arg: '' };
   // Ruling 401: Letters, only for a role that may read them; else Home.
-  if (h === 'letters') return can(role, 'letters.view') ? { page: 'letters', arg: '' } : HOME;
+  const lettersOf = /^letters(?:\?brand=([A-Za-z0-9_-]{1,64}))?$/.exec(h);
+  if (lettersOf)
+    return can(role, 'letters.view') ? { page: 'letters', arg: lettersOf[1] ?? '' } : HOME;
   const letter = /^letter\/(.+)$/.exec(h);
   if (letter?.[1]) {
     if (!can(role, 'letters.view')) return HOME;
@@ -127,6 +132,11 @@ function routeFromHash(role: Role, f: Features): Route {
   if (one?.[1])
     return isUuid(one[1]) ? { page: 'product', arg: one[1] } : { page: 'shop', arg: '' };
   if (h === 'bought') return { page: 'bought', arg: '' };
+  // Ruling 418: `#brand/<slug>`; a malformed one opens Shop.
+  if (h.startsWith('brand/')) {
+    const slug = brandFromHash(h);
+    return slug === null ? { page: 'shop', arg: '' } : { page: 'brand', arg: slug };
+  }
   const offers = /^offers(?:\?(.*))?$/.exec(h);
   if (offers) return { page: 'offers', arg: offers[1] ?? '' };
   const offer = /^offer\/(.+)$/.exec(h);
@@ -138,6 +148,7 @@ function routeFromHash(role: Role, f: Features): Route {
 
 /** The tab a page sits under. */
 const tabOf = (p: Route['page']): Page =>
+  p === 'brand' ||
   p === 'products' ||
   p === 'product' ||
   p === 'bought' ||
@@ -505,6 +516,8 @@ export function Shell() {
             <ProductList key={route.arg} qs={route.arg} onFindDocument={findDocument} />
           ) : page === 'product' ? (
             <ProductPage key={route.arg} id={route.arg} from={productFrom.current.from} />
+          ) : page === 'brand' ? (
+            <BrandStorePage key={route.arg} slug={route.arg} />
           ) : page === 'bought' ? (
             <BoughtBefore />
           ) : page === 'offers' ? (
@@ -514,7 +527,7 @@ export function Shell() {
           ) : page === 'report' ? (
             <Report />
           ) : page === 'letters' ? (
-            <LettersPage />
+            <LettersPage key={route.arg} brand={route.arg || undefined} />
           ) : page === 'letter' ? (
             <LetterPage key={route.arg} id={route.arg} />
           ) : page === 'notifications' ? (

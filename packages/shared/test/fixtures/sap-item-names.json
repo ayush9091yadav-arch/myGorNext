@@ -370,11 +370,11 @@
   ],
   [
    "Air Conditioner Vestar Inverter 3 Star (VASYA123IF6T) Idu. & Odu.",
-   "1 ton · 3★ · Inverter"
+   "1 ton · Split · 3★ · Inverter"
   ],
   [
    "Air Conditioner Vestar Inverter 3 Star (VASYB123IIFT) Idu. & Odu.",
-   "1 ton · 3★ · Inverter"
+   "1 ton · Split · 3★ · Inverter"
   ],
   [
    "Air Conditioner Vestar Split 2 Star (VASKR182AMH) Idu. & Odu.",
@@ -398,11 +398,11 @@
   ],
   [
    "Air Conditioner Vestar Inverter 3 Star (VASYB123IIFT)",
-   "1 ton · 3★ · Inverter"
+   "1 ton · Split · 3★ · Inverter"
   ],
   [
    "Air Conditioner Vestar Inverter 3 Star (VAOYB123IIFT)",
-   "1 ton · 3★ · Inverter"
+   "1 ton · Split · 3★ · Inverter"
   ],
   [
    "Air Conditioner BPL SAC 18K Fixed Speed 1.5 Ton 3 Star FS1.5T3S (BAS-F183APPW5)",
@@ -568,19 +568,19 @@
   ],
   [
    "Washing Machine Vestar VWTTL65B1GY",
-   null
+   "6.5 kg · Top load · Fully auto"
   ],
   [
    "Washing Machine Vestar VWTTL75B2GY",
-   null
+   "7.5 kg · Top load · Fully auto"
   ],
   [
    "Washing Machine Vestar VWTFL60QBWW",
-   null
+   "6 kg · Front load · Fully auto"
   ],
   [
    "Washing Machine Vestar VWTFL60QBWGN",
-   null
+   "6 kg · Front load · Fully auto"
   ]
  ],
  "Led-TV Smart (18%)": [
@@ -610,11 +610,11 @@
   ],
   [
    "Led BPL 43FHD Hometheatre 43FG220 Tv",
-   "43\" · FHD"
+   "43\" · FHD · Smart"
   ],
   [
    "Led BPL 40FHD Hometheatre 40FG220 Tv",
-   "40\" · FHD"
+   "40\" · FHD · Smart"
   ],
   [
    "Led BPL 50Q WebOS Hometheatre Onkyo 50QF7540 QLED WTV (3 Years)",
@@ -626,7 +626,7 @@
   ],
   [
    "Led BPL 32HD Hometheatre Onkyo GTV32HE5341 Led Tv",
-   "32\" · HD"
+   "32\" · HD · Smart"
   ],
   [
    "Led BPL 32Q Smart Plus 32QF2500 QLED TV",
@@ -652,7 +652,7 @@
  "Led-TV-Smart": [
   [
    "Led BPL 55 4K Hometheatre Onkyo 55UF2340 Led Tv",
-   "55\" · 4K"
+   "55\" · 4K · Smart"
   ],
   [
    "Led BPL 40F Smart Tv Plus 40FF2340 Tv",
@@ -660,15 +660,15 @@
   ],
   [
    "Led BPL 43 4K Hometheatre Onkyo JioTv43UF6340 Led Tv",
-   "43\" · 4K"
+   "43\" · 4K · Smart"
   ],
   [
    "Led BPL 55Q Hometheatre Onkyo 55Q-F5540 QLED Tv",
-   "55\""
+   "55\" · Smart"
   ],
   [
    "Led BPL 65Q Hometheatre Harman 65U-E5530 QLED Tv",
-   "65\" · 4K"
+   "65\" · 4K · Smart"
   ],
   [
    "Led Intex WOS6530U 4K UHD TV SMT",
@@ -680,11 +680,11 @@
   ],
   [
    "Led BPL 55U Hometheatre Onkyo 55U-E7340 Led Tv",
-   "55\" · 4K"
+   "55\" · 4K · Smart"
   ],
   [
    "Led BPL 43F Hometheatre Onkyo 43F-E5340 Led Tv",
-   "43\" · FHD"
+   "43\" · FHD · Smart"
   ],
   [
    "Led Hyundai 43HD Cloud Smart SHY43FA3K4",
@@ -704,11 +704,11 @@
   ],
   [
    "Led BPL 43Q Hometheatre Onkyo GTV43QF5540 QLED Tv",
-   "43\""
+   "43\" · Smart"
   ],
   [
    "Led BPL 43 4K Hometheatre Onkyo 43U-E5340 Led Tv",
-   "43\" · 4K"
+   "43\" · 4K · Smart"
   ],
   [
    "Led Intex 5016 4K UBTR TV SMT",

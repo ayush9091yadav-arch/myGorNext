@@ -2,7 +2,7 @@ import type { CategoryCode, CategoryTile, MenuTile } from '@mygronext/shared';
 import type { IconName } from '../account/icons';
 import { cx } from '../account/ui';
 import { Photo } from './ProductCard';
-import { listHash, productHash } from './useCatalogue';
+import { brandHash, listHash, productHash } from './useCatalogue';
 
 /** A neutral glyph per category, for groups that have no photo yet. */
 export const CATEGORY_GLYPH: Readonly<Record<CategoryCode, IconName>> = {
@@ -63,7 +63,9 @@ export function TileList({ tiles, label }: { tiles: readonly MenuTile[]; label?:
                 ? listHash(x.open.list)
                 : 'product' in x.open
                   ? productHash(x.open.product)
-                  : '#bought'
+                  : 'brand' in x.open
+                    ? brandHash(x.open.brand)
+                    : '#bought'
             }
           >
             <Photo id={x.photo} alt="" name={x.key.startsWith('b-') ? x.label : undefined} />

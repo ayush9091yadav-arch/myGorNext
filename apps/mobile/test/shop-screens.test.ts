@@ -430,7 +430,7 @@ describe('shop menu (decisions 106, 124)', () => {
     expect(open).toHaveBeenLastCalledWith({ name: 'products', query: { new: '1' } });
   });
 
-  it('Brands: brand tiles open the brand list', () => {
+  it('Brands: brand tiles open the brand store (Ruling 418)', () => {
     const open = vi.fn();
     const tree = render(ss.ShopMenuView, {
       d: d(),
@@ -442,7 +442,7 @@ describe('shop menu (decisions 106, 124)', () => {
     expect(textOf(tree)).toContain('Shop by brand');
     const tile = all(tree).find((e) => e.props['accessibilityLabel'] === 'Nova, 3 products');
     (tile?.props['onPress'] as () => void)();
-    expect(open).toHaveBeenCalledWith({ name: 'products', query: { brand: 'nova' } });
+    expect(open).toHaveBeenCalledWith({ name: 'brand', slug: 'nova' });
   });
 });
 
@@ -903,9 +903,11 @@ describe('home, shop first (Rulings 127, 137)', () => {
     const at = (x: string) => src.indexOf(x);
     const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
     expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<DeliverToRow'));
-    expect(at('<CatalogueRails')).toBeGreaterThan(0);
-    expect(at('<CatalogueRails')).toBeLessThan(at('<SummaryCards'));
-    expect(at('<SummaryCards')).toBeLessThan(at('title="Your account"'));
+    // Ruling 419: shortcuts, banners and cards (they replace the summary cards), then the rails.
+    expect(at('<HomeHero')).toBeGreaterThan(0);
+    expect(at('<HomeHero')).toBeLessThan(at('<CatalogueRails'));
+    expect(at('<CatalogueRails')).toBeLessThan(at('title="Your account"'));
+    expect(src).not.toMatch(/<SummaryCards/);
     expect(src).not.toMatch(/AgeingBar|glanceCards|BigAmount/);
   });
 

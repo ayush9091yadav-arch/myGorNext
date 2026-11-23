@@ -34,6 +34,7 @@ import {
   wideRows,
   withPriceRange,
   withoutFilters,
+  visitStoreLabel,
   type CategoryCode,
   type LandingCount,
   type ListQuery,
@@ -171,6 +172,7 @@ function openTarget(
   if ('list' in to) nav.open({ name: 'products', query: to.list });
   else if ('product' in to) nav.open({ name: 'product', id: to.product });
   else if ('bought' in to) nav.open({ name: 'bought' });
+  else if ('brand' in to) nav.open({ name: 'brand', slug: to.brand });
   else nav.open({ name: 'offers', filter: {} });
 }
 
@@ -760,6 +762,11 @@ export function ProductListScreen({
   });
   const sort = query.sort ?? defaultSort(query);
   const shownData = first ?? last;
+  const brandSlugs = listValues(query.brand);
+  const oneBrand =
+    brandSlugs.length === 1
+      ? (shownData?.facets.brands.find((x) => x.slug === brandSlugs[0]) ?? null)
+      : null;
   const priceOrderOff = priceOff || withheld;
   return (
     <>
@@ -771,6 +778,13 @@ export function ProductListScreen({
           </Text>
           {first && <Text style={m_.sub}>{countText(first.total, 'item', 'items')}</Text>}
           {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
+          {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
+          {oneBrand && (
+            <TextLink
+              label={visitStoreLabel(oneBrand.name)}
+              onPress={() => nav.open({ name: 'brand', slug: oneBrand.slug, title: oneBrand.name })}
+            />
+          )}
         </View>
         {(q.state === 'loading' || refused) && <SkeletonProductGrid cards={6} />}
         {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}

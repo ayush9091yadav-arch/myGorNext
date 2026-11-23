@@ -8,7 +8,7 @@ import {
 } from '@mygronext/shared';
 import { z } from 'zod';
 import { apiPost } from '../api/client';
-import { listHash, productHash } from '../catalogue/useCatalogue';
+import { brandHash, productHash } from '../catalogue/useCatalogue';
 import { useUsageView } from '../usage';
 import { Icon } from './icons';
 import { queryCache, useAccountQuery } from './useAccountQuery';
@@ -31,7 +31,8 @@ export function announcementHref(l: AnnouncementLink): string {
     case 'offer':
       return `#offer/${l.id}`;
     case 'brand':
-      return listHash({ brand: l.slug });
+      // Ruling 418: the brand's store.
+      return brandHash(l.slug);
     case 'letter':
       return `#letter/${l.id}`;
     case 'orders':

@@ -45,6 +45,7 @@ export interface CardRow {
 }
 
 export interface ProductRow extends CardRow {
+  brand_slug: string;
   /** Ruling 415: the stored key specs (null: none read, or not synced since migration 054). */
   specs: unknown;
   part_no: string | null;
@@ -547,7 +548,7 @@ export async function productsPage(
 
 export async function product(tx: DealerTx, id: string, today: string): Promise<ProductRow> {
   const r = await tx.query<ProductRow>(
-    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty, i.specs,
+    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty, i.specs, b.slug AS brand_slug,
             COALESCE(i.category, g.category) AS category,
             g.slug AS group_slug, g.name AS group_name,
             ARRAY(SELECT p.id::text FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord)

@@ -181,7 +181,7 @@ describe('catalogue sync', () => {
         groups: [
           { code: 'LAPTOP', name: 'Laptop', listed: true, category: 'IT' },
           { code: 'FRIDGE', name: 'Refrigerator', listed: true, category: 'CE' },
-          { code: 'TV', name: 'Led-TV-Smart', listed: true, category: 'CE' },
+          { code: 'TV', name: 'Led-TV (18%)', listed: true, category: 'CE' },
         ],
       },
     );

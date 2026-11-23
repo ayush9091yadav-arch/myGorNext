@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BRAND_STORE_SECTIONS, type BrandStoreSection } from './brand-store.js';
 import type { ListQuery } from './catalogue-view.js';
 
 /**
@@ -60,6 +61,9 @@ export const CLIENT_EVENT_KINDS = [
   'letter_view',
   // Ruling 411: the announcement bar shown (once per announcement per screen open).
   'announcement_view',
+  // Ruling 419: a Home banner shown (once per banner per Home open) and opened.
+  'banner_view',
+  'banner_click',
 ] as const;
 
 /**
@@ -97,6 +101,7 @@ export const USAGE_SUBJECT_TYPES = [
   'scheme',
   'letter',
   'announcement',
+  'banner',
 ] as const;
 export type UsageSubjectType = (typeof USAGE_SUBJECT_TYPES)[number];
 
@@ -117,6 +122,8 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   notification_open: 'notification',
   letter_view: 'letter',
   announcement_view: 'announcement',
+  banner_view: 'banner',
+  banner_click: 'banner',
 };
 
 /** At most this many events in one POST /v1/events. */
@@ -151,6 +158,8 @@ export const SUBJECT_ID: Readonly<Record<UsageSubjectType, z.ZodType<string>>> =
   scheme: Uuid,
   letter: Uuid,
   announcement: Uuid,
+  // Ruling 419: m1..m8 (managed slots), offer-<brand>, new, bundles (home-hero BannerId).
+  banner: z.string().regex(/^(m[1-8]|offer-[a-z0-9-]{1,58}|new|bundles)$/),
 };
 
 /** One event as the web or the app sends it. `queuedSec`: how long it waited on the phone. */
@@ -158,6 +167,11 @@ export const ClientUsageEvent = z.strictObject({
   kind: z.enum(CLIENT_EVENT_KINDS),
   subjectId: z.string().min(1).max(64).optional(),
   queuedSec: z.number().int().min(0).max(USAGE_MAX_AGE_SEC).optional(),
+  /**
+   * Ruling 418: a brand store's section the person followed (a product, an offer, a chip, "See
+   * all"), on `brand_view` only; any other kind with a section is dropped.
+   */
+  section: z.enum(BRAND_STORE_SECTIONS).optional(),
 });
 export type ClientUsageEvent = z.infer<typeof ClientUsageEvent>;
 
@@ -169,6 +183,7 @@ export type UsageEventsBody = z.infer<typeof UsageEventsBody>;
 
 /** True when a client event names a subject of the right type, or none when it must not. */
 export function clientSubjectOk(e: ClientUsageEvent): boolean {
+  if (e.section !== undefined && e.kind !== 'brand_view') return false;
   const t = CLIENT_EVENT_SUBJECT[e.kind];
   if (t === null) return e.subjectId === undefined;
   return e.subjectId !== undefined && SUBJECT_ID[t].safeParse(e.subjectId).success;
@@ -194,7 +209,8 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   product_view: NoProps,
   category_view: NoProps,
   group_view: NoProps,
-  brand_view: NoProps,
+  // Ruling 418: from a brand store, the section followed; else nothing.
+  brand_view: z.union([NoProps, z.strictObject({ section: z.enum(BRAND_STORE_SECTIONS) })]),
   offer_view: NoProps,
   offer_list_view: NoProps,
   // Ruling 416: never the dealer's typed price, nor how it was shared.
@@ -242,6 +258,8 @@ export const USAGE_PROPS: Readonly<Record<UsageEventKind, z.ZodType<Record<strin
   letter_download: z.strictObject({ type: z.enum(['pdf', 'jpeg', 'png']) }),
   // Ruling 411 (subject: the announcement).
   announcement_view: NoProps,
+  banner_view: NoProps,
+  banner_click: NoProps,
   announcement_dismiss: NoProps,
   scheme_view: NoProps,
   scheme_join: NoProps,
@@ -295,10 +313,13 @@ export function listViewEvents(q: ListQuery): { kind: ClientEventKind; subjectId
 export interface QueuedUsageEvent {
   kind: ClientEventKind;
   subjectId?: string;
+  /** Ruling 418: the brand store section followed (brand_view only). */
+  section?: BrandStoreSection;
   at: number;
 }
 
-const eventKey = (e: QueuedUsageEvent): string => `${e.at}:${e.kind}:${e.subjectId ?? ''}`;
+const eventKey = (e: QueuedUsageEvent): string =>
+  `${e.at}:${e.kind}:${e.subjectId ?? ''}:${e.section ?? ''}`;
 
 /** What the sender says about a batch: sent, try later (offline, rate limited), or refused. */
 export type UsageSendResult = 'sent' | 'retry' | 'drop';
@@ -348,17 +369,29 @@ export class UsageQueue {
     return this.load();
   }
 
-  record(kind: ClientEventKind, subjectId?: string): void {
-    const e: ClientUsageEvent = { kind, ...(subjectId === undefined ? {} : { subjectId }) };
-    if (!clientSubjectOk(e)) return;
+  record(kind: ClientEventKind, subjectId?: string, section?: BrandStoreSection): void {
+    const e: ClientUsageEvent = {
+      kind,
+      ...(subjectId === undefined ? {} : { subjectId }),
+      ...(section === undefined ? {} : { section }),
+    };
+    if (!ClientUsageEvent.safeParse(e).success || !clientSubjectOk(e)) return;
     const at = this.now();
-    const key = `${kind}:${subjectId ?? ''}`;
+    const key = `${kind}:${subjectId ?? ''}:${section ?? ''}`;
     const before = this.last.get(key);
     if (before !== undefined && at - before < (this.opts.dedupeMs ?? 2_000)) return;
     this.last.set(key, at);
     if (this.last.size > 500) this.last = new Map([...this.last].slice(-250));
     const max = this.opts.max ?? USAGE_QUEUE_MAX;
-    const q = [...this.load(), { kind, ...(subjectId === undefined ? {} : { subjectId }), at }];
+    const q = [
+      ...this.load(),
+      {
+        kind,
+        ...(subjectId === undefined ? {} : { subjectId }),
+        ...(section === undefined ? {} : { section }),
+        at,
+      },
+    ];
     this.save(q.length > max ? q.slice(q.length - max) : q);
   }
 
@@ -379,6 +412,7 @@ export class UsageQueue {
         const wire = batch.map((e) => ({
           kind: e.kind,
           ...(e.subjectId === undefined ? {} : { subjectId: e.subjectId }),
+          ...(e.section === undefined ? {} : { section: e.section }),
           queuedSec: Math.min(USAGE_MAX_AGE_SEC, Math.max(0, Math.round((now - e.at) / 1000))),
         }));
         let r: UsageSendResult;

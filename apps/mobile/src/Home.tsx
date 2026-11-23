@@ -99,7 +99,11 @@ export function Home({ me }: { me: Me }) {
   });
   const mayShop = tabs.includes('shop');
   // Ruling 401: the letter a notice or the Home strip opens on the Letters page (a key per open).
-  const [letterOpen, setLetterOpen] = useState<{ n: number; id: string | null }>({
+  const [letterOpen, setLetterOpen] = useState<{
+    n: number;
+    id: string | null;
+    brand?: string;
+  }>({
     n: 0,
     id: null,
   });
@@ -259,6 +263,19 @@ export function Home({ me }: { me: Me }) {
     [pages],
   );
 
+  /** Ruling 418: a brand store's "See all" letters: the list on that brand, over the You tab. */
+  const openLetters = useCallback(
+    (brand: string) => {
+      if (!pages.includes('letters')) return;
+      setReporting(false);
+      setNotifying(false);
+      setLetterOpen((o) => ({ n: o.n + 1, id: null, brand }));
+      setPage('letters');
+      setTab('account');
+    },
+    [pages],
+  );
+
   /** Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays). */
   const goNotice = useCallback(
     (l: NotificationLink) => {
@@ -375,7 +392,8 @@ export function Home({ me }: { me: Me }) {
     if (l.target === 'product' || l.target === 'offer') {
       if (mayShop) openShop({ name: l.target, id: l.id });
     } else if (l.target === 'brand') {
-      if (mayShop) openShop({ name: 'products', query: { brand: l.slug } });
+      // Ruling 418: a brand link opens the brand's store.
+      if (mayShop) openShop({ name: 'brand', slug: l.slug });
     } else if (l.target === 'orders') {
       if (mayViewOrders(me)) openOrdering(ORDERS_ROUTE);
     } else if (l.target === 'outstanding') go('outstanding');
@@ -510,6 +528,8 @@ export function Home({ me }: { me: Me }) {
                           open={openShop}
                           back={backShop}
                           findDocument={findDocument}
+                          openLetter={openLetter}
+                          openLetters={openLetters}
                           firmName={me.firm.name}
                         />
                       )}
@@ -579,6 +599,7 @@ export function Home({ me }: { me: Me }) {
                                           <LettersScreen
                                             key={letterOpen.n}
                                             initialOpen={letterOpen.id}
+                                            initialBrand={letterOpen.brand}
                                             onBack={backToYou}
                                           />
                                         )}

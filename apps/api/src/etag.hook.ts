@@ -19,6 +19,8 @@ export const ETAG_ROUTES: Readonly<Record<string, 'revalidate' | 'money'>> = {
   '/v1/catalogue/home': 'revalidate',
   // Ruling 406: per person (the tag hashes the person).
   '/v1/catalogue/home/recent': 'revalidate',
+  // Ruling 419: the Home banners and "Offers for you".
+  '/v1/catalogue/home/hero': 'revalidate',
   '/v1/catalogue/searches': 'revalidate',
   '/v1/catalogue/products': 'revalidate',
   '/v1/catalogue/products/:id': 'revalidate',

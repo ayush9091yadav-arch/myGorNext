@@ -1,0 +1,443 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  BANNER_AUTO_MS,
+  DocumentsResponse,
+  HOME_HERO_PATH,
+  HomeHero as HomeHeroResponse,
+  OrdersResponse,
+  OutstandingResponse,
+  WishlistResponse,
+  bannerAutoAdvance,
+  can,
+  dayMonth,
+  heroCards,
+  istToday,
+  nextBanner,
+  shortcutsFor,
+  type BannerTarget,
+  type CatalogueHome,
+  type HeroCard,
+  type HomeBanner,
+  type Shortcut,
+} from '@mygronext/shared';
+import { CardPrice, Photo } from '../catalogue/ProductCard';
+import { listHash, offersHash, productHash, useCatalogueHome } from '../catalogue/useCatalogue';
+import { orderingOf } from '../orders/cart';
+import { useMe } from '../session';
+import { recordUsage } from '../usage';
+import { formatInr } from './format';
+import { Icon, type IconName } from './icons';
+import { cx } from './ui';
+import { useAccountQuery } from './useAccountQuery';
+import './home-hero.css';
+
+/**
+ * The rich Home (Ruling 419, owner 23-11-2026: "add image like Amazon, our app is very bland"):
+ * under the band, a row of round shortcuts; a hero carousel of banners (managed in
+ * content.home_banner with the admin CLI, else made from live data); and a row of white cards
+ * over the banner's foot. Never a "Buy for" price or any figure from a brand offer (Ruling 347),
+ * never a day goods will come (Ruling 92), never which approval is pending (Ruling 397), no
+ * ledger (Ruling 399). Every read goes through the shared cache (Ruling 396).
+ */
+
+/** Where a banner opens, as a hash. */
+export function bannerHref(t: BannerTarget): string {
+  switch (t.type) {
+    case 'offer':
+      return `#offer/${t.id}`;
+    case 'offers':
+      return offersHash(t.brand === undefined ? {} : { brand: t.brand });
+    case 'brand':
+      return listHash({ brand: t.slug });
+    case 'category':
+      return listHash({ category: t.code });
+    case 'product':
+      return productHash(t.id);
+    case 'bundles':
+      return listHash({ has: 'bundle' });
+    case 'new':
+      return listHash({ new: '1' });
+  }
+}
+
+const SHORTCUT_HREF: Record<Shortcut['key'], string> = {
+  offers: offersHash(),
+  bundles: listHash({ has: 'bundle' }),
+  new: listHash({ new: '1' }),
+  wishlist: '#wishlist',
+  bought: '#bought',
+  orders: '#orders',
+  outstanding: '#outstanding',
+  letters: '#letters',
+  brands: '#shop',
+};
+
+const SHORTCUT_ICON: Record<Shortcut['key'], IconName> = {
+  offers: 'percent',
+  bundles: 'box',
+  new: 'shop',
+  wishlist: 'heart',
+  bought: 'cart',
+  orders: 'orders',
+  outstanding: 'dues',
+  letters: 'documents',
+  brands: 'shop',
+};
+
+/** The tones the banners take in turn (tokens; the face fades into the page at its foot). */
+const TONES = 3;
+
+/** The round shortcut row. */
+export function ShortcutRow({
+  tiles,
+}: {
+  tiles: readonly (Shortcut & { photo: string | null })[];
+}) {
+  if (tiles.length === 0) return null;
+  return (
+    <nav className="hh-shortcuts" aria-label="Shortcuts">
+      <ul>
+        {tiles.map((x) => (
+          <li key={x.key}>
+            <a href={SHORTCUT_HREF[x.key]}>
+              <span className={cx('hh-circle', x.photo === null && 'is-icon')}>
+                {x.photo !== null ? (
+                  <Photo id={x.photo} alt="" className="hh-circle-ph" />
+                ) : (
+                  <Icon name={SHORTCUT_ICON[x.key]} size={28} />
+                )}
+              </span>
+              <span className="hh-label">{x.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+const reducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * The banner carousel: CSS scroll-snap (swipe or trackpad), dots, Previous / Next on a computer.
+ * It moves on every 5 s; never with Reduce Motion, never while the pointer or focus is on it, and
+ * never while the tab is hidden. Each banner is a link; banner_view once per banner shown,
+ * banner_click on open.
+ */
+export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
+  const track = useRef<HTMLUListElement>(null);
+  const [index, setIndex] = useState(0);
+  const [held, setHeld] = useState(false);
+  const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden');
+  const seen = useRef(new Set<string>());
+
+  useEffect(() => {
+    const on = () => setHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+
+  const shown = banners[Math.min(index, banners.length - 1)];
+  useEffect(() => {
+    if (!shown || seen.current.has(shown.id)) return;
+    seen.current.add(shown.id);
+    recordUsage('banner_view', shown.id);
+  }, [shown]);
+
+  const goTo = useCallback((i: number) => {
+    const el = track.current;
+    if (!el) return;
+    el.scrollTo({ left: i * el.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, []);
+
+  const auto = bannerAutoAdvance({
+    count: banners.length,
+    reduced: reducedMotion(),
+    paused: held,
+    hidden,
+  });
+  useEffect(() => {
+    if (!auto) return;
+    const id = setTimeout(() => goTo(nextBanner(index, banners.length)), BANNER_AUTO_MS);
+    return () => clearTimeout(id);
+  }, [auto, index, banners.length, goTo]);
+
+  if (banners.length === 0) return null;
+  return (
+    <section
+      className="hh-carousel"
+      aria-roledescription="carousel"
+      aria-label="Highlights"
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+      onTouchStart={() => setHeld(true)}
+      onTouchEnd={() => setHeld(false)}
+    >
+      <ul
+        ref={track}
+        className="hh-track"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const i = Math.round(el.scrollLeft / Math.max(el.clientWidth, 1));
+          if (i !== index) setIndex(i);
+        }}
+      >
+        {banners.map((b, i) => (
+          <li
+            key={b.id}
+            className={`hh-slide tone-${i % TONES}`}
+            aria-roledescription="slide"
+            aria-label={`${i + 1} of ${banners.length}`}
+          >
+            <a
+              href={bannerHref(b.target)}
+              onClick={() => recordUsage('banner_click', b.id)}
+              tabIndex={i === index ? 0 : -1}
+            >
+              <span className="hh-words">
+                <span className="hh-head">{b.headline}</span>
+                {b.sub !== null && <span className="hh-sub">{b.sub}</span>}
+                {b.brand !== null && <span className="hh-mark">{b.brand}</span>}
+              </span>
+              <span className="hh-plate">
+                {b.photo !== null ? (
+                  <Photo id={b.photo.id} alt="" size="full" eager={i === 0} />
+                ) : b.image !== null ? (
+                  <img src={b.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} />
+                ) : null}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {banners.length > 1 && (
+        <>
+          <button
+            type="button"
+            className="hh-step prev"
+            aria-label="Previous banner"
+            onClick={() => goTo(index === 0 ? banners.length - 1 : index - 1)}
+          >
+            <Icon name="chevron" size={22} />
+          </button>
+          <button
+            type="button"
+            className="hh-step next"
+            aria-label="Next banner"
+            onClick={() => goTo(nextBanner(index, banners.length))}
+          >
+            <Icon name="chevron" size={22} />
+          </button>
+          <div className="hh-dots">
+            {banners.map((b, i) => (
+              <button
+                key={b.id}
+                type="button"
+                aria-label={`Banner ${i + 1} of ${banners.length}`}
+                aria-current={i === index ? 'true' : undefined}
+                className={cx('hh-dot', i === index && 'is-on')}
+                onClick={() => goTo(i)}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function cardHref(c: HeroCard): string {
+  switch (c.key) {
+    case 'offers':
+    case 'buyAgain':
+      return productHash(c.product.id);
+    case 'deliveries':
+      return '#documents';
+    case 'due':
+      return '#outstanding';
+    case 'orders':
+      return '#orders';
+    case 'wish':
+      return '#wishlist';
+  }
+}
+
+function CardBody({ c }: { c: HeroCard }): ReactNode {
+  switch (c.key) {
+    case 'offers':
+    case 'buyAgain':
+      return (
+        <>
+          <Photo id={c.product.photo?.id} alt="" className="hh-card-ph" />
+          <span className="hh-name">{c.product.name}</span>
+          <CardPrice price={c.product.price} withheld={c.product.priceWithheld} />
+        </>
+      );
+    case 'deliveries':
+      return (
+        <span className="hh-figs">
+          <span className="hh-big">{c.awaiting}</span>
+          <span className="hh-note">Awaiting delivery</span>
+          <span className="hh-big2">
+            {c.out > 0 ? c.out : c.lastDispatched !== null ? dayMonth(c.lastDispatched) : '–'}
+          </span>
+          <span className="hh-note">{c.out > 0 ? 'Out for delivery' : 'Last dispatched'}</span>
+        </span>
+      );
+    case 'due':
+      return (
+        <span className="hh-figs">
+          <span className="hh-money">{formatInr(c.dueThisWeek)}</span>
+          <span className="hh-note">Due this week, with overdue</span>
+          {c.overdue !== '0.00' && (
+            <span className="hh-note is-bad">{formatInr(c.overdue)} overdue</span>
+          )}
+        </span>
+      );
+    case 'orders':
+      return (
+        <span className="hh-figs">
+          <span className="hh-big">{c.waiting}</span>
+          <span className="hh-note">Awaiting approval</span>
+        </span>
+      );
+    case 'wish':
+      return (
+        <>
+          <Photo id={c.first.photo?.id} alt="" glyph="heart" className="hh-card-ph" />
+          <span className="hh-name">{c.first.name}</span>
+          <span className="hh-note">
+            {c.count} {c.count === 1 ? 'product' : 'products'}
+          </span>
+        </>
+      );
+  }
+}
+
+/** The white cards over the banner's foot; nothing when none has data. */
+export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
+  if (cards.length === 0) return null;
+  return (
+    <ul className="hh-cards" aria-label="For you">
+      {cards.map((c) => (
+        <li key={c.key} className="hh-card">
+          <a href={cardHref(c)}>
+            <span className="hh-title">{c.title}</span>
+            <CardBody c={c} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type HomeData = CatalogueHome['data'];
+
+/** A photo for each shortcut from what Home has read (a product of that shelf); else null. */
+export function shortcutPhotos(
+  d: HomeData | undefined,
+  pick: string | null,
+  wish: string | null,
+): Partial<Record<Shortcut['key'], string | null>> {
+  const first = (xs: readonly { photo: { id: string } | null }[] | undefined) =>
+    xs?.find((x) => x.photo !== null)?.photo?.id ?? null;
+  const groups = d?.categories.flatMap((c) => c.groups) ?? [];
+  return {
+    offers: pick,
+    bundles: first(d?.bundles),
+    new: first(d?.newLaunches),
+    bought: first(d?.boughtBefore),
+    wishlist: wish,
+    // A product photo of the biggest item group (the brands live in the Shop menu; no logos,
+    // decision 105).
+    brands: [...groups].sort((a, b) => b.count - a.count).find((g) => g.photo)?.photo?.id ?? null,
+  };
+}
+
+/**
+ * The hero with its reads: the banners and "Offers for you" (one read), the Home rails' read
+ * (shared with the rails below), invoices of the last 30 days (deliveries), Outstanding (its
+ * buckets: open documents only), Your orders, and the Wish List. Each part shows only with data.
+ */
+export function HomeHero() {
+  const me = useMe();
+  const role = me.role;
+  const now = new Date();
+  const today = istToday(now);
+  const from = istToday(new Date(now.getTime() - 30 * 86_400_000));
+  const ordering = orderingOf(me);
+  const mayCredit = can(role, 'credit.view');
+  const mayDocs = can(role, 'documents.list') && me.features.deliveries;
+
+  const qh = useAccountQuery(HOME_HERO_PATH, HomeHeroResponse);
+  const qc = useCatalogueHome();
+  const qi = useAccountQuery(
+    mayDocs ? `/documents?type=IN&from=${from}&to=${today}` : null,
+    DocumentsResponse,
+  );
+  const qo = useAccountQuery(mayCredit ? '/account/outstanding' : null, OutstandingResponse);
+  const qr = useAccountQuery(ordering.view ? '/orders' : null, OrdersResponse);
+  const qw = useAccountQuery('/wishlist', WishlistResponse);
+
+  const h = qh.state === 'ok' ? qh.data : undefined;
+  const d = qc.state === 'ok' ? qc.data : undefined;
+  const wish = qw.state === 'ok' ? qw.data?.items : undefined;
+  const firstWish = wish?.[0];
+
+  const cards = heroCards({
+    offerPick: h?.offerPick ?? null,
+    invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
+    boughtBefore: d?.boughtBefore ?? null,
+    outstanding: qo.state === 'ok' && qo.data ? qo.data : null,
+    ordersWaiting:
+      qr.state === 'ok' && qr.data
+        ? qr.data.items.filter((x) => x.state === 'received' || x.state === 'part_approved').length
+        : null,
+    wish:
+      firstWish === undefined
+        ? null
+        : {
+            count: wish?.length ?? 0,
+            first: {
+              id: firstWish.product.id,
+              name: firstWish.product.name,
+              photo: firstWish.product.photo,
+            },
+          },
+  });
+  const photos = shortcutPhotos(
+    d,
+    h?.offerPick?.photo?.id ?? h?.banners.find((b) => b.photo)?.photo?.id ?? null,
+    firstWish?.product.photo?.id ?? null,
+  );
+  const tiles = shortcutsFor({
+    catalogue: can(role, 'catalogue.view'),
+    orders: ordering.view,
+    outstanding: mayCredit,
+    letters: can(role, 'letters.view'),
+  }).map((s) => ({ ...s, photo: photos[s.key] ?? null }));
+  const banners = h?.banners ?? [];
+
+  return (
+    <div className="hh">
+      <ShortcutRow tiles={tiles} />
+      {banners.length > 0 ? (
+        <div className="hh-stage">
+          <BannerCarousel banners={banners} />
+          <HeroCards cards={cards} />
+        </div>
+      ) : (
+        cards.length > 0 && (
+          <div className="hh-stage is-flat">
+            <HeroCards cards={cards} />
+          </div>
+        )
+      )}
+    </div>
+  );
+}

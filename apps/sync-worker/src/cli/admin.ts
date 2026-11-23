@@ -1,8 +1,11 @@
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import {
+  type BannerRow,
   IndianMobile,
+  MAX_HOME_BANNERS,
   MAX_LOGIN_SLIDES,
+  bannerProblem,
   normaliseMobile,
   slideProblem,
   type SlideRules,
@@ -25,6 +28,13 @@ import type { SapParam } from '../sap/sap-reader.js';
  *   pnpm admin slides:list                           login slides, and why any would be left out
  *   pnpm admin slides:set <order> <image_url> <alt>  sets login slide 1-5 (Task 12c)
  *   pnpm admin slides:disable <order>                hides a login slide (the row stays)
+ *   pnpm admin banners:list                          Home banners, and why any would be left out
+ *   pnpm admin banners:set <slot> --headline <text> (--photo <item code> | --image <url>)
+ *         --target <target> [--sub <text>] [--audience all|IT|CE|SDA] [--from YYYY-MM-DD]
+ *         [--to YYYY-MM-DD]                          sets Home banner 1-8 (Ruling 419); target:
+ *         offer:<id> | offers[:<brand>] | brand:<slug> | category:IT|CE|SDA |
+ *         product:<item code> | bundles | new
+ *   pnpm admin banners:disable <slot>                hides a Home banner (the row stays)
  *   pnpm admin otp:pause [--minutes N]               kill switch 1
  *   pnpm admin otp:resume
  *   pnpm admin sessions:logout-everyone              kill switch 2
@@ -76,6 +86,10 @@ const USAGE = `usage:
   admin slides:list
   admin slides:set <order> <image_url> <alt>
   admin slides:disable <order>
+  admin banners:list
+  admin banners:set <slot> --headline <text> (--photo <item code> | --image <url>) --target <target>
+        [--sub <text>] [--audience all|IT|CE|SDA] [--from YYYY-MM-DD] [--to YYYY-MM-DD]
+  admin banners:disable <slot>
   admin otp:pause [--minutes N]
   admin otp:resume
   admin sessions:logout-everyone
@@ -166,6 +180,31 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
       case 'slides:disable':
         only(p, 1);
         return await slidesDisable(deps, slideOrder(p.pos[0] as string));
+      case 'banners:list':
+        only(p, 0);
+        return await bannersList(deps);
+      case 'banners:set': {
+        only(p, 1, ['headline', 'sub', 'photo', 'image', 'target', 'audience', 'from', 'to']);
+        const f = (k: string) => p.flags.get(k) ?? null;
+        const headline = f('headline');
+        const target = f('target');
+        if (headline === null) throw new UsageError('--headline is required');
+        if (target === null) throw new UsageError('--target is required');
+        return await bannersSet(deps, {
+          slot: bannerSlot(p.pos[0] as string),
+          headline,
+          sub: f('sub'),
+          imageUrl: f('image'),
+          photoItem: f('photo'),
+          target,
+          audience: f('audience') ?? 'all',
+          activeFrom: f('from'),
+          activeTo: f('to'),
+        });
+      }
+      case 'banners:disable':
+        only(p, 1);
+        return await bannersDisable(deps, bannerSlot(p.pos[0] as string));
       case 'otp:pause': {
         only(p, 0, ['minutes']);
         const m = p.flags.get('minutes');
@@ -496,6 +535,124 @@ async function slidesList(deps: AdminDeps): Promise<number> {
       deps.slides ?? NO_SLIDE_RULES,
     );
     if (row.active && why !== null) write(`   left out: ${why}\n`);
+  }
+  return 0;
+}
+
+/** A banner slot as typed: 1..MAX_HOME_BANNERS. */
+function bannerSlot(arg: string): number {
+  if (!/^[1-9]$/.test(arg) || Number(arg) > MAX_HOME_BANNERS)
+    throw new UsageError(`the slot must be a whole number from 1 to ${MAX_HOME_BANNERS}`);
+  return Number(arg);
+}
+
+/**
+ * Sets Home banner `slot` (active), replacing what was there, after the checks the API applies
+ * again when it serves it (bannerProblem: words, one picture, target, audience, dates). The
+ * item codes (`--photo`, `product:<code>`) are checked against the catalogue when served, so a
+ * banner whose product leaves the catalogue is left out, never broken. Refusals are audited.
+ */
+async function bannersSet(deps: AdminDeps, row: BannerRow): Promise<number> {
+  const now = deps.now();
+  const reason = bannerProblem(row, deps.slides ?? NO_SLIDE_RULES);
+  if (reason !== null) {
+    await inTx(deps.db, (tx) => audit(tx, now, 'admin.banners_set_refused', { ...row, reason }));
+    deps.log.error({ slot: row.slot, reason }, 'banners:set refused');
+    return 1;
+  }
+  const replaced = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ replaced: boolean }>(
+      `INSERT INTO content.home_banner AS b
+         (slot, headline, sub, image_url, photo_item, target, audience, active_from, active_to,
+          active, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, true, $10)
+       ON CONFLICT (slot) DO UPDATE
+         SET headline = EXCLUDED.headline, sub = EXCLUDED.sub, image_url = EXCLUDED.image_url,
+             photo_item = EXCLUDED.photo_item, target = EXCLUDED.target,
+             audience = EXCLUDED.audience, active_from = EXCLUDED.active_from,
+             active_to = EXCLUDED.active_to, active = true, updated_at = EXCLUDED.updated_at
+       RETURNING (xmax <> 0) AS replaced`,
+      [
+        row.slot,
+        row.headline,
+        row.sub,
+        row.imageUrl,
+        row.photoItem,
+        row.target,
+        row.audience,
+        row.activeFrom,
+        row.activeTo,
+        now,
+      ],
+    );
+    const was = r.rows[0]?.replaced ?? false;
+    await audit(tx, now, 'admin.banners_set', { ...row, replaced: was });
+    return was;
+  });
+  deps.log.info({ slot: row.slot, replaced }, 'home banner set');
+  return 0;
+}
+
+/** Hides Home banner `slot`; the row stays as history. No banner there: refused (exit 1). */
+async function bannersDisable(deps: AdminDeps, slot: number): Promise<number> {
+  const now = deps.now();
+  const found = await inTx(deps.db, async (tx) => {
+    const r = await tx.query(
+      'UPDATE content.home_banner SET active = false, updated_at = $2 WHERE slot = $1',
+      [slot, now],
+    );
+    if ((r.rowCount ?? 0) === 0) return false;
+    await audit(tx, now, 'admin.banners_disable', { slot });
+    return true;
+  });
+  if (!found) {
+    deps.log.error({ slot }, 'banners:disable: no banner in that slot');
+    return 1;
+  }
+  deps.log.info({ slot }, 'home banner disabled');
+  return 0;
+}
+
+/** Every banner row, active or not, with why the API would leave one out. */
+async function bannersList(deps: AdminDeps): Promise<number> {
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  const r = await deps.db.query<{
+    slot: number;
+    headline: string;
+    sub: string | null;
+    image_url: string | null;
+    photo_item: string | null;
+    target: string;
+    audience: string;
+    active_from: string | null;
+    active_to: string | null;
+    active: boolean;
+  }>(
+    `SELECT slot, headline, sub, image_url, photo_item, target, audience,
+            to_char(active_from, 'YYYY-MM-DD') AS active_from,
+            to_char(active_to, 'YYYY-MM-DD') AS active_to, active
+       FROM content.home_banner ORDER BY slot`,
+  );
+  if (r.rows.length === 0)
+    write('no home banners: Home shows banners made from live offers, new launches and bundles\n');
+  for (const x of r.rows) {
+    const row: BannerRow = {
+      slot: x.slot,
+      headline: x.headline,
+      sub: x.sub,
+      imageUrl: x.image_url,
+      photoItem: x.photo_item,
+      target: x.target,
+      audience: x.audience,
+      activeFrom: x.active_from,
+      activeTo: x.active_to,
+    };
+    const when = `${x.active_from ?? '…'} to ${x.active_to ?? '…'}`;
+    write(
+      `${x.slot}  ${x.active ? 'active  ' : 'disabled'}  ${x.headline}  -> ${x.target}  [${x.audience}, ${when}]  ${x.image_url ?? `photo of ${x.photo_item ?? ''}`}\n`,
+    );
+    const why = bannerProblem(row, deps.slides ?? NO_SLIDE_RULES);
+    if (x.active && why !== null) write(`   left out: ${why}\n`);
   }
   return 0;
 }
