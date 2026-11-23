@@ -14,6 +14,7 @@ import {
   NO_PRICE_ROLE,
   ProductResponse,
   ProductsResponse,
+  SimilarResponse,
   aboutItem,
   addOnLabel,
   benefitCards,
@@ -270,6 +271,7 @@ export function ProductView({
         </Text>
         {/* Ruling 408: every badge that applies. */}
         <PageBadges p={p} />
+        <SpecChips chips={p.specs ?? []} />
         {(model || partNo) && (
           <View style={p_.chips}>
             {model && (
@@ -319,55 +321,88 @@ export function ProductView({
   );
 }
 
+/** Ruling 415: what a lower-confidence "Similar products" row says (no specs could be read). */
+export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
+
 /**
  * Ruling 387, hook-free: the rails under a product, stacked: "Similar products", "More from
  * <brand>", "Customer offers in <group>". Never the product itself; fewer than 2 cards = no rail.
+ * Ruling 415: "Similar products" is the API's spec match (`like`, up to 8, each card with its
+ * spec line); the item group's list read (`group`) gives the brand's slug.
  */
 export function ProductRailsView({
   p,
-  similar,
+  group,
+  like,
   seen,
   nav,
 }: {
   p: Product;
-  similar: ProductsResponse['data'];
+  group: ProductsResponse['data'];
+  like: SimilarResponse['data'];
   seen: Readonly<Record<string, readonly ProductCard[]>>;
   nav: Pick<ShopNav, 'open'>;
 }) {
-  const rails = productRails(p, brandSlugOf(similar.facets.brands, p.brand));
-  const items = productRailItems(
+  const rails = productRails(p, brandSlugOf(group.facets.brands, p.brand));
+  const items = productRailItems<ProductCard & { why?: string | null }>(
     p,
     rails.map((r) => ({
       id: r.id,
-      items: r.id === 'similar' ? similar.items : (seen[r.id] ?? []),
+      items: r.id === 'similar' ? like.items : (seen[r.id] ?? []),
     })),
   );
   return (
     <>
       {rails.map((r) => (
-        <RailSheet key={r.id} rail={r} items={items[r.id] ?? []} nav={nav} />
+        <RailSheet
+          key={r.id}
+          rail={r}
+          items={items[r.id] ?? []}
+          nav={nav}
+          note={r.id === 'similar' && like.basis === 'group' ? SIMILAR_BY_TYPE : undefined}
+        />
       ))}
     </>
   );
 }
 
-/** The rails' list reads (the item group's first, for the brand's slug), then the view. */
+const NO_SIMILAR: SimilarResponse['data'] = { basis: 'specs', items: [] };
+
+/** The rails' reads (the item group's list for the brand's slug, the similar match), then the view. */
 function ProductRails({ p, nav }: { p: Product; nav: ShopNav }) {
   const q = useAccountQuery(productsPath({ group: p.group.slug }), ProductsResponse);
-  const similar = q.state === 'ok' ? q.data : undefined;
+  const group = q.state === 'ok' ? q.data : undefined;
+  const s = useAccountQuery(`/catalogue/products/${p.id}/similar`, SimilarResponse);
   const [seen, setSeen] = useState<Readonly<Record<string, readonly ProductCard[]>>>({});
   const report = useCallback((id: string, items: readonly ProductCard[]) => {
     setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
   }, []);
-  if (!similar) return null;
-  const rails = productRails(p, brandSlugOf(similar.facets.brands, p.brand));
+  if (!group || s.state === 'loading') return null;
+  // A failed similar read only leaves that row out.
+  const like = (s.state === 'ok' ? s.data : undefined) ?? NO_SIMILAR;
+  const rails = productRails(p, brandSlugOf(group.facets.brands, p.brand));
   return (
     <>
       {rails.map((r) =>
         r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
       )}
-      <ProductRailsView p={p} similar={similar} seen={seen} nav={nav} />
+      <ProductRailsView p={p} group={group} like={like} seen={seen} nav={nav} />
     </>
+  );
+}
+
+/** Ruling 415: the key specs read from the item name, as chips under the title. */
+export function SpecChips({ chips }: { chips: readonly { label: string; value: string }[] }) {
+  if (chips.length === 0) return null;
+  return (
+    <View style={p_.specChips} accessibilityLabel="Key specs">
+      {chips.map((c) => (
+        <Text key={c.label} style={p_.specChip}>
+          <Text style={p_.specChipKey}>{c.label} </Text>
+          {c.value}
+        </Text>
+      ))}
+    </View>
   );
 }
 
@@ -409,6 +444,19 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
 }
 
 const p_ = StyleSheet.create({
+  // Ruling 415: key spec chips under the title.
+  specChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  specChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: t.tile,
+    fontFamily: fontFamily.semibold,
+    fontSize: 13,
+    lineHeight: 20,
+    color: t.ink900,
+  },
+  specChipKey: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingTop: 10 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: t.line300 },
   dotOn: { backgroundColor: t.ink900 },

@@ -41,3 +41,5 @@ export * from './query-cache.js';
 export * from './usage.js';
 export * from './privacy-notice.js';
 export * from './app-shortcuts.js';
+export * from './it-specs.js';
+export * from './specs.js';

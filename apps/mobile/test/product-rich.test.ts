@@ -1,6 +1,6 @@
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Product, ProductCard, ProductsResponse } from '@mygronext/shared';
+import type { Product, ProductCard, ProductsResponse, SimilarResponse } from '@mygronext/shared';
 import { rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -96,6 +96,10 @@ const product = (over: Partial<Product> = {}): Product => ({
   offers: [],
   ...over,
 });
+const like = (
+  items: SimilarResponse['data']['items'],
+  basis: SimilarResponse['data']['basis'] = 'specs',
+): SimilarResponse['data'] => ({ basis, items });
 const list = (items: ProductCard[]): ProductsResponse['data'] => ({
   items,
   nextCursor: null,
@@ -128,17 +132,17 @@ describe('product page on the phone (Ruling 387)', () => {
     expect(real).toContain('1+10 Yrs');
   });
 
-  it('price role: similar (same brand, nearest price), brand rail, never the product itself', () => {
+  it('price role: similar (the API spec match, in its order), brand rail, never the product itself', () => {
     const p = product();
     const tree = render(ps.ProductRailsView, {
       p,
       role: 'owner',
       nav: { open: vi.fn() },
-      similar: list([
-        priced(1, '64000.00'),
-        priced(2, '64500.00', { brand: 'Orbit' }),
-        priced(3, '90000.00'),
-        priced(4, '65000.00'),
+      group: list([priced(1, '64000.00')]),
+      like: like([
+        { ...priced(4, '65000.00'), why: 'Core 3 · 8 GB · 512 GB · 15.6"' },
+        { ...priced(3, '90000.00'), why: null },
+        { ...priced(2, '64500.00', { brand: 'Orbit' }), why: 'Core 3 · 8 GB · 256 GB · 15.6"' },
       ]),
       seen: {
         brand: [priced(1, '1.00'), priced(7, '7.00', { name: 'Nova Tab 7' }), priced(3, '3.00')],
@@ -153,6 +157,8 @@ describe('product page on the phone (Ruling 387)', () => {
     expect(text.indexOf('Nova Book 4')).toBeLessThan(text.indexOf('Nova Book 3'));
     expect(text.indexOf('Nova Book 3')).toBeLessThan(text.indexOf('Nova Book 2'));
     expect(text).toContain('₹65,000');
+    expect(text).toContain('Core 3 · 8 GB · 256 GB · 15.6"');
+    expect(text).not.toContain('Matched by product type');
     expect(headers(tree)).toEqual(['Similar products', 'More from Nova']);
   });
 
@@ -162,7 +168,8 @@ describe('product page on the phone (Ruling 387)', () => {
       p: product({ price: undefined }),
       role: 'viewer',
       nav: { open: vi.fn() },
-      similar: list([plain(1), plain(2), plain(3)]),
+      group: list([plain(1)]),
+      like: like([plain(2), plain(3)].map((c) => ({ ...c, why: null }))),
       seen: { brand: [plain(1), plain(2)], 'group-offers': [plain(5), plain(6)] },
     });
     const text = textOf(tree);
@@ -173,5 +180,47 @@ describe('product page on the phone (Ruling 387)', () => {
     );
     expect(view).toContain('About this item');
     expect(view).toContain('Prices are not shown on this login');
+  });
+});
+
+describe('similar products and spec chips on the phone (Ruling 415)', () => {
+  it('spec chips under the title; none when nothing was read', () => {
+    const chips = [
+      { label: 'Capacity', value: '187 L' },
+      { label: 'Cooling', value: 'Direct cool' },
+      { label: 'Door', value: 'Single door' },
+      { label: 'Energy', value: '3 star' },
+    ];
+    const tree = render(ps.ProductView, {
+      p: product({ specs: chips }),
+      role: 'owner',
+      onOpen: vi.fn(),
+    });
+    const box = all(tree).find((e) => e.props['accessibilityLabel'] === 'Key specs');
+    expect(textOf(box)).toBe('Capacity 187 LCooling Direct coolDoor Single doorEnergy 3 star');
+    const none = render(ps.ProductView, { p: product(), role: 'owner', onOpen: vi.fn() });
+    expect(all(none).some((e) => e.props['accessibilityLabel'] === 'Key specs')).toBe(false);
+  });
+
+  it('a lower-confidence match says so; fewer than 2 cards: no row', () => {
+    const low = render(ps.ProductRailsView, {
+      p: product(),
+      nav: { open: vi.fn() },
+      group: list([card(1)]),
+      like: like(
+        [card(2), card(3)].map((c) => ({ ...c, why: null })),
+        'group',
+      ),
+      seen: {},
+    });
+    expect(textOf(low)).toContain('Matched by product type, not by specs');
+    const none = render(ps.ProductRailsView, {
+      p: product(),
+      nav: { open: vi.fn() },
+      group: list([card(1)]),
+      like: like([{ ...card(2), why: 'x' }]),
+      seen: {},
+    });
+    expect(headers(none)).not.toContain('Similar products');
   });
 });

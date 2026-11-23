@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
   ProductResponse,
   ProductsResponse,
+  SimilarResponse,
   aboutItem,
   brandSlugOf,
   can,
@@ -11,6 +12,7 @@ import {
   specValue,
   type Product,
   type ProductCard as Card,
+  type SimilarProduct,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
 import { Icon } from '../account/icons';
@@ -137,26 +139,39 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
   );
 }
 
+/** Ruling 415: what a lower-confidence "Similar products" row says (no specs could be read). */
+export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
+
 /**
- * Ruling 387: under the product, full-width rails from the catalogue's own list reads: "Similar
- * products" (its item group; same brand, then nearest price, first), "More from <brand>" and
+ * Ruling 387: under the product, full-width rails: "Similar products", "More from <brand>" and
  * "Customer offers in <group>". Never the product itself; a rail of fewer than 2 cards is left
- * out; each rail opens on cards not shown higher up (shop-landing's underItems).
+ * out; each rail opens on cards not shown higher up (shop-landing's underItems). Ruling 415:
+ * "Similar products" is the API's spec match (up to 8, each card with its spec line); the item
+ * group's list read still gives the brand's slug for "More from <brand>".
  */
 export function ProductRails({ p }: { p: Product }) {
-  const similar = useCatalogueQuery(productsPath({ group: p.group.slug }), ProductsResponse);
-  const sd = similar.state === 'ok' ? similar.data : undefined;
+  const group = useCatalogueQuery(productsPath({ group: p.group.slug }), ProductsResponse);
+  const sd = group.state === 'ok' ? group.data : undefined;
+  const sim = useCatalogueQuery(`/catalogue/products/${p.id}/similar`, SimilarResponse);
+  // A failed similar read only leaves that row out; the other rails still show.
+  const like = (sim.state === 'ok' ? sim.data : undefined) ?? {
+    basis: 'specs' as const,
+    items: [],
+  };
   const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
   const [totals, setTotals] = useState<Readonly<Record<string, number>>>({});
   const report = useCallback((id: string, items: readonly Card[], total: number) => {
     setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
     setTotals((x) => (x[id] === total ? x : { ...x, [id]: total }));
   }, []);
-  if (!sd) return null;
+  if (!sd || sim.state === 'loading') return null;
   const rails = productRails(p, brandSlugOf(sd.facets.brands, p.brand));
-  const items = productRailItems(
+  const items = productRailItems<Card & { why?: string | null }>(
     p,
-    rails.map((r) => ({ id: r.id, items: r.id === 'similar' ? sd.items : (seen[r.id] ?? []) })),
+    rails.map((r) => ({
+      id: r.id,
+      items: r.id === 'similar' ? (like.items as SimilarProduct[]) : (seen[r.id] ?? []),
+    })),
   );
   const shown = rails.filter((r) => (items[r.id] ?? []).length > 0);
   return (
@@ -172,13 +187,31 @@ export function ProductRails({ p }: { p: Product }) {
                 key={r.id}
                 rail={r}
                 items={items[r.id] ?? []}
-                total={r.id === 'similar' ? sd.total : totals[r.id]}
+                total={r.id === 'similar' ? undefined : totals[r.id]}
+                note={r.id === 'similar' && like.basis === 'group' ? SIMILAR_BY_TYPE : undefined}
               />
             ))}
           </div>
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * Ruling 415: the key specs read from the item name, as chips under the title ("Core i5",
+ * "16 GB", "Dedicated · RTX 3050", "190 L", "Direct cool"); nothing when none was read.
+ */
+function SpecChips({ chips }: { chips: readonly { label: string; value: string }[] }) {
+  if (chips.length === 0) return null;
+  return (
+    <ul className="pp-specchips" aria-label="Key specs">
+      {chips.map((c) => (
+        <li key={c.label} className="pp-specchip">
+          <span>{c.label}</span> {c.value}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -270,6 +303,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
             </h1>
             {/* Ruling 408: every badge that applies. */}
             <PageBadges p={p} />
+            <SpecChips chips={p.specs ?? []} />
             {(model || partNo) && (
               <ul className="pp-chips" aria-label="Identifiers">
                 {model && (

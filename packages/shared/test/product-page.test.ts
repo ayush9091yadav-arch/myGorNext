@@ -99,23 +99,17 @@ describe('product rails (Ruling 387)', () => {
     expect(brandSlugOf([{ slug: 'hp', name: 'HP' }], 'hp')).toBe('hp');
     expect(brandSlugOf([{ slug: 'hp', name: 'HP' }], 'Dell')).toBeNull();
   });
-  test('similar: same brand first, then the nearest price (only price roles have prices)', () => {
+  test('similar (Ruling 415): the API spec order is kept, the product left out, why kept', () => {
     const p = product();
     const items = [
-      priced(2, '90000.00', { brand: 'Orbit' }),
-      priced(3, '30000.00'),
-      priced(1, '64000.00'),
-      priced(4, '66000.00'),
-      card(5),
-      priced(6, '63000.00', { brand: 'Orbit' }),
+      { ...priced(2, '90000.00', { brand: 'Orbit' }), why: 'Core 3 · 8 GB · 512 GB · 15.6"' },
+      { ...priced(1, '64000.00'), why: null },
+      { ...priced(4, '66000.00'), why: 'Core 3 · 8 GB · 1 TB · 15.6"' },
+      { ...card(5), why: null },
     ];
-    const ids = (o: Record<string, ProductCard[]>) => o['similar']!.map((c) => c.id);
-    expect(ids(productRailItems(p, [{ id: 'similar', items }]))).toEqual([4, 3, 5, 6, 2].map(id));
-    // A role without prices: cards and product carry none, so same brand first, read order.
-    const bare = (c: ProductCard): ProductCard => ({ ...c, price: undefined });
-    expect(ids(productRailItems(bare(p), [{ id: 'similar', items: items.map(bare) }]))).toEqual(
-      [3, 4, 5, 2, 6].map(id),
-    );
+    const out = productRailItems(p, [{ id: 'similar', items }]);
+    expect(out['similar']!.map((c) => c.id)).toEqual([2, 4, 5].map(id));
+    expect(out['similar']![0]!.why).toBe('Core 3 · 8 GB · 512 GB · 15.6"');
   });
   test('never the product itself; fewer than 2 cards drops the rail; no repeats lead a rail', () => {
     const p = product();

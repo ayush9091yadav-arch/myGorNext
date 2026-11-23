@@ -300,3 +300,11 @@
     display: none;
   }
 }
+
+/* Ruling 415: a lower-confidence "Similar products" row says how it was matched. */
+.lp-mod-note {
+  margin: -4px 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+}

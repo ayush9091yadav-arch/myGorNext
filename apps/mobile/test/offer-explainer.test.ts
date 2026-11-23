@@ -139,6 +139,8 @@ const product: Product = ProductSchema.parse({
   model: 'VICTUS-15',
   photo: { id: '9b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f' },
   price: { amountInclGst: '58123.45', from: '2026-11-01' },
+  isBestseller: false,
+  isBack: false,
   isNew: false,
   bundle: null,
   offerCount: 2,

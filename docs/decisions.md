@@ -1549,3 +1549,73 @@ table per language: English now; Gujarati and Hindi are a new table, no logic ch
 offer (one event per offer explained), no props, every role that sees offers. Migration 053 adds
 the two kinds to `analytics.event`'s check additively (it keeps whatever kinds the check already
 allows, so other branches' kinds survive whichever order they run in). Undo: git history.
+
+## Ruling 415 (owner 23-11-2026): spec-based "Similar products", spec chips, "gaming"
+
+Owner: "similarity to be more than proper, like in laptops, AIO etc. and in DC etc." and "why is gaming
+only 5 SKUs but there are a lot in stock?" Amends decision 105 (specs = listed fields only, nothing
+parsed from names) and closes Ruling 342's "spec filters wait for Sales Connect" note for this use.
+
+**Where specs come from (choice recorded).** SAP has no spec fields; Sales Connect reads laptop,
+desktop, AIO and workstation specs from the item name (`sales_connect/it_specs.py`, PR #405). Its
+rules are **ported to `packages/shared/src/it-specs.ts`** rather than sent in the SC-2 catalogue
+feed: every feed object is strict, so a feed field needs the portal first and then a Sales Connect
+release (Ruling 281's order), while the portal already holds every item name; the port works with
+today's feed and needs no Sales Connect change. The port is exact: Sales Connect's own test cases
+are ported unchanged, and on 23-11-2026 the port and the Python read all 2,743 non-frozen Laptop,
+Desktop, Aio and Workstation names in SAP identically (processor, RAM, storage, graphics, screen
+and the typed-spec reader). A change to the rules must be made in both places. The other main
+groups get the portal's own readers (`specs.ts`), written from every non-frozen item name of the
+group in live SAP (read-only, 23-11-2026): refrigerators (litres, DC / FF, door, star, inverter,
+convertible; Whirlpool's own range words; model-code cues such as BRD-/KRD-/MRD = direct cool,
+BRF-/GR-RT = frost free, SBS = side by side), ACs (tons, or BTU "18K" = 1.5 ton, or the model code
+in brackets; split / window / cassette; star; inverter / fixed speed), TVs (size, HD / FHD / 4K,
+Smart and its OS, QLED / Mini LED), washing machines (kg, top / front load, semi / fully automatic,
+washer dryer), monitors (size, resolution, IPS / VA, Hz), printers (laser / ink tank / inkjet,
+colour / mono, all-in-one), air coolers (litres, desert / personal / tower / window) and ceiling
+fans (sweep, BLDC). A reader says only what the name says; it never guesses (a "190L" fridge whose
+name gives no DC / FF cue has no cooling type).
+
+**Stored.** The catalogue sync writes `catalogue.item.specs` (jsonb, migration 054) for every item
+on every run, by its item group's name; null when the group has no reader or nothing was read. The
+API reads an item not synced since 052 from its name with the same readers.
+
+**Spec chips.** `Product.specs` (optional; absent from an older API): labelled chips under the
+title on the web and the phone ("Processor Core i5", "RAM 16 GB", "Graphics Dedicated · RTX 3050" /
+"Graphics Integrated", "Capacity 190 L", "Cooling Direct cool", "Energy 3 star" …). Nothing when
+none was read. "About this item" (Ruling 387) is unchanged.
+
+**Similar products.** `GET /v1/catalogue/products/:id/similar` (every role) returns up to 8 cards
+and `basis`. Same item group always. When the product's must-match specs are all read (`basis:
+'specs'`) only items that pass every one are shown:
+- laptops, desktops, AIOs, workstations: processor level the same or one step (entry / 3 / 5 / 7 /
+  9 across Core i, Core, Core Ultra, Ryzen, Ryzen AI: i3 never with i7), the same RAM, storage the
+  same or one step (SSD never with HDD), screen within 1" (both or neither have one), and own
+  graphics on both or on neither (decided on the owner's behalf: a gaming laptop is never offered
+  for an office one);
+- refrigerators: the same cooling type (DC stays DC) and door, capacity within 15%, stars within 1;
+- ACs: the same tonnage and type, stars within 1; TVs: within 3" and the same resolution; washing
+  machines: the same machine, load and automatic type, within 1 kg; monitors: within 1" (and the
+  same resolution when both say); printers: the same type and colour (and function when both say);
+  air coolers: the same type, within 20% of the litres; ceiling fans: the same sweep and motor.
+  An unknown star rating is allowed at a cost (many side-by-side names give none).
+Ranked by spec closeness, then a price within ±20% of the product's NLC before one outside it, then
+the nearest price, then the name; then other brands and the product's own brand mixed about 3:1
+(alternatives first). When the product's specs cannot be read (`basis: 'group'`), the group's items
+within ±20% of its NLC (all of the group when it has no price), nearest first, and the row says
+"Matched by product type, not by specs". Fewer than 2: no row. Each card carries `why`, its own key
+specs ("Core i5 · 16 GB · 512 GB · 15.6"", "190 L · DC · 3★ · Single door"). The NLC only ranks:
+cards follow decision 102 (a price for Owner and Purchaser only; price views logged as for any
+card). Stock is not a ranking key: since Ruling 340 every catalogue item is in stock. The row
+replaces the item-group read of Ruling 387; "More from <brand>" and "Customer offers in <group>"
+are unchanged. No compare table (parked by the owner).
+
+**"gaming".** A search word (`gaming`, `gamer`, `gamers`; Ruling 395's synonym list): besides names
+with the word, it matches laptops, desktops, AIOs and workstations whose stored specs say gaming:
+own graphics (it-specs' graphics is not "Integrated": RTX / GTX / Radeon RX / Arc / MX, or "6Gb"
+graphics memory) or a gaming series in the name (Victus, Omen, TUF, ROG, LOQ, Legion, Nitro,
+Predator, Katana, Cyborg, Alienware, G15 / G16) as a backup. "gaming laptop" and "gaming pc" work
+as the two words. Graphics shows as the "Dedicated / Integrated" chip.
+
+Undo: drop the endpoint and the rows (the web and the app fall back to Ruling 387's group rail by
+reverting this branch); migration 054's column may stay.

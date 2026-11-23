@@ -62,7 +62,7 @@ describe('expandSearch', () => {
 
   it('a plain word matches itself or its stem', () => {
     expect(one('laptops')).toEqual([
-      { text: 'laptops', contains: ['laptops', 'laptop'], means: [], label: null },
+      { text: 'laptops', contains: ['laptops', 'laptop'], means: [], label: null, spec: null },
     ]);
     expect(one('fd1354tu')[0]?.contains).toEqual(['fd1354tu']);
   });
@@ -91,6 +91,19 @@ describe('expandSearch', () => {
     expect(one('air conditioners')[0]?.contains).toContain('air conditioner');
   });
 
+  it('"gaming" is a spec intent (Ruling 415), still a word search too', () => {
+    const g = one('gaming laptop');
+    expect(g.map((x) => [x.text, x.spec])).toEqual([
+      ['gaming', 'gaming'],
+      ['laptop', null],
+    ]);
+    expect(g[0]?.contains).toEqual(['gaming']);
+    expect(one('gamers')[0]?.spec).toBe('gaming');
+    expect(one('gaming pc').map((x) => x.means)).toEqual([[], ['aio', 'desktop', 'all in one']]);
+    // No "Showing results for" line: the label is the word typed.
+    expect(searchShowing(one('gaming'))).toBe('gaming');
+  });
+
   it('multi-word phrases go first; other words stay their own terms', () => {
     const t = one('lg smart tv 43');
     expect(t.map((x) => x.text)).toEqual(['lg', 'smart tv', '43']);
@@ -101,7 +114,8 @@ describe('expandSearch', () => {
   it('the synonym list and vocabulary are well formed', () => {
     for (const s of SEARCH_SYNONYMS) {
       expect(s.say.length).toBeGreaterThan(0);
-      expect(s.means.length).toBeGreaterThan(0);
+      // A spec intent (Ruling 415: "gaming") may mean no item group of its own.
+      expect(s.means.length > 0 || s.spec !== undefined).toBe(true);
       expect(s.label.length).toBeGreaterThan(0);
     }
     expect(SEARCH_VOCABULARY).toContain('refrigerator');
