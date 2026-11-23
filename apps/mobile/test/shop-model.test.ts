@@ -114,17 +114,40 @@ describe('home rails (Rulings 127, 137)', () => {
 });
 
 describe('sort chips (Ruling 134)', () => {
+  it('Ruling 413: Bestsellers and Offers first for every role, with short labels', () => {
+    for (const r of ['owner', 'purchaser', 'accounts', 'viewer'] as const)
+      expect(m.sortChips(r, {}, false).slice(0, 3)).toEqual(['newest', 'bestseller', 'offers']);
+    expect(m.SORT_CHIP.bestseller).toBe('Bestsellers');
+    expect(m.SORT_CHIP.offers).toBe('Offers first');
+    expect(m.SORT_CHIP.newest).toBe('Newest');
+  });
+
   it('price orders only for price roles', () => {
-    expect(m.sortChips('owner', {}, false)).toEqual(['newest', 'name', 'price_asc', 'price_desc']);
+    expect(m.sortChips('owner', {}, false)).toEqual([
+      'newest',
+      'bestseller',
+      'offers',
+      'name',
+      'price_asc',
+      'price_desc',
+    ]);
     expect(m.sortChips('purchaser', { q: 'tv' }, false)[0]).toBe('relevance');
-    expect(m.sortChips('accounts', {}, false)).toEqual(['newest', 'name']);
-    expect(m.sortChips('viewer', { q: 'tv' }, false)).toEqual(['relevance', 'newest', 'name']);
+    expect(m.sortChips('accounts', {}, false)).toEqual(['newest', 'bestseller', 'offers', 'name']);
+    expect(m.sortChips('viewer', { q: 'tv' }, false)).toEqual([
+      'relevance',
+      'bestseller',
+      'newest',
+      'offers',
+      'name',
+    ]);
   });
 
   it('price orders hide once prices are withheld, except the open one', () => {
-    expect(m.sortChips('owner', {}, true)).toEqual(['newest', 'name']);
+    expect(m.sortChips('owner', {}, true)).toEqual(['newest', 'bestseller', 'offers', 'name']);
     expect(m.sortChips('owner', { sort: 'price_asc' }, true)).toEqual([
       'newest',
+      'bestseller',
+      'offers',
       'name',
       'price_asc',
     ]);

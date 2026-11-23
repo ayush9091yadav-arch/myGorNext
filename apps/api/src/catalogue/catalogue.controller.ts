@@ -7,7 +7,7 @@ import {
   type ProductCard,
   ProductsQuery,
   ProductsResponse,
-  type ProductSort,
+  ProductSort,
   specValue,
 } from '@mygronext/shared';
 import {
@@ -59,7 +59,7 @@ import { UsageEvents } from '../usage/usage-events.service.js';
 
 /** The page cursor: the sort it belongs to and the previous page's last item. Opaque to clients. */
 const Cursor = z.strictObject({
-  s: z.enum(['relevance', 'newest', 'name', 'price_asc', 'price_desc']),
+  s: ProductSort,
   id: z.uuid(),
 });
 

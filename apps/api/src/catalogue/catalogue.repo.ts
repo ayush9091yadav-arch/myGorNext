@@ -19,7 +19,7 @@ import {
 } from '@mygronext/shared';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DealerTx } from '../scope/dealer-db.service.js';
-import { type OfferFilter, offerFilterSql } from './offers.repo.js';
+import { type OfferFilter, coverSql, offerFilterSql } from './offers.repo.js';
 
 /*
  * Catalogue reads (decisions 104-110). catalogue.* is the same for every partner (no firm, no
@@ -325,14 +325,40 @@ const norm = (col: string) =>
  * Keyset sort keys, all ascending (descending orders are negated), then `i.id`. Relevance with
  * a query (decision 108, Ruling 395): an exact model / part number hit, then an item of the
  * group or brand the whole query names, then trigram similarity, then newest. Relevance without a query is newest. Price-on-request items (NLC 0) sort after
- * priced ones. Nothing sorts on stock, sales or popularity.
+ * priced ones. Ruling 413: `bestseller` puts Ruling 408's bestsellers of a fresh run first, by
+ * their rank in their item group (never a quantity), then newest; `offers` puts the products a
+ * live brand offer covers first (none while the offers feed is stale, decision 123), then newest.
+ * Every expression reads `i` only (the cursor's keys are computed from `catalogue.item i` alone).
+ * Nothing sorts on stock.
  */
 function sortKeys(
   sort: ProductSort,
   search: { tokens: string; text: string; rank: string; intent: string } | null,
+  ctx: { today: () => string; offersLive: boolean },
 ): [string, string, string, string] {
   const newest = `-(i.created_on - DATE '2000-01-01')::numeric`;
   switch (sort) {
+    case 'bestseller': {
+      const today = ctx.today();
+      return [
+        `(CASE WHEN ${bestsellerSql('i', today)} THEN 0 ELSE 1 END)::numeric`,
+        `COALESCE((SELECT min(bs.group_rank) FROM catalogue.bestseller bs
+                    WHERE bs.item_code = i.code
+                      AND (bs.computed_at AT TIME ZONE 'Asia/Kolkata')::date
+                          >= ${today} - ${BESTSELLER.staleDays}), 0)::numeric`,
+        newest,
+        `''::text`,
+      ];
+    }
+    case 'offers':
+      if (!ctx.offersLive) return ['0::numeric', '0::numeric', newest, `''::text`];
+      return [
+        `(CASE WHEN i.id IN (SELECT c.item_id FROM (${coverSql(ctx.today())}) c)
+               THEN 0 ELSE 1 END)::numeric`,
+        '0::numeric',
+        newest,
+        `''::text`,
+      ];
     case 'relevance':
       if (search === null) return ['0::numeric', '0::numeric', newest, `''::text`];
       return [
@@ -451,7 +477,12 @@ export async function productsPage(
           rank: p.add(f.plan.rankText, 'text'),
           intent: intentSql(f.plan.intent, p),
         };
-  const [k1, k2, k3, k4] = sortKeys(f.sort, search);
+  // Bound once, only for the sorts that read today (an unused parameter would be refused).
+  let todayParam: string | undefined;
+  const [k1, k2, k3, k4] = sortKeys(f.sort, search, {
+    today: () => (todayParam ??= p.add(today, 'date')),
+    offersLive: f.offers?.live === true,
+  });
   const keys = `${k1}, ${k2}, ${k3}, ${k4} COLLATE "C", i.id`;
   const after =
     f.after === undefined

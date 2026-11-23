@@ -7,6 +7,7 @@
 import {
   CATEGORY_NAMES,
   can,
+  listSorts,
   listValues,
   sortAllowed,
   type CatalogueHome,
@@ -148,9 +149,8 @@ export function homeRails(d: HomeData): HomeRail[] {
  * roles, and hidden once prices are withheld (unless one is already the open order).
  */
 export function sortChips(role: Role, q: ListQuery, priceOrderOff: boolean): ProductSort[] {
-  const all: ProductSort[] = q.q
-    ? ['relevance', 'newest', 'name', 'price_asc', 'price_desc']
-    : ['newest', 'name', 'price_asc', 'price_desc'];
+  // Ruling 413: Bestsellers, Newest and Offers first next to the default (unchanged).
+  const all = listSorts(Boolean(q.q));
   const open = q.sort ?? defaultSort(q);
   return all.filter(
     (s) =>
@@ -168,6 +168,8 @@ export const SORT_CHIP: Readonly<Record<ProductSort, string>> = {
   name: 'Name',
   price_asc: 'Price: low to high',
   price_desc: 'Price: high to low',
+  bestseller: 'Bestsellers',
+  offers: 'Offers first',
 };
 
 export const mayPrice = (role: Role): boolean => can(role, 'catalogue.price');

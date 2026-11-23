@@ -528,7 +528,15 @@ describe('GET /v1/catalogue/products', () => {
   it('every sort pages through all items once with an opaque cursor', async () => {
     const s = await session(await seed.firm(), 'owner');
     const cables = ITEMS.filter((i) => i.group === 'CAB').map((i) => id(i.code));
-    for (const sort of ['relevance', 'newest', 'name', 'price_asc', 'price_desc']) {
+    for (const sort of [
+      'relevance',
+      'newest',
+      'name',
+      'price_asc',
+      'price_desc',
+      'bestseller',
+      'offers',
+    ]) {
       const got = await allPages(s, `group=cables&sort=${sort}`);
       expect(got.map((c) => c.id).sort(), sort).toEqual([...cables].sort());
       if (sort === 'name')
@@ -553,7 +561,15 @@ describe('GET /v1/catalogue/products', () => {
       }
     }
     // the search text pages too, in every sort
-    for (const sort of ['relevance', 'newest', 'name', 'price_asc', 'price_desc'])
+    for (const sort of [
+      'relevance',
+      'newest',
+      'name',
+      'price_asc',
+      'price_desc',
+      'bestseller',
+      'offers',
+    ])
       expect((await allPages(s, `q=patch%20cable&sort=${sort}`)).length, sort).toBe(cables.length);
   });
 
