@@ -73,9 +73,7 @@ describe('phoneProblem and loginHint (shared by the web and the app)', () => {
     expect(loginHint('login_locked')).toBe(
       'Too many tries, so sign-in is paused for this number. Try again later.',
     );
-    expect(loginHint('region_blocked')).toBe(
-      'Sign-in to the partner portal works only from India.',
-    );
+    expect(loginHint('region_blocked')).toBe('Sign-in to myGroNext works only from India.');
     expect(loginHint('turnstile')).toBe('The security check did not finish. Try again.');
     expect(loginHint('whatever')).toBe('Something went wrong on our side. Try again.');
     expect(duration(45)).toBe('45 seconds');
