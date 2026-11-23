@@ -188,6 +188,13 @@ const Env = z.object({
    */
   TEAM_FEED_URL: optionalText,
   /**
+   * SC-2 affinity feed ("Frequently bought together", docs/affinity-contract.md), signed with
+   * CATALOGUE_KEYS; https outside development/test. With CATALOGUE_SOURCE=http and no
+   * AFFINITY_FEED_URL the section is off (no pairs). With CATALOGUE_SOURCE=fixture it is
+   * `<CATALOGUE_FIXTURE_DIR>/affinity.json`.
+   */
+  AFFINITY_FEED_URL: optionalText,
+  /**
    * "Report a problem" push to Sales Connect (plan 9): off (reports wait in the outbox), fake
    * (development/test: an in-memory receiver on `/dev/issues`) or http (SC-6, signed with its own
    * ISSUE_PUSH_KEYS). Production requires http.
@@ -415,6 +422,8 @@ export interface SyncConfig {
     offers?: { url: string } | { fixtureDir: string };
     /** SC-6 team feed (plan 9): every 15 minutes on its own; absent = off. */
     team?: { url: string } | { fixtureDir: string };
+    /** SC-2 affinity feed: every 6 hours on its own; absent = off. */
+    affinity?: { url: string } | { fixtureDir: string };
   };
   /** "Report a problem" push (plan 9). */
   issuePush:
@@ -653,6 +662,22 @@ export function loadConfig(
         issue('TEAM_FEED_URL', 'TEAM_FEED_URL must be https');
       else if (url.username !== '' || url.password !== '')
         issue('TEAM_FEED_URL', 'TEAM_FEED_URL must not carry credentials');
+    }
+    if (v.AFFINITY_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.AFFINITY_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue('AFFINITY_FEED_URL', 'AFFINITY_FEED_URL is used only when CATALOGUE_SOURCE is http');
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('AFFINITY_FEED_URL', 'AFFINITY_FEED_URL must be a URL');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('AFFINITY_FEED_URL', 'AFFINITY_FEED_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('AFFINITY_FEED_URL', 'AFFINITY_FEED_URL must not carry credentials');
     }
     if (v.ISSUE_PUSH === 'fake' && !devOrTest)
       issue('ISSUE_PUSH', 'the fake issue receiver is allowed only in development or test');
@@ -980,6 +1005,11 @@ export function loadConfig(
       }),
       ...(e.CATALOGUE_SOURCE === 'http' &&
         e.TEAM_FEED_URL !== undefined && { team: { url: e.TEAM_FEED_URL } }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        affinity: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.AFFINITY_FEED_URL !== undefined && { affinity: { url: e.AFFINITY_FEED_URL } }),
     },
   };
 }

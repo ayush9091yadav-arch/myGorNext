@@ -590,6 +590,26 @@ describe('team feed config (plan 9)', () => {
   });
 });
 
+describe('affinity feed config (Frequently bought together)', () => {
+  it('follows the catalogue source; the http url is https and optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.affinity).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.affinity_feed?v=1';
+    expect(loadConfig({ ...http, AFFINITY_FEED_URL: url }).catalogue.affinity).toEqual({ url });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, AFFINITY_FEED_URL: bad }), bad).toThrow(
+        /AFFINITY_FEED_URL/,
+      );
+    expect(() => loadConfig({ ...real, AFFINITY_FEED_URL: url })).toThrow(/AFFINITY_FEED_URL/);
+  });
+});
+
 describe('issue push config (plan 9)', () => {
   it('off by default outside production; fake only in development or test; http in production', () => {
     expect(loadConfig(fakes).issuePush).toEqual({ mode: 'off' });

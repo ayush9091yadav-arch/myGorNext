@@ -25,6 +25,8 @@ import { purgeOldOrders } from './orders/retention.js';
 import { purgeOldUsageEvents } from './usage/usage.js';
 import { OrderStatusJob } from './orders/status.js';
 import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
+import { FixtureAffinitySource, HttpAffinitySource } from './affinity/source.js';
+import { AFFINITY_SYNC_EVERY_MS, AffinitySync } from './affinity/sync.js';
 import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
@@ -330,6 +332,38 @@ async function main(): Promise<void> {
         'job failed',
       ),
     );
+  }
+
+  // "Frequently bought together": the SC-2 affinity feed every 6 hours, plus once at start. A
+  // fixture directory without affinity.json: simply off (no product page shows the section).
+  const affinityConfig = config.catalogue.affinity;
+  if (
+    affinityConfig !== undefined &&
+    !(
+      'fixtureDir' in affinityConfig &&
+      !existsSync(join(affinityConfig.fixtureDir, 'affinity.json'))
+    )
+  ) {
+    const affinitySync = new AffinitySync({
+      pool: db,
+      source:
+        'url' in affinityConfig
+          ? new HttpAffinitySource({
+              url: affinityConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureAffinitySource(affinityConfig.fixtureDir, config.nodeEnv),
+      log,
+    });
+    jobs.push(every('affinity_sync', AFFINITY_SYNC_EVERY_MS, () => affinitySync.run(), log));
+    affinitySync
+      .run()
+      .catch((err: unknown) =>
+        log.warn(
+          { job: 'affinity_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+          'job failed',
+        ),
+      );
   }
 
   // Notifications (plan 10, Rulings 184-189): derived from what the syncs wrote, every 5 minutes
