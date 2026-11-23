@@ -611,20 +611,19 @@ describe('product page offers (Ruling 344)', () => {
       const text = textOf(tree);
       for (const w of [
         'Customer offers',
-        '5% cashback',
-        'up to ₹5,000',
+        'or up to 5%',
         'ICICI Bank Credit Card',
-        '₹700 cashback',
+        'Up to ₹700 cashback',
         'No-cost EMI',
-        '3 months',
+        'up to 3 months',
         'See all offers',
       ])
         expect(text, role).toContain(w);
       expect(text, role).not.toMatch(/Buy for|EMI ₹|× \dm|98,000|93,100|4,900/);
-      const lead = all(tree).find((e) => e.type === 'Text' && textOf(e) === '5% cashback');
+      const lead = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Up to ₹700 cashback');
       expect(JSON.stringify(lead?.props['style'])).toContain('#FFCC00');
       const cardLink = all(tree).find((e) =>
-        String(e.props['accessibilityLabel']).startsWith('5% cashback'),
+        String(e.props['accessibilityLabel']).startsWith('Up to ₹700 cashback'),
       );
       (cardLink?.props['onPress'] as () => void)();
       expect(onOpen).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
