@@ -102,15 +102,16 @@ const mobileInput = () => screen.getByLabelText('Mobile number');
 const getCode = () => screen.getByRole('button', { name: 'Get code' });
 const codeInput = () => screen.getByRole('textbox', { name: 'Enter the 8-digit code' });
 
-/** The design's locked screen (F, state=locked): copy, call link, no hint line. */
-async function expectLocked() {
+/** The locked wait screen (Ruling 391): copy, live countdown, Call GroNext, no hint line. */
+async function expectLocked(countdown?: string) {
   expect(await screen.findByRole('heading', { name: 'Number locked' })).toBeInTheDocument();
-  // The design's copy, with its no-break space in "24 hours" (Testing Library's text match
-  // would fold it into a plain space, so compare the text itself).
   expect(document.querySelector('.step-locked .lede')?.textContent).toBe(
-    'Too many wrong tries. This number is locked for 24\u00a0hours. Call the sales team to unlock.',
+    'Too many wrong tries, so this number is locked for a short while. Wait, or call GroNext to unlock it now.',
   );
-  expect(screen.getByRole('link', { name: 'Call sales team' }).getAttribute('href')).toMatch(
+  expect(document.body.textContent).not.toMatch(/24\s*hours/);
+  if (countdown !== undefined)
+    expect(document.querySelector('.step-locked .countdown')?.textContent).toBe(countdown);
+  expect(screen.getByRole('link', { name: 'Call GroNext' }).getAttribute('href')).toMatch(
     /^tel:\+91\d{10}$/,
   );
   expect(screen.queryByRole('heading', { name: 'Welcome, partner' })).toBeNull();
@@ -203,12 +204,11 @@ describe('phone step', () => {
     expect(mobileInput()).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('rate limited and paused show a message and keep the user on the step', async () => {
+  it('a short rate limit is a hint; region blocked too; both keep the user on the step', async () => {
     const user = userEvent.setup();
     api({
       '/auth/otp/request': [
-        err(429, 'rate_limited', { retryAfterSeconds: 120 }),
-        err(503, 'login_paused', { retryAfterSeconds: 900 }),
+        err(429, 'rate_limited', { retryAfterSeconds: 45 }),
         err(403, 'region_blocked'),
       ],
     });
@@ -220,9 +220,48 @@ describe('phone step', () => {
       expect(screen.getByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
       expect(getCode()).not.toHaveAttribute('aria-busy', 'true');
     };
-    await expectHint('Too many code requests for now. Try again in 2 minutes.');
-    await expectHint('Sign-in is paused for now. Try again in 15 minutes.');
+    await expectHint('Too many code requests for now. Try again in 45 seconds.');
     await expectHint('Sign-in to the partner portal works only from India.');
+  });
+
+  it('Ruling 391: a longer limit and a pause open a wait screen with a live countdown', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    api({
+      '/auth/otp/request': [
+        err(429, 'rate_limited', { retryAfterSeconds: 12 * 60 }),
+        err(503, 'login_paused', { retryAfterSeconds: 61 }),
+      ],
+    });
+    render(<LoginPage onDone={() => undefined} />);
+    await user.type(mobileInput(), '9825000000');
+    await user.click(getCode());
+    expect(await screen.findByRole('heading', { name: 'Too many codes' })).toBeInTheDocument();
+    const line = () => document.querySelector('.step-locked .countdown')?.textContent;
+    expect(line()).toBe('Try again in 12 min');
+    expect(document.querySelector('.step-locked .countdown')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
+    expect(screen.getByRole('link', { name: 'Call GroNext' })).toHaveAttribute(
+      'href',
+      'tel:+910000000000',
+    );
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(line()).toBe('Try again in 11 min');
+    await act(async () => vi.advanceTimersByTime(11 * 60_000));
+    expect(line()).toBe('You can try again now.');
+    // Over: "Try again" goes back to the number, kept.
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
+    expect(mobileInput()).toHaveValue('98250 00000');
+
+    await user.click(getCode());
+    expect(await screen.findByRole('heading', { name: 'Sign-in paused' })).toBeInTheDocument();
+    expect(line()).toBe('Try again in 2 min');
+    await act(async () => vi.advanceTimersByTime(2_000));
+    expect(line()).toBe('Try again in 59 sec');
+    expect(document.body.textContent).not.toMatch(/24\s*hours/);
   });
 
   it('the security check renders in the form, and a check that never finishes stops the spinner', async () => {
@@ -269,11 +308,11 @@ describe('code step', () => {
 
   it('Ruling 57: a locked number gets the "Number locked" screen from Get code', async () => {
     const user = userEvent.setup();
-    api({ '/auth/otp/request': [err(429, 'login_locked', { retryAfterSeconds: 86_000 })] });
+    api({ '/auth/otp/request': [err(429, 'login_locked', { retryAfterSeconds: 900 })] });
     render(<LoginPage onDone={() => undefined} />);
     await user.type(mobileInput(), '9825000000');
     await user.click(getCode());
-    await expectLocked();
+    await expectLocked('Try again in 15 min');
     // "Use another number": back to an empty number step.
     await user.click(screen.getByRole('button', { name: 'Use another number' }));
     expect(await screen.findByRole('heading', { name: 'Welcome, partner' })).toBeInTheDocument();
@@ -284,7 +323,7 @@ describe('code step', () => {
     const user = await toCodeStep();
     api({ '/auth/otp/verify': [err(429, 'login_locked', { retryAfterSeconds: 3600 })] });
     await user.type(codeInput(), '12345678');
-    await expectLocked();
+    await expectLocked('Try again in 1 h');
   });
 
   it('pasting a code fills all 8 boxes and submits once', async () => {
@@ -556,11 +595,11 @@ describe('after the code', () => {
 
   it('design I1: the locked screen takes focus at its title', async () => {
     const user = userEvent.setup();
-    api({ '/auth/otp/request': [err(429, 'login_locked', { retryAfterSeconds: 86_000 })] });
+    api({ '/auth/otp/request': [err(429, 'login_locked', { retryAfterSeconds: 14_400 })] });
     render(<LoginPage onDone={() => undefined} />);
     await user.type(mobileInput(), '9825000000');
     await user.click(getCode());
-    await expectLocked();
+    await expectLocked('Try again in 4 h');
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Number locked' })).toHaveFocus(),
     );

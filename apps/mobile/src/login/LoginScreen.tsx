@@ -19,6 +19,7 @@ import {
   PRIVACY_NOTICE,
   type FirmChoice,
   type LoginCompleteBody,
+  type LoginWait,
 } from '@mygronext/shared';
 import { complete as completeLogin, resetFlow, type ScreenStep } from '../auth/login-api';
 import { fontFamily, ink, TARGET } from '../theme';
@@ -87,7 +88,15 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
     resetFlow();
     dispatch(hint === undefined ? { type: 'back' } : { type: 'back', hint });
   }, []);
-  const locked = useCallback(() => dispatch({ type: 'locked' }), []);
+  const locked = useCallback(
+    (wait: LoginWait, typed?: string) =>
+      dispatch(
+        typed === undefined
+          ? { type: 'locked', wait, at: Date.now() }
+          : { type: 'locked', wait, at: Date.now(), mobile: typed },
+      ),
+    [],
+  );
 
   const complete = async (body: LoginCompleteBody) => {
     try {
@@ -130,7 +139,14 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
       );
       break;
     case 'locked':
-      step = <LockedStep onOther={() => dispatch({ type: 'other' })} />;
+      step = (
+        <LockedStep
+          wait={state.wait}
+          until={state.until}
+          onOther={() => dispatch({ type: 'other' })}
+          onRetry={() => back()}
+        />
+      );
       break;
     case 'privacy':
       step = (

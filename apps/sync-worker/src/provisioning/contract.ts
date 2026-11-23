@@ -53,6 +53,20 @@ export const UserLogoutAll = z.strictObject({
 });
 export type UserLogoutAll = z.infer<typeof UserLogoutAll>;
 
+/**
+ * Ruling 391: "Unlock myGroNext login" on the Partner User in Sales Connect. Lifts the number's
+ * sign-in lock (both lanes) and forgets the wrong tries behind it, as the admin CLI's
+ * number:unlock does. `unlockedBy` is the Sales Connect user who pressed it (a login id, for the
+ * audit). Sessions and trusted devices are left as they are.
+ */
+export const UserUnlockLogin = z.strictObject({
+  type: z.literal('user.unlock_login'),
+  personRef: PersonRef,
+  seq: Seq,
+  unlockedBy: z.string().trim().min(1).max(140),
+});
+export type UserUnlockLogin = z.infer<typeof UserUnlockLogin>;
+
 export const StatusList = z.strictObject({
   type: z.literal('status.list'),
   generatedAt: z.iso.datetime({ offset: true }),
@@ -63,6 +77,7 @@ export type StatusList = z.infer<typeof StatusList>;
 export const ProvisioningEvent = z.discriminatedUnion('type', [
   UserUpsert,
   UserLogoutAll,
+  UserUnlockLogin,
   StatusList,
 ]);
 export type ProvisioningEvent = z.infer<typeof ProvisioningEvent>;

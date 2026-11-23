@@ -5,7 +5,7 @@ import {
   LOGIN_COOKIE,
   LoginStep,
   OTP_BURNT_CODES_LOCK,
-  OTP_LOCK_SECONDS,
+  OTP_LOCK_STEPS_SECONDS,
   OTP_TRIES_PER_CODE,
   OtpRequestResponse,
   PRIVACY_NOTICE,
@@ -781,7 +781,7 @@ describe('login hardening (Ruling 47, review minors)', () => {
     expect(pe.details?.retryAfterSeconds).toBeGreaterThan(500);
   });
 
-  it('Ruling 57: three codes used up by wrong tries lock the number for 24 h (login_locked)', async () => {
+  it('Rulings 57/391: three codes used up by wrong tries lock the number for 15 min (login_locked)', async () => {
     const { mobile } = await partner();
     for (let n = 0; n < OTP_BURNT_CODES_LOCK; n++) {
       const req = await login.request(mobile);
@@ -799,7 +799,8 @@ describe('login hardening (Ruling 47, review minors)', () => {
     expect(locked.statusCode).toBe(429);
     const le = errorOf(locked);
     expect(le.code).toBe('login_locked');
-    expect(le.details?.retryAfterSeconds).toBeGreaterThan(OTP_LOCK_SECONDS - 3600);
+    expect(le.details?.retryAfterSeconds).toBeGreaterThan(OTP_LOCK_STEPS_SECONDS[0] - 60);
+    expect(le.details?.retryAfterSeconds).toBeLessThanOrEqual(OTP_LOCK_STEPS_SECONDS[0]);
     expect(locked.headers['retry-after']).toBe(String(le.details?.retryAfterSeconds));
   });
 

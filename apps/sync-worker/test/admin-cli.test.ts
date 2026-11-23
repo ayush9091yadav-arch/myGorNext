@@ -358,7 +358,7 @@ describe('number:unlock (Ruling 57)', () => {
     expect(lines.join('\n')).not.toContain(mobile.slice(3));
     // Code M5: says what the unlock does not lift.
     expect(stdOut.join('')).toContain(
-      'The request limits (3 codes in 15 minutes, 5 in 24 hours) still apply for up to 24 hours.',
+      'The request limits (3 codes in 15 minutes, 10 in 24 hours) still apply for up to 24 hours.',
     );
   });
 

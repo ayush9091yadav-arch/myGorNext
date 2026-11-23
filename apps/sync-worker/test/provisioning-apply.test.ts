@@ -885,6 +885,119 @@ describe('applyEvent: blocks, holds and version', () => {
   });
 });
 
+describe('applyEvent: unlock myGroNext login (Ruling 391)', () => {
+  /** A live new-device lock, a trusted-lane lock, burns and lock history on the number. */
+  async function lockNumber(mobile: string): Promise<void> {
+    await admin.query(
+      `INSERT INTO otp.number_lock (mobile, trusted, locked_until)
+       VALUES ($1, false, now() + interval '1 hour'), ($1, true, now() + interval '15 minutes')`,
+      [mobile],
+    );
+    await admin.query(
+      `INSERT INTO otp.burnt_code (challenge_id, at, mobile, trusted)
+       SELECT gen_random_uuid(), now(), $1, false FROM generate_series(1, 3)`,
+      [mobile],
+    );
+    await admin.query(
+      `INSERT INTO otp.lock_log (at, mobile, trusted, seconds) VALUES (now(), $1, false, 900)`,
+      [mobile],
+    );
+  }
+  const otpRows = async (mobile: string) => {
+    const r = await admin.query<{ n: string }>(
+      `SELECT (SELECT count(*) FROM otp.number_lock WHERE mobile = $1)
+            + (SELECT count(*) FROM otp.burnt_code WHERE mobile = $1)
+            + (SELECT count(*) FROM otp.lock_log WHERE mobile = $1) AS n`,
+      [mobile],
+    );
+    return Number(r.rows[0]?.n);
+  };
+
+  it('lifts both lanes, keeps sessions and devices, and audits who, when and the number', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    const p = await person(o.ref);
+    await addDevice(p?.id);
+    await lockNumber(o.mobile);
+    const at = new Date();
+    const r = await apply(
+      { type: 'user.unlock_login', personRef: o.ref, seq: 2, unlockedBy: 'bo.sda@gronext.in' },
+      { now: at, eventId: '00000000-0000-4000-8000-0000000003a1' },
+    );
+    expect(r).toEqual({ outcome: 'applied' });
+    expect(await otpRows(o.mobile)).toBe(0);
+    // Not a sign-out: the version and the trusted device stay.
+    expect((await person(o.ref))?.version).toBe(p?.version);
+    expect(await deviceCount(p?.id)).toBe(1);
+    expect(await seqOf(o.ref)).toBe(2);
+
+    const audit = await admin.query<{ at: Date; detail: Record<string, unknown> }>(
+      `SELECT at, detail FROM audit.event WHERE action = 'provisioning.unlock_login'`,
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]?.at.getTime()).toBe(at.getTime());
+    expect(audit.rows[0]?.detail).toEqual({
+      eventId: '00000000-0000-4000-8000-0000000003a1',
+      personRef: o.ref,
+      personId: p?.id,
+      mobileLast4: o.mobile.slice(-4),
+      unlockedBy: 'bo.sda@gronext.in',
+      wasLocked: true,
+      burnt: 3,
+    });
+    // The whole number is never in the audit.
+    expect(JSON.stringify(audit.rows[0]?.detail)).not.toContain(o.mobile.slice(-10));
+    const ev = await admin.query<{ type: string; outcome: string; reason: string }>(
+      `SELECT type, outcome, reason FROM provisioning.event WHERE person_ref = $1 AND type = 'user.unlock_login'`,
+      [o.ref],
+    );
+    expect(ev.rows).toEqual([
+      { type: 'user.unlock_login', outcome: 'applied', reason: 'unlock_login' },
+    ]);
+
+    // A number that is not locked: applied, recorded as such, still audited.
+    expect(
+      await apply({ type: 'user.unlock_login', personRef: o.ref, seq: 3, unlockedBy: 'bo.sda' }),
+    ).toEqual({ outcome: 'applied' });
+    const again = await admin.query<{ reason: string }>(
+      `SELECT reason FROM provisioning.event WHERE person_ref = $1 AND type = 'user.unlock_login'
+        ORDER BY received_at DESC, reason LIMIT 1`,
+      [o.ref],
+    );
+    expect(again.rows[0]?.reason).toBe('unlock_login:not_locked');
+  });
+
+  it('stale, unknown or malformed unlocks change nothing', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    await lockNumber(o.mobile);
+    expect(
+      await apply({ type: 'user.unlock_login', personRef: o.ref, seq: 1, unlockedBy: 'x' }),
+    ).toEqual({ outcome: 'rejected', reason: 'stale' });
+    expect(
+      await apply({ type: 'user.unlock_login', personRef: 'PU-NOBODY', seq: 9, unlockedBy: 'x' }),
+    ).toEqual({ outcome: 'rejected', reason: 'unknown_person' });
+    expect(await otpRows(o.mobile)).toBe(6);
+    const { ProvisioningEvent } = await import('../src/provisioning/contract.js');
+    for (const bad of [
+      { type: 'user.unlock_login', personRef: o.ref, seq: 2 },
+      { type: 'user.unlock_login', personRef: o.ref, seq: 2, unlockedBy: ' ' },
+      { type: 'user.unlock_login', personRef: o.ref, seq: 2, unlockedBy: 'a', mobile: '+91' },
+    ])
+      expect(ProvisioningEvent.safeParse(bad).success).toBe(false);
+  });
+
+  it('only portal_sync may run the unlock; the API roles cannot', async () => {
+    for (const role of ['portal_api', 'portal_auth', 'portal_sync']) {
+      const can = await admin.query<{ ok: boolean }>(
+        `SELECT has_function_privilege($1, 'auth.unlock_number(text)', 'EXECUTE') AS ok`,
+        [role],
+      );
+      expect(can.rows[0]?.ok, role).toBe(role === 'portal_sync');
+    }
+  });
+});
+
 describe('applyEvent: status list', () => {
   it('status list blocks but never unblocks', async () => {
     const f = await firm();

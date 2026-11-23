@@ -6,7 +6,8 @@ import {
   phoneProblem,
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
-import { hintFor } from './messages';
+import { type LoginWait } from '@mygronext/shared';
+import { hintFor, waitFor } from './messages';
 import { getTurnstileToken } from './turnstile';
 import { AlertIcon } from './icons';
 
@@ -15,8 +16,9 @@ interface Props {
   /** A hint carried back from a later step (e.g. the sign-in timed out). */
   initialHint?: string;
   onSent(mobile: string): void;
-  /** `login_locked`: the number is locked (Ruling 57). */
-  onLocked(): void;
+  /** A wait screen: locked, over its limits or paused (Rulings 57, 391). */
+  /** `mobile` is the number typed, kept for "Try again". */
+  onLocked(wait: LoginWait, mobile: string): void;
 }
 
 const check = phoneProblem;
@@ -66,8 +68,11 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
     } catch (err) {
       setTs('idle');
       if (err instanceof ApiError && err.code === 'network') setOffline(true);
-      else if (err instanceof ApiError && err.code === 'login_locked') onLocked();
-      else setHint(hintFor(err));
+      else {
+        const wait = waitFor(err);
+        if (wait) onLocked(wait, digits);
+        else setHint(hintFor(err));
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);

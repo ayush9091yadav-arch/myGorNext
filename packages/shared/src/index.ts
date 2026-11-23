@@ -7,6 +7,7 @@ export * from './home.js';
 export * from './constants.js';
 export * from './auth.js';
 export * from './login-input.js';
+export * from './login-wait.js';
 export * from './contact.js';
 export * from './slides.js';
 export * from './release.js';

@@ -7,18 +7,39 @@ export const OTP_TTL_SECONDS = 300;
 export const OTP_RESEND_SECONDS = 60;
 export const OTP_TRIES_PER_CODE = 3;
 /**
- * Ruling 57: a number whose codes are used up by wrong tries OTP_BURNT_CODES_LOCK times within
- * 24 h is locked for OTP_LOCK_SECONDS (`login_locked`); an admin can unlock it (number:unlock).
- * Kept in step with migration 011 (auth.verify_otp).
+ * Ruling 57: a number whose codes are used up by wrong tries OTP_BURNT_CODES_LOCK times is
+ * locked (`login_locked`); Sales Connect ("Unlock myGroNext login") or the admin CLI
+ * (number:unlock) can lift it at once. Kept in step with migrations 011 and 041.
  */
 export const OTP_BURNT_CODES_LOCK = 3;
 /**
- * Ruling 62: the new-device lane also locks at OTP_WRONG_GUESSES_LOCK wrong guesses within 24 h
+ * Ruling 62: the new-device lane also locks at OTP_WRONG_GUESSES_LOCK wrong guesses
  * (otp.fail_log), so guessing and letting codes expire cannot dodge the burnt-code count.
- * Kept in step with migration 013.
+ * Kept in step with migrations 013 and 041.
  */
 export const OTP_WRONG_GUESSES_LOCK = 9;
-export const OTP_LOCK_SECONDS = 86_400;
+/**
+ * Ruling 391 (supersedes the 24-hour lock of Rulings 57 and 62): the triggers above count what
+ * happened within OTP_LOCK_WINDOW_SECONDS and after the lane's previous lock, and the lock
+ * escalates with the locks of that window: 15 min, then 1 h, then 4 h for a third or later,
+ * never longer. Kept in step with migration 041 (auth.verify_otp).
+ */
+export const OTP_LOCK_STEPS_SECONDS = [900, 3_600, 14_400] as const;
+export const OTP_LOCK_WINDOW_SECONDS = 86_400;
+/** The lock a lane gets when it already had `earlierLocks` locks in the window (Ruling 391). */
+export function otpLockSeconds(earlierLocks: number): number {
+  const i = Math.min(Math.max(0, Math.floor(earlierLocks)), OTP_LOCK_STEPS_SECONDS.length - 1);
+  return OTP_LOCK_STEPS_SECONDS[i] as number;
+}
+/** Ruling 391: codes a number may get in 24 h, trusted and new devices alike (was 5). */
+export const OTP_DAILY_CODES = 10;
+/**
+ * Ruling 391: real codes sent in 24 h before new-device sign-in pauses for everyone (was 200).
+ * The default of auth.login_control.otp_daily_cap; the sync worker's OTP_GLOBAL_DAILY_CAP sets it.
+ */
+export const OTP_GLOBAL_DAILY_CAP = 2_000;
+/** Ruling 391: an alert (otp_global_cap_70 / _90) at these shares of the cap, once a day each. */
+export const OTP_GLOBAL_WARN_PERCENTS = [70, 90] as const;
 
 /** A 10-digit Indian mobile, without +91. */
 export const IndianMobile = z.string().regex(/^[6-9]\d{9}$/);
@@ -151,10 +172,10 @@ export type AuthErrorCode = z.infer<typeof AuthErrorCode>;
 /** The trust line under the code boxes (Ruling 55). */
 export const NEVER_ASK_COPY = 'GroNext will never ask for this code on a call.';
 
-/** The design's locked screen (F, state=locked), web and app: `login_locked` (Ruling 57). */
+/** The design's locked screen (F, state=locked), web and app: `login_locked` (Rulings 57, 391). */
 export const NUMBER_LOCKED_TITLE = 'Number locked';
 export const NUMBER_LOCKED_COPY =
-  'Too many wrong tries. This number is locked for 24\u00a0hours. Call the sales team to unlock.';
+  'Too many wrong tries, so this number is locked for a short while. Wait, or call GroNext to unlock it now.';
 
 /**
  * Privacy notice shown at each user's first login (security design §10).

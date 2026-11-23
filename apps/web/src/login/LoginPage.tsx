@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type FirmChoice, LoginStep, PRIVACY_NOTICE, type PrivacyNotice } from '@mygronext/shared';
+import {
+  type FirmChoice,
+  LoginStep,
+  type LoginWait,
+  PRIVACY_NOTICE,
+  type PrivacyNotice,
+  waitUntil,
+} from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { CodeStep } from './CodeStep';
@@ -21,7 +28,8 @@ export interface LoginDone {
 type State =
   | { step: 'phone'; hint?: string }
   | { step: 'code' }
-  | { step: 'locked' }
+  /** Ruling 391: locked, limited or paused, with the moment (ms) the wait ends. */
+  | { step: 'locked'; wait: LoginWait; until: number | null }
   | { step: 'privacy'; privacy: PrivacyNotice }
   | { step: 'pick_firm'; firms: FirmChoice[] }
   | { step: 'done'; firm: FirmChoice };
@@ -99,7 +107,10 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
       }
     }
   }, [state.step]);
-  const locked = useCallback(() => setState({ step: 'locked' }), []);
+  const locked = useCallback((wait: LoginWait, typed?: string) => {
+    if (typed !== undefined) setMobile(typed);
+    setState({ step: 'locked', wait, until: waitUntil(wait, Date.now()) });
+  }, []);
   const firm = state.step === 'done' ? state.firm : null;
   const open = useCallback(() => {
     if (firm) onDone({ firm });
@@ -126,10 +137,13 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
     case 'locked':
       step = (
         <LockedStep
+          wait={state.wait}
+          until={state.until}
           onOther={() => {
             setMobile('');
             setState({ step: 'phone' });
           }}
+          onRetry={() => setState({ step: 'phone' })}
         />
       );
       break;

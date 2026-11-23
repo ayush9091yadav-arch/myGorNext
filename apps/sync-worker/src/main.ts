@@ -39,6 +39,7 @@ import {
 import { FakeMailer, type Mailer, SmtpMailer } from './notify/mailer.js';
 import { MessageDispatcher } from './notify/message-dispatcher.js';
 import { OtpDispatcher } from './notify/otp-dispatcher.js';
+import { applyOtpDailyCap } from './login-cap.js';
 import {
   FakeWhatsAppSender,
   MetaCloudWhatsAppSender,
@@ -82,6 +83,8 @@ async function main(): Promise<void> {
   const sap = SapReader.fromConfig(config.sap, log);
 
   const { whatsapp, mailer } = providers(config);
+  // Ruling 391: the global daily cap of login codes comes from the environment.
+  await applyOtpDailyCap(db, config.otpDailyCap, log);
   const otp = new OtpDispatcher({ pool: db, sender: whatsapp, log });
   await otp.start(new pg.Client({ connectionString: config.databaseUrl }));
   const messages = new MessageDispatcher({

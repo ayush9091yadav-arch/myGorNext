@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import {
   formatMobileDisplay,
+  type LoginWait,
   normaliseMobile,
   phoneProblem,
   PRIVACY_NOTICE,
@@ -18,7 +19,7 @@ import { requestOtp } from '../auth/login-api';
 import { fontFamily, ink } from '../theme';
 import type { TurnstileHandle } from './TurnstileToken';
 import { FlagIN } from './icons';
-import { hintFor, isNumberLocked, isTurnstileCancel } from './logic';
+import { hintFor, isTurnstileCancel, waitOf } from './logic';
 import { Alert, Button, Label, Lede, LinkButton, Msg, Title } from './ui';
 
 interface Props {
@@ -27,8 +28,8 @@ interface Props {
   initialHint?: string;
   turnstile: RefObject<TurnstileHandle | null>;
   onSent(mobile: string): void;
-  /** `login_locked`: the number is locked (Ruling 57). */
-  onLocked(): void;
+  /** A wait screen: locked, over its limits or paused (Rulings 57, 391); `mobile` as typed. */
+  onLocked(wait: LoginWait, mobile: string): void;
 }
 
 /** The hint for a failed "Get code": the API's code, or the security check that did not finish. */
@@ -75,8 +76,11 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
       // The partner closed the security check: stay on the number, no error.
       if (isTurnstileCancel(err)) return;
       if (err instanceof ApiError && err.code === 'network') setOffline(true);
-      else if (isNumberLocked(err)) onLocked();
-      else setHint(hintOf(err));
+      else {
+        const wait = waitOf(err);
+        if (wait !== null) onLocked(wait, digits);
+        else setHint(hintOf(err));
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
