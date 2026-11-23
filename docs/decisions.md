@@ -1516,6 +1516,14 @@ any answer (tested). Both orders are for every role: they show no price, and a r
 still gets no price field. The price orders stay price roles only (decision 108).
 Undo: revert this branch's merge.
 
+## Ruling 417 (owner 24-11-2026): Log out is the last row of You, not in the top band
+
+"Remove logout button from top; keep it in You at the end, there is an option to log out." On the web the top
+band no longer has a Log out button; the You (Account) page ends with a Log out row, after Switch firm and
+Call GroNext, as the phone's You list already does. Same behaviour as before: a failed or offline logout keeps
+the person signed in and says "You were not logged out. Try again."; a 401 counts as logged out. Devices keeps
+its own "Log out this device / all devices".
+
 ## Ruling 411 (decided on the owner's behalf 23-11-2026, for go-live 1 Dec): the announcement bar
 
 "The only way to tell all dealers about launch-week issues, cut-offs and holidays." One thin bar under the
