@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * Ruling 407 (owner 23-11-2026, "grey like Amazon"): every product photo, tile or thumbnail, sits
  * on the light grey `--photo-bg` box, contained (never cropped), centred, with a small inset.
- * The page and the text under a tile stay white.
+ * The card and the text under a tile stay white (the page is grey-white since Ruling 410).
  */
 const src = new URL('../src/', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, src), 'utf8');
@@ -16,11 +16,11 @@ const rule = (css: string, sel: string) => {
 };
 
 describe('Ruling 407: product photos on a light grey box', () => {
-  it('tokens.css has --photo-bg #f7f7f7 and the page stays white', () => {
+  it('tokens.css has --photo-bg #f7f7f7 inside white cards on the grey-white page (Ruling 410)', () => {
     const tokens = read('styles/tokens.css');
     expect(tokens).toMatch(/--photo-bg:\s*#f7f7f7;/);
-    expect(tokens).toMatch(/--color-bg:\s*#ffffff;/);
-    expect(tokens).toMatch(/--floor-100:\s*#ffffff;/);
+    expect(tokens).toMatch(/--card-bg:\s*#ffffff;/);
+    expect(tokens).toMatch(/--page-bg:\s*#eaeded;/);
   });
 
   it('the shared photo box (.ph-box) is the grey token, the photo contained with an inset', () => {

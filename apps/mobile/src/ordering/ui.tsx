@@ -54,7 +54,11 @@ export function Stepper({
   );
 }
 
-/** A full-width button: `gold` adds to the cart, `amber` goes on, `plain` is outlined. */
+/**
+ * A full-width button (Ruling 410, Amazon-style): `gold` adds to the cart (t.btnPrimary, yellow),
+ * `amber` is the stronger step (t.btnBuy, orange-yellow: review, send, buy again), `plain` is the
+ * white secondary button with a grey edge. The tone names are kept for the screens that use them.
+ */
 export function Btn({
   label,
   onPress,
@@ -75,7 +79,12 @@ export function Btn({
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
-      style={[o.btn, tone === 'gold' ? o.gold : tone === 'amber' ? o.amber : o.plain, off && o.off]}
+      style={({ pressed }) => [
+        o.btn,
+        tone === 'gold' ? o.gold : tone === 'amber' ? o.amber : o.plain,
+        pressed && (tone === 'gold' ? o.goldOn : tone === 'amber' ? o.amberOn : o.plainOn),
+        off && o.off,
+      ]}
     >
       <Text style={o.btnText}>{label}</Text>
     </Pressable>
@@ -165,7 +174,7 @@ export function QuickAdd({ productId, name }: { productId: string; name: string 
       accessibilityLabel={`Add ${name} to cart`}
       accessibilityState={{ busy: state === 'busy' }}
       onPress={() => void onAdd()}
-      style={[o.quick, state === 'added' && o.quickDone]}
+      style={({ pressed }) => [o.quick, pressed && o.quickOn, state === 'added' && o.quickDone]}
     >
       <Text style={o.quickText}>
         {state === 'busy'
@@ -269,11 +278,14 @@ export const o = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gold: { backgroundColor: t.gold400 },
-  amber: { backgroundColor: t.amber500 },
-  plain: { backgroundColor: t.surface, borderWidth: 1, borderColor: t.line300 },
+  gold: { backgroundColor: t.btnPrimary },
+  goldOn: { backgroundColor: t.btnPrimaryPressed },
+  amber: { backgroundColor: t.btnBuy },
+  amberOn: { backgroundColor: t.btnBuyPressed },
+  plain: { backgroundColor: t.btnSecondary, borderWidth: 1, borderColor: t.btnSecondaryEdge },
+  plainOn: { backgroundColor: t.btnSecondaryPressed },
   off: { opacity: 0.55 },
-  btnText: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
+  btnText: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.btnText },
   add: { marginTop: 16, gap: 10 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   addNote: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
@@ -285,12 +297,13 @@ export const o = StyleSheet.create({
     minHeight: 36,
     marginTop: 6,
     borderRadius: r.pill,
-    backgroundColor: t.gold400,
+    backgroundColor: t.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  quickOn: { backgroundColor: t.btnPrimaryPressed },
   quickDone: { backgroundColor: t.green50 },
-  quickText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
+  quickText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.btnText },
   cartBtn: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
   cartBadge: {
     position: 'absolute',

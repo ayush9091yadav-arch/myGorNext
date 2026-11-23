@@ -85,13 +85,14 @@
   margin: 0;
   padding: 0 24px;
   border-radius: var(--r-pill);
-  background: var(--gold-400);
-  color: var(--ink-900);
+  background: var(--btn-primary);
+  color: var(--btn-text);
   font-size: 15px;
   box-shadow: var(--shadow-btn);
 }
-.app .atc-btn:not(:disabled):hover {
-  background: var(--color-primary-hover);
+.app .atc-btn:not(:disabled):hover,
+.app .atc-btn:not(:disabled):active {
+  background: var(--btn-primary-pressed);
 }
 .atc-msg {
   flex-basis: 100%;
@@ -475,7 +476,7 @@
   border: 2px solid var(--line-300);
   border-radius: 50%;
   background: var(--surface);
-  color: #fff;
+  color: var(--color-brand-white);
 }
 .ot-node .ic {
   stroke-width: 3;

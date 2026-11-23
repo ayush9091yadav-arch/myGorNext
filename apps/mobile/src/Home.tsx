@@ -578,8 +578,9 @@ export function Home({ me }: { me: Me }) {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.floor },
-  /** Ruling 350: the band behind the search, under the status bar; white with a hairline (387). */
-  top: { backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.line300 },
+  /** Ruling 350: the band behind the search, under the status bar; the light search band with a
+   *  hairline (Ruling 410). */
+  top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   grow: { flex: 1 },
   hidden: { display: 'none' },
   firmRole: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },

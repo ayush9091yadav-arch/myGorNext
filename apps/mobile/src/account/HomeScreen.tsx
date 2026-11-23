@@ -22,7 +22,7 @@ import {
 import { CatalogueRails } from '../shop/HomeRails';
 import type { ShopRoute } from '../shop/model';
 import { SummaryCards } from '../home/TopBar';
-import { fontFamily, lift, r, t } from '../theme';
+import { cardGap, fontFamily, lift, r, t } from '../theme';
 import { StackView } from '../nav/StackView';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { GroNextSlides } from './GroNextSlides';
@@ -353,7 +353,7 @@ export function HomeScreen({
 
 export const h = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: t.floor },
-  body: { gap: 8, paddingBottom: 16 },
+  body: { gap: cardGap, paddingBottom: 16 },
   moneyLabel: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   figSub: { fontSize: 13, color: t.ink600 },
   sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
