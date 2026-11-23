@@ -1,6 +1,6 @@
 # Push contract (plan 15)
 
-Rulings 304-327 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
+Rulings 304-331 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
 web (browser Web Push) are built and **off**. While off, nothing about push is shown on any
 screen: no switch, no hint, no service worker, no permission prompt.
 
@@ -85,23 +85,34 @@ Order updates group is listed only while push is offered.
 
 ## 4. Settings
 
-Worker (`core.env`, `infra/compose/core.yml`):
+Worker (`core.env`, `infra/compose/core.yml`). The app goes directly to Google FCM and Apple APNs
+(Ruling 328); there is no Expo push.
 
-| Setting                      | Values                           | Notes                                                            |
-| ---------------------------- | -------------------------------- | ---------------------------------------------------------------- |
-| `NOTIFY_PUSH`                | `off` (default), `fake`, `expo`  | `fake` only in development and test                              |
-| `EXPO_ACCESS_TOKEN`          | the Expo access token            | needed with `expo`, refused otherwise                            |
-| `WEB_PUSH`                   | `off` (default), `fake`, `vapid` | `fake` only in development and test                              |
-| `WEB_PUSH_VAPID_PUBLIC_KEY`  | base64url, 65 bytes              | needed with `vapid`, refused otherwise                           |
-| `WEB_PUSH_VAPID_PRIVATE_KEY` | base64url, 32 bytes              | needed with `vapid`, refused otherwise; must make the public key |
-| `WEB_PUSH_SUBJECT`           | an https address of the portal   | needed with `vapid`, refused otherwise                           |
+| Setting                      | Values                            | Notes                                                              |
+| ---------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| `NOTIFY_PUSH`                | `off` (default), `fake`, `direct` | `fake` only in development and test; `direct` needs all five below |
+| `FCM_SERVICE_ACCOUNT_FILE`   | path to the service-account JSON  | absolute, outside the repository; production: mode 0600 or 0400    |
+| `APNS_KEY_FILE`              | path to the APNs `.p8` key        | absolute, outside the repository; production: mode 0600 or 0400    |
+| `APNS_KEY_ID`                | the key's 10-character id         |                                                                    |
+| `APNS_TEAM_ID`               | the Apple team's 10-character id  |                                                                    |
+| `APNS_BUNDLE_ID`             | `in.gronext.my`                   | the `apns-topic`                                                   |
+| `APNS_ENV`                   | `production` (default), `sandbox` | `sandbox` for development builds only                              |
+| `WEB_PUSH`                   | `off` (default), `fake`, `vapid`  | `fake` only in development and test                                |
+| `WEB_PUSH_VAPID_PUBLIC_KEY`  | base64url, 65 bytes               | needed with `vapid`, refused otherwise                             |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | base64url, 32 bytes               | needed with `vapid`, refused otherwise; must make the public key   |
+| `WEB_PUSH_SUBJECT`           | an https address of the portal    | needed with `vapid`, refused otherwise                             |
+
+Each app setting is refused when `NOTIFY_PUSH` is not `direct`. The two key files are mounted
+read-only into the worker container (`/run/secrets/fcm-service-account.json` and
+`/run/secrets/apns-key.p8` by convention).
 
 API (`dmz.env`, `infra/compose/dmz.yml`): `PUSH_APP` and `PUSH_WEB`, `off` (default) or `on`.
 
-App build: `APP_PUSH=on` (adds `expo-notifications`' config plugin, the Android
-`POST_NOTIFICATIONS` permission, the notification icon and `extra.push`), `EAS_PROJECT_ID`
-(needed with `APP_PUSH=on`), `GOOGLE_SERVICES_FILE` (absolute path outside the repository; needed
-for a preview or production build with `APP_PUSH=on`).
+App build: `APP_PUSH=on` adds `expo-notifications`' config plugin, the Android
+`POST_NOTIFICATIONS` permission, the notification icon and `extra.push`. `GOOGLE_SERVICES_FILE`
+(absolute path outside the repository) is needed for a preview or production build with
+`APP_PUSH=on`. The app registers the native device token (`getDevicePushTokenAsync`); no Expo
+project id is needed for push.
 
 None of these limits the pilot: push may be on while `PILOT_READ_ONLY` is true (Ruling 305).
 
@@ -111,17 +122,20 @@ None of these limits the pilot: push may be on while `PILOT_READ_ONLY` is true (
   token and never read it back.
 - A subscription goes (Ruling 312) when: the switch is turned off on that device; the device logs
   out; "Log out everywhere"; "Log out this device" or the eviction of a fourth device (cascade);
-  the push service says the token is dead (Expo `DeviceNotRegistered`, web 404 or 410); the device
-  was not used for 90 days; the person is deleted. A blocked person or an inactive firm or
-  membership keeps the row and gets nothing.
+  the push service says the token is dead (Ruling 330: FCM 404 `UNREGISTERED` or 400 on the
+  token; APNs 410, `BadDeviceToken`, `DeviceTokenNotForTopic`; web 404 or 410); the device was not
+  used for 90 days; the person is deleted. A blocked person or an inactive firm or membership keeps
+  the row and gets nothing.
 - A token belongs to one person at a time (Ruling 313): registering a token another row holds
   replaces that row; after every sign-in and app start the client syncs what the device holds.
 - Outbox (Ruling 321): one `push` row per notice per person, with `delivered` (which devices got
-  it) so a retry sends only to the devices that failed. Backoff 1, 5, 30, 60 minutes; 5 tries;
-  `notify_send_failed` once a day. A web push carries a `Topic` (the notice id).
-- Receipts (Ruling 322): Expo tickets in `core.push_ticket`, read after 15 minutes;
-  `DeviceNotRegistered` deletes the subscription; credential errors raise `push_sender_refused`
-  (once a day, the error class and channel only).
+  it) so a retry sends only to the devices that failed. Backoff 1, 5, 30, 60 minutes (never sooner
+  than a `Retry-After`); 5 tries; `notify_send_failed` once a day. A web push carries a `Topic`, an
+  APNs push an `apns-collapse-id` and an FCM push a `collapse_key` (the notice id).
+- Credential errors (401/403) raise `push_sender_refused` (once a day, the error class and channel
+  only).
+- Rich alerts (Ruling 331): a push may carry an image on a catalogue photo host; no notice uses it
+  yet.
 
 ## 6. Owner switch-on
 
@@ -130,36 +144,41 @@ invisible.
 
 **Common (both VMs)**
 
-1. FortiGate, core VM outbound 443 to: `exp.host` (app); `fcm.googleapis.com`,
-   `updates.push.services.mozilla.com`, `web.push.apple.com`, `*.push.apple.com`,
-   `*.notify.windows.com` (web).
+1. FortiGate, core VM outbound 443 to: `fcm.googleapis.com`, `oauth2.googleapis.com` (Android);
+   `api.push.apple.com` (and `api.sandbox.push.apple.com` only for a development build) (iPhone);
+   `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com`,
+   `*.push.apple.com`, `*.notify.windows.com` (web).
 2. Privacy notice and store forms: name the push token (a device identifier kept until the person
-   switches push off, logs out, or the device is unused for 90 days) and that Expo, Google, Apple,
-   Mozilla and Microsoft carry the notice text.
+   switches push off, logs out, or the device is unused for 90 days) and that Google, Apple, Mozilla
+   and Microsoft carry the notice text.
 3. Confirm Ruling 305 (push on during the pilot) and Ruling 316 (Order updates on by default).
 
-**Android (Expo app)**
+**Android**
 
 1. A Firebase project on the company Google account; add the Android app `in.gronext.my`; download
    `google-services.json`. Keep it outside the repository; give its path to the build as
    `GOOGLE_SERVICES_FILE`.
-2. In Firebase: a service-account key for FCM v1; upload it to the company Expo account
-   (`eas credentials` → Android → FCM v1 service account key). It never touches our servers.
+2. Firebase Cloud Messaging API (V1) on; a service account with the "Firebase Cloud Messaging API
+   Admin" role; download its JSON key. Put it on the core VM outside the repository (mode 0600,
+   owned by the worker's user), mount it into the worker and set `FCM_SERVICE_ACCOUNT_FILE`.
 3. Build with `APP_PUSH=on` (add it to the `preview` and `production` profiles' `env` in
-   `eas.json` then), `EAS_PROJECT_ID` set.
+   `eas.json`).
 
-**iPhone (Expo app)**
+**iPhone**
 
-1. The company Apple Developer account (D-U-N-S, already carried from plan 11).
-2. `eas credentials` → iOS → create or upload the Apple Push Notifications key (APNs `.p8`); EAS
-   keeps it. The build with `APP_PUSH=on` then carries the push entitlement.
+1. The company Apple Developer account (D-U-N-S, already carried from plan 11), with the Push
+   Notifications capability on the App ID `in.gronext.my`.
+2. Keys → create an APNs authentication key (`.p8`); note its key id and the team id. Put the file
+   on the core VM outside the repository (mode 0600), mount it into the worker and set
+   `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID=in.gronext.my`,
+   `APNS_ENV=production`. The `.p8` can be downloaded only once: keep a sealed copy.
+3. The build with `APP_PUSH=on` carries the push entitlement (`aps-environment`).
+4. Later (Ruling 331): images on an iPhone need a Notification Service Extension (native target).
 
-**Expo (both phones)**
+**Switch the app on**
 
-1. `eas init` on the company Expo account → `EAS_PROJECT_ID` (carried from plan 11).
-2. In the Expo project settings: turn on enhanced security for push; create an access token.
-3. `core.env`: `NOTIFY_PUSH=expo`, `EXPO_ACCESS_TOKEN=<the token>`. `dmz.env`: `PUSH_APP=on`.
-   Restart the worker first, then the API.
+1. `core.env`: `NOTIFY_PUSH=direct` and the six settings above. `dmz.env`: `PUSH_APP=on`. Restart
+   the worker first, then the API.
 
 **Web**
 
@@ -177,7 +196,8 @@ invisible.
   amount; a tap opens the right screen; "Log out this device" from another device stops pushes.
 - iPhone: the same, plus a second person signing in on the same phone.
 - Chrome and Edge on Windows, Safari on a Mac, Firefox: switch on, receive, click, log out.
-- A wrong `EXPO_ACCESS_TOKEN` raises `push_sender_refused` to the alert numbers within a day.
+- A wrong service account or APNs key raises `push_sender_refused` to the alert numbers within a
+  day.
 
 **To switch off again:** `PUSH_APP=off` / `PUSH_WEB=off` in `dmz.env` (the switch disappears at
 the next `/me`), or `NOTIFY_PUSH=off` / `WEB_PUSH=off` in `core.env` (within 5 minutes).
