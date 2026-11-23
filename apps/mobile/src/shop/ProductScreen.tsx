@@ -50,6 +50,7 @@ import {
   UpdatedLine,
   priceView,
 } from './ui';
+import { useUsageView } from '../usage';
 
 /** Photos: swipe with dots (one photo: no dots). */
 function Gallery({ p }: { p: Product }) {
@@ -365,6 +366,8 @@ function ProductRails({ p, nav }: { p: Product; nav: ShopNav }) {
 export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: ShopNav }) {
   const q = useAccountQuery(productPath(id), ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
+  // Ruling 398: the screen shown is the view (a fetch ahead never is).
+  useUsageView('product_view', id);
   const ordering = useContext(OrderingContext);
   return (
     <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>

@@ -10,6 +10,7 @@ import {
 } from '@mygronext/shared';
 import type { Logger } from 'pino';
 import { firmLockSql, purgeFirmData } from '../account/sync.js';
+import { exportUsageCsv } from '../usage/usage.js';
 import type { SapParam } from '../sap/sap-reader.js';
 
 /**
@@ -27,6 +28,8 @@ import type { SapParam } from '../sap/sap-reader.js';
  *   pnpm admin otp:pause [--minutes N]               kill switch 1
  *   pnpm admin otp:resume
  *   pnpm admin sessions:logout-everyone              kill switch 2
+ *   pnpm admin usage:export --days N --out <file>    usage events of the last N days as CSV
+ *                                                    (Ruling 398; the file is mode 600)
  *
  * Every command writes an `admin.*` audit event (ids and codes only). Exit codes: 0 done,
  * 1 refused (unknown firm or person, internal group, changed group key), 2 usage.
@@ -75,7 +78,8 @@ const USAGE = `usage:
   admin slides:disable <order>
   admin otp:pause [--minutes N]
   admin otp:resume
-  admin sessions:logout-everyone`;
+  admin sessions:logout-everyone
+  admin usage:export --days N --out <file.csv>`;
 
 class UsageError extends Error {}
 
@@ -175,6 +179,15 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
       case 'sessions:logout-everyone':
         only(p, 0);
         return await logoutEveryone(deps);
+      case 'usage:export': {
+        only(p, 0, ['days', 'out']);
+        const days = Number(p.flags.get('days'));
+        const out = p.flags.get('out');
+        if (!Number.isInteger(days) || days < 1 || days > 3660)
+          throw new UsageError('--days must be 1 to 3660');
+        if (out === undefined || out === '') throw new UsageError('--out <file.csv> is needed');
+        return await usageExport(deps, days, out);
+      }
       default:
         throw new UsageError(cmd === undefined ? 'no command' : `unknown command ${cmd}`);
     }
@@ -532,6 +545,15 @@ async function otpResume(deps: AdminDeps): Promise<number> {
     });
   });
   deps.log.warn('OTP sends resumed');
+  return 0;
+}
+
+/** Ruling 398: the owner's CSV of usage events (written mode 600), audited with the count. */
+async function usageExport(deps: AdminDeps, days: number, out: string): Promise<number> {
+  const now = deps.now();
+  const rows = await exportUsageCsv(deps.db, days, out, now);
+  await inTx(deps.db, (tx) => audit(tx, now, 'admin.usage_export', { days, rows }));
+  deps.log.info({ days, rows }, 'usage events exported');
   return 0;
 }
 

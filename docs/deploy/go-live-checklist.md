@@ -98,6 +98,9 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] **Terms of use** page text.
 - [ ] **Retention period** for partner reports (default 730 days after resolved, Ruling 157;
       `ISSUE_RETENTION_DAYS`). It must match the privacy notice.
+- [ ] **Usage events** (Ruling 398): kept 24 months (`USAGE_RETENTION_MONTHS`, as the privacy
+      notice says); the owner fills the notice's [placeholders] (Grievance Officer, address,
+      CIN, date) in `packages/shared/src/privacy-notice.ts`.
 - [ ] **Invoice PDFs in the pilot** (Rulings 282-292): the worker reads Inkwell's PDFs from the
       S3 bucket (`PDF_SOURCE=s3`) and publishes each one only after its own check. Before the day,
       the owner runs the real-PDF check on the build PC for one real invoice and one real credit

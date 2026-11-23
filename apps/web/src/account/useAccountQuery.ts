@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { CacheClearedError, QueryCache, type CacheEntry, type Fetcher } from '@mygronext/shared';
 import { ApiError, apiGetConditional } from '../api/client';
 import { useMe } from '../session';
+import { usage } from '../usage';
 
 /** `off`: the read was not asked for (the role may not see it). */
 export type AccountQueryState =
@@ -46,6 +47,8 @@ export function onAccountCacheClear(fn: () => void): void {
 
 export function clearAccountCache(): void {
   firmOf.clear();
+  // Ruling 398: unsent usage events belong to this firm's session; they go too.
+  usage.wipe();
   void queryCache.clear();
   for (const fn of onClear) fn();
 }

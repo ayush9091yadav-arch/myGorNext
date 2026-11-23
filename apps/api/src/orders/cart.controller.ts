@@ -1,3 +1,4 @@
+import { UsageEvents } from '../usage/usage-events.service.js';
 import {
   BuyAgain,
   BuyAgainResponse,
@@ -100,6 +101,7 @@ export class CartController {
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(UsageEvents) private readonly usage: UsageEvents,
   ) {}
 
   private answer(c: PricedCart): CartResponse {
@@ -154,6 +156,11 @@ export class CartController {
       { productId: body.data.productId, units: body.data.units },
       req,
     );
+    this.usage.record(s, String(req.id), {
+      kind: 'cart_add',
+      subject: { type: 'product', id: body.data.productId },
+      props: { units: body.data.units },
+    });
     return this.answer(out);
   }
 
@@ -172,17 +179,24 @@ export class CartController {
     const out = await this.db.run(s, async (tx) => {
       // The cart row first, then its lines (Ruling 272): the same order a submit locks them in.
       await touchCart(tx, s);
-      const r = await tx.query(
+      const r = await tx.query<{ item_id: string | null }>(
         `UPDATE dealer.cart_line l SET units = $2
            FROM dealer.cart c
-          WHERE l.id = $1 AND c.id = l.cart_id AND c.person_id = $3`,
+          WHERE l.id = $1 AND c.id = l.cart_id AND c.person_id = $3
+        RETURNING (SELECT i.id FROM catalogue.item i WHERE i.code = l.item_code) AS item_id`,
         [id, body.data.units, s.personId],
       );
       if (r.rowCount === 0) throw notFound();
-      return pricedCart(tx, s.personId, this.clock.now());
+      return { cart: await pricedCart(tx, s.personId, this.clock.now()), item: r.rows[0]?.item_id };
     });
     await audit(this.infra, s, 'cart.update', { lineId: id, units: body.data.units }, req);
-    return this.answer(out);
+    if (out.item)
+      this.usage.record(s, String(req.id), {
+        kind: 'cart_qty',
+        subject: { type: 'product', id: out.item },
+        props: { units: body.data.units },
+      });
+    return this.answer(out.cart);
   }
 
   @Delete('lines/:id')
@@ -196,16 +210,22 @@ export class CartController {
     if (!Id.safeParse(id).success) throw notFound();
     const out = await this.db.run(s, async (tx) => {
       await touchCart(tx, s);
-      const r = await tx.query(
+      const r = await tx.query<{ item_id: string | null }>(
         `DELETE FROM dealer.cart_line l USING dealer.cart c
-          WHERE l.id = $1 AND c.id = l.cart_id AND c.person_id = $2`,
+          WHERE l.id = $1 AND c.id = l.cart_id AND c.person_id = $2
+        RETURNING (SELECT i.id FROM catalogue.item i WHERE i.code = l.item_code) AS item_id`,
         [id, s.personId],
       );
       if (r.rowCount === 0) throw notFound();
-      return pricedCart(tx, s.personId, this.clock.now());
+      return { cart: await pricedCart(tx, s.personId, this.clock.now()), item: r.rows[0]?.item_id };
     });
     await audit(this.infra, s, 'cart.remove', { lineId: id }, req);
-    return this.answer(out);
+    if (out.item)
+      this.usage.record(s, String(req.id), {
+        kind: 'cart_remove',
+        subject: { type: 'product', id: out.item },
+      });
+    return this.answer(out.cart);
   }
 
   /**
@@ -257,6 +277,12 @@ export class CartController {
       { orderId: body.data.orderId, added: out.added, skipped: out.skipped },
       req,
     );
+    if (out.added > 0)
+      this.usage.record(s, String(req.id), {
+        kind: 'cart_add',
+        subject: { type: 'order', id: body.data.orderId },
+        props: { source: 'buy_again', lines: out.added },
+      });
     return BuyAgainResponse.parse({
       data: { ...out.cart.cart, added: out.added, skipped: out.skipped },
       asOf: out.cart.asOf.toISOString(),

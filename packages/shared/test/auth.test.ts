@@ -145,7 +145,7 @@ describe('login contracts', () => {
   });
 
   test('privacy notice is versioned and parses', () => {
-    expect(PRIVACY_NOTICE.version).toBe('pilot-1');
+    expect(PRIVACY_NOTICE.version).toBe('pilot-2');
     expect(PrivacyNotice.safeParse(PRIVACY_NOTICE).success).toBe(true);
     expect(PRIVACY_NOTICE.en.length).toBeGreaterThan(0);
   });

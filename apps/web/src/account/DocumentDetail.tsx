@@ -35,6 +35,7 @@ import { Icon } from './icons';
 import { Report } from './Report';
 import { StatusBadge, TypeChip, cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
+import { useUsageView } from '../usage';
 
 const TITLE = DOCUMENT_TITLES;
 
@@ -313,6 +314,7 @@ export function DocumentDetail({
   const [stack, setStack] = useState<DocumentRow[]>([row]);
   const [reporting, setReporting] = useState(false);
   const current = stack.at(-1) ?? row;
+  useUsageView('document_view', current.id);
   const me = useMe();
   const ordering = useOrdering();
   const q = useAccountQuery(mayPdf ? `/documents/${current.id}` : null, DocumentDetailResponse);

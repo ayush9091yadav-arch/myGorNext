@@ -49,6 +49,12 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-firm leak: a screenshot is logged for the session person and firm only',
     roleTest: 'role: every role can report a screenshot; a bad body is 400; no session is 401',
   },
+  // Ruling 398: the web's and the app's usage events (views), batched; INSERT only.
+  'POST /v1/events': {
+    leakTest:
+      'two-firm leak: an event names only the session firm and person; a foreign subject is dropped',
+    roleTest: 'role: every role can send events; a bad body is 400; no session is 401',
+  },
   'GET /v1/home/credit': {
     leakTest: 'two-dealer leak: firm A session never sees firm B',
     roleTest: 'viewer can read credit, purchaser cannot read a ledger.view-only probe route',

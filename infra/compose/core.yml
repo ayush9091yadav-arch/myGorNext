@@ -197,6 +197,8 @@ services:
       ISSUE_PUSH_URL: ${ISSUE_PUSH_URL:?set ISSUE_PUSH_URL}
       ISSUE_PUSH_KEYS: ${ISSUE_PUSH_KEYS:?set ISSUE_PUSH_KEYS}
       ISSUE_RETENTION_DAYS: ${ISSUE_RETENTION_DAYS:-730}
+      # Ruling 398: usage events are kept this many months (the privacy notice says 24).
+      USAGE_RETENTION_MONTHS: ${USAGE_RETENTION_MONTHS:-24}
       # Plan 13 (Ruling 261): SC-7 order intake, its own two URLs and its own keys. off until SC-7
       # is deployed (orders wait in the outbox); http (https URLs, ORDER_KEYS) before the API runs
       # with ORDERING_ENABLED=true (docs/deploy/go-live-checklist.md).

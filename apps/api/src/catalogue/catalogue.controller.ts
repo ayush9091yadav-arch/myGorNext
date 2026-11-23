@@ -2,6 +2,7 @@ import {
   can,
   CatalogueHome,
   istToday,
+  normaliseSearchQuery,
   ProductResponse,
   type ProductCard,
   ProductsQuery,
@@ -17,7 +18,9 @@ import {
   NotFoundException,
   Param,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import { z } from 'zod';
 import { STALE_AFTER_MS } from '../account/account.repo.js';
@@ -52,6 +55,7 @@ import {
   productOffers,
 } from './offers.repo.js';
 import { PriceLog } from './price-log.js';
+import { UsageEvents } from '../usage/usage-events.service.js';
 
 /** The page cursor: the sort it belongs to and the previous page's last item. Opaque to clients. */
 const Cursor = z.strictObject({
@@ -137,6 +141,7 @@ export class CatalogueController {
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) private readonly log: Logger,
+    @Inject(UsageEvents) private readonly usage: UsageEvents,
   ) {}
 
   /** Home rails carry the price for price roles (Ruling 115, amends 112); tiles carry none. */
@@ -178,6 +183,7 @@ export class CatalogueController {
   async products(
     @CurrentSession() s: SessionData,
     @Query() raw: Record<string, unknown> | undefined,
+    @Req() req: FastifyRequest,
   ): Promise<ProductsResponse> {
     // Strict: an unknown key (a firm id, a stock sort) or a repeated one is 400.
     const parsed = ProductsQuery.safeParse({ ...raw });
@@ -247,6 +253,15 @@ export class CatalogueController {
     });
     if (terms !== null && page.total === 0 && after === undefined && !priceFilter && !qy.new)
       await this.searchMiss(r.today, terms);
+    // Ruling 398: the search as a usage event (first page only; extends the miss counter above
+    // with who searched, the result count and whether the words were widened or corrected).
+    const words = terms === null ? '' : normaliseSearchQuery(qy.q ?? '');
+    if (words !== '' && after === undefined)
+      this.usage.record(s, String(req.id), {
+        kind: 'search',
+        props: { q: words, results: page.total, fix: searchFix?.kind ?? 'none', exact },
+        onceKey: `${exact ? 'x' : 's'}:${words}`,
+      });
     const { card } = await this.pricer(s, page.rows, r, extras);
     return ProductsResponse.parse({
       data: {

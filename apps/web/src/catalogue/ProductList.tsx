@@ -44,6 +44,7 @@ import {
 import { FilterBar, FilterPanel, FilterSheet } from './Filters';
 import { NoResults, ResultRows, SearchFix, UnderRails } from './ResultRows';
 import './catalogue.css';
+import { useListView } from '../usage';
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
 
@@ -92,6 +93,8 @@ export function ProductList({
   const role = me.role;
   const priced = can(role, 'catalogue.price');
   const query = useMemo(() => parseListQuery(qs, role), [qs, role]);
+  // Ruling 398: the category, groups and brands this list is opened on (a search: the API).
+  useListView(query);
   const path = productsPath(query);
   const q = useCatalogueQuery(path, ProductsResponse);
   const [more, setMore] = useState<{ items: Card[]; next: string | null } | null>(null);

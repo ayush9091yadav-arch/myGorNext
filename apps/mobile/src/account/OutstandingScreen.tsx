@@ -47,6 +47,7 @@ import {
   TypeChip,
 } from './ui';
 import { h } from './HomeScreen';
+import { useUsageView } from '../usage';
 
 /** "₹1,000.00" when owed, "₹1,000.00 Cr" in the partner's favour. */
 export const amount = (m: string) => (toPaise(m) < 0n ? formatDrCr(m) : formatInr(m));
@@ -153,6 +154,7 @@ export function OutstandingScreen({
   firmName?: string;
 }) {
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
+  useUsageView('outstanding_view');
   const o = q.state === 'ok' ? q.data : undefined;
   const fy = thisFinancialYear(today, 'yesterday');
   const ql = useAccountQuery(

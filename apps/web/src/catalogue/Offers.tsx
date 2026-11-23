@@ -6,6 +6,7 @@ import { OfferCard } from './OfferCard';
 import { CatalogueNotice } from './ProductCard';
 import { offersHash, parseOffersQuery, useOffers } from './useCatalogue';
 import './offers.css';
+import { useUsageView } from '../usage';
 
 const HOUR_MS = 60 * 60_000;
 
@@ -39,6 +40,7 @@ function byBrand(offers: readonly Card[]): { slug: string; name: string; offers:
 export function Offers({ qs }: { qs: string }) {
   const f = useMemo(() => parseOffersQuery(qs), [qs]);
   const q = useOffers(f);
+  useUsageView('offer_list_view');
   const d = q.state === 'ok' ? q.data : undefined;
   const groups = d ? byBrand(d.offers) : [];
   const go = (next: typeof f) => {

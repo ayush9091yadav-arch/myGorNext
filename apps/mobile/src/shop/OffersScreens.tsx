@@ -35,6 +35,7 @@ import {
   TextLink,
   UpdatedLine,
 } from './ui';
+import { useUsageView } from '../usage';
 
 /**
  * The Offers list, hook-free (decision 124, Ruling 128): category chips (only categories that
@@ -131,6 +132,7 @@ export function OffersView({
 export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopNav }) {
   const [f, setF] = useState<OffersFilter>(filter);
   const q = useAccountQuery(offersPath(f), OffersResponse);
+  useUsageView('offer_list_view');
   const d = q.state === 'ok' ? q.data : undefined;
   return (
     <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
@@ -225,6 +227,7 @@ export function OfferView({
 
 export function OfferScreen({ id, role, nav }: { id: string; role: Role; nav: ShopNav }) {
   const q = useAccountQuery(offerPath(id), OfferResponse);
+  useUsageView('offer_view', id);
   const qp = useAccountQuery(productsPath({ offer: id }), ProductsResponse);
   const o = q.state === 'ok' ? q.data : undefined;
   const ordering = useContext(OrderingContext);

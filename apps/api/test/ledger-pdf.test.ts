@@ -6,6 +6,7 @@ import { DocumentsController } from '../src/account/documents.controller.js';
 import { LedgerController } from '../src/account/ledger.controller.js';
 import { LEDGER_PDF_LAYOUT, renderLedgerPdf } from '../src/account/ledger-pdf.js';
 import { PERMISSION_KEY } from '../src/scope/permission.decorator.js';
+import { UsageEvents } from '../src/usage/usage-events.service.js';
 import { makeApp } from './helpers.js';
 import { readPdf } from './helpers/pdf.js';
 import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
@@ -214,6 +215,15 @@ describe('GET /v1/ledger/pdf', () => {
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0]?.firm_id).toBe(firmA);
     expect(r.rows[0]?.detail).toMatchObject({ from: '2026-11-01', to: '2026-11-19' });
+    // Ruling 398: one usage event, with no range and no figure
+    await app.get(UsageEvents).flush();
+    const u = await seed.admin.query(
+      `SELECT firm_id, kind, subject_type, props FROM analytics.event WHERE person_id = $1`,
+      [personId],
+    );
+    expect(u.rows).toEqual([
+      { firm_id: firmA, kind: 'ledger_download', subject_type: null, props: {} },
+    ]);
     const bad = await get(cred, '?from=2026-11-10&to=2026-11-01');
     expect(bad.statusCode).toBe(400);
     expect(ApiErrorBody.parse(bad.json()).error.code).toBe('bad_range');

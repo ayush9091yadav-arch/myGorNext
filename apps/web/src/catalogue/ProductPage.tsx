@@ -31,6 +31,7 @@ import {
 } from './ProductCard';
 import { CATEGORY_NAME, backLink, listHash, productsPath, useCatalogueQuery } from './useCatalogue';
 import './catalogue.css';
+import { useUsageView } from '../usage';
 
 /**
  * Where modules add blocks to a product without moving the layout: plan 7's bundle block, then
@@ -207,6 +208,8 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   const priced = can(me.role, 'catalogue.price');
   const q = useCatalogueQuery(`/catalogue/products/${id}`, ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
+  // Ruling 398: the page shown is the view (a fetch ahead never is).
+  useUsageView('product_view', id);
 
   if (!p)
     return (

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { PrivacyNotice } from '@mygronext/shared';
+import { FULL_NOTICE_LINK, type PrivacyNotice } from '@mygronext/shared';
 import { fontFamily, ink, TARGET } from '../theme';
+import { PrivacyNoticeView } from './PrivacyNoticeView';
 import { Button, Lede, Msg, Title } from './ui';
 
 const LANGS = [
@@ -26,6 +27,8 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
   const langs = LANGS.filter((l) => privacy[l.key].trim().length > 0);
   const [lang, setLang] = useState<Lang>(langs[0]?.key ?? 'en');
   const [busy, setBusy] = useState(false);
+  // Ruling 398: "Read the full privacy notice" opens the owner's full text in place.
+  const [full, setFull] = useState(false);
 
   const accept = async () => {
     if (busy) return;
@@ -37,10 +40,11 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
     }
   };
 
+  if (full) return <PrivacyNoticeView onBack={() => setFull(false)} />;
   return (
     <View>
       <Title>Before you start</Title>
-      <Lede>How GroNext uses your details on the partner portal.</Lede>
+      <Lede>How GroNext uses your details in myGroNext.</Lede>
       {langs.length > 1 && (
         <View style={s.tabs} accessibilityRole="tablist">
           {langs.map((l) => {
@@ -77,6 +81,9 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
             </Text>
           </Text>
         ) : null}
+        <Text accessibilityRole="link" style={s.mail} onPress={() => setFull(true)}>
+          {FULL_NOTICE_LINK}
+        </Text>
       </ScrollView>
       <Msg text={error} bad />
       <Button label="I agree" busy={busy} onPress={() => void accept()} />

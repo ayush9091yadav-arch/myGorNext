@@ -1,3 +1,4 @@
+import { UsageEvents } from '../usage/usage-events.service.js';
 import {
   can,
   DocumentDetailResponse,
@@ -105,6 +106,7 @@ export class DocumentsController {
     @Inject(AccountRepo) private readonly repo: AccountRepo,
     @Inject(DownloadLimit) private readonly limit: DownloadLimit,
     @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(UsageEvents) private readonly usage: UsageEvents,
   ) {}
 
   @Get()
@@ -195,6 +197,12 @@ export class DocumentsController {
       return { doc: found, bytes: pdf };
     });
     await this.limit.audit(s, 'document.pdf', { document_id: id }, String(req.id));
+    // Ruling 398: the download as a usage event (never awaited).
+    this.usage.record(s, String(req.id), {
+      kind: 'document_download',
+      subject: { type: 'document', id },
+      props: { doc: doc.code },
+    });
     void reply
       .header('content-type', 'application/pdf')
       .header(

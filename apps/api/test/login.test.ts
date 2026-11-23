@@ -17,6 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { PersonVersionCache } from '../src/auth/person-version.cache.js';
 import { TURNSTILE, type TurnstileVerifier } from '../src/auth/turnstile.js';
 import { Infra } from '../src/infra.js';
+import { UsageEvents } from '../src/usage/usage-events.service.js';
 import { makeApp } from './helpers.js';
 import {
   APP_UA,
@@ -181,6 +182,29 @@ describe('login', () => {
       headers: { authorization: `Bearer ${step.token ?? ''}`, 'user-agent': APP_UA },
     });
     expect(res.statusCode).toBe(200);
+  });
+
+  it('a login is one usage event (Ruling 398): person, firm, device, client; nothing else', async () => {
+    const { mobile, personId } = await partner({ privacy: true });
+    const req = await login.request(mobile, { client: 'app' });
+    const { flowToken } = OtpRequestResponse.parse(req.json());
+    const ver = await login.verify(mobile, await readIssuedCode(mobile), {
+      client: 'app',
+      flow: flowToken ?? '',
+    });
+    expect(LoginStep.parse(ver.json()).next).toBe('done');
+    // a wrong code or a request alone records nothing; the event is written off the request
+    await vi.waitFor(async () => {
+      await app.get(UsageEvents).flush();
+      const r = await seed.admin.query<Record<string, unknown>>(
+        `SELECT firm_id, client, kind, subject_type, props, device_id IS NOT NULL AS dev
+           FROM analytics.event WHERE person_id = $1`,
+        [personId],
+      );
+      expect(r.rows).toEqual([
+        { firm_id: firmA, client: 'app', kind: 'login', subject_type: null, props: {}, dev: true },
+      ]);
+    });
   });
 
   it('unknown number: same response as a registered one', async () => {

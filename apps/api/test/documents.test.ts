@@ -8,6 +8,7 @@ import {
   downloadKeys,
 } from '../src/account/download-limit.js';
 import { Infra } from '../src/infra.js';
+import { UsageEvents } from '../src/usage/usage-events.service.js';
 import { makeApp } from './helpers.js';
 import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
 
@@ -401,6 +402,30 @@ describe('documents', () => {
       const own = await get(a, `/v1/documents/${idsA.get('IN-2001') ?? ''}/pdf`);
       expect(own.statusCode).toBe(200);
       expect(own.rawPayload.equals(PDF_A)).toBe(true);
+    });
+
+    it('a download is one usage event (Ruling 398): the document and its type only', async () => {
+      const { personId, cred } = await sessionWithPerson(firmA, 'accounts');
+      const id = idsA.get('IN-2001') ?? '';
+      expect((await get(cred, `/v1/documents/${id}`)).statusCode).toBe(200);
+      expect((await get(cred, `/v1/documents/${id}/pdf`)).statusCode).toBe(200);
+      expect((await get(cred, `/v1/documents/${idB}/pdf`)).statusCode).toBe(404);
+      await app.get(UsageEvents).flush();
+      const r = await seed.admin.query(
+        `SELECT firm_id, kind, subject_type, subject_id, props FROM analytics.event
+          WHERE person_id = $1`,
+        [personId],
+      );
+      // the detail read is not a view (the screen sends that); a refused download records nothing
+      expect(r.rows).toEqual([
+        {
+          firm_id: firmA,
+          kind: 'document_download',
+          subject_type: 'document',
+          subject_id: id,
+          props: { doc: 'IN' },
+        },
+      ]);
     });
 
     it('role: viewer lists documents but cannot download a PDF', async () => {

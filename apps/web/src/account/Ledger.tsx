@@ -26,6 +26,7 @@ import { formatDmy, formatDrCr, formatInr } from './format';
 import { Icon } from './icons';
 import { BigAmount, HelpCard, TypeChip, cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
+import { useUsageView } from '../usage';
 
 const zero = (m: string) => toPaise(m) === 0n;
 
@@ -77,6 +78,7 @@ export function Ledger() {
   const [range, setRange] = useState<Range>(() => thisFinancialYear(new Date(), 'yesterday'));
   const query = `from=${range.from}&to=${range.to}`;
   const q = useAccountQuery(`/ledger?${query}`, LedgerResponse);
+  useUsageView('ledger_view');
   const s = q.state === 'ok' ? q.data : undefined;
   const [busy, setBusy] = useState(false);
   const [dlError, setDlError] = useState('');

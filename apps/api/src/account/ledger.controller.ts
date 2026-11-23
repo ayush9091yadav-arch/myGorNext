@@ -1,3 +1,4 @@
+import { UsageEvents } from '../usage/usage-events.service.js';
 import { DATA_START, LedgerQuery, LedgerResponse, LedgerStatement } from '@mygronext/shared';
 import { BadRequestException, Controller, Get, Inject, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -30,6 +31,7 @@ export class LedgerController {
   constructor(
     @Inject(AccountRepo) private readonly repo: AccountRepo,
     @Inject(DownloadLimit) private readonly limit: DownloadLimit,
+    @Inject(UsageEvents) private readonly usage: UsageEvents,
   ) {}
 
   @Get()
@@ -72,6 +74,8 @@ export class LedgerController {
       { from: statement.from, to: statement.to },
       String(req.id),
     );
+    // Ruling 398: the download as a usage event (never awaited; no range, no figures).
+    this.usage.record(s, String(req.id), { kind: 'ledger_download' });
     const bytes = await renderLedgerPdf(statement, header);
     void reply
       .header('content-type', 'application/pdf')

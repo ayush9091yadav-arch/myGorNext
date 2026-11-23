@@ -411,6 +411,9 @@ export const PREFETCH_MAX = 4;
 const PERSIST_RE =
   /^\/(me|cart|notifications|account\/(outstanding|summary)|home\/credit|ledger|catalogue\/(home|products|offers)|documents)(?:$|[?/])/;
 export function persistableOffline(key: string): boolean {
+  // Ruling 398: the phone's unsent usage events (USAGE_PENDING_KEY) wait with the saved copies,
+  // encrypted, and are wiped with them.
+  if (key === '/usage/pending') return true;
   if (/^\/(me|notifications)\//.test(key)) return false;
   return PERSIST_RE.test(key);
 }

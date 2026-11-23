@@ -1,3 +1,4 @@
+import { UsageEvents } from '../usage/usage-events.service.js';
 import {
   ChangeRequestBody,
   CHANGE_REQUESTS_PER_ORDER,
@@ -75,6 +76,7 @@ export class OrdersController {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CONFIG) private readonly cfg: AppConfig,
     @Inject(LOGGER) private readonly log: Logger,
+    @Inject(UsageEvents) private readonly usage: UsageEvents,
   ) {}
 
   private readOptions(): ReadOptions {
@@ -247,7 +249,7 @@ export class OrdersController {
         // here and then answers the order the first one stored.
         await tx.query(`SELECT pg_advisory_xact_lock(hashtext('order:' || $1::text))`, [s.firmId]);
         const raced = await this.existing(s, tx, hash);
-        if (raced !== null) return { id: raced, fresh: false };
+        if (raced !== null) return { id: raced, fresh: false, lines: 0 };
         // The cart row is held to the end (Ruling 272): a cart change in another tab either is in
         // this build (then the hash differs) or waits and finds the cart gone.
         await tx.query('SELECT 1 FROM dealer.cart WHERE person_id = $1 FOR UPDATE', [s.personId]);
@@ -306,7 +308,7 @@ export class OrdersController {
           );
         }
         await tx.query('DELETE FROM dealer.cart WHERE person_id = $1', [s.personId]);
-        return { id: orderId, fresh: true };
+        return { id: orderId, fresh: true, lines: b.priced.lines.length };
       }),
     );
     if (!id.fresh) {
@@ -314,6 +316,12 @@ export class OrdersController {
       return this.detail(s, id.id);
     }
     await audit(this.infra, s, 'order.submit', { orderId: id.id }, req);
+    // Ruling 398: the order id and its line count only (the value is in the order itself).
+    this.usage.record(s, String(req.id), {
+      kind: 'order_placed',
+      subject: { type: 'order', id: id.id },
+      props: { lines: Math.max(1, id.lines) },
+    });
     this.log.info({ order: id.id }, 'order request placed');
     void reply.status(201);
     return this.detail(s, id.id);

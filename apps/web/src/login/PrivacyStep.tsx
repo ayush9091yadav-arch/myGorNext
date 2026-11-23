@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import type { PrivacyNotice } from '@mygronext/shared';
+import { FULL_NOTICE_LINK, type PrivacyNotice } from '@mygronext/shared';
+import { PrivacyNoticePage } from './PrivacyNoticePage';
 
 interface Props {
   privacy: PrivacyNotice;
@@ -24,6 +25,8 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
   const [lang, setLang] = useState<Lang>(langs[0]?.key ?? 'en');
   const [busy, setBusy] = useState(false);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Ruling 398: "Read the full privacy notice" opens the owner's full text in place.
+  const [full, setFull] = useState(false);
 
   const accept = async () => {
     if (busy) return;
@@ -47,12 +50,13 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
   };
 
   const current = LANGS.find((l) => l.key === lang) ?? LANGS[0];
+  if (full) return <PrivacyNoticePage onBack={() => setFull(false)} />;
   return (
     <section className="step step-privacy" aria-labelledby="t-privacy">
       <h1 id="t-privacy" className="title" tabIndex={-1}>
         Before you start
       </h1>
-      <p className="lede">How GroNext uses your details on the partner portal.</p>
+      <p className="lede">How GroNext uses your details in myGroNext.</p>
       {langs.length > 1 && (
         <div className="tabs" role="tablist" aria-label="Language">
           {langs.map((l, i) => (
@@ -92,6 +96,11 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
             Data contact: <a href={`mailto:${privacy.dataContact}`}>{privacy.dataContact}</a>
           </p>
         )}
+        <p>
+          <button type="button" className="link" onClick={() => setFull(true)}>
+            {FULL_NOTICE_LINK}
+          </button>
+        </p>
       </div>
       <p className={`msg${error ? ' bad' : ''}`} role="status">
         {error}

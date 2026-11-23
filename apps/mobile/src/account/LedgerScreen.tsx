@@ -30,6 +30,7 @@ import { AsOf, BigAmount, GroupHead, HelpCard, Notice, PageHead, Sheet, TypeChip
 import { h } from './HomeScreen';
 import { PdfButton } from './PdfButton';
 import { o_ } from './OutstandingScreen';
+import { useUsageView } from '../usage';
 
 const zero = (m: string) => toPaise(m) === 0n;
 
@@ -198,6 +199,7 @@ export function LedgerScreen({
   const [range, setRange] = useState<Range>(() => thisFinancialYear(today, 'yesterday'));
   const [all, setAll] = useState(false);
   const q = useAccountQuery(`/ledger?from=${range.from}&to=${range.to}`, LedgerResponse);
+  useUsageView('ledger_view');
   const st = q.state === 'ok' ? q.data : undefined;
   // Ruling 349: the document a row opened, the row being looked up, and a row's note.
   const [doc, setDoc] = useState<DocumentRow | null>(null);
