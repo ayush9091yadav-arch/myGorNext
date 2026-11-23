@@ -102,7 +102,7 @@ const pctOf = (l: OfferBenefit) =>
 const pctText = (p: number) => `${Number(p.toFixed(2))}%`;
 
 /**
- * The product page's offer cards (Rulings 344, 347, 370). A brand offer can have dozens of lines
+ * The product page's offer cards (Rulings 344, 347, 370, 380). A brand offer can have dozens of lines
  * (HP: one per bank group and bill slab), so the lines of all the live offers covering the
  * product are summed up into at most one card per way the customer pays: card cashback, UPI
  * cashback, no-cost EMI, low-cost EMI, then each other benefit in the brand's words. A card says
@@ -111,7 +111,11 @@ const pctText = (p: number) => `${Number(p.toFixed(2))}%`;
  * two offers combine is in the brand's terms), nothing is worked out from GroNext's price, and a
  * line's "max amount" is not shown (it is not known whether it caps the cashback or the bill).
  */
-export function benefitCards(offers: readonly ProductOffer[]): BenefitCard[] {
+export function benefitCards(
+  offers: readonly ProductOffer[],
+  price: string | null = null,
+): BenefitCard[] {
+  const p = price === null ? null : paiseOf(price) || null;
   const lines: Tagged[] = offers.flatMap((o) =>
     o.lines.map((l) => ({ l, offerId: o.id, end: l.validTo ?? o.validTo })),
   );
@@ -120,27 +124,53 @@ export function benefitCards(offers: readonly ProductOffer[]): BenefitCard[] {
     out.push({ ...t, offerId, key: [t.kind, t.lead, t.text].join('|') });
 
   const card = lines.filter((x) => flatOf(x.l) > 0 || pctOf(x.l) > 0);
-  if (card.length > 0) {
-    const topFlat = Math.max(0, ...card.map((x) => flatOf(x.l)));
-    const topPct = Math.max(0, ...card.map((x) => pctOf(x.l)));
-    const several = new Set(card.map((x) => `${flatOf(x.l)}~${pctOf(x.l)}`)).size > 1;
-    const upTo = several ? 'Up to ' : '';
-    add(
-      bestOffer(card, (l) => flatOf(l) || pctOf(l)),
-      {
-        kind: 'cashback',
-        lead:
-          topFlat > 0 ? `${upTo}${money(topFlat)} cashback` : `${upTo}${pctText(topPct)} cashback`,
-        text: join(
-          'to your customer on card payment',
-          topFlat > 0 && topPct > 0 ? `or up to ${pctText(topPct)}` : '',
-          minBillText(card),
-          lastDay(card.map((x) => x.end)),
-        ),
-        bank: bankList(card.map((x) => x.l.banks ?? x.l.cardLabel)),
-        amount: null,
-      },
-    );
+  const flatCard = card.filter((x) => flatOf(x.l) > 0);
+  const pctCard = card.filter((x) => flatOf(x.l) === 0);
+  if (flatCard.length > 0) {
+    // Ruling 380: a cashback by bill slab shows the slab this product's price reaches (the
+    // customer's bill is at least about that) and the next one up, never the top slab of the
+    // whole offer ("Up to ₹15,000" on a ₹60,000 laptop). The price only picks the slab; no
+    // figure is worked out from it (Ruling 347). Without a price: the lowest slab.
+    const bill = (x: Tagged) => paiseOf(x.l.minBill);
+    const reached = p === null ? [] : flatCard.filter((x) => bill(x) <= p);
+    const base =
+      reached.length > 0
+        ? reached
+        : flatCard.filter((x) => bill(x) === Math.min(...flatCard.map(bill)));
+    const top = Math.max(...base.map((x) => flatOf(x.l)));
+    const at = base.filter((x) => flatOf(x.l) === top);
+    const atBill = Math.min(...at.map(bill));
+    const above = flatCard.filter((x) => bill(x) > (p ?? atBill) && flatOf(x.l) > top);
+    const nextBill = above.length > 0 ? Math.min(...above.map(bill)) : 0;
+    const next = above.filter((x) => bill(x) === nextBill);
+    const nextCash = next.length > 0 ? Math.max(...next.map((x) => flatOf(x.l))) : 0;
+    add(bestOffer(at, flatOf), {
+      kind: 'cashback',
+      lead: `${money(top)} cashback`,
+      text: join(
+        'to your customer on card payment',
+        atBill > 0 ? `bills from ${money(atBill)}` : '',
+        nextCash > 0 ? `${money(nextCash)} on bills from ${money(nextBill)}` : '',
+        lastDay(at.map((x) => x.end)),
+      ),
+      bank: bankList([...at, ...next].map((x) => x.l.banks ?? x.l.cardLabel)),
+      amount: null,
+    });
+  }
+  if (pctCard.length > 0) {
+    const topPct = Math.max(...pctCard.map((x) => pctOf(x.l)));
+    const several = new Set(pctCard.map((x) => pctOf(x.l))).size > 1;
+    add(bestOffer(pctCard, pctOf), {
+      kind: 'cashback',
+      lead: `${several ? 'Up to ' : ''}${pctText(topPct)} cashback`,
+      text: join(
+        'to your customer on card payment',
+        minBillText(pctCard),
+        lastDay(pctCard.map((x) => x.end)),
+      ),
+      bank: bankList(pctCard.map((x) => x.l.banks ?? x.l.cardLabel)),
+      amount: null,
+    });
   }
 
   const upi = lines.filter((x) => paiseOf(x.l.upiCashback) > 0);

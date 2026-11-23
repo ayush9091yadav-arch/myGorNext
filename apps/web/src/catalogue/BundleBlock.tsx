@@ -1,11 +1,13 @@
 import {
   addOnLabel,
   benefitCards,
+  can,
   seeAllOffers,
   type BenefitCard,
   type Product,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
+import { useMe } from '../session';
 import { offerHash, offersHash } from './useCatalogue';
 import './offers.css';
 
@@ -36,11 +38,8 @@ function BenefitTile({ c }: { c: BenefitCard }) {
   return (
     <li className="bcard">
       <a href={offerHash(c.offerId)}>
-        <span className="bcard-text">
-          {c.lead !== null && <mark className="bcard-lead">{c.lead}</mark>}
-          {c.lead !== null ? ' ' : ''}
-          {c.text}
-        </span>
+        {c.lead !== null && <mark className="bcard-lead">{c.lead}</mark>}
+        <span className="bcard-text">{c.text}</span>
         <span className="bcard-foot">
           <span className="bcard-bank">{c.bank ?? ''}</span>
           {c.amount !== null && <span className="bcard-amount">{c.amount}</span>}
@@ -56,8 +55,13 @@ function BenefitTile({ c }: { c: BenefitCard }) {
  * worked out from GroNext's price (Ruling 347); nothing when there are no offers.
  */
 export function ProductOffers({ p }: { p: Product }) {
+  const me = useMe();
   if (p.offers.length === 0) return null;
-  const cards = benefitCards(p.offers);
+  // The price only picks the cashback slab this product reaches (Ruling 380).
+  const cards = benefitCards(
+    p.offers,
+    can(me.role, 'catalogue.price') ? (p.price?.amountInclGst ?? null) : null,
+  );
   const all = seeAllOffers(p.offers);
   const more =
     'offerId' in all ? offerHash(all.offerId) : offersHash(all.brand ? { brand: all.brand } : {});
