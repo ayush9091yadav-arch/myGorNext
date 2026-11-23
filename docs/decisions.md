@@ -1105,3 +1105,32 @@ the system image cache; their ids say nothing about a firm). The web keeps every
 only (never browser storage, never the HTTP disk cache) and clears it on log out and firm switch.
 Undo: git history of `query-cache.ts`, `etag.hook.ts`, `apps/mobile/src/offline/` and the two
 `useAccountQuery.ts`.
+
+## Ruling 397 (owner 23-11-2026): order steps; which approval is pending is never shown
+
+Owner: "I want these types: approved, punched, rejected, partially approved … I want to see in the app how it will
+look", then "No, I do not want to show which approval is pending!!!!". Supersedes Ruling 254's "past steps only" for
+the tracker; Ruling 254's "never a reason, never an approver" stands and is widened.
+(a) **States.** Contract v2 (`docs/order-request-contract.md` §5) adds two states and nothing else:
+`part_approved` (the SOA is Pending, its terms are entered, and of the approvals it needs, credit and each category
+not N/A, at least one is Approved and one still Pending) and `confirmed` (the SOA is submitted as Punched, a SAP
+Sales Order exists, no invoice yet). **Which approval is done or pending is never sent, stored or shown (owner)**:
+no credit / price / category list, no "Credit done, price pending", no approver, reason, comment, credit figure,
+stock, warehouse or SAP Sales Order number. Migration 042 allows the two states in `order_request.state`,
+`order_event.state` and `notification.order_state`; no column is added.
+(b) **Versions.** The status request carries the highest answer version the portal reads (`v: 2`); Sales Connect
+answers in that version, mapping `part_approved` to `received` and `confirmed` to `approved` for a v1 request. The
+portal reads v1 and v2 answers; a v1 answer with a v2 state, any unknown field (an `approvals` list, an approver)
+or a stock-like key refuses the whole answer, as before. Deploy Sales Connect first. Push, change and acks stay v1.
+(c) **Words and chips.** Received (grey), Partially approved (amber, "Some approvals are done. We'll update you
+soon."), Approved (green), Order confirmed (green, dated), On hold (amber), Billed in part / Billed (green with a
+check), Declined by GroNext (red, "… Your GroNext team will call you.", no reason), Cancelled (grey). A notice per
+new state, as for the others. No role words, no names. `ORDER_STATE_TONE` in @mygronext/shared is the one table for
+the web and the app.
+(d) **Tracker.** Amazon-like, on the order page of the web and the app: Received → Approved → Order confirmed →
+Billed → Delivered (Delivered only while deliveries are on). Every step is shown; the done ones green with a check
+and their time, the one the order is on in amber with its part-way word ("Partially approved", "On hold", "Billed
+in part", "Dispatched") and nothing under it, the ones to come hollow grey. A declined or cancelled order shows the
+steps it reached and ends with a red (declined) or grey (cancelled) step; an order GroNext never received has no
+tracker. Vertical on a phone, across from 768 px on the web. An order billed under v1 shows Order confirmed as passed
+without a time. Undo: revert this branch's merge (the 042 constraints accept the v1 states, so no data changes).

@@ -138,11 +138,24 @@ export interface NotificationFields {
 
 /** The order states that make a notice (Ruling 259). */
 export type OrderNoticeState =
-  'received' | 'approved' | 'on_hold' | 'part_billed' | 'billed' | 'cancelled' | 'declined';
+  | 'received'
+  | 'part_approved'
+  | 'approved'
+  | 'confirmed'
+  | 'on_hold'
+  | 'part_billed'
+  | 'billed'
+  | 'cancelled'
+  | 'declined';
 
 const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: string }>> = {
   received: { title: 'received by GroNext', body: 'Your salesperson will confirm it.' },
+  part_approved: {
+    title: 'partially approved',
+    body: "Some approvals are done. We'll update you soon.",
+  },
   approved: { title: 'approved', body: 'GroNext approved your order request.' },
+  confirmed: { title: 'confirmed', body: 'Your order is confirmed. Billing comes next.' },
   on_hold: { title: 'on hold', body: 'Your GroNext team will call you about it.' },
   part_billed: { title: 'billed in part', body: 'Part of it is billed. See it in Orders.' },
   billed: { title: 'billed', body: 'See it in Orders and Documents.' },

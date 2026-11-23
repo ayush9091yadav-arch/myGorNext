@@ -5,7 +5,9 @@ import {
   ORDER_LIST_DAYS,
   ORDER_STATE_LABELS,
   ORDER_STATE_NOTES,
+  ORDER_STATE_TONE,
   ORDER_STATUS_DELAY_NOTE,
+  orderTracker,
   orderStillMoving,
   OrderResponse,
   OrdersResponse,
@@ -20,6 +22,8 @@ import {
   type OrderDetail,
   type OrderState,
   type OrderSummary,
+  type OrderTone,
+  type OrderTrackerStep,
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { formatDmy, istParts } from '../account/format';
@@ -33,17 +37,13 @@ import { buyAgain, byName, useOrdering } from './cart';
 import { justSent } from './CheckoutPage';
 import './orders.css';
 
-const TONE: Readonly<Record<OrderState, string>> = {
-  received: 'badge-soon',
-  approved: 'badge-paid',
-  on_hold: 'badge-part',
-  part_billed: 'badge-part',
+/** Ruling 397: grey waiting, amber part-way or on hold, green approved, green + check billed, red declined. */
+const TONE: Readonly<Record<OrderTone, string>> = {
+  grey: 'badge-neutral',
+  amber: 'badge-soon',
+  green: 'badge-paid',
   billed: 'badge-paid',
-  dispatched: 'badge-paid',
-  delivered: 'badge-paid',
-  cancelled: 'badge-neutral',
-  declined: 'badge-neutral',
-  not_sent: 'badge-overdue',
+  red: 'badge-declined',
 };
 
 const REQUEST_STATE: Readonly<Record<ChangeRequestState, string>> = {
@@ -61,7 +61,56 @@ const when = (iso: string) => {
 export const orderHash = (id: string) => `#order/${id}`;
 
 export function StateChip({ state }: { state: OrderState }) {
-  return <span className={cx('badge', TONE[state])}>{ORDER_STATE_LABELS[state]}</span>;
+  const tone = ORDER_STATE_TONE[state];
+  return (
+    <span className={cx('badge', 'or-chip', TONE[tone])} data-tone={tone}>
+      {tone === 'billed' && <Icon name="check" size={14} className="or-chip-ic" />}
+      {ORDER_STATE_LABELS[state]}
+    </span>
+  );
+}
+
+const STEP_SAID: Readonly<Record<OrderTrackerStep['status'], string>> = {
+  done: 'done',
+  part: 'in progress',
+  todo: 'not yet',
+  stop: '',
+};
+
+/**
+ * The order's progress, Amazon-like (Ruling 397): Received → Approved → Order confirmed →
+ * Billed → Delivered, done steps dated, the step it is on in amber with its part-way word
+ * ("Partially approved", "On hold", "Billed in part"), nothing under any step: which approval is
+ * pending is never shown. Vertical on a phone, across on a wide screen.
+ */
+export function OrderTracker({ steps }: { steps: readonly OrderTrackerStep[] }) {
+  if (steps.length === 0) return null;
+  return (
+    <ol className="ot" aria-label="Order progress">
+      {steps.map((s, i) => (
+        <li
+          key={s.key}
+          className={cx(
+            'ot-step',
+            `ot-${s.status}`,
+            s.key === 'ended' && s.label === ORDER_STATE_LABELS.declined && 'ot-red',
+          )}
+          aria-current={s.status === 'part' ? 'step' : undefined}
+        >
+          <span className="ot-node" aria-hidden="true">
+            {s.status === 'done' && <Icon name="check" size={14} />}
+            {s.status === 'stop' && <Icon name="close" size={14} />}
+          </span>
+          {i < steps.length - 1 && <span className="ot-bar" aria-hidden="true" />}
+          <span className="ot-text">
+            <b className="ot-label">{s.label}</b>
+            {STEP_SAID[s.status] && <span className="sr-only">, {STEP_SAID[s.status]}</span>}
+            {s.at && <span className="ot-at">{when(s.at)}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 function Notice({ q, what }: { q: AccountQuery<unknown>; what: string }) {
@@ -306,6 +355,7 @@ export function OrderPage({
   const q = useAccountQuery(`/orders/${encodeURIComponent(id)}`, OrderResponse);
   const [fresh, setFresh] = useState<OrderDetail | null>(null);
   const { place } = useOrdering();
+  const deliveries = useMe().features.deliveries;
   const o = fresh ?? (q.state === 'ok' ? q.data : undefined);
 
   if (!o)
@@ -336,15 +386,7 @@ export function OrderPage({
         </p>
         <p className="od-note">{ORDER_STATE_NOTES[o.state]}</p>
         {orderStillMoving(o.state) && <p className="od-meta">{ORDER_STATUS_DELAY_NOTE}</p>}
-        <ol className="od-steps" aria-label="Steps so far">
-          {o.history.map((h) => (
-            <li key={`${h.state}-${h.at}`} className="od-step">
-              <span className="od-dot" aria-hidden="true" />
-              <b>{ORDER_STATE_LABELS[h.state]}</b>
-              <span className="od-meta">{when(h.at)}</span>
-            </li>
-          ))}
-        </ol>
+        <OrderTracker steps={orderTracker(o, deliveries)} />
       </section>
 
       <section className="mod" aria-labelledby="h-od-lines">

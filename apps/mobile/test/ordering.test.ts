@@ -547,11 +547,19 @@ describe('orders (Rulings 254-258)', () => {
     const props = { d: detail(), onDocument, onRequest, onBuyAgain, busy: false, note: null };
     const tree = render(os.OrderView, props);
     const said = textOf(tree);
-    expect(m.pastSteps(detail()).map((s) => s.label)).toEqual(['Received', 'Approved']);
+    expect(
+      all(tree)
+        .filter(
+          (e) =>
+            typeof e.props['testID'] === 'string' && String(e.props['testID']).startsWith('step-'),
+        )
+        .map((e) => e.props['accessibilityLabel'] as string)
+        .map((x) => x.split(',').slice(0, 2).join(',')),
+    ).toEqual(['Received, done', 'Approved, done', 'Order confirmed, not yet', 'Billed, not yet']);
     expect(said).toContain('GroNext approved your order request.');
     expect(said).toContain('Updates from GroNext can take up to 5 minutes to show here.');
     expect(said).toContain('Declined by GroNext');
-    expect(said).not.toMatch(/Billed|Dispatched|Delivered/);
+    expect(said).not.toMatch(/Billed in part|Dispatched|Delivered/);
     // Ruling 341: the address name tidied, every line shown.
     expect(said).toContain('Main shop12 Market RoadSurat – 395009Gujarat');
     expect(said).not.toMatch(/Ship To/);
@@ -575,6 +583,54 @@ describe('orders (Rulings 254-258)', () => {
     expect(byText(billed, 'Buy again')).toBeDefined();
     expect(textOf(billed)).not.toMatch(/can take up to 5 minutes/);
   });
+
+  it.each([
+    ['received', 'grey', ['done', 'todo', 'todo', 'todo']],
+    ['part_approved', 'amber', ['done', 'part', 'todo', 'todo']],
+    ['approved', 'green', ['done', 'done', 'todo', 'todo']],
+    ['confirmed', 'green', ['done', 'done', 'done', 'todo']],
+    ['on_hold', 'amber', ['done', 'part', 'todo', 'todo']],
+    ['part_billed', 'billed', ['done', 'done', 'done', 'part']],
+    ['billed', 'billed', ['done', 'done', 'done', 'done']],
+    ['declined', 'red', ['done', 'stop']],
+  ] as const)(
+    'Ruling 397: %s has a %s chip and its tracker, no approval detail',
+    (state, tone, steps) => {
+      const d = detail({
+        state,
+        history: [
+          { state: 'received', at: '2026-11-22T05:50:00.000Z' },
+          { state, at: '2026-11-22T06:10:00.000Z' },
+        ],
+      });
+      const props = {
+        d,
+        onDocument: vi.fn(),
+        onRequest: vi.fn(),
+        onBuyAgain: vi.fn(),
+        busy: false,
+        note: null,
+      };
+      const tree = render(os.OrderView, props);
+      expect(all(tree).some((e) => e.props['testID'] === `chip-${tone}`)).toBe(true);
+      expect(
+        all(tree)
+          .map((e) => e.props['testID'])
+          .filter((x): x is string => typeof x === 'string' && x.startsWith('step-'))
+          .map((x) => x.slice(5)),
+      ).toEqual([...steps]);
+      const said = textOf(tree);
+      if (state === 'part_approved') {
+        expect(said).toContain('Partially approved');
+        expect(said).toContain("Some approvals are done. We'll update you soon.");
+      }
+      if (state === 'declined') expect(said).toContain('Your GroNext team will call you');
+      expect(said).not.toMatch(/credit|price check|category approval|pending|approver|reason/i);
+      expect(said).not.toMatch(BANNED_ORDER_WORDS);
+      const list = render(os.OrdersView, { items: [{ ...summary, state }], onOpen: vi.fn() });
+      expect(all(list).some((e) => e.props['testID'] === `chip-${tone}`)).toBe(true);
+    },
+  );
 
   it('a request form names what it is; a cancel needs no text', () => {
     const tree = render(os.RequestView, {

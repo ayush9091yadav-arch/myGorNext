@@ -200,18 +200,22 @@ export function CartButton({ units, onPress }: { units: number; onPress: () => v
   );
 }
 
+/** Ruling 397: grey waiting, amber part-way or on hold, green approved, green + check billed, red declined. */
 const TONE = {
-  ok: { bg: t.amber100, fg: t.amber800 },
-  wait: { bg: t.noteBg, fg: t.ink700 },
-  stop: { bg: t.red50, fg: t.red700 },
-  done: { bg: t.green50, fg: t.green700 },
+  grey: { bg: t.noteBg, fg: t.ink700 },
+  amber: { bg: t.amber100, fg: t.amber800 },
+  green: { bg: t.green50, fg: t.green700 },
+  billed: { bg: t.green50, fg: t.green700 },
+  red: { bg: t.red50, fg: t.red700 },
 } as const;
 
-/** The state of an order as a badge ("Approved", "Declined by GroNext"). */
+/** The state of an order as a chip ("Partially approved", "Declined by GroNext"). */
 export function StateBadge({ state }: { state: OrderState }) {
-  const c = TONE[stateTone(state)];
+  const tone = stateTone(state);
+  const c = TONE[tone];
   return (
-    <View style={[o.badge, { backgroundColor: c.bg }]}>
+    <View style={[o.badge, o.badgeRow, { backgroundColor: c.bg }]} testID={`chip-${tone}`}>
+      {tone === 'billed' && <Icon name="check" size={14} color={c.fg} />}
       <Text style={[o.badgeText, { color: c.fg }]}>{ORDER_STATE_LABELS[state]}</Text>
     </View>
   );
@@ -308,6 +312,7 @@ export const o = StyleSheet.create({
     borderRadius: r.badge,
     justifyContent: 'center',
   },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   badgeText: { fontFamily: fontFamily.semibold, fontSize: 12 },
   block: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },

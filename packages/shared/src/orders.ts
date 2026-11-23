@@ -193,7 +193,9 @@ export type OrderSubmit = z.infer<typeof OrderSubmit>;
  */
 export const OrderState = z.enum([
   'received',
+  'part_approved',
   'approved',
+  'confirmed',
   'on_hold',
   'part_billed',
   'billed',
@@ -207,7 +209,9 @@ export type OrderState = z.infer<typeof OrderState>;
 
 export const ORDER_STATE_LABELS: Readonly<Record<OrderState, string>> = {
   received: 'Received',
+  part_approved: 'Partially approved',
   approved: 'Approved',
+  confirmed: 'Order confirmed',
   on_hold: 'On hold',
   part_billed: 'Billed in part',
   billed: 'Billed',
@@ -221,7 +225,9 @@ export const ORDER_STATE_LABELS: Readonly<Record<OrderState, string>> = {
 /** One fixed line per state; never a reason (Ruling 254). */
 export const ORDER_STATE_NOTES: Readonly<Record<OrderState, string>> = {
   received: 'GroNext has your order request. Your salesperson will confirm it.',
+  part_approved: "Some approvals are done. We'll update you soon.",
   approved: 'GroNext approved your order request.',
+  confirmed: 'Your order is confirmed. Billing comes next.',
   on_hold: 'Your GroNext team will call you about this order.',
   part_billed: 'Part of this order is billed.',
   billed: 'This order is billed.',
@@ -248,8 +254,129 @@ export const ORDER_STATUS_DELAY_NOTE = `Updates from GroNext can take up to ${OR
 export const orderStillMoving = (s: OrderState): boolean =>
   !FINAL_ORDER_STATES.includes(s) && s !== 'not_sent';
 
-/** "Received → Approved / On hold → Billed" steps for the tracker (past steps only). */
-export const ORDER_STEPS = ['received', 'approved', 'billed', 'dispatched', 'delivered'] as const;
+/**
+ * The chip colour of each state (Ruling 397): grey while it waits, amber for part-way or on
+ * hold, green once approved, green with a check once billed, red when GroNext declined it.
+ */
+export type OrderTone = 'grey' | 'amber' | 'green' | 'billed' | 'red';
+export const ORDER_STATE_TONE: Readonly<Record<OrderState, OrderTone>> = {
+  received: 'grey',
+  part_approved: 'amber',
+  approved: 'green',
+  confirmed: 'green',
+  on_hold: 'amber',
+  part_billed: 'billed',
+  billed: 'billed',
+  dispatched: 'billed',
+  delivered: 'billed',
+  cancelled: 'grey',
+  declined: 'red',
+  not_sent: 'red',
+};
+
+/** The tracker's main steps, in order (Ruling 397); Delivered only while deliveries are on. */
+export const ORDER_STEPS = ['received', 'approved', 'confirmed', 'billed', 'delivered'] as const;
+export type OrderStepKey = (typeof ORDER_STEPS)[number];
+
+const STEP_LABELS: Readonly<Record<OrderStepKey, string>> = {
+  received: 'Received',
+  approved: 'Approved',
+  confirmed: 'Order confirmed',
+  billed: 'Billed',
+  delivered: 'Delivered',
+};
+
+/** One step of the tracker. `part`: under way (amber); `stop`: the order ended there. */
+export interface OrderTrackerStep {
+  key: OrderStepKey | 'ended';
+  label: string;
+  status: 'done' | 'part' | 'todo' | 'stop';
+  /** When the step was reached (from the order's history), or null. */
+  at: string | null;
+}
+
+/** Where each state stands on the steps: the step index and whether that step is done. */
+const STATE_STEP: Readonly<
+  Partial<Record<OrderState, { i: number; done: boolean; label?: string }>>
+> = {
+  received: { i: 0, done: true },
+  part_approved: { i: 1, done: false, label: 'Partially approved' },
+  on_hold: { i: 1, done: false, label: 'On hold' },
+  approved: { i: 1, done: true },
+  confirmed: { i: 2, done: true },
+  part_billed: { i: 3, done: false, label: 'Billed in part' },
+  billed: { i: 3, done: true },
+  dispatched: { i: 4, done: false, label: 'Dispatched' },
+  delivered: { i: 4, done: true },
+};
+
+/** The history states that date each step (the latest one wins). */
+const STEP_DATED_BY: Readonly<Record<OrderStepKey, readonly OrderState[]>> = {
+  received: ['received'],
+  approved: ['approved', 'part_approved', 'on_hold'],
+  confirmed: ['confirmed'],
+  billed: ['billed', 'part_billed'],
+  delivered: ['delivered', 'dispatched'],
+};
+
+/**
+ * The Amazon-like tracker of an order (Ruling 397): Received → Approved → Order confirmed →
+ * Billed → Delivered, every step shown, done ones dated. A part-way state ("Partially
+ * approved", "On hold", "Billed in part", "Dispatched") is the label of the step it is on, with
+ * no detail under it: which approval is pending is never shown (owner, 23-11-2026). A declined
+ * or cancelled order ends with that step after the ones it reached. A not-received order has no
+ * tracker.
+ */
+export function orderTracker(
+  o: {
+    state: OrderState;
+    createdAt: string;
+    history: readonly { state: OrderState; at: string }[];
+  },
+  deliveries: boolean,
+): OrderTrackerStep[] {
+  if (o.state === 'not_sent') return [];
+  const keys = ORDER_STEPS.filter((k) => k !== 'delivered' || deliveries);
+  const latest = (states: readonly OrderState[]): string | null => {
+    let at: string | null = null;
+    for (const h of o.history)
+      if (states.includes(h.state) && (at === null || h.at > at)) at = h.at;
+    return at;
+  };
+  const dateOf = (k: OrderStepKey): string | null =>
+    latest(STEP_DATED_BY[k]) ?? (k === 'received' ? o.createdAt : null);
+  if (o.state === 'declined' || o.state === 'cancelled') {
+    // the steps it reached, then where it ended
+    let reached = 0;
+    for (const h of o.history) {
+      const s = STATE_STEP[h.state];
+      if (s?.done && s.i > reached) reached = s.i;
+    }
+    const steps: OrderTrackerStep[] = keys
+      .slice(0, reached + 1)
+      .map((k) => ({ key: k, label: STEP_LABELS[k], status: 'done', at: dateOf(k) }));
+    steps.push({
+      key: 'ended',
+      label: ORDER_STATE_LABELS[o.state],
+      status: 'stop',
+      at: latest([o.state]),
+    });
+    return steps;
+  }
+  const where = STATE_STEP[o.state] ?? { i: 0, done: true };
+  return keys.map((k, i): OrderTrackerStep => {
+    if (i < where.i || (i === where.i && where.done))
+      return { key: k, label: STEP_LABELS[k], status: 'done', at: dateOf(k) };
+    if (i === where.i)
+      return {
+        key: k,
+        label: where.label ?? STEP_LABELS[k],
+        status: 'part',
+        at: latest([o.state]),
+      };
+    return { key: k, label: STEP_LABELS[k], status: 'todo', at: null };
+  });
+}
 
 export const LineOutcome = z.enum(['pending', 'accepted', 'changed', 'declined']);
 export type LineOutcome = z.infer<typeof LineOutcome>;
@@ -497,14 +624,15 @@ export type OrderPushAck = z.infer<typeof OrderPushAck>;
 /** The status pull: portal-core asks for these orders (contract section 4). */
 export const ORDER_STATUS_BATCH = 100;
 export const OrderStatusRequest = z.strictObject({
-  v: z.literal(1),
+  /** The highest answer version the portal reads (2 since Ruling 397); Sales Connect answers in it. */
+  v: z.union([z.literal(1), z.literal(2)]),
   kind: z.literal('order_status_request'),
   ids: z.array(z.uuid()).min(1).max(ORDER_STATUS_BATCH),
 });
 export type OrderStatusRequest = z.infer<typeof OrderStatusRequest>;
 
-/** The states Sales Connect reports; the portal adds dispatched, delivered and not_sent. */
-export const ScOrderState = z.enum([
+/** The states of a contract v1 answer. */
+export const ScOrderStateV1 = z.enum([
   'received',
   'approved',
   'on_hold',
@@ -513,40 +641,58 @@ export const ScOrderState = z.enum([
   'cancelled',
   'declined',
 ]);
+/**
+ * The states Sales Connect reports (contract v2, Ruling 397: v1 plus `part_approved` and
+ * `confirmed`, no detail); the portal adds dispatched, delivered and not_sent.
+ */
+export const ScOrderState = z.enum([...ScOrderStateV1.options, 'part_approved', 'confirmed']);
 export type ScOrderState = z.infer<typeof ScOrderState>;
 
-export const OrderStatusEntry = z.strictObject({
-  id: z.uuid(),
-  firm: CardCode,
-  state: ScOrderState,
-  stateAt: z.iso.datetime(),
-  lines: z
-    .array(
-      z.strictObject({
-        lineNo: z.number().int().min(1).max(CART_MAX_LINES),
-        outcome: LineOutcome,
-        approvedUnits: z.number().int().min(0).max(LINE_MAX_UNITS).nullable(),
-        approvedUnitPriceInclGst: WireMoney.nullable(),
-      }),
-    )
-    .max(CART_MAX_LINES),
-  invoices: z
-    .array(z.strictObject({ docNum: z.string().regex(/^[0-9]{1,12}$/), docDate: isoDate }))
-    .max(20),
-  changes: z
-    .array(z.strictObject({ id: z.uuid(), state: z.enum(['open', 'done', 'declined']) }))
-    .max(CHANGE_REQUESTS_PER_ORDER),
-});
+const statusEntry = <S extends z.ZodType<ScOrderState>>(state: S) =>
+  z.strictObject({
+    id: z.uuid(),
+    firm: CardCode,
+    state,
+    stateAt: z.iso.datetime(),
+    lines: z
+      .array(
+        z.strictObject({
+          lineNo: z.number().int().min(1).max(CART_MAX_LINES),
+          outcome: LineOutcome,
+          approvedUnits: z.number().int().min(0).max(LINE_MAX_UNITS).nullable(),
+          approvedUnitPriceInclGst: WireMoney.nullable(),
+        }),
+      )
+      .max(CART_MAX_LINES),
+    invoices: z
+      .array(z.strictObject({ docNum: z.string().regex(/^[0-9]{1,12}$/), docDate: isoDate }))
+      .max(20),
+    changes: z
+      .array(z.strictObject({ id: z.uuid(), state: z.enum(['open', 'done', 'declined']) }))
+      .max(CHANGE_REQUESTS_PER_ORDER),
+  });
+
+export const OrderStatusEntry = statusEntry(ScOrderState);
 export type OrderStatusEntry = z.infer<typeof OrderStatusEntry>;
 
-export const OrderStatusAnswer = z.strictObject({
-  v: z.literal(1),
-  kind: z.literal('order_status'),
-  generatedAt: z.iso.datetime(),
-  orders: z.array(OrderStatusEntry).max(ORDER_STATUS_BATCH),
-  /** Ids Sales Connect has no order request for. */
-  unknown: z.array(z.uuid()).max(ORDER_STATUS_BATCH),
-});
+const statusAnswer = <V extends 1 | 2, E extends z.ZodType<OrderStatusEntry>>(v: V, entry: E) =>
+  z.strictObject({
+    v: z.literal(v),
+    kind: z.literal('order_status'),
+    generatedAt: z.iso.datetime(),
+    orders: z.array(entry).max(ORDER_STATUS_BATCH),
+    /** Ids Sales Connect has no order request for. */
+    unknown: z.array(z.uuid()).max(ORDER_STATUS_BATCH),
+  });
+
+/**
+ * The status answer: v1 (the seven v1 states only) or v2 (Ruling 397: adds `part_approved` and
+ * `confirmed`). Nothing else changed in v2: still no approval detail, reason or approver.
+ */
+export const OrderStatusAnswer = z.discriminatedUnion('v', [
+  statusAnswer(1, statusEntry(ScOrderStateV1)),
+  statusAnswer(2, OrderStatusEntry),
+]);
 export type OrderStatusAnswer = z.infer<typeof OrderStatusAnswer>;
 
 /** Words an order screen never shows while it shows a line or a state (Ruling 254). */

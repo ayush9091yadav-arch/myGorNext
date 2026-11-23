@@ -984,6 +984,43 @@ describe('order detail and requests (Rulings 254-257)', () => {
     expect([d2.state, d2.canRequest]).toEqual(['not_sent', false]);
   });
 
+  it('Ruling 397: part_approved and confirmed are read with their steps; no approval detail', async () => {
+    const a = await who('owner');
+    const id = await place(a, [['LAP-1', 1]]);
+    const s = seed.sync;
+    await s.query(
+      `INSERT INTO dealer.order_event (order_id, firm_id, state, at)
+       VALUES ($1, $2, 'part_approved', now() - interval '2 hours')`,
+      [id, firmA],
+    );
+    await s.query(
+      `UPDATE dealer.order_request SET state = 'part_approved', state_at = now() - interval '2 hours' WHERE id = $1`,
+      [id],
+    );
+    let d = OrderResponse.parse((await call('GET', `/v1/orders/${id}`, a.cred)).json()).data;
+    expect([d.state, d.canRequest]).toEqual(['part_approved', true]);
+    const list = OrdersResponse.parse((await call('GET', '/v1/orders', a.cred)).json()).data;
+    expect(list.items.find((o) => o.id === id)?.state).toBe('part_approved');
+    await s.query(
+      `INSERT INTO dealer.order_event (order_id, firm_id, state, at)
+       VALUES ($1, $2, 'approved', now() - interval '1 hour'), ($1, $2, 'confirmed', now())`,
+      [id, firmA],
+    );
+    await s.query(
+      `UPDATE dealer.order_request SET state = 'confirmed', state_at = now() WHERE id = $1`,
+      [id],
+    );
+    d = OrderResponse.parse((await call('GET', `/v1/orders/${id}`, a.cred)).json()).data;
+    expect([d.state, d.canRequest]).toEqual(['confirmed', true]);
+    expect(d.history.map((h) => h.state)).toEqual([
+      'received',
+      'part_approved',
+      'approved',
+      'confirmed',
+    ]);
+    expect(JSON.stringify(d)).not.toMatch(/approvals|approver|credit|reason|sapSalesOrder/i);
+  });
+
   it('a cancel or change request goes to the salesperson, at most 3 per order', async () => {
     const a = await who('owner');
     const id = await place(a);

@@ -551,6 +551,7 @@ export function Home({ me }: { me: Me }) {
                             : TAB_LABEL[tab]
                       }
                       open={openOrdering}
+                      deliveries={me.features.deliveries}
                       back={() => setOrderStack(popOrder)}
                       close={() => setOrderStack([])}
                       onDocument={(n) => {

@@ -562,11 +562,12 @@ describe('#orders and #order/<id>', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Order MG-3D000000' }),
     ).toBeInTheDocument();
-    const steps = within(screen.getByRole('list', { name: 'Steps so far' }));
-    expect(steps.getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual([
-      'Received',
-      'Approved',
-      'Billed in part',
+    const steps = within(screen.getByRole('list', { name: 'Order progress' }));
+    expect(steps.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Received, done22-11-2026, 11:20',
+      'Approved, done22-11-2026, 11:25',
+      'Order confirmed, done',
+      'Billed in part, in progress22-11-2026, 11:28',
     ]);
     expect(main().getByText('Changed at approval')).toBeInTheDocument();
     expect(main().getByText('Approved: 1 unit at ₹53,990')).toBeInTheDocument();
@@ -593,6 +594,53 @@ describe('#orders and #order/<id>', () => {
     expect(bodies('POST', '/cart/buy-again')).toEqual([{ orderId: OID }]);
     expect(screen.getByRole('link', { name: 'Cart, 2 units' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['received', 'Received', 'neutral', ['done', 'todo', 'todo', 'todo']],
+    ['part_approved', 'Partially approved', 'soon', ['done', 'part', 'todo', 'todo']],
+    ['approved', 'Approved', 'paid', ['done', 'done', 'todo', 'todo']],
+    ['confirmed', 'Order confirmed', 'paid', ['done', 'done', 'done', 'todo']],
+    ['on_hold', 'On hold', 'soon', ['done', 'part', 'todo', 'todo']],
+    ['billed', 'Billed', 'paid', ['done', 'done', 'done', 'done']],
+    ['declined', 'Declined by GroNext', 'declined', ['done', 'stop']],
+  ] as const)(
+    'Ruling 397: %s shows its chip and tracker, never which approval is pending',
+    async (state, label, tone, statuses) => {
+      f.api({
+        'GET /cart': [EMPTY_CART],
+        [`GET /orders/${OID}`]: [
+          orderOf({
+            state,
+            history: [
+              { state: 'received', at: '2026-11-22T05:50:00.000Z' },
+              { state, at: '2026-11-22T06:10:00.000Z' },
+            ],
+          }),
+        ],
+      });
+      await open(`#order/${OID}`);
+      const list = await screen.findByRole('list', { name: 'Order progress' });
+      const chip = main().getAllByText(label, { selector: '.or-chip' }).at(0);
+      expect(chip).toHaveClass(`badge-${tone}`);
+      if (state === 'billed') expect(chip?.querySelector('svg')).not.toBeNull();
+      const items = within(list).getAllByRole('listitem');
+      expect(items.map((li) => /ot-(done|part|todo|stop)/.exec(li.className)?.[1])).toEqual([
+        ...statuses,
+      ]);
+      if (state === 'declined') {
+        expect(items[1]).toHaveClass('ot-red');
+        expect(main().getByText(/Your GroNext team will call you/)).toBeInTheDocument();
+      }
+      if (state === 'part_approved')
+        expect(
+          main().getByText("Some approvals are done. We'll update you soon."),
+        ).toBeInTheDocument();
+      expect(visible()).not.toMatch(
+        /credit|price check|category approval|pending|approver|reason/i,
+      );
+      expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
+    },
+  );
 
   it('a change request needs 10 to 300 characters', async () => {
     f.api({

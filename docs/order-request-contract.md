@@ -1,6 +1,7 @@
 # Order intake contract (SC-7): the partner portal and Xcelerate (Sales Connect)
 
-This is the wire contract for partner orders in plan 13 (rulings 239-277 in `docs/decisions.md`). It has three parts:
+This is the wire contract for partner orders in plan 13 (rulings 239-277 in `docs/decisions.md`), **version 2**
+since Ruling 397 (23-11-2026). It has three parts:
 
 1. **The order push** (the portal to Sales Connect): one order request a partner sent from the cart, which Sales
    Connect stores as a **Sales Order Approval** (SOA) with its lines.
@@ -19,6 +20,14 @@ golden vector and the field names below from this file, so the two cannot drift 
 The Sales Connect side (SC-7) is a separate task: the endpoints do not exist yet. Until they do, the portal runs with
 `ORDER_PUSH=off` (orders wait in the outbox) or, in development and test only, `ORDER_PUSH=fake` (an in-memory Sales
 Connect on the worker's loopback `/dev/orders`). "What Sales Connect must build" (section 7) is the checklist.
+
+**Version 2 (Ruling 397, owner 23-11-2026)** changes the status pull only, and only by adding two states:
+`part_approved` (some of the order's approvals are done, others not) and `confirmed` (the SOA was punched as a SAP
+Sales Order, nothing billed yet). **No detail comes with them**: which approval is done or pending is never sent,
+stored or shown (owner: "No, I do not want to show which approval is pending"), nor an approver, a reason, a comment,
+a credit limit, stock, a warehouse or the SAP Sales Order number. The order push, the change push and the acks stay
+`v: 1`. Backward compatibility (section 5, "Versions"): the portal asks with `v: 2`; Sales Connect answers in the
+version asked, so a v1 portal keeps getting v1 answers, and the portal still reads a v1 answer.
 
 ## 1. Transport and signing (all three parts)
 
@@ -226,17 +235,17 @@ sends the request only after Sales Connect acknowledged the order (same endpoint
 Every 5 minutes the worker asks about up to 100 orders that Sales Connect acknowledged and that are not final
 (billed, cancelled, declined), the least recently checked first.
 
-Request:
+Request (`v` is the highest answer version the portal reads: `2` since Ruling 397):
 
 ```json
-{ "v": 1, "kind": "order_status_request", "ids": ["00000000-0000-4000-8000-0000000000b1"] }
+{ "v": 2, "kind": "order_status_request", "ids": ["00000000-0000-4000-8000-0000000000b1"] }
 ```
 
 Answer (`200`, signed for the same event):
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "kind": "order_status",
   "generatedAt": "2026-11-22T09:00:00.000Z",
   "orders": [
@@ -293,21 +302,46 @@ Rules for the answer:
   (it stops asking). It must already carry the final line outcomes, every invoice and the change request states.
 - `stateAt` is the time the partner sees for that step.
 
+### Versions
+
+| Request `v` | Sales Connect answers                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `1`         | `v: 1`, the seven v1 states only: `part_approved` is sent as `received` and `confirmed` as `approved`.                    |
+| `2`         | `v: 2`, all nine states. Same fields as v1: **no** approval list, approver, reason, credit figure or SAP document number. |
+
+The portal reads both: a v1 answer with a v2 state, or an answer of any other version, is refused (`order_status_refused`).
+Deploy Sales Connect first (it answers both); the portal then asks with `v: 2`.
+
 ### States
 
-| `state`       | Sales Connect SOA                                                                 | Partner sees        |
-| ------------- | --------------------------------------------------------------------------------- | ------------------- |
-| `received`    | `order_status = Pending` (approvals not complete)                                 | Received            |
-| `approved`    | `order_status = Approved` (every category and credit approved), not yet punched   | Approved            |
-| `on_hold`     | **New in SC-7**: the approver puts the SOA on hold (a credit or a price question) | On hold             |
-| `part_billed` | `Punched`, and SAP invoices cover only part of the approved lines                 | Billed in part      |
-| `billed`      | `Punched`, and SAP invoices cover every approved line                             | Billed              |
-| `cancelled`   | The SOA was cancelled (on the partner's request or by GroNext)                    | Cancelled           |
-| `declined`    | `order_status = Rejected`                                                         | Declined by GroNext |
+The SOA fields that decide the state (read on the local Sales Connect, SOA `g6mm21jl33`, 23-11-2026): `docstatus`,
+`order_status` (Pending / Approved / Rejected / Punched), `on_hold`, `portal_terms_pending`, the per-category
+approvals `it_approval_status`, `ce_approval_status`, `sda_approval_status`, `cooler_approval_status`
+(N/A / Pending / Approved / Rejected; a basket category at or above NLC is auto-approved, one below NLC waits for its
+category head: that is the price approval) and `credit_approval_status` (Pending / Approved / Rejected), plus the
+SAP invoices of the SOA (Delivery Orders whose `u_xid` is the SOA). The first row that matches wins:
+
+| `state`         | Sales Connect SOA                                                                                                                                                                                                                                    | Partner sees           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `cancelled`     | `docstatus = 2` (cancelled, on the partner's request or by GroNext)                                                                                                                                                                                  | Cancelled              |
+| `declined`      | `order_status = Rejected`                                                                                                                                                                                                                            | Declined by GroNext    |
+| `billed`        | `docstatus = 1` (`Punched`), and SAP invoices cover every approved line                                                                                                                                                                              | Billed                 |
+| `part_billed`   | `docstatus = 1` (`Punched`), and SAP invoices cover only part of the approved lines                                                                                                                                                                  | Billed in part         |
+| `confirmed`     | **v2**: `docstatus = 1` (`order_status = Punched`, a SAP Sales Order made) and no SAP invoice yet. A v1 answer says `approved`.                                                                                                                      | Order confirmed, dated |
+| `on_hold`       | **New in SC-7**: `on_hold = 1` (the approver puts the SOA on hold for a credit or a price question)                                                                                                                                                  | On hold                |
+| `approved`      | `order_status = Approved` (every category and credit approved), not yet punched                                                                                                                                                                      | Approved               |
+| `part_approved` | **v2**: `order_status = Pending`, the salesperson entered the terms (`portal_terms_pending = 0`), and of the approvals needed (credit and every category not `N/A`) at least one is `Approved` and one still `Pending`. A v1 answer says `received`. | Partially approved     |
+| `received`      | `order_status = Pending` otherwise (no approval done yet, or the terms still to enter)                                                                                                                                                               | Received               |
 
 The portal shows each state with one fixed sentence and **never a reason**: an on-hold or declined order reads "Your
-GroNext team will call you". Dispatched and Delivered are not part of this contract: while deliveries are on, the
-portal derives them from the delivery state of the order's invoices (`docNum`).
+GroNext team will call you"; a partially approved one "Some approvals are done. We'll update you soon." (never which).
+Dispatched and Delivered are not part of this contract: while deliveries are on, the portal derives them from the
+delivery state of the order's invoices (`docNum`).
+
+The order page shows the steps Received → Approved → Order confirmed → Billed → Delivered (Delivered only while
+deliveries are on), the done ones dated by `stateAt`; "Partially approved" and "On hold" are the label of the
+Approved step and "Billed in part" of the Billed step, with nothing under them. An order billed under v1 (approved,
+then billed) shows Order confirmed as passed, without a time.
 
 ### Line outcomes
 
@@ -341,7 +375,8 @@ A line declined because nothing is in stock is `declined` like any other: the re
 2. **Ship-to on the SOA**: a field holding `shipTo.sapAddress`, validated against the card's CRD1 ship-to names, and
    carried to the SAP Sales Order `ShipToCode` when punched.
 3. **Salesperson and approvals** exactly as for any order: `resolve_sales_person` per category, per-category and
-   credit approval, payment terms and CD completed by the salesperson.
+   credit approval, payment terms and CD completed by the salesperson. The status reports only whether some, all or
+   none of them are done (`part_approved` / `approved` / `received`, v2), never which.
 4. **On Hold**: a new SOA state an approver can set and clear.
 5. **Line outcomes**: per child row, an outcome (accepted / changed / declined) and the approved units and price,
    kept even when the row is removed at approval.
@@ -353,12 +388,13 @@ A line declined because nothing is in stock is `declined` like any other: the re
    named ids, with the request's event id.
 9. **Keys**: one SC-7 key pair shared with portal-core (`ORDER_KEYS`), never reused for another channel.
 10. **Plain text everywhere** for remarks, references, change text and names (section 2).
-11. **Never** send a reason, a comment, the approver, the line type (stock item / back-to-back), a warehouse, stock or
+11. **Never** send which approval is done or pending, a reason, a comment, the approver, the line type (stock item / back-to-back), a warehouse, stock or
     availability, a credit limit, or a staff member's phone, e-mail or WhatsApp.
 
 ## Never sent, in either direction
 
 - stock, quantity on hand, warehouse or availability of any kind (the stock-key walk runs on every answer);
 - a credit limit or available credit; payment terms or CD chosen by the partner; schemes;
-- a reason for a hold, a decline or a change; approver names; Sales Connect comments;
+- a reason for a hold, a decline or a change; approver names; Sales Connect comments; which approval (credit,
+  price, category) is done or pending (Ruling 397);
 - a partner's or staff member's mobile, e-mail or WhatsApp; a device or an IP address.
