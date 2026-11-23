@@ -97,6 +97,7 @@ const GLYPH: Readonly<Record<Notification['kind'], IconName>> = {
   delivered: 'check',
   order: 'cart',
   issue: 'help',
+  letter: 'letter',
 };
 
 /** Where a notice opens; documents go through the shell's Find document. */
@@ -116,6 +117,9 @@ export function hrefOf(link: NotificationLink): string {
     // Plan 13 (Ruling 259): an order notice opens the order.
     case 'order':
       return `#order/${link.id}`;
+    // Ruling 401: a letter notice opens the letter.
+    case 'letter':
+      return `#letter/${link.id}`;
   }
 }
 

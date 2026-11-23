@@ -537,13 +537,13 @@ Numbered 345 and 346 because Rulings 337-344 are taken on other branches (342-34
 
 346. **Items and totals on every document.** The owner, 23-11-2026: each invoice, credit note and goods return shows its product details (item, code or model, quantity, rate, discount, taxable value, GST % and amount, line total) and its totals (taxable, CGST/SGST or IGST, round-off, grand total), Amazon order-detail style, each line linking to its product when the item is in the catalogue. (a) **Sync.** Two account queries: `documentLines` (INV1 for an invoice, RIN1 for a CN or a GR: GroNext's GR is a credit memo whose journal is the Sales Return account, so both are ORIN) reads ItemCode, the item master's name (`OITM.ItemName`, never the line's typed `Dscription` or `FreeTxt`), Quantity, PriceBefDi, DiscPrcnt, LineTotal, VatPrcnt and VatSum; `documentTaxes` sums INV4/RIN4 per staType (-100 CGST, -110 SGST, -120 IGST). The documents query adds DiscSum, TotalExpns and RoundDif. Never WhsCode, serials, StockPrice, GrssProfit or remarks. Lines and tax rows change only with their header, whose UpdateDate the change probe hashes; OITM gives only the name (a rename shows at the nightly full refresh). Fixtures written before 346 read as no lines. (b) **Storage.** Migration 036: `dealer.document_line` (forced RLS, composite FK to its document, as `document_pdf`; the billed count is the column `units`, as no dealer column may be named like a stock figure) and seven nullable total columns on `dealer.document`. (c) **API.** `GET /v1/documents/:id` (`DocumentDetailResponse`): the row (with its delivery, Ruling 345), the lines and the totals (null until synced). The line count is `units` (what was billed): no contract carries a quantity key (decision 104). A line's `productId` is set when its code is in the catalogue and the role has `catalogue.view`. Permission `documents.pdf` (owner, accounts, purchaser): the lines show what the document's PDF shows, so the viewer, who may list documents but not open the PDF, gets 403 and sees only the summary and the delivery. Another firm's id is 404 as a missing one. (d) **Screens.** Documents rows open the detail (phone: in the Documents tab with a back link; web: in place of the list): summary with status and the PDF button, the delivery block, "N items" with name (a link to the product), "Model … · code", "2 × ₹4,000.00 · 5% off", "Taxable … · GST 18% …" and the line total, then the summary of totals. A charge under ₹1 (SAP's 0.01 rounding expense on most invoices) is shown inside the round-off, not as "Other charges". Why: partners reconcile against the goods they received. Undo: drop the route and the screens; migration 036 may stay.
 
-348. **Bottom bar per Amazon: Home · Shop · Cart · You; the account pages are reached from the You page (amends 130, 131, 211 and 217 on the phone).** The owner, 23-11-2026: "outstanding, ledger and documents can we compact it! and also can we add orders column", then "refer amazon!!". (a) The phone's bottom bar is Home, Shop (catalogue.view, as before), Cart (only while ordering is on and for a role that may order, `mayOrder`: the cart screen as a tab, with a small amber count of its lines) and You (the Account tab, renamed). The cart button in the top band goes. (b) The You page, top to bottom: "Hello, <firm name>" with the person's name and mobile ending (no role), Switch firm for 2+ firms; a 2x2 grid of rounded buttons Your Orders (`mayViewOrders`), Outstanding, Ledger (ledger.view), Documents (a hidden one closes the grid up); a rail of the latest orders (number, date, state; nothing when none or not allowed; "See all" opens the orders list); the Outstanding card (total and overdue; opens Outstanding); a "Recent invoices" rail with the delivery chip (opens the invoice detail; "See all" opens Documents); then, unchanged, this financial year, your payments, your devices; the GroNext team; and a plain list: Your devices, Message settings (while messages are on), Report a problem, Call GroNext, Switch firm (2+ firms), Log out. (c) Outstanding, Ledger, Documents and Your Orders are pages pushed over the You tab with a back arrow, not tabs; every link, notice and "Find document" opens the right page over You (a page the role lacks opens Home); Android Back closes the page first; the screenshot block keeps each page's own name. (d) The three pages are denser: a one-row head with the back arrow, tighter rows and sheets, smaller section titles, second lines at 13pt (never smaller), every target 44pt. No information is removed. The web is unchanged (no parity test ties the two bars); it keeps its tabs until the owner asks. Why: owner's word. Undo: `tabsFor` and the Account screen of git history.
+347. **Bottom bar per Amazon: Home · Shop · Cart · You; the account pages are reached from the You page (amends 130, 131, 211 and 217 on the phone).** The owner, 23-11-2026: "outstanding, ledger and documents can we compact it! and also can we add orders column", then "refer amazon!!". (a) The phone's bottom bar is Home, Shop (catalogue.view, as before), Cart (only while ordering is on and for a role that may order, `mayOrder`: the cart screen as a tab, with a small amber count of its lines) and You (the Account tab, renamed). The cart button in the top band goes. (b) The You page, top to bottom: "Hello, <firm name>" with the person's name and mobile ending (no role), Switch firm for 2+ firms; a 2x2 grid of rounded buttons Your Orders (`mayViewOrders`), Outstanding, Ledger (ledger.view), Documents (a hidden one closes the grid up); a rail of the latest orders (number, date, state; nothing when none or not allowed; "See all" opens the orders list); the Outstanding card (total and overdue; opens Outstanding); a "Recent invoices" rail with the delivery chip (opens the invoice detail; "See all" opens Documents); then, unchanged, this financial year, your payments, your devices; the GroNext team; and a plain list: Your devices, Message settings (while messages are on), Report a problem, Call GroNext, Switch firm (2+ firms), Log out. (c) Outstanding, Ledger, Documents and Your Orders are pages pushed over the You tab with a back arrow, not tabs; every link, notice and "Find document" opens the right page over You (a page the role lacks opens Home); Android Back closes the page first; the screenshot block keeps each page's own name. (d) The three pages are denser: a one-row head with the back arrow, tighter rows and sheets, smaller section titles, second lines at 13pt (never smaller), every target 44pt. No information is removed. The web is unchanged (no parity test ties the two bars); it keeps its tabs until the owner asks. Why: owner's word. Undo: `tabsFor` and the Account screen of git history.
 
-349. **A ledger row opens its document (owner 23-11-2026).** On the phone and the web, an IN, CN or GR line of the ledger is a button with a subtle chevron that opens that document's detail (Ruling 346), with a back arrow to the Ledger at the same place (the phone keeps the ledger mounted under the detail; the web restores the window's scroll). RCT, JE and other lines stay plain. The document is found by its type and number through the documents search (`GET /v1/documents?type=..&q=..`, exact number match, shared `ledgerDocPath` / `pickLedgerDoc`); the ledger response is unchanged. Only roles with `documents.pdf` (the detail's permission) get the button: a role without it sees plain rows, never an error. A line whose document is not in the portal (before the data start, or not found) shows "Details not available for this document" under it; a failed read says "The document could not be opened. Try again.". Undo: drop the button.
+348. **A ledger row opens its document (owner 23-11-2026).** On the phone and the web, an IN, CN or GR line of the ledger is a button with a subtle chevron that opens that document's detail (Ruling 346), with a back arrow to the Ledger at the same place (the phone keeps the ledger mounted under the detail; the web restores the window's scroll). RCT, JE and other lines stay plain. The document is found by its type and number through the documents search (`GET /v1/documents?type=..&q=..`, exact number match, shared `ledgerDocPath` / `pickLedgerDoc`); the ledger response is unchanged. Only roles with `documents.pdf` (the detail's permission) get the button: a role without it sees plain rows, never an error. A line whose document is not in the portal (before the data start, or not found) shows "Details not available for this document" under it; a failed read says "The document could not be opened. Try again.". Undo: drop the button.
 
-350. **The top of the app per Amazon: no logo band (owner 23-11-2026: "Amazon uses more space by removing the top logo").** Under the status bar the phone shows, on Home, the full-width search band (light grey, the existing product search) with the bell beside it, then one thin row "Deliver to <firm name> – <city PIN>" (the default ship-to's line with a 6-digit PIN, read only for a role that may order; else the firm name) that opens the firm switcher for 2+ firms; off Home only the Deliver to row, with the bell at its end. Log out and Call GroNext move to the You page list (348). Home then shows the category rails and a row of up to three small cards: Outstanding (total and what is overdue; hidden at zero), Deliveries (invoices of the last 30 days out for delivery and dispatched; hidden when none; no day is ever promised, Ruling 92) and Your orders ("N awaiting approval", orders received and not yet approved; only with `orders.view`, hidden at zero). The myGroNext logo stays on the login screen and at the foot of the You page only. The web header is unchanged for now. Undo: the band of git history.
+349. **The top of the app per Amazon: no logo band (owner 23-11-2026: "Amazon uses more space by removing the top logo").** Under the status bar the phone shows, on Home, the full-width search band (light grey, the existing product search) with the bell beside it, then one thin row "Deliver to <firm name> – <city PIN>" (the default ship-to's line with a 6-digit PIN, read only for a role that may order; else the firm name) that opens the firm switcher for 2+ firms; off Home only the Deliver to row, with the bell at its end. Log out and Call GroNext move to the You page list (348). Home then shows the category rails and a row of up to three small cards: Outstanding (total and what is overdue; hidden at zero), Deliveries (invoices of the last 30 days out for delivery and dispatched; hidden when none; no day is ever promised, Ruling 92) and Your orders ("N awaiting approval", orders received and not yet approved; only with `orders.view`, hidden at zero). The myGroNext logo stays on the login screen and at the foot of the You page only. The web header is unchanged for now. Undo: the band of git history.
 
-351. **The document detail per Amazon's "Order details" (owner 23-11-2026: "this looks very empty on mobile and over here compared to amazon"; amends 80 and 92 for this page only; decided on the owner's behalf where noted).** Only data the portal already holds or can derive honestly. (a) **Status band.** An invoice's detail opens with a big headline ("Delivered 05-11-2026" in green, "Out for delivery", "Dispatched 21-11-2026", "Invoiced 20-11-2026") and a horizontal bar Invoiced, Dispatched, Out for delivery, Delivered (web: full width with the dispatch facts beside it; phone: a compact stepper). Amends 92 and 345: the bar names all four stages, but a stage not reached is grey, says "not yet" to a screen reader and never carries a date, a time or "expected" wording; only past facts have dates. Every dispatch fact SAP and Xcelerate hold is listed (transporter or "GroNext vehicle", vehicle no., LR no. and date, e-way bill no. and date, dispatched on); a delivered day alone is said by the headline, with no near-empty card. (b) **Boxes.** Delivered to: the ship-to address the document names in SAP (`OINV/ORIN.ShipToCode`, synced as `dealer.document.ship_to_name`, migration 038, matched to the firm's synced CRD1 ship-to lines, Ruling 341), else the firm's default ship-to titled "Your delivery address"; address lines only, never the typed `Address2` text; with the detail's permission (`documents.pdf`), as the PDF shows it. Payment (Credit on a CN/GR): amount, due date, and from the Outstanding data the same roles already see there (`credit.view`) what is still due, "Overdue N days" from the open item, Paid / Part paid; a CN/GR shows "Open credit ₹…" or "Adjusted" when it has no open item. Amends 80 for the detail only: the open amount comes from Outstanding, never from the documents contract, and nothing is claimed before Outstanding has loaded. Summary: the totals of 346. (c) **Items** as shipment rows with the catalogue photo (the item's first photo, `photoId`, only with `catalogue.view`; a neutral box otherwise), name (link), model and code, units × rate, GST and the line total. "Buy it again" puts the billed units (whole, capped at the cart's line maximum) of a line whose product is in the catalogue into the cart, only on a live invoice, only while ordering is on and for a role that may order (`mayOrder`); "Buy all N again" on the web for two or more. (d) **Actions:** Download PDF (web: top and in the action column; phone: a bottom bar with Download PDF and Share), "Report a problem with this invoice" (the Report a problem form, opened over the document with its text starting "Invoice 105295 dated 05-11-2026: "; Back returns to the document), and Call for each GroNext team card (desk lines only, Ruling 139). (e) **Related documents:** for an invoice, the CNs and GRs made against it; for a CN or GR, its invoices; derived from the ledger line the sync writes from RIN1's base ("Against IN …"), firm-scoped, only documents in the portal, at most 20; each opens over the current one. Receipts adjusted against an invoice are not shown: the portal does not sync the reconciliation rows (ITR1 per document), so that needs new SAP sync work. (f) **Unchanged:** the viewer gets no lines, prices, address or related documents (no `documents.pdf`): only the status band and the Payment box; no offers on the page; never stock, serials, cost or a warehouse. API: `GET /v1/documents/:id` adds `shipTo`, `related` and a line's `photoId` (all optional in the contract, so older answers parse). Why: owner's word. Undo: the page of git history; migration 038 may stay.
+350. **The document detail per Amazon's "Order details" (owner 23-11-2026: "this looks very empty on mobile and over here compared to amazon"; amends 80 and 92 for this page only; decided on the owner's behalf where noted).** Only data the portal already holds or can derive honestly. (a) **Status band.** An invoice's detail opens with a big headline ("Delivered 05-11-2026" in green, "Out for delivery", "Dispatched 21-11-2026", "Invoiced 20-11-2026") and a horizontal bar Invoiced, Dispatched, Out for delivery, Delivered (web: full width with the dispatch facts beside it; phone: a compact stepper). Amends 92 and 345: the bar names all four stages, but a stage not reached is grey, says "not yet" to a screen reader and never carries a date, a time or "expected" wording; only past facts have dates. Every dispatch fact SAP and Xcelerate hold is listed (transporter or "GroNext vehicle", vehicle no., LR no. and date, e-way bill no. and date, dispatched on); a delivered day alone is said by the headline, with no near-empty card. (b) **Boxes.** Delivered to: the ship-to address the document names in SAP (`OINV/ORIN.ShipToCode`, synced as `dealer.document.ship_to_name`, migration 038, matched to the firm's synced CRD1 ship-to lines, Ruling 341), else the firm's default ship-to titled "Your delivery address"; address lines only, never the typed `Address2` text; with the detail's permission (`documents.pdf`), as the PDF shows it. Payment (Credit on a CN/GR): amount, due date, and from the Outstanding data the same roles already see there (`credit.view`) what is still due, "Overdue N days" from the open item, Paid / Part paid; a CN/GR shows "Open credit ₹…" or "Adjusted" when it has no open item. Amends 80 for the detail only: the open amount comes from Outstanding, never from the documents contract, and nothing is claimed before Outstanding has loaded. Summary: the totals of 346. (c) **Items** as shipment rows with the catalogue photo (the item's first photo, `photoId`, only with `catalogue.view`; a neutral box otherwise), name (link), model and code, units × rate, GST and the line total. "Buy it again" puts the billed units (whole, capped at the cart's line maximum) of a line whose product is in the catalogue into the cart, only on a live invoice, only while ordering is on and for a role that may order (`mayOrder`); "Buy all N again" on the web for two or more. (d) **Actions:** Download PDF (web: top and in the action column; phone: a bottom bar with Download PDF and Share), "Report a problem with this invoice" (the Report a problem form, opened over the document with its text starting "Invoice 105295 dated 05-11-2026: "; Back returns to the document), and Call for each GroNext team card (desk lines only, Ruling 139). (e) **Related documents:** for an invoice, the CNs and GRs made against it; for a CN or GR, its invoices; derived from the ledger line the sync writes from RIN1's base ("Against IN …"), firm-scoped, only documents in the portal, at most 20; each opens over the current one. Receipts adjusted against an invoice are not shown: the portal does not sync the reconciliation rows (ITR1 per document), so that needs new SAP sync work. (f) **Unchanged:** the viewer gets no lines, prices, address or related documents (no `documents.pdf`): only the status band and the Payment box; no offers on the page; never stock, serials, cost or a warehouse. API: `GET /v1/documents/:id` adds `shipTo`, `related` and a line's `photoId` (all optional in the contract, so older answers parse). Why: owner's word. Undo: the page of git history; migration 038 may stay.
 
 ## Carried to later plans
 
@@ -753,6 +753,7 @@ on one row with Go under them.
 (d) **API.** An item group's photo on `/catalogue/home` is the newest item's photo among the
 items that have one (was: the newest item's, null when it had none). No shape change.
 Why: owner's word. Undo: the Shop panel and the filters.css of git history.
+
 ## Ruling 380 (owner 23-11-2026): a cashback by bill slab shows the slab the product reaches
 
 HP's card cashback goes by bill slab (₹1,500 from ₹39,999 … ₹15,000 from ₹1,79,999). Summing it
@@ -1245,6 +1246,471 @@ so its version stays `pilot-2`. The "Ledger mismatch" problem type stays: a deal
 that our figures differ from their books. The screenshot audit still accepts `ledger` from an older build.
 Undo: revert this branch's merge.
 
+## Ruling 400 (owner 23-11-2026): Wish List and Save for later, Amazon style
+
+Owner: an Amazon-style Wish List and "Save for later" in the cart. Decisions taken for the owner (owner
+autonomy, 19-11).
+(a) **Wish List.** A heart, "Add to Wish List" / "On your Wish List", on the product page, and a small heart
+on product cards and search rows (web) beside the card's link, never inside it. "Your Wish List" opens
+from the account menu and the Account page (web, `#wishlist`) and from a You tile (phone). Each row: photo,
+name, brand and model, the price as on a card (only `catalogue.price` roles get a price key, decision 102;
+`priceWithheld: 'stale'` over 24 hours; prices shown are logged, Ruling 114), "Add to cart" (the cart's
+own POST /v1/cart/lines, one unit) and "Remove". A product no longer in the feed (hidden, unlisted or, with
+Ruling 340, at zero stock) stays on the list with its saved name as "Currently unavailable" (the owner's
+words, used on the Wish List only), no product link and Add to cart disabled. Every role keeps a Wish
+List (`catalogue.view`), also while ordering is off; a role that cannot order (accounts, viewer) never
+sees Add to cart. At most 200 products (`WISHLIST_MAX`; 422 `wishlist_full`); adding one already there
+changes nothing.
+(b) **Save for later.** Each cart line has "Save for later": the line leaves the cart for a "Saved for
+later (n products)" section under the cart, with its units (merged with a saved line of the same product,
+at most 50). Each saved line: "Move to cart" (back with its units through the cart's own add: price on
+request and the cart's 20 lines refuse as in the cart) and "Delete". A bundle follows the cart: it is read
+from the main item at read time, so a saved line shows its bundle as the cart would. A line no longer
+offered cannot be saved; a saved line whose product left the feed says "No longer offered by GroNext."
+(the cart's words, never a stock word) and cannot move. At most 200 saved lines (422 `saved_full`).
+Owner and Purchaser only (`orders.place`), and only while ordering is on (404 otherwise), as the cart.
+Sending the order keeps the saved lines.
+(c) **Storage** (migration 044): `dealer.wish_item` and `dealer.saved_line`, per person per firm exactly as
+the cart (firm by FORCE RLS `dealer_scope` on `app.dealer_id`, person by `person_id`), keyed by the item
+code so a product that leaves and comes back keeps its row; the name and brand are kept for the
+"Currently unavailable" row. `portal_api` reads and writes; `portal_sync` reads and deletes; both purged
+with the firm's account data (Ruling 267).
+(d) **Offline** (Ruling 396): `/wishlist` is a saved copy (encrypted on the phone, wiped on log out, a 401
+and a firm switch); the saved lines ride in the cart's copy. A Wish List or Save for later change needs a
+connection: offline it shows the usual "No connection" text and nothing waits to be sent (only cart
+changes wait on the phone). Add to cart from the Wish List is a cart change and waits as one.
+(e) **Usage events** (Ruling 398): `wishlist_add`, `wishlist_remove` (the product; none when it left the
+feed), `save_for_later` and `move_to_cart` (the product and units). Deleting a saved line records none.
+The privacy notice (shared text and the owner's file) now says "items you add to or remove from your cart
+or wish list". Every change is audited.
+(f) **Access matrix** (Ruling 266): GET, POST /v1/wishlist and DELETE /v1/wishlist/:id for every role;
+POST /v1/cart/lines/:id/save, POST /v1/cart/saved/:id/move and DELETE /v1/cart/saved/:id for Owner and
+Purchaser. The phone's Wish List page is screenshot-protected under its own name (`wishlist`).
+Undo: revert this branch's merge; `DROP TABLE dealer.wish_item, dealer.saved_line` drops the data.
+
+## Ruling 401 (owner 23-11-2026): Letters, and one file viewer for letters and documents
+
+Owner: GroNext's scheme letters and the brands' letters and circulars go to dealers in myGroNext; a letter
+and an invoice, credit note or goods return open ON the web page, with Download kept. Decisions taken for
+the owner (owner autonomy, 19-11). Contract: `docs/letters-contract.md` (v1).
+(a) **Sales Connect publishes** a Partner Letter (title, kind GroNext scheme / Brand scheme / Price change /
+Launch / Policy / Other, optional brand and category, letter date, optional valid from / till, 1-5 PDF or
+image files of at most 20 MB each, a short note) for an audience: all myGroNext firms, a brand's dealers
+(bought it in the last N months), territories, a category, or chosen firms. Draft, Awaiting Approval,
+Published, Withdrawn; the maker never approves their own; the approver must tick "OK to show to dealers";
+roles as Brand Offers. Read counts ("Firms opened", "Firms downloaded") come back from myGroNext.
+(b) **Feed** (SC-8, catalogue keys, `X-Catalogue-*`): only published, ticked, not withdrawn letters, with
+their firm list; a withdrawn or ended-over-a-year letter leaves the feed and the portal deletes it with its
+files and audience at the next sync. Files are fetched one by one (signed), checked for size, sha-256 and
+type by their first bytes, and kept in the portal database; a letter shows only when all its files are
+held. Read counts go back with their own keys (`LETTER_READS_KEYS`, Ruling 155), counts only.
+(c) **Who sees it.** Owner and Purchaser (`letters.view`; a letter may carry prices). The audience is
+enforced by Postgres RLS (`catalogue.letter`: all firms, or a `dealer.letter_firm` row of the session firm);
+another firm's letter or file is 404 like a missing one. Files are served only by the API
+(`GET /v1/letters/:id/files/:fileId`), never a Sales Connect or public link, within the download budget.
+(d) **Screens.** Web `#letters` (Home tab; Account link) and the phone's Letters page over You (a tile for
+Owner and Purchaser): chips by kind and by brand, Current then Older (valid till passed; kept 12 months),
+a brand tile with the brand's initials (no logos are synced) or the GroNext mark, an amber dot on an
+unread current letter (per person; opening marks it read). Home shows "New letters" (at most 3) only
+when there are unread current letters. A new letter is an in-app notice ("New letter from <brand or
+GroNext>", never WhatsApp or SMS) that opens the letter; the notice hides when the letter is gone. The
+phone's Letters page is not screenshot-protected (a dealer may keep and pass on a letter).
+(e) **One file viewer** (web): a letter's files and an IN / CN / GR PDF ("View PDF" on the document) open
+on the page: a PDF in a frame (the browser's own PDF view), a picture as an image; Download (and Share
+where the browser can share a file) beside it. `?as=view` answers inline with `frame-ancestors 'self'`
+and `X-Frame-Options: SAMEORIGIN` for that answer only; nginx serves just those two file routes without
+the portal CSP header (its own HSTS, nosniff, referrer), and the portal CSP allows `frame-src 'self'`.
+The phone keeps the system viewer and Share (through `pdf.ts`, now also for pictures); a letter's picture
+also shows in the app.
+(f) **Offline** (Ruling 396): the letters list and a letter are saved copies; a letter's file never is.
+(g) **Usage events** (Ruling 398): `letter_view` (the screen) and `letter_download` (the file as a
+download, with its type). The privacy notice (shared text and the owner's file) says "customer offers,
+orders, documents and letters you open".
+(h) **Storage** (migration 045): the content in the catalogue schema (`catalogue.letter`,
+`catalogue.letter_file` with the bytes, `catalogue.letter_sync_state`; RLS by audience on the first two),
+the per-firm rows in the dealer schema with the canonical firm key (`dealer.letter_firm`, the audience;
+`dealer.letter_read`, the read marks, written by the API only after it read the letter through RLS). Both
+dealer tables go with a retired firm's account data (Ruling 267). `portal_sync` writes the rest. The
+notice kind `letter` (ref = the letter code).
+(i) **Access matrix** (Ruling 266): GET /v1/letters, /v1/letters/:id and /v1/letters/:id/files/:fileId for
+Owner and Purchaser; every other cell unchanged.
+
+## Ruling 407 (owner 23-11-2026): product photos on a light grey box, Amazon style
+
+Owner: "Background of item is grey like Amazon, that would be better, right?" Yes. Every product photo
+shown as a tile or thumbnail (Shop grid, search results, Home rails, offer product lists, Wish List, cart
+and Save for later, order and document lines, the product page gallery) sits on one light neutral grey
+box, `photoBg` `#F7F7F7` (`t.photoBg` in @mygronext/ui, `--photo-bg` in the web's tokens.css; the drift
+test keeps them equal). The photo is `contain` (never cropped), centred, with a small inset (8% on the
+web, 88% box on the phone) and the existing aspect ratios; on the web a white product shot blends into
+the grey (multiply). A missing photo shows its glyph or brand name on the same grey box. The page and the
+text under a tile stay white (Ruling 387). Decorative only: text on the box (a brand name) is still AA.
+Skeletons stay distinct: Ruling 406's `skeleton.fill` is `#EDEDED`, darker than the photo grey.
+Undo: revert this branch's merge.
+
+## Ruling 410 (owner 23-11-2026): Amazon's grey-white page and yellow buttons
+
+Owner: "Amazon is grey-white with yellow buttons etc; ours is pure white." This amends Ruling 387's
+white page (and the white top bar of Rulings 350 and 393). The page behind the content, on Home, Shop,
+lists and the cart, is Amazon's grey-white `pageBg` `#EAEDED`; content sits in white cards and sheets
+(`cardBg`) with an 8px gap (`cardGap`) between them, as on Amazon's Home and lists. The product page keeps
+its white body with grey separators. The top bar and the search band are the light `searchBand`
+(`#EAEDED`, a hairline under it) and the search field is white with a light grey edge. Buttons follow
+Amazon, not the brand: "Add to cart" and the other main buttons are `btnPrimary` `#FFD814` (pressed
+`#F7CA00`); the stronger step ("Proceed to review", "Send order request", "Buy again", "Buy it again")
+is `btnBuy` `#FFA41C` (pressed `#FA8900`); both with dark text `btnText` `#0F1111` (13.5:1 and 9.6:1,
+AA); secondary buttons are white `btnSecondary` with a `btnSecondaryEdge` `#D5D9D9` border. GroNext amber
+`#F8A90D` stays for brand marks (the logo's "my"), links and accents, badges and the active tab, never a
+button. Photo boxes stay `photoBg` `#F7F7F7` inside the white cards (Ruling 407). The sign-in screens
+(direction F) are unchanged. Light mode only; no dark mode, no pull-to-refresh.
+Tokens are the single place these colours live: `t.*` in @mygronext/ui (the app's theme.ts re-exports
+it) and the matching CSS custom properties in apps/web/src/styles/tokens.css (`--page-bg`, `--card-bg`,
+`--card-gap`, `--search-band`, `--btn-primary`, `--btn-primary-pressed`, `--btn-buy`, `--btn-buy-pressed`,
+`--btn-text`, `--btn-secondary`, `--btn-secondary-edge`, `--btn-secondary-pressed`); the drift test keeps
+them equal. The older names now carry the new values (`--color-bg`, `--floor-100`, `t.floor`, `light.bg`
+= page; `--color-primary` / `light.primary` = btnPrimary; `--color-cta` / `light.cta` = btnBuy); new
+screens use the new names. The list is in docs/design-tokens.md. Undo: revert this branch's merge.
+
+## Ruling 412 (owner 23-11-2026): swipe back inside a document; Pickup address on a goods return
+
+Owner 23-11-2026, on the iPhone build of demo/deliveries: inside a document opened from
+Documents, a swipe from the left edge did nothing; and "in goods return it is pickup address".
+Decisions taken for the owner (owner autonomy, 19-11). Amends Ruling 388 (c) and Ruling 351.
+(a) **Cause.** The back registry was right (the Documents stack takes the swipe before the page
+under it; checked with the real screens under react-native-web). On iOS the document's
+ScrollView starts to scroll as soon as the thumb moves a little up or down, and React Native's
+ScrollView then takes the touch and never gives it back (`_handleResponderTerminationRequest`),
+so a stack that waited for 10 pt sideways lost the swipe. Also PanResponder's `x0` is 0 until a
+grant, so the 24 pt edge rule never applied (any sideways drag counted).
+(b) **Fix.** StackView tracks the touch from its start (`startTouch`, `moveTouch` in
+`nav/stack.ts`), applies the 24 pt edge rule on it, and also answers the scroll negotiation
+first (`onScrollShouldSetResponderCapture`): a drag that started in the left edge and goes right
+at least as much as up or down is the back swipe (`claimOnScroll`). A scroll down from the edge
+stays a scroll; rails and the photo gallery further in keep their drags (as Ruling 388 meant).
+(c) **Related documents.** A related document opened inside a document is a screen of its own on
+a stack: a swipe or Android Back returns to the previous document, as the back arrow does.
+(d) **Address box title** (web and phone, the same shared `shipToTitle`): GR "Pickup address"
+(goods are collected from the dealer); CN "Your address" (a credit note is not delivered); IN
+unchanged ("Delivered to" its own ship-to, else "Your delivery address"). The accessibility
+label follows the title. Undo: git history of these files.
+
+## Ruling 414 (owner 23-11-2026): app shortcuts (long-press the app icon)
+
+Owner: "Add app shortcuts" like Amazon. Long-press the app icon for four quick actions, in this order:
+**Search** (Home with the search box focused), **Orders** (the orders list), **Wish List**, **Cart**. One
+list in @mygronext/shared (`APP_SHORTCUTS`) feeds the phone and the web.
+(a) **Phone, no library**: no quick-actions library is in the lockfile, so the in-repo config plugin
+`apps/mobile/plugins/app-shortcuts.ts` (applied in app.config.ts) writes them at `expo prebuild`: iOS
+`UIApplicationShortcutItems` (SF Symbols magnifyingglass, shippingbox, heart, cart) and Android static
+shortcuts (`res/xml/app_shortcuts.xml`, the main activity's `android.app.shortcuts` meta-data, simple
+vector icons, labels in strings.xml). The app gets the URL scheme `mygronext`; each shortcut opens
+`mygronext://search|orders|wishlist|cart`. On iOS (SDK 58 runs the scene life cycle) the plugin adds the
+handling to `SceneDelegate.swift`: while the app runs it opens the link (React Native's Linking `url`
+event); on a cold start it hands the link to JS as the `shortcutUrl` initial prop, because a `url` event
+sent before JS is up is lost. Android's intents carry the link to MainActivity (`getInitialURL` / `url`).
+(b) **Signed in first**: App.tsx puts every link into a memory-only inbox; only the signed-in Home takes
+it, so a shortcut used while signed out opens after sign-in. Only those four exact links are read (no
+path, query or fragment); any other `mygronext://` link does nothing.
+(c) **By role** (static shortcuts cannot depend on the role): Orders needs `orders.view` with ordering
+on, Cart needs `orders.place` with ordering on, Search needs the catalogue; otherwise the shortcut opens
+Home. Wish List is every role's (Ruling 400). Orders opens over the You tab, as from the You page.
+(d) **Web**: `manifest.webmanifest` gets the same four `shortcuts` (`/#search`, `/#orders`,
+`/#wishlist`, `/#cart`, the 192 icon). New route `#search` = Home with the band search focused; the
+other three already existed and already fall back to Home for a role that may not open them. The
+sign-in page keeps the address, so the target opens after sign-in.
+(e) **Build**: the native part only exists after a prebuild; the iPhone build must run
+`expo prebuild --clean` once (Info.plist, SceneDelegate.swift, the URL scheme). No server change, no
+access change: every target keeps its existing role checks.
+Undo: revert this branch's merge (and prebuild --clean again).
+
+## Ruling 408 (owner 23-11-2026): product badges, Amazon style
+
+Owner: small badges on product cards and on the product page, as Amazon has them: New, Bestseller, Back
+in stock, Bundle and Offer. Decided on the owner's behalf where he left a choice (marked *).
+
+(a) **What each badge means** (`packages/shared/src/badges.ts`, one copy for the API, web and phone).
+**Offer**: a live brand offer covers the product (decision 121's `offerCount > 0`, only while the offers
+feed is fresh, decision 123); the badge never carries a price, a saving or "Buy for" (Ruling 347).
+**Bestseller**: see (b). **New**: decision 109's new launch, reused as is (created in Sales Connect in the
+last 60 days). **Back in stock**: see (c). **Bundle**: decision 122's live bundle, now a badge like the
+others (the "+ add-on" line under the name stays).
+
+(b) **Bestseller.** Source: SAP invoices, read-only, through the worker's own `SapReader` (the same path
+as "bought before", decision 109), one aggregate `SELECT` every 6 hours and once at start
+(`BESTSELLER_SQL`): units invoiced (`SUM(INV1.Quantity)`) and distinct buying cards per item over the last
+30 IST days. Left out exactly as Sales Connect's `EXCLUDED_SQL`: internal transfers (BP group 109, a
+`[0-9][0-9]INT%` series, partner GSTIN = our own), Replacement (sales person 17), cancelled invoices and
+their cancellation documents (`CANCELED <> 'N'`), service documents, and lines with no price or no
+quantity. Rule (`rankBestsellers`): an item needs at least **3 different firms** (one big order never
+makes a bestseller); then, within its **item group**, the top **10%** of the group's listed products
+(rounded up, at least 1) by units, ties by firms then item code. Items not listed are ignored. The raw
+aggregate stays with the worker (`catalogue.item_sales`, `catalogue.sales_state`; `portal_api` cannot
+read them); only the result `catalogue.bestseller (item_code, group_rank, computed_at)` is readable by the
+API, and partners get only `isBestseller: true/false` (never a rank, unit count or firm count). The ranks
+are worked out again after every catalogue run, so a product that leaves or joins its group moves the
+group's ranks at once. A run over **2 days** old shows no bestseller at all (fail closed). *Why the
+worker and not the Sales Connect affinity feed (`feat/fbt-order-help-fbt`, a new SC-2 kind)*: that feed is
+not merged and its contract is still moving; the worker already reads SAP read-only for bought before, so
+no new key, feed or Sales Connect change is needed. Should the affinity job later carry ranks, the API
+reads the same table. This amends decision 108 ("no sort by popularity") only by a **filter**: `best=1`
+lists bestsellers; there is still no popularity sort, and decision 111's "N bought" stays banned.
+
+(c) **Back in stock.** The catalogue sync records, per item code, when it left the catalogue (gone from
+a good feed: out of stock under Ruling 340, or hidden/unlisted) and when it came back
+(`catalogue.item_presence (code, gone_at, back_at)`, migration 051). A product shows **Back in stock**
+for **7 IST days** after it came back. A brand-new code never seen before is New, not Back in stock. Gone
+codes are forgotten after a year. No quantity or range is ever stored or sent: the only stock wording
+partners see is this one badge (amends Ruling 340's "no stock wording" and decision 111 for this badge
+only; `BANNED_CATALOGUE_WORDS` stays for every other text, and the page copy tests check the page without
+the badges). The card field is `isBack` (no stock word in any contract key: the `no-stock-fields` test).
+
+(d) **Display.** A card shows **at most two**, by priority **Offer > Bestseller > New > Back in stock >
+Bundle*** (Offer first because it is the brand's live money for the partner's customer; Bundle last
+because the "+ add-on" line already says it). The product page shows every badge that applies, in that
+order, under the name. Cards: the Shop grid, search results (cards and wide rows), Home rails, offer
+product lists, the Bundles list and the Wish List (whose lines carry `badges`, highest first; none when
+the product is no longer listed). Look: small rounded labels (4px radius, 11px semibold, sentence case),
+stacked at the **top-left of the photo box** clear of the Wish List heart; colours are theme tokens only
+(`badge` in @mygronext/ui, `--badge-*` in tokens.css, kept equal by the drift test): Offer deep red
+`#B3123B`, Bestseller dark amber-brown `#7A3E00`, New green `#0A6B4F`, Back in stock blue `#1D5EA8`, all
+with white text (6.5:1 to 8.3:1), Bundle grey `#E6E9EA` with ink text (15.5:1). None is yellow, so a
+badge never looks like a button (owner 23-11: buttons are Amazon yellow). Ruling 343's bottom "N brand
+offers" label on the photo becomes the Offer badge. Accessibility: each badge's visible word is hidden
+from screen readers and its full words are read instead ("Brand offer on this product", "Bestseller in
+its category", "New launch", "Back in stock", "Sold as a bundle"); where the photo is hidden from screen
+readers (a result row, a Wish List line) the words are given next to the name; on the phone they join the
+card's spoken name.
+
+(e) **Filters.** "Bestsellers" is a quick chip on the list's filter bar and a "Show only" box (web and
+phone), `best=1` in the list query, a removable chip when on. "New launches" (`new=1`) already existed
+and is kept as the New chip.
+
+(f) **Contracts.** `ProductCard` gains `isBestseller` and `isBack` (both default `false`, so an older
+API still parses); `WishItem` gains `badges` (default `[]`); `ProductsQuery` gains `best`. Migration 051
+adds the four tables (sync writes all; API reads `bestseller` and `item_presence` only). Development and
+the demo: with `ACCOUNT_FIXTURE_DIR`, the worker reads `<dir>/bestsellers.json` (rows exactly as SAP
+returns them; no file = off). Undo: revert this branch's merge; `DROP TABLE catalogue.item_sales,
+catalogue.sales_state, catalogue.bestseller, catalogue.item_presence`.
+
+## Ruling 413 (decided on the owner's behalf 23-11-2026): sort by Bestsellers, Newest and Offers first
+
+Photo zoom gallery: dropped by owner 23-11. (A full-screen product photo gallery with zoom was built
+on feat/gallery-sort first; the owner said "Photo zoom gallery not needed", so it was reverted on the
+branch and never reached demo/deliveries. The product photo stays as before: no tap-to-open, no zoom.)
+
+(a) **The orders.** Search results and every Shop product list (category, item group, brand, offer and
+bundle lists; web select "Sort by", phone sort chips) offer, next to the existing ones: **Bestsellers**
+(`sort=bestseller`), **Newest** (the existing `newest`, created in Sales Connect, newest first) and
+**Offers first** (`sort=offers`). Menu order (`listSorts`, shared): a search: Best match, Bestsellers,
+Newest, Offers first, Name, the price orders; a list: Newest, Bestsellers, Offers first, Name, the
+price orders. **The default order is unchanged**: Best match for a search, Newest for a list.
+(b) **Bestsellers** = Ruling 408's bestsellers of a fresh run (2 days, fail closed) first, by their
+`group_rank` within their item group (1 = top of its group; equal ranks of different groups by
+newest), then every other product newest first. **Offers first** = products a live brand offer covers
+first (Ruling 408's Offer badge, decision 121's cover), then the rest, newest first in each; while the
+offers feed is stale (decision 123) nothing counts as covered and the order is plain newest. Keyset
+paging as every sort (the keys read `catalogue.item i` only, so the cursor carries no rank).
+(c) **Rank only.** Amends Ruling 408's "there is still no popularity sort" for this order only: the
+rank decides the order server-side and is never sent: no rank, unit count, firm count or quantity in
+any answer (tested). Both orders are for every role: they show no price, and a role without prices
+still gets no price field. The price orders stay price roles only (decision 108).
+Undo: revert this branch's merge.
+
+## Ruling 411 (decided on the owner's behalf 23-11-2026, for go-live 1 Dec): the announcement bar
+
+"The only way to tell all dealers about launch-week issues, cut-offs and holidays." One thin bar under the
+"Deliver to" row on Home and Shop (web and phone), Amazon style. Wire contract: docs/announcements-contract.md
+(SC-9 v1). Migration 052.
+
+- **Made in Sales Connect, never in myGroNext.** Partner Announcement (maker-checker: the maker can never approve
+  their own; makers are the back office, the category heads and System Manager, checkers the heads and System
+  Manager). Text at most 140 characters; no price, scheme value or approval status: a rupee amount, `Rs`/`INR`
+  with a figure, `/-` after a figure, or a percent is refused with the reason, as are markup, an email, a web
+  link and a phone number. Valid from and till both required, at most 30 days apart. Priority Urgent or Normal.
+  Audience all dealers, or branches (SRT / AHM / BRD) and optionally categories (IT / CE / SDA); Sales Connect
+  resolves the audience to firms (a firm's branch is where its last 12 months' deliveries left from; none = SRT).
+  Withdraw takes it off the feed.
+- **Transport.** The SC-2 signed feed (`announcements.json`, same HMAC scheme and keys as the catalogue). The
+  worker syncs every 5 minutes: a bad feed is refused whole (alert `announcements_feed_rejected`); one with a
+  refused text is dropped (alert `announcements_text_refused`); expired ones and unknown firms are dropped;
+  anything not in the feed is deleted, so a withdrawn one leaves at the next sync.
+- **Storage.** `catalogue.announcement` (RLS: audience all, or the session firm in `dealer.announcement_firm`),
+  `dealer.announcement_dismissal` (per person within the firm; deleted with the person or firm by the account
+  purge), `catalogue.announcement_sync_state`.
+- **Access (no existing cell changes).** New permission `announcements.view` for every role.
+  `GET /v1/announcements/current` (ALL) answers one: the session firm's, current today (IST), not closed by this
+  person, urgent first then the newest; nothing when the feed has not been confirmed for 24 hours.
+  `POST /v1/announcements/:id/dismiss` (ALL) is the ×: idempotent, 404 for one this firm may not see. A link is
+  given only when the role may open its page (orders: owner and purchaser with ordering on; outstanding:
+  credit.view; product, offer, brand: catalogue.view; letter: letters.view, or catalogue.price before Letters;
+  help: Report a problem) and its target exists for this firm; else the bar is text only.
+- **The app.** One at a time. Under "Deliver to" (web: the firm row) on Home and Shop only: search band, then
+  Deliver to, then the bar. Urgent amber with a red bell, normal light grey, theme tokens only. The × hides it at
+  once and the server keeps it, so web and phone agree; the next one then shows. A tap opens the link. The bar
+  polls every 5 minutes and its saved copy shows offline (Ruling 396).
+- **Usage (Ruling 398).** `announcement_view` (client, once per one shown) and `announcement_dismiss` (server, once
+  per person). The privacy notice names "announcements you see or close".
+
+Undo: revert this branch's merge (and Sales Connect's feature/partner-announcements); migration 052's tables can
+stay empty.
+
+## Ruling 416 (owner 23-11-2026, "Add 6"): "Explain to customer", the EMI and cashback explainer
+
+Owner 23-11-2026: a dealer at the counter wants to explain a brand's consumer offer (bank
+cashback, no-cost EMI, UPI cashback…) to their customer in simple words, on screen or shared on
+WhatsApp. Details decided for the owner (owner autonomy, 19-11). Builds on Rulings 344, 347, 380
+and "brand offers always shown".
+(a) **Entry.** "Explain to customer" under the product page's Customer offers (web and phone) and
+on the offer page. Never for a partner-only offer (a dealer incentive is not the customer's);
+`customerOffers` drops them from the view as well. Web: a sheet (a centred panel on wide windows).
+Phone: a screen on the Shop stack (`{ name: 'explain' }`, protected as every Shop screen).
+(b) **Customer view.** The brand (as a wordmark: there are no brand logos in myGroNext), the product
+photo and name (or the offer's title from the offer page), then each benefit as one sentence
+built only from the brand's structured fields: card cashback by bank group with its bill slabs
+("Pay with Axis Bank, HDFC Bank or SBI Card: get ₹1,500 cashback on bills from ₹39,999 (₹2,500
+from ₹59,999, ₹4,000 from ₹89,999)"; bank groups with the same slabs are merged, every bank
+named), percent cashback, UPI cashback (with the brand's UPI note), no-cost / low-cost EMI ("for
+3, 6 or 9 months on listed bank cards", or "on the same bank cards"), then other benefit words as
+the brand wrote them. "Valid till <the last day of the lines>"; a part ending earlier says its
+own day. "Offer by <brand>. Terms by the brand and bank apply." "Ask at <firm>" at the bottom
+(default on, "Add my shop name").
+(c) **The dealer's price (dealer only).** "Your selling price ₹" is optional. It only picks the
+cashback slab that bill reaches: the dealer sees "At your price, the customer gets ₹2,500
+cashback." (or "the bill is under ₹39,999, so the card cashback does not apply"), and the
+customer view marks "For this bill: ₹2,500 cashback". The typed price lives in the screen's
+memory only: never sent to the server, never saved, never in a usage event; it is shown to the
+customer only with "Show my price" (default off), as "Our price: ₹65,000".
+(d) **Never.** No "Buy for", net, effective or after-cashback price is computed or shown (brand
+text with such words is dropped too); no GroNext price (NLC) or internal note, for any role: the
+view takes only the product's name and photo. Tests scan every output (view, text, image) for
+these.
+(e) **Share.** Web: "Copy text" (the WhatsApp text: *bold* title, bullets, validity, terms, shop)
+and "Download image" (the card drawn on a canvas, PNG; no library). Phone: "Share text" (the
+system share sheet) and "Share image" (the card drawn with react-native-svg, turned into a PNG on
+the phone and handed to the share sheet through the PDF cache folder, Ruling 219; no new
+dependency). The dealer's note is never in what is shared.
+(f) **Words.** Every string is in `EXPLAIN_STRINGS` (packages/shared/src/offer-explainer.ts), one
+table per language: English now; Gujarati and Hindi are a new table, no logic change.
+(g) **Usage events (Ruling 398).** `offer_explain_view` (the explainer shown) and
+`offer_explain_share` (text copied or shared, image saved or shared), client kinds, subject = the
+offer (one event per offer explained), no props, every role that sees offers. Migration 053 adds
+the two kinds to `analytics.event`'s check additively (it keeps whatever kinds the check already
+allows, so other branches' kinds survive whichever order they run in). Undo: git history.
+
+## Ruling 415 (owner 23-11-2026): spec-based "Similar products", spec chips, "gaming"
+
+Owner: "similarity to be more than proper, like in laptops, AIO etc. and in DC etc." and "why is gaming
+only 5 SKUs but there are a lot in stock?" Amends decision 105 (specs = listed fields only, nothing
+parsed from names) and closes Ruling 342's "spec filters wait for Sales Connect" note for this use.
+
+**Where specs come from (choice recorded).** SAP has no spec fields; Sales Connect reads laptop,
+desktop, AIO and workstation specs from the item name (`sales_connect/it_specs.py`, PR #405). Its
+rules are **ported to `packages/shared/src/it-specs.ts`** rather than sent in the SC-2 catalogue
+feed: every feed object is strict, so a feed field needs the portal first and then a Sales Connect
+release (Ruling 281's order), while the portal already holds every item name; the port works with
+today's feed and needs no Sales Connect change. The port is exact: Sales Connect's own test cases
+are ported unchanged, and on 23-11-2026 the port and the Python read all 2,743 non-frozen Laptop,
+Desktop, Aio and Workstation names in SAP identically (processor, RAM, storage, graphics, screen
+and the typed-spec reader). A change to the rules must be made in both places. The other main
+groups get the portal's own readers (`specs.ts`), written from every non-frozen item name of the
+group in live SAP (read-only, 23-11-2026): refrigerators (litres, DC / FF, door, star, inverter,
+convertible; Whirlpool's own range words; model-code cues such as BRD-/KRD-/MRD = direct cool,
+BRF-/GR-RT = frost free, SBS = side by side), ACs (tons, or BTU "18K" = 1.5 ton, or the model code
+in brackets; split / window / cassette; star; inverter / fixed speed), TVs (size, HD / FHD / 4K,
+Smart and its OS, QLED / Mini LED), washing machines (kg, top / front load, semi / fully automatic,
+washer dryer), monitors (size, resolution, IPS / VA, Hz), printers (laser / ink tank / inkjet,
+colour / mono, all-in-one), air coolers (litres, desert / personal / tower / window) and ceiling
+fans (sweep, BLDC). A reader says only what the name says; it never guesses (a "190L" fridge whose
+name gives no DC / FF cue has no cooling type).
+
+**Stored.** The catalogue sync writes `catalogue.item.specs` (jsonb, migration 054) for every item
+on every run, by its item group's name; null when the group has no reader or nothing was read. The
+API reads an item not synced since 052 from its name with the same readers.
+
+**Spec chips.** `Product.specs` (optional; absent from an older API): labelled chips under the
+title on the web and the phone ("Processor Core i5", "RAM 16 GB", "Graphics Dedicated · RTX 3050" /
+"Graphics Integrated", "Capacity 190 L", "Cooling Direct cool", "Energy 3 star" …). Nothing when
+none was read. "About this item" (Ruling 387) is unchanged.
+
+**Similar products.** `GET /v1/catalogue/products/:id/similar` (every role) returns up to 8 cards
+and `basis`. Same item group always. When the product's must-match specs are all read (`basis:
+'specs'`) only items that pass every one are shown:
+- laptops, desktops, AIOs, workstations: processor level the same or one step (entry / 3 / 5 / 7 /
+  9 across Core i, Core, Core Ultra, Ryzen, Ryzen AI: i3 never with i7), the same RAM, storage the
+  same or one step (SSD never with HDD), screen within 1" (both or neither have one), and own
+  graphics on both or on neither (decided on the owner's behalf: a gaming laptop is never offered
+  for an office one);
+- refrigerators: the same cooling type (DC stays DC) and door, capacity within 15%, stars within 1;
+- ACs: the same tonnage and type, stars within 1; TVs: within 3" and the same resolution; washing
+  machines: the same machine, load and automatic type, within 1 kg; monitors: within 1" (and the
+  same resolution when both say); printers: the same type and colour (and function when both say);
+  air coolers: the same type, within 20% of the litres; ceiling fans: the same sweep and motor.
+  An unknown star rating is allowed at a cost (many side-by-side names give none).
+Ranked by spec closeness, then a price within ±20% of the product's NLC before one outside it, then
+the nearest price, then the name; then other brands and the product's own brand mixed about 3:1
+(alternatives first). When the product's specs cannot be read (`basis: 'group'`), the group's items
+within ±20% of its NLC (all of the group when it has no price), nearest first, and the row says
+"Matched by product type, not by specs". Fewer than 2: no row. Each card carries `why`, its own key
+specs ("Core i5 · 16 GB · 512 GB · 15.6"", "190 L · DC · 3★ · Single door"). The NLC only ranks:
+cards follow decision 102 (a price for Owner and Purchaser only; price views logged as for any
+card). Stock is not a ranking key: since Ruling 340 every catalogue item is in stock. The row
+replaces the item-group read of Ruling 387; "More from <brand>" and "Customer offers in <group>"
+are unchanged. No compare table (parked by the owner).
+
+**"gaming".** A search word (`gaming`, `gamer`, `gamers`; Ruling 395's synonym list): besides names
+with the word, it matches laptops, desktops, AIOs and workstations whose stored specs say gaming:
+own graphics (it-specs' graphics is not "Integrated": RTX / GTX / Radeon RX / Arc / MX, or "6Gb"
+graphics memory) or a gaming series in the name (Victus, Omen, TUF, ROG, LOQ, Legion, Nitro,
+Predator, Katana, Cyborg, Alienware, G15 / G16) as a backup. "gaming laptop" and "gaming pc" work
+as the two words. Graphics shows as the "Dedicated / Integrated" chip.
+
+Undo: drop the endpoint and the rows (the web and the app fall back to Ruling 387's group rail by
+reverting this branch); migration 054's column may stay.
+
+## Ruling 402 (owner 23-11-2026): delivery or self-pickup, chosen with the order
+
+"While adding order there is option for delivery which he can choose! Self-pickup booking." The partner
+chooses how the order comes, in myGroNext and in Sales Connect alike ("in sales order approval and over
+in mygronext both").
+(a) **The choice.** Checkout (web) and Review (phone) ask "How do you want it?": **Delivery to my shop**
+(the default; the firm's SAP ship-to, as before) or **I'll collect**: a branch, a day (chips: today
+while it can still be booked, up to 7 days ahead), a time slot (chips), and optionally who collects (a
+name, a 10-digit mobile number or a vehicle number, typed for the branch only). The review, the sent
+page, the order and its steps say "Self-pickup · Surat branch · Wed 25 Nov, 12–2 PM" or "Delivery to:
+…". A pickup order's steps are Received, Approved, Confirmed, Billed, Ready for pickup, Collected;
+which approval is pending is still never shown (Ruling 397).
+(b) **The settings are Sales Connect's, one source.** Branches (SRT Surat, AHM Ahmedabad, BARODA
+Baroda; "BRD" in speech is the BARODA code), slots (10–12, 12–2, 2–4, 4–6, 6–7 PM: hours 10:00-19:00),
+the same-day cut-off (12:00), the lead time (120 min) and days ahead (7) live in Sales Connect
+Settings; closed dates come from the ERPNext **Holiday List** covering the date (weekly offs
+included), not a list of our own. The worker reads them through a signed pickup feed
+(`sales_connect.portal.pickup_feed?v=1`, contract §8) into `catalogue.pickup_settings`; the API offers
+only open days and slots still bookable (start ≥ now + lead). A feed older than 36 hours, or none,
+falls back to the same defaults with Sundays closed. When no Holiday List covers a date, Sales
+Connect falls back to Sunday-closed and warns "No holiday list covers <date>: create one in Holiday
+List."
+(c) **The channel, additive.** A delivery order still goes as push v1, byte for byte. A pickup order
+goes as **v2**: `fulfilment: "pickup"` (the field Ruling 247 reserved), `shipTo: null` and a `pickup`
+object (branch, date, slot, optional collector). The status pull asks **v3**, which adds `pickup:
+{state: booked|ready|collected, at, branch, date, slot} | null`; v1/v2 answers are still read. A billed
+pickup order is asked about until it is collected, for at most 30 days. Ready sends one notice ("ready
+for pickup"); Collected is a step, not a notice. If the branch moves the booking, the order shows the
+new day and slot; who collects is never changed by Sales Connect.
+(d) **Storage.** Migration 047: the booking on `dealer.order_request` (fulfilment, branch and its name,
+date, slot and its words as booked, who collects, where the pickup stands), a CHECK that a delivery
+order has an address and no booking and a pickup order the reverse; the API inserts and reads, only the
+worker sets where the pickup stands. `collector_phone` is the one phone number an order keeps (asked by
+the owner; never sent anywhere but Sales Connect).
+(e) **Draft and offline.** The choice is part of the order draft: in memory per firm, kept when the
+partner goes back to the cart or loses the connection, cleared when the order goes, on sign-out and on
+a firm switch; never written to the device. Placing the order still needs a connection (Ruling 396).
+(f) **Usage and privacy.** `order_placed` carries `delivery_mode` (delivery | pickup). The privacy
+notice adds under "Information you give us": "for a pickup you book: the name, mobile number or
+vehicle number of the person who collects it, if you give them".
+(g) **Known gap.** Orders created inside Sales Connect (basket, Desk New Order, SOA form) carry the
+same choice there but do not appear in myGroNext: the status pull asks only about orders myGroNext
+pushed.
+Undo: revert this branch's merge; migration 047's columns stay empty for delivery orders.
 ## Ruling 405 (owner 23-11-2026): Frequently bought together, and Help with this order
 
 The owner picked both features on 23-11-2026. The details below were decided on the owner's behalf
@@ -1341,7 +1807,7 @@ cap is 7 MB.
   ones for 7 days after they close. The answer is strict. It carries Open / Closed and only the
   comments a GroNext person ticked **Visible to partner** (text and time). It never carries an
   author, an internal comment or a closing note: an extra field or a stock-like key refuses the whole
-  answer. Contract: docs/order-request-contract.md section 8.
+  answer. Contract: docs/order-request-contract.md section 9.
 (i) **Notices.** Each new reply, and the move to Closed, makes one in-app notice (new kind `issue`, in
 the app only, never a message, like `order`) for the firm's Owner and Purchaser. It opens the order and
 its words name the order only: "GroNext replied about order MG-…" and "Your request for help on order

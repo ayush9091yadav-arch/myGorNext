@@ -19,6 +19,9 @@ const STATUS: Readonly<Record<string, HttpStatus>> = {
   order_day_limit: HttpStatus.UNPROCESSABLE_ENTITY,
   cart_not_ready: HttpStatus.UNPROCESSABLE_ENTITY,
   cart_empty: HttpStatus.UNPROCESSABLE_ENTITY,
+  // Ruling 400: Saved for later.
+  saved_full: HttpStatus.UNPROCESSABLE_ENTITY,
+  not_listed: HttpStatus.UNPROCESSABLE_ENTITY,
 };
 
 /** An ordering refusal: `{code, message}` with the shared words (the web and the app show them). */

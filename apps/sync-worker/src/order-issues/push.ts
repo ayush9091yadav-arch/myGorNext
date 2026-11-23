@@ -1,5 +1,5 @@
 /**
- * "Help with this order" outbox (Ruling 405; docs/order-request-contract.md section 8). Every
+ * "Help with this order" outbox (Ruling 405; docs/order-request-contract.md section 9). Every
  * pending `dealer.order_issue` whose order Sales Connect already has goes as one signed
  * `order_issue` body (the type, the note, the photos), oldest first, at most 10 a run (photos make
  * bodies large), under a session advisory lock (a second run returns `busy`). The same rules as

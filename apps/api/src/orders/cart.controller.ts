@@ -7,6 +7,7 @@ import {
   CartResponse,
   CartSetUnits,
   LINE_MAX_UNITS,
+  SAVED_MAX,
   toPaise,
 } from '@mygronext/shared';
 import {
@@ -226,6 +227,155 @@ export class CartController {
         subject: { type: 'product', id: out.item },
       });
     return this.answer(out.cart);
+  }
+
+  /**
+   * Ruling 400: "Save for later". The line leaves the cart for the caller's Saved for later,
+   * keeping its units (raised onto a saved line of the same product, capped at 50). A line
+   * whose product left the catalogue cannot be saved (422 `not_listed`); 422 `saved_full` past
+   * 200 saved lines.
+   */
+  @Post('lines/:id/save')
+  @HttpCode(200)
+  @RequirePermission('orders.place')
+  async saveForLater(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<CartResponse> {
+    requireOrdering(this.cfg);
+    if (!Id.safeParse(id).success) throw notFound();
+    const out = await this.db.run(s, async (tx) => {
+      await touchCart(tx, s);
+      const r = await tx.query<{
+        item_code: string;
+        units: number;
+        item_id: string | null;
+        name: string | null;
+        brand: string | null;
+      }>(
+        `SELECT l.item_code, l.units, i.id AS item_id, i.name, b.name AS brand
+           FROM dealer.cart_line l
+           JOIN dealer.cart c ON c.id = l.cart_id AND c.person_id = $2
+           LEFT JOIN catalogue.item i ON i.code = l.item_code
+           LEFT JOIN catalogue.brand b ON b.id = i.brand_id
+          WHERE l.id = $1`,
+        [id, s.personId],
+      );
+      const line = r.rows[0];
+      if (line === undefined) throw notFound();
+      if (line.item_id === null || line.name === null) throw new OrderError('not_listed');
+      const has = await tx.query(
+        'SELECT 1 FROM dealer.saved_line WHERE person_id = $1 AND item_code = $2',
+        [s.personId, line.item_code],
+      );
+      if (has.rowCount === 0) {
+        const n = await tx.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM dealer.saved_line WHERE person_id = $1',
+          [s.personId],
+        );
+        if ((n.rows[0]?.n ?? 0) >= SAVED_MAX) throw new OrderError('saved_full');
+      }
+      await tx.query(
+        `INSERT INTO dealer.saved_line (firm_id, person_id, item_code, item_name, brand, units)
+         VALUES ($1, $2, $3, left($4, 200), left($5, 100), $6)
+         ON CONFLICT (firm_id, person_id, item_code) DO UPDATE
+           SET units = least(dealer.saved_line.units + EXCLUDED.units, ${LINE_MAX_UNITS}),
+               item_name = EXCLUDED.item_name, brand = EXCLUDED.brand, saved_at = now()`,
+        [s.firmId, s.personId, line.item_code, line.name, line.brand ?? '', line.units],
+      );
+      await tx.query('DELETE FROM dealer.cart_line WHERE id = $1', [id]);
+      return {
+        cart: await pricedCart(tx, s.personId, this.clock.now()),
+        item: line.item_id,
+        units: line.units,
+      };
+    });
+    await audit(this.infra, s, 'cart.save_for_later', { lineId: id, units: out.units }, req);
+    this.usage.record(s, String(req.id), {
+      kind: 'save_for_later',
+      subject: { type: 'product', id: out.item },
+      props: { units: out.units },
+    });
+    return this.answer(out.cart);
+  }
+
+  /**
+   * Ruling 400: "Move to cart". The saved line goes back into the cart with its units (raised
+   * onto a cart line of the same product, capped at 50) and leaves Saved for later. Refused as
+   * an add is: 422 `not_listed` (left the catalogue), `price_on_request`, `cart_full`.
+   */
+  @Post('saved/:id/move')
+  @HttpCode(200)
+  @RequirePermission('orders.place')
+  async moveToCart(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<CartResponse> {
+    requireOrdering(this.cfg);
+    if (!Id.safeParse(id).success) throw notFound();
+    const now = this.clock.now();
+    const out = await this.db.run(s, async (tx) => {
+      const cartId = await touchCart(tx, s);
+      const r = await tx.query<{
+        item_code: string;
+        units: number;
+        item_id: string | null;
+        nlc: string | null;
+      }>(
+        `SELECT l.item_code, l.units, i.id AS item_id, i.nlc_incl_gst::text AS nlc
+           FROM dealer.saved_line l LEFT JOIN catalogue.item i ON i.code = l.item_code
+          WHERE l.id = $1 AND l.person_id = $2`,
+        [id, s.personId],
+      );
+      const line = r.rows[0];
+      if (line === undefined) throw notFound();
+      if (line.item_id === null || line.nlc === null) throw new OrderError('not_listed');
+      if (toPaise(line.nlc) === 0n) throw new OrderError('price_on_request');
+      const st = await catalogueState(tx, now);
+      const added = await addLine(
+        tx,
+        s,
+        cartId,
+        line.item_code,
+        line.units,
+        st.pricesStale ? null : line.nlc,
+      );
+      if (added === 'full') throw new OrderError('cart_full');
+      await tx.query('DELETE FROM dealer.saved_line WHERE id = $1', [id]);
+      return { cart: await pricedCart(tx, s.personId, now), item: line.item_id, units: line.units };
+    });
+    await audit(this.infra, s, 'cart.move_to_cart', { savedId: id, units: out.units }, req);
+    this.usage.record(s, String(req.id), {
+      kind: 'move_to_cart',
+      subject: { type: 'product', id: out.item },
+      props: { units: out.units },
+    });
+    return this.answer(out.cart);
+  }
+
+  /** Ruling 400: "Delete" a saved line (the caller's own; another's is 404). */
+  @Delete('saved/:id')
+  @RequirePermission('orders.place')
+  async deleteSaved(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<CartResponse> {
+    requireOrdering(this.cfg);
+    if (!Id.safeParse(id).success) throw notFound();
+    const out = await this.db.run(s, async (tx) => {
+      await touchCart(tx, s);
+      const r = await tx.query('DELETE FROM dealer.saved_line WHERE id = $1 AND person_id = $2', [
+        id,
+        s.personId,
+      ]);
+      if (r.rowCount === 0) throw notFound();
+      return pricedCart(tx, s.personId, this.clock.now());
+    });
+    await audit(this.infra, s, 'cart.saved_delete', { savedId: id }, req);
+    return this.answer(out);
   }
 
   /**

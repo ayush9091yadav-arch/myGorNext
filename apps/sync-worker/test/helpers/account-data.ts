@@ -25,6 +25,14 @@ export const PURGED_TABLES = [
   'dealer.team_contact',
   'dealer.cart_line',
   'dealer.cart',
+  // Ruling 400: the Wish List and Saved for later go with the cart.
+  'dealer.wish_item',
+  'dealer.saved_line',
+  // Ruling 401: the firm's letter read marks and audience rows (the letters stay).
+  'dealer.letter_read',
+  'dealer.letter_firm',
+  // Ruling 411: a person's × on the announcement bar.
+  'dealer.announcement_dismissal',
   'dealer.ship_to',
   'core.account_sync_state',
 ] as const;
@@ -37,6 +45,9 @@ export const KEPT_TABLES = [
   'dealer.order_event',
   'dealer.order_invoice',
   'dealer.order_change',
+  // Ruling 411: the announcements feed's audience, not account data: rewritten every 5 minutes
+  // from Sales Connect, which names active myGroNext firms only.
+  'dealer.announcement_firm',
 ] as const;
 
 /** A full sync of the fixture rows under `card`, then a PDF, a delivery state, a served price,
@@ -144,6 +155,44 @@ export async function fillFirm(
     `WITH c AS (INSERT INTO dealer.cart (firm_id, person_id) VALUES ($1, $2) RETURNING id)
      INSERT INTO dealer.cart_line (cart_id, firm_id, item_code, units)
      SELECT c.id, $1, 'PURGE-1', 2 FROM c`,
+    [firmId, person],
+  );
+  // Ruling 400: a Wish List row and a saved line (the API's tables, so written as admin).
+  await admin.query(
+    `INSERT INTO dealer.wish_item (firm_id, person_id, item_code, item_name)
+     VALUES ($1, $2, 'PURGE-1', 'Purge item')`,
+    [firmId, person],
+  );
+  await admin.query(
+    `INSERT INTO dealer.saved_line (firm_id, person_id, item_code, item_name, units)
+     VALUES ($1, $2, 'PURGE-2', 'Purge item', 3)`,
+    [firmId, person],
+  );
+  // Ruling 401: a letter for this firm, its audience row and a read mark.
+  const l = await admin.query<{ id: string }>(
+    `INSERT INTO catalogue.letter (code, kind, title, letter_date, published_at, audience_all, ready)
+     VALUES ('PURGE-' || substr(md5($1::text), 1, 12), 'policy', 'Purge letter', '2026-11-20',
+             now(), false, true) RETURNING id`,
+    [firmId],
+  );
+  const letter = l.rows[0]!.id;
+  await admin.query('INSERT INTO dealer.letter_firm (letter_id, firm_id) VALUES ($1, $2)', [
+    letter,
+    firmId,
+  ]);
+  await admin.query(
+    'INSERT INTO dealer.letter_read (letter_id, firm_id, person_id) VALUES ($1, $2, $3)',
+    [letter, firmId, person],
+  );
+  // Ruling 411: an announcement this person closed (the API's table, so written as admin).
+  await admin.query(
+    `WITH a AS (INSERT INTO catalogue.announcement (code, text, priority, valid_from, valid_till,
+                  published_at, audience_all)
+                VALUES ('PURGE-' || replace($1::text, '-', ''), 'Purge test', 'normal',
+                        current_date, current_date, now(), true)
+                ON CONFLICT (code) DO UPDATE SET text = EXCLUDED.text RETURNING id)
+     INSERT INTO dealer.announcement_dismissal (announcement_id, firm_id, person_id)
+     SELECT a.id, $1::uuid, $2 FROM a`,
     [firmId, person],
   );
 }

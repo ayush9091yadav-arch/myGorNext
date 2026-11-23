@@ -181,6 +181,12 @@ const Env = z.object({
    */
   OFFERS_FEED_URL: optionalText,
   /**
+   * Ruling 402: the Sales Connect pickup feed (branches, slots, cut-off, open dates), signed with
+   * CATALOGUE_KEYS; https outside development/test. Absent with CATALOGUE_SOURCE=http: the API
+   * books against the defaults. With CATALOGUE_SOURCE=fixture: `<dir>/pickup.json` when present.
+   */
+  PICKUP_FEED_URL: optionalText,
+  /**
    * SC-6 team feed (docs/team-issues-contract.md, plan 9), signed with CATALOGUE_KEYS; https
    * outside development/test. With CATALOGUE_SOURCE=http and no TEAM_FEED_URL, the team feed is
    * off (every card shows the desks). With CATALOGUE_SOURCE=fixture it is
@@ -194,6 +200,31 @@ const Env = z.object({
    * `<CATALOGUE_FIXTURE_DIR>/affinity.json`.
    */
   AFFINITY_FEED_URL: optionalText,
+  /**
+   * SC-8 letters feed and file address (docs/letters-contract.md, Ruling 401), signed with
+   * CATALOGUE_KEYS; https outside development/test; both or neither. With CATALOGUE_SOURCE=http
+   * and neither, letters are off. With CATALOGUE_SOURCE=fixture they are
+   * `<CATALOGUE_FIXTURE_DIR>/letters.json` and `letters/<sha256>`.
+   */
+  LETTERS_FEED_URL: optionalText,
+  LETTER_FILE_URL: optionalText,
+  /**
+   * Letter read counts to Sales Connect (Ruling 401): off, fake (development/test) or http (its
+   * own LETTER_READS_KEYS, never another channel's).
+   */
+  LETTER_READS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fake', 'http']).default('off'),
+  ),
+  LETTER_READS_URL: optionalText,
+  LETTER_READS_KEYS: optionalText,
+  /**
+   * SC-9 announcements feed (docs/announcements-contract.md, Ruling 411), signed with
+   * CATALOGUE_KEYS; https outside development/test. With CATALOGUE_SOURCE=http and no
+   * ANNOUNCEMENTS_FEED_URL the bar is off. With CATALOGUE_SOURCE=fixture it is
+   * `<CATALOGUE_FIXTURE_DIR>/announcements.json`.
+   */
+  ANNOUNCEMENTS_FEED_URL: optionalText,
   /**
    * "Report a problem" push to Sales Connect (plan 9): off (reports wait in the outbox), fake
    * (development/test: an in-memory receiver on `/dev/issues`) or http (SC-6, signed with its own
@@ -339,7 +370,7 @@ export function parseNotifyTemplates(text: string): Record<MessageKind, string> 
     .filter(Boolean)) {
     const [kind = '', name = '', ...rest] = part.split(':');
     // Plan 13 (Ruling 259): an in-app-only kind (order) has no message, so no template.
-    const k = NotificationKind.exclude(['order', 'issue']).safeParse(kind);
+    const k = NotificationKind.exclude(['order', 'issue', 'letter']).safeParse(kind);
     if (!k.success || rest.length > 0 || !/^[a-z0-9_]{1,512}$/.test(name))
       throw new Error('NOTIFY_WA_TEMPLATES must be kind:template pairs');
     if (out[k.data] !== undefined) throw new Error('NOTIFY_WA_TEMPLATES names a kind twice');
@@ -426,11 +457,20 @@ export interface SyncConfig {
     allowShrink?: true;
     /** Offers feed (plan 7): pulled right after each catalogue run; absent = off. */
     offers?: { url: string } | { fixtureDir: string };
+    /** Pickup feed (Ruling 402): pulled right after each catalogue run; absent = off. */
+    pickup?: { url: string } | { fixtureDir: string };
     /** SC-6 team feed (plan 9): every 15 minutes on its own; absent = off. */
     team?: { url: string } | { fixtureDir: string };
     /** SC-2 affinity feed: every 6 hours on its own; absent = off. */
     affinity?: { url: string } | { fixtureDir: string };
+    /** SC-8 letters (Ruling 401): right after each offers run; absent = off. */
+    letters?: { url: string; fileUrl: string } | { fixtureDir: string };
+    /** SC-9 announcements (Ruling 411): every 5 minutes on its own; absent = off. */
+    announcements?: { url: string } | { fixtureDir: string };
   };
+  /** Letter read counts to Sales Connect (Ruling 401). */
+  letterReads:
+    { mode: 'off' } | { mode: 'fake' } | { mode: 'http'; url: string; keys: Map<string, Buffer> };
   /** "Report a problem" push (plan 9). */
   issuePush:
     { mode: 'off' } | { mode: 'fake' } | { mode: 'http'; url: string; keys: Map<string, Buffer> };
@@ -660,6 +700,38 @@ export function loadConfig(
       else if (url.username !== '' || url.password !== '')
         issue('OFFERS_FEED_URL', 'OFFERS_FEED_URL must not carry credentials');
     }
+    if (v.ANNOUNCEMENTS_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.ANNOUNCEMENTS_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      const K = 'ANNOUNCEMENTS_FEED_URL';
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue(K, `${K} must be a URL`);
+      else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
+      else if (url.username !== '' || url.password !== '')
+        issue(K, `${K} must not carry credentials`);
+    }
+    if (v.PICKUP_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.PICKUP_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue('PICKUP_FEED_URL', 'PICKUP_FEED_URL is used only when CATALOGUE_SOURCE is http');
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('PICKUP_FEED_URL', 'PICKUP_FEED_URL must be a URL');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('PICKUP_FEED_URL', 'PICKUP_FEED_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('PICKUP_FEED_URL', 'PICKUP_FEED_URL must not carry credentials');
+    }
     if (v.TEAM_FEED_URL !== undefined) {
       let url: URL | undefined;
       try {
@@ -675,6 +747,52 @@ export function loadConfig(
         issue('TEAM_FEED_URL', 'TEAM_FEED_URL must be https');
       else if (url.username !== '' || url.password !== '')
         issue('TEAM_FEED_URL', 'TEAM_FEED_URL must not carry credentials');
+    }
+    for (const key of ['LETTERS_FEED_URL', 'LETTER_FILE_URL'] as const) {
+      const raw = v[key];
+      if (raw === undefined) continue;
+      let url: URL | undefined;
+      try {
+        url = new URL(raw);
+      } catch {
+        url = undefined;
+      }
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue(key, `${key} is used only when CATALOGUE_SOURCE is http`);
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue(key, `${key} must be a URL`);
+      else if (url.protocol !== 'https:' && !devOrTest) issue(key, `${key} must be https`);
+      else if (url.username !== '' || url.password !== '')
+        issue(key, `${key} must not carry credentials`);
+    }
+    if ((v.LETTERS_FEED_URL === undefined) !== (v.LETTER_FILE_URL === undefined))
+      issue('LETTER_FILE_URL', 'LETTERS_FEED_URL and LETTER_FILE_URL are set together');
+    let letterReadsKeys = new Map<string, Buffer>();
+    if (v.LETTER_READS === 'fake' && !devOrTest)
+      issue(
+        'LETTER_READS',
+        'the fake letter reads receiver is allowed only in development or test',
+      );
+    if (v.LETTER_READS === 'http') {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.LETTER_READS_URL ?? '');
+      } catch {
+        url = undefined;
+      }
+      if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue('LETTER_READS_URL', 'LETTER_READS_URL is required when LETTER_READS is http');
+      else if (url.protocol !== 'https:' && !devOrTest)
+        issue('LETTER_READS_URL', 'LETTER_READS_URL must be https');
+      else if (url.username !== '' || url.password !== '')
+        issue('LETTER_READS_URL', 'LETTER_READS_URL must not carry credentials');
+      try {
+        letterReadsKeys = parseKeys(v.LETTER_READS_KEYS ?? '', 'LETTER_READS_KEYS');
+      } catch (err) {
+        issue('LETTER_READS_KEYS', err instanceof Error ? err.message : 'invalid');
+      }
+      if (letterReadsKeys.size === 0)
+        issue('LETTER_READS_KEYS', 'LETTER_READS_KEYS is required when LETTER_READS is http');
     }
     if (v.AFFINITY_FEED_URL !== undefined) {
       let url: URL | undefined;
@@ -886,6 +1004,19 @@ export function loadConfig(
           'ORDER_KEYS',
           `ORDER_KEYS: ${id} is a provisioning, catalogue, issue push or delivery feed key`,
         );
+    // Ruling 401: the letter reads push has its own key too.
+    for (const [id, key] of letterReadsKeys)
+      if (
+        key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')) ||
+        [
+          ...keys.values(),
+          ...catalogueKeys.values(),
+          ...issuePushKeys.values(),
+          ...deliveryKeys.values(),
+          ...orderKeys.values(),
+        ].some((k) => k.equals(key))
+      )
+        issue('LETTER_READS_KEYS', `LETTER_READS_KEYS: ${id} is another channel's key`);
     // Ruling 155: one key, one job. Two lists that share a key, or a list that repeats a key
     // under two ids, are refused in every environment.
     for (const [name, list] of [
@@ -894,6 +1025,7 @@ export function loadConfig(
       ['ISSUE_PUSH_KEYS', issuePushKeys],
       ['DELIVERY_FEED_KEYS', deliveryKeys],
       ['ORDER_KEYS', orderKeys],
+      ['LETTER_READS_KEYS', letterReadsKeys],
     ] as const) {
       const seen = [...list.values()];
       if (seen.some((k, i) => seen.findIndex((o) => o.equals(k)) !== i))
@@ -1036,6 +1168,11 @@ export function loadConfig(
       ...(e.CATALOGUE_SOURCE === 'http' &&
         e.OFFERS_FEED_URL !== undefined && { offers: { url: e.OFFERS_FEED_URL } }),
       ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        pickup: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.PICKUP_FEED_URL !== undefined && { pickup: { url: e.PICKUP_FEED_URL } }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
         team: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
       }),
       ...(e.CATALOGUE_SOURCE === 'http' &&
@@ -1045,7 +1182,29 @@ export function loadConfig(
       }),
       ...(e.CATALOGUE_SOURCE === 'http' &&
         e.AFFINITY_FEED_URL !== undefined && { affinity: { url: e.AFFINITY_FEED_URL } }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        letters: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.LETTERS_FEED_URL !== undefined && {
+          letters: { url: e.LETTERS_FEED_URL, fileUrl: e.LETTER_FILE_URL ?? '' },
+        }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        announcements: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.ANNOUNCEMENTS_FEED_URL !== undefined && {
+          announcements: { url: e.ANNOUNCEMENTS_FEED_URL },
+        }),
     },
+    letterReads:
+      e.LETTER_READS === 'http'
+        ? {
+            mode: 'http',
+            url: e.LETTER_READS_URL ?? '',
+            keys: parseKeys(e.LETTER_READS_KEYS ?? '', 'LETTER_READS_KEYS'),
+          }
+        : { mode: e.LETTER_READS },
   };
 }
 

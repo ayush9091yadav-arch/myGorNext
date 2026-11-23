@@ -46,6 +46,8 @@ export const SCREEN_CAPTURE_SCREENS = [
   'order_sent',
   'orders',
   'order',
+  // Ruling 400: the Wish List (prices for the price roles).
+  'wishlist',
 ] as const;
 export const CaptureScreen = z.enum(SCREEN_CAPTURE_SCREENS);
 export type CaptureScreen = z.infer<typeof CaptureScreen>;

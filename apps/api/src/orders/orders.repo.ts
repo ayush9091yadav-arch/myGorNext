@@ -5,6 +5,7 @@ import {
   type OrderDetail,
   type OrderState,
   type OrderSummary,
+  type PickupState,
   type ScOrderState,
   CHANGE_REQUESTS_PER_ORDER,
   ORDER_LIST_DAYS,
@@ -30,7 +31,7 @@ export interface OrderRow {
   units: number;
   line_count: number;
   total_incl_gst: string;
-  ship_to_address: string;
+  ship_to_address: string | null;
   ship_to_lines: string[];
   remarks: string | null;
   partner_ref: string | null;
@@ -38,11 +39,24 @@ export interface OrderRow {
   state: ScOrderState;
   state_at: Date;
   push_state: 'pending' | 'sent' | 'refused';
+  fulfilment: 'delivery' | 'pickup';
+  pickup_branch: string | null;
+  pickup_branch_name: string | null;
+  pickup_date: string | null;
+  pickup_slot: string | null;
+  pickup_slot_label: string | null;
+  collector_name: string | null;
+  collector_phone: string | null;
+  collector_vehicle: string | null;
+  pickup_state: PickupState | null;
+  pickup_state_at: Date | null;
 }
 
 const ORDER_COLUMNS = `o.id, o.person_id, o.units, o.line_count, o.total_incl_gst::text AS total_incl_gst,
   o.ship_to_address, o.ship_to_lines, o.remarks, o.partner_ref, o.created_at, o.state, o.state_at,
-  o.push_state`;
+  o.push_state, o.fulfilment, o.pickup_branch, o.pickup_branch_name,
+  to_char(o.pickup_date, 'YYYY-MM-DD') AS pickup_date, o.pickup_slot, o.pickup_slot_label,
+  o.collector_name, o.collector_phone, o.collector_vehicle, o.pickup_state, o.pickup_state_at`;
 
 /** The delivery step of each order, from its invoices (all of them must have reached it). */
 async function deliverySteps(
@@ -80,6 +94,13 @@ function shownState(
   deliveries: boolean,
 ): OrderState {
   if (o.push_state === 'refused') return 'not_sent';
+  // Ruling 402: a pickup is ready or collected once Sales Connect says so (it marks it only
+  // after the order is punched); a cancelled or declined order stays so.
+  if (o.fulfilment === 'pickup' && o.state !== 'cancelled' && o.state !== 'declined') {
+    if (o.pickup_state === 'collected') return 'collected';
+    if (o.pickup_state === 'ready') return 'ready_for_pickup';
+    return o.state;
+  }
   if (deliveries && o.state === 'billed' && step !== undefined) return step;
   return o.state;
 }
@@ -125,6 +146,7 @@ function summary(
     lineCount: o.line_count,
     totalInclGst: fromPaise(toPaise(o.total_incl_gst)),
     placedBy: names.get(o.person_id) ?? 'Partner',
+    fulfilment: o.fulfilment,
     photos: (photos.get(o.id) ?? []).map((id) => ({ id })),
   };
 }
@@ -234,7 +256,8 @@ export async function orderDetail(
       approvedUnitPriceInclGst:
         l.approved_unit_price === null ? null : fromPaise(toPaise(l.approved_unit_price)),
     })),
-    shipTo: { name: o.ship_to_address, lines: o.ship_to_lines },
+    shipTo: o.ship_to_address === null ? null : { name: o.ship_to_address, lines: o.ship_to_lines },
+    pickup: pickupOf(o),
     remarks: o.remarks,
     partnerRef: o.partner_ref,
     invoices: invoices.rows.map((i) => ({
@@ -250,6 +273,31 @@ export async function orderDetail(
     })),
     canRequest: canRequest(o, requests.rows.length),
     history: events.slice(0, 12),
+  };
+}
+
+/** Ruling 402: the booking, who collects and where it stands; null for a delivery order. */
+function pickupOf(o: OrderRow): OrderDetail['pickup'] {
+  if (
+    o.fulfilment !== 'pickup' ||
+    o.pickup_branch === null ||
+    o.pickup_date === null ||
+    o.pickup_slot === null
+  )
+    return null;
+  const anyone =
+    o.collector_name !== null || o.collector_phone !== null || o.collector_vehicle !== null;
+  return {
+    branch: o.pickup_branch,
+    branchName: o.pickup_branch_name ?? o.pickup_branch,
+    date: o.pickup_date,
+    slot: o.pickup_slot,
+    slotLabel: o.pickup_slot_label ?? o.pickup_slot,
+    collector: anyone
+      ? { name: o.collector_name, phone: o.collector_phone, vehicle: o.collector_vehicle }
+      : null,
+    state: o.pickup_state ?? 'booked',
+    stateAt: o.pickup_state_at?.toISOString() ?? null,
   };
 }
 

@@ -1,5 +1,5 @@
 /* Catalogue screens (plan 6, decisions 106-111; study 1.3, 1.6, 1.7, 1.18, 1.20). Decision 90's
-   tokens only: photos sit on warm `tile-50` tiles, cards are flat on a phone and bordered 12px
+   tokens only: photos sit on light grey `--photo-bg` boxes (Ruling 407), cards are flat on a phone and bordered 12px
    cards on a computer, gold marks "New", amber-800 is the link colour. No cart, stock or scheme
    styling exists here on purpose; plan 7's offer and bundle styles are in offers.css. */
 
@@ -10,7 +10,7 @@
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: var(--r-tile);
-  background: var(--tile-50);
+  background: var(--photo-bg); /* Ruling 407: Amazon-style light grey photo box */
   color: var(--ink-500);
 }
 .ph-box img {
@@ -19,7 +19,7 @@
   height: 100%;
   padding: 8%;
   object-fit: contain;
-  /* product shots on white melt into the warm tile, like a cut-out */
+  /* product shots on white melt into the grey box, like a cut-out */
   mix-blend-mode: multiply;
 }
 
@@ -51,23 +51,6 @@
   position: relative;
   display: block;
   margin-bottom: 6px;
-}
-.pc-new {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--r-badge);
-  background: var(--gold-400);
-  color: var(--ink-900);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-.pc-art .pc-new {
-  position: absolute;
-  top: 8px;
-  left: 8px;
 }
 .pc-name {
   display: -webkit-box;
@@ -991,4 +974,48 @@ a.fbt-name {
   .fbt-plus {
     margin: 0 2px;
   }
+}
+
+/* Ruling 415: a "Similar products" card's key specs, under its name. */
+.pc-why {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--ink-700);
+  overflow-wrap: anywhere;
+}
+
+/* Ruling 415: key specs read from the item name, as chips under the title. */
+.pp-specchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.pp-specchip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: var(--r-badge);
+  background: var(--tile-50);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-900);
+  overflow-wrap: anywhere;
+}
+.pp-specchip span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-600);
 }

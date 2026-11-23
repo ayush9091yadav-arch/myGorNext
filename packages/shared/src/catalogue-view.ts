@@ -37,6 +37,7 @@ const KEYS = [
   'offer',
   'has',
   'new',
+  'best',
   'minPrice',
   'maxPrice',
   'sort',
@@ -56,7 +57,20 @@ export const SORT_LABEL: Readonly<Record<ProductSort, string>> = {
   name: 'Name, A to Z',
   price_asc: 'Price, low to high',
   price_desc: 'Price, high to low',
+  bestseller: 'Bestsellers',
+  offers: 'Offers first',
 };
+
+/**
+ * The sorts a list offers, in menu order (Ruling 413): the default first and unchanged (Best match
+ * for a search, Newest for a list), then Bestsellers, Newest and Offers first, then name and the
+ * price orders (`sortAllowed` still drops those for roles without prices).
+ */
+export function listSorts(search: boolean): ProductSort[] {
+  return search
+    ? ['relevance', 'bestseller', 'newest', 'offers', 'name', 'price_asc', 'price_desc']
+    : ['newest', 'bestseller', 'offers', 'name', 'price_asc', 'price_desc'];
+}
 
 /** `q=i5%2016gb&category=IT` in the fixed key order (spaces as %20). */
 export function listQueryString(q: ListQuery): string {
@@ -148,7 +162,8 @@ export function filterCount(q: ListQuery): number {
     (q.category ? 1 : 0) +
     (q.minPrice || q.maxPrice ? 1 : 0) +
     (q.has ? 1 : 0) +
-    (q.new ? 1 : 0)
+    (q.new ? 1 : 0) +
+    (q.best ? 1 : 0)
   );
 }
 
@@ -218,6 +233,11 @@ export function filterChips(
     delete without.new;
     chips.push({ key: 'new', label: 'New launches', without });
   }
+  if (q.best) {
+    const without = { ...q };
+    delete without.best;
+    chips.push({ key: 'best', label: 'Bestsellers', without });
+  }
   // Drop keys left undefined, so a chip's list is the same path as a typed one.
   return chips.map((c) => ({ ...c, without: tidy(c.without) }));
 }
@@ -247,6 +267,7 @@ export function parseListParams(get: (key: string) => string | null, role: Role)
   const has = get('has');
   if (has === 'bundle' || has === 'offer') out.has = has;
   if (get('new') === '1') out.new = '1';
+  if (get('best') === '1') out.best = '1';
   const min = PriceBound.safeParse(get('minPrice'));
   if (min.success) out.minPrice = min.data;
   const max = PriceBound.safeParse(get('maxPrice'));

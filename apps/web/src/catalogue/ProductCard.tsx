@@ -13,8 +13,10 @@ import { istParts } from '../account/format';
 import { Icon, type IconName } from '../account/icons';
 import { cx } from '../account/ui';
 import { AddToCart } from '../orders/AddToCart';
+import { WishHeart } from '../orders/wish';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash, usePrefetchProduct } from './useCatalogue';
+import { CardBadges } from './Badges';
 import './filters.css';
 
 /** Price words are shared with the app (`@mygronext/shared` catalogue-view). */
@@ -80,16 +82,19 @@ export function CardPrice({ price, withheld }: { price?: ProductPrice; withheld?
 }
 
 /**
- * C-product card (study 1.7): square photo on a tile, 2-line name, model, price, "New". Plan 7
- * marks (decision 124): a "Bundle" tag and the "+ add-on" line for a bundled model, and a
- * "Brand offer" line when a live offer covers it.
+ * C-product card (study 1.7): square photo on a tile, 2-line name, model, price. Ruling 408: at
+ * most two badges on the photo (Offer, Bestseller, New, Back in stock, Bundle, in that order),
+ * and the "+ add-on" line for a bundled model (decision 124).
  */
 export function ProductCard({
   p,
   eager,
   prefetch,
+  why,
 }: {
   p: Card;
+  /** Ruling 415: on a "Similar products" card, its key specs ("Core i5 · 16 GB · 512 GB"). */
+  why?: string | null;
   eager?: boolean;
   /** Ruling 396: one of the first few cards of a list or rail; its page is fetched ahead. */
   prefetch?: boolean;
@@ -103,24 +108,17 @@ export function ProductCard({
       <a href={productHash(p.id)} onMouseEnter={() => ahead(p.id)} onFocus={() => ahead(p.id)}>
         <span className="pc-art">
           <Photo id={p.photo?.id} alt={p.name} eager={eager} />
-          {(p.isNew || p.bundle) && (
-            <span className="pc-tags">
-              {p.isNew && <span className="pc-new">New</span>}
-              {p.bundle && <span className="pc-bundle">Bundle</span>}
-            </span>
-          )}
-          {/* Ruling 343: the offer badge on the photo. */}
-          {p.offerCount > 0 && (
-            <span className="pc-offer">
-              {p.offerCount === 1 ? 'Brand offer' : `${p.offerCount} brand offers`}
-            </span>
-          )}
+          {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
+          <CardBadges p={p} />
         </span>
         <span className="pc-name">{p.name}</span>
+        {why && <span className="pc-why">{why}</span>}
         {p.model && <span className="pc-sub">{p.model}</span>}
         {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
         <CardPrice price={p.price} withheld={p.priceWithheld} />
       </a>
+      {/* Ruling 400: the heart on the photo corner, outside the link. */}
+      <WishHeart productId={p.id} name={p.name} />
       {/* Plan 13 (Ruling 263): one unit, only with a figure and for a role that may order. */}
       <AddToCart
         compact

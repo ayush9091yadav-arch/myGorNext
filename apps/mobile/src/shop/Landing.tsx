@@ -32,10 +32,14 @@ export function RailSheet({
   rail,
   items,
   nav,
+  note,
 }: {
   rail: LandingRail;
-  items: readonly ProductCard[];
+  /** Ruling 415: a similar card carries its "why similar" spec line. */
+  items: readonly (ProductCard & { why?: string | null })[];
   nav: Pick<ShopNav, 'open'>;
+  /** A quiet line under the title (Ruling 415: a lower-confidence "Similar products"). */
+  note?: string;
 }) {
   if (items.length === 0) return null;
   return (
@@ -45,6 +49,7 @@ export function RailSheet({
         link="See all"
         onLink={() => nav.open({ name: 'products', query: rail.query })}
       />
+      {note ? <Text style={l.note}>{note}</Text> : null}
       <ProductRail
         items={items.slice(0, RAIL_ITEMS)}
         onOpen={(id) => nav.open({ name: 'product', id })}
@@ -144,6 +149,15 @@ export function BrandAndPrice({
 }
 
 const l = StyleSheet.create({
+  // Ruling 415: how a lower-confidence "Similar products" row was matched.
+  note: {
+    marginTop: -4,
+    marginBottom: 8,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.ink600,
+  },
   gst: {
     marginTop: -6,
     marginBottom: 8,

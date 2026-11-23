@@ -7,7 +7,12 @@ import {
   type ProductCard,
   ProductsQuery,
   ProductsResponse,
-  type ProductSort,
+  ProductSort,
+  parseSpecs,
+  rankSimilar,
+  readSpecs,
+  SimilarResponse,
+  specChips,
   specValue,
 } from '@mygronext/shared';
 import {
@@ -44,6 +49,7 @@ import {
   searchNames,
   searchPlan,
   searchTerms,
+  similarPool,
 } from './catalogue.repo.js';
 import {
   bundleCards,
@@ -60,7 +66,7 @@ import { UsageEvents } from '../usage/usage-events.service.js';
 
 /** The page cursor: the sort it belongs to and the previous page's last item. Opaque to clients. */
 const Cursor = z.strictObject({
-  s: z.enum(['relevance', 'newest', 'name', 'price_asc', 'price_desc']),
+  s: ProductSort,
   id: z.uuid(),
 });
 
@@ -99,6 +105,13 @@ const priceFilterUnavailable = () =>
 const slugs = (s: string | undefined): string[] | undefined =>
   s === undefined ? undefined : [...new Set(s.split(','))];
 
+/**
+ * Ruling 415: an item's specs as the sync stored them; an item not synced since migration 054
+ * (null) is read from its name here, with the same shared readers.
+ */
+const specsOf = (stored: unknown, groupName: string, name: string) =>
+  readSpecs(stored) ?? (stored === null ? parseSpecs(groupName, name) : null);
+
 /** "Showing results for ..." (Ruling 395). */
 type SearchFix = NonNullable<ProductsResponse['data']['searchFix']>;
 
@@ -108,6 +121,13 @@ export const SEARCH_MISS_DAY_CAP = 5000;
 /** Card extras by item id; an item without an entry has no bundle and no live offer. */
 type Extras = ReadonlyMap<string, CardExtra>;
 const NO_EXTRAS: Extras = new Map();
+
+/** The card's marks after its price (Ruling 408 adds bestseller and back in stock). */
+const tail = (row: CardRow) => ({
+  isNew: row.is_new,
+  isBestseller: row.is_bestseller,
+  isBack: row.is_back,
+});
 
 const cardHead = (row: CardRow, extras: Extras) => ({
   id: row.id,
@@ -226,6 +246,7 @@ export class CatalogueController {
             brands: slugs(qy.brand),
             price: priceFilter ? { min, max } : undefined,
             newOnly: qy.new === '1',
+            bestOnly: qy.best === '1',
             sort,
             after,
             offers: { live: r.offersLive, offer: qy.offer, has: qy.has },
@@ -252,7 +273,14 @@ export class CatalogueController {
       }
       return { r, page, searchFix, extras: await this.extras(tx, r, page.rows) };
     });
-    if (terms !== null && page.total === 0 && after === undefined && !priceFilter && !qy.new)
+    if (
+      terms !== null &&
+      page.total === 0 &&
+      after === undefined &&
+      !priceFilter &&
+      !qy.new &&
+      !qy.best
+    )
       await this.searchMiss(r.today, terms);
     // Ruling 398: the search as a usage event (first page only; extends the miss counter above
     // with who searched, the result count and whether the words were widened or corrected).
@@ -307,7 +335,69 @@ export class CatalogueController {
         offers,
         // "Frequently bought together": 2 or 3 cards, or none (the section is hidden).
         boughtTogether: together.map(card),
+        // Ruling 415: key specs read from the item name, as chips.
+        specs: specChips(specsOf(row.specs, row.group_name, row.name)),
       },
+      asOf: r.asOf.toISOString(),
+    });
+  }
+
+  /**
+   * Ruling 415: "Similar products" by specs. Same item group always; the must-match specs and
+   * the ranking are `rankSimilar` (shared). The NLC only ranks (within ±20% first): a card
+   * carries a price for price roles only (decision 102), exactly as every other card.
+   */
+  @Get('products/:id/similar')
+  @RequirePermission('catalogue.view')
+  async similar(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+  ): Promise<SimilarResponse> {
+    if (!z.uuid().safeParse(id).success) throw notFound();
+    const { r, picked, basis, extras } = await this.read(s, async (tx, r) => {
+      const anchor = await product(tx, id, r.today);
+      const pool = await similarPool(tx, id, r.today);
+      const price = (nlc: string) => (Number(nlc) > 0 ? Number(nlc) : null);
+      const ranked = rankSimilar(
+        {
+          id: anchor.id,
+          name: anchor.name,
+          brand: anchor.brand,
+          price: price(anchor.nlc),
+          specs: specsOf(anchor.specs, anchor.group_name, anchor.name),
+        },
+        pool.map((c) => ({
+          id: c.id,
+          name: c.name,
+          brand: c.brand,
+          price: price(c.nlc),
+          specs: specsOf(c.specs, c.group_name, c.name),
+        })),
+      );
+      const byId = new Map(pool.map((c) => [c.id, c]));
+      const picked = ranked.items.flatMap((x) => {
+        const row = byId.get(x.id);
+        return row ? [{ row, why: x.why }] : [];
+      });
+      return {
+        r,
+        picked,
+        basis: ranked.basis,
+        extras: await this.extras(
+          tx,
+          r,
+          picked.map((x) => x.row),
+        ),
+      };
+    });
+    const { card } = await this.pricer(
+      s,
+      picked.map((x) => x.row),
+      r,
+      extras,
+    );
+    return SimilarResponse.parse({
+      data: { basis, items: picked.map((x) => ({ ...card(x.row), why: x.why })) },
       asOf: r.asOf.toISOString(),
     });
   }
@@ -358,9 +448,7 @@ export class CatalogueController {
   ): Promise<{ card: (row: CardRow) => ProductCard }> {
     const head = (row: CardRow) => cardHead(row, extras);
     // A card without any price key (roles without `catalogue.price`).
-    if (!can(s.role, 'catalogue.price'))
-      return { card: (row) => ({ ...head(row), isNew: row.is_new }) };
-    const tail = (row: CardRow) => ({ isNew: row.is_new });
+    if (!can(s.role, 'catalogue.price')) return { card: (row) => ({ ...head(row), ...tail(row) }) };
     if (this.isStale(r))
       return { card: (row) => ({ ...head(row), priceWithheld: 'stale', ...tail(row) }) };
 

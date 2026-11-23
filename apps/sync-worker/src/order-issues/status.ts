@@ -1,6 +1,6 @@
 /**
  * The status pull for "Help with this order" (Ruling 405; docs/order-request-contract.md section
- * 8). Every 5 minutes the worker asks Sales Connect about up to 20 issues it acknowledged that are
+ * 9). Every 5 minutes the worker asks Sales Connect about up to 20 issues it acknowledged that are
  * open, or closed less than 7 days ago (a late reply still arrives), the least recently checked
  * first, in one signed `order_issue_status_request`. The answer must be signed for that request,
  * hold no stock-like key, and parse strictly as `order_issue_status`: so it can carry only the

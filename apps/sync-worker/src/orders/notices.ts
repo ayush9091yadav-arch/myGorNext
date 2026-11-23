@@ -11,7 +11,8 @@ export async function orderNotice(
   c: pg.PoolClient | pg.Pool,
   firmId: string,
   orderId: string,
-  state: ScOrderState,
+  /** Ruling 402: also `ready_for_pickup` (the order is ready at the branch). */
+  state: ScOrderState | 'ready_for_pickup',
 ): Promise<void> {
   await c.query(
     `INSERT INTO dealer.notification (firm_id, kind, event_key, order_id, order_state)

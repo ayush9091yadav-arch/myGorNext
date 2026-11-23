@@ -33,7 +33,12 @@ export function protectedScreenFor(
     case 'outstanding':
     case 'documents':
     case 'account':
+    case 'wishlist':
       return tab;
+    // Ruling 401: Letters are not blocked: a dealer may keep and pass on a brand's letter (the
+    // page itself offers Share), and a letter carries no account figure.
+    case 'letters':
+      return null;
     default:
       return null;
   }

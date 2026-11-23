@@ -328,6 +328,11 @@ export function FilterSheetView({
             on={q.new === '1'}
             onPress={() => set({ ...q, new: q.new ? undefined : '1' })}
           />
+          <Choice
+            label="Bestsellers"
+            on={q.best === '1'}
+            onPress={() => set({ ...q, best: q.best ? undefined : '1' })}
+          />
         </Section>
       </ScrollView>
       <View style={[f.foot, { paddingBottom: 12 + bottomInset }]}>
@@ -358,7 +363,8 @@ export function FilterSheet(
 }
 
 /**
- * The bar over the cards: "Filters (n)", quick toggles (With brand offer, New launches) and the
+ * The bar over the cards: "Filters (n)", quick toggles (With brand offer, New launches,
+ * Bestsellers) and the
  * applied filters as removable chips with "Clear all". Hook-free.
  */
 export function FilterBar({
@@ -388,6 +394,12 @@ export function FilterBar({
       label: 'New launches',
       on: query.new === '1',
       next: { ...query, new: query.new ? undefined : ('1' as const) },
+    },
+    // Ruling 408
+    {
+      label: 'Bestsellers',
+      on: query.best === '1',
+      next: { ...query, best: query.best ? undefined : ('1' as const) },
     },
   ];
   return (

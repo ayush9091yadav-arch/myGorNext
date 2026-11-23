@@ -3,7 +3,7 @@ import { withAsOf } from './asof.js';
 import { cleanIssueText } from './team.js';
 
 /**
- * "Help with this order" (Ruling 405; wire rules in docs/order-request-contract.md section 8).
+ * "Help with this order" (Ruling 405; wire rules in docs/order-request-contract.md section 9).
  *
  * A partner who can see an order (Owner, Purchaser) asks GroNext for help with it: a missing,
  * damaged or wrong item, a delivery delay, an invoice or price question, or something else, with

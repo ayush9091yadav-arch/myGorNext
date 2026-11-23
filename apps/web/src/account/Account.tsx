@@ -1,4 +1,10 @@
-import { OutstandingResponse, callUrl, formatDmy, OPENING_CHEQUES_LABEL } from '@mygronext/shared';
+import {
+  OutstandingResponse,
+  callUrl,
+  can,
+  formatDmy,
+  OPENING_CHEQUES_LABEL,
+} from '@mygronext/shared';
 import { useMe } from '../session';
 import { MyOrderIssues } from '../orders/OrderHelp';
 import { useOrdering } from '../orders/cart';
@@ -54,6 +60,9 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
 
       <ul className="pill-row" aria-label="Shortcuts">
         <Shortcut href="#documents" icon="documents" label="Documents" />
+        {/* Ruling 400: every role's own Wish List. */}
+        <Shortcut href="#wishlist" icon="heart" label="Your Wish List" />
+        {can(me.role, 'letters.view') && <Shortcut href="#letters" icon="letter" label="Letters" />}
         {me.features.deliveries && <Shortcut href="#deliveries" icon="box" label="Deliveries" />}
         <Shortcut href="#devices" icon="devices" label="Devices" />
         <Shortcut href="#report" icon="help" label="Report a problem" />

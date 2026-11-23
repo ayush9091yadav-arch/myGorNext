@@ -98,6 +98,13 @@ export const card = (n: number, over: Record<string, unknown> = {}) => ({
 });
 
 /** The same card as Accounts and Viewer get it: no price keys at all. */
+/** Ruling 415: GET /catalogue/products/:id/similar. */
+export const catSimilar = (
+  items: Record<string, unknown>[],
+  basis: 'specs' | 'group' = 'specs',
+  asOf = CAT_AS_OF,
+) => ok({ data: { basis, items }, asOf });
+
 export const plainCard = (n: number, over: Record<string, unknown> = {}) => {
   const { price: _p, ...rest } = card(n, over);
   void _p;

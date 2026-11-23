@@ -185,7 +185,7 @@ describe('UsageQueue', () => {
 describe('privacy copy (Ruling 398)', () => {
   it('the consent text says in plain words what is recorded, with no opt-out', () => {
     expect(PRIVACY_NOTICE.en).toContain(USAGE_PRIVACY_LINE);
-    expect(USAGE_PRIVACY_LINE).toMatch(/products, offers and documents/);
+    expect(USAGE_PRIVACY_LINE).toMatch(/products, offers, documents and letters/);
     expect(USAGE_PRIVACY_LINE).toMatch(/search/);
     expect(USAGE_PRIVACY_LINE).toMatch(/order/);
     expect(USAGE_PRIVACY_LINE).toMatch(/never sell/);

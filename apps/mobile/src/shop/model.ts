@@ -7,6 +7,7 @@
 import {
   CATEGORY_NAMES,
   can,
+  listSorts,
   listValues,
   sortAllowed,
   type CatalogueHome,
@@ -26,7 +27,9 @@ export type ShopRoute =
   | { name: 'product'; id: string }
   | { name: 'offers'; filter: OffersFilter }
   | { name: 'offer'; id: string }
-  | { name: 'bought' };
+  | { name: 'bought' }
+  // Ruling 416: "Explain to customer" for a product's offers, or one offer.
+  | { name: 'explain'; product?: string; offer?: string };
 
 export const SHOP_ROOT: ShopRoute = { name: 'shop' };
 
@@ -148,9 +151,8 @@ export function homeRails(d: HomeData): HomeRail[] {
  * roles, and hidden once prices are withheld (unless one is already the open order).
  */
 export function sortChips(role: Role, q: ListQuery, priceOrderOff: boolean): ProductSort[] {
-  const all: ProductSort[] = q.q
-    ? ['relevance', 'newest', 'name', 'price_asc', 'price_desc']
-    : ['newest', 'name', 'price_asc', 'price_desc'];
+  // Ruling 413: Bestsellers, Newest and Offers first next to the default (unchanged).
+  const all = listSorts(Boolean(q.q));
   const open = q.sort ?? defaultSort(q);
   return all.filter(
     (s) =>
@@ -168,6 +170,8 @@ export const SORT_CHIP: Readonly<Record<ProductSort, string>> = {
   name: 'Name',
   price_asc: 'Price: low to high',
   price_desc: 'Price: high to low',
+  bestseller: 'Bestsellers',
+  offers: 'Offers first',
 };
 
 export const mayPrice = (role: Role): boolean => can(role, 'catalogue.price');
@@ -214,5 +218,7 @@ export function backLabel(prev: ShopRoute | undefined, from: 'home' | 'shop'): s
       return 'Brand offer';
     case 'bought':
       return 'Bought before';
+    case 'explain':
+      return 'Explain to customer';
   }
 }

@@ -1,5 +1,5 @@
--- 049: "Help with this order" (owner 23-11-2026, Ruling 405; docs/order-request-contract.md section 8).
--- 001-048 are untouched; additive only. (044-048 are taken on other branches.)
+-- 056: "Help with this order" (owner 23-11-2026, Ruling 405; docs/order-request-contract.md section 9).
+-- 001-055 are untouched; additive only.
 --
 -- A partner who can see an order (Owner, Purchaser) asks GroNext for help with it. Sales Connect stores
 -- it as a Partner Issue (never an RMA); its status and the replies a person marked for the partner come
@@ -103,43 +103,46 @@ ALTER TABLE dealer.notification
   ADD COLUMN issue_event text CHECK (issue_event IN ('reply', 'closed')),
   ADD CONSTRAINT notification_issue_fk FOREIGN KEY (issue_id, firm_id)
     REFERENCES dealer.order_issue (id, firm_id) ON DELETE CASCADE;
+-- The kind lists keep 045's `letter` (Ruling 401).
 ALTER TABLE dealer.notification DROP CONSTRAINT notification_kind_check;
 ALTER TABLE dealer.notification DROP CONSTRAINT notification_ref_kind_check;
 ALTER TABLE dealer.notification DROP CONSTRAINT notification_fields_check;
 ALTER TABLE dealer.notification
   ADD CONSTRAINT notification_kind_check
     CHECK (kind IN ('invoice', 'credit_note', 'receipt', 'offer', 'launch', 'dispatched',
-                    'delivered', 'order', 'issue')),
+                    'delivered', 'order', 'letter', 'issue')),
   ADD CONSTRAINT notification_ref_kind_check
-    CHECK ((kind IN ('offer', 'launch')) = (ref IS NOT NULL)),
+    CHECK ((kind IN ('offer', 'launch', 'letter')) = (ref IS NOT NULL)),
   ADD CONSTRAINT notification_fields_check
     CHECK ((kind = 'order') = (order_id IS NOT NULL AND order_state IS NOT NULL
                                 AND issue_id IS NULL)
            AND (kind = 'issue') = (order_id IS NOT NULL AND issue_id IS NOT NULL
                                    AND issue_event IS NOT NULL AND order_state IS NULL)
-           AND (kind IN ('offer', 'launch', 'order', 'issue')
+           AND (kind IN ('offer', 'launch', 'order', 'letter', 'issue')
                 OR (doc_code IS NOT NULL AND doc_number IS NOT NULL AND doc_date IS NOT NULL)));
 GRANT SELECT (issue_id, issue_event) ON dealer.notification TO portal_api;
 
 -- ---------------------------------------------------------------- usage events (Ruling 398)
 -- One more server event: issue_raised (the type and the photo count only, never the note).
+-- ADDITIVE, as 053: reads the kinds the check allows now and adds this one.
 DO $$
-DECLARE c record;
+DECLARE
+  c record;
+  kinds text[] := ARRAY['issue_raised'];
+  k text;
 BEGIN
-  FOR c IN SELECT conname FROM pg_catalog.pg_constraint
+  FOR c IN SELECT conname, pg_catalog.pg_get_constraintdef(oid) AS def
+             FROM pg_catalog.pg_constraint
             WHERE conrelid = 'analytics.event'::regclass AND contype = 'c'
-              AND pg_catalog.pg_get_constraintdef(oid) LIKE '%''login''%' LOOP
+              AND pg_catalog.pg_get_constraintdef(oid) LIKE '%session_resume%' LOOP
+    FOR k IN SELECT m[1] FROM pg_catalog.regexp_matches(c.def, '''([a-z_]+)''', 'g') AS m LOOP
+      IF NOT k = ANY (kinds) THEN
+        kinds := kinds || k;
+      END IF;
+    END LOOP;
     EXECUTE format('ALTER TABLE analytics.event DROP CONSTRAINT %I', c.conname);
   END LOOP;
+  EXECUTE format('ALTER TABLE analytics.event ADD CONSTRAINT event_kind_check CHECK (kind IN (%s))',
+    (SELECT pg_catalog.string_agg(pg_catalog.quote_literal(x), ', ') FROM unnest(kinds) AS x));
 END
 $$;
-ALTER TABLE analytics.event ADD CONSTRAINT event_kind_check CHECK (kind IN (
-  'login', 'session_resume', 'search',
-  'product_view', 'category_view', 'group_view', 'brand_view',
-  'offer_view', 'offer_list_view',
-  'cart_add', 'cart_remove', 'cart_qty',
-  'order_placed', 'order_view',
-  'document_view', 'document_download', 'ledger_view', 'ledger_download',
-  'outstanding_view', 'notification_open',
-  'scheme_view', 'scheme_join', 'scheme_progress_view',
-  'issue_raised'));

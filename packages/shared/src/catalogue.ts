@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
+import { SIMILAR_MAX, SpecChip } from './specs.js';
 import { OFFER_LIMITS, OfferBenefit, OfferCard, ProductBundle } from './offers.js';
 
 /**
@@ -61,6 +62,12 @@ export const ProductCard = z.object({
   isNew: z.boolean(),
   bundle: ProductBundle.nullable(),
   offerCount: z.number().int().nonnegative(),
+  /**
+   * Ruling 408: a bestseller in its item group, and back in the catalogue in the last 7 days
+   * ("Back in stock"). Never a rank, a count or a date. An older API sends neither: false.
+   */
+  isBestseller: z.boolean().default(false),
+  isBack: z.boolean().default(false),
 });
 export type ProductCard = z.infer<typeof ProductCard>;
 
@@ -73,7 +80,11 @@ export const ProductOffer = OfferCard.extend({
 });
 export type ProductOffer = z.infer<typeof ProductOffer>;
 
-/** Specs are the listed fields only (decision 105): nothing parsed from names. */
+/**
+ * Specs are the listed fields (decision 105) plus, since Ruling 415, the key specs read from the
+ * SAP item name (`specs`, chips under the title; absent or empty when nothing was read or from an older
+ * API).
+ */
 export const Product = ProductCard.extend({
   partNo: z.string().nullable(),
   warranty: z.string().nullable(),
@@ -88,10 +99,31 @@ export const Product = ProductCard.extend({
    * price only for price roles. An older API sends none (absent: no section).
    */
   boughtTogether: z.array(ProductCard).max(3).optional(),
+  /** Ruling 415: key specs read from the item name, as labelled chips. */
+  specs: z.array(SpecChip).max(8).optional(),
 });
 export type Product = z.infer<typeof Product>;
 export const ProductResponse = withAsOf(Product);
 export type ProductResponse = z.infer<typeof ProductResponse>;
+
+/**
+ * `GET /v1/catalogue/products/:id/similar` (Ruling 415): up to SIMILAR_MAX cards of the same
+ * item group that match the product on its must-match specs (`basis: 'specs'`), or, when its
+ * specs cannot be read, of a similar price (`basis: 'group'`, lower confidence). `why` is the
+ * card's own key specs ("Core i5 · 16 GB · 512 GB · 15.6\""). Prices follow the card rules (102):
+ * the price only ranks, and only price roles' cards carry one. Fewer than SIMILAR_MIN: no items.
+ */
+export const SimilarProduct = ProductCard.extend({
+  why: z.string().max(120).nullable().default(null),
+});
+export type SimilarProduct = z.infer<typeof SimilarProduct>;
+export const SimilarResponse = withAsOf(
+  z.object({
+    basis: z.enum(['specs', 'group']),
+    items: z.array(SimilarProduct).max(SIMILAR_MAX),
+  }),
+);
+export type SimilarResponse = z.infer<typeof SimilarResponse>;
 
 export const CategoryTile = z.object({
   code: CategoryCode,
@@ -122,9 +154,19 @@ export type CatalogueHome = z.infer<typeof CatalogueHome>;
 
 /**
  * Sort allow-list (decision 108). `price_asc` / `price_desc` are for price roles only (the API
- * refuses them otherwise). There is no sort by popularity, sales or availability.
+ * refuses them otherwise). Ruling 413: `bestseller` (Ruling 408's bestsellers first, by their rank
+ * in their item group; never a quantity) and `offers` (products a live brand offer covers first),
+ * for every role. No sort by stock or availability.
  */
-export const ProductSort = z.enum(['relevance', 'newest', 'name', 'price_asc', 'price_desc']);
+export const ProductSort = z.enum([
+  'relevance',
+  'newest',
+  'name',
+  'price_asc',
+  'price_desc',
+  'bestseller',
+  'offers',
+]);
 export type ProductSort = z.infer<typeof ProductSort>;
 
 /** Ruling 342: one slug or up to 10, comma separated ("hp,asus"); any of them matches. */
@@ -154,6 +196,8 @@ export const ProductsQuery = z.strictObject({
   minPrice: PriceBound.optional(),
   maxPrice: PriceBound.optional(),
   new: z.literal('1').optional(),
+  /** Ruling 408: `best=1`: bestsellers only. */
+  best: z.literal('1').optional(),
   /**
    * Ruling 395: `exact=1` searches the words as typed, without plurals, synonyms or a typo
    * correction ("Search instead for ...").

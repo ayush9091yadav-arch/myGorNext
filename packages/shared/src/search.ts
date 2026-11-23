@@ -75,6 +75,11 @@ export interface SearchSynonym {
   means: readonly string[];
   /** Shown as "Showing results for <label>". */
   label: string;
+  /**
+   * Ruling 415: also an item whose stored specs say so: `gaming` = a laptop, desktop, AIO or
+   * workstation with its own graphics or of a gaming series (`isGaming`).
+   */
+  spec?: 'gaming';
 }
 
 /**
@@ -135,6 +140,9 @@ export const SEARCH_SYNONYMS: readonly SearchSynonym[] = [
   { say: ['airfryer', 'air fryer'], means: ['air fryer'], label: 'air fryer' },
   { say: ['tab', 'ipad'], means: ['tablet'], label: 'tablet' },
   { say: ['air cooler', 'aircooler', 'cooler'], means: ['cooler'], label: 'cooler' },
+  // Owner 23-11-2026: "why is gaming only 5 SKUs?" Only 5 names say "Gaming"; a gaming laptop is
+  // one with its own graphics (RTX / GTX / Radeon RX / Arc) or of a gaming series (Ruling 415).
+  { say: ['gaming', 'gamer', 'gamers'], means: [], label: 'gaming', spec: 'gaming' },
 ];
 
 const stemWords = (s: string): string[] =>
@@ -159,6 +167,8 @@ export interface SearchTerm {
   means: string[];
   /** The synonym's label when one applied. */
   label: string | null;
+  /** Ruling 415: items whose stored specs say this also match (see SearchSynonym.spec). */
+  spec: 'gaming' | null;
 }
 
 /** A word may be searched as a substring: 3+ characters, or any word with a digit. */
@@ -201,7 +211,13 @@ export function expandSearch(tokens: readonly string[]): SearchTerm[] {
       const mw = normaliseSearchText(m);
       if (mw.split(' ').every((w) => w.length >= 3)) contains.add(mw);
     }
-    out.push({ text, contains: [...contains], means, label: hit?.syn.label ?? null });
+    out.push({
+      text,
+      contains: [...contains],
+      means,
+      label: hit?.syn.label ?? null,
+      spec: hit?.syn.spec ?? null,
+    });
     i += n;
   }
   return out;

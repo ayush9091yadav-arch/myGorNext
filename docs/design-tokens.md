@@ -1,0 +1,53 @@
+# Design tokens (Ruling 410)
+
+Colours live in one place: `t` in `packages/ui/src/index.ts` (the app imports it through
+`apps/mobile/src/theme.ts`) and the same values as CSS custom properties in
+`apps/web/src/styles/tokens.css`. `packages/ui/test/tokens-drift.test.ts` fails if the two differ.
+Screens never write a hex value or `white`; they use these names. Light mode only.
+
+## Page, cards and search band
+
+| App (`t.`)     | Web                   | Value     | Use                                                  |
+| -------------- | --------------------- | --------- | ---------------------------------------------------- |
+| `pageBg`       | `--page-bg`           | `#EAEDED` | The page behind the cards (Home, Shop, lists, cart)  |
+| `cardBg`       | `--card-bg`           | `#FFFFFF` | Cards and sections on the page; the search field     |
+| `cardGap`      | `--card-gap`          | `8` / 8px | The gap between cards (a separate export in the app) |
+| `searchBand`   | `--search-band`       | `#EAEDED` | The top bar and the band behind the search field     |
+| `photoBg`      | `--photo-bg`          | `#F7F7F7` | The box behind every product photo (Ruling 407)      |
+| `band`, `tile` | `--band`, `--tile-50` | `#F5F5F5` | Bands and filled tiles inside a card                 |
+
+The product page keeps a white body with grey separators.
+
+## Buttons
+
+| App (`t.`)            | Web                       | Value     | Use                                                                 |
+| --------------------- | ------------------------- | --------- | ------------------------------------------------------------------- |
+| `btnPrimary`          | `--btn-primary`           | `#FFD814` | "Add to cart" and the other main buttons                            |
+| `btnPrimaryPressed`   | `--btn-primary-pressed`   | `#F7CA00` | Its hover / pressed state                                           |
+| `btnBuy`              | `--btn-buy`               | `#FFA41C` | The stronger step: Proceed to review, Send order request, Buy again |
+| `btnBuyPressed`       | `--btn-buy-pressed`       | `#FA8900` | Its hover / pressed state                                           |
+| `btnText`             | `--btn-text`              | `#0F1111` | Text and icons on every button (13.5:1 on yellow, 9.6:1 on orange)  |
+| `btnSecondary`        | `--btn-secondary`         | `#FFFFFF` | Secondary buttons                                                   |
+| `btnSecondaryEdge`    | `--btn-secondary-edge`    | `#D5D9D9` | Their border (also the search field's edge)                         |
+| `btnSecondaryPressed` | `--btn-secondary-pressed` | `#F7FAFA` | Their hover / pressed state                                         |
+
+Buttons are pills (`r.pill` / `--r-pill`). Ready-made styles: on the web `.atc-btn` and `.pill`
+(primary), `.btn.primary` and `.btn.act.buy` (buy), `.btn.act` and `.dd-btn` (secondary); in the app
+`<Btn tone="gold">` (primary), `tone="amber"` (buy), `tone="plain"` (secondary).
+
+## Brand amber is not a button colour
+
+`t.amber500` / `--amber-500` (`#F8A90D`) and `t.gold400` / `--gold-400` (`#FFCC00`) are for the logo's
+"my", the active tab marker, badges, dots and accent bars. Links use `t.amber800` / `--amber-800`.
+
+## Older names
+
+Kept so existing screens keep working; they hold the new values. New code uses the names above.
+
+- `t.floor`, `light.bg`, `--floor-100`, `--color-bg` = `pageBg`
+- `t.surface`, `light.surface`, `--surface`, `--color-surface` = `cardBg`
+- `light.primary` / `--color-primary` (+ hover) = `btnPrimary` (+ pressed)
+- `light.cta` / `--color-cta` (+ hover) = `btnBuy` (+ pressed)
+- `light.barTop/barMid/barEnd`, `--bar-*` = `searchBand`
+
+The sign-in screens keep their own `ink` / `--color-ink*` values (docs/design/login-values.md).

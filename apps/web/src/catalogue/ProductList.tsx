@@ -4,6 +4,7 @@ import {
   FEW_RESULTS,
   ProductsResponse,
   SORT_LABEL,
+  listSorts,
   can,
   filterCount,
   forRole,
@@ -188,11 +189,8 @@ export function ProductList({
     }
   };
 
-  const sorts = (
-    query.q
-      ? (['relevance', 'newest', 'name', 'price_asc', 'price_desc'] as const)
-      : (['newest', 'name', 'price_asc', 'price_desc'] as const)
-  ).filter((s) => sortAllowed(role, s));
+  // Ruling 413: Bestsellers, Newest and Offers first next to the default (unchanged).
+  const sorts = listSorts(query.q !== undefined).filter((s) => sortAllowed(role, s));
   const sort = query.sort ?? (query.q ? 'relevance' : 'newest');
   const withheld = items.some((p) => p.priceWithheld !== undefined);
   useEffect(() => {

@@ -34,7 +34,7 @@ const setPending = (ops: CartOp[]) => {
 };
 
 /** Keep the server's answer to a change as the cart copy (its as-of stays the last one). */
-function keepCart(cart: Cart): void {
+export function keepCart(cart: Cart): void {
   const asOf = queryCache.peek<{ asOf?: string }>(CART_KEY)?.data.asOf ?? new Date().toISOString();
   queryCache.set(CART_KEY, { data: { data: cart, asOf }, asOf });
 }

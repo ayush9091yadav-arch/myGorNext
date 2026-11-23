@@ -14,8 +14,18 @@ import {
   HttpCatalogueSource,
 } from './catalogue/source.js';
 import { CatalogueSync } from './catalogue/sync.js';
+import {
+  BestsellerSync,
+  FixtureBestsellerSource,
+  SapBestsellerSource,
+} from './catalogue/bestsellers.js';
 import { FixtureOffersSource, HttpOffersSource } from './offers/source.js';
 import { OffersSync } from './offers/sync.js';
+import { FixtureLettersSource, HttpLettersSource } from './letters/source.js';
+import { LettersSync } from './letters/sync.js';
+import { FakeLetterReads, HttpLetterReads, LetterReadsJob } from './letters/reads.js';
+import { FixturePickupSource, HttpPickupSource } from './pickup/source.js';
+import { PickupSync } from './pickup/sync.js';
 import { IssuePushJob } from './issues/push.js';
 import { FakeIssueReceiver, HttpIssueReceiver, type IssueReceiver } from './issues/receiver.js';
 import { purgeResolvedIssues } from './issues/retention.js';
@@ -34,6 +44,8 @@ import { OrderStatusJob } from './orders/status.js';
 import { FixtureTeamSource, HttpTeamSource } from './team/source.js';
 import { FixtureAffinitySource, HttpAffinitySource } from './affinity/source.js';
 import { AFFINITY_SYNC_EVERY_MS, AffinitySync } from './affinity/sync.js';
+import { FixtureAnnouncementsSource, HttpAnnouncementsSource } from './announcements/source.js';
+import { AnnouncementsSync } from './announcements/sync.js';
 import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
@@ -239,6 +251,34 @@ async function main(): Promise<void> {
     );
   }
 
+  // Bestsellers (Ruling 408): SAP's units per item over 30 days, read every 6 hours and once at
+  // start, through the same reader (or account fixture directory) as the account sync; ranked
+  // again after every catalogue run. Only with the account sync and the catalogue both on.
+  const bestsellers =
+    config.accountSync.enabled && config.catalogue.source !== 'off'
+      ? new BestsellerSync({
+          pool: db,
+          source: config.accountSync.fixtureDir
+            ? new FixtureBestsellerSource(config.accountSync.fixtureDir, config.nodeEnv)
+            : new SapBestsellerSource(sap),
+          log,
+        })
+      : null;
+  const failed = (job: string) => (err: unknown) =>
+    log.warn(
+      { job, reason: err instanceof Error ? err.constructor.name : 'unknown' },
+      'job failed',
+    );
+  if (bestsellers !== null) {
+    let running: Promise<unknown> | null = null;
+    const runBestsellers = (): Promise<unknown> =>
+      (running ??= bestsellers.run().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('bestseller_sync', 6 * 60 * 60_000, runBestsellers, log));
+    runBestsellers().catch(failed('bestseller_sync'));
+  }
+
   // Catalogue (plan 6): the SC-2 feed every 30 minutes, plus once at start, unless off.
   if (config.catalogue.source !== 'off') {
     // loadConfig allows the fixture source only in development or test.
@@ -270,6 +310,54 @@ async function main(): Promise<void> {
                 : new FixtureOffersSource(offersConfig.fixtureDir, config.nodeEnv),
             log,
           });
+    // Letters (Ruling 401): right after the offers run. A fixture directory without letters.json:
+    // letters are simply off (development only).
+    const lettersConfig = config.catalogue.letters;
+    const lettersSync =
+      lettersConfig === undefined ||
+      ('fixtureDir' in lettersConfig && !existsSync(join(lettersConfig.fixtureDir, 'letters.json')))
+        ? null
+        : new LettersSync({
+            pool: db,
+            source:
+              'url' in lettersConfig
+                ? new HttpLettersSource({
+                    url: lettersConfig.url,
+                    fileUrl: lettersConfig.fileUrl,
+                    keys: config.catalogue.http?.keys ?? new Map(),
+                  })
+                : new FixtureLettersSource(lettersConfig.fixtureDir, config.nodeEnv),
+            log,
+          });
+    const readsConfig = config.letterReads;
+    const letterReads =
+      readsConfig.mode === 'off' || lettersSync === null
+        ? null
+        : new LetterReadsJob({
+            pool: db,
+            sender:
+              readsConfig.mode === 'http'
+                ? new HttpLetterReads({ url: readsConfig.url, keys: readsConfig.keys })
+                : new FakeLetterReads(),
+            log,
+          });
+    // Pickup settings (Ruling 402): with the offers, after each catalogue run.
+    const pickupConfig = config.catalogue.pickup;
+    const pickupSync =
+      pickupConfig === undefined ||
+      ('fixtureDir' in pickupConfig && !existsSync(join(pickupConfig.fixtureDir, 'pickup.json')))
+        ? null
+        : new PickupSync({
+            pool: db,
+            source:
+              'url' in pickupConfig
+                ? new HttpPickupSource({
+                    url: pickupConfig.url,
+                    keys: config.catalogue.http?.keys ?? new Map(),
+                  })
+                : new FixturePickupSource(pickupConfig.fixtureDir, config.nodeEnv),
+            log,
+          });
     const runBoth = async (): Promise<unknown> => {
       const out = await catalogueSync.run().catch((err: unknown) => {
         log.warn(
@@ -281,11 +369,36 @@ async function main(): Promise<void> {
         );
         return null;
       });
+      // Ruling 408: the stored sales against the products listed now.
+      if (bestsellers !== null) await bestsellers.rerank().catch(failed('bestseller_rerank'));
       if (offersSync !== null)
         await offersSync.run().catch((err: unknown) => {
           log.warn(
             {
               job: 'offers_sync',
+              reason: err instanceof Error ? err.constructor.name : 'unknown',
+            },
+            'job failed',
+          );
+        });
+      if (lettersSync !== null)
+        await lettersSync
+          .run()
+          .then(() => letterReads?.run())
+          .catch((err: unknown) => {
+            log.warn(
+              {
+                job: 'letters_sync',
+                reason: err instanceof Error ? err.constructor.name : 'unknown',
+              },
+              'job failed',
+            );
+          });
+      if (pickupSync !== null)
+        await pickupSync.run().catch((err: unknown) => {
+          log.warn(
+            {
+              job: 'pickup_sync',
               reason: err instanceof Error ? err.constructor.name : 'unknown',
             },
             'job failed',
@@ -371,6 +484,42 @@ async function main(): Promise<void> {
           'job failed',
         ),
       );
+  }
+
+  // Announcements (Ruling 411): the SC-9 feed every 5 minutes, plus once at start, so a
+  // withdrawn one leaves the bar within minutes. A fixture directory without announcements.json:
+  // the bar is simply off.
+  const annConfig = config.catalogue.announcements;
+  if (
+    annConfig !== undefined &&
+    !('fixtureDir' in annConfig && !existsSync(join(annConfig.fixtureDir, 'announcements.json')))
+  ) {
+    const annSync = new AnnouncementsSync({
+      pool: db,
+      source:
+        'url' in annConfig
+          ? new HttpAnnouncementsSource({
+              url: annConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureAnnouncementsSource(annConfig.fixtureDir, config.nodeEnv),
+      log,
+    });
+    let running: Promise<unknown> | null = null;
+    const runAnnSync = (): Promise<unknown> =>
+      (running ??= annSync.run().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('announcements_sync', 5 * 60_000, runAnnSync, log));
+    runAnnSync().catch((err: unknown) =>
+      log.warn(
+        {
+          job: 'announcements_sync',
+          reason: err instanceof Error ? err.constructor.name : 'unknown',
+        },
+        'job failed',
+      ),
+    );
   }
 
   // Notifications (plan 10, Rulings 184-189): derived from what the syncs wrote, every 5 minutes

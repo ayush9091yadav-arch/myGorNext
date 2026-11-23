@@ -79,7 +79,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: r.pill,
-    backgroundColor: t.amber500,
+    backgroundColor: t.btnPrimary,
   },
   mainText: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
   quiet: {

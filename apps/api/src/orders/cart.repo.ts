@@ -5,12 +5,14 @@ import {
   type CartLineProblem,
   type CategoryCode,
   fromPaise,
+  SAVED_MAX,
   istToday,
   lineTotal,
   OFFER_LIMITS,
   specValue,
   toPaise,
 } from '@mygronext/shared';
+import type { PickupView } from '@mygronext/shared';
 import { STALE_AFTER_MS } from '../account/account.repo.js';
 import { liveBundleSql, OFFERS_STALE_AFTER_MS } from '../catalogue/offers.repo.js';
 import type { DealerTx } from '../scope/dealer-db.service.js';
@@ -60,7 +62,32 @@ interface LineRow {
   nlc: string | null;
   bundle_code: string | null;
   add_ons: { itemCode: string; name: string; units: number }[] | null;
+  /** Saved for later only: the name when it was saved. */
+  item_name?: string | null;
 }
+
+/** A cart or saved line joined to the catalogue now, its live bundle included (Ruling 246). */
+const lineSql = (from: string, where: string, order: string, extra = '') => `
+  WITH lb AS (${liveBundleSql('$2::date')})
+  SELECT l.id, l.item_code, l.units, ${extra}
+         i.id AS item_id, i.name, b.name AS brand, i.model,
+         COALESCE(i.category, g.category) AS category,
+         (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id
+           ORDER BY p.ord LIMIT 1) AS photo_id,
+         i.nlc_incl_gst::text AS nlc,
+         CASE WHEN $3::boolean THEN bu.code END AS bundle_code,
+         CASE WHEN $3::boolean AND bu.id IS NOT NULL THEN (
+           SELECT json_agg(json_build_object('itemCode', a.item_code, 'name', a.name,
+                                             'units', a.units) ORDER BY a.ord)
+             FROM catalogue.bundle_add_on a WHERE a.bundle_id = bu.id) END AS add_ons
+    FROM ${from} l
+    LEFT JOIN catalogue.item i ON i.code = l.item_code
+    LEFT JOIN catalogue.brand b ON b.id = i.brand_id
+    LEFT JOIN catalogue.item_group g ON g.id = i.group_id
+    LEFT JOIN lb ON lb.main_item_code = i.code
+    LEFT JOIN catalogue.bundle bu ON bu.id = lb.id
+   WHERE ${where}
+   ORDER BY ${order}`;
 
 /** The catalogue state of this read: as-of time, stale prices, live bundles (110, 123). */
 export async function catalogueState(
@@ -94,29 +121,27 @@ export async function pricedCart(tx: DealerTx, personId: string, now: number): P
       ? []
       : (
           await tx.query<LineRow>(
-            `WITH lb AS (${liveBundleSql('$2::date')})
-             SELECT l.id, l.item_code, l.units, l.price_at_add::text AS price_at_add,
-                    i.id AS item_id, i.name, b.name AS brand, i.model,
-                    COALESCE(i.category, g.category) AS category,
-                    (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id
-                      ORDER BY p.ord LIMIT 1) AS photo_id,
-                    i.nlc_incl_gst::text AS nlc,
-                    CASE WHEN $3::boolean THEN bu.code END AS bundle_code,
-                    CASE WHEN $3::boolean AND bu.id IS NOT NULL THEN (
-                      SELECT json_agg(json_build_object('itemCode', a.item_code, 'name', a.name,
-                                                        'units', a.units) ORDER BY a.ord)
-                        FROM catalogue.bundle_add_on a WHERE a.bundle_id = bu.id) END AS add_ons
-               FROM dealer.cart_line l
-               LEFT JOIN catalogue.item i ON i.code = l.item_code
-               LEFT JOIN catalogue.brand b ON b.id = i.brand_id
-               LEFT JOIN catalogue.item_group g ON g.id = i.group_id
-               LEFT JOIN lb ON lb.main_item_code = i.code
-               LEFT JOIN catalogue.bundle bu ON bu.id = lb.id
-              WHERE l.cart_id = $1
-              ORDER BY l.added_at, l.id`,
+            lineSql(
+              'dealer.cart_line',
+              'l.cart_id = $1',
+              'l.added_at, l.id',
+              'l.price_at_add::text AS price_at_add,',
+            ),
             [head.id, st.today, st.offersLive],
           )
         ).rows;
+  // Ruling 400: Saved for later, the session person's, newest first; never part of the order.
+  const savedRows = (
+    await tx.query<LineRow>(
+      lineSql(
+        'dealer.saved_line',
+        'l.person_id = $1',
+        `l.saved_at DESC, l.id LIMIT ${SAVED_MAX}`,
+        'NULL::text AS price_at_add, l.item_name,',
+      ),
+      [personId, st.today, st.offersLive],
+    )
+  ).rows;
   const lines = rows.map((r) => priceLine(r, st.pricesStale));
   let total = 0n;
   let units = 0;
@@ -134,6 +159,7 @@ export async function pricedCart(tx: DealerTx, personId: string, now: number): P
       units,
       totalInclGst: fromPaise(total),
       ready: lines.length > 0 && lines.every((l) => l.view.problem === null),
+      saved: savedRows.map((r) => priceLine(r, st.pricesStale).view),
     },
   };
 }
@@ -170,7 +196,8 @@ function priceLine(r: LineRow, pricesStale: boolean): PricedLine {
           }
         : {
             id: r.id,
-            name: 'No longer offered by GroNext',
+            // A saved line keeps the name it had when it was saved (Ruling 400).
+            name: r.item_name ?? 'No longer offered by GroNext',
             brand: '',
             model: null,
             category: 'OTHER',
@@ -199,9 +226,11 @@ function priceLine(r: LineRow, pricesStale: boolean): PricedLine {
  */
 export function payloadHash(
   c: PricedCart,
-  shipToId: string,
+  shipToId: string | null,
   remarks: string | null,
   partnerRef: string | null,
+  /** Ruling 402: a pickup's booking and who collects; a delivery hashes exactly as before. */
+  pickup: PickupView | null = null,
 ): string {
   const canonical = JSON.stringify({
     cartId: c.cartId,
@@ -218,6 +247,7 @@ export function payloadHash(
     shipToId,
     remarks,
     partnerRef,
+    ...(pickup === null ? {} : { pickup }),
   });
   return createHash('sha256').update(canonical).digest('hex');
 }

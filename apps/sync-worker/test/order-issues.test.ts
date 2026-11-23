@@ -402,13 +402,13 @@ describe('OrderIssueStatusJob', () => {
   });
 });
 
-describe('order help contract (docs/order-request-contract.md section 8)', () => {
+describe('order help contract (docs/order-request-contract.md section 9)', () => {
   const doc = readFileSync(
     new URL('../../../docs/order-request-contract.md', import.meta.url),
     'utf8',
   );
   it('every field of the wire shapes is documented', () => {
-    const section = doc.slice(doc.indexOf('## 8.'));
+    const section = doc.slice(doc.indexOf('## 9.'));
     expect(section.length).toBeGreaterThan(100);
     const keys = (s: Record<string, unknown>) => Object.keys(s);
     for (const f of new Set([

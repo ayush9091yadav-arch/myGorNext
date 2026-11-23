@@ -37,11 +37,13 @@ export type IconName =
   | 'help'
   | 'switch'
   | 'cart'
+  | 'heart'
   | 'filter'
   | 'percent'
   | 'truck'
   | 'orders'
-  | 'pin';
+  | 'pin'
+  | 'letter';
 
 interface P {
   name: IconName;
@@ -62,6 +64,15 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
   const fl = { ...st, fill };
   const body = (() => {
     switch (name) {
+      // Ruling 400: the Wish List heart; `filled` fills it red (on the list).
+      case 'heart':
+        return (
+          <Path
+            {...st}
+            fill={filled ? t.red700 : 'none'}
+            d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"
+          />
+        );
       case 'home':
         return (
           <Path {...fl} d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
@@ -103,6 +114,14 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             {...st}
             d="M6.6 3.8 9 3.5l1.6 4-2 1.3a10.5 10.5 0 0 0 6.6 6.6l1.3-2 4 1.6-.3 2.4a2 2 0 0 1-2.2 1.7A15.5 15.5 0 0 1 4.9 6a2 2 0 0 1 1.7-2.2z"
           />
+        );
+      // Ruling 401: Letters (an envelope).
+      case 'letter':
+        return (
+          <>
+            <Rect {...fl} x={3.5} y={5.5} width={17} height={13} rx={1.5} />
+            <Path {...st} d="m4 7 8 6 8-6" />
+          </>
         );
       case 'chevron':
         return <Path {...st} d="m9.5 6 6 6-6 6" />;

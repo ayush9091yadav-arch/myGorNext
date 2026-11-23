@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { can, istToday, type DocumentRow, type Me, type NotificationLink } from '@mygronext/shared';
+import {
+  can,
+  istToday,
+  type AnnouncementLink,
+  type AppShortcutId,
+  type DocumentRow,
+  type Me,
+  type NotificationLink,
+} from '@mygronext/shared';
 import { AccountScreen } from './account/AccountScreen';
 import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
@@ -26,6 +34,7 @@ import { protectedScreenFor } from './security/screens';
 import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
 import { ShopTab } from './shop/ShopTab';
 import { ReportScreen } from './account/ReportScreen';
+import { LettersScreen } from './account/LettersScreen';
 import { BellButton, NotificationsScreen, useUnreadCount } from './account/NotificationsScreen';
 import { PhotoAuth } from './shop/ui';
 import { OrderingContext, useOrderingState } from './ordering/context';
@@ -42,11 +51,14 @@ import {
 } from './ordering/model';
 import { OrderingStack } from './ordering/OrderingStack';
 import { CartScreen } from './ordering/CartScreen';
+import { WishlistScreen } from './wishlist/WishlistScreen';
+import { AnnouncementBar } from './home/AnnouncementBar';
 import { DeliverToRow, deliverToLabel, useShipTo } from './home/TopBar';
 import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
 import { OfflineBar } from './offline/OfflineBar';
 import { useSession } from './session';
+import { shortcutInbox, shortcutPlan } from './shortcuts';
 import { fontFamily, t } from './theme';
 
 /**
@@ -63,7 +75,7 @@ export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
   const { logout, reload, switchFirm } = useSession();
   const tabs = tabsFor(me.role, mayOrder(me));
-  const pages = youPagesFor();
+  const pages = youPagesFor(me.role);
   const [tab, setTab] = useState<Tab>('home');
   // Ruling 348: the account page pushed over the You tab, if any.
   const [page, setPage] = useState<YouPage | null>(null);
@@ -86,6 +98,11 @@ export function Home({ me }: { me: Me }) {
     open: null,
   });
   const mayShop = tabs.includes('shop');
+  // Ruling 401: the letter a notice or the Home strip opens on the Letters page (a key per open).
+  const [letterOpen, setLetterOpen] = useState<{ n: number; id: string | null }>({
+    n: 0,
+    id: null,
+  });
   // Plan 13: the cart and the orders, on their own stack over the open tab (Owner, Purchaser,
   // and only while ordering is on).
   const [orderStack, setOrderStack] = useState<OrderRoute[]>([]);
@@ -129,6 +146,8 @@ export function Home({ me }: { me: Me }) {
           setTab('home');
           return;
         }
+        if (pg === 'letters' && page !== 'letters')
+          setLetterOpen((o) => ({ n: o.n + 1, id: null }));
         // Documents opened from a link starts unsearched (a search comes by findDocument).
         if (pg === 'documents' && page !== 'documents')
           setDocQuery((d) => ({ n: d.n + 1, q: '', open: null }));
@@ -148,6 +167,33 @@ export function Home({ me }: { me: Me }) {
     },
     [tab, tabs, page, pages],
   );
+
+  // App shortcuts (owner 23-11-2026): a long-press quick action, opened here (signed in only).
+  // Search: Home with the search box focused; Orders over the You tab; Wish List and Cart as
+  // their pages; a target the role may not see opens Home.
+  const [searchFocus, setSearchFocus] = useState(0);
+  const runShortcut = useCallback(
+    (id: AppShortcutId) => {
+      const plan = shortcutPlan(id, me);
+      setPicking(false);
+      if (plan.kind === 'search') {
+        go('home');
+        setSearchFocus((n) => n + 1);
+      } else if (plan.kind === 'orders') {
+        go('account');
+        setOrderStack([ORDERS_ROUTE]);
+      } else go(plan.dest);
+    },
+    [go, me],
+  );
+  useEffect(() => {
+    const run = () => {
+      const id = shortcutInbox.take();
+      if (id !== null) runShortcut(id);
+    };
+    run();
+    return shortcutInbox.subscribe(run);
+  }, [runShortcut]);
 
   /** Back from an account page to the You page (Ruling 348). */
   const backToYou = useCallback(() => setPage(null), []);
@@ -200,6 +246,19 @@ export function Home({ me }: { me: Me }) {
     setTab('account');
   }, []);
 
+  /** Ruling 401: one letter (a notice, the Home strip), over the You tab; Back returns to it. */
+  const openLetter = useCallback(
+    (id: string) => {
+      if (!pages.includes('letters')) return;
+      setReporting(false);
+      setNotifying(false);
+      setLetterOpen((o) => ({ n: o.n + 1, id }));
+      setPage('letters');
+      setTab('account');
+    },
+    [pages],
+  );
+
   /** Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays). */
   const goNotice = useCallback(
     (l: NotificationLink) => {
@@ -215,8 +274,9 @@ export function Home({ me }: { me: Me }) {
       } else if (l.page === 'documents') findDocument(l.number);
       // Ruling 399: a payment received opens Outstanding (no ledger page).
       else if (l.page === 'outstanding') go('outstanding');
+      else if (l.page === 'letter') openLetter(l.id);
     },
-    [mayShop, openShop, go, findDocument, me],
+    [mayShop, openShop, go, findDocument, me, openLetter],
   );
 
   const backShop = useCallback(() => {
@@ -305,17 +365,35 @@ export function Home({ me }: { me: Me }) {
     }
   };
 
+  // Search first, then "Deliver to", on Home and on Shop (owner 23-11-2026).
+  const searchOnTop = (tab === 'home' || tab === 'shop') && mayShop && !notifying && !orderTop;
+  // Ruling 411: the announcement bar, under "Deliver to", on Home and Shop only.
+  const barOn = (tab === 'home' || tab === 'shop') && !notifying && !orderTop;
+
+  /** Where an announcement's link goes; a page this role lacks does nothing (the API drops it). */
+  const openAnnouncement = (l: AnnouncementLink) => {
+    if (l.target === 'product' || l.target === 'offer') {
+      if (mayShop) openShop({ name: l.target, id: l.id });
+    } else if (l.target === 'brand') {
+      if (mayShop) openShop({ name: 'products', query: { brand: l.slug } });
+    } else if (l.target === 'orders') {
+      if (mayViewOrders(me)) openOrdering(ORDERS_ROUTE);
+    } else if (l.target === 'outstanding') go('outstanding');
+    else if (l.target === 'help') openReport();
+  };
+
   return (
     <View style={s.screen}>
-      {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home, then the
-          thin "Deliver to" row that opens the firm switcher for 2+ firms. */}
+      {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home and Shop, then
+          the thin "Deliver to" row that opens the firm switcher for 2+ firms (owner 23-11-2026). */}
       <View style={[s.top, { paddingTop: insets.top }]}>
         <OfflineBar />
-        {tab === 'home' && mayShop && !notifying && !orderTop && (
+        {searchOnTop && (
           <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
             <ShopSearch
               nav={{ open: openShop }}
               right={<BellButton count={unread} onPress={openNotifications} />}
+              focusKey={searchFocus}
             />
           </View>
         )}
@@ -326,11 +404,10 @@ export function Home({ me }: { me: Me }) {
           onPress={others.length > 0 ? () => setPicking((p) => !p) : undefined}
           expanded={picking}
           right={
-            tab === 'home' && mayShop && !notifying && !orderTop ? undefined : (
-              <BellButton count={unread} onPress={openNotifications} />
-            )
+            searchOnTop ? undefined : <BellButton count={unread} onPress={openNotifications} />
           }
         />
+        {barOn && <AnnouncementBar onOpen={openAnnouncement} />}
       </View>
       {picking && (
         <View style={[s.pick, { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
@@ -397,6 +474,7 @@ export function Home({ me }: { me: Me }) {
                                   go={go}
                                   shop={mayShop ? openShop : undefined}
                                   report={openReport}
+                                  letter={pages.includes('letters') ? openLetter : undefined}
                                   orders={
                                     mayViewOrders(me) ? () => openOrdering(ORDERS_ROUTE) : undefined
                                   }
@@ -430,6 +508,7 @@ export function Home({ me }: { me: Me }) {
                           open={openShop}
                           back={backShop}
                           findDocument={findDocument}
+                          firmName={me.firm.name}
                         />
                       )}
                       {tab === 'cart' && ordering && (
@@ -482,6 +561,23 @@ export function Home({ me }: { me: Me }) {
                                             }
                                             role={me.role}
                                             firmName={me.firm.name}
+                                          />
+                                        )}
+                                        {page === 'wishlist' && (
+                                          <WishlistScreen
+                                            onBack={backToYou}
+                                            openProduct={
+                                              mayShop
+                                                ? (id) => openShop({ name: 'product', id })
+                                                : undefined
+                                            }
+                                          />
+                                        )}
+                                        {page === 'letters' && (
+                                          <LettersScreen
+                                            key={letterOpen.n}
+                                            initialOpen={letterOpen.id}
+                                            onBack={backToYou}
                                           />
                                         )}
                                         {page === 'documents' && (
@@ -564,8 +660,9 @@ export function Home({ me }: { me: Me }) {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.floor },
-  /** Ruling 350: the band behind the search, under the status bar; white with a hairline (387). */
-  top: { backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.line300 },
+  /** Ruling 350: the band behind the search, under the status bar; the light search band with a
+   *  hairline (Ruling 410). */
+  top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   grow: { flex: 1 },
   hidden: { display: 'none' },
   firmRole: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },

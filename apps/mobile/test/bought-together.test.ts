@@ -86,6 +86,8 @@ const card = (n: number, name: string, over: object = price('900.00')) => ({
   isNew: false,
   bundle: null,
   offerCount: 0,
+  isBestseller: false,
+  isBack: false,
   ...over,
 });
 const product = (over: Partial<Product> = {}): Product => ({

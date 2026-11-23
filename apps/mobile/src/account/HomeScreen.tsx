@@ -22,7 +22,7 @@ import {
 import { CatalogueRails } from '../shop/HomeRails';
 import type { ShopRoute } from '../shop/model';
 import { SummaryCards } from '../home/TopBar';
-import { fontFamily, lift, r, t } from '../theme';
+import { cardGap, fontFamily, lift, r, t } from '../theme';
 import { StackView } from '../nav/StackView';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { GroNextSlides } from './GroNextSlides';
@@ -32,6 +32,7 @@ import { accountLines, thisFinancialYear, type Dest } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import { TeamSheet } from './Team';
 import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
+import { LettersStrip } from './LettersScreen';
 
 /**
  * C9: an open document still owed, with its due badge. The line under the amount reads as the
@@ -145,7 +146,10 @@ export function HomeScreen({
   shop,
   report,
   orders,
+  letter,
 }: {
+  /** Ruling 401: open one letter (the New letters strip); absent for a role without Letters. */
+  letter?: (id: string) => void;
   me: Me;
   today: string;
   go: (t: Dest) => void;
@@ -199,6 +203,11 @@ export function HomeScreen({
               >
                 {/* Ruling 350: the search sits in the top band now; the rails, then the summary cards. */}
                 {shop && <CatalogueRails open={shop} />}
+                <LettersStrip
+                  may={letter !== undefined}
+                  onAll={() => go('letters')}
+                  onOpen={(id) => letter?.(id)}
+                />
                 <SummaryCards
                   today={today}
                   orders={orders !== undefined}
@@ -353,7 +362,7 @@ export function HomeScreen({
 
 export const h = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: t.floor },
-  body: { gap: 8, paddingBottom: 16 },
+  body: { gap: cardGap, paddingBottom: 16 },
   moneyLabel: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   figSub: { fontSize: 13, color: t.ink600 },
   sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },

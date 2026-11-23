@@ -36,7 +36,7 @@ const ON = { deliveries: true };
 
 describe('order notices (plan 13, Ruling 259)', () => {
   it('order is in-app only, for owner and purchaser, and only while ordering is on', () => {
-    expect(IN_APP_ONLY_KINDS).toEqual(['order', 'issue']);
+    expect(IN_APP_ONLY_KINDS).toEqual(['order', 'issue', 'letter']);
     expect(MESSAGE_KINDS).not.toContain('order');
     expect(NOTIFICATION_PERMISSION.order).toBe('orders.view');
     for (const r of ROLES) expect(kindsFor(r, OFF)).not.toContain('order');
@@ -93,8 +93,10 @@ describe('notification kinds and roles (Ruling 188)', () => {
       'receipt',
       'offer',
       'launch',
+      'letter',
     ]);
     expect(kindsFor('accounts', OFF)).toContain('receipt');
+    expect(kindsFor('accounts', OFF)).not.toContain('letter');
     expect(kindsFor('purchaser', OFF)).not.toContain('receipt');
     expect(kindsFor('viewer', OFF)).toEqual(['invoice', 'credit_note', 'offer', 'launch']);
     expect(kindsFor('viewer', ON)).toEqual(expect.arrayContaining(['dispatched', 'delivered']));

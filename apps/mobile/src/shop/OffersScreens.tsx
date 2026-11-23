@@ -8,6 +8,7 @@ import {
   ProductsResponse,
   benefitRows,
   brandTerms,
+  customerOffers,
   offerPath,
   offersPath,
   productsPath,
@@ -28,6 +29,7 @@ import { m_ } from './ShopScreens';
 import {
   BackRow,
   CatalogueNotice,
+  ExplainLink,
   Note,
   OfferChips,
   OfferTile,
@@ -186,6 +188,9 @@ export function OfferView({
         <Text style={o_.headline}>{o.headline}</Text>
         <OfferChips o={o} />
         <Text style={o_.dates}>{validText(o.validFrom, o.validTo)}</Text>
+        {customerOffers([o]).length > 0 && (
+          <ExplainLink onPress={() => nav.open({ name: 'explain', offer: o.id })} />
+        )}
       </View>
       <Sheet label="What the offer gives">
         <SectionHeader title="What the offer gives" />

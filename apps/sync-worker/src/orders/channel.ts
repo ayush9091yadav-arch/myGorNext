@@ -217,6 +217,8 @@ export class FakeOrderChannel implements OrderChannel, OrderIssueChannel {
   private readonly names = new Map<string, string>();
   private readonly states = new Map<string, OrderStatusEntry>();
   private readonly firms = new Map<string, string>();
+  /** Ruling 402: a pushed pickup's booking, answered as `booked` until setStatus says more. */
+  private readonly bookings = new Map<string, NonNullable<OrderStatusEntry['pickup']>>();
   private n = 0;
   /** The next pushes answer this instead of an ack (tests). */
   nextAnswers: PushAnswer[] = [];
@@ -241,7 +243,18 @@ export class FakeOrderChannel implements OrderChannel, OrderIssueChannel {
       name = `${kind === 'order' ? 'SOA' : 'SOA-CR'}-DEV-${String(this.n).padStart(5, '0')}`;
       this.names.set(id, name);
     }
-    if (kind === 'order') this.firms.set(id, parsed.firm);
+    if (kind === 'order') {
+      this.firms.set(id, parsed.firm);
+      const p = (parsed as { pickup?: { branch: string; date: string; slot: string } }).pickup;
+      if (p !== undefined)
+        this.bookings.set(id, {
+          state: 'booked',
+          at: null,
+          branch: p.branch,
+          date: p.date,
+          slot: p.slot,
+        });
+    }
     return Promise.resolve({ kind: 'ack', name });
   }
 
@@ -249,13 +262,17 @@ export class FakeOrderChannel implements OrderChannel, OrderIssueChannel {
     const forced = this.nextStatus.shift();
     if (forced !== undefined) return Promise.resolve(forced);
     const req = JSON.parse(body.toString('utf8')) as { v?: number; ids: string[] };
-    // A v1 request gets a v1 answer, as Sales Connect does (Ruling 397).
-    const v1 = req.v === 1;
-    const asV1 = (e: OrderStatusEntry): OrderStatusEntry =>
-      !v1
-        ? e
+    // A v1 request gets a v1 answer, as Sales Connect does (Ruling 397); only v3 carries the
+    // pickup (Ruling 402).
+    const v = req.v === 1 ? 1 : req.v === 2 ? 2 : 3;
+    const v1 = v === 1;
+    const asV1 = (e: OrderStatusEntry): OrderStatusEntry => {
+      const { pickup, ...rest } = e;
+      const out: OrderStatusEntry = v === 3 ? { ...rest, pickup: pickup ?? null } : rest;
+      return !v1
+        ? out
         : {
-            ...e,
+            ...out,
             state:
               e.state === 'part_approved'
                 ? 'received'
@@ -263,27 +280,31 @@ export class FakeOrderChannel implements OrderChannel, OrderIssueChannel {
                   ? 'approved'
                   : e.state,
           };
+    };
     const orders: OrderStatusEntry[] = [];
     const unknown: string[] = [];
     for (const id of req.ids) {
       const s = this.states.get(id);
       if (s !== undefined) orders.push(asV1(s));
       else if (this.firms.has(id))
-        orders.push({
-          id,
-          firm: this.firms.get(id) ?? '',
-          state: 'received',
-          stateAt: new Date().toISOString(),
-          lines: [],
-          invoices: [],
-          changes: [],
-        });
+        orders.push(
+          asV1({
+            id,
+            firm: this.firms.get(id) ?? '',
+            state: 'received',
+            stateAt: new Date().toISOString(),
+            lines: [],
+            invoices: [],
+            changes: [],
+            pickup: this.bookings.get(id) ?? null,
+          }),
+        );
       else unknown.push(id);
     }
     return Promise.resolve({
       kind: 'ok',
       json: {
-        v: v1 ? 1 : 2,
+        v,
         kind: 'order_status',
         generatedAt: new Date().toISOString(),
         orders,
@@ -297,9 +318,17 @@ export class FakeOrderChannel implements OrderChannel, OrderIssueChannel {
     id: string,
     state: ScOrderState,
     extra: Partial<Omit<OrderStatusEntry, 'id' | 'state'>> = {},
+    pickup?: 'booked' | 'ready' | 'collected',
   ): boolean {
     const firm = this.firms.get(id);
     if (firm === undefined) return false;
+    const booking = this.bookings.get(id);
+    if (pickup !== undefined && booking !== undefined)
+      this.bookings.set(id, {
+        ...booking,
+        state: pickup,
+        at: pickup === 'booked' ? null : new Date().toISOString(),
+      });
     const before = this.states.get(id);
     this.states.set(id, {
       id,
@@ -309,6 +338,7 @@ export class FakeOrderChannel implements OrderChannel, OrderIssueChannel {
       lines: before?.lines ?? [],
       invoices: before?.invoices ?? [],
       changes: before?.changes ?? [],
+      pickup: this.bookings.get(id) ?? before?.pickup ?? null,
       ...extra,
     });
     return true;

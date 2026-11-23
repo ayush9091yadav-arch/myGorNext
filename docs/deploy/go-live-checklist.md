@@ -78,7 +78,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
     `ORDER_PUSH_URL` and `ORDER_STATUS_URL` (https). Only once Sales Connect has built SC-7
     (`docs/order-request-contract.md`, section 7). "Help with this order" (Ruling 405) adds
     `ORDER_ISSUE_PUSH_URL` and `ORDER_ISSUE_STATUS_URL` (https, both or neither, same keys) once
-    Sales Connect has the endpoints of section 8; until then requests for help wait in their outbox.
+    Sales Connect has the endpoints of section 9; until then requests for help wait in their outbox.
     The same values go into the Sales Connect settings, under that project's own process.
 - [ ] **Document PDF reader key** (Rulings 282, 287; `docs/pdf-store-contract.md`): in AWS IAM,
       create the user `mygronext-reader` (no console access) with the inline policy
