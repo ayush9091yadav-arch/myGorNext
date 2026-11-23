@@ -5,6 +5,7 @@ import {
   isGaming,
   mixBrands,
   parseSpecs,
+  readSpecs,
   rankSimilar,
   type SimilarCandidate,
   specChips,
@@ -566,5 +567,77 @@ describe('ranking (Ruling 415)', () => {
     expect(r.items.map((x) => x.id)).not.toContain('8g');
     expect(r.items.map((x) => x.id)).not.toContain('i7'); // one step allowed, but ranked after all i5s
     expect(r.items[0]?.why).toBe('Core i5 · 16 GB · 512 GB · 15.6"');
+  });
+});
+
+describe('agreed with Sales Connect (Ruling 420)', () => {
+  const read = (g: string, n: string) => parseSpecs(g, n);
+
+  it('reads the 19 names it had wrong, as the makers list them', () => {
+    for (const n of [
+      'Whirlpool Ref (20807) FP 263D PROTTON ROY ALPHA STEEL (N)',
+      'Whirlpool Ref (20812) FP 283D PROTTON ROY ALPHA STEEL (N)',
+      'Whirlpool Ref (20816) FP 313D PROTTON ROY STEEL KNIGHT (N)',
+      'Whirlpool Ref (20705) FP 343D PROTTON ROY ALPHA STEEL (N)',
+    ])
+      expect(read('Refrigerator', n)).toMatchObject({ cooling: 'FF', door: 'multi' });
+    expect(read('Washing Machine', 'Washing Machine BPL BTW-7000MXSG 7.0KG')).toMatchObject({
+      auto: 'fully',
+      load: 'top',
+    });
+    for (const n of [
+      'Washing Machine BPL BFW-6000MXCW 6.0KG',
+      'Washing Machine Kelvinator KWF-C700SG 7.0KG Silver Grey',
+    ])
+      expect(read('Washing Machine', n)).toMatchObject({ auto: 'fully', load: 'front' });
+  });
+
+  it('an indoor or outdoor AC unit alone never matches a complete set', () => {
+    const set = read('A.C.', 'Air Conditioner Vestar Inverter 3 Star (VASYB123IIFT) Idu. & Odu.')!;
+    const indoor = read('A.C.', 'Air Conditioner Vestar Inverter 3 Star (VASYB123IIFT)')!;
+    const outdoor = read('A.C.', 'Air Conditioner Vestar Inverter 3 Star (VAOYB123IIFT)')!;
+    expect([set, indoor, outdoor].map((s) => (s.kind === 'ac' ? s.unit : null))).toEqual([
+      'complete',
+      'indoor',
+      'outdoor',
+    ]);
+    expect(specDistance(set, indoor)).toBeNull();
+    expect(specDistance(indoor, set)).toBeNull();
+    expect(specDistance(indoor, outdoor)).toBeNull();
+    expect(specDistance(set, set)).not.toBeNull();
+    // stored specs from before the unit existed read back as a complete set
+    expect(
+      readSpecs({ kind: 'ac', tons: 1, type: 'split', star: 3, inverter: true }),
+    ).toMatchObject({ unit: 'complete' });
+  });
+
+  it('reads Smart from the TV item group name', () => {
+    const name = 'Led BPL 43FHD Hometheatre 43FG220 Tv';
+    expect(read('Led-TV-Smart', name)).toMatchObject({ smart: true });
+    expect(read('Led-TV (18%)', name)).toMatchObject({ smart: null });
+  });
+
+  it('reads the Vestar, Whirlpool and Intex model codes', () => {
+    expect(read('Washing Machine', 'Washing Machine Vestar VWTFL65E1WW')).toMatchObject({
+      kg: 6.5,
+      load: 'front',
+      auto: 'fully',
+    });
+    expect(read('Washing Machine', 'Washing Machine Vestar VWDTT72DXBL')).toMatchObject({
+      kg: 7.2,
+      auto: 'semi',
+    });
+    expect(
+      read('Washing Machine', 'Whirlpool WM (30197) ACE 7.2 SUPREME PLUS (CORAL RED) (5YR)'),
+    ).toMatchObject({ kg: 7.2, load: 'top', auto: 'semi' });
+    expect(read('Led-TV-Smart', 'Led Intex SFF4321 TV SMT (2 Years)')).toMatchObject({
+      inches: 43,
+      resolution: 'FHD',
+    });
+    expect(read('A.C.', 'Air Conditioner Vestar Split 3 Star (VASYR183BAH)')).toMatchObject({
+      tons: 1.5,
+      type: 'split',
+      unit: 'indoor',
+    });
   });
 });

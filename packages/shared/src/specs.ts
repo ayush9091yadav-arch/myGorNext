@@ -54,6 +54,8 @@ export const AcSpecs = z.object({
   type: z.enum(['split', 'window', 'cassette', 'tower', 'portable']).nullable(),
   star: z.number().int().min(1).max(5).nullable(),
   inverter: z.boolean().nullable(),
+  /** An indoor or outdoor unit sold alone never matches a complete set (Ruling 420). */
+  unit: z.enum(['complete', 'indoor', 'outdoor']).default('complete'),
 });
 export const TvSpecs = z.object({
   kind: z.literal('tv'),
@@ -141,7 +143,6 @@ export function specKindOf(groupName: string): SpecKind | null {
 }
 
 const num = (s: string | undefined) => (s === undefined ? null : Number.parseFloat(s));
-const STAR = /\b([1-5])\s*star\b/i;
 
 // ---------------------------------------------------------------------------------------------
 // Refrigerators. Real names: "Refrigerator Midea 2 Star MRD190D3CBDB C Flower With Base Drawer
@@ -150,62 +151,67 @@ const STAR = /\b([1-5])\s*star\b/i;
 // Compartment CST22W33PI 226L ...", "Whirlpool Ref (71244) 215 IMPC ROY 4S INV ALPHA STEEL(P)-E".
 // ---------------------------------------------------------------------------------------------
 
-/** Whirlpool's own range words: Intellifresh / Neo / Protton are frost free, the rest direct cool. */
-const WHIRLPOOL_FF = /\b(if|ifpro|neo|fp)\b/i;
-const WHIRLPOOL_DC = /\b(impc|impro|imfr|genius|vmpro|icemagic|vitamagic)\b/i;
+/** Star rating as the names say it: "3 Star", or Whirlpool's "3S" / "(2S)". */
+const starOf = (low: string): number | null => {
+  const m = low.match(/\b([1-5])\s*star\b/) ?? low.match(/\(?\b([1-5])s\b\)?/);
+  return m ? Number(m[1]) : null;
+};
+const isInverter = (low: string) => /\binverter\b|\binv\b|\binv\d/.test(low);
 
+// Read as Sales Connect reads them (sales_connect/ce_specs.py, owner 23-11-2026: the two apps agree).
 export function fridgeSpecs(name: string): FridgeSpecs | null {
-  const t = name;
-  const whirlpool = /^whirlpool\s+ref\b/i.test(t);
-  let litres: number | null = null;
-  const l = t.match(/(?:^|[\s\-(])(\d{2,3})\s?l(?:tr?s?)?\b/i);
-  if (l) litres = num(l[1]);
-  if (litres === null && whirlpool) {
-    const rest = t.replace(/^whirlpool\s+ref\s*\(\d+\)/i, ' ');
-    const w = rest.match(/(?:^|\s)(?:df)?(\d{3})(?:[a-z]{1,2})?(?=\s|$)/i);
-    if (w) litres = num(w[1]);
-  }
-
-  const sbs = /\bsbs\b|side\s*by\s*side/i.test(t);
-  const multi = /french\s*door|multi\s*door|\b[34]\s*door\b|cross\s*door/i.test(t);
+  const low = name.toLowerCase();
   let cooling: 'DC' | 'FF' | null = null;
-  if (/\bdc\b|\bdirect\s*cool/i.test(t)) cooling = 'DC';
-  else if (
-    /\bff\b|frost\s*free|fridge\s*freezer|bottom\s*freezer|free\s*standing/i.test(t) ||
-    sbs ||
-    multi
-  )
-    cooling = 'FF';
-  else if (/single\s*door|mini\s*bar|\bcompact\b/i.test(t)) cooling = 'DC';
-  else if (whirlpool && WHIRLPOOL_FF.test(t)) cooling = 'FF';
-  else if (whirlpool && WHIRLPOOL_DC.test(t)) cooling = 'DC';
-  // The maker's model code: BRD- / KRD- / MRD / MDRD / GRDN- / IRDG = direct cool ("RD"),
-  // BRF- / KRF- = frost free, GR-RT / MDRT = top-mount frost free, BRS- / GR-RS = side by side,
-  // BRC- / KRC- = compact (direct cool).
-  else if (/\b[a-z]{0,3}rd[a-z]{0,2}-?\d/i.test(t)) cooling = 'DC';
-  else if (/\b[a-z]{0,2}rf-|\b(?:gr-|md)rt\d|\bgr-rt/i.test(t)) cooling = 'FF';
-  else if (/\b[a-z]{0,2}rc-/i.test(t)) cooling = 'DC';
-
   let door: FridgeSpecs['door'] = null;
-  if (sbs) door = 'side-by-side';
-  else if (multi) door = 'multi';
-  else if (/double\s*door/i.test(t)) door = 'double';
-  else if (/single\s*door|mini\s*bar|\bcompact\b/i.test(t)) door = 'single';
-  else if (cooling === 'DC') door = 'single';
-  else if (cooling === 'FF') door = 'double';
-
+  if (/\bsbs\b|side\s*by\s*side/.test(low)) {
+    cooling = 'FF';
+    door = 'side-by-side';
+  } else if (/french\s*door|multi\s*door|\bfdbm\b/.test(low)) {
+    cooling = 'FF';
+    door = 'multi';
+  } else if (/\bmini\s*bar\b|\bcompact\b/.test(low)) {
+    cooling = 'DC';
+    door = 'single';
+  } else if (/\bfp\s*\d{3}d\b/.test(low)) {
+    // Whirlpool FP 263D Protton: three doors, frost free (maker's listing, Ruling 420).
+    cooling = 'FF';
+    door = 'multi';
+  } else if (
+    /\bff\b|frost\s*free|\bff-|fridge\s*freezer|free\s*standing|\bneo\b|\bif\b|\bifpro\b|\bif\s*inv\b|\bref\s*\(2\d{4}\)/.test(
+      low,
+    )
+  )
+    cooling = 'FF'; // Whirlpool's own codes: (2xxxx) frost free, (7xxxx) direct cool
+  else if (
+    /\bdc\b|\bdc-|direct\s*cool|\bimpc\b|\bimpro\b|\bimfr\b|single\s*door|\bgrdn?-|\birdg\d|\bref\s*\(7\d{4}\)/.test(
+      low,
+    )
+  )
+    cooling = 'DC';
+  if (door === null && cooling) {
+    if (/triple\s*door|3\s*door/.test(low)) door = 'multi';
+    else if (cooling === 'DC') door = 'single';
+    else door = 'double';
+  }
+  // "FF Convertible-252L/275L": the first figure; "DC-190L", "303L", "205 IMPC" (Whirlpool: litres before the range)
+  const cap =
+    low.match(/(\d{2,3})\s*(?:l|ltr|ltrs|lts|litres?)\b/) ??
+    low.match(/\bref\s*\(\d+\)\s*(?:neo\s*)?(\d{3})/) ??
+    low.match(/\b(\d{3})\s*(?:impc|impro|imfr|elt|lh|gd|prm)\b/) ??
+    low.match(/\b(?:inv|cnv|bm)\s*(?:\w+\s+)?(\d{3})\b/) ??
+    low.match(/\b(?:df|sp|fp\s?)(\d{3})d?\b/);
+  const litres = cap && Number(cap[1]) >= 30 && Number(cap[1]) <= 999 ? Number(cap[1]) : null;
   if (litres === null && cooling === null) return null;
-  const st = t.match(STAR) ?? (whirlpool ? t.match(/\b([1-5])\s?s\b/i) : null);
   return {
     kind: 'fridge',
     litres,
     cooling,
     door,
-    star: st ? Number(st[1]) : null,
-    inverter: /\binverter\b|\binv\b/i.test(t) ? true : null,
-    convertible: /non\s*convertible/i.test(t)
+    star: starOf(low),
+    inverter: isInverter(low) ? true : null,
+    convertible: /non\s*convertible/.test(low)
       ? false
-      : /convertible|\bcnv\b|\bconvert\b/i.test(t)
+      : /convertible|\bcnv\b|\bconvert\b/.test(low)
         ? true
         : null,
   };
@@ -217,48 +223,87 @@ export function fridgeSpecs(name: string): FridgeSpecs | null {
 // "Air Conditioner Vestar Window 3 Star (VAWYA123FIT)".
 // ---------------------------------------------------------------------------------------------
 
-/** Thousands of BTU/h to tons, as the makers label them (18K and 19K are both 1.5 ton). */
+/** Thousands of BTU/h on the name or in the model code to tons, as the makers label them. */
 const BTU_TONS: Readonly<Record<number, number>> = {
   9: 0.75,
+  10: 0.8,
   12: 1,
-  15: 1.25,
+  13: 1,
+  17: 1.5,
   18: 1.5,
   19: 1.5,
+  20: 1.6,
+  21: 1.8,
   22: 1.8,
   24: 2,
-  30: 2.5,
-  36: 3,
+  25: 2,
 };
+/** Model-code families seen in the item master: the BTU figure and, when there, the star digit after it. */
+const AC_CODES: readonly RegExp[] = [
+  /\bva[sowa][a-z]{1,3}(\d{2})(\d)/, // Vestar VASYR183BAH, VAOKR123X5H, VAWYA183FIH
+  /\bsac(\d{2})(\d)/, // Intex SAC183I
+  /\bins(\d{2})/, // Intex INS18CU7L
+  /\bcai(\d{2})\w{2}(\d)/, // Carrier CAI18CE3R34F0
+  /\bmai(\d{2})\w{2}(\d)/, // Midea MAI24SD3R32F0
+  /\bbas-[vfi](\d{2})(\d)/, // BPL BAS-V183ATFG, BAS-F122ATFC
+  /\bkas-[vxyi](\d{2})/, // Kelvinator KAS-X18320B
+  /\bbs-v(\d{2})/, // BPL BS-V123SX20
+  /\blps-(?:in|fs)(\d{2})k/, // Livpure LPS-IN19K3SW
+  /\bhy\d?smd(\d{2})k/, // Hyundai HY3SMD18K3IN
+  /\b[sw]a\s?(\d{2})[a-z]/, // SA18MC5CGED, WA 18CU3ED
+  /\bss\s?(\d{2})(\d)/, // SS 123TC-CB
+];
 
+// Read as Sales Connect reads them (sales_connect/ce_specs.py, owner 23-11-2026: the two apps agree).
 export function acSpecs(name: string): AcSpecs | null {
-  const t = name;
-  const ton = t.match(/\b(\d(?:\.\d{1,2})?)\s*(?:tons?|t)\b/i);
-  let tons = ton ? num(ton[1]) : null;
+  const low = name.toLowerCase();
+  let tons: number | null = null;
+  let found: RegExpMatchArray | null =
+    low.match(/(?<![a-z\d.])(\d(?:\.\d{1,2})?)\s*-?\s*(?:ton|tr|t)\b/) ??
+    low.match(/\bsin(\d(?:\.\d)?)t\d/) ??
+    low.match(/\bfs(\d(?:\.\d)?)t\d/);
+  if (found) tons = Number(found[1]);
+  let star = starOf(low);
   if (tons === null) {
-    const k = t.match(/\b(\d{1,2})\s?k\b/i);
-    tons = k ? (BTU_TONS[Number(k[1])] ?? null) : null;
+    found = low.match(/\b(\d{2})\s?k\b/);
+    if (found && BTU_TONS[Number(found[1])] !== undefined) tons = BTU_TONS[Number(found[1])]!;
   }
-  const stated = tons !== null;
-  if (tons === null) {
-    // The model code in brackets starts with letters, then the thousands of BTU/h: Vestar
-    // (VASYA183IF6T), Intex (INS12CU2L-2W, SAC123I), (SA12CU3CGED-BR), (SS 123TC-CB).
-    const code = t.match(/\(\s*[a-z]{1,6}\s?(09|12|15|18|19|22|24)/i);
-    tons = code ? (BTU_TONS[Number(code[1])] ?? null) : null;
+  for (const pattern of AC_CODES) {
+    const code = low.match(pattern);
+    if (!code) continue;
+    const btu = Number(code[1]);
+    if (tons === null && BTU_TONS[btu] !== undefined) tons = BTU_TONS[btu]!;
+    if (star === null && code[2] !== undefined && '12345'.includes(code[2])) star = Number(code[2]);
+    break;
   }
+  // The type only when the name says it: a word, a stated tonnage (a split) or a maker's code family that is only
+  // ever one type; a bare code ("(SA12CU3CGED)", "(WA 18CU3ED)") says nothing.
+  const stated = found !== null || /\b\d{2}\s?k\b/.test(low);
   let type: AcSpecs['type'] = null;
-  if (/\bwindow\b|\bwac\b/i.test(t)) type = 'window';
-  else if (/cassette/i.test(t)) type = 'cassette';
-  else if (/\btower\b/i.test(t)) type = 'tower';
-  else if (/portable/i.test(t)) type = 'portable';
-  else if (/\bsplit\b|\bsac\b|\(sac\d/i.test(t) || stated) type = 'split';
-  const st = t.match(STAR);
-  const inverter = /inverter|\binv\b/i.test(t)
-    ? true
-    : /fixed\s*speed|\bfs\d/i.test(t)
-      ? false
-      : null;
-  if (tons === null && type === null && st === null) return null;
-  return { kind: 'ac', tons, type, star: st ? Number(st[1]) : null, inverter };
+  if (/\bwindow\b|\bvaw|\bwac\b/.test(low)) type = 'window';
+  else if (/\bportable\b/.test(low)) type = 'portable';
+  else if (/\bcassette\b/.test(low)) type = 'cassette';
+  else if (/\btower\b/.test(low)) type = 'tower';
+  else if (
+    stated ||
+    /\bsplit\b|\bsac\b|\(sac\d|\bva[so]|\bins\d|\bcai\d|\bmai\d|\bbas-|\bkas-|\bbs-v|\blps-|\bhy\d?smd/.test(
+      low,
+    )
+  )
+    type = 'split';
+  // A set sold as two codes (Vestar VAS indoor, VAO outdoor) or marked IDU / ODU is a unit alone; an indoor or
+  // outdoor unit never matches a complete set (Ruling 420).
+  const indoor = /\bidu\b/.test(low);
+  const outdoor = /\bodu\b/.test(low);
+  let unit: AcSpecs['unit'] = 'complete';
+  if (indoor && !outdoor) unit = 'indoor';
+  else if (outdoor && !indoor) unit = 'outdoor';
+  else if (!indoor && /\(vas\w+\)/.test(low)) unit = 'indoor';
+  else if (!indoor && /\(vao\w+\)/.test(low)) unit = 'outdoor';
+  // An AC's compressor only when the name says it (fixed speed or inverter).
+  const inverter = /fixed\s*speed|\bfs\d/.test(low) ? false : isInverter(low) ? true : null;
+  if (tons === null && type === null && star === null) return null;
+  return { kind: 'ac', tons, type, star, inverter, unit };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -267,41 +312,53 @@ export function acSpecs(name: string): AcSpecs | null {
 // ---------------------------------------------------------------------------------------------
 
 const TV_SIZES = new Set([
-  16, 19, 20, 22, 24, 28, 32, 39, 40, 42, 43, 48, 49, 50, 55, 58, 60, 65, 70, 75, 77, 85, 86, 98,
+  16, 19, 20, 21, 22, 24, 26, 28, 32, 39, 40, 42, 43, 48, 50, 55, 58, 60, 65, 70, 75, 85, 86, 98,
   100,
 ]);
+const SMART_WORDS =
+  /\bsmart\b|\bsmt\b|android|google|\bgtv|webos|tizen|\bwtv\b|jiotv|\bcloud\b|\blinux\b|\bai\b/;
 
-export function tvSpecs(name: string): TvSpecs | null {
+// Read as Sales Connect reads them (sales_connect/ce_specs.py, owner 23-11-2026: the two apps agree).
+// `groupName` is the item group as SAP has it: the "Smart" TV group says Smart when the name does not.
+export function tvSpecs(name: string, groupName = ''): TvSpecs | null {
   const t = name.replace(/”/g, '"');
+  const low = t.toLowerCase();
   let inches: number | null = null;
-  const explicit = t.match(/\b(\d{2,3})\s*(?:"|''|inch|in\b|cm\b)/i);
-  if (explicit) inches = num(explicit[1]);
+  const explicit = low.match(/(\d{2})\s*(?:inch|"|'')/);
+  if (explicit && TV_SIZES.has(Number(explicit[1]))) inches = Number(explicit[1]);
   if (inches === null) {
-    const coded = t.match(
-      /\b(\d{2,3})\s?(?:hd|fhd|uhd|u|q|f|h|miniled|mini\s?led|4k)(?![a-z0-9])/i,
-    );
-    if (coded && TV_SIZES.has(Number(coded[1]))) inches = num(coded[1]);
-  }
-  if (inches === null) {
-    for (const m of t.matchAll(/(?:^|\s)(\d{2,3})(?=\s|$)/g))
+    // "32HD", "43FHD", "55U", "55Q", "75MiniLed", "43 4K", "32 HD", "VG 32 AI"
+    for (const m of low.matchAll(
+      /\b(\d{2})\s?(?=uhd\b|fhd\b|hd\b|u\b|q\b|f\b|ff\b|minileds?\b|4k\b|ai\b|qled\b|smart\b)/g,
+    ))
       if (TV_SIZES.has(Number(m[1]))) {
-        inches = num(m[1]);
+        inches = Number(m[1]);
         break;
       }
   }
   if (inches === null) {
-    // Intex, JVC, Hyundai and VG model codes start with the size: SFF4321, U5503, LT-32N385.
-    const code = t.match(
-      /\b(?:intex|vg|jvc|hyundai)\b.*?\b(?:[a-z]{1,4}-?)?(\d{2})\d{1,3}[a-z]*\b/i,
-    );
-    if (code && TV_SIZES.has(Number(code[1]))) inches = num(code[1]);
+    // The model code: Intex SHV4040 / 5015 / WOS6530U, BPL GTV32HE5341, LG 55UK6360, LG 32MN58H
+    for (const m of low.matchAll(/\b(?:led\s+)?[a-z]{0,6}(\d{2})(?:\d{2}|[a-z]{1,2}\d)/g))
+      if (TV_SIZES.has(Number(m[1]))) {
+        inches = Number(m[1]);
+        break;
+      }
   }
   let resolution: TvSpecs['resolution'] = null;
-  // BPL writes the resolution after the size (43UHD, 55U-…, 43F-…, 32H-…); VG in its model
-  // code (VG32H…, VG43U…); a Mini LED set is 4K.
-  if (/4k|uhd|2160p|\b\d{2}\s?u(?:[\s-]|$)|\bvg\d{2}u|mini\s?led/i.test(t)) resolution = '4K';
-  else if (/fhd|full\s*hd|1080p|\b\d{2}\s?f[\s-]|\bvg\d{2}f/i.test(t)) resolution = 'FHD';
-  else if (/\bhd\b|\d{2}hd\b|hd\s*ready|720p|\b\d{2}h[\s-]|\bvg\d{2}h/i.test(t)) resolution = 'HD';
+  if (
+    /uhd\b|\b4k\b|\b\d{2}u\b|\b\d{2}u-|\b\d{2}uf\d|\b\d{2}ug\d|\b\d{2}uk\d|minileds?\b|\bs[g]?u[a-z]*\d{4}|\bwos\d{4}u|\bvg\d{2}u/.test(
+      low,
+    )
+  )
+    resolution = '4K';
+  else if (
+    /fhd\b|full\s*hd|\b\d{2}f\b|\b\d{2}f-|\b\d{2}ff\d|\b\d{2}fg\d|\bsf[a-z]?\d{4}|\bvg\d{2}f/.test(
+      low,
+    )
+  )
+    resolution = 'FHD';
+  else if (/(?<![fu])hd\b|\b\d{2}h-|\b\d{2}h[fg]\d|\bsh[a-z]?\d{4}|\bhvb|\bvg\d{2}h/.test(low))
+    resolution = 'HD';
   let os: string | null = null;
   if (/google|\bgtv\b/i.test(t)) os = 'Google TV';
   else if (/android/i.test(t)) os = 'Android';
@@ -309,15 +366,15 @@ export function tvSpecs(name: string): TvSpecs | null {
   else if (/tizen/i.test(t)) os = 'Tizen';
   else if (/linux|coolita/i.test(t)) os = 'Linux';
   else if (/cloud/i.test(t)) os = 'Cloud';
-  const smart = os !== null || /smart|\bsmt\b/i.test(t) ? true : null;
+  const smart = SMART_WORDS.test(low) || /smart/i.test(groupName) ? true : null;
   const panel = /mini\s?led/i.test(t)
     ? 'Mini LED'
-    : /\bqled\b/i.test(t)
+    : /\bqled\b|\b\d{2}q\b|\b\d{2}q[fg]\d/i.test(t)
       ? 'QLED'
       : /oled/i.test(t)
         ? 'OLED'
         : null;
-  if (inches === null && resolution === null) return null;
+  if (inches === null && resolution === null && smart === null) return null;
   return { kind: 'tv', inches, resolution, smart, os, panel };
 }
 
@@ -326,44 +383,79 @@ export function tvSpecs(name: string): TvSpecs | null {
 // Automatic MWMSA140GDX(KG) 14.0KG ...", "... Bosch Front Load WGA254ZPIN 10.0KG ...".
 // ---------------------------------------------------------------------------------------------
 
+/** Model-code families: [pattern, automatic, load]. */
+const WM_CODES: readonly [RegExp, 'semi' | 'fully', 'top' | 'front'][] = [
+  [/\bkws-|\bbws-|\bbsw-|\bmwmsa|\bvw[dvs]tt|\bwmsa?\d|\biwms|\bgwm/, 'semi', 'top'],
+  [/\bkwt-|\bbwt-|\bbtw-|\bmwmtl|\bvwttl|\baw-|\bwoe|\bma\d{3}w/, 'fully', 'top'],
+  [/\bwmft\d/, 'fully', 'top'], // Intex WMFT60LG
+  [/\bkwf-|\bbwf-|\bbfw-|\bmwmfl|\bvwtfl|\btw-|\bwga|\bwgg|\bwaj|\bmf\d{3}w/, 'fully', 'front'],
+  [/\bwm\s*\(30\d{3}\)|\bace\b|\bsuperb\s*atom|\bsuper\s*wash/, 'semi', 'top'], // Whirlpool (30xxx)
+  [/\bwm\s*\(31\d{3}\)/, 'fully', 'top'], // Whirlpool (31xxx): top loaders
+  [/\b(?:wm\s?)?sa\d{2}|\bwmsd\d/, 'semi', 'top'], // Intex SA80BKFG, WM SA80CR, WMSD62
+  [/\bfa\d{2}/, 'fully', 'top'], // Intex FA65BGPT
+  [/\bstainwash|\bwhitemagic|\bmagic\s*clean/, 'fully', 'top'], // Whirlpool top loaders
+];
+/** The kg figure in a model code: Vestar VWTTL65 = 6.5 kg, Intex WMSA62 = 6.2 kg, Whirlpool ACE 7.5. */
+const WM_CODE_KG: readonly RegExp[] = [
+  /\bvw[a-z]{3}(\d)(\d)/,
+  /\bi?wms[a-z]{0,2}(\d)(\d)/,
+  /\b(?:ace|atom|classic|stainwash[\w\s()]*?|clean)\s+(\d{1,2})\.(\d)\b/,
+  /\batom\s+(\d)(\d)[is]?\b/,
+  /\b(?:wm\s?)?[sf]a(\d)(\d)[a-z]/, // Intex SA65BLPT, FA75BGPT
+  /\bwmsd(\d)(\d)/, // Intex WMSD62PDB
+  /\bwm(?:ft|a)(\d)(\d)/, // Intex WMFT60LG, WMA62
+  /\bwm\s*\(3\d{4}\)\D*?(\d{1,2})\.(\d)\b/, // Whirlpool WM (31432) WHITEMAGIC PREMIER 7.0 GREY
+];
+
+// Read as Sales Connect reads them (sales_connect/ce_specs.py, owner 23-11-2026: the two apps agree).
 export function wmSpecs(name: string): WmSpecs | null {
-  const t = name;
-  let kg: number | null = null;
-  // A washer dryer says wash/dry: "10.5/6.0KG" washes 10.5 kg.
-  const k = t.match(/(\d{1,2}(?:\.\d)?)(?:\/\d{1,2}(?:\.\d)?)?\s*kg\b/i);
-  if (k) kg = num(k[1]);
-  else {
-    // Intex writes the capacity in the model code: SA65 = 6.5 kg, WMSA72 = 7.2, FA75 = 7.5.
-    const c = t.match(
-      /\bintex\b.*?\b(?:wm\s*)?(?:i?wmsgd|wmsa|wmsd|wmft|wms|wma|sa|fa)(\d)(\d)(?=[a-z]|\b)/i,
-    );
-    if (c) kg = Number(`${c[1]}.${c[2]}`);
-  }
-  const machine: WmSpecs['machine'] = /washer\s*dryer/i.test(t)
-    ? 'washer dryer'
-    : /dryer/i.test(t)
-      ? 'dryer'
-      : 'washer';
-  let load: WmSpecs['load'] = null;
+  const low = name.toLowerCase();
   let auto: WmSpecs['auto'] = null;
-  // Model codes: BPL BWS- / BSW- / BTW- and Intex SA, WMSA, WMS, WMSD, IWMSGD are semi
-  // automatic; BPL BWT- / BFW-, Kelvinator KWF-, Intex FA and WMFT fully automatic top load.
-  if (
-    /semi/i.test(t) ||
-    /\b(?:bws|bsw|btw|kws)-|\b(?:wm\s*)?sa\d|\bwmsa|\bwms\d|\bwmsd|\biwmsgd/i.test(t)
-  ) {
+  let load: WmSpecs['load'] = null;
+  if (/semi\s*-?\s*automatic|twin\s*tub/.test(low)) {
     auto = 'semi';
     load = 'top';
-  } else if (/front\s*load/i.test(t)) {
+  }
+  if (/front\s*load/.test(low)) {
     auto = 'fully';
     load = 'front';
-  } else if (/top\s*load|\b(?:bwt|bfw|kwf|kwt)-|\bfa\d|\bwmft/i.test(t)) {
+  } else if (/top\s*load/.test(low) && auto === null) {
     auto = 'fully';
     load = 'top';
-  } else if (/fully/i.test(t)) auto = 'fully';
-  if (machine !== 'washer') {
-    load = machine === 'washer dryer' ? 'front' : null;
-    auto = machine === 'washer dryer' ? 'fully' : null;
+  }
+  if (auto === null)
+    for (const [pattern, a, l] of WM_CODES)
+      if (pattern.test(low)) {
+        auto = a;
+        load = l;
+        break;
+      }
+  if (auto === null && /fully\s*-?\s*automatic/.test(low)) auto = 'fully';
+  let kg: number | null = null;
+  // "10.5/6.0KG" (a washer dryer): the washing figure comes first
+  const k = low.match(/(\d{1,2}(?:\.\d)?)\s*(?:\/\s*\d{1,2}(?:\.\d)?\s*)?kg\b/);
+  if (k) kg = Number(k[1]);
+  else
+    for (const pattern of WM_CODE_KG) {
+      const m = low.match(pattern);
+      if (m) {
+        kg = Number(`${m[1]}.${m[2]}`);
+        break;
+      }
+    }
+  if (kg !== null && !(kg >= 2 && kg <= 20)) kg = null;
+  const machine: WmSpecs['machine'] = /washer\s*dryer/.test(low)
+    ? 'washer dryer'
+    : /dryer/.test(low)
+      ? 'dryer'
+      : 'washer';
+  // A washer dryer is a fully automatic front loader; a dryer alone has neither.
+  if (machine === 'washer dryer') {
+    auto = 'fully';
+    load = 'front';
+  } else if (machine === 'dryer') {
+    auto = null;
+    load = null;
   }
   if (kg === null && auto === null) return null;
   return { kind: 'wm', kg, machine, load, auto };
@@ -481,7 +573,7 @@ export function parseSpecs(groupName: string, itemName: string): ItemSpecs | nul
     case 'ac':
       return acSpecs(itemName);
     case 'tv':
-      return tvSpecs(itemName);
+      return tvSpecs(itemName, groupName);
     case 'wm':
       return wmSpecs(itemName);
     case 'monitor':
@@ -801,7 +893,7 @@ export function specDistance(a: ItemSpecs, b: ItemSpecs): number | null {
     }
     case 'ac': {
       const y = b as AcSpecs;
-      if (a.tons !== y.tons || a.type !== y.type) return null;
+      if (a.tons !== y.tons || a.type !== y.type || a.unit !== y.unit) return null;
       const st = starGap(a.star, y.star);
       if (st !== null && st > 1) return null;
       const inv =
