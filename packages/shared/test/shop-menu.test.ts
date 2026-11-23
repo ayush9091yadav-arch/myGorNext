@@ -150,7 +150,7 @@ describe('tile navigation (Ruling 394)', () => {
     ]);
   });
 
-  test('a brand tile opens the brand store (Ruling 418), with a product photo of the brand', () => {
+  test('a brand tile opens the brand list inside its filter, with a product photo of the brand', () => {
     const t = brandTiles(
       [
         { slug: 'orbit', name: 'Orbit', count: 5 },
@@ -160,9 +160,14 @@ describe('tile navigation (Ruling 394)', () => {
       { category: 'IT' },
     );
     expect(t.map((x) => [x.label, x.photo, x.open])).toEqual([
-      ['Nimbus', ph(4).id, { brand: 'nimbus' }],
-      ['Orbit', null, { brand: 'orbit' }],
+      ['Nimbus', ph(4).id, { list: { category: 'IT', brand: 'nimbus' } }],
+      ['Orbit', null, { list: { category: 'IT', brand: 'orbit' } }],
     ]);
+  });
+
+  test('Ruling 418: a brand tile with no filter opens the brand store', () => {
+    const t = brandTiles([{ slug: 'orbit', name: 'Orbit', count: 5 }], []);
+    expect(t.map((x) => x.open)).toEqual([{ brand: 'orbit' }]);
   });
 
   test('customer offers: by type (Home photos) and by brand, each within has=offer', () => {

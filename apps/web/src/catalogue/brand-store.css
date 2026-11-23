@@ -27,7 +27,7 @@
   align-items: center;
   gap: 12px;
   padding: 18px var(--gut) 16px calc(var(--gut) + 6px);
-  background: linear-gradient(100deg, var(--color-yellow-soft) 0%, var(--card-bg) 78%);
+  background: linear-gradient(100deg, var(--amber-100) 0%, var(--card-bg) 78%);
 }
 /* a thin amber edge, as Amazon's store headers carry the brand's colour */
 .bs-banner::before {

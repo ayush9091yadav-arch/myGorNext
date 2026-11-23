@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CATEGORY_NAMES,
   NO_PRICE_ROLE,
@@ -18,6 +18,7 @@ import {
   type OffersResponse as OffersData,
   type ProductsResponse as ProductsData,
   type Role,
+  visitStoreLabel,
 } from '@mygronext/shared';
 import { CategoryTeam } from '../account/Team';
 import { Chip, HelpCard, SectionHeader, Sheet } from '../account/ui';
@@ -181,7 +182,15 @@ export function OfferView({
   return (
     <>
       <View style={o_.head}>
-        <Text style={o_.brand}>{o.brand.name}</Text>
+        {/* Ruling 418: the offer's brand opens its store. */}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={visitStoreLabel(o.brand.name)}
+          hitSlop={8}
+          onPress={() => nav.open({ name: 'brand', slug: o.brand.slug, title: o.brand.name })}
+        >
+          <Text style={o_.brand}>{o.brand.name}</Text>
+        </Pressable>
         <Text style={o_.title} accessibilityRole="header">
           {o.title}
         </Text>

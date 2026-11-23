@@ -29,7 +29,9 @@ export type ShopRoute =
   | { name: 'offer'; id: string }
   | { name: 'bought' }
   // Ruling 416: "Explain to customer" for a product's offers, or one offer.
-  | { name: 'explain'; product?: string; offer?: string };
+  | { name: 'explain'; product?: string; offer?: string }
+  // Ruling 418: a brand's store; `title` is the brand's name when the opener knows it.
+  | { name: 'brand'; slug: string; title?: string };
 
 export const SHOP_ROOT: ShopRoute = { name: 'shop' };
 
@@ -200,6 +202,9 @@ export interface ShopNav {
   backLabel: string;
   /** Ruling 214: open the Documents tab searched for a number ("Find document <n>"). */
   findDocument?: (n: string) => void;
+  /** Ruling 418: open a letter, or the Letters list on a brand (roles with `letters.view`). */
+  openLetter?: (id: string) => void;
+  openLetters?: (brandCode: string) => void;
 }
 
 /** The "‹ label" of the screen under the open one. */
@@ -216,6 +221,8 @@ export function backLabel(prev: ShopRoute | undefined, from: 'home' | 'shop'): s
       return 'Brand offers';
     case 'offer':
       return 'Brand offer';
+    case 'brand':
+      return `${prev.title ?? fromSlug(prev.slug)} store`;
     case 'bought':
       return 'Bought before';
     case 'explain':
