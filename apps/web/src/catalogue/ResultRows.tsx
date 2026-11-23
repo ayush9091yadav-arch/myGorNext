@@ -9,6 +9,7 @@ import {
   groupTiles,
   popularGroups,
   productPath,
+  searchFixLine,
   similarOrder,
   underItems,
   underRails,
@@ -255,5 +256,31 @@ function Shortcuts({
       </div>
       <TileList tiles={tiles} label={title} />
     </section>
+  );
+}
+
+/**
+ * Ruling 395: over a search the API widened (a dealer word: "fridge") or corrected (a typo:
+ * "refigerator"), Amazon's line "Showing results for <b>refrigerator</b>" and "Search instead
+ * for <typed>" (the same list with exact=1). Nothing when the words matched as typed.
+ */
+export function SearchFix({
+  query,
+  fix,
+}: {
+  query: ListQuery;
+  fix: ProductsResponse['data']['searchFix'];
+}) {
+  const line = searchFixLine(query, fix);
+  if (!line) return null;
+  return (
+    <p className="sfix" role="status">
+      <span>
+        Showing results for <b>{line.showing}</b>
+      </span>
+      <a className="sfix-instead" href={listHash(line.insteadQuery)}>
+        Search instead for {line.instead}
+      </a>
+    </p>
   );
 }

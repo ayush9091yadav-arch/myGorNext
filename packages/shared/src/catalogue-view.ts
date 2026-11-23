@@ -6,6 +6,7 @@ import {
   SlugList,
   type PriceWithheld,
   type ProductsQuery,
+  type ProductsResponse,
 } from './catalogue.js';
 import { formatDmy, formatInr } from './money.js';
 import {
@@ -29,6 +30,7 @@ export type ListQuery = Omit<ProductsQuery, 'cursor'>;
 /** Fixed key order, so one filter is always one path (and one in-memory copy). */
 const KEYS = [
   'q',
+  'exact',
   'category',
   'group',
   'brand',
@@ -232,6 +234,8 @@ export function parseListParams(get: (key: string) => string | null, role: Role)
   const out: ListQuery = {};
   const q = get('q')?.trim().replace(/\s+/g, ' ');
   if (q) out.q = q.slice(0, 120);
+  // Ruling 395: "Search instead for ..." = the words as typed; only with a query.
+  if (q && get('exact') === '1') out.exact = '1';
   const cat = CategoryCode.safeParse(get('category'));
   if (cat.success) out.category = cat.data;
   const group = SlugList.safeParse(get('group'));
@@ -253,6 +257,19 @@ export function parseListParams(get: (key: string) => string | null, role: Role)
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Ruling 395: the line over a search the API widened or corrected, the same on the web and
+ * the app: "Showing results for <showing>" and, as a link to the same list with `exact=1`,
+ * "Search instead for <typed>". Null when the search matched the words as typed.
+ */
+export function searchFixLine(
+  q: ListQuery,
+  fix: ProductsResponse['data']['searchFix'],
+): { showing: string; instead: string; insteadQuery: ListQuery } | null {
+  if (!fix || !q.q || q.exact) return null;
+  return { showing: fix.showing, instead: q.q, insteadQuery: { ...q, exact: '1' } };
+}
 
 /** The API path for one page of a list. */
 export function productsPath(q: ListQuery, cursor?: string): string {

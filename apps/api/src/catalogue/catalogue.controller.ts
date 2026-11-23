@@ -35,7 +35,11 @@ import {
   newLaunches,
   product,
   productsPage,
+  type SearchPlan,
   type SearchTerms,
+  correctedTokens,
+  searchNames,
+  searchPlan,
   searchTerms,
 } from './catalogue.repo.js';
 import {
@@ -89,6 +93,9 @@ const priceFilterUnavailable = () =>
 /** A comma list of slugs, without repeats (the query schema has checked each one). */
 const slugs = (s: string | undefined): string[] | undefined =>
   s === undefined ? undefined : [...new Set(s.split(','))];
+
+/** "Showing results for ..." (Ruling 395). */
+type SearchFix = NonNullable<ProductsResponse['data']['searchFix']>;
 
 /** Distinct zero-result queries stored per IST day (catalogue.search_miss). */
 export const SEARCH_MISS_DAY_CAP = 5000;
@@ -192,27 +199,51 @@ export class CatalogueController {
     const after = qy.cursor === undefined ? undefined : decodeCursor(qy.cursor, sort);
     const terms = searchTerms(qy.q);
 
-    const { r, page, extras } = await this.read(s, async (tx, r) => {
+    const exact = qy.exact === '1';
+
+    const { r, page, extras, searchFix } = await this.read(s, async (tx, r) => {
       // A price order is price information too: with the prices withheld as stale (decision
       // 110), a price sort is refused before any item is read.
       if (priceSort && this.isStale(r)) throw priceSortUnavailable();
       if (priceFilter && this.isStale(r)) throw priceFilterUnavailable();
-      const page = await productsPage(
-        tx,
-        {
-          terms,
-          category: qy.category,
-          groups: slugs(qy.group),
-          brands: slugs(qy.brand),
-          price: priceFilter ? { min, max } : undefined,
-          newOnly: qy.new === '1',
-          sort,
-          after,
-          offers: { live: r.offersLive, offer: qy.offer, has: qy.has },
-        },
-        r.today,
-      );
-      return { r, page, extras: await this.extras(tx, r, page.rows) };
+      const names = terms === null || exact ? null : await searchNames(tx);
+      const planOf = (tokens: string[]) =>
+        searchPlan(tokens, names ?? { groups: [], brands: [] }, exact);
+      const pageOf = (plan: SearchPlan | null) =>
+        productsPage(
+          tx,
+          {
+            plan,
+            category: qy.category,
+            groups: slugs(qy.group),
+            brands: slugs(qy.brand),
+            price: priceFilter ? { min, max } : undefined,
+            newOnly: qy.new === '1',
+            sort,
+            after,
+            offers: { live: r.offersLive, offer: qy.offer, has: qy.has },
+          },
+          r.today,
+        );
+      const plan = terms === null ? null : planOf(terms.tokens);
+      let page = await pageOf(plan);
+      let searchFix: SearchFix | null =
+        plan?.expandedTo == null || terms === null
+          ? null
+          : { kind: 'expanded', showing: plan.expandedTo, original: terms.text };
+      // Ruling 395 (c): nothing found as typed -> try the corrected words (deterministic, so a
+      // later page with the same query takes the same path).
+      if (plan !== null && terms !== null && names !== null && page.total === 0) {
+        const fixed = await correctedTokens(tx, plan, names);
+        if (fixed !== null) {
+          const second = await pageOf(planOf(fixed));
+          if (second.total > 0) {
+            page = second;
+            searchFix = { kind: 'corrected', showing: fixed.join(' '), original: terms.text };
+          }
+        }
+      }
+      return { r, page, searchFix, extras: await this.extras(tx, r, page.rows) };
     });
     if (terms !== null && page.total === 0 && after === undefined && !priceFilter && !qy.new)
       await this.searchMiss(r.today, terms);
@@ -223,6 +254,8 @@ export class CatalogueController {
         nextCursor: page.lastId === null ? null : encodeCursor(sort, page.lastId),
         total: page.total,
         facets: { brands: page.brands, categories: page.categories, groups: page.groups },
+        // Only when the search was widened or corrected (Ruling 395): the plain body is unchanged.
+        ...(searchFix === null ? {} : { searchFix }),
       },
       asOf: r.asOf.toISOString(),
     });

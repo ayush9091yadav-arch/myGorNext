@@ -148,6 +148,11 @@ export const ProductsQuery = z.strictObject({
   minPrice: PriceBound.optional(),
   maxPrice: PriceBound.optional(),
   new: z.literal('1').optional(),
+  /**
+   * Ruling 395: `exact=1` searches the words as typed, without plurals, synonyms or a typo
+   * correction ("Search instead for ...").
+   */
+  exact: z.literal('1').optional(),
 });
 export type ProductsQuery = z.infer<typeof ProductsQuery>;
 
@@ -185,6 +190,20 @@ export const ProductsResponse = withAsOf(
         )
         .default([]),
     }),
+    /**
+     * Ruling 395: set when the search did more than match the words as typed: `corrected` (a
+     * typo, nothing matched as typed) or `expanded` (a dealer word such as "fridge" also
+     * searched its item group). The UI says "Showing results for <showing>" with "Search
+     * instead for <original>" (that link sends `exact=1`).
+     */
+    searchFix: z
+      .object({
+        kind: z.enum(['corrected', 'expanded']),
+        showing: z.string().max(200),
+        original: z.string().max(200),
+      })
+      .nullable()
+      .optional(),
   }),
 );
 export type ProductsResponse = z.infer<typeof ProductsResponse>;

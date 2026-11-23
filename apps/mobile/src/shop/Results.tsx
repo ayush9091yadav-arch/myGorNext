@@ -13,6 +13,7 @@ import {
   popularGroups,
   productPath,
   productsPath,
+  searchFixLine,
   similarOrder,
   underItems,
   underRails,
@@ -284,7 +285,44 @@ export function NoResults({ term, nav }: { term: string; nav: Pick<ShopNav, 'ope
   );
 }
 
+/**
+ * Ruling 395, as the web: "Showing results for <b>refrigerator</b>" over a search the API
+ * widened or corrected, and "Search instead for <typed>" (the same list with exact=1).
+ */
+export function SearchFix({
+  query,
+  fix,
+  onQuery,
+}: {
+  query: ListQuery;
+  fix: ProductsResponse['data']['searchFix'];
+  onQuery: (q: ListQuery) => void;
+}) {
+  const line = searchFixLine(query, fix);
+  if (!line) return null;
+  return (
+    <View style={x.fix} accessibilityLiveRegion="polite">
+      <Text style={x.fixText}>
+        Showing results for <Text style={x.fixShowing}>{line.showing}</Text>
+      </Text>
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => onQuery(line.insteadQuery)}
+        hitSlop={8}
+        style={x.fixInstead}
+      >
+        <Text style={x.fixInsteadText}>Search instead for {line.instead}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const x = StyleSheet.create({
+  fix: { marginTop: 4 },
+  fixText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  fixShowing: { fontFamily: fontFamily.bold, color: t.ink900 },
+  fixInstead: { minHeight: 32, justifyContent: 'center' },
+  fixInsteadText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   row: {
     gap: 10,
     paddingVertical: 12,

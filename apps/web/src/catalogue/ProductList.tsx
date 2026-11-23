@@ -41,7 +41,7 @@ import {
   type ListQuery,
 } from './useCatalogue';
 import { FilterBar, FilterPanel, FilterSheet } from './Filters';
-import { NoResults, ResultRows, UnderRails } from './ResultRows';
+import { NoResults, ResultRows, SearchFix, UnderRails } from './ResultRows';
 import './catalogue.css';
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
@@ -231,6 +231,7 @@ export function ProductList({
               {data.total} {data.total === 1 ? 'item' : 'items'}
             </p>
           )}
+          {data && <SearchFix query={query} fix={data.searchFix} />}
         </div>
         {data && data.total > 0 && (
           <label className="sort">
