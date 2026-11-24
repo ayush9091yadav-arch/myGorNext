@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   ProductResponse,
   ProductsResponse,
@@ -33,8 +33,8 @@ import {
   CatalogueNotice,
   NO_PRICE_ROLE,
   Photo,
+  PriceFig,
   WITHHELD_TEXT,
-  rupees,
 } from './ProductCard';
 import {
   CATEGORY_NAME,
@@ -130,7 +130,7 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
       <>
         {p.bundle && <p className="pp-label">Bundle price</p>}
         <p className="pp-fig">
-          <b>{rupees(p.price.amountInclGst)}</b> <span className="pp-gst">incl. GST</span>
+          <PriceFig amount={p.price.amountInclGst} /> <span className="pp-gst">incl. GST</span>
         </p>
         {p.price.from && <p className="pp-from">Price from {formatDmy(p.price.from)}</p>}
       </>
@@ -146,6 +146,35 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
     <section className="pp-price" aria-label="Price">
       {body}
     </section>
+  );
+}
+
+/**
+ * Ruling 424: on a phone, once the buy box has scrolled up out of sight, a slim bar above the
+ * tab bar keeps the price and "Add to cart" (one unit) in reach. Only with a figure shown, for a
+ * role that may order (AddToCart decides); never for price on request or a withheld price.
+ */
+function StickyBuy({ p, box }: { p: Product; box: RefObject<HTMLElement | null> }) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => {
+      // shown only when the box is above the screen (scrolled past), not below it
+      setPast(!!e && !e.isIntersecting && e.boundingClientRect.bottom < 0);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [box]);
+  const fig = p.priceWithheld ? null : (p.price?.amountInclGst ?? null);
+  if (fig === null) return null;
+  return (
+    <div className={cx('pp-sticky', past && 'on')} aria-hidden={past ? undefined : true}>
+      <p className="pp-sticky-fig">
+        <PriceFig amount={fig} /> <span className="pp-gst">incl. GST</span>
+      </p>
+      <AddToCart compact productId={p.id} name={p.name} priced />
+    </div>
   );
 }
 
@@ -253,6 +282,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   const priced = can(me.role, 'catalogue.price');
   const q = useCatalogueQuery(`/catalogue/products/${id}`, ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
+  const buyBox = useRef<HTMLDivElement>(null);
   // Ruling 398: the page shown is the view (a fetch ahead never is).
   useUsageView('product_view', id);
 
@@ -302,8 +332,9 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           <div className="pp-media">
             <Gallery p={p} />
           </div>
+          {/* Ruling 424: the specifications come before "About this item" */}
+          {specsBlock}
           <AboutItem points={about} />
-          {about.length === 0 && specsBlock}
         </div>
         <div className="pp-col pp-col-r">
           <div className="pp-info">
@@ -335,23 +366,26 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
                 )}
               </ul>
             )}
-            <PriceBlock p={p} priced={priced} />
-            {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
-            <AddToCart
-              productId={p.id}
-              priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
-            />
-            {/* Ruling 400: every role may keep a Wish List. */}
-            <WishButton productId={p.id} name={p.name} />
+            {/* Ruling 424: the buy box (price, units, Add to cart, Wish List), Amazon style */}
+            <div className="pp-buy" ref={buyBox}>
+              <PriceBlock p={p} priced={priced} />
+              {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
+              <AddToCart
+                productId={p.id}
+                priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+              />
+              {/* Ruling 400: every role may keep a Wish List. */}
+              <WishButton productId={p.id} name={p.name} />
+            </div>
             <ProductExtras product={p} />
           </div>
-          {about.length > 0 && specsBlock}
         </div>
       </div>
       <BoughtTogether key={p.id} p={p} />
       <ProductRails p={p} />
       <CategoryTeamCard category={p.category} lead="Need details?" />
       <CatalogueAsOf asOf={q.asOf} />
+      {priced && <StickyBuy p={p} box={buyBox} />}
     </article>
   );
 }

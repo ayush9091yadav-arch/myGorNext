@@ -1217,3 +1217,154 @@ a.fbt-name {
 .pc-spec .pc-w[data-end]::after {
   visibility: hidden;
 }
+
+/* ---------------- Ruling 424: the product page ---------------- */
+.pp-fig .pf {
+  font-size: 28px;
+  line-height: 34px;
+}
+.pp-gst {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-600);
+}
+/* a phone reads: photos, buy box, Specifications, then "About this item" */
+.pp-specs {
+  order: 3;
+}
+.pp-about {
+  order: 4;
+}
+.spec-table th,
+.spec-table td {
+  padding: 10px 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.spec-table th {
+  width: 40%;
+  font-weight: 600;
+  color: var(--ink-600);
+}
+.spec-table td {
+  color: var(--ink-900);
+}
+/* the buy box: price, units and Add to cart, the Wish List */
+.pp-buy {
+  display: grid;
+  gap: 10px;
+}
+.pp-buy .atc {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  margin-top: 4px;
+}
+.pp-buy .units {
+  justify-content: space-between;
+  height: 48px;
+}
+.pp-buy .units-btn {
+  height: 46px;
+}
+.app .pp-buy .atc-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.pp-buy .atc-msg {
+  grid-column: 1 / -1;
+}
+.app .pp-buy .wish-btn {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+/* the slim bar that keeps Add to cart in reach once the buy box has scrolled away (phone) */
+.pp-sticky {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--tabbar) + var(--sa-bot));
+  left: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px calc(var(--gut) + var(--sa-r)) 6px calc(var(--gut) + var(--sa-l));
+  border-top: 1px solid var(--line-300);
+  background: var(--surface);
+  box-shadow: 0 -2px 8px rgba(15, 17, 17, 0.08);
+  transform: translateY(110%);
+  visibility: hidden;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.2s;
+}
+.pp-sticky.on {
+  transform: none;
+  visibility: visible;
+}
+.pp-sticky-fig {
+  margin: 0;
+  min-width: 0;
+}
+.pp-sticky-fig .pf {
+  font-size: 18px;
+  line-height: 22px;
+}
+.pp-sticky-fig .pp-gst {
+  font-size: 11px;
+}
+.pp-sticky .atc {
+  flex: none;
+  width: 168px;
+  margin: 0;
+}
+.app .pp-sticky .atc-btn {
+  min-height: 44px;
+  border-radius: 22px;
+  font-size: 15px;
+}
+.pp-sticky .atc-msg {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-sticky {
+    transition: none;
+  }
+}
+@media (max-width: 767px) {
+  /* room under the last section for the bar */
+  .app .page.pp {
+    padding-bottom: 64px;
+  }
+}
+@media (min-width: 768px) {
+  .pp-sticky {
+    display: none;
+  }
+  .pp-fig .pf {
+    font-size: 32px;
+    line-height: 38px;
+  }
+  .pp-buy {
+    padding: 16px;
+    border: 1px solid #d5d9d9;
+    border-radius: 8px;
+  }
+  .pp-buy .units,
+  .app .pp-buy .atc-btn {
+    height: 40px;
+    min-height: 40px;
+  }
+  .pp-buy .units-btn {
+    height: 38px;
+  }
+}
+.pp-buy .pp-price {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}

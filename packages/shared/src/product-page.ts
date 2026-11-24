@@ -39,7 +39,11 @@ export function aboutItem(name: string): string[] {
   return [];
 }
 
-/** The rows of the Specifications table: listed fields only, placeholders left out. */
+/**
+ * The rows of the Specifications table: the listed fields, then (Ruling 424) the key specs read
+ * from the name, with the same labels and values as the chips, then the warranty; placeholders
+ * left out.
+ */
 export function productSpecs(p: Product, categoryName: string): [string, string][] {
   const rows: [string, string | null][] = [
     ['Brand', specValue(p.brand)],
@@ -47,6 +51,7 @@ export function productSpecs(p: Product, categoryName: string): [string, string]
     ['Product type', specValue(p.group.name)],
     ['Model', modelText(p.model)],
     ['Part number', specValue(p.partNo)],
+    ...(p.specs ?? []).map((c): [string, string] => [c.label, c.value]),
     ['Warranty', specValue(p.warranty)],
   ];
   return rows.filter((r): r is [string, string] => r[1] !== null && r[1] !== '');

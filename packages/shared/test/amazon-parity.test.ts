@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ProductCard, cardTitle, specTitle } from '../src/index.js';
+import { ProductCard, cardTitle, productSpecs, specTitle, type Product } from '../src/index.js';
 
 const base = {
   id: '32aacf33-7b45-4fba-832b-97e7b87a55ef',
@@ -48,5 +48,39 @@ describe('specTitle (Ruling 424: a card with a spec line shows the name up to it
     expect(specTitle(fridge, 'BRD-F210ECPCBS', '187 L · DC')).toBe(
       cardTitle(fridge, 'BRD-F210ECPCBS'),
     );
+  });
+});
+
+describe('productSpecs (Ruling 424: the table carries the parsed specs)', () => {
+  const p = {
+    brand: 'HP',
+    model: '15-FD1652TU',
+    partNo: null,
+    warranty: '1 year',
+    group: { name: 'Laptop' },
+    specs: [
+      { label: 'Processor', value: 'Core 3' },
+      { label: 'RAM', value: '8 GB' },
+    ],
+  } as unknown as Product;
+  test('listed fields first, then the spec chips in their order, then warranty last', () => {
+    expect(productSpecs(p, 'IT')).toEqual([
+      ['Brand', 'HP'],
+      ['Category', 'IT'],
+      ['Product type', 'Laptop'],
+      ['Model', '15-FD1652TU'],
+      ['Processor', 'Core 3'],
+      ['RAM', '8 GB'],
+      ['Warranty', '1 year'],
+    ]);
+  });
+  test('no specs read, or an older API: the listed fields only', () => {
+    expect(productSpecs({ ...p, specs: undefined }, 'IT').map((r) => r[0])).toEqual([
+      'Brand',
+      'Category',
+      'Product type',
+      'Model',
+      'Warranty',
+    ]);
   });
 });
