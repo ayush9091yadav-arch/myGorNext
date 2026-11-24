@@ -25,6 +25,7 @@ import {
   BANNER_CARD_OVERLAP,
   dayMonth,
   formatInr,
+  gridLabel,
   HERO_STAGES,
   heroArtSrc,
   heroLayout,
@@ -612,7 +613,7 @@ function HeroCardBody({ c }: { c: HeroCard }) {
               <View key={p.id} style={s.gridCell}>
                 <Photo id={p.photo?.id} style={s.gridPhoto} />
                 <Text style={s.gridName} numberOfLines={1}>
-                  {cardTitle(p.name, modelText(p.model))}
+                  {gridLabel(p)}
                 </Text>
               </View>
             ))}

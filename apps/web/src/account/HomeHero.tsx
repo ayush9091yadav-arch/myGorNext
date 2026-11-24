@@ -19,6 +19,7 @@ import {
   bannerAutoAdvance,
   can,
   dayMonth,
+  gridLabel,
   heroCards,
   openSplit,
   cardBand,
@@ -467,7 +468,7 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
             {c.grid.map((p) => (
               <span key={p.id} className="hh-grid-cell">
                 <Photo id={p.photo?.id} alt="" className="hh-grid-ph" />
-                <span className="hh-grid-name">{cardTitle(p.name, modelText(p.model))}</span>
+                <span className="hh-grid-name">{gridLabel(p)}</span>
               </span>
             ))}
           </span>

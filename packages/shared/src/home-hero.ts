@@ -580,3 +580,12 @@ export function managedSlide(
     stage: stage ?? stageForType(a.group.name, a.category),
   };
 }
+
+/**
+ * Ruling 433 (point 76): a Buy again grid cell's one line, in a narrow cell: the brand and the
+ * model when there is one (the name starts with the type, "Laptop ...", which says nothing here).
+ */
+export function gridLabel(p: { name: string; brand: string; model: string | null }): string {
+  const m = p.model?.trim();
+  return m ? `${p.brand} ${m}` : p.name;
+}

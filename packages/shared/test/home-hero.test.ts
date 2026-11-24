@@ -6,6 +6,7 @@ import {
   bannerTargetText,
   HomeBanner,
   HomeHero,
+  gridLabel,
   heroCards,
   MAX_HOME_BANNERS,
   parseBannerTarget,
@@ -300,6 +301,17 @@ describe('hero cards (each only with data)', () => {
     const again = c[0] as Extract<(typeof c)[number], { key: 'buyAgain' }>;
     expect(again.grid?.map((p) => p.id)).toEqual(ids.slice(0, 4));
     expect(c[1]).toMatchObject({ key: 'orders', photos: ids.slice(0, 3).map((id) => ({ id })) });
+  });
+});
+
+describe('gridLabel (Ruling 433, point 76)', () => {
+  it('brand and model in a narrow cell, else the name', () => {
+    expect(gridLabel({ name: 'Laptop Nimbus 15', brand: 'Nimbus', model: ' N15-A ' })).toBe(
+      'Nimbus N15-A',
+    );
+    expect(gridLabel({ name: 'Laptop Nimbus 15', brand: 'Nimbus', model: null })).toBe(
+      'Laptop Nimbus 15',
+    );
   });
 });
 
