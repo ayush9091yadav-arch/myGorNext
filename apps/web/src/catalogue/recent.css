@@ -170,3 +170,18 @@
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
+
+/* Ruling 424: "HP Store" with the brand's logo while typing a brand */
+.sh-store .sh-text {
+  font-weight: 600;
+}
+.sh-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 28px;
+  border: 1px solid var(--line-200);
+  border-radius: 6px;
+  background: var(--surface);
+}

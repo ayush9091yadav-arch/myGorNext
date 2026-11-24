@@ -1368,3 +1368,61 @@ a.fbt-name {
   padding-top: 0;
   border-top: 0;
 }
+
+/* Ruling 424: "Visit the HP Store" over a brand search's results */
+.store-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 8px;
+  padding: 12px var(--gut);
+  background: var(--surface);
+  color: var(--ink-900);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-200);
+}
+.store-card-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 88px;
+  height: 48px;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.store-card-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.store-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.store-card:hover .store-card-title {
+  text-decoration: underline;
+}
+.store-card-sub {
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.store-card-go {
+  flex: none;
+  color: var(--ink-600);
+}
+@media (min-width: 768px) {
+  .store-card {
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+}
+.store-card-name {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}

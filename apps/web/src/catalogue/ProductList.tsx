@@ -23,6 +23,8 @@ import {
   type Offer,
   type ProductCard as Card,
   type ProductSort,
+  hasBrandLogo,
+  storeLabel,
   visitStoreLabel,
 } from '@mygronext/shared';
 import { ApiError, apiGet } from '../api/client';
@@ -54,6 +56,7 @@ import {
 import { FilterBar, FilterPanel, FilterSheet } from './Filters';
 import { useBandHeight } from './useBandHeight';
 import { NoResults, ResultRows, SearchFix, UnderRails } from './ResultRows';
+import { BrandLogo } from './BrandLogo';
 import './catalogue.css';
 import { useListView } from '../usage';
 
@@ -284,6 +287,9 @@ export function ProductList({
         )}
       </div>
 
+      {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
+      {data?.store && !oneBrand && <StoreCard store={data.store} />}
+
       {docLike && (
         <div className="doc-offer">
           <p>Looking for a document with this number?</p>
@@ -481,5 +487,25 @@ export function BoughtBefore() {
       )}
       <CatalogueAsOf asOf={q.asOf} />
     </section>
+  );
+}
+
+/** Ruling 424: "Visit the HP Store" with the brand's real logo, over a brand search's results. */
+export function StoreCard({ store }: { store: { slug: string; name: string } }) {
+  return (
+    <a className="store-card" href={brandHash(store.slug)}>
+      <span className="store-card-logo" aria-hidden="true">
+        {hasBrandLogo(store.slug) ? (
+          <BrandLogo slug={store.slug} box={{ w: 72, h: 32 }} decorative />
+        ) : (
+          <b className="store-card-name">{store.name}</b>
+        )}
+      </span>
+      <span className="store-card-words">
+        <span className="store-card-title">Visit the {storeLabel(store.name)}</span>
+        <span className="store-card-sub">Shop all {store.name} products</span>
+      </span>
+      <Icon name="chevron" size={20} className="store-card-go" />
+    </a>
   );
 }
