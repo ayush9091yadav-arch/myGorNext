@@ -25,6 +25,7 @@ import { type Clock, CLOCK, Infra, LOGGER } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
+import { storeBrands } from './brand-store.repo.js';
 import { clearSearches, forgetSearch, searchHistory } from './home-polish.repo.js';
 
 /** Trending is the same for everyone: read at most once in this long per API process. */
@@ -93,9 +94,12 @@ export class SearchesController {
     s: SessionData,
     fn: (tx: DealerTx) => Promise<string[]>,
   ): Promise<SearchHistoryResponse> {
-    const recent = await this.db.run(s, fn);
+    const { recent, brands } = await this.db.run(s, async (tx) => ({
+      recent: await fn(tx),
+      brands: await storeBrands(tx),
+    }));
     return SearchHistoryResponse.parse({
-      data: { recent, trending: await this.trendingWords() },
+      data: { recent, trending: await this.trendingWords(), brands },
       asOf: new Date(this.clock.now()).toISOString(),
     });
   }

@@ -318,7 +318,8 @@ describe('GET /v1/catalogue/searches', () => {
     (app.get(SearchesController) as unknown as { trending: null }).trending = null;
     const r = await call('GET', '/v1/catalogue/searches', a.cred);
     const body = r.json() as { data: Record<string, unknown> };
-    expect(Object.keys(body.data).sort()).toEqual(['recent', 'trending']);
+    // Ruling 424: plus the catalogue's brands (catalogue data, never a firm or person)
+    expect(Object.keys(body.data).sort()).toEqual(['brands', 'recent', 'trending']);
     const trending = SearchHistoryResponse.parse(body).data.trending;
     expect(trending).toContain(tag);
     expect(trending).not.toContain(`${tag} nothing-matches-zz`);

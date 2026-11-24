@@ -26,6 +26,19 @@ export async function storeBrand(tx: DealerTx, slug: string): Promise<StoreBrand
   return r.rows[0] ?? null;
 }
 
+/**
+ * Ruling 424: the catalogue's brands that have a store (items), as SAP names them, for brand
+ * searches and the search panel's "HP Store" suggestions.
+ */
+export async function storeBrands(tx: DealerTx): Promise<{ slug: string; name: string }[]> {
+  const r = await tx.query<{ slug: string; name: string }>(
+    `SELECT b.slug, b.name FROM catalogue.brand b
+      WHERE EXISTS (SELECT 1 FROM catalogue.item i WHERE i.brand_id = b.id)
+      ORDER BY b.code`,
+  );
+  return r.rows;
+}
+
 const CATEGORY_ORDER: readonly CategoryCode[] = ['IT', 'CE', 'SDA', 'OTHER'];
 
 /** The categories the brand's products are in (each item's own, decision 281), in rail order. */
