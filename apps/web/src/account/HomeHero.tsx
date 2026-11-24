@@ -518,9 +518,16 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
 
 /** The white cards over the banner's foot; nothing when none has data. */
 export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
+  const row = useRef<HTMLUListElement>(null);
+  const keys = cards.map((c) => c.key).join(',');
+  // A card that arrives later (Buy again waits for the rails' read) is put in front; the browser
+  // would keep the card it had snapped to and scroll the row past the new first one. Start again.
+  useEffect(() => {
+    if (row.current) row.current.scrollLeft = 0;
+  }, [keys]);
   if (cards.length === 0) return null;
   return (
-    <ul className="hh-cards" aria-label="For you">
+    <ul ref={row} className="hh-cards" aria-label="For you">
       {cards.map((c) => (
         <li
           key={c.key}

@@ -467,8 +467,17 @@
 
 /* ---- 768 to 1199: the phone layout scaled by 1.25, 340 high, words 26 px ---- */
 @media (min-width: 768px) {
+  /* point 69: the shortcut band and the slider run the window's full width, out of the page
+     column (the app root clips any overflow), so the slider starts flush under the band */
+  .hh-shortcuts,
+  .hh-carousel,
+  .hh-skel {
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+  }
   .hh-shortcuts ul {
-    justify-content: center;
+    /* centred, but never cut at the start when the row is wider than the window */
+    justify-content: safe center;
     padding: 16px 16px 12px;
     gap: 12px;
   }
@@ -589,9 +598,11 @@
 
 /* ---- 1200 and over: the window's width up to 1500 (centred), 420 high, the 1240 column ---- */
 @media (min-width: 1200px) {
-  .hh-carousel {
-    max-width: 1500px;
-    margin-inline: auto;
+  /* the full window width up to 1500, centred beyond */
+  .hh-carousel,
+  .hh-skel {
+    width: min(100vw, 1500px);
+    margin-inline: calc(50% - min(50vw, 750px));
   }
   .hh-slide {
     background:
@@ -663,8 +674,6 @@
     margin-top: -96px;
   }
   .hh-skel {
-    max-width: 1500px;
-    margin-inline: auto;
     height: var(--hero-h-wide);
   }
 }
