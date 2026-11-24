@@ -2614,3 +2614,56 @@ Undo: revert the Part C merge.
 Not done in Ruling 432: 44, 57 and 65 (the Scheme Master, 26-11), 67 (the login collage on a
 phone). Left as they are after Fable's check: the Orders list's per-order Buy again (Ruling 406;
 point 49 is the order detail), the product page's quantity picker beside the pinned bar's stepper.
+
+## Ruling 433 (owner 24-11-2026, decided by Fable for the owner): the review's P2 points, Switch firm, and the Home slider
+
+Fable's design review of 24-11-2026 (partner-portal/design/2026-11-24-fable-review/REVIEW.md, now with a
+status line on every point), its P2 points, the owner's Switch firm idea (point 81) and the owner's "Home
+photos are very generic, look at Amazon" (points 69-80). Web and phone alike unless said. Built in two
+merges; each part below is one merge.
+
+### Part A: the P2 points and Switch firm (points 13, 23, 30, 36, 50, 55, 60, 61, 68, 81)
+(a) **Home skeleton** (13): Home loads with a grey box the hero's size (one shared size: 390 x 320 on a
+phone, 420 px high on a computer) and the account card as grey blocks; no "Loading" line on screen.
+(b) **Grid | List** (23, web only): from 1024 px a product list offers Grid | List. A List row: 40 px
+photo, model, spec line, price (or "Price on request"), a units box and Add (the stepper once in the
+cart). The choice is kept on that computer only (localStorage `mygronext.listView`, try/catch; the
+only exception to the web's no-storage guard). Phone unchanged.
+(c) **Ask the price** (30): a "Price on request" card, row or product page has a white "Ask the price"
+that calls the team line of the product's category (`ProductCard.category`, optional). No line for the
+category: GroNext's one line only when the team has exactly one number; else no button. A number is
+never made up.
+(d) **Brand store header** (36): one header picture with the logo and the count (160 px phone, 240 px
+computer); no second picture, no lifestyle photo first.
+(e) **One invoice row** (50): Outstanding, Documents and Deliveries show a bill the same way: type chip
+and number, date, status, amount; each page adds only its own part (due on Outstanding, PDF on
+Documents, the delivery step on Deliveries, which has no amount in its read). Computer tables keep
+their columns. Every amount's source unchanged.
+(f) **How to pay** (55): Outstanding has a "How to pay" card shown only when the firm's virtual account
+(bank, account name, number, IFSC) or UPI ID exists. No source holds one today (no DB, SAP or Sales
+Connect field), so the API sends `payTo: null` and the card is hidden until GroNext fills a per-firm
+source. Web: Copy per value; phone: values selectable (no clipboard dependency). Never a gateway, "Pay
+now" or 2%.
+(g) **You** (60, 61): "Your payments" shows only while a cheque waits to clear. A device without a name
+reads "Phone app" or "Browser" (optional `Device.kind` from the device row's user agent family), and
+every device says "since <first sign-in date>".
+(h) **Login** (68): Get code stays grey until ten digits are typed (+91 or 0 may be pasted).
+(i) **Switch firm** (81; amends Ruling 432(a) and (c)): the firm's name is the control, a slim line
+under the search: "Ordering for: <firm> ▾" on Home, the cart and checkout, "Showing: <firm> ▾" on the
+orders, Outstanding and Documents ("Showing" everywhere while ordering is off). On a computer the
+control sits in the band on every page and the white strip under the tabs is gone; elsewhere on a phone
+432(a)'s 12 px firm line stays. It opens "Choose firm" (phone: a bottom sheet; computer: a 360 px
+dialog): the current firm first with ✓ "Current", the others A to Z, the customer code under each name
+(`/me` firms[].code, optional; no city is sent, no source has one), a search from 6 firms. A one-firm
+dealer sees the name with no ▾ and nothing to tap. With items in the cart it asks first: "Your cart has N
+items for X. They stay saved for that firm. Switch to Y?" (Switch / Stay); true because a cart is per
+firm and person. After switching a toast says "Now ordering for <firm>". "Switch firm" is back on You
+directly above Log out for dealers with two or more firms. Not yet: the sign-in "pick a firm" step keeps
+its old rows.
+API: optional `ProductCard.category`, `Device.kind`, `Outstanding.payTo` (null), `/me` firms[].code;
+older apps ignore them. No database change.
+Unchanged (Part A): every amount and its source; the cart per firm and person; the phone switch rebuilds
+the app (Ruling 136); no ledger; never a credit limit; never which approval is pending; Log out only at
+the foot of You; no OTP to order.
+Why: the review's P2 points, and the owner's Switch firm idea (the name is the control).
+Undo: revert the Part A merge.
