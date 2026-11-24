@@ -191,8 +191,8 @@ function HelpForm({
         placeholder="For example: 1 of the 2 laptops was not in the box."
         onChange={(e) => setNote(e.target.value)}
       />
-      <p className="report-hint">
-        <span>Plain text.</span>
+      {/* review P1 point 47: only the count (no "Plain text.") */}
+      <p className="report-hint report-hint-count">
         <span className={cx('report-count', count > ORDER_ISSUE_NOTE_MAX && 'bad')}>
           {count} / {ORDER_ISSUE_NOTE_MAX}
         </span>

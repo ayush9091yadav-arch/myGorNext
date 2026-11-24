@@ -1584,3 +1584,12 @@ a.fbt-name {
 .pp-offers .bcards-plain a:hover {
   border-color: var(--color-cta);
 }
+
+/* review P1 point 39: "₹54,237.29 + 18% GST" under the product's price */
+.pp-taxable {
+  margin: 2px 0 0;
+  color: var(--color-text-2, #3d4141);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}

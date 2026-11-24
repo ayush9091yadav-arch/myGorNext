@@ -9,6 +9,7 @@ import {
   ORDER_STATUS_DELAY_NOTE,
   orderTracker,
   orderStillMoving,
+  orderBilled,
   OrderResponse,
   OrdersResponse,
   REMARKS_MAX,
@@ -291,8 +292,8 @@ function RequestForm({ order, onDone }: { order: OrderDetail; onDone: (o: OrderD
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <p className="report-hint">
-            <span>Plain text.</span>
+          {/* review P1 point 47: only the count (no "Plain text.") */}
+          <p className="report-hint report-hint-count">
             <span className={cx('report-count', count > REMARKS_MAX && 'bad')}>
               {count} / {REMARKS_MAX}
             </span>
@@ -403,15 +404,6 @@ export function OrderPage({
                   {l.units} × {rupees(l.unitPriceInclGst)}
                 </span>
                 <b className="co-line-total">{rupees(l.lineTotalInclGst)}</b>
-                {/* Ruling 406: one line again, when it is a catalogue product */}
-                {l.productId && (
-                  <BuyAgainButton
-                    body={{ orderId: o.id, lineNo: l.lineNo }}
-                    look="small"
-                    name={`Buy ${l.itemName} again`}
-                    className="co-line-again"
-                  />
-                )}
               </li>
             );
           })}
@@ -421,7 +413,11 @@ export function OrderPage({
           <b className="sum-fig">{rupees(o.totalInclGst)}</b>
         </p>
         <p className="sum-note">Incl. GST, as sent.</p>
-        <BuyAgainButton body={{ orderId: o.id }} className="od-again" />
+        {/* review P1 point 49: no Buy again per line; one white "Buy all again" at the foot,
+            once the order is billed */}
+        {orderBilled(o.state) && (
+          <BuyAgainButton body={{ orderId: o.id }} label="Buy all again" className="od-again" />
+        )}
       </section>
 
       {o.invoices.length > 0 && (

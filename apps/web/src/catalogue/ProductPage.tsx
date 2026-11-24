@@ -23,6 +23,7 @@ import {
   type Product,
   type ProductCard as Card,
   type SimilarProduct,
+  gstLine,
   modelText,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
@@ -142,6 +143,9 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         <p className="pp-fig">
           <PriceFig amount={p.price.amountInclGst} /> <span className="pp-gst">incl. GST</span>
         </p>
+        {/* review P1 point 39: the taxable value and the rate the firm was last billed; with no
+            known rate only "incl. GST" */}
+        {p.gstPct ? <p className="pp-taxable">{gstLine(p.price.amountInclGst, p.gstPct)}</p> : null}
         {p.price.from && <p className="pp-from">Price from {formatDmy(p.price.from)}</p>}
       </>
     );

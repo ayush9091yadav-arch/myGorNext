@@ -25,6 +25,7 @@ import { useMe } from '../session';
 import { cartSent, useCartState } from './cart';
 import { PROBLEM_TEXT } from './CartPage';
 import { DeliveryChoice, PickupFacts } from './DeliveryChoice';
+import { GstRows, useGstSplit } from './gst';
 import './orders.css';
 
 /** The order just sent, so the success page shows at once (memory only; the page also asks). */
@@ -44,6 +45,7 @@ function SummaryLines({
   total: string;
   note: string;
 }) {
+  const split = useGstSplit(lines, total);
   return (
     <>
       <ul className="co-lines">
@@ -69,6 +71,8 @@ function SummaryLines({
         </span>
         <b className="sum-fig">{rupees(total)}</b>
       </p>
+      {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
+      {split && <GstRows split={split} />}
       <p className="sum-note">{note}</p>
     </>
   );
@@ -284,8 +288,8 @@ export function CheckoutPage() {
               edit();
             }}
           />
-          <p className="report-hint">
-            <span>Plain text.</span>
+          {/* review P1 point 47: only the count (no "Plain text.") */}
+          <p className="report-hint report-hint-count">
             <span className={cx('report-count', remarksCount > REMARKS_MAX && 'bad')}>
               {remarksCount} / {REMARKS_MAX}
             </span>
@@ -373,9 +377,14 @@ export function CheckoutPage() {
                     </p>
                   )}
                 </div>
+                {/* review P1 point 48: what happens next, before the dealer sends */}
+                <p className="co-next">
+                  Your salesperson confirms the order. You will see each step in Orders.
+                </p>
+                {/* the one orange button: the final step of an order (the button rule) */}
                 <button
                   type="button"
-                  className={cx('btn primary co-act', busy && 'busy')}
+                  className={cx('btn primary buy co-act', busy && 'busy')}
                   onClick={() => void send()}
                 >
                   <span className="btn-label">Send order request</span>

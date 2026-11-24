@@ -1926,15 +1926,15 @@ h2[tabindex='-1']:focus {
 .app .btn.act:not(:disabled):active {
   background: var(--btn-secondary-pressed);
 }
-/* "Buy again": the stronger step, orange-yellow (Ruling 410) */
+/* "Buy again" (a document's): a main action, yellow (the button rule, Ruling 432) */
 .app .btn.act.buy {
-  border-color: var(--btn-buy);
-  background: var(--btn-buy);
+  border-color: var(--btn-primary);
+  background: var(--btn-primary);
 }
 .app .btn.act.buy:not(:disabled):hover,
 .app .btn.act.buy:not(:disabled):active {
-  border-color: var(--btn-buy-pressed);
-  background: var(--btn-buy-pressed);
+  border-color: var(--btn-primary-pressed);
+  background: var(--btn-primary-pressed);
 }
 .device .btn.act {
   grid-column: 1 / -1;
@@ -1952,16 +1952,26 @@ h2[tabindex='-1']:focus {
 .app .btn.act.danger:not(:disabled):hover {
   background: var(--red-50);
 }
+/* The button rule (review P1, Ruling 432): every main action is the yellow pill
+   (--btn-primary); the orange one (--btn-buy, `.btn.primary.buy`) is only the final step of an
+   order, "Send order request", as Amazon keeps orange for "Place your order". */
 .app .btn.primary {
   min-height: 44px;
   margin: 0;
   border-radius: var(--r-pill);
-  background: var(--btn-buy);
+  background: var(--btn-primary);
   color: var(--btn-text);
   font-size: 15px;
 }
 .app .btn.primary:not(:disabled):hover,
 .app .btn.primary:not(:disabled):active {
+  background: var(--btn-primary-pressed);
+}
+.app .btn.primary.buy {
+  background: var(--btn-buy);
+}
+.app .btn.primary.buy:not(:disabled):hover,
+.app .btn.primary.buy:not(:disabled):active {
   background: var(--btn-buy-pressed);
 }
 .confirm {
@@ -3511,14 +3521,14 @@ h2[tabindex='-1']:focus {
 }
 /* "Buy it again": the stronger step (Ruling 410) */
 .dd-btn.gold {
-  border-color: var(--btn-buy);
-  background: var(--btn-buy);
+  border-color: var(--btn-primary);
+  background: var(--btn-primary);
   color: var(--btn-text);
 }
 .dd-btn.gold:not(:disabled):hover,
 .dd-btn.gold:not(:disabled):active {
-  border-color: var(--btn-buy-pressed);
-  background: var(--btn-buy-pressed);
+  border-color: var(--btn-primary-pressed);
+  background: var(--btn-primary-pressed);
 }
 .dd-buy .dd-btn {
   min-height: 36px;

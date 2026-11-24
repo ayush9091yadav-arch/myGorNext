@@ -281,6 +281,19 @@ export const FINAL_ORDER_STATES: readonly OrderState[] = ['billed', 'cancelled',
 /** Whether a shown state is the end of the road (no "updates can take minutes" line). */
 const SHOWN_FINAL: readonly OrderState[] = [...FINAL_ORDER_STATES, 'delivered', 'collected'];
 
+/**
+ * Review P1 point 49: the states of an order once it is billed (wholly), and every state after
+ * billing. Only then does the order page offer "Buy all again" (one white button at the foot).
+ */
+export const BILLED_ORDER_STATES: readonly OrderState[] = [
+  'billed',
+  'dispatched',
+  'delivered',
+  'ready_for_pickup',
+  'collected',
+];
+export const orderBilled = (s: OrderState): boolean => BILLED_ORDER_STATES.includes(s);
+
 /** How often the worker asks Sales Connect where open orders stand (Rulings 256, 302). */
 export const ORDER_STATUS_PULL_MINUTES = 5;
 

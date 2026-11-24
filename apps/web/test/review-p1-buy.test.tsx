@@ -5,7 +5,18 @@ import type { Me, Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { App } from '../src/App';
 import { clearAccountCache } from '../src/account/useAccountQuery';
-import { FIRM_A, PH, PID, card, catHome, catList, fakeApi, me, ok } from './helpers/fake-api';
+import {
+  FIRM_A,
+  PH,
+  PID,
+  card,
+  catHome,
+  catList,
+  catProduct,
+  fakeApi,
+  me,
+  ok,
+} from './helpers/fake-api';
 
 // Review P1, the buying path (points 9, 11, 18, 20, 25, 38-43, 45, 47-49, 53, 54). Synthetic
 // firms, products and figures only.
@@ -135,5 +146,128 @@ describe('review P1 9: a card becomes the − n + stepper once its product is in
     });
     expect(within(group).getByRole('button', { name: 'One more' })).toBeDisabled();
     expect(within(group).getByRole('button', { name: 'One less' })).toBeEnabled();
+  });
+});
+
+const SHIP = '4e000000-0000-4000-8000-000000000002';
+const shipTo = ok({
+  data: {
+    items: [{ id: SHIP, name: 'Godown', lines: ['Plot 4', 'Ahmedabad 380015'], isDefault: true }],
+  },
+  asOf: AS_OF,
+});
+const reviewOf = (lines: ReturnType<typeof line>[], total: string) =>
+  ok({
+    data: {
+      lines,
+      units: lines.reduce((s, l) => s + l.units, 0),
+      totalInclGst: total,
+      shipTo: { id: SHIP, name: 'Godown', lines: ['Plot 4'], isDefault: true },
+      remarks: null,
+      partnerRef: null,
+      payloadHash: 'a'.repeat(64),
+    },
+    asOf: AS_OF,
+  });
+const rates = (items: { productId: string; gstPct: number }[]) =>
+  ok({ data: { items }, asOf: AS_OF });
+const two = [
+  line(1, { units: 1, unitPriceInclGst: '64000.00', lineTotalInclGst: '64000.00' }),
+  line(2, { units: 1, unitPriceInclGst: '11800.00', lineTotalInclGst: '11800.00' }),
+];
+const BOTH = `/catalogue/gst-rates?ids=${PID(1)},${PID(2)}`;
+
+describe('review P1 39: the price with its taxable value and GST', () => {
+  it('the product page: "₹54,237.29 + 18% GST" under the price; no rate, only "incl. GST"', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /catalogue/home': [catHome()],
+      [`GET /catalogue/products/${PID(1)}`]: [
+        catProduct({ price: { amountInclGst: '64000.00', from: null }, gstPct: 18 }),
+      ],
+      [`GET /catalogue/products/${PID(2)}`]: [
+        catProduct({
+          id: PID(2),
+          name: 'Never billed',
+          price: { amountInclGst: '64000.00', from: null },
+          gstPct: null,
+        }),
+      ],
+    });
+    await open(`#product/${PID(1)}`);
+    const price = await screen.findByRole('region', { name: 'Price' });
+    expect(within(price).getByText('₹54,237.29 + 18% GST')).toBeInTheDocument();
+    expect(within(price).getByText('incl. GST')).toBeInTheDocument();
+    window.location.hash = `#product/${PID(2)}`;
+    await screen.findByRole('heading', { level: 1, name: 'Never billed' });
+    const plain = screen.getByRole('region', { name: 'Price' });
+    expect(plain.textContent).not.toMatch(/% GST/);
+    expect(within(plain).getByText('incl. GST')).toBeInTheDocument();
+  });
+
+  it('cart: one "Total (N units)" card with the taxable value and GST as two rows (point 45)', async () => {
+    f.api({
+      'GET /cart': [cartOf(two, { totalInclGst: '75800.00' })],
+      [`GET ${BOTH}`]: [
+        rates([
+          { productId: PID(1), gstPct: 18 },
+          { productId: PID(2), gstPct: 18 },
+        ]),
+      ],
+    });
+    await open('#cart');
+    const total = await screen.findByRole('complementary', { name: 'Cart total' });
+    expect(screen.getAllByRole('complementary', { name: 'Cart total' })).toHaveLength(1);
+    expect(total.textContent).toMatch(/^Total \(2 units\): ₹75,800 incl\. GST/);
+    expect(screen.queryByText(/Subtotal/)).toBeNull();
+    await waitFor(() => expect(total.textContent).toContain('Taxable value₹64,237.29'));
+    expect(total.textContent).toContain('GST (18%)₹11,562.71');
+    // one Proceed to order only
+    expect(main().getAllByRole('link', { name: 'Proceed to order' })).toHaveLength(1);
+  });
+
+  it('cart: a line with no known rate keeps the total as one "incl. GST" figure', async () => {
+    f.api({
+      'GET /cart': [cartOf(two, { totalInclGst: '75800.00' })],
+      [`GET ${BOTH}`]: [rates([{ productId: PID(1), gstPct: 18 }])],
+    });
+    await open('#cart');
+    const total = await screen.findByRole('complementary', { name: 'Cart total' });
+    await waitFor(() => expect(f.sent('GET', BOTH)).toHaveLength(1));
+    expect(total.textContent).not.toMatch(/Taxable value|GST \(/);
+  });
+});
+
+describe('review P1 47, 48 and the button rule: checkout', () => {
+  it('no "Plain text."; the next step is said above the one orange Send order request', async () => {
+    f.api({
+      'GET /cart': [cartOf(two, { totalInclGst: '75800.00' })],
+      'GET /orders/ship-to': [shipTo],
+      'POST /orders/review': [reviewOf(two, '75800.00')],
+      [`GET ${BOTH}`]: [
+        rates([
+          { productId: PID(1), gstPct: 18 },
+          { productId: PID(2), gstPct: 12 },
+        ]),
+      ],
+    });
+    const user = await open('#checkout');
+    await screen.findByRole('radio', { name: /Godown/ });
+    expect(document.body.textContent).not.toContain('Plain text');
+    expect(screen.getByText('0 / 300')).toBeInTheDocument();
+    const go = screen.getByRole('button', { name: 'Continue' });
+    expect(go).toHaveClass('primary');
+    expect(go).not.toHaveClass('buy');
+    await user.click(go);
+    const send = await screen.findByRole('button', { name: 'Send order request' });
+    expect(send).toHaveClass('primary', 'buy');
+    const next = screen.getByText(
+      'Your salesperson confirms the order. You will see each step in Orders.',
+    );
+    expect(next.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // two rates: the GST row has no single rate
+    const side = screen.getByRole('complementary', { name: 'Order summary' });
+    await waitFor(() => expect(side.textContent).toContain('Taxable value₹64,773.00'));
+    expect(side.textContent).toContain('GST₹11,027.00');
   });
 });
