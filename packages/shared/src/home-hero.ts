@@ -3,7 +3,13 @@ import { withAsOf } from './asof.js';
 import { ProductCard } from './catalogue.js';
 import { slideAltProblem, slideImageProblem, type SlideRules } from './slides.js';
 import { ArtImage } from './brand-showcase.js';
-import { HeroProduct, HeroStageKey } from './hero-slides.js';
+import {
+  HeroProduct,
+  HeroStageKey,
+  stageForType,
+  type HeroArtRow,
+  type HeroAutoSlide,
+} from './hero-slides.js';
 
 /**
  * The rich Home (owner 23-11-2026, "add image like Amazon, our app is very bland"; Ruling 407):
@@ -486,4 +492,64 @@ export function shortcutsFor(may: {
       { key: 'offers', label: 'Customer offers' },
     );
   return out;
+}
+
+/** Ruling 433: one item of the art set as a product on a slide. */
+export const heroProductOf = (r: HeroArtRow): HeroProduct => ({
+  id: r.id,
+  code: r.code,
+  brand: r.brand.name.slice(0, 80),
+  name: r.name.slice(0, 200),
+  image: r.image,
+  width: r.width,
+  height: r.height,
+});
+
+/**
+ * Ruling 433: an automatic slide as a banner. `photo` stays filled (the first product with a
+ * catalogue photo) so an older app still draws its single photo; the newer fields carry the rest.
+ */
+export function slideBanner(s: HeroAutoSlide): HomeBanner {
+  const photo = s.products.find((p) => p.photoId !== null)?.photoId ?? null;
+  return {
+    id: s.id,
+    source: 'auto',
+    headline: s.headline,
+    eyebrow: s.eyebrow,
+    sub: s.sub,
+    brand: null,
+    photo: photo === null ? null : { id: photo },
+    image: null,
+    target: s.target as BannerTarget,
+    kit: null,
+    line: null,
+    art: null,
+    products: s.products.map(heroProductOf),
+    stage: s.stage,
+    cta: s.cta,
+    ...(s.open === undefined ? {} : { open: s.open }),
+  };
+}
+
+/**
+ * Ruling 433 (point 74): a managed banner in the option-A slider. Slot 1 is GroNext's (the amber
+ * scheme stage). A banner with a product photo stands on the stage as that product's single
+ * cut-out, so it needs the product in the art set (`art`); without it, it is left out (null). A
+ * banner with its own picture is drawn full-bleed and keeps it.
+ */
+export function managedSlide(
+  b: HomeBanner,
+  slot: number,
+  photoItem: string | null,
+  art: ReadonlyMap<string, HeroArtRow>,
+): HomeBanner | null {
+  const stage = slot === 1 ? 'scheme' : undefined;
+  if (photoItem === null) return { ...b, stage: stage ?? 'offers' };
+  const a = art.get(photoItem);
+  if (a === undefined) return null;
+  return {
+    ...b,
+    products: [heroProductOf(a)],
+    stage: stage ?? stageForType(a.group.name, a.category),
+  };
 }

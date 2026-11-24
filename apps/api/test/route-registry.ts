@@ -144,6 +144,11 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: brand art is the same bytes for every firm and names none',
     roleTest: 'role: every role can load brand art; signed out is 401',
   },
+  // Ruling 433: the Home slider's pictures (content.hero_art), the same for every firm.
+  'GET /v1/catalogue/hero-art/:code': {
+    leakTest: 'two-dealer leak: hero art is the same bytes for every firm and names none',
+    roleTest: 'role: every role can load hero art; signed out is 401',
+  },
   // Ruling 418: a brand's store, the same for every firm; prices per role as cards.
   'GET /v1/catalogue/brands/:slug': {
     leakTest:

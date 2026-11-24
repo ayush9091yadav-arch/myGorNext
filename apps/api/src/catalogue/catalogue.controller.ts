@@ -1,4 +1,9 @@
 import {
+  heroSlides,
+  managedSlide,
+  mergeSlides,
+  slideBanner,
+  type HomeBanner,
   BRAND_STORE_RAIL_MAX,
   BrandStoreResponse,
   can,
@@ -98,6 +103,8 @@ import { UsageEvents } from '../usage/usage-events.service.js';
 import { keepShopping, recentlyViewed, recordSearch } from './home-polish.repo.js';
 import {
   bundleSummary,
+  heroArt,
+  heroFacts,
   managedBanners,
   newLaunchSummary,
   offerBrands,
@@ -628,27 +635,52 @@ export class CatalogueController {
    */
   @Get('home/hero')
   @RequirePermission('catalogue.view')
-  async hero(@CurrentSession() s: SessionData): Promise<HomeHero> {
+  async hero(
+    @CurrentSession() s: SessionData,
+    @Query() raw: Record<string, unknown> | undefined,
+  ): Promise<HomeHero> {
+    // Ruling 433: `look=a` is the option-A slider; anything else answers as before (older apps)
+    const lookA = raw?.['look'] === 'a';
     const { r, banners, left, pick, extras } = await this.read(s, async (tx, r) => {
       const managed = await managedBanners(tx, s.firmId, r.today, this.cfg.slides);
-      const banners =
-        managed.banners.length > 0
-          ? managed.banners
-          : autoBanners(
-              {
-                brands: r.offersLive ? await offerBrands(tx, r.today) : [],
-                newLaunches: await newLaunchSummary(tx, r.today),
-                bundles: r.offersLive
-                  ? await bundleSummary(tx, r.today)
-                  : { count: 0, photoId: null },
-              },
-              r.today,
-            );
+      let banners: HomeBanner[];
+      const left = [...managed.left];
+      if (lookA) {
+        const art = await heroArt(tx, s.firmId, r.today, r.offersLive);
+        const facts = await heroFacts(tx, s.firmId, r.today, r.offersLive, [
+          ...new Set(art.map((a) => a.group.slug)),
+        ]);
+        const byCode = new Map(art.map((a) => [a.code, a]));
+        const kept = managed.banners.flatMap((b) => {
+          const row = managed.rows[b.id];
+          if (row === undefined) return [];
+          const m = managedSlide(b, row.slot, row.photoItem, byCode);
+          if (m === null) {
+            left.push({ slot: row.slot, problem: 'its photo item is not in the hero art set' });
+            return [];
+          }
+          return [{ slot: row.slot, banner: m }];
+        });
+        banners = mergeSlides(kept, heroSlides(art, facts, r.today).map(slideBanner));
+      } else
+        banners =
+          managed.banners.length > 0
+            ? managed.banners
+            : autoBanners(
+                {
+                  brands: r.offersLive ? await offerBrands(tx, r.today) : [],
+                  newLaunches: await newLaunchSummary(tx, r.today),
+                  bundles: r.offersLive
+                    ? await bundleSummary(tx, r.today)
+                    : { count: 0, photoId: null },
+                },
+                r.today,
+              );
       const pick = r.offersLive ? await offerPick(tx, s.firmId, r.today) : null;
       return {
         r,
         banners,
-        left: managed.left,
+        left,
         pick,
         extras: await this.extras(tx, r, pick === null ? [] : [pick]),
       };

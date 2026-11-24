@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BrandArtController } from './brand-art.controller.js';
+import { HeroArtController } from './hero-art.controller.js';
 import { CatalogueController } from './catalogue.controller.js';
 import { OffersController } from './offers.controller.js';
 import { PhotosController } from './photos.controller.js';
@@ -19,6 +20,7 @@ import { WishlistController } from './wishlist.controller.js';
     OffersController,
     PhotosController,
     BrandArtController,
+    HeroArtController,
     WishlistController,
     SearchesController,
   ],

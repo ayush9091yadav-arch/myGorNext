@@ -1,6 +1,10 @@
 import {
   type BannerRow,
+  type HeroArtRow,
+  type HeroArtWidth,
+  type HeroFacts,
   type HomeBanner,
+  heroArtPath,
   MAX_HOME_BANNERS,
   NEW_LAUNCH_DAYS,
   type OfferBrand,
@@ -47,6 +51,8 @@ export async function firmCategories(tx: DealerTx, firmId: string): Promise<Set<
 
 export interface ManagedRead {
   banners: HomeBanner[];
+  /** Ruling 433: each banner's slot and photo item (by banner id). */
+  rows: Record<string, { slot: number; photoItem: string | null }>;
   /** Rows left out, with why (the controller logs them). */
   left: { slot: number; problem: string }[];
 }
@@ -70,7 +76,7 @@ export async function managedBanners(
        FROM content.home_banner WHERE active ORDER BY slot LIMIT $1`,
     [MAX_HOME_BANNERS],
   );
-  const out: ManagedRead = { banners: [], left: [] };
+  const out: ManagedRead = { banners: [], rows: {}, left: [] };
   if (r.rows.length === 0) return out;
   const cats = await firmCategories(tx, firmId);
   for (const x of r.rows) {
@@ -93,7 +99,10 @@ export async function managedBanners(
     if (!bannerLive(row, today, cats)) continue;
     const resolved = await resolve(tx, row, today);
     if (typeof resolved === 'string') out.left.push({ slot: x.slot, problem: resolved });
-    else out.banners.push(resolved);
+    else {
+      out.banners.push(resolved);
+      out.rows[resolved.id] = { slot: x.slot, photoItem: x.photo_item };
+    }
   }
   return out;
 }
@@ -265,6 +274,151 @@ export async function offerPick(
                i.created_on DESC, i.id
       LIMIT 1`,
     [today, firmId],
+  );
+  return r.rows[0] ?? null;
+}
+
+/*
+ * Ruling 433 (review points 69 to 75, option A): the art set (content.hero_art, the approved
+ * list) joined to the catalogue, with what each slide's rule needs to know about each item for
+ * this firm today, and the live counts the fact lines read. heroSlides (shared) chooses.
+ */
+
+/** The approved art set, as HeroArtRow (an item no longer in the catalogue drops out). */
+export async function heroArt(
+  tx: DealerTx,
+  firmId: string,
+  today: string,
+  offersLive: boolean,
+): Promise<HeroArtRow[]> {
+  const r = await tx.query<{
+    id: string;
+    code: string;
+    name: string;
+    kind: 'render' | 'catalogue';
+    brand_slug: string;
+    brand_name: string;
+    group_slug: string;
+    group_name: string;
+    category: string;
+    created_on: string;
+    is_new: boolean;
+    photo_id: string | null;
+    width: number;
+    height: number;
+    sha256: string;
+    bought_on: string | null;
+    bundle_from: string | null;
+    offer: boolean;
+  }>(
+    `WITH ${offersLive ? `cover AS (${coverSql('$1::date')}), lb AS (${liveBundleSql('$1::date')}),` : ''}
+          art AS (SELECT item_code, kind, width, height, sha256 FROM content.hero_art WHERE approved)
+     SELECT i.id, i.code, i.name, a.kind, b.slug AS brand_slug, b.name AS brand_name,
+            g.slug AS group_slug, g.name AS group_name,
+            COALESCE(i.category, g.category) AS category,
+            to_char(i.created_on, 'YYYY-MM-DD') AS created_on,
+            i.created_on > $1::date - ${NEW_LAUNCH_DAYS} AS is_new,
+            (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1)
+              AS photo_id,
+            a.width, a.height, a.sha256,
+            (SELECT to_char(bi.last_on, 'YYYY-MM-DD') FROM dealer.bought_item bi
+              WHERE bi.firm_id = $2 AND bi.item_code = i.code) AS bought_on,
+            ${
+              offersLive
+                ? `(SELECT to_char(lb.valid_from, 'YYYY-MM-DD') FROM lb WHERE lb.main_item_code = i.code)
+                     AS bundle_from,
+                   EXISTS (SELECT 1 FROM cover c WHERE c.item_id = i.id) AS offer`
+                : 'NULL::text AS bundle_from, false AS offer'
+            }
+       FROM art a
+       JOIN catalogue.item i ON i.code = a.item_code
+       JOIN catalogue.brand b ON b.id = i.brand_id
+       JOIN catalogue.item_group g ON g.id = i.group_id
+      ORDER BY i.code`,
+    [today, firmId],
+  );
+  return r.rows.map((x) => ({
+    id: x.id,
+    code: x.code,
+    name: x.name,
+    kind: x.kind,
+    brand: { slug: x.brand_slug, name: x.brand_name },
+    group: { slug: x.group_slug, name: x.group_name },
+    category: x.category,
+    createdOn: x.created_on,
+    isNew: x.is_new,
+    photoId: x.photo_id,
+    image: heroArtPath(x.code, x.sha256),
+    width: x.width,
+    height: x.height,
+    boughtOn: x.bought_on,
+    bundleFrom: x.bundle_from,
+    offer: x.offer,
+  }));
+}
+
+/** The live counts behind the fact lines, each from the data its target page shows. */
+export async function heroFacts(
+  tx: DealerTx,
+  firmId: string,
+  today: string,
+  offersLive: boolean,
+  groupSlugs: readonly string[],
+): Promise<HeroFacts> {
+  const launches = await newLaunchSummary(tx, today);
+  const bundles = offersLive ? await bundleSummary(tx, today) : { count: 0 };
+  const offers = offersLive
+    ? (
+        await tx.query<{ count: number; brands: number }>(
+          `SELECT count(*)::int AS count, count(DISTINCT o.brand_code)::int AS brands
+             FROM catalogue.offer o JOIN catalogue.brand b ON b.code = o.brand_code
+            WHERE o.valid_from <= $1::date AND o.valid_to >= $1::date`,
+          [today],
+        )
+      ).rows[0]
+    : undefined;
+  const last = await tx.query<{ last_on: string | null }>(
+    `SELECT to_char(max(last_on), 'YYYY-MM-DD') AS last_on FROM dealer.bought_item
+      WHERE firm_id = $1`,
+    [firmId],
+  );
+  const groups: Record<string, { models: number; brands: number }> = {};
+  if (groupSlugs.length > 0) {
+    const g = await tx.query<{ slug: string; models: number; brands: number }>(
+      `SELECT g.slug, count(*)::int AS models, count(DISTINCT i.brand_id)::int AS brands
+         FROM catalogue.item i JOIN catalogue.item_group g ON g.id = i.group_id
+        WHERE g.slug = ANY($1::text[])
+        GROUP BY g.slug`,
+      [groupSlugs],
+    );
+    for (const x of g.rows) groups[x.slug] = { models: x.models, brands: x.brands };
+  }
+  return {
+    newCount: launches.count,
+    bundleCount: bundles.count,
+    offers: offers !== undefined && offers.count > 0 ? offers : null,
+    lastBought: last.rows[0]?.last_on ?? null,
+    firmCategories: [...(await firmCategories(tx, firmId))],
+    groups,
+  };
+}
+
+const COLUMN: Record<HeroArtWidth, string> = {
+  320: 'webp_320',
+  640: 'webp_640',
+  1040: 'webp_1040',
+};
+
+/** The bytes of one approved hero picture at one width, with its version; null when none. */
+export async function heroArtBytes(
+  tx: DealerTx,
+  code: string,
+  width: HeroArtWidth,
+): Promise<{ sha256: string; bytes: Buffer } | null> {
+  const r = await tx.query<{ sha256: string; bytes: Buffer }>(
+    `SELECT sha256, ${COLUMN[width]} AS bytes FROM content.hero_art
+      WHERE item_code = $1 AND approved`,
+    [code],
   );
   return r.rows[0] ?? null;
 }
