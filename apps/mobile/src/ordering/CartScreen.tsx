@@ -7,7 +7,7 @@ import {
   type Cart,
   type CartLine,
 } from '@mygronext/shared';
-import { BackRow, Photo, CATEGORY_GLYPH } from '../shop/ui';
+import { BackRow, ClampedName, Photo, CATEGORY_GLYPH } from '../shop/ui';
 import { fontFamily, t } from '../theme';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
@@ -51,9 +51,9 @@ export function CartLineView({
       </View>
       <View style={c.main}>
         <Text style={c.brand}>{l.product.brand}</Text>
-        <Text style={c.name} numberOfLines={3}>
+        <ClampedName style={c.name} lines={3}>
           {l.product.name}
-        </Text>
+        </ClampedName>
         {l.bundle && (
           <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
         )}
@@ -129,9 +129,9 @@ export function SavedLineView({
       </View>
       <View style={c.main}>
         {l.product.brand !== '' && <Text style={c.brand}>{l.product.brand}</Text>}
-        <Text style={c.name} numberOfLines={3}>
+        <ClampedName style={c.name} lines={3}>
           {l.product.name}
-        </Text>
+        </ClampedName>
         {l.bundle && (
           <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
         )}

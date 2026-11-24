@@ -1298,6 +1298,21 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     expect(why).toHaveLength(1);
   });
 
+  it('product names in the cart, Wish List, orders and order review end at a word too', () => {
+    const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
+    for (const [f, n] of [
+      ['ordering/CartScreen.tsx', 2],
+      ['wishlist/WishlistScreen.tsx', 1],
+      ['ordering/OrdersScreen.tsx', 1],
+      ['ordering/ReviewScreen.tsx', 1],
+    ] as const) {
+      expect(
+        src(f).match(/<ClampedName style=\{\w+\.(name|lineName)\} lines=\{\d\}>/g),
+        f,
+      ).toHaveLength(n);
+    }
+  });
+
   it('the search hint is whole: the short one on a narrow screen', () => {
     const src = readFileSync(join(import.meta.dirname, '../src/shop/ui.tsx'), 'utf8');
     expect(src).not.toContain('model numbers');

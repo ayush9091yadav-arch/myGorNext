@@ -16,7 +16,7 @@ import { queryCache } from '../offline/cache';
 import { OrderingContext } from '../ordering/context';
 import { Block, o } from '../ordering/ui';
 import { BadgeList, badgeWords } from '../shop/Badges';
-import { BackRow, CATEGORY_GLYPH, CardPrice, Photo } from '../shop/ui';
+import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo } from '../shop/ui';
 import { fontFamily, t } from '../theme';
 
 /**
@@ -151,9 +151,9 @@ export function WishRowView({
       </Pressable>
       <View style={w.main}>
         {p.brand !== '' && <Text style={w.brand}>{p.brand}</Text>}
-        <Text style={w.name} numberOfLines={3}>
+        <ClampedName style={w.name} lines={3}>
           {p.name}
-        </Text>
+        </ClampedName>
         {item.listed ? (
           <CardPrice p={item} />
         ) : (
