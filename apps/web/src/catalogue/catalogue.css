@@ -1460,3 +1460,23 @@ a.fbt-name {
 .pc-sub:empty {
   display: none;
 }
+
+/* Ruling 424 (Fable's review): a Frequently bought together line's price is text-sized and stays
+   on the line after the name ("This item: … ₹54,990"); the total is the one bigger figure */
+.fbt-text .pc-price,
+.fbt-text .pc-ask {
+  display: inline;
+  margin-top: 0;
+}
+.fbt-text .pc-price .pf {
+  font-size: 14px;
+  line-height: 20px;
+}
+.fbt-text .pc-gst {
+  display: inline;
+  margin-left: 4px;
+}
+.fbt-total b {
+  font-size: 18px;
+  font-weight: 700;
+}

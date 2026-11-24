@@ -56,7 +56,7 @@ describe('similar products and spec chips (Ruling 415)', () => {
 
   it('a spec match: up to 8 cards in the API order, each with its "why similar" line', async () => {
     const items = Array.from({ length: 8 }, (_, i) =>
-      card(i + 2, { name: `Fridge ${i + 2}`, why: `${190 + i} L · DC · 2★ · Single door` }),
+      card(i + 2, { name: `Fridge ${i + 2}`, why: `${190 + i} L · DC · 2 Star · Single door` }),
     );
     await open(base(catSimilar(items)));
     const row = await screen.findByRole('region', { name: 'Similar products' });
@@ -65,8 +65,8 @@ describe('similar products and spec chips (Ruling 415)', () => {
       .map((a) => a.getAttribute('href'))
       .filter((h) => h?.startsWith('#product/'));
     expect(links).toEqual(items.map((c) => `#product/${c.id}`));
-    expect(row).toHaveTextContent('190 L · DC · 2★ · Single door');
-    expect(row).toHaveTextContent('197 L · DC · 2★ · Single door');
+    expect(row).toHaveTextContent('190 L · DC · 2 Star · Single door');
+    expect(row).toHaveTextContent('197 L · DC · 2 Star · Single door');
     expect(row).not.toHaveTextContent('Matched by product type');
   });
 

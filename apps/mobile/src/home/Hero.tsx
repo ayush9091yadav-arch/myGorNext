@@ -485,7 +485,8 @@ const CARD_W = 148;
 
 export const s = StyleSheet.create({
   shortcutBand: { backgroundColor: t.cardBg },
-  shortcuts: { gap: 4, paddingHorizontal: 8, paddingTop: 12, paddingBottom: 10 },
+  // Ruling 424: the shortcuts and the cards start on the 16px page gutter
+  shortcuts: { gap: 4, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
   shortcut: { width: 76, alignItems: 'center', gap: 6, minHeight: TARGET },
   circle: {
     width: 64,
@@ -563,7 +564,7 @@ export const s = StyleSheet.create({
   dotHit: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: hero.dot },
   dotOn: { backgroundColor: t.ink900, transform: [{ scaleX: 2.2 }] },
-  cards: { gap: 10, paddingHorizontal: 12, paddingBottom: 12 },
+  cards: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   card: {
     width: CARD_W,
     minHeight: 188,

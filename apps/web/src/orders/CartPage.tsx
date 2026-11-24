@@ -340,9 +340,10 @@ export function CartPage() {
           <aside className="mod cart-sum" aria-label="Cart total">
             <p className="sum-line">
               Total ({cart.units} {cart.units === 1 ? 'unit' : 'units'}):{' '}
-              <PriceFig amount={cart.totalInclGst} className="sum-fig" />
+              <PriceFig amount={cart.totalInclGst} className="sum-fig" />{' '}
+              {/* Ruling 424: "incl. GST" on the figure's line, as on every price */}
+              <span className="cl-gst">incl. GST</span>
             </p>
-            <p className="sum-note">Incl. GST.</p>
             {!cart.ready && (
               <p className="sum-warn">Some products cannot be sent as they are. See the notes.</p>
             )}

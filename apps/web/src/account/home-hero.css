@@ -498,3 +498,13 @@
 .hh-brands .hh-brand-logo {
   display: block;
 }
+
+/* Ruling 424 (Fable's review): on a phone both scrollers start on the 16px page gutter, and a
+   snap keeps that gutter (the first card is never flush with the screen's edge) */
+@media (max-width: 767px) {
+  .hh-shortcuts ul,
+  .hh-cards {
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+  }
+}

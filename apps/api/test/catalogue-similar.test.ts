@@ -218,8 +218,8 @@ describe('card specLine (Ruling 424)', () => {
     const line = (code: string) => items.find((c) => c.id === id(code))?.specLine;
     expect(line('L-DELL')).toBe('Core i5 · 16 GB · 512 GB · 15.6"');
     expect(line('G-MSI')).toBe('Core i5 · 16 GB · 1 TB · RTX 3050 · 15.6"');
-    expect(line('F-BPL')).toBe('187 L · DC · 3★ · Single door');
-    expect(line('F-VG')).toBe('190 L · 3★');
+    expect(line('F-BPL')).toBe('187 L · DC · 3 Star · Single door');
+    expect(line('F-VG')).toBe('190 L · 3 Star');
   });
   it('the product page card and the similar cards carry it too', async () => {
     const cred = await session(firmA, 'owner');
@@ -291,7 +291,7 @@ describe('GET /v1/catalogue/products/:id/similar', () => {
     const { body } = await similar(await session(firmA, 'owner'), 'F-BPL');
     expect(body.data.basis).toBe('specs');
     expect(body.data.items.map((c) => c.id).sort()).toEqual([id('F-KEL'), id('F-MID')].sort());
-    expect(body.data.items.map((c) => c.why)).toContain('201 L · DC · 3★ · Single door');
+    expect(body.data.items.map((c) => c.why)).toContain('201 L · DC · 3 Star · Single door');
   });
 
   it('an item whose specs cannot be read falls back to its group and price band', async () => {

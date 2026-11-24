@@ -149,3 +149,38 @@ describe('Ruling 424: the Home shortcut row is one look (web)', () => {
     expect(src).not.toMatch(/is-icon/);
   });
 });
+
+describe("Ruling 424: Fable's review fixes (web)", () => {
+  const css = (p: string) => readFileSync(join(__dirname, '../src', p), 'utf8');
+  it('a long model keeps its size and wraps (no shrink, no "…"); no model, no line', async () => {
+    f.api({
+      'GET /catalogue/products?q=nimbus': [
+        catList([card(1, { model: 'V501MV-03100U012WS' }), card(2, { model: null })]),
+      ],
+    });
+    await open('#products?q=nimbus');
+    const subs = await screen.findAllByText('V501MV-03100U012WS');
+    expect(subs[0]!.style.fontSize).toBe('');
+    const tail = css('catalogue/catalogue.css').split("Fable's review): no reserved lines")[1]!;
+    expect(tail).toMatch(/\.pc-sub \{[^}]*-webkit-line-clamp: 2;[^}]*white-space: normal;/);
+    expect(tail).toMatch(/\.pc-name,\s*\.pc-row \.pc-name \{\s*min-height: 0;/);
+    expect(tail).toMatch(/\.pc-sub:empty \{\s*display: none;/);
+  });
+  it('brand tile logos are centred in their tile, not pinned to its corner', () => {
+    expect(css('catalogue/catalogue.css')).toMatch(
+      /\.ph-box\.cg-logo > img\.blogo \{\s*position: static;\s*inset: auto;/,
+    );
+  });
+  it('Frequently bought together: line prices text-sized, the total 18px', () => {
+    const c = css('catalogue/catalogue.css');
+    expect(c).toMatch(/\.fbt-text \.pc-price \.pf \{\s*font-size: 14px;/);
+    expect(c).toMatch(/\.fbt-total b \{\s*font-size: 18px;/);
+  });
+  it('the cart total says "incl. GST" on the figure\'s line (no "Incl. GST." note)', () => {
+    const src = css('orders/CartPage.tsx');
+    expect(src).not.toMatch(/Incl\. GST\./);
+    expect(src).toMatch(
+      /className="sum-fig" \/>\{' '\}[\s\S]{0,120}<span className="cl-gst">incl\. GST<\/span>\s*<\/p>/,
+    );
+  });
+});

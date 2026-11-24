@@ -2218,6 +2218,14 @@ laptop") the results show "Visit the HP Store" with the real logo on top. While 
 search panel suggests "HP Store" with its logo (at most two). The API sends `store` on a search's
 first page (no brand filter; a brand without items has no store) and the search panel's read
 lists the catalogue's brands with items (`brands`).
+(l) **Fable's review of the after shots (24-11).** Brand tiles centre their logo; a card keeps no
+empty lines: the title takes one or two lines and a card without a model has no model line,
+while the price and Add to cart stay pinned at the foot (amends Ruling 422's reserved lines). A
+long model keeps its size (13px) and wraps onto a second line instead of shrinking (amends 422
+(a)). The energy rating reads "3 Star", never "★", which would look like a review rating. The
+cart total says "incl. GST" on the figure's line. Frequently bought together prices are
+text-sized (14px) with an 18px total. Home's scrollers start on the 16px gutter, and an empty
+Wish List is one centred block.
 Unchanged: badges, offer wording, no stock words (Decision 104), price-role gating, the photo
 strip, the tab bar and header, Bought together and Similar logic.
 Skipped: a sentence-style "About this item" (Ruling 387), a three-column product page, an offers
