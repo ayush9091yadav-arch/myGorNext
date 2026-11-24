@@ -19,6 +19,7 @@ export * from './view.js';
 export * from './catalogue.js';
 export * from './brand-store.js';
 export * from './brand-kit.js';
+export * from './brand-search.js';
 export * from './brand-showcase.js';
 export * from './brand-art.js';
 export * from './badges.js';

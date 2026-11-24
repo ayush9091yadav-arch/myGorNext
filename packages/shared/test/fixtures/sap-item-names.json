@@ -1,1360 +1,823 @@
 {
- "Laptop": [
-  [
-   "Laptop Asus FA506NCG-HN442W (AMD Ryzen 7 155/8Gb/512Gb Ssd/4Gb RTX3050/15.6\" FHD/Backlit KBD/W11+Office 2024/Black)",
-   "Ryzen 7 · 8 GB · 512 GB · RTX 3050 · 15.6\""
+  "Laptop": [
+    [
+      "Laptop Asus FA506NCG-HN442W (AMD Ryzen 7 155/8Gb/512Gb Ssd/4Gb RTX3050/15.6\" FHD/Backlit KBD/W11+Office 2024/Black)",
+      "Ryzen 7 · 8 GB · 512 GB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop HP Omnibook 3 14-HT0050TU (Ultra 5-225U/16Gb/512Gb Ssd/14\" 2K IPS/Backlit KBD/W11+Office 2024/Gray)",
+      "Core Ultra 5 · 16 GB · 512 GB · 14\""
+    ],
+    [
+      "Laptop HP 15-FD1652TU (Intel Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/Island KBD/W11+Office 2024/Silver)",
+      "Core 3 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop HP Gaming Victus 15-FA3006TX (Intel Core 7-230H/16Gb/512Gb Ssd/6Gb RTX3050/15.6\" FHD/W11+Office 2024/Mica Silver)",
+      "Core 7 · 16 GB · 512 GB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop Asus E1504FA-IN5293WS (Ryzen 5 40/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Ryzen 5 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Asus M1605NAQ-IN2541WS (AMD Ryzen 5 150/16Gb/512Gb Ssd/15.6\" FHD+/W11+Office 2024/Silver)",
+      "Ryzen 5 · 16 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Asus FA506NCG-HN443WS (AMD Ryzen 7 155/16Gb/512Gb Ssd/4Gb RTX3050/15.6\" FHD/W11+Office 2024/Black)",
+      "Ryzen 7 · 16 GB · 512 GB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop Asus FA506NCQ-IN081WS (AMD Ryzen 7 170/16Gb/512Gb Ssd/4Gb RTX3050/15.6\" FHD/W11+Office 2024/Black)",
+      "Ryzen 7 · 16 GB · 512 GB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop MSI Thin A15 B7UC-103IN (Ryzen 7 7735HS/16Gb/1Tb Ssd/4Gb RTX3050/15.6\" FHD/W11/Cosmos Gray)",
+      "Ryzen 7 · 16 GB · 1 TB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop HP 14-EP1151TU (Intel Core Ultra 7 155U/16Gb/512Gb Ssd/Backlit KBD/14\" FHD/W11+Office 2024/Silver)",
+      "Core Ultra 7 · 16 GB · 512 GB · 14\""
+    ],
+    [
+      "Laptop HP 15-FD1458TU (Intel Core Ultra 5 125H/24Gb/1Tb Ssd/15.6\" FHD/Backlit Kbd/W11+Office 2024/Silver)",
+      "Core Ultra 5 · 24 GB · 1 TB · 15.6\""
+    ],
+    [
+      "Laptop MSI Cyborg 15 A2RUDX-110IN (Intel Core 7 240H/16Gb/512Gb Ssd/6Gb RTX3050/15.6\" FHD/W11/Translucent Black)",
+      "Core 7 · 16 GB · 512 GB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop MSI Katana 15 B13UDXK-107IN (I5-13420H/16Gb/1Tb Ssd/6Gb RTX3050/15.6\" FHD/W11/Black)",
+      "Core i5 · 16 GB · 1 TB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop HP 16-BY0095AU (AMD Ryzen 3 30/8Gb/256Gb Ssd/16.0\" IPS/W11+Office 2024/Silver)",
+      "Ryzen 3 · 8 GB · 256 GB · 16\""
+    ],
+    [
+      "Laptop HP 15-FD0962TU (I3-1315U/8Gb/256Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Core i3 · 8 GB · 256 GB · 15.6\""
+    ],
+    [
+      "Laptop HP 15-FD1354TU (Intel Core Ultra 5 125H/16GB/1Tb Ssd/15.6\" FHD/Backlit Kbd/W11+Office 2024/Silver)",
+      "Core Ultra 5 · 16 GB · 1 TB · 15.6\""
+    ],
+    [
+      "Laptop HP 15-FC0562AU (AMD Ryzen 5 7530U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2021/Silver)",
+      "Ryzen 5 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop HP 15-FD0884TU (Intel Core 5 120U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Core 5 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop HP Gaming Victus 15-FA2556TX (Intel Core 5-210H/24Gb/512Gb Ssd/6Gb RTX3050/15.6\" FHD/W11+Office 2024/Blue)",
+      "Core 5 · 24 GB · 512 GB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop Asus E1504FA-IN2816WS (AMD Ryzen 5 40/16Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Ryzen 5 · 16 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Asus E1504FA-BQ2117WS (AMD Ryzen 3 30/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Grey Green)",
+      "Ryzen 3 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop HP Gaming Victus 15-FA2100TX (I7-13620H/16Gb/512Gb Ssd/6Gb RTX4050/15.6\" FHD/W11+Office/Silver)",
+      "Core i7 · 16 GB · 512 GB · RTX 4050 · 15.6\""
+    ],
+    [
+      "Laptop HP 15-FC0894AU (AMD Ryzen 7 7730U/8Gb/256Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Ryzen 7 · 8 GB · 256 GB · 15.6\""
+    ],
+    [
+      "Laptop Asus X1504VAP-IN011WS (Intel Core 5 120U/8Gb/512Gb Ssd/15.6\" FHD/Backlit KBD+FPR/W11+Office 2024/Silver)",
+      "Core 5 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Asus X1504VAP-BQ1321WS (Intel Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/Backlit KBD/W11+Office 2024/Silver)",
+      "Core 3 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Asus X1504VAP-IN005WS (Intel Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/Backlit KBD/W11+Office 2024/Silver)",
+      "Core 3 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Asus X1504VAP-IN006WS (Intel Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/Backlit KBD/W11+Office 2024/Blue)",
+      "Core 3 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop HP Chromebook 14A-NM0006MU (MediaTek Kompanio 540/4Gb/128Gb Ssd/14\" HD+Touch/Chrom OS/Gray)",
+      "MediaTek · 4 GB · 128 GB · 14\""
+    ],
+    [
+      "Laptop Asus E1504FA-BQ5489WS (Ryzen 3 30/8Gb/256Gb Ssd/15.6\" FHD/W11+Office/Silver)",
+      "Ryzen 3 · 8 GB · 256 GB · 15.6\""
+    ],
+    [
+      "Laptop HP 15-FD1225TU (Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Core 3 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop HP Gaming Victus 15-FB3359AX (Ryzen 7 7445HS/12Gb/512Gb Ssd/6Gb RTX3050/15.6\" FHD/W11+Office 2024/Blue)",
+      "Ryzen 7 · 12 GB · 512 GB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop HP Gaming Victus 15-FA2497TX (Intel Core 5-210H/24Gb/512Gb Ssd/4Gb RTX3050A/15.6\" FHD/W11+Office 2024/Silver)",
+      "Core 5 · 24 GB · 512 GB · RTX 3050 · 15.6\""
+    ],
+    [
+      "Laptop HP 15-FD0627TU (I3-1315U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Core i3 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop HP 255G10-C8HS5AT (AMD Ryzen 3 7335U/8Gb/512Gb Ssd/15.6\" FHD/Dos/Silver)",
+      "Ryzen 3 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Hp 15-FC0805AU (AMD Ryzen 5 7520U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Ryzen 5 · 8 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Asus X1607CA-MB142WS (Intel Ultra 5 225H/16Gb/512Gb Ssd/16\" FHD/W11+Office 2024/Silver)",
+      "Core Ultra 5 · 16 GB · 512 GB · 16\""
+    ],
+    [
+      "Laptop HP HyperX Omen 15-GA0028TX (I7-14650HX/24Gb/1Tb Ssd/8Gb RTX5050/15.3\" IPS/W11+Office 2024/Black)",
+      "Core i7 · 24 GB · 1 TB · RTX 5050 · 15.3\""
+    ],
+    [
+      "Laptop Asus FX677VU-RL055WS (Intel Core 5 210H/16Gb/512Gb Ssd/6Gb RTX4050/16\" FHD+/W11+Office 2024/Gray)",
+      "Core 5 · 16 GB · 512 GB · RTX 4050 · 16\""
+    ],
+    [
+      "Laptop Asus X1504VAP-BQ1543WS (Intel Core 5 120U/16Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Terra Cotta)",
+      "Core 5 · 16 GB · 512 GB · 15.6\""
+    ],
+    [
+      "Laptop Hp 15-FD0262TU (Core 5-120U/24Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
+      "Core 5 · 24 GB · 512 GB · 15.6\""
+    ]
   ],
-  [
-   "Laptop HP Omnibook 3 14-HT0050TU (Ultra 5-225U/16Gb/512Gb Ssd/14\" 2K IPS/Backlit KBD/W11+Office 2024/Gray)",
-   "Core Ultra 5 · 16 GB · 512 GB · 14\""
+  "Refrigerator": [
+    [
+      "Refrigerator Midea 2 Star MRD190D3CBDB C Flower With Base Drawer DC-190L Blue",
+      "190 L · DC · 2★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MRD215D2CWDW C Flower With Base Drawer DC-215L Wine",
+      "215 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 2 Star MRD215D3DBDB B Flower With Base Drawer DC-215L Blue",
+      "215 L · DC · 2★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MRD190D2CWDW C Flower With Base Drawer DC-190L Wine",
+      "190 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MRD215D2GDBKF Black Glass Door DC-215L Rose Gold",
+      "215 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MRD190D2GDMRF Black Glass Door DC-190L Orange Cosmos",
+      "190 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MRD190D2GDBUF Blue Glass Door DC-190L Orchid Blue",
+      "190 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 2 Star MRD190D3GDBLF Black Glass Door DC-190L Water Lily",
+      "190 L · DC · 2★ · Single door"
+    ],
+    [
+      "Refrigerator Toshiba 1 Star GR-RT329WE-PMI(37)E Non Convertible FF-253L Real Inverter Satin Grey",
+      "253 L · FF · 1★ · Double door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MDRD50D1HLSS Single Door Mini Bar 50L Silver",
+      "50 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 2 Star MDRT359FGI28IN Convertible FF-233L Real Inverter Jazz Black",
+      "233 L · FF · 2★ · Double door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MRD190D2XPAW DC-190L Solid Plain Wine",
+      "190 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 2 Star MRD190D3HPCB C Flower Handle DC-190L Blue",
+      "190 L · DC · 2★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MRD190D2HPBS Handle DC-190L Silver",
+      "190 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MDRD170D1HPVG C Flower Handle DC-170L Violet Glow",
+      "170 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MDRD170D1XPAW Handle DC-170L Wine",
+      "170 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MDRD170D1XPAG Handle DC-170L Grey",
+      "170 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MRD190D2HPCW C Flower Handle DC-190L Wine",
+      "190 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MDRD170D1HPCW C Flower Handle DC-170L Wine",
+      "170 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Midea 1 Star MDRD170D1HPCB C Flower Handle DC-170L Blue",
+      "170 L · DC · 1★ · Single door"
+    ],
+    [
+      "Refrigerator Toshiba 2 Star GR-RT303WE-PMI(UK) Non Convertible FF-233L Real Inverter Uni Glass Black",
+      "233 L · FF · 2★ · Double door"
+    ],
+    [
+      "Refrigerator Toshiba 2 Star GR-RT303WE-PMI(37) Non Convertible FF-233L Real Inverter Satin Grey",
+      "233 L · FF · 2★ · Double door"
+    ],
+    [
+      "Refrigerator Midea 2 Star MDRD50D2HLSS Single Door Mini Bar 50L Silver",
+      "50 L · DC · 2★ · Single door"
+    ],
+    ["Refrigerator Toshiba GR-RS696WE-PMI(06) SBS-563L Morandi Grey", "563 L · FF · Side by side"],
+    [
+      "Refrigerator Bosch 2 Star Single Door Cooler With Compartment COT18B22EI 185L Sevian Blue",
+      "185 L · DC · 2★ · Single door"
+    ],
+    [
+      "Refrigerator Bosch 2 Star Single Door Cooler With Compartment COT18W22EI 185L Sevian Wine",
+      "185 L · DC · 2★ · Single door"
+    ],
+    [
+      "Refrigerator Toshiba 2 Star GR-RT559WE-PGI(22) FF-411L Air Fall Cooling Black Glass",
+      "411 L · FF · 2★ · Double door"
+    ],
+    [
+      "Refrigerator Toshiba 1 Star GR-RT835WE-PGI(22) FF-608L Origin Inverter Auto Ice Maker Black Glass Finish",
+      "608 L · FF · 1★ · Double door"
+    ],
+    [
+      "Refrigerator Midea 3 Star MRD215D3HPDB B Flower Handle DC-215L Blue",
+      "215 L · DC · 3★ · Single door"
+    ],
+    [
+      "Refrigerator Toshiba 2 Star GR-RT338WE-PMI(38) Convertible FF-233L Moon Reflected Blue Finish",
+      "233 L · FF · 2★ · Double door"
+    ],
+    [
+      "Refrigerator Bosch 3 Star Free Standing Fridge Freezer Max Flex Convert Range CMC33S03NI 303L Silver",
+      "303 L · FF · 3★ · Double door"
+    ],
+    [
+      "Refrigerator Toshiba 3 Star GR-RT338WE-PMI(26K) Convertible FF-233L Moon Reflected Brown",
+      "233 L · FF · 3★ · Double door"
+    ],
+    [
+      "Refrigerator Midea 2 Star MRD190D2HPCW C Flower Handle DC-190L Wine",
+      "190 L · DC · 2★ · Single door"
+    ],
+    [
+      "Refrigerator Toshiba 3 Star GR-RT338WE-PMI(UK) Convertible FF-233L Urban Black",
+      "233 L · FF · 3★ · Double door"
+    ],
+    [
+      "Refrigerator Toshiba 3 Star GR-RT338WE-PMI(49) Convertible FF-233L Rikyu Grey",
+      "233 L · FF · 3★ · Double door"
+    ],
+    [
+      "Refrigerator BPL 2 Star BRF-F280RBPHSI FF-261L Inox Hairline Silver",
+      "261 L · FF · 2★ · Double door"
+    ],
+    ["Refrigerator BPL 2 Star BRC-F110RBPSGV Compact-85L Grey", "85 L · DC · 2★ · Single door"],
+    ["Refrigerator BPL 3 Star BRD-F220ECEEWS DC-201L Aster", "201 L · DC · 3★ · Single door"],
+    [
+      "Refrigerator BPL 2 Star BRD-F210EBPCBS DC-187L Begonia Blue",
+      "187 L · DC · 2★ · Single door"
+    ],
+    ["Refrigerator BPL 3 Star BRD-F210ECPCBS DC-187L Begonia Blue", "187 L · DC · 3★ · Single door"]
   ],
-  [
-   "Laptop HP 15-FD1652TU (Intel Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/Island KBD/W11+Office 2024/Silver)",
-   "Core 3 · 8 GB · 512 GB · 15.6\""
+  "A.C.": [
+    [
+      "Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123TBFG5)",
+      "1 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG5)",
+      "1 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL SAC 19K Inverter 1.5 Ton 3 Star (BAS-V193ABFG5)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG)",
+      "1 ton · Split · 3★ · Inverter"
+    ],
+    ["Air Conditioner Intex 3 Star (SAC183I)", "1.5 ton · Split · 3★"],
+    [
+      "Air Conditioner BPL SAC 18K Inverter 1.5 Ton 3 Star (BAS-V183ATFG)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner Carrier 12K Xcel Edge EXI Wifi Inverter R32 Split AC 5 Star (CAI12CE5R34W0)",
+      "1 ton · Split · 5★ · Inverter"
+    ],
+    [
+      "Air Conditioner Midea 24K Santis Pro Deluxe Inverter R32 Split AC 3 Star (MAI24SD3R32F0)",
+      "2 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner Carrier 18K Xcel Edge EXI Inverter R32 Split AC 3 Star (CAI18CE3R34F0)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner Kelvinator Inverter 1.5 Ton 3 Star K600 SIN1.5T3S (KAS-X18320B-Dummy)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner Kelvinator Inverter 1 Ton 3 Star K600-SIN1T3S (KAS-X12500P) (Dummy)",
+      "1 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner Vestar Inverter 3 Star (VASYA123IF6T) Idu. & Odu.",
+      "1 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner Vestar Inverter 3 Star (VASYB123IIFT) Idu. & Odu.",
+      "1 ton · Split · 3★ · Inverter"
+    ],
+    ["Air Conditioner Vestar Split 2 Star (VASKR182AMH) Idu. & Odu.", "1.5 ton · Split · 2★"],
+    ["Air Conditioner Vestar Split 3 Star (VASKR123X5H)", "1 ton · Split · 3★"],
+    ["Air Conditioner Vestar Split 3 Star (VAOKR123X5H)", "1 ton · Split · 3★"],
+    ["Air Conditioner Vestar Split 3 Star (VASYR183BAH)", "1.5 ton · Split · 3★"],
+    ["Air Conditioner Vestar Split 3 Star (VAOYR183BAH)", "1.5 ton · Split · 3★"],
+    ["Air Conditioner Vestar Inverter 3 Star (VASYB123IIFT)", "1 ton · Split · 3★ · Inverter"],
+    ["Air Conditioner Vestar Inverter 3 Star (VAOYB123IIFT)", "1 ton · Split · 3★ · Inverter"],
+    [
+      "Air Conditioner BPL SAC 18K Fixed Speed 1.5 Ton 3 Star FS1.5T3S (BAS-F183APPW5)",
+      "1.5 ton · Split · 3★"
+    ],
+    [
+      "Air Conditioner Kelvinator SAC 24K Inverter 2 Ton 3 Star (KAS-V243PLSG5)",
+      "2 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL 18K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V183TTFC5)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner Kelvinator SAC 19K Inverter 1.5 Ton 3 Star (KAS-V193PLSC5)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    ["Air Conditioner BPL Inverter 2 Ton 3 Star (BAS-V243PBTC5)", "2 ton · Split · 3★ · Inverter"],
+    [
+      "Air Conditioner Hyundai 18K Split Inverter 1.5 Ton 3 Star 18K3IN (HY3SMD18K3IN-E1)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL 18K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V183PBTC5)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL 18K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V183ATFC5)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL 18K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V183ATFC5-Dummy)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL 19K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V193ABFG5-Dummy)",
+      "1.5 ton · Split · 3★ · Inverter"
+    ],
+    [
+      "Air Conditioner BPL SAC 12K Fixed Speed 1 Ton 2 Star FS1T2S (BAS-F122ATFC)",
+      "1 ton · Split · 2★"
+    ],
+    [
+      "Air Conditioner BPL SAC 18K Fixed Speed 1.5 Ton 2 Star FS1.5T2S (BAS-F182ATFC)",
+      "1.5 ton · Split · 2★"
+    ]
   ],
-  [
-   "Laptop HP Gaming Victus 15-FA3006TX (Intel Core 7-230H/16Gb/512Gb Ssd/6Gb RTX3050/15.6\" FHD/W11+Office 2024/Mica Silver)",
-   "Core 7 · 16 GB · 512 GB · RTX 3050 · 15.6\""
+  "Washing Machine": [
+    [
+      "Washing Machine Midea Top Load MWMTL075RP1GNMB 7.5KG Rear Panel Glass Lid With Soft Close Mid Black",
+      "7.5 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Semi Automatic MWMSA140GDX(KG) 14.0KG Glass Lid Black Grey",
+      "14 kg · Top load · Semi auto"
+    ],
+    [
+      "Washing Machine Toshiba Top Load AW-DJ1000F-IND(KK) 9.0KG T06 Series DD Premium Silver",
+      "9 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Top Load MWMTL090RP1THJB 9.0KG Full Tinted Glass Lid Back Panel With Heater Jet Black",
+      "9 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Top Load MWMTL080RP1ENIG 8.0KG Glass Lid Back Panel Inox Grey",
+      "8 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Semi Automatic MWMSA120GDX(KG) 12.0KG Glass Lid Black Grey",
+      "12 kg · Top load · Semi auto"
+    ],
+    [
+      "Washing Machine Midea Semi Automatic MWMSA100GDX(KG) 10.0KG Glass Lid Black Grey",
+      "10 kg · Top load · Semi auto"
+    ],
+    [
+      "Washing Machine Midea Semi Automatic MWMSA070PDX(KW) 7.0KG Plastic Lid Black White",
+      "7 kg · Top load · Semi auto"
+    ],
+    [
+      "Washing Machine Midea Top Load MWMTL090RP1GNMB 9.0KG Glass Lid Back Panel With Soft Close Mid Black",
+      "9 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Top Load MWMTL080RP1GHJB 8.0KG Glass Lid Back Panel With Heater Jet Black",
+      "8 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Top Load MWMTL070RP1ENIG 7.0KG Glass Lid Back Panel Inox Grey",
+      "7 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Semi Automatic MWMSA070PPG (KW) 7.0KG Plastic Lid Black White",
+      "7 kg · Top load · Semi auto"
+    ],
+    [
+      "Washing Machine Midea Semi Automatic MWMSA085GPG(KG) 8.5KG Glass Lid Black Grey",
+      "8.5 kg · Top load · Semi auto"
+    ],
+    [
+      "Washing Machine Midea Semi Automatic MWMSA075GPG (KG) 7.5KG Glass Lid Black Grey",
+      "7.5 kg · Top load · Semi auto"
+    ],
+    [
+      "Washing Machine Toshiba Top Load AW-M901B-IND(SG) 8.0KG T04 Series Silver",
+      "8 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Toshiba Front Load TW-BJ100M4-IND(SK) 9.0KG T03 Series Silver",
+      "9 kg · Front load · Fully auto"
+    ],
+    [
+      "Washing Machine Toshiba Top Load AW-K801A-IND(SG) 7.0KG T04 Series Silver",
+      "7 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Toshiba Front Load TW-BJ90M4-IND(SK) 8.0KG T03 Series Silver",
+      "8 kg · Front load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Top Load MA100W70/G-IN 7.0KG MA100 Series Dark Grey",
+      "7 kg · Top load · Fully auto"
+    ],
+    [
+      "Washing Machine Midea Semi Automatic MWMSA090PPG (KW) 9.0KG Plastic Lid Black White",
+      "9 kg · Top load · Semi auto"
+    ],
+    ["Washing Machine Bosch Top Load WOE802B7IN 8.0KG Dark Lake", "8 kg · Top load · Fully auto"],
+    [
+      "Washing Machine Bosch Front Load WGA12208IN 7.0KG Black Grey",
+      "7 kg · Front load · Fully auto"
+    ],
+    ["Washing Machine BPL BWT-H75EFSFD 7.5KG", "7.5 kg · Top load · Fully auto"],
+    ["Washing Machine BPL BWT-H80EFSFD 8.0KG Mid Black", "8 kg · Top load · Fully auto"],
+    ["Washing Machine BPL BSW-1000PXPN 10.0KG Pink", "10 kg · Top load · Semi auto"],
+    ["Washing Machine Kelvinator KWS-C700BL 7.0KG Blue", "7 kg · Top load · Semi auto"],
+    ["Washing Machine Kelvinator KWT-N65ETSSN 6.5KG Silver Grey", "6.5 kg · Top load · Fully auto"],
+    ["Washing Machine Kelvinator KWS-A650CR 6.5KG Cherry Red", "6.5 kg · Top load · Semi auto"],
+    ["Washing Machine Vestar VWTTL65B1GY", "6.5 kg · Top load · Fully auto"],
+    ["Washing Machine Vestar VWTTL75B2GY", "7.5 kg · Top load · Fully auto"],
+    ["Washing Machine Vestar VWTFL60QBWW", "6 kg · Front load · Fully auto"],
+    ["Washing Machine Vestar VWTFL60QBWGN", "6 kg · Front load · Fully auto"]
   ],
-  [
-   "Laptop Asus E1504FA-IN5293WS (Ryzen 5 40/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Ryzen 5 · 8 GB · 512 GB · 15.6\""
+  "Led-TV Smart (18%)": [
+    ["Led BPL 55Q 4K Hometheatre GTV 55QG530 QLED Tv", "55\" · 4K · Google TV"],
+    ["Led BPL 43Q 4K Hometheatre GTV 43QG520 QLED Tv", "43\" · 4K · Google TV"],
+    ["Led BPL 55UHD 4K Smart GTV 55UG510 Tv", "55\" · 4K · Google TV"],
+    ["BPL 75MiniLed Hometheatre GTV 75MG540 Tv", "75\" · 4K · Google TV"],
+    ["BPL 65MiniLed Hometheatre GTV 65MG540 Tv", "65\" · 4K · Google TV"],
+    ["BPL 55MiniLed Hometheatre GTV 55MG540 Tv", "55\" · 4K · Google TV"],
+    ["Led BPL 43FHD Hometheatre 43FG220 Tv", "43\" · FHD · Smart"],
+    ["Led BPL 40FHD Hometheatre 40FG220 Tv", "40\" · FHD · Smart"],
+    ["Led BPL 50Q WebOS Hometheatre Onkyo 50QF7540 QLED WTV (3 Years)", "50\" · webOS"],
+    ["Led BPL 32HD Linux Smart Pro 32HF2301 TV (1 Year)", "32\" · HD · Linux"],
+    ["Led BPL 32HD Hometheatre Onkyo GTV32HE5341 Led Tv", "32\" · HD · Smart"],
+    ["Led BPL 32Q Smart Plus 32QF2500 QLED TV", "32\" · Smart"],
+    ["Led BPL 32Q Hometheatre Tizen With Onkyo TTV32QF8540 QLED Tv", "32\" · Tizen"],
+    ["Led BPL 32HD WebOS Smart Plus 32H-F7300 WTV", "32\" · HD · webOS"],
+    ["Led BPL 32HD Linux Smart 32H-E2320 Tv (2 Years)", "32\" · HD · Linux"],
+    ["Led BPL 32HD Linux Smart Lite 32H-E2300 Tv", "32\" · HD · Linux"]
   ],
-  [
-   "Laptop Asus M1605NAQ-IN2541WS (AMD Ryzen 5 150/16Gb/512Gb Ssd/15.6\" FHD+/W11+Office 2024/Silver)",
-   "Ryzen 5 · 16 GB · 512 GB · 15.6\""
+  "Led-TV-Smart": [
+    ["Led BPL 55 4K Hometheatre Onkyo 55UF2340 Led Tv", "55\" · 4K · Smart"],
+    ["Led BPL 40F Smart Tv Plus 40FF2340 Tv", "40\" · FHD · Smart"],
+    ["Led BPL 43 4K Hometheatre Onkyo JioTv43UF6340 Led Tv", "43\" · 4K · Smart"],
+    ["Led BPL 55Q Hometheatre Onkyo 55Q-F5540 QLED Tv", "55\" · Smart"],
+    ["Led BPL 65Q Hometheatre Harman 65U-E5530 QLED Tv", "65\" · 4K · Smart"],
+    ["Led Intex WOS6530U 4K UHD TV SMT", "65\" · 4K · Smart"],
+    ["Led BPL 50UHD Google Smart 50U-D5510 QLED Tv", "50\" · 4K · Google TV"],
+    ["Led BPL 55U Hometheatre Onkyo 55U-E7340 Led Tv", "55\" · 4K · Smart"],
+    ["Led BPL 43F Hometheatre Onkyo 43F-E5340 Led Tv", "43\" · FHD · Smart"],
+    ["Led Hyundai 43HD Cloud Smart SHY43FA3K4", "43\" · HD · Cloud"],
+    ["Led BPL 43FHD Linux Smart 43F-E2300 Tv", "43\" · FHD · Linux"],
+    ["Led JVC 43FHD BTVCR Android Smart LT-43N5105CVE", "43\" · FHD · Android"],
+    ["Led Intex 5015 4K UBTR TV SMT", "50\" · 4K · Smart"],
+    ["Led BPL 43Q Hometheatre Onkyo GTV43QF5540 QLED Tv", "43\" · Smart"],
+    ["Led BPL 43 4K Hometheatre Onkyo 43U-E5340 Led Tv", "43\" · 4K · Smart"],
+    ["Led Intex 5016 4K UBTR TV SMT", "50\" · 4K · Smart"]
   ],
-  [
-   "Laptop Asus FA506NCG-HN443WS (AMD Ryzen 7 155/16Gb/512Gb Ssd/4Gb RTX3050/15.6\" FHD/W11+Office 2024/Black)",
-   "Ryzen 7 · 16 GB · 512 GB · RTX 3050 · 15.6\""
+  "Led-Monitor(18%)": [
+    ["Col. Mon. 22\" E2222H Dell Led (Pc)", "22\""],
+    ["Col. Mon. 22\" Dell E2220H Optiplex Led", "22\""],
+    ["Led Monitor LG 27\" 27U411A-B FHD IPS 120Hz Slim Bezel", "27\" · FHD · IPS"],
+    ["Led Monitor Dell 27\" S2725QS 4K", "27\" · 4K"],
+    ["Led Monitor Dell 22\" E2225H", "22\""],
+    ["Led Monitor Dell 24\" SE2425HM", "24\""],
+    ["Led Monitor HP 24\" 524SF", "24\""],
+    ["Led Monitor Dell Pro 22\" SE2225HM", "22\""],
+    ["Led Monitor Dell 24\" P2425H", "24\""],
+    ["Led Frontech 22\"", "22\""],
+    ["Dell TFT P1424H: 14 Inch/Full HD/IPS Panel/Display Port/Usb Type C", "14\" · FHD · IPS"],
+    ["Led Monitor HP V20 HD+ 19.5\"", "19.5\" · HD"],
+    [
+      "Dell Tft P2424HT: Professional Multi Point Touch/24 Inch/Ips/Full HD/2*3 Watt Speaker/Hdmi/Display Port/Usb Type C",
+      "24\" · FHD · IPS"
+    ],
+    ["Col. Mon. 22\" E2223HN Dell Led", "22\""],
+    [
+      "Dell Tft P2423DE: Professional/24 Inch/Ips/Qhd Resolution/Hdmi/Dp/Usb Type C/Ethernet Port",
+      "24\" · QHD · IPS"
+    ],
+    ["Led Monitor Asus 19.5\" VS207DF", "19.5\""],
+    ["Dell Tft P2423D: Professional/24 Inch/Ips/Qhd Resolution/Hdmi/Usb/Dp", "24\" · QHD · IPS"],
+    ["Col. Mon. 24\" P2423D Dell Led", "24\""],
+    ["Col. Mon. 24\" P2423DE Dell Led", "24\""],
+    ["Led Monitor Lenovo R25F-30 24.5\" (67B8GACBIN)", "24.5\""],
+    ["Col. Mon. 24\" E2424HS Dell Led", "24\""],
+    ["Col. Mon. 24\" E2423HN Dell Led", "24\""],
+    ["Col. Mon. 24\" P2422HE Dell Led", "24\""],
+    ["Col. Mon. 20\" Dell E1920H Optiplex Led", "20\""],
+    ["Col. Mon. 24\" E2423H Dell Led", "24\""],
+    ["Col. Mon. 27\" P2722H Dell Led", "27\""],
+    ["Col. Mon. 22\" SE2222H Dell Led", "22\""],
+    ["Led Frontech 20\"", "20\""],
+    ["Col. Mon. 24\" E2422HS Dell Led", "24\""],
+    ["Col. Mon. 27\" E2723HN Dell Led", "27\""]
   ],
-  [
-   "Laptop Asus FA506NCQ-IN081WS (AMD Ryzen 7 170/16Gb/512Gb Ssd/4Gb RTX3050/15.6\" FHD/W11+Office 2024/Black)",
-   "Ryzen 7 · 16 GB · 512 GB · RTX 3050 · 15.6\""
+  "Aio": [
+    [
+      "HP Desktop Aio 24-CV0061IN (AMD Ryzen 3 30/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
+      "Ryzen 3 · 8 GB · 512 GB · 24\""
+    ],
+    [
+      "HP Desktop Aio 27-CR0551IN (I3-1315U/8Gb/512Gb Ssd/27\" FHD/W11+Office 2024/White)",
+      "Core i3 · 8 GB · 512 GB · 27\""
+    ],
+    [
+      "HP Desktop Aio 24-CU0577IN (Intel Core 5-120U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
+      "Core 5 · 8 GB · 512 GB · 24\""
+    ],
+    [
+      "HP Desktop Aio 27-CR0906IN (I3-1315/8Gb/512Gb Ssd/27\" FHD/W11+Office 2024/White)",
+      "Core i3 · 8 GB · 512 GB · 27\""
+    ],
+    [
+      "HP Desktop Aio 24-CR0016IN (Ryzen 3 7320U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
+      "Ryzen 3 · 8 GB · 512 GB · 24\""
+    ],
+    [
+      "Dell Desktop Aio Optiplex 7410 (I5-13500T/8Gb/512Gb Ssd/No Dvd/24\" FHD/W11 Pro/3Yrs)",
+      "Core i5 · 8 GB · 512 GB · 24\""
+    ],
+    [
+      "Lenovo Desktop Aio 3-F0GH00MJIN-I3-1215U/8Gb/512Gb Ssd/23.8\" FHD/W11+Office/White",
+      "Core i3 · 8 GB · 512 GB · 23.8\""
+    ],
+    [
+      "HP Desktop Aio 24-CR0550IN (I3-1315U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
+      "Core i3 · 8 GB · 512 GB · 24\""
+    ],
+    [
+      "Asus Desktop Aio V440VAB-KBC3005WS (Core 3 100U/8Gb/256Gb Ssd/23.8\" FHD/W11+Office 2024/Black/1Year)",
+      "Core 3 · 8 GB · 256 GB · 23.8\""
+    ],
+    [
+      "Asus Desktop Aio V440VAB-KWC3006WS (Core 3 100U/8Gb/256Gb Ssd/23.8\" FHD/W11+Office 2024/White/1Year)",
+      "Core 3 · 8 GB · 256 GB · 23.8\""
+    ],
+    [
+      "HP Desktop Aio 24-CR0302IN (Intel N200/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
+      "Intel N200 · 8 GB · 512 GB · 24\""
+    ],
+    [
+      "HP Desktop Aio 27-CR0425IN (I5-1334U/8Gb/512Gb Ssd/27\" FHD/W11+Office 2024/White)",
+      "Core i5 · 8 GB · 512 GB · 27\""
+    ],
+    [
+      "HP Desktop Aio 24-CR0023IN (AMD Ryzen 7 7730U/16Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
+      "Ryzen 7 · 16 GB · 512 GB · 24\""
+    ],
+    [
+      "HP Desktop Aio 24-CR0471IN (I5-1334U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
+      "Core i5 · 8 GB · 512 GB · 24\""
+    ],
+    [
+      "HP Desktop Aio 24-CU0561IN (Intel Core 3-100U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
+      "Core 3 · 8 GB · 512 GB · 24\""
+    ],
+    [
+      "Asus Desktop Aio V440VAB-KBC3002WS (Core 3 100U/8Gb/512Gb Ssd/W11+Office 2024/Black/1Year)",
+      "Core 3 · 8 GB · 512 GB"
+    ]
   ],
-  [
-   "Laptop MSI Thin A15 B7UC-103IN (Ryzen 7 7735HS/16Gb/1Tb Ssd/4Gb RTX3050/15.6\" FHD/W11/Cosmos Gray)",
-   "Ryzen 7 · 16 GB · 1 TB · RTX 3050 · 15.6\""
+  "Desktop": [
+    [
+      "Asus Desktop V501MV-03100U012WS (Core 3 100U/8Gb/512Gb Ssd/W11+Office/1Year)",
+      "Core 3 · 8 GB · 512 GB"
+    ],
+    ["Dell Desktop Optiplex 5070 SFF (I5-9500/4Gb/1Tb/Dvd/W10/3Yrs)", "Core i5 · 4 GB · 1 TB"],
+    [
+      "Dell Desktop Pro Tower QCT1250 (I5-14500/8Gb/512Gb Ssd/W11 Pro/3Years)",
+      "Core i5 · 8 GB · 512 GB"
+    ],
+    ["Dell Tower ECT1250 (I3-14100/8Gb/512Gb Ssd/Ubuntu/3 Years)", "Core i3 · 8 GB · 512 GB"],
+    [
+      "Hp Desktop Omnidesk Slimline S03-0019IN (I3-13100/8Gb/512Gb Ssd/W11/Silver)",
+      "Core i3 · 8 GB · 512 GB"
+    ],
+    [
+      "Hp Desktop Omnidesk Slimline S03-0112IN (I3-14100/8Gb/512Gb Ssd/W11+Office 2024/Silver)",
+      "Core i3 · 8 GB · 512 GB"
+    ],
+    [
+      "Hp Desktop Omnidesk Slimline S03-0111IN (I3-13100/8Gb/512Gb Ssd/W11+Office 2024/Silver)",
+      "Core i3 · 8 GB · 512 GB"
+    ],
+    [
+      "Hp Desktop Omnidesk Slimline S03-0007IN (I5-13400/8Gb/512Gb Ssd/W11+Office 2024/Silver)",
+      "Core i5 · 8 GB · 512 GB"
+    ],
+    [
+      "Hp Desktop Omen Gaming 45L Tower GT22-3002IN (Intel Core Ultra 9 285K/64Gb/1Tb Ssd/16Gb RTX5080/W11+Office 2024/Black)",
+      "Core Ultra 9 · 64 GB · 1 TB · RTX 5080"
+    ],
+    [
+      "Hp Desktop Omen Gaming 16L Tower TG03-0013IN (I7-14700F/32Gb/2Tb Ssd/8Gb RTX3050/W11/Black)",
+      "Core i7 · 32 GB · 2 TB · RTX 3050"
+    ],
+    [
+      "Hp Desktop Omnidesk 16L Tower M02-0747IN (I7-14700/16Gb/1Tb Ssd/W11+Office 2024/Silver)",
+      "Core i7 · 16 GB · 1 TB"
+    ],
+    [
+      "Hp Desktop Tower Slimline S01-PF2078IN (I5-12400/8Gb/512Gb Ssd/W11+Office 2024/Black/3 Years)",
+      "Core i5 · 8 GB · 512 GB"
+    ],
+    [
+      "Hp Desktop Omnidesk Slim S03-0001IN (I3-13100/8Gb/512Gb Ssd/W11+Office 2024/Silver/3 Years)",
+      "Core i3 · 8 GB · 512 GB"
+    ],
+    [
+      "Dell Desktop Optiplex Micro 7020 (I3-12Th Gen/8Gb/512Gb Ssd/No Dvd/W11 Pro/3Years)",
+      "Core i3 · 8 GB · 512 GB"
+    ],
+    [
+      "Dell Desktop Optiplex 7020 MT (I5-A12500/8Gb/512Gb Ssd/No Dvd/W11 Pro/3Years)",
+      "Core i5 · 8 GB · 512 GB"
+    ],
+    [
+      "Dell Desktop Optiplex 7020 MT (I5-12500/8Gb/512Gb Ssd/No Dvd/Ubuntu/3Years)",
+      "Core i5 · 8 GB · 512 GB"
+    ]
   ],
-  [
-   "Laptop HP 14-EP1151TU (Intel Core Ultra 7 155U/16Gb/512Gb Ssd/Backlit KBD/14\" FHD/W11+Office 2024/Silver)",
-   "Core Ultra 7 · 16 GB · 512 GB · 14\""
+  "Cooler": [
+    ["Air Cooler Intex Thundercool 90 A HC White+ Dark Grey Honey Comb 90Ltr", "90 L · Desert"],
+    ["Air Cooler Intex Thundercool 70 White & Dark Grey A HC 70Ltr", "70 L · Desert"],
+    ["Air Cooler Intex Thundercool 50 White+ Dark Grey A HC 50Ltr", "50 L · Desert"],
+    ["Air Cooler Intex PC Little Thunder 25 A HC White+ Dark Grey 25Ltr", "25 L · Personal"],
+    ["Air Cooler Intex Thundercool 85 White+ Dark Grey A HC 85Ltr", "85 L · Desert"],
+    ["Air Cooler Intex Thundercool 61 White+ Black A HC 61Ltr", "61 L · Desert"],
+    ["Air Cooler WYZR (55L-WCT055DGC) Tower 55L", "55 L · Tower"],
+    ["Air Cooler WYZR (35L-WCT035DGC) Tower 35L", "35 L · Tower"],
+    ["Air Cooler Intex Thundercool 90HC White+Grey Honey Comb 90Ltr", "90 L · Desert"],
+    ["Air Cooler WYZR (18L-WCP018BKB) Personal 18L", "18 L · Personal"],
+    ["Air Cooler WYZR (65L-WCD065DGC) Desert 65L", "65 L · Desert"],
+    ["Air Cooler BPL (18L-BCP018CGL) Personal 18L", "18 L · Personal"],
+    ["Air Cooler BPL (60L-BCW060CGB) Window 60L", "60 L · Window"],
+    ["Air Cooler BPL (22L-BCP022CGC) Personal 22L", "22 L · Personal"],
+    ["Air Cooler BPL (50L-BCD050BKB) Desert 50L", "50 L · Desert"],
+    ["Air Cooler BPL (55L-BCD055DGB) Desert 55L", "55 L · Desert"],
+    ["Air Cooler WYZR (50L-WCD050DGB) Desert 50L", "50 L · Desert"],
+    ["Air Cooler WYZR (24L-WCP024BLR) Personal 24L", "24 L · Personal"],
+    ["Air Cooler Intex (IDCTC61-HC) Desert Black & White 60Ltr", "60 L · Desert"],
+    ["Air Cooler WYZR (55L-WCW055DGB) Window 55L", "55 L · Window"],
+    ["Air Cooler WYZR (50L-WCD050DGL) Desert 50L", "50 L · Desert"],
+    ["Air Cooler WYZR (36L-WCP036DGC) Personal 36L", "36 L · Personal"],
+    ["Air Cooler Intex (IWCBR50WG-CH) WC Breeze 50 White+Grey 50Ltr", "50 L · Window"],
+    ["Air Cooler Kelvinator (KCT-B300) Tower 30L", "30 L · Tower"],
+    ["Air Cooler Kelvinator (KCT-A300) Tower 30L", "30 L · Tower"],
+    [
+      "Air Cooler Intex (IDCTC50HG-CH) DC Thundercool 50HC White+Grey Honey Comb 50Ltr",
+      "50 L · Desert"
+    ],
+    ["Air Cooler Intex (WCC55WW) 50L", "50 L · Window"],
+    ["Air Cooler BPL (30L-BCP030CGB) Personal 30L", "30 L · Personal"],
+    ["Air Cooler WYZR (90L-WCD090DGP) Desert 90L", "90 L · Desert"],
+    ["Air Cooler WYZR (75L-WCD075BKB) Desert 75L", "75 L · Desert"]
   ],
-  [
-   "Laptop HP 15-FD1458TU (Intel Core Ultra 5 125H/24Gb/1Tb Ssd/15.6\" FHD/Backlit Kbd/W11+Office 2024/Silver)",
-   "Core Ultra 5 · 24 GB · 1 TB · 15.6\""
+  "Ceiling Fan": [
+    ["BPL Ceiling Fan 1200 Speed Guru Deco HS Smoke Brown 1SC (493715261)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru BLDC Brown 5SA (493672621)", "1200 mm · BLDC"],
+    ["BPL Ceiling Fan 1200 Speed Guru Neo HS White 1SC (494227030)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Fablo PMW Chrome A (493715262)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Wind Aura Topaz Gold 2SA (494226771)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Trend Max Honey R Gold 2SA (494338457)", "1200 mm"],
+    ["BPL Ceiling Fan 900 Speed Guru SE HS Brown 1SC (493672615)", "900 mm"],
+    ["WYZR Ceiling Fan 900 Casa Breeze HS S Brown 1SC (494509874)", "900 mm"],
+    ["WYZR Ceiling Fan 1200 Breezify HS Brown 1SC (494338719)", "1200 mm"],
+    ["WYZR Ceiling Fan 1200 Breezify HS Smoke Brown 1SC (494338720)", "1200 mm"],
+    ["WYZR Ceiling Fan 1200 Casa Breeze HS Brown 1SC (494338710)", "1200 mm"],
+    ["WYZR Ceiling Fan 1200 Casa Cool HS S Brown 1SC (494338715)", "1200 mm"],
+    ["WYZR Ceiling Fan 1200 Casa Cool HS Blue White 1SC (494338716)", "1200 mm"],
+    ["WYZR Ceiling Fan 1200 Breeze Pro BLDC Brown 5SA (494338713)", "1200 mm · BLDC"],
+    ["WYZR Ceiling Fan 1200 Breeze Pro BLDC White 5SA (494338714)", "1200 mm · BLDC"],
+    ["WYZR Ceiling Fan 1200 Breezify HS White 1SC (494338718)", "1200 mm"],
+    ["WYZR Ceiling Fan 1200 Casa Breeze HS Blue 1SC (494338712)", "1200 mm"],
+    ["BPL Ceiling Fan 600 Basic HS Ivory C (491902864)", "600 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru HS White 1SC (493627175)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru HS Brown 1SC (493627176)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru HS Ivory 1SC (493627177)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru HS S Brown 1SC (494405091)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru Star HS Ivory 1SC (494338462)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru Star HS S Br 1SC (494338464)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru Star HS Brown 1SC (494338463)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Guru Star White 1SC (494405092)", "1200 mm"],
+    ["BPL Ceiling Fan 1200 Speed Bolt HS Brown 1SC (494459607)", "1200 mm"],
+    ["BPL Ceiling Fan 600 Speed Bolt HS White 1SC (494459609)", "600 mm"],
+    ["BPL Ceiling Fan 900 Speed Guru SE HS White 1SC (493672614)", "900 mm"],
+    ["BPL Ceiling Fan 900 Speed Bolt Turbo HS IV 1SC (494509887)", "900 mm"]
   ],
-  [
-   "Laptop MSI Cyborg 15 A2RUDX-110IN (Intel Core 7 240H/16Gb/512Gb Ssd/6Gb RTX3050/15.6\" FHD/W11/Translucent Black)",
-   "Core 7 · 16 GB · 512 GB · RTX 3050 · 15.6\""
+  "Printer Laserjet": [
+    ["Printer HP Laserjet Pro MFP126NW Plus", "Laser · Mono · All-in-one"],
+    ["Printer Hp Laserjet M126NW", "Laser · Mono"],
+    ["Printer Hp Laserjet MFP 1188A", "Laser · Mono · All-in-one"],
+    ["Printer Hp Laserjet MFP 1188FNW", "Laser · Mono · All-in-one"],
+    ["Printer Hp Laserjet 1008W", "Laser · Mono"],
+    ["Printer Hp Laserjet 1008-A", "Laser · Mono"],
+    ["Printer Hp Laserjet M-126A", "Laser · Mono"],
+    ["Printer Hp Laserjet MFP 1188W", "Laser · Mono · All-in-one"],
+    ["Printer Hp Laserjet P-1108", "Laser · Mono"],
+    ["Printer Epson TM-T82 Usb", "Thermal · Mono"]
   ],
-  [
-   "Laptop MSI Katana 15 B13UDXK-107IN (I5-13420H/16Gb/1Tb Ssd/6Gb RTX3050/15.6\" FHD/W11/Black)",
-   "Core i5 · 16 GB · 1 TB · RTX 3050 · 15.6\""
+  "Printer InkTank": [
+    ["Printer Hp Smart Tank 750 All In One", "Ink tank · Colour · All-in-one"],
+    ["Printer Hp Smart Tank 524 All In One", "Ink tank · Colour · All-in-one"],
+    ["Printer Hp Smart Tank 585 Dark Surf Blue", "Ink tank · Colour"],
+    ["Printer Hp Smart Tank 584", "Ink tank · Colour"],
+    ["Printer Epson M-205", "Ink tank · Mono"],
+    ["Printer Canon Inkjet GM-2070 IN", "Ink tank · Mono"],
+    ["Printer Canon Inkjet G-5070 IN", "Ink tank · Colour"],
+    ["Printer Canon Inkjet G-6070 IN", "Ink tank · Colour"],
+    ["Printer Canon Inkjet G-1010 IN", "Ink tank · Colour"],
+    ["Printer Canon MF-G3010 IN", "Ink tank · Colour"]
   ],
-  [
-   "Laptop HP 16-BY0095AU (AMD Ryzen 3 30/8Gb/256Gb Ssd/16.0\" IPS/W11+Office 2024/Silver)",
-   "Ryzen 3 · 8 GB · 256 GB · 16\""
+  "Printer Inkjet": [
+    ["Printer Canon Inkjet E-3170", "Inkjet · Colour"],
+    ["Printer Canon Inkjet IX-6870", "Inkjet · Colour"],
+    ["Printer Canon Inkjet G-4010 IN", "Ink tank · Colour"],
+    ["Printer Canon Inkjet MG-2570S", "Inkjet · Colour"],
+    ["Printer Canon Inkjet MG-3070S (Black)", "Inkjet · Colour"],
+    ["Printer Canon Inkjet MG-2570 IN", "Inkjet · Colour"],
+    ["Printer Canon Inkjet E-470", "Inkjet · Colour"],
+    ["Printer Canon Inkjet E-510", "Inkjet · Colour"],
+    ["Printer Canon Inkjet G-3012 IN EB2", "Ink tank · Colour"]
   ],
-  [
-   "Laptop HP 15-FD0962TU (I3-1315U/8Gb/256Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Core i3 · 8 GB · 256 GB · 15.6\""
-  ],
-  [
-   "Laptop HP 15-FD1354TU (Intel Core Ultra 5 125H/16GB/1Tb Ssd/15.6\" FHD/Backlit Kbd/W11+Office 2024/Silver)",
-   "Core Ultra 5 · 16 GB · 1 TB · 15.6\""
-  ],
-  [
-   "Laptop HP 15-FC0562AU (AMD Ryzen 5 7530U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2021/Silver)",
-   "Ryzen 5 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop HP 15-FD0884TU (Intel Core 5 120U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Core 5 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop HP Gaming Victus 15-FA2556TX (Intel Core 5-210H/24Gb/512Gb Ssd/6Gb RTX3050/15.6\" FHD/W11+Office 2024/Blue)",
-   "Core 5 · 24 GB · 512 GB · RTX 3050 · 15.6\""
-  ],
-  [
-   "Laptop Asus E1504FA-IN2816WS (AMD Ryzen 5 40/16Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Ryzen 5 · 16 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop Asus E1504FA-BQ2117WS (AMD Ryzen 3 30/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Grey Green)",
-   "Ryzen 3 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop HP Gaming Victus 15-FA2100TX (I7-13620H/16Gb/512Gb Ssd/6Gb RTX4050/15.6\" FHD/W11+Office/Silver)",
-   "Core i7 · 16 GB · 512 GB · RTX 4050 · 15.6\""
-  ],
-  [
-   "Laptop HP 15-FC0894AU (AMD Ryzen 7 7730U/8Gb/256Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Ryzen 7 · 8 GB · 256 GB · 15.6\""
-  ],
-  [
-   "Laptop Asus X1504VAP-IN011WS (Intel Core 5 120U/8Gb/512Gb Ssd/15.6\" FHD/Backlit KBD+FPR/W11+Office 2024/Silver)",
-   "Core 5 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop Asus X1504VAP-BQ1321WS (Intel Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/Backlit KBD/W11+Office 2024/Silver)",
-   "Core 3 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop Asus X1504VAP-IN005WS (Intel Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/Backlit KBD/W11+Office 2024/Silver)",
-   "Core 3 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop Asus X1504VAP-IN006WS (Intel Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/Backlit KBD/W11+Office 2024/Blue)",
-   "Core 3 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop HP Chromebook 14A-NM0006MU (MediaTek Kompanio 540/4Gb/128Gb Ssd/14\" HD+Touch/Chrom OS/Gray)",
-   "MediaTek · 4 GB · 128 GB · 14\""
-  ],
-  [
-   "Laptop Asus E1504FA-BQ5489WS (Ryzen 3 30/8Gb/256Gb Ssd/15.6\" FHD/W11+Office/Silver)",
-   "Ryzen 3 · 8 GB · 256 GB · 15.6\""
-  ],
-  [
-   "Laptop HP 15-FD1225TU (Core 3 100U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Core 3 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop HP Gaming Victus 15-FB3359AX (Ryzen 7 7445HS/12Gb/512Gb Ssd/6Gb RTX3050/15.6\" FHD/W11+Office 2024/Blue)",
-   "Ryzen 7 · 12 GB · 512 GB · RTX 3050 · 15.6\""
-  ],
-  [
-   "Laptop HP Gaming Victus 15-FA2497TX (Intel Core 5-210H/24Gb/512Gb Ssd/4Gb RTX3050A/15.6\" FHD/W11+Office 2024/Silver)",
-   "Core 5 · 24 GB · 512 GB · RTX 3050 · 15.6\""
-  ],
-  [
-   "Laptop HP 15-FD0627TU (I3-1315U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Core i3 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop HP 255G10-C8HS5AT (AMD Ryzen 3 7335U/8Gb/512Gb Ssd/15.6\" FHD/Dos/Silver)",
-   "Ryzen 3 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop Hp 15-FC0805AU (AMD Ryzen 5 7520U/8Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Ryzen 5 · 8 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop Asus X1607CA-MB142WS (Intel Ultra 5 225H/16Gb/512Gb Ssd/16\" FHD/W11+Office 2024/Silver)",
-   "Core Ultra 5 · 16 GB · 512 GB · 16\""
-  ],
-  [
-   "Laptop HP HyperX Omen 15-GA0028TX (I7-14650HX/24Gb/1Tb Ssd/8Gb RTX5050/15.3\" IPS/W11+Office 2024/Black)",
-   "Core i7 · 24 GB · 1 TB · RTX 5050 · 15.3\""
-  ],
-  [
-   "Laptop Asus FX677VU-RL055WS (Intel Core 5 210H/16Gb/512Gb Ssd/6Gb RTX4050/16\" FHD+/W11+Office 2024/Gray)",
-   "Core 5 · 16 GB · 512 GB · RTX 4050 · 16\""
-  ],
-  [
-   "Laptop Asus X1504VAP-BQ1543WS (Intel Core 5 120U/16Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Terra Cotta)",
-   "Core 5 · 16 GB · 512 GB · 15.6\""
-  ],
-  [
-   "Laptop Hp 15-FD0262TU (Core 5-120U/24Gb/512Gb Ssd/15.6\" FHD/W11+Office 2024/Silver)",
-   "Core 5 · 24 GB · 512 GB · 15.6\""
+  "Printer MFP": [
+    ["Printer Canon MF-235W 230V Ind", "Laser · Mono · All-in-one"],
+    ["Printer Canon MFP-4750", "Laser · Mono · All-in-one"],
+    ["Printer Canon MF-4820D", "Laser · Mono · All-in-one"],
+    ["Printer Canon MF-244DW 230V Ind", "Laser · Mono · All-in-one"],
+    ["Printer Canon MF-232W 230V Ind", "Laser · Mono · All-in-one"]
   ]
- ],
- "Refrigerator": [
-  [
-   "Refrigerator Midea 2 Star MRD190D3CBDB C Flower With Base Drawer DC-190L Blue",
-   "190 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MRD215D2CWDW C Flower With Base Drawer DC-215L Wine",
-   "215 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 2 Star MRD215D3DBDB B Flower With Base Drawer DC-215L Blue",
-   "215 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MRD190D2CWDW C Flower With Base Drawer DC-190L Wine",
-   "190 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MRD215D2GDBKF Black Glass Door DC-215L Rose Gold",
-   "215 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MRD190D2GDMRF Black Glass Door DC-190L Orange Cosmos",
-   "190 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MRD190D2GDBUF Blue Glass Door DC-190L Orchid Blue",
-   "190 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 2 Star MRD190D3GDBLF Black Glass Door DC-190L Water Lily",
-   "190 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator Toshiba 1 Star GR-RT329WE-PMI(37)E Non Convertible FF-253L Real Inverter Satin Grey",
-   "253 L · FF · 1★ · Double door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MDRD50D1HLSS Single Door Mini Bar 50L Silver",
-   "50 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 2 Star MDRT359FGI28IN Convertible FF-233L Real Inverter Jazz Black",
-   "233 L · FF · 2★ · Double door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MRD190D2XPAW DC-190L Solid Plain Wine",
-   "190 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 2 Star MRD190D3HPCB C Flower Handle DC-190L Blue",
-   "190 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MRD190D2HPBS Handle DC-190L Silver",
-   "190 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MDRD170D1HPVG C Flower Handle DC-170L Violet Glow",
-   "170 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MDRD170D1XPAW Handle DC-170L Wine",
-   "170 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MDRD170D1XPAG Handle DC-170L Grey",
-   "170 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MRD190D2HPCW C Flower Handle DC-190L Wine",
-   "190 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MDRD170D1HPCW C Flower Handle DC-170L Wine",
-   "170 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Midea 1 Star MDRD170D1HPCB C Flower Handle DC-170L Blue",
-   "170 L · DC · 1★ · Single door"
-  ],
-  [
-   "Refrigerator Toshiba 2 Star GR-RT303WE-PMI(UK) Non Convertible FF-233L Real Inverter Uni Glass Black",
-   "233 L · FF · 2★ · Double door"
-  ],
-  [
-   "Refrigerator Toshiba 2 Star GR-RT303WE-PMI(37) Non Convertible FF-233L Real Inverter Satin Grey",
-   "233 L · FF · 2★ · Double door"
-  ],
-  [
-   "Refrigerator Midea 2 Star MDRD50D2HLSS Single Door Mini Bar 50L Silver",
-   "50 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator Toshiba GR-RS696WE-PMI(06) SBS-563L Morandi Grey",
-   "563 L · FF · Side by side"
-  ],
-  [
-   "Refrigerator Bosch 2 Star Single Door Cooler With Compartment COT18B22EI 185L Sevian Blue",
-   "185 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator Bosch 2 Star Single Door Cooler With Compartment COT18W22EI 185L Sevian Wine",
-   "185 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator Toshiba 2 Star GR-RT559WE-PGI(22) FF-411L Air Fall Cooling Black Glass",
-   "411 L · FF · 2★ · Double door"
-  ],
-  [
-   "Refrigerator Toshiba 1 Star GR-RT835WE-PGI(22) FF-608L Origin Inverter Auto Ice Maker Black Glass Finish",
-   "608 L · FF · 1★ · Double door"
-  ],
-  [
-   "Refrigerator Midea 3 Star MRD215D3HPDB B Flower Handle DC-215L Blue",
-   "215 L · DC · 3★ · Single door"
-  ],
-  [
-   "Refrigerator Toshiba 2 Star GR-RT338WE-PMI(38) Convertible FF-233L Moon Reflected Blue Finish",
-   "233 L · FF · 2★ · Double door"
-  ],
-  [
-   "Refrigerator Bosch 3 Star Free Standing Fridge Freezer Max Flex Convert Range CMC33S03NI 303L Silver",
-   "303 L · FF · 3★ · Double door"
-  ],
-  [
-   "Refrigerator Toshiba 3 Star GR-RT338WE-PMI(26K) Convertible FF-233L Moon Reflected Brown",
-   "233 L · FF · 3★ · Double door"
-  ],
-  [
-   "Refrigerator Midea 2 Star MRD190D2HPCW C Flower Handle DC-190L Wine",
-   "190 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator Toshiba 3 Star GR-RT338WE-PMI(UK) Convertible FF-233L Urban Black",
-   "233 L · FF · 3★ · Double door"
-  ],
-  [
-   "Refrigerator Toshiba 3 Star GR-RT338WE-PMI(49) Convertible FF-233L Rikyu Grey",
-   "233 L · FF · 3★ · Double door"
-  ],
-  [
-   "Refrigerator BPL 2 Star BRF-F280RBPHSI FF-261L Inox Hairline Silver",
-   "261 L · FF · 2★ · Double door"
-  ],
-  [
-   "Refrigerator BPL 2 Star BRC-F110RBPSGV Compact-85L Grey",
-   "85 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator BPL 3 Star BRD-F220ECEEWS DC-201L Aster",
-   "201 L · DC · 3★ · Single door"
-  ],
-  [
-   "Refrigerator BPL 2 Star BRD-F210EBPCBS DC-187L Begonia Blue",
-   "187 L · DC · 2★ · Single door"
-  ],
-  [
-   "Refrigerator BPL 3 Star BRD-F210ECPCBS DC-187L Begonia Blue",
-   "187 L · DC · 3★ · Single door"
-  ]
- ],
- "A.C.": [
-  [
-   "Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123TBFG5)",
-   "1 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG5)",
-   "1 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL SAC 19K Inverter 1.5 Ton 3 Star (BAS-V193ABFG5)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG)",
-   "1 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Intex 3 Star (SAC183I)",
-   "1.5 ton · Split · 3★"
-  ],
-  [
-   "Air Conditioner BPL SAC 18K Inverter 1.5 Ton 3 Star (BAS-V183ATFG)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Carrier 12K Xcel Edge EXI Wifi Inverter R32 Split AC 5 Star (CAI12CE5R34W0)",
-   "1 ton · Split · 5★ · Inverter"
-  ],
-  [
-   "Air Conditioner Midea 24K Santis Pro Deluxe Inverter R32 Split AC 3 Star (MAI24SD3R32F0)",
-   "2 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Carrier 18K Xcel Edge EXI Inverter R32 Split AC 3 Star (CAI18CE3R34F0)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Kelvinator Inverter 1.5 Ton 3 Star K600 SIN1.5T3S (KAS-X18320B-Dummy)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Kelvinator Inverter 1 Ton 3 Star K600-SIN1T3S (KAS-X12500P) (Dummy)",
-   "1 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Vestar Inverter 3 Star (VASYA123IF6T) Idu. & Odu.",
-   "1 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Vestar Inverter 3 Star (VASYB123IIFT) Idu. & Odu.",
-   "1 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Vestar Split 2 Star (VASKR182AMH) Idu. & Odu.",
-   "1.5 ton · Split · 2★"
-  ],
-  [
-   "Air Conditioner Vestar Split 3 Star (VASKR123X5H)",
-   "1 ton · Split · 3★"
-  ],
-  [
-   "Air Conditioner Vestar Split 3 Star (VAOKR123X5H)",
-   "1 ton · Split · 3★"
-  ],
-  [
-   "Air Conditioner Vestar Split 3 Star (VASYR183BAH)",
-   "1.5 ton · Split · 3★"
-  ],
-  [
-   "Air Conditioner Vestar Split 3 Star (VAOYR183BAH)",
-   "1.5 ton · Split · 3★"
-  ],
-  [
-   "Air Conditioner Vestar Inverter 3 Star (VASYB123IIFT)",
-   "1 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Vestar Inverter 3 Star (VAOYB123IIFT)",
-   "1 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL SAC 18K Fixed Speed 1.5 Ton 3 Star FS1.5T3S (BAS-F183APPW5)",
-   "1.5 ton · Split · 3★"
-  ],
-  [
-   "Air Conditioner Kelvinator SAC 24K Inverter 2 Ton 3 Star (KAS-V243PLSG5)",
-   "2 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL 18K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V183TTFC5)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Kelvinator SAC 19K Inverter 1.5 Ton 3 Star (KAS-V193PLSC5)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL Inverter 2 Ton 3 Star (BAS-V243PBTC5)",
-   "2 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner Hyundai 18K Split Inverter 1.5 Ton 3 Star 18K3IN (HY3SMD18K3IN-E1)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL 18K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V183PBTC5)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL 18K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V183ATFC5)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL 18K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V183ATFC5-Dummy)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL 19K Inverter 1.5 Ton 3 Star INV1.5T3S (BAS-V193ABFG5-Dummy)",
-   "1.5 ton · Split · 3★ · Inverter"
-  ],
-  [
-   "Air Conditioner BPL SAC 12K Fixed Speed 1 Ton 2 Star FS1T2S (BAS-F122ATFC)",
-   "1 ton · Split · 2★"
-  ],
-  [
-   "Air Conditioner BPL SAC 18K Fixed Speed 1.5 Ton 2 Star FS1.5T2S (BAS-F182ATFC)",
-   "1.5 ton · Split · 2★"
-  ]
- ],
- "Washing Machine": [
-  [
-   "Washing Machine Midea Top Load MWMTL075RP1GNMB 7.5KG Rear Panel Glass Lid With Soft Close Mid Black",
-   "7.5 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Semi Automatic MWMSA140GDX(KG) 14.0KG Glass Lid Black Grey",
-   "14 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Toshiba Top Load AW-DJ1000F-IND(KK) 9.0KG T06 Series DD Premium Silver",
-   "9 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Top Load MWMTL090RP1THJB 9.0KG Full Tinted Glass Lid Back Panel With Heater Jet Black",
-   "9 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Top Load MWMTL080RP1ENIG 8.0KG Glass Lid Back Panel Inox Grey",
-   "8 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Semi Automatic MWMSA120GDX(KG) 12.0KG Glass Lid Black Grey",
-   "12 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Midea Semi Automatic MWMSA100GDX(KG) 10.0KG Glass Lid Black Grey",
-   "10 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Midea Semi Automatic MWMSA070PDX(KW) 7.0KG Plastic Lid Black White",
-   "7 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Midea Top Load MWMTL090RP1GNMB 9.0KG Glass Lid Back Panel With Soft Close Mid Black",
-   "9 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Top Load MWMTL080RP1GHJB 8.0KG Glass Lid Back Panel With Heater Jet Black",
-   "8 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Top Load MWMTL070RP1ENIG 7.0KG Glass Lid Back Panel Inox Grey",
-   "7 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Semi Automatic MWMSA070PPG (KW) 7.0KG Plastic Lid Black White",
-   "7 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Midea Semi Automatic MWMSA085GPG(KG) 8.5KG Glass Lid Black Grey",
-   "8.5 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Midea Semi Automatic MWMSA075GPG (KG) 7.5KG Glass Lid Black Grey",
-   "7.5 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Toshiba Top Load AW-M901B-IND(SG) 8.0KG T04 Series Silver",
-   "8 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Toshiba Front Load TW-BJ100M4-IND(SK) 9.0KG T03 Series Silver",
-   "9 kg · Front load · Fully auto"
-  ],
-  [
-   "Washing Machine Toshiba Top Load AW-K801A-IND(SG) 7.0KG T04 Series Silver",
-   "7 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Toshiba Front Load TW-BJ90M4-IND(SK) 8.0KG T03 Series Silver",
-   "8 kg · Front load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Top Load MA100W70/G-IN 7.0KG MA100 Series Dark Grey",
-   "7 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Midea Semi Automatic MWMSA090PPG (KW) 9.0KG Plastic Lid Black White",
-   "9 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Bosch Top Load WOE802B7IN 8.0KG Dark Lake",
-   "8 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Bosch Front Load WGA12208IN 7.0KG Black Grey",
-   "7 kg · Front load · Fully auto"
-  ],
-  [
-   "Washing Machine BPL BWT-H75EFSFD 7.5KG",
-   "7.5 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine BPL BWT-H80EFSFD 8.0KG Mid Black",
-   "8 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine BPL BSW-1000PXPN 10.0KG Pink",
-   "10 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Kelvinator KWS-C700BL 7.0KG Blue",
-   "7 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Kelvinator KWT-N65ETSSN 6.5KG Silver Grey",
-   "6.5 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Kelvinator KWS-A650CR 6.5KG Cherry Red",
-   "6.5 kg · Top load · Semi auto"
-  ],
-  [
-   "Washing Machine Vestar VWTTL65B1GY",
-   "6.5 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Vestar VWTTL75B2GY",
-   "7.5 kg · Top load · Fully auto"
-  ],
-  [
-   "Washing Machine Vestar VWTFL60QBWW",
-   "6 kg · Front load · Fully auto"
-  ],
-  [
-   "Washing Machine Vestar VWTFL60QBWGN",
-   "6 kg · Front load · Fully auto"
-  ]
- ],
- "Led-TV Smart (18%)": [
-  [
-   "Led BPL 55Q 4K Hometheatre GTV 55QG530 QLED Tv",
-   "55\" · 4K · Google TV"
-  ],
-  [
-   "Led BPL 43Q 4K Hometheatre GTV 43QG520 QLED Tv",
-   "43\" · 4K · Google TV"
-  ],
-  [
-   "Led BPL 55UHD 4K Smart GTV 55UG510 Tv",
-   "55\" · 4K · Google TV"
-  ],
-  [
-   "BPL 75MiniLed Hometheatre GTV 75MG540 Tv",
-   "75\" · 4K · Google TV"
-  ],
-  [
-   "BPL 65MiniLed Hometheatre GTV 65MG540 Tv",
-   "65\" · 4K · Google TV"
-  ],
-  [
-   "BPL 55MiniLed Hometheatre GTV 55MG540 Tv",
-   "55\" · 4K · Google TV"
-  ],
-  [
-   "Led BPL 43FHD Hometheatre 43FG220 Tv",
-   "43\" · FHD · Smart"
-  ],
-  [
-   "Led BPL 40FHD Hometheatre 40FG220 Tv",
-   "40\" · FHD · Smart"
-  ],
-  [
-   "Led BPL 50Q WebOS Hometheatre Onkyo 50QF7540 QLED WTV (3 Years)",
-   "50\" · webOS"
-  ],
-  [
-   "Led BPL 32HD Linux Smart Pro 32HF2301 TV (1 Year)",
-   "32\" · HD · Linux"
-  ],
-  [
-   "Led BPL 32HD Hometheatre Onkyo GTV32HE5341 Led Tv",
-   "32\" · HD · Smart"
-  ],
-  [
-   "Led BPL 32Q Smart Plus 32QF2500 QLED TV",
-   "32\" · Smart"
-  ],
-  [
-   "Led BPL 32Q Hometheatre Tizen With Onkyo TTV32QF8540 QLED Tv",
-   "32\" · Tizen"
-  ],
-  [
-   "Led BPL 32HD WebOS Smart Plus 32H-F7300 WTV",
-   "32\" · HD · webOS"
-  ],
-  [
-   "Led BPL 32HD Linux Smart 32H-E2320 Tv (2 Years)",
-   "32\" · HD · Linux"
-  ],
-  [
-   "Led BPL 32HD Linux Smart Lite 32H-E2300 Tv",
-   "32\" · HD · Linux"
-  ]
- ],
- "Led-TV-Smart": [
-  [
-   "Led BPL 55 4K Hometheatre Onkyo 55UF2340 Led Tv",
-   "55\" · 4K · Smart"
-  ],
-  [
-   "Led BPL 40F Smart Tv Plus 40FF2340 Tv",
-   "40\" · FHD · Smart"
-  ],
-  [
-   "Led BPL 43 4K Hometheatre Onkyo JioTv43UF6340 Led Tv",
-   "43\" · 4K · Smart"
-  ],
-  [
-   "Led BPL 55Q Hometheatre Onkyo 55Q-F5540 QLED Tv",
-   "55\" · Smart"
-  ],
-  [
-   "Led BPL 65Q Hometheatre Harman 65U-E5530 QLED Tv",
-   "65\" · 4K · Smart"
-  ],
-  [
-   "Led Intex WOS6530U 4K UHD TV SMT",
-   "65\" · 4K · Smart"
-  ],
-  [
-   "Led BPL 50UHD Google Smart 50U-D5510 QLED Tv",
-   "50\" · 4K · Google TV"
-  ],
-  [
-   "Led BPL 55U Hometheatre Onkyo 55U-E7340 Led Tv",
-   "55\" · 4K · Smart"
-  ],
-  [
-   "Led BPL 43F Hometheatre Onkyo 43F-E5340 Led Tv",
-   "43\" · FHD · Smart"
-  ],
-  [
-   "Led Hyundai 43HD Cloud Smart SHY43FA3K4",
-   "43\" · HD · Cloud"
-  ],
-  [
-   "Led BPL 43FHD Linux Smart 43F-E2300 Tv",
-   "43\" · FHD · Linux"
-  ],
-  [
-   "Led JVC 43FHD BTVCR Android Smart LT-43N5105CVE",
-   "43\" · FHD · Android"
-  ],
-  [
-   "Led Intex 5015 4K UBTR TV SMT",
-   "50\" · 4K · Smart"
-  ],
-  [
-   "Led BPL 43Q Hometheatre Onkyo GTV43QF5540 QLED Tv",
-   "43\" · Smart"
-  ],
-  [
-   "Led BPL 43 4K Hometheatre Onkyo 43U-E5340 Led Tv",
-   "43\" · 4K · Smart"
-  ],
-  [
-   "Led Intex 5016 4K UBTR TV SMT",
-   "50\" · 4K · Smart"
-  ]
- ],
- "Led-Monitor(18%)": [
-  [
-   "Col. Mon. 22\" E2222H Dell Led (Pc)",
-   "22\""
-  ],
-  [
-   "Col. Mon. 22\" Dell E2220H Optiplex Led",
-   "22\""
-  ],
-  [
-   "Led Monitor LG 27\" 27U411A-B FHD IPS 120Hz Slim Bezel",
-   "27\" · FHD · IPS"
-  ],
-  [
-   "Led Monitor Dell 27\" S2725QS 4K",
-   "27\" · 4K"
-  ],
-  [
-   "Led Monitor Dell 22\" E2225H",
-   "22\""
-  ],
-  [
-   "Led Monitor Dell 24\" SE2425HM",
-   "24\""
-  ],
-  [
-   "Led Monitor HP 24\" 524SF",
-   "24\""
-  ],
-  [
-   "Led Monitor Dell Pro 22\" SE2225HM",
-   "22\""
-  ],
-  [
-   "Led Monitor Dell 24\" P2425H",
-   "24\""
-  ],
-  [
-   "Led Frontech 22\"",
-   "22\""
-  ],
-  [
-   "Dell TFT P1424H: 14 Inch/Full HD/IPS Panel/Display Port/Usb Type C",
-   "14\" · FHD · IPS"
-  ],
-  [
-   "Led Monitor HP V20 HD+ 19.5\"",
-   "19.5\" · HD"
-  ],
-  [
-   "Dell Tft P2424HT: Professional Multi Point Touch/24 Inch/Ips/Full HD/2*3 Watt Speaker/Hdmi/Display Port/Usb Type C",
-   "24\" · FHD · IPS"
-  ],
-  [
-   "Col. Mon. 22\" E2223HN Dell Led",
-   "22\""
-  ],
-  [
-   "Dell Tft P2423DE: Professional/24 Inch/Ips/Qhd Resolution/Hdmi/Dp/Usb Type C/Ethernet Port",
-   "24\" · QHD · IPS"
-  ],
-  [
-   "Led Monitor Asus 19.5\" VS207DF",
-   "19.5\""
-  ],
-  [
-   "Dell Tft P2423D: Professional/24 Inch/Ips/Qhd Resolution/Hdmi/Usb/Dp",
-   "24\" · QHD · IPS"
-  ],
-  [
-   "Col. Mon. 24\" P2423D Dell Led",
-   "24\""
-  ],
-  [
-   "Col. Mon. 24\" P2423DE Dell Led",
-   "24\""
-  ],
-  [
-   "Led Monitor Lenovo R25F-30 24.5\" (67B8GACBIN)",
-   "24.5\""
-  ],
-  [
-   "Col. Mon. 24\" E2424HS Dell Led",
-   "24\""
-  ],
-  [
-   "Col. Mon. 24\" E2423HN Dell Led",
-   "24\""
-  ],
-  [
-   "Col. Mon. 24\" P2422HE Dell Led",
-   "24\""
-  ],
-  [
-   "Col. Mon. 20\" Dell E1920H Optiplex Led",
-   "20\""
-  ],
-  [
-   "Col. Mon. 24\" E2423H Dell Led",
-   "24\""
-  ],
-  [
-   "Col. Mon. 27\" P2722H Dell Led",
-   "27\""
-  ],
-  [
-   "Col. Mon. 22\" SE2222H Dell Led",
-   "22\""
-  ],
-  [
-   "Led Frontech 20\"",
-   "20\""
-  ],
-  [
-   "Col. Mon. 24\" E2422HS Dell Led",
-   "24\""
-  ],
-  [
-   "Col. Mon. 27\" E2723HN Dell Led",
-   "27\""
-  ]
- ],
- "Aio": [
-  [
-   "HP Desktop Aio 24-CV0061IN (AMD Ryzen 3 30/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
-   "Ryzen 3 · 8 GB · 512 GB · 24\""
-  ],
-  [
-   "HP Desktop Aio 27-CR0551IN (I3-1315U/8Gb/512Gb Ssd/27\" FHD/W11+Office 2024/White)",
-   "Core i3 · 8 GB · 512 GB · 27\""
-  ],
-  [
-   "HP Desktop Aio 24-CU0577IN (Intel Core 5-120U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
-   "Core 5 · 8 GB · 512 GB · 24\""
-  ],
-  [
-   "HP Desktop Aio 27-CR0906IN (I3-1315/8Gb/512Gb Ssd/27\" FHD/W11+Office 2024/White)",
-   "Core i3 · 8 GB · 512 GB · 27\""
-  ],
-  [
-   "HP Desktop Aio 24-CR0016IN (Ryzen 3 7320U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
-   "Ryzen 3 · 8 GB · 512 GB · 24\""
-  ],
-  [
-   "Dell Desktop Aio Optiplex 7410 (I5-13500T/8Gb/512Gb Ssd/No Dvd/24\" FHD/W11 Pro/3Yrs)",
-   "Core i5 · 8 GB · 512 GB · 24\""
-  ],
-  [
-   "Lenovo Desktop Aio 3-F0GH00MJIN-I3-1215U/8Gb/512Gb Ssd/23.8\" FHD/W11+Office/White",
-   "Core i3 · 8 GB · 512 GB · 23.8\""
-  ],
-  [
-   "HP Desktop Aio 24-CR0550IN (I3-1315U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
-   "Core i3 · 8 GB · 512 GB · 24\""
-  ],
-  [
-   "Asus Desktop Aio V440VAB-KBC3005WS (Core 3 100U/8Gb/256Gb Ssd/23.8\" FHD/W11+Office 2024/Black/1Year)",
-   "Core 3 · 8 GB · 256 GB · 23.8\""
-  ],
-  [
-   "Asus Desktop Aio V440VAB-KWC3006WS (Core 3 100U/8Gb/256Gb Ssd/23.8\" FHD/W11+Office 2024/White/1Year)",
-   "Core 3 · 8 GB · 256 GB · 23.8\""
-  ],
-  [
-   "HP Desktop Aio 24-CR0302IN (Intel N200/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
-   "Intel N200 · 8 GB · 512 GB · 24\""
-  ],
-  [
-   "HP Desktop Aio 27-CR0425IN (I5-1334U/8Gb/512Gb Ssd/27\" FHD/W11+Office 2024/White)",
-   "Core i5 · 8 GB · 512 GB · 27\""
-  ],
-  [
-   "HP Desktop Aio 24-CR0023IN (AMD Ryzen 7 7730U/16Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
-   "Ryzen 7 · 16 GB · 512 GB · 24\""
-  ],
-  [
-   "HP Desktop Aio 24-CR0471IN (I5-1334U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
-   "Core i5 · 8 GB · 512 GB · 24\""
-  ],
-  [
-   "HP Desktop Aio 24-CU0561IN (Intel Core 3-100U/8Gb/512Gb Ssd/24\" FHD/W11+Office 2024/White)",
-   "Core 3 · 8 GB · 512 GB · 24\""
-  ],
-  [
-   "Asus Desktop Aio V440VAB-KBC3002WS (Core 3 100U/8Gb/512Gb Ssd/W11+Office 2024/Black/1Year)",
-   "Core 3 · 8 GB · 512 GB"
-  ]
- ],
- "Desktop": [
-  [
-   "Asus Desktop V501MV-03100U012WS (Core 3 100U/8Gb/512Gb Ssd/W11+Office/1Year)",
-   "Core 3 · 8 GB · 512 GB"
-  ],
-  [
-   "Dell Desktop Optiplex 5070 SFF (I5-9500/4Gb/1Tb/Dvd/W10/3Yrs)",
-   "Core i5 · 4 GB · 1 TB"
-  ],
-  [
-   "Dell Desktop Pro Tower QCT1250 (I5-14500/8Gb/512Gb Ssd/W11 Pro/3Years)",
-   "Core i5 · 8 GB · 512 GB"
-  ],
-  [
-   "Dell Tower ECT1250 (I3-14100/8Gb/512Gb Ssd/Ubuntu/3 Years)",
-   "Core i3 · 8 GB · 512 GB"
-  ],
-  [
-   "Hp Desktop Omnidesk Slimline S03-0019IN (I3-13100/8Gb/512Gb Ssd/W11/Silver)",
-   "Core i3 · 8 GB · 512 GB"
-  ],
-  [
-   "Hp Desktop Omnidesk Slimline S03-0112IN (I3-14100/8Gb/512Gb Ssd/W11+Office 2024/Silver)",
-   "Core i3 · 8 GB · 512 GB"
-  ],
-  [
-   "Hp Desktop Omnidesk Slimline S03-0111IN (I3-13100/8Gb/512Gb Ssd/W11+Office 2024/Silver)",
-   "Core i3 · 8 GB · 512 GB"
-  ],
-  [
-   "Hp Desktop Omnidesk Slimline S03-0007IN (I5-13400/8Gb/512Gb Ssd/W11+Office 2024/Silver)",
-   "Core i5 · 8 GB · 512 GB"
-  ],
-  [
-   "Hp Desktop Omen Gaming 45L Tower GT22-3002IN (Intel Core Ultra 9 285K/64Gb/1Tb Ssd/16Gb RTX5080/W11+Office 2024/Black)",
-   "Core Ultra 9 · 64 GB · 1 TB · RTX 5080"
-  ],
-  [
-   "Hp Desktop Omen Gaming 16L Tower TG03-0013IN (I7-14700F/32Gb/2Tb Ssd/8Gb RTX3050/W11/Black)",
-   "Core i7 · 32 GB · 2 TB · RTX 3050"
-  ],
-  [
-   "Hp Desktop Omnidesk 16L Tower M02-0747IN (I7-14700/16Gb/1Tb Ssd/W11+Office 2024/Silver)",
-   "Core i7 · 16 GB · 1 TB"
-  ],
-  [
-   "Hp Desktop Tower Slimline S01-PF2078IN (I5-12400/8Gb/512Gb Ssd/W11+Office 2024/Black/3 Years)",
-   "Core i5 · 8 GB · 512 GB"
-  ],
-  [
-   "Hp Desktop Omnidesk Slim S03-0001IN (I3-13100/8Gb/512Gb Ssd/W11+Office 2024/Silver/3 Years)",
-   "Core i3 · 8 GB · 512 GB"
-  ],
-  [
-   "Dell Desktop Optiplex Micro 7020 (I3-12Th Gen/8Gb/512Gb Ssd/No Dvd/W11 Pro/3Years)",
-   "Core i3 · 8 GB · 512 GB"
-  ],
-  [
-   "Dell Desktop Optiplex 7020 MT (I5-A12500/8Gb/512Gb Ssd/No Dvd/W11 Pro/3Years)",
-   "Core i5 · 8 GB · 512 GB"
-  ],
-  [
-   "Dell Desktop Optiplex 7020 MT (I5-12500/8Gb/512Gb Ssd/No Dvd/Ubuntu/3Years)",
-   "Core i5 · 8 GB · 512 GB"
-  ]
- ],
- "Cooler": [
-  [
-   "Air Cooler Intex Thundercool 90 A HC White+ Dark Grey Honey Comb 90Ltr",
-   "90 L · Desert"
-  ],
-  [
-   "Air Cooler Intex Thundercool 70 White & Dark Grey A HC 70Ltr",
-   "70 L · Desert"
-  ],
-  [
-   "Air Cooler Intex Thundercool 50 White+ Dark Grey A HC 50Ltr",
-   "50 L · Desert"
-  ],
-  [
-   "Air Cooler Intex PC Little Thunder 25 A HC White+ Dark Grey 25Ltr",
-   "25 L · Personal"
-  ],
-  [
-   "Air Cooler Intex Thundercool 85 White+ Dark Grey A HC 85Ltr",
-   "85 L · Desert"
-  ],
-  [
-   "Air Cooler Intex Thundercool 61 White+ Black A HC 61Ltr",
-   "61 L · Desert"
-  ],
-  [
-   "Air Cooler WYZR (55L-WCT055DGC) Tower 55L",
-   "55 L · Tower"
-  ],
-  [
-   "Air Cooler WYZR (35L-WCT035DGC) Tower 35L",
-   "35 L · Tower"
-  ],
-  [
-   "Air Cooler Intex Thundercool 90HC White+Grey Honey Comb 90Ltr",
-   "90 L · Desert"
-  ],
-  [
-   "Air Cooler WYZR (18L-WCP018BKB) Personal 18L",
-   "18 L · Personal"
-  ],
-  [
-   "Air Cooler WYZR (65L-WCD065DGC) Desert 65L",
-   "65 L · Desert"
-  ],
-  [
-   "Air Cooler BPL (18L-BCP018CGL) Personal 18L",
-   "18 L · Personal"
-  ],
-  [
-   "Air Cooler BPL (60L-BCW060CGB) Window 60L",
-   "60 L · Window"
-  ],
-  [
-   "Air Cooler BPL (22L-BCP022CGC) Personal 22L",
-   "22 L · Personal"
-  ],
-  [
-   "Air Cooler BPL (50L-BCD050BKB) Desert 50L",
-   "50 L · Desert"
-  ],
-  [
-   "Air Cooler BPL (55L-BCD055DGB) Desert 55L",
-   "55 L · Desert"
-  ],
-  [
-   "Air Cooler WYZR (50L-WCD050DGB) Desert 50L",
-   "50 L · Desert"
-  ],
-  [
-   "Air Cooler WYZR (24L-WCP024BLR) Personal 24L",
-   "24 L · Personal"
-  ],
-  [
-   "Air Cooler Intex (IDCTC61-HC) Desert Black & White 60Ltr",
-   "60 L · Desert"
-  ],
-  [
-   "Air Cooler WYZR (55L-WCW055DGB) Window 55L",
-   "55 L · Window"
-  ],
-  [
-   "Air Cooler WYZR (50L-WCD050DGL) Desert 50L",
-   "50 L · Desert"
-  ],
-  [
-   "Air Cooler WYZR (36L-WCP036DGC) Personal 36L",
-   "36 L · Personal"
-  ],
-  [
-   "Air Cooler Intex (IWCBR50WG-CH) WC Breeze 50 White+Grey 50Ltr",
-   "50 L · Window"
-  ],
-  [
-   "Air Cooler Kelvinator (KCT-B300) Tower 30L",
-   "30 L · Tower"
-  ],
-  [
-   "Air Cooler Kelvinator (KCT-A300) Tower 30L",
-   "30 L · Tower"
-  ],
-  [
-   "Air Cooler Intex (IDCTC50HG-CH) DC Thundercool 50HC White+Grey Honey Comb 50Ltr",
-   "50 L · Desert"
-  ],
-  [
-   "Air Cooler Intex (WCC55WW) 50L",
-   "50 L · Window"
-  ],
-  [
-   "Air Cooler BPL (30L-BCP030CGB) Personal 30L",
-   "30 L · Personal"
-  ],
-  [
-   "Air Cooler WYZR (90L-WCD090DGP) Desert 90L",
-   "90 L · Desert"
-  ],
-  [
-   "Air Cooler WYZR (75L-WCD075BKB) Desert 75L",
-   "75 L · Desert"
-  ]
- ],
- "Ceiling Fan": [
-  [
-   "BPL Ceiling Fan 1200 Speed Guru Deco HS Smoke Brown 1SC (493715261)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru BLDC Brown 5SA (493672621)",
-   "1200 mm · BLDC"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru Neo HS White 1SC (494227030)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Fablo PMW Chrome A (493715262)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Wind Aura Topaz Gold 2SA (494226771)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Trend Max Honey R Gold 2SA (494338457)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 900 Speed Guru SE HS Brown 1SC (493672615)",
-   "900 mm"
-  ],
-  [
-   "WYZR Ceiling Fan 900 Casa Breeze HS S Brown 1SC (494509874)",
-   "900 mm"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Breezify HS Brown 1SC (494338719)",
-   "1200 mm"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Breezify HS Smoke Brown 1SC (494338720)",
-   "1200 mm"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Casa Breeze HS Brown 1SC (494338710)",
-   "1200 mm"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Casa Cool HS S Brown 1SC (494338715)",
-   "1200 mm"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Casa Cool HS Blue White 1SC (494338716)",
-   "1200 mm"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Breeze Pro BLDC Brown 5SA (494338713)",
-   "1200 mm · BLDC"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Breeze Pro BLDC White 5SA (494338714)",
-   "1200 mm · BLDC"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Breezify HS White 1SC (494338718)",
-   "1200 mm"
-  ],
-  [
-   "WYZR Ceiling Fan 1200 Casa Breeze HS Blue 1SC (494338712)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 600 Basic HS Ivory C (491902864)",
-   "600 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru HS White 1SC (493627175)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru HS Brown 1SC (493627176)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru HS Ivory 1SC (493627177)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru HS S Brown 1SC (494405091)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru Star HS Ivory 1SC (494338462)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru Star HS S Br 1SC (494338464)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru Star HS Brown 1SC (494338463)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Guru Star White 1SC (494405092)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 1200 Speed Bolt HS Brown 1SC (494459607)",
-   "1200 mm"
-  ],
-  [
-   "BPL Ceiling Fan 600 Speed Bolt HS White 1SC (494459609)",
-   "600 mm"
-  ],
-  [
-   "BPL Ceiling Fan 900 Speed Guru SE HS White 1SC (493672614)",
-   "900 mm"
-  ],
-  [
-   "BPL Ceiling Fan 900 Speed Bolt Turbo HS IV 1SC (494509887)",
-   "900 mm"
-  ]
- ],
- "Printer Laserjet": [
-  [
-   "Printer HP Laserjet Pro MFP126NW Plus",
-   "Laser · Mono · All-in-one"
-  ],
-  [
-   "Printer Hp Laserjet M126NW",
-   "Laser · Mono"
-  ],
-  [
-   "Printer Hp Laserjet MFP 1188A",
-   "Laser · Mono · All-in-one"
-  ],
-  [
-   "Printer Hp Laserjet MFP 1188FNW",
-   "Laser · Mono · All-in-one"
-  ],
-  [
-   "Printer Hp Laserjet 1008W",
-   "Laser · Mono"
-  ],
-  [
-   "Printer Hp Laserjet 1008-A",
-   "Laser · Mono"
-  ],
-  [
-   "Printer Hp Laserjet M-126A",
-   "Laser · Mono"
-  ],
-  [
-   "Printer Hp Laserjet MFP 1188W",
-   "Laser · Mono · All-in-one"
-  ],
-  [
-   "Printer Hp Laserjet P-1108",
-   "Laser · Mono"
-  ],
-  [
-   "Printer Epson TM-T82 Usb",
-   "Thermal · Mono"
-  ]
- ],
- "Printer InkTank": [
-  [
-   "Printer Hp Smart Tank 750 All In One",
-   "Ink tank · Colour · All-in-one"
-  ],
-  [
-   "Printer Hp Smart Tank 524 All In One",
-   "Ink tank · Colour · All-in-one"
-  ],
-  [
-   "Printer Hp Smart Tank 585 Dark Surf Blue",
-   "Ink tank · Colour"
-  ],
-  [
-   "Printer Hp Smart Tank 584",
-   "Ink tank · Colour"
-  ],
-  [
-   "Printer Epson M-205",
-   "Ink tank · Mono"
-  ],
-  [
-   "Printer Canon Inkjet GM-2070 IN",
-   "Ink tank · Mono"
-  ],
-  [
-   "Printer Canon Inkjet G-5070 IN",
-   "Ink tank · Colour"
-  ],
-  [
-   "Printer Canon Inkjet G-6070 IN",
-   "Ink tank · Colour"
-  ],
-  [
-   "Printer Canon Inkjet G-1010 IN",
-   "Ink tank · Colour"
-  ],
-  [
-   "Printer Canon MF-G3010 IN",
-   "Ink tank · Colour"
-  ]
- ],
- "Printer Inkjet": [
-  [
-   "Printer Canon Inkjet E-3170",
-   "Inkjet · Colour"
-  ],
-  [
-   "Printer Canon Inkjet IX-6870",
-   "Inkjet · Colour"
-  ],
-  [
-   "Printer Canon Inkjet G-4010 IN",
-   "Ink tank · Colour"
-  ],
-  [
-   "Printer Canon Inkjet MG-2570S",
-   "Inkjet · Colour"
-  ],
-  [
-   "Printer Canon Inkjet MG-3070S (Black)",
-   "Inkjet · Colour"
-  ],
-  [
-   "Printer Canon Inkjet MG-2570 IN",
-   "Inkjet · Colour"
-  ],
-  [
-   "Printer Canon Inkjet E-470",
-   "Inkjet · Colour"
-  ],
-  [
-   "Printer Canon Inkjet E-510",
-   "Inkjet · Colour"
-  ],
-  [
-   "Printer Canon Inkjet G-3012 IN EB2",
-   "Ink tank · Colour"
-  ]
- ],
- "Printer MFP": [
-  [
-   "Printer Canon MF-235W 230V Ind",
-   "Laser · Mono · All-in-one"
-  ],
-  [
-   "Printer Canon MFP-4750",
-   "Laser · Mono · All-in-one"
-  ],
-  [
-   "Printer Canon MF-4820D",
-   "Laser · Mono · All-in-one"
-  ],
-  [
-   "Printer Canon MF-244DW 230V Ind",
-   "Laser · Mono · All-in-one"
-  ],
-  [
-   "Printer Canon MF-232W 230V Ind",
-   "Laser · Mono · All-in-one"
-  ]
- ]
 }

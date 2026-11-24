@@ -26,7 +26,15 @@ const R = '22222222-2222-4222-8222-222222222222';
 
 const item = (over: Partial<WishItem> = {}): WishItem => ({
   id: R,
-  product: { id: P, name: 'Nova Book 14', brand: 'Nova', model: null, category: 'IT', photo: null },
+  product: {
+    id: P,
+    name: 'Nova Book 14',
+    brand: 'Nova',
+    model: null,
+    category: 'IT',
+    photo: null,
+    specLine: null,
+  },
   listed: true,
   badges: [],
   addedAt: '2026-11-23T05:00:00.000Z',

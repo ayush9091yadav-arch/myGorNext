@@ -399,7 +399,7 @@ describe('search history (Ruling 406)', () => {
   });
 
   const body = (recent: string[]): SearchHistoryResponse => ({
-    data: { recent, trending: ['hp laptop'] },
+    data: { recent, trending: ['hp laptop'], brands: [] },
     asOf: '2026-11-23T10:00:00.000Z',
   });
 

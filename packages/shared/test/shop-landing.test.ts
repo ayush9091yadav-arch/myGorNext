@@ -16,6 +16,7 @@ import {
 } from '../src/index.js';
 
 const card = (n: number, over: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: `7b000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
   name: `Nimbus Book ${n}`,
   brand: 'Nimbus',

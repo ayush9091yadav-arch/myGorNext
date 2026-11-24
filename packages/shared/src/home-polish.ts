@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { withAsOf } from './asof.js';
+import { BrandStoreLink } from './brand-search.js';
 import { ProductCard } from './catalogue.js';
 import { USAGE_QUERY_MAX, normaliseSearchQuery } from './usage.js';
 
@@ -60,6 +61,12 @@ const Words = z.string().min(1).max(USAGE_QUERY_MAX);
 export const SearchHistory = z.strictObject({
   recent: z.array(Words).max(SEARCH_HISTORY_MAX),
   trending: z.array(Words).max(TRENDING_MAX),
+  /**
+   * Ruling 424: the catalogue's brands with items (as SAP has them), for "HP Store" suggestions
+   * while typing and to open a brand's store when the search is the brand alone. An older API
+   * sends none.
+   */
+  brands: z.array(BrandStoreLink).max(500).default([]),
 });
 export type SearchHistory = z.infer<typeof SearchHistory>;
 export const SearchHistoryResponse = withAsOf(SearchHistory);

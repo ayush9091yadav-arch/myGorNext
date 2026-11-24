@@ -34,6 +34,7 @@ const row = (x: Partial<BannerRow> = {}): BannerRow => ({
 });
 
 const card = (x: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: U1,
   name: 'HP 15s laptop',
   brand: 'HP',

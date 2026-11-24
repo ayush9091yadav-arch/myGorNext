@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BrandStoreHit } from './brand-search.js';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
 import { SIMILAR_MAX, SpecChip } from './specs.js';
@@ -262,6 +263,11 @@ export const ProductsResponse = withAsOf(
       })
       .nullable()
       .optional(),
+    /**
+     * Ruling 424: the search names a brand (first page, no brand filter): its store, shown as
+     * "Visit the HP Store" over the results; `exact` when the search is the brand alone.
+     */
+    store: BrandStoreHit.nullable().optional(),
   }),
 );
 export type ProductsResponse = z.infer<typeof ProductsResponse>;
