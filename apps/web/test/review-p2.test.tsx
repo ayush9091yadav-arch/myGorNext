@@ -218,3 +218,40 @@ describe('point 23: Grid | List on a computer', () => {
     set.mockRestore();
   });
 });
+
+describe('point 60 and 61: You', () => {
+  it('no "Your payments" without a cheque in hand; an unnamed device reads Phone app / Browser since its date', async () => {
+    const dev = (n: number, over: Record<string, unknown>) => ({
+      id: `3d000000-0000-4000-8000-00000000000${n}`,
+      label: 'Unknown device',
+      city: null,
+      createdAt: '2026-11-20T05:00:00.000Z',
+      lastUsedAt: '2026-11-24T12:00:00.000Z',
+      current: false,
+      ...over,
+    });
+    await open('#you', me(), [
+      [
+        /^GET \/me\/devices$/,
+        ok({
+          devices: [
+            dev(1, { kind: 'app' }),
+            dev(2, { kind: 'browser', createdAt: '2026-11-24T12:07:00.000Z', current: true }),
+            dev(3, { label: 'Chrome on Windows', kind: 'browser' }),
+          ],
+        }),
+      ],
+      [
+        /^GET \/account\/outstanding$/,
+        ok({ data: { items: [] }, asOf: '2026-11-20T05:45:00.000Z' }),
+      ],
+    ]);
+    const list = await screen.findByRole('list', { name: 'Signed-in devices' });
+    expect(list).toHaveTextContent('Phone app, since 20-11-2026');
+    expect(list).toHaveTextContent('Browser, since 24-11-2026');
+    expect(list).toHaveTextContent('Chrome on Windows');
+    expect(list).not.toHaveTextContent('Unknown device');
+    expect(screen.queryByRole('heading', { name: 'Your payments' })).toBeNull();
+    expect(screen.queryByText('No cheques waiting to clear')).toBeNull();
+  });
+});

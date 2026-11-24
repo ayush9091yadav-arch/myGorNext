@@ -23,7 +23,10 @@ interface Props {
 
 const check = phoneProblem;
 
-/** The number. The button is always enabled; the number is checked on tap (design change 1). */
+/**
+ * The number. Ruling 433 (review point 68, amends design change 1): the button stays grey until
+ * ten digits are typed (a pasted +91 or 0 is trimmed first); the number is then checked on tap.
+ */
 export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Props) {
   const [digits, setDigits] = useState(initialMobile);
   const [invalid, setInvalid] = useState('');
@@ -130,6 +133,7 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
         <button
           className={`btn primary${busy ? ' busy' : ''}`}
           type="submit"
+          disabled={digits.length !== 10}
           aria-busy={busy ? 'true' : undefined}
         >
           <span className="btn-label">{offline ? 'Try again' : 'Get code'}</span>

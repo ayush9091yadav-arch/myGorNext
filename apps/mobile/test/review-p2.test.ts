@@ -92,3 +92,18 @@ describe('point 30: "Ask the price" on the phone', () => {
     );
   });
 });
+
+describe('points 60, 61 and 68 on the phone', () => {
+  it('"Your payments" only with a cheque; devices by deviceName', () => {
+    const you = src('account/AccountScreen.tsx');
+    expect(you).toMatch(/\{cheques\.length > 0 && \(\s*<Sheet label="Your payments">/);
+    expect(you).not.toMatch(/No cheques waiting to clear/);
+    expect(you).toMatch(/<Text style=\{a\.name\}>\{deviceName\(d\)\}<\/Text>/);
+  });
+
+  it('login: Get code is grey until ten digits', () => {
+    const phone = src('login/PhoneStep.tsx');
+    expect(phone).toMatch(/disabled=\{digits\.length !== 10\}/);
+    expect(phone).toMatch(/if \(digits\.length === 10\) void submit\(\);/);
+  });
+});

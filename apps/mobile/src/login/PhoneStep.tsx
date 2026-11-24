@@ -104,7 +104,9 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
           style={s.input}
           value={formatMobileDisplay(digits)}
           onChangeText={onChange}
-          onSubmitEditing={() => void submit()}
+          onSubmitEditing={() => {
+            if (digits.length === 10) void submit();
+          }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           keyboardType="number-pad"
@@ -132,6 +134,8 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
       <Button
         label={offline ? 'Try again' : 'Get code'}
         busy={busy}
+        // Ruling 433 (review point 68): grey until ten digits are typed
+        disabled={digits.length !== 10}
         onPress={() => void submit()}
       />
       <Text style={s.legal}>
