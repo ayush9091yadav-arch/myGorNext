@@ -75,6 +75,15 @@ export const ProductCard = z.object({
    * null when none were read. An older API sends none: null.
    */
   specLine: z.string().max(120).nullable().default(null),
+  /**
+   * Review P1 point 25: on a Bought before card only, the firm's last invoice of this item (its
+   * date) and the units invoiced that day, from the firm's own synced invoices; `units` null when
+   * the invoice's lines are not synced. Absent everywhere else and from an older API.
+   */
+  lastBought: z
+    .object({ on: isoDate, units: z.number().int().positive().nullable() })
+    .nullable()
+    .optional(),
 });
 export type ProductCard = z.infer<typeof ProductCard>;
 
@@ -92,6 +101,9 @@ export type ProductOffer = z.infer<typeof ProductOffer>;
  * SAP item name (`specs`, chips under the title; absent or empty when nothing was read or from an older
  * API).
  */
+/** A GST rate in per cent as SAP bills it (18, 12, 5, 28; 0 is never sent). */
+export const GstPct = z.number().positive().max(100);
+
 export const Product = ProductCard.extend({
   partNo: z.string().nullable(),
   warranty: z.string().nullable(),
@@ -110,8 +122,28 @@ export const Product = ProductCard.extend({
   specs: z.array(SpecChip).max(8).optional(),
   /** Ruling 418: the brand's slug, for "Visit the HP store" (absent from an older API). */
   brandSlug: CatalogueSlug.optional(),
+  /**
+   * Review P1 point 39: the GST rate (per cent) on the firm's latest invoice of this item, the
+   * rate SAP billed; price roles only. Null (or absent from an older API) when the firm was never
+   * invoiced for it: the page then says only "incl. GST".
+   */
+  gstPct: GstPct.nullable().optional(),
 });
 export type Product = z.infer<typeof Product>;
+
+/**
+ * `GET /v1/catalogue/gst-rates?ids=…` (review P1 point 39): for up to 50 products, the GST rate on
+ * the firm's latest invoice of each (price roles only). A product the firm was never invoiced for
+ * is left out. The cart and the review split their totals with these, and only when every priced
+ * line has one.
+ */
+export const GST_RATE_IDS_MAX = 50;
+export const GstRates = z.object({
+  items: z.array(z.object({ productId: z.uuid(), gstPct: GstPct })).max(GST_RATE_IDS_MAX),
+});
+export type GstRates = z.infer<typeof GstRates>;
+export const GstRatesResponse = withAsOf(GstRates);
+export type GstRatesResponse = z.infer<typeof GstRatesResponse>;
 export const ProductResponse = withAsOf(Product);
 export type ProductResponse = z.infer<typeof ProductResponse>;
 

@@ -110,3 +110,53 @@ export const DATA_START = '2026-04-01';
 export function windowStart(): string {
   return DATA_START;
 }
+
+/**
+ * Review P1 point 39: a GST-inclusive figure split into its taxable value and GST at `pct` per
+ * cent. The taxable value is rounded half up to the paisa and the GST is what is left, so the two
+ * always add up to the figure exactly (no amount is changed, only shown in two parts).
+ */
+export function gstSplit(inclGst: string, pct: number): { taxable: string; gst: string } {
+  const incl = toPaise(inclGst);
+  const hundredths = BigInt(Math.round(pct * 100));
+  const den = 10_000n + hundredths;
+  const num = (incl < 0n ? -incl : incl) * 10_000n;
+  const taxAbs = (num * 2n + den) / (den * 2n);
+  const taxable = incl < 0n ? -taxAbs : taxAbs;
+  return { taxable: fromPaise(taxable), gst: fromPaise(incl - taxable) };
+}
+
+/** "18", "12.5": a GST rate as it is written on a bill. */
+export const gstPctText = (pct: number): string =>
+  String(Math.round(pct * 100) / 100).replace(/\.0+$/, '');
+
+/** "₹54,237.29 + 18% GST": the line under a product's price (point 39). */
+export function gstLine(inclGst: string, pct: number): string {
+  return `${formatInr(gstSplit(inclGst, pct).taxable)} + ${gstPctText(pct)}% GST`;
+}
+
+/**
+ * The cart's or the review's total split (point 39): the taxable values of the lines' totals
+ * added up, and GST as the rest of the total. Null unless every priced line has a rate (then the
+ * total stays one "incl. GST" figure). `pct` is the one rate when all lines share it.
+ */
+export function totalGstSplit(
+  lines: readonly { lineTotalInclGst: string | null; gstPct: number | null | undefined }[],
+  totalInclGst: string,
+): { taxable: string; gst: string; pct: number | null } | null {
+  const priced = lines.filter((l) => l.lineTotalInclGst !== null);
+  if (priced.length === 0) return null;
+  let taxable = 0n;
+  const rates = new Set<number>();
+  for (const l of priced) {
+    if (l.gstPct === null || l.gstPct === undefined || !(l.gstPct > 0)) return null;
+    rates.add(l.gstPct);
+    taxable += toPaise(gstSplit(l.lineTotalInclGst as string, l.gstPct).taxable);
+  }
+  const total = toPaise(totalInclGst);
+  return {
+    taxable: fromPaise(taxable),
+    gst: fromPaise(total - taxable),
+    pct: rates.size === 1 ? [...rates][0]! : null,
+  };
+}

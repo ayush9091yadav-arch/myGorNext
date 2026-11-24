@@ -295,10 +295,14 @@ describe('GET /v1/catalogue/home', () => {
       const res = await get(await session(firm, role), '/v1/catalogue/home');
       expect(res.statusCode, role).toBe(200);
       const data = body(res).data;
-      const cards = [...(data['newLaunches'] as Card[]), ...(data['boughtBefore'] as Card[])];
-      expect(cards.length, role).toBeGreaterThan(0);
+      const launches = data['newLaunches'] as Card[];
+      const bought = data['boughtBefore'] as Card[];
+      expect(launches.length + bought.length, role).toBeGreaterThan(0);
       const priceRole = PRICE_ROLES.includes(role);
-      for (const c of cards) expect(keys(c), role).toEqual(priceRole ? PRICED_KEYS : CARD_KEYS);
+      const want = priceRole ? PRICED_KEYS : CARD_KEYS;
+      for (const c of launches) expect(keys(c), role).toEqual(want);
+      // review P1 point 25: a bought-before card also says when it was last invoiced
+      for (const c of bought) expect(keys(c), role).toEqual([...want, 'lastBought'].sort());
       if (!priceRole) expect(res.body, role).not.toContain('"price');
     }
     // the price views are logged (audit only)
@@ -419,7 +423,8 @@ describe('GET /v1/catalogue/products', () => {
     const page = body(
       await get(await session(firmA, 'owner'), `/v1/catalogue/products/${id('LB14I5')}`),
     );
-    expect(keys(page.data)).toEqual([...PRICED_KEYS, ...PRODUCT_EXTRA].sort());
+    // review P1 point 39: a price role also gets the GST rate the firm was last billed (or null)
+    expect(keys(page.data)).toEqual([...PRICED_KEYS, ...PRODUCT_EXTRA, 'gstPct'].sort());
     expect(stockKeysIn(page)).toEqual([]);
   });
 
@@ -773,8 +778,11 @@ describe('GET /v1/catalogue/products/:id', () => {
         // Ruling 415: a name without the "/"-separated spec list gives no chips.
         specs: [],
       };
-      if (PRICE_ROLES.includes(role))
+      if (PRICE_ROLES.includes(role)) {
         expected['price'] = { amountInclGst: '52000.00', from: '2026-11-01' };
+        // review P1 point 39: never invoiced to this firm, so no GST rate
+        expected['gstPct'] = null;
+      }
       expect(body(res), role).toEqual({ data: expected, asOf: SYNCED });
     }
   });
