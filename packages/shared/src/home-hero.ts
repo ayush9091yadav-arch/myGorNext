@@ -340,7 +340,7 @@ export type HeroCard =
       /** The latest day goods left (a past fact; never a day they will come: Ruling 92). */
       lastDispatched: string | null;
     }
-  | { key: 'buyAgain'; title: 'Buy it again'; product: ProductCard }
+  | { key: 'buyAgain'; title: 'Buy again'; product: ProductCard }
   | { key: 'due'; title: 'Outstanding due'; dueThisWeek: string; overdue: string }
   | { key: 'orders'; title: 'Your orders'; waiting: number }
   | {
@@ -364,7 +364,7 @@ const rupees = (v: bigint): string => {
 
 /**
  * The white cards over the banner's foot, in order, each only with data (Ruling 407; review P0
- * points 4 and 6): Buy it again (the latest bought product), Outstanding due (overdue plus due
+ * points 4 and 6): Buy again (the latest bought product), Outstanding due (overdue plus due
  * within 7 days, from open documents only), Your orders (awaiting approval; never which
  * approval), Deliveries (invoices of the last 30 days not yet delivered), Wish List (the first
  * wished product). "Offers for you" is gone: its place is kept for "Your schemes" later.
@@ -372,7 +372,7 @@ const rupees = (v: bigint): string => {
 export function heroCards(d: HeroCardInput): HeroCard[] {
   const out: HeroCard[] = [];
   const again = d.boughtBefore?.find((p) => p.photo !== null) ?? d.boughtBefore?.[0];
-  if (again) out.push({ key: 'buyAgain', title: 'Buy it again', product: again });
+  if (again) out.push({ key: 'buyAgain', title: 'Buy again', product: again });
   if (d.outstanding) {
     const overdue = paise(d.outstanding.overdue);
     const week =

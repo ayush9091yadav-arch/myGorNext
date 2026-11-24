@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import {
   bannerTitleSize,
-  blockColors,
   kitByKey,
-  sectionInGroup,
   showcaseQuery,
   type ArtImage,
   type FeaturedCard as Featured,
@@ -21,11 +19,12 @@ import './brand-showcase.css';
 
 /**
  * Ruling 423: the store's showcase, as Amazon's HP store: the hero carousel ("See products"),
- * then a colour banner per category ("Laptops" huge on the brand's blue, a plain true tagline and
- * a black "Shop now") with featured products under it, "Gaming" when the brand has gaming
- * products (from the specs), and a dark strip per sub-brand line we list (HP Victus). The art
- * is the brand's own, re-hosted; with none, a banner is drawn from real product photos on the
- * brand's colours. Brand colour stays inside these banners; the page and buttons keep the app's.
+ * then a band per category ("Laptops", a plain true tagline and the yellow "Shop now") with
+ * featured products under it, "Gaming" when the brand has gaming products (from the specs), and
+ * a band per sub-brand line we list (HP Victus). The art is the brand's own, re-hosted; with
+ * none, a band shows real product photos on the light grey. Review P1 points 32-34: the bands
+ * sit on white with the brand's colour only as a 4 px left edge (never a tint on a product
+ * photo), and the whole showcase is behind "About <brand>'s range".
  */
 
 const FOCAL: Record<ArtImage['focal'], string> = {
@@ -73,24 +72,20 @@ export function ArtPicture({
   );
 }
 
-/** No art: the banner drawn from up to 3 real product photos on the brand's colours. */
+/**
+ * No art: the banner drawn from up to 3 real product photos on the light photo grey (review P1
+ * point 32: never a brand tint behind or over a product photo).
+ */
 function MadeArt({
   photos,
-  from,
-  to,
   single,
 }: {
   photos: readonly { id: string }[];
-  from: string;
-  to: string;
-  /** A banner: one big product photo straight on the tint, no white tiles. */
+  /** A banner: one big product photo, no white tiles. */
   single?: boolean;
 }) {
   return (
-    <span
-      className={cx('bsc-made', `n-${Math.min(3, photos.length)}`, single && 'is-single')}
-      style={{ '--made-a': from, '--made-b': to } as CSSProperties}
-    >
+    <span className={cx('bsc-made', `n-${Math.min(3, photos.length)}`, single && 'is-single')}>
       {photos.slice(0, single ? 1 : 3).map((p) => (
         <span key={p.id} className="bsc-made-ph">
           <Photo id={p.id} alt="" />
@@ -178,11 +173,7 @@ export function HeroCarousel({
                       eager={i === 0}
                     />
                   ) : (
-                    <MadeArt
-                      photos={s.photos}
-                      from={kit?.color ?? '#232F3E'}
-                      to={kit?.accent ?? '#37475A'}
-                    />
+                    <MadeArt photos={s.photos} />
                   )}
                   {words && (
                     <span className="bsc-slide-words" aria-hidden="true">
@@ -262,15 +253,17 @@ function FeaturedCard({ p }: { p: Featured }) {
   );
 }
 
-/** One banner: the art, the colour block with the huge name, the tagline band, its products. */
+/**
+ * One band (review P1 point 32): on white, the brand's colour only as a 4 px left edge; the art
+ * (the brand's own picture, or real product photos on the light grey), the name, the tagline,
+ * the yellow "Shop now" and the featured products.
+ */
 function Banner({ d, s }: { d: Store; s: ShowcaseSection }) {
   const kit = kitByKey(d.showcase.kit ?? '');
   const line = s.kind === 'line';
-  const c = blockColors(s.color);
   const href = listHash(showcaseQuery(d.brand.slug, s.target));
   const style = {
-    '--bsc-block': line ? s.color : c.block,
-    '--bsc-band': line ? '#232323' : c.band,
+    '--bsc-edge': s.color,
     '--bsc-fs': `${bannerTitleSize(s.title, 'phone')}px`,
   } as CSSProperties;
   const lineName = s.line ? (kit?.lines.find((l) => l.key === s.line)?.name ?? s.title) : s.title;
@@ -285,12 +278,7 @@ function Banner({ d, s }: { d: Store; s: ShowcaseSection }) {
           {s.image ? (
             <ArtPicture img={s.image} sizes="(min-width: 1024px) 860px, 100vw" />
           ) : (
-            <MadeArt
-              photos={s.photos}
-              from={s.color}
-              to={line ? '#3A3A3A' : c.band}
-              single={!line}
-            />
+            <MadeArt photos={s.photos} single={!line} />
           )}
         </a>
         <div className="bsc-block">
@@ -325,17 +313,20 @@ function Banner({ d, s }: { d: Store; s: ShowcaseSection }) {
   );
 }
 
-/** The banners a picked tab keeps (all of them with no tab). */
+/**
+ * The bands the view keeps (`storeBands`: those of the picked group, each of 4+ models), shown
+ * under "About <brand>'s range" (review P1 points 33, 34).
+ */
 export function ShowcaseBanners({
   d,
-  group,
+  sections,
   mark,
 }: {
   d: Store;
-  group: string | undefined;
+  sections: readonly ShowcaseSection[];
   mark: () => void;
 }) {
-  const list = d.showcase.sections.filter((s) => sectionInGroup(s, group));
+  const list = sections;
   if (list.length === 0) return null;
   // one banner-name size on a page, set by the longest name (about 0.6 em a letter), so every
   // name fits its column on one line on a wide screen

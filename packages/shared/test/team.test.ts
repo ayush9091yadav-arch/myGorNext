@@ -19,6 +19,7 @@ import {
   issueRef,
   issueReplyLine,
   issueTextProblem,
+  isFirmName,
   resolveTeam,
   teamNameProblem,
   type TeamFacts,
@@ -87,6 +88,40 @@ describe('resolveTeam (rulings 139-140)', () => {
       [['IT'], 'Ravi Patel', 'IT line'],
       [['CE', 'SDA'], 'Ravi Patel', 'CE & SDA line'],
     ]);
+  });
+
+  it("review P1 point 17: the dealer's own firm is never shown as its contact", () => {
+    expect(isFirmName('Sunrise Traders', 'Sunrise Traders (Navsari)')).toBe(true);
+    expect(isFirmName('SUNRISE TRADERS PVT. LTD.', 'Sunrise Traders')).toBe(true);
+    expect(isFirmName('Sample Salesperson', 'Sunrise Traders (Navsari)')).toBe(false);
+    expect(isFirmName('Sunrise', 'Sunrise Traders')).toBe(false);
+    expect(isFirmName('Sample Salesperson', null)).toBe(false);
+    // the firm in every slot: each card falls back to its category's desk
+    const own = 'Sunrise Traders';
+    const t = resolveTeam(
+      facts({
+        buys: ['IT', 'CE', 'SDA'],
+        salesPerson: own,
+        owners: { IT: own, CE: own, SDA: own },
+        firmName: 'Sunrise Traders (Navsari)',
+      }),
+      DESKS,
+    );
+    expect(t.home.map((c) => [c.name, c.named])).toEqual([
+      ['GroNext IT desk', false],
+      ['GroNext CE & SDA desk', false],
+    ]);
+    // an owner who is the firm falls back to the real salesperson
+    const u = resolveTeam(
+      facts({
+        buys: ['IT'],
+        salesPerson: 'Sample Salesperson',
+        owners: { IT: own, CE: null, SDA: null },
+        firmName: own,
+      }),
+      DESKS,
+    );
+    expect(u.byCategory.IT).toMatchObject({ name: 'Sample Salesperson', named: true });
   });
 
   it('per-category salespeople sent as territoryOwners name the right person per card (Ruling 303)', () => {

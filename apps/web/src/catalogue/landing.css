@@ -427,3 +427,40 @@
     min-width: 0;
   }
 }
+
+/* Review P1 point 28 (Ruling 432): one light band for every category, replacing Ruling 429's dark
+   and tinted looks: a white card with a hairline, the title at 22 px, the real counts and the
+   yellow "See all N products". No photos in the band ("Shop by type" right under it has them). */
+.lp .lp-band.is-plain {
+  min-height: 0;
+  padding: 16px;
+  border: 1px solid var(--line-300);
+  background: var(--card-bg);
+  color: var(--ink-900);
+}
+.lp .lp-band.is-plain .lp-band-title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.lp .lp-band.is-plain .lp-band-counts {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-700);
+}
+.lp .lp-band.is-plain .lp-band-all {
+  min-height: 44px;
+  border: 1px solid var(--btn-primary-pressed);
+  background: var(--btn-primary);
+  color: var(--btn-text);
+}
+.lp .lp-band.is-plain .lp-band-all:hover {
+  background: var(--btn-primary-pressed);
+}
+@media (min-width: 768px) {
+  .lp .lp-band.is-plain {
+    min-height: 0;
+    padding: 20px 24px;
+  }
+}

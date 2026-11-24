@@ -274,31 +274,33 @@ describe('rolled lines (Ruling 98)', () => {
 
 describe('home account card (Ruling 127)', () => {
   it('total outstanding, and overdue only when there is any', () => {
-    expect(m.accountLines({ outstanding: '85000.00', overdue: '80000.00' })).toEqual([
-      { label: 'Total outstanding', money: '85000.00' },
-      { label: 'Overdue', money: '80000.00', bad: true },
+    const pick = (l: { label: string; money: string; bad?: boolean }[]) =>
+      l.map((x) => [x.label, x.money, x.bad === true]);
+    expect(pick(m.accountLines({ outstanding: '85000.00', overdue: '80000.00' }))).toEqual([
+      ['Total outstanding', '85000.00', false],
+      ['Overdue', '80000.00', true],
     ]);
-    expect(m.accountLines({ outstanding: '-2500.00', overdue: '0.00' })).toEqual([
-      { label: 'Total outstanding', money: '-2500.00' },
+    expect(pick(m.accountLines({ outstanding: '-2500.00', overdue: '0.00' }))).toEqual([
+      ['Total outstanding', '-2500.00', false],
     ]);
   });
 
-  it('review P0 51: with the open items, gross overdue and the credits on their own line', () => {
+  it('review P1 (Ruling 431(k) wording): bills, less credits, giving the total; then overdue', () => {
     // the summary's overdue (68,000) is net of a 12,000 receipt not yet set off; the total stays
-    expect(
-      m.accountLines(
-        { outstanding: '85000.00', overdue: '68000.00' },
-        { overdue: '80000.00', credits: '-12000.00' },
-      ),
-    ).toEqual([
-      { label: 'Total outstanding', money: '85000.00' },
-      { label: 'Overdue', money: '80000.00', bad: true },
-      { label: 'Credits to adjust', money: '-12000.00', credit: true },
+    const lines = m.accountLines(
+      { outstanding: '85000.00', overdue: '68000.00' },
+      { overdue: '80000.00', credits: '-12000.00', total: '85000.00' },
+    );
+    expect(lines.map((x) => [x.label, x.money])).toEqual([
+      ['Bills', '97000.00'],
+      ['Less credits to adjust', '12000.00'],
+      ['Total outstanding', '85000.00'],
+      ['Overdue, of the bills', '80000.00'],
     ]);
     expect(
       m.accountLines(
         { outstanding: '85000.00', overdue: '80000.00' },
-        { overdue: '80000.00', credits: '0.00' },
+        { overdue: '80000.00', credits: '0.00', total: '85000.00' },
       ),
     ).toHaveLength(2);
   });

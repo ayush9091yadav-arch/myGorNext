@@ -20,6 +20,10 @@ vi.mock('react-native-svg', () => ({
   Path: 'Path',
   Rect: 'Rect',
   Circle: 'Circle',
+  Defs: 'Defs',
+  LinearGradient: 'LinearGradient',
+  RadialGradient: 'RadialGradient',
+  Stop: 'Stop',
 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
@@ -146,6 +150,8 @@ function view(
     group?: string;
     searching?: boolean;
     words?: string;
+    offers?: boolean;
+    about?: boolean;
   } = {},
 ) {
   const nav = {
@@ -163,7 +169,8 @@ function view(
     setOpen: vi.fn(),
     setWords: vi.fn(),
   };
-  const toOffers = vi.fn();
+  const onOffers = vi.fn();
+  const onAbout = vi.fn();
   const tree = expand(
     createElement(bs.BrandStoreView, {
       d: store(over),
@@ -174,12 +181,14 @@ function view(
       letters: opts.letters === undefined ? null : opts.letters,
       mark,
       search,
-      toOffers,
-      onOffersAt: vi.fn(),
+      offers: opts.offers ?? false,
+      about: opts.about ?? false,
+      onOffers,
+      onAbout,
       all: (total: number) => createElement('AllProducts', { total }),
     }) as ReactElement,
   );
-  return { tree, nav, onGroup, mark, search, toOffers };
+  return { tree, nav, onGroup, mark, search, onOffers, onAbout };
 }
 const press = (tree: unknown, label: string) => {
   const el = all(tree).find(
@@ -195,97 +204,122 @@ const press = (tree: unknown, label: string) => {
 };
 
 describe('the brand store on the phone (Ruling 418)', () => {
-  it('the brand panel, the store bar and every section in order (Ruling 421)', () => {
+  it('review P1 point 34: header, tabs, then the grid; no category tiles, no rails; letters', () => {
     const { tree } = view({}, { letters: [letter(1), letter(2), letter(3), letter(4)] });
     const text = textOf(tree);
     expect(text).toContain('Nova');
     expect(text).toContain('12 products · 2 categories');
     expect(text).not.toContain('Brand store');
-    expect(text).not.toContain('Authorised GroNext partner brand');
-    const order = [
-      'Customer offers',
-      'Shop by category',
-      'Bestsellers',
-      'New launches',
-      'Bundles',
-      'Letters',
-    ].map((t) => text.indexOf(t));
-    expect(order.every((i) => i >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(all(tree).filter((e) => e.type === 'AllProducts')).toHaveLength(1);
-    // the tabs: All and the groups, no counts; Offers scrolls to the offers
-    const tabs = all(tree).filter((e) => e.props['accessibilityRole'] === 'tab');
-    expect(tabs.map((e) => e.props['accessibilityLabel'])).toEqual(['All', 'Laptops', 'Monitors']);
-    expect(tabs[0]?.props['accessibilityState']).toEqual({ selected: true });
-    // the bar sticks under the screen's top (the ScrollView's sticky child)
+    for (const gone of ['Shop by category', 'Bestsellers', 'New launches', 'Bundles'])
+      expect(text).not.toContain(gone);
+    expect(all(tree).filter((e) => e.type === ui.ProductRail)).toHaveLength(0);
+    // the grid comes right after the bar, letters at the foot
     const scroll = all(tree).find((e) => e.type === 'ScrollView' && e.props['stickyHeaderIndices']);
-    const kids = (scroll?.props.children as unknown[]).flat().filter(Boolean);
+    const kids = (scroll?.props.children as unknown[]).flat().filter(Boolean) as El[];
     const at = (scroll?.props['stickyHeaderIndices'] as number[])[0]!;
     expect(textOf(kids[at])).toContain('Laptops');
-    // one rail per product: card 3 shows in Bestsellers only
-    const rails = all(tree).filter((e) => e.type === ui.ProductRail);
-    expect(rails.map((r) => (r.props['items'] as ProductCard[]).map((p) => p.name.at(-1)))).toEqual(
-      [
-        ['1', '2', '3'],
-        ['4', '5', '6'],
-        ['7', '8', '9'],
-      ],
-    );
+    expect(kids[at + 1]?.type).toBe('AllProducts');
+    expect(kids[at + 1]?.props['total']).toBe(12);
+    expect(text.indexOf('Letters')).toBeGreaterThan(-1);
+    // the tabs: All, the groups, then Customer offers (the store's one slim category row)
+    const tabs = all(tree).filter((e) => e.props['accessibilityRole'] === 'tab');
+    expect(tabs.map((e) => e.props['accessibilityLabel'])).toEqual([
+      'All',
+      'Laptops',
+      'Monitors',
+      'Customer offers',
+    ]);
+    expect(tabs[0]?.props['accessibilityState']).toEqual({ selected: true });
+    expect(tabs[3]?.props['accessibilityState']).toEqual({ selected: false });
     // the latest three letters only
     expect(text).toContain('Nova letter 3');
     expect(text).not.toContain('Nova letter 4');
   });
 
-  it('empty sections hide; a viewer sees the no-price line; letters unknown hide', () => {
+  it('review P1 point 35: customer offers only on their tab, never on the grid view', () => {
+    const grid = view();
+    expect(textOf(grid.tree)).not.toContain('Festive card offer');
+    press(grid.tree, 'Customer offers');
+    expect(grid.onOffers).toHaveBeenCalled();
+    expect(grid.mark).toHaveBeenCalledWith('offers');
+    const { tree, nav } = view({}, { offers: true });
+    const text = textOf(tree);
+    expect(text).toContain('Festive card offer');
+    expect(text).not.toMatch(/Buy for/);
+    expect(all(tree).filter((e) => e.type === 'AllProducts')).toHaveLength(0);
+    const on = all(tree).find(
+      (e) =>
+        e.props['accessibilityRole'] === 'tab' &&
+        e.props['accessibilityLabel'] === 'Customer offers',
+    );
+    expect(on?.props['accessibilityState']).toEqual({ selected: true });
+    const allTab = all(tree).find(
+      (e) => e.props['accessibilityRole'] === 'tab' && e.props['accessibilityLabel'] === 'All',
+    );
+    expect(allTab?.props['accessibilityState']).toEqual({ selected: false });
+    press(tree, 'Nova: ₹2,000 cashback. Festive card offer');
+    expect(nav.open).toHaveBeenLastCalledWith({ name: 'offer', id: offer.id });
+  });
+
+  it('review P1 point 33: a store under 8 products: the header and the grid only', () => {
     const { tree } = view(
-      { offers: [], newLaunches: [], bundles: [], groups: [], total: 3 },
+      {
+        total: 5,
+        groups: [
+          { slug: 'laptops', name: 'Laptops', count: 3, photo: null },
+          { slug: 'monitors', name: 'Monitors', count: 2, photo: null },
+        ],
+        offers: [],
+      },
       { role: 'viewer' },
     );
     const text = textOf(tree);
-    for (const gone of [
-      'Customer offers',
-      'New launches',
-      'Bundles',
-      'Letters',
-      'Shop by category',
-    ])
-      expect(text).not.toContain(gone);
-    expect(all(tree).filter((e) => e.props['accessibilityRole'] === 'tab')).toHaveLength(0);
+    // Fable 24-11: the big store's bar, with "All" only
+    expect(
+      all(tree)
+        .filter((e) => e.props['accessibilityRole'] === 'tab')
+        .map((e) => e.props['accessibilityLabel']),
+    ).toEqual(['All']);
+    expect(text).not.toMatch(/About Nova's range/);
     expect(text).toContain('Prices are not shown on this login');
-    expect(text).not.toMatch(/Buy for/);
+    expect(all(tree).filter((e) => e.type === 'AllProducts')).toHaveLength(1);
     // the bar still holds the brand's search
     expect(all(tree).some((e) => e.props['accessibilityLabel'] === 'Search Nova products')).toBe(
       true,
     );
   });
 
-  it('a tab or a category tile narrows the store and records the section', () => {
-    const { tree, onGroup, mark, nav, toOffers } = view();
-    press(tree, 'Monitors');
-    expect(onGroup).toHaveBeenCalledWith('monitors');
-    press(tree, 'Laptops, 9 products');
-    expect(onGroup).toHaveBeenLastCalledWith('laptops');
-    expect(mark).toHaveBeenCalledWith('groups');
-    press(tree, 'Offers');
-    expect(toOffers).toHaveBeenCalled();
-    const seeAll = all(tree).filter((e) => textOf(e).trim() === 'See all' && e.props['onPress']);
-    // one offer: no See all on offers; Bestsellers, New launches, Bundles
-    expect(seeAll).toHaveLength(3);
-    (seeAll[0]?.props['onPress'] as () => void)();
-    expect(nav.open).toHaveBeenLastCalledWith({
-      name: 'products',
-      query: { brand: 'nova', best: '1' },
-    });
-    expect(mark).toHaveBeenCalledWith('bestsellers');
+  it('Fable 24-11: tabs that run past the screen get a fade and a chevron at the edge', () => {
+    const many = {
+      groups: ['Laptops', 'Monitors', 'Desktops', 'Printers', 'Displays'].map((name, i) => ({
+        slug: name.toLowerCase(),
+        name,
+        count: 9 - i,
+        photo: null,
+      })),
+    };
+    const cue = (tree: unknown) => all(tree).some((e) => e.type === 'LinearGradient');
+    expect(cue(view(many).tree)).toBe(true);
+    expect(cue(view({ offers: [] }).tree)).toBe(false);
+    expect(bs.tabsWidth(['All', 'Laptops'])).toBeLessThan(390 - 48);
   });
 
-  it('a picked group: no tiles, its tab on, All products under its name', () => {
+  it('a tab narrows the store and records the section', () => {
+    const { tree, onGroup, mark } = view();
+    press(tree, 'Monitors');
+    expect(onGroup).toHaveBeenCalledWith('monitors');
+    expect(mark).toHaveBeenCalledWith('groups');
+    press(tree, 'All');
+    expect(onGroup).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('a picked group: its tab on, the grid holds the group', () => {
     const { tree } = view({ total: 3 }, { group: 'monitors' });
-    expect(textOf(tree)).not.toContain('Shop by category');
     const on = all(tree).find(
       (e) => e.props['accessibilityRole'] === 'tab' && e.props['accessibilityLabel'] === 'Monitors',
     );
     expect(on?.props['accessibilityState']).toEqual({ selected: true });
+    expect(all(tree).find((e) => e.type === 'AllProducts')?.props['total']).toBe(3);
   });
 
   it('the store search opens the brand list with the words', () => {

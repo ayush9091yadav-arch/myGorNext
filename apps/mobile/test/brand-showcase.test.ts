@@ -155,7 +155,7 @@ const victus: ShowcaseSection = {
   photos: [PHOTO],
   groups: ['laptop'],
   products: [feat(4)],
-  total: 1,
+  total: 5,
   target: { type: 'line', query: 'victus' },
 };
 const aio: ShowcaseSection = {
@@ -214,10 +214,17 @@ const store = (over: Partial<BrandStore> = {}): BrandStore => ({
 
 function view(
   over: Partial<BrandStore> = {},
-  opts: { role?: 'owner' | 'viewer'; group?: string; addable?: boolean } = {},
+  opts: {
+    role?: 'owner' | 'viewer';
+    group?: string;
+    addable?: boolean;
+    about?: boolean;
+    offers?: boolean;
+  } = {},
 ) {
   const nav = { open: vi.fn(), back: vi.fn(), backLabel: 'Shop' };
   const mark = vi.fn();
+  const onAbout = vi.fn();
   const tree = expand(
     createElement(bs.BrandStoreView, {
       d: store(over),
@@ -228,13 +235,15 @@ function view(
       letters: null,
       mark,
       search: { open: false, words: '', setOpen: vi.fn(), setWords: vi.fn() },
-      toOffers: vi.fn(),
-      onOffersAt: vi.fn(),
+      about: opts.about ?? true,
+      offers: opts.offers ?? false,
+      onAbout,
+      onOffers: vi.fn(),
       addable: opts.addable ?? true,
       all: (total: number) => createElement('AllProducts', { total }),
     }) as ReactElement,
   );
-  return { tree, nav, mark };
+  return { tree, nav, mark, onAbout };
 }
 const pressLabel = (tree: unknown, label: string) => {
   const el = all(tree).find((e) => e.props['onPress'] && e.props['accessibilityLabel'] === label);
@@ -306,20 +315,37 @@ describe('the "Welcome to HP" header (Ruling 423)', () => {
 });
 
 describe('the store with its showcase', () => {
-  it('order: header, bar, hero slides, offers, category tiles, banners, then the rails', () => {
-    const { tree } = view();
+  const kidsOf = (tree: unknown) => {
     const scroll = all(tree).find((e) => e.type === 'ScrollView' && e.props['stickyHeaderIndices']);
-    const kids = (scroll?.props.children as unknown[]).flat().filter(Boolean) as El[];
+    return (scroll?.props.children as unknown[]).flat().filter(Boolean) as El[];
+  };
+
+  it('review P1 point 34: header, bar, the grid, then "About HP\'s range" (closed by default)', () => {
+    const shut = view({}, { about: false });
+    const kids = kidsOf(shut.tree);
     expect(textOf(kids[2])).toContain('Laptop'); // the pinned bar is still child 2
-    const hero = kids.findIndex((k) => k.type === sc.HeroCarousel);
-    const offers = kids.findIndex((k) => textOf(k).includes('Customer offers'));
-    const tiles = kids.findIndex((k) => textOf(k).includes('Shop by category'));
-    const banner = kids.findIndex((k) => textOf(k).includes('Shop now'));
-    expect(hero).toBe(3);
-    expect(hero < offers && offers < tiles && tiles < banner).toBe(true);
+    expect(kids[3]?.type).toBe('AllProducts');
+    const about = all(shut.tree).find(
+      (e) => e.props['onPress'] && e.props['accessibilityLabel'] === "About HP's range",
+    );
+    expect(about?.props['accessibilityState']).toEqual({ expanded: false });
+    expect(all(shut.tree).some((e) => e.type === sc.HeroCarousel)).toBe(false);
+    expect(textOf(shut.tree)).not.toContain('Shop now');
+    // the offers are on their tab only (review P1 point 35)
+    expect(textOf(shut.tree)).not.toContain('Festive card offer');
+    pressLabel(shut.tree, "About HP's range");
+    expect(shut.onAbout).toHaveBeenCalled();
+    expect(shut.mark).toHaveBeenCalledWith('showcase');
+    // open: the slides, then the bands, all under the grid
+    const open = kidsOf(view().tree);
+    const grid = open.findIndex((k) => k.type === 'AllProducts');
+    const hero = open.findIndex((k) => k.type === sc.HeroCarousel);
+    const band = open.findIndex((k) => textOf(k).includes('Shop now'));
+    expect(grid < hero && hero < band).toBe(true);
+    expect(textOf(view().tree)).not.toContain('Shop by category');
   });
 
-  it('a picked group hides the slides and the banners of other groups', () => {
+  it('a picked group hides the slides and the bands of other groups', () => {
     const { tree } = view({}, { group: 'aio' });
     expect(all(tree).some((e) => e.type === sc.HeroCarousel)).toBe(false);
     const text = textOf(tree);
@@ -327,19 +353,43 @@ describe('the store with its showcase', () => {
     expect(text).not.toContain('Laptops');
   });
 
-  it('a banner: the huge name on the lightened brand colour, the tagline, a black Shop now', () => {
+  it('review P1 point 33: a band only for 4+ models; a store under 8 products has no range', () => {
+    const few = { ...aio, key: 'cat-few', title: 'Monitors', total: 3, groups: ['laptop'] };
+    const { tree } = view({ showcase: showcase({ sections: [laptops, few] }) });
+    expect(textOf(tree)).not.toContain('Monitors');
+    const small = view({
+      total: 6,
+      groups: [{ slug: 'laptop', name: 'Laptop', count: 6, photo: null }],
+    });
+    expect(all(small.tree).some((e) => e.props['accessibilityLabel'] === "About HP's range")).toBe(
+      false,
+    );
+    expect(textOf(small.tree)).not.toContain('Shop now');
+  });
+
+  it('review P1 point 32: a band on white, the brand colour only as a 4 px left edge', () => {
     const { tree, nav, mark } = view();
-    const huge = all(tree).find((e) => e.type === 'Text' && e.props.children === 'Laptops');
-    const st = flat(huge?.props['style']) as { fontSize: number; color: string };
-    expect(st.fontSize).toBe(shared.bannerTitleSize('Laptops', 'phone'));
-    expect(st.color).toBe('#0F1111');
-    const block = all(tree).find(
+    const title = all(tree).find((e) => e.type === 'Text' && e.props.children === 'Laptops');
+    expect((flat(title?.props['style']) as { color: string }).color).toBe('#0F1111');
+    const banners = all(tree).filter(
       (e) =>
         e.type === 'View' &&
-        (flat(e.props['style']) as { backgroundColor?: string }).backgroundColor ===
-          shared.blockColors('#024AD8').block,
+        (flat(e.props['style']) as { borderLeftWidth?: number }).borderLeftWidth === 4,
     );
-    expect(block).toBeDefined();
+    expect(banners.length).toBe(3);
+    for (const b of banners) {
+      const st = flat(b.props['style']) as { backgroundColor?: string; borderLeftColor?: string };
+      expect(st.backgroundColor).toBe('#FFFFFF');
+    }
+    expect((flat(banners[0]?.props['style']) as { borderLeftColor: string }).borderLeftColor).toBe(
+      '#024AD8',
+    );
+    // no colour anywhere else: no view in the brand's colour, no gradient
+    const coloured = all(tree).filter((e) => {
+      const st = flat(e.props['style']) as { backgroundColor?: string } | undefined;
+      return st?.backgroundColor === '#024AD8' || st?.backgroundColor === '#101010';
+    });
+    expect(coloured).toHaveLength(0);
     expect(textOf(tree)).toContain('21 models · 8 to 24 GB RAM');
     pressLabel(tree, 'Shop now: Laptops');
     expect(nav.open).toHaveBeenLastCalledWith({
@@ -355,21 +405,17 @@ describe('the store with its showcase', () => {
     expect(nav.open).toHaveBeenCalledTimes(2);
   });
 
-  it("a line strip: the line's white logo on its dark colour, opens the line", () => {
+  it('a line band (HP Victus) is the same white band and opens the line', () => {
     const { tree, nav } = view();
-    const logo = all(tree).find(
-      (e) => e.type === bl.ArtPicture && e.props['label'] === 'HP Victus logo',
+    const victusTitle = all(tree).find(
+      (e) => e.type === 'Text' && e.props.children === 'HP Victus',
     );
-    expect(logo?.props['uri']).toBe('/catalogue/brand-art/logo-hp-victus.png');
+    expect((flat(victusTitle?.props['style']) as { color: string }).color).toBe('#0F1111');
     pressLabel(tree, 'Shop now: HP Victus');
     expect(nav.open).toHaveBeenLastCalledWith({
       name: 'products',
       query: { brand: 'hp', q: 'victus' },
     });
-    // one product: no See all
-    expect(all(tree).some((e) => e.props['accessibilityLabel'] === 'See all 1: HP Victus')).toBe(
-      false,
-    );
   });
 
   it('a featured card: big name, spec line, price incl. GST, Add to cart; opens the product', () => {
@@ -398,9 +444,15 @@ describe('the store with its showcase', () => {
     expect(all(off.tree).some((e) => e.type === ord.QuickAdd)).toBe(false);
   });
 
-  it('a designed banner (no art) shows one big real product photo on the brand colours', () => {
+  it('a designed band (no art) shows one big real product photo on the light grey, never tinted', () => {
     const { tree } = view({}, { group: 'aio' });
     expect(all(tree).filter((e) => e.type === ui.Photo).length).toBeGreaterThan(0);
+    const greys = all(tree).filter(
+      (e) =>
+        (flat(e.props['style']) as { backgroundColor?: string } | undefined)?.backgroundColor ===
+        '#F7F7F7',
+    );
+    expect(greys.length).toBeGreaterThan(0);
   });
 });
 
@@ -443,12 +495,11 @@ describe('the hero slides', () => {
     expect((flat(pill?.props['style']) as { right?: number }).right).toBe(16);
   });
 
-  it('a designed slide: the brand gradient and real product photos', () => {
+  it('review P1 point 32: a designed slide: real product photos on the light grey, ink words', () => {
     const { tree } = draw([slide({ image: null, photos: [PHOTO] })]);
-    const stops = all(tree)
-      .filter((e) => e.type === 'Stop')
-      .map((e) => e.props['stopColor']);
-    expect(stops).toEqual(['#024AD8', '#0096D6']);
+    expect(all(tree).filter((e) => e.type === 'Stop')).toHaveLength(0);
+    const head = all(tree).find((e) => e.type === 'Text' && e.props.children === 'HP laptops');
+    expect((flat(head?.props['style']) as { color: string }).color).toBe('#0F1111');
     expect(all(tree).filter((e) => e.type === ui.Photo)).toHaveLength(1);
     expect(
       all(tree).some(

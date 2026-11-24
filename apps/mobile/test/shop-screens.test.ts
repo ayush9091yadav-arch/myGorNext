@@ -903,54 +903,24 @@ describe('home, shop first (Rulings 127, 137)', () => {
     bundles: [card({ id: '9b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f', name: 'Bundle box' })],
   };
 
-  it('the rails in order, each with See all; a rail card opens its Shop screen', () => {
+  it('review P1 points 8, 16: Buy again first, no lead tiles; a rail card opens its Shop screen', () => {
     const open = vi.fn();
     const tree = render(hr.HomeRailsView, { rails: sm.homeRails(d), open });
     const heads = all(tree)
       .filter((e) => e.props['accessibilityRole'] === 'header')
       .map(textOf);
-    expect(heads).toEqual(['Shop by category', 'Bundles', 'New launches', 'Bought before']);
+    expect(heads).toEqual(['Buy again', 'Shop by category', 'Bundles', 'New launches']);
     const seeAll = all(tree).filter(
       (e) => e.props['accessibilityRole'] === 'link' && textOf(e).startsWith('See all'),
     );
-    (seeAll[3]?.props['onPress'] as () => void)();
+    (seeAll[0]?.props['onPress'] as () => void)();
     expect(open).toHaveBeenLastCalledWith({ name: 'bought' });
+    // review P1 point 16: no dark lead tile on Bundles or New launches
+    const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
+    expect(links.some((e) => /, see all$/.test(String(e.props['accessibilityLabel'])))).toBe(false);
+    expect(textOf(tree)).not.toContain('JUST ADDED');
     // Ruling 344 (owner 23-11): no brand offer on Home, even with live offers
     expect(textOf(tree)).not.toMatch(/Festive card offer|₹2,000 cashback/);
-  });
-
-  it('Ruling 428: Shop by brand after the categories (dark tiles, the store), lead tiles, one Cooler', () => {
-    const open = vi.fn();
-    const brands = [
-      { slug: 'hp', name: 'HP', count: 3 },
-      { slug: 'nimbus', name: 'Nimbus', count: 9 },
-      { slug: 'none', name: 'None', count: 0 },
-    ];
-    const tree = render(hr.HomeRailsView, { rails: sm.homeRails(d), open, brands });
-    const heads = all(tree)
-      .filter((e) => e.props['accessibilityRole'] === 'header')
-      .map(textOf);
-    expect(heads).toEqual([
-      'Shop by category',
-      'Shop by brand',
-      'Bundles',
-      'New launches',
-      'Bought before',
-    ]);
-    const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
-    const label = (x: string) => links.find((e) => e.props['accessibilityLabel'] === x);
-    // A to Z (owner: an all-brands place favours none); a brand with none is left out
-    expect(
-      links
-        .filter((e) => /products?$/.test(String(e.props['accessibilityLabel'])))
-        .map((e) => e.props['accessibilityLabel']),
-    ).toEqual(['HP, 3 products', 'Nimbus, 9 products']);
-    (label('HP, 3 products')?.props['onPress'] as () => void)();
-    expect(open).toHaveBeenLastCalledWith({ name: 'brand', slug: 'hp' });
-    // the lead tiles open the rail's list; no count on them (the rail is capped)
-    (label('Bundles, see all')?.props['onPress'] as () => void)();
-    expect(open).toHaveBeenLastCalledWith({ name: 'products', query: { has: 'bundle' } });
-    expect(textOf(label('New launches, see all'))).toBe('JUST ADDEDNew launchesSee all');
     // a group listed under two categories is one tile
     const cooler = { slug: 'cooler', name: 'Cooler', count: 6, photo: null };
     const twice = sm.topGroups([
@@ -958,13 +928,28 @@ describe('home, shop first (Rulings 127, 137)', () => {
       { code: 'SDA', name: 'SDA', groups: [cooler] },
     ] as never);
     expect(twice.map((g) => g.slug)).toEqual(['cooler']);
-    // no brands read yet: no brand sheet
-    const none = render(hr.HomeRailsView, { rails: sm.homeRails(d), open });
-    expect(
-      all(none)
-        .filter((e) => e.props['accessibilityRole'] === 'header')
-        .map(textOf),
-    ).not.toContain('Shop by brand');
+  });
+
+  it("review P1 point 15: Shop by brand is Shop's brand tiles, A to Z, no cap; opens the store", () => {
+    const open = vi.fn();
+    const brands = [
+      { slug: 'nimbus', name: 'Nimbus', count: 9 },
+      { slug: 'hp', name: 'HP', count: 3 },
+      { slug: 'none', name: 'None', count: 0 },
+    ];
+    const tree = render(hr.BrandSheet, { brands, open, width: 390 });
+    const links = all(tree).filter(
+      (e) =>
+        e.props['accessibilityRole'] === 'link' &&
+        /products?$/.test(String(e.props['accessibilityLabel'])),
+    );
+    expect(links.map((e) => e.props['accessibilityLabel'])).toEqual([
+      'HP, 3 products',
+      'Nimbus, 9 products',
+    ]);
+    (links[0]?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenLastCalledWith({ name: 'brand', slug: 'hp' });
+    expect(render(hr.BrandSheet, { brands: [], open })).toBeNull();
   });
 
   it('home: search on top (in the band, Ruling 350), rails, summary cards, then the account card', () => {

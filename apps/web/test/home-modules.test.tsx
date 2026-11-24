@@ -245,13 +245,17 @@ describe('home modules', () => {
     const acct = await screen.findByRole('region', { name: 'Your account' });
     await screen.findByRole('region', { name: 'Shop by category' });
     const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    // Ruling 344: no brand offer rail on Home, even with live offers
+    // Ruling 344: no brand offer rail on Home, even with live offers. Review P1 points 7, 8:
+    // Buy again first, then the categories and new launches; no documents modules
     expect(order.slice(0, 4)).toEqual([
+      'Buy again',
       'Shop by category',
       'New launches',
-      'Bought before',
       'Your account',
     ]);
+    expect(screen.queryByRole('region', { name: 'Your documents this month' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Recent documents' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Open bills' })).toBeNull();
     expect(acct).toHaveTextContent('₹85,000.00 Dr');
     expect(acct).toHaveTextContent('Overdue₹80,000.00');
     // the band, its ageing bar and its four number cards are on Outstanding, not Home
@@ -262,7 +266,7 @@ describe('home modules', () => {
     expect(screen.queryByRole('list', { name: 'Quick actions' })).toBeNull();
   });
 
-  it('Ruling 428: category tiles (IT dark, appliances light, one tile a group), Shop by brand, lead tiles, status edges', async () => {
+  it('review P1 14-16: one light category tile (one a group), white brand tiles lower down, no lead tiles, status edges', async () => {
     const cooler = { slug: 'cooler', name: 'Cooler', count: 6, photo: null };
     await openAs('owner', {
       'GET /catalogue/home': [
@@ -287,28 +291,34 @@ describe('home modules', () => {
       'Laptop',
       'Cooler',
     ]);
-    expect(tiles[0]).toHaveClass('is-dark');
-    expect(tiles[1]).toHaveClass('is-light');
+    // Shop's own "Shop by type" tile: no dark or tinted look, no inline colours
+    expect(cats.querySelector('ul.cg-shop')).not.toBeNull();
+    expect(cats.querySelector('.is-dark, .is-light, [style]')).toBeNull();
     const brands = await screen.findByRole('region', { name: 'Shop by brand' });
     const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(order.indexOf('Shop by brand')).toBe(order.indexOf('Shop by category') + 1);
+    // lower on Home: after the rails, just before the account card
+    expect(order.indexOf('Shop by brand')).toBeGreaterThan(order.indexOf('Bundles'));
+    expect(order.indexOf('Your account')).toBe(order.indexOf('Shop by brand') + 1);
     expect(
       within(brands)
         .getAllByRole('link')
         .filter((a) => a.getAttribute('href')?.startsWith('#brand/'))
-        .map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')]),
+        .map((a) => [a.getAttribute('href'), a.querySelector('.cg-name')?.textContent]),
     ).toEqual([
-      ['#brand/nimbus', 'Nimbus, 20 products'],
-      ['#brand/orbit', 'Orbit, 5 products'],
+      ['#brand/nimbus', 'Nimbus'],
+      ['#brand/orbit', 'Orbit'],
     ]);
-    expect(brands.querySelectorAll('.ht-brand')).toHaveLength(2);
-    // a rail's lead tile opens the list; no count on it
+    // white tiles, the name under each, one size; no dark tile or inline colour
+    expect(brands.querySelector('ul.cg-shop')).not.toBeNull();
+    expect(within(brands).getAllByRole('listitem')).toHaveLength(2);
+    expect(brands.querySelector('[style]')).toBeNull();
+    // no rail lead tile: the rail holds product cards only
     const bundles = region('Bundles');
-    const lead = bundles.querySelector('.ht-lead a');
-    expect(lead?.textContent?.trim()).toBe('With add-onsBundlesSee all');
-    // Your account: overdue, so a red status edge; open bills carry their status edge
+    expect(bundles.querySelector('.ht-lead')).toBeNull();
+    expect(within(bundles).getAllByRole('listitem')).toHaveLength(1);
+    // Your account: overdue, so a red status edge; its open bills carry their status edge
     expect(region('Your account')).toHaveClass('is-bad');
-    expect(region('Open bills').querySelector('.due-card.is-overdue')).not.toBeNull();
+    expect(region('Oldest open bills').querySelector('.due-card.is-overdue')).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/buy for|%/i);
   });
 
@@ -325,8 +335,8 @@ describe('home modules', () => {
       ],
     });
     const brands = await screen.findByRole('region', { name: 'Shop by brand' });
-    const shown = [...brands.querySelectorAll('.ht-brand a')].map(
-      (a) => a.getAttribute('aria-label')?.split(',')[0],
+    const shown = [...brands.querySelectorAll('.cg-shop a')].map(
+      (a) => a.querySelector('.cg-name')?.textContent,
     );
     expect(shown).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     expect(shown).toHaveLength(14);
@@ -383,43 +393,40 @@ describe('home modules', () => {
     }
   });
 
-  it('due soon shows the four nearest owed items, overdue first', async () => {
+  it('review P1 point 7: the account card holds the three oldest owed bills, overdue first', async () => {
     await openAs('owner');
-    const due = await screen.findByRole('region', { name: 'Open bills' });
+    const acct = await screen.findByRole('region', { name: 'Your account' });
+    const due = within(acct).getByRole('region', { name: 'Oldest open bills' });
     const cards = await within(due).findAllByRole('listitem');
-    expect(cards).toHaveLength(4);
+    expect(cards).toHaveLength(3);
     expect(cards[0]).toHaveTextContent('IN 1234');
     expect(cards[0]).toHaveTextContent('₹30,000.00');
     expect(cards[0]).toHaveTextContent('Overdue 18 d');
     expect(cards[2]).toHaveTextContent('Due in 5 d');
-    expect(within(due).getByRole('link', { name: 'Show all 5 open items' })).toHaveAttribute(
+    // the figures are the API's, split as Outstanding (Ruling 431(k)): no new sum
+    expect(acct).toHaveTextContent('₹85,000.00 Dr');
+    expect(acct).toHaveTextContent('Overdue₹80,000.00');
+    // one link to Outstanding: "Show all N" when there are more than three
+    expect(within(acct).getByRole('link', { name: 'Show all 5 open items' })).toHaveAttribute(
       'href',
       '#outstanding',
     );
+    expect(within(acct).queryByRole('link', { name: 'View outstanding' })).toBeNull();
+    // one shape for every row: the date on each
+    for (const c of cards) expect(c.textContent).toMatch(/(due|before) \d{2}-\d{2}-\d{4}/);
     // the cheque is not a bill: it never shows as due
     expect(due).not.toHaveTextContent('004512');
   });
 
-  it('document tiles count this month: invoices, credit notes and goods returns only', async () => {
-    await openAs('accounts');
-    const tiles = await screen.findByRole('region', { name: 'Your documents this month' });
-    await waitFor(() => expect(tiles).toHaveTextContent('Invoices4 this month'));
-    expect(tiles).toHaveTextContent('Credit notes1 this month');
-    expect(tiles).toHaveTextContent('Goods returns0 this month');
-    // Ruling 399: no Receipts, Journals or Statement tile (they were read from the ledger).
-    expect(within(tiles).getAllByRole('listitem')).toHaveLength(3);
-    expect(tiles).not.toHaveTextContent(/Receipts|Journals|Statement/);
-  });
-
-  it('Ruling 399: every role sees recent documents on Home, and no ledger anywhere', async () => {
+  it('review P1 point 7: no documents modules on Home, for any role, and no ledger anywhere', async () => {
     for (const role of ROLES) {
       await openAs(role);
-      const recent = await screen.findByRole('region', { name: 'Recent documents' });
-      await waitFor(() => expect(recent).toHaveTextContent('IN 1400'));
-      expect(recent).toHaveTextContent('Due 19-12');
-      expect(screen.queryByRole('region', { name: 'Recent activity' }), role).toBeNull();
+      await screen.findByRole('region', { name: 'Your account' });
+      expect(screen.queryByRole('region', { name: 'Your documents this month' }), role).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Recent documents' }), role).toBeNull();
+      expect(f.sent('GET', MONTH), role).toHaveLength(0);
+      expect(f.sent('GET', DOCS_FY), role).toHaveLength(0);
       expect(screen.queryByText('Last payment'), role).toBeNull();
-      expect(screen.queryByText(/receipts|journals/i), role).toBeNull();
       expect(screen.queryByRole('link', { name: /statement|ledger/i }), role).toBeNull();
       expect(document.querySelector('a[href="#ledger"]'), role).toBeNull();
       expect(document.body.textContent, role).not.toMatch(/ledger/i);
@@ -430,7 +437,7 @@ describe('home modules', () => {
 
   it('the help card calls, and nothing offers ordering, paying or stock', async () => {
     await openAs('owner');
-    await screen.findByRole('region', { name: 'Open bills' });
+    await screen.findByRole('region', { name: 'Oldest open bills' });
     const help = screen.getByRole('complementary', { name: 'Your GroNext team' });
     expect(
       within(help)
@@ -446,7 +453,7 @@ describe('home modules', () => {
 
   it('no offers rail without server slides', async () => {
     await openAs('owner');
-    await screen.findByRole('region', { name: 'Open bills' });
+    await screen.findByRole('region', { name: 'Oldest open bills' });
     expect(screen.queryByRole('region', { name: 'From GroNext' })).toBeNull();
   });
 });
@@ -515,14 +522,14 @@ describe('home open bills open their document (Ruling 385)', () => {
     await openAs('owner', { 'GET /documents?type=IN&q=1234': [found()] });
     await user.click(await screen.findByRole('button', { name: 'Open IN 1234' }));
     expect(await screen.findByRole('heading', { name: /Invoice 1234/ })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Open bills' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Oldest open bills' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Home$/ }));
-    expect(await screen.findByRole('region', { name: 'Open bills' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Oldest open bills' })).toBeInTheDocument();
   });
 
   it("a viewer's open bills stay links to Outstanding", async () => {
     await openAs('viewer');
-    const due = await screen.findByRole('region', { name: 'Open bills' });
+    const due = await screen.findByRole('region', { name: 'Oldest open bills' });
     await within(due).findAllByRole('listitem');
     expect(within(due).queryByRole('button', { name: /^Open / })).toBeNull();
   });

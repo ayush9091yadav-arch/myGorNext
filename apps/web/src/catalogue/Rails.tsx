@@ -1,25 +1,20 @@
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   PREFETCH_MAX,
   ProductsResponse,
-  brandLogo,
-  brandTileLook,
-  groupLook,
-  productsPath,
-  railLead,
-  uniqueGroups,
   allBrands,
-  darkFirst,
+  brandTiles,
+  productsPath,
   tileName,
+  uniqueGroups,
   type CatalogueHome,
 } from '@mygronext/shared';
-import { Icon } from '../account/icons';
 import { SectionHeader, Skeleton } from '../account/ui';
-import { BrandLogo } from './BrandLogo';
-import { CATEGORY_GLYPH, allGroups } from './CategoryGrid';
-import { Photo, ProductCard } from './ProductCard';
-import { brandHash, listHash, useCatalogueHome, useCatalogueQuery } from './useCatalogue';
+import { CategoryGrid, TileList, allGroups } from './CategoryGrid';
+import { ProductCard } from './ProductCard';
+import { listHash, useCatalogueHome, useCatalogueQuery } from './useCatalogue';
 import './catalogue.css';
+import './landing.css';
 import './home-tiles.css';
 
 type HomeData = CatalogueHome['data'];
@@ -30,91 +25,50 @@ interface Rail {
   render(d: HomeData): ReactNode;
 }
 
-const countText = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
-
 /**
- * Study 1.6, Ruling 428: the nine biggest item groups as tiles; IT and TV on a dark stage with a
- * glow behind the photo on a white plate, appliances on their family's tint. A group listed under
- * two categories is one tile.
+ * Study 1.6, Ruling 428: the nine biggest item groups as tiles. Review P1 point 14: one tile, as
+ * Shop's "Shop by type": the photo in a light #F7F7F7 square on the white module, the label under
+ * it (no dark stage, glow or tint). A group listed under two categories is one tile.
  */
 function ShopByCategory({ d }: { d: HomeData }) {
-  const top = darkFirst(
-    uniqueGroups(
-      allGroups(d.categories)
-        .filter((g) => g.count > 0)
-        .sort((a, b) => b.count - a.count),
-    ).slice(0, 9),
-  );
+  const top = uniqueGroups(
+    allGroups(d.categories)
+      .filter((g) => g.count > 0)
+      .sort((a, b) => b.count - a.count),
+  )
+    .slice(0, 9)
+    .map((g) => ({ ...g, name: tileName(g.name) }));
   if (top.length === 0) return null;
   return (
-    <section className="mod rail-mod" aria-labelledby="h-shopcat">
+    <section className="mod rail-mod ht-cats-mod" aria-labelledby="h-shopcat">
       <SectionHeader id="h-shopcat" title="Shop by category" href="#shop" />
-      <ul className="ht-cats">
-        {top.map((g) => {
-          const look = groupLook(g.slug);
-          const style = (look.tone === 'dark'
-            ? { '--ht-base': look.base, '--ht-glow': look.glow }
-            : { '--ht-tint': look.tint }) as unknown as CSSProperties;
-          return (
-            <li key={g.slug} className={`ht-cat is-${look.tone}`} style={style}>
-              <a href={listHash({ category: g.category, group: g.slug })}>
-                <span className="ht-plate">
-                  <Photo id={g.photo?.id} alt="" glyph={CATEGORY_GLYPH[g.category]} />
-                </span>
-                <span className="ht-name">{tileName(g.name)}</span>
-                <span className="sr-only"> {countText(g.count)}</span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
+      <CategoryGrid variant="shop" label="Shop by category" groups={top} />
     </section>
   );
 }
 
 /**
  * Ruling 428: "Shop by brand", every brand of the whole list A to Z, no cap (owner: an "all
- * brands" place favours none), each the same dark tile:
- * the brand's logo on a white chip, its glow on the right; a brand with no logo file shows its
- * name. Opens the brand's store. Nothing while the list loads or when it has no brands.
+ * brands" place favours none). Review P1 point 15: Shop's own brand tiles, white, the brand's
+ * logo on white (its name in the square when it has no logo) and the name under it, one size.
+ * Opens the brand's store. Nothing while the list loads or when it has no brands.
  */
 export function ShopByBrand() {
   const all = useCatalogueQuery(productsPath({}), ProductsResponse);
   const brands = all.state === 'ok' && all.data ? allBrands(all.data.facets.brands) : [];
   if (brands.length === 0) return null;
   return (
-    <section className="mod rail-mod" aria-labelledby="h-shopbrand">
+    <section className="mod rail-mod ht-brands-mod" aria-labelledby="h-shopbrand">
       <SectionHeader id="h-shopbrand" title="Shop by brand" href="#shop" />
-      <ul className="ht-brands" aria-label="Brands">
-        {brands.map((b) => {
-          const look = brandTileLook(b.slug);
-          const style = { '--ht-base': look.base, '--ht-glow': look.glow } as CSSProperties;
-          return (
-            <li key={b.slug} className="ht-brand" style={style}>
-              <a
-                href={brandHash(b.slug)}
-                aria-label={`${b.name}, ${b.count} ${b.count === 1 ? 'product' : 'products'}`}
-              >
-                {/* every tile the same: one chip size, the name under it (BPL and BPL SDA) */}
-                <span className="ht-chip">
-                  {brandLogo(b.slug) ? (
-                    <BrandLogo slug={b.slug} box={{ w: 96, h: 28 }} fill={0.62} decorative />
-                  ) : (
-                    <span className="ht-bname">{b.name}</span>
-                  )}
-                </span>
-                <span className="ht-blabel">{b.name}</span>
-                <Icon name="chevron" size={16} className="ht-go" />
-              </a>
-            </li>
-          );
-        })}
-      </ul>
+      <TileList label="Brands" tiles={brandTiles(brands, [], {}, brands.length)} />
     </section>
   );
 }
 
-/** Study 1.7 as a rail: 2-up cards with the next one peeking. */
+/**
+ * Study 1.7 as a rail: 2-up cards with the next one peeking. Review P1 point 16: no lead tile
+ * (the header already has the title and "See all").
+ */
 function CardRail({
   id,
   title,
@@ -127,35 +81,10 @@ function CardRail({
   items: HomeData['newLaunches'];
 }) {
   if (items.length === 0) return null;
-  const lead = id === 'bundles' || id === 'new' ? railLead(id) : null;
   return (
     <section className="mod rail-mod" aria-labelledby={`h-${id}`}>
       <SectionHeader id={`h-${id}`} title={title} href={href} />
       <ul className="prail" aria-label={title}>
-        {lead && (
-          // Ruling 428: the rail's lead tile, the hero's own stage for it (no count: the rail is capped)
-          <li
-            className="ht-lead"
-            style={
-              {
-                '--ht-base': lead.base,
-                '--ht-glow': lead.glow,
-                '--ht-eyebrow': lead.eyebrow,
-              } as CSSProperties
-            }
-          >
-            <a href={href}>
-              <Icon name={id === 'bundles' ? 'box' : 'sparkle'} size={28} className="ht-lead-ic" />
-              <span className="ht-lead-eyebrow">
-                {id === 'bundles' ? 'With add-ons' : 'Just added'}
-              </span>
-              <span className="ht-lead-title">{title}</span>
-              <span className="ht-lead-cta">
-                See all <Icon name="chevron" size={14} />
-              </span>
-            </a>
-          </li>
-        )}
         {items.map((p, i) => (
           <ProductCard key={p.id} p={p} prefetch={i < PREFETCH_MAX} />
         ))}
@@ -169,12 +98,14 @@ function CardRail({
  * listed for a module that is not built, and an empty rail renders nothing.
  */
 export const HOME_RAILS: readonly Rail[] = [
-  // Ruling 127: shop first. The category entry points, then GroNext's bundles, what is new,
-  // and what the firm bought before. Brand offers are not on Home (Ruling 344, owner 23-11):
-  // they are on each product page.
+  // Review P1 points 7, 8: reorder first ("Buy again", was "Bought before"), then the category
+  // entry points, GroNext's bundles and what is new. "Shop by brand" sits lower on Home (after
+  // the person's recent rows). Brand offers are not on Home (Ruling 344, owner 23-11).
+  {
+    id: 'buy-again',
+    render: (d) => <CardRail id="bought" title="Buy again" href="#bought" items={d.boughtBefore} />,
+  },
   { id: 'shop-by-category', render: (d) => <ShopByCategory d={d} /> },
-  // Ruling 428: the brands, as dark tiles (the shortcut row's "Brands" stays brand-neutral)
-  { id: 'shop-by-brand', render: () => <ShopByBrand /> },
   {
     id: 'bundles',
     render: (d) => (
@@ -190,12 +121,6 @@ export const HOME_RAILS: readonly Rail[] = [
         href={listHash({ sort: 'newest' })}
         items={d.newLaunches}
       />
-    ),
-  },
-  {
-    id: 'bought-before',
-    render: (d) => (
-      <CardRail id="bought" title="Bought before" href="#bought" items={d.boughtBefore} />
     ),
   },
 ];
@@ -216,4 +141,14 @@ export function CatalogueRails() {
       ))}
     </>
   );
+}
+
+/**
+ * Review P1 point 7: "Shop by brand" lower on Home, after the person's recent rows; only once
+ * the catalogue has answered (as the rails above).
+ */
+export function CatalogueBrands() {
+  const q = useCatalogueHome();
+  if (q.state !== 'ok' || !q.data) return null;
+  return <ShopByBrand />;
 }

@@ -2,25 +2,21 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AccountSummaryResponse,
-  DocumentsResponse,
-  DocumentsSummaryResponse,
   OutstandingResponse,
   can,
   dueBadge,
   formatDmy,
   formatDrCr,
   formatInr,
-  monthStart,
   openItemOpens,
   openSplit,
   owedItems,
-  statusBadge,
   toPaise,
   type DocumentRow,
   type Me,
   type OpenItem,
 } from '@mygronext/shared';
-import { CatalogueRails } from '../shop/HomeRails';
+import { CatalogueBrands, CatalogueRails } from '../shop/HomeRails';
 import { RecentRows } from '../shop/RecentRows';
 import type { ShopRoute } from '../shop/model';
 import { HomeHero } from '../home/HomeHero';
@@ -28,17 +24,21 @@ import { cardGap, fontFamily, home, lift, r, t } from '../theme';
 import { StackView } from '../nav/StackView';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { GroNextSlides } from './GroNextSlides';
-import { DOC_GLYPH, Icon } from './icons';
+import { Icon } from './icons';
 import { lookUpDocument } from './lookUpDocument';
-import { accountLines, thisFinancialYear, type Dest } from './model';
+import { accountLines, type Dest } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import { TeamSheet } from './Team';
 import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
+
+/** Review P1 point 7: the account card lists the oldest open bills, this many. */
+export const HOME_BILLS = 3;
 import { LettersStrip } from './LettersScreen';
 
 /**
  * C9: an open document still owed, with its due badge. The line under the amount reads as the
- * web's (Ruling 215): "still open of ₹x" when part paid, else "due <date>", else "before <date>".
+ * web's (Ruling 215): "due <date>" (or "before <date>"), then " · still open of ₹x" when part
+ * paid: one shape for every row (review P1, Fable 24-11).
  */
 export function DueCard({
   item,
@@ -69,26 +69,30 @@ export function DueCard({
       onPress={onOpen ?? onPress}
       style={[h.due, { borderLeftColor: edge }]}
     >
-      <View style={h.dueDoc}>
-        <TypeChip code={item.code} />
-        <Text style={h.dueNo} numberOfLines={1}>
-          {item.number}
-        </Text>
-        {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
+      {/* Fable 24-11: one compact row: the number and the amount, then the date and its badge */}
+      <View style={h.dueRow}>
+        <View style={h.dueDoc}>
+          <TypeChip code={item.code} />
+          <Text style={h.dueNo} numberOfLines={1}>
+            {item.number}
+          </Text>
+          {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
+        </View>
+        <Text style={h.dueAmt}>{formatInr(item.open)}</Text>
       </View>
-      <Text style={h.dueAmt}>{formatInr(item.open)}</Text>
-      <Text style={h.sub}>
-        {part ? (
-          <>
-            still open of <Text style={h.subBold}>{formatInr(item.amount)}</Text>
-          </>
-        ) : item.dueOn ? (
-          `due ${formatDmy(item.dueOn)}`
-        ) : (
-          `before ${formatDmy(item.postedOn)}`
-        )}
-      </Text>
-      <StatusBadge badge={badge} soft />
+      <View style={h.dueRow}>
+        {/* review P1 (Fable 24-11): one shape for every row, the date always */}
+        <Text style={[h.sub, h.dueSub]}>
+          {item.dueOn ? `due ${formatDmy(item.dueOn)}` : `before ${formatDmy(item.postedOn)}`}
+          {part && (
+            <>
+              {' · still open of '}
+              <Text style={h.subBold}>{formatInr(item.amount)}</Text>
+            </>
+          )}
+        </Text>
+        <StatusBadge badge={badge} soft />
+      </View>
       {busy && <Text style={h.sub}>Opening…</Text>}
       {note !== undefined && (
         <Text style={h.sub} accessibilityLiveRegion="polite">
@@ -99,49 +103,15 @@ export function DueCard({
   );
 }
 
-/** "Recent documents" (Ruling 215; every role since Ruling 399): the latest five. Pure. */
-export function RecentDocuments({
-  items,
-  today,
-  onSeeAll,
-}: {
-  items: readonly DocumentRow[] | undefined;
-  today: string;
-  onSeeAll: () => void;
-}) {
-  return (
-    <Sheet>
-      <SectionHeader accent title="Recent documents" link="See all" onLink={onSeeAll} />
-      {items && items.length === 0 && <Text style={h.empty}>No documents found</Text>}
-      {items?.slice(0, 5).map((d) => (
-        <View key={d.id} style={h.act}>
-          <View style={h.actChip}>
-            <TypeChip code={d.code} />
-          </View>
-          <View style={h.actMain}>
-            <Text style={[h.actText, d.cancelled && h.void]} numberOfLines={1}>
-              {d.number}
-            </Text>
-            <Text style={h.sub}>{formatDmy(d.date)}</Text>
-          </View>
-          <View style={[h.actAmt, h.actGap]}>
-            <Text style={h.actFig}>{formatInr(d.total)}</Text>
-            <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} soft />
-          </View>
-        </View>
-      ))}
-    </Sheet>
-  );
-}
-
 /**
- * Home, shop first (Rulings 127, 137): the product search, then the commerce rails (Brand
- * offers, Shop by category, Bundles, New launches, Bought before; each only when it has
- * something), then the compact "Your account" card (total outstanding Dr/Cr, overdue in red
- * when any, "View outstanding"), open bills, this month's documents, recent documents (Ruling
- * 399: no Receipts, Journals or Statement tiles and no ledger activity, for any role), the GroNext
- * team, and "From GroNext" (the portal's slides, only when it has some; Ruling 215). The money band with the ageing bar and the four number cards is on
- * Outstanding. No stock, no ordering, no "Pay now".
+ * Home, shop first (Rulings 127, 137; review P1 points 7, 8, 15): the hero, then Buy again, Shop
+ * by category, Bundles, New launches (each only when it has something), Keep shopping for,
+ * Recently viewed, Shop by brand, then the account card (total outstanding Dr/Cr, overdue in red
+ * when any, credits to adjust: Ruling 431(k)'s split, no new arithmetic; the three oldest open
+ * bills; "View outstanding"), the GroNext team, and "From GroNext" (the portal's slides, only
+ * when it has some; Ruling 215). No documents modules (Documents is a tab). Ruling 399: no ledger.
+ * The money band with the ageing bar and the number cards is on Outstanding. No stock, no
+ * ordering, no "Pay now".
  */
 export function HomeScreen({
   me,
@@ -166,16 +136,9 @@ export function HomeScreen({
 }) {
   const q = useAccountQuery('/account/summary', AccountSummaryResponse);
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
-  const qd = useAccountQuery(
-    `/documents/summary?from=${monthStart(today)}&to=${today}`,
-    DocumentsSummaryResponse,
-  );
-  const docsFy = thisFinancialYear(today, 'today');
-  const qr = useAccountQuery(`/documents?from=${docsFy.from}&to=${docsFy.to}`, DocumentsResponse);
   const sum = q.state === 'ok' ? q.data : undefined;
   const o = qo.state === 'ok' ? qo.data : undefined;
   const split = o ? openSplit(o.items, today) : null;
-  const ds = qd.state === 'ok' ? qd.data : undefined;
   const owed = o ? owedItems(o.items) : [];
   // Ruling 385: an open bill opens its document, as an Outstanding row does.
   const mayDetail = can(me.role, 'documents.pdf');
@@ -217,13 +180,15 @@ export function HomeScreen({
                   letter={letter}
                 />
                 {shop && <CatalogueRails open={shop} />}
+                {/* Ruling 406: Keep shopping for, then Your recently viewed items. */}
+                {shop && <RecentRows open={shop} />}
+                {/* Review P1 point 7: Shop by brand after the recent rows */}
+                {shop && <CatalogueBrands open={shop} />}
                 <LettersStrip
                   may={letter !== undefined}
                   onAll={() => go('letters')}
                   onOpen={(id) => letter?.(id)}
                 />
-                {/* Ruling 406: Keep shopping for, then Your recently viewed items. */}
-                {shop && <RecentRows open={shop} />}
                 <Notice q={q} />
                 {(q.state === 'ok' || q.state === 'loading') && (
                   <>
@@ -240,118 +205,62 @@ export function HomeScreen({
                             },
                           ]}
                         >
-                          {accountLines(sum, split).map((l, n) => (
-                            <View key={l.label} style={[h.acctLine, n === 0 && h.acctFirst]}>
+                          {accountLines(sum, split).map((l) => (
+                            <View key={l.key} style={[h.acctLine, l.total && h.acctFirst]}>
                               <Text style={[h.acctLabel, l.bad && h.red]}>
                                 {l.label}
-                                {l.label === 'Total outstanding' && (
-                                  <Text style={h.figSub}> (incl. cheques in hand)</Text>
-                                )}
+                                {l.total && <Text style={h.figSub}> (incl. cheques in hand)</Text>}
                               </Text>
-                              <Text style={[h.acctFig, n === 0 && h.acctBig, l.bad && h.red]}>
+                              <Text style={[h.acctFig, l.total && h.acctBig, l.bad && h.red]}>
                                 {l.credit
                                   ? `−${formatInr(l.money)}`
-                                  : l.bad
-                                    ? formatInr(l.money)
-                                    : formatDrCr(l.money)}
+                                  : l.total
+                                    ? formatDrCr(l.money)
+                                    : formatInr(l.money)}
                               </Text>
                             </View>
                           ))}
                         </View>
                         <Text style={h.sub}>Amounts include GST</Text>
+                        {/* Review P1 point 7: the oldest open bills (was its own "Open bills") */}
+                        <View style={h.bills} accessibilityLabel="Oldest open bills">
+                          <Text style={h.billsTitle} accessibilityRole="header">
+                            Oldest open bills
+                          </Text>
+                          {o && owed.length === 0 && (
+                            <Text style={h.empty}>Nothing outstanding</Text>
+                          )}
+                          {o &&
+                            owed
+                              .slice(0, HOME_BILLS)
+                              .map((i) => (
+                                <DueCard
+                                  key={i.id}
+                                  item={i}
+                                  today={today}
+                                  onPress={() => go('outstanding')}
+                                  onOpen={
+                                    openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined
+                                  }
+                                  busy={finding === i.id}
+                                  note={note?.at === i.id ? note.text : undefined}
+                                />
+                              ))}
+                        </View>
+                        {/* one link to Outstanding (Fable 24-11) */}
                         <Pressable
                           accessibilityRole="link"
                           onPress={() => go('outstanding')}
                           style={h.count}
                         >
-                          <Text style={h.countText}>View outstanding</Text>
+                          <Text style={h.countText}>
+                            {owed.length > HOME_BILLS
+                              ? `Show all ${owed.length} open items`
+                              : 'View outstanding'}
+                          </Text>
                         </Pressable>
                       </Sheet>
                     )}
-
-                    <Sheet>
-                      <SectionHeader
-                        accent
-                        title="Open bills"
-                        link="See all"
-                        onLink={() => go('outstanding')}
-                      />
-                      {o && owed.length === 0 && <Text style={h.empty}>Nothing outstanding</Text>}
-                      {o && owed.length > 0 && (
-                        <>
-                          <View style={h.dueGrid}>
-                            {owed.slice(0, 4).map((i) => (
-                              <DueCard
-                                key={i.id}
-                                item={i}
-                                today={today}
-                                onPress={() => go('outstanding')}
-                                onOpen={
-                                  openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined
-                                }
-                                busy={finding === i.id}
-                                note={note?.at === i.id ? note.text : undefined}
-                              />
-                            ))}
-                          </View>
-                          <Pressable
-                            accessibilityRole="link"
-                            onPress={() => go('outstanding')}
-                            style={h.count}
-                          >
-                            <Text style={h.countText}>
-                              Show all {owed.length} open {owed.length === 1 ? 'item' : 'items'}
-                            </Text>
-                          </Pressable>
-                        </>
-                      )}
-                    </Sheet>
-
-                    <Sheet>
-                      <SectionHeader
-                        accent
-                        title="Your documents this month"
-                        link="See all"
-                        onLink={() => go('documents')}
-                      />
-                      <View style={h.tiles}>
-                        {(['IN', 'CN', 'GR'] as const).map((code) => (
-                          <Pressable
-                            key={code}
-                            accessibilityRole="link"
-                            onPress={() => go('documents')}
-                            style={h.tile}
-                          >
-                            <View style={h.tileArt}>
-                              <View style={h.tileChip}>
-                                <TypeChip code={code} />
-                              </View>
-                              <Icon
-                                name={DOC_GLYPH[code] ?? 'documents'}
-                                size={30}
-                                color={t.ink700}
-                              />
-                            </View>
-                            <Text style={h.tileLabel} numberOfLines={1}>
-                              {code === 'IN'
-                                ? 'Invoices'
-                                : code === 'CN'
-                                  ? 'Credit notes'
-                                  : 'Goods returns'}
-                            </Text>
-                            <Text style={h.sub}>
-                              {ds ? `${ds.byType[code].count} this month` : ' '}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    </Sheet>
-
-                    <RecentDocuments
-                      items={qr.state === 'ok' ? qr.data?.items : undefined}
-                      today={today}
-                      onSeeAll={() => go('documents')}
-                    />
                   </>
                 )}
                 {/* Always shown, also when the account figures cannot be (never an empty Home). */}
@@ -426,14 +335,20 @@ export const h = StyleSheet.create({
   acctBig: { fontSize: 30, lineHeight: 36 },
   empty: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   dueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  bills: {
+    gap: 8,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: t.line200,
+  },
+  billsTitle: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.ink900 },
   fill: { flex: 1 },
   hidden: { display: 'none' },
   due: {
-    width: '48.5%',
-    flexGrow: 1,
-    flexBasis: '45%',
-    padding: 12,
-    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    gap: 2,
     borderRadius: r.tile,
     // Ruling 428: a white card with a 4 px status edge
     borderWidth: 1,
@@ -441,9 +356,11 @@ export const h = StyleSheet.create({
     borderColor: t.line300,
     backgroundColor: t.cardBg,
   },
-  dueDoc: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  dueSub: { flexShrink: 1 },
+  dueDoc: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink700 },
-  dueAmt: { marginTop: 4, fontFamily: fontFamily.semibold, fontSize: 17, color: t.ink900 },
+  dueAmt: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
   count: { minHeight: 44, justifyContent: 'center', marginTop: 4 },
   countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

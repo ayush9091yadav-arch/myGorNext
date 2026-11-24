@@ -14,8 +14,6 @@ import {
   LOGO_FACTS,
   NO_PRICE_ROLE,
   SHOWCASE_FEATURED_PHONE,
-  bannerTitleSize,
-  blockColors,
   brandCountLineShort,
   brandKit,
   kitByKey,
@@ -160,38 +158,8 @@ export function WelcomeHeader({
 }
 
 // ---------------------------------------------------------------------------------------------
-// Gradients and the designed banner (no art: real product photos on the brand's colours)
+// The designed picture (no art: real product photos on the light grey; review P1 point 32)
 // ---------------------------------------------------------------------------------------------
-
-function Wash({
-  id,
-  from,
-  to,
-  vertical,
-}: {
-  id: string;
-  from: string;
-  to: string;
-  vertical?: boolean;
-}) {
-  return (
-    <Svg
-      style={StyleSheet.absoluteFill}
-      width="100%"
-      height="100%"
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-    >
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2={vertical ? '0' : '1'} y2="1">
-          <Stop offset="0" stopColor={from} />
-          <Stop offset="1" stopColor={to} />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100" height="100" fill={`url(#${id})`} />
-    </Svg>
-  );
-}
 
 /** A dark fade at the bottom, so white words read on a photo. */
 function Scrim({ id }: { id: string }) {
@@ -244,7 +212,6 @@ function SeeProducts({ side }: { side: 'left' | 'right' }) {
 /** One slide as drawn: the brand's art (its own words left alone) or the designed banner. */
 export function SlideFace({
   slide,
-  kit,
   width,
   onOpen,
 }: {
@@ -267,23 +234,19 @@ export function SlideFace({
       {img !== null ? (
         <FocalArt img={img} aspect={16 / 9} style={s.fill} />
       ) : (
-        <>
-          <Wash
-            id={`sw-${slide.id}`}
-            from={kit?.color ?? '#232F3E'}
-            to={kit?.accent ?? '#37475A'}
-          />
+        // review P1 point 32: real product photos on the light grey, never a brand tint
+        <View style={[s.fill, s.made]}>
           <Plates photos={slide.photos} />
-        </>
+        </View>
       )}
       {img !== null && words && <Scrim id={`ss-${slide.id}`} />}
       {words && (
         <View style={[s.slideWords, img === null && s.slideWordsMade]}>
-          <Text style={s.slideHead} numberOfLines={2}>
+          <Text style={[s.slideHead, img === null && s.onLight]} numberOfLines={2}>
             {slide.headline}
           </Text>
           {slide.sub !== null && (
-            <Text style={s.slideSub} numberOfLines={2}>
+            <Text style={[s.slideSub, img === null && s.onLight]} numberOfLines={2}>
               {slide.sub}
             </Text>
           )}
@@ -402,47 +365,45 @@ export function HeroCarousel({
 // The colour banners, the line strips and their featured products
 // ---------------------------------------------------------------------------------------------
 
-/** The banner's picture: the brand's art, or the designed one from real product photos. */
+/**
+ * The band's picture: the brand's art, or real product photos on the light photo grey (review
+ * P1 point 32: never a brand tint behind or over a product photo).
+ */
 function BannerArt({ x, tall }: { x: ShowcaseSection; tall?: boolean }) {
   return (
     <View style={[s.bannerArt, tall && s.bannerArtTall]}>
       {x.image !== null ? (
         <FocalArt img={x.image} aspect={tall ? 4 / 3 : 16 / 10} style={s.fill} />
       ) : x.kind !== 'line' && x.photos.length > 0 ? (
-        // no art: one big real product photo on the brand's tint (no small tiles)
-        <View style={[s.fill, s.single, { backgroundColor: blockColors(x.color).band }]}>
+        <View style={[s.fill, s.single, s.made]}>
           <View style={s.singlePlate}>
             <Photo id={x.photos[0]!.id} style={s.platePhoto} />
           </View>
         </View>
       ) : (
-        <>
-          <Wash id={`bw-${x.key}`} from={x.color} to={blockColors(x.color).band} />
+        <View style={[s.fill, s.made]}>
           <Plates photos={x.photos} />
-        </>
+        </View>
       )}
     </View>
   );
 }
 
-/** Amazon's "Laptops" on blue: the picture, the huge name, the tagline and a black Shop now. */
-function CategoryBanner({ x, onShop }: { x: ShowcaseSection; onShop: () => void }) {
-  const c = blockColors(x.color);
-  const size = bannerTitleSize(x.title, 'phone');
+/**
+ * One band (a category, Gaming or a sub-brand line such as HP Victus). Review P1 point 32: on
+ * white with the brand's colour only as a 4 px left edge; the picture, the name, the tagline and
+ * the yellow "Shop now".
+ */
+function Band({ x, onShop }: { x: ShowcaseSection; onShop: () => void }) {
   return (
-    <View style={s.banner}>
-      <BannerArt x={x} />
-      <View style={[s.block, { backgroundColor: c.block }]}>
-        <Text
-          style={[s.huge, { fontSize: size, lineHeight: Math.round(size * 1.08) }]}
-          accessibilityRole="header"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
+    <View style={[s.banner, { borderLeftColor: x.color }]}>
+      <BannerArt x={x} tall={x.kind === 'line'} />
+      <View style={s.block}>
+        <Text style={s.title} accessibilityRole="header" numberOfLines={2}>
           {x.title}
         </Text>
       </View>
-      <View style={[s.band, { backgroundColor: c.band }]}>
+      <View style={s.band}>
         <Text style={s.tagline} numberOfLines={2}>
           {x.tagline ?? ''}
         </Text>
@@ -453,45 +414,6 @@ function CategoryBanner({ x, onShop }: { x: ShowcaseSection; onShop: () => void 
           style={s.shopNow}
         >
           <Text style={s.shopNowText}>Shop now</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-/** A sub-brand strip (HP Victus): its picture, then its white logo on the line's dark colour. */
-function LineStrip({ x, onShop }: { x: ShowcaseSection; onShop: () => void }) {
-  const key = x.line;
-  const src = key === null ? null : logoSource(key);
-  const facts = key === null ? undefined : LOGO_FACTS[key];
-  return (
-    <View style={s.banner}>
-      <BannerArt x={x} tall />
-      <View style={[s.strip, { backgroundColor: x.color }]}>
-        {src !== null && facts !== undefined ? (
-          <LogoMark
-            uri={src}
-            aspect={facts.aspect}
-            box={{ w: 140, h: 28 }}
-            name={x.title}
-            fill={0.9}
-          />
-        ) : (
-          <Text style={s.lineName}>
-            {(x.title.split(' ').slice(1).join(' ') || x.title).toUpperCase()}
-          </Text>
-        )}
-        <Text style={s.lineTitle} accessibilityRole="header">
-          {x.title}
-        </Text>
-        {x.tagline !== null && <Text style={s.lineTag}>{x.tagline}</Text>}
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Shop now: ${x.title}`}
-          onPress={onShop}
-          style={s.shopNowLight}
-        >
-          <Text style={s.shopNowLightText}>Shop now</Text>
         </Pressable>
       </View>
     </View>
@@ -556,11 +478,7 @@ export function ShowcaseBlock({
   const cards = x.products.slice(0, SHOWCASE_FEATURED_PHONE);
   return (
     <View style={s.section}>
-      {x.kind === 'line' ? (
-        <LineStrip x={x} onShop={onShop} />
-      ) : (
-        <CategoryBanner x={x} onShop={onShop} />
-      )}
+      <Band x={x} onShop={onShop} />
       {cards.map((p) => (
         <FeaturedRow key={p.id} p={p} onOpen={onProduct} addable={addable} />
       ))}
@@ -677,8 +595,24 @@ const s = StyleSheet.create({
   platePhoto: { width: '100%', height: '100%', backgroundColor: '#FFFFFF' },
   // banners
   section: { marginHorizontal: 12, marginTop: 12, gap: 8 },
-  banner: { borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF' },
-  bannerArt: { width: '100%', aspectRatio: 16 / 10, backgroundColor: '#E3E6E6' },
+  banner: {
+    borderRadius: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderLeftWidth: 4,
+    backgroundColor: t.cardBg,
+  },
+  bannerArt: { width: '100%', aspectRatio: 16 / 10, backgroundColor: t.photoBg },
+  made: { backgroundColor: t.photoBg },
+  onLight: { color: INK },
+  title: {
+    fontFamily: fontFamily.bold,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.5,
+    color: INK,
+  },
   bannerArtTall: { aspectRatio: 4 / 3 },
   block: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
   huge: { fontFamily: fontFamily.medium, letterSpacing: -1, color: INK },

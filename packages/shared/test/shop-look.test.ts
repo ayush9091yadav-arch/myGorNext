@@ -4,7 +4,6 @@ import {
   EMPTY_STATE,
   artImage,
   brandRule,
-  categoryBand,
   stageable,
   storeStage,
 } from '../src/index.js';
@@ -51,13 +50,6 @@ describe('Ruling 429: Shop, brand store, product, cart', () => {
     expect(brandRule('hp')).toBe('#024AD8');
     expect(brandRule('nosuch')).toBeNull();
     expect(brandRule(null)).toBeNull();
-  });
-
-  it('category bands: IT and CE dark with their glow, appliances and the rest light', () => {
-    expect(categoryBand('IT')).toEqual({ tone: 'dark', base: '#0B0F14', glow: '#3B82D6' });
-    expect(categoryBand('CE')).toMatchObject({ tone: 'dark', glow: '#C0489A' });
-    expect(categoryBand('SDA')).toEqual({ tone: 'light', tint: '#E3F4F6' });
-    expect(categoryBand('OTHER')).toEqual({ tone: 'light', tint: '#FBEEE3' });
   });
 
   it('empty states: a headline, one line, one button; no invented counts or promises', () => {

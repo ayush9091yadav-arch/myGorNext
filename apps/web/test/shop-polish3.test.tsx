@@ -31,7 +31,7 @@ async function open(hash: string, m: Me = me()) {
 }
 
 describe('Ruling 429: Shop, product, cart', () => {
-  it('the IT band is a dark stage with its glow; appliances a light tint', async () => {
+  it('review P1 point 28: one light band for every category, the yellow "See all"', async () => {
     f.api({
       'GET /catalogue/home': [catHome()],
       'GET /catalogue/products?category=IT': [catList([card(1)], { total: 59 })],
@@ -39,16 +39,18 @@ describe('Ruling 429: Shop, product, cart', () => {
     const user = await open('#shop');
     const h = await screen.findByRole('heading', { name: 'IT', level: 2 });
     const band = h.closest('header')!;
-    expect(band).toHaveClass('lp-band', 'is-dark');
-    expect(band.style.getPropertyValue('--lp-glow')).toBe('#3B82D6');
+    expect(band).toHaveClass('lp-band', 'is-plain');
+    expect(band).not.toHaveClass('is-dark');
+    expect(band.getAttribute('style')).toBeNull();
+    expect(band.querySelector('.lp-band-art')).toBeNull();
     expect(within(band).getByRole('link', { name: /See all 59 products/ })).toBeInTheDocument();
 
     f.api({ 'GET /catalogue/products?category=SDA': [catList([card(2)], { total: 9 })] });
     await user.click(screen.getByRole('link', { name: 'Home appliances' }));
     const h2 = await screen.findByRole('heading', { name: 'Home appliances', level: 2 });
     const light = h2.closest('header')!;
-    expect(light).toHaveClass('is-light');
-    expect(light.style.getPropertyValue('--lp-tint')).toBe('#E3F4F6');
+    expect(light).toHaveClass('lp-band', 'is-plain');
+    expect(light.getAttribute('style')).toBeNull();
   });
 
   it("the product's store link carries the brand's colour block and its logo on a chip", async () => {

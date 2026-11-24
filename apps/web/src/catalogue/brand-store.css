@@ -563,3 +563,76 @@
 .bs .ph-box img {
   padding: 12%;
 }
+
+/* ---------------- Review P1 point 34 (Ruling 432): "About <brand>'s range" ----------------
+   One 48 px row under the grid; it opens the carousel and the bands in place. */
+.bs .bs-about {
+  display: grid;
+  gap: 12px;
+}
+.bs .bs-about-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.bs .bs-about-open:hover span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bs .bs-about-open:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.bs .bs-about-chev {
+  transform: rotate(90deg);
+  transition: transform 150ms ease;
+}
+.bs .bs-about-open[aria-expanded='true'] .bs-about-chev {
+  transform: rotate(-90deg);
+}
+.bs .bs-range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap, 12px);
+}
+
+/* Review P1 (Fable 24-11): the tab row scrolls on a phone. The fade is only there while more tabs
+   wait to the right, with a chevron at the edge (it scrolls the row on). */
+.bs .bs-tabs-box {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bs .bs-tabs-box .bs-tabs-wrap {
+  mask-image: none;
+}
+.bs .bs-tabs-box.has-more .bs-tabs-wrap {
+  mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 16px));
+}
+.bs .bs-tabs-more {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-700);
+  cursor: pointer;
+}
