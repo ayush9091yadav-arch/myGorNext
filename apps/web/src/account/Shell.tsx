@@ -7,6 +7,8 @@ import {
   callUrl,
   can,
   searchHint,
+  showsFirmStrip,
+  YOU_LABEL,
   type ListQuery,
   type Role,
 } from '@mygronext/shared';
@@ -28,6 +30,7 @@ import { LetterPage, LettersPage } from './Letters';
 import { AnnouncementBar } from './AnnouncementBar';
 import { Icon, type IconName } from './icons';
 import { NewDeviceBanner } from './NewDeviceBanner';
+import { OfflineBar } from './OfflineBar';
 import { NotificationBell, Notifications } from './Notifications';
 import { Outstanding } from './Outstanding';
 import { Report } from './Report';
@@ -82,7 +85,8 @@ const NAV: readonly { page: Page; label: string; icon: IconName }[] = [
   { page: 'orders', label: 'Orders', icon: 'orders' },
   { page: 'outstanding', label: 'Outstanding', icon: 'dues' },
   { page: 'documents', label: 'Documents', icon: 'documents' },
-  { page: 'account', label: 'Account', icon: 'account' },
+  // Review P1 point 58: "You", as on the phone (the address stays #account; #you opens it too).
+  { page: 'account', label: YOU_LABEL, icon: 'account' },
 ];
 
 /** What the API reports on, by role (`orders`: Ruling 260). */
@@ -115,7 +119,9 @@ function routeFromHash(role: Role, f: Features): Route {
       ? { page: ord[1] as 'order' | 'ordered', arg: ord[2] }
       : { page: 'orders', arg: '' };
   }
-  if (h === 'devices') return { page: 'account', arg: '' };
+  if (h === 'devices' || h === 'you') return { page: 'account', arg: '' };
+  // Review P1 point 59: You's "Message settings" row opens them on the notifications page.
+  if (h === 'message-settings') return { page: 'notifications', arg: 'settings' };
   // App shortcuts (owner 23-11-2026): Search is Home with the band search focused.
   if (h === 'search') return { page: 'home', arg: 'search' };
   if (h === 'wishlist') return { page: 'wishlist', arg: '' };
@@ -256,12 +262,28 @@ export function Shell() {
     if (route.page !== 'product') productFrom.current = { id: '', from: null };
   }, [route]);
 
-  // A new page starts at the top; #devices goes to the devices section.
+  // A new page starts at the top; #devices goes to the devices section, #message-settings to
+  // the message settings.
   useEffect(() => {
     if (window.location.hash === '#devices')
       document.getElementById('devices')?.scrollIntoView?.({ block: 'start' });
+    else if (window.location.hash === '#message-settings')
+      document.getElementById('message-settings')?.scrollIntoView?.({ block: 'start' });
     else window.scrollTo?.({ top: 0 });
   }, [route]);
+
+  // Review P1 point 12: the firm's line under the logo hides once the page scrolls (hidden past
+  // 48 px, back above 8 px, so the band's own change of height cannot make it flicker).
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => {
+      const y = window.scrollY;
+      setScrolled((was) => (was ? y > 8 : y > 48));
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  const strip = showsFirmStrip(page);
 
   // App shortcuts: `#search` focuses the band search.
   useEffect(() => {
@@ -371,11 +393,17 @@ export function Shell() {
 
   return (
     <div className="app">
-      <header className="band">
+      <header className={scrolled ? 'band is-scrolled' : 'band'}>
+        {/* Review P1 point 64: the offline bar, as the phone app has one. */}
+        <OfflineBar />
         <div className={orders.place ? 'band-in has-cart' : 'band-in'}>
-          <a className="band-logo" href="#" onClick={go('home')}>
-            <img src={logo} alt="myGroNext" width={132} height={23} />
-          </a>
+          <div className="band-id">
+            <a className="band-logo" href="#" onClick={go('home')}>
+              <img src={logo} alt="myGroNext" width={132} height={23} />
+            </a>
+            {/* Review P1 point 12: off the strip's pages, the firm is one 12 px line here. */}
+            {!strip && <p className="band-firm">{me.firm.name}</p>}
+          </div>
           <form
             className="search"
             role="search"
@@ -450,15 +478,15 @@ export function Shell() {
               <span className="avatar" aria-hidden="true">
                 {initials(me.displayName)}
               </span>
-              <span className="acct-label">Account</span>
+              <span className="acct-label">{YOU_LABEL}</span>
               <Icon name="down" size={16} />
             </button>
             {menu && (
-              <ul className="menu" id="acct-menu" aria-label="Account menu">
+              <ul className="menu" id="acct-menu" aria-label="You menu">
                 <li>
                   <a href="#account">
                     <Icon name="account" size={20} />
-                    Your account
+                    {YOU_LABEL}
                   </a>
                 </li>
                 <li>
@@ -483,70 +511,74 @@ export function Shell() {
             )}
           </div>
         </div>
-        <div className="firm-strip">
-          <div className="firm-strip-in">
-            <Icon name="building" size={18} />
-            <p className="firm-now">
-              <span className="firm-name">{me.firm.name}</span>
-            </p>
-            {others.length > 0 && (
-              <button
-                type="button"
-                className="firm-toggle"
-                aria-expanded={picking}
-                aria-controls="firm-pick"
-                onClick={() => setPicking((v) => !v)}
-              >
-                Switch firm
-                <Icon name="down" size={16} />
-              </button>
-            )}
-          </div>
-          {picking && (
-            <div className="firm-pick" id="firm-pick">
-              <p className="firm-pick-label" id="firm-pick-label">
-                Your firms
+        {/* Review P1 point 12: the strip only where the firm decides what is shown or sent. */}
+        {strip && (
+          <div className="firm-strip">
+            <div className="firm-strip-in">
+              <Icon name="building" size={18} />
+              <p className="firm-now">
+                <span className="firm-name">{me.firm.name}</span>
               </p>
-              <ul className="firm-list" aria-labelledby="firm-pick-label">
-                {me.firms.map((f) => {
-                  const current = f.id === me.firm.id;
-                  return (
-                    <li key={f.id}>
-                      <button
-                        type="button"
-                        className="firm-row"
-                        aria-label={f.name}
-                        aria-describedby={current ? `firm-sub-${f.id}` : undefined}
-                        aria-current={current ? 'true' : undefined}
-                        disabled={busy || current}
-                        onClick={() => void switchTo(f.id)}
-                      >
-                        <span className="firm-row-name">{f.name}</span>
-                        {current && (
-                          <span className="firm-row-sub" id={`firm-sub-${f.id}`}>
-                            Open now
-                          </span>
-                        )}
-                        {current && <Icon name="check" size={18} className="tick" />}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {error && (
-                <p className="msg bad" role="alert">
-                  {error}
-                </p>
+              {others.length > 0 && (
+                <button
+                  type="button"
+                  className="firm-toggle"
+                  aria-expanded={picking}
+                  aria-controls="firm-pick"
+                  onClick={() => setPicking((v) => !v)}
+                >
+                  Switch firm
+                  <Icon name="down" size={16} />
+                </button>
               )}
             </div>
-          )}
-        </div>
+            {picking && (
+              <div className="firm-pick" id="firm-pick">
+                <p className="firm-pick-label" id="firm-pick-label">
+                  Your firms
+                </p>
+                <ul className="firm-list" aria-labelledby="firm-pick-label">
+                  {me.firms.map((f) => {
+                    const current = f.id === me.firm.id;
+                    return (
+                      <li key={f.id}>
+                        <button
+                          type="button"
+                          className="firm-row"
+                          aria-label={f.name}
+                          aria-describedby={current ? `firm-sub-${f.id}` : undefined}
+                          aria-current={current ? 'true' : undefined}
+                          disabled={busy || current}
+                          onClick={() => void switchTo(f.id)}
+                        >
+                          <span className="firm-row-name">{f.name}</span>
+                          {current && (
+                            <span className="firm-row-sub" id={`firm-sub-${f.id}`}>
+                              Open now
+                            </span>
+                          )}
+                          {current && <Icon name="check" size={18} className="tick" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {error && (
+                  <p className="msg bad" role="alert">
+                    {error}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         {/* Ruling 411: the announcement bar, under the firm row, on Home and Shop only. */}
         {(page === 'home' || page === 'shop') && <AnnouncementBar />}
         <nav className="tabbar" aria-label="Main">
           <ul>
             {NAV.filter((n) => allowed(role, n.page, features)).map((n) => (
-              <li key={n.page}>
+              // Review P1 point 58: on a computer You is the band's menu, so its tab is hidden.
+              <li key={n.page} className={n.page === 'account' ? 'tab-you' : undefined}>
                 <a
                   href={n.page === 'home' ? '#' : `#${n.page}`}
                   aria-current={tabOf(page) === n.page ? 'page' : undefined}
@@ -600,7 +632,7 @@ export function Shell() {
           ) : page === 'ordered' ? (
             <OrderSentPage key={route.arg} id={route.arg} />
           ) : page === 'account' ? (
-            <Account onSwitchFirm={others.length > 0 ? () => setPicking(true) : undefined} />
+            <Account />
           ) : page === 'outstanding' ? (
             <Outstanding />
           ) : page === 'documents' ? (

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +14,6 @@ import {
   DeviceList,
   DocumentsResponse,
   OutstandingResponse,
-  callUrl,
   formatDmy,
   formatDrCr,
   formatInr,
@@ -167,7 +165,7 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
   );
 }
 
-export type LinkKey = 'devices' | 'messages' | 'report' | 'call' | 'switch' | 'logout';
+export type LinkKey = 'devices' | 'messages' | 'report' | 'logout';
 
 export interface YouLink {
   key: LinkKey;
@@ -176,21 +174,25 @@ export interface YouLink {
 }
 
 /**
- * The plain list at the foot of the You page (Ruling 348; what Account's shortcuts and help
- * offered, Ruling 217): Your devices, Message settings (while messages are on), Report a
- * problem, Call GroNext, Switch firm only for 2 or more firms, and Log out.
+ * The plain list on the You page (Ruling 348; what Account's shortcuts and help offered, Ruling
+ * 217). Review P1 point 59: Message settings (while messages are on), Devices and Report a
+ * problem, in the review's order (Orders, Wish List and Letters are the tiles above; the phone
+ * has no Deliveries screen). No Call GroNext (the help card under the list calls) and no Switch
+ * firm (the "Deliver to" row on Home switches). Log out is not in the list: it is the last row
+ * of the page (LOGOUT_LINK).
  */
-export function youLinks(firms: number, messages: boolean): YouLink[] {
-  const out: YouLink[] = [{ key: 'devices', label: 'Your devices', icon: 'devices' }];
+export function youLinks(messages: boolean): YouLink[] {
+  const out: YouLink[] = [];
   if (messages) out.push({ key: 'messages', label: 'Message settings', icon: 'bell' });
   out.push(
+    { key: 'devices', label: 'Devices', icon: 'devices' },
     { key: 'report', label: 'Report a problem', icon: 'help' },
-    { key: 'call', label: 'Call GroNext', icon: 'phone' },
   );
-  if (firms >= 2) out.push({ key: 'switch', label: 'Switch firm', icon: 'switch' });
-  out.push({ key: 'logout', label: 'Log out', icon: 'back' });
   return out;
 }
+
+/** Log out: the one place it lives, the bottom of You (Ruling 417; review P1 point 59). */
+export const LOGOUT_LINK: YouLink = { key: 'logout', label: 'Log out', icon: 'back' };
 
 /** The list rows: 48pt, icon, words and a chevron. Pure, for tests. */
 export function YouLinkList({
@@ -205,7 +207,7 @@ export function YouLinkList({
       {items.map((x, i) => (
         <Pressable
           key={x.key}
-          accessibilityRole={x.key === 'switch' || x.key === 'logout' ? 'button' : 'link'}
+          accessibilityRole={x.key === 'logout' ? 'button' : 'link'}
           onPress={() => onPick(x.key)}
           style={[a.link, i > 0 && a.linkSep]}
         >
@@ -371,8 +373,8 @@ function RecentInvoices({
 }
 
 /**
- * You (Ruling 348, the Amazon India "You" page; was Account): hello and the firm (Switch firm
- * for 2+ firms), the buttons (Your Orders, Outstanding, Documents, each as the role may), the
+ * You (Ruling 348, the Amazon India "You" page; was Account): hello and the firm (review P1
+ * point 59: no Switch firm here; the "Deliver to" row on Home switches), the buttons (Your Orders, Outstanding, Documents, each as the role may), the
  * latest orders, the Outstanding card, the recent invoices, cheques in hand, the devices (Ruling
  * 399: no Ledger button, no year's tally from the ledger and no receipts list), the GroNext team and the account list. Never a credit limit; no "Pay now"; no role.
  */
@@ -382,7 +384,6 @@ export function AccountScreen({
   onAllOut,
   onReport,
   go,
-  onSwitchFirm,
   orders = false,
   onOrders,
   onOrder,
@@ -397,8 +398,6 @@ export function AccountScreen({
   onReport: () => void;
   /** Open an account page or a tab. */
   go: (d: Dest) => void;
-  /** Open the firm list (shown only for 2+ firms). */
-  onSwitchFirm: () => void;
   /** May see orders (mayViewOrders). */
   orders?: boolean;
   onOrders?: () => void;
@@ -414,8 +413,6 @@ export function AccountScreen({
     if (k === 'devices') scroll.current?.scrollTo({ y: devicesAt.current, animated: true });
     else if (k === 'messages') onMessages?.();
     else if (k === 'report') onReport();
-    else if (k === 'call') void Linking.openURL(callUrl());
-    else if (k === 'switch') onSwitchFirm();
     else onLogout?.();
   };
   const pickButton = (b: YouButton) => {
@@ -438,11 +435,6 @@ export function AccountScreen({
             {me.displayName}, mobile ending {me.mobileLast4}
           </Text>
         </View>
-        {me.firms.length >= 2 && (
-          <Pressable accessibilityRole="button" onPress={onSwitchFirm} style={a.switch}>
-            <Text style={a.switchText}>Switch firm</Text>
-          </Pressable>
-        )}
       </View>
       <YouGrid
         items={youButtons(me.role, orders)}
@@ -506,12 +498,15 @@ export function AccountScreen({
 
       <Sheet label="Account and help" dense>
         <SectionHeader title="Account and help" />
-        <YouLinkList
-          items={youLinks(me.firms.length, onMessages !== undefined)}
-          onPick={pickLink}
-        />
+        <YouLinkList items={youLinks(onMessages !== undefined)} onPick={pickLink} />
         <HelpCard />
       </Sheet>
+      {/* Ruling 417, review P1 point 59: Log out only here, the last row of You. */}
+      {onLogout && (
+        <Sheet label="Log out" dense>
+          <YouLinkList items={[LOGOUT_LINK]} onPick={pickLink} />
+        </Sheet>
+      )}
       {/* Ruling 350: the myGroNext logo lives here (and on the login screen) only. */}
       <View style={a.foot}>
         <Image
@@ -539,8 +534,6 @@ const a = StyleSheet.create({
   },
   headText: { flex: 1 },
   hello: { fontFamily: fontFamily.bold, fontSize: 19, lineHeight: 24, color: t.ink900 },
-  switch: { minHeight: TARGET, justifyContent: 'center', paddingLeft: 8 },
-  switchText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

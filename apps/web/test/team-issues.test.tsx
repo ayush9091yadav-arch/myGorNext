@@ -221,7 +221,7 @@ describe('Report a problem', () => {
       await screen.findByRole('heading', { level: 1, name: 'Report a problem' }),
     ).toBeInTheDocument();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    expect(nav.getByRole('link', { name: 'Account' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'You' })).toHaveAttribute('aria-current', 'page');
     expect(
       await screen.findByText('You have not reported a problem in the last 6 months.'),
     ).toBeInTheDocument();

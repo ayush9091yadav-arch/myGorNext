@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { EMPTY_STATE } from '@mygronext/shared';
+import { EMPTY_STATE, ERROR_STATE, errorReason } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, light, t, TARGET } from '../theme';
 
@@ -38,6 +38,42 @@ export function EmptyState({
           <Text style={s.goText}>{e.action}</Text>
         </Pressable>
       )}
+    </View>
+  );
+}
+
+/**
+ * Review P1 point 64 (Ruling 432 Part C): a failed load, in the empty state's shape and look: the
+ * icon circle, "We could not load this", one reason line (busy, offline, or what did not load)
+ * and the yellow Try again. Hook-free.
+ */
+export function ErrorState({
+  what,
+  code,
+  onRetry,
+}: {
+  /** What did not load, as the start of a sentence: "Your orders", "The catalogue". */
+  what: string;
+  /** The API's error code, when it sent one. */
+  code?: string | undefined;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={s.box} accessibilityLiveRegion="polite">
+      <View style={s.circle} importantForAccessibility="no-hide-descendants">
+        <Icon name={ERROR_STATE.icon} size={40} color={t.ink900} />
+      </View>
+      <Text style={s.title} accessibilityRole="header">
+        {ERROR_STATE.title}
+      </Text>
+      <Text style={s.line}>{errorReason(code, what)}</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onRetry}
+        style={({ pressed }) => [s.go, pressed && s.goOn]}
+      >
+        <Text style={s.goText}>{ERROR_STATE.action}</Text>
+      </Pressable>
     </View>
   );
 }

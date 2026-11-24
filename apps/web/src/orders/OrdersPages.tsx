@@ -29,6 +29,7 @@ import {
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { formatDmy, istParts } from '../account/format';
+import { ErrorState } from '../account/EmptyState';
 import { Icon } from '../account/icons';
 import { HelpCard, SectionHeader, Skeleton, cx } from '../account/ui';
 import { useAccountQuery, type AccountQuery } from '../account/useAccountQuery';
@@ -145,14 +146,8 @@ function Notice({
       </p>
     );
   if (q.state === 'ok' || q.state === 'off') return null;
-  return (
-    <div className="acct-notice bad" role="status">
-      <p>{what} could not be loaded.</p>
-      <button type="button" className="link" onClick={q.retry}>
-        Try again
-      </button>
-    </div>
-  );
+  // review P1 point 64: the error block
+  return <ErrorState what={what} code={q.code} onRetry={q.retry} />;
 }
 
 function OrderRow({ o }: { o: OrderSummary }) {

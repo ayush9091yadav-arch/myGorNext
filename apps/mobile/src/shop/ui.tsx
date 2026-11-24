@@ -23,7 +23,6 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {
-  BUSY_TEXT,
   AUDIENCE_LABEL,
   EXPLAIN_STRINGS,
   OFFER_TYPE_LABEL,
@@ -52,6 +51,7 @@ import { apiUrl } from '../api/client';
 import { BadgeList, CardBadges, badgeWords } from './Badges';
 import { PrefetchFirst } from './prefetch';
 import { QuickAdd } from '../ordering/ui';
+import { ErrorState } from '../ui/EmptyState';
 import { Icon, type IconName } from '../account/icons';
 import { istParts } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
@@ -798,17 +798,8 @@ export function CatalogueNotice({
     case 'not_found':
       return <Text style={u.notice}>{notFound}</Text>;
     case 'error':
-      return (
-        <View style={u.noticeBox}>
-          {/* review P0 point 63: refused as busy, not a connection problem */}
-          <Text style={[u.notice, u.bad]}>
-            {q.code === 'rate_limited' ? BUSY_TEXT : 'The catalogue could not be loaded.'}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={q.retry} style={u.retry}>
-            <Text style={u.link}>Try again</Text>
-          </Pressable>
-        </View>
-      );
+      // review P1 point 64: the error block (busy says busy, never "check your connection")
+      return <ErrorState what="The catalogue" code={q.code} onRetry={q.retry} />;
   }
 }
 
@@ -1085,9 +1076,6 @@ export const u = StyleSheet.create({
     color: t.ink700,
     backgroundColor: t.surface,
   },
-  noticeBox: { backgroundColor: t.surface, paddingBottom: 8 },
-  bad: { color: t.red700 },
-  retry: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: 16 },
   link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   linkBox: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
   asof: {

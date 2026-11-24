@@ -10,6 +10,7 @@ import {
 import { useAccountQuery } from '../account/useAccountQuery';
 import { SectionHeader, Sheet } from '../account/ui';
 import { SkeletonCardRail } from '../ui/Skeleton';
+import { ErrorState } from '../ui/EmptyState';
 import { homeRails, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
 import { GroupTiles, ProductRail, TileGrid } from './ui';
@@ -130,6 +131,15 @@ export function CatalogueRails({ open }: { open: (r: ShopRoute) => void }) {
   const width = useWindowDimensions().width;
   const cardWidth = railCardWidth(width);
   if (q.state === 'loading') return <HomeRailsLoading cardWidth={cardWidth} />;
+  // Review P1 point 64: a failed catalogue keeps a box of its own on Home and says so there,
+  // apart from the account card.
+  if (q.state === 'error')
+    return (
+      <Sheet label="Shop">
+        <SectionHeader title="Shop" />
+        <ErrorState what="The catalogue" code={q.code} onRetry={q.retry} />
+      </Sheet>
+    );
   if (q.state !== 'ok' || !q.data) return null;
   return <HomeRailsView rails={homeRails(q.data)} open={open} width={width} />;
 }

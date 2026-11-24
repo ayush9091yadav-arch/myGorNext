@@ -66,28 +66,25 @@
     margin-right: 0;
     margin-left: 0;
   }
+  /* rows as wrapping cells: a short last line stretches, so no empty cells (review P1 check) */
   .you-links {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
   }
   .you-links > li + li {
     border-top: 0;
   }
   .you-links > li {
-    border-bottom: 1px solid var(--line-200);
-  }
-  .you-links > li:nth-child(odd) {
+    flex: 1 1 50%;
+    min-width: 0;
+    margin: 0 -1px -1px 0;
     border-right: 1px solid var(--line-200);
+    border-bottom: 1px solid var(--line-200);
   }
 }
 @media (min-width: 1100px) {
-  .you-links {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .you-links > li:nth-child(odd) {
-    border-right: 0;
-  }
-  .you-links > li:not(:nth-child(4n)) {
-    border-right: 1px solid var(--line-200);
+  .you-links > li {
+    flex-basis: 25%;
   }
 }
 

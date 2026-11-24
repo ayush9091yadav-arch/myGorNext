@@ -173,15 +173,15 @@ describe('#wishlist (Ruling 400)', () => {
     expect(await screen.findByText('Your Wish List is empty.')).toBeInTheDocument();
     expect(main().getByRole('link', { name: 'Go to Shop' })).toHaveAttribute('href', '#shop');
     // The band's account menu (shown on a computer; jsdom has the phone layout, so hidden).
-    await user.click(screen.getByRole('button', { name: 'Account', hidden: true }));
+    await user.click(screen.getByRole('button', { name: 'You', hidden: true }));
     expect(screen.getByRole('link', { name: 'Your Wish List', hidden: true })).toHaveAttribute(
       'href',
       '#wishlist',
     );
-    // The Account page links it too (the phone's way in).
+    // The You page links it too (the phone's way in; review P1 point 59: the row is "Wish List").
     window.location.hash = '#account';
     expect(
-      (await screen.findAllByRole('link', { name: /Your Wish List/ })).some(
+      (await screen.findAllByRole('link', { name: 'Wish List' })).some(
         (a) => a.getAttribute('href') === '#wishlist',
       ),
     ).toBe(true);

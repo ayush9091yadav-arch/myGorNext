@@ -2576,3 +2576,41 @@ ledger; never a credit limit; never which approval is pending.
 Why: the review asked for a calmer, more honest buying path: the dealer sees the tax in the
 price, knows what was set, what happens next, and one yellow for every next step.
 Undo: revert the Part B merge.
+
+### Part C: the frame, You, login and errors (points 12, 58, 59, 64, 66; the busy page)
+(a) **Firm strip** (12): the firm's name and Switch firm show only where the firm decides what is
+shown or sent: Home, the cart, checkout, the orders (one order, the order sent), Outstanding and
+Documents (shared `FIRM_STRIP_PAGES`). Elsewhere the web shows the firm as a 12 px line under the
+logo, hidden once the page scrolls (past 48 px, back above 8 px). The phone shows a static 12 pt
+line in place of the "Deliver to" row; it is not hidden on scroll (that would need every screen
+wired to the frame). The firm list closes when a screen without the strip opens.
+(b) **You** (58): the page, its tab and the band menu say "You" on the web as on the phone; `#you`
+opens it and `#account` still works. On a computer the You tab is hidden and the band's menu is
+the way in.
+(c) **You's rows** (59): Orders, Wish List, Letters, Deliveries, Message settings (new
+`#message-settings`), Devices, Report a problem, each as the role and features allow. No
+Documents (a tab), Call GroNext (in the band; on the phone the help card calls) or Switch firm (in
+the strip). On the phone the Outstanding and Documents tiles stay, because the phone's four tabs
+have neither; the phone has no Deliveries screen. Log out is only the last row of You.
+(d) **Errors** (64): one block in the empty state's shape: icon circle, "We could not load this",
+one reason line (busy: "myGroNext is busy. Try again in a moment."; no network: "You are
+offline. …"; else "<what> could not be loaded.") and the yellow Try again. Used on Home,
+Outstanding, Orders, Documents, the product lists and every page using the account or catalogue
+notice. On Home the account card and a "Shop" box each keep their place with their own block. The
+web has an offline bar like the phone's, in the note colours (dark stays only in the hero and a
+brand store's header).
+(e) **Main buttons** (66 and the busy page): the login's main buttons are the standard yellow
+(--btn-primary #FFD814, pressed #F7CA00), not the logo's gold. The busy page's Try again is that
+same main button, full width up to 320 px, never a link-like control.
+Unchanged (Part C): every amount and its source; the busy logic of Ruling 431(m); no ledger; never
+a credit limit; logout only at the foot of You; the tab count (point 65 waits for the Scheme
+Master: proposal, five tabs with Documents folded into Outstanding as "Bills" (Open / All
+documents), the freed place for Schemes once designed on 26-11).
+Why: the review asked for less chrome on product screens (the strip cost 41 px everywhere), one
+name for You, no repeats on You, errors that look like the rest of the app and say what failed,
+and one yellow.
+Undo: revert the Part C merge.
+
+Not done in Ruling 432: 44, 57 and 65 (the Scheme Master, 26-11), 67 (the login collage on a
+phone). Left as they are after Fable's check: the Orders list's per-order Buy again (Ruling 406;
+point 49 is the order detail), the product page's quantity picker beside the pinned bar's stepper.

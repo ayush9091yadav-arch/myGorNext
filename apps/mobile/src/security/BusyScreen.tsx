@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { busyCountdown } from '@mygronext/shared';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { Button } from '../login/ui';
+import { fontFamily, t } from '../theme';
 
 /**
  * Review P0 point 63: /me was refused as busy (429). The band and the logo stay, the words say
@@ -37,9 +38,9 @@ export function BusyScreen({ seconds, onRetry }: { seconds: number; onRetry: () 
         <Text style={s.text} accessibilityRole="text" accessibilityLiveRegion="polite">
           {busyCountdown(left)}
         </Text>
-        <Pressable accessibilityRole="button" onPress={onRetry} style={s.main}>
-          <Text style={s.mainText}>Try again</Text>
-        </Pressable>
+        {/* review P1: the standard main button (the login's Button, the standard yellow), full
+            width up to 320 pt, never a link-like control */}
+        <Button label="Try again" onPress={onRetry} style={s.main} />
       </View>
     </View>
   );
@@ -63,16 +64,5 @@ const s = StyleSheet.create({
     color: t.ink900,
     textAlign: 'center',
   },
-  main: {
-    minHeight: TARGET,
-    minWidth: 160,
-    paddingHorizontal: 20,
-    borderRadius: r.pill,
-    borderWidth: 1,
-    borderColor: t.btnPrimaryPressed,
-    backgroundColor: t.btnPrimary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mainText: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.btnText },
+  main: { width: '100%', maxWidth: 320 },
 });

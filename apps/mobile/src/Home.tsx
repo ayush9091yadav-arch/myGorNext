@@ -53,7 +53,7 @@ import { OrderingStack } from './ordering/OrderingStack';
 import { CartScreen } from './ordering/CartScreen';
 import { WishlistScreen } from './wishlist/WishlistScreen';
 import { AnnouncementBar } from './home/AnnouncementBar';
-import { DeliverToRow, deliverToLabel, useShipTo } from './home/TopBar';
+import { DeliverToRow, FirmLine, deliverToLabel, phoneShowsStrip, useShipTo } from './home/TopBar';
 import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
 import { OfflineBar } from './offline/OfflineBar';
@@ -392,6 +392,11 @@ export function Home({ me }: { me: Me }) {
 
   // Search first, then "Deliver to", on Home and on Shop (owner 23-11-2026).
   const searchOnTop = (tab === 'home' || tab === 'shop') && mayShop && !notifying && !orderTop;
+  const strip = phoneShowsStrip({ tab, page, orderTop, notifying, reporting });
+  // The firm list belongs to the strip: it closes when a screen without the strip opens.
+  useEffect(() => {
+    if (!strip) setPicking(false);
+  }, [strip]);
   // Ruling 411: the announcement bar, under "Deliver to", on Home and Shop only.
   const barOn = (tab === 'home' || tab === 'shop') && !notifying && !orderTop;
 
@@ -425,16 +430,25 @@ export function Home({ me }: { me: Me }) {
         )}
       </View>
       <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
-        <DeliverToRow
-          label={deliverToLabel(me.firm.name, shipTo)}
-          onPress={others.length > 0 ? () => setPicking((p) => !p) : undefined}
-          expanded={picking}
-          right={
-            searchOnTop ? undefined : (
-              <BellButton count={unread} onPress={openNotifications} />
-            )
-          }
-        />
+        {/* Review P1 point 12: the "Deliver to" row (the firm strip, with Switch firm) only on
+            Home, the cart, checkout, the orders, Outstanding and Documents; else one 12 pt line. */}
+        {strip ? (
+          <DeliverToRow
+            label={deliverToLabel(me.firm.name, shipTo)}
+            onPress={others.length > 0 ? () => setPicking((p) => !p) : undefined}
+            expanded={picking}
+            right={
+              searchOnTop ? undefined : <BellButton count={unread} onPress={openNotifications} />
+            }
+          />
+        ) : (
+          <FirmLine
+            name={me.firm.name}
+            right={
+              searchOnTop ? undefined : <BellButton count={unread} onPress={openNotifications} />
+            }
+          />
+        )}
         {barOn && <AnnouncementBar onOpen={openAnnouncement} />}
       </View>
       {picking && (
@@ -563,7 +577,6 @@ export function Home({ me }: { me: Me }) {
                                   onAllOut={() => void reload()}
                                   onReport={openReport}
                                   go={go}
-                                  onSwitchFirm={() => setPicking(true)}
                                   orders={mayViewOrders(me)}
                                   onOrders={() => openOrdering(ORDERS_ROUTE)}
                                   onOrder={(id) => openOrdering(orderRouteOf(id))}

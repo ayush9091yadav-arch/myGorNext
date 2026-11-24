@@ -104,7 +104,9 @@ describe('review P0 63: /me refused as busy', () => {
     expect(busy).toContain('busyCountdown(left)');
     expect(busy).toContain('Try again');
     expect(busy).toContain('accessibilityLabel="myGroNext"');
-    expect(busy).toContain('t.btnPrimary');
+    // review P1: the standard main button (the login's Button, the standard yellow)
+    expect(busy).toMatch(/<Button label="Try again" onPress=\{onRetry\}/);
+    expect(src('login/ui.tsx')).toMatch(/backgroundColor: tokens\.btnPrimary/);
     expect(busy).not.toMatch(/connection/i);
   });
 });

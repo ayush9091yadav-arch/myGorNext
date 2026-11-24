@@ -10,7 +10,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { fontFamily, ink, TARGET } from '../theme';
+import { fontFamily, ink, t as tokens, TARGET } from '../theme';
 import { AlertIcon } from './icons';
 
 /** The sign-in screens' type and controls (docs/design/login-values.md). */
@@ -63,7 +63,7 @@ interface ButtonProps {
   accessibilityHint?: string;
 }
 
-/** The main button: 56pt, 28 radius, yellow; a spinner replaces the label while waiting. */
+/** The main button: 56pt, 28 radius, the standard yellow; a spinner replaces the label while waiting. */
 export function Button({
   label,
   onPress,
@@ -205,17 +205,19 @@ export const t = StyleSheet.create({
     color: ink.ink,
     marginBottom: 8,
   },
+  // Review P1 point 66 (Ruling 432 Part C): the standard yellow of every main button
+  // (btnPrimary, #FFD814), not the logo's gold.
   primary: {
     minHeight: 56,
     borderRadius: 28,
-    backgroundColor: ink.yellow,
+    backgroundColor: tokens.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
     marginTop: 8,
   },
-  primaryPressed: { backgroundColor: '#F7A70B' },
-  primaryText: { fontFamily: fontFamily.semibold, fontSize: 17, color: ink.ink },
+  primaryPressed: { backgroundColor: tokens.btnPrimaryPressed },
+  primaryText: { fontFamily: fontFamily.semibold, fontSize: 17, color: tokens.btnText },
   act: {
     minHeight: 48,
     borderRadius: 24,

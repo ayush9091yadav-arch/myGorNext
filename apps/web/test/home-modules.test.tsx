@@ -487,7 +487,7 @@ describe('account page', () => {
     await openAs('owner', { 'GET /me/devices': [ok({ devices: [] })] }, '#devices');
     expect(await screen.findByRole('heading', { name: 'Your devices' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getByRole('link', { name: 'Account' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'You' })).toHaveAttribute(
       'aria-current',
       'page',
     );

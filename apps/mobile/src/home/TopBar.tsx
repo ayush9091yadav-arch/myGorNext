@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   DocumentsResponse,
   OutstandingResponse,
+  showsFirmStrip,
   formatDrCr,
   formatInr,
   toPaise,
@@ -11,7 +12,8 @@ import {
   type ShipTo,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
-import { documentsPath } from '../account/model';
+import { documentsPath, type Tab, type YouPage } from '../account/model';
+import type { OrderRoute } from '../ordering/model';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { orderingApi } from '../ordering/api';
 import { fontFamily, r, t, TARGET } from '../theme';
@@ -106,6 +108,51 @@ export function DeliverToRow({
           {body}
         </View>
       )}
+      {right}
+    </View>
+  );
+}
+
+/** Review P1 point 12: what the phone shows now, in the web's page names (FIRM_STRIP_PAGES). */
+export function phoneView({
+  tab,
+  page,
+  orderTop,
+  notifying,
+  reporting,
+}: {
+  tab: Tab;
+  page: YouPage | null;
+  orderTop: OrderRoute | undefined;
+  notifying: boolean;
+  reporting: boolean;
+}): string {
+  if (orderTop) {
+    if (orderTop.name === 'review') return 'checkout';
+    if (orderTop.name === 'sent') return 'ordered';
+    return orderTop.name;
+  }
+  if (tab === 'home') return notifying ? 'notifications' : 'home';
+  if (tab === 'account') return page ?? (reporting ? 'report' : 'account');
+  return tab;
+}
+
+/** Review P1 point 12: does the phone show the "Deliver to" row (its firm strip) here? */
+export const phoneShowsStrip = (v: Parameters<typeof phoneView>[0]): boolean =>
+  showsFirmStrip(phoneView(v));
+
+/**
+ * Review P1 point 12: off the strip's screens the firm is one 12 pt line (no Switch firm; the
+ * phone app has no logo band, so it sits where the "Deliver to" row would). It stays put: hiding
+ * it on scroll would need every screen's scroll wired to the frame, so it is static. `right`
+ * keeps the bell where the search band is not shown.
+ */
+export function FirmLine({ name, right }: { name: string; right?: ReactNode }) {
+  return (
+    <View style={[b.firmLine, right !== undefined && b.firmLineTall]}>
+      <Text style={b.firmText} numberOfLines={1} accessibilityLabel={`Firm: ${name}`}>
+        {name}
+      </Text>
       {right}
     </View>
   );
@@ -272,6 +319,24 @@ const b = StyleSheet.create({
     minHeight: TARGET,
   },
   deliverText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink900 },
+  firmLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 22,
+    paddingLeft: 16,
+    paddingRight: 4,
+    backgroundColor: t.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  firmLineTall: { minHeight: TARGET },
+  firmText: {
+    flex: 1,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.ink700,
+  },
   caret: { transform: [{ rotate: '90deg' }] },
   caretUp: { transform: [{ rotate: '-90deg' }] },
   cards: { gap: 8, paddingHorizontal: 16 },

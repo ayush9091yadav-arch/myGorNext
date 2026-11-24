@@ -437,16 +437,18 @@
 .btn.busy .spin {
   opacity: 1;
 }
+/* Review P1 point 66 (Ruling 432 Part C): the main button is the standard yellow (--btn-primary,
+   #FFD814, as every other main button), not the logo's gold */
 .btn.primary {
   min-height: 56px;
   margin-top: 8px;
   border-radius: 28px;
-  background: var(--color-yellow);
-  color: var(--color-ink);
+  background: var(--btn-primary);
+  color: var(--btn-text);
   font-size: 17px;
 }
 .btn.primary:not(:disabled):hover {
-  background: var(--color-yellow-hover);
+  background: var(--btn-primary-pressed);
 }
 .btn.primary:disabled {
   background: var(--color-disabled-bg);
@@ -454,8 +456,8 @@
 }
 .btn.primary.busy,
 .btn.primary.busy:disabled {
-  background: var(--color-yellow);
-  color: var(--color-ink);
+  background: var(--btn-primary);
+  color: var(--btn-text);
 }
 .btn.act {
   gap: 10px;

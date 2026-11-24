@@ -36,6 +36,7 @@ import { Block, Btn, Row, StateBadge, o } from './ui';
 import { useUsageView } from '../usage';
 import { OrderHelp } from './OrderHelp';
 import { SkeletonListRows } from '../ui/Skeleton';
+import { ErrorState } from '../ui/EmptyState';
 
 const when = (iso: string): string => {
   const p = istParts(iso);
@@ -458,14 +459,8 @@ export function OrdersScreen({
     <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
       {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
       {!items && !failed && <SkeletonListRows rows={4} />}
-      {failed && (
-        <View style={l.noticeBox}>
-          <Text style={o.error}>Your orders could not be loaded.</Text>
-          <Pressable accessibilityRole="button" onPress={() => setN((x) => x + 1)}>
-            <Text style={o.link}>Try again</Text>
-          </Pressable>
-        </View>
-      )}
+      {/* review P1 point 64: the error block */}
+      {failed && <ErrorState what="Your orders" onRetry={() => setN((x) => x + 1)} />}
       {items && (
         <OrdersView
           items={items}
@@ -568,14 +563,8 @@ export function OrderScreen({
       {state === 'not_found' && (
         <Text style={l.notice}>This order is not in your firm’s orders.</Text>
       )}
-      {state === 'error' && (
-        <View style={l.noticeBox}>
-          <Text style={o.error}>The order could not be loaded.</Text>
-          <Pressable accessibilityRole="button" onPress={() => setN((x) => x + 1)}>
-            <Text style={o.link}>Try again</Text>
-          </Pressable>
-        </View>
-      )}
+      {/* review P1 point 64: the error block */}
+      {state === 'error' && <ErrorState what="This order" onRetry={() => setN((x) => x + 1)} />}
       {state === 'ok' && d && (
         <OrderView
           d={d}
@@ -701,5 +690,4 @@ const l = StyleSheet.create({
     color: t.ink700,
     backgroundColor: t.surface,
   },
-  noticeBox: { gap: 8, padding: 16, backgroundColor: t.surface },
 });

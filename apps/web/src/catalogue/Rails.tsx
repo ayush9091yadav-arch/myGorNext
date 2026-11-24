@@ -9,6 +9,7 @@ import {
   uniqueGroups,
   type CatalogueHome,
 } from '@mygronext/shared';
+import { ErrorState } from '../account/EmptyState';
 import { SectionHeader, Skeleton } from '../account/ui';
 import { CategoryGrid, TileList, allGroups } from './CategoryGrid';
 import { ProductCard } from './ProductCard';
@@ -127,11 +128,20 @@ export const HOME_RAILS: readonly Rail[] = [
 
 /**
  * Home's catalogue part: the registry's rails. While the catalogue loads (no copy held) a rail
- * skeleton keeps their place (Ruling 406); nothing at all when it fails.
+ * skeleton keeps their place (Ruling 406); when it fails, a "Shop" box with the error block.
  */
 export function CatalogueRails() {
   const q = useCatalogueHome();
   if (q.state === 'loading') return <Skeleton shape="rail" />;
+  // Review P1 point 64: a failed catalogue keeps a box of its own on Home and says so there,
+  // apart from the account card.
+  if (q.state === 'error')
+    return (
+      <section className="mod" aria-labelledby="h-cat-err">
+        <SectionHeader id="h-cat-err" title="Shop" />
+        <ErrorState what="The catalogue" code={q.code} onRetry={q.retry} level={3} />
+      </section>
+    );
   if (q.state !== 'ok' || !q.data) return null;
   const d = q.data;
   return (

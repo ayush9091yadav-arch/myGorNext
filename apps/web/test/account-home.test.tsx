@@ -129,7 +129,7 @@ describe('home', () => {
           .getAllByRole('link')
           .map((a) => a.textContent),
         role,
-      ).toEqual(['Home', 'Shop', 'Outstanding', 'Documents', 'Account']);
+      ).toEqual(['Home', 'Shop', 'Outstanding', 'Documents', 'You']);
       const urls = vi.mocked(fetch).mock.calls.map(([u]) => String(u));
       expect(
         urls.filter((u) => u.includes('/ledger')),
@@ -217,7 +217,7 @@ describe('home', () => {
     const user = await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'POST /auth/logout': [noContent] });
-    await user.click(nav().getByRole('link', { name: 'Account' })); // Log out is at the end of You
+    await user.click(nav().getByRole('link', { name: 'You' })); // Log out is at the end of You
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
     await screen.findByRole('heading', { name: 'Sign in' });
     cleanup();

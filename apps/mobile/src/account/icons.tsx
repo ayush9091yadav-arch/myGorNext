@@ -46,7 +46,8 @@ export type IconName =
   | 'pin'
   | 'letter'
   | 'sparkle'
-  | 'brands';
+  | 'brands'
+  | 'alert';
 
 interface P {
   name: IconName;
@@ -212,6 +213,14 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
         return <Path {...st} d="M5 8.5h13.5M15 5l3.5 3.5L15 12M19 15.5H5.5M9 12l-3.5 3.5L9 19" />;
       case 'check':
         return <Path {...st} d="m5 12.5 4.5 4.5L19 7.5" />;
+      // Review P1 point 64: the error block's icon, a circled "!".
+      case 'alert':
+        return (
+          <>
+            <Circle {...st} cx={12} cy={12} r={8.5} />
+            <Path {...st} d="M12 7.5v5.5M12 16.4v.1" />
+          </>
+        );
       case 'clock':
         return (
           <>

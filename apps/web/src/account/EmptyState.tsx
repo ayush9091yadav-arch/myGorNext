@@ -1,4 +1,4 @@
-import { EMPTY_STATE } from '@mygronext/shared';
+import { EMPTY_STATE, ERROR_STATE, errorReason } from '@mygronext/shared';
 import { Icon } from './icons';
 
 /**
@@ -27,6 +27,39 @@ export function EmptyState({
       <a className="btn primary es-go" href={href}>
         <span className="btn-label">{e.action}</span>
       </a>
+    </div>
+  );
+}
+
+/**
+ * Review P1 point 64 (Ruling 432 Part C): a failed load, in the empty state's shape: the icon
+ * circle, "We could not load this", one reason line (busy, offline, or what did not load) and
+ * the yellow Try again. Inside a module (Home) the headline is an h3 under the module's own.
+ */
+export function ErrorState({
+  what,
+  code,
+  onRetry,
+  level = 2,
+}: {
+  /** What did not load, as the start of a sentence: "Your orders", "The catalogue". */
+  what: string;
+  /** The API's error code, when it sent one. */
+  code?: string | undefined;
+  onRetry: () => void;
+  level?: 2 | 3;
+}) {
+  const Head = level === 3 ? 'h3' : 'h2';
+  return (
+    <div className="es es-err" role="status">
+      <span className="es-ic" aria-hidden="true">
+        <Icon name={ERROR_STATE.icon} size={40} />
+      </span>
+      <Head className="es-title">{ERROR_STATE.title}</Head>
+      <p className="es-line">{errorReason(code, what)}</p>
+      <button type="button" className="btn primary es-go" onClick={onRetry}>
+        <span className="btn-label">{ERROR_STATE.action}</span>
+      </button>
     </div>
   );
 }
