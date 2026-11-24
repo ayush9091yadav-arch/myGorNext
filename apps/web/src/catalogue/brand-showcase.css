@@ -330,19 +330,20 @@
 /* a banner without art: one big real product photo straight on the brand tint */
 .bsc-made.is-single {
   justify-content: center;
-  padding: 6%;
+  padding: 4%;
   background: var(--bsc-band);
 }
 .bsc-made.is-single .bsc-made-ph {
   width: auto;
-  height: 88%;
-  max-width: 88%;
+  height: 100%;
+  max-width: 70%;
   padding: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
 .bsc-made.is-single .ph-box {
+  padding: 0;
   background: transparent;
 }
 .bsc-made.is-single .ph-box img {
