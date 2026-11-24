@@ -288,7 +288,10 @@ function Banner({ d, s }: { d: Store; s: ShowcaseSection }) {
         </div>
       </div>
       {s.products.length > 0 && (
-        <ul className="bsc-cards" aria-label={`${s.title}: featured`}>
+        <ul
+          className={cx('bsc-cards', `n-${s.products.length}`)}
+          aria-label={`${s.title}: featured`}
+        >
           {s.products.map((p) => (
             <FeaturedCard key={p.id} p={p} />
           ))}

@@ -442,7 +442,7 @@ export function buildShowcase(input: {
               : sec.kind === 'gaming'
                 ? `${name} gaming`
                 : `${name} ${sec.title.toLowerCase()}`,
-        sub: sec?.tagline ?? null,
+        sub: sec?.tagline ?? `${items.length} ${items.length === 1 ? 'product' : 'products'}`,
         image: artImage(a),
         photos: [],
         target: sec?.target ?? { type: 'all' },
