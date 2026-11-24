@@ -180,8 +180,7 @@ export function resolveTeam(facts: TeamFacts | null, desks: DeskLines): Team {
   });
   const person = (c: TeamCategory): string | null => {
     if (facts === null || !facts.buys.includes(c)) return null;
-    const real = (n: string | null | undefined) =>
-      n && !isFirmName(n, facts.firmName) ? n : null;
+    const real = (n: string | null | undefined) => (n && !isFirmName(n, facts.firmName) ? n : null);
     return real(facts.owners?.[c]) ?? real(facts.salesPerson);
   };
   const card = (c: TeamCategory): TeamCard => {
