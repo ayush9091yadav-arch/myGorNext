@@ -189,7 +189,15 @@ export function HomeScreen({
                   onAll={() => go('letters')}
                   onOpen={(id) => letter?.(id)}
                 />
-                <Notice q={q} />
+                {/* review P1 point 64: a failed read keeps the account card's box */}
+                {q.state === 'error' || q.state === 'not_found' ? (
+                  <Sheet label="Your account">
+                    <SectionHeader accent title="Your account" />
+                    <Notice q={q} />
+                  </Sheet>
+                ) : (
+                  <Notice q={q} />
+                )}
                 {(q.state === 'ok' || q.state === 'loading') && (
                   <>
                     {sum && (

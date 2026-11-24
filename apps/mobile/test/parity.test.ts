@@ -464,42 +464,45 @@ describe('new-login banner (Ruling 216)', () => {
 });
 
 describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)', () => {
-  it('Message settings while messages are on, Switch firm only for 2+ firms, then Log out', () => {
-    expect(ac.youLinks(2, true).map((x) => x.label)).toEqual([
-      'Your devices',
+  it('review P1 point 59: Message settings while messages are on, Devices, Report a problem', () => {
+    expect(ac.youLinks(true).map((x) => x.label)).toEqual([
       'Message settings',
+      'Devices',
       'Report a problem',
-      'Call GroNext',
-      'Switch firm',
-      'Log out',
     ]);
-    expect(ac.youLinks(1, false).map((x) => x.label)).toEqual([
-      'Your devices',
-      'Report a problem',
-      'Call GroNext',
-      'Log out',
-    ]);
+    expect(ac.youLinks(false).map((x) => x.label)).toEqual(['Devices', 'Report a problem']);
+    // no repeats of the band, the strip or Log out (it is the page's last row)
+    for (const on of [true, false])
+      for (const x of ac.youLinks(on))
+        expect(['Call GroNext', 'Switch firm', 'Log out', 'Documents']).not.toContain(x.label);
+    expect(ac.LOGOUT_LINK.label).toBe('Log out');
   });
 
   it('each row is a 44pt target that calls back with its key', () => {
     const onPick = vi.fn();
-    const tree = render(ac.YouLinkList, { items: ac.youLinks(2, true), onPick });
+    const tree = render(ac.YouLinkList, { items: [...ac.youLinks(true), ac.LOGOUT_LINK], onPick });
     const rows = all(tree).filter((e) => e.type === 'Pressable');
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(4);
     for (const p of rows)
       expect(flatten(p.props['style'] as never)['minHeight']).toBeGreaterThanOrEqual(44);
-    press(rows[0]);
+    press(rows[1]);
     expect(onPick).toHaveBeenLastCalledWith('devices');
-    press(rows[5]);
+    press(rows[3]);
     expect(onPick).toHaveBeenLastCalledWith('logout');
-    // Ruling 430: each row starts with a 32 pt tinted icon circle; Log out is the last row
+    // Ruling 430: each row starts with a 32 pt tinted icon circle
     for (const p of rows) {
       const ic = all(p).find((e) => flatten(e.props['style'] as never)['borderRadius'] === 16);
       expect(flatten(ic?.props['style'] as never)['width']).toBe(32);
     }
     const s = src('account/AccountScreen.tsx');
     expect(s).toMatch(/scroll\.current\?\.scrollTo\(\{ y: devicesAt\.current/);
-    expect(src('Home.tsx')).toMatch(/onSwitchFirm=\{\(\) => setPicking\(true\)\}/);
+    // review P1 point 59: You has no Switch firm (Home's "Deliver to" row switches)
+    expect(s).not.toMatch(/Switch firm<|onSwitchFirm/);
+    expect(src('Home.tsx')).not.toMatch(/onSwitchFirm=/);
+    // Log out is the page's last row, after the help card and before the logo only
+    const out = s.indexOf('items={[LOGOUT_LINK]}');
+    expect(out).toBeGreaterThan(s.indexOf('<HelpCard />'));
+    expect(s.slice(out)).not.toMatch(/<Sheet|<YouLinkList|<TeamSheet|<Devices/);
   });
 });
 

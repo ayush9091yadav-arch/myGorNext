@@ -978,7 +978,7 @@ describe('home, shop first (Rulings 127, 137)', () => {
     );
     expect(home.indexOf('{searchOnTop && (')).toBeGreaterThan(0);
     expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<DeliverToRow'));
-    expect(home).toMatch(/right=\{\s*searchOnTop \? undefined : \(/);
+    expect(home).toMatch(/right=\{\s*searchOnTop \? undefined : \(?\s*<BellButton/);
     const screens = readFileSync(join(import.meta.dirname, '../src/shop/ShopScreens.tsx'), 'utf8');
     expect(screens).not.toMatch(/<ShopSearch nav=\{nav\}/);
   });

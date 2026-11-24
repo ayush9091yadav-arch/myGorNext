@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
-  BUSY_TEXT,
   AGEING_KEYS,
   AGEING_LABEL,
   callUrl,
@@ -14,6 +13,7 @@ import {
   type Badge,
 } from '@mygronext/shared';
 import { fontFamily, home, r, t, TARGET } from '../theme';
+import { ErrorState } from '../ui/EmptyState';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 
@@ -278,17 +278,8 @@ export function Notice({ q, loading }: { q: AccountQuery<unknown>; loading?: Rea
       return <Text style={s.notice}>{staleText(q.asOf)}</Text>;
     case 'not_found':
     case 'error':
-      return (
-        <View style={s.noticeBox}>
-          {/* review P0 point 63: refused as busy, not a connection problem */}
-          <Text style={[s.notice, s.bad]}>
-            {q.code === 'rate_limited' ? BUSY_TEXT : 'Your account figures could not be loaded.'}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={q.retry} style={s.retry}>
-            <Text style={s.seeAllText}>Try again</Text>
-          </Pressable>
-        </View>
-      );
+      // review P1 point 64: the error block (busy says busy, never "check your connection")
+      return <ErrorState what="Your account figures" code={q.code} onRetry={q.retry} />;
   }
 }
 
@@ -489,9 +480,6 @@ export const s = StyleSheet.create({
     color: t.ink700,
     backgroundColor: t.surface,
   },
-  noticeBox: { backgroundColor: t.surface, paddingBottom: 8 },
-  bad: { color: t.red700 },
-  retry: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: 16 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
