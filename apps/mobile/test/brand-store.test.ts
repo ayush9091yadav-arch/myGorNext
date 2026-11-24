@@ -1,12 +1,6 @@
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  EMPTY_SHOWCASE,
-  type BrandStore,
-  type LetterCard,
-  type OfferCard,
-  type ProductCard,
-} from '@mygronext/shared';
+import { EMPTY_SHOWCASE, type BrandStore, type LetterCard, type OfferCard, type ProductCard } from '@mygronext/shared';
 import { rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
