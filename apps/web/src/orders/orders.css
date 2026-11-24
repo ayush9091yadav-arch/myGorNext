@@ -121,6 +121,12 @@
   padding: 0 12px;
   font-size: 13px;
 }
+/* a 44px touch area around the 36px pill (no change to the look) */
+.app .atc-compact .atc-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
 .atc-compact .atc-done {
   font-size: 12px;
 }
@@ -1013,6 +1019,12 @@
   background: rgba(255, 255, 255, 0.94);
   color: var(--ink-700);
   cursor: pointer;
+}
+/* a 44px touch area around the 32px heart (no change to the look) */
+.wish-heart::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 .wish-heart-inline {
   position: static;

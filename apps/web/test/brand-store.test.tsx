@@ -50,9 +50,10 @@ const store = (over: Record<string, unknown> = {}, priced = true) => {
       ],
       banner: { photo: { id: PH(2) } },
       offers: [offerCard(1, { brand: { slug: 'nimbus', name: 'Nimbus' } })],
-      bestsellers: [c(1, { isBestseller: true })],
-      newLaunches: [c(2, { isNew: true })],
-      bundles: [c(3)],
+      bestsellers: [1, 2, 3].map((n) => c(n, { isBestseller: true })),
+      // Ruling 421: a product shows in one rail only (card 3 stays a Bestseller)
+      newLaunches: [3, 4, 5, 6].map((n) => c(n, { isNew: true })),
+      bundles: [7, 8, 9].map((n) => c(n)),
       ...over,
     },
     asOf: CAT_AS_OF,
@@ -90,7 +91,7 @@ async function open(hash: string, m: Me = me()) {
 const region = (name: string) => screen.getByRole('region', { name });
 
 describe('the brand store page (Ruling 418)', () => {
-  it('#brand/<slug> shows the band, chips and every section in order, under Shop', async () => {
+  it('#brand/<slug> shows the brand panel, the store tabs and every section in order', async () => {
     f.api({
       'GET /catalogue/brands/nimbus': [store()],
       'GET /catalogue/products?brand=nimbus&sort=newest': [all()],
@@ -98,28 +99,49 @@ describe('the brand store page (Ruling 418)', () => {
     });
     await open('#brand/nimbus', as('owner'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Nimbus' })).toBeInTheDocument();
-    expect(screen.getByText('Authorised GroNext partner brand · IT / CE')).toBeInTheDocument();
+    // Ruling 421: real counts in place of the tagline; no "Brand store" kicker
+    expect(screen.getByText('12 products · Laptops, Monitors')).toBeInTheDocument();
+    expect(screen.queryByText(/Authorised GroNext partner brand/)).toBeNull();
+    expect(screen.queryByText('Brand store')).toBeNull();
+    expect(document.title).toBe('Nimbus | myGroNext');
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
     expect(nav.getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
-    const chips = within(screen.getByRole('group', { name: 'Types from Nimbus' }));
-    expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'All 12',
-      'Laptops 9',
-      'Monitors 3',
+    // the store's tabs: All, the groups, Offers (live offers only); no counts
+    const tabs = within(screen.getByRole('tablist', { name: 'Nimbus store' }));
+    expect(tabs.getAllByRole('tab').map((b) => b.textContent)).toEqual([
+      'All',
+      'Laptops',
+      'Monitors',
     ]);
+    expect(tabs.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Offers' })).toBeInTheDocument();
+    // the brand's search: in the bar on a computer, behind a search button on a phone
+    expect(
+      screen.getByRole('searchbox', { name: 'Search Nimbus products', hidden: true }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open search' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: /All products/ });
     const titles = screen
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent?.replace(/\s*\d+ products?$/, ''));
-    expect(titles).toEqual(
-      expect.arrayContaining([
-        'Brand offers',
-        'Bestsellers',
-        'New launches',
-        'Bundles',
-        'All products',
-      ]),
-    );
+    expect(titles.slice(0, 6)).toEqual([
+      'Brand offers',
+      'Shop by category',
+      'Bestsellers',
+      'New launches',
+      'Bundles',
+      'All products',
+    ]);
+    // Shop by category: a tile per group with its real photo, name and count
+    const tiles = within(region('Shop by category'));
+    expect(tiles.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Laptops, 9 products',
+      'Monitors, 3 products',
+    ]);
+    // one rail per product: card 3 is a Bestseller, so New launches starts at 4
+    expect(
+      within(region('New launches')).queryByRole('link', { name: /Nimbus Book 3 / }),
+    ).toBeNull();
     // "See all" opens the brand's list with the section's filter.
     expect(within(region('Bestsellers')).getByRole('link', { name: /See all/ })).toHaveAttribute(
       'href',
@@ -151,7 +173,13 @@ describe('the brand store page (Ruling 418)', () => {
     await screen.findByRole('heading', { name: /All products/ });
     for (const gone of ['Brand offers', 'New launches', 'Bundles', 'Letters'])
       expect(screen.queryByRole('region', { name: gone })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Types from Nimbus' })).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Shop by category' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Offers' })).toBeNull();
+    // with one group the bar still holds the brand's search
+    expect(
+      screen.getByRole('searchbox', { name: 'Search Nimbus products', hidden: true }),
+    ).toBeInTheDocument();
     expect(f.sent('GET', '/letters')).toHaveLength(0);
     expect(screen.getByRole('main').textContent).not.toMatch(/₹|Buy for|stock/i);
     expect(screen.getByText('Prices are not shown on this login')).toBeInTheDocument();
@@ -167,10 +195,15 @@ describe('the brand store page (Ruling 418)', () => {
     });
     await open('#brand/nimbus', as('owner'));
     const offers = await screen.findByRole('region', { name: 'Brand offers' });
-    expect(offers.textContent).not.toMatch(/Buy for|incl\. GST/);
+    expect(offers.textContent).not.toMatch(/Buy for|incl\. GST|₹\d+(?!,?\d* cashback)/);
+    // Ruling 421: in its own store an offer has no brand label; a single offer is one card
+    expect(within(offers).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(offers).queryByText('Nimbus')).toBeNull();
+    expect(within(offers).getByText('See offer')).toBeInTheDocument();
+    expect(within(offers).queryByRole('link', { name: /See all/ })).toBeNull();
   });
 
-  it('a chip narrows the store and the product grid to that type', async () => {
+  it('a tab or a category tile narrows the store and the product grid to that type', async () => {
     f.api({
       'GET /catalogue/brands/nimbus': [store()],
       'GET /catalogue/brands/nimbus?group=monitors': [
@@ -182,13 +215,15 @@ describe('the brand store page (Ruling 418)', () => {
     });
     const user = await open('#brand/nimbus', as('purchaser'));
     await screen.findByRole('heading', { name: /All products/ });
-    await user.click(screen.getByRole('button', { name: 'Monitors 3' }));
+    await user.click(within(region('Shop by category')).getByRole('button', { name: /Monitors/ }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Bestsellers' })).toBeNull());
-    expect(screen.getByRole('button', { name: 'Monitors 3' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('tab', { name: 'Monitors' })).toHaveAttribute('aria-selected', 'true');
+    // the tiles hide while a group is picked; All products takes the group's name
+    expect(screen.queryByRole('region', { name: 'Shop by category' })).toBeNull();
+    expect(await screen.findByRole('heading', { level: 2, name: /^Monitors/ })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Nimbus Book 7/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'All' }));
+    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
     expect(f.sent('GET', '/catalogue/brands/nimbus?group=monitors')).toHaveLength(1);
   });
 
@@ -200,13 +235,30 @@ describe('the brand store page (Ruling 418)', () => {
     });
     const user = await open('#brand/nimbus', as('owner'));
     await screen.findByRole('heading', { name: /All products/ });
-    await user.click(screen.getByRole('button', { name: 'Laptops 9' }));
-    await user.click(screen.getByRole('button', { name: 'All 12' }));
+    await user.click(screen.getByRole('tab', { name: 'Laptops' }));
+    await user.click(screen.getByRole('tab', { name: 'All' }));
     const views = usage.pending().filter((e) => e.kind === 'brand_view');
     expect(views.map((e) => [e.subjectId, e.section ?? null])).toEqual([
       ['nimbus', null],
       ['nimbus', 'groups'],
     ]);
+  });
+
+  it('the store search opens the brand list with the words (Ruling 421)', async () => {
+    f.api({
+      'GET /catalogue/brands/nimbus': [store()],
+      'GET /catalogue/products?brand=nimbus&sort=newest': [all()],
+      'GET /letters': [LETTERS],
+    });
+    const user = await open('#brand/nimbus', as('owner'));
+    await user.click(await screen.findByRole('button', { name: 'Open search' }));
+    await user.type(
+      await screen.findByRole('searchbox', { name: 'Search Nimbus products', hidden: true }),
+      'i5 16gb',
+    );
+    const bar = screen.getByRole('navigation', { name: 'Nimbus store menu' });
+    await user.click(within(bar).getByRole('button', { name: 'Search', hidden: true }));
+    expect(window.location.hash).toBe('#products?q=i5%2016gb&brand=nimbus');
   });
 
   it('an unknown or malformed brand: a 404 notice, or Shop', async () => {
