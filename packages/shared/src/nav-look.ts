@@ -37,7 +37,7 @@ export const ERROR_STATE = {
 } as const;
 
 /** Point 64: the web's offline bar, as the phone app has one. */
-export const OFFLINE_TEXT = 'You are offline. Pages load again once you are back online.';
+export const OFFLINE_TEXT = 'You are offline. Pages load again once online.';
 
 /**
  * Point 64: the error block's one reason line. Busy (429) says busy (never "check your
