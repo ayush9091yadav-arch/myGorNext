@@ -45,7 +45,15 @@ export type ProductPrice = z.infer<typeof ProductPrice>;
 export const PriceWithheld = z.enum(['stale']);
 export type PriceWithheld = z.infer<typeof PriceWithheld>;
 
-const PhotoRef = z.object({ id: z.uuid() });
+const PhotoRef = z.object({
+  id: z.uuid(),
+  /**
+   * Ruling 433 (point 79): the photo fails the size and white-edge test (or is not measured yet).
+   * It still shows on its own product's card and page, never in a Home card's grid. Optional:
+   * an older app drops it.
+   */
+  weak: z.literal(true).optional(),
+});
 
 /**
  * `price` and `priceWithheld` are absent (not null) for roles without `catalogue.price`.

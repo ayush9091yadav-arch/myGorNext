@@ -290,6 +290,39 @@ describe('GET /v1/catalogue/home', () => {
     });
   });
 
+  it('Ruling 433 (points 77, 79): a category tile shows a good photo only, the brand moving on a day; a weak card photo is marked', async () => {
+    const tile = async () => {
+      const d = body(await get(await session(firmA, 'viewer'), '/v1/catalogue/home')).data;
+      const it = (
+        d['categories'] as { code: string; groups: { slug: string; photo: unknown }[] }[]
+      )[0];
+      return {
+        laptops: it?.groups.find((g) => g.slug === 'laptops')?.photo,
+        card: (d['newLaunches'] as Card[]).find((c) => c.id === id('LB14I5'))?.['photo'],
+      };
+    };
+    const extra = await cat.photo(id('VA15I7'), 0, 'va15i7-front');
+    try {
+      // two brands with a good photo, A to Z (Lumen, Vexa); 20-11-2026 is day 20777: odd, Vexa
+      expect((await tile()).laptops).toEqual({ id: extra });
+      // Vexa's photo weak: Lumen's stands, whatever the day
+      await seed.sync.query(`UPDATE catalogue.photo SET white_edge = 0.5 WHERE id = $1`, [extra]);
+      expect((await tile()).laptops).toEqual({ id: photos['LB14I5-0'] });
+      // no good photo at all: no photo (the tile's icon), and the weak card photo is marked
+      await seed.sync.query(`UPDATE catalogue.photo SET white_edge = 0.5 WHERE id = $1`, [
+        photos['LB14I5-0'],
+      ]);
+      const t = await tile();
+      expect(t.laptops).toBeNull();
+      expect(t.card).toEqual({ id: photos['LB14I5-0'], weak: true });
+    } finally {
+      await seed.sync.query(`UPDATE catalogue.photo SET white_edge = 1 WHERE id = $1`, [
+        photos['LB14I5-0'],
+      ]);
+      await seed.sync.query(`DELETE FROM catalogue.photo WHERE id = $1`, [extra]);
+    }
+  });
+
   it('home rails carry the price for price roles only (Ruling 115)', async () => {
     const firm = await seed.firm();
     await cat.boughtItem(firm, 'VA15I7', '2026-11-01');

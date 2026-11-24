@@ -37,6 +37,8 @@ export interface CardRow {
   brand: string;
   model: string | null;
   photo_id: string | null;
+  /** Ruling 433 (point 79): the photo passes the size and white-edge test (null: no photo). */
+  photo_good?: boolean | null;
   nlc: string;
   nlc_from: string | null;
   is_new: boolean;
@@ -79,6 +81,7 @@ const CATEGORY_ORDER: readonly CategoryCode[] = ['IT', 'CE', 'SDA', 'OTHER'];
 export const cardColumns = (today: string) => `
   i.id, i.name, b.name AS brand, i.model,
   (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
+  (SELECT p.good FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_good,
   i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from,
   i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new, i.specs AS card_specs,
   COALESCE(i.category,
@@ -580,11 +583,13 @@ export async function product(tx: DealerTx, id: string, today: string): Promise<
 
 /**
  * Shop by category (decision 106): every item group with items, under its category, with a
- * count and the photo of its newest item that has a photo (Ruling 373; null when none of its
- * items has one). Ruling 281: the category is each item's own, so a group whose items span
- * categories shows under each.
+ * count and a photo (Ruling 373; null when none). Ruling 281: the category is each item's own, so
+ * a group whose items span categories shows under each. Ruling 433 (points 77, 79): the photo is a
+ * good one only (never a weak photo), of the group's newest item with a good photo of one brand;
+ * the brand moves on one place a day through the group's brands with a good photo, A to Z, so no
+ * brand owns a tile. `today` (IST, YYYY-MM-DD) picks the day.
  */
-export async function categoryTiles(tx: DealerTx): Promise<CategoryTile[]> {
+export async function categoryTiles(tx: DealerTx, today: string): Promise<CategoryTile[]> {
   const r = await tx.query<{
     category: CategoryCode;
     slug: string;
@@ -592,16 +597,38 @@ export async function categoryTiles(tx: DealerTx): Promise<CategoryTile[]> {
     count: number;
     photo_id: string | null;
   }>(
-    `SELECT c.category, g.slug, g.name, count(*)::int AS count,
-            (SELECT p.id FROM catalogue.item n
-               JOIN catalogue.photo p ON p.item_id = n.id AND p.ord = 0
-              WHERE n.group_id = g.id AND COALESCE(n.category, g.category) = c.category
-              ORDER BY n.created_on DESC, n.id LIMIT 1) AS photo_id
-       FROM catalogue.item_group g
-       JOIN catalogue.item i ON i.group_id = g.id
-       CROSS JOIN LATERAL (SELECT COALESCE(i.category, g.category) AS category) c
-      GROUP BY g.id, c.category
-      ORDER BY g.name, g.slug`,
+    `WITH tiles AS (
+       SELECT c.category, g.id, g.slug, g.name, count(*)::int AS count
+         FROM catalogue.item_group g
+         JOIN catalogue.item i ON i.group_id = g.id
+        CROSS JOIN LATERAL (SELECT COALESCE(i.category, g.category) AS category) c
+        GROUP BY g.id, c.category
+     ), shown AS (
+       -- the group's items with a good first photo, and each item's brand
+       SELECT t.id AS group_id, t.category, n.id AS item_id, n.created_on, b.name AS brand,
+              p.id AS photo_id
+         FROM tiles t
+         JOIN catalogue.item n ON n.group_id = t.id
+         JOIN catalogue.item_group ng ON ng.id = n.group_id
+         JOIN catalogue.brand b ON b.id = n.brand_id
+         JOIN catalogue.photo p ON p.item_id = n.id AND p.ord = 0 AND p.good
+        WHERE COALESCE(n.category, ng.category) = t.category
+     ), brands AS (
+       SELECT group_id, category, brand,
+              row_number() OVER (PARTITION BY group_id, category ORDER BY brand) - 1 AS k,
+              count(*) OVER (PARTITION BY group_id, category) AS n
+         FROM (SELECT DISTINCT group_id, category, brand FROM shown) d
+     )
+     SELECT t.category, t.slug, t.name, t.count,
+            (SELECT s.photo_id FROM shown s
+               JOIN brands bb ON bb.group_id = s.group_id AND bb.category = s.category
+                             AND bb.brand = s.brand
+              WHERE s.group_id = t.id AND s.category = t.category
+                AND bb.k = ($1::date - DATE '1970-01-01') % bb.n
+              ORDER BY s.created_on DESC, s.item_id LIMIT 1) AS photo_id
+       FROM tiles t
+      ORDER BY t.name, t.slug`,
+    [today],
   );
   return CATEGORY_ORDER.map((code) => ({
     code,
@@ -694,15 +721,18 @@ export async function itemGstRates(
   );
 }
 
-/** The stored WebP bytes of one photo, or null. */
+/** The stored WebP bytes of one photo, or null (`trim`: the thumbnail trimmed to the product). */
 export async function photoBytes(
   tx: DealerTx,
   id: string,
   size: 'thumb' | 'full',
+  trim = false,
 ): Promise<Buffer | null> {
+  // Ruling 433 (point 78): the card picture trimmed to the product, else the thumbnail as it is
+  const col =
+    size === 'full' ? 'full_webp' : trim ? 'COALESCE(trim_thumb_webp, thumb_webp)' : 'thumb_webp';
   const r = await tx.query<{ bytes: Buffer }>(
-    `SELECT ${size === 'thumb' ? 'thumb_webp' : 'full_webp'} AS bytes
-       FROM catalogue.photo WHERE id = $1`,
+    `SELECT ${col} AS bytes FROM catalogue.photo WHERE id = $1`,
     [id],
   );
   return r.rows[0]?.bytes ?? null;

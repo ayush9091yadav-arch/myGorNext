@@ -86,6 +86,23 @@ describe('GET /v1/catalogue/photos/:id', () => {
     expect(full.headers['set-cookie']).toBeUndefined();
   });
 
+  it('Ruling 433 (point 78): fit=trim serves the card picture trimmed to the product, else the thumbnail', async () => {
+    const s = await session(await seed.firm());
+    const plain = await get(s, `/v1/catalogue/photos/${photoId}?size=thumb&fit=trim`);
+    expect(plain.statusCode).toBe(200);
+    expect(plain.rawPayload.equals(fakeWebp('thumb:p1'))).toBe(true);
+    await seed.sync.query(`UPDATE catalogue.photo SET trim_thumb_webp = $2 WHERE id = $1`, [
+      photoId,
+      fakeWebp('trim:p1'),
+    ]);
+    const trimmed = await get(s, `/v1/catalogue/photos/${photoId}?fit=trim`);
+    expect(trimmed.rawPayload.equals(fakeWebp('trim:p1'))).toBe(true);
+    // the full size is never trimmed; a bad fit is refused
+    const full = await get(s, `/v1/catalogue/photos/${photoId}?size=full&fit=trim`);
+    expect(full.rawPayload.equals(fakeWebp('full:p1'))).toBe(true);
+    expect((await get(s, `/v1/catalogue/photos/${photoId}?fit=crop`)).statusCode).toBe(400);
+  });
+
   it('two-dealer leak: a photo is the same bytes for every firm and names none', async () => {
     const a = await seed.firm();
     const b = await seed.firm();

@@ -99,17 +99,29 @@ export class CatalogueSeed {
     return new Map(r.rows.map((row) => [row.code, row.id]));
   }
 
-  async photo(itemId: string, ord: number, tag: string): Promise<string> {
+  /**
+   * A stored photo, measured as the sync measures it (Ruling 433): good (1200 x 900 on white) by
+   * default; `weak` gives it a coloured edge; `trim` stores a trimmed card picture.
+   */
+  async photo(
+    itemId: string,
+    ord: number,
+    tag: string,
+    o: { weak?: boolean; trim?: boolean } = {},
+  ): Promise<string> {
     const full = fakeWebp(`full:${tag}`);
     const r = await this.c.query<{ id: string }>(
-      `INSERT INTO catalogue.photo (item_id, ord, sha256, full_webp, thumb_webp, width, height)
-       VALUES ($1, $2, $3, $4, $5, 1200, 900) RETURNING id`,
+      `INSERT INTO catalogue.photo (item_id, ord, sha256, full_webp, thumb_webp, width, height,
+                                    white_edge, trim_thumb_webp)
+       VALUES ($1, $2, $3, $4, $5, 1200, 900, $6, $7) RETURNING id`,
       [
         itemId,
         ord,
         createHash('sha256').update(full).digest('hex'),
         full,
         fakeWebp(`thumb:${tag}`),
+        o.weak ? 0.55 : 1,
+        o.trim ? fakeWebp(`trim:${tag}`) : null,
       ],
     );
     return r.rows[0]?.id ?? '';

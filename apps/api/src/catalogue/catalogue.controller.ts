@@ -182,7 +182,13 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   brand: row.brand,
   // Ruling 387: SAP's "#" (and "-", "NA", "0", "") is no value.
   model: specValue(row.model),
-  photo: row.photo_id === null ? null : { id: row.photo_id },
+  // Ruling 433 (point 79): a weak photo is marked, so Home never picks it for a card's grid
+  photo:
+    row.photo_id === null
+      ? null
+      : row.photo_good === false
+        ? { id: row.photo_id, weak: true as const }
+        : { id: row.photo_id },
   bundle: extras.get(row.id)?.bundle ?? null,
   offerCount: extras.get(row.id)?.offerCount ?? 0,
   // Ruling 424: the key specs under the title (the stored specs only; null when none read)
@@ -238,7 +244,7 @@ export class CatalogueController {
         const bundles = r.offersLive ? await bundleCards(tx, r.today, cardColumns) : [];
         return {
           r,
-          categories: await categoryTiles(tx),
+          categories: await categoryTiles(tx, r.today),
           launches,
           bought,
           offers: r.offersLive ? await offersRail(tx, r.today) : [],
