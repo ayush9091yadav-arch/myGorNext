@@ -25,6 +25,7 @@ import {
   type DocumentRow,
   type InvoiceDelivery,
   type RelatedDocument,
+  modelText,
 } from '@mygronext/shared';
 import { ApiError } from '../api/client';
 import { photoSrc } from '../catalogue/useCatalogue';
@@ -207,7 +208,7 @@ export function LineItem({
   mayBuy?: boolean;
 }) {
   const f = lineFacts(line);
-  const code = [line.model ? `Model ${line.model}` : null, line.itemCode]
+  const code = [modelText(line.model) ? `Model ${modelText(line.model)}` : null, line.itemCode]
     .filter(Boolean)
     .join(' · ');
   const link = mayShop && line.productId !== null;

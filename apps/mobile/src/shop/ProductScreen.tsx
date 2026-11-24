@@ -33,6 +33,7 @@ import {
   type ProductCard,
   type Role,
   visitStoreLabel,
+  modelText,
 } from '@mygronext/shared';
 import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
@@ -261,7 +262,7 @@ export function ProductView({
 }) {
   // Ruling 387: placeholders ("#", "-", "NA", "0") are no value, so their rows are left out.
   const specs = productSpecs(p, CATEGORY_NAMES[p.category]);
-  const model = specValue(p.model);
+  const model = modelText(p.model);
   const partNo = specValue(p.partNo);
   const about = aboutItem(p.name);
   return (

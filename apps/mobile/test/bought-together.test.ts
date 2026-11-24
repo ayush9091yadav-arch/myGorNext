@@ -37,7 +37,7 @@ const bt = await import('../src/ordering/BoughtTogether');
 const ui = await import('../src/ordering/ui');
 
 // "Frequently bought together" on the phone. Synthetic products and figures only.
-const LEAVES = new Set<unknown>([shopUi.Photo]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };

@@ -218,7 +218,7 @@ const ps = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 16,
     color: t.ink900,
-    fontVariant: ['tabular-nums'],
+    // Ruling 422 (e): no tabular figures on text with hyphens (Inter's is digit-wide)
   },
   inputBad: { borderColor: t.red700 },
   hint: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },

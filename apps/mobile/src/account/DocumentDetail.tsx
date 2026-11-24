@@ -29,6 +29,7 @@ import {
   type RelatedDocument,
   type Role,
   type TeamCard,
+  modelText,
 } from '@mygronext/shared';
 import { OrderingContext } from '../ordering/context';
 import { BuyAgainButton } from '../ordering/BuyAgain';
@@ -152,7 +153,7 @@ export function LineRow({
   buying?: boolean;
 }) {
   const f = lineFacts(line);
-  const code = [line.model ? `Model ${line.model}` : null, line.itemCode]
+  const code = [modelText(line.model) ? `Model ${modelText(line.model)}` : null, line.itemCode]
     .filter(Boolean)
     .join(' · ');
   const link = line.productId !== null && openProduct !== undefined;

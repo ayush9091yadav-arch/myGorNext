@@ -77,6 +77,7 @@ const { usage } = await import('../src/usage');
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
 const LEAVES = new Set<unknown>([
   shopUi.Photo,
+  shopUi.ClampedName,
   sk.SkeletonPulse,
   ba.BuyAgainButton,
   ordUi.QuickAdd,

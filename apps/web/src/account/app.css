@@ -18,7 +18,8 @@
   color: var(--ink-900);
   font-size: 15px;
   line-height: 1.4;
-  font-variant-numeric: tabular-nums;
+  /* Ruling 422 (e): no app-wide tabular figures. Inter's tabular set has a digit-wide hyphen, so
+     dates and model codes read "15 - 12 - 2026"; only columns of amounts use them (below). */
 }
 :where(.app) :where(h1, h2, h3, p, dl, dd, figure) {
   margin: 0;
@@ -1335,6 +1336,24 @@ a.ann-text:focus-visible {
 .num {
   text-align: right;
 }
+/* Ruling 422 (e): amounts that stand in a column keep tabular figures; dates never do */
+.num,
+.c-amt,
+.act-amt,
+.due-amt,
+.cl-total,
+.co-line-total,
+.co-total,
+.or-total,
+.tr-total,
+.bucket-total,
+.sum-value,
+.sum-fig,
+.l-bal,
+.bcard-amount,
+.fbt-total {
+  font-variant-numeric: tabular-nums;
+}
 .c-doc {
   white-space: nowrap;
 }
@@ -2491,6 +2510,27 @@ a.ann-text:focus-visible {
 }
 
 /* computer: the 12-column grid, 8/4 rows */
+
+/* Ruling 422 (f): from 768px to 1023px the header's words give the search its room: "Call
+   GroNext" and "Account" become icons (the words stay for screen readers), so the field and its
+   hint are never squeezed. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .band-call-text,
+  .acct-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .band-call {
+    padding: 0;
+  }
+  .band-in {
+    gap: 12px;
+  }
+}
 @media (min-width: 1024px) {
   .home-grid,
   .you-grid {
@@ -3177,7 +3217,6 @@ a.ann-text:focus-visible {
 }
 .dd-stage-on {
   color: var(--ink-600);
-  font-variant-numeric: tabular-nums;
 }
 .dd-note,
 .dd-line-code,

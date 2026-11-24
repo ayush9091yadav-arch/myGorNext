@@ -25,6 +25,7 @@ import {
   type MenuTile,
   type Product,
   type ProductCard,
+  modelText,
 } from '@mygronext/shared';
 import { SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -60,8 +61,8 @@ export function ResultRowView({
     ? offerSummary(benefitCards(full.offers, full.price?.amountInclGst ?? null))
     : null;
   const facts: [string, string][] = [
-    ...(p.model ? [['Model', p.model] as [string, string]] : []),
-    ...(full?.partNo && full.partNo !== p.model
+    ...(modelText(p.model) ? [['Model', modelText(p.model)!] as [string, string]] : []),
+    ...(full?.partNo && full.partNo !== p.model && full.partNo !== modelText(p.model)
       ? [['Part no.', full.partNo] as [string, string]]
       : []),
     // a placeholder ("#", "-") in the item master is not a warranty

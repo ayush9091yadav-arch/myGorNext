@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   WITHHELD_TEXT,
+  cardTitle,
+  clampText,
+  titleTokens,
+  modelText,
   rupees,
   withText,
   type ProductCard as Card,
@@ -18,6 +22,7 @@ import { WishHeart } from '../orders/wish';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash, usePrefetchProduct } from './useCatalogue';
 import { BadgeList, CardBadges } from './Badges';
+import './catalogue.css';
 import './filters.css';
 
 /** Price words are shared with the app (`@mygronext/shared` catalogue-view). */
@@ -82,10 +87,156 @@ export function CardPrice({ price, withheld }: { price?: ProductPrice; withheld?
   return null;
 }
 
+/** A number that changes when the box changes width or the web font arrives: lay out again. */
+function useRelayout(ref: { current: HTMLElement | null }): number {
+  const [gen, setGen] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    let width = -1;
+    const ro =
+      el && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(([e]) => {
+            const w = Math.round(e?.contentRect.width ?? 0);
+            if (w !== width) {
+              width = w;
+              setGen((g) => g + 1);
+            }
+          })
+        : null;
+    if (el) ro?.observe(el);
+    let live = true;
+    void document.fonts?.ready.then(() => live && setGen((g) => g + 1));
+    return () => {
+      live = false;
+      ro?.disconnect();
+    };
+  }, [ref]);
+  return gen;
+}
+
+/**
+ * How a laid-out text sits: its number of lines, and how many of its words end within the first
+ * `max` lines. Words are read by their pieces' boxes (`data-w` is the word's index).
+ */
+function layoutOf(el: HTMLElement, max: number): { lines: number; within: number } {
+  const boxes = [...el.querySelectorAll<HTMLElement>('.pc-w')];
+  if (boxes.length === 0) return { lines: 0, within: 0 };
+  const lh = parseFloat(getComputedStyle(el).lineHeight) || boxes[0]!.offsetHeight || 1;
+  const top = Math.min(...boxes.map((b) => b.offsetTop));
+  const bottom = Math.max(...boxes.map((b) => b.offsetTop + b.offsetHeight));
+  const lineOf = (b: HTMLElement) => Math.floor((b.offsetTop + b.offsetHeight - 1 - top) / lh);
+  const lastLine = new Map<number, number>();
+  for (const b of boxes) lastLine.set(Number(b.dataset['w']), lineOf(b));
+  let within = 0;
+  while (within < lastLine.size && (lastLine.get(within) ?? max) < max) within += 1;
+  return { lines: Math.round((bottom - top) / lh), within };
+}
+
+/**
+ * Ruling 422 (b): a text in at most `lines` lines that ends at a word (or after a "/" between
+ * specs), never mid-word. Each piece (titleTokens) is its own box, so a code such as "DC-190L"
+ * or "15-FD1652TU" never breaks at its hyphen. After layout, when the text runs over, it keeps every piece that ends in the first
+ * `lines` lines plus "…" and drops one piece at a time
+ * until that fits, so the lines stay full ("Laptop Asus FA506NCG-HN442W…", not "Laptop Asus…"
+ * over an empty line). It is laid out again when the box changes width or the font arrives. The
+ * CSS line clamp stays as the fallback, and screen readers get the whole text.
+ */
+export function WordClamp({
+  text,
+  lines = 2,
+  label = text,
+}: {
+  text: string;
+  lines?: number;
+  /** What screen readers get (default: the whole text). */
+  label?: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [n, setN] = useState<number | null>(null);
+  const gen = useRelayout(ref);
+  // a new text or width: lay the whole text out again before reading its lines
+  useLayoutEffect(() => setN(null), [text, gen]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const laid = layoutOf(el, lines);
+    if (laid.lines <= lines) return;
+    if (n === null) setN(Math.max(1, laid.within));
+    else if (n > 1) setN(n - 1);
+  }, [n, text, gen, lines]);
+  return (
+    <>
+      <span ref={ref} className="pc-words" aria-hidden="true">
+        {titleTokens(n === null ? text : clampText(text, n)).map((t, i) => (
+          <Fragment key={i}>
+            {t.space && ' '}
+            <span className="pc-w" data-w={i}>
+              {t.text}
+            </span>
+          </Fragment>
+        ))}
+      </span>
+      <span className="sr-only">{label}</span>
+    </>
+  );
+}
+
+/** True on a computer-width window (768px and up), kept current as the window changes. */
+function useWide(): boolean {
+  const q = typeof window !== 'undefined' ? window.matchMedia?.('(min-width: 768px)') : undefined;
+  const [wide, setWide] = useState(() => q?.matches ?? false);
+  useEffect(() => {
+    if (!q) return;
+    const on = () => setWide(q.matches);
+    q.addEventListener?.('change', on);
+    return () => q.removeEventListener?.('change', on);
+  }, [q]);
+  return wide;
+}
+
+/** The smallest a model code may shrink to before it is cut (Ruling 422 a). */
+const MODEL_MIN_PX = 10;
+
+/**
+ * Ruling 422 (a): the model line, whole. A model code is how a dealer tells two products apart,
+ * so when it is wider than the card ("V501MV-03100U012WS" on a phone rail) its letters shrink a
+ * half pixel at a time, down to 10px, instead of ending in "…". The line keeps its height, so the
+ * rows under it still line up. Empty (and hidden from screen readers) without a model.
+ */
+export function ModelLine({ model }: { model: string | null }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const gen = useRelayout(ref);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.fontSize = '';
+    let px = parseFloat(getComputedStyle(el).fontSize) || 12;
+    while (el.scrollWidth > el.clientWidth + 0.5 && px > MODEL_MIN_PX) {
+      px = Math.max(MODEL_MIN_PX, px - 0.5);
+      el.style.fontSize = `${px}px`;
+    }
+  }, [model, gen]);
+  return (
+    <span
+      ref={ref}
+      className="pc-sub"
+      title={model ?? undefined}
+      aria-hidden={model ? undefined : true}
+    >
+      {model}
+    </span>
+  );
+}
+
 /**
  * C-product card (study 1.7): square photo on a tile, 2-line name, model, price. Ruling 408: at
  * most two badges on the photo (Offer, Bestseller, New, Back in stock, Bundle, in that order),
  * and the "+ add-on" line for a bundled model (decision 124).
+ *
+ * Ruling 422: every card has the same rows in the same places, so a rail or a grid lines up: the
+ * title always takes two lines and ends at a word, the model line is always there (before any
+ * "@"), the price comes next, and the "+ add-on" line sits under the price. Add to cart is at the
+ * foot, inside the card's border on a computer.
  */
 export function ProductCard({
   p,
@@ -104,6 +255,8 @@ export function ProductCard({
   prefetch?: boolean;
 }) {
   const ahead = usePrefetchProduct();
+  const model = modelText(p.model);
+  const wide = useWide();
   useEffect(() => {
     if (prefetch) ahead(p.id, true);
   }, [prefetch, ahead, p.id]);
@@ -115,11 +268,25 @@ export function ProductCard({
           {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
           {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
         </span>
-        <span className="pc-name">{p.name}</span>
-        {why && <span className="pc-why">{why}</span>}
-        {p.model && <span className="pc-sub">{p.model}</span>}
-        {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
+        <span className="pc-name" title={p.name}>
+          {/* the model code is on the line under, so the title lines carry the specs */}
+          <WordClamp text={cardTitle(p.name, model)} label={p.name} />
+        </span>
+        {/* a "Similar products" rail passes `why` for every card, so its cards keep the slot */}
+        {why !== undefined && (
+          <span className="pc-why">
+            {/* one line on a computer's wider card, two on a phone; ends at a word */}
+            {why && <WordClamp text={why} lines={wide ? 1 : 2} />}
+          </span>
+        )}
+        <ModelLine model={model} />
         <CardPrice price={p.price} withheld={p.priceWithheld} />
+        {/* the add-on line ends at a word too ("+ Laptop Bag Asus (Bag Pack)…") */}
+        {p.bundle && (
+          <span className="pc-with">
+            <WordClamp text={withText(p.bundle)} />
+          </span>
+        )}
       </a>
       {/* Ruling 400: the heart on the photo corner, outside the link. */}
       <WishHeart productId={p.id} name={p.name} />

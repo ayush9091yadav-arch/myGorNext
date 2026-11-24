@@ -4,6 +4,7 @@ import {
   WISHLIST_UNLISTED_TEXT,
   orderErrorText,
   type WishItem,
+  modelText,
 } from '@mygronext/shared';
 import { BadgeList, BadgeWords } from '../catalogue/Badges';
 import { ApiError } from '../api/client';
@@ -67,10 +68,10 @@ export function WishRow({
           <span className="cl-name">{p.name}</span>
         )}
         <BadgeWords list={item.badges.slice(0, CARD_BADGES_MAX)} />
-        {(p.brand || p.model) && (
+        {(p.brand || modelText(p.model)) && (
           <p className="cl-sub">
             {p.brand}
-            {p.model ? ` · ${p.model}` : ''}
+            {modelText(p.model) ? ` · ${modelText(p.model)}` : ''}
           </p>
         )}
         {item.listed ? (

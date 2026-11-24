@@ -63,7 +63,7 @@ const { queryCache } = await import('../src/offline/cache');
 const { protectedScreenFor } = await import('../src/security/screens');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([shopUi.Photo]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };

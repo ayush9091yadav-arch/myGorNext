@@ -284,12 +284,16 @@
   height: 100%;
   object-fit: contain;
 }
+/* Ruling 422 (b): one line that ends at a word ("Laptop Asus FA506NCG-HN442W…"), never mid-word */
 .hh-name {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
   font-size: 13px;
+  line-height: 18px;
   color: var(--amber-800);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .hh-card .pc-price {
   font-size: 14px;

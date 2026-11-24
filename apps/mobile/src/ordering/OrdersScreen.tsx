@@ -22,7 +22,7 @@ import {
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { istParts } from '../account/ui';
-import { BackRow, Photo } from '../shop/ui';
+import { BackRow, ClampedName, Photo } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { errorText, orderingApi } from './api';
 import { BuyAgainButton, runBuyAgain } from './BuyAgain';
@@ -237,9 +237,9 @@ export function OrderView({
             <View key={x.lineNo} style={l.line}>
               <View style={o.grow}>
                 <Text style={l.brand}>{x.brand}</Text>
-                <Text style={l.name} numberOfLines={2}>
+                <ClampedName style={l.name} lines={2}>
                   {x.itemName}
-                </Text>
+                </ClampedName>
                 {x.bundle && (
                   <Text style={o.sub}>
                     Bundle with {x.bundle.addOns.map(addOnLabel).join(', ')}

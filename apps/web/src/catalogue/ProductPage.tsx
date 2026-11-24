@@ -14,6 +14,7 @@ import {
   type Product,
   type ProductCard as Card,
   type SimilarProduct,
+  modelText,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
 import { Icon } from '../account/icons';
@@ -269,7 +270,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   };
   // Ruling 387: placeholders ("#", "-", "NA", "0") are no value, so the row is left out.
   const specs = productSpecs(p, CATEGORY_NAME[p.category]);
-  const model = specValue(p.model);
+  const model = modelText(p.model);
   const partNo = specValue(p.partNo);
   const about = aboutItem(p.name);
   const specsBlock = (

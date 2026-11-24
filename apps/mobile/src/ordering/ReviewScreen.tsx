@@ -25,7 +25,7 @@ import {
   type ShipTo,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
-import { BackRow } from '../shop/ui';
+import { BackRow, ClampedName } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { queryCache } from '../offline/cache';
 import { DeliveryChoiceView, PickupBlockText } from './Delivery';
@@ -192,9 +192,9 @@ export function ReviewView({
         {review.lines.map((l) => (
           <View key={l.id} style={v.line}>
             <View style={o.grow}>
-              <Text style={v.lineName} numberOfLines={2}>
+              <ClampedName style={v.lineName} lines={2}>
                 {l.product.name}
-              </Text>
+              </ClampedName>
               {l.bundle && (
                 <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
               )}
@@ -557,7 +557,7 @@ const v = StyleSheet.create({
     fontSize: 18,
     letterSpacing: 1,
     color: t.ink900,
-    fontVariant: ['tabular-nums'],
+    // Ruling 422 (e): no tabular figures on text with hyphens (Inter's is digit-wide)
   },
   center: { textAlign: 'center' },
   sentBtns: { gap: 10 },

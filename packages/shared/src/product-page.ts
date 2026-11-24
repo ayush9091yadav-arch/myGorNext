@@ -11,7 +11,8 @@ import { underItems, underRails, type LandingRail } from './shop-landing.js';
  * shown nowhere, as if the field were empty. The API maps them to null and the screens check
  * again, so an older response never shows them either.
  */
-const PLACEHOLDERS = new Set(['', '#', '-', '--', 'na', 'n/a', 'nil', '0']);
+// Ruling 422: "None" (an item master's empty model) is no value either
+const PLACEHOLDERS = new Set(['', '#', '-', '--', 'na', 'n/a', 'nil', 'none', 'null', '0']);
 
 /** A listed field's value, or null when it is empty or a placeholder ("#", "-", "NA", "0"). */
 export function specValue(v: string | null | undefined): string | null {
@@ -44,7 +45,7 @@ export function productSpecs(p: Product, categoryName: string): [string, string]
     ['Brand', specValue(p.brand)],
     ['Category', categoryName],
     ['Product type', specValue(p.group.name)],
-    ['Model', specValue(p.model)],
+    ['Model', modelText(p.model)],
     ['Part number', specValue(p.partNo)],
     ['Warranty', specValue(p.warranty)],
   ];
@@ -88,4 +89,78 @@ export function productRailItems<T extends ProductCard>(
   rails: readonly { id: string; items: readonly T[] }[],
 ): Record<string, T[]> {
   return underItems([p], rails) as Record<string, T[]>;
+}
+
+/**
+ * Ruling 422 (a): a model as people know it. SAP's model field can carry "@" and a registration
+ * code after it ("MRD190D2CWDW@Y2310100060024"); only the part before "@" shows. Placeholders and
+ * an empty part are no model. Display only: search still matches the whole field.
+ */
+export function modelText(m: string | null | undefined): string | null {
+  if (m === null || m === undefined) return null;
+  return specValue(m.split('@')[0] ?? '') || null;
+}
+
+/** What may not end a clamped title before its ellipsis: a space or an opening mark. */
+const CLAMP_TAIL = /[\s(/\-,·+&[{]+$/u;
+const titleWords = (t: string) => t.split(/\s+/).filter(Boolean);
+
+/** A piece of a title: a word, or a part of one that ends with "/" ("8Gb/"). */
+export interface TitleToken {
+  text: string;
+  /** a space comes before it (it starts a word) */
+  space: boolean;
+}
+
+/**
+ * Ruling 422 (b): a title in the pieces it may be clamped between: its words, and the specs of a
+ * word joined by "/" ("(I3-1315U/" "8Gb/" "256Gb"), so a title can end after one spec instead of
+ * losing the whole run. Never inside a model code ("15-FD1652TU" is one piece).
+ */
+export function titleTokens(text: string): TitleToken[] {
+  const out: TitleToken[] = [];
+  titleWords(text).forEach((w, i) =>
+    w.split(/(?<=\/)(?=.)/).forEach((p, j) => out.push({ text: p, space: i > 0 && j === 0 })),
+  );
+  return out;
+}
+const joinTokens = (ts: readonly TitleToken[]) =>
+  ts.map((x, i) => (i > 0 && x.space ? ' ' : '') + x.text).join('');
+
+/**
+ * Ruling 422 (b): where to start clamping a title. Given the lines a text laid out in (the app's
+ * onTextLayout), the number of pieces (titleTokens) in the first `max` lines; null when the text
+ * fits. The screen then shows clampText(text, n) and steps n down while "…" does not fit.
+ */
+export function clampStart(lines: readonly string[], max: number): number | null {
+  if (lines.length <= max) return null;
+  return titleTokens(lines.slice(0, max).join(' ')).length;
+}
+
+/**
+ * Ruling 422 (b): a title cut to its first `n` pieces (at least one) and an ellipsis, so it always
+ * ends at a word or after a "/": never inside a word, never a dangling "(", "/", "-", "," or "+".
+ */
+export function clampText(text: string, n: number): string {
+  const all = titleTokens(text);
+  if (n >= all.length) return joinTokens(all);
+  const kept = joinTokens(all.slice(0, Math.max(1, n))).replace(CLAMP_TAIL, '');
+  return `${kept || (all[0]?.text ?? '')}…`;
+}
+
+/**
+ * Ruling 422 (b): a product card's title. The card shows the model on its own line right under
+ * the title, so a model code that is one word of the name is left out of the card's title
+ * ("Laptop Asus (Intel Core 3…" over "E1504FA-BQ2117WS"), and the two title lines carry the
+ * specs. Display only, cards only, and never under two words; the product page keeps the name.
+ */
+export function cardTitle(name: string, model: string | null): string {
+  if (!model || /\s/.test(model)) return name;
+  const all = titleWords(name);
+  const key = model.toLowerCase();
+  // "(60L-BCW060CGB)" is the model in brackets: it goes with them
+  const kept = all.filter(
+    (w) => w.toLowerCase() !== key && w.replace(/^[([]+|[)\],]+$/g, '').toLowerCase() !== key,
+  );
+  return kept.length === all.length || kept.length < 2 ? name : kept.join(' ');
 }

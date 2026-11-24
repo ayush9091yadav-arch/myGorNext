@@ -5,6 +5,7 @@ import {
   withText,
   type CartLine,
   type CartLineProblem,
+  modelText,
 } from '@mygronext/shared';
 import { ApiError } from '../api/client';
 import { Icon } from '../account/icons';
@@ -94,7 +95,7 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
         )}
         <p className="cl-sub">
           {p.brand}
-          {p.model ? ` · ${p.model}` : ''}
+          {modelText(p.model) ? ` · ${modelText(p.model)}` : ''}
         </p>
         {line.bundle && <p className="cl-with">Bundle {withText(line.bundle)}</p>}
         {line.unitPriceInclGst !== null && (
@@ -115,27 +116,31 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
             disabled={busy}
             onChange={(n) => void run(() => setLineUnits(firmId, line.id, n))}
           />
-          <button
-            type="button"
-            className="link cl-remove"
-            disabled={busy}
-            aria-label={`Remove ${p.name}`}
-            onClick={() => void run(() => removeLine(firmId, line.id))}
-          >
-            Remove
-          </button>
-          {/* Ruling 400: out of the cart, kept with its units under it. */}
-          {listed && (
+          {/* Ruling 422: Remove and Save for later stay side by side (on a phone, one row under
+              the units) */}
+          <span className="cl-links">
             <button
               type="button"
               className="link cl-remove"
               disabled={busy}
-              aria-label={`Save ${p.name} for later`}
-              onClick={() => void run(() => saveForLater(firmId, line.id))}
+              aria-label={`Remove ${p.name}`}
+              onClick={() => void run(() => removeLine(firmId, line.id))}
             >
-              Save for later
+              Remove
             </button>
-          )}
+            {/* Ruling 400: out of the cart, kept with its units under it. */}
+            {listed && (
+              <button
+                type="button"
+                className="link cl-remove"
+                disabled={busy}
+                aria-label={`Save ${p.name} for later`}
+                onClick={() => void run(() => saveForLater(firmId, line.id))}
+              >
+                Save for later
+              </button>
+            )}
+          </span>
         </div>
       </div>
       <p className="cl-total">{line.lineTotalInclGst !== null && rupees(line.lineTotalInclGst)}</p>
@@ -184,7 +189,7 @@ function SavedLine({ line, onError }: { line: CartLine; onError: (msg: string | 
         )}
         <p className="cl-sub">
           {p.brand}
-          {p.model ? ` · ${p.model}` : ''}
+          {modelText(p.model) ? ` · ${modelText(p.model)}` : ''}
         </p>
         {line.bundle && <p className="cl-with">Bundle {withText(line.bundle)}</p>}
         {line.unitPriceInclGst !== null && (

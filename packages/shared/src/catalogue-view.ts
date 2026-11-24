@@ -380,3 +380,12 @@ export function benefitRows(b: OfferBenefit, brand: string): string[] {
 export const DOC_NUMBER_RE = /^\d{5,12}$/;
 /** A document number the Documents search accepts (letters, digits, / and -). */
 export const DOC_SEARCH_RE = /^[0-9A-Za-z/-]{1,20}$/;
+
+/**
+ * Ruling 422 (f): the search box's hint, whole at every width. The full hint needs about 260px at
+ * 16px; on a screen under 380px wide (or the app's Home band, with the bell) the short one shows.
+ */
+export const SEARCH_HINT = 'Search products, brands, models';
+export const SEARCH_HINT_SHORT = 'Search products, models';
+export const searchHint = (screenWidth: number): string =>
+  screenWidth >= 380 ? SEARCH_HINT : SEARCH_HINT_SHORT;

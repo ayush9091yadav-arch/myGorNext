@@ -73,7 +73,7 @@ const shopUi = await import('../src/shop/ui');
 const TODAY = '2026-11-20';
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([shopUi.Photo]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
