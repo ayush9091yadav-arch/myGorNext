@@ -99,10 +99,22 @@
   --hero-step-hover: #0f11110f;
   --shadow-hero-card: 0 2px 8px -2px rgba(15, 17, 17, 0.16);
   /* Ruling 427: the banners' stages (dark only inside a banner) */
-  /* Ruling 433 (review point 13): the Home hero's box, ONE place for the hero and its skeleton.
-     Phone: the width times this ratio (320 px at 390); a computer (768 px and up): this height. */
-  --hero-ratio-phone: 390 / 320;
+  /* Ruling 433 (review point 13): the Home hero's box, ONE place for the hero and its skeleton. */
   --hero-h-wide: 420px;
+  /* Ruling 433 (review points 69 to 75, option A): the slider's box by width (phone web 320,
+     768 to 1199 340, a computer 420), its light stages (the colours themselves come from
+     @mygronext/shared HERO_STAGES), the products' shadows and the fade into the page */
+  --hero-h-phone: 320px;
+  --hero-h-tablet: 340px;
+  --hero-ink: #0f1111;
+  --hero-highlight: rgb(255 255 255 / 75%);
+  --hero-highlight-clear: rgb(255 255 255 / 0%);
+  --hero-fade-from: rgb(234 237 237 / 0%);
+  --hero-cut-shadow: drop-shadow(0 10px 14px rgb(15 17 17 / 14%));
+  --hero-floor: rgb(15 17 17 / 20%);
+  --hero-dot-off: rgb(15 17 17 / 35%);
+  --hero-step-shadow: 0 2px 8px rgb(15 17 17 / 18%);
+  --btn-primary-edge: #f7ca00;
   --stage-base: #0b0f14;
   --stage-ink: #ffffff;
   --stage-scrim-strong: rgb(11 15 20 / 94%);

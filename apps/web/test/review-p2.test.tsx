@@ -67,15 +67,16 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
     expect(document.querySelector('.acct-loading')).toBeNull();
   });
 
-  it('the hero and its skeleton share one size (the --hero-* tokens)', () => {
+  it('the hero and its skeleton share one size (the --hero-h-* tokens; point 69: 320, 340, 420)', () => {
     const tokens = read('styles/tokens.css');
-    expect(tokens).toMatch(/--hero-ratio-phone: 390 \/ 320;/);
+    expect(tokens).toMatch(/--hero-h-phone: 320px;/);
+    expect(tokens).toMatch(/--hero-h-tablet: 340px;/);
     expect(tokens).toMatch(/--hero-h-wide: 420px;/);
     const css = read('account/home-hero.css');
-    expect(css).toMatch(/\.hh-slide a \{[^}]*aspect-ratio: var\(--hero-ratio-phone\)/);
-    expect(css).toMatch(/height: var\(--hero-h-wide\);\n\s+padding: 40px/);
-    expect(css).toMatch(/\.hh-skel \{[^}]*aspect-ratio: var\(--hero-ratio-phone\)/);
-    expect(css).toMatch(/\.hh-skel \{[^}]*height: var\(--hero-h-wide\)/);
+    for (const t of ['phone', 'tablet', 'wide']) {
+      expect(css).toMatch(new RegExp(`\\.hh-slide a \\{[^}]*height: var\\(--hero-h-${t}\\)`));
+      expect(css).toMatch(new RegExp(`\\.hh-skel \\{[^}]*height: var\\(--hero-h-${t}\\)`));
+    }
   });
 });
 

@@ -1,13 +1,15 @@
-/* The rich Home (Ruling 419): round shortcuts, the banner carousel and the cards over its
-   foot. Colours are tokens only (docs/design-tokens.md): the banners take the --hero-* tones and
-   fade into --page-bg at their foot, as Amazon's do; cards are --card-bg. */
+/* The rich Home (Ruling 419): round shortcuts, the slider and the cards over its foot. Colours
+   are tokens only (docs/design-tokens.md); a slide's stage colours come from @mygronext/shared
+   HERO_STAGES as --st-from / --st-to / --st-eyebrow. Ruling 433 (review points 69 to 75,
+   option A): no dark stage on Home; a light colour stage edge to edge, products standing on it,
+   its foot fading into --page-bg under the cards. */
 
 .hh {
   display: flex;
   flex-direction: column;
 }
 
-/* ---- shortcuts ---- */
+/* ---- shortcuts (a card-coloured band, full width) ---- */
 .hh-shortcuts {
   background: var(--card-bg);
 }
@@ -35,7 +37,7 @@
   gap: 6px;
   width: 80px;
   min-height: 44px;
-  color: var(--ink-900);
+  color: var(--color-text);
   text-decoration: none;
   border-radius: var(--r-tile);
 }
@@ -43,6 +45,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+/* Ruling 424: one neutral circle for every shortcut; Ruling 433 (point 80): icons only */
 .hh-circle {
   display: grid;
   place-items: center;
@@ -51,10 +54,14 @@
   border-radius: 50%;
   overflow: hidden;
   background: var(--photo-bg);
+  color: var(--color-text);
   transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .hh-shortcuts a:hover .hh-circle {
   transform: translateY(-2px);
+}
+.hh-shortcuts a:active .hh-circle {
+  background: var(--line-200);
 }
 .hh-circle .ph-box.hh-circle-ph {
   width: 52px;
@@ -69,12 +76,14 @@
   text-align: center;
 }
 
-/* ---- the carousel ---- */
+/* ---- the slider ---- */
 .hh-stage {
   position: relative;
 }
 .hh-carousel {
   position: relative;
+  /* its own stacking context: the cards (z-index 1) sit over everything in it */
+  z-index: 0;
 }
 .hh-track {
   display: flex;
@@ -83,7 +92,6 @@
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
@@ -91,80 +99,161 @@
   display: none;
 }
 .hh-slide {
+  position: relative;
   flex: 0 0 100%;
+  overflow: hidden;
   scroll-snap-align: start;
   scroll-snap-stop: always;
-  /* the foot fades into the page, under the cards */
+  /* one wide soft light highlight behind the products, over a top-left to bottom-right stage */
   background:
-    linear-gradient(180deg, transparent 55%, var(--hero-fade) 100%),
-    linear-gradient(115deg, var(--hero-from) 0%, var(--hero-to) 100%);
-}
-.hh-slide.tone-0 {
-  --hero-from: var(--hero-1-from);
-  --hero-to: var(--hero-1-to);
-}
-.hh-slide.tone-1 {
-  --hero-from: var(--hero-2-from);
-  --hero-to: var(--hero-2-to);
-}
-.hh-slide.tone-2 {
-  --hero-from: var(--hero-3-from);
-  --hero-to: var(--hero-3-to);
+    radial-gradient(
+      ellipse 46% 62% at 74% 46%,
+      var(--hero-highlight),
+      var(--hero-highlight-clear) 70%
+    ),
+    linear-gradient(135deg, var(--st-from), var(--st-to));
 }
 .hh-slide a {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  /* phone: 390 x 280; the bottom 84px is under the cards */
-  aspect-ratio: 390 / 280;
-  padding: 12px 16px calc(84px + 8px) 20px;
-  color: var(--ink-900);
+  position: relative;
+  display: block;
+  height: var(--hero-h-phone);
+  color: var(--hero-ink);
   text-decoration: none;
 }
 .hh-slide a:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -4px;
 }
+.hh-col {
+  position: absolute;
+  inset: 0;
+}
+.hh-bleed,
+.hh-bleed img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* the words: 16 px from the left, 28 px from the top, 190 px wide (the headline 176) */
 .hh-words {
+  position: absolute;
+  z-index: 10;
+  left: 16px;
+  top: 28px;
   display: flex;
-  flex: 1 1 0;
-  min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  width: 190px;
+}
+.hh-eyebrow {
+  color: var(--st-eyebrow);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* the GroNext scheme's own stage (slot 1 only): amber on black */
+.st-scheme .hh-eyebrow {
+  padding: 0 6px;
+  border-radius: var(--r-badge);
+  background: var(--ink-900);
+  color: var(--amber-500);
 }
 .hh-head {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  max-width: 176px;
+  margin-top: 4px;
   font-size: 24px;
   font-weight: 700;
   line-height: 28px;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
+  letter-spacing: -0.01em;
 }
-.hh-sub {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 19px;
-  color: var(--ink-700);
+.hh-head.is-long {
+  font-size: 20px;
+  line-height: 24px;
 }
-.hh-mark {
+.hh-fact {
+  max-width: 100%;
   margin-top: 6px;
-  padding: 4px 10px;
-  border-radius: var(--r-badge);
-  background: var(--card-bg);
+  overflow: hidden;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
+.hh-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--btn-primary-edge);
+  border-radius: 999px;
+  background: var(--btn-primary);
+  color: var(--btn-text);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hh-slide a:hover .hh-cta {
+  background: var(--btn-primary-pressed);
+}
+.hh-cta.is-quiet,
+.hh-slide a:hover .hh-cta.is-quiet {
+  border-color: var(--btn-secondary-edge);
+  background: var(--btn-secondary);
+}
+
+/* the products: laid out by heroLayout on a 390 x 320 stage, the group 8 px from the right */
+.hh-products {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  width: 390px;
+  height: 320px;
+  pointer-events: none;
+}
+.hh-prod {
+  position: absolute;
+  display: block;
+}
+.hh-floor {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: var(--hero-floor);
+  filter: blur(8px);
+}
+.hh-cut {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: var(--hero-cut-shadow);
+}
+/* an older answer (no products): its one photo on a plate */
 .hh-plate {
-  flex: 0 0 auto;
+  position: absolute;
+  z-index: 5;
+  top: 40px;
+  right: 16px;
   display: grid;
   place-items: center;
-  width: min(42%, 168px);
-  aspect-ratio: 1;
-  padding: 10px;
-  border-radius: var(--r-sheet);
+  width: 150px;
+  height: 150px;
+  padding: 12px;
+  border-radius: 16px;
   background: var(--card-bg);
-  box-shadow: var(--shadow-pop);
 }
 .hh-plate .ph-box,
 .hh-plate img {
@@ -174,18 +263,35 @@
   background: transparent;
   padding: 0;
 }
-.hh-dots {
+/* the foot fades into the page, under the cards: no line, no hard edge */
+.hh-fade {
   position: absolute;
+  z-index: 8;
   left: 0;
   right: 0;
-  bottom: calc(84px + 2px);
+  bottom: 0;
+  height: 96px;
+  background: linear-gradient(to bottom, var(--hero-fade-from), var(--page-bg));
+  pointer-events: none;
+}
+
+/* dots: centred, 10 px above the cards; on a phone they only show the place */
+.hh-dots {
+  position: absolute;
+  z-index: 11;
+  left: 0;
+  right: 0;
+  bottom: calc(84px + 10px);
   display: flex;
   justify-content: center;
-  gap: 2px;
+  gap: 6px;
+  pointer-events: none;
 }
 .hh-dot {
-  width: 22px;
-  height: 22px;
+  display: grid;
+  place-items: center;
+  width: 6px;
+  height: 6px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -196,26 +302,28 @@
   display: block;
   width: 6px;
   height: 6px;
-  margin: auto;
   border-radius: 3px;
-  background: var(--hero-dot);
+  background: var(--hero-dot-off);
   transition:
     width 240ms cubic-bezier(0.16, 1, 0.3, 1),
     background 240ms;
 }
+.hh-dot.is-on {
+  width: 18px;
+}
 .hh-dot.is-on::before {
-  width: 14px;
-  background: var(--ink-900);
+  width: 18px;
+  background: var(--hero-ink);
 }
 .hh-dot:focus-visible {
   outline: 2px solid var(--color-focus);
-  border-radius: 50%;
+  border-radius: 4px;
 }
 .hh-step {
   display: none;
 }
 
-/* ---- the cards over the banner's foot ---- */
+/* ---- the cards over the slider's foot ---- */
 .hh-cards {
   position: relative;
   z-index: 1;
@@ -247,8 +355,10 @@
   min-height: 188px;
   padding: 12px;
   border-radius: var(--r-card);
+  /* Ruling 428: a 3 px band by what the card is, and it floats (no border) */
+  border-top: 3px solid var(--band, transparent);
   background: var(--card-bg);
-  box-shadow: var(--shadow-hero-card);
+  box-shadow: var(--shadow-float);
   color: var(--ink-900);
   text-decoration: none;
 }
@@ -326,6 +436,12 @@
     font-size: 16px;
     line-height: 22px;
   }
+  /* Ruling 424 (Fable's review): both scrollers start on the 16px page gutter */
+  .hh-shortcuts ul,
+  .hh-cards {
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+  }
 }
 .hh-note {
   font-size: 13px;
@@ -336,17 +452,20 @@
   color: var(--red-700);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hh-track {
-    scroll-behavior: auto;
-  }
-  .hh-circle,
-  .hh-dot::before {
-    transition: none;
-  }
+/* No slide: the cards sit under the shortcuts with no overlap */
+.hh-stage.is-flat .hh-cards {
+  margin-top: 12px;
 }
 
-/* ---- a computer: a wider, shorter banner with arrows; the cards in one row over it ---- */
+/* Ruling 433 (review point 13): while the slides load, a grey box the slider's own size */
+.hh-skel {
+  display: block;
+  width: 100%;
+  height: var(--hero-h-phone);
+  border-radius: 0;
+}
+
+/* ---- 768 to 1199: the phone layout scaled by 1.25, 340 high, words 26 px ---- */
 @media (min-width: 768px) {
   .hh-shortcuts ul {
     justify-content: center;
@@ -368,58 +487,81 @@
     font-size: 13px;
   }
   .hh-slide a {
-    aspect-ratio: auto;
-    height: 340px;
-    padding: 24px 9% calc(120px + 16px);
-    gap: 32px;
+    height: var(--hero-h-tablet);
   }
-  .hh-head {
-    font-size: 34px;
-    line-height: 40px;
+  .hh-words {
+    left: 24px;
+    top: 32px;
+    width: 300px;
   }
-  .hh-sub {
-    font-size: 16px;
-    line-height: 22px;
+  .hh-eyebrow {
+    font-size: 12px;
   }
-  .hh-plate {
-    width: 196px;
+  .hh-head,
+  .hh-head.is-long {
+    max-width: 300px;
+    font-size: 26px;
+    line-height: 30px;
+  }
+  .hh-fact {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .hh-products {
+    top: -24px;
+    transform: scale(1.25);
+    transform-origin: right top;
+  }
+  .hh-fade {
+    height: 110px;
   }
   .hh-dots {
-    bottom: calc(120px + 6px);
+    bottom: calc(90px + 10px);
+    gap: 0;
+    pointer-events: auto;
+  }
+  /* each dot is a 24 px button on a computer */
+  .hh-dot,
+  .hh-dot.is-on {
+    width: 24px;
+    height: 24px;
   }
   .hh-step {
     position: absolute;
-    top: 0;
-    bottom: 120px;
+    z-index: 12;
+    top: calc((100% - 90px) / 2 - 22px);
     display: grid;
     place-items: center;
-    width: 56px;
+    width: 44px;
+    height: 44px;
     border: 0;
-    background: transparent;
-    color: var(--ink-900);
+    border-radius: 50%;
+    background: var(--card-bg);
+    box-shadow: var(--hero-step-shadow);
+    color: var(--color-text);
     cursor: pointer;
+    opacity: 0;
+    transition: opacity 160ms;
   }
   .hh-step.prev {
-    left: 0;
+    left: 16px;
   }
   .hh-step.prev .ic {
     transform: rotate(180deg);
   }
   .hh-step.next {
-    right: 0;
+    right: 16px;
   }
-  .hh-step:hover {
-    background: linear-gradient(90deg, var(--hero-step-hover), transparent);
-  }
-  .hh-step.next:hover {
-    background: linear-gradient(270deg, var(--hero-step-hover), transparent);
+  .hh-carousel:hover .hh-step,
+  .hh-carousel:focus-within .hh-step {
+    opacity: 1;
   }
   .hh-step:focus-visible {
     outline: 2px solid var(--color-focus);
-    outline-offset: -4px;
+    outline-offset: 2px;
   }
   .hh-cards {
-    margin-top: -120px;
+    margin-top: -90px;
     padding: 0 16px 4px;
     gap: 16px;
   }
@@ -440,358 +582,97 @@
     font-size: 17px;
     line-height: 22px;
   }
-}
-
-/* No banner: the cards sit on the page as a plain row */
-.hh-stage.is-flat .hh-cards {
-  margin-top: 12px;
-}
-
-/* ---------------- Ruling 424: the hero reads like Amazon's ---------------- */
-.hh-slide,
-.hh-slide.tone-0,
-.hh-slide.tone-1,
-.hh-slide.tone-2 {
-  --hero-from: var(--color-primary);
-  --hero-to: var(--color-cta);
-}
-.hh-slide a {
-  color: var(--color-text);
-}
-.hh-head {
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 34px;
-  color: var(--color-text);
-}
-.hh-sub {
-  font-size: 15px;
-  line-height: 20px;
-  color: var(--color-text);
-}
-.hh-cta {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  margin-top: 8px;
-  padding: 0 18px;
-  border-radius: 18px;
-  background: var(--color-text);
-  color: var(--surface);
-  font-size: 14px;
-  font-weight: 600;
-}
-@media (min-width: 768px) {
-  .hh-head {
-    font-size: 44px;
-    line-height: 50px;
-  }
-  .hh-sub {
-    font-size: 18px;
-    line-height: 24px;
+  .hh-skel {
+    height: var(--hero-h-tablet);
   }
 }
 
-/* ---- Ruling 424: one neutral circle for every shortcut; icons dark; brands as logos ---- */
-.hh-circle {
-  background: var(--photo-bg);
-  color: var(--color-text);
-}
-.hh-shortcuts a:active .hh-circle {
-  background: var(--line-200);
-}
-
-/* Ruling 424 (Fable's review): on a phone both scrollers start on the 16px page gutter, and a
-   snap keeps that gutter (the first card is never flush with the screen's edge) */
-@media (max-width: 767px) {
-  .hh-shortcuts ul,
-  .hh-cards {
-    padding-inline: 16px;
-    scroll-padding-inline: 16px;
-  }
-}
-
-/* ---------------- Ruling 427: the hero's banners are campaign stages ----------------
-   Fable's "Showroom: light aisles, lit stages". Dark only inside the banner; a hard edge at its
-   foot (no fade), the cards float over it. Phone 390 x 320 (the cards over its last 84px);
-   a computer 420 tall, at most 1500 wide (the cards over its last 96px). */
-.hh-slide,
-.hh-slide.tone-0,
-.hh-slide.tone-1,
-.hh-slide.tone-2 {
-  position: relative;
-  overflow: hidden;
-  background: var(--stage, var(--stage-base));
-}
-.hh-slide.is-lit {
-  /* one static glow in the brand's bright colour behind the product */
-  background:
-    radial-gradient(
-      circle at 76% 40%,
-      color-mix(in srgb, var(--glow) var(--glow-a, 55%), transparent) 0,
-      transparent 42%
-    ),
-    var(--stage, var(--stage-base));
-}
-.hh-slide a {
-  position: relative;
-  aspect-ratio: var(--hero-ratio-phone);
-  align-items: center;
-  padding: 18px 16px calc(84px + 26px) 20px;
-  color: var(--stage-ink);
-}
-.hh-art {
-  position: absolute;
-  inset: 0;
-}
-.hh-art picture,
-.hh-art img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-/* the scrim on the words' side: the stage colour at 85% (phone) / 92% (computer) to clear at 68% */
-.hh-slide.is-art .hh-art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    var(--stage-scrim) 0%,
-    var(--stage-scrim-mid) 45%,
-    var(--stage-scrim-clear) 78%
-  );
-}
-.hh-words {
-  position: relative;
-  z-index: 1;
-  flex: 0 1 64%;
-  gap: 8px;
-}
-.hh-slide.is-art .hh-words {
-  flex-basis: 66%;
-}
-.hh-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: var(--card-bg);
-  box-shadow: 0 0 0 1px var(--stage-chip-line);
-}
-.hh-chip .blogo {
-  max-height: 20px;
-  width: auto !important;
-}
-.hh-eyebrow {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 2px;
-  color: var(--eyebrow, var(--glow));
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 16px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.hh-eyebrow::after {
-  content: '';
-  width: 24px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--eyebrow, var(--glow));
-}
-.hh-slide .hh-head {
-  color: var(--stage-ink);
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 30px;
-  letter-spacing: -0.02em;
-  text-shadow: var(--stage-text-shadow);
-}
-.hh-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 2px 10px;
-  border: 1px solid var(--stage-pill-line);
-  border-radius: 999px;
-  background: var(--stage-pill-bg);
-  color: var(--stage-ink);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
-}
-.hh-slide .hh-cta {
-  height: 40px;
-  margin-top: 4px;
-  padding: 0 20px;
-  border: 1px solid var(--stage-cta-line);
-  border-radius: 20px;
-  background: var(--btn-primary);
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 600;
-}
-.hh-slide a:hover .hh-cta {
-  background: var(--stage-cta-hover);
-}
-.hh-slide .hh-plate {
-  position: relative;
-  z-index: 1;
-  align-self: center;
-  width: min(32%, 128px);
-  padding: 10px;
-  border-radius: 16px;
-  background: var(--card-bg);
-  box-shadow:
-    0 0 0 1px var(--stage-plate-line),
-    var(--stage-plate-shadow);
-}
-/* dots: a dark capsule, 12px above the cards (over the slides' words) */
-.hh-dots,
-.hh-step {
-  z-index: 2;
-}
-.hh-dots {
-  left: 50%;
-  right: auto;
-  bottom: calc(84px + 12px);
-  transform: translateX(-50%);
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--stage-dots);
-}
-.hh-dot {
-  width: 16px;
-  height: 18px;
-}
-.hh-dot::before {
-  background: var(--stage-dot);
-}
-.hh-dot.is-on::before {
-  width: 18px;
-  background: var(--card-bg);
-}
-.hh-cards .hh-card a {
-  box-shadow: var(--shadow-float);
-}
-
-@media (min-width: 768px) {
+/* ---- 1200 and over: the window's width up to 1500 (centred), 420 high, the 1240 column ---- */
+@media (min-width: 1200px) {
   .hh-carousel {
     max-width: 1500px;
     margin-inline: auto;
   }
-  .hh-slide a {
-    aspect-ratio: auto;
-    height: var(--hero-h-wide);
-    padding: 40px 6% calc(96px + 36px);
-    align-items: center;
-  }
-  .hh-slide.is-art .hh-art::after {
-    background: linear-gradient(
-      90deg,
-      var(--stage-scrim-strong) 0%,
-      var(--stage-scrim-mid-wide) 40%,
-      var(--stage-scrim-clear) 70%
-    );
-  }
-  .hh-words {
-    flex: 0 1 52%;
-    gap: 10px;
-  }
-  .hh-slide.is-art .hh-words {
-    flex-basis: 50%;
-  }
-  .hh-chip {
-    height: 40px;
-    padding: 0 12px;
-  }
-  .hh-chip .blogo {
-    max-height: 26px;
-  }
-  .hh-slide .hh-head {
-    font-size: 48px;
-    font-weight: 800;
-    line-height: 52px;
-  }
-  .hh-pill {
-    min-height: 30px;
-    padding: 4px 12px;
-    font-size: 14px;
-  }
-  .hh-slide .hh-plate {
-    width: 208px;
-    margin: 0 7% 0 auto;
-    padding: 16px;
-  }
-  .hh-slide.is-lit {
+  .hh-slide {
     background:
       radial-gradient(
-        circle at 74% 38%,
-        color-mix(in srgb, var(--glow) var(--glow-a, 55%), transparent) 0,
-        transparent 30%
+        ellipse 46% 62% at 72% 46%,
+        var(--hero-highlight),
+        var(--hero-highlight-clear) 70%
       ),
-      var(--stage, var(--stage-base));
+      linear-gradient(135deg, var(--st-from), var(--st-to));
+  }
+  .hh-slide a {
+    height: var(--hero-h-wide);
+  }
+  .hh-col {
+    left: 50%;
+    right: auto;
+    width: min(1240px, calc(100% - 48px));
+    transform: translateX(-50%);
+  }
+  .hh-words {
+    left: 0;
+    top: 64px;
+    width: 480px;
+  }
+  .hh-eyebrow {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .hh-head,
+  .hh-head.is-long {
+    max-width: 480px;
+    margin-top: 8px;
+    font-size: 44px;
+    line-height: 50px;
+  }
+  .hh-fact {
+    margin-top: 10px;
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .hh-cta {
+    height: 44px;
+    margin-top: 18px;
+    padding: 0 22px;
+    font-size: 16px;
+  }
+  .hh-products {
+    top: 0;
+    width: 1240px;
+    height: 420px;
+    transform: none;
+  }
+  .hh-plate {
+    top: 60px;
+    right: 0;
+    width: 260px;
+    height: 220px;
+  }
+  .hh-fade {
+    height: 140px;
   }
   .hh-dots {
-    bottom: calc(96px + 12px);
+    bottom: calc(96px + 10px);
   }
   .hh-step {
-    bottom: 96px;
-    width: 72px;
-    color: var(--color-text);
-    opacity: 0;
-    transition: opacity 160ms;
-  }
-  .hh-carousel:hover .hh-step,
-  .hh-step:focus-visible {
-    opacity: 1;
-  }
-  .hh-step .ic {
-    box-sizing: content-box;
-    padding: 9px;
-    border-radius: 50%;
-    background: var(--card-bg);
-    box-shadow: var(--stage-step-shadow);
-  }
-  .hh-step:hover,
-  .hh-step.next:hover {
-    background: transparent;
+    top: calc((100% - 96px) / 2 - 22px);
   }
   .hh-cards {
     margin-top: -96px;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hh-step {
-    transition: none;
-  }
-}
-
-/* Ruling 428: each card over the hero has a 3 px band by what it is, and floats (no border) */
-.hh-card a {
-  border-top: 3px solid var(--band, transparent);
-  box-shadow: var(--shadow-float);
-}
-
-/* Ruling 433 (review point 13): while the banners load, a grey box the hero's own size
-   (--hero-ratio-phone / --hero-h-wide), so the page does not drop when they come. */
-.hh-skel {
-  display: block;
-  width: 100%;
-  aspect-ratio: var(--hero-ratio-phone);
-  height: auto;
-  border-radius: 0;
-}
-@media (min-width: 768px) {
   .hh-skel {
     max-width: 1500px;
     margin-inline: auto;
-    aspect-ratio: auto;
     height: var(--hero-h-wide);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hh-circle,
+  .hh-dot::before,
+  .hh-step {
+    transition: none;
   }
 }

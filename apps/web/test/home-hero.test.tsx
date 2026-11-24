@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import { type HomeBanner, type QueuedUsageEvent } from '@mygronext/shared';
+import { HOME_HERO_PATH, type HomeBanner, type QueuedUsageEvent } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { bannerHref } from '../src/account/HomeHero';
@@ -67,7 +67,7 @@ describe('rich Home (Ruling 419, web)', () => {
   // amended by Ruling 424: sections show their icon; Shop by brand the brand logos
   it('shows the shortcut row, in order; icons for sections, a neutral icon for Shop by brand', async () => {
     await open(me(), {
-      'GET /catalogue/home/hero': [heroReply([banner(1)], card(7))],
+      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], card(7))],
     });
     const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
     await until(() => nav.querySelectorAll('a')[7]);
@@ -103,7 +103,7 @@ describe('rich Home (Ruling 419, web)', () => {
   });
 
   it('a Viewer has no Letters; Orders only while ordering is on for an order role', async () => {
-    await open(me({ role: 'viewer' }), { 'GET /catalogue/home/hero': [heroReply([])] });
+    await open(me({ role: 'viewer' }), { [`GET ${HOME_HERO_PATH}`]: [heroReply([])] });
     const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
     const words = within(nav)
       .getAllByRole('link')
@@ -115,7 +115,7 @@ describe('rich Home (Ruling 419, web)', () => {
   it('banners: a carousel of links with dots; never a price; views and clicks recorded', async () => {
     const sent = vi.spyOn(usage, 'record');
     await open(me(), {
-      'GET /catalogue/home/hero': [heroReply([banner(1), banner(2), banner(3)])],
+      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1), banner(2), banner(3)])],
     });
     const region = await screen.findByRole('region', { name: 'Highlights' });
     const slides = within(region).getAllByRole('link');
@@ -127,7 +127,7 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(region.textContent).toContain('Nimbus customer offers');
     expect(region.textContent).toContain('2 offers live · till 14 Dec');
     expect(region.textContent).not.toMatch(/₹|buy for/i);
-    expect(within(region).getAllByRole('button', { name: /^Banner \d of 3$/ })).toHaveLength(3);
+    expect(within(region).getAllByRole('button', { name: /^Slide \d of 3$/ })).toHaveLength(3);
     const called = (kind: string, id: string) =>
       sent.mock.calls.some((c) => c[0] === kind && c[1] === id);
     await waitFor(() => expect(called('banner_view', 'offer-nimbus')).toBe(true));
@@ -138,57 +138,89 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(called('banner_click', 'offer-nimbus')).toBe(true);
   });
 
-  it('Ruling 427: a key-visual stage (the art, the logo chip, the eyebrow) and a lit stage (the plate)', async () => {
-    const art = {
-      wide: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-1600.webp',
-      narrow: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-800.webp',
-      wideJpg: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-1600.jpg',
-      narrowJpg: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-800.jpg',
-      w: 1600,
-      h: 1054,
-      focal: 'center' as const,
-      fx: 40,
-      fy: 45,
-      hasText: false,
-      textSide: null,
-      alt: 'ASUS TUF A16 in a red tunnel',
-    };
+  it('Ruling 433 (option A): products stand on a light stage; quiet words; no dark stage, no price', async () => {
+    const prod = (n: number, w: number, h: number) => ({
+      id: PID(60 + n),
+      code: `I${n}`,
+      brand: n % 2 ? 'Nimbus' : 'Orbita',
+      name: `Synthetic product ${n}`,
+      image: `/catalogue/hero-art/I${n}?v=00ff`,
+      width: w,
+      height: h,
+    });
     await open(me(), {
-      'GET /catalogue/home/hero': [
+      [`GET ${HOME_HERO_PATH}`]: [
         heroReply([
-          banner(1, {
-            id: 'offer-asus',
-            headline: 'Customer offers on ASUS TUF Gaming',
-            kit: 'asus',
-            line: 'asus-tuf',
-            art,
-            eyebrow: 'TUF Gaming',
+          banner(2, {
+            eyebrow: 'Just added',
+            stage: 'new',
+            cta: 'See all 3',
+            products: [prod(1, 1600, 1200), prod(2, 1600, 1100), prod(3, 700, 1600)],
           }),
-          banner(2, { eyebrow: 'Just added' }),
+          banner(3, {
+            id: 'type-laptop',
+            headline: 'Refrigerators for your counter',
+            eyebrow: 'For your counter',
+            sub: '28 models · 3 brands',
+            stage: 'home',
+            cta: 'Shop refrigerators',
+            open: { type: 'group', slug: 'refrigerator' },
+            products: [prod(4, 700, 1600), prod(5, 600, 1500)],
+          }),
+          banner(1, {
+            id: 'offer-all',
+            headline: 'Offers for your customers',
+            eyebrow: 'Customer offers',
+            stage: 'offers',
+            cta: 'See offers',
+            brand: null,
+            target: { type: 'offers' },
+            products: [prod(6, 1600, 1000), prod(7, 1600, 1000)],
+          }),
         ]),
       ],
     });
     const region = await screen.findByRole('region', { name: 'Highlights' });
-    const [kv, lit] = within(region).getAllByRole('listitem') as HTMLElement[];
-    expect(kv).toHaveClass('is-art');
-    expect(kv!.style.getPropertyValue('--glow')).toBe('#F6A800');
-    const pic = kv!.querySelector('.hh-art img') as HTMLImageElement;
-    expect(pic.getAttribute('src')).toContain('asus-tuf-a16-red-tunnel-1600.jpg');
-    expect(pic.style.objectPosition).toBe('40% 45%');
-    // the art is decoration (the link says the words)
-    expect(pic.getAttribute('alt')).toBe('');
-    expect(kv!.querySelector('.hh-chip img')?.getAttribute('alt')).toBe('ASUS logo');
-    expect(kv!.querySelector('.hh-eyebrow')?.textContent).toBe('TUF Gaming');
-    expect(kv!.querySelector('.hh-plate')).toBeNull();
-    expect(lit).toHaveClass('is-lit');
-    expect(lit!.querySelector('.hh-plate img')).not.toBeNull();
-    expect(lit!.querySelector('.hh-chip')).toBeNull();
-    expect(region.textContent).not.toMatch(/₹|buy for|%/i);
+    const [n, c, o] = within(region).getAllByRole('listitem') as HTMLElement[];
+    // the light stage from the shared colours; the eyebrow in its colour
+    expect(n).toHaveClass('st-new');
+    expect(n!.style.getPropertyValue('--st-from')).toBe('#D6F1EA');
+    expect(n!.style.getPropertyValue('--st-eyebrow')).toBe('#067D62');
+    // the phone draws three at most, each its own picture at a width that covers it
+    const imgs = [...n!.querySelectorAll<HTMLImageElement>('.hh-cut')];
+    expect(imgs).toHaveLength(3);
+    expect(imgs[0]!.getAttribute('src')).toMatch(/\/catalogue\/hero-art\/I1\?v=00ff&w=(320|640)$/);
+    expect(imgs.every((i) => i.getAttribute('alt') === '')).toBe(true);
+    expect(n!.querySelectorAll('.hh-floor')).toHaveLength(3);
+    // the words: eyebrow, headline, one fact line, the button that says where it goes
+    expect(n!.querySelector('.hh-cta')?.textContent).toBe('See all 3');
+    const link = within(n!).getByRole('link');
+    expect(link.getAttribute('aria-label')).toBe(
+      'New launches. 3 added in the last 60 days. Slide 1 of 3.',
+    );
+    // a long headline steps down on a phone; a type's slide opens its list
+    expect(c!.querySelector('.hh-head')).toHaveClass('is-long');
+    expect(within(c!).getByRole('link').getAttribute('href')).toBe('#products?group=refrigerator');
+    // customer offers: the quiet white button, never a price or a brand stage
+    expect(o!.querySelector('.hh-cta')).toHaveClass('is-quiet');
+    expect(o!.querySelector('.hh-plate')).toBeNull();
+    expect(region.textContent).not.toMatch(/₹|buy for/i);
+    expect(region.querySelector('.hh-art, .hh-chip, .is-lit, .is-art')).toBeNull();
+  });
+
+  it('an answer without products keeps its one photo on a white plate, on a light stage', async () => {
+    await open(me(), { [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(2)])] });
+    const region = await screen.findByRole('region', { name: 'Highlights' });
+    const slide = within(region).getByRole('listitem');
+    expect(slide).toHaveClass('st-new');
+    expect(slide.querySelector('.hh-plate img')).not.toBeNull();
+    // one slide: no dots, no arrows
+    expect(within(region).queryAllByRole('button')).toHaveLength(0);
   });
 
   it('cards over the banner: buy it again, outstanding due, wish list; no offers card; each only with data', async () => {
     await open(me(), {
-      'GET /catalogue/home/hero': [heroReply([banner(1)], card(7, { name: 'Nimbus Pad 11' }))],
+      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], card(7, { name: 'Nimbus Pad 11' }))],
       'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
       'GET /account/outstanding': [
         ok({
@@ -272,7 +304,7 @@ describe('rich Home (Ruling 419, web)', () => {
 
   it('review P0 4: the offer pick is never shown, for a Viewer either', async () => {
     await open(me({ role: 'viewer' }), {
-      'GET /catalogue/home/hero': [heroReply([banner(1)], plainCard(7, { name: 'Nimbus Pad 11' }))],
+      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], plainCard(7, { name: 'Nimbus Pad 11' }))],
       'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
     });
     const list = await screen.findByRole('list', { name: 'For you' });

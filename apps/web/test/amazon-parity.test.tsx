@@ -128,18 +128,10 @@ describe('Ruling 424: the results page on a phone (web)', () => {
 });
 
 describe('Ruling 424: the Home shortcut row is one look (web)', () => {
-  it("only the person's own products show as photos; sections keep their icon", async () => {
+  it('Ruling 433 (point 80): every shortcut is an icon, Buy again the repeat arrows', async () => {
     const { shortcutPhotos } = await import('../src/account/HomeHero');
-    const photos = shortcutPhotos(
-      {
-        boughtBefore: [card(1)],
-        bundles: [card(2)],
-        newLaunches: [card(3)],
-        categories: [],
-      } as never,
-      'wish-photo',
-    );
-    expect(photos).toEqual({ bought: card(1).photo.id, wishlist: 'wish-photo' });
+    expect(shortcutPhotos()).toEqual({ bought: null, wishlist: null });
+    expect(read('account/HomeHero.tsx')).toMatch(/bought: 'repeat',/);
   });
   it('one neutral circle (no amber icon circle); Shop by brand is brand-neutral (its icon)', () => {
     const css = read('account/home-hero.css');
