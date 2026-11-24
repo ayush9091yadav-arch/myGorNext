@@ -17,6 +17,8 @@ interface ContactRow {
   owner_ce: string | null;
   owner_sda: string | null;
   synced_at: Date;
+  /** The firm's SAP name (dealer.account), when its account is synced. */
+  card_name: string | null;
 }
 
 /**
@@ -39,8 +41,13 @@ export class TeamController {
     const now = this.clock.now();
     const rows = await this.db.run(s, async (tx) => {
       const r = await tx.query<ContactRow>(
-        `SELECT territory, buys, sales_person, has_map, owner_it, owner_ce, owner_sda, synced_at
-           FROM dealer.team_contact WHERE firm_id = $1`,
+        // review P1 point 17: the firm's own name, so it is never shown as its contact
+        // (portal_api reads the name from the RLS-protected account row, not core.firm)
+        `SELECT t.territory, t.buys, t.sales_person, t.has_map, t.owner_it, t.owner_ce,
+                t.owner_sda, t.synced_at, a.card_name
+           FROM dealer.team_contact t
+           LEFT JOIN dealer.account a ON a.firm_id = t.firm_id
+          WHERE t.firm_id = $1`,
         [s.firmId],
       );
       return r.rows;
@@ -53,6 +60,7 @@ export class TeamController {
           buys: row.buys.filter((b) => TeamCategory.safeParse(b).success) as TeamFacts['buys'],
           salesPerson: row.sales_person,
           owners: row.has_map ? { IT: row.owner_it, CE: row.owner_ce, SDA: row.owner_sda } : null,
+          firmName: row.card_name,
         }
       : null;
     return TeamResponse.parse({

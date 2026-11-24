@@ -161,6 +161,25 @@ describe('GET /v1/team', () => {
     expect(stale.body).not.toMatch(/Old Name/);
   });
 
+  it("review P1 point 17: a contact that is the dealer's own firm reads as the desk", async () => {
+    const firm = await seed.firm();
+    await seed.account(firm, {
+      syncedAt: '2026-11-22T05:45:00.000Z',
+      cardName: 'Synthetic Traders (Navsari)',
+    });
+    await contact(firm, {
+      buys: ['IT', 'CE', 'SDA'],
+      salesPerson: 'Synthetic Traders',
+      owners: ['Synthetic Traders', 'Synthetic Sales Person', 'Synthetic Traders'],
+    });
+    const p = await who('viewer', [firm]);
+    const r = TeamResponse.parse((await call('GET', '/v1/team', p.cred)).json());
+    expect(r.data.byCategory.IT).toMatchObject({ name: 'GroNext IT desk', named: false });
+    expect(r.data.byCategory.CE).toMatchObject({ name: 'Synthetic Sales Person', named: true });
+    expect(r.data.byCategory.SDA).toMatchObject({ name: 'GroNext CE & SDA desk', named: false });
+    expect(JSON.stringify(r.data)).not.toMatch(/Synthetic Traders/);
+  });
+
   it('never a personal number: every phone is a configured desk line', async () => {
     const p = await who('owner', [firmA]);
     const body = (await call('GET', '/v1/team', p.cred)).body;
