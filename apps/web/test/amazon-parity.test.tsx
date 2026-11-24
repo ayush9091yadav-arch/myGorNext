@@ -126,3 +126,26 @@ describe('Ruling 424: the results page on a phone (web)', () => {
     expect(css).toMatch(/\.plist \.plist-head > \.sort \{\s*display:\s*none/);
   });
 });
+
+describe('Ruling 424: the Home shortcut row is one look (web)', () => {
+  it("only the person's own products show as photos; sections keep their icon", async () => {
+    const { shortcutPhotos } = await import('../src/account/HomeHero');
+    const photos = shortcutPhotos(
+      {
+        boughtBefore: [card(1)],
+        bundles: [card(2)],
+        newLaunches: [card(3)],
+        categories: [],
+      } as never,
+      'wish-photo',
+    );
+    expect(photos).toEqual({ bought: card(1).photo.id, wishlist: 'wish-photo' });
+  });
+  it('one neutral circle (no amber icon circle); Shop by brand draws the brand logos', () => {
+    const css = read('account/home-hero.css');
+    expect(css).not.toMatch(/\.hh-circle\.is-icon/);
+    const src = read('account/HomeHero.tsx');
+    expect(src).toMatch(/x\.key === 'brands' \? \(\s*<BrandsMark \/>/);
+    expect(src).not.toMatch(/is-icon/);
+  });
+});

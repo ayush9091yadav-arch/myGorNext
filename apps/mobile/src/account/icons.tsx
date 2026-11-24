@@ -43,7 +43,8 @@ export type IconName =
   | 'truck'
   | 'orders'
   | 'pin'
-  | 'letter';
+  | 'letter'
+  | 'sparkle';
 
 interface P {
   name: IconName;
@@ -121,6 +122,17 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
           <>
             <Rect {...fl} x={3.5} y={5.5} width={17} height={13} rx={1.5} />
             <Path {...st} d="m4 7 8 6 8-6" />
+          </>
+        );
+      // Ruling 424: New launches (a sparkle).
+      case 'sparkle':
+        return (
+          <>
+            <Path
+              {...st}
+              d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"
+            />
+            <Path {...st} d="M18.5 15.5v4M16.5 17.5h4" />
           </>
         );
       case 'chevron':

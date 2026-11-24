@@ -139,6 +139,26 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(render(hero.ShortcutRowView, { tiles: [], onOpen })).toBeNull();
   });
 
+  it('Ruling 424: one neutral circle; dark icons; brand logos for Shop by brand; own photos only', () => {
+    const tree = render(hero.ShortcutRowView, {
+      tiles: [
+        { key: 'offers', label: 'Brand offers', photo: null },
+        { key: 'brands', label: 'Shop by brand', photo: null },
+      ],
+      onOpen: vi.fn(),
+    });
+    const circles = all(tree).filter(
+      (e) => e.type === 'View' && flatten(e.props['style'] as never)['borderRadius'] === 32,
+    );
+    expect(circles.map((c) => flatten(c.props['style'] as never)['backgroundColor'])).toEqual([
+      t.photoBg,
+      t.photoBg,
+    ]);
+    expect(JSON.stringify(Object.keys(hh.shortcutPhotos(undefined, null)).sort())).toBe(
+      '["bought","wishlist"]',
+    );
+  });
+
   it('banner: headline, sub-line and brand name; dots; never a price', () => {
     const onOpen = vi.fn();
     const onDot = vi.fn();

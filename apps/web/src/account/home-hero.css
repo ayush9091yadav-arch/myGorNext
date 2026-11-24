@@ -53,10 +53,6 @@
   background: var(--photo-bg);
   transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.hh-circle.is-icon {
-  background: var(--amber-100);
-  color: var(--amber-800);
-}
 .hh-shortcuts a:hover .hh-circle {
   transform: translateY(-2px);
 }
@@ -484,4 +480,21 @@
     font-size: 18px;
     line-height: 24px;
   }
+}
+
+/* ---- Ruling 424: one neutral circle for every shortcut; icons dark; brands as logos ---- */
+.hh-circle {
+  background: var(--photo-bg);
+  color: var(--color-text);
+}
+.hh-shortcuts a:active .hh-circle {
+  background: var(--line-200);
+}
+.hh-brands {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.hh-brands .hh-brand-logo {
+  display: block;
 }

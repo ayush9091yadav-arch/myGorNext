@@ -21,7 +21,9 @@ import {
   type HeroCard,
   type HomeBanner,
   type Shortcut,
+  SHORTCUT_BRAND_LOGOS,
 } from '@mygronext/shared';
+import { BrandLogo } from '../catalogue/BrandLogo';
 import { CardPrice, Photo, WordClamp } from '../catalogue/ProductCard';
 import { listHash, offersHash, productHash, useCatalogueHome } from '../catalogue/useCatalogue';
 import { orderingOf } from '../orders/cart';
@@ -77,7 +79,7 @@ const SHORTCUT_HREF: Record<Shortcut['key'], string> = {
 const SHORTCUT_ICON: Record<Shortcut['key'], IconName> = {
   offers: 'percent',
   bundles: 'box',
-  new: 'shop',
+  new: 'sparkle',
   wishlist: 'heart',
   bought: 'cart',
   orders: 'orders',
@@ -102,11 +104,14 @@ export function ShortcutRow({
         {tiles.map((x) => (
           <li key={x.key}>
             <a href={SHORTCUT_HREF[x.key]}>
-              <span className={cx('hh-circle', x.photo === null && 'is-icon')}>
-                {x.photo !== null ? (
+              {/* Ruling 424: one neutral circle for every shortcut */}
+              <span className="hh-circle">
+                {x.key === 'brands' ? (
+                  <BrandsMark />
+                ) : x.photo !== null ? (
                   <Photo id={x.photo} alt="" className="hh-circle-ph" />
                 ) : (
-                  <Icon name={SHORTCUT_ICON[x.key]} size={28} />
+                  <Icon name={SHORTCUT_ICON[x.key]} size={32} />
                 )}
               </span>
               <span className="hh-label">{x.label}</span>
@@ -351,24 +356,37 @@ export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
 
 type HomeData = CatalogueHome['data'];
 
-/** A photo for each shortcut from what Home has read (a product of that shelf); else null. */
+/** Ruling 424: "Shop by brand" as real brand logos (Ruling 423), stacked in the circle. */
+function BrandsMark() {
+  const [first, ...rest] = SHORTCUT_BRAND_LOGOS;
+  return (
+    <span className="hh-brands" aria-hidden="true">
+      <BrandLogo slug={first} box={{ w: 22, h: 18 }} decorative className="hh-brand-logo" />
+      {rest.map((b) => (
+        <BrandLogo
+          key={b}
+          slug={b}
+          box={{ w: 44, h: 10 }}
+          fill={1}
+          decorative
+          className="hh-brand-logo"
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Ruling 424: a photo only where it is the person's own product (the Wish List's newest, a product
+ * bought before); every other shortcut shows its icon (or, Shop by brand, the brand logos).
+ */
 export function shortcutPhotos(
   d: HomeData | undefined,
-  pick: string | null,
   wish: string | null,
 ): Partial<Record<Shortcut['key'], string | null>> {
-  const first = (xs: readonly { photo: { id: string } | null }[] | undefined) =>
-    xs?.find((x) => x.photo !== null)?.photo?.id ?? null;
-  const groups = d?.categories.flatMap((c) => c.groups) ?? [];
   return {
-    offers: pick,
-    bundles: first(d?.bundles),
-    new: first(d?.newLaunches),
-    bought: first(d?.boughtBefore),
+    bought: d?.boughtBefore?.find((x) => x.photo !== null)?.photo?.id ?? null,
     wishlist: wish,
-    // A product photo of the biggest item group (the brands live in the Shop menu; no logos,
-    // decision 105).
-    brands: [...groups].sort((a, b) => b.count - a.count).find((g) => g.photo)?.photo?.id ?? null,
   };
 }
 
@@ -423,11 +441,7 @@ export function HomeHero() {
             },
           },
   });
-  const photos = shortcutPhotos(
-    d,
-    h?.offerPick?.photo?.id ?? h?.banners.find((b) => b.photo)?.photo?.id ?? null,
-    firstWish?.product.photo?.id ?? null,
-  );
+  const photos = shortcutPhotos(d, firstWish?.product.photo?.id ?? null);
   const tiles = shortcutsFor({
     catalogue: can(role, 'catalogue.view'),
     orders: ordering.view,
