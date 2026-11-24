@@ -2,6 +2,7 @@ import { useCallback, useContext, useRef, useState, type ReactNode } from 'react
 import {
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -34,6 +35,8 @@ import {
   type Role,
   visitStoreLabel,
   modelText,
+  productShare,
+  type ShareableProduct,
 } from '@mygronext/shared';
 import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
@@ -425,6 +428,34 @@ export function SpecChips({ chips }: { chips: readonly { label: string; value: s
 }
 
 /** `product`: gallery, the product's facts, the rails, help (as the web's `#product/<id>`). */
+/**
+ * Ruling 426: share a product through the phone's share sheet (WhatsApp and the rest). The text is
+ * the product only (name, brand, specs, warranty, link): never a price, an offer or stock. Text
+ * only: a photo with the text would need a new native module (react-native-share).
+ */
+export async function shareProduct(p: ShareableProduct): Promise<void> {
+  const s = productShare(p);
+  try {
+    await Share.share({ title: s.title, message: s.text });
+  } catch {
+    // the sheet did not open: nothing was shared
+  }
+}
+
+export function ShareProductButton({ p }: { p: ShareableProduct }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Share ${p.name}`}
+      onPress={() => void shareProduct(p)}
+      hitSlop={4}
+      style={p_.share}
+    >
+      <Icon name="share" size={22} color={t.ink900} />
+    </Pressable>
+  );
+}
+
 export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: ShopNav }) {
   const q = useAccountQuery(productPath(id), ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
@@ -448,7 +479,13 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           if (next !== past) setPast(next);
         }}
       >
-        <BackRow label={nav.backLabel} onPress={nav.back} />
+        <View style={p_.topRow}>
+          <View style={p_.topBack}>
+            <BackRow label={nav.backLabel} onPress={nav.back} />
+          </View>
+          {/* Ruling 426: share the product (top right, as Amazon's) */}
+          {p && <ShareProductButton p={p} />}
+        </View>
         <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
         {p && (
           <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
@@ -514,6 +551,10 @@ export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
 }
 
 const p_ = StyleSheet.create({
+  // Ruling 426: Back on the left, Share on the right
+  topRow: { flexDirection: 'row', alignItems: 'center' },
+  topBack: { flex: 1, minWidth: 0 },
+  share: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
   // Ruling 415: key spec chips under the title.
   specChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   specChip: {

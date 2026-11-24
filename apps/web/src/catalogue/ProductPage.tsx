@@ -24,6 +24,7 @@ import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
 import { BoughtTogether } from './BoughtTogether';
 import { WishButton } from '../orders/wish';
+import { ShareButton } from './ShareButton';
 import { PageBadges } from './Badges';
 import { BundleBlock, ProductOffers } from './BundleBlock';
 import { RailFetch, RailView } from './CategoryLanding';
@@ -338,14 +339,18 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
         </div>
         <div className="pp-col pp-col-r">
           <div className="pp-info">
-            {/* Ruling 418: Amazon's "Visit the HP store" under the brand's name. */}
-            {p.brandSlug ? (
-              <a className="pp-brand pp-store" href={brandHash(p.brandSlug)}>
-                {visitStoreLabel(p.brand)}
-              </a>
-            ) : (
-              <p className="pp-brand">{p.brand}</p>
-            )}
+            <div className="pp-brandrow">
+              {/* Ruling 418: Amazon's "Visit the HP store" under the brand's name. */}
+              {p.brandSlug ? (
+                <a className="pp-brand pp-store" href={brandHash(p.brandSlug)}>
+                  {visitStoreLabel(p.brand)}
+                </a>
+              ) : (
+                <p className="pp-brand">{p.brand}</p>
+              )}
+              {/* Ruling 426: share the product (top right, as Amazon's) */}
+              <ShareButton product={p} />
+            </div>
             <h1 id="t-product" className="pp-name" tabIndex={-1}>
               {p.name}
             </h1>

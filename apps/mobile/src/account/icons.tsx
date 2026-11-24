@@ -38,6 +38,7 @@ export type IconName =
   | 'switch'
   | 'cart'
   | 'heart'
+  | 'share'
   | 'filter'
   | 'percent'
   | 'truck'
@@ -75,6 +76,9 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"
           />
         );
+      // Ruling 426: share (a box with an arrow up), as the web's
+      case 'share':
+        return <Path {...st} d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1" />;
       case 'home':
         return (
           <Path {...fl} d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
