@@ -403,8 +403,24 @@ function StoreHero({
  */
 function WelcomeHeader({ d, tabs, priced }: { d: Store; tabs: boolean; priced: boolean }) {
   const kit = kitByKey(d.showcase.kit ?? '')!;
+  // two sizes, as the wordmark tile: the phone's box and the wide screen's
   const logo = (
-    <BrandLogo slug={d.brand.slug} box={{ w: 132, h: 76 }} fill={0.42} src={d.showcase.logo} />
+    <>
+      <BrandLogo
+        slug={d.brand.slug}
+        box={{ w: 84, h: 48 }}
+        fill={0.5}
+        src={d.showcase.logo}
+        className="blogo bsw-logo-s"
+      />
+      <BrandLogo
+        slug={d.brand.slug}
+        box={{ w: 140, h: 76 }}
+        fill={0.42}
+        src={d.showcase.logo}
+        className="blogo bsw-logo-l"
+      />
+    </>
   );
   return (
     <header className={cx('mod bs-hero bsw', !tabs && 'has-search')} aria-labelledby="t-brand">

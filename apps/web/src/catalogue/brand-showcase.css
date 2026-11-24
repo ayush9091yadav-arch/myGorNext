@@ -16,8 +16,11 @@
 .bsw-logo {
   display: grid;
   place-items: center;
-  width: 72px;
+  width: 84px;
   height: 48px;
+}
+.bsw-logo .bsw-logo-l {
+  display: none;
 }
 .bsw-logo img {
   display: block;
@@ -59,8 +62,14 @@
     padding: 20px 240px 20px 28px;
   }
   .bsw-logo {
-    width: 132px;
+    width: 140px;
     height: 76px;
+  }
+  .bsw-logo .bsw-logo-s {
+    display: none;
+  }
+  .bsw-logo .bsw-logo-l {
+    display: block;
   }
   .bsw-title {
     font-size: 40px;
