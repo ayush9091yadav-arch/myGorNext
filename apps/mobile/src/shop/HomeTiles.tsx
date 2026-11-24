@@ -137,24 +137,26 @@ export function BrandRail({
               cy={h * 0.6}
               r={w * 0.7}
             />
-            {logo !== null && kit !== null && kit.logo !== null ? (
-              <View style={k.chip}>
+            {/* every tile the same: one chip size, the name under it (BPL and BPL SDA) */}
+            <View style={k.chip}>
+              {logo !== null && kit !== null && kit.logo !== null ? (
                 <LogoMark
                   uri={logo}
                   aspect={kit.logo}
                   weight={kit.weight}
-                  box={{ w: 72, h: 24 }}
+                  box={{ w: 80, h: 24 }}
                   name={kit.name}
                   fill={0.62}
                 />
-              </View>
-            ) : (
-              <View style={k.chip}>
+              ) : (
                 <Text style={k.bname} numberOfLines={1}>
                   {b.name}
                 </Text>
-              </View>
-            )}
+              )}
+            </View>
+            <Text style={k.blabel} numberOfLines={1}>
+              {b.name}
+            </Text>
             <View style={k.go}>
               <Icon name="chevron" size={16} color={stage.ink} />
             </View>
@@ -251,12 +253,23 @@ const k = StyleSheet.create({
   },
   chip: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 96,
+    height: 36,
+    paddingHorizontal: 6,
     borderRadius: 8,
     backgroundColor: stage.chip,
   },
-  bname: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 24, color: t.ink900 },
+  blabel: {
+    marginTop: 6,
+    maxWidth: 100,
+    fontFamily: fontFamily.semibold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: stage.ink,
+  },
+  bname: { fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 18, color: t.ink900 },
   go: { position: 'absolute', right: 10, bottom: 10, opacity: 0.8 },
   lead: {
     alignSelf: 'stretch',
