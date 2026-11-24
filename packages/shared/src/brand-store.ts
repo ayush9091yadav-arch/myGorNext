@@ -4,6 +4,7 @@ import { BRAND } from './brand.js';
 import { CatalogueSlug, CategoryCode, ProductCard } from './catalogue.js';
 import { OFFER_LIMITS, OfferCard } from './offers.js';
 import { productBadges, type BadgeFacts, type ProductBadge } from './badges.js';
+import { EMPTY_SHOWCASE, StoreShowcase } from './brand-showcase.js';
 
 /**
  * Brand stores (Ruling 418), like Amazon's "Visit the HP Store": one page per brand on the web
@@ -53,6 +54,8 @@ export const BrandStore = z.object({
   bestsellers: z.array(ProductCard).max(BRAND_STORE_RAIL_MAX),
   newLaunches: z.array(ProductCard).max(BRAND_STORE_RAIL_MAX),
   bundles: z.array(ProductCard).max(BRAND_STORE_RAIL_MAX),
+  /** Ruling 423: the logo, hero slides, colour banners and line strips (an older API: none). */
+  showcase: StoreShowcase.default(EMPTY_SHOWCASE),
 });
 export type BrandStore = z.infer<typeof BrandStore>;
 export const BrandStoreResponse = withAsOf(BrandStore);
