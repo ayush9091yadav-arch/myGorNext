@@ -84,9 +84,9 @@ export function BrandsMark() {
   const [first, ...rest] = SHORTCUT_BRAND_LOGOS;
   return (
     <View style={s.brands} importantForAccessibility="no-hide-descendants">
-      <BrandLogo slug={first} box={{ w: 22, h: 18 }} />
+      <BrandLogo slug={first} box={{ w: 30, h: 24 }} fill={1} />
       {rest.map((b) => (
-        <BrandLogo key={b} slug={b} box={{ w: 44, h: 10 }} fill={1} />
+        <BrandLogo key={b} slug={b} box={{ w: 46, h: 12 }} fill={1} />
       ))}
     </View>
   );

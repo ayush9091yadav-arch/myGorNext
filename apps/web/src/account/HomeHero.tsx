@@ -361,12 +361,18 @@ function BrandsMark() {
   const [first, ...rest] = SHORTCUT_BRAND_LOGOS;
   return (
     <span className="hh-brands" aria-hidden="true">
-      <BrandLogo slug={first} box={{ w: 22, h: 18 }} decorative className="hh-brand-logo" />
+      <BrandLogo
+        slug={first}
+        box={{ w: 30, h: 24 }}
+        fill={1}
+        decorative
+        className="hh-brand-logo"
+      />
       {rest.map((b) => (
         <BrandLogo
           key={b}
           slug={b}
-          box={{ w: 44, h: 10 }}
+          box={{ w: 46, h: 12 }}
           fill={1}
           decorative
           className="hh-brand-logo"
