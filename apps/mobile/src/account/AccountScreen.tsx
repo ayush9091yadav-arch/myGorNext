@@ -461,16 +461,13 @@ export function AccountScreen({
         <RecentInvoices today={today} onOpen={onDocument} onAll={() => go('documents')} />
       )}
 
-      <Sheet label="Your payments">
-        <SectionHeader title="Your payments" />
-        <View style={a.nest}>
-          <Text style={a.nestTitle}>Cheques in hand</Text>
-          {cheques.length === 0 ? (
-            <Text style={h.sub}>
-              {qo.state === 'ok' ? 'No cheques waiting to clear' : 'Loading…'}
-            </Text>
-          ) : (
-            cheques.slice(0, 3).map((c) => (
+      {/* Ruling 433 (review point 60): only when a cheque is waiting to clear */}
+      {cheques.length > 0 && (
+        <Sheet label="Your payments">
+          <SectionHeader title="Your payments" />
+          <View style={a.nest}>
+            <Text style={a.nestTitle}>Cheques in hand</Text>
+            {cheques.slice(0, 3).map((c) => (
               <View key={c.id} style={a.nestTile}>
                 <Icon name="cheque" size={22} color={t.ink700} />
                 <View>
@@ -481,10 +478,10 @@ export function AccountScreen({
                   </Text>
                 </View>
               </View>
-            ))
-          )}
-        </View>
-      </Sheet>
+            ))}
+          </View>
+        </Sheet>
+      )}
 
       <View
         onLayout={(e) => {

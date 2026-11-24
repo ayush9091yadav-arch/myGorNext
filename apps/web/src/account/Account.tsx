@@ -91,21 +91,18 @@ export function Account() {
       </ul>
 
       <div className="you-grid">
-        <section className="mod" aria-labelledby="h-pay">
-          <SectionHeader
-            id="h-pay"
-            title="Your payments"
-            href="#outstanding"
-            linkLabel="Outstanding"
-          />
-          <ul className="nest-rail">
-            <li className="nest-card">
-              <h3 className="nest-title">Cheques in hand</h3>
-              {cheques.length === 0 ? (
-                <p className="nest-empty">
-                  {qo.state === 'ok' ? 'No cheques waiting to clear' : 'Loading…'}
-                </p>
-              ) : (
+        {/* Ruling 433 (review point 60): only when a cheque is waiting to clear */}
+        {cheques.length > 0 && (
+          <section className="mod" aria-labelledby="h-pay">
+            <SectionHeader
+              id="h-pay"
+              title="Your payments"
+              href="#outstanding"
+              linkLabel="Outstanding"
+            />
+            <ul className="nest-rail">
+              <li className="nest-card">
+                <h3 className="nest-title">Cheques in hand</h3>
                 <ul className="nest-tiles">
                   {cheques.slice(0, 3).map((c) => (
                     <li key={c.id} className="nest-tile">
@@ -122,10 +119,10 @@ export function Account() {
                     </li>
                   ))}
                 </ul>
-              )}
-            </li>
-          </ul>
-        </section>
+              </li>
+            </ul>
+          </section>
+        )}
 
         {/* Ruling 405: the firm's requests for help on orders (Owner and Purchaser). */}
         {seesOrders && <MyOrderIssues />}
