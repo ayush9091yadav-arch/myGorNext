@@ -25,14 +25,15 @@ const TYPES = {
 type Ext = keyof typeof TYPES;
 
 /** Every file the route serves: the logos and the art the registry names, nothing else. */
-const FILES: ReadonlyMap<string, { ext: Ext; logo: string | null }> = new Map([
+type FileInfo = { ext: Ext; logo: string | null };
+const FILES: ReadonlyMap<string, FileInfo> = new Map<string, FileInfo>([
   ...BRAND_LOGOS.flatMap((k) =>
-    (['svg', 'png'] as const).map((ext) => [`logo-${k}.${ext}`, { ext, logo: k }] as const),
+    (['svg', 'png'] as const).map((ext): [string, FileInfo] => [`logo-${k}.${ext}`, { ext, logo: k }]),
   ),
   ...BRAND_ART.flatMap((a) =>
     (['1600', '800'] as const).flatMap((w) =>
       (['webp', 'jpg'] as const).map(
-        (ext) => [`${a.stem}-${w}.${ext}`, { ext, logo: null }] as const,
+        (ext): [string, FileInfo] => [`${a.stem}-${w}.${ext}`, { ext, logo: null }],
       ),
     ),
   ),
