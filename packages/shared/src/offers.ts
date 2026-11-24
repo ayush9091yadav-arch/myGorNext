@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
-import { formatInr } from './money.js';
+import { priceInr } from './money.js';
 
 /**
  * Brand offers and bundles (plan 7, decisions 116-126). Two halves: the SC-2 offers feed that
@@ -358,7 +358,7 @@ type HeadlineLine = Pick<
   'upiCashback' | 'cardCashback' | 'slabCashback' | 'cardCashbackPct' | 'emiType' | 'benefitText'
 >;
 
-const rupeesText = (m: string) => formatInr(m).replace(/\.00$/, '');
+const rupeesText = (m: string) => priceInr(m);
 
 /**
  * The offer's one-line headline from its structured fields only (never invented): the largest

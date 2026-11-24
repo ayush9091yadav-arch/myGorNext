@@ -1,4 +1,4 @@
-import { formatInr } from './money.js';
+import { priceInr } from './money.js';
 import type { OfferBenefit } from './offers.js';
 import { emiMonths } from './product-offers.js';
 
@@ -196,7 +196,7 @@ const paiseOf = (m: string | null): number => {
 };
 
 /** "₹4,895" for whole rupees, "₹2,447.50" otherwise. */
-const money = (paise: number): string => formatInr((paise / 100).toFixed(2)).replace(/\.00$/, '');
+const money = (paise: number): string => priceInr((paise / 100).toFixed(2));
 
 /** The most a dealer may type (₹10 crore), in paise. */
 const PRICE_MAX = 1_000_000_000;

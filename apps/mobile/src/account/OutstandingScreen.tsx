@@ -7,7 +7,7 @@ import {
   dueBadge,
   formatDrCr,
   formatInr,
-  shortInr,
+  wholeInr,
   sumMoney,
   toPaise,
   type Badge,
@@ -222,7 +222,7 @@ export function OutstandingScreen({
                               {c.value === null
                                 ? '—'
                                 : 'money' in c.value
-                                  ? shortInr(c.value.money)
+                                  ? wholeInr(c.value.money)
                                   : String(c.value.count)}
                             </Text>
                             <Text style={h.cardNote}>{c.note}</Text>

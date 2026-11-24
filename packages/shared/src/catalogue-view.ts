@@ -8,7 +8,7 @@ import {
   type ProductsQuery,
   type ProductsResponse,
 } from './catalogue.js';
-import { formatDmy, formatInr } from './money.js';
+import { formatDmy, formatInr, priceInr } from './money.js';
 import {
   EMI_LABEL,
   addOnLabel,
@@ -323,8 +323,8 @@ export const offersPath = (f: OffersFilter): string => {
 
 export const offerPath = (id: string): string => `/catalogue/offers/${encodeURIComponent(id)}`;
 
-/** "₹54,990": catalogue prices are whole rupees, so ".00" is dropped. */
-export const rupees = (m: string): string => formatInr(m).replace(/\.00$/, '');
+/** "₹54,990": catalogue prices are whole rupees, so ".00" is dropped (the money rule's price). */
+export const rupees = (m: string): string => priceInr(m);
 
 /** The only reason a price role sees no price: a stale catalogue (decision 110, Ruling 114). */
 export const WITHHELD_TEXT: Readonly<Record<PriceWithheld, string>> = {

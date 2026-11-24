@@ -31,9 +31,33 @@ function absInr(p: bigint): string {
   return `₹${indianGroup((a / 100n).toString())}.${frac}`;
 }
 
-/** "₹1,23,456.78": absolute value, Indian grouping, two decimals. */
+/*
+ * THE MONEY FORMAT RULE (review P1 point 53; one rule app-wide, web and phone). Formatting only:
+ * no computed amount changes. Every figure is in rupees with Indian grouping ("₹24,45,242").
+ *  - Exact (`formatInr`, two decimals, "₹24,33,242.00"): document amounts, the Outstanding
+ *    total, bill rows and list headers, cart and review totals, the taxable value and GST split.
+ *  - Price (`priceInr`, "₹54,990"; "₹54,237.29" when it has paise): a catalogue price. Prices are
+ *    whole rupees in SAP, so ".00" is dropped, but real paise are never hidden.
+ *  - Tile (`wholeInr`, "₹24,45,242"): a summary tile or card figure: full rupees, rounded half
+ *    up to the rupee, no paise. The exact figure stays readable for screen readers.
+ *  - Lakhs (`shortInr`, "₹8.11 L"): only the ageing bar's legend.
+ */
+
+/** "₹1,23,456.78": absolute value, Indian grouping, two decimals (the exact figure). */
 export function formatInr(m: string): string {
   return absInr(toPaise(m));
+}
+
+/** "₹24,45,242": absolute value, full rupees rounded half up, no paise (a tile or card figure). */
+export function wholeInr(m: string): string {
+  const p0 = toPaise(m);
+  const p = p0 < 0n ? -p0 : p0;
+  return `₹${indianGroup(((p + 50n) / 100n).toString())}`;
+}
+
+/** "₹54,990" or "₹54,237.29": a catalogue price; ".00" is dropped, real paise kept. */
+export function priceInr(m: string): string {
+  return formatInr(m).replace(/\.00$/, '');
 }
 
 /** Debit balance "… Dr", credit balance "… Cr", zero without a suffix. */

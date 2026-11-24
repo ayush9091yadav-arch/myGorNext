@@ -19,7 +19,7 @@ import {
   periodPresets,
   rangeProblem,
   shortDm,
-  shortInr,
+  wholeInr,
   sumMoney,
   toPaise,
   windowStart,
@@ -309,7 +309,7 @@ export function glanceCards(o: Outstanding, today: string): GlanceCard[] {
   cards.push({
     title: 'Cheques in hand',
     value: { count: cheques.length },
-    note: cheques.length > 0 ? shortInr(sumMoney(cheques.map((c) => c.open))) : 'none waiting',
+    note: cheques.length > 0 ? wholeInr(sumMoney(cheques.map((c) => c.open))) : 'none waiting',
     to: 'outstanding',
   });
   return cards;
