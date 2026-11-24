@@ -85,6 +85,26 @@ const recent = (over: Record<string, unknown> = {}) =>
   });
 
 describe('Home: Keep shopping for and Your recently viewed items', () => {
+  it('Ruling 433 (point 78): four photos of four products, each in its cell', async () => {
+    f.api({
+      'GET /catalogue/home': [catHome()],
+      [`GET ${RECENT_PATH}`]: [
+        recent({
+          keepShopping: [
+            {
+              group: { slug: 'laptops', name: 'Laptops' },
+              products: [thumb(11), thumb(12), thumb(13), thumb(14)],
+            },
+          ],
+        }),
+      ],
+    });
+    await open('#');
+    const keep = await screen.findByRole('region', { name: 'Keep shopping for' });
+    expect(keep.querySelector('.ks-thumbs')).toHaveClass('n-4');
+    expect(keep.querySelectorAll('.ks-thumbs img')).toHaveLength(4);
+  });
+
   it('renders both rows: one card per group (opens it, real photos only), and a card rail', async () => {
     f.api({ 'GET /catalogue/home': [catHome()], [`GET ${RECENT_PATH}`]: [recent()] });
     await open('#');
@@ -96,11 +116,13 @@ describe('Home: Keep shopping for and Your recently viewed items', () => {
     ]);
     // two groups share the row (owner 24-11: balanced)
     expect(keep.querySelector('.ks-list')).toHaveClass('n-2');
-    // the product without a photo is left out: no blank or placeholder tile
+    // the product without a photo is left out: no blank or placeholder tile. Ruling 433 (point
+    // 78): three photos are fewer than four, so one photo fills the card
     const imgs = [...(links[0] as HTMLElement).querySelectorAll('img')];
-    expect(imgs).toHaveLength(3);
+    expect(imgs).toHaveLength(1);
     expect(imgs[0]?.getAttribute('src')).toContain(PH(11));
-    expect((links[0] as HTMLElement).querySelectorAll('.ph-box')).toHaveLength(3);
+    expect((links[0] as HTMLElement).querySelectorAll('.ph-box')).toHaveLength(1);
+    expect((links[0] as HTMLElement).querySelector('.ks-thumbs')).toHaveClass('n-1');
 
     const viewed = screen.getByRole('region', { name: 'Your recently viewed items' });
     expect(within(viewed).getAllByRole('listitem')).toHaveLength(2);

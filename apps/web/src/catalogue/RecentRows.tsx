@@ -46,7 +46,10 @@ function useFreshViews(): boolean {
  * never a blank tile) and how many of them.
  */
 function KeepCard({ g }: { g: KeepShoppingGroup }) {
-  const shown = g.products.filter((p) => p.photo !== null);
+  // Ruling 433 (point 78): four photos of four products, each filling its cell; with fewer, one
+  // photo filling the card (never a small picture in an empty grey slab)
+  const all = g.products.filter((p) => p.photo !== null);
+  const shown = all.length >= 4 ? all.slice(0, 4) : all.slice(0, 1);
   return (
     <li className="ks-card">
       <a
@@ -62,7 +65,7 @@ function KeepCard({ g }: { g: KeepShoppingGroup }) {
           <Icon name="chevron" size={16} />
         </span>
         <span className={`ks-thumbs n-${shown.length}`} aria-hidden="true">
-          {shown.slice(0, 4).map((p) => (
+          {shown.map((p) => (
             <Photo key={p.id} id={p.photo?.id} alt="" />
           ))}
         </span>

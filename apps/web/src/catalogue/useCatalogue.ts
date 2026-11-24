@@ -100,8 +100,13 @@ export const useOffers = (f: OffersFilter) => useAccountQuery(offersPath(f), Off
 export const useOffer = (id: string) => useAccountQuery(offerPath(id), OfferResponse);
 
 /** A photo behind the session (decision 110), same-origin through the /v1 proxy. */
+/**
+ * A photo's address. Ruling 433 (point 78): a thumbnail is the card picture trimmed to the
+ * product's own edges (the API sends the thumbnail as it is when it has none), so every product
+ * fills its box the same; the full size is never trimmed.
+ */
 export const photoSrc = (id: string, size: 'thumb' | 'full') =>
-  `${API_BASE}/catalogue/photos/${encodeURIComponent(id)}?size=${size}`;
+  `${API_BASE}/catalogue/photos/${encodeURIComponent(id)}?size=${size}${size === 'thumb' ? '&fit=trim' : ''}`;
 
 /** What the band search treats as a document number too (amends decision 90.10). */
 export { DOC_NUMBER_RE } from '@mygronext/shared';
