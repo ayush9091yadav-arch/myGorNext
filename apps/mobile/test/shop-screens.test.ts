@@ -1323,6 +1323,8 @@ describe('Ruling 422: cards line up and read cleanly', () => {
         f,
       ).toHaveLength(n);
     }
+    // the Home hero's product cards leave out the model code too
+    expect(src('home/Hero.tsx')).toContain('{cardTitle(p.name, modelText(p.model))}');
   });
 
   it('the search hint is whole: the short one on a narrow screen', () => {
