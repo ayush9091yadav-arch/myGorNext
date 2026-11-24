@@ -213,6 +213,19 @@ export const hero = {
   stepHover: '#0F11110F',
 } as const;
 
+/** Ruling 427: the Home banners' stages (dark only inside a banner; same as the web's). */
+export const stage = {
+  ink: '#FFFFFF',
+  chip: '#FFFFFF',
+  plate: '#FFFFFF',
+  pillBg: 'rgba(255,255,255,0.18)',
+  pillLine: 'rgba(255,255,255,0.35)',
+  ctaLine: '#FCD200',
+  dots: 'rgba(15,17,17,0.45)',
+  dot: 'rgba(255,255,255,0.55)',
+  dotOn: '#FFFFFF',
+} as const;
+
 /** The gap between white cards on the grey page (Amazon's Home and lists). */
 export const cardGap = 8;
 

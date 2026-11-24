@@ -2292,3 +2292,35 @@ offer, a stock word, a badge, credit or anything about the dealer's account.
 (d) **No photo.** Text and a picture in one share would need a new native module
 (`react-native-share`) and the photos sit behind sign-in; skipped. No new dependency.
 Why: owner's word. Undo: remove the Share button (web `ShareButton`, phone `ShareProductButton`).
+
+## Ruling 427 (owner 24-11-2026, decided by Fable for the owner): the Home hero's banners are campaign stages
+
+The owner: the Home banners look bland; "like brand images in msi etc". Fable's direction,
+"Showroom: light aisles, lit stages": dark only inside the banner rectangle; the rest of the app
+stays Amazon light (#EAEDED page, white cards, yellow buttons; no dark mode).
+(a) **Two stages.** A brand banner shows the brand's own key visual of what the offer covers
+(the line's own picture when the covered product is in a line, "asus-tuf"; else a picture of its
+category; gaming laptops by their SAP name), full bleed and cropped on its focus point, under a
+#0B0F14 scrim on the words' side (85% phone, 92% computer, clear by 62 to 68%). With no such
+picture (never one of another category, never one that carries the brand's own words): a "lit
+stage", #0B0F14 (Bundles #232F3E) with one static glow in the brand's bright colour (TUF
+#F6A800, HP #0096D6, MSI #E60012 ..., New launches #19C39A, Bundles #FFD814) behind the
+product's photo on a white plate. Several pictures: one a day, in turn.
+(b) **Over either**: the brand's logo on a white chip (brands with a logo file), an uppercase
+eyebrow in the glow colour with a 2 px rule ("TUF Gaming", "Brand offers", "Just added", "With
+add-ons"), the headline in white ("Customer offers on ASUS TUF Gaming" when the offer's product
+is a line's; else as before), the offer pill (the real count and last day only), and a yellow
+Shop now (#FFD814). Dots in a dark capsule; a hard edge at the foot, the cards float over it
+with a shadow. Phone 390 x 320 (the cards over its last 84 px); computer 420 high, at most 1500
+wide (cards over the last 96 px), arrows as white circles on hover.
+(c) **Data.** The API sends, per auto banner, the brand's kit key, the line, the key visual and
+the eyebrow (all optional: an older app ignores them, an older API sends none and the app draws a
+lit stage); it picks them from the newest covered product's SAP name and item group. Managed
+banners are lit stages as they are. Never a price, a discount, a rating or a stock word.
+(d) **New key visuals** (14, in SOURCES.md with their pages): MSI (Raider 16, Titan 18, Raider
+18, Katana), HP OMEN (3), ASUS TUF A16, Dell (monitor desk, PowerEdge), Voltas water heater,
+Intex TV, Midea air fryers, Bosch refrigerators; each with a focus point.
+Kept: the carousel's swipe and timing (5 s, paused on touch, hover or focus; none with reduced
+motion), the slide and click events, the targets.
+Why: owner's word. Undo: drop `kit`, `line`, `art` and `eyebrow` from the banner (the app falls
+back to lit stages) or revert the merge.

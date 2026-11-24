@@ -22,6 +22,7 @@ vi.mock('react-native-svg', () => ({
   default: 'Svg',
   Defs: 'Defs',
   LinearGradient: 'LinearGradient',
+  RadialGradient: 'RadialGradient',
   Stop: 'Stop',
   Rect: 'Rect',
   Path: 'Path',
@@ -52,13 +53,14 @@ vi.mock('../src/api/client', () => ({
 const hero = await import('../src/home/Hero');
 const hh = await import('../src/home/HomeHero');
 const shopUi = await import('../src/shop/ui');
+const bl = await import('../src/shop/BrandLogo');
 const { hero: tokens, t } = await import('@mygronext/ui');
 
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
 }
-const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText, bl.ArtPicture]);
 function expand(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(expand);
   if (!node || typeof node !== 'object' || !('props' in node)) return node;
@@ -184,6 +186,47 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(onDot).toHaveBeenCalledWith(1);
     press(link);
     expect(onOpen).toHaveBeenCalledWith(banner(1));
+  });
+
+  it('Ruling 427: a key-visual stage (art on its focus point, logo chip, eyebrow) and a lit stage', () => {
+    const art = {
+      wide: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-1600.webp',
+      narrow: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-800.webp',
+      wideJpg: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-1600.jpg',
+      narrowJpg: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-800.jpg',
+      w: 1600,
+      h: 1054,
+      focal: 'center' as const,
+      fx: 40,
+      fy: 45,
+      hasText: false,
+      textSide: null,
+      alt: 'ASUS TUF A16',
+    };
+    const kv = render(hero.BannerFace, {
+      b: banner(1, { kit: 'asus', line: 'asus-tuf', art, eyebrow: 'TUF Gaming' }),
+      tone: 0,
+      width: 390,
+      height: 320,
+    });
+    const pics = all(kv).filter((e) => e.type === bl.ArtPicture);
+    // the key visual (cropped on its focus point: absolutely placed) and the logo on its chip
+    expect(pics.map((p) => p.props['label'])).toEqual(['ASUS TUF A16', 'ASUS logo']);
+    expect((pics[0]?.props['style'] as { position: string }).position).toBe('absolute');
+    expect(textOf(kv)).toContain('TUF GAMING');
+    expect(textOf(kv)).toContain('Shop now');
+    expect(all(kv).some((e) => e.type === shopUi.Photo)).toBe(false);
+    const lit = render(hero.BannerFace, {
+      b: banner(2, { eyebrow: 'Just added' }),
+      tone: 1,
+      width: 390,
+      height: 320,
+    });
+    expect(all(lit).some((e) => e.type === shopUi.Photo)).toBe(true);
+    expect(all(lit).some((e) => e.type === bl.ArtPicture)).toBe(false);
+    expect(all(lit).some((e) => e.type === 'RadialGradient')).toBe(true);
+    expect(textOf(lit)).toContain('JUST ADDED');
+    expect(textOf(kv) + textOf(lit)).not.toMatch(/₹|buy for|%/i);
   });
 
   it('cards: one per kind with data, in order; a price only when the API sent one', () => {

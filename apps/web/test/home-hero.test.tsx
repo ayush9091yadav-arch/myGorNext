@@ -18,7 +18,7 @@ const banner = (n: number, over: Partial<HomeBanner> = {}): HomeBanner => ({
   id: n === 1 ? 'offer-nimbus' : n === 2 ? 'new' : 'bundles',
   source: 'auto',
   headline: n === 1 ? 'Nimbus customer offers' : n === 2 ? 'New launches' : 'Bundles',
-  sub: n === 1 ? '2 offers live · till 14 Dec' : '3 products added in the last 60 days',
+  sub: n === 1 ? '2 offers live · till 14 Dec' : '3 added in the last 60 days',
   brand: n === 1 ? 'Nimbus' : null,
   photo: { id: PH(40 + n) },
   image: null,
@@ -135,6 +135,54 @@ describe('rich Home (Ruling 419, web)', () => {
     a.addEventListener('click', (e) => e.preventDefault(), { once: true });
     a.click();
     expect(called('banner_click', 'offer-nimbus')).toBe(true);
+  });
+
+  it('Ruling 427: a key-visual stage (the art, the logo chip, the eyebrow) and a lit stage (the plate)', async () => {
+    const art = {
+      wide: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-1600.webp',
+      narrow: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-800.webp',
+      wideJpg: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-1600.jpg',
+      narrowJpg: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-800.jpg',
+      w: 1600,
+      h: 1054,
+      focal: 'center' as const,
+      fx: 40,
+      fy: 45,
+      hasText: false,
+      textSide: null,
+      alt: 'ASUS TUF A16 in a red tunnel',
+    };
+    await open(me(), {
+      'GET /catalogue/home/hero': [
+        heroReply([
+          banner(1, {
+            id: 'offer-asus',
+            headline: 'Customer offers on ASUS TUF Gaming',
+            kit: 'asus',
+            line: 'asus-tuf',
+            art,
+            eyebrow: 'TUF Gaming',
+          }),
+          banner(2, { eyebrow: 'Just added' }),
+        ]),
+      ],
+    });
+    const region = await screen.findByRole('region', { name: 'Highlights' });
+    const [kv, lit] = within(region).getAllByRole('listitem') as HTMLElement[];
+    expect(kv).toHaveClass('is-art');
+    expect(kv!.style.getPropertyValue('--glow')).toBe('#F6A800');
+    const pic = kv!.querySelector('.hh-art img') as HTMLImageElement;
+    expect(pic.getAttribute('src')).toContain('asus-tuf-a16-red-tunnel-1600.jpg');
+    expect(pic.style.objectPosition).toBe('40% 45%');
+    // the art is decoration (the link says the words)
+    expect(pic.getAttribute('alt')).toBe('');
+    expect(kv!.querySelector('.hh-chip img')?.getAttribute('alt')).toBe('ASUS logo');
+    expect(kv!.querySelector('.hh-eyebrow')?.textContent).toBe('TUF Gaming');
+    expect(kv!.querySelector('.hh-plate')).toBeNull();
+    expect(lit).toHaveClass('is-lit');
+    expect(lit!.querySelector('.hh-plate img')).not.toBeNull();
+    expect(lit!.querySelector('.hh-chip')).toBeNull();
+    expect(region.textContent).not.toMatch(/₹|buy for|%/i);
   });
 
   it('cards over the banner: offers for you, buy it again, outstanding due, wish list; each only with data', async () => {

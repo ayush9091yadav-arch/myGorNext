@@ -24,6 +24,7 @@ vi.mock('react-native-svg', () => ({
   Circle: 'Circle',
   Defs: 'Defs',
   LinearGradient: 'LinearGradient',
+  RadialGradient: 'RadialGradient',
   Stop: 'Stop',
 }));
 vi.mock('react-native-safe-area-context', () => ({

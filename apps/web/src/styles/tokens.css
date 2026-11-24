@@ -98,6 +98,26 @@
   --hero-dot: #8d9696;
   --hero-step-hover: #0f11110f;
   --shadow-hero-card: 0 2px 8px -2px rgba(15, 17, 17, 0.16);
+  /* Ruling 427: the banners' stages (dark only inside a banner) */
+  --stage-base: #0b0f14;
+  --stage-ink: #ffffff;
+  --stage-scrim-strong: rgb(11 15 20 / 94%);
+  --stage-scrim: rgb(11 15 20 / 90%);
+  --stage-scrim-mid: rgb(11 15 20 / 75%);
+  --stage-scrim-mid-wide: rgb(11 15 20 / 80%);
+  --stage-plate-shadow: 0 20px 60px rgb(0 0 0 / 50%);
+  --stage-scrim-clear: rgb(11 15 20 / 0%);
+  --stage-pill-bg: rgb(255 255 255 / 18%);
+  --stage-pill-line: rgb(255 255 255 / 35%);
+  --stage-chip-line: rgb(15 17 17 / 8%);
+  --stage-text-shadow: 0 1px 12px rgb(0 0 0 / 30%);
+  --stage-plate-line: rgb(255 255 255 / 10%);
+  --stage-dots: rgb(15 17 17 / 45%);
+  --stage-dot: rgb(255 255 255 / 55%);
+  --stage-cta-line: #fcd200;
+  --stage-cta-hover: #f7ca00;
+  --stage-step-shadow: 0 2px 8px rgb(15 17 17 / 25%);
+  --shadow-float: 0 2px 8px rgb(15 17 17 / 14%);
   --page-bg: #eaeded; /* the page behind the cards: Home, lists, Shop */
   --card-bg: #ffffff; /* cards and sections on the page */
   --card-gap: 8px; /* the gap between cards */

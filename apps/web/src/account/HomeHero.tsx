@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   BANNER_AUTO_MS,
   cardTitle,
@@ -13,6 +20,8 @@ import {
   can,
   dayMonth,
   heroCards,
+  heroKit,
+  heroStage,
   istToday,
   nextBanner,
   shortcutsFor,
@@ -22,6 +31,8 @@ import {
   type HomeBanner,
   type Shortcut,
 } from '@mygronext/shared';
+import { BrandLogo } from '../catalogue/BrandLogo';
+import { ArtPicture } from '../catalogue/BrandShowcase';
 import { CardPrice, Photo, WordClamp } from '../catalogue/ProductCard';
 import { listHash, offersHash, productHash, useCatalogueHome } from '../catalogue/useCatalogue';
 import { orderingOf } from '../orders/cart';
@@ -85,9 +96,6 @@ const SHORTCUT_ICON: Record<Shortcut['key'], IconName> = {
   letters: 'documents',
   brands: 'brands',
 };
-
-/** The tones the banners take in turn (tokens; the face fades into the page at its foot). */
-const TONES = 3;
 
 /** The round shortcut row. */
 export function ShortcutRow({
@@ -191,34 +199,7 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
         }}
       >
         {banners.map((b, i) => (
-          <li
-            key={b.id}
-            className={`hh-slide tone-${i % TONES}`}
-            aria-roledescription="slide"
-            aria-label={`${i + 1} of ${banners.length}`}
-          >
-            <a
-              href={bannerHref(b.target)}
-              onClick={() => recordUsage('banner_click', b.id)}
-              tabIndex={i === index ? 0 : -1}
-            >
-              <span className="hh-words">
-                <span className="hh-head">{b.headline}</span>
-                {b.sub !== null && <span className="hh-sub">{b.sub}</span>}
-                {/* Ruling 424: Amazon's black call-to-action pill in place of the brand tag */}
-                <span className="hh-cta" aria-hidden="true">
-                  Shop now
-                </span>
-              </span>
-              <span className="hh-plate">
-                {b.photo !== null ? (
-                  <Photo id={b.photo.id} alt="" size="full" eager={i === 0} />
-                ) : b.image !== null ? (
-                  <img src={b.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} />
-                ) : null}
-              </span>
-            </a>
-          </li>
+          <BannerSlide key={b.id} b={b} i={i} count={banners.length} current={i === index} />
         ))}
       </ul>
       {banners.length > 1 && (
@@ -254,6 +235,77 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * Ruling 427: one banner as a campaign stage. With the brand's key visual: the picture full
+ * bleed under a dark scrim on the words' side. Without: a near-black stage, one glow in the
+ * brand's colour behind the product's photo on a white plate. Over either: the brand's logo on
+ * a white chip, the eyebrow (the line, "Brand offers"), the headline, the offer pill (real
+ * counts and dates) and a yellow Shop now.
+ */
+function BannerSlide({
+  b,
+  i,
+  count,
+  current,
+}: {
+  b: HomeBanner;
+  i: number;
+  count: number;
+  current: boolean;
+}) {
+  const stage = heroStage(b);
+  const kit = heroKit(b.kit);
+  const art = b.art ?? null;
+  const style = {
+    '--stage': stage.base,
+    '--glow': stage.glow,
+    '--glow-a': `${Math.round(stage.glowAlpha * 100)}%`,
+    '--eyebrow': stage.eyebrow,
+  } as CSSProperties;
+  return (
+    <li
+      className={cx('hh-slide', art !== null ? 'is-art' : 'is-lit')}
+      style={style}
+      aria-roledescription="slide"
+      aria-label={`${i + 1} of ${count}`}
+    >
+      <a
+        href={bannerHref(b.target)}
+        onClick={() => recordUsage('banner_click', b.id)}
+        tabIndex={current ? 0 : -1}
+      >
+        {art !== null && (
+          <span className="hh-art" aria-hidden="true">
+            <ArtPicture img={{ ...art, alt: '' }} sizes="100vw" eager={i === 0} />
+          </span>
+        )}
+        <span className="hh-words">
+          {kit !== null && kit.logo !== null && kit.slugs[0] !== undefined && (
+            <span className="hh-chip">
+              <BrandLogo slug={kit.slugs[0]} box={{ w: 96, h: 28 }} fill={0.62} />
+            </span>
+          )}
+          {b.eyebrow && <span className="hh-eyebrow">{b.eyebrow}</span>}
+          <span className="hh-head">{b.headline}</span>
+          {b.sub !== null && <span className="hh-pill">{b.sub}</span>}
+          <span className="hh-cta" aria-hidden="true">
+            Shop now
+          </span>
+        </span>
+        {art === null && (
+          <span className="hh-plate">
+            {b.photo !== null ? (
+              <Photo id={b.photo.id} alt="" size="full" eager={i === 0} />
+            ) : b.image !== null ? (
+              <img src={b.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} />
+            ) : null}
+          </span>
+        )}
+      </a>
+    </li>
   );
 }
 

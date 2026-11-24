@@ -205,11 +205,14 @@ describe('GET /v1/catalogue/home/hero', () => {
       target: { type: 'offers', brand: 'synthobrand' },
     });
     expect(s?.sub).toMatch(/^2 offers live · till /);
+    // Ruling 427: a brand with no kit (a test brand) is a lit stage: no key visual, the eyebrow
+    expect(s).toMatchObject({ kit: null, line: null, art: null, eyebrow: 'Brand offers' });
+    expect(n?.eyebrow).toBe('Just added');
     expect(t?.sub).toBe('1 offer live · ends today');
     expect(t?.photo?.id).toBe(tvPhoto);
     expect(t?.target.type).toBe('offer');
     expect(n?.photo?.id).toBe(lapPhoto);
-    expect(b?.sub).toBe('1 product comes with add-ons');
+    expect(b?.sub).toBe('1 with add-ons');
     // Rulings 92, 347, 104: never a price, a computed figure, stock or a promised day.
     expect(body).not.toMatch(/buy for|₹|"eta"|expected|arriv/i);
     expect(stockKeysIn(JSON.parse(body))).toEqual([]);

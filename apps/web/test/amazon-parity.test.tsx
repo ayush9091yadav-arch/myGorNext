@@ -146,7 +146,13 @@ describe('Ruling 424: the Home shortcut row is one look (web)', () => {
     expect(css).not.toMatch(/\.hh-circle\.is-icon/);
     const src = read('account/HomeHero.tsx');
     expect(src).toMatch(/brands: 'brands',/);
-    expect(src).not.toMatch(/BrandsMark|BrandLogo|SHORTCUT_BRAND_LOGOS/);
+    expect(src).not.toMatch(/BrandsMark|SHORTCUT_BRAND_LOGOS/);
+    // the shortcut row draws no logo (a brand's own banner may: Ruling 427)
+    const row = src.slice(
+      src.indexOf('export function ShortcutRow'),
+      src.indexOf('export function BannerCarousel'),
+    );
+    expect(row).not.toMatch(/BrandLogo/);
     expect(src).not.toMatch(/is-icon/);
   });
 });

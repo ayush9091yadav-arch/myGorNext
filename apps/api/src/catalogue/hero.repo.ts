@@ -162,6 +162,8 @@ export async function offerBrands(tx: DealerTx, today: string): Promise<OfferBra
     offer_id: string | null;
     ends_on: string;
     photo_id: string | null;
+    item_name: string | null;
+    group_name: string | null;
   }>(
     `WITH live AS (
        SELECT o.id, b.id AS brand_id, b.slug, b.name, o.valid_to
@@ -171,14 +173,20 @@ export async function offerBrands(tx: DealerTx, today: string): Promise<OfferBra
      SELECT l.slug, l.name, count(DISTINCT l.id)::int AS count,
             CASE WHEN count(DISTINCT l.id) = 1 THEN min(l.id::text) END AS offer_id,
             to_char(max(l.valid_to), 'YYYY-MM-DD') AS ends_on,
-            (SELECT p.id FROM cover c
-               JOIN catalogue.item i ON i.id = c.item_id
-               JOIN catalogue.photo p ON p.item_id = i.id AND p.ord = (
-                 SELECT min(p2.ord) FROM catalogue.photo p2 WHERE p2.item_id = i.id)
-              WHERE c.offer_id IN (SELECT id FROM live l2 WHERE l2.brand_id = l.brand_id)
-              ORDER BY i.created_on DESC, i.id LIMIT 1) AS photo_id
+            pick.photo_id, pick.item_name, pick.group_name
        FROM live l
-      GROUP BY l.brand_id, l.slug, l.name
+       -- the newest covered product with a photo: the banner's photo, and (Ruling 427) its
+       -- name and group, which choose the line and the brand's key visual
+       LEFT JOIN LATERAL (
+         SELECT p.id AS photo_id, i.name AS item_name, g.name AS group_name
+           FROM cover c
+           JOIN catalogue.item i ON i.id = c.item_id
+           JOIN catalogue.item_group g ON g.id = i.group_id
+           JOIN catalogue.photo p ON p.item_id = i.id AND p.ord = (
+             SELECT min(p2.ord) FROM catalogue.photo p2 WHERE p2.item_id = i.id)
+          WHERE c.offer_id IN (SELECT id FROM live l2 WHERE l2.brand_id = l.brand_id)
+          ORDER BY i.created_on DESC, i.id LIMIT 1) pick ON true
+      GROUP BY l.brand_id, l.slug, l.name, pick.photo_id, pick.item_name, pick.group_name
       ORDER BY count(DISTINCT l.id) DESC, l.name
       LIMIT $2`,
     [today, MAX_HOME_BANNERS],
@@ -190,6 +198,10 @@ export async function offerBrands(tx: DealerTx, today: string): Promise<OfferBra
     offerId: x.offer_id,
     endsOn: x.ends_on,
     photoId: x.photo_id,
+    item:
+      x.item_name !== null && x.group_name !== null
+        ? { name: x.item_name, group: x.group_name }
+        : null,
   }));
 }
 
