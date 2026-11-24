@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -113,5 +113,108 @@ describe('point 30: "Ask the price" on a Price on request card', () => {
     await screen.findAllByText('Price on request');
     await waitFor(() => expect(calls.some((c) => c.key === 'GET /team')).toBe(true));
     expect(screen.queryByRole('link', { name: /^Ask the price/ })).toBeNull();
+  });
+});
+
+/** A window of `width` px for matchMedia's min-width queries. */
+function widthIs(width: number) {
+  vi.stubGlobal('matchMedia', (q: string) => {
+    const m = /min-width:\s*(\d+)px/.exec(q);
+    const max = /max-width:\s*(\d+)px/.exec(q);
+    const matches = m ? width >= Number(m[1]) : max ? width <= Number(max[1]) : false;
+    return {
+      matches,
+      media: q,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      onchange: null,
+      dispatchEvent: () => false,
+    };
+  });
+}
+
+describe('point 23: Grid | List on a computer', () => {
+  const list = () =>
+    catList([
+      card(1, { specLine: 'Core i5 · 16 GB · 512 GB', category: 'IT' }),
+      card(2, { category: 'IT' }),
+    ]);
+  afterEach(() => {
+    try {
+      window.localStorage.clear();
+    } catch {
+      // none
+    }
+  });
+
+  it('from 1024 px: List shows one row per product with the photo, model, specs, price, units and Add; the choice is kept', async () => {
+    widthIs(1500);
+    const user = await open(
+      '#products?category=IT',
+      me({ features: { deliveries: true, messages: true, ordering: true } }),
+      [
+        [/^GET \/catalogue\/products\?/, list()],
+        [
+          /^GET \/cart$/,
+          ok({
+            data: { lines: [], units: 0, totalInclGst: '0.00', ready: false, saved: [] },
+            asOf: '2026-11-20T05:45:00.000Z',
+          }),
+        ],
+      ],
+    );
+    const view = await screen.findByRole('group', { name: 'View' });
+    expect(within(view).getByRole('button', { name: 'Grid' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(within(view).getByRole('button', { name: 'List' }));
+    const rows = screen.getByRole('list', { name: 'Products' });
+    expect(rows).toHaveClass('dense');
+    const first = rows.querySelectorAll('li')[0]!;
+    expect(first).toHaveTextContent('NB-1');
+    expect(first).toHaveTextContent('Core i5 · 16 GB · 512 GB');
+    expect(first).toHaveTextContent('₹54,990');
+    expect(first.querySelector('img, .ph-box')).not.toBeNull();
+    expect(within(first).getByRole('textbox', { name: /^Units of Nimbus Book 1/ })).toHaveValue(
+      '1',
+    );
+    expect(
+      within(first).getByRole('button', { name: /^Add Nimbus Book 1 .* to cart$/ }),
+    ).toHaveTextContent('Add');
+    expect(window.localStorage.getItem('mygronext.listView')).toBe('list');
+    cleanup();
+    clearAccountCache();
+    // the next visit opens on List
+    await open('#products?category=IT', me(), [[/^GET \/catalogue\/products\?/, list()]]);
+    expect(await screen.findByRole('list', { name: 'Products' })).toHaveClass('dense');
+  });
+
+  it('under 1024 px: no toggle, the usual cards (a stored List does not apply)', async () => {
+    widthIs(900);
+    window.localStorage.setItem('mygronext.listView', 'list');
+    await open('#products?category=IT', me(), [[/^GET \/catalogue\/products\?/, list()]]);
+    expect(await screen.findByRole('list', { name: 'Products' })).not.toHaveClass('dense');
+    expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
+  });
+
+  it('storage that throws: the page still works and starts on Grid', async () => {
+    widthIs(1500);
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const user = await open('#products?category=IT', me(), [
+      [/^GET \/catalogue\/products\?/, list()],
+    ]);
+    const view = await screen.findByRole('group', { name: 'View' });
+    await user.click(within(view).getByRole('button', { name: 'List' }));
+    expect(screen.getByRole('list', { name: 'Products' })).toHaveClass('dense');
+    get.mockRestore();
+    set.mockRestore();
   });
 });

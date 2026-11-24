@@ -228,6 +228,16 @@ const PATHS = {
   ),
   share: <path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1" />,
   minus: <path d="M5 12h14" />,
+  /* Ruling 433: the list's Grid | List views */
+  grid: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" />
+    </>
+  ),
+  list: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
   filter: (
     <>
       <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />

@@ -129,39 +129,86 @@ export function AddToCart({
   productId,
   priced,
   compact,
+  dense,
   name,
 }: {
   productId: string;
   /** True only when a GST-inclusive figure is shown for this product. */
   priced: boolean;
   compact?: boolean;
+  /**
+   * Ruling 433 (review point 23): a List view row: a units box and "Add"; the line's stepper
+   * once the product is in the cart (as a card).
+   */
+  dense?: boolean;
   /** The product's name, for the button's accessible name on a card. */
   name?: string;
 }) {
   const firmId = useMe().firm.id;
   const { place } = useOrdering();
   const [units, setUnits] = useState(1);
+  const [typed, setTyped] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { cart } = useCartState();
   if (!place || !priced) return null;
-  const inCart = compact ? cart?.lines.find((l) => l.product.id === productId) : undefined;
+  const inCart = compact || dense ? cart?.lines.find((l) => l.product.id === productId) : undefined;
   if (inCart) return <CardStepper lineId={inCart.id} units={inCart.units} name={name} />;
 
-  async function add() {
+  async function add(n = units) {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const cart = await addToCart(firmId, productId, compact ? 1 : units);
-      setDone(cart.lines.find((l) => l.product.id === productId)?.units ?? units);
+      const cart = await addToCart(firmId, productId, compact ? 1 : n);
+      setDone(cart.lines.find((l) => l.product.id === productId)?.units ?? n);
     } catch (err) {
       setDone(null);
       setError(orderErrorText(err instanceof ApiError ? err.code : undefined));
     } finally {
       setBusy(false);
     }
+  }
+
+  if (dense) {
+    // a box being typed in holds its text; it settles to 1..50 when it is left or used
+    const typedUnits = () => (typed === null ? units : clamp(Number(typed)));
+    return (
+      <div className={cx('atc atc-dense', busy && 'busy')}>
+        <input
+          className="atc-units"
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={2}
+          aria-label={name ? `Units of ${name}` : 'Units'}
+          value={typed ?? String(units)}
+          disabled={busy}
+          onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
+          onBlur={() => {
+            setUnits(typedUnits());
+            setTyped(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void add(typedUnits());
+          }}
+        />
+        <button
+          type="button"
+          className={cx('btn atc-btn', busy && 'busy')}
+          aria-label={name ? `Add ${name} to cart` : undefined}
+          onClick={() => void add(typedUnits())}
+        >
+          <span className="btn-label">Add</span>
+        </button>
+        {error && (
+          <p className="msg bad" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
   }
 
   return (
