@@ -1297,3 +1297,67 @@
   line-height: 20px;
   color: #565959;
 }
+
+/* Ruling 429 (Showroom Phase 3): the subtotal as a floating white card (sticky under the band on
+   a phone, beside the lines on a computer), 64 px photo plates, quieter Remove and Save links */
+.cart .cart-top,
+.cart .cart-sum {
+  border: 0;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-float);
+}
+@media (max-width: 767px) {
+  .cart .cart-top {
+    position: sticky;
+    top: var(--cart-top, 0px);
+    z-index: 5;
+    /* full width on a phone: a bar with a shadow (Fable's review) */
+    border-radius: 0;
+  }
+  .app .cart .cl-links .cl-remove {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 4px;
+  }
+  .cart .cl-links {
+    gap: 0 20px;
+  }
+}
+.cart .cl {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.cart .cl-art {
+  width: 64px;
+}
+.cart .cl-art .ph-box {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: var(--photo-bg);
+}
+.app .cart .cl-links .cl-remove {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 400;
+  text-decoration: none;
+}
+.app .cart .cl-links .cl-remove:not(:disabled):hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+.cart .cl-links {
+  gap: 4px 16px;
+}
+@media (min-width: 768px) {
+  .cart .cl {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+  .cart .cart-sum {
+    border: 0;
+  }
+}

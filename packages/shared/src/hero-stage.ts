@@ -87,7 +87,7 @@ const NOT_A_STAGE = new Set(['bosch-refrigerator-range']);
  * A picture that works full bleed behind the words on the left: its subject in the middle or to
  * the right (fx 50 and more), and wide enough (3:2 or wider-ish) for the computer's 1500 x 420.
  */
-const stageable = (a: ArtEntry): boolean =>
+export const stageable = (a: ArtEntry): boolean =>
   !a.hasText && !NOT_A_STAGE.has(a.stem) && a.fx >= 50 && a.w / a.h >= 1.3;
 
 /** Day number of an ISO date (rotates the key visuals day by day). */

@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   ProductResponse,
   ProductsResponse,
   SimilarResponse,
   aboutItem,
+  brandRule,
   brandSlugOf,
   visitStoreLabel,
   can,
@@ -23,6 +32,7 @@ import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
 import { BoughtTogether } from './BoughtTogether';
+import { BrandLogo } from './BrandLogo';
 import { WishButton } from '../orders/wish';
 import { ShareButton } from './ShareButton';
 import { PageBadges } from './Badges';
@@ -304,6 +314,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   const model = modelText(p.model);
   const partNo = specValue(p.partNo);
   const about = aboutItem(p.name);
+  const rule = brandRule(p.brandSlug);
   const specsBlock = (
     <section className="mod pp-specs" aria-labelledby="h-specs">
       <h2 id="h-specs" className="sec-title">
@@ -342,8 +353,14 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
             <div className="pp-brandrow">
               {/* Ruling 418: Amazon's "Visit the HP store" under the brand's name. */}
               {p.brandSlug ? (
-                <a className="pp-brand pp-store" href={brandHash(p.brandSlug)}>
-                  {visitStoreLabel(p.brand)}
+                <a
+                  className={cx('pp-brand pp-store', rule !== null && 'has-rule')}
+                  href={brandHash(p.brandSlug)}
+                  style={rule !== null ? ({ '--pp-rule': rule } as CSSProperties) : undefined}
+                >
+                  {/* Ruling 429: the brand's 4 px colour block and its logo on a chip */}
+                  <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} decorative />
+                  <span className="pp-store-label">{visitStoreLabel(p.brand)}</span>
                 </a>
               ) : (
                 <p className="pp-brand">{p.brand}</p>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   orderErrorText,
   rupees,
@@ -9,7 +9,9 @@ import {
 } from '@mygronext/shared';
 import { ApiError } from '../api/client';
 import { Icon } from '../account/icons';
+import { EmptyState } from '../account/EmptyState';
 import { HelpCard, Skeleton, cx } from '../account/ui';
+import { useBandHeight } from '../catalogue/useBandHeight';
 import { CATEGORY_GLYPH } from '../catalogue/CategoryGrid';
 import { Photo, PriceFig, WordClamp } from '../catalogue/ProductCard';
 import { productHash } from '../catalogue/useCatalogue';
@@ -277,8 +279,14 @@ export function CartPage() {
   useEffect(() => loadCart(firmId), [firmId]);
 
   const lines = cart?.lines ?? [];
+  // Ruling 429: the subtotal card sticks under the app's band on a phone
+  const top = useBandHeight();
   return (
-    <section className="page cart" aria-labelledby="t-cart">
+    <section
+      className="page cart"
+      aria-labelledby="t-cart"
+      style={{ '--cart-top': `${top}px` } as CSSProperties}
+    >
       <div className="page-head">
         <h1 id="t-cart" className="page-title" tabIndex={-1}>
           Cart
@@ -299,10 +307,7 @@ export function CartPage() {
         )
       ) : lines.length === 0 ? (
         <div className="mod cart-empty">
-          <p className="empty-big">Your cart is empty.</p>
-          <a className="btn primary cart-go" href="#shop">
-            <span className="btn-label">Go to Shop</span>
-          </a>
+          <EmptyState kind="cart" />
         </div>
       ) : (
         <div className="cart-cols">

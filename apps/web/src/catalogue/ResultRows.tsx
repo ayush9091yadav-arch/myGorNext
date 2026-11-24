@@ -21,6 +21,7 @@ import {
   type ProductCard as Card,
   modelText,
 } from '@mygronext/shared';
+import { EmptyState } from '../account/EmptyState';
 import { AddToCart } from '../orders/AddToCart';
 import { WishHeart } from '../orders/wish';
 import { CardPrice, Photo } from './ProductCard';
@@ -223,10 +224,7 @@ export function NoResults({ term }: { term: string }) {
   return (
     <div className="nores">
       <div className="nores-head">
-        <h2 className="nores-title">No products match “{term}”</h2>
-        <p className="nores-tips">
-          Check the spelling, try fewer words, or search by a model or part number.
-        </p>
+        <EmptyState kind="noResults" title={`No products match “${term}”`} />
       </div>
       {groups.length > 0 && <Shortcuts id="types" title="Popular types" tiles={groups} />}
       {brands.length > 0 && <Shortcuts id="brands" title="Shop by brand" tiles={brands} />}

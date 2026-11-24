@@ -2361,3 +2361,40 @@ Unchanged: what each module shows, its order (shop first, Ruling 127), the data 
 the product list's brand counts, the same read Shop makes). Never a price on a tile, a count
 that is not real, a credit limit, or which approval is pending.
 Why: owner's word. Undo: revert the merge.
+
+## Ruling 429 (owner 24-11-2026, decided by Fable for the owner): Shop, brand store, product, cart and empty states, Showroom Phase 3
+
+The owner: the shop pages should carry the same "Showroom: light aisles, lit stages" look as Home
+(Rulings 427, 428). Fable's direction (Phase 3): dark only inside a brand store's header and a
+dark category's band; product cards, the cart and orders stay white on the #EAEDED page.
+(a) **Brand store header** (a brand with a kit): a stage, 160 px on a phone and 240 px on a
+computer: one of the brand's own key visuals (in SOURCES.md; no words of the brand's own, the
+subject on the right, wide) under the #0B0F14 scrim on the words' side, never the picture the
+store's carousel shows, one a day in turn; with none left, a lit stage (#0B0F14 and the brand's
+glow from Ruling 427, HP #0096D6, Toshiba #E61E1E ...). Over it the logo on a white chip (the
+wordmark tile when there is no logo file), "Welcome to HP" in white (phone 26/30 700, computer
+44/48 800) and the real count line. The slanted colour shape is gone. A 3 px rule in the
+brand's colour (HP #024AD8) runs under the store's tabs. A brand without a kit keeps its panel.
+(b) **Category band** on the Shop landing: at least 96 px on a phone and 140 px on a computer, in
+the category's look: IT on #0B0F14 with the IT glow #3B82D6, consumer electronics (TV) with
+#C0489A, home appliances #E3F4F6, the rest #FBEEE3 with a white highlight (no more yellow fill).
+The title, the real counts (products, brands, with customer offers) and a yellow "See all N
+products" (#FFD814, edge #FFA41C); the group photos sit on white plates.
+(c) **Product page**: "Visit the HP store" carries a 4 px block in the brand's colour and the
+brand's logo on a white chip (brands with a kit and a logo file only); the price box (price,
+units, Add to cart, Wish List) is a floating white card (shadow --shadow-float); the customer
+offers are cards on #FFF8E1 with a #F3DC9B edge.
+(d) **Cart**: the subtotal and Proceed are a floating white card, pinned under the band while the
+lines scroll on a phone (the web's computer layout keeps it beside the lines); product photos on
+64 px plates; Remove and Save for later as quiet 13 px links in the link colour.
+(e) **Empty states** (cart, Wish List, no search results): one 40 px line icon (cart, heart,
+search) in a 96 px #FFF4CC circle, an 18/700 headline, one 14 px line and one yellow "Go to
+Shop". The copy is kept ("Your cart is empty.", "Add products from the Shop."; "Your Wish List
+is empty."; "No products match ..." and the spelling tip). On the phone the button shows where
+there is a Shop to go to.
+Unchanged: every rule on prices and offers (never "Buy for" or a net price on a brand offer, no
+figure worked from an offer), what each page shows and its reads (no new API field), the
+store's tabs, search, carousel and banners, the Proceed step's colour. Never a rating, an
+invented count or discount, a stock word, a delivery promise, a credit limit or which approval
+is pending. Fable reviewed the shots.
+Why: owner's word. Undo: revert the merge.

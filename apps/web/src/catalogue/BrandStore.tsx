@@ -37,6 +37,8 @@ import {
   wordmark,
   kitByKey,
   welcomeTitle,
+  artImage,
+  storeStage,
   type BrandStore as Store,
   type BrandStoreSection,
   type ProductCard as Card,
@@ -51,7 +53,7 @@ import { useMe } from '../session';
 import { recordUsage, useUsageView } from '../usage';
 import { OfferCard } from './OfferCard';
 import { BrandLogo } from './BrandLogo';
-import { HeroCarousel, ShowcaseBanners } from './BrandShowcase';
+import { ArtPicture, HeroCarousel, ShowcaseBanners } from './BrandShowcase';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import { CatalogueAsOf, CatalogueNotice, Photo, ProductCard } from './ProductCard';
 import { listHash, productsPath, useBrandStore, useCatalogueQuery } from './useCatalogue';
@@ -396,34 +398,60 @@ function StoreHero({
   );
 }
 
+/** Today's date (local), for the store header's picture of the day. */
+const today = (): string => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
 /**
- * Ruling 423: Amazon's "Welcome to HP": the brand's official logo on the left, the big bold title
- * and the real count line, and the brand's colours as a slanted accent shape on the right edge.
- * A brand without a logo keeps its wordmark tile.
+ * Ruling 423: Amazon's "Welcome to HP": the brand's official logo, the big bold title and the
+ * real count line. Ruling 429 (Showroom Phase 3): on a stage, 160 px on a phone and 240 px on a
+ * computer: the brand's own key visual (never the one its carousel shows) under the dark scrim,
+ * or a lit stage (#0B0F14 and the brand's glow) with none; the logo on a white chip. A brand
+ * without a logo keeps its wordmark tile.
  */
 function WelcomeHeader({ d, tabs, priced }: { d: Store; tabs: boolean; priced: boolean }) {
   const kit = kitByKey(d.showcase.kit ?? '')!;
-  // two sizes, as the wordmark tile: the phone's box and the wide screen's
+  const shown = d.showcase.slides.flatMap((s) => (s.image ? [s.image.wide, s.image.narrow] : []));
+  const stage = storeStage(kit.key, shown, today());
+  // two sizes: the phone's chip and the wide screen's
   const logo = (
     <>
       <BrandLogo
         slug={d.brand.slug}
-        box={{ w: 84, h: 48 }}
-        fill={0.5}
+        box={{ w: 84, h: 28 }}
+        fill={0.8}
         src={d.showcase.logo}
         className="blogo bsw-logo-s"
       />
       <BrandLogo
         slug={d.brand.slug}
-        box={{ w: 140, h: 76 }}
-        fill={0.42}
+        box={{ w: 120, h: 40 }}
+        fill={0.8}
         src={d.showcase.logo}
         className="blogo bsw-logo-l"
       />
     </>
   );
   return (
-    <header className={cx('mod bs-hero bsw', !tabs && 'has-search')} aria-labelledby="t-brand">
+    <header
+      className={cx('mod bs-hero bsw', stage.art !== null && 'has-art', !tabs && 'has-search')}
+      aria-labelledby="t-brand"
+      style={{ '--bsw-glow': stage.glow } as CSSProperties}
+    >
+      {stage.art !== null ? (
+        <span className="bsw-art" aria-hidden="true">
+          <ArtPicture
+            img={{ ...artImage(stage.art), alt: '' }}
+            sizes="(min-width: 1500px) 1500px, 100vw"
+            eager
+          />
+        </span>
+      ) : (
+        <span className="bsw-glow" aria-hidden="true" />
+      )}
       <span className="bsw-logo">
         {d.showcase.logo || kit.logo !== null ? logo : <Wordmark name={kit.name} />}
       </span>
@@ -439,15 +467,6 @@ function WelcomeHeader({ d, tabs, priced }: { d: Store; tabs: boolean; priced: b
         </p>
         {!priced && <p className="bs-note">{NO_PRICE}</p>}
       </div>
-      <svg
-        className="bsw-shape"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <polygon points="58,0 100,0 100,100 18,100" fill={kit.color} />
-        <polygon points="44,0 51,0 11,100 4,100" fill={kit.accent} />
-      </svg>
       {!tabs && <SearchForm d={d} />}
     </header>
   );
@@ -490,9 +509,15 @@ function StoreBar({
     all[(at + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]?.focus();
   };
   const groupTabs = tabs.filter((t) => t.key !== 'offers');
+  // Ruling 429: a 3 px rule in the brand's colour under the tabs (a brand with a kit)
+  const rule = kitByKey(d.showcase.kit ?? '')?.color ?? null;
 
   return (
-    <nav className={cx('bs-bar', open && 'is-searching')} aria-label={`${d.brand.name} store menu`}>
+    <nav
+      className={cx('bs-bar', open && 'is-searching', rule !== null && 'has-rule')}
+      aria-label={`${d.brand.name} store menu`}
+      style={rule !== null ? ({ '--bs-rule': rule } as CSSProperties) : undefined}
+    >
       <div className="bs-tabs-wrap">
         {groupTabs.length > 0 && (
           <div

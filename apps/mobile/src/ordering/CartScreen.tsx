@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import {
   PLACE_ORDER_OFFLINE,
@@ -8,7 +8,7 @@ import {
   type CartLine,
 } from '@mygronext/shared';
 import { BackRow, ClampedName, Photo, PriceFig, CATEGORY_GLYPH } from '../shop/ui';
-import { fontFamily, t } from '../theme';
+import { fontFamily, lift, t } from '../theme';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
 import { errorText, orderingApi } from './api';
@@ -17,6 +17,7 @@ import { warning } from '../haptics';
 import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
 import { Block, Btn, Stepper, o } from './ui';
+import { EmptyState } from '../ui/EmptyState';
 
 /** Why a line cannot go as it is (Rulings 110, 244); never a stock word. */
 const PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
@@ -168,22 +169,10 @@ export function SavedLineView({
   );
 }
 
-/** The cart, hook-free: lines, the subtotal and "Proceed to review". */
-export function CartView({
-  cart,
-  busy,
-  error,
-  onUnits,
-  onRemove,
-  onReview,
-  onOrders,
-  onSave,
-  onMove,
-  onDeleteSaved,
-  offline = false,
-  pending = 0,
-  waitingAdds = 0,
-}: {
+/** The cart's props (the screen's and the tests'). */
+export interface CartViewProps {
+  /** Ruling 429: the empty cart's "Go to Shop" (absent: no button). */
+  onShop?: () => void;
   cart: Cart;
   busy: boolean;
   error: string;
@@ -201,99 +190,136 @@ export function CartView({
   pending?: number;
   /** Units added offline of products not in the cart yet. */
   waitingAdds?: number;
-}) {
+}
+
+/**
+ * The cart, hook-free, as a list of blocks (the screen pins the subtotal while the lines scroll,
+ * Ruling 429): the head, the subtotal and "Proceed to review", the lines, Saved for later.
+ * `sticky` is the subtotal's place in the list (null when the cart is empty).
+ */
+export function cartBlocks({
+  cart,
+  busy,
+  error,
+  onUnits,
+  onRemove,
+  onReview,
+  onOrders,
+  onSave,
+  onMove,
+  onDeleteSaved,
+  offline = false,
+  pending = 0,
+  waitingAdds = 0,
+  onShop,
+}: CartViewProps): { blocks: ReactElement[]; sticky: number | null } {
   const empty = cart.lines.length === 0 && waitingAdds === 0;
   const blocked = offline || pending > 0;
-  return (
-    <>
-      <View style={o.head}>
-        <Text style={o.title} accessibilityRole="header">
-          Cart
+  const blocks: ReactElement[] = [
+    <View key="head" style={o.head}>
+      <Text style={o.title} accessibilityRole="header">
+        Cart
+      </Text>
+      {!empty && (
+        <Text style={o.sub}>
+          {unitsText(cart.units)} · {cart.lines.length}{' '}
+          {cart.lines.length === 1 ? 'product' : 'products'}
         </Text>
-        {!empty && (
-          <Text style={o.sub}>
-            {unitsText(cart.units)} · {cart.lines.length}{' '}
-            {cart.lines.length === 1 ? 'product' : 'products'}
-          </Text>
-        )}
-      </View>
-      {empty ? (
-        <Block>
-          <Text style={o.body}>Your cart is empty. Add products from the Shop.</Text>
-        </Block>
-      ) : (
-        <>
-          <Block label="Subtotal">
-            {/* Ruling 424: Amazon's "Subtotal (N items): ₹X" over a full-width Proceed */}
-            <Text style={c.subtotal}>
-              Subtotal ({unitsText(cart.units)}):{' '}
-              <PriceFig fig={rupees(cart.totalInclGst)} size={20} />
-              <Text style={o.sub}> incl. GST</Text>
-            </Text>
-            <View style={c.cta}>
-              <Btn
-                label="Proceed to review"
-                onPress={onReview}
-                disabled={!cart.ready || busy || blocked}
-              />
-            </View>
-            {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
-            {!offline && pending > 0 && <Text style={o.sub}>Saving your cart changes…</Text>}
-            {waitingAdds > 0 && (
-              <Text style={o.sub}>
-                {unitsText(waitingAdds)} added on this phone will show here once you’re online.
-              </Text>
-            )}
-            {!cart.ready && (
-              <Text style={o.error}>
-                Some lines cannot be sent. Remove them or call your GroNext team.
-              </Text>
-            )}
-          </Block>
-          <Block label="Products in your cart">
-            {cart.lines.map((l) => (
-              <CartLineView
-                key={l.id}
-                l={l}
-                busy={busy}
-                onUnits={(n) => onUnits(l.id, n)}
-                onRemove={() => onRemove(l.id)}
-                onSave={onSave ? () => onSave(l.id) : undefined}
-              />
-            ))}
-          </Block>
-        </>
       )}
-      {cart.saved.length > 0 && (
-        <Block label="Saved for later">
-          <Text style={o.h2} accessibilityRole="header">
-            Saved for later ({cart.saved.length} {cart.saved.length === 1 ? 'product' : 'products'})
+    </View>,
+  ];
+  let sticky: number | null = null;
+  if (empty)
+    blocks.push(
+      <Block key="empty">
+        <EmptyState kind="cart" onGo={onShop} />
+      </Block>,
+    );
+  else {
+    sticky = blocks.length;
+    blocks.push(
+      // Ruling 429: the subtotal as a floating card, pinned while the lines scroll
+      <View key="subtotal" style={c.sumWrap}>
+        <View style={c.sumCard} accessibilityLabel="Subtotal">
+          {/* Ruling 424: Amazon's "Subtotal (N items): ₹X" over a full-width Proceed */}
+          <Text style={c.subtotal}>
+            Subtotal ({unitsText(cart.units)}):{' '}
+            <PriceFig fig={rupees(cart.totalInclGst)} size={20} />
+            <Text style={o.sub}> incl. GST</Text>
           </Text>
-          {cart.saved.map((l) => (
-            <SavedLineView
-              key={l.id}
-              l={l}
-              busy={busy}
-              onMove={() => onMove?.(l.id)}
-              onDelete={() => onDeleteSaved?.(l.id)}
+          <View style={c.cta}>
+            <Btn
+              label="Proceed to review"
+              onPress={onReview}
+              disabled={!cart.ready || busy || blocked}
             />
-          ))}
-        </Block>
-      )}
-      {error !== '' && (
-        <Block>
-          <Text style={o.error} accessibilityRole="alert">
-            {error}
-          </Text>
-        </Block>
-      )}
-      <Block>
-        <Pressable accessibilityRole="link" onPress={onOrders} style={c.ordersLink}>
-          <Text style={o.link}>Your orders</Text>
-        </Pressable>
-      </Block>
-    </>
+          </View>
+          {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
+          {!offline && pending > 0 && <Text style={o.sub}>Saving your cart changes…</Text>}
+          {waitingAdds > 0 && (
+            <Text style={o.sub}>
+              {unitsText(waitingAdds)} added on this phone will show here once you’re online.
+            </Text>
+          )}
+          {!cart.ready && (
+            <Text style={o.error}>
+              Some lines cannot be sent. Remove them or call your GroNext team.
+            </Text>
+          )}
+        </View>
+      </View>,
+      <Block key="lines" label="Products in your cart">
+        {cart.lines.map((l) => (
+          <CartLineView
+            key={l.id}
+            l={l}
+            busy={busy}
+            onUnits={(n) => onUnits(l.id, n)}
+            onRemove={() => onRemove(l.id)}
+            onSave={onSave ? () => onSave(l.id) : undefined}
+          />
+        ))}
+      </Block>,
+    );
+  }
+  if (cart.saved.length > 0)
+    blocks.push(
+      <Block key="saved" label="Saved for later">
+        <Text style={o.h2} accessibilityRole="header">
+          Saved for later ({cart.saved.length} {cart.saved.length === 1 ? 'product' : 'products'})
+        </Text>
+        {cart.saved.map((l) => (
+          <SavedLineView
+            key={l.id}
+            l={l}
+            busy={busy}
+            onMove={() => onMove?.(l.id)}
+            onDelete={() => onDeleteSaved?.(l.id)}
+          />
+        ))}
+      </Block>,
+    );
+  if (error !== '')
+    blocks.push(
+      <Block key="error">
+        <Text style={o.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      </Block>,
+    );
+  blocks.push(
+    <Block key="orders">
+      <Pressable accessibilityRole="link" onPress={onOrders} style={c.ordersLink}>
+        <Text style={o.link}>Your orders</Text>
+      </Pressable>
+    </Block>,
   );
+  return { blocks, sticky };
+}
+
+/** The cart, hook-free: lines, the subtotal and "Proceed to review". */
+export function CartView(props: CartViewProps) {
+  return <>{cartBlocks(props).blocks}</>;
 }
 
 export function CartScreen({
@@ -301,12 +327,14 @@ export function CartScreen({
   onBack,
   onReview,
   onOrders,
+  onShop,
 }: {
   /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
   backLabel?: string;
   onBack?: () => void;
   onReview: () => void;
   onOrders: () => void;
+  onShop?: () => void;
 }) {
   const { q, cart, waitingAdds, pending } = useCart(true);
   const { offline } = useOfflineStatus();
@@ -345,35 +373,51 @@ export function CartScreen({
       setBusy(false);
     }
   };
+  const before: ReactElement[] = [];
+  if (backLabel !== undefined && onBack)
+    before.push(<BackRow key="back" label={backLabel} onPress={onBack} />);
+  if (state === 'loading')
+    before.push(
+      <Text key="loading" style={c.notice}>
+        Loading your cart…
+      </Text>,
+    );
+  if (state === 'error')
+    before.push(
+      <View key="error" style={c.noticeBox}>
+        <Text style={o.error}>Your cart could not be loaded.</Text>
+        <Pressable accessibilityRole="button" onPress={q.retry}>
+          <Text style={o.link}>Try again</Text>
+        </Pressable>
+      </View>,
+    );
+  const view =
+    state === 'ok' && cart
+      ? cartBlocks({
+          cart,
+          busy,
+          error,
+          onUnits: (id, units) => void change({ kind: 'set', lineId: id, units }),
+          onRemove: (id) => void change({ kind: 'remove', lineId: id }),
+          onSave: (id) => void saved(() => orderingApi.saveForLater(id)),
+          onMove: (id) => void saved(() => orderingApi.moveToCart(id)),
+          onDeleteSaved: (id) => void saved(() => orderingApi.deleteSaved(id)),
+          offline,
+          pending,
+          waitingAdds,
+          onReview,
+          onOrders,
+          onShop,
+        })
+      : { blocks: [], sticky: null };
+  // Ruling 429: the subtotal card stays pinned at the top while the lines scroll
   return (
-    <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
-      {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
-      {state === 'loading' && <Text style={c.notice}>Loading your cart…</Text>}
-      {state === 'error' && (
-        <View style={c.noticeBox}>
-          <Text style={o.error}>Your cart could not be loaded.</Text>
-          <Pressable accessibilityRole="button" onPress={q.retry}>
-            <Text style={o.link}>Try again</Text>
-          </Pressable>
-        </View>
-      )}
-      {state === 'ok' && cart && (
-        <CartView
-          cart={cart}
-          busy={busy}
-          error={error}
-          onUnits={(id, units) => void change({ kind: 'set', lineId: id, units })}
-          onRemove={(id) => void change({ kind: 'remove', lineId: id })}
-          onSave={(id) => void saved(() => orderingApi.saveForLater(id))}
-          onMove={(id) => void saved(() => orderingApi.moveToCart(id))}
-          onDeleteSaved={(id) => void saved(() => orderingApi.deleteSaved(id))}
-          offline={offline}
-          pending={pending}
-          waitingAdds={waitingAdds}
-          onReview={onReview}
-          onOrders={onOrders}
-        />
-      )}
+    <ScrollView
+      style={o.scroll}
+      contentContainerStyle={o.gap}
+      stickyHeaderIndices={view.sticky === null ? undefined : [before.length + view.sticky]}
+    >
+      {[...before, ...view.blocks]}
     </ScrollView>
   );
 }
@@ -386,7 +430,7 @@ const c = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
-  thumb: { width: 84 },
+  thumb: { width: 64, height: 64, borderRadius: 8, overflow: 'hidden' },
   main: { flex: 1, gap: 3 },
   brand: {
     fontFamily: fontFamily.semibold,
@@ -398,17 +442,19 @@ const c = StyleSheet.create({
   name: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink900 },
   each: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   subtotal: { fontFamily: fontFamily.regular, fontSize: 16, color: t.ink900 },
-  // Ruling 424: Remove and Save for later as small pills
-  pill: {
-    minHeight: 32,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: 16,
-    backgroundColor: t.surface,
+  // Ruling 429: Remove and Save for later as quiet links (link colour, 13 px)
+  pill: { minHeight: 44, paddingHorizontal: 6, justifyContent: 'center' },
+  pillText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
+  // Ruling 429: the subtotal as a floating white card
+  sumWrap: { paddingHorizontal: 8, paddingVertical: 4, backgroundColor: t.floor },
+  sumCard: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 14,
+    borderRadius: 8,
+    backgroundColor: t.cardBg,
+    ...lift,
   },
-  pillText: { fontFamily: fontFamily.medium, fontSize: 13, color: t.ink900 },
   price: {
     marginTop: 2,
     fontFamily: fontFamily.bold,
