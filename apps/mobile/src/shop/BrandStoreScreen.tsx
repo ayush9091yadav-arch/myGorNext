@@ -14,6 +14,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
 import {
@@ -197,7 +198,7 @@ function Wordmark({ name }: { name: string }) {
 }
 
 /** Ruling 421: the brand panel: the wordmark tile, the name and the real count line. */
-function Hero({ d, role }: { d: BrandStore; role: Role }) {
+function Hero({ d, role, width }: { d: BrandStore; role: Role; width?: number }) {
   // Ruling 423: a brand with a kit gets "Welcome to HP", its logo and its colour shape
   const kit = storeKit(d);
   if (kit !== null)
@@ -207,6 +208,7 @@ function Hero({ d, role }: { d: BrandStore; role: Role }) {
         kit={kit}
         mayPrice={mayPrice(role)}
         mark={<Wordmark name={d.brand.name} />}
+        width={width}
       />
     );
   return (
@@ -254,10 +256,16 @@ function Bar({
 }) {
   const label = brandSearchLabel(d.brand.name);
   const tabs = brandTabs(d);
+  // Ruling 429: a 3 px rule in the brand's colour under the tabs (a brand with a kit)
+  const kit = storeKit(d);
+  const bar =
+    kit !== null
+      ? [b.bar, { height: 50, borderBottomWidth: 3, borderBottomColor: kit.color }]
+      : b.bar;
   // one group: no tabs, so the bar is the search field itself
   if (search.open || tabs.length === 0)
     return (
-      <View style={b.bar}>
+      <View style={bar}>
         <View style={b.searchRow}>
           <TextInput
             style={b.field}
@@ -293,7 +301,7 @@ function Bar({
       </View>
     );
   return (
-    <View style={b.bar}>
+    <View style={bar}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -327,7 +335,7 @@ function Bar({
               style={b.tab}
             >
               <Text style={[b.tabText, on && b.tabTextOn]}>{x.label}</Text>
-              {on && <View style={b.tabLine} />}
+              {on && <View style={[b.tabLine, kit !== null && { backgroundColor: t.ink900 }]} />}
             </Pressable>
           );
         })}
@@ -390,6 +398,7 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
     recordUsage('brand_view', slug, s);
   };
   const ordering = useContext(OrderingContext);
+  const { width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
@@ -435,6 +444,7 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
         at.current.y = y;
       }}
       scrollRef={scroll}
+      width={width}
       addable={ordering !== null}
       all={(total) => (
         <AllProducts
@@ -469,7 +479,10 @@ export function BrandStoreView({
   onScrollY,
   scrollRef,
   addable = false,
+  width,
 }: {
+  /** The screen's width (the header's stage draws to it). */
+  width?: number;
   /** Ruling 423: a featured product with a price gets Add to cart (only while ordering is on). */
   addable?: boolean;
   d: BrandStore;
@@ -530,7 +543,7 @@ export function BrandStoreView({
       onScroll={(e) => onScrollY?.(e.nativeEvent.contentOffset.y)}
     >
       <BackRow label={nav.backLabel} onPress={nav.back} />
-      <Hero d={d} role={role} />
+      <Hero d={d} role={role} width={width} />
       <View onLayout={(e) => onBarAt?.(e.nativeEvent.layout.y)}>
         <Bar
           d={d}

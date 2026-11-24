@@ -18,6 +18,7 @@ import { Block, o } from '../ordering/ui';
 import { BadgeList, badgeWords } from '../shop/Badges';
 import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } from '../shop/ui';
 import { fontFamily, t } from '../theme';
+import { EmptyState } from '../ui/EmptyState';
 
 /**
  * The Wish List on the phone (Ruling 400): the server's list, through the query cache (`/wishlist`,
@@ -200,7 +201,10 @@ export function WishlistView({
   onOpen,
   onAdd,
   onRemove,
+  onShop,
 }: {
+  /** Ruling 429: the empty list's "Go to Shop" (absent: no button). */
+  onShop?: () => void;
   list: Wishlist;
   error: string;
   busyId: string | null;
@@ -232,8 +236,7 @@ export function WishlistView({
       )}
       {n === 0 ? (
         <Block>
-          <Text style={o.body}>Your Wish List is empty.</Text>
-          <Text style={o.sub}>Tap the heart on a product to keep it here for later.</Text>
+          <EmptyState kind="wishlist" onGo={onShop} />
         </Block>
       ) : (
         <Block label="Products on your Wish List">
@@ -259,9 +262,11 @@ export function WishlistView({
 export function WishlistScreen({
   onBack,
   openProduct,
+  onShop,
 }: {
   onBack: () => void;
   openProduct?: (id: string) => void;
+  onShop?: () => void;
 }) {
   const q = useWishlist();
   const ordering = useContext(OrderingContext);
@@ -291,6 +296,7 @@ export function WishlistScreen({
           busyId={busyId}
           addedId={addedId}
           mayAdd={ordering !== null}
+          onShop={onShop}
           onOpen={(id) => openProduct?.(id)}
           onAdd={(i) =>
             void run(i, async () => {

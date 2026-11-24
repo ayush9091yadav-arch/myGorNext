@@ -1529,3 +1529,58 @@ a.fbt-name {
   font-size: 13px;
   white-space: nowrap;
 }
+
+/* Ruling 429 (Showroom Phase 3): "Visit the HP Store" with the brand's 4 px colour block and its
+   logo on a white chip; the price box a floating white card; offers as cards on the note tint */
+.pp .pp-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.pp .pp-store.has-rule {
+  padding-left: 10px;
+  border-left: 4px solid var(--pp-rule);
+}
+.pp .pp-store .blogo {
+  box-sizing: content-box;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--card-bg);
+}
+.pp .pp-store:hover {
+  text-decoration: none;
+}
+.pp .pp-store:hover .pp-store-label {
+  text-decoration: underline;
+}
+.pp .pp-buy {
+  margin-top: 8px;
+  padding: 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-float);
+}
+@media (min-width: 768px) {
+  .pp .pp-buy {
+    padding: 20px;
+    border: 1px solid var(--color-border-strong);
+  }
+}
+.pp-offers .bcard a,
+.pp-offers .bcards-plain a {
+  border: 1px solid var(--color-note-edge);
+  background: var(--color-note-bg);
+}
+.pp-offers .bcards-plain a {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--ink-900);
+}
+.pp-offers .bcard a:hover,
+.pp-offers .bcards-plain a:hover {
+  border-color: var(--color-cta);
+}

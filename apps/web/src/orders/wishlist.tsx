@@ -9,6 +9,7 @@ import {
 import { BadgeList, BadgeWords } from '../catalogue/Badges';
 import { ApiError } from '../api/client';
 import { Icon } from '../account/icons';
+import { EmptyState } from '../account/EmptyState';
 import { HelpCard, Skeleton, cx } from '../account/ui';
 import { CATEGORY_GLYPH } from '../catalogue/CategoryGrid';
 import { CardPrice, Photo, SpecLine, WordClamp } from '../catalogue/ProductCard';
@@ -147,11 +148,7 @@ export function WishlistPage() {
       {q.state === 'ok' ? (
         items.length === 0 ? (
           <div className="mod cart-empty">
-            <p className="empty-big">Your Wish List is empty.</p>
-            <p className="sum-note">Tap the heart on a product to keep it here for later.</p>
-            <a className="btn primary cart-go" href="#shop">
-              <span className="btn-label">Go to Shop</span>
-            </a>
+            <EmptyState kind="wishlist" />
           </div>
         ) : (
           <div className="mod cart-lines">

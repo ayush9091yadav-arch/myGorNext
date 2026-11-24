@@ -254,12 +254,22 @@ describe('the "Welcome to HP" header (Ruling 423)', () => {
     const st = logo?.props['style'] as { width: number; height: number };
     expect(st.width).toBeLessThanOrEqual(72);
     expect(st.height).toBeLessThanOrEqual(44);
-    // the shape: HP's accent stripe and HP blue
-    const fills = all(tree)
-      .filter((e) => e.type === 'Path')
-      .map((e) => e.props['fill'])
-      .filter((f) => String(f).startsWith('#'));
-    expect(fills).toEqual(['#0096D6', '#024AD8']);
+    // Ruling 429: the header is a stage: one of HP's own key visuals (not the one the slides
+    // show), no words of its own, under the dark scrim; the logo on a white chip
+    const art = all(tree).find(
+      (e) =>
+        e.type === bl.ArtPicture && String(e.props['uri']).includes('/catalogue/brand-art/hp-'),
+    );
+    expect(art?.props['label']).toBe('');
+    const stops = all(tree)
+      .filter((e) => e.type === 'Stop')
+      .map((e) => e.props['stopColor']);
+    expect(stops).toContain('#0B0F14');
+    // the store bar: a 3 px rule in HP blue under the tabs
+    const rule = all(tree).find(
+      (e) => e.type === 'View' && flat(e.props['style'])?.['borderBottomColor'] === '#024AD8',
+    );
+    expect(flat(rule?.props['style'])?.['borderBottomWidth']).toBe(3);
     // the old wordmark panel is gone
     expect(text).not.toMatch(/^\s*HP\s+34 products/);
   });
@@ -280,7 +290,12 @@ describe('the "Welcome to HP" header (Ruling 423)', () => {
       showcase: showcase({ kit: 'midea', slides: [], sections: [] }),
     });
     expect(textOf(midea.tree)).toContain('Welcome to Midea');
-    expect(all(midea.tree).some((e) => e.type === bl.ArtPicture)).toBe(false);
+    // no logo file: no logo picture (the stage's key visual is not one)
+    expect(
+      all(midea.tree).some(
+        (e) => e.type === bl.ArtPicture && String(e.props['label']).includes('logo'),
+      ),
+    ).toBe(false);
     const nova = view({
       brand: { slug: 'nova', name: 'Nova', code: 'NOV' },
       showcase: showcase({ kit: null, slides: [], sections: [] }),

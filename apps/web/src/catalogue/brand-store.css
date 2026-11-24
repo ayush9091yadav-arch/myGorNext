@@ -356,12 +356,14 @@
   border-radius: 8px;
 }
 .bs-tile-name {
+  display: -webkit-box;
   overflow: hidden;
-  font-size: 15px;
-  line-height: 20px;
+  font-size: 14px;
+  line-height: 18px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .bs-tile-n {
   font-size: 13px;

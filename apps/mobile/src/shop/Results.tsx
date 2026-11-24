@@ -32,6 +32,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { QuickAdd } from '../ordering/ui';
 import { fontFamily, r, t } from '../theme';
 import { RailFetch, RailSheet, type Report } from './Landing';
+import { EmptyState } from '../ui/EmptyState';
 import type { ShopNav } from './model';
 import { CardBadges, badgeWords } from './Badges';
 import { CardPrice, Photo, TileGrid, priceView } from './ui';
@@ -255,12 +256,11 @@ export function NoResultsView({
   return (
     <>
       <Sheet label="No results">
-        <Text style={x.noTitle} accessibilityRole="header">
-          No products match “{term}”
-        </Text>
-        <Text style={x.noTips}>
-          Check the spelling, try fewer words, or search by a model or part number.
-        </Text>
+        <EmptyState
+          kind="noResults"
+          title={`No products match “${term}”`}
+          onGo={() => nav.open({ name: 'shop' })}
+        />
       </Sheet>
       <Shortcuts title="Popular types" tiles={types} nav={nav} />
       <Shortcuts title="Shop by brand" tiles={brandTiles(brands, cards, {}, 9)} nav={nav} />
@@ -349,12 +349,4 @@ const x = StyleSheet.create({
   },
   offersText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink900 },
   offersK: { fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 18, color: t.ink900 },
-  noTitle: { fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 22, color: t.ink900 },
-  noTips: {
-    marginTop: 4,
-    fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: t.ink700,
-  },
 });
