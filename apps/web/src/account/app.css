@@ -4014,3 +4014,51 @@ h2[tabindex='-1']:focus {
     grid-area: note;
   }
 }
+
+/* Ruling 433 (review point 55): "How to pay" (only with the firm's account or UPI ID) */
+.how-to-pay .htp-lead {
+  margin: 0 0 8px;
+  color: var(--ink-700);
+  font-size: 14px;
+}
+.htp-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.htp-line dt {
+  color: var(--ink-600);
+  font-size: 12px;
+}
+.htp-line dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.htp-value {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.htp-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--btn-secondary-edge);
+  border-radius: var(--r-pill);
+  background: var(--btn-secondary);
+  color: var(--btn-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.htp-copy:hover {
+  background: var(--btn-secondary-pressed);
+}

@@ -107,3 +107,14 @@ describe('points 60, 61 and 68 on the phone', () => {
     expect(phone).toMatch(/if \(digits\.length === 10\) void submit\(\);/);
   });
 });
+
+describe('point 55: "How to pay" on the phone', () => {
+  it('values as selectable text, no Copy button (no clipboard module), nothing for null', async () => {
+    const { HowToPay } = await import('../src/account/HowToPay');
+    const tree = all(render(HowToPay, { payTo: { upiId: 'gronext.test@testbank' } }));
+    const value = tree.find((e) => e.props.children === 'gronext.test@testbank');
+    expect(value?.props['selectable']).toBe(true);
+    expect(tree.some((e) => e.props['accessibilityRole'] === 'button')).toBe(false);
+    expect(render(HowToPay, { payTo: null })).toBeNull();
+  });
+});

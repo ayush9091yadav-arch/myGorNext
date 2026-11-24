@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { HowToPay } from './HowToPay';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   OutstandingResponse,
@@ -329,6 +330,8 @@ export function OutstandingScreen({
                         <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
                       </View>
                     </Sheet>
+                    {/* Ruling 433 (review point 55): only with the firm's account or UPI ID */}
+                    <HowToPay payTo={o.payTo} />
                     <View style={o_.pad}>
                       <HelpCard />
                     </View>

@@ -25,6 +25,7 @@ import { Amount } from './Amount';
 import { AccountNotice, AsOf } from './AsOf';
 import { formatAmount, formatInr } from './format';
 import { Icon } from './icons';
+import { HowToPay } from './HowToPay';
 import { AgeingBar, BigAmount, HelpCard, Short, Skeleton, StatusBadge, TypeChip, cx } from './ui';
 import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
@@ -421,6 +422,8 @@ export function Outstanding() {
                       </div>
                     </dl>
                   </section>
+                  {/* Ruling 433 (review point 55): only when the firm's account or UPI ID is known */}
+                  <HowToPay payTo={o.payTo} />
                   <HelpCard />
                 </aside>
               </div>

@@ -85,6 +85,8 @@ describe('account data', () => {
   });
 
   const outstandingB = () => ({
+    // Ruling 433 (review point 55): no source for the firm's account or UPI ID yet
+    payTo: null,
     overdue: '77777.77',
     dueIn7: '0.00',
     dueLater: '0.00',
@@ -324,6 +326,7 @@ describe('account data', () => {
           'dueLater',
           'items',
           'overdue',
+          'payTo',
           'total',
         ]);
         expect(res.body, role).not.toMatch(/ledger/i);

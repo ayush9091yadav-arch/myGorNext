@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import type { Me } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
+import { HowToPay } from '../src/account/HowToPay';
 import { clearAccountCache } from '../src/account/useAccountQuery';
 import { DEV_DESK_LINES } from '@mygronext/shared';
 import { card, catList, me, ok, type Reply } from './helpers/fake-api';
@@ -253,5 +254,56 @@ describe('point 60 and 61: You', () => {
     expect(list).not.toHaveTextContent('Unknown device');
     expect(screen.queryByRole('heading', { name: 'Your payments' })).toBeNull();
     expect(screen.queryByText('No cheques waiting to clear')).toBeNull();
+  });
+});
+
+describe('point 55: "How to pay" (hidden until the data exists)', () => {
+  const PAY = {
+    virtualAccount: {
+      bankName: 'Test Bank',
+      accountName: 'GroNext Test Collections',
+      accountNumber: 'GRNX0000012345',
+      ifsc: 'TEST0001234',
+    },
+    upiId: 'gronext.test@testbank',
+  };
+
+  it('shows each value with Copy, and Copy puts it on the clipboard', async () => {
+    const user = userEvent.setup(); // before the stub: it brings its own clipboard
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<HowToPay payTo={PAY} />);
+    const card = screen.getByRole('region', { name: 'How to pay' });
+    for (const v of [
+      'GroNext Test Collections',
+      'GRNX0000012345',
+      'TEST0001234',
+      'Test Bank',
+      'gronext.test@testbank',
+    ])
+      expect(card).toHaveTextContent(v);
+    await user.click(within(card).getByRole('button', { name: 'Copy UPI ID' }));
+    expect(writeText).toHaveBeenCalledWith('gronext.test@testbank');
+    expect(within(card).getByRole('button', { name: 'Copy UPI ID' })).toHaveTextContent('Copied');
+    // never a gateway
+    expect(card).not.toHaveTextContent(/pay now|gateway/i);
+  });
+
+  it('a clipboard that refuses: no crash, the value stays', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async () => Promise.reject(new Error('denied')) },
+      configurable: true,
+    });
+    render(<HowToPay payTo={{ upiId: 'gronext.test@testbank' }} />);
+    await user.click(screen.getByRole('button', { name: 'Copy UPI ID' }));
+    expect(screen.getByRole('button', { name: 'Copy UPI ID' })).toHaveTextContent('Copy');
+  });
+
+  it('null or empty (what the API sends today): nothing', () => {
+    const { container } = render(<HowToPay payTo={null} />);
+    expect(container).toBeEmptyDOMElement();
+    render(<HowToPay payTo={{}} />);
+    expect(screen.queryByRole('region', { name: 'How to pay' })).toBeNull();
   });
 });
