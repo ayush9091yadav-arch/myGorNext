@@ -87,3 +87,13 @@ export function cardBand(key: string, overdue = false): string {
       return '#565959';
   }
 }
+
+/**
+ * Owner 24-11-2026: a generic "all brands" place never favours a brand ("other brands won't feel
+ * good"). Every brand the dealer can buy (with at least one product in the list), A to Z, no cap.
+ */
+export function allBrands<T extends { name: string; count: number }>(brands: readonly T[]): T[] {
+  return brands
+    .filter((b) => b.count > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}

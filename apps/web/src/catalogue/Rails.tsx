@@ -8,6 +8,7 @@ import {
   productsPath,
   railLead,
   uniqueGroups,
+  allBrands,
   darkFirst,
   tileName,
   type CatalogueHome,
@@ -72,19 +73,14 @@ function ShopByCategory({ d }: { d: HomeData }) {
 }
 
 /**
- * Ruling 428: "Shop by brand", the brands of the whole list (most products first) as dark tiles:
+ * Ruling 428: "Shop by brand", every brand of the whole list A to Z, no cap (owner: an "all
+ * brands" place favours none), each the same dark tile:
  * the brand's logo on a white chip, its glow on the right; a brand with no logo file shows its
  * name. Opens the brand's store. Nothing while the list loads or when it has no brands.
  */
 export function ShopByBrand() {
   const all = useCatalogueQuery(productsPath({}), ProductsResponse);
-  const brands =
-    all.state === 'ok' && all.data
-      ? [...all.data.facets.brands]
-          .filter((b) => b.count > 0)
-          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-          .slice(0, 12)
-      : [];
+  const brands = all.state === 'ok' && all.data ? allBrands(all.data.facets.brands) : [];
   if (brands.length === 0) return null;
   return (
     <section className="mod rail-mod" aria-labelledby="h-shopbrand">
@@ -99,13 +95,15 @@ export function ShopByBrand() {
                 href={brandHash(b.slug)}
                 aria-label={`${b.name}, ${b.count} ${b.count === 1 ? 'product' : 'products'}`}
               >
-                {brandLogo(b.slug) ? (
-                  <span className="ht-chip">
-                    <BrandLogo slug={b.slug} box={{ w: 88, h: 32 }} fill={0.62} decorative />
-                  </span>
-                ) : (
-                  <span className="ht-chip ht-bname">{b.name}</span>
-                )}
+                {/* every tile the same: one chip size, the name under it (BPL and BPL SDA) */}
+                <span className="ht-chip">
+                  {brandLogo(b.slug) ? (
+                    <BrandLogo slug={b.slug} box={{ w: 96, h: 28 }} fill={0.62} decorative />
+                  ) : (
+                    <span className="ht-bname">{b.name}</span>
+                  )}
+                </span>
+                <span className="ht-blabel">{b.name}</span>
                 <Icon name="chevron" size={16} className="ht-go" />
               </a>
             </li>

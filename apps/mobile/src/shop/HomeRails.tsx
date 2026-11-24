@@ -1,5 +1,5 @@
 import { ScrollView, useWindowDimensions } from 'react-native';
-import { ProductsResponse, productsPath, railCardWidth } from '@mygronext/shared';
+import { ProductsResponse, allBrands, productsPath, railCardWidth } from '@mygronext/shared';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { SectionHeader, Sheet } from '../account/ui';
 import { SkeletonCardRail } from '../ui/Skeleton';
@@ -52,7 +52,7 @@ function Rail({
   );
 }
 
-/** Ruling 428: "Shop by brand", most products first, as dark tiles; opens the brand's store. */
+/** Ruling 428: "Shop by brand", every brand A to Z, the same dark tile; opens the brand's store. */
 export function BrandSheet({
   brands,
   open,
@@ -76,12 +76,8 @@ export function BrandSheet({
   );
 }
 
-/** The brands of the whole list, most products first (at most 12). */
-export const topBrands = (brands: readonly BrandCount[]): BrandCount[] =>
-  [...brands]
-    .filter((b) => b.count > 0)
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .slice(0, 12);
+/** Owner 24-11: every brand the dealer can buy, A to Z, no cap (an "all brands" place favours none). */
+export const topBrands = (brands: readonly BrandCount[]): BrandCount[] => allBrands(brands);
 
 /**
  * Home's commerce part, hook-free (Rulings 127, 137, 344, 428): the rails in order, "Shop by
