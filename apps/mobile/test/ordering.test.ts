@@ -377,7 +377,13 @@ describe('cart (Rulings 242-246)', () => {
       onReview,
       onOrders: vi.fn(),
     });
-    expect(textOf(ok)).toContain('Subtotal (incl. GST)₹1,09,980');
+    // Ruling 424: Amazon's subtotal line; each line shows its total and "each incl. GST"
+    expect(textOf(ok)).toContain('Subtotal (2 units): ₹1,09,980 incl. GST');
+    expect(textOf(ok)).toContain('₹54,990 each incl. GST');
+    const pills = all(ok).filter(
+      (e) => e.props['accessibilityRole'] === 'button' && /^(Remove|Save) /.test(String(e.props['accessibilityLabel'])),
+    );
+    expect(pills.every((e) => (e.props['style'] as { minHeight?: number })?.minHeight === 32)).toBe(true);
     press(byText(ok, 'Proceed to review'));
     expect(onReview).toHaveBeenCalled();
     const bad = render(cs.CartView, {
