@@ -54,9 +54,9 @@ describe('askPriceLine (review point 30)', () => {
 
 describe('deviceName (review point 61)', () => {
   const at = '2026-11-24T12:07:00.000Z'; // 17:37 IST
-  it('a named device keeps its label', () => {
+  it('a named device keeps its label, with its date too', () => {
     expect(deviceName({ label: 'Chrome on Windows', kind: 'browser', createdAt: at })).toBe(
-      'Chrome on Windows',
+      'Chrome on Windows, since 24-11-2026',
     );
   });
   it('"Unknown device" reads Phone app or Browser, since the first sign-in date (IST)', () => {

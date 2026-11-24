@@ -43,14 +43,21 @@ export function plainCity(s: string | null | undefined): string | null {
  * Ruling 433 (review point 61): the name a device row shows. A label the user agent could not
  * name ("Unknown device") reads "Phone app" or "Browser" from how it signed in, plus "since"
  * its first sign-in date ("Browser, since 24-11-2026"), so two such rows can be told apart.
- * Without the kind (an older API) the label stays, with the date.
+ * Every row has the date ("Chrome on Windows, since 01-11-2026"). Without the kind (an older
+ * API) the label stays, with the date.
  */
 export function deviceName(d: {
   label: string;
   kind?: 'app' | 'browser' | undefined;
   createdAt: string;
 }): string {
-  if (d.label !== UNKNOWN_DEVICE) return d.label;
-  const what = d.kind === 'app' ? 'Phone app' : d.kind === 'browser' ? 'Browser' : d.label;
+  const what =
+    d.label !== UNKNOWN_DEVICE
+      ? d.label
+      : d.kind === 'app'
+        ? 'Phone app'
+        : d.kind === 'browser'
+          ? 'Browser'
+          : d.label;
   return `${what}, since ${formatDmy(istToday(new Date(d.createdAt)))}`;
 }
