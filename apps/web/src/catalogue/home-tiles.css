@@ -75,8 +75,14 @@
 }
 
 @media (min-width: 1024px) {
+  /* the module gives way to the cards: no white sheet or border behind them */
   .page.home .ht-cats-mod {
+    padding-inline: 0;
+    border-color: transparent;
     background: transparent;
+  }
+  .sc-card {
+    border: 1px solid var(--line-300);
   }
   .sc-tiles,
   .sc-tiles-all {
