@@ -49,7 +49,7 @@ const art = {
   textSide: null,
   alt: 'Two people sharing an HP laptop at a seaside table',
 };
-const featured = (n: number, c: typeof card) => ({
+const featured = (n: number, c: (n: number) => object) => ({
   ...c(n),
   title: `HP 15-FD06${n}TU`,
   specLine: 'Core i3 · 8 GB · 512 GB SSD · 15.6"',

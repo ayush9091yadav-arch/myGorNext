@@ -219,22 +219,6 @@
       "date": "2026-11-24"
     },
     {
-      "name": "asus-desktop-aio-tower",
-      "brand": "asus",
-      "line": null,
-      "kind": "category",
-      "category": "desktop",
-      "hasText": true,
-      "textSide": "left",
-      "focal": "right",
-      "w": 1262,
-      "h": 580,
-      "what": "ASUS all-in-one PC and compact desktop tower on a wooden desk",
-      "pageUrl": "https://www.asus.com/in/",
-      "imageUrl": "https://www.asus.com/WebsitesBanner/IN/banners/7bybzt2kdwx1gseo/7bybzt2kdwx1gseo-3_0_desktop_2_1X.jpg",
-      "date": "2026-11-24"
-    },
-    {
       "name": "asus-tuf-f16-container",
       "brand": "asus",
       "line": "asus-tuf",
@@ -248,6 +232,38 @@
       "what": "ASUS TUF Gaming F16 laptop with lit keyboard inside a dark steel container",
       "pageUrl": "https://www.asus.com/in/laptops/for-gaming/tuf-gaming/asus-tuf-gaming-f16-2025/",
       "imageUrl": "https://dlcdnwebimgs.asus.com/files/media/47789293-2c75-4399-9cc0-04daeb806f68/v2/images/large/1x/performance1.webp",
+      "date": "2026-11-24"
+    },
+    {
+      "name": "bosch-hero-festive-kitchen",
+      "brand": "bosch",
+      "line": null,
+      "kind": "hero",
+      "category": null,
+      "hasText": false,
+      "textSide": null,
+      "focal": "center",
+      "w": 1570,
+      "h": 505,
+      "what": "couple in festive Indian clothes in a dark modern kitchen with Bosch refrigerator, oven, dishwasher and washer-dryer",
+      "pageUrl": "https://www.bosch-home.in/en",
+      "imageUrl": "https://media3.bsh-group.com/Images/1600x/29767768_Festive_Web_Banners_V1-01_NEW.webp",
+      "date": "2026-11-24"
+    },
+    {
+      "name": "bosch-washing-machine-range",
+      "brand": "bosch",
+      "line": null,
+      "kind": "category",
+      "category": "washing-machine",
+      "hasText": false,
+      "textSide": null,
+      "focal": "right",
+      "w": 1600,
+      "h": 685,
+      "what": "Bosch front-load washer with dryer stacked on top, flanked by two top-load washers in a sunlit room",
+      "pageUrl": "https://www.bosch-home.in/en/category-page/washer-dryer",
+      "imageUrl": "https://media3.bsh-group.com/Images/1600x/28833098_PLC-Web-Bannera.webp",
       "date": "2026-11-24"
     },
     {
@@ -363,22 +379,6 @@
       "date": "2026-11-24"
     },
     {
-      "name": "hp-tablet-omnipad-sofa",
-      "brand": "hp",
-      "line": null,
-      "kind": "category",
-      "category": "tablet",
-      "hasText": false,
-      "textSide": null,
-      "focal": "center",
-      "w": 1600,
-      "h": 398,
-      "what": "father and son on a sofa using an HP OmniPad 12 with keyboard on a coffee table",
-      "pageUrl": "https://www.hp.com/in-en/laptops/home-laptops/omnipad.html",
-      "imageUrl": "https://www.hp.com/content/dam/sites/worldwide/laptops/home-laptops/omnistudio/omnibook/omnipad/Desktop_Lifestyle.jpg",
-      "date": "2026-11-24"
-    },
-    {
       "name": "hp-victus-15-colours",
       "brand": "hp",
       "line": "hp-victus",
@@ -408,6 +408,38 @@
       "what": "close-up of an HP OMEN 15 gaming laptop keyboard glowing with RGB lighting",
       "pageUrl": "https://www.hp.com/in-en/gaming-pc/laptops/2026-omen-15-amd.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/omen/worldwide/laptops/2026-omen-15-amd/light-your-way.jpg",
+      "date": "2026-11-24"
+    },
+    {
+      "name": "kelvinator-ac-snowmen",
+      "brand": "kelvinator",
+      "line": null,
+      "kind": "category",
+      "category": "ac",
+      "hasText": false,
+      "textSide": null,
+      "focal": "center",
+      "w": 1600,
+      "h": 1015,
+      "what": "white Kelvinator split air conditioner blowing cool air over three cartoon snowmen on a sofa",
+      "pageUrl": "https://www.kelvinator.in/",
+      "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/company/5/applications/6316f3d9c334522a29606e1d/theme/pictures/free/original/theme-image-1774513203552.jpeg",
+      "date": "2026-11-24"
+    },
+    {
+      "name": "kelvinator-cooler-range",
+      "brand": "kelvinator",
+      "line": null,
+      "kind": "category",
+      "category": "cooler",
+      "hasText": false,
+      "textSide": null,
+      "focal": "center",
+      "w": 1600,
+      "h": 735,
+      "what": "five Kelvinator air coolers of different sizes on a wooden floor against a lime green wall",
+      "pageUrl": "https://www.kelvinator.in/",
+      "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/company/5/applications/6316f3d9c334522a29606e1d/theme/pictures/free/original/theme-image-1738751668640.jpeg",
       "date": "2026-11-24"
     },
     {
@@ -488,22 +520,6 @@
       "what": "stainless steel Midea dishwasher under a grey kitchen counter in afternoon light",
       "pageUrl": "https://www.midea.com/in",
       "imageUrl": "https://web-res.midea.com/content/dam/midea-aem/in/india-assets-new/homepage/category-tabs/8-12/freestand-dishwasher-3840x1600-pc.jpg/jcr:content/renditions/freestand-dishwasher-3840x1600-pc.webp",
-      "date": "2026-11-24"
-    },
-    {
-      "name": "toshiba-hero-details-matter",
-      "brand": "toshiba",
-      "line": null,
-      "kind": "hero",
-      "category": null,
-      "hasText": true,
-      "textSide": "left",
-      "focal": "right",
-      "w": 1600,
-      "h": 708,
-      "what": "Toshiba washing machines, refrigerators and dishwasher lined up on a white stage with the slogan Details Matter",
-      "pageUrl": "https://www.toshiba-lifestyle.com/in",
-      "imageUrl": "https://web-res.midea.com/content/dam/toshiba-aem/in/banner/Destop-Web-Banner-01-jpg.jpeg/jcr:content/renditions/Destop-Web-Banner-01-jpg.webp",
       "date": "2026-11-24"
     },
     {

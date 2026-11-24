@@ -399,8 +399,6 @@ export function buildShowcase(input: {
   // slides: the override's, else the brand's hero art, else designed ones from the top groups
   const slides: SlidePlan[] = [];
   const ov = input.override ?? null;
-  const groupsFor = (c: ArtCategory | 'gaming' | null) =>
-    c === null ? [] : c === 'gaming' ? groupsOf(gaming) : groupsOf(byCat.get(c) ?? []);
   if (ov && ov.slides.length > 0) {
     ov.slides.slice(0, SHOWCASE_SLIDES_MAX).forEach((s, n) => {
       slides.push({
