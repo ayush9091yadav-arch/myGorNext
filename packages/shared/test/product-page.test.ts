@@ -86,14 +86,13 @@ describe('About this item (Ruling 387)', () => {
 });
 
 describe('product rails (Ruling 387)', () => {
-  test('similar, more from the brand (once its slug is known), offers in the group', () => {
+  test('similar, more from the brand (once its slug is known); no offers rail (review P1 38)', () => {
     const p = product();
-    expect(productRails(p, null).map((r) => r.id)).toEqual(['similar', 'group-offers']);
+    expect(productRails(p, null).map((r) => r.id)).toEqual(['similar']);
     const rails = productRails(p, 'nimbus');
     expect(rails.map((r) => [r.id, r.title, r.query])).toEqual([
       ['similar', 'Similar products', { group: 'laptop' }],
       ['brand', 'More from Nimbus', { brand: 'nimbus' }],
-      ['group-offers', 'Customer offers in Laptop', { group: 'laptop', has: 'offer' }],
     ]);
   });
   test('the brand slug comes from the facet by name', () => {

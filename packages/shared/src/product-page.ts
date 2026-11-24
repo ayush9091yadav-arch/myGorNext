@@ -71,14 +71,15 @@ export function brandSlugOf(
 
 /**
  * The rails under a product, in page order: "Similar products" (its item group), "More from
- * <brand>" (once the brand's slug is known) and "Customer offers in <group>": the same rails a
- * few search results get (`underRails`, Ruling 386), anchored on the product itself.
+ * <brand>" (once the brand's slug is known): the rails a few search results get (`underRails`,
+ * Ruling 386), anchored on the product itself. Review P1 point 38: no "Customer offers in
+ * <group>" rail at the foot; the product's own offers sit in its closed "Customer offers" row.
  */
 export function productRails(p: Product, brandSlug: string | null): LandingRail[] {
   return underRails({}, 1, false, CATEGORY_NAMES[p.category], {
     group: { slug: p.group.slug, name: p.group.name },
     ...(brandSlug ? { brand: { slug: brandSlug, name: p.brand } } : {}),
-  });
+  }).filter((r) => r.id !== 'group-offers');
 }
 
 /**

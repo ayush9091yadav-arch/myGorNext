@@ -196,8 +196,8 @@ function StickyBuy({ p, box }: { p: Product; box: RefObject<HTMLElement | null> 
 export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
 
 /**
- * Ruling 387: under the product, full-width rails: "Similar products", "More from <brand>" and
- * "Customer offers in <group>". Never the product itself; a rail of fewer than 2 cards is left
+ * Ruling 387: under the product, full-width rails: "Similar products" and "More from <brand>"
+ * (review P1 point 38: no "Customer offers in <group>"). Never the product itself; a rail of fewer than 2 cards is left
  * out; each rail opens on cards not shown higher up (shop-landing's underItems). Ruling 415:
  * "Similar products" is the API's spec match (up to 8, each card with its spec line); the item
  * group's list read still gives the brand's slug for "More from <brand>".

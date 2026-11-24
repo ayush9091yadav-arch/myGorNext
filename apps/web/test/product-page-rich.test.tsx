@@ -132,11 +132,10 @@ describe('product page (Ruling 387)', () => {
         name: 'Warranty',
       }),
     ).toBeInTheDocument();
-    await screen.findByRole('region', { name: 'Customer offers in Laptops' });
+    await screen.findByRole('region', { name: 'Similar products' });
     expect(cardNames('Similar products')).toEqual([2, 3].map((n) => `#product/${PID(n)}`));
-    expect(cardNames('Customer offers in Laptops')).toEqual(
-      [5, 6].map((n) => `#product/${PID(n)}`),
-    );
+    // review P1 point 38: no "Customer offers in <group>" rail at the foot
+    expect(screen.queryByRole('region', { name: 'Customer offers in Laptops' })).toBeNull();
     // One card besides the product itself: the brand rail is left out.
     expect(screen.queryByRole('region', { name: 'More from Nimbus' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/₹|Buy for/);

@@ -400,7 +400,7 @@ export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
 
 /**
  * Ruling 387, hook-free: the rails under a product, stacked: "Similar products", "More from
- * <brand>", "Customer offers in <group>". Never the product itself; fewer than 2 cards = no rail.
+ * <brand>" (review P1 point 38: no "Customer offers in <group>"). Never the product itself; fewer than 2 cards = no rail.
  * Ruling 415: "Similar products" is the API's spec match (`like`, up to 8, each card with its
  * spec line); the item group's list read (`group`) gives the brand's slug.
  */
