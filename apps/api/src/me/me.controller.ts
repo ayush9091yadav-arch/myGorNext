@@ -136,6 +136,8 @@ export class MeController {
         createdAt: d.createdAt.toISOString(),
         lastUsedAt: d.lastUsedAt.toISOString(),
         current: d.id === s.deviceId,
+        // Ruling 433 (review point 61): how it signed in, for a device the label cannot name
+        kind: d.app ? ('app' as const) : ('browser' as const),
       })),
     };
   }

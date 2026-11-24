@@ -21,6 +21,7 @@ import {
   type Device,
   type DocumentRow,
   type Me,
+  deviceName,
 } from '@mygronext/shared';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { fontFamily, home, r, t, TARGET } from '../theme';
@@ -102,7 +103,7 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
             </View>
             <View style={a.deviceMain}>
               <View style={a.deviceName}>
-                <Text style={a.name}>{d.label}</Text>
+                <Text style={a.name}>{deviceName(d)}</Text>
                 {d.current && (
                   <View style={a.tag}>
                     <Text style={a.tagText}>This device</Text>
@@ -115,7 +116,7 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={d.current ? 'Log out this device' : `Log out ${d.label}`}
+                accessibilityLabel={d.current ? 'Log out this device' : `Log out ${deviceName(d)}`}
                 disabled={busy !== null}
                 onPress={() => void logOutOne(d)}
                 style={a.act}

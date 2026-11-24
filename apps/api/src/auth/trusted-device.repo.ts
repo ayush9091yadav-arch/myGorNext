@@ -13,6 +13,8 @@ export interface TrustedDeviceRow {
   createdAt: Date;
   lastUsedAt: Date;
   acknowledgedAt: Date | null;
+  /** Ruling 433 (review point 61): signed in through the phone app (ua_family 'app'). */
+  app?: boolean;
 }
 
 /** 32 random bytes in base64url, unpadded: the only accepted device-token shape. */
@@ -106,8 +108,9 @@ export class TrustedDeviceRepo {
       created_at: Date;
       last_used_at: Date;
       acknowledged_at: Date | null;
+      ua_family: string;
     }>(
-      `SELECT id, label, city, created_at, last_used_at, acknowledged_at
+      `SELECT id, label, city, created_at, last_used_at, acknowledged_at, ua_family
          FROM auth.trusted_device WHERE person_id = $1
         ORDER BY last_used_at DESC, created_at DESC`,
       [personId],
@@ -119,6 +122,7 @@ export class TrustedDeviceRepo {
       createdAt: d.created_at,
       lastUsedAt: d.last_used_at,
       acknowledgedAt: d.acknowledged_at,
+      app: d.ua_family === 'app',
     }));
   }
 

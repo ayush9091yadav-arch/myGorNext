@@ -138,6 +138,11 @@ export const Device = z.object({
   createdAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime(),
   current: z.boolean(),
+  /**
+   * Ruling 433 (review point 61): signed in through the phone app or a browser (the device's
+   * stored client kind). An older API sends none.
+   */
+  kind: z.enum(['app', 'browser']).optional(),
 });
 export type Device = z.infer<typeof Device>;
 

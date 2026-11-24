@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEV_DESK_LINES, askPriceLine, type Team, type TeamCard } from '../src/index.js';
+import {
+  DEV_DESK_LINES,
+  UNKNOWN_DEVICE,
+  askPriceLine,
+  deviceName,
+  type Team,
+  type TeamCard,
+} from '../src/index.js';
 
 // Ruling 433 (review P2). Synthetic data only.
 
@@ -33,5 +40,30 @@ describe('askPriceLine (review point 30)', () => {
 
   it('no team read: no line (never a made-up number)', () => {
     expect(askPriceLine(undefined, 'IT')).toBeNull();
+  });
+});
+
+describe('deviceName (review point 61)', () => {
+  const at = '2026-11-24T12:07:00.000Z'; // 17:37 IST
+  it('a named device keeps its label', () => {
+    expect(deviceName({ label: 'Chrome on Windows', kind: 'browser', createdAt: at })).toBe(
+      'Chrome on Windows',
+    );
+  });
+  it('"Unknown device" reads Phone app or Browser, since the first sign-in date (IST)', () => {
+    expect(deviceName({ label: UNKNOWN_DEVICE, kind: 'app', createdAt: at })).toBe(
+      'Phone app, since 24-11-2026',
+    );
+    expect(deviceName({ label: UNKNOWN_DEVICE, kind: 'browser', createdAt: at })).toBe(
+      'Browser, since 24-11-2026',
+    );
+    expect(
+      deviceName({ label: UNKNOWN_DEVICE, kind: 'browser', createdAt: '2026-11-23T19:00:00.000Z' }),
+    ).toBe('Browser, since 24-11-2026');
+  });
+  it('an older API (no kind) keeps the label and adds the date', () => {
+    expect(deviceName({ label: UNKNOWN_DEVICE, createdAt: at })).toBe(
+      'Unknown device, since 24-11-2026',
+    );
   });
 });
