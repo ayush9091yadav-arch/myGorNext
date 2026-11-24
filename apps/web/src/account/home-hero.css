@@ -317,6 +317,15 @@
   font-weight: 600;
   line-height: 28px;
   font-variant-numeric: tabular-nums;
+  /* a figure is never cut: it breaks rather than leave the card */
+  overflow-wrap: anywhere;
+}
+/* review P0 point 6: the 140 px card holds a full rupee figure in lakhs ("₹24,45,242.00") */
+@media (max-width: 767px) {
+  .hh-money {
+    font-size: 16px;
+    line-height: 22px;
+  }
 }
 .hh-note {
   font-size: 13px;
