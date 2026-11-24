@@ -2204,6 +2204,20 @@ GST" 12px; Remove and Save for later are 32px pills.
 bordered buy box (1px #D5D9D9, radius 8); Add to cart full width.
 (i) **Home hero.** Amazon's flat yellow to orange (#FFD814 to #FFA41C) on every slide, a bigger
 headline (30px phone, 44px computer) and a black "Shop now" pill in place of the brand tag.
+(j) **Home shortcut row, one look** (owner on the iPhone, 24-11: the mix "looks odd"; Fable for
+the owner): every circle the same neutral grey (`--photo-bg` / `photoBg`), icons drawn dark and
+32px, no amber circles, no border. A section (Brand offers, Bundles, New launches, Orders,
+Outstanding, Letters) shows its icon, never a product standing in for it (New launches gets a
+sparkle icon); Wish List and Buy again keep the person's own product photo; Shop by brand shows
+the real HP, ASUS and Lenovo logos (Ruling 423 art), not a product photo.
+(k) **Brand searches open the store** (owner 24-11). A search names a brand when the brand's
+name, slug or kit name appears as whole words, any case, spaces trimmed; SAP sub-lines and
+aliases fold into the brand ("dell commercial" is Dell, "BPL SDA" is BPL; Ruling 423's kits).
+The brand alone opens its store at once (band search, web and app); with more words ("hp
+laptop") the results show "Visit the HP Store" with the real logo on top. While typing, the
+search panel suggests "HP Store" with its logo (at most two). The API sends `store` on a search's
+first page (no brand filter; a brand without items has no store) and the search panel's read
+lists the catalogue's brands with items (`brands`).
 Unchanged: badges, offer wording, no stock words (Decision 104), price-role gating, the photo
 strip, the tab bar and header, Bought together and Similar logic.
 Skipped: a sentence-style "About this item" (Ruling 387), a three-column product page, an offers
