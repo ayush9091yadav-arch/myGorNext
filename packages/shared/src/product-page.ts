@@ -44,7 +44,7 @@ export function productSpecs(p: Product, categoryName: string): [string, string]
     ['Brand', specValue(p.brand)],
     ['Category', categoryName],
     ['Product type', specValue(p.group.name)],
-    ['Model', specValue(p.model)],
+    ['Model', modelText(p.model)],
     ['Part number', specValue(p.partNo)],
     ['Warranty', specValue(p.warranty)],
   ];
@@ -88,4 +88,31 @@ export function productRailItems<T extends ProductCard>(
   rails: readonly { id: string; items: readonly T[] }[],
 ): Record<string, T[]> {
   return underItems([p], rails) as Record<string, T[]>;
+}
+
+/**
+ * Ruling 422 (a): a model as people know it. SAP's model field can carry "@" and a registration
+ * code after it ("MRD190D2CWDW@Y2310100060024"); only the part before "@" shows. Placeholders and
+ * an empty part are no model. Display only: search still matches the whole field.
+ */
+export function modelText(m: string | null | undefined): string | null {
+  if (m === null || m === undefined) return null;
+  return specValue(m.split('@')[0] ?? '') || null;
+}
+
+/** What may not end a clamped title before its ellipsis: a space or an opening mark. */
+const CLAMP_TAIL = /[\s(/\-,·+&[{]+$/u;
+
+/**
+ * Ruling 422 (b): a title clamped at a word boundary. Given the lines a text laid out in (the
+ * app's onTextLayout), it returns the first `max` lines with the last one's last word dropped and
+ * an ellipsis, so the ellipsis always fits and never cuts a word; null when the text fits.
+ */
+export function clampWords(lines: readonly string[], max: number): string | null {
+  if (lines.length <= max) return null;
+  const head = lines.slice(0, max - 1).join('');
+  const last = lines[max - 1] ?? '';
+  const cut = last.trimEnd().lastIndexOf(' ');
+  const kept = (head + (cut > 0 ? last.slice(0, cut) : '')).replace(CLAMP_TAIL, '');
+  return `${kept}…`;
 }

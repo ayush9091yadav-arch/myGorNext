@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { z } from 'zod';
-import { SwitchFirmResponse, brandFromHash, callUrl, can, type Role } from '@mygronext/shared';
+import {
+  SwitchFirmResponse,
+  brandFromHash,
+  callUrl,
+  can,
+  searchHint,
+  type Role,
+} from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { useMe, useSession } from '../session';
@@ -182,6 +189,17 @@ const initials = (name: string) =>
  * phone (one nav element). Account and catalogue reads go through `useAccountQuery`: held in
  * memory only and dropped on firm switch and log out.
  */
+/** Ruling 422 (f): the search hint for the window's width, kept whole as the window changes. */
+function useSearchHint(): string {
+  const [w, setW] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const on = () => setW(window.innerWidth);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return searchHint(w);
+}
+
 export function Shell() {
   const me = useMe();
   const { reload } = useSession();
@@ -194,6 +212,7 @@ export function Shell() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const hint = useSearchHint();
   const [docQuery, setDocQuery] = useState<{ q: string; n: number }>({ q: '', n: 0 });
   const [offer, setOffer] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -347,7 +366,7 @@ export function Shell() {
               id="band-search"
               type="search"
               enterKeyHint="search"
-              placeholder="Search products, brands, model numbers"
+              placeholder={hint}
               autoComplete="off"
               spellCheck={false}
               maxLength={120}

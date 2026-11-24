@@ -39,7 +39,13 @@ const bs = await import('../src/shop/BrandStoreScreen');
 const sm = await import('../src/shop/model');
 const { persistableOffline: isCacheable } = await import('@mygronext/shared');
 
-const LEAVES = new Set<unknown>([ui.Photo, ui.ProductRail, ui.UpdatedLine, ui.BackRow]);
+const LEAVES = new Set<unknown>([
+  ui.Photo,
+  ui.ClampedName,
+  ui.ProductRail,
+  ui.UpdatedLine,
+  ui.BackRow,
+]);
 
 interface El {
   type: unknown;

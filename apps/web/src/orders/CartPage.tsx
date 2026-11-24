@@ -5,6 +5,7 @@ import {
   withText,
   type CartLine,
   type CartLineProblem,
+  modelText,
 } from '@mygronext/shared';
 import { ApiError } from '../api/client';
 import { Icon } from '../account/icons';
@@ -94,7 +95,7 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
         )}
         <p className="cl-sub">
           {p.brand}
-          {p.model ? ` · ${p.model}` : ''}
+          {modelText(p.model) ? ` · ${modelText(p.model)}` : ''}
         </p>
         {line.bundle && <p className="cl-with">Bundle {withText(line.bundle)}</p>}
         {line.unitPriceInclGst !== null && (
@@ -184,7 +185,7 @@ function SavedLine({ line, onError }: { line: CartLine; onError: (msg: string | 
         )}
         <p className="cl-sub">
           {p.brand}
-          {p.model ? ` · ${p.model}` : ''}
+          {modelText(p.model) ? ` · ${modelText(p.model)}` : ''}
         </p>
         {line.bundle && <p className="cl-with">Bundle {withText(line.bundle)}</p>}
         {line.unitPriceInclGst !== null && (

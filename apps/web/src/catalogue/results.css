@@ -80,7 +80,6 @@
   overflow-wrap: anywhere;
   font-weight: 500;
   color: var(--ink-900);
-  font-variant-numeric: tabular-nums;
 }
 .rr-with {
   font-size: 13px;

@@ -19,6 +19,7 @@ import {
   useWindowDimensions,
   type StyleProp,
   type TextInputInstance,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import {
@@ -27,9 +28,12 @@ import {
   OFFER_TYPE_LABEL,
   WITHHELD_TEXT,
   cardBadges,
+  clampWords,
   formatDmy,
+  modelText,
   railCardWidth,
   rupees,
+  searchHint,
   tileGrid,
   withText,
   type CategoryCode,
@@ -150,9 +154,60 @@ export function CardPrice({ p }: { p: { price?: ProductPrice; priceWithheld?: Pr
 }
 
 /**
+ * Ruling 422 (b): a title in at most `lines` lines that ends at a word, never mid-word. An unseen
+ * copy is laid out at the box's width; when it runs over, the last line drops its last word and
+ * ends with "…" (clampWords, as the web does). `numberOfLines` stays as the fallback.
+ */
+export function ClampedName({
+  children,
+  lines,
+  style,
+}: {
+  children: string;
+  lines: number;
+  style: StyleProp<TextStyle>;
+}) {
+  const [width, setWidth] = useState(0);
+  const [cut, setCut] = useState<{ text: string; width: number; shown: string | null } | null>(
+    null,
+  );
+  const fresh = cut !== null && cut.text === children && cut.width === width;
+  return (
+    <View onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}>
+      <Text style={style} numberOfLines={lines}>
+        {fresh ? (cut.shown ?? children) : children}
+      </Text>
+      {width > 0 && !fresh && (
+        <Text
+          style={[style, u.measure]}
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          onTextLayout={(e) =>
+            setCut({
+              text: children,
+              width,
+              shown: clampWords(
+                e.nativeEvent.lines.map((l) => l.text),
+                lines,
+              ),
+            })
+          }
+        >
+          {children}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/**
  * Study 1.7: a product card. Photo on a tile with at most two badges (Ruling 408: Offer,
  * Bestseller, New, Back in stock, Bundle), a 2-line name, the model, the bundle's add-ons and the
  * price for price roles.
+ *
+ * Ruling 422: every card has the same rows in the same places, so a rail or a grid lines up: the
+ * title always takes two lines and ends at a word, the model line is always there (before any
+ * "@"), the price comes next, and the "+ add-on" line sits under the price.
  */
 export function ProductTile({
   p,
@@ -179,25 +234,24 @@ export function ProductTile({
         {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
         {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
       </View>
-      <Text style={u.name} numberOfLines={2}>
+      <ClampedName style={u.name} lines={2}>
         {p.name}
-      </Text>
-      {p.why ? (
+      </ClampedName>
+      {/* a "Similar products" card always has `why`, so its rail keeps the slot */}
+      {p.why !== undefined && (
         <Text style={u.why} numberOfLines={2}>
-          {p.why}
-        </Text>
-      ) : null}
-      {p.model && (
-        <Text style={u.sub} numberOfLines={1}>
-          {p.model}
+          {p.why ?? ''}
         </Text>
       )}
+      <Text style={u.sub} numberOfLines={1}>
+        {modelText(p.model) ?? ''}
+      </Text>
+      <CardPrice p={p} />
       {p.bundle && (
         <Text style={u.with} numberOfLines={2}>
           {withText(p.bundle)}
         </Text>
       )}
-      <CardPrice p={p} />
     </Pressable>
   );
 }
@@ -218,7 +272,8 @@ export function ProductGrid({
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {items.map((p) =>
         addable && priceView(p)?.kind === 'price' ? (
-          <View key={p.id} style={u.cardHalf}>
+          // Ruling 422: the add sits at the foot, level across the row
+          <View key={p.id} style={[u.cardHalf, u.cardStack]}>
             <ProductTile p={p} onOpen={onOpen} width={-1} />
             <QuickAdd productId={p.id} name={p.name} />
           </View>
@@ -452,6 +507,9 @@ export function SearchField({
   focusKey?: number;
 }) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  // Ruling 422 (f): the hint is whole; Home's band also holds the bell, so it needs the short one
+  const screen = useWindowDimensions().width;
+  const hint = searchHint(right !== undefined ? screen - 48 : screen);
   useEffect(() => {
     if (focusKey > 0) input.current?.focus();
   }, [focusKey]);
@@ -470,7 +528,7 @@ export function SearchField({
           onSubmitEditing={onSubmit}
           onFocus={onFocus}
           onBlur={onBlur}
-          placeholder="Search products, brands, model numbers"
+          placeholder={hint}
           placeholderTextColor={t.ink600}
           returnKeyType="search"
           autoCorrect={false}
@@ -616,17 +674,28 @@ export const u = StyleSheet.create({
   card: { gap: 2, paddingBottom: 4 },
   cardHalf: { width: '48.5%' },
   cardFull: { width: '100%' },
+  cardStack: { justifyContent: 'space-between' },
   name: {
     marginTop: 5,
+    minHeight: 36, // Ruling 422: always two lines tall
     fontFamily: fontFamily.regular,
     fontSize: 13,
     lineHeight: 18,
     color: t.ink900,
   },
-  sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  // the unseen copy a clamped title is laid out in
+  measure: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
+  sub: {
+    minHeight: 16, // Ruling 422: the model line is always there
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.ink600,
+  },
   // Ruling 415: a similar card's key specs.
   why: {
     marginTop: 2,
+    minHeight: 32, // Ruling 422: two lines, on every card of a Similar rail
     fontFamily: fontFamily.semibold,
     fontSize: 12,
     lineHeight: 16,

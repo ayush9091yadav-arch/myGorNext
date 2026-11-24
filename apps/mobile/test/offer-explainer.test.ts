@@ -52,7 +52,7 @@ const sec = await import('../src/security/screens');
 const u = await import('../src/usage');
 
 /** Ruling 416 on the phone: "Explain to customer". */
-const LEAVES = new Set<unknown>([ui.Photo]);
+const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };

@@ -51,7 +51,7 @@ const ln = await import('../src/shop/Landing');
 const rs = await import('../src/shop/Results');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([ui.Photo]);
+const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName]);
 
 interface El {
   type: unknown;
@@ -1203,5 +1203,66 @@ describe('Ruling 408: product badges on the phone', () => {
   it('Badges.tsx takes every colour from the theme (no literal colour)', () => {
     const src = readFileSync(join(import.meta.dirname, '../src/shop/Badges.tsx'), 'utf8');
     expect(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(/i);
+  });
+});
+
+describe('Ruling 422: cards line up and read cleanly', () => {
+  const styleOf = (e: El) => flat(e.props['style']);
+  const flat = (s: unknown): Record<string, unknown> =>
+    Array.isArray(s)
+      ? Object.assign({}, ...s.map(flat))
+      : s && typeof s === 'object'
+        ? { ...s }
+        : {};
+  const order = (tree: unknown) =>
+    all(tree)
+      .filter((e) => e.type === 'Text' || e.type === ui.ClampedName)
+      .map((e) => textOf(e));
+
+  it('the model shows only before "@", and the model line is there without a model', () => {
+    const at = textOf(
+      render(ui.ProductTile, {
+        p: card({ model: 'MRD190D2CWDW@Y2310100060024' }),
+        onOpen: vi.fn(),
+      }),
+    );
+    expect(at).toContain('MRD190D2CWDW');
+    expect(at).not.toContain('@');
+    const none = render(ui.ProductTile, { p: card({ model: null }), onOpen: vi.fn() });
+    const sub = all(none).filter((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 16);
+    expect(sub).toHaveLength(1);
+  });
+
+  it('the title always takes two lines and is clamped at a word', () => {
+    const tree = render(ui.ProductTile, { p: card(), onOpen: vi.fn() });
+    const name = all(tree).find((e) => e.type === ui.ClampedName);
+    expect(name?.props['lines']).toBe(2);
+    expect(flat(name?.props['style'])['minHeight']).toBe(36);
+  });
+
+  it('the price comes right after the model, and the add-on line under the price', () => {
+    const tree = render(ui.ProductTile, {
+      p: card({ price, bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] } }),
+      onOpen: vi.fn(),
+    });
+    const rows = order(tree);
+    const iModel = rows.indexOf('NB14-I5');
+    const iPrice = rows.findIndex((x) => x.startsWith('₹54,990'));
+    const iWith = rows.indexOf('+ Laptop bag');
+    expect(iModel).toBeGreaterThan(-1);
+    expect(iPrice).toBe(iModel + 1);
+    expect(iWith).toBeGreaterThan(iPrice);
+  });
+
+  it('a Similar card keeps the specs slot when its specs are empty', () => {
+    const tree = render(ui.ProductTile, { p: { ...card(), why: null }, onOpen: vi.fn() });
+    const why = all(tree).filter((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 32);
+    expect(why).toHaveLength(1);
+  });
+
+  it('the search hint is whole: the short one on a narrow screen', () => {
+    const src = readFileSync(join(import.meta.dirname, '../src/shop/ui.tsx'), 'utf8');
+    expect(src).not.toContain('model numbers');
+    expect(src).toMatch(/searchHint\(/);
   });
 });

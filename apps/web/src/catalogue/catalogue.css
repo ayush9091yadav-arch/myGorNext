@@ -58,9 +58,18 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  /* Ruling 422: always two lines tall, so the rows under it line up across a rail or grid */
+  min-height: calc(2 * 19px);
   font-size: 14px;
   line-height: 19px;
   color: var(--ink-900);
+}
+/* Ruling 422 (b): one box a word, so a line never breaks inside a word ("15-FD1652TU") and the
+   clamp ends at a word; a word wider than the card still wraps inside its box */
+.pc-w {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .pc a:hover .pc-name {
   text-decoration: underline;
@@ -68,6 +77,8 @@
 }
 .pc-sub {
   overflow: hidden;
+  /* Ruling 422: the model line is always there (empty without a model) */
+  min-height: 16px;
   font-size: 12px;
   line-height: 16px;
   color: var(--ink-600);
@@ -85,6 +96,8 @@
   font-weight: 700;
 }
 .pc-gst {
+  /* "incl. GST" wraps as one piece, never "incl." on one line and "GST" on the next */
+  white-space: nowrap;
   font-size: 12px;
   color: var(--ink-600);
 }
@@ -119,6 +132,7 @@
     margin-bottom: 4px;
   }
   .pc-name {
+    min-height: calc(2 * 18px);
     font-size: 13px;
     line-height: 18px;
   }
@@ -682,16 +696,17 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
   }
-  .pgrid .pc a,
-  .prail .pc a {
+  /* Ruling 422: the border goes round the whole card, Add to cart included */
+  .pgrid .pc,
+  .prail .pc {
     padding: 12px;
     border: 1px solid var(--line-300);
     border-radius: var(--r-card);
     background: var(--surface);
     transition: box-shadow 0.15s;
   }
-  .pgrid .pc a:hover,
-  .prail .pc a:hover {
+  .pgrid .pc:hover,
+  .prail .pc:hover {
     box-shadow: var(--e1);
   }
   .prail {
@@ -983,6 +998,8 @@ a.fbt-name {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  /* Ruling 422: every card of a Similar rail keeps the two-line slot */
+  min-height: calc(2 * 16px);
   margin-top: 2px;
   font-size: 12px;
   line-height: 16px;

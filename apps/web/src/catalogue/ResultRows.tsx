@@ -19,6 +19,7 @@ import {
   type LandingRail,
   type MenuTile,
   type ProductCard as Card,
+  modelText,
 } from '@mygronext/shared';
 import { AddToCart } from '../orders/AddToCart';
 import { WishHeart } from '../orders/wish';
@@ -54,8 +55,8 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
     ? offerSummary(benefitCards(full.offers, full.price?.amountInclGst ?? null))
     : null;
   const facts: [string, string][] = [
-    ...(p.model ? [['Model', p.model] as [string, string]] : []),
-    ...(full?.partNo && full.partNo !== p.model
+    ...(modelText(p.model) ? [['Model', modelText(p.model)!] as [string, string]] : []),
+    ...(full?.partNo && full.partNo !== p.model && full.partNo !== modelText(p.model)
       ? [['Part no.', full.partNo] as [string, string]]
       : []),
     // a placeholder ("#", "-") in the item master is not a warranty

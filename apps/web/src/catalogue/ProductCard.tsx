@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   WITHHELD_TEXT,
+  clampWords,
+  modelText,
   rupees,
   withText,
   type ProductCard as Card,
@@ -82,10 +84,85 @@ export function CardPrice({ price, withheld }: { price?: ProductPrice; withheld?
   return null;
 }
 
+/** The words a clamped title is laid out in (one box each, so no word breaks inside). */
+const words = (s: string) => s.split(/\s+/).filter(Boolean);
+
+/**
+ * Ruling 422 (b): a title in at most `lines` lines that ends at a word, never mid-word. Each word
+ * is its own box; after layout the lines are read and, when the title runs over, the last line
+ * drops its last word and ends with "…" (clampWords, as the app does). It is laid out again when
+ * the box changes width or the font arrives. The CSS line clamp stays as the fallback, and screen
+ * readers get the whole title.
+ */
+export function WordClamp({ text, lines = 2 }: { text: string; lines?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [clamped, setClamped] = useState<string | null>(null);
+  const [gen, setGen] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    let width = -1;
+    const ro =
+      el && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(([e]) => {
+            const w = Math.round(e?.contentRect.width ?? 0);
+            if (w !== width) {
+              width = w;
+              setGen((g) => g + 1);
+            }
+          })
+        : null;
+    if (el) ro?.observe(el);
+    let live = true;
+    void document.fonts?.ready.then(() => live && setGen((g) => g + 1));
+    return () => {
+      live = false;
+      ro?.disconnect();
+    };
+  }, []);
+  // a new title or width: lay the whole title out again before reading its lines
+  useLayoutEffect(() => setClamped(null), [text, gen]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (clamped !== null || !el) return;
+    const rows: string[][] = [];
+    let top: number | null = null;
+    for (const w of el.querySelectorAll<HTMLElement>('.pc-w')) {
+      if (top === null || Math.abs(w.offsetTop - top) > 2) {
+        rows.push([]);
+        top = w.offsetTop;
+      }
+      rows[rows.length - 1]!.push(w.textContent ?? '');
+    }
+    const cut = clampWords(
+      rows.map((r) => `${r.join(' ')} `),
+      lines,
+    );
+    if (cut !== null) setClamped(cut);
+  }, [clamped, text, gen, lines]);
+  return (
+    <>
+      <span ref={ref} className="pc-words" aria-hidden="true">
+        {words(clamped ?? text).map((w, i) => (
+          <Fragment key={i}>
+            {i > 0 && ' '}
+            <span className="pc-w">{w}</span>
+          </Fragment>
+        ))}
+      </span>
+      <span className="sr-only">{text}</span>
+    </>
+  );
+}
+
 /**
  * C-product card (study 1.7): square photo on a tile, 2-line name, model, price. Ruling 408: at
  * most two badges on the photo (Offer, Bestseller, New, Back in stock, Bundle, in that order),
  * and the "+ add-on" line for a bundled model (decision 124).
+ *
+ * Ruling 422: every card has the same rows in the same places, so a rail or a grid lines up: the
+ * title always takes two lines and ends at a word, the model line is always there (before any
+ * "@"), the price comes next, and the "+ add-on" line sits under the price. Add to cart is at the
+ * foot, inside the card's border on a computer.
  */
 export function ProductCard({
   p,
@@ -104,6 +181,7 @@ export function ProductCard({
   prefetch?: boolean;
 }) {
   const ahead = usePrefetchProduct();
+  const model = modelText(p.model);
   useEffect(() => {
     if (prefetch) ahead(p.id, true);
   }, [prefetch, ahead, p.id]);
@@ -115,11 +193,16 @@ export function ProductCard({
           {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
           {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
         </span>
-        <span className="pc-name">{p.name}</span>
-        {why && <span className="pc-why">{why}</span>}
-        {p.model && <span className="pc-sub">{p.model}</span>}
-        {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
+        <span className="pc-name" title={p.name}>
+          <WordClamp text={p.name} />
+        </span>
+        {/* a "Similar products" rail passes `why` for every card, so its cards keep the slot */}
+        {why !== undefined && <span className="pc-why">{why}</span>}
+        <span className="pc-sub" title={model ?? undefined} aria-hidden={model ? undefined : true}>
+          {model}
+        </span>
         <CardPrice price={p.price} withheld={p.priceWithheld} />
+        {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
       </a>
       {/* Ruling 400: the heart on the photo corner, outside the link. */}
       <WishHeart productId={p.id} name={p.name} />

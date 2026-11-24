@@ -557,7 +557,7 @@ const v = StyleSheet.create({
     fontSize: 18,
     letterSpacing: 1,
     color: t.ink900,
-    fontVariant: ['tabular-nums'],
+    // Ruling 422 (e): no tabular figures on text with hyphens (Inter's is digit-wide)
   },
   center: { textAlign: 'center' },
   sentBtns: { gap: 10 },

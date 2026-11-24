@@ -659,7 +659,6 @@
 .ot-at {
   font-size: 13px;
   color: var(--ink-600);
-  font-variant-numeric: tabular-nums;
 }
 .ot-done .ot-node {
   border-color: var(--green-700);

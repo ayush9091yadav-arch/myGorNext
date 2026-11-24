@@ -77,7 +77,7 @@ const ps = await import('../src/shop/ProductScreen');
 const { protectedScreenFor } = await import('../src/security/screens');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([shopUi.Photo, ui.AddToCart, ui.QuickAdd]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, ui.AddToCart, ui.QuickAdd]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };

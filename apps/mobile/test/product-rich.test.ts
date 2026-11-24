@@ -32,7 +32,7 @@ const ui = await import('../src/shop/ui');
 const ps = await import('../src/shop/ProductScreen');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([ui.Photo]);
+const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName]);
 
 interface El {
   type: unknown;
