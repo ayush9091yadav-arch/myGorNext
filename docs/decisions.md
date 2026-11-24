@@ -2051,3 +2051,52 @@ chooses to attach to a problem.
 - ordering off: 404, as for every ordering route.
 
 No existing route, screen or notice changes for any role.
+
+## Ruling 421 (owner 24-11-2026, decided by Fable for the owner): brand stores look and work like Amazon's
+
+The owner: "Look at Amazon and look at our brand page". The research and the live captures of
+amazon.in's HP, Samsung, Midea, Lenovo and Dell stores are in the plans folder
+(`2026-11-24-amazon-brand-store-research.md`). We take Amazon's structure, not its art. Amends
+Ruling 418 (b) and (f).
+(a) **Brand panel** (replaces the amber band, its 6px edge and the "Brand store" kicker): white.
+A wordmark tile (white square, 1px #D5D9D9 edge, radius 12; 56px on a phone, 72px from 768px)
+holds the brand's name in weight 800, fitted to the square; a name over 12 letters shows its
+initials (logos stay text, decision 105). Beside it are the brand's name (H1) and a real count line,
+"34 products · Laptop, AIO, Tablet": the top 3 groups, then "+N more". From 768px, up to 4 real
+group photos (3 at 768) sit on the right, each narrowing the store to its group. The tagline
+"Authorised GroNext partner brand · IT" is removed: it is a claim, not data. The browser tab reads
+"HP | myGroNext".
+(b) **Store bar:** white, 48px (56px from 768px), sticky under the app's band (the phone pins it
+in the scroll view). The tabs are in sentence case, with no counts: All, the groups (most products
+first), and then Offers while a live offer exists (it scrolls to Brand offers). The open tab is bold
+with a 3px #FFA41C underline. On a phone the tabs scroll sideways. A brand with one group has no
+tabs. The bar holds the brand's search, "Search HP products" (a field from 768px, a 44px icon on a
+phone), which opens the product list with `brand` and `q`.
+(c) **Order:** Brand offers, Shop by category, Bestsellers, New launches, Bundles, All products,
+Letters.
+- Shop by category: a tile per group with its real product photo, its name and "27 products";
+  2 per row on a phone, 4 at 768px, 6 at 1200px; at most 12. It is hidden for one group and
+  while a group is picked.
+- A picked group titles All products with the group's name.
+- A single offer is one wide card (max 420px). In its own store an offer card has an "Offer"
+  badge in place of the brand label and ends with "See offer". "See all" shows only past 3 offers.
+  Never a price.
+- A product shows in one rail only (Bestsellers, then New launches, then Bundles), and a rail of
+  fewer than 3 folds into All products.
+- All products shows 2 columns on a phone, 3 at 768px and 5 at 1200px. Rail cards are 160px on
+  a phone and 200px from 768px.
+(d) **Item group names** show as people say them, on every screen (the API tidies them where they
+leave): AIO, AC, LED TV, UPS, SSD, with no "(18%)" tax tag and spaces for hyphens. Two groups that
+would read the same keep their tax tag apart; the stored name, its slug and the spec reading never
+change.
+(e) **Skipped, with reasons:**
+- 5:1 lifestyle banners, lifestyle tiles and video: we have no real art.
+- Follow: no concept or data; Letters carry brand news.
+- Share: the store is behind login.
+- Uppercase tabs and a hamburger menu: harder to read, and they hide choices.
+- A second compact sticky state.
+- Star ratings, review counts, "% off" and MRP strike-through: no real data.
+- Brand colours and logos: decision 105.
+(f) **Touch:** every control in the store is at least 44px. The product card's heart and Add to
+cart keep their look, with a 44px touch area. On phone widths the web keeps no scrollbar gutter,
+so the last bottom tab reads "Account" in full.
