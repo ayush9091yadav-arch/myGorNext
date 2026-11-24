@@ -252,35 +252,15 @@ function useWide(): boolean {
   return wide;
 }
 
-/** The smallest a model code may shrink to before it is cut (Ruling 422 a). */
-const MODEL_MIN_PX = 10;
-
 /**
- * Ruling 422 (a): the model line, whole. A model code is how a dealer tells two products apart,
- * so when it is wider than the card ("V501MV-03100U012WS" on a phone rail) its letters shrink a
- * half pixel at a time, down to 10px, instead of ending in "…". The line keeps its height, so the
- * rows under it still line up. Empty (and hidden from screen readers) without a model.
+ * Ruling 422 (a), amended by Ruling 424: the model line, whole. A model code is how a dealer
+ * tells two products apart, so it is never cut with "…" and never shrunk: one size (13px), and a
+ * code wider than the card wraps onto a second line. Nothing (and hidden from screen readers)
+ * without a model; the card's foot is pinned, so no line is kept for it.
  */
 export function ModelLine({ model }: { model: string | null }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const gen = useRelayout(ref);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.fontSize = '';
-    let px = parseFloat(getComputedStyle(el).fontSize) || 12;
-    while (el.scrollWidth > el.clientWidth + 0.5 && px > MODEL_MIN_PX) {
-      px = Math.max(MODEL_MIN_PX, px - 0.5);
-      el.style.fontSize = `${px}px`;
-    }
-  }, [model, gen]);
   return (
-    <span
-      ref={ref}
-      className="pc-sub"
-      title={model ?? undefined}
-      aria-hidden={model ? undefined : true}
-    >
+    <span className="pc-sub" title={model ?? undefined} aria-hidden={model ? undefined : true}>
       {model}
     </span>
   );

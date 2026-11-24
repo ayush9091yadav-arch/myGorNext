@@ -1426,3 +1426,37 @@ a.fbt-name {
   font-weight: 800;
   letter-spacing: 0.02em;
 }
+
+/* Ruling 424: a brand tile's logo sits centred in its tile, clear of the edges (the photo rule
+   above places a photo absolutely at the box's corner; a logo keeps its own size) */
+.ph-box.cg-logo {
+  overflow: hidden;
+}
+.ph-box.cg-logo > img.blogo {
+  position: static;
+  inset: auto;
+  mix-blend-mode: normal;
+}
+
+/* Ruling 424 (Fable's review): no reserved lines. The foot (price, add-on, Add to cart) is
+   pinned with margin-top: auto, so a one-line title or a card without a model leaves no hole.
+   The model keeps one size (13px semibold) and wraps, up to two lines, instead of shrinking. */
+.pc-name,
+.pc-row .pc-name {
+  min-height: 0;
+}
+.pc-sub {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 0;
+  max-height: calc(2 * 18px);
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.pc-sub:empty {
+  display: none;
+}

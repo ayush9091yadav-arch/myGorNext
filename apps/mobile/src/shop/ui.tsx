@@ -327,10 +327,13 @@ export function ProductTile({
       <ClampedName style={u.name} lines={2} label={p.name}>
         {specTitle(p.name, modelText(p.model), spec)}
       </ClampedName>
-      {/* Ruling 422 (a): the model whole; a long code shrinks to fit (down to 10px), never "…" */}
-      <Text style={u.sub} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={MODEL_MIN_SCALE}>
-        {modelText(p.model) ?? ''}
-      </Text>
+      {/* Ruling 422 (a), amended by 424: the model whole, one size; a long code wraps onto a
+          second line (never shrunk, never "…"); no line without a model, the foot is pinned */}
+      {modelText(p.model) && (
+        <Text style={u.sub} numberOfLines={2}>
+          {modelText(p.model)}
+        </Text>
+      )}
       {/* Ruling 424: the key specs (a Similar card's `why`); no line and no gap without them */}
       {spec && <SpecText line={spec} style={u.spec} />}
       {/* the foot sits at the bottom, so prices line up across a rail */}
@@ -378,12 +381,7 @@ export function ProductRow({
             {specTitle(p.name, modelText(p.model), spec)}
           </ClampedName>
           {modelText(p.model) && (
-            <Text
-              style={u.rowSub}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={MODEL_MIN_SCALE}
-            >
+            <Text style={u.rowSub} numberOfLines={2}>
               {modelText(p.model)}
             </Text>
           )}
@@ -856,7 +854,6 @@ export const u = StyleSheet.create({
   cardStack: { justifyContent: 'space-between' },
   name: {
     marginTop: 5,
-    minHeight: 36, // Ruling 422: always two lines tall
     fontFamily: fontFamily.regular,
     fontSize: 13,
     lineHeight: 18,
@@ -866,7 +863,6 @@ export const u = StyleSheet.create({
   measure: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
   // Ruling 424: the model, 13px semibold and dark (amends 422's 12px grey)
   sub: {
-    minHeight: 18, // Ruling 422: the model line is always there
     fontFamily: fontFamily.semibold,
     fontSize: 13,
     lineHeight: 18,

@@ -1226,7 +1226,8 @@ describe('Ruling 422: cards line up and read cleanly', () => {
       .filter((e) => e.type === 'Text' || e.type === ui.ClampedName)
       .map((e) => textOf(e));
 
-  it('the model shows only before "@", and the model line is there without a model', () => {
+  // amended by Ruling 424 (Fable's review): no empty model line; the foot is pinned instead
+  it('the model shows only before "@"; no model line without a model', () => {
     const at = textOf(
       render(ui.ProductTile, {
         p: card({ model: 'MRD190D2CWDW@Y2310100060024' }),
@@ -1236,17 +1237,16 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     expect(at).toContain('MRD190D2CWDW');
     expect(at).not.toContain('@');
     const none = render(ui.ProductTile, { p: card({ model: null }), onOpen: vi.fn() });
-    // Ruling 424: 13px semibold and dark, 18px tall
-    const sub = all(none).filter((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 18);
-    expect(sub).toHaveLength(1);
-    expect(styleOf(sub[0]!)['fontSize']).toBe(13);
+    expect(all(none).filter((e) => e.type === 'Text' && textOf(e) === '')).toHaveLength(0);
   });
 
-  it('the title always takes two lines and is clamped at a word', () => {
+  // amended by Ruling 424 (Fable's review): at most two lines, no reserved second line (the
+  // card's foot is pinned, so prices still line up across a rail)
+  it('the title takes at most two lines and is clamped at a word', () => {
     const tree = render(ui.ProductTile, { p: card(), onOpen: vi.fn() });
     const name = all(tree).find((e) => e.type === ui.ClampedName);
     expect(name?.props['lines']).toBe(2);
-    expect(flat(name?.props['style'])['minHeight']).toBe(36);
+    expect(flat(name?.props['style'])['minHeight']).toBeUndefined();
   });
 
   // amended by Ruling 424: model, spec line, then the foot (add-on line, then the price)
@@ -1270,14 +1270,20 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     expect(iPrice).toBeGreaterThan(iWith);
   });
 
-  it('a long model code shrinks to fit (down to 10px) instead of ending in "…"', () => {
+  // amended by Ruling 424 (Fable's review): one size, wraps to two lines; no line without a model
+  it('a long model code keeps its size and wraps to two lines, never "…"', () => {
     const tree = render(ui.ProductTile, {
       p: card({ model: 'V501MV-03100U012WS' }),
       onOpen: vi.fn(),
     });
-    const sub = all(tree).find((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 18);
-    expect(sub?.props['adjustsFontSizeToFit']).toBe(true);
-    expect(Number(sub?.props['minimumFontScale']) * 12).toBeCloseTo(10);
+    const sub = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'V501MV-03100U012WS');
+    expect(sub?.props['adjustsFontSizeToFit']).toBeUndefined();
+    expect(sub?.props['numberOfLines']).toBe(2);
+    expect(styleOf(sub!)['fontSize']).toBe(13);
+    const none = render(ui.ProductTile, { p: card({ model: null }), onOpen: vi.fn() });
+    expect(
+      all(none).some((e) => e.type === 'Text' && styleOf(e)['fontSize'] === 13 && textOf(e) === ''),
+    ).toBe(false);
   });
 
   // amended by Ruling 424: "incl. GST" on the figure's line; the "₹" smaller than the figure
