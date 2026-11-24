@@ -60,6 +60,12 @@
   color: var(--ink-500);
 }
 @media (min-width: 768px) {
+  /* line up with the modules under them */
+  .page.you .you-head,
+  .you-links {
+    margin-right: 0;
+    margin-left: 0;
+  }
   .you-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -106,7 +112,7 @@
 @media (max-width: 767px) {
   .page.outst .rows tr.row {
     padding-left: 10px;
-    border-left: 4px solid var(--line-300);
+    border-left: 3px solid var(--line-300);
   }
   .page.outst tr.row:has(.badge-overdue) {
     border-left-color: var(--status-bad);
@@ -121,14 +127,14 @@
 }
 @media (min-width: 768px) {
   .page.outst tr.row:has(.badge-overdue) > td:first-child {
-    box-shadow: inset 4px 0 0 var(--status-bad);
+    box-shadow: inset 3px 0 0 var(--status-bad);
   }
   .page.outst tr.row:has(.badge-soon) > td:first-child {
-    box-shadow: inset 4px 0 0 var(--status-soon);
+    box-shadow: inset 3px 0 0 var(--status-soon);
   }
   .page.outst tr.row:has(.badge-credit) > td:first-child,
   .page.outst tr.row:has(.badge-paid) > td:first-child {
-    box-shadow: inset 4px 0 0 var(--status-ok);
+    box-shadow: inset 3px 0 0 var(--status-ok);
   }
 }
 .page.outst .badge-overdue,
