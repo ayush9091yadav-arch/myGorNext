@@ -2698,20 +2698,40 @@ I0005736 left out: soft and upscaled). Never stock, lifestyle, people or generat
 in `content.hero_art` (migration 062), cut to the product and stored as WebP in three widths, loaded by
 `apps/sync-worker/scripts/hero-art-load.ts` (idempotent, never deletes; the files are not in git) and
 served by `GET /v1/catalogue/hero-art/:code` (catalogue.view, ETag, cached a day).
-(e) **Cards over the slider** (76, partly): Buy again shows the firm's last four billed models as a
-2 x 2 grid with brand and model under each (fewer than four: one photo as before); Your orders shows
-up to three item photos of the newest waiting order. Not yet: Deliveries' photos, Wish List filling
-its box.
+(e) **Cards over the slider** (76): Buy again shows the firm's last four billed models with a good
+photo as a 2 x 2 grid with brand and model under each (fewer than four: one photo as before); Your
+orders shows up to three item photos of the newest waiting order; the Wish List photo fills its box
+(the trimmed picture, (h)). Not yet: Deliveries' photos (the invoice list has no item photos).
 (f) **Shortcuts** (80): every shortcut is an icon; Buy again is the repeat arrows.
-Not yet (left for the next merge): Shop by category as four-photo cards (77), products filling 86% of
-their boxes and "Keep shopping for" (78), and keeping the 24 weak photos out of the cards and category
-tiles (79; the slider already takes only the art set).
+(g) **Shop by category** (77): on a computer (1,024 px and up) one white card for each category the
+firm can see, four to a row on the page's grey: its title (20 px bold), a 2 x 2 grid of its four
+types with the most models that have a good photo (ties A to Z; 130 px photos, 12 px labels) and
+"See all" (the category's Shop page); fewer than four such types: one large photo; none: the
+category's icon. On a phone (web and app) two tiles a row, 171 x 128 photo areas on white with a
+14 px label, the first six types of all (most models first), then "See all categories". A type's
+photo is the newest item's good photo of one brand, the brand moving on one place a day through the
+type's brands A to Z, so no brand owns a tile.
+(h) **Products fill their boxes** (78): each catalogue photo on white is trimmed to the product once,
+when it is taken in (migration 063 `catalogue.photo.trim_thumb_webp`; older photos by
+`apps/sync-worker/scripts/photo-measure.ts`); every card asks for it (`photos/:id?fit=trim`, the
+thumbnail as it is when there is none) and draws it so the longer side fills 86% of the box,
+centred. "Keep shopping for" shows four photos of four products, each filling its cell; with fewer,
+one photo filling the card.
+(i) **Weak photos** (79): a photo is good with 800 px or more on its shorter side and a white edge of
+0.98 or more (point 75's test, measured by the worker; `catalogue.photo.good`, not good until
+measured). A weak photo shows only on its own product's card and page: never in the slider (the art
+set only), Buy again's grid (`photo.weak` on a card), a category tile or "Keep shopping for".
+Not yet: Deliveries' photos on its card (76); Your orders' row still takes the order's photos as
+they are; the replacement photos for the weak ones (GroNext and the brands, 79).
 API: `GET /v1/catalogue/home/hero?look=a` adds optional `products`, `stage`, `cta`, `open` and the
 ids `again` and `type-<slug>`; without `look=a` the answer is exactly as before, so older apps are
-unchanged. The old `photo` stays filled. Database: migration 062 `content.hero_art` (SELECT for
-portal_api; SELECT, INSERT, UPDATE for portal_sync).
+unchanged. The old `photo` stays filled. A card's `photo` may carry `weak: true` (optional; an
+older app drops it); `photos/:id` takes `fit=trim`. Database: migration 062 `content.hero_art`
+(SELECT for portal_api; SELECT, INSERT, UPDATE for portal_sync) and migration 063 (catalogue.photo:
+`white_edge`, `trim_thumb_webp`, the computed `good`; the table's grants unchanged).
 Unchanged (Part B): every count and amount and its source; never a price on a slide; customer offers
 never favour a brand; the grey-white page, white cards, yellow buttons; no dark mode, no
 pull-to-refresh; never which approval is pending and never a day goods will come.
 Why: the owner's "Home photos are very generic, look at Amazon" (24-11-2026) and Fable's option A.
-Undo: revert the Part B merge; migration 062 can stay (nothing reads the table without `look=a`).
+Undo: revert the Part B merge; migrations 062 and 063 can stay (062 is read only with `look=a`;
+063's columns are only added).
