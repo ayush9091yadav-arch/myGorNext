@@ -77,3 +77,18 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
     );
   });
 });
+
+describe('point 30: "Ask the price" on the phone', () => {
+  it('a Price on request tile, row, result and product page carry it; it dials the tel: line', () => {
+    const ask = src('shop/AskPrice.tsx');
+    expect(ask).toMatch(/Linking\.openURL\(`tel:\$\{line\.phone\}`\)/);
+    expect(ask).toMatch(/askPriceLine\(/);
+    expect(ask).toMatch(/if \(!line\) return null;/);
+    const ui = src('shop/ui.tsx');
+    expect(ui.match(/onRequest\(p\) && /g)).toHaveLength(2);
+    expect(src('shop/Results.tsx')).toMatch(/onRequest\(p\) && <AskPrice/);
+    expect(src('shop/ProductScreen.tsx')).toMatch(
+      /<AskPrice name=\{p\.name\} category=\{p\.category\} \/>/,
+    );
+  });
+});

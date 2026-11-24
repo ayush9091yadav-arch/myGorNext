@@ -1603,3 +1603,44 @@ a.fbt-name {
   font-size: 13px;
   line-height: 18px;
 }
+
+/* Ruling 433 (review point 30): "Ask the price" under "Price on request", a white secondary button */
+.ask-price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--btn-secondary-edge);
+  border-radius: var(--r-pill);
+  background: var(--btn-secondary);
+  color: var(--btn-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-btn);
+}
+.ask-price:hover,
+.ask-price:active {
+  background: var(--btn-secondary-pressed);
+}
+.pc > .ask-price {
+  width: 100%;
+  margin-top: 6px;
+  position: relative;
+}
+/* a 44px touch area around the 36px pill on a phone (as Add to cart) */
+.pc > .ask-price::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+@media (max-width: 767px) {
+  .ask-price {
+    min-height: 44px;
+  }
+}
+.pp-ask-btn {
+  margin-top: 8px;
+}

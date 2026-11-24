@@ -25,6 +25,7 @@ import { EmptyState } from '../account/EmptyState';
 import { AddToCart } from '../orders/AddToCart';
 import { WishHeart } from '../orders/wish';
 import { CardPrice, Photo } from './ProductCard';
+import { AskPrice, onRequest } from './AskPrice';
 import { BadgeWords, CardBadges } from './Badges';
 import { TileList } from './CategoryGrid';
 import { RailFetch, RailView } from './CategoryLanding';
@@ -125,6 +126,7 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
           name={p.name}
           priced={!p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
         />
+        {onRequest(p.price, p.priceWithheld) && <AskPrice name={p.name} category={p.category} />}
         <a className="rr-open" href={href}>
           View details
         </a>

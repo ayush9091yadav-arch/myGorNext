@@ -180,6 +180,8 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   offerCount: extras.get(row.id)?.offerCount ?? 0,
   // Ruling 424: the key specs under the title (the stored specs only; null when none read)
   specLine: specLine(readSpecs(row.card_specs)),
+  // Ruling 433 (review point 30): which team line "Ask the price" calls (absent when unknown)
+  ...(row.card_category ? { category: row.card_category } : {}),
 });
 
 /**

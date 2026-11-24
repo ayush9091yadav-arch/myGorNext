@@ -76,6 +76,11 @@ export const ProductCard = z.object({
    */
   specLine: z.string().max(120).nullable().default(null),
   /**
+   * Ruling 433 (review point 30): the item's category (its own, else its group's), so a "Price on
+   * request" card can call that category's team line. An older API sends none: absent.
+   */
+  category: CategoryCode.optional(),
+  /**
    * Review P1 point 25: on a Bought before card only, the firm's last invoice of this item (its
    * date) and the units invoiced that day, from the firm's own synced invoices; `units` null when
    * the invoice's lines are not synced. Absent everywhere else and from an older API.

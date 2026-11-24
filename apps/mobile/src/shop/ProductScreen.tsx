@@ -1,4 +1,5 @@
 import { EmptyState } from '../ui/EmptyState';
+import { AskPrice } from './AskPrice';
 import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -133,7 +134,14 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         {p.price?.from && <Text style={p_.from}>Price from {formatDmy(p.price.from)}</Text>}
       </>
     );
-  else if (v?.kind === 'ask') body = <Text style={p_.ask}>Price on request</Text>;
+  else if (v?.kind === 'ask')
+    // Ruling 433 (review point 30): the same next step as a card
+    body = (
+      <>
+        <Text style={p_.ask}>Price on request</Text>
+        <AskPrice name={p.name} category={p.category} />
+      </>
+    );
   else if (v?.kind === 'held') body = <Text style={p_.note}>{v.text}</Text>;
   else if (!priced) body = <Note>{NO_PRICE_ROLE}</Note>;
   else return null;

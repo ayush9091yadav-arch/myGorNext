@@ -42,6 +42,7 @@ import { PageBadges } from './Badges';
 import { BundleBlock, ProductOffers } from './BundleBlock';
 import { RailFetch, RailView } from './CategoryLanding';
 import { CATEGORY_GLYPH } from './CategoryGrid';
+import { AskPrice } from './AskPrice';
 import {
   CatalogueAsOf,
   CatalogueNotice,
@@ -152,7 +153,13 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
       </>
     );
   } else if (p.price) {
-    body = <p className="pp-ask">Price on request</p>;
+    // Ruling 433 (review point 30): the same next step as a card
+    body = (
+      <>
+        <p className="pp-ask">Price on request</p>
+        <AskPrice name={p.name} category={p.category} className="pp-ask-btn" />
+      </>
+    );
   } else if (p.priceWithheld) {
     body = <p className="pp-held">{WITHHELD_TEXT[p.priceWithheld]}</p>;
   } else if (!priced) {

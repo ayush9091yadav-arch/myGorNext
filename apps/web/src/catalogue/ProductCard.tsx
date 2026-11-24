@@ -24,6 +24,7 @@ import { WishHeart } from '../orders/wish';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash, usePrefetchProduct } from './useCatalogue';
 import { BadgeList, CardBadges } from './Badges';
+import { AskPrice, onRequest } from './AskPrice';
 import './catalogue.css';
 import './filters.css';
 
@@ -347,6 +348,8 @@ export function ProductCard({
         name={p.name}
         priced={!p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
       />
+      {/* Ruling 433 (review point 30): "Price on request" has a next step */}
+      {onRequest(p.price, p.priceWithheld) && <AskPrice name={p.name} category={p.category} />}
     </li>
   );
 }
