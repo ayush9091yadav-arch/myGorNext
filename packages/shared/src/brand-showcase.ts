@@ -411,10 +411,10 @@ export function buildShowcase(input: {
       });
     });
   } else {
-    // a general hero picture (no category of its own) leads to the next banner in store order,
-    // so every slide names a different thing ("HP laptops", "HP gaming", "HP all-in-ones")
-    const free = sections.filter((x) => x.kind !== 'line');
-    let next = 0;
+    // A hero picture leads to the banner of what it shows ("HP laptops"); a second picture of
+    // the same thing, or one of the whole range, opens the brand ("Shop HP", once). Never two
+    // slides with one headline: real-photo slides fill in for the next banners.
+    const shown = new Set<string>();
     for (const a of art.filter((x) => x.kind === 'hero')) {
       if (slides.length >= SHOWCASE_SLIDES_MAX) break;
       const line = a.line === null ? null : (kit?.lines.find((l) => l.key === a.line) ?? null);
@@ -422,41 +422,45 @@ export function buildShowcase(input: {
       const cat = a.category;
       if (cat !== null && cat !== 'gaming' && !byCat.has(cat)) continue;
       if (cat === 'gaming' && gaming.length === 0) continue;
-      const sec = line
+      let sec = line
         ? sections.find((s) => s.line === line.key)
         : cat === 'gaming'
           ? sections.find((s) => s.kind === 'gaming')
           : cat !== null
             ? sections.find((s) => s.key === `cat-${cat}`)
-            : free[next++];
-      const head = line
-        ? `${name} ${line.name}`
-        : sec === undefined
-          ? welcomeLine(name)
-          : sec.kind === 'gaming'
-            ? `${name} gaming`
-            : `${name} ${sec.title.toLowerCase()}`;
+            : undefined;
+      if (sec !== undefined && shown.has(sec.key)) sec = undefined;
+      if (sec === undefined && shown.has('all')) continue;
+      shown.add(sec?.key ?? 'all');
       slides.push({
         id: `art-${a.stem}`.slice(0, 80),
-        headline: head,
+        headline:
+          sec === undefined
+            ? welcomeLine(name)
+            : sec.kind === 'line'
+              ? sec.title
+              : sec.kind === 'gaming'
+                ? `${name} gaming`
+                : `${name} ${sec.title.toLowerCase()}`,
         sub: sec?.tagline ?? null,
         image: artImage(a),
         photos: [],
         target: sec?.target ?? { type: 'all' },
       });
     }
-    if (slides.length === 0) {
-      for (const s of sections.filter((x) => x.kind !== 'line').slice(0, 3)) {
-        if (s.photos.length === 0) continue;
-        slides.push({
-          id: `made-${s.key}`,
-          headline: s.kind === 'gaming' ? `${name} gaming` : `${name} ${s.title.toLowerCase()}`,
-          sub: s.tagline,
-          image: null,
-          photos: s.photos,
-          target: s.target,
-        });
-      }
+    // real-photo slides for the next banners, up to three slides in all
+    for (const s of sections.filter((x) => x.kind !== 'line')) {
+      if (slides.length >= 3) break;
+      if (shown.has(s.key) || s.photos.length === 0) continue;
+      shown.add(s.key);
+      slides.push({
+        id: `made-${s.key}`,
+        headline: s.kind === 'gaming' ? `${name} gaming` : `${name} ${s.title.toLowerCase()}`,
+        sub: s.tagline,
+        image: null,
+        photos: s.photos,
+        target: s.target,
+      });
     }
   }
   return {

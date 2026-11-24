@@ -323,7 +323,8 @@ describe('the showcase', () => {
     expect(laptop.image?.narrowJpg).toBe('/catalogue/brand-art/hp-laptop-1-800.jpg');
     expect(sc.sections.find((s) => s.key === 'cat-aio')!.image).toBeNull();
     // the tablet hero is dropped: HP lists no tablet here; the ASUS hero is another brand's
-    expect(sc.slides.map((s) => s.id)).toEqual(['art-hp-hero-1']);
+    // then real-photo slides for the next banners (three slides, each a different headline)
+    expect(sc.slides.map((s) => s.id)).toEqual(['art-hp-hero-1', 'made-gaming', 'made-cat-aio']);
     expect(sc.slides[0]!.headline).toBe('HP laptops');
     expect(sc.slides[0]!.target).toEqual({ type: 'groups', slugs: ['laptop'] });
   });
