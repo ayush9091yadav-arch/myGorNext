@@ -3803,12 +3803,12 @@ h2[tabindex='-1']:focus {
 .page.home .acct-mod.is-bad {
   border-left-color: var(--status-bad);
 }
-.page.home .acct-sum .acct-line:first-child {
+.page.home .acct-sum .acct-line.is-total {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
 }
-.page.home .acct-sum .acct-line:first-child .acct-fig {
+.page.home .acct-sum .acct-line.is-total .acct-fig {
   font-size: 30px;
   line-height: 36px;
 }
@@ -3925,4 +3925,39 @@ h2[tabindex='-1']:focus {
 }
 .app .es .es-go:hover {
   background: var(--color-primary-hover);
+}
+/* Fable 24-11: on a phone an open bill is one compact row (number and amount on one line, the
+   date and its badge under it), so the card stays short */
+@media (max-width: 767px) {
+  .page.home .acct-bills .due-card a,
+  .page.home .acct-bills .due-card .due-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'doc amt'
+      'sub badge'
+      'note note';
+    align-items: center;
+    gap: 2px 8px;
+    padding: 8px 12px;
+  }
+  .page.home .acct-bills .due-doc {
+    grid-area: doc;
+  }
+  .page.home .acct-bills .due-amt {
+    grid-area: amt;
+    margin-top: 0;
+    font-size: 16px;
+  }
+  .page.home .acct-bills .due-sub {
+    grid-area: sub;
+    margin-bottom: 0;
+  }
+  .page.home .acct-bills .due-card .badge {
+    grid-area: badge;
+    justify-self: end;
+  }
+  .page.home .acct-bills .l-note {
+    grid-area: note;
+  }
 }

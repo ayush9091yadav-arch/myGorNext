@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allBrands, cardBand, tileName, uniqueGroups } from '../src/index.js';
+import * as hl from '../src/index.js';
 
 describe('Ruling 428: Home below the hero', () => {
   it('a group under two categories is one tile (the first)', () => {
@@ -48,5 +49,37 @@ describe('Ruling 428: Home below the hero', () => {
     );
     expect(out.some((b) => b.slug === 'zero')).toBe(false);
     expect(out.at(-1)?.name).toBe('lg');
+  });
+});
+
+describe('the account card lines (review P1 point 7, Ruling 431(k) wording)', () => {
+  it('with credits: bills, less credits, giving the total; then the overdue part of the bills', () => {
+    const lines = hl.accountCardLines(
+      { outstanding: '2433242.00', overdue: '0.00' },
+      { overdue: '2445242.00', credits: '-150000.00', total: '2433242.00' },
+    );
+    expect(lines.map((l) => [l.label, l.money])).toEqual([
+      ['Bills', '2583242.00'],
+      ['Less credits to adjust', '150000.00'],
+      ['Total outstanding', '2433242.00'],
+      ['Overdue, of the bills', '2445242.00'],
+    ]);
+    // the overdue never exceeds the bills it is part of
+    expect(Number(lines[3]!.money)).toBeLessThanOrEqual(Number(lines[0]!.money));
+    expect(lines.find((l) => l.total)?.key).toBe('total');
+  });
+
+  it('no credits: the total and the overdue; nothing overdue: the total only', () => {
+    expect(
+      hl
+        .accountCardLines(
+          { outstanding: '85000.00', overdue: '80000.00' },
+          { overdue: '80000.00', credits: '0.00', total: '85000.00' },
+        )
+        .map((l) => l.label),
+    ).toEqual(['Total outstanding', 'Overdue']);
+    expect(hl.accountCardLines({ outstanding: '-2500.00', overdue: '0.00' })).toEqual([
+      { key: 'total', label: 'Total outstanding', money: '-2500.00', total: true },
+    ]);
   });
 });

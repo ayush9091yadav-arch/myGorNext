@@ -565,15 +565,18 @@ export function TileGrid({
   width,
   glyph = 'box',
   label,
+  columns,
 }: {
   tiles: readonly MenuTile[];
   onOpen: (tile: MenuTile) => void;
   width?: number;
   glyph?: IconName;
   label?: string;
+  /** Tiles a row (three when not given). */
+  columns?: number;
 }) {
   const screen = useWindowDimensions().width;
-  const g = tileGrid(width ?? screen - 32);
+  const g = tileGrid(width ?? screen - 32, columns);
   return (
     <View style={u.tiles} accessibilityLabel={label}>
       {tiles.map((x) => (

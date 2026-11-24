@@ -19,7 +19,6 @@ import {
   PREFETCH_MAX,
   ProductsResponse,
   SORT_LABEL,
-  brandCountLine,
   brandCountLineShort,
   brandPageTitle,
   brandSearchHint,
@@ -132,8 +131,8 @@ function AllProducts({
         <h2 id="h-bs-all" className="sec-title">
           {title} <span className="sec-count">{productsText(total)}</span>
         </h2>
-        {/* Ruling 421: no sort or filters for a handful of products */}
-        {total >= 4 && (
+        {/* Fable 24-11: the same sort and filters in every store (was hidden under 4) */}
+        {total > 0 && (
           <div className="bs-all-tools">
             <label className="sort">
               <span>Sort by</span>
@@ -304,26 +303,19 @@ function SearchForm({
  */
 function StoreHero({ d }: { d: Store }) {
   const priced = can(useMe().role, 'catalogue.price');
-  const tabs = brandTabs(d).length > 0;
   const kit = kitByKey(d.showcase.kit ?? '');
-  if (kit !== null) return <WelcomeHeader d={d} tabs={tabs} priced={priced} />;
+  if (kit !== null) return <WelcomeHeader d={d} priced={priced} />;
   return (
-    <header className={cx('mod bs-hero', !tabs && 'has-search')} aria-labelledby="t-brand">
+    <header className="mod bs-hero" aria-labelledby="t-brand">
       <Wordmark name={d.brand.name} />
       <div className="bs-id">
         <h1 id="t-brand" className="bs-name" tabIndex={-1}>
           {d.brand.name}
         </h1>
-        <p className="bs-line">
-          <span className="bs-line-l">{brandCountLine(d)}</span>
-          <span className="bs-line-s" aria-hidden="true">
-            {brandCountLineShort(d)}
-          </span>
-        </p>
+        {/* Fable 24-11: one subtitle at every width (the tabs name the groups) */}
+        <p className="bs-line">{brandCountLineShort(d)}</p>
         {!priced && <p className="bs-note">{NO_PRICE}</p>}
       </div>
-      {/* no tabs, so no bar; the search sits in the panel */}
-      {!tabs && <SearchForm d={d} />}
     </header>
   );
 }
@@ -342,7 +334,7 @@ const today = (): string => {
  * or a lit stage (#0B0F14 and the brand's glow) with none; the logo on a white chip. A brand
  * without a logo keeps its wordmark tile.
  */
-function WelcomeHeader({ d, tabs, priced }: { d: Store; tabs: boolean; priced: boolean }) {
+function WelcomeHeader({ d, priced }: { d: Store; priced: boolean }) {
   const kit = kitByKey(d.showcase.kit ?? '')!;
   const shown = d.showcase.slides.flatMap((s) => (s.image ? [s.image.wide, s.image.narrow] : []));
   const stage = storeStage(kit.key, shown, today());
@@ -367,7 +359,7 @@ function WelcomeHeader({ d, tabs, priced }: { d: Store; tabs: boolean; priced: b
   );
   return (
     <header
-      className={cx('mod bs-hero bsw', stage.art !== null && 'has-art', !tabs && 'has-search')}
+      className={cx('mod bs-hero bsw', stage.art !== null && 'has-art')}
       aria-labelledby="t-brand"
       style={{ '--bsw-glow': stage.glow } as CSSProperties}
     >
@@ -389,15 +381,10 @@ function WelcomeHeader({ d, tabs, priced }: { d: Store; tabs: boolean; priced: b
         <h1 id="t-brand" className="bsw-title" tabIndex={-1}>
           {welcomeTitle(kit.name)}
         </h1>
-        <p className="bs-line">
-          <span className="bs-line-l">{brandCountLine(d)}</span>
-          <span className="bs-line-s" aria-hidden="true">
-            {brandCountLineShort(d)}
-          </span>
-        </p>
+        {/* Fable 24-11: one subtitle at every width (the tabs name the groups) */}
+        <p className="bs-line">{brandCountLineShort(d)}</p>
         {!priced && <p className="bs-note">{NO_PRICE}</p>}
       </div>
-      {!tabs && <SearchForm d={d} />}
     </header>
   );
 }
@@ -444,6 +431,21 @@ function StoreBar({
   };
   // Ruling 429: a 3 px rule in the brand's colour under the tabs (a brand with a kit)
   const rule = kitByKey(d.showcase.kit ?? '')?.color ?? null;
+  // review P1 (Fable 24-11): when the row scrolls, a fade and a "more" chevron at its edge say so
+  const scroller = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => {
+      el.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
+  }, [tabs.length]);
 
   return (
     <nav
@@ -451,33 +453,51 @@ function StoreBar({
       aria-label={`${d.brand.name} store menu`}
       style={rule !== null ? ({ '--bs-rule': rule } as CSSProperties) : undefined}
     >
-      <div className="bs-tabs-wrap">
-        <div
-          ref={list}
-          className="bs-tabs"
-          role="tablist"
-          aria-label={`${d.brand.name} store`}
-          onKeyDown={keys}
-        >
-          {tabs.map((t) => {
-            const g = 'group' in t ? t.group : undefined;
-            const isOffers = t.key === 'offers';
-            const on = isOffers ? offers : !offers && group === g;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                className={cx('bs-tab', isOffers && 'bs-tab-offers')}
-                aria-selected={on}
-                tabIndex={on ? 0 : -1}
-                onClick={() => (isOffers ? onOffers() : onGroup(g))}
-              >
-                {t.label}
-              </button>
-            );
-          })}
+      <div className={cx('bs-tabs-box', more && 'has-more')}>
+        <div ref={scroller} className="bs-tabs-wrap">
+          <div
+            ref={list}
+            className="bs-tabs"
+            role="tablist"
+            aria-label={`${d.brand.name} store`}
+            onKeyDown={keys}
+          >
+            {tabs.map((t) => {
+              const g = 'group' in t ? t.group : undefined;
+              const isOffers = t.key === 'offers';
+              const on = isOffers ? offers : !offers && group === g;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  className={cx('bs-tab', isOffers && 'bs-tab-offers')}
+                  aria-selected={on}
+                  tabIndex={on ? 0 : -1}
+                  onClick={() => (isOffers ? onOffers() : onGroup(g))}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
+        {more && (
+          <button
+            type="button"
+            className="bs-tabs-more"
+            aria-label="More store tabs"
+            tabIndex={-1}
+            onClick={() =>
+              scroller.current?.scrollBy?.({
+                left: scroller.current.clientWidth * 0.7,
+                behavior: 'smooth',
+              })
+            }
+          >
+            <Icon name="chevron" size={18} />
+          </button>
+        )}
       </div>
       <button
         type="button"
@@ -561,9 +581,8 @@ export function BrandStorePage({ slug }: { slug: string }) {
       style={{ '--bs-top': `${top}px` } as CSSProperties}
     >
       <StoreHero d={d} />
-      {brandTabs(d).length > 0 && (
-        <StoreBar d={d} group={group} offers={offers} onGroup={onGroup} onOffers={onOffers} />
-      )}
+      {/* Fable 24-11: every store has the bar (All at least) and its search in it */}
+      <StoreBar d={d} group={group} offers={offers} onGroup={onGroup} onOffers={onOffers} />
       {sections.includes('offers') && (
         <section
           id="bs-offers"

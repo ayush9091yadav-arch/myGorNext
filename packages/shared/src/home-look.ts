@@ -4,6 +4,9 @@
  * is one white card (no dark stage, no glow, no tint) and the rails have no lead tile.
  */
 
+import { toPaise } from './money.js';
+import { sumMoney } from './view.js';
+
 /**
  * A tile's label: the group's name without SAP's GST-rate suffix ("LED TV Smart (18%)" reads as
  * a discount on a tile; Fable's review).
@@ -77,4 +80,54 @@ export function statusEdge(tone: string): string {
     default:
       return '#DDDDDD';
   }
+}
+
+/** One line of Home's account card. */
+export interface AccountCardLine {
+  key: 'bills' | 'credits' | 'total' | 'overdue';
+  label: string;
+  money: string;
+  /** Overdue, in red. */
+  bad?: boolean;
+  /** A credit to adjust, shown as "−₹…". */
+  credit?: boolean;
+  /** The total outstanding (shown big, Dr/Cr). */
+  total?: boolean;
+}
+
+/**
+ * Review P1 point 7 (Ruling 432) with Ruling 431(k)'s wording, as the Outstanding page reads:
+ * when credits wait to be adjusted, "Bills ₹A", "Less credits to adjust −₹C", giving "Total
+ * outstanding ₹T"; then the overdue part of the bills, in red, only when there is any. Without the
+ * open items read: the total and the summary's overdue. No new arithmetic: the bills are the
+ * Outstanding page's own figure (the open items' total less the credits), the total is the API's.
+ */
+export function accountCardLines(
+  sum: { outstanding: string; overdue: string },
+  split?: { overdue: string; credits: string; total: string } | null,
+): AccountCardLine[] {
+  const overdue = split ? split.overdue : sum.overdue;
+  const lines: AccountCardLine[] = [];
+  if (split && toPaise(split.credits) < 0n) {
+    lines.push({
+      key: 'bills',
+      label: 'Bills',
+      money: sumMoney([split.total, split.credits.replace(/^-/, '')]),
+    });
+    lines.push({
+      key: 'credits',
+      label: 'Less credits to adjust',
+      money: split.credits.replace(/^-/, ''),
+      credit: true,
+    });
+  }
+  lines.push({ key: 'total', label: 'Total outstanding', money: sum.outstanding, total: true });
+  if (toPaise(overdue) > 0n)
+    lines.push({
+      key: 'overdue',
+      label: lines.length > 1 ? 'Overdue, of the bills' : 'Overdue',
+      money: overdue,
+      bad: true,
+    });
+  return lines;
 }

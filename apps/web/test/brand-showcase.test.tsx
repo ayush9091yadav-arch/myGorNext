@@ -172,7 +172,9 @@ describe('the brand store showcase (Ruling 423)', () => {
     const head = screen.getByRole('heading', { level: 1 }).closest('header')!;
     const logo = within(head).getByRole('img', { name: 'HP logo' });
     expect(logo.getAttribute('src')).toMatch(/\/catalogue\/brand-art\/logo-hp\.svg$/);
-    expect(within(head).getByText('30 products · Laptop, AIO')).toBeInTheDocument();
+    // Fable 24-11: one subtitle at every width (the tabs name the groups)
+    expect(within(head).getByText('30 products · 2 categories')).toBeInTheDocument();
+    expect(within(head).queryByText(/Laptop, AIO/)).toBeNull();
     expect(document.title).toBe('HP | myGroNext');
   });
 

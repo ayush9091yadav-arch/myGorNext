@@ -4,6 +4,7 @@ import {
   type AccountSummary,
   LOGIN_SLIDES_PATH,
   LoginSlides,
+  accountCardLines,
   OutstandingResponse,
   dueBadge,
   istToday,
@@ -57,15 +58,15 @@ export function DueCard({
         {onOpen && <Icon name="chevron" size={14} className="l-chev" />}
       </span>
       <span className="due-amt">{formatInr(item.open)}</span>
+      {/* review P1 (Fable 24-11): one shape for every row, the date always; a part-paid bill adds
+          what it was */}
       <span className="due-sub">
-        {part ? (
+        {item.dueOn ? <>due {formatDmy(item.dueOn)}</> : <>before {formatDmy(item.postedOn)}</>}
+        {part && (
           <>
+            {' · '}
             still open of <b>{formatInr(item.amount)}</b>
           </>
-        ) : item.dueOn ? (
-          <>due {formatDmy(item.dueOn)}</>
-        ) : (
-          <>before {formatDmy(item.postedOn)}</>
         )}
       </span>
       <StatusBadge badge={badge} />
@@ -130,54 +131,54 @@ function OfferRail() {
 export const HOME_BILLS = 3;
 
 /**
- * The account card on Home (Ruling 127; review P1 point 7 merges "Open bills" into it): the
- * total outstanding (Dr/Cr), the overdue amount in red when there is any and the credits to
- * adjust (Ruling 431(k)'s split: no new arithmetic), then the three oldest open bills and a link
- * to Outstanding. Quiet on purpose; the ageing bar and the number cards live on Outstanding.
+ * The account card on Home (Ruling 127; review P1 point 7 merges "Open bills" into it), in
+ * Ruling 431(k)'s wording as Outstanding reads it: with credits waiting, "Bills", "Less credits
+ * to adjust", giving "Total outstanding"; then the overdue part of the bills in red when there is
+ * any (accountCardLines: no new arithmetic). Then the three oldest open bills and a link to
+ * Outstanding. Quiet on purpose; the ageing bar and the number cards live on Outstanding.
  */
 function AccountCard({
   s,
   split,
   bills,
+  open = 0,
 }: {
+  /** Open bills in all: more than the three shown makes the link "Show all N open items". */
+  open?: number;
   s: AccountSummary;
   /** Review P0 point 51: with the open items read, Outstanding's own rule. */
-  split: { overdue: string; credits: string } | null;
+  split: { overdue: string; credits: string; total: string } | null;
   bills: ReactNode;
 }) {
-  const due = split ? split.overdue : s.overdue;
-  const overdue = toPaise(due) > 0n;
-  const credits = split && toPaise(split.credits) < 0n ? split.credits : null;
+  const lines = accountCardLines(s, split);
+  const overdue = lines.some((l) => l.bad);
   return (
     <section className={cx('mod acct-mod', overdue ? 'is-bad' : 'is-ok')} aria-labelledby="h-acct">
       <SectionHeader id="h-acct" title="Your account" />
       <dl className="acct-sum">
-        <div className="acct-line">
-          <dt>
-            <TotalOutstandingLabel />
-          </dt>
-          <dd className="acct-fig">
-            <Amount value={s.outstanding} drcr />
-          </dd>
-        </div>
-        {overdue && (
-          <div className="acct-line is-bad">
-            <dt>Overdue</dt>
+        {lines.map((l) => (
+          <div
+            key={l.key}
+            className={cx(
+              'acct-line',
+              l.bad && 'is-bad',
+              l.credit && 'is-credit',
+              l.total && 'is-total',
+            )}
+          >
+            <dt>{l.total ? <TotalOutstandingLabel /> : l.label}</dt>
             <dd className="acct-fig">
-              <Amount value={due} />
+              {l.credit ? `−${formatInr(l.money)}` : <Amount value={l.money} drcr={l.total} />}
             </dd>
           </div>
-        )}
-        {credits && (
-          <div className="acct-line is-credit">
-            <dt>Credits to adjust</dt>
-            <dd className="acct-fig">−{formatInr(credits)}</dd>
-          </div>
-        )}
+        ))}
       </dl>
       <p className="acct-gst">Amounts include GST</p>
       {bills}
-      <CountLink href="#outstanding">View outstanding</CountLink>
+      {/* one link to Outstanding (Fable 24-11: was "Show all N open items" and "View outstanding") */}
+      <CountLink href="#outstanding">
+        {open > HOME_BILLS ? `Show all ${open} open items` : 'View outstanding'}
+      </CountLink>
     </section>
   );
 }
@@ -225,11 +226,6 @@ export function Home() {
               />
             ))}
           </ul>
-          {owed.length > HOME_BILLS && (
-            <CountLink href="#outstanding">
-              Show all {owed.length} open {owed.length === 1 ? 'item' : 'items'}
-            </CountLink>
-          )}
         </>
       )}
     </section>
@@ -255,7 +251,12 @@ export function Home() {
         {(q.state === 'ok' || q.state === 'loading') && (
           <div className="home-grid">
             {s && q.asOf && (
-              <AccountCard s={s} split={o ? openSplit(o.items, today) : null} bills={bills} />
+              <AccountCard
+                s={s}
+                split={o ? openSplit(o.items, today) : null}
+                bills={bills}
+                open={owed.length}
+              />
             )}
             {q.state === 'loading' && (
               <div className="mod acct-mod" aria-busy="true">

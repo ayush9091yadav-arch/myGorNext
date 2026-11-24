@@ -20,6 +20,10 @@ vi.mock('react-native-svg', () => ({
   Path: 'Path',
   Rect: 'Rect',
   Circle: 'Circle',
+  Defs: 'Defs',
+  LinearGradient: 'LinearGradient',
+  RadialGradient: 'RadialGradient',
+  Stop: 'Stop',
 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
@@ -270,7 +274,12 @@ describe('the brand store on the phone (Ruling 418)', () => {
       { role: 'viewer' },
     );
     const text = textOf(tree);
-    expect(all(tree).filter((e) => e.props['accessibilityRole'] === 'tab')).toHaveLength(0);
+    // Fable 24-11: the big store's bar, with "All" only
+    expect(
+      all(tree)
+        .filter((e) => e.props['accessibilityRole'] === 'tab')
+        .map((e) => e.props['accessibilityLabel']),
+    ).toEqual(['All']);
     expect(text).not.toMatch(/About Nova's range/);
     expect(text).toContain('Prices are not shown on this login');
     expect(all(tree).filter((e) => e.type === 'AllProducts')).toHaveLength(1);
@@ -278,6 +287,21 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(all(tree).some((e) => e.props['accessibilityLabel'] === 'Search Nova products')).toBe(
       true,
     );
+  });
+
+  it('Fable 24-11: tabs that run past the screen get a fade and a chevron at the edge', () => {
+    const many = {
+      groups: ['Laptops', 'Monitors', 'Desktops', 'Printers', 'Displays'].map((name, i) => ({
+        slug: name.toLowerCase(),
+        name,
+        count: 9 - i,
+        photo: null,
+      })),
+    };
+    const cue = (tree: unknown) => all(tree).some((e) => e.type === 'LinearGradient');
+    expect(cue(view(many).tree)).toBe(true);
+    expect(cue(view({ offers: [] }).tree)).toBe(false);
+    expect(bs.tabsWidth(['All', 'Laptops'])).toBeLessThan(390 - 48);
   });
 
   it('a tab narrows the store and records the section', () => {

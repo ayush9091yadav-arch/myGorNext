@@ -1,5 +1,5 @@
 import type { CategoryCode, ProductCard } from './catalogue.js';
-import { PRICE_BANDS, priceRangeLabel, type ListQuery } from './catalogue-view.js';
+import { PRICE_BANDS, joinValues, priceRangeLabel, type ListQuery } from './catalogue-view.js';
 import { can, type Role } from './roles.js';
 import { tileName, uniqueGroups } from './home-look.js';
 
@@ -57,14 +57,30 @@ export function landingRails(args: {
     [...xs]
       .filter((x) => x.count >= RAIL_MIN_PRODUCTS)
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  const groups: LandingRail[] = big(args.groups)
+  // Fable 24-11: a rail's title is the tile's clean name (Ruling 428/431(e)); two SAP groups
+  // that differ only by the GST rate ("LED TV Smart (18%)", "LED TV Smart") are one rail that
+  // reads both (the list takes a comma list of groups)
+  const merged = new Map<string, LandingCount & { slugs: string[] }>();
+  for (const g of args.groups) {
+    const name = tileName(g.name);
+    const key = name.toLowerCase();
+    const at = merged.get(key);
+    if (at) {
+      at.count += g.count;
+      at.slugs.push(g.slug);
+    } else merged.set(key, { slug: g.slug, name, count: g.count, slugs: [g.slug] });
+  }
+  const groups: LandingRail[] = big([...merged.values()])
     .slice(0, RAIL_MAX_GROUPS)
-    .map((g) => ({
-      id: `group-${g.slug}`,
-      title: g.name,
-      query: { category, group: g.slug },
-      source: 'read',
-    }));
+    .map((g) => {
+      const group = joinValues(g.slugs) ?? g.slug;
+      return {
+        id: `group-${group}`,
+        title: g.name,
+        query: { category, group },
+        source: 'read',
+      };
+    });
   // review P0 point 27: brand rails never rank brands by size: A to Z (owner: no favoured brand)
   const brands: LandingRail[] = big(args.brands)
     .filter((b) => b.count < total)

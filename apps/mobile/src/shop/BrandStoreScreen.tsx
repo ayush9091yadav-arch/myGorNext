@@ -43,6 +43,7 @@ import {
   type ProductSort,
   type Role,
 } from '@mygronext/shared';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ApiError, apiGet } from '../api/client';
 import { LetterRow } from '../account/LettersScreen';
 import { Chip, SectionHeader, Sheet } from '../account/ui';
@@ -215,6 +216,10 @@ function Hero({ d, role, width }: { d: BrandStore; role: Role; width?: number })
   );
 }
 
+/** About how wide the tab row draws (14 px a side, about 8 px a letter at 14 px). */
+export const tabsWidth = (labels: readonly string[]): number =>
+  labels.reduce((n, l) => n + 28 + l.length * 8, 0);
+
 /** The store search's state, kept by the screen (the view stays hook-free). */
 export interface StoreSearch {
   open: boolean;
@@ -236,7 +241,10 @@ function Bar({
   onOffers,
   search,
   onSearch,
+  width = 390,
 }: {
+  /** The screen's width: the tabs' cue shows when they run past it. */
+  width?: number;
   d: BrandStore;
   group: string | undefined;
   /** The Customer offers tab is open. */
@@ -292,6 +300,9 @@ function Bar({
         </View>
       </View>
     );
+  // Fable 24-11: when the tabs run past the screen, a fade and a chevron at the row's edge say
+  // the row scrolls (the last tab no longer looks cut by mistake)
+  const more = tabsWidth(tabs.map((x) => x.label)) > width - 48;
   return (
     <View style={bar}>
       <ScrollView
@@ -321,6 +332,20 @@ function Bar({
           );
         })}
       </ScrollView>
+      {more && (
+        <View style={b.more} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="bs-tabs-fade" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor={t.cardBg} stopOpacity="0" />
+                <Stop offset="0.55" stopColor={t.cardBg} stopOpacity="1" />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#bs-tabs-fade)" />
+          </Svg>
+          <Icon name="chevron" size={18} color={t.ink700} />
+        </View>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -527,6 +552,7 @@ export function BrandStoreView({
           }}
           search={search}
           onSearch={onSearch}
+          width={width}
         />
       </View>
       {has('offers') && (
@@ -675,6 +701,16 @@ const b = StyleSheet.create({
     backgroundColor: t.btnBuy,
   },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  more: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 44,
+    width: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    paddingRight: 2,
+  },
   searchRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12 },
   field: {
     flex: 1,

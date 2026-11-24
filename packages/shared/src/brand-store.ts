@@ -127,7 +127,8 @@ export const smallStore = (d: Pick<BrandStore, 'total' | 'groups'>): boolean =>
  * Ruling 421, review P1 points 33-35: the store's nav bar (its one slim category row), like
  * Amazon's store tabs in sentence case: All, the groups (most products first), then "Customer
  * offers" while the brand has a live offer (the store's only place for them). No group tabs for
- * a brand of one group or a small store; no bar at all when there is nothing to pick.
+ * a brand of one group or a small store, but the bar is always there (Fable 24-11: a small store
+ * has the big store's header, its "All" tab and the search in the bar).
  */
 export function brandTabs(d: Pick<BrandStore, 'groups' | 'offers' | 'total'>): BrandTab[] {
   const groups: BrandTab[] =
@@ -136,7 +137,6 @@ export function brandTabs(d: Pick<BrandStore, 'groups' | 'offers' | 'total'>): B
       : d.groups.map((g) => ({ key: g.slug, label: g.name, group: g.slug }));
   const offers: BrandTab[] =
     d.offers.length > 0 ? [{ key: 'offers', label: BRAND_STORE_TITLE.offers }] : [];
-  if (groups.length === 0 && offers.length === 0) return [];
   return [{ key: 'all', label: 'All' }, ...groups, ...offers];
 }
 

@@ -372,7 +372,8 @@ describe('Home parity (Ruling 215)', () => {
     textOf(render(hs.DueCard, { item: i, today: TODAY, onPress: vi.fn() }));
 
   it("due cards read as the web's: still open of, due, before", () => {
-    expect(due(item({ open: '5000.00' }))).toContain('still open of ₹11,800.00');
+    // one shape: the date always, the part-paid note after it
+    expect(due(item({ open: '5000.00' }))).toMatch(/due 25-11-2026 · still open of +₹11,800\.00/);
     expect(due(item())).toContain('due 25-11-2026');
     expect(due(item({ dueOn: null }))).toContain('before 02-10-2026');
   });

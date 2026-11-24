@@ -406,10 +406,14 @@ describe('home modules', () => {
     // the figures are the API's, split as Outstanding (Ruling 431(k)): no new sum
     expect(acct).toHaveTextContent('₹85,000.00 Dr');
     expect(acct).toHaveTextContent('Overdue₹80,000.00');
-    expect(within(due).getByRole('link', { name: 'Show all 5 open items' })).toHaveAttribute(
+    // one link to Outstanding: "Show all N" when there are more than three
+    expect(within(acct).getByRole('link', { name: 'Show all 5 open items' })).toHaveAttribute(
       'href',
       '#outstanding',
     );
+    expect(within(acct).queryByRole('link', { name: 'View outstanding' })).toBeNull();
+    // one shape for every row: the date on each
+    for (const c of cards) expect(c.textContent).toMatch(/(due|before) \d{2}-\d{2}-\d{4}/);
     // the cheque is not a bill: it never shows as due
     expect(due).not.toHaveTextContent('004512');
   });

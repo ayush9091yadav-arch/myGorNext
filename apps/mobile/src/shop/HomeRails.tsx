@@ -79,6 +79,8 @@ export function BrandSheet({
       <TileGrid
         label="Brands"
         width={width - 32}
+        // Fable 24-11: four to a row on a phone (a shorter Home; every brand, one size)
+        columns={width >= 600 ? 6 : 4}
         tiles={brandTiles(list, [], {}, list.length)}
         onOpen={(x) => {
           if ('brand' in x.open) open({ name: 'brand', slug: x.open.brand });

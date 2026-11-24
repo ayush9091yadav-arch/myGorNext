@@ -57,6 +57,25 @@ describe('shop landing (Ruling 373)', () => {
     expect(rails.some((r) => /offer/i.test(r.title))).toBe(false);
   });
 
+  test('Fable 24-11: clean rail titles; two groups that differ by the GST rate are one rail', () => {
+    const rails = landingRails({
+      category: 'CE',
+      categoryName: 'Consumer electronics',
+      groups: [
+        { slug: 'led-tv-smart-18', name: 'LED TV Smart (18%)', count: 9 },
+        { slug: 'led-tv-smart', name: 'LED TV Smart', count: 4 },
+        { slug: 'soundbar', name: 'Soundbar (18%)', count: 5 },
+      ],
+      brands: [],
+      total: 18,
+      bundles: false,
+    });
+    expect(rails.slice(1).map((r) => [r.title, r.query.group])).toEqual([
+      ['LED TV Smart', 'led-tv-smart,led-tv-smart-18'],
+      ['Soundbar', 'soundbar'],
+    ]);
+  });
+
   test('few big groups: brand rails fill in; a brand that is the whole category does not', () => {
     const rails = landingRails({
       category: 'IT',

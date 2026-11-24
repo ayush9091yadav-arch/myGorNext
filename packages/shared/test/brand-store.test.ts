@@ -126,7 +126,10 @@ describe('brand store contract (Ruling 418)', () => {
       key: 'offers',
       label: 'Customer offers',
     });
-    expect(brandTabs(store({ groups: [store().groups[0]!] }))).toEqual([]);
+    // Fable 24-11: the bar is always there, with "All" at least (one header for every store)
+    expect(brandTabs(store({ groups: [store().groups[0]!] }))).toEqual([
+      { key: 'all', label: 'All' },
+    ]);
     // one group with offers: the offers keep their tab (their only place in the store)
     expect(brandTabs(store({ groups: [store().groups[0]!], offers: [offer] }))).toEqual([
       { key: 'all', label: 'All' },
@@ -146,7 +149,7 @@ describe('brand store contract (Ruling 418)', () => {
     // the whole brand counts, not a picked group's narrowed total
     expect(smallStore({ ...sized(5, 3), total: 3 })).toBe(false);
     expect(smallStore(store({ total: 5, groups: [] }))).toBe(true);
-    expect(brandTabs(sized(4, 3))).toEqual([]);
+    expect(brandTabs(sized(4, 3))).toEqual([{ key: 'all', label: 'All' }]);
     expect(brandTabs({ ...sized(2, 1), offers: [offer] }).map((t) => t.key)).toEqual([
       'all',
       'offers',

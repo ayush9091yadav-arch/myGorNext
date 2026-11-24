@@ -607,3 +607,32 @@
   flex-direction: column;
   gap: var(--card-gap, 12px);
 }
+
+/* Review P1 (Fable 24-11): the tab row scrolls on a phone. The fade is only there while more tabs
+   wait to the right, with a chevron at the edge (it scrolls the row on). */
+.bs .bs-tabs-box {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bs .bs-tabs-box .bs-tabs-wrap {
+  mask-image: none;
+}
+.bs .bs-tabs-box.has-more .bs-tabs-wrap {
+  mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 16px));
+}
+.bs .bs-tabs-more {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-700);
+  cursor: pointer;
+}

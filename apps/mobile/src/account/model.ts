@@ -31,6 +31,8 @@ import {
   type Range,
   type Role,
   type Until,
+  accountCardLines,
+  type AccountCardLine,
 } from '@mygronext/shared';
 
 /**
@@ -315,30 +317,18 @@ export function glanceCards(o: Outstanding, today: string): GlanceCard[] {
   return cards;
 }
 
-export interface AccountLine {
-  label: string;
-  money: string;
-  bad?: boolean;
-  /** A credit to adjust, shown as "−₹…". */
-  credit?: boolean;
-}
+export type AccountLine = AccountCardLine;
 
 /**
- * Home's compact "Your account" card (Ruling 127): the total outstanding (Dr/Cr), and the overdue
- * amount, in red, only when there is any. No ageing, no number cards.
+ * Home's compact "Your account" card (Ruling 127; review P1 point 7 with Ruling 431(k)'s wording):
+ * with credits waiting, "Bills", "Less credits to adjust", giving "Total outstanding"; then the
+ * overdue part, in red, only when there is any. The shared rule, so web and phone read alike.
  */
 export function accountLines(
   sum: { outstanding: string; overdue: string },
-  split?: { overdue: string; credits: string } | null,
+  split?: { overdue: string; credits: string; total: string } | null,
 ): AccountLine[] {
-  // review P0 point 51: with the open items read, Outstanding's own rule (gross overdue, the
-  // credits on their own line); the total is the summary's (the SAP figure) either way
-  const overdue = split ? split.overdue : sum.overdue;
-  const lines: AccountLine[] = [{ label: 'Total outstanding', money: sum.outstanding }];
-  if (toPaise(overdue) > 0n) lines.push({ label: 'Overdue', money: overdue, bad: true });
-  if (split && toPaise(split.credits) < 0n)
-    lines.push({ label: 'Credits to adjust', money: split.credits, credit: true });
-  return lines;
+  return accountCardLines(sum, split);
 }
 
 /** Ruling 98: the one line each that rolls up what is older than DATA_START. */

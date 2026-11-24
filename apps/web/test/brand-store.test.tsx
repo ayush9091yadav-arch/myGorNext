@@ -98,7 +98,8 @@ describe('the brand store page (Ruling 418)', () => {
     await open('#brand/nimbus', as('owner'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Nimbus' })).toBeInTheDocument();
     // Ruling 421: real counts in place of the tagline; no "Brand store" kicker
-    expect(screen.getByText('12 products · Laptops, Monitors')).toBeInTheDocument();
+    // Fable 24-11: one subtitle at every width
+    expect(screen.getByText('12 products · 2 categories')).toBeInTheDocument();
     expect(screen.queryByText(/Authorised GroNext partner brand/)).toBeNull();
     expect(screen.queryByText('Brand store')).toBeNull();
     expect(document.title).toBe('Nimbus | myGroNext');
@@ -169,7 +170,12 @@ describe('the brand store page (Ruling 418)', () => {
     await screen.findByRole('heading', { name: /All products/ });
     for (const gone of ['Customer offers', 'New launches', 'Bundles', 'Letters'])
       expect(screen.queryByRole('region', { name: gone })).toBeNull();
-    expect(screen.queryByRole('tablist')).toBeNull();
+    // Fable 24-11: every store keeps the bar; one group: the "All" tab only
+    expect(
+      within(screen.getByRole('tablist'))
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['All']);
     expect(screen.queryByRole('region', { name: 'Shop by category' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Offers' })).toBeNull();
     // with one group the bar still holds the brand's search
@@ -248,7 +254,7 @@ describe('the brand store page (Ruling 418)', () => {
     ]);
   });
 
-  it('one group, three products: no bar or tabs, the search in the panel, no sort (Ruling 421)', async () => {
+  it("Fable 24-11: a small store has the big store's bar (All, the search) and the same sort and filters", async () => {
     f.api({
       'GET /catalogue/brands/nimbus': [
         store({
@@ -262,16 +268,21 @@ describe('the brand store page (Ruling 418)', () => {
     });
     await open('#brand/nimbus', as('owner'));
     await screen.findByRole('heading', { name: /All products/ });
-    expect(screen.queryByRole('navigation', { name: 'Nimbus store menu' })).toBeNull();
-    const panel = screen.getByRole('banner', { name: 'Nimbus' });
+    const bar = screen.getByRole('navigation', { name: 'Nimbus store menu' });
     expect(
-      within(panel).getByRole('searchbox', { name: 'Search Nimbus products', hidden: true }),
+      within(bar)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['All']);
+    const panel = screen.getByRole('banner', { name: 'Nimbus' });
+    expect(within(panel).queryByRole('searchbox', { hidden: true })).toBeNull();
+    expect(
+      within(bar).getByRole('searchbox', { name: 'Search Nimbus products', hidden: true }),
     ).toHaveAttribute('placeholder', 'Search Nimbus');
     expect(screen.getAllByText('3 products · Laptops')[0]).toBeInTheDocument();
-    // the group photos repeat the tiles, so the panel shows none for a few groups
     expect(within(panel).queryByRole('button', { name: /Laptops, 3 products/ })).toBeNull();
-    expect(screen.queryByText('Sort by')).toBeNull();
-    expect(screen.queryByRole('link', { name: /Filters/ })).toBeNull();
+    expect(screen.getByText('Sort by')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Filters/ })).toBeInTheDocument();
   });
 
   it('the store search opens the brand list with the words (Ruling 421)', async () => {

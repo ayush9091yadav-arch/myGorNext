@@ -37,7 +37,8 @@ import { LettersStrip } from './LettersScreen';
 
 /**
  * C9: an open document still owed, with its due badge. The line under the amount reads as the
- * web's (Ruling 215): "still open of ₹x" when part paid, else "due <date>", else "before <date>".
+ * web's (Ruling 215): "due <date>" (or "before <date>"), then " · still open of ₹x" when part
+ * paid: one shape for every row (review P1, Fable 24-11).
  */
 export function DueCard({
   item,
@@ -68,26 +69,30 @@ export function DueCard({
       onPress={onOpen ?? onPress}
       style={[h.due, { borderLeftColor: edge }]}
     >
-      <View style={h.dueDoc}>
-        <TypeChip code={item.code} />
-        <Text style={h.dueNo} numberOfLines={1}>
-          {item.number}
-        </Text>
-        {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
+      {/* Fable 24-11: one compact row: the number and the amount, then the date and its badge */}
+      <View style={h.dueRow}>
+        <View style={h.dueDoc}>
+          <TypeChip code={item.code} />
+          <Text style={h.dueNo} numberOfLines={1}>
+            {item.number}
+          </Text>
+          {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
+        </View>
+        <Text style={h.dueAmt}>{formatInr(item.open)}</Text>
       </View>
-      <Text style={h.dueAmt}>{formatInr(item.open)}</Text>
-      <Text style={h.sub}>
-        {part ? (
-          <>
-            still open of <Text style={h.subBold}>{formatInr(item.amount)}</Text>
-          </>
-        ) : item.dueOn ? (
-          `due ${formatDmy(item.dueOn)}`
-        ) : (
-          `before ${formatDmy(item.postedOn)}`
-        )}
-      </Text>
-      <StatusBadge badge={badge} soft />
+      <View style={h.dueRow}>
+        {/* review P1 (Fable 24-11): one shape for every row, the date always */}
+        <Text style={[h.sub, h.dueSub]}>
+          {item.dueOn ? `due ${formatDmy(item.dueOn)}` : `before ${formatDmy(item.postedOn)}`}
+          {part && (
+            <>
+              {' · still open of '}
+              <Text style={h.subBold}>{formatInr(item.amount)}</Text>
+            </>
+          )}
+        </Text>
+        <StatusBadge badge={badge} soft />
+      </View>
       {busy && <Text style={h.sub}>Opening…</Text>}
       {note !== undefined && (
         <Text style={h.sub} accessibilityLiveRegion="polite">
@@ -200,20 +205,18 @@ export function HomeScreen({
                             },
                           ]}
                         >
-                          {accountLines(sum, split).map((l, n) => (
-                            <View key={l.label} style={[h.acctLine, n === 0 && h.acctFirst]}>
+                          {accountLines(sum, split).map((l) => (
+                            <View key={l.key} style={[h.acctLine, l.total && h.acctFirst]}>
                               <Text style={[h.acctLabel, l.bad && h.red]}>
                                 {l.label}
-                                {l.label === 'Total outstanding' && (
-                                  <Text style={h.figSub}> (incl. cheques in hand)</Text>
-                                )}
+                                {l.total && <Text style={h.figSub}> (incl. cheques in hand)</Text>}
                               </Text>
-                              <Text style={[h.acctFig, n === 0 && h.acctBig, l.bad && h.red]}>
+                              <Text style={[h.acctFig, l.total && h.acctBig, l.bad && h.red]}>
                                 {l.credit
                                   ? `−${formatInr(l.money)}`
-                                  : l.bad
-                                    ? formatInr(l.money)
-                                    : formatDrCr(l.money)}
+                                  : l.total
+                                    ? formatDrCr(l.money)
+                                    : formatInr(l.money)}
                               </Text>
                             </View>
                           ))}
@@ -243,24 +246,18 @@ export function HomeScreen({
                                   note={note?.at === i.id ? note.text : undefined}
                                 />
                               ))}
-                          {owed.length > HOME_BILLS && (
-                            <Pressable
-                              accessibilityRole="link"
-                              onPress={() => go('outstanding')}
-                              style={h.count}
-                            >
-                              <Text style={h.countText}>
-                                Show all {owed.length} open {owed.length === 1 ? 'item' : 'items'}
-                              </Text>
-                            </Pressable>
-                          )}
                         </View>
+                        {/* one link to Outstanding (Fable 24-11) */}
                         <Pressable
                           accessibilityRole="link"
                           onPress={() => go('outstanding')}
                           style={h.count}
                         >
-                          <Text style={h.countText}>View outstanding</Text>
+                          <Text style={h.countText}>
+                            {owed.length > HOME_BILLS
+                              ? `Show all ${owed.length} open items`
+                              : 'View outstanding'}
+                          </Text>
                         </Pressable>
                       </Sheet>
                     )}
@@ -349,8 +346,9 @@ export const h = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { display: 'none' },
   due: {
-    padding: 12,
-    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    gap: 2,
     borderRadius: r.tile,
     // Ruling 428: a white card with a 4 px status edge
     borderWidth: 1,
@@ -358,9 +356,11 @@ export const h = StyleSheet.create({
     borderColor: t.line300,
     backgroundColor: t.cardBg,
   },
-  dueDoc: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  dueSub: { flexShrink: 1 },
+  dueDoc: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink700 },
-  dueAmt: { marginTop: 4, fontFamily: fontFamily.semibold, fontSize: 17, color: t.ink900 },
+  dueAmt: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
   count: { minHeight: 44, justifyContent: 'center', marginTop: 4 },
   countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

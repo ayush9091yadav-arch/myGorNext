@@ -25,3 +25,19 @@
     grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 }
+
+/* Fable 24-11 (review P1 point 7, a shorter Home): every brand, four to a row on a phone (was
+   three: one row fewer for fifteen brands); the same tile, a little smaller */
+@media (max-width: 767px) {
+  .ht-brands-mod .cg-shop {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+  .ht-brands-mod .cg-shop .ph-box {
+    width: min(100%, 72px);
+  }
+  .ht-brands-mod .cg-shop .cg-name {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}
