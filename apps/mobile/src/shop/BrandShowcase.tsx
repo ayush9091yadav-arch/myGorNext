@@ -17,7 +17,6 @@ import {
   brandCountLineShort,
   brandKit,
   kitByKey,
-  artImage,
   storeStage,
   welcomeTitle,
   type ArtImage,
@@ -88,48 +87,27 @@ export function WelcomeHeader({
   const uri = d.showcase.logo ?? own;
   const aspect =
     d.showcase.logo !== null ? (facts?.aspect ?? kit.logo ?? 2) : (facts?.aspect ?? kit.logo);
-  const shown = d.showcase.slides.flatMap((x) => (x.image ? [x.image.wide, x.image.narrow] : []));
-  const stg = storeStage(kit.key, shown, today());
+  // Ruling 433 (review point 36): the stage's colours only; its picture of the day is not used
+  const stg = storeStage(kit.key, [], today());
   const h = HEADER_H;
   return (
     <View style={[s.welcome, { backgroundColor: stg.base }]}>
-      {stg.art !== null ? (
-        <>
-          <FocalArt
-            img={{ ...artImage(stg.art), alt: '' }}
-            aspect={width / h}
-            style={StyleSheet.absoluteFill}
-          />
-          <Svg width={width} height={h} style={StyleSheet.absoluteFill}>
-            <Defs>
-              <LinearGradient id="bsw-scrim" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={stg.base} stopOpacity="0.92" />
-                <Stop offset="0.5" stopColor={stg.base} stopOpacity="0.72" />
-                <Stop offset="0.85" stopColor={stg.base} stopOpacity="0" />
-              </LinearGradient>
-            </Defs>
-            {/* a light picture's bright side stays calm under the words (Fable's review) */}
-            <Rect width={width} height={h} fill={stg.base} opacity={0.35} />
-            <Rect width={width} height={h} fill="url(#bsw-scrim)" />
-          </Svg>
-        </>
-      ) : (
-        <Svg width={width} height={h} style={StyleSheet.absoluteFill}>
-          <Defs>
-            <RadialGradient
-              id="bsw-glow"
-              cx={width * 0.8}
-              cy={h * 0.55}
-              r={Math.min(width, h) * 0.9}
-              gradientUnits="userSpaceOnUse"
-            >
-              <Stop offset="0" stopColor={stg.glow} stopOpacity={stg.glowAlpha} />
-              <Stop offset="1" stopColor={stg.glow} stopOpacity="0" />
-            </RadialGradient>
-          </Defs>
-          <Rect width={width} height={h} fill="url(#bsw-glow)" />
-        </Svg>
-      )}
+      {/* Ruling 433 (review point 36): no lifestyle photo leads the store: the lit stage only */}
+      <Svg width={width} height={h} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient
+            id="bsw-glow"
+            cx={width * 0.8}
+            cy={h * 0.55}
+            r={Math.min(width, h) * 0.9}
+            gradientUnits="userSpaceOnUse"
+          >
+            <Stop offset="0" stopColor={stg.glow} stopOpacity={stg.glowAlpha} />
+            <Stop offset="1" stopColor={stg.glow} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect width={width} height={h} fill="url(#bsw-glow)" />
+      </Svg>
       <View style={s.logoBox}>
         {uri !== null && aspect !== null ? (
           <LogoMark

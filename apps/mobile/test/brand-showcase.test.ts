@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type {
@@ -252,6 +254,8 @@ const pressLabel = (tree: unknown, label: string) => {
   (el.props['onPress'] as () => void)();
 };
 
+const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
+
 describe('the "Welcome to HP" header (Ruling 423)', () => {
   it('the logo, the big title, the count line and the brand-colour shape', () => {
     const { tree } = view();
@@ -264,17 +268,13 @@ describe('the "Welcome to HP" header (Ruling 423)', () => {
     const st = logo?.props['style'] as { width: number; height: number };
     expect(st.width).toBeLessThanOrEqual(72);
     expect(st.height).toBeLessThanOrEqual(44);
-    // Ruling 429: the header is a stage: one of HP's own key visuals (not the one the slides
-    // show), no words of its own, under the dark scrim; the logo on a white chip
-    const art = all(tree).find(
-      (e) =>
-        e.type === bl.ArtPicture && String(e.props['uri']).includes('/catalogue/brand-art/hp-'),
-    );
-    expect(art?.props['label']).toBe('');
-    const stops = all(tree)
-      .filter((e) => e.type === 'Stop')
-      .map((e) => e.props['stopColor']);
-    expect(stops).toContain('#0B0F14');
+    // Ruling 433 (review point 36): the header is the lit stage only: no lifestyle photo
+    const ids = all(tree)
+      .filter((e) => e.type === 'LinearGradient' || e.type === 'RadialGradient')
+      .map((e) => e.props['id']);
+    expect(ids).toContain('bsw-glow');
+    expect(ids).not.toContain('bsw-scrim');
+    expect(src('shop/BrandShowcase.tsx')).not.toMatch(/stg\.art/);
     // the store bar: a 3 px rule in HP blue under the tabs
     const rule = all(tree).find(
       (e) => e.type === 'View' && flat(e.props['style'])?.['borderBottomColor'] === '#024AD8',
@@ -337,12 +337,12 @@ describe('the store with its showcase', () => {
     pressLabel(shut.tree, "About HP's range");
     expect(shut.onAbout).toHaveBeenCalled();
     expect(shut.mark).toHaveBeenCalledWith('showcase');
-    // open: the slides, then the bands, all under the grid
+    // open: the bands under the grid; Ruling 433 (point 36): no carousel (no second picture)
     const open = kidsOf(view().tree);
     const grid = open.findIndex((k) => k.type === 'AllProducts');
-    const hero = open.findIndex((k) => k.type === sc.HeroCarousel);
     const band = open.findIndex((k) => textOf(k).includes('Shop now'));
-    expect(grid < hero && hero < band).toBe(true);
+    expect(open.some((k) => k.type === sc.HeroCarousel)).toBe(false);
+    expect(grid < band).toBe(true);
     expect(textOf(view().tree)).not.toContain('Shop by category');
   });
 

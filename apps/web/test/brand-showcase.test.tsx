@@ -178,14 +178,15 @@ describe('the brand store showcase (Ruling 423)', () => {
     expect(document.title).toBe('HP | myGroNext');
   });
 
-  it("Ruling 429: the header is a stage with one of the brand's own key visuals, the logo on a chip, a brand rule under the tabs", async () => {
+  it('Ruling 433 (point 36): the header is the lit stage with the logo and the count, no lifestyle photo; a brand rule under the tabs', async () => {
     await open(as('owner'));
     const head = screen.getByRole('heading', { level: 1 }).closest('header')!;
     expect(head.style.getPropertyValue('--bsw-glow')).toBe('#0096D6');
-    const pic = head.querySelector('.bsw-art img')!;
-    expect(pic.getAttribute('alt')).toBe('');
-    expect(pic.getAttribute('src')).toMatch(/\/catalogue\/brand-art\/hp-[a-z0-9-]+-1600\.jpg$/);
-    expect(head.querySelector('.bsw-art')).toHaveAttribute('aria-hidden', 'true');
+    expect(head.querySelector('.bsw-art')).toBeNull();
+    expect(head.querySelector('.bsw-glow')).toHaveAttribute('aria-hidden', 'true');
+    expect(head.querySelectorAll('img')).toHaveLength(
+      head.querySelectorAll('.bsw-logo img').length,
+    );
     expect(head.querySelector('.bsw-logo img')).not.toBeNull();
     const bar = screen.getByRole('navigation', { name: 'HP store menu' });
     expect(bar).toHaveClass('has-rule');
@@ -216,23 +217,10 @@ describe('the brand store showcase (Ruling 423)', () => {
     expect(screen.getByRole('region', { name: 'All-in-ones' })).toBeInTheDocument();
   });
 
-  it('the hero carousel: the brand art, our words only on art without its own, "See products"', async () => {
+  it('Ruling 433 (point 36): no second picture: "About HP\'s range" opens the bands, no carousel', async () => {
     await openRange(as('owner'));
-    const hero = screen.getByRole('region', { name: 'HP highlights' });
-    const links = within(hero).getAllByRole('link', { hidden: true });
-    expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '#products?group=laptop&brand=hp',
-      '#products?group=aio&brand=hp',
-    ]);
-    expect(links[0]).toHaveAccessibleName('HP laptops: see products');
-    const img = within(hero).getByRole('img', { name: art.alt });
-    expect(img.getAttribute('src')).toMatch(/hp-hero-1-1600\.jpg$/);
-    expect(hero.querySelector('source')?.getAttribute('type')).toBe('image/webp');
-    expect(within(hero).getAllByText('See products')).toHaveLength(2);
-    expect(within(hero).getByRole('button', { name: 'Slide 1 of 2' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    expect(screen.queryByRole('region', { name: 'HP highlights' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Laptops' })).toBeInTheDocument();
   });
 
   it('bands: the name, a plain tagline, the yellow "Shop now" and featured cards', async () => {

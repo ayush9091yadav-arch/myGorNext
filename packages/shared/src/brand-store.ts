@@ -211,8 +211,8 @@ export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
  * 421's offers, tiles, showcase, three rails, All products, letters). `view`:
  * - `'offers'` (the Customer offers tab): the brand's customer offers only.
  * - else the grid (`all`, with sort and filters; narrowed to `group` when one is picked), then
- *   `showcase` ("About <brand>'s range": the carousel and the bands, closed until asked; never in
- *   a small store), then `letters`.
+ *   `showcase` ("About <brand>'s range": the bands, closed until asked; never in a small store;
+ *   Ruling 433 drops the carousel), then `letters`.
  * No Bestsellers / New launches / Bundles rails: the grid's sort and filters do that job, and a
  * product showed up to three times. `letters`: how many letters the brand has (null while
  * unknown or for a role without `letters.view`: hidden).
@@ -224,9 +224,8 @@ export function brandStoreSections(
   view: 'grid' | 'offers' = 'grid',
 ): BrandStoreSection[] {
   if (view === 'offers') return d.offers.length > 0 ? ['offers'] : [];
-  const about =
-    !smallStore(d) &&
-    ((group === undefined && d.showcase.slides.length > 0) || storeBands(d, group).length > 0);
+  // Ruling 433 (review point 36): the carousel (a second picture) is gone; About is the bands
+  const about = !smallStore(d) && storeBands(d, group).length > 0;
   const has: Partial<Record<BrandStoreSection, boolean>> = {
     all: d.total > 0,
     showcase: about,
