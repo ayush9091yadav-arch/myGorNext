@@ -134,6 +134,7 @@ export async function keepShopping(tx: DealerTx, s: SessionData): Promise<KeepSh
     id: string;
     name: string;
     photo_id: string | null;
+    photo_sha: string | null;
   }>(
     `WITH seen AS (
        SELECT g.id, max(v.viewed_at) AS at
@@ -161,13 +162,15 @@ export async function keepShopping(tx: DealerTx, s: SessionData): Promise<KeepSh
         ORDER BY g.at DESC, g.id
         LIMIT $4
      )
-     SELECT g.slug, g.name AS gname, p.id, p.name, p.photo_id
+     SELECT g.slug, g.name AS gname, p.id, p.name, p.photo_id, p.photo_sha
        FROM open_groups og
        JOIN catalogue.item_group g ON g.id = og.id
       CROSS JOIN LATERAL (
         SELECT i.id, i.name,
                (SELECT ph.id FROM catalogue.photo ph WHERE ph.item_id = i.id
-                 ORDER BY ph.ord LIMIT 1) AS photo_id
+                 ORDER BY ph.ord LIMIT 1) AS photo_id,
+               (SELECT ph.sha256 FROM catalogue.photo ph WHERE ph.item_id = i.id
+                 ORDER BY ph.ord LIMIT 1) AS photo_sha
           FROM catalogue.item i
           LEFT JOIN dealer.recent_view rv
             ON rv.firm_id = $1 AND rv.person_id = $2 AND rv.kind = 'product' AND rv.ref = i.code
@@ -187,15 +190,22 @@ export async function keepShopping(tx: DealerTx, s: SessionData): Promise<KeepSh
          ORDER BY rv.viewed_at DESC NULLS LAST, i.created_on DESC, i.id
          LIMIT $5) p
       ORDER BY og.at DESC, og.id`,
-    [s.firmId, s.personId, KEEP_SHOPPING_DAYS, KEEP_SHOPPING_MAX, KEEP_SHOPPING_THUMBS],
+    // twice the thumbnails, so a repeated picture can be passed over (Fable check 2)
+    [s.firmId, s.personId, KEEP_SHOPPING_DAYS, KEEP_SHOPPING_MAX, KEEP_SHOPPING_THUMBS * 2],
   );
   const out: KeepShoppingGroup[] = [];
+  const seen = new Set<string>();
   for (const row of r.rows) {
     let g = out.at(-1);
     if (g === undefined || g.group.slug !== row.slug) {
       g = { group: { slug: row.slug, name: groupLabel(row.gname) }, products: [] };
       out.push(g);
+      seen.clear();
     }
+    // Fable check 2: one picture once (two models sold with the same photo show it once)
+    if (g.products.length >= KEEP_SHOPPING_THUMBS) continue;
+    if (row.photo_sha !== null && seen.has(row.photo_sha)) continue;
+    if (row.photo_sha !== null) seen.add(row.photo_sha);
     g.products.push({
       id: row.id,
       name: row.name,
