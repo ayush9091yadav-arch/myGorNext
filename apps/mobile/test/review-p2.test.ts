@@ -118,3 +118,15 @@ describe('point 55: "How to pay" on the phone', () => {
     expect(render(HowToPay, { payTo: null })).toBeNull();
   });
 });
+
+describe('point 50 on the phone: Outstanding and Documents share the row', () => {
+  it('no status edge; a document row reads date left, one status chip right', () => {
+    const out = src('account/OutstandingScreen.tsx');
+    expect(out).not.toMatch(/borderLeftWidth: 4/);
+    expect(out).not.toMatch(/statusEdge/);
+    const docs = src('account/DocumentsScreen.tsx');
+    expect(docs).toMatch(
+      /<Text style=\{\[o_\.meta, o_\.fill\]\} numberOfLines=\{1\}>\s*\{formatDmy\(x\.date\)\}\s*<\/Text>\s*<View style=\{o_\.right\}>\s*<StatusBadge/,
+    );
+  });
+});

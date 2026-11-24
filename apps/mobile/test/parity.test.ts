@@ -225,9 +225,9 @@ const doc = (over: Partial<DocumentRow> = {}): DocumentRow => ({
 });
 
 describe('documents (Ruling 213)', () => {
-  it('an invoice row shows its due date; a credit note has none', () => {
+  it('an invoice row shows its due date (Ruling 433: in its one status chip); a credit note has none', () => {
     expect(textOf(render(ds.DocRow, { x: doc(), today: TODAY, mayPdf: false }))).toContain(
-      'Due 02-12-2026',
+      'Due 02-12',
     );
     const cn = render(ds.DocRow, {
       x: doc({ code: 'CN', dueOn: null, status: 'credit' }),

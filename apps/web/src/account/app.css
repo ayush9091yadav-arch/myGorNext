@@ -4062,3 +4062,111 @@ h2[tabindex='-1']:focus {
 .htp-copy:hover {
   background: var(--btn-secondary-pressed);
 }
+
+/* ---------------- Ruling 433 (review point 50): one invoice row ----------------
+   Outstanding, Documents and Deliveries draw an invoice alike: the type chip and number, the
+   date, the amount on the right and one status chip; each page adds only its own part
+   (.inv-own: Outstanding's due date, Documents' PDF; .inv-line: Deliveries' step; .inv-of:
+   Outstanding's "of ₹x" for a part-paid bill). A computer keeps the tables' columns (Document,
+   Date, …, the amount, the page's own); a phone (and Deliveries everywhere) uses the grid. */
+.inv-row {
+  --inv-gap: 4px 10px;
+}
+.dlv-card.inv-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'doc doc amt'
+    'date status own'
+    'line line line';
+  align-items: center;
+  gap: var(--inv-gap);
+  min-height: 64px;
+}
+.inv-row .inv-doc {
+  grid-area: doc;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.inv-row .inv-amt {
+  grid-area: amt;
+  justify-self: end;
+  font-size: 16px;
+  font-weight: 700;
+}
+.dlv-card.inv-row .inv-date,
+.inv-row .inv-date {
+  grid-area: date;
+  font-size: 12px;
+  color: var(--ink-600);
+}
+.inv-row .inv-status {
+  grid-area: status;
+}
+.inv-row .inv-own {
+  grid-area: own;
+  justify-self: end;
+}
+.inv-row .inv-line {
+  grid-area: line;
+  margin: 0;
+  font-size: 13px;
+}
+.inv-row .inv-of {
+  grid-area: line;
+}
+@media (max-width: 767px) {
+  .rows tr.row.inv-row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'doc doc amt'
+      'date status own'
+      'of of of';
+    gap: var(--inv-gap);
+    min-height: 64px;
+    border-left: 0;
+  }
+  .rows .inv-row td.inv-doc,
+  .rows .inv-row td.inv-amt,
+  .rows .inv-row td.inv-date,
+  .rows .inv-row td.inv-status,
+  .rows .inv-row td.inv-own {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .rows .inv-row td.inv-doc {
+    grid-area: doc;
+  }
+  .rows .inv-row td.inv-amt {
+    grid-area: amt;
+    justify-self: end;
+    font-size: 16px;
+  }
+  .rows .inv-row td.inv-date {
+    grid-area: date;
+    font-size: 12px;
+  }
+  .rows .inv-row td.inv-status {
+    grid-area: status;
+  }
+  .rows .inv-row td.inv-own {
+    grid-area: own;
+    justify-self: end;
+    font-size: 12px;
+  }
+  .rows .inv-row td.inv-due {
+    display: none;
+  }
+  .rows .inv-row td.inv-of {
+    grid-area: of;
+    justify-self: end;
+    font-size: 12px;
+    color: var(--ink-600);
+  }
+  .rows .inv-row td.inv-of.c-same {
+    display: none;
+  }
+}

@@ -98,16 +98,19 @@ export function Deliveries() {
                         {monthLabel(k)}
                       </li>
                     )}
-                    <li className="dlv-card">
-                      <div className="dlv-top">
-                        <span className="dlv-doc">
-                          <TypeChip code="IN" />
-                          <span className="c-no">{d.number}</span>
-                        </span>
+                    {/* Ruling 433 (review point 50): the one invoice row (as Outstanding and
+                        Documents); its own line is the delivery step. No amount: the delivery
+                        read carries none, and none is made up. */}
+                    <li className="dlv-card inv-row">
+                      <span className="inv-doc">
+                        <TypeChip code="IN" />
+                        <span className="c-no">{d.number}</span>
+                      </span>
+                      <span className="inv-date">{formatDmy(d.date)}</span>
+                      <span className="inv-status">
                         <StatusBadge badge={STATE[d.state]} />
-                      </div>
-                      <p className="dlv-sub">Invoice date {formatDmy(d.date)}</p>
-                      {line && <p className="dlv-facts">{line}</p>}
+                      </span>
+                      {line && <span className="inv-line dlv-facts">{line}</span>}
                     </li>
                   </Fragment>
                 );

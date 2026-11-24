@@ -104,7 +104,8 @@ describe('documents', () => {
       within(table.querySelector('thead') as HTMLElement)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Date', 'Document', 'Due date', 'Status', 'Total (incl. GST)', 'PDF']);
+      // Ruling 433 (review point 50): Document first, as Outstanding
+    ).toEqual(['Document', 'Date', 'Due date', 'Status', 'Total (incl. GST)', 'PDF']);
     // one month heading: its count and the invoices' total (the cancelled CN left out)
     const groups = within(table)
       .getAllByRole('row')

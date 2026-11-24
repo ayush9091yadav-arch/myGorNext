@@ -16,7 +16,6 @@ import {
   type DocumentRow,
   type OpenItem,
   type Role,
-  statusEdge,
 } from '@mygronext/shared';
 import { fontFamily, t, TARGET } from '../theme';
 import { StackView } from '../nav/StackView';
@@ -66,7 +65,8 @@ function badgeOf(i: OpenItem, g: OpenGroup, today: string): Badge {
  * it (the document is not in myGroNext, or could not be read). Pure, for tests.
  *
  * Review P1 point 54: a 64 px row: line 1 the chip, number and amount; line 2 "Dated 20-08 · due
- * 20-08" (and "of ₹…" for a part-paid bill) with the status chip on the right.
+ * 20-08" (and "of ₹…" for a part-paid bill) with the status chip on the right. Ruling 433 (review
+ * point 50): the same row as a document's (DocRow); Outstanding's own part is the due date.
  */
 export function OpenItemRow({
   item: i,
@@ -128,12 +128,12 @@ export function OpenItemRow({
       accessibilityState={{ busy: !!busy }}
       disabled={busy}
       onPress={onOpen}
-      style={[o_.row, o_.tap, { borderLeftColor: statusEdge(badge.tone) }]}
+      style={[o_.row, o_.tap]}
     >
       {body}
     </Pressable>
   ) : (
-    <View style={[o_.row, { borderLeftColor: statusEdge(badge.tone) }]}>{body}</View>
+    <View style={o_.row}>{body}</View>
   );
 }
 
@@ -389,9 +389,8 @@ export const o_ = StyleSheet.create({
     justifyContent: 'center',
     gap: 3,
     paddingVertical: 8,
-    // Ruling 430: a 4 px status edge
-    paddingLeft: 10,
-    borderLeftWidth: 4,
+    // Ruling 433 (review point 50): one invoice row for Outstanding and Documents: no status
+    // edge (was Ruling 430's 4 px); the one status chip says it
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },

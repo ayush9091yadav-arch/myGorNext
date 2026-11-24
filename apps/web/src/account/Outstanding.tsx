@@ -307,10 +307,13 @@ export function Outstanding() {
                             <tr
                               key={i.id}
                               role="row"
-                              className={cx('row', opens && 'is-link')}
+                              className={cx('row inv-row', opens && 'is-link')}
                               onClick={opens ? () => void doc.open(i, i.id) : undefined}
                             >
-                              <td role="cell" className={cx('c-doc', isRolled(i) && 'c-rolled')}>
+                              <td
+                                role="cell"
+                                className={cx('c-doc inv-doc', isRolled(i) && 'c-rolled')}
+                              >
                                 {opens ? (
                                   <button
                                     type="button"
@@ -347,27 +350,27 @@ export function Outstanding() {
                                   </span>
                                 )}
                               </td>
-                              <td role="cell" className="c-date">
+                              <td role="cell" className="c-date inv-date">
                                 {formatDmy(date)}
                               </td>
                               <td
                                 role="cell"
                                 className={cx(
-                                  'c-due',
+                                  'c-due inv-own',
                                   !i.dueOn && i.number !== OPENING_OPEN_LABEL && 'c-none',
                                   !i.dueOn && i.number === OPENING_OPEN_LABEL && 'c-overdue',
                                 )}
                               >
                                 {dueCell(i)}
                               </td>
-                              <td role="cell" className="c-status">
+                              <td role="cell" className="c-status inv-status">
                                 <StatusBadge badge={badgeOf(i, g.key, today)} />
                               </td>
-                              <td role="cell" className={cx('num c-amt', !part && 'c-same')}>
+                              <td role="cell" className={cx('num c-amt inv-of', !part && 'c-same')}>
                                 {part && <span className="ph-only">of </span>}
                                 {formatAmount(i.amount)}
                               </td>
-                              <td role="cell" className="num c-open">
+                              <td role="cell" className="num c-open inv-amt">
                                 {formatAmount(i.open)}
                               </td>
                             </tr>

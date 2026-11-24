@@ -307,3 +307,21 @@ describe('point 55: "How to pay" (hidden until the data exists)', () => {
     expect(screen.queryByRole('region', { name: 'How to pay' })).toBeNull();
   });
 });
+
+describe('point 50: one invoice row on Outstanding, Documents and Deliveries', () => {
+  it('each page marks the same parts (chip and number, date, status, amount) and only its own extra', () => {
+    const parts = ['inv-row', 'inv-doc', 'inv-date', 'inv-status'];
+    for (const f of ['account/Outstanding.tsx', 'account/Documents.tsx', 'account/Deliveries.tsx'])
+      for (const p of parts) expect(read(f), `${f} ${p}`).toContain(p);
+    // the amount on the right where the page has one (the delivery read has no amount)
+    expect(read('account/Outstanding.tsx')).toContain('num c-open inv-amt');
+    expect(read('account/Documents.tsx')).toContain('num c-open inv-amt');
+    expect(read('account/Deliveries.tsx')).not.toContain('inv-amt');
+    // own parts: due date (Outstanding), PDF (Documents), the delivery step (Deliveries)
+    expect(read('account/Outstanding.tsx')).toMatch(/'c-due inv-own'/);
+    expect(read('account/Documents.tsx')).toContain('num c-pdf inv-own');
+    expect(read('account/Deliveries.tsx')).toContain('inv-line dlv-facts');
+    const css = read('account/app.css');
+    expect(css).toMatch(/'doc doc amt'\s+'date status own'/);
+  });
+});
