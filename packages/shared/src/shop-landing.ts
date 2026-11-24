@@ -38,9 +38,10 @@ export interface LandingRail {
 }
 
 /**
- * The rails of a category page, in page order: New arrivals, the biggest item group, the
- * products with customer (brand) offers, the other big groups, brand rails while there are
- * fewer than RAIL_FILL group rails, then bundles (only when the catalogue has any).
+ * The rails of a category page, in page order: New arrivals, the item groups (biggest first),
+ * brand rails while there are fewer than RAIL_FILL group rails, then bundles (only when the
+ * catalogue has any). Review P1 point 29: no "With customer offers" rail (the list's "Customer
+ * offer" chip is enough; a brand's offer is the end customer's).
  * A brand that is the whole category gets no rail (it would repeat "See all").
  */
 export function landingRails(args: {
@@ -81,12 +82,6 @@ export function landingRails(args: {
     query: { category, new: '1' },
     source: 'first',
   };
-  const offers: LandingRail = {
-    id: 'offers',
-    title: 'With customer offers',
-    query: { category, has: 'offer' },
-    source: 'read',
-  };
   const bundles: LandingRail[] = args.bundles
     ? [
         {
@@ -97,7 +92,7 @@ export function landingRails(args: {
         },
       ]
     : [];
-  return [fresh, ...groups.slice(0, 1), offers, ...groups.slice(1), ...brands, ...bundles];
+  return [fresh, ...groups, ...brands, ...bundles];
 }
 
 /** One "<Type> bundles" / "<Category> bundles" entry on a category page (Ruling 403). */

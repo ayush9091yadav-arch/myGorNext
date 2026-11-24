@@ -134,7 +134,7 @@ describe('catalogue: shop', () => {
       'href',
       '#products?category=IT&brand=nimbus',
     );
-    // rails in page order: new arrivals, the biggest group, customer offers, then the next group
+    // rails in page order: new arrivals, then the groups (review P1 point 29: no offers rail)
     await waitFor(() =>
       expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
         'IT',
@@ -143,7 +143,6 @@ describe('catalogue: shop', () => {
         'Shop by price',
         'New arrivals',
         'Laptops',
-        'With customer offers',
         'Monitors',
       ]),
     );
@@ -157,11 +156,7 @@ describe('catalogue: shop', () => {
         name: /Nimbus Book/,
       }),
     ).toHaveLength(2);
-    const offersRail = screen.getByRole('region', { name: 'With customer offers' });
-    expect(within(offersRail).getByRole('link', { name: 'See all' })).toHaveAttribute(
-      'href',
-      '#products?category=IT&has=offer',
-    );
+    expect(screen.queryByRole('region', { name: 'With customer offers' })).toBeNull();
     // Shop by price: only ranges that hold a product seen (54,990 and 8,999), GST-inclusive
     const price = within(screen.getByRole('list', { name: 'Shop by price' }));
     expect(price.getAllByRole('link').map((a) => a.textContent)).toEqual([
@@ -633,7 +628,7 @@ describe('catalogue: home rails', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('heading', { name: 'Shop by category' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'New launches' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Bought before' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Buy again' })).toBeNull();
     cleanup();
 
     f.api({ 'GET /catalogue/home': [notSynced] });
@@ -644,7 +639,7 @@ describe('catalogue: home rails', () => {
     expect(screen.queryByText('The catalogue is being set up.')).toBeNull();
   });
 
-  it('home shows shop by category, new launches and bought before', async () => {
+  it('home shows buy again (review P1 point 8), shop by category and new launches', async () => {
     f.api({ 'GET /catalogue/home': [catHome()] });
     await open('#');
     const cats = await screen.findByRole('region', { name: 'Shop by category' });
@@ -663,7 +658,7 @@ describe('catalogue: home rails', () => {
       'href',
       '#products?sort=newest',
     );
-    const bought = screen.getByRole('region', { name: 'Bought before' });
+    const bought = screen.getByRole('region', { name: 'Buy again' });
     expect(within(bought).getByRole('link', { name: /Nimbus Book 3/ })).toHaveAttribute(
       'href',
       `#product/${PID(3)}`,
@@ -683,7 +678,7 @@ describe('catalogue: home rails', () => {
     await open('#');
     const fresh = await screen.findByRole('region', { name: 'New launches' });
     expect(fresh).toHaveTextContent('₹54,990');
-    expect(screen.getByRole('region', { name: 'Bought before' })).toHaveTextContent('₹54,990');
+    expect(screen.getByRole('region', { name: 'Buy again' })).toHaveTextContent('₹54,990');
     // Home asks for no product list
     expect(f.sent('GET', LAPTOPS)).toHaveLength(0);
     cleanup();

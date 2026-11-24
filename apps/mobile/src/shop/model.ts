@@ -20,7 +20,6 @@ import {
   type ProductSort,
   type Role,
   uniqueGroups,
-  darkFirst,
 } from '@mygronext/shared';
 
 export type ShopRoute =
@@ -93,15 +92,14 @@ export type Group = CategoryTile['groups'][number] & { category: CategoryCode };
 
 /** Study 1.6: the nine biggest item groups as tiles on Home. */
 export function topGroups(cats: readonly CategoryTile[], n = 9): Group[] {
-  // Ruling 428: a group under two categories (Cooler in CE and SDA) is one tile
-  return darkFirst(
-    uniqueGroups(
-      cats
-        .flatMap((c) => c.groups.map((g) => ({ ...g, category: c.code })))
-        .filter((g) => g.count > 0)
-        .sort((a, b) => b.count - a.count),
-    ).slice(0, n),
-  );
+  // Ruling 428: a group under two categories (Cooler in CE and SDA) is one tile; review P1
+  // point 14: biggest first, every tile the same light look (no dark ones first)
+  return uniqueGroups(
+    cats
+      .flatMap((c) => c.groups.map((g) => ({ ...g, category: c.code })))
+      .filter((g) => g.count > 0)
+      .sort((a, b) => b.count - a.count),
+  ).slice(0, n);
 }
 
 type HomeData = CatalogueHome['data'];
@@ -109,7 +107,7 @@ type HomeData = CatalogueHome['data'];
 export type HomeRail =
   | { id: 'shop-by-category'; kind: 'tiles'; title: string; groups: Group[]; more: ShopRoute }
   | {
-      id: 'bundles' | 'new-launches' | 'bought-before';
+      id: 'buy-again' | 'bundles' | 'new-launches';
       kind: 'products';
       title: string;
       items: ProductCard[];
@@ -117,11 +115,20 @@ export type HomeRail =
     };
 
 /**
- * Home's commerce rails (Rulings 127, 137, 344): Shop by category · Bundles · New launches ·
- * Bought before. Brand offers are not on Home (owner 23-11: they are on each product page). A rail with nothing to show is left out, never a placeholder.
+ * Home's commerce rails (Rulings 127, 137, 344; review P1 points 7, 8): Buy again (was "Bought
+ * before", now first) · Shop by category · Bundles · New launches. "Shop by brand" sits lower on
+ * Home (after the recent rows). Brand offers are not on Home (owner 23-11: they are on each
+ * product page). A rail with nothing to show is left out, never a placeholder.
  */
 export function homeRails(d: HomeData): HomeRail[] {
   const rails: HomeRail[] = [
+    {
+      id: 'buy-again',
+      kind: 'products',
+      title: 'Buy again',
+      items: d.boughtBefore,
+      more: { name: 'bought' },
+    },
     {
       id: 'shop-by-category',
       kind: 'tiles',
@@ -142,13 +149,6 @@ export function homeRails(d: HomeData): HomeRail[] {
       title: 'New launches',
       items: d.newLaunches,
       more: { name: 'products', query: { sort: 'newest' } },
-    },
-    {
-      id: 'bought-before',
-      kind: 'products',
-      title: 'Bought before',
-      items: d.boughtBefore,
-      more: { name: 'bought' },
     },
   ];
   return rails.filter((r) => (r.kind === 'tiles' ? r.groups.length > 0 : r.items.length > 0));

@@ -377,28 +377,16 @@ describe('Home parity (Ruling 215)', () => {
     expect(due(item({ dueOn: null }))).toContain('before 02-10-2026');
   });
 
-  it('recent documents: the latest five, each with its badge; an empty list says so', () => {
-    const items = Array.from({ length: 7 }, (_, i) =>
-      doc({ id: `3a0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6${i}`, number: `25001${i}` }),
-    );
-    const onSeeAll = vi.fn();
-    const tree = render(hs.RecentDocuments, { items, today: TODAY, onSeeAll });
-    const text = textOf(tree);
-    expect(text).toContain('Recent documents');
-    expect(text).toContain('250014');
-    expect(text).not.toContain('250015');
-    press(all(tree).find((e) => e.props['accessibilityRole'] === 'link'));
-    expect(onSeeAll).toHaveBeenCalled();
-    expect(textOf(render(hs.RecentDocuments, { items: [], today: TODAY, onSeeAll }))).toContain(
-      'No documents found',
-    );
-  });
-
-  it('Ruling 399: recent documents for every role, no Statement tile; the slide rail', () => {
+  it('review P1 point 7: no documents modules on Home; one account card with the oldest bills', () => {
     const s = src('account/HomeScreen.tsx');
     expect(s).not.toMatch(/mayLedger|>Statement<|\/ledger|go\('ledger'\)/);
-    expect(s).toMatch(/useAccountQuery\(`\/documents\?from=\$\{docsFy\.from\}/);
-    expect(s).toMatch(/<RecentDocuments/);
+    expect(s).not.toMatch(/RecentDocuments|Your documents this month|\/documents\?from=/);
+    expect(s).not.toMatch(/title="Open bills"/);
+    expect(s).toMatch(/\.slice\(0, HOME_BILLS\)/);
+    expect(hs.HOME_BILLS).toBe(3);
+    expect(s.indexOf('<CatalogueRails')).toBeLessThan(s.indexOf('<RecentRows'));
+    expect(s.indexOf('<RecentRows')).toBeLessThan(s.indexOf('<CatalogueBrands'));
+    expect(s.indexOf('<CatalogueBrands')).toBeLessThan(s.indexOf('label="Your account"'));
     expect(s.indexOf('<TeamSheet')).toBeLessThan(s.indexOf('<GroNextSlides />'));
   });
 

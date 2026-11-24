@@ -2593,22 +2593,11 @@ h2[tabindex='-1']:focus {
     align-items: start;
   }
   .home-grid {
-    grid-template-areas:
-      'due due due due due due due due acct acct acct acct'
-      'act act act act act act act act tiles tiles tiles tiles'
-      'act act act act act act act act team team team team';
+    /* review P1 point 7: the account card (with its oldest bills) beside the team */
+    grid-template-areas: 'acct acct acct acct acct acct acct acct team team team team';
   }
   .acct-mod {
     grid-area: acct;
-  }
-  .due-mod {
-    grid-area: due;
-  }
-  .act-mod {
-    grid-area: act;
-  }
-  .tiles-mod {
-    grid-area: tiles;
   }
   .team-mod {
     grid-area: team;
@@ -3822,6 +3811,28 @@ h2[tabindex='-1']:focus {
 .page.home .acct-sum .acct-line:first-child .acct-fig {
   font-size: 30px;
   line-height: 36px;
+}
+/* Review P1 point 7: the oldest open bills inside the account card */
+.page.home .acct-bills {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-200);
+}
+.page.home .acct-bills-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.page.home .acct-bills .due-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .page.home .acct-bills .due-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 /* Open bills: white cards with a status edge and a tinted chip, not red slabs */
 .page.home .due-card a,
