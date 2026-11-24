@@ -68,6 +68,7 @@ beforeEach(async () => {
   );
   await admin.query('DELETE FROM content.login_slide');
   await admin.query('DELETE FROM content.home_banner');
+  await admin.query('DELETE FROM content.brand_art');
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
   lines = [];
   errOut = [];
@@ -668,5 +669,84 @@ describe('banners:set, banners:disable, banners:list (Ruling 419)', () => {
     expect(out).toMatch(
       /3 {2}active {4}Track your orders .*\n {3}left out: the pilot is read-only/,
     );
+  });
+});
+
+describe('brand-art:set, brand-art:clear, brand-art:list (Ruling 423)', () => {
+  async function artRows() {
+    const r = await admin.query<Record<string, unknown>>(
+      'SELECT kit, logo_url, slides, active FROM content.brand_art ORDER BY kit',
+    );
+    return r.rows;
+  }
+  const slidesFile = async (slides: unknown) => {
+    const { mkdtemp, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = await mkdtemp(join(tmpdir(), 'brand-art-'));
+    const f = join(dir, 'slides.json');
+    await writeFile(f, JSON.stringify(slides));
+    return f;
+  };
+
+  it("set stores a kit's logo and slides (audited); again replaces them", async () => {
+    expect(await run(['brand-art:set', 'hp', '--logo', `${CDN}/hp/logo.png`])).toBe(0);
+    const f = await slidesFile([
+      { image: `${CDN}/hp/1.webp`, headline: 'HP laptops', group: 'laptop' },
+      { image: `${CDN}/hp/2.jpg`, headline: 'HP Victus', group: null },
+    ]);
+    expect(await run(['brand-art:set', 'hp', '--slides', f])).toBe(0);
+    expect(await artRows()).toEqual([
+      {
+        kit: 'hp',
+        logo_url: null,
+        slides: [
+          { image: `${CDN}/hp/1.webp`, headline: 'HP laptops', group: 'laptop' },
+          { image: `${CDN}/hp/2.jpg`, headline: 'HP Victus', group: null },
+        ],
+        active: true,
+      },
+    ]);
+    const done = await audits('admin.brand_art_set');
+    expect(done.map((a) => (a.detail as { replaced: boolean }).replaced)).toEqual([false, true]);
+  });
+
+  it('set refuses an unknown kit, a picture off the CDN, an SVG, a pilot word or a bad file (exit 1, audited)', async () => {
+    const bad: string[][] = [
+      ['brand-art:set', 'nobody', '--logo', `${CDN}/x.png`],
+      ['brand-art:set', 'hp', '--logo', 'https://evil.example/x.png'],
+      ['brand-art:set', 'hp', '--logo', `${CDN}/x.svg`],
+      [
+        'brand-art:set',
+        'hp',
+        '--slides',
+        await slidesFile([{ image: `${CDN}/1.webp`, headline: 'Order now', group: null }]),
+      ],
+      ['brand-art:set', 'hp', '--slides', await slidesFile({ not: 'a list' })],
+    ];
+    for (const b of bad) expect(await run(b), b.join(' ')).toBe(1);
+    expect(await artRows()).toEqual([]);
+    expect(await audits('admin.brand_art_set_refused')).toHaveLength(bad.length);
+  });
+
+  it('set needs a kit and --logo or --slides (exit 2)', async () => {
+    expect(await run(['brand-art:set', 'hp'])).toBe(2);
+    expect(await run(['brand-art:set', '--logo', `${CDN}/x.png`])).toBe(2);
+    expect(await run(['brand-art:set', 'hp', '--colour', 'red'])).toBe(2);
+    expect(errOut.join('')).toContain('admin brand-art:set <kit>');
+  });
+
+  it('clear keeps the row as history; list prints rows and flags any the API would leave out', async () => {
+    await run(['brand-art:set', 'hp', '--logo', `${CDN}/hp.png`]);
+    expect(await run(['brand-art:clear', 'hp'])).toBe(0);
+    expect((await artRows())[0]?.active).toBe(false);
+    expect(await run(['brand-art:clear', 'asus'])).toBe(1);
+    await admin.query(
+      `INSERT INTO content.brand_art (kit, logo_url) VALUES ('midea', 'https://evil.example/m.png')`,
+    );
+    expect(await run(['brand-art:list'])).toBe(0);
+    const out = stdOut.join('');
+    expect(out).toContain(`hp  cleared  logo ${CDN}/hp.png  0 slides`);
+    expect(out).toMatch(/midea {2}active {3}logo https:\/\/evil\.example\/m\.png {2}0 slides\n {3}left out: logo/);
   });
 });

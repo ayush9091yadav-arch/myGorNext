@@ -1,5 +1,6 @@
 import { CPU_ORDER } from './it-specs.js';
 import type { ItemSpecs } from './specs.js';
+import { LOGO_FACTS } from './brand-art.js';
 
 /**
  * Ruling 423: brand kits. Each brand GroNext lists gets its official logo (re-hosted, never
@@ -168,6 +169,22 @@ export const kitByKey = (key: string): BrandKit | null => BY_KEY.get(key) ?? nul
 
 /** Whether the brand (catalogue slug) has an official logo. */
 export const hasBrandLogo = (slug: string): boolean => (brandKit(slug)?.logo ?? null) !== null;
+
+/** A brand's logo as the screens draw it (catalogue slug), or null: its name stays text. */
+export interface BrandLogo {
+  /** The kit's key: the file is `logo-<key>.svg` / `.png`. */
+  key: string;
+  /** The brand as people say it ("Dell" for "DELL COMMERCIAL"): the logo's alt text. */
+  name: string;
+  /** width / height of the artwork. */
+  aspect: number;
+  weight: number;
+}
+export function brandLogo(slug: string): BrandLogo | null {
+  const k = brandKit(slug);
+  if (k === null || k.logo === null) return null;
+  return { key: k.key, name: k.name, aspect: LOGO_FACTS[k.key]?.aspect ?? k.logo, weight: k.weight };
+}
 
 /** The API path of a bundled brand-art file (logos and creatives). */
 export const brandArtPath = (file: string): string => `/catalogue/brand-art/${file}`;

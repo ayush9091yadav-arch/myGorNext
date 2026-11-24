@@ -9,4 +9,7 @@ import type { ArtEntry } from './brand-showcase.js';
 /** Kits and lines with a logo file: `logo-<key>.svg` and `logo-<key>.png`. */
 export const BRAND_LOGOS: readonly string[] = [];
 
+/** Each logo file's width / height, and whether it is drawn in white (it sits on a dark strip). */
+export const LOGO_FACTS: Readonly<Record<string, { aspect: number; onDark: boolean }>> = {};
+
 export const BRAND_ART: readonly ArtEntry[] = [];

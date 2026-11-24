@@ -75,8 +75,14 @@ export const ShowcaseSlide = z.object({
 });
 export type ShowcaseSlide = z.infer<typeof ShowcaseSlide>;
 
-/** A featured product: the card, with its spec line read from its name (Ruling 415). */
-export const FeaturedCard = ProductCard.extend({ specLine: z.string().max(160).nullable() });
+/**
+ * A featured product: the card, its big short name ("HP 15-FD0624TU") and its spec line read
+ * from its name (Ruling 415).
+ */
+export const FeaturedCard = ProductCard.extend({
+  title: z.string().min(1).max(200).optional(),
+  specLine: z.string().max(160).nullable(),
+});
 export type FeaturedCard = z.infer<typeof FeaturedCard>;
 
 export const ShowcaseSection = z.object({
@@ -162,6 +168,31 @@ export const overrideImage = (url: string, alt: string): ArtImage => ({
 });
 
 // ---------------------------------------------------------------------------------------------
+// A featured card's big name
+// ---------------------------------------------------------------------------------------------
+
+/** The item-group words SAP puts in front of a name ("Laptop HP 15-…", "Air Conditioner BPL …"). */
+const GROUP_WORDS =
+  /^(laptop|tablet|desktop|refrigerator|washing machine|dishwasher|air conditioner|air cooler|led|monitor|col\. mon\.)\s+/i;
+
+/**
+ * Ruling 423: a featured card's big name, Amazon's "HP OmniBook 5 Intel Core" line: the SAP name
+ * without its group word, without the bracketed spec list a computer's name carries (the spec
+ * line shows those), and with the brand spelt as the brand does ("Hp" is "HP"). An appliance's
+ * brackets hold its model code, so they stay. Never empty.
+ */
+export function featuredTitle(name: string, brand: string): string {
+  let t = name.trim().replace(/\s+/g, ' ');
+  t = t.replace(GROUP_WORDS, '');
+  // a bracket with a slash is a spec list (computers); the words after it are a part code
+  t = t.replace(/\s*\([^()]*\/[^()]*\).*$/, '');
+  const esc = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  t = t.replace(new RegExp(`\\b${esc}\\b`, 'i'), brand);
+  t = t.trim();
+  return t === '' ? name.trim() : t;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Building it (pure: the API reads the rows, this decides)
 // ---------------------------------------------------------------------------------------------
 
@@ -176,7 +207,7 @@ export interface ShowcaseItem {
 
 /** A section before the API fills its cards. */
 export type SectionPlan = Omit<ShowcaseSection, 'products'> & {
-  products: { id: string; specLine: string | null }[];
+  products: { id: string; title: string; specLine: string | null }[];
 };
 export type SlidePlan = ShowcaseSlide;
 
@@ -211,7 +242,11 @@ export function buildShowcase(input: {
   const art = kit === null ? [] : input.art.filter((a) => a.brand === kit.key);
   const color = kit?.color ?? '#232F3E';
   const featured = (list: readonly ShowcaseItem[]) =>
-    list.slice(0, SHOWCASE_FEATURED_MAX).map((i) => ({ id: i.id, specLine: specLine(i.specs) }));
+    list.slice(0, SHOWCASE_FEATURED_MAX).map((i) => ({
+      id: i.id,
+      title: featuredTitle(i.name, name),
+      specLine: specLine(i.specs),
+    }));
   const groupsOf = (list: readonly ShowcaseItem[]) => [...new Set(list.map((i) => i.groupSlug))].slice(0, 8);
 
   // lines first (a product in a line is featured there), then gaming, then categories

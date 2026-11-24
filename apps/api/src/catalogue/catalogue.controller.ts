@@ -372,7 +372,7 @@ export class CatalogueController {
             ...x,
             products: x.products.flatMap((p) => {
               const row = byId.get(p.id);
-              return row === undefined ? [] : [{ ...card(row), specLine: p.specLine }];
+              return row === undefined ? [] : [{ ...card(row), title: p.title, specLine: p.specLine }];
             }),
           })),
         },

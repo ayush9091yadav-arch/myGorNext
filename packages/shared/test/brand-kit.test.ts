@@ -13,6 +13,9 @@ import {
   brandKit,
   brandLogoPath,
   buildShowcase,
+  brandLogo,
+  brandTiles,
+  featuredTitle,
   contrast,
   hasBrandLogo,
   kitByKey,
@@ -288,6 +291,7 @@ describe('the showcase', () => {
     const laptop = sc.sections.find((s) => s.key === 'cat-laptop')!;
     expect(laptop.tagline).toBe('6 models · 8 to 24 GB RAM');
     expect(laptop.products[0]!.specLine).toContain('Ryzen 3');
+    expect(laptop.products[0]!.title).toMatch(/^HP \d/);
     expect(laptop.title).toBe('Laptops');
     expect(laptop.total).toBe(6);
   });
@@ -390,5 +394,41 @@ describe("GroNext's override rules", () => {
     expect(brandArtProblem({ ...ok, slides: [{ ...s, headline: 'Order now' }] }, rules)).toMatch(/pilot/);
     expect(brandArtProblem({ ...ok, slides: [{ ...s, group: 'Bad Group' }] }, rules)).toMatch(/slug/);
     expect(brandArtProblem(ok, { ...rules, cdnOrigin: undefined })).toMatch(/SLIDES_CDN_ORIGIN/);
+  });
+});
+
+describe('featured card titles', () => {
+  it('drops the group word and the bracketed specs, and spells the brand as the brand does', () => {
+    expect(featuredTitle('Laptop HP 15-FD0624TU (I3-1315U/8Gb/512Gb Ssd/15.6" FHD/W11+Office 2024/Silver)', 'HP')).toBe('HP 15-FD0624TU');
+    expect(featuredTitle('Laptop Hp Gaming Victus 15-FB3120AX (Ryzen 7 7445HS/16Gb/512Gb Ssd/6Gb RTX3050/15.6" FHD/W11+Office 2024/Blue)', 'HP')).toBe('HP Gaming Victus 15-FB3120AX');
+    expect(featuredTitle('Tablet HP Omnipad 12-M000QU (Snapdragon 6 Gen 3 SM6475Q/8Gb/128Gb UFS Storage/12.0" IPS Touch/Android 16/Meteor Silver) DN1W1PA', 'HP')).toBe('HP Omnipad 12-M000QU');
+    expect(featuredTitle('Laptop Asus E1504FA-BQ2117WS (AMD Ryzen 3 30/8Gb/512Gb Ssd/15.6" FHD/W11+Office 2024/Grey Green)', 'ASUS')).toBe('ASUS E1504FA-BQ2117WS');
+    expect(featuredTitle('HP Desktop Aio 24-CR0016IN (Ryzen 3 7320U/8Gb/512Gb Ssd/24" FHD/W11+Office 2024/White)', 'HP')).toBe('HP Desktop Aio 24-CR0016IN');
+  });
+  it('keeps an appliance name whole, less the group word (its model code is in brackets)', () => {
+    expect(featuredTitle('Refrigerator Midea 1 Star MDRD170D1HPCB C Flower Handle DC-170L Blue', 'Midea')).toBe('Midea 1 Star MDRD170D1HPCB C Flower Handle DC-170L Blue');
+    expect(featuredTitle('Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG5)', 'BPL')).toBe('BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG5)');
+    expect(featuredTitle('Washing Machine Bosch Top Load WOE802B7IN 8.0KG Dark Lake', 'Bosch')).toBe('Bosch Top Load WOE802B7IN 8.0KG Dark Lake');
+  });
+  it('never returns an empty title', () => {
+    expect(featuredTitle('Laptop', 'HP')).toBe('Laptop');
+  });
+});
+
+describe('logos on brand tiles', () => {
+  it('a brand tile names its kit when the kit ships a logo', () => {
+    const tiles = brandTiles(
+      [
+        { slug: 'dell-commercial', name: 'DELL COMMERCIAL', count: 3 },
+        { slug: 'kestrel', name: 'Kestrel', count: 2 },
+      ],
+      [],
+    );
+    const logo = (slug: string) => (hasBrandLogo(slug) ? brandKit(slug)!.key : undefined);
+    expect(tiles[0]!.logo).toBe(logo('dell-commercial'));
+    expect(tiles[1]!.logo).toBeUndefined();
+    expect(brandLogo('kestrel')).toBeNull();
+    const hp = brandLogo('hp');
+    if (hp) expect(hp).toMatchObject({ key: 'hp', aspect: brandKit('hp')!.logo });
   });
 });
