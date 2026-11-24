@@ -244,6 +244,32 @@ describe('the brand store page (Ruling 418)', () => {
     ]);
   });
 
+  it('one group, three products: no bar or tabs, the search in the panel, no sort (Ruling 421)', async () => {
+    f.api({
+      'GET /catalogue/brands/nimbus': [
+        store({
+          total: 3,
+          groups: [{ slug: 'laptops', name: 'Laptops', count: 3, photo: { id: PH(1) } }],
+          offers: [],
+        }),
+      ],
+      'GET /catalogue/products?brand=nimbus&sort=newest': [catList([card(1), card(2), card(3)])],
+      'GET /letters': [LETTERS],
+    });
+    await open('#brand/nimbus', as('owner'));
+    await screen.findByRole('heading', { name: /All products/ });
+    expect(screen.queryByRole('navigation', { name: 'Nimbus store menu' })).toBeNull();
+    const panel = screen.getByRole('banner', { name: 'Nimbus' });
+    expect(
+      within(panel).getByRole('searchbox', { name: 'Search Nimbus products', hidden: true }),
+    ).toHaveAttribute('placeholder', 'Search Nimbus');
+    expect(screen.getAllByText('3 products · Laptops')[0]).toBeInTheDocument();
+    // the group photos repeat the tiles, so the panel shows none for a few groups
+    expect(within(panel).queryByRole('button', { name: /Laptops, 3 products/ })).toBeNull();
+    expect(screen.queryByText('Sort by')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Filters/ })).toBeNull();
+  });
+
   it('the store search opens the brand list with the words (Ruling 421)', async () => {
     f.api({
       'GET /catalogue/brands/nimbus': [store()],

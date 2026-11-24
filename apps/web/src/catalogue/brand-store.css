@@ -32,7 +32,8 @@
 .bs-mark {
   display: grid;
   place-content: center;
-  width: 56px;
+  /* a wide box like Amazon's logo slot (160 x 75 there) */
+  width: 96px;
   height: 56px;
   padding: 4px;
   overflow: hidden;
@@ -40,12 +41,17 @@
   border-radius: 12px;
   background: var(--surface);
   color: var(--color-text);
-  font-size: var(--wm-s, 20px);
-  line-height: 1.05;
+  line-height: 1.08;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   text-align: center;
   white-space: nowrap;
+}
+.bs-mark > span {
+  display: grid;
+}
+.bs-mark-l {
+  display: none !important;
 }
 .bs-id {
   display: grid;
@@ -61,9 +67,24 @@
   color: var(--color-text);
 }
 .bs-line {
+  overflow: hidden;
   font-size: 14px;
   line-height: 20px;
   color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* on a phone the short line ("35 products · 4 categories") keeps the panel one height */
+.bs-line-l {
+  display: none;
+}
+/* one group: no bar; the search sits in the panel, a full row on a phone */
+.bs-hero.has-search .bs-search {
+  position: static;
+  display: flex;
+  grid-column: 1 / -1;
+  padding: 0;
+  background: none;
 }
 .bs-note {
   font-size: 12px;
@@ -165,8 +186,7 @@
   outline-offset: -4px;
 }
 .bs-tab-offers {
-  color: var(--color-accent);
-  font-weight: 600;
+  font-weight: 500;
 }
 .bs-search-open {
   display: grid;
@@ -195,7 +215,7 @@
 .bs-search input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 36px;
+  height: 44px;
   padding: 0 12px;
   border: 1px solid var(--color-input-edge);
   border-radius: 8px;
@@ -224,8 +244,8 @@
   cursor: pointer;
 }
 .bs-search .bs-search-go {
-  width: 40px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
@@ -243,6 +263,11 @@
 .bs-offer-one .oc {
   max-width: 420px;
 }
+/* a single offer is as tall as its content (no rail height) */
+.bs-offer-one .oc-store a {
+  min-height: 0;
+  gap: 6px;
+}
 .bs .bs-offers .oc {
   width: 280px;
 }
@@ -254,8 +279,9 @@
   margin-bottom: 4px;
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--color-cta);
-  color: var(--color-on-cta);
+  /* the same Offer badge as on the product cards (Ruling 408) */
+  background: var(--badge-offer-bg);
+  color: var(--badge-offer-fg);
   font-size: 12px;
   line-height: 16px;
   font-weight: 700;
@@ -314,10 +340,8 @@
 .bs-tiles .ph-box img {
   padding: 12%;
 }
-.bs-tiles .ph-name {
-  color: var(--color-text-muted);
-  font-size: 15px;
-  line-height: 19px;
+.bs-tiles.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .bs-tiles button:hover .ph-box {
   background: #ebebeb;
@@ -349,6 +373,13 @@
 .bs .prail .pc {
   width: 160px;
 }
+/* "See all": a 44px target */
+.bs .see-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -6px 0;
+}
 
 /* ---------------- All products ---------------- */
 .bs-all-head {
@@ -379,17 +410,38 @@
   .bs .bs-hero {
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 20px;
-    min-height: 144px;
+    min-height: 120px;
     padding: 24px;
   }
   .bs-mark {
-    width: 72px;
+    width: 128px;
     height: 72px;
-    font-size: var(--wm-l, 28px);
+  }
+  .bs-mark-s {
+    display: none !important;
+  }
+  .bs-mark-l {
+    display: grid !important;
+  }
+  .bs-line {
+    white-space: normal;
+  }
+  .bs-line-l {
+    display: inline;
+  }
+  .bs-line-s {
+    display: none;
+  }
+  .bs-hero.has-search .bs-search {
+    grid-column: auto;
+    width: 320px;
   }
   .bs-name {
     font-size: 28px;
     line-height: 34px;
+  }
+  .bs .bs-hero.has-shots {
+    min-height: 144px;
   }
   .bs-shots {
     display: flex;
@@ -438,7 +490,8 @@
     padding: 0;
     background: none;
   }
-  .bs-tiles {
+  .bs-tiles,
+  .bs-tiles.is-three {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px 16px;
   }
@@ -451,7 +504,7 @@
 }
 
 @media (min-width: 1200px) {
-  .bs .bs-hero {
+  .bs .bs-hero.has-shots {
     min-height: 168px;
   }
   .bs-shots li {
@@ -463,11 +516,28 @@
   .bs-shots li:nth-child(n + 4) {
     display: block;
   }
-  .bs-tiles {
+  .bs-tiles,
+  .bs-tiles.is-three {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .bs .pgrid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* the offers and the tiles: their own sections, side by side when there are few of both */
+.bs-pair {
+  display: contents;
+}
+@media (min-width: 1024px) {
+  .bs-pair.is-pair {
+    display: grid;
+    grid-template-columns: 452px minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+  .bs-pair.is-pair .bs-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -479,4 +549,14 @@
 
 .bs .sort span {
   white-space: nowrap;
+}
+
+/* Ruling 421: square photo boxes with room round the product in the store (tall washing
+   machines and towers are not squeezed by the phone's 5:4 card box) */
+.bs .pc-art .ph-box,
+.bs-tiles .ph-box {
+  aspect-ratio: 1;
+}
+.bs .ph-box img {
+  padding: 12%;
 }

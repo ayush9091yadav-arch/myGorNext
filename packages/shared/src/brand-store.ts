@@ -3,6 +3,7 @@ import { withAsOf } from './asof.js';
 import { BRAND } from './brand.js';
 import { CatalogueSlug, CategoryCode, ProductCard } from './catalogue.js';
 import { OFFER_LIMITS, OfferCard } from './offers.js';
+import { productBadges, type BadgeFacts, type ProductBadge } from './badges.js';
 
 /**
  * Brand stores (Ruling 418), like Amazon's "Visit the HP Store": one page per brand on the web
@@ -211,27 +212,49 @@ export function brandSectionQuery(
 
 /**
  * Ruling 421: the brand's wordmark tile (logos stay text until a brand confirms one, decision
- * 105): the name in a square, on one line, or two for a two-word name over 8 letters; a name
- * over 12 letters shows its initials. `size` is the font size that fits a `box`-px square.
+ * 105), a wide box like Amazon's logo slot (`w` x `h` px). The name on one line when it fits at
+ * 14px or more; else a two-word name on two lines; else its initials. `size` is the font size.
  */
-export function wordmark(name: string, box: number): { lines: string[]; size: number } {
+export function wordmark(name: string, w: number, h: number): { lines: string[]; size: number } {
   const clean = name.trim().replace(/\s+/g, ' ');
   const words = clean.split(' ');
-  const lines =
-    clean.length > 12
-      ? [
-          words
-            .slice(0, 3)
-            .map((w) => w.charAt(0).toUpperCase())
-            .join(''),
-        ]
-      : words.length > 1 && clean.length > 8
-        ? [words[0]!, words.slice(1).join(' ')]
-        : [clean];
-  const longest = Math.max(...lines.map((l) => l.length), 1);
-  const inner = box * 0.78;
+  const inner = w * 0.84;
   // a bold sans letter is about 0.62 em wide
-  const fit = Math.floor(inner / (longest * 0.62));
-  const cap = Math.floor(box * (lines.length === 1 ? 0.4 : 0.3));
-  return { lines, size: Math.max(9, Math.min(fit, cap)) };
+  const fit = (lines: string[], cap: number) =>
+    Math.min(Math.floor(inner / (Math.max(...lines.map((l) => l.length), 1) * 0.62)), cap);
+  const one = fit([clean], Math.floor(h * 0.42));
+  if (one >= 14 || (words.length === 1 && one >= 12)) return { lines: [clean], size: one };
+  if (words.length >= 2) {
+    const two = [words[0]!, words.slice(1).join(' ')];
+    const size = fit(two, Math.floor(h * 0.3));
+    if (size >= 12 && words.length <= 3) return { lines: two, size };
+  }
+  const initials = words
+    .slice(0, 4)
+    .map((x) => x.charAt(0).toUpperCase())
+    .join('');
+  return { lines: [initials], size: fit([initials], Math.floor(h * 0.42)) };
 }
+
+/** On a phone, the count line in one line: "35 products · 4 categories". */
+export function brandCountLineShort(d: Pick<BrandStore, 'groups'>): string {
+  if (d.groups.length < 2) return brandCountLine(d);
+  const total = d.groups.reduce((n, g) => n + g.count, 0);
+  return `${productsText(total)} · ${d.groups.length} categories`;
+}
+
+/** The store search's placeholder, short enough for the field: "Search HP", else "Search this brand". */
+export const brandSearchHint = (brand: string): string =>
+  brand.length <= 8 ? `Search ${brand}` : 'Search this brand';
+
+const RAIL_BADGE: Partial<Record<BrandStoreSection, ProductBadge>> = {
+  bestsellers: 'bestseller',
+  new: 'new',
+  bundles: 'bundle',
+};
+
+/** A store card's badge: one, the first by priority, never the rail's own (Ruling 421). */
+export const storeCardBadges = (p: BadgeFacts, section: BrandStoreSection): ProductBadge[] =>
+  productBadges(p)
+    .filter((b) => b !== RAIL_BADGE[section])
+    .slice(0, 1);

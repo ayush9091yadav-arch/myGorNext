@@ -185,7 +185,7 @@ describe('the brand store on the phone (Ruling 418)', () => {
     const { tree } = view({}, { letters: [letter(1), letter(2), letter(3), letter(4)] });
     const text = textOf(tree);
     expect(text).toContain('Nova');
-    expect(text).toContain('12 products · Laptops, Monitors');
+    expect(text).toContain('12 products · 2 categories');
     expect(text).not.toContain('Brand store');
     expect(text).not.toContain('Authorised GroNext partner brand');
     const order = [
@@ -274,7 +274,7 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(closed.search.setOpen).toHaveBeenCalledWith(true);
     const { tree, nav } = view({}, { searching: true, words: ' i5 16gb ' });
     const field = all(tree).find((e) => e.type === 'TextInput');
-    expect(field?.props['placeholder']).toBe('Search Nova products');
+    expect(field?.props['placeholder']).toBe('Search Nova');
     (field?.props['onSubmitEditing'] as () => void)();
     expect(nav.open).toHaveBeenLastCalledWith({
       name: 'products',

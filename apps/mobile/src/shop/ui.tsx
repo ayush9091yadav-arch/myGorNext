@@ -35,12 +35,13 @@ import {
   type CategoryCode,
   type MenuTile,
   type OfferCard,
+  type ProductBadge,
   type ProductCard,
   type ProductPrice,
   type PriceWithheld,
 } from '@mygronext/shared';
 import { apiUrl } from '../api/client';
-import { CardBadges, badgeWords } from './Badges';
+import { BadgeList, CardBadges, badgeWords } from './Badges';
 import { PrefetchFirst } from './prefetch';
 import { QuickAdd } from '../ordering/ui';
 import { Icon, type IconName } from '../account/icons';
@@ -157,7 +158,10 @@ export function ProductTile({
   p,
   onOpen,
   width,
+  badges,
 }: {
+  /** Ruling 421: the badges in place of the card's usual two (a brand store rail). */
+  badges?: readonly ProductBadge[];
   /** Ruling 415: a "Similar products" card carries its key specs (`why`). */
   p: ProductCard & { why?: string | null };
   onOpen: (id: string) => void;
@@ -166,14 +170,14 @@ export function ProductTile({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${p.name}${badgeWords(cardBadges(p))}`}
+      accessibilityLabel={`${p.name}${badgeWords(badges ?? cardBadges(p))}`}
       onPress={() => onOpen(p.id)}
       style={[u.card, width === -1 ? u.cardFull : width !== undefined ? { width } : u.cardHalf]}
     >
       <View>
         <Photo id={p.photo?.id} style={u.cardPhoto} />
         {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
-        <CardBadges p={p} />
+        {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
       </View>
       <Text style={u.name} numberOfLines={2}>
         {p.name}
@@ -230,16 +234,19 @@ export function ProductGrid({
 export function ProductRail({
   items,
   onOpen,
+  badges,
 }: {
   items: readonly (ProductCard & { why?: string | null })[];
   onOpen: (id: string) => void;
+  /** Ruling 421: a brand store rail's badges for each card. */
+  badges?: (p: ProductCard) => readonly ProductBadge[];
 }) {
   const width = railCardWidth(useWindowDimensions().width);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {items.map((p) => (
-        <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} />
+        <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} badges={badges?.(p)} />
       ))}
     </ScrollView>
   );

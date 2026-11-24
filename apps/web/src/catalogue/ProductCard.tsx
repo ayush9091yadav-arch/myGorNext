@@ -6,6 +6,7 @@ import {
   rupees,
   withText,
   type ProductCard as Card,
+  type ProductBadge,
   type ProductPrice,
   type PriceWithheld,
 } from '@mygronext/shared';
@@ -16,7 +17,7 @@ import { AddToCart } from '../orders/AddToCart';
 import { WishHeart } from '../orders/wish';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash, usePrefetchProduct } from './useCatalogue';
-import { CardBadges } from './Badges';
+import { BadgeList, CardBadges } from './Badges';
 import './filters.css';
 
 /** Price words are shared with the app (`@mygronext/shared` catalogue-view). */
@@ -91,8 +92,11 @@ export function ProductCard({
   eager,
   prefetch,
   why,
+  badges,
 }: {
   p: Card;
+  /** Ruling 421: the badges to show in place of the card's usual two (a brand store rail). */
+  badges?: readonly ProductBadge[];
   /** Ruling 415: on a "Similar products" card, its key specs ("Core i5 · 16 GB · 512 GB"). */
   why?: string | null;
   eager?: boolean;
@@ -109,7 +113,7 @@ export function ProductCard({
         <span className="pc-art">
           <Photo id={p.photo?.id} alt={p.name} eager={eager} />
           {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
-          <CardBadges p={p} />
+          {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
         </span>
         <span className="pc-name">{p.name}</span>
         {why && <span className="pc-why">{why}</span>}

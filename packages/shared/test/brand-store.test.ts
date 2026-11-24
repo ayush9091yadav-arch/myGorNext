@@ -16,6 +16,9 @@ import {
   brandSearchLabel,
   brandTabs,
   wordmark,
+  brandCountLineShort,
+  brandSearchHint,
+  storeCardBadges,
   clientSubjectOk,
   productsPath,
   usagePropsOk,
@@ -165,14 +168,25 @@ describe('brand store contract (Ruling 418)', () => {
     );
   });
 
-  it('the wordmark tile: the name fitted to the square; initials past 12 letters', () => {
-    expect(wordmark('HP', 72)).toEqual({ lines: ['HP'], size: 28 });
-    expect(wordmark('Midea', 72)).toEqual({ lines: ['Midea'], size: 18 });
-    expect(wordmark('Midea', 56).size).toBe(14);
-    expect(wordmark('BPL SDA', 72).lines).toEqual(['BPL SDA']);
-    expect(wordmark('Dell Commercial', 72).lines).toEqual(['DC']);
-    expect(wordmark('Kelvinator', 56).size).toBe(9);
-    expect(wordmark('Blue Star', 72)).toEqual({ lines: ['Blue', 'Star'], size: 21 });
+  it('the wordmark tile: a wide box like Amazon’s logo slot, the name fitted, 2 lines or initials', () => {
+    expect(wordmark('HP', 128, 72)).toEqual({ lines: ['HP'], size: 30 });
+    expect(wordmark('Midea', 96, 56).lines).toEqual(['Midea']);
+    expect(wordmark('Carrier', 96, 56).size).toBeGreaterThanOrEqual(14);
+    expect(wordmark('Kelvinator', 96, 56)).toEqual({ lines: ['Kelvinator'], size: 13 });
+    expect(wordmark('BPL SDA', 96, 56).lines).toEqual(['BPL SDA']);
+    expect(wordmark('Dell Commercial', 96, 56).lines).toEqual(['Dell', 'Commercial']);
+    expect(wordmark('Bajaj Electricals Consumer Durables', 96, 56).lines).toEqual(['BECD']);
+    for (const n of ['HP', 'Carrier', 'BPL SDA', 'Toshiba', 'Dell Commercial', 'Kelvinator'])
+      expect(wordmark(n, 96, 56).size).toBeGreaterThanOrEqual(12);
+  });
+
+  it('the short count line and the search hint (Ruling 421)', () => {
+    expect(brandCountLineShort(store())).toBe('34 products · 2 categories');
+    expect(brandCountLineShort(store({ groups: [store().groups[0]!] }))).toBe(
+      '20 products · Laptops',
+    );
+    expect(brandSearchHint('HP')).toBe('Search HP');
+    expect(brandSearchHint('Kelvinator')).toBe('Search this brand');
   });
 
   it('"See all" opens the brand list with the section filter', () => {
@@ -221,5 +235,15 @@ describe('brand store usage section (Ruling 418)', () => {
     q.record('product_view', '00000000-0000-4000-8000-000000000001', 'offers'); // dropped
     await q.flush();
     expect(sent[0]!.map((e) => e.section ?? null)).toEqual([null, 'offers', 'new']);
+  });
+});
+
+describe('storeCardBadges (Ruling 421)', () => {
+  const p = { offerCount: 1, isBestseller: true, isNew: true, isBack: false, bundle: null };
+  it('one badge a card, never the rail’s own', () => {
+    expect(storeCardBadges(p, 'bestsellers')).toEqual(['offer']);
+    expect(storeCardBadges({ ...p, offerCount: 0 }, 'bestsellers')).toEqual(['new']);
+    expect(storeCardBadges({ ...p, offerCount: 0, isNew: false }, 'bestsellers')).toEqual([]);
+    expect(storeCardBadges({ ...p, offerCount: 0 }, 'all')).toEqual(['bestseller']);
   });
 });

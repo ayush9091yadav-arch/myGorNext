@@ -24,7 +24,9 @@ import {
   LettersResponse,
   NO_PRICE_ROLE,
   ProductsResponse,
-  brandCountLine,
+  brandCountLineShort,
+  brandSearchHint,
+  storeCardBadges,
   brandRails,
   brandSearchLabel,
   brandSectionQuery,
@@ -175,7 +177,8 @@ function AllProducts({
 
 /** Ruling 421: the brand's wordmark tile (no logo until a brand confirms one, decision 105). */
 function Wordmark({ name }: { name: string }) {
-  const w = wordmark(name, 56);
+  // a wide box, like Amazon's logo slot
+  const w = wordmark(name, 96, 56);
   return (
     <View style={b.mark} importantForAccessibility="no-hide-descendants">
       {w.lines.map((l) => (
@@ -199,7 +202,9 @@ function Hero({ d, role }: { d: BrandStore; role: Role }) {
         <Text style={b.name} accessibilityRole="header" numberOfLines={2}>
           {d.brand.name}
         </Text>
-        <Text style={b.line}>{brandCountLine(d)}</Text>
+        <Text style={b.line} numberOfLines={1}>
+          {brandCountLineShort(d)}
+        </Text>
         {!mayPrice(role) && <Text style={b.note}>{NO_PRICE_ROLE}</Text>}
       </View>
     </View>
@@ -235,7 +240,8 @@ function Bar({
 }) {
   const label = brandSearchLabel(d.brand.name);
   const tabs = brandTabs(d);
-  if (search.open)
+  // one group: no tabs, so the bar is the search field itself
+  if (search.open || tabs.length === 0)
     return (
       <View style={b.bar}>
         <View style={b.searchRow}>
@@ -243,10 +249,10 @@ function Bar({
             style={b.field}
             value={search.words}
             onChangeText={search.setWords}
-            placeholder={label}
+            placeholder={brandSearchHint(d.brand.name)}
             placeholderTextColor={t.ink600}
             accessibilityLabel={label}
-            autoFocus
+            autoFocus={tabs.length > 0}
             returnKeyType="search"
             maxLength={120}
             onSubmitEditing={() => onSearch(search.words)}
@@ -259,14 +265,16 @@ function Bar({
           >
             <Icon name="search" size={20} color={t.btnText} />
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close search"
-            onPress={() => search.setOpen(false)}
-            style={b.iconBtn}
-          >
-            <Icon name="close" size={20} color={t.ink900} />
-          </Pressable>
+          {tabs.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close search"
+              onPress={() => search.setOpen(false)}
+              style={b.iconBtn}
+            >
+              <Icon name="close" size={20} color={t.ink900} />
+            </Pressable>
+          )}
         </View>
       </View>
     );
@@ -326,15 +334,15 @@ function Bar({
 function Tiles({ d, onGroup }: { d: BrandStore; onGroup: (g: string) => void }) {
   return (
     <View style={b.tiles}>
-      {d.groups.slice(0, BRAND_STORE_TILES_MAX).map((g) => (
+      {d.groups.slice(0, BRAND_STORE_TILES_MAX).map((g, _i, all) => (
         <Pressable
           key={g.slug}
           accessibilityRole="button"
           accessibilityLabel={`${g.name}, ${productsText(g.count)}`}
           onPress={() => onGroup(g.slug)}
-          style={b.tile}
+          style={[b.tile, all.length === 3 && b.tileThree]}
         >
-          <Photo id={g.photo?.id ?? null} name={g.name} style={b.tilePhoto} />
+          <Photo id={g.photo?.id ?? null} style={b.tilePhoto} />
           <Text style={b.tileName} numberOfLines={1}>
             {g.name}
           </Text>
@@ -569,7 +577,7 @@ export function BrandStoreView({
         has(s) ? (
           <Sheet key={s} label={BRAND_STORE_TITLE[s]}>
             <SectionHeader title={BRAND_STORE_TITLE[s]} link="See all" onLink={seeAll(s)} />
-            <ProductRail items={items} onOpen={product(s)} />
+            <ProductRail items={items} onOpen={product(s)} badges={(p) => storeCardBadges(p, s)} />
           </Sheet>
         ) : null,
       )}
@@ -613,7 +621,7 @@ const b = StyleSheet.create({
     backgroundColor: t.cardBg,
   },
   mark: {
-    width: 56,
+    width: 96,
     height: 56,
     alignItems: 'center',
     justifyContent: 'center',
@@ -683,6 +691,7 @@ const b = StyleSheet.create({
   },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
   tile: { width: '48.5%', gap: 2 },
+  tileThree: { width: '31.5%' },
   tilePhoto: { width: '100%', marginBottom: 6, borderRadius: 8 },
   tileName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.btnText },
   tileN: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },

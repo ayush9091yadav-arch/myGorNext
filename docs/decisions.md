@@ -2100,3 +2100,18 @@ change.
 (f) **Touch:** every control in the store is at least 44px. The product card's heart and Add to
 cart keep their look, with a 44px touch area. On phone widths the web keeps no scrollbar gutter,
 so the last bottom tab reads "Account" in full.
+(g) **After the screenshot review (Fable, same day):**
+- The wordmark tile is a wide box, like Amazon's logo slot: 96 x 56 on a phone, 128 x 72 from 768px.
+  The name sits on one line when it fits at 14px or more; otherwise on two lines; otherwise as initials.
+- On a phone the count line is one line ("35 products · 4 categories"), so the panel keeps one height.
+- The panel's group photos show only when the tiles do not: more than 4 groups, or a group picked.
+- A one-group brand has no bar; its search sits in the panel. Under 4 products there is no sort or Filters.
+- The search hint is "Search HP", or "Search this brand" for a name longer than 8 letters.
+- Exactly 3 tiles show 3 a row on a phone.
+- At 1024px and wider, one offer beside 4 or fewer tiles share one row.
+- A single offer card is only as tall as its content. Its "Offer" badge has the product cards'
+  Offer colour, and the Offers tab is plain text.
+- Store photo boxes are square, with 12% room around the product.
+- A rail card shows one badge, never the rail's own (no "Bestseller" in Bestsellers).
+- Near-duplicate SAP groups keep their tax tag apart (d). Merging them would break the single
+  group filter, so they are not merged.
