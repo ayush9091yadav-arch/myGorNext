@@ -238,6 +238,7 @@ describe('GET /v1/me/devices', () => {
       'createdAt',
       'current',
       'id',
+      'kind',
       'label',
       'lastUsedAt',
     ]);
