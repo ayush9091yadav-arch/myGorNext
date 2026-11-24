@@ -293,11 +293,11 @@ describe('GET /v1/catalogue/home', () => {
   it('Ruling 433 (points 77, 79): a category tile shows a good photo only, the brand moving on a day; a weak card photo is marked', async () => {
     const tile = async () => {
       const d = body(await get(await session(firmA, 'viewer'), '/v1/catalogue/home')).data;
-      const it = (
+      const itCat = (
         d['categories'] as { code: string; groups: { slug: string; photo: unknown }[] }[]
       )[0];
       return {
-        laptops: it?.groups.find((g) => g.slug === 'laptops')?.photo,
+        laptops: itCat?.groups.find((g) => g.slug === 'laptops')?.photo,
         card: (d['newLaunches'] as Card[]).find((c) => c.id === id('LB14I5'))?.['photo'],
       };
     };
