@@ -624,18 +624,32 @@ export async function newLaunches(tx: DealerTx, today: string): Promise<CardRow[
   return r.rows;
 }
 
+/** Review P1 point 25: a Bought before row with the firm's last invoice of the item. */
+export interface BoughtRow extends CardRow {
+  last_on: string;
+  /** Units on the firm's invoices of that day (null: their lines are not synced). */
+  last_units: string | null;
+}
+
 /**
  * Bought before (decision 109): the session firm's invoiced items still in the catalogue,
  * newest purchase first, 20. dealer.bought_item is read under RLS (DealerDb) AND filtered on
- * the session firm.
+ * the session firm. Review P1 point 25: with the last invoice date (bought_item.last_on) and the
+ * units on the firm's live invoices (IN, not cancelled) of that day, from the synced invoice
+ * lines (dealer.document_line, RLS and the firm filter again); never estimated.
  */
 export async function boughtBefore(
   tx: DealerTx,
   firmId: string,
   today: string,
-): Promise<CardRow[]> {
-  const r = await tx.query<CardRow>(
-    `SELECT ${cardColumns('$1::date')}
+): Promise<BoughtRow[]> {
+  const r = await tx.query<BoughtRow>(
+    `SELECT ${cardColumns('$1::date')}, bi.last_on::text AS last_on,
+            (SELECT sum(dl.units)::text
+               FROM dealer.document d
+               JOIN dealer.document_line dl ON dl.document_id = d.id AND dl.firm_id = d.firm_id
+              WHERE d.firm_id = $2 AND d.code = 'IN' AND NOT d.cancelled
+                AND d.doc_date = bi.last_on AND dl.item_code = bi.item_code) AS last_units
        FROM dealer.bought_item bi
        JOIN catalogue.item i ON i.code = bi.item_code
        JOIN catalogue.brand b ON b.id = i.brand_id
@@ -645,6 +659,35 @@ export async function boughtBefore(
     [today, firmId],
   );
   return r.rows;
+}
+
+/**
+ * Review P1 point 39: the GST rate on the firm's latest live invoice line of each item (by
+ * catalogue item id), the rate SAP billed. Read under RLS AND filtered on the session firm; an
+ * item the firm was never invoiced for (or only at 0%) is left out.
+ */
+export async function itemGstRates(
+  tx: DealerTx,
+  firmId: string,
+  ids: readonly string[],
+): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const r = await tx.query<{ id: string; gst_pct: string }>(
+    `SELECT i.id,
+            (SELECT dl.gst_pct::text
+               FROM dealer.document d
+               JOIN dealer.document_line dl ON dl.document_id = d.id AND dl.firm_id = d.firm_id
+              WHERE d.firm_id = $2 AND d.code = 'IN' AND NOT d.cancelled
+                AND dl.item_code = i.code AND dl.gst_pct > 0
+              ORDER BY d.doc_date DESC, d.doc_entry DESC, dl.line_no
+              LIMIT 1) AS gst_pct
+       FROM catalogue.item i
+      WHERE i.id = ANY($1::uuid[])`,
+    [ids, firmId],
+  );
+  return new Map(
+    r.rows.filter((x) => x.gst_pct !== null).map((x) => [x.id, Number(x.gst_pct)] as const),
+  );
 }
 
 /** The stored WebP bytes of one photo, or null. */

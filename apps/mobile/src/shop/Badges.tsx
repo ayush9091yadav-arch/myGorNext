@@ -89,8 +89,8 @@ const b = StyleSheet.create({
     borderRadius: r.badge,
     overflow: 'hidden',
     fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12, // review P1 point 11: chips 12 px minimum
+    lineHeight: 16,
   },
   badgePage: { paddingHorizontal: 8, paddingVertical: 3, fontSize: 12, lineHeight: 16 },
 });

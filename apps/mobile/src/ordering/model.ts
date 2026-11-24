@@ -95,6 +95,18 @@ export function orderBackLabel(prev: OrderRoute | undefined, from: string): stri
 export const clampUnits = (n: number): number =>
   Math.min(LINE_MAX_UNITS, Math.max(1, Number.isFinite(n) ? Math.round(n) : 1));
 
+/**
+ * Review P1 point 9: a number typed into the stepper. Empty keeps the units; with `min` 0 (a
+ * card's line already in the cart) a typed 0 is 0, which the caller takes as "remove the line";
+ * else it is held to 1..50 as the buttons are.
+ */
+export function typedUnits(raw: string, current: number, min: 0 | 1 = 1): number {
+  const digits = raw.replace(/\D/g, '');
+  if (digits === '') return current;
+  const n = Number(digits);
+  return min === 0 && n === 0 ? 0 : clampUnits(n);
+}
+
 /** The cart badge: the units, "99+" past 99, nothing at 0. */
 export const cartBadge = (units: number): string | null =>
   units <= 0 ? null : units > 99 ? '99+' : String(units);

@@ -4,7 +4,7 @@
  * integer paise (bigint), never floats. Nothing here adds data the API did not send.
  */
 import type { DocumentStatus, OpenItem } from './account.js';
-import { formatInr, fromPaise, toPaise } from './money.js';
+import { fromPaise, toPaise, wholeInr } from './money.js';
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 86_400_000;
@@ -69,7 +69,7 @@ export function shortInr(m: string): string {
   const p = p0 < 0n ? -p0 : p0;
   if (p >= CRORE) return `₹${scaled(p, CRORE, 2)} crore`;
   if (p >= LAKH) return `₹${scaled(p, LAKH, 2)} L`;
-  return formatInr(fromPaise(((p + 50n) / 100n) * 100n)).replace(/\.00$/, '');
+  return wholeInr(fromPaise(p));
 }
 
 /** The ageing buckets of the open invoices (positive open amounts only). */

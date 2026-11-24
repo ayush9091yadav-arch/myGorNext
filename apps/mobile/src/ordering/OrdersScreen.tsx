@@ -7,6 +7,7 @@ import {
   ORDER_STATE_LABELS,
   ORDER_STATUS_DELAY_NOTE,
   orderStillMoving,
+  orderBilled,
   orderTracker,
   REMARKS_MAX,
   addOnLabel,
@@ -176,7 +177,6 @@ export function OrderView({
   note,
   deliveries = false,
   onCart,
-  lineBuyAgain,
 }: {
   d: OrderDetail;
   onDocument: (n: string) => void;
@@ -190,8 +190,6 @@ export function OrderView({
   note: { ok: boolean; text: string; cart?: boolean } | null;
   /** "Go to cart" after Buy again added something. */
   onCart?: () => void;
-  /** Ruling 406: a line's own Buy again (a line still naming a catalogue product). */
-  lineBuyAgain?: (lineNo: number, name: string) => ReactNode;
   /** Deliveries on: the tracker ends with Delivered. */
   deliveries?: boolean;
 }) {
@@ -263,9 +261,6 @@ export function OrderView({
                       ? ` × ${rupees(x.approvedUnitPriceInclGst)}`
                       : ''}
                   </Text>
-                )}
-                {lineBuyAgain && x.productId !== null && (
-                  <View style={l.lineBuy}>{lineBuyAgain(x.lineNo, x.itemName)}</View>
                 )}
               </View>
               <Text style={o.rowVal}>{rupees(x.lineTotalInclGst)}</Text>
@@ -355,7 +350,10 @@ export function OrderView({
           </View>
         )}
         <View style={l.btns}>
-          <Btn label="Buy again" tone="amber" busy={busy} onPress={onBuyAgain} />
+          {/* review P1 point 49: one white "Buy all again", once the order is billed */}
+          {orderBilled(d.state) && (
+            <Btn label="Buy all again" tone="plain" busy={busy} onPress={onBuyAgain} />
+          )}
           {d.canRequest && (
             <>
               <Btn
@@ -591,17 +589,6 @@ export function OrderScreen({
           note={note}
           deliveries={deliveries}
           onCart={ordering ? () => ordering.open({ name: 'cart' }) : undefined}
-          lineBuyAgain={
-            ordering
-              ? (lineNo, name) => (
-                  <BuyAgainButton
-                    body={{ orderId: id, lineNo }}
-                    a11y={`Buy ${name} again`}
-                    compact
-                  />
-                )
-              : undefined
-          }
         />
       )}
       {state === 'ok' && asking && (
@@ -634,7 +621,6 @@ const l = StyleSheet.create({
   },
   card: { gap: 6, padding: 16, backgroundColor: t.surface },
   rowBuy: { paddingHorizontal: 16, paddingBottom: 14 },
-  lineBuy: { marginTop: 8 },
   noteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
   cartLink: { minHeight: TARGET, justifyContent: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

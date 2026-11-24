@@ -1,7 +1,15 @@
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import {
   INVALIDATES,
+  ProductsResponse,
   SEARCHES_PATH,
+  SUGGEST_WAIT_MS,
+  can,
+  suggestCategory,
+  suggestModel,
+  suggestPath,
+  suggestProducts,
+  type ListQuery,
   SearchHistoryResponse,
   forgetSearch,
   hasBrandLogo,
@@ -12,6 +20,8 @@ import {
   storesOf,
 } from '@mygronext/shared';
 import { BrandLogo } from './BrandLogo';
+import { Photo, rupees } from './ProductCard';
+import { useMe } from '../session';
 import { apiDeleteFor, apiPost } from '../api/client';
 import { Icon } from '../account/icons';
 import { queryCache, useAccountQuery } from '../account/useAccountQuery';
@@ -72,6 +82,8 @@ export function SearchHistory({
   inputRef,
   onPick,
   onStore,
+  onProduct,
+  onList,
 }: {
   open: boolean;
   /** Ruling 424: what is typed: brand stores to suggest ("HP Store"); empty: history. */
@@ -79,15 +91,37 @@ export function SearchHistory({
   inputRef: RefObject<HTMLInputElement | null>;
   onPick: (q: string) => void;
   onStore?: (slug: string) => void;
+  /** Review P1 point 18: a suggested product opens; the category line opens its list. */
+  onProduct?: (id: string) => void;
+  onList?: (q: ListQuery) => void;
 }) {
+  const me = useMe();
   const q = useAccountQuery(open ? SEARCHES_PATH : null, SearchHistoryResponse);
   const panel = useRef<HTMLElement>(null);
   const h = q.state === 'ok' ? q.data : undefined;
   const empty = typed.trim() === '';
+  // Review P1 point 18: the products for what is typed, read once typing rests
+  const [resting, setResting] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setResting(typed), SUGGEST_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [typed]);
+  const path = open && !empty && onProduct && resting === typed ? suggestPath(typed) : null;
+  const sq = useAccountQuery(path, ProductsResponse);
+  const sd = sq.state === 'ok' && path !== null ? sq.data : undefined;
+  const products = sd ? suggestProducts(sd) : [];
+  const category = sd && onList ? suggestCategory(sd, typed) : null;
+  const priced = can(me.role, 'catalogue.price');
   const recent = empty ? (h?.recent ?? []) : [];
   const trending = empty ? (h?.trending ?? []) : [];
   const stores = empty || !onStore ? [] : storeSuggestions(typed, storesOf(h?.brands ?? []));
-  const shown = open && (recent.length > 0 || trending.length > 0 || stores.length > 0);
+  const shown =
+    open &&
+    (recent.length > 0 ||
+      trending.length > 0 ||
+      stores.length > 0 ||
+      products.length > 0 ||
+      category !== null);
 
   // Arrow down from the box goes to the first row.
   useEffect(() => {
@@ -169,6 +203,52 @@ export function SearchHistory({
                 </button>
               </li>
             ))}
+          </ul>
+        </div>
+      )}
+      {/* review P1 point 18: up to five products and one category line under the store */}
+      {products.length > 0 && (
+        <div className="sh-sec">
+          <ul aria-label="Products">
+            {products.map((p) => (
+              <li key={p.id} className="sh-row">
+                <button
+                  type="button"
+                  className="sh-pick sh-product"
+                  data-row=""
+                  aria-label={p.name}
+                  onMouseDown={hold}
+                  onClick={() => onProduct?.(p.id)}
+                >
+                  <Photo id={p.photo?.id} alt="" className="sh-ph" />
+                  <span className="sh-prod">
+                    <b className="sh-model">{suggestModel(p)}</b>
+                    <span className="sh-name">{p.name}</span>
+                  </span>
+                  {priced && p.price?.amountInclGst && (
+                    <span className="sh-price">{rupees(p.price.amountInclGst)}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {category && (
+        <div className="sh-sec">
+          <ul aria-label="Category">
+            <li className="sh-row">
+              <button
+                type="button"
+                className="sh-pick"
+                data-row=""
+                onMouseDown={hold}
+                onClick={() => onList?.(category.query)}
+              >
+                <Icon name="search" size={18} className="sh-ic" />
+                <span className="sh-text">{category.label}</span>
+              </button>
+            </li>
           </ul>
         </div>
       )}

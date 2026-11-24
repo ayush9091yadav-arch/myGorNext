@@ -16,6 +16,10 @@ export interface Ordering {
   lines: number;
   /** Adds the product; resolves to null when done, else the words of what went wrong. */
   add(productId: string, units: number): Promise<string | null>;
+  /** Review P1 point 9: the product's line in the cart (id and units), or null. */
+  lineOf(productId: string): { id: string; units: number } | null;
+  /** Sets a line's units (0 removes it); null when done, else the words of what went wrong. */
+  setUnits(lineId: string, units: number): Promise<string | null>;
   /** Opens an ordering screen (the cart after an add). */
   open(r: OrderRoute): void;
   /** Takes a cart the API answered (the cart screen's own changes). */
@@ -40,6 +44,21 @@ export function useOrderingState(on: boolean, open: (r: OrderRoute) => void): Or
       return errorText(err);
     }
   }, []);
+  const setUnits = useCallback(async (lineId: string, units: number) => {
+    try {
+      await changeCart(units <= 0 ? { kind: 'remove', lineId } : { kind: 'set', lineId, units });
+      return null;
+    } catch (err) {
+      return errorText(err);
+    }
+  }, []);
+  const lineOf = useCallback(
+    (productId: string) => {
+      const l = cart?.lines.find((x) => x.product.id === productId);
+      return l ? { id: l.id, units: l.units } : null;
+    },
+    [cart],
+  );
   const setCart = useCallback((x: Cart) => {
     // Only the cart's own fields (buy again's answer also carries its counts).
     const c: Cart = {
@@ -60,11 +79,13 @@ export function useOrderingState(on: boolean, open: (r: OrderRoute) => void): Or
             units: (cart?.units ?? 0) + waitingAdds,
             lines: cart?.lines.length ?? 0,
             add,
+            lineOf,
+            setUnits,
             open,
             setCart,
             refresh,
           }
         : null,
-    [on, cart, waitingAdds, add, open, setCart, refresh],
+    [on, cart, waitingAdds, add, lineOf, setUnits, open, setCart, refresh],
   );
 }

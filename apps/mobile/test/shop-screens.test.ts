@@ -657,8 +657,9 @@ describe('list filters (Ruling 342)', () => {
 
   it('the sheet: sort, category, item group, brand, price for price roles, show only', () => {
     const owner = textOf(render(fl.FilterSheetView, sheet('owner')));
+    // review P1 point 20: the category is the page, not a filter
+    expect(owner).not.toContain('Filters (');
     for (const w of [
-      'Filters (1)',
       'Sort by',
       'Category',
       'Consumer electronics',
@@ -737,7 +738,8 @@ describe('list filters (Ruling 342)', () => {
     const q = { category: 'IT' as const, brand: 'nova,zeta', new: '1' as const };
     const tree = render(fl.FilterBar, { query: q, facets, onQuery, onFilters });
     const text = textOf(tree);
-    expect(text).toContain('Filters (4)');
+    // review P1 point 20: the category is the page; two brands and New launches
+    expect(text).toContain('Filters (3)');
     // review P0 point 26: Bestsellers, New launches, Bundles, then Customer offers last
     expect(text).toContain('Customer offers');
     expect(text.indexOf('Bestsellers')).toBeLessThan(text.indexOf('Customer offers'));
@@ -751,7 +753,7 @@ describe('list filters (Ruling 342)', () => {
     );
     (clear?.props['onPress'] as () => void)();
     expect(onQuery).toHaveBeenLastCalledWith({});
-    const open = all(tree).find((e) => e.props['accessibilityLabel'] === 'Filters, 4 on');
+    const open = all(tree).find((e) => e.props['accessibilityLabel'] === 'Filters, 3 on');
     (open?.props['onPress'] as () => void)();
     expect(onFilters).toHaveBeenCalled();
   });
@@ -777,7 +779,7 @@ describe('list filters (Ruling 342)', () => {
       }),
     );
     expect(text).toContain('No products match these filters');
-    expect(text).toContain('Filters (2)');
+    expect(text).toContain('Filters (1)'); // review P1 point 20: the brand only
   });
 
   it('the heading keeps the group or category a filter is added to', () => {

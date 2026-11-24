@@ -4,6 +4,7 @@ import {
   AGEING_LABEL,
   callUrl,
   shortInr,
+  wholeInr,
   toPaise,
   type Ageing,
   type Badge,
@@ -166,11 +167,14 @@ export function BigAmount({ value }: { value: string }) {
   );
 }
 
-/** A short amount on screen with the full figure for screen readers (and tests). */
+/**
+ * A tile's figure (the money rule, review P1 point 53): full rupees without paise
+ * ("₹24,45,242"), the exact figure for screen readers (and tests). Lakhs only in the ageing legend.
+ */
 export function Short({ value }: { value: string }) {
   return (
     <>
-      <span aria-hidden="true">{shortInr(value)}</span>
+      <span aria-hidden="true">{wholeInr(value)}</span>
       <span className="sr-only">{formatInr(value)}</span>
     </>
   );

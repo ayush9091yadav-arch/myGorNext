@@ -654,8 +654,7 @@ describe('Buy again (Ruling 406)', () => {
     expect(all(plain).some((e) => e.type === 'Marker')).toBe(false);
   });
 
-  it('the order: a line Buy again only on a line still naming a product; the summary', () => {
-    const lineBuyAgain = vi.fn(() => createElement('Marker'));
+  it('the order: no Buy again per line (review P1 point 49); the summary', () => {
     const base = {
       d: detail,
       onDocument: vi.fn(),
@@ -663,10 +662,11 @@ describe('Buy again (Ruling 406)', () => {
       onBuyAgain: vi.fn(),
       busy: false,
       onCart: vi.fn(),
-      lineBuyAgain,
     };
-    render(os.OrderView, { ...base, note: null });
-    expect(lineBuyAgain.mock.calls).toEqual([[1, 'Item 1']]);
+    // billed: one "Buy all again" at the foot and nothing else
+    expect(textOf(render(os.OrderView, { ...base, note: null })).match(/again/g)).toEqual([
+      'again',
+    ]);
     const done = render(os.OrderView, {
       ...base,
       note: { ok: true, text: '1 item added · 1 no longer listed', cart: true },
@@ -681,7 +681,7 @@ describe('Buy again (Ruling 406)', () => {
     });
     expect(byText(req, 'Go to cart')).toBeUndefined();
     const screen = src('ordering/OrdersScreen.tsx');
-    expect(screen).toMatch(/body=\{\{ orderId: id, lineNo \}\}/);
+    expect(screen).not.toMatch(/lineNo \}\}/);
     expect(screen).toMatch(/body=\{\{ orderId: x\.id \}\}/);
     expect(screen).not.toMatch(/ordering\?\.open\(\{ name: 'cart' \}\)/);
   });

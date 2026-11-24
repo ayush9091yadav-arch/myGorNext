@@ -384,7 +384,7 @@ describe('cart (Rulings 242-246)', () => {
       onOrders: vi.fn(),
     });
     // Ruling 424: Amazon's subtotal line; each line shows its total and "each incl. GST"
-    expect(textOf(ok)).toContain('Subtotal (2 units): ₹1,09,980 incl. GST');
+    expect(textOf(ok)).toContain('Total (2 units): ₹1,09,980 incl. GST');
     expect(textOf(ok)).toContain('₹54,990 each incl. GST');
     const pills = all(ok).filter(
       (e) =>
@@ -614,15 +614,17 @@ describe('orders (Rulings 254-258)', () => {
     expect(onDocument).toHaveBeenCalledWith('20456');
     press(byText(tree, 'Request to cancel'));
     expect(onRequest).toHaveBeenCalledWith('cancel');
-    press(byText(tree, 'Buy again'));
-    expect(onBuyAgain).toHaveBeenCalled();
+    // review P1 point 49: not billed yet, so no "Buy all again"
+    expect(byText(tree, 'Buy all again')).toBeUndefined();
+    expect(byText(tree, 'Buy again')).toBeUndefined();
     const billed = render(os.OrderView, {
       ...props,
       d: detail({ state: 'billed', canRequest: false }),
     });
     expect(byText(billed, 'Request to cancel')).toBeUndefined();
     expect(byText(billed, 'Request a change')).toBeUndefined();
-    expect(byText(billed, 'Buy again')).toBeDefined();
+    press(byText(billed, 'Buy all again'));
+    expect(onBuyAgain).toHaveBeenCalled();
     expect(textOf(billed)).not.toMatch(/can take up to 5 minutes/);
   });
 
@@ -1027,5 +1029,78 @@ describe('self-pickup (Ruling 402)', () => {
       }),
     );
     expect(delivery).toContain('Delivery to: Main shop, 12 Market Road, Surat – 395009, Gujarat');
+  });
+});
+
+describe('review P1: the phone checkout (points 39, 45, 48, P0 leftovers a and b)', () => {
+  const props = (over: object = {}) => ({
+    review: review(),
+    shipTos: shipTo,
+    shipToId: ID,
+    onShipTo: vi.fn(),
+    remarks: '',
+    onRemarks: vi.fn(),
+    partnerRef: '',
+    onRef: vi.fn(),
+    busy: false,
+    error: '',
+    onSend: vi.fn(),
+    ...over,
+  });
+  const style = (e: El | undefined): Record<string, unknown> => {
+    const raw = e?.props['style'];
+    const v = typeof raw === 'function' ? (raw as (x: object) => unknown)({ pressed: false }) : raw;
+    return Object.assign({}, ...[v ?? []].flat(3).filter(Boolean)) as Record<string, unknown>;
+  };
+
+  it('an honest step marker: Cart, Delivery and review (this screen), Sent', () => {
+    const tree = render(rs.ReviewView, props());
+    const steps = all(tree).find(
+      (e) => e.props['accessibilityLabel'] === 'Step 2 of 3: Delivery and review',
+    );
+    expect(textOf(steps)).toBe('1Cart2Delivery and review3Sent');
+    expect(textOf(tree)).not.toMatch(/Review and send/);
+  });
+
+  it('the next step is said above the one orange button; every other main button is yellow', () => {
+    const tree = render(rs.ReviewView, props());
+    const said = textOf(tree);
+    const next = said.indexOf(rs.NEXT_STEP_TEXT);
+    expect(rs.NEXT_STEP_TEXT).toBe(
+      'Your salesperson confirms the order. You will see each step in Orders.',
+    );
+    expect(next).toBeGreaterThan(-1);
+    expect(next).toBeLessThan(said.indexOf('Send order request'));
+    const send = byText(tree, 'Send order request');
+    expect(style(send)['backgroundColor']).toBe(
+      style(byText(render(ui.Btn, { label: 'x', onPress: vi.fn(), tone: 'amber' }), 'x'))[
+        'backgroundColor'
+      ],
+    );
+    // the default (Proceed to order, View order, Send request …) is the yellow one
+    const plainDefault = byText(render(ui.Btn, { label: 'Go', onPress: vi.fn() }), 'Go');
+    const gold = byText(render(ui.Btn, { label: 'Go', onPress: vi.fn(), tone: 'gold' }), 'Go');
+    expect(style(plainDefault)['backgroundColor']).toBe(style(gold)['backgroundColor']);
+    expect(style(plainDefault)['backgroundColor']).not.toBe(style(send)['backgroundColor']);
+  });
+
+  it('the review and the cart show the taxable value and GST as two rows when known', () => {
+    const gst = { taxable: '93203.39', gst: '16776.61', pct: 18 };
+    const tree = render(rs.ReviewView, props({ gst }));
+    expect(textOf(tree)).toContain('Taxable value₹93,203.39GST (18%)₹16,776.61');
+    expect(textOf(render(rs.ReviewView, props()))).not.toContain('Taxable value');
+    const c = render(cs.CartView, {
+      cart: cart(),
+      busy: false,
+      error: '',
+      onUnits: vi.fn(),
+      onRemove: vi.fn(),
+      onReview: vi.fn(),
+      onOrders: vi.fn(),
+      gst: { ...gst, pct: null },
+    });
+    expect(textOf(c)).toContain('Total (2 units): ₹1,09,980 incl. GST');
+    expect(textOf(c)).toContain('Taxable value₹93,203.39GST₹16,776.61');
+    expect(textOf(c)).not.toContain('Subtotal');
   });
 });

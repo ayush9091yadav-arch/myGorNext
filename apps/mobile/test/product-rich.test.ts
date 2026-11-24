@@ -175,7 +175,8 @@ describe('product page on the phone (Ruling 387)', () => {
       seen: { brand: [plain(1), plain(2)], 'group-offers': [plain(5), plain(6)] },
     });
     const text = textOf(tree);
-    expect(headers(tree)).toEqual(['Similar products', 'Customer offers in Laptops']);
+    // review P1 point 38: no "Customer offers in <group>" rail at the foot
+    expect(headers(tree)).toEqual(['Similar products']);
     expect(text).not.toMatch(/₹|Buy for/);
     const view = textOf(
       render(ps.ProductView, { p: product({ price: undefined }), role: 'viewer', onOpen: vi.fn() }),

@@ -44,15 +44,18 @@ describe('Ruling 410: the Amazon-style theme', () => {
     expect(rule(app, '.search input')).toMatch(/background:\s*var\(--card-bg\)/);
   });
 
-  it('Add to cart is yellow, the stronger steps orange-yellow, both with dark text', () => {
+  it('main actions are yellow; orange only for the final step (Send order request), dark text', () => {
     const atc = rule(orders, '.app .atc-btn');
     expect(atc).toMatch(/background:\s*var\(--btn-primary\)/);
     expect(atc).toMatch(/color:\s*var\(--btn-text\)/);
+    // the button rule (review P1, Ruling 432): Proceed, Continue, Buy again are yellow
     const go = rule(app, '.app .btn.primary');
-    expect(go).toMatch(/background:\s*var\(--btn-buy\)/);
+    expect(go).toMatch(/background:\s*var\(--btn-primary\)/);
     expect(go).toMatch(/color:\s*var\(--btn-text\)/);
-    expect(rule(app, '.app .btn.act.buy')).toMatch(/background:\s*var\(--btn-buy\)/);
-    expect(rule(app, '.dd-btn.gold')).toMatch(/background:\s*var\(--btn-buy\)/);
+    expect(rule(app, '.app .btn.primary.buy')).toMatch(/background:\s*var\(--btn-buy\)/);
+    expect(rule(app, '.app .btn.act.buy')).toMatch(/background:\s*var\(--btn-primary\)/);
+    expect(rule(app, '.dd-btn.gold')).toMatch(/background:\s*var\(--btn-primary\)/);
+    expect(rule(orders, '.again-pill')).toMatch(/background:\s*var\(--btn-primary\)/);
   });
 
   it('secondary buttons are white with a light grey edge', () => {

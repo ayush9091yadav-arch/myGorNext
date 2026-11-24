@@ -53,7 +53,14 @@ describe('placeholder values (Ruling 387)', () => {
   });
   test('the Specifications table hides a "#" warranty and an empty part number', () => {
     const rows = productSpecs(product({ warranty: '#', partNo: '', model: '15-AB12' }), 'IT');
-    expect(rows.map(([k]) => k)).toEqual(['Brand', 'Category', 'Product type', 'Model']);
+    // review P1 point 40: the whole name last, as the title is short
+    expect(rows.map(([k]) => k)).toEqual([
+      'Brand',
+      'Category',
+      'Product type',
+      'Model',
+      'Full name',
+    ]);
     expect(rows.some(([, v]) => v === '#')).toBe(false);
   });
   test('a real warranty shows', () => {
@@ -86,14 +93,13 @@ describe('About this item (Ruling 387)', () => {
 });
 
 describe('product rails (Ruling 387)', () => {
-  test('similar, more from the brand (once its slug is known), offers in the group', () => {
+  test('similar, more from the brand (once its slug is known); no offers rail (review P1 38)', () => {
     const p = product();
-    expect(productRails(p, null).map((r) => r.id)).toEqual(['similar', 'group-offers']);
+    expect(productRails(p, null).map((r) => r.id)).toEqual(['similar']);
     const rails = productRails(p, 'nimbus');
     expect(rails.map((r) => [r.id, r.title, r.query])).toEqual([
       ['similar', 'Similar products', { group: 'laptop' }],
       ['brand', 'More from Nimbus', { brand: 'nimbus' }],
-      ['group-offers', 'Customer offers in Laptop', { group: 'laptop', has: 'offer' }],
     ]);
   });
   test('the brand slug comes from the facet by name', () => {

@@ -560,14 +560,17 @@ describe('catalogue: product page', () => {
     expect(visible()).not.toMatch(/₹|Indicative|Price from/);
   });
 
-  it('an unknown product says it is not listed', async () => {
+  it('an unknown product: the standard empty state with Go to Shop (review P1 point 41)', async () => {
     f.api({
       [`GET /catalogue/products/${PID(9)}`]: [
         { status: 404, body: { error: { code: 'not_found', message: 'x', requestId: 'r' } } },
       ],
     });
     await open(`#product/${PID(9)}`);
-    expect(await screen.findByText('This product is not in the catalogue.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Product not found' })).toBeInTheDocument();
+    expect(screen.getByText('It may have been removed.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Shop' })).toHaveAttribute('href', '#shop');
+    expect(screen.queryByText('This product is not in the catalogue.')).toBeNull();
   });
 
   it('an old catalogue shows a quiet updated note', async () => {

@@ -411,7 +411,8 @@ export const s = StyleSheet.create({
     backgroundColor: t.surface,
   },
   tchipCredit: { borderColor: '#B9D8C6' },
-  tchipText: { fontFamily: fontFamily.bold, fontSize: 11, letterSpacing: 0.4, color: t.ink700 },
+  // review P1 point 11: document chips 12 px minimum
+  tchipText: { fontFamily: fontFamily.bold, fontSize: 12, letterSpacing: 0.4, color: t.ink700 },
   green: { color: t.green700 },
   badge: {
     alignSelf: 'flex-start',

@@ -12,6 +12,8 @@ import {
   normaliseSearchQuery,
   ProductResponse,
   type ProductCard,
+  GST_RATE_IDS_MAX,
+  GstRatesResponse,
   ProductsQuery,
   ProductsResponse,
   ProductSort,
@@ -54,6 +56,8 @@ import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { Prefetchable, RequirePermission } from '../scope/permission.decorator.js';
 import {
   boughtBefore,
+  type BoughtRow,
+  itemGstRates,
   cardColumns,
   type CardRow,
   catalogueAsOf,
@@ -178,6 +182,15 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   specLine: specLine(readSpecs(row.card_specs)),
 });
 
+/**
+ * Review P1 point 25: "Last bought 12-11-2026 · 5 units" from the firm's own synced invoices; the
+ * units only when that day's invoice lines are synced and add up to a whole number.
+ */
+function lastBoughtOf(b: BoughtRow): { on: string; units: number | null } {
+  const n = b.last_units === null ? NaN : Number(b.last_units);
+  return { on: b.last_on, units: Number.isInteger(n) && n > 0 ? n : null };
+}
+
 interface CatalogueRead {
   asOf: Date;
   today: string;
@@ -230,7 +243,7 @@ export class CatalogueController {
       data: {
         categories,
         newLaunches: launches.map(card),
-        boughtBefore: bought.map(card),
+        boughtBefore: bought.map((b) => ({ ...card(b), lastBought: lastBoughtOf(b) })),
         offers,
         bundles: bundles.map(card),
       },
@@ -484,7 +497,10 @@ export class CatalogueController {
           : null;
       return { r, page, searchFix, store, extras: await this.extras(tx, r, page.rows) };
     });
+    // Review P1 point 18: words still being typed are not a search the person made.
+    const suggest = qy.suggest === '1';
     if (
+      !suggest &&
       terms !== null &&
       page.total === 0 &&
       after === undefined &&
@@ -496,7 +512,7 @@ export class CatalogueController {
     // Ruling 398: the search as a usage event (first page only; extends the miss counter above
     // with who searched, the result count and whether the words were widened or corrected).
     const words = terms === null ? '' : normaliseSearchQuery(qy.q ?? '');
-    if (words !== '' && after === undefined) {
+    if (words !== '' && after === undefined && !suggest) {
       this.usage.record(s, String(req.id), {
         kind: 'search',
         props: { q: words, results: page.total, fix: searchFix?.kind ?? 'none', exact },
@@ -528,12 +544,16 @@ export class CatalogueController {
     @Param('id') id: string,
   ): Promise<ProductResponse> {
     if (!z.uuid().safeParse(id).success) throw notFound();
-    const { r, row, offers, together, extras } = await this.read(s, async (tx, r) => {
+    const { r, row, offers, together, extras, gst } = await this.read(s, async (tx, r) => {
       const row = await product(tx, id, r.today);
       const together = await boughtTogether(tx, row.id, r.today);
       return {
         r,
         row,
+        // review P1 point 39: the rate the firm was last billed at (price roles only)
+        gst: can(s.role, 'catalogue.price')
+          ? ((await itemGstRates(tx, s.firmId, [row.id])).get(row.id) ?? null)
+          : undefined,
         offers: r.offersLive ? await productOffers(tx, row.id, r.today) : [],
         together,
         extras: await this.extras(tx, r, [row, ...together]),
@@ -554,6 +574,44 @@ export class CatalogueController {
         boughtTogether: together.map(card),
         // Ruling 415: key specs read from the item name, as chips.
         specs: specChips(specsOf(row.specs, row.group_name, row.name)),
+        ...(gst === undefined ? {} : { gstPct: gst }),
+      },
+      asOf: r.asOf.toISOString(),
+    });
+  }
+
+  /**
+   * Review P1 point 39: the GST rate on the firm's latest invoice of each product asked for (up
+   * to GST_RATE_IDS_MAX), for the cart's and the review's taxable value and GST rows. Price roles
+   * only (a rate next to a price); a product never invoiced to the firm is left out.
+   */
+  @Get('gst-rates')
+  @RequirePermission('catalogue.price')
+  async gstRates(
+    @CurrentSession() s: SessionData,
+    @Query() raw: Record<string, unknown> | undefined,
+  ): Promise<GstRatesResponse> {
+    const parsed = z
+      .strictObject({ ids: z.string().max(GST_RATE_IDS_MAX * 37) })
+      .safeParse({ ...raw });
+    const ids = parsed.success ? [...new Set(parsed.data.ids.split(','))] : [];
+    if (
+      !parsed.success ||
+      ids.length === 0 ||
+      ids.length > GST_RATE_IDS_MAX ||
+      !ids.every((x) => z.uuid().safeParse(x).success)
+    )
+      throw new BadRequestException({ code: 'bad_query', message: 'Invalid product ids' });
+    const { r, rates } = await this.read(s, async (tx, r) => ({
+      r,
+      rates: await itemGstRates(tx, s.firmId, ids),
+    }));
+    return GstRatesResponse.parse({
+      data: {
+        items: ids.flatMap((id) => {
+          const gstPct = rates.get(id);
+          return gstPct === undefined ? [] : [{ productId: id, gstPct }];
+        }),
       },
       asOf: r.asOf.toISOString(),
     });

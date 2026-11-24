@@ -19,7 +19,7 @@ import {
   periodPresets,
   rangeProblem,
   shortDm,
-  shortInr,
+  wholeInr,
   sumMoney,
   toPaise,
   windowStart,
@@ -311,7 +311,7 @@ export function glanceCards(o: Outstanding, today: string): GlanceCard[] {
   cards.push({
     title: 'Cheques in hand',
     value: { count: cheques.length },
-    note: cheques.length > 0 ? shortInr(sumMoney(cheques.map((c) => c.open))) : 'none waiting',
+    note: cheques.length > 0 ? wholeInr(sumMoney(cheques.map((c) => c.open))) : 'none waiting',
     to: 'outstanding',
   });
   return cards;
@@ -338,6 +338,20 @@ export const isRolled = (i: OpenItem): boolean =>
 /** An open item's name: "Cheque 004512", or the rolled lines' own label as it is. */
 export const openItemLabel = (i: OpenItem): string =>
   i.kind === 'cheque' && !isRolled(i) ? `Cheque ${i.cheque?.number ?? i.number}` : i.number;
+
+/** "20-08" this year, "20-08-2025" before it (review P1 point 54: short dates on a 64 px row). */
+export const shortDmy = (d: string, today: string): string =>
+  d.slice(0, 4) === today.slice(0, 4) ? formatDmy(d).slice(0, 5) : formatDmy(d);
+
+/**
+ * Review P1 point 54: an open bill's second line: "Dated 20-08 · due 20-08" (no due date: only
+ * "Dated 20-08"); a cheque its date; the rolled opening line "Overdue", as before.
+ */
+export function openItemDates(i: OpenItem, today: string): string {
+  if (isRolled(i) || i.kind === 'cheque') return openItemWhen(i);
+  const dated = `Dated ${shortDmy(i.postedOn, today)}`;
+  return i.dueOn ? `${dated} · due ${shortDmy(i.dueOn, today)}` : dated;
+}
 
 /** The date under an open item: the rolled opening line has no due date and reads "Overdue". */
 export const openItemWhen = (i: OpenItem): string =>

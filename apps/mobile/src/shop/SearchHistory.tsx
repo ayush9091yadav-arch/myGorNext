@@ -1,8 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   INVALIDATES,
+  ProductsResponse,
   SEARCHES_PATH,
+  SUGGEST_WAIT_MS,
+  rupees,
+  suggestCategory,
+  suggestModel,
+  suggestPath,
+  suggestProducts,
+  type ListQuery,
+  type ProductCard,
   SearchHistoryResponse,
   hasBrandLogo,
   matchStore,
@@ -15,6 +24,7 @@ import {
   type SearchHistory,
 } from '@mygronext/shared';
 import { BrandLogo } from './BrandLogo';
+import { Photo } from './ui';
 import { apiPost, request } from '../api/client';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -41,8 +51,17 @@ export function SearchHistoryPanel({
   offline = false,
   typed = '',
   onStore,
+  products = [],
+  category = null,
+  onProduct,
+  onList,
 }: {
   history: SearchHistory | undefined;
+  /** Review P1 point 18: up to five products for what is typed, and one category line. */
+  products?: readonly ProductCard[];
+  category?: { label: string; query: ListQuery } | null;
+  onProduct?: (id: string) => void;
+  onList?: (q: ListQuery) => void;
   onPick: (q: string) => void;
   onRemove: (q: string) => void;
   onClear: () => void;
@@ -56,9 +75,13 @@ export function SearchHistoryPanel({
   const stores =
     empty || !onStore || !read ? [] : storeSuggestions(typed, storesOf(read.brands ?? []));
   const history = read && (empty ? read : { ...read, recent: [], trending: [] });
+  const shown = empty ? [] : products;
+  const line = empty ? null : category;
   if (
-    !history ||
-    (history.recent.length === 0 && history.trending.length === 0 && stores.length === 0)
+    (!history ||
+      (history.recent.length === 0 && history.trending.length === 0 && stores.length === 0)) &&
+    shown.length === 0 &&
+    line === null
   )
     return null;
   return (
@@ -91,7 +114,49 @@ export function SearchHistoryPanel({
           ))}
         </View>
       )}
-      {history.recent.length > 0 && (
+      {/* review P1 point 18: up to five products and one category line under the store */}
+      {shown.length > 0 && (
+        <View style={h.section} accessibilityLabel="Products">
+          {shown.map((p) => (
+            <Pressable
+              key={p.id}
+              accessibilityRole="link"
+              accessibilityLabel={p.name}
+              onPress={() => onProduct?.(p.id)}
+              style={h.product}
+            >
+              <Photo id={p.photo?.id} style={h.photo} />
+              <View style={h.prod}>
+                <Text style={h.model} numberOfLines={1}>
+                  {suggestModel(p)}
+                </Text>
+                <Text style={h.name} numberOfLines={1}>
+                  {p.name}
+                </Text>
+              </View>
+              {p.price?.amountInclGst ? (
+                <Text style={h.price}>{rupees(p.price.amountInclGst)}</Text>
+              ) : null}
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {line && (
+        <View style={h.section}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={line.label}
+            onPress={() => onList?.(line.query)}
+            style={h.trend}
+          >
+            <Icon name="search" size={18} color={t.ink600} />
+            <Text style={h.word} numberOfLines={1}>
+              {line.label}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+      {history && history.recent.length > 0 && (
         <View style={h.section}>
           <View style={h.head}>
             <Text style={h.title} accessibilityRole="header">
@@ -136,7 +201,7 @@ export function SearchHistoryPanel({
           ))}
         </View>
       )}
-      {history.trending.length > 0 && (
+      {history && history.trending.length > 0 && (
         <View style={h.section}>
           <View style={h.head}>
             <Text style={h.title} accessibilityRole="header">
@@ -204,14 +269,28 @@ export async function clearSearches(): Promise<void> {
 /** The read (only while the panel shows, so only once the field is focused) and the panel. */
 export function SearchHistoryRows({
   onPick,
-  typed,
+  typed = '',
   onStore,
+  onProduct,
+  onList,
 }: {
   onPick: (q: string) => void;
   typed?: string;
   onStore?: (store: BrandStoreLink) => void;
+  onProduct?: (id: string) => void;
+  onList?: (q: ListQuery) => void;
 }) {
   const q = useAccountQuery(SEARCHES_PATH, SearchHistoryResponse);
+  // Review P1 point 18: the products for what is typed, read once typing rests (suggest=1: the
+  // words are never recorded as a search)
+  const [resting, setResting] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setResting(typed), SUGGEST_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [typed]);
+  const path = onProduct && resting === typed ? suggestPath(typed) : null;
+  const sq = useAccountQuery(path, ProductsResponse);
+  const sd = sq.state === 'ok' && path !== null ? sq.data : undefined;
   const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
   // A failed Remove or Clear all keeps the list as it was (no message: it can be tried again).
@@ -231,6 +310,10 @@ export function SearchHistoryRows({
       offline={offline}
       typed={typed}
       onStore={onStore}
+      products={sd ? suggestProducts(sd) : []}
+      category={sd && onList ? suggestCategory(sd, typed) : null}
+      onProduct={onProduct}
+      onList={onList}
     />
   );
 }
@@ -248,6 +331,25 @@ const h = StyleSheet.create({
     backgroundColor: t.surface,
   },
   store: { fontFamily: fontFamily.semibold },
+  // review P1 point 18: a suggested product: 48 px photo, the model in bold, the price
+  product: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 60,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  photo: { width: 48, height: 48, aspectRatio: undefined },
+  prod: { flex: 1, minWidth: 0 },
+  model: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
+  name: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
+  price: {
+    fontFamily: fontFamily.bold,
+    fontSize: 15,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
   panel: {
     maxHeight: 380,
     backgroundColor: t.surface,

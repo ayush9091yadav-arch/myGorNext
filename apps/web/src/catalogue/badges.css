@@ -34,7 +34,7 @@
   min-height: 20px;
   padding: 2px 7px;
   border-radius: var(--r-badge);
-  font-size: 11px;
+  font-size: 12px; /* review P1 point 11: chips 12 px minimum */
   line-height: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -86,7 +86,7 @@
 .bdg-card .bdg-k-offer {
   white-space: nowrap;
   padding: 2px 5px;
-  font-size: 10px;
+  font-size: 12px; /* review P1 point 11 (amends Ruling 431's 10 px): still one line */
   letter-spacing: -0.1px;
   text-overflow: clip;
 }

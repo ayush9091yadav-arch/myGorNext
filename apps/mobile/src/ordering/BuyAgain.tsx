@@ -131,10 +131,11 @@ const b = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 16,
     borderRadius: r.pill,
-    backgroundColor: t.btnBuy,
+    backgroundColor: t.btnPrimary,
   },
-  // Ruling 410: Buy again is the stronger step, Amazon's orange-yellow, pressed a shade darker.
-  on: { backgroundColor: t.btnBuyPressed, borderColor: t.btnBuyPressed },
+  // The button rule (review P1, Ruling 432): Buy again is a main action, yellow; orange is only
+  // "Send order request". Pressed a shade darker.
+  on: { backgroundColor: t.btnPrimaryPressed, borderColor: t.btnPrimaryPressed },
   btnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.btnText },
   small: {
     flexDirection: 'row',
@@ -144,8 +145,8 @@ const b = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: r.pill,
     borderWidth: 1,
-    borderColor: t.btnBuy,
-    backgroundColor: t.btnBuy,
+    borderColor: t.btnPrimary,
+    backgroundColor: t.btnPrimary,
   },
   smallText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.btnText },
   off: { opacity: 0.6 },

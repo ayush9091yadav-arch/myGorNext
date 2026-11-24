@@ -195,13 +195,14 @@ describe('product list filters (Ruling 342)', () => {
       [`GET ${LAPTOPS}&brand=orbit&new=1`]: [catList([card(2)], { facets, total: 25 })],
     });
     const user = await open('#products?category=IT&group=laptops');
-    await user.click(await screen.findByRole('button', { name: 'Filters (2)' }));
+    // review P1 point 20: the category and group opened are the page, not filters
+    await user.click(await screen.findByRole('button', { name: 'Filters' }));
     const sheet = within(screen.getByRole('dialog', { name: /Filters/ }));
     await user.click(sheet.getByRole('checkbox', { name: /Orbit/ }));
     await user.click(sheet.getByRole('checkbox', { name: 'New launches' }));
     // nothing sent yet
     expect(window.location.hash).toBe('#products?category=IT&group=laptops');
-    expect(sheet.getByRole('heading', { name: 'Filters (4)' })).toBeInTheDocument();
+    expect(sheet.getByRole('heading', { name: 'Filters (2)' })).toBeInTheDocument();
     await user.click(sheet.getByRole('button', { name: 'Show results' }));
     await hashAfter('#products?category=IT&group=laptops&brand=orbit&new=1');
     expect(screen.queryByRole('dialog')).toBeNull();

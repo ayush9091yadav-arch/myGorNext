@@ -7,7 +7,7 @@ import {
   dueBadge,
   formatDrCr,
   formatInr,
-  shortInr,
+  wholeInr,
   sumMoney,
   toPaise,
   type Badge,
@@ -29,6 +29,7 @@ import {
   openGroups,
   openItemOpens,
   openItemLabel,
+  openItemDates,
   openItemWhen,
   type Dest,
 } from './model';
@@ -62,6 +63,9 @@ function badgeOf(i: OpenItem, g: OpenGroup, today: string): Badge {
  * One open item. Ruling 385: an IN, CN or GR item with `onOpen` is a button with a subtle
  * chevron that opens the document (Ruling 385); `note` is the small line under
  * it (the document is not in myGroNext, or could not be read). Pure, for tests.
+ *
+ * Review P1 point 54: a 64 px row: line 1 the chip, number and amount; line 2 "Dated 20-08 · due
+ * 20-08" (and "of ₹…" for a part-paid bill) with the status chip on the right.
  */
 export function OpenItemRow({
   item: i,
@@ -69,13 +73,17 @@ export function OpenItemRow({
   onOpen,
   busy,
   note,
+  today,
 }: {
   item: OpenItem;
   badge: Badge;
   onOpen?: () => void;
   busy?: boolean;
   note?: string;
+  /** For the short dates ("20-08" this year); without it, the dates in full. */
+  today?: string;
 }) {
+  const when = today ? openItemDates(i, today) : openItemWhen(i);
   const part = i.kind === 'document' && toPaise(i.amount) > toPaise(i.open) && toPaise(i.open) > 0n;
   const body = (
     <>
@@ -99,8 +107,10 @@ export function OpenItemRow({
         </View>
       </View>
       <View style={o_.line}>
+        <Text style={[o_.meta, o_.fill]} numberOfLines={1}>
+          {part ? `${when} · of ${amount(i.amount)}` : when}
+        </Text>
         <StatusBadge badge={badge} soft />
-        <Text style={o_.meta}>{part ? `of ${amount(i.amount)}` : openItemWhen(i)}</Text>
       </View>
       {busy && <Text style={o_.meta}>Opening…</Text>}
       {note !== undefined && (
@@ -218,11 +228,17 @@ export function OutstandingScreen({
                             style={h.card}
                           >
                             <Text style={h.cardTitle}>{c.title}</Text>
-                            <Text style={[h.cardValue, c.bad && h.red]}>
+                            {/* review P1 point 53: a full-rupee figure never clips its card */}
+                            <Text
+                              style={[h.cardValue, c.bad && h.red]}
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.7}
+                            >
                               {c.value === null
                                 ? '—'
                                 : 'money' in c.value
-                                  ? shortInr(c.value.money)
+                                  ? wholeInr(c.value.money)
                                   : String(c.value.count)}
                             </Text>
                             <Text style={h.cardNote}>{c.note}</Text>
@@ -266,6 +282,7 @@ export function OutstandingScreen({
                               key={i.id}
                               item={i}
                               badge={badgeOf(i, g.key, today)}
+                              today={today}
                               onOpen={
                                 openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined
                               }
@@ -364,6 +381,9 @@ export const o_ = StyleSheet.create({
   chipsWrap: { backgroundColor: t.surface },
   chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
   row: {
+    // review P1 point 54: a 64 px row, two lines
+    minHeight: 64,
+    justifyContent: 'center',
     gap: 3,
     paddingVertical: 8,
     // Ruling 430: a 4 px status edge

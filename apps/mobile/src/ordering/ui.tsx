@@ -1,11 +1,11 @@
 import { useContext, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { tap, warning } from '../haptics';
 import { OrderingContext } from './context';
-import { cartBadge, clampUnits, stateTone } from './model';
+import { cartBadge, clampUnits, stateTone, typedUnits } from './model';
 
 /**
  * The ordering screens' building blocks (plan 13): the units stepper, the two buttons (gold "Add
@@ -14,36 +14,61 @@ import { cartBadge, clampUnits, stateTone } from './model';
  * GroNext palette and Inter; light mode only.
  */
 
-/** − 3 +: 1 to 50 units (Ruling 243), never a stock figure. */
+/**
+ * − 3 +: 1 to 50 units (Ruling 243), never a stock figure. Review P1 point 9: the number can be
+ * typed (held to the same range on submit); with `min` 0 (a card's line in the cart) the − at 1
+ * and a typed 0 give 0, which the caller takes as "remove the line". `wide` fills its row (a card).
+ */
 export function Stepper({
   units,
   onUnits,
   disabled = false,
   label = 'Units',
+  min = 1,
+  wide = false,
 }: {
   units: number;
   onUnits: (n: number) => void;
   disabled?: boolean;
   label?: string;
+  min?: 0 | 1;
+  wide?: boolean;
 }) {
-  const less = disabled || units <= 1;
+  const less = disabled || units <= min;
   const more = disabled || units >= LINE_MAX_UNITS;
+  const commit = (raw: string) => {
+    const n = typedUnits(raw, units, min);
+    if (n !== units) onUnits(n);
+  };
   return (
-    <View style={o.stepper} accessibilityLabel={`${label}: ${units}`}>
+    <View style={[o.stepper, wide && o.stepWide]} accessibilityLabel={`${label}: ${units}`}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="One unit less"
+        accessibilityLabel={min === 0 && units <= 1 ? 'Remove from cart' : 'One unit less'}
         accessibilityState={{ disabled: less }}
         disabled={less}
         onPress={() => {
           tap();
-          onUnits(clampUnits(units - 1));
+          onUnits(min === 0 && units <= 1 ? 0 : clampUnits(units - 1));
         }}
         style={[o.stepBtn, less && o.stepOff]}
       >
         <Text style={o.stepSign}>−</Text>
       </Pressable>
-      <Text style={o.stepValue}>{units}</Text>
+      {/* uncontrolled: a new figure from the cart remounts it (key) */}
+      <TextInput
+        key={units}
+        defaultValue={String(units)}
+        accessibilityLabel="Units"
+        keyboardType="number-pad"
+        returnKeyType="done"
+        maxLength={2}
+        selectTextOnFocus
+        editable={!disabled}
+        onEndEditing={(e) => commit(e.nativeEvent.text)}
+        onSubmitEditing={(e) => commit(e.nativeEvent.text)}
+        style={[o.stepValue, wide && o.grow]}
+      />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="One unit more"
@@ -62,14 +87,15 @@ export function Stepper({
 }
 
 /**
- * A full-width button (Ruling 410, Amazon-style): `gold` adds to the cart (t.btnPrimary, yellow),
- * `amber` is the stronger step (t.btnBuy, orange-yellow: review, send, buy again), `plain` is the
- * white secondary button with a grey edge. The tone names are kept for the screens that use them.
+ * A full-width button (Ruling 410, Amazon-style). The button rule (review P1, Ruling 432, web and
+ * phone): `gold` (t.btnPrimary, yellow) is every main action and the default; `amber` (t.btnBuy,
+ * orange-yellow) only the final step of an order, "Send order request"; `plain` is the white
+ * secondary button with a grey edge. The tone names are kept for the screens that use them.
  */
 export function Btn({
   label,
   onPress,
-  tone = 'amber',
+  tone = 'gold',
   busy = false,
   disabled = false,
 }: {
@@ -180,7 +206,33 @@ export function QuickAdd({
 }) {
   const ordering = useContext(OrderingContext);
   const [state, setState] = useState<'idle' | 'busy' | 'added' | 'failed'>('idle');
+  const [lineBusy, setLineBusy] = useState(false);
+  const [lineNote, setLineNote] = useState<string | null>(null);
   if (!ordering) return null;
+  // Review P1 point 9: once the product is in the cart a card shows its line's stepper (the
+  // product page's sticky bar keeps its button)
+  const line = big ? null : ordering.lineOf(productId);
+  if (line) {
+    const onUnits = async (n: number) => {
+      if (lineBusy) return;
+      setLineBusy(true);
+      setLineNote(null);
+      const problem = await ordering.setUnits(line.id, n);
+      if (problem !== null) warning();
+      setLineBusy(false);
+      setLineNote(problem);
+      if (n === 0) setState('idle');
+    };
+    return (
+      <CardStepperView
+        units={line.units}
+        name={name}
+        busy={lineBusy}
+        note={lineNote}
+        onUnits={(n) => void onUnits(n)}
+      />
+    );
+  }
   const onAdd = async () => {
     if (state === 'busy') return;
     tap();
@@ -212,6 +264,39 @@ export function QuickAdd({
               : 'Add to cart'}
       </Text>
     </Pressable>
+  );
+}
+
+/** Review P1 point 9: a card's line in the cart, hook-free: the stepper and what went wrong. */
+export function CardStepperView({
+  units,
+  name,
+  busy,
+  note,
+  onUnits,
+}: {
+  units: number;
+  name: string;
+  busy: boolean;
+  note: string | null;
+  onUnits: (n: number) => void;
+}) {
+  return (
+    <View style={o.cardStep}>
+      <Stepper
+        units={units}
+        onUnits={onUnits}
+        disabled={busy}
+        min={0}
+        wide
+        label={`Units of ${name} in your cart`}
+      />
+      {note && (
+        <Text style={[o.small, o.bad]} accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -291,9 +376,13 @@ export const o = StyleSheet.create({
   },
   stepBtn: { width: 40, height: 46, alignItems: 'center', justifyContent: 'center' },
   stepOff: { opacity: 0.35 },
+  // review P1 point 9: a card's stepper takes the Add to cart button's place (44 tall)
+  stepWide: { width: '100%', height: TARGET, borderRadius: r.pill },
+  cardStep: { marginTop: 6, gap: 4 },
   stepSign: { fontFamily: fontFamily.semibold, fontSize: 20, color: t.ink900 },
   stepValue: {
     minWidth: 28,
+    padding: 0,
     textAlign: 'center',
     fontFamily: fontFamily.semibold,
     fontSize: 16,

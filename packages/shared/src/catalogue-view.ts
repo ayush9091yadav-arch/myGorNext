@@ -8,7 +8,7 @@ import {
   type ProductsQuery,
   type ProductsResponse,
 } from './catalogue.js';
-import { formatDmy, formatInr } from './money.js';
+import { formatDmy, priceInr } from './money.js';
 import {
   EMI_LABEL,
   addOnLabel,
@@ -167,6 +167,18 @@ export function filterCount(q: ListQuery): number {
   );
 }
 
+/**
+ * Review P1 point 20: the number in "Filters (n)": only what the dealer set. The list's page is
+ * not a filter: outside a search or an offer's products, its category and its one item group
+ * (the heading: "Laptop" opened from the menu) are not counted; two groups or more were picked
+ * by the dealer, so they count. In a search every filter counts, as the search is the page.
+ */
+export function chosenFilterCount(q: ListQuery): number {
+  if (q.q || q.offer) return filterCount(q);
+  const groups = listValues(q.group).length;
+  return filterCount(q) - (q.category ? 1 : 0) - (groups === 1 ? 1 : 0);
+}
+
 /** "Clear all": the search, the offer and the order stay; every filter goes. */
 export function withoutFilters(q: ListQuery): ListQuery {
   const out: ListQuery = {};
@@ -323,8 +335,8 @@ export const offersPath = (f: OffersFilter): string => {
 
 export const offerPath = (id: string): string => `/catalogue/offers/${encodeURIComponent(id)}`;
 
-/** "₹54,990": catalogue prices are whole rupees, so ".00" is dropped. */
-export const rupees = (m: string): string => formatInr(m).replace(/\.00$/, '');
+/** "₹54,990": catalogue prices are whole rupees, so ".00" is dropped (the money rule's price). */
+export const rupees = (m: string): string => priceInr(m);
 
 /** The only reason a price role sees no price: a stale catalogue (decision 110, Ruling 114). */
 export const WITHHELD_TEXT: Readonly<Record<PriceWithheld, string>> = {
@@ -389,3 +401,30 @@ export const SEARCH_HINT = 'Search products, brands, models';
 export const SEARCH_HINT_SHORT = 'Search products, models';
 export const searchHint = (screenWidth: number): string =>
   screenWidth >= 380 ? SEARCH_HINT : SEARCH_HINT_SHORT;
+
+/**
+ * Review P1 point 25: "Last bought 12-11-2026 · 5 units" under a Bought before card, from the
+ * firm's own synced invoices; the units only when known ("Last bought 12-11-2026"); nothing when
+ * the card carries no date. Never estimated.
+ */
+export function lastBoughtText(
+  lb: { on: string; units: number | null } | null | undefined,
+): string | null {
+  if (!lb) return null;
+  const units = lb.units === null ? '' : ` · ${lb.units} ${lb.units === 1 ? 'unit' : 'units'}`;
+  return `Last bought ${formatDmy(lb.on)}${units}`;
+}
+
+/** Bought before, newest purchase first (the API's order; a card without a date goes last). */
+export function byLastBought<T extends { lastBought?: { on: string } | null }>(
+  items: readonly T[],
+): T[] {
+  return items
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => {
+      const da = a.x.lastBought?.on ?? '';
+      const db = b.x.lastBought?.on ?? '';
+      return da === db ? a.i - b.i : da < db ? 1 : -1;
+    })
+    .map((e) => e.x);
+}

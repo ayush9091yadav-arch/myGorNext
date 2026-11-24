@@ -23,7 +23,10 @@ export function BuyAgainButton({
   label?: ReactNode;
   /** The accessible name when the visible label alone would be ambiguous. */
   name?: string;
-  /** `btn`: the order page's button; `small`: a quiet one on a row or line; `dd`: the invoice's. */
+  /**
+   * `btn`: the order page's white "Buy all again" (review P1 point 49); `small`: a quiet one on a
+   * row; `dd`: the invoice's.
+   */
   look?: 'btn' | 'small' | 'dd';
   className?: string;
 }) {
@@ -49,7 +52,7 @@ export function BuyAgainButton({
 
   const btnClass =
     look === 'btn'
-      ? cx('btn act buy', busy && 'busy')
+      ? cx('btn act', busy && 'busy')
       : look === 'dd'
         ? 'dd-btn gold'
         : cx('again-pill', busy && 'busy');

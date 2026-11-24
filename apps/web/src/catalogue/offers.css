@@ -542,3 +542,72 @@ a.op-store:hover {
     margin: 0 16px;
   }
 }
+
+/* review P1 point 43: an offer card's headline in up to three lines and its title in two, each
+   cut only at a word (WordClamp; never "accidental d…"); the CSS clamp is the fallback */
+.oc:not(.oc-store) .oc-head {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.oc:not(.oc-store) .oc-title {
+  min-height: 0;
+}
+/* review P1 point 42: the offer's title with Share beside it */
+.op-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* review P1 point 42: a bank group's bill slabs as a table */
+.op-slabs {
+  overflow-x: auto;
+  margin: 0 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile, 8px);
+  background: var(--surface);
+}
+.op-slabs table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+.op-slabs caption {
+  padding: 10px 12px 6px;
+  text-align: left;
+}
+.op-slabs-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.op-slabs-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--color-text-2);
+}
+.op-slabs th,
+.op-slabs td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-200, #ebebeb);
+  text-align: left;
+  vertical-align: top;
+}
+.op-slabs thead th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-2);
+  background: var(--band, #f5f5f5);
+}
+.op-slabs tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.op-slabs td {
+  font-variant-numeric: tabular-nums;
+}

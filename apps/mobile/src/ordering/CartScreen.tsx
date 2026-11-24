@@ -17,6 +17,7 @@ import { warning } from '../haptics';
 import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
 import { Block, Btn, Stepper, o } from './ui';
+import { GstRows, useGstSplit, type GstSplit } from './gst';
 import { EmptyState } from '../ui/EmptyState';
 
 /** Why a line cannot go as it is (Rulings 110, 244); never a stock word. */
@@ -190,6 +191,8 @@ export interface CartViewProps {
   pending?: number;
   /** Units added offline of products not in the cart yet. */
   waitingAdds?: number;
+  /** Review P1 point 39: the total's taxable value and GST (null: a line's rate is unknown). */
+  gst?: GstSplit | null;
 }
 
 /**
@@ -212,6 +215,7 @@ export function cartBlocks({
   pending = 0,
   waitingAdds = 0,
   onShop,
+  gst = null,
 }: CartViewProps): { blocks: ReactElement[]; sticky: number | null } {
   const empty = cart.lines.length === 0 && waitingAdds === 0;
   const blocked = offline || pending > 0;
@@ -240,16 +244,19 @@ export function cartBlocks({
     blocks.push(
       // Ruling 429: the subtotal as a floating card, pinned while the lines scroll
       <View key="subtotal" style={c.sumWrap}>
-        <View style={c.sumCard} accessibilityLabel="Subtotal">
-          {/* Ruling 424: Amazon's "Subtotal (N items): ₹X" over a full-width Proceed */}
+        <View style={c.sumCard} accessibilityLabel="Cart total">
+          {/* Ruling 424: Amazon's "(N items): ₹X" over a full-width Proceed; review P1 point 45:
+              the cart's one total, named "Total (N units)" */}
           <Text style={c.subtotal}>
-            Subtotal ({unitsText(cart.units)}):{' '}
-            <PriceFig fig={rupees(cart.totalInclGst)} size={20} />
+            Total ({unitsText(cart.units)}): <PriceFig fig={rupees(cart.totalInclGst)} size={20} />
             <Text style={o.sub}> incl. GST</Text>
           </Text>
+          {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
+          {gst && <GstRows split={gst} />}
           <View style={c.cta}>
             <Btn
               label="Proceed to order"
+              tone="gold"
               onPress={onReview}
               disabled={!cart.ready || busy || blocked}
             />
@@ -337,6 +344,7 @@ export function CartScreen({
   onShop?: () => void;
 }) {
   const { q, cart, waitingAdds, pending } = useCart(true);
+  const gst = useGstSplit(cart?.lines ?? [], cart?.totalInclGst ?? '0.00');
   const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -408,6 +416,7 @@ export function CartScreen({
           onReview,
           onOrders,
           onShop,
+          gst,
         })
       : { blocks: [], sticky: null };
   // Ruling 429: the subtotal card stays pinned at the top while the lines scroll

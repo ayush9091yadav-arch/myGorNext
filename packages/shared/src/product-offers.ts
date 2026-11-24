@@ -1,5 +1,5 @@
 import type { ProductOffer } from './catalogue.js';
-import { formatInr } from './money.js';
+import { priceInr } from './money.js';
 import { EMI_LABEL, type OfferBenefit } from './offers.js';
 
 /*
@@ -40,7 +40,7 @@ const paiseOf = (m: string | null): number => {
 };
 
 /** "₹4,895" for whole rupees, "₹2,447.50" otherwise. */
-const money = (paise: number): string => formatInr((paise / 100).toFixed(2)).replace(/\.00$/, '');
+const money = (paise: number): string => priceInr((paise / 100).toFixed(2));
 
 /** EMI tenures in months from the brand's text ("3 & 6 Mo, 9 Mo, 12 Mo" -> [3, 6, 9, 12]). */
 export function emiMonths(text: string | null): number[] {

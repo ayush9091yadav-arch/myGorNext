@@ -22,6 +22,7 @@ import {
   landingRails,
   listValues,
   brandTiles,
+  byLastBought,
   menuEntries,
   newArrivals,
   offerBlocks,
@@ -150,6 +151,18 @@ export function ShopSearch({
         <SearchHistoryRows
           typed={text}
           onStore={openStore}
+          onProduct={(id) => {
+            setText('');
+            setFocused(false);
+            input.current?.blur();
+            nav.open({ name: 'product', id });
+          }}
+          onList={(query) => {
+            setText('');
+            setFocused(false);
+            input.current?.blur();
+            nav.open({ name: 'products', query });
+          }}
           onPick={(q) => {
             setText(q);
             setFocused(false);
@@ -927,10 +940,14 @@ export function useListNames(query: ListQuery): { group?: string } {
   return query.group ? { group: groupName(cats, query.group) } : {};
 }
 
-/** `bought`: every item from the firm's own invoices still in the catalogue (decision 109). */
+/**
+ * `bought`: every item from the firm's own invoices still in the catalogue (decision 109). Review
+ * P1 point 25: newest purchase first, each with "Last bought 12-11-2026 · 5 units" from the firm's
+ * synced invoices (only what is known), and the row's − n + stepper once in the cart (point 9).
+ */
 export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
   const q = useCatalogueHome();
-  const items = q.state === 'ok' && q.data ? q.data.boughtBefore : [];
+  const items = byLastBought(q.state === 'ok' && q.data ? q.data.boughtBefore : []);
   const ordering = useContext(OrderingContext);
   return (
     <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
@@ -954,6 +971,7 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
               onOpen={(id) => nav.open({ name: 'product', id })}
               addable={ordering !== null}
               rows
+              showLastBought
             />
           )}
         </Sheet>

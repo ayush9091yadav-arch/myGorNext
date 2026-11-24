@@ -177,7 +177,7 @@ export function ReportScreen({
           textAlignVertical="top"
         />
         <View style={q.hint}>
-          <Text style={[q.meta, q.grow]}>Plain text. Do not include passwords or codes.</Text>
+          <Text style={[q.meta, q.grow]}>Do not include passwords or codes.</Text>
           <Text style={q.meta}>
             {count.toLocaleString('en-IN')} / {ISSUE_TEXT_MAX.toLocaleString('en-IN')}
           </Text>

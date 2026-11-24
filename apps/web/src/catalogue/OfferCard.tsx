@@ -9,6 +9,7 @@ import {
 import { formatDmy } from '../account/format';
 import { offerHash } from './useCatalogue';
 import { BrandLogo } from './BrandLogo';
+import { WordClamp } from './ProductCard';
 import './offers.css';
 
 /*
@@ -52,8 +53,23 @@ export function OfferCard({ o, inStore = false }: { o: Card; inStore?: boolean }
         ) : (
           <span className="oc-brand">{o.brand.name}</span>
         )}
-        <span className="oc-head">{o.headline}</span>
-        <span className="oc-title">{o.title}</span>
+        {/* review P1 point 43: up to three lines of headline and two of title, each cut only at
+            a word; a brand store's card as before */}
+        {inStore ? (
+          <>
+            <span className="oc-head">{o.headline}</span>
+            <span className="oc-title">{o.title}</span>
+          </>
+        ) : (
+          <>
+            <span className="oc-head">
+              <WordClamp text={o.headline} lines={3} />
+            </span>
+            <span className="oc-title">
+              <WordClamp text={o.title} lines={2} />
+            </span>
+          </>
+        )}
         <OfferChips o={o} />
         <span className="oc-date">Valid to {formatDmy(o.validTo)}</span>
         {inStore && <span className="oc-see">See offer</span>}

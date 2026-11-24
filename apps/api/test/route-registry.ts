@@ -128,6 +128,11 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-dealer leak: a product page records the price view for the session firm only',
     roleTest: 'role: only owner and purchaser get a price on the product page',
   },
+  // Review P1 point 39: the GST rate on the firm's latest invoice of each product (price roles).
+  'GET /v1/catalogue/gst-rates': {
+    leakTest: "two-dealer leak: GST rates come from the session firm's own invoices only",
+    roleTest: 'role: only owner and purchaser may ask for GST rates',
+  },
   // Ruling 415: spec-based similar products; the NLC ranks only, prices per role as cards.
   'GET /v1/catalogue/products/:id/similar': {
     leakTest:

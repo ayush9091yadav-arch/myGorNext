@@ -1,3 +1,4 @@
+import { EmptyState } from '../ui/EmptyState';
 import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -22,9 +23,11 @@ import {
   customerOffers,
   brandSlugOf,
   formatDmy,
+  gstLine,
   productPath,
   productRailItems,
   productRails,
+  productTitle,
   productSpecs,
   productsPath,
   seeAllOffers,
@@ -122,6 +125,11 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
           <PriceFig fig={v.fig} size={28} />
           <Text style={p_.gst}> incl. GST</Text>
         </Text>
+        {/* review P1 point 39: the taxable value and the rate the firm was last billed; with no
+            known rate only "incl. GST" */}
+        {p.gstPct && p.price?.amountInclGst ? (
+          <Text style={p_.taxable}>{gstLine(p.price.amountInclGst, p.gstPct)}</Text>
+        ) : null}
         {p.price?.from && <Text style={p_.from}>Price from {formatDmy(p.price.from)}</Text>}
       </>
     );
@@ -324,8 +332,10 @@ export function ProductView({
         ) : (
           <Text style={p_.brand}>{p.brand}</Text>
         )}
-        <Text style={p_.name} accessibilityRole="header">
-          {p.name}
+        {/* review P1 point 40: brand, family and model; the whole name for screen readers and in
+            the Specifications table; never cut */}
+        <Text style={p_.name} accessibilityRole="header" accessibilityLabel={p.name}>
+          {productTitle(p)}
         </Text>
         {/* Ruling 408: every badge that applies. */}
         <PageBadges p={p} />
@@ -394,7 +404,7 @@ export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
 
 /**
  * Ruling 387, hook-free: the rails under a product, stacked: "Similar products", "More from
- * <brand>", "Customer offers in <group>". Never the product itself; fewer than 2 cards = no rail.
+ * <brand>" (review P1 point 38: no "Customer offers in <group>"). Never the product itself; fewer than 2 cards = no rail.
  * Ruling 415: "Similar products" is the API's spec match (`like`, up to 8, each card with its
  * spec line); the item group's list read (`group`) gives the brand's slug.
  */
@@ -534,7 +544,12 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           {/* Ruling 426: share the product (top right, as Amazon's) */}
           {p && <ShareProductButton p={p} />}
         </View>
-        <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
+        {/* review P1 point 41: the standard empty state, not a bare line */}
+        {q.state === 'not_found' ? (
+          <EmptyState kind="productGone" onGo={() => nav.open({ name: 'shop' })} />
+        ) : (
+          <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
+        )}
         {p && (
           <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
             <ProductView
@@ -601,6 +616,14 @@ export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
 }
 
 const p_ = StyleSheet.create({
+  taxable: {
+    marginTop: 2,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: t.ink700,
+    fontVariant: ['tabular-nums'],
+  },
   // Ruling 426: Back on the left, Share on the right
   topRow: { flexDirection: 'row', alignItems: 'center' },
   topBack: { flex: 1, minWidth: 0 },
@@ -700,7 +723,7 @@ const p_ = StyleSheet.create({
     backgroundColor: t.surface,
   },
   barFig: { flexShrink: 1, color: t.ink900 },
-  barGst: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink600 },
+  barGst: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 }, // review P1 point 11
   barAdd: { width: 168 },
   barAddFull: { flex: 1 },
   note: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },

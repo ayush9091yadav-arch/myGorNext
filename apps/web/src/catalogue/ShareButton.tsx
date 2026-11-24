@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { productShare, type ShareableProduct } from '@mygronext/shared';
+import { offerShare, productShare, type Offer, type ShareableProduct } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { copyText } from './OfferExplainer';
 
@@ -8,7 +8,16 @@ import { copyText } from './OfferExplainer';
  * (WhatsApp and the rest), else the text is copied and "Link copied" shows. The text is the
  * product only (name, brand, specs, warranty, link): never a price, an offer or stock.
  */
-export function ShareButton({ product }: { product: ShareableProduct }) {
+export function ShareButton(
+  props:
+    | { product: ShareableProduct; offer?: undefined }
+    | {
+        /** Review P1 point 42: a customer offer (its words, dates and link). */
+        offer: Pick<Offer, 'id' | 'title' | 'headline' | 'brand' | 'validFrom' | 'validTo'>;
+        product?: undefined;
+      },
+) {
+  const name = props.product ? props.product.name : props.offer.title;
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
     if (said === null) return;
@@ -16,7 +25,7 @@ export function ShareButton({ product }: { product: ShareableProduct }) {
     return () => clearTimeout(t);
   }, [said]);
   const share = async () => {
-    const s = productShare(product);
+    const s = props.product ? productShare(props.product) : offerShare(props.offer);
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: s.title, text: s.text });
@@ -33,7 +42,7 @@ export function ShareButton({ product }: { product: ShareableProduct }) {
       <button
         type="button"
         className="pp-share-btn"
-        aria-label={`Share ${product.name}`}
+        aria-label={`Share ${name}`}
         title="Share"
         onClick={() => void share()}
       >

@@ -1,3 +1,4 @@
+import { EmptyState } from '../account/EmptyState';
 import {
   useCallback,
   useEffect,
@@ -18,11 +19,13 @@ import {
   can,
   productRailItems,
   productRails,
+  productTitle,
   productSpecs,
   specValue,
   type Product,
   type ProductCard as Card,
   type SimilarProduct,
+  gstLine,
   modelText,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
@@ -142,6 +145,9 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         <p className="pp-fig">
           <PriceFig amount={p.price.amountInclGst} /> <span className="pp-gst">incl. GST</span>
         </p>
+        {/* review P1 point 39: the taxable value and the rate the firm was last billed; with no
+            known rate only "incl. GST" */}
+        {p.gstPct ? <p className="pp-taxable">{gstLine(p.price.amountInclGst, p.gstPct)}</p> : null}
         {p.price.from && <p className="pp-from">Price from {formatDmy(p.price.from)}</p>}
       </>
     );
@@ -192,8 +198,8 @@ function StickyBuy({ p, box }: { p: Product; box: RefObject<HTMLElement | null> 
 export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
 
 /**
- * Ruling 387: under the product, full-width rails: "Similar products", "More from <brand>" and
- * "Customer offers in <group>". Never the product itself; a rail of fewer than 2 cards is left
+ * Ruling 387: under the product, full-width rails: "Similar products" and "More from <brand>"
+ * (review P1 point 38: no "Customer offers in <group>"). Never the product itself; a rail of fewer than 2 cards is left
  * out; each rail opens on cards not shown higher up (shop-landing's underItems). Ruling 415:
  * "Similar products" is the API's spec match (up to 8, each card with its spec line); the item
  * group's list read still gives the brand's slug for "More from <brand>".
@@ -299,7 +305,12 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   if (!p)
     return (
       <section className="page pp" aria-label="Product">
-        <CatalogueNotice q={q} shape="page" />
+        {/* review P1 point 41: the standard empty state, not a bare line */}
+        {q.state === 'not_found' ? (
+          <EmptyState kind="productGone" />
+        ) : (
+          <CatalogueNotice q={q} shape="page" />
+        )}
       </section>
     );
 
@@ -368,8 +379,10 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
               {/* Ruling 426: share the product (top right, as Amazon's) */}
               <ShareButton product={p} />
             </div>
-            <h1 id="t-product" className="pp-name" tabIndex={-1}>
-              {p.name}
+            {/* review P1 point 40: brand, family and model; the whole name for screen readers and
+                in the Specifications table */}
+            <h1 id="t-product" className="pp-name" tabIndex={-1} aria-label={p.name}>
+              {productTitle(p)}
             </h1>
             {/* Ruling 408: every badge that applies. */}
             <PageBadges p={p} />

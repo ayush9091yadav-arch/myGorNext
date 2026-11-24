@@ -2537,3 +2537,42 @@ usage section names; no ledger; never a credit limit.
 Why: the review asked for a shorter Home (phone 5,071 px to 4,679 px), one quiet look (white cards
 on #EAEDED) and stores that lead with the products (HP 12,200 px to 5,838 px on a phone).
 Undo: revert the Part A merge.
+
+### Part B: the buying path (points 9, 11, 18, 20, 25, 38-43, 45-49, 53, 54; the yellow rule)
+(a) **Cards** (9, 11): once a product is in the cart, its card's Add to cart becomes the line's
+− n + stepper. Spec line 13 px #3D4141; chips and dates 12 px at least.
+(b) **Search** (18): from two typed letters the box suggests up to five products and one category
+line (250 ms after the last key). `GET /v1/catalogue/products?suggest=1` reads them without
+recording a search.
+(c) **Lists** (20): "Filters (n)" counts only what the dealer set; the list's own category and its
+one group are the page, not filters.
+(d) **Buy again** (25): each card says when it was last billed and how many ("Last bought 18-11-2026
+· 2 units"), newest first; the card has the stepper.
+(e) **Product page** (38-41): the title is brand, family and model; the whole SAP name stays in the
+Specifications table and for screen readers. Under the price: the taxable value and the GST rate
+the firm was last billed for that product (`GET /v1/catalogue/gst-rates`, from its own invoices;
+no rate, no line). No "Customer offers in <group>" rail at the foot. Product not found is the
+standard empty state with Go to Shop.
+(f) **Customer offers** (42, 43): an offer's bill slabs are one table per bank group (its banks,
+its cap and its own end date over the table; a line with one figure as card and slab cashback is
+one slab), with a Share button; card headlines run to three lines and titles to two, cut only at
+a word (a plain-text headline keeps up to 140 characters and is cut at a word). Still never a
+price or "Buy for" on a customer offer.
+(g) **Cart and checkout** (45-48): one Total card ("Total (n units)", taxable value and GST);
+"Proceed to order"; Delivery, then Review and send, with the two-step marker on the phone too; no
+"Plain text." under the remarks (the 0 / 300 count stays); after sending, one line says what
+happens next.
+(h) **Orders** (49): "Buy all again" shows only once an order is billed.
+(i) **Money** (53, 54): one money format (exact amounts with paise on documents and totals,
+a catalogue price without ".00", tiles in full rupees, lakhs only in the ageing legend); Outstanding's tiles in full rupees (on a phone-width web page Overdue takes the whole row; the
+phone app shrinks a long figure to fit). Phone Outstanding:
+an open bill is a 64 px row (chip, number, amount; dated · due and the status chip).
+(j) **The yellow rule**: Proceed and Continue are #FFD814; #FFA41C is kept for Send order request
+only.
+API: two additions (suggest=1, gst-rates) and two new fields on Buy again cards (last invoice
+date, units); older apps ignore them. No database change.
+Unchanged (Part B): every amount and its source; prices for price roles only; no OTP to order; no
+ledger; never a credit limit; never which approval is pending.
+Why: the review asked for a calmer, more honest buying path: the dealer sees the tax in the
+price, knows what was set, what happens next, and one yellow for every next step.
+Undo: revert the Part B merge.

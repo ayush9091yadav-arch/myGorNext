@@ -17,6 +17,7 @@ import { Photo, PriceFig, WordClamp } from '../catalogue/ProductCard';
 import { productHash } from '../catalogue/useCatalogue';
 import { useMe } from '../session';
 import { UnitsStepper } from './AddToCart';
+import { GstRows, useGstSplit } from './gst';
 import {
   deleteSaved,
   loadCart,
@@ -271,6 +272,47 @@ function SavedForLater({ saved }: { saved: readonly CartLine[] }) {
   );
 }
 
+/**
+ * The cart's one total card (review P1 point 45): "Total (N units)" incl. GST, the taxable value
+ * and GST as two rows when every priced line's rate is known (point 39), and Proceed to order.
+ */
+function CartTotal({
+  units,
+  total,
+  lines,
+  ready,
+}: {
+  units: number;
+  total: string;
+  lines: readonly CartLine[];
+  ready: boolean;
+}) {
+  const split = useGstSplit(lines, total);
+  return (
+    <aside className="mod cart-top cart-sum" aria-label="Cart total">
+      <p className="sum-line">
+        Total ({units} {units === 1 ? 'unit' : 'units'}):{' '}
+        <PriceFig amount={total} className="sum-fig" />{' '}
+        {/* Ruling 424: "incl. GST" on the figure's line, as on every price */}
+        <span className="cl-gst">incl. GST</span>
+      </p>
+      {split && <GstRows split={split} />}
+      {!ready && (
+        <p className="sum-warn">Some products cannot be sent as they are. See the notes.</p>
+      )}
+      {ready ? (
+        <a className="btn primary sum-go" href="#checkout">
+          <span className="btn-label">Proceed to order</span>
+        </a>
+      ) : (
+        <button type="button" className="btn primary sum-go" disabled>
+          <span className="btn-label">Proceed to order</span>
+        </button>
+      )}
+    </aside>
+  );
+}
+
 /** `#cart` (plan 13, Ruling 263): the server's cart, prices recomputed on every read. */
 export function CartPage() {
   const firmId = useMe().firm.id;
@@ -311,23 +353,15 @@ export function CartPage() {
         </div>
       ) : (
         <div className="cart-cols">
-          {/* Ruling 424: on a phone the subtotal and Proceed come first, Amazon style */}
-          <div className="mod cart-top">
-            <p className="sum-line">
-              Subtotal ({cart.units} {cart.units === 1 ? 'unit' : 'units'}):{' '}
-              <PriceFig amount={cart.totalInclGst} className="sum-fig" />{' '}
-              <span className="cl-gst">incl. GST</span>
-            </p>
-            {cart.ready ? (
-              <a className="btn primary sum-go" href="#checkout">
-                <span className="btn-label">Proceed to order</span>
-              </a>
-            ) : (
-              <button type="button" className="btn primary sum-go" disabled>
-                <span className="btn-label">Proceed to order</span>
-              </button>
-            )}
-          </div>
+          {/* Ruling 424: on a phone the total and Proceed come first, Amazon style; review P1
+              point 45: it is the only one (pinned under the band on a phone, beside the lines on
+              a computer), named "Total (N units)" */}
+          <CartTotal
+            units={cart.units}
+            total={cart.totalInclGst}
+            lines={lines}
+            ready={cart.ready}
+          />
           <div className="mod cart-lines">
             <div aria-live="polite">
               {error && (
@@ -342,26 +376,6 @@ export function CartPage() {
               ))}
             </ul>
           </div>
-          <aside className="mod cart-sum" aria-label="Cart total">
-            <p className="sum-line">
-              Total ({cart.units} {cart.units === 1 ? 'unit' : 'units'}):{' '}
-              <PriceFig amount={cart.totalInclGst} className="sum-fig" />{' '}
-              {/* Ruling 424: "incl. GST" on the figure's line, as on every price */}
-              <span className="cl-gst">incl. GST</span>
-            </p>
-            {!cart.ready && (
-              <p className="sum-warn">Some products cannot be sent as they are. See the notes.</p>
-            )}
-            {cart.ready ? (
-              <a className="btn primary sum-go" href="#checkout">
-                <span className="btn-label">Proceed to order</span>
-              </a>
-            ) : (
-              <button type="button" className="btn primary sum-go" disabled>
-                <span className="btn-label">Proceed to order</span>
-              </button>
-            )}
-          </aside>
         </div>
       )}
       {cart && <SavedForLater saved={cart.saved} />}

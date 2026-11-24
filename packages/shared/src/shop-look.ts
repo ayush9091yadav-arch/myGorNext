@@ -65,4 +65,11 @@ export const EMPTY_STATE = {
     line: 'Check the spelling, try fewer words, or search by a model or part number.',
     action: 'Go to Shop',
   },
+  /** Review P1 point 41: a product link that no longer opens (left the catalogue, or wrong). */
+  productGone: {
+    icon: 'box',
+    title: 'Product not found',
+    line: 'It may have been removed.',
+    action: 'Go to Shop',
+  },
 } as const;

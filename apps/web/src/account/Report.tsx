@@ -160,7 +160,7 @@ export function Report({
           }}
         />
         <p id={`${ids}-hint`} className="report-hint">
-          <span>Plain text. Do not include passwords or codes.</span>
+          <span>Do not include passwords or codes.</span>
           <span className={cx('report-count', count > ISSUE_TEXT_MAX && 'bad')}>
             {count.toLocaleString('en-IN')} / {ISSUE_TEXT_MAX.toLocaleString('en-IN')}
           </span>

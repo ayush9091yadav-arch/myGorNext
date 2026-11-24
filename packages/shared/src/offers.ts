@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
-import { formatInr } from './money.js';
+import { priceInr } from './money.js';
 
 /**
  * Brand offers and bundles (plan 7, decisions 116-126). Two halves: the SC-2 offers feed that
@@ -358,7 +358,7 @@ type HeadlineLine = Pick<
   'upiCashback' | 'cardCashback' | 'slabCashback' | 'cardCashbackPct' | 'emiType' | 'benefitText'
 >;
 
-const rupeesText = (m: string) => formatInr(m).replace(/\.00$/, '');
+const rupeesText = (m: string) => priceInr(m);
 
 /**
  * The offer's one-line headline from its structured fields only (never invented): the largest
@@ -366,6 +366,18 @@ const rupeesText = (m: string) => formatInr(m).replace(/\.00$/, '');
  * exchange offer, else the first plain benefit text, else the offer type. "Up to" only when the
  * lines differ.
  */
+/** Review P1 point 43: a plain-text headline's longest length (cards show up to three lines). */
+export const HEADLINE_MAX = 140;
+
+/** A long benefit text cut only at a word, with "…" (never "accidental d…"). */
+export function headlineText(text: string): string {
+  const t = text.trim().replace(/\s+/g, ' ');
+  if (t.length <= HEADLINE_MAX) return t;
+  const cut = t.slice(0, HEADLINE_MAX);
+  const at = cut.lastIndexOf(' ');
+  return `${(at > 0 ? cut.slice(0, at) : cut.slice(0, HEADLINE_MAX - 1)).replace(/[\s,;:.\-–]+$/, '')}…`;
+}
+
 export function offerHeadline(type: OfferType, lines: readonly HeadlineLine[]): string {
   const amounts = lines
     .flatMap((l) => [l.cardCashback, l.upiCashback, l.slabCashback])
@@ -385,6 +397,6 @@ export function offerHeadline(type: OfferType, lines: readonly HeadlineLine[]): 
   if (emi) return EMI_LABEL[emi];
   if (type === 'exchange') return 'Exchange offer';
   const text = lines.find((l) => l.benefitText !== null)?.benefitText;
-  if (text) return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
+  if (text) return headlineText(text);
   return OFFER_TYPE_LABEL[type];
 }

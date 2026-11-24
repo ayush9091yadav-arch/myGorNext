@@ -314,3 +314,57 @@ describe('offers: product page', () => {
     expect(visible()).toContain('Prices are not shown on this login');
   });
 });
+
+describe('review P1 42: the offer page', () => {
+  const slab = (minBill: string, cardCashback: string, group = 'laptops', name = 'Laptops') => ({
+    appliesTo: { kind: 'group', group: { slug: group, name } },
+    upiCashback: null,
+    upiNote: null,
+    cardCashback,
+    cardCashbackPct: null,
+    cardLabel: 'Test Bank credit cards',
+    emiType: null,
+    emiTenures: null,
+    banks: null,
+    minBill,
+    slabCashback: null,
+    maxAmount: null,
+    benefitText: null,
+    validTo: null,
+  });
+
+  it('bill slabs as one table per bank group; Share copies the offer words and link', async () => {
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share: undefined }));
+    f.api({
+      [`GET /catalogue/offers/${OID(1)}`]: [
+        catOffer({
+          lines: [
+            slab('89999.00', '4000.00'),
+            slab('49999.00', '2000.00'),
+            slab('49999.00', '1500.00', 'aio', 'Aio'),
+          ],
+        }),
+      ],
+      [`GET /catalogue/products?offer=${OID(1)}`]: [catList([])],
+    });
+    const user = await open(`#offer/${OID(1)}`);
+    await screen.findByRole('heading', { level: 1, name: 'Nimbus festive card cashback 1' });
+    const table = screen.getByRole('table', { name: /Test Bank credit cards/ });
+    const rows = within(table)
+      .getAllByRole('row')
+      .map((r) => r.textContent);
+    expect(rows).toEqual([
+      'Bill ofNimbus LaptopsNimbus Aio',
+      '₹49,999 or more₹2,000 cashback₹1,500 cashback',
+      '₹89,999 or more₹4,000 cashback—',
+    ]);
+    // the tabled lines are not cards as well
+    expect(screen.queryByText('On bills of ₹89,999 or more')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Share Nimbus festive card cashback 1' }));
+    expect(await screen.findByText('Link copied')).toBeInTheDocument();
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain(`https://my.gronext.in/#offer/${OID(1)}`);
+    expect(copied).not.toMatch(/Buy for|net price/i);
+    expect(visible()).not.toMatch(BANNED_OFFER_WORDS);
+  });
+});

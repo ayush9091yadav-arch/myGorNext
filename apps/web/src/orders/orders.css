@@ -130,6 +130,21 @@
 .atc-compact .atc-done {
   font-size: 12px;
 }
+/* review P1 point 9: a card's line in the cart: the stepper fills the button's place */
+.atc-in .units {
+  width: 100%;
+  height: 36px;
+  justify-content: space-between;
+  border-color: var(--line-300);
+}
+.atc-in .units-btn {
+  height: 34px;
+}
+.atc-in .units-in {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+}
 .pc:has(.atc) {
   display: flex;
   flex-direction: column;
@@ -1196,9 +1211,9 @@
   gap: 6px;
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--btn-buy);
+  border: 1px solid var(--btn-primary);
   border-radius: var(--r-pill);
-  background: var(--btn-buy); /* Ruling 410: Buy again is the stronger step */
+  background: var(--btn-primary); /* the button rule (Ruling 432): a main action is yellow */
   color: var(--btn-text);
   font-size: 13px;
   font-weight: 600;
@@ -1206,8 +1221,8 @@
 }
 .again-pill:not(:disabled):hover,
 .again-pill:not(:disabled):active {
-  border-color: var(--btn-buy-pressed);
-  background: var(--btn-buy-pressed);
+  border-color: var(--btn-primary-pressed);
+  background: var(--btn-primary-pressed);
 }
 .again-pill:disabled {
   opacity: 0.6;
@@ -1237,9 +1252,7 @@
 .sum-fig.pf {
   font-size: 20px;
 }
-.cart-top {
-  display: none;
-}
+/* review P1 point 45: the total card is the cart's only one (no phone-only copy to hide) */
 @media (max-width: 767px) {
   .cart-top {
     display: grid;
@@ -1414,8 +1427,13 @@
   html .fbar-chip,
   html .app .plist-ctl .chip,
   html .plist-ctl .fbar-chip,
-  html .sort-pill select {
+  html .sort-pill select,
+  html .atc-in .units {
     min-height: 44px;
+  }
+  html .atc-in .units-btn,
+  html .atc-in .units-in {
+    height: 42px;
   }
   html .app .cl-links .cl-remove {
     display: inline-flex;
@@ -1432,4 +1450,47 @@
   html .wish-heart::after {
     inset: -6px;
   }
+}
+
+/* review P1 point 45: the cart's one total card, first in the page: pinned under the band on a
+   phone (.cart .cart-top above), in the right-hand column on a computer */
+@media (min-width: 768px) {
+  .cart-cols > .cart-top.cart-sum {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .cart-cols > .cart-lines {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+/* review P1 point 39: the taxable value and GST under a total, exact to the paisa */
+.sum-gst {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--ink-700);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sum-gst > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sum-gst dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* review P1 point 47: a remarks box's hint is only its count, on the right */
+.report-hint.report-hint-count {
+  justify-content: flex-end;
+}
+/* review P1 point 48: what happens after "Send order request" */
+.co-next {
+  margin: 0 0 8px;
+  color: var(--ink-700);
+  font-size: 14px;
+  line-height: 20px;
 }
