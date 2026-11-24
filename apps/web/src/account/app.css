@@ -4238,13 +4238,17 @@ button.firm-line {
   }
   .band-firm-ctl {
     display: flex;
-    /* the name keeps its room (up to 280 px) on every page; the search gives way */
+    /* the label and name keep their room on every page (the name up to 280 px); the search
+       gives way */
     flex: none;
     width: auto;
-    max-width: 280px;
+    max-width: 380px;
     min-height: 44px;
     padding: 0 8px;
     border-radius: 8px;
+  }
+  .band-firm-ctl .fl-name {
+    max-width: 280px;
   }
   button.band-firm-ctl:hover {
     background: var(--tile-50);
