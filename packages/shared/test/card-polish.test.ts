@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   cardTitle,
+  titleTokens,
   clampStart,
   clampText,
   modelText,
@@ -60,6 +61,22 @@ describe('clamped titles (Ruling 422 b)', () => {
     expect(clampText('Monitor Dell 24, IPS panel', 3)).toBe('Monitor Dell 24…');
     expect(clampText('TV - 55 inch', 2)).toBe('TV…');
   });
+  test('specs joined by "/" are separate pieces, so a title may end after one ("8Gb…")', () => {
+    expect(titleTokens('Laptop HP (I3-1315U/8Gb/256Gb Ssd)').map((x) => x.text)).toEqual([
+      'Laptop',
+      'HP',
+      '(I3-1315U/',
+      '8Gb/',
+      '256Gb',
+      'Ssd)',
+    ]);
+    expect(clampText('Laptop HP (I3-1315U/8Gb/256Gb Ssd)', 4)).toBe('Laptop HP (I3-1315U/8Gb…');
+    expect(clampText('Laptop HP (I3-1315U/8Gb/256Gb Ssd)', 3)).toBe('Laptop HP (I3-1315U…');
+    expect(clampText('Laptop HP (I3-1315U/8Gb/256Gb Ssd)', 6)).toBe(
+      'Laptop HP (I3-1315U/8Gb/256Gb Ssd)',
+    );
+    expect(clampStart(['Laptop HP ', '(I3-1315U/8Gb/', '256Gb Ssd)'], 2)).toBe(4);
+  });
   test('clampText: at least one word; the whole text when n covers it', () => {
     expect(clampText('Laptop HP', 0)).toBe('Laptop…');
     expect(clampText('Laptop HP', 2)).toBe('Laptop HP');
@@ -80,6 +97,11 @@ describe('cardTitle (Ruling 422 b)', () => {
       cardTitle('Laptop Asus E1504FA-BQ2117WS (Intel Core 3 100U/8GB/512GB)', 'E1504FA-BQ2117WS'),
     ).toBe('Laptop Asus (Intel Core 3 100U/8GB/512GB)');
     expect(cardTitle('Laptop HP 15-fd0962tu Silver', '15-FD0962TU')).toBe('Laptop HP Silver');
+  });
+  test('a model in brackets goes with its brackets', () => {
+    expect(cardTitle('Air Cooler BPL (60L-BCW060CGB) Window 60L', '60L-BCW060CGB')).toBe(
+      'Air Cooler BPL Window 60L',
+    );
   });
   test('the title stays whole when the model is not one word of it', () => {
     expect(cardTitle('Laptop HP Omnibook 3 Silver', '14-HT0050TU')).toBe(

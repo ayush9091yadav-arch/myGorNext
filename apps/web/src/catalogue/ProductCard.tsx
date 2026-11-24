@@ -5,6 +5,7 @@ import {
   WITHHELD_TEXT,
   cardTitle,
   clampText,
+  titleTokens,
   modelText,
   rupees,
   withText,
@@ -86,9 +87,6 @@ export function CardPrice({ price, withheld }: { price?: ProductPrice; withheld?
   return null;
 }
 
-/** The words a clamped title is laid out in (one box each, so no word breaks inside). */
-const words = (s: string) => s.split(/\s+/).filter(Boolean);
-
 /** A number that changes when the box changes width or the web font arrives: lay out again. */
 function useRelayout(ref: { current: HTMLElement | null }): number {
   const [gen, setGen] = useState(0);
@@ -134,13 +132,14 @@ function layoutOf(el: HTMLElement, max: number): { lines: number; within: number
   return { lines: Math.round((bottom - top) / lh), within };
 }
 
-/** A word in boxes that may break only after a hyphen ("E1504FA-" "BQ2117WS"), never inside. */
+/** A piece in boxes that may break only after a hyphen ("E1504FA-" "BQ2117WS"), never inside. */
 const pieces = (w: string) => w.split(/(?<=-)(?=.)/);
 
 /**
- * Ruling 422 (b): a text in at most `lines` lines that ends at a word, never mid-word. Each word
- * is laid out in boxes that break only after a hyphen. After layout, when the text runs over, it
- * keeps every word that ends in the first `lines` lines plus "…" and drops one word at a time
+ * Ruling 422 (b): a text in at most `lines` lines that ends at a word (or after a "/" between
+ * specs), never mid-word. Each piece (titleTokens) is laid out in boxes that break only after a
+ * hyphen. After layout, when the text runs over, it keeps every piece that ends in the first
+ * `lines` lines plus "…" and drops one piece at a time
  * until that fits, so the lines stay full ("Laptop Asus FA506NCG-HN442W…", not "Laptop Asus…"
  * over an empty line). It is laid out again when the box changes width or the font arrives. The
  * CSS line clamp stays as the fallback, and screen readers get the whole text.
@@ -171,10 +170,10 @@ export function WordClamp({
   return (
     <>
       <span ref={ref} className="pc-words" aria-hidden="true">
-        {words(n === null ? text : clampText(text, n)).map((w, i) => (
+        {titleTokens(n === null ? text : clampText(text, n)).map((t, i) => (
           <Fragment key={i}>
-            {i > 0 && ' '}
-            {pieces(w).map((x, j) => (
+            {t.space && ' '}
+            {pieces(t.text).map((x, j) => (
               <span key={j} className="pc-w" data-w={i}>
                 {x}
               </span>
