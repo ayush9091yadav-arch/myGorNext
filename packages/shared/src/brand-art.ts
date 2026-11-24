@@ -26,20 +26,20 @@ export const BRAND_LOGOS: readonly string[] = [
 
 /** Each logo file's width / height, and whether it is drawn in white (it sits on a dark strip). */
 export const LOGO_FACTS: Readonly<Record<string, { aspect: number; onDark: boolean }>> = {
-  acer: { aspect: 3.702, onDark: false },
-  asus: { aspect: 4.219, onDark: false },
-  bosch: { aspect: 3.959, onDark: false },
-  bpl: { aspect: 1.0, onDark: false },
-  carrier: { aspect: 2.383, onDark: false },
-  dell: { aspect: 6.202, onDark: false },
-  hp: { aspect: 1.002, onDark: false },
-  intex: { aspect: 3.983, onDark: false },
-  kelvinator: { aspect: 7.277, onDark: false },
-  lenovo: { aspect: 4.22, onDark: false },
-  midea: { aspect: 2.448, onDark: false },
-  msi: { aspect: 3.581, onDark: false },
-  toshiba: { aspect: 5.406, onDark: false },
-  voltas: { aspect: 4.647, onDark: false },
+  'acer': { aspect: 3.702, onDark: false },
+  'asus': { aspect: 4.219, onDark: false },
+  'bosch': { aspect: 3.959, onDark: false },
+  'bpl': { aspect: 1.000, onDark: false },
+  'carrier': { aspect: 2.383, onDark: false },
+  'dell': { aspect: 6.202, onDark: false },
+  'hp': { aspect: 1.002, onDark: false },
+  'intex': { aspect: 3.983, onDark: false },
+  'kelvinator': { aspect: 7.277, onDark: false },
+  'lenovo': { aspect: 4.220, onDark: false },
+  'midea': { aspect: 2.448, onDark: false },
+  'msi': { aspect: 3.581, onDark: false },
+  'toshiba': { aspect: 5.406, onDark: false },
+  'voltas': { aspect: 4.647, onDark: false },
 };
 
 export const BRAND_ART: readonly ArtEntry[] = [
