@@ -22,6 +22,7 @@ import {
   customerOffers,
   brandSlugOf,
   formatDmy,
+  gstLine,
   productPath,
   productRailItems,
   productRails,
@@ -122,6 +123,11 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
           <PriceFig fig={v.fig} size={28} />
           <Text style={p_.gst}> incl. GST</Text>
         </Text>
+        {/* review P1 point 39: the taxable value and the rate the firm was last billed; with no
+            known rate only "incl. GST" */}
+        {p.gstPct && p.price?.amountInclGst ? (
+          <Text style={p_.taxable}>{gstLine(p.price.amountInclGst, p.gstPct)}</Text>
+        ) : null}
         {p.price?.from && <Text style={p_.from}>Price from {formatDmy(p.price.from)}</Text>}
       </>
     );
@@ -601,6 +607,14 @@ export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
 }
 
 const p_ = StyleSheet.create({
+  taxable: {
+    marginTop: 2,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: t.ink700,
+    fontVariant: ['tabular-nums'],
+  },
   // Ruling 426: Back on the left, Share on the right
   topRow: { flexDirection: 'row', alignItems: 'center' },
   topBack: { flex: 1, minWidth: 0 },

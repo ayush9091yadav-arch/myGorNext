@@ -124,3 +124,49 @@ describe('review P1 9: a card line in the cart is the − n + stepper (phone)', 
     expect((less?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
   });
 });
+
+const ps = await import('../src/shop/ProductScreen');
+const textOf = (node: unknown): string => {
+  const parts: string[] = [];
+  const go = (n: unknown) => {
+    if (typeof n === 'string' || typeof n === 'number') parts.push(String(n));
+    else if (Array.isArray(n)) n.forEach(go);
+    else if (n && typeof n === 'object' && 'props' in n) go((n as El).props.children);
+  };
+  go(node);
+  return parts.join('');
+};
+const product = (over: object = {}) => ({
+  id: '7b000000-0000-4000-8000-000000000001',
+  name: 'Nova Book 14',
+  brand: 'Nova',
+  model: 'NB14',
+  photo: null,
+  price: { amountInclGst: '64000.00', from: null },
+  isNew: false,
+  bundle: null,
+  offerCount: 0,
+  isBestseller: false,
+  isBack: false,
+  specLine: null,
+  partNo: null,
+  warranty: null,
+  category: 'IT',
+  group: { slug: 'laptops', name: 'Laptops' },
+  photos: [],
+  offers: [],
+  ...over,
+});
+
+describe('review P1 39: the phone price with its taxable value and GST', () => {
+  it('"₹54,237.29 + 18% GST" under the price; no rate, only "incl. GST"', () => {
+    const known = textOf(render(ps.PriceBlock, { p: product({ gstPct: 18 }), priced: true }));
+    expect(known).toContain('incl. GST');
+    expect(known).toContain('₹54,237.29 + 18% GST');
+    for (const gstPct of [null, undefined]) {
+      const plain = textOf(render(ps.PriceBlock, { p: product({ gstPct }), priced: true }));
+      expect(plain).toContain('incl. GST');
+      expect(plain).not.toMatch(/% GST/);
+    }
+  });
+});
