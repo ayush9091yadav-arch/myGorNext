@@ -440,3 +440,48 @@
 .hh-stage.is-flat .hh-cards {
   margin-top: 12px;
 }
+
+/* ---------------- Ruling 424: the hero reads like Amazon's ---------------- */
+.hh-slide,
+.hh-slide.tone-0,
+.hh-slide.tone-1,
+.hh-slide.tone-2 {
+  --hero-from: var(--color-primary);
+  --hero-to: var(--color-cta);
+}
+.hh-slide a {
+  color: var(--color-text);
+}
+.hh-head {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 34px;
+  color: var(--color-text);
+}
+.hh-sub {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--color-text);
+}
+.hh-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  margin-top: 8px;
+  padding: 0 18px;
+  border-radius: 18px;
+  background: var(--color-text);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (min-width: 768px) {
+  .hh-head {
+    font-size: 44px;
+    line-height: 50px;
+  }
+  .hh-sub {
+    font-size: 18px;
+    line-height: 24px;
+  }
+}

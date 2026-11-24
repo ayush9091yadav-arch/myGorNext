@@ -204,7 +204,10 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
               <span className="hh-words">
                 <span className="hh-head">{b.headline}</span>
                 {b.sub !== null && <span className="hh-sub">{b.sub}</span>}
-                {b.brand !== null && <span className="hh-mark">{b.brand}</span>}
+                {/* Ruling 424: Amazon's black call-to-action pill in place of the brand tag */}
+                <span className="hh-cta" aria-hidden="true">
+                  Shop now
+                </span>
               </span>
               <span className="hh-plate">
                 {b.photo !== null ? (
