@@ -2670,8 +2670,9 @@ Undo: revert the Part A merge.
 
 ### Part B: the Home slider and photos (points 69-80)
 (a) **The slider is option A** (69-73; Fable's CHOICE.md): each slide is a light colour stage per kind
-(new launches mint, IT blue, TV violet, home appliances sand, small appliances peach, Buy again grey,
-customer offers rose, the GroNext scheme amber on black), never a dark stage. On the left an eyebrow,
+(new launches mint, IT blue, TV violet, home appliances aqua, small appliances peach, Buy again grey,
+customer offers near-white, the GroNext scheme white to pale amber with its eyebrow amber on a black
+chip), never a dark stage. On the left an eyebrow,
 the headline (24/28 on a phone, 44/50 on a computer, one step smaller when it is over 22 characters),
 one fact line and a button that says where it goes (yellow; white for customer offers). On the right
 two to four real products stand on one floor in a row measured from their own widths (three at most
