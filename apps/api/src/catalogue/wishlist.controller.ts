@@ -8,6 +8,8 @@ import {
   WishlistResponse,
   can,
   productBadges,
+  readSpecs,
+  specLine,
   specValue,
   wishlistErrorText,
 } from '@mygronext/shared';
@@ -63,6 +65,7 @@ interface Row {
   model: string | null;
   category: CategoryCode | null;
   photo_id: string | null;
+  specs: unknown;
   nlc: string | null;
   nlc_from: string | null;
   /** Ruling 408: the card marks, false when not listed. */
@@ -80,7 +83,7 @@ async function rowsOf(tx: DealerTx, personId: string, today: string): Promise<Ro
   return (
     await tx.query<Row>(
       `SELECT w.id, w.item_name, w.brand AS saved_brand, w.added_at,
-              i.id AS item_id, i.name, b.name AS brand, i.model,
+              i.id AS item_id, i.name, b.name AS brand, i.model, i.specs,
               COALESCE(i.category, g.category) AS category,
               (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id
                 ORDER BY p.ord LIMIT 1) AS photo_id,
@@ -152,6 +155,7 @@ export class WishlistController {
               model: specValue(r.model),
               category: r.category ?? 'OTHER',
               photo: r.photo_id === null ? null : { id: r.photo_id },
+              specLine: specLine(readSpecs(r.specs)),
             }
           : {
               id: null,
@@ -160,6 +164,7 @@ export class WishlistController {
               model: null,
               category: 'OTHER',
               photo: null,
+              specLine: null,
             },
         listed,
         badges:

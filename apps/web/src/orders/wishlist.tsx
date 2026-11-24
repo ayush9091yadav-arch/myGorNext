@@ -11,7 +11,7 @@ import { ApiError } from '../api/client';
 import { Icon } from '../account/icons';
 import { HelpCard, Skeleton, cx } from '../account/ui';
 import { CATEGORY_GLYPH } from '../catalogue/CategoryGrid';
-import { CardPrice, Photo } from '../catalogue/ProductCard';
+import { CardPrice, Photo, SpecLine, WordClamp } from '../catalogue/ProductCard';
 import { productHash } from '../catalogue/useCatalogue';
 import { useMe } from '../session';
 import { addToCart, useOrdering } from './cart';
@@ -60,12 +60,15 @@ export function WishRow({
         </span>
       )}
       <div className="cl-body">
+        {/* Ruling 424: the name in at most two lines, ending at a word */}
         {p.id !== null ? (
-          <a className="cl-name" href={productHash(p.id)}>
-            {p.name}
+          <a className="cl-name" href={productHash(p.id)} title={p.name}>
+            <WordClamp text={p.name} />
           </a>
         ) : (
-          <span className="cl-name">{p.name}</span>
+          <span className="cl-name" title={p.name}>
+            <WordClamp text={p.name} />
+          </span>
         )}
         <BadgeWords list={item.badges.slice(0, CARD_BADGES_MAX)} />
         {(p.brand || modelText(p.model)) && (
@@ -74,6 +77,8 @@ export function WishRow({
             {modelText(p.model) ? ` · ${modelText(p.model)}` : ''}
           </p>
         )}
+        {/* Ruling 424: the key-spec line, as on a product card */}
+        {p.specLine && <SpecLine line={p.specLine} />}
         {item.listed ? (
           <CardPrice price={item.price} withheld={item.priceWithheld} />
         ) : (

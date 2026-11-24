@@ -176,6 +176,14 @@ beforeAll(async () => {
     { code: 'TV-2', name: 'Synth TV 43', brand: 'B1', group: 'G2', createdOn: '2026-01-01', nlc: 30_000 },
     { code: 'GONE-1', name: 'Synth Mouse', brand: 'B1', group: 'G1', createdOn: '2026-01-01', nlc: 500 },
     { code: 'BAG-1', name: 'Synth Bag', brand: 'B1', group: 'G1', createdOn: '2026-01-01', nlc: 900 },
+    {
+      code: 'SPEC-1',
+      name: 'Laptop Synth 3530 (I5-1334U/16Gb/512Gb Ssd/15.6" FHD/W11/Black)',
+      brand: 'B1',
+      group: 'G1',
+      createdOn: '2026-01-01',
+      nlc: 61_000,
+    },
     ...many,
   ]);
   await cat.photo(pid('LAP-1'), 0, 'lap1');
@@ -244,6 +252,16 @@ describe('GET /v1/wishlist', () => {
     }
   });
 
+  it('Ruling 424: a listed product carries its key-spec line, as on a card', async () => {
+    const w = await who('purchaser');
+    await wish(w, 'SPEC-1');
+    await wish(w, 'BAG-1');
+    const l = await list(w);
+    const by = (c: string) => l.items.find((i) => i.product.id === pid(c))?.product;
+    expect(by('SPEC-1')?.specLine).toBe('Core i5 · 16 GB · 512 GB · 15.6"');
+    expect(by('BAG-1')?.specLine).toBeNull();
+  });
+
   it('a product hidden from the catalogue stays, unlisted, with its name and no price', async () => {
     const w = await who('purchaser');
     await wish(w, 'GONE-1');
@@ -258,6 +276,7 @@ describe('GET /v1/wishlist', () => {
         model: null,
         category: 'OTHER',
         photo: null,
+        specLine: null,
       });
       expect(gone?.price).toBeUndefined();
       expect(JSON.stringify(l)).not.toMatch(/stock/i);
