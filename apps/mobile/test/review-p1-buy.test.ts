@@ -50,6 +50,9 @@ vi.mock('../src/api/client', () => {
 
 const m = await import('../src/ordering/model');
 const ui = await import('../src/ordering/ui');
+const shopUi = await import('../src/shop/ui');
+/** Composites with hooks stay leaves; every other composite is called, so its text shows. */
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText, ui.QuickAdd]);
 
 // Review P1, the buying path, on the phone. Synthetic data only.
 
@@ -61,7 +64,8 @@ function expand(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(expand);
   if (!node || typeof node !== 'object' || !('props' in node)) return node;
   const el = node as El;
-  if (typeof el.type === 'function') return expand((el.type as (p: object) => unknown)(el.props));
+  if (typeof el.type === 'function' && !LEAVES.has(el.type))
+    return expand((el.type as (p: object) => unknown)(el.props));
   return { ...el, props: { ...el.props, children: expand(el.props.children) } };
 }
 function all(node: unknown, out: El[] = []): El[] {
@@ -168,5 +172,20 @@ describe('review P1 39: the phone price with its taxable value and GST', () => {
       expect(plain).toContain('incl. GST');
       expect(plain).not.toMatch(/% GST/);
     }
+  });
+});
+
+describe('review P1 25: the phone Bought before row says when and how many', () => {
+  it('"Last bought 12-11-2026 · 5 units" under the model, only on Bought before', () => {
+    const p = product({ lastBought: { on: '2026-11-12', units: 5 } });
+    const row = render(shopUi.ProductRow, { p, onOpen: vi.fn(), showLastBought: true });
+    expect(textOf(row)).toContain('Last bought 12-11-2026 · 5 units');
+    expect(textOf(render(shopUi.ProductRow, { p, onOpen: vi.fn() }))).not.toContain('Last bought');
+    const unknown = render(shopUi.ProductRow, {
+      p: product({ lastBought: null }),
+      onOpen: vi.fn(),
+      showLastBought: true,
+    });
+    expect(textOf(unknown)).not.toContain('Last bought');
   });
 });

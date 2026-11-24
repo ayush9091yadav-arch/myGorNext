@@ -714,7 +714,7 @@ const p_ = StyleSheet.create({
     backgroundColor: t.surface,
   },
   barFig: { flexShrink: 1, color: t.ink900 },
-  barGst: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink600 },
+  barGst: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 }, // review P1 point 11
   barAdd: { width: 168 },
   barAddFull: { flex: 1 },
   note: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },

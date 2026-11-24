@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me, Role } from '@mygronext/shared';
@@ -269,5 +271,59 @@ describe('review P1 47, 48 and the button rule: checkout', () => {
     const side = screen.getByRole('complementary', { name: 'Order summary' });
     await waitFor(() => expect(side.textContent).toContain('Taxable value₹64,773.00'));
     expect(side.textContent).toContain('GST₹11,027.00');
+  });
+});
+
+describe('review P1 25: Bought before says when and how many', () => {
+  it('newest purchase first, with the line from the invoices; no units when unknown', async () => {
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /catalogue/home': [
+        catHome({
+          boughtBefore: [
+            card(1, { lastBought: { on: '2026-10-01', units: null } }),
+            card(2, { lastBought: { on: '2026-11-12', units: 5 } }),
+          ],
+        }),
+      ],
+    });
+    await open('#bought');
+    const list = await screen.findByRole('list', { name: 'Bought before' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Last bought 12-11-2026 · 5 units');
+    expect(items[0]).toHaveTextContent('Nimbus Book 2');
+    expect(items[1]).toHaveTextContent(/Last bought 01-10-2026(?! ·)/);
+    // the card's add is there (it becomes the stepper once in the cart, point 9)
+    expect(
+      within(items[0]!).getByRole('button', { name: /Add Nimbus Book 2 .* to cart/ }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('review P1 11: small grey text that survives sunlight', () => {
+  const css = (p: string) => readFileSync(join(import.meta.dirname, '../src', p), 'utf8');
+  /** Every block of one selector (first-level rules and media rules alike). */
+  const rules = (text: string, sel: string) =>
+    [
+      ...text.matchAll(
+        new RegExp(`(^|\\n)\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`, 'g'),
+      ),
+    ].map((m) => m[2] ?? '');
+  it('the card spec line is 13 px in #3D4141 on every width', () => {
+    const blocks = rules(css('catalogue/catalogue.css'), '.pc-spec');
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const b of blocks) if (/font-size/.test(b)) expect(b).toMatch(/font-size:\s*13px/);
+    expect(blocks.join('')).toMatch(/color:\s*var\(--color-text-2\)/);
+    expect(css('styles/tokens.css')).toMatch(/--color-text-2:\s*#3d4141/);
+  });
+  it('chips are 12 px at least: card badges, the customer offer chip, document chips', () => {
+    for (const [file, sel] of [
+      ['catalogue/badges.css', '.bdg'],
+      ['catalogue/badges.css', '.bdg-card .bdg-k-offer'],
+      ['account/app.css', '.tchip'],
+    ] as const)
+      for (const b of rules(css(file), sel))
+        for (const m of b.matchAll(/font-size:\s*(\d+)px/g))
+          expect(Number(m[1]), sel).toBeGreaterThanOrEqual(12);
   });
 });

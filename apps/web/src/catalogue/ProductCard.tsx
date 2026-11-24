@@ -5,6 +5,7 @@ import {
   PRICE_ORDER_OFF,
   WITHHELD_TEXT,
   clampText,
+  lastBoughtText,
   specTitle,
   titleTokens,
   modelText,
@@ -284,6 +285,7 @@ export function ProductCard({
   why,
   badges,
   row,
+  showLastBought,
 }: {
   p: Card;
   /** Ruling 421: the badges to show in place of the card's usual two (a brand store rail). */
@@ -295,6 +297,8 @@ export function ProductCard({
   prefetch?: boolean;
   /** Ruling 424: a list row on a phone (photo left, text right); a card on a computer. */
   row?: boolean;
+  /** Review P1 point 25: on Bought before, "Last bought 12-11-2026 · 5 units" under the model. */
+  showLastBought?: boolean;
 }) {
   const ahead = usePrefetchProduct();
   const model = modelText(p.model);
@@ -318,6 +322,9 @@ export function ProductCard({
           <WordClamp text={specTitle(p.name, model, spec)} label={p.name} lines={titleLines} />
         </span>
         <ModelLine model={model} />
+        {showLastBought && lastBoughtText(p.lastBought) && (
+          <span className="pc-last">{lastBoughtText(p.lastBought)}</span>
+        )}
         {/* Ruling 424: no specs read, no line and no gap */}
         {spec && <SpecLine line={spec} />}
         {/* the price and the add-on sit at the foot, so a row stays level */}

@@ -1122,7 +1122,8 @@ a.fbt-name {
   max-height: calc(2 * 18px);
   font-size: 13px;
   line-height: 18px;
-  color: var(--ink-600);
+  /* review P1 point 11: Amazon's darker grey, readable in sunlight */
+  color: var(--color-text-2);
 }
 /* the add-on and the price sit at the foot of the card, above Add to cart, so a row is level
    whatever the title and the specs take */
@@ -1201,10 +1202,11 @@ a.fbt-name {
     font-size: 21px;
     line-height: 26px;
   }
+  /* review P1 point 11: the spec line stays 13 px on a computer too */
   .pc-spec {
-    font-size: 12px;
-    line-height: 16px;
-    max-height: calc(2 * 16px);
+    font-size: 13px;
+    line-height: 18px;
+    max-height: calc(2 * 18px);
   }
   .app .atc-compact .atc-btn {
     min-height: 32px;
@@ -1315,7 +1317,7 @@ a.fbt-name {
   line-height: 22px;
 }
 .pp-sticky-fig .pp-gst {
-  font-size: 11px;
+  font-size: 12px; /* review P1 point 11 */
 }
 .pp-sticky .atc {
   flex: none;
@@ -1592,4 +1594,12 @@ a.fbt-name {
   font-size: 14px;
   line-height: 20px;
   font-variant-numeric: tabular-nums;
+}
+/* review P1 point 25: Bought before's "Last bought 12-11-2026 · 5 units" under the model */
+.pc-last {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-2, #3d4141);
+  font-size: 13px;
+  line-height: 18px;
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  byLastBought,
   formatInr,
+  lastBoughtText,
   gstLine,
   gstPctText,
   gstSplit,
@@ -78,5 +80,24 @@ describe('review P1 39: the GST split is shown, never computed into an amount', 
     // a line without a price is not in the total and needs no rate
     expect(totalGstSplit([l('64000.00', 18), l(null, null)], '64000.00')?.taxable).toBe('54237.29');
     expect(totalGstSplit([], '0.00')).toBeNull();
+  });
+});
+
+describe('review P1 25: Bought before says when and how many', () => {
+  it('the line from real data only; no units when unknown; nothing without a date', () => {
+    expect(lastBoughtText({ on: '2026-11-12', units: 5 })).toBe('Last bought 12-11-2026 · 5 units');
+    expect(lastBoughtText({ on: '2026-11-12', units: 1 })).toBe('Last bought 12-11-2026 · 1 unit');
+    expect(lastBoughtText({ on: '2026-11-12', units: null })).toBe('Last bought 12-11-2026');
+    expect(lastBoughtText(null)).toBeNull();
+    expect(lastBoughtText(undefined)).toBeNull();
+  });
+
+  it('newest purchase first; ties and undated keep their order, undated last', () => {
+    const c = (id: string, on?: string) => ({ id, lastBought: on ? { on } : undefined });
+    expect(
+      byLastBought([c('a', '2026-10-01'), c('b'), c('c', '2026-11-12'), c('d', '2026-10-01')]).map(
+        (x) => x.id,
+      ),
+    ).toEqual(['c', 'a', 'd', 'b']);
   });
 });

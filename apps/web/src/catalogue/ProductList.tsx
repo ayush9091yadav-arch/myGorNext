@@ -12,6 +12,7 @@ import {
   ProductsResponse,
   SORT_LABEL,
   listSorts,
+  byLastBought,
   can,
   filterCount,
   forRole,
@@ -79,11 +80,27 @@ const fromSlug = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/
  * A list of rows on a phone (Ruling 424: photo left, words right, as Amazon's results), 3-5
  * columns of cards on a computer (study 1.7).
  */
-export function ProductGrid({ items, label }: { items: readonly Card[]; label: string }) {
+export function ProductGrid({
+  items,
+  label,
+  showLastBought,
+}: {
+  items: readonly Card[];
+  label: string;
+  /** Review P1 point 25: Bought before's "Last bought …" line on each card. */
+  showLastBought?: boolean;
+}) {
   return (
     <ul className="pgrid pgrid-rows" aria-label={label}>
       {items.map((p, i) => (
-        <ProductCard key={p.id} p={p} eager={i < 4} prefetch={i < PREFETCH_MAX} row />
+        <ProductCard
+          key={p.id}
+          p={p}
+          eager={i < 4}
+          prefetch={i < PREFETCH_MAX}
+          row
+          showLastBought={showLastBought}
+        />
       ))}
     </ul>
   );
@@ -461,12 +478,14 @@ export function ProductList({
 
 /**
  * `#bought`: every item from the firm's own invoices still in the catalogue (decision 109), with
- * the price for price roles (Ruling 115).
+ * the price for price roles (Ruling 115). Review P1 point 25: newest purchase first, each with
+ * "Last bought 12-11-2026 · 5 units" from the firm's synced invoices (only what is known), and the
+ * card's − n + stepper once in the cart (point 9).
  */
 export function BoughtBefore() {
   const me = useMe();
   const q = useCatalogueHome();
-  const items = q.state === 'ok' && q.data ? q.data.boughtBefore : [];
+  const items = byLastBought(q.state === 'ok' && q.data ? q.data.boughtBefore : []);
   return (
     <section className="page plist" aria-labelledby="t-bought">
       <div className="page-head">
@@ -481,7 +500,7 @@ export function BoughtBefore() {
           {items.length === 0 ? (
             <p className="empty">None of the products on your invoices is in the catalogue now.</p>
           ) : (
-            <ProductGrid items={items} label="Bought before" />
+            <ProductGrid items={items} label="Bought before" showLastBought />
           )}
         </div>
       )}

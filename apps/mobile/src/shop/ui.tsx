@@ -33,6 +33,7 @@ import {
   clampStart,
   clampText,
   formatDmy,
+  lastBoughtText,
   modelText,
   railCardWidth,
   rupees,
@@ -54,7 +55,7 @@ import { QuickAdd } from '../ordering/ui';
 import { Icon, type IconName } from '../account/icons';
 import { istParts } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
-import { badge, fontFamily, r, t, TARGET } from '../theme';
+import { badge, fontFamily, light, r, t, TARGET } from '../theme';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
 
@@ -358,11 +359,15 @@ export function ProductRow({
   p,
   onOpen,
   addable = false,
+  showLastBought = false,
 }: {
   p: ProductCard;
   onOpen: (id: string) => void;
   addable?: boolean;
+  /** Review P1 point 25: on Bought before, "Last bought 12-11-2026 · 5 units" under the model. */
+  showLastBought?: boolean;
 }) {
+  const last = showLastBought ? lastBoughtText(p.lastBought) : null;
   const spec = p.specLine || null;
   const label = `${p.name}${badgeWords(cardBadges(p))}`;
   return (
@@ -386,6 +391,7 @@ export function ProductRow({
               {modelText(p.model)}
             </Text>
           )}
+          {last && <Text style={u.last}>{last}</Text>}
           {spec && <SpecText line={spec} style={u.spec} />}
           <CardPrice p={p} size={22} />
           {p.bundle && (
@@ -410,6 +416,7 @@ export function ProductGrid({
   onOpen,
   addable = false,
   rows = false,
+  showLastBought = false,
 }: {
   items: readonly ProductCard[];
   onOpen: (id: string) => void;
@@ -417,13 +424,21 @@ export function ProductGrid({
   addable?: boolean;
   /** Ruling 424: list rows (Shop, category, search) instead of two columns of cards. */
   rows?: boolean;
+  /** Review P1 point 25: the rows' "Last bought …" line (Bought before). */
+  showLastBought?: boolean;
 }) {
   if (rows)
     return (
       <View style={u.rows} accessibilityLabel="Products">
         <PrefetchFirst ids={items.map((p) => p.id)} />
         {items.map((p) => (
-          <ProductRow key={p.id} p={p} onOpen={onOpen} addable={addable} />
+          <ProductRow
+            key={p.id}
+            p={p}
+            onOpen={onOpen}
+            addable={addable}
+            showLastBought={showLastBought}
+          />
         ))}
       </View>
     );
@@ -876,8 +891,11 @@ export const u = StyleSheet.create({
     lineHeight: 18,
     color: t.ink900,
   },
-  // Ruling 424: the key-spec line, Amazon's grey (#565959)
-  spec: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
+  // Ruling 424: the key-spec line; review P1 point 11: 13px in #3D4141 (Amazon's darker grey),
+  // readable in sunlight
+  spec: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: light.text2 },
+  // review P1 point 25: Bought before's "Last bought 12-11-2026 · 5 units"
+  last: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: light.text2 },
   // Ruling 424: the add-on line and the price sit at the card's foot
   foot: { marginTop: 'auto', paddingTop: 2, gap: 2 },
   with: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, color: t.ink700 },
@@ -922,7 +940,7 @@ export const u = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: t.tile,
     fontFamily: fontFamily.medium,
-    fontSize: 11,
+    fontSize: 12, // review P1 point 11
     color: t.ink700,
   },
   ochipP: { backgroundColor: t.amber100, color: t.amber800 },

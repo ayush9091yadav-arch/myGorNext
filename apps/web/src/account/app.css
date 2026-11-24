@@ -538,7 +538,7 @@ h2[tabindex='-1']:focus {
   border-radius: var(--r-badge);
   background: var(--surface);
   color: var(--ink-700);
-  font-size: 11px;
+  font-size: 12px; /* review P1 point 11: document chips 12 px minimum */
   line-height: 1;
   font-weight: 700;
   letter-spacing: 0.04em;

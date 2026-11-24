@@ -389,3 +389,30 @@ export const SEARCH_HINT = 'Search products, brands, models';
 export const SEARCH_HINT_SHORT = 'Search products, models';
 export const searchHint = (screenWidth: number): string =>
   screenWidth >= 380 ? SEARCH_HINT : SEARCH_HINT_SHORT;
+
+/**
+ * Review P1 point 25: "Last bought 12-11-2026 · 5 units" under a Bought before card, from the
+ * firm's own synced invoices; the units only when known ("Last bought 12-11-2026"); nothing when
+ * the card carries no date. Never estimated.
+ */
+export function lastBoughtText(
+  lb: { on: string; units: number | null } | null | undefined,
+): string | null {
+  if (!lb) return null;
+  const units = lb.units === null ? '' : ` · ${lb.units} ${lb.units === 1 ? 'unit' : 'units'}`;
+  return `Last bought ${formatDmy(lb.on)}${units}`;
+}
+
+/** Bought before, newest purchase first (the API's order; a card without a date goes last). */
+export function byLastBought<T extends { lastBought?: { on: string } | null }>(
+  items: readonly T[],
+): T[] {
+  return items
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => {
+      const da = a.x.lastBought?.on ?? '';
+      const db = b.x.lastBought?.on ?? '';
+      return da === db ? a.i - b.i : da < db ? 1 : -1;
+    })
+    .map((e) => e.x);
+}
