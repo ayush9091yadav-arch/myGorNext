@@ -547,3 +547,20 @@ describe('banner title sizes', () => {
       expect(bannerTitleSize(t, 'phone') * 0.56 * t.length, t).toBeLessThanOrEqual(345);
   });
 });
+
+describe('the bundled showcase', () => {
+  it('never shows one picture twice, and every slide names something different', () => {
+    const hp = brandKit('hp')!;
+    const items = [
+      ...HP_VICTUS.map((x) => it_(x, 'Laptop', 'laptop')),
+      it_(HP_OMEN, 'Laptop', 'laptop'),
+      ...HP_LAPTOPS.map((x) => it_(x, 'Laptop', 'laptop')),
+      it_(HP_AIO, 'Aio', 'aio'),
+    ];
+    const s = buildShowcase({ kit: hp, brandName: 'HP', items, art: BRAND_ART });
+    const pics = s.sections.flatMap((x) => (x.image ? [x.image.wide] : []));
+    expect(new Set(pics).size).toBe(pics.length);
+    const heads = s.slides.map((x) => x.headline);
+    expect(new Set(heads).size).toBe(heads.length);
+  });
+});

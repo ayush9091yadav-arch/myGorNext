@@ -328,7 +328,13 @@ export function buildShowcase(input: {
     byCat.set(c, [...(byCat.get(c) ?? []), i]);
   }
   const cats = [...byCat.entries()].sort((a, b) => b[1].length - a[1].length);
-  const pickArt = (f: (a: ArtEntry) => boolean) => art.find(f) ?? null;
+  // a picture shows once on the page: a banner never repeats another's art
+  const usedArt = new Set<string>();
+  const pickArt = (f: (a: ArtEntry) => boolean) => {
+    const a = art.find((x) => !usedArt.has(x.stem) && f(x)) ?? null;
+    if (a !== null) usedArt.add(a.stem);
+    return a;
+  };
   for (const [c, all] of cats) {
     const own = all.filter((i) => !used.has(i.id));
     if (own.length === 0) continue;
@@ -351,7 +357,8 @@ export function buildShowcase(input: {
   if (gaming.length > 0) {
     const a =
       pickArt((x) => x.category === 'gaming' && x.line === null) ??
-      pickArt((x) => x.category === 'gaming' || x.kind === 'line');
+      // a line's picture only when that line has no strip of its own
+      pickArt((x) => x.kind === 'line' && x.line !== null && !inLine.has(x.line));
     const at = Math.min(1, sections.length);
     sections.splice(at, 0, {
       key: 'gaming',
@@ -406,6 +413,10 @@ export function buildShowcase(input: {
       });
     });
   } else {
+    // a general hero picture (no category of its own) leads to the next banner in store order,
+    // so every slide names a different thing ("HP laptops", "HP gaming", "HP all-in-ones")
+    const free = sections.filter((x) => x.kind !== 'line');
+    let next = 0;
     for (const a of art.filter((x) => x.kind === 'hero')) {
       if (slides.length >= SHOWCASE_SLIDES_MAX) break;
       const line = a.line === null ? null : (kit?.lines.find((l) => l.key === a.line) ?? null);
@@ -413,32 +424,27 @@ export function buildShowcase(input: {
       const cat = a.category;
       if (cat !== null && cat !== 'gaming' && !byCat.has(cat)) continue;
       if (cat === 'gaming' && gaming.length === 0) continue;
-      const slugs = groupsFor(cat);
-      const target: ShowcaseTarget = line
-        ? { type: 'line', query: line.query }
+      const sec = line
+        ? sections.find((s) => s.line === line.key)
         : cat === 'gaming'
-          ? { type: 'gaming' }
-          : slugs.length > 0
-            ? { type: 'groups', slugs }
-            : { type: 'all' };
-      const sec = sections.find((s) =>
-        line
-          ? s.line === line.key
-          : cat === 'gaming'
-            ? s.kind === 'gaming'
-            : s.key === `cat-${cat}`,
-      );
+          ? sections.find((s) => s.kind === 'gaming')
+          : cat !== null
+            ? sections.find((s) => s.key === `cat-${cat}`)
+            : free[next++];
+      const head = line
+        ? `${name} ${line.name}`
+        : sec === undefined
+          ? welcomeLine(name)
+          : sec.kind === 'gaming'
+            ? `${name} gaming`
+            : `${name} ${sec.title.toLowerCase()}`;
       slides.push({
         id: `art-${a.stem}`.slice(0, 80),
-        headline: line
-          ? `${name} ${line.name}`
-          : cat === null
-            ? welcomeLine(name)
-            : `${name} ${categoryTitle(cat).toLowerCase()}`,
+        headline: head,
         sub: sec?.tagline ?? null,
         image: artImage(a),
         photos: [],
-        target,
+        target: sec?.target ?? { type: 'all' },
       });
     }
     if (slides.length === 0) {
