@@ -4,28 +4,39 @@ import { ApiError } from '../api/client';
 import { Icon } from '../account/icons';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
-import { addToCart, useOrdering } from './cart';
+import { addToCart, removeLine, setLineUnits, useCartState, useOrdering } from './cart';
 import './orders.css';
 
 /** 1..50 (Ruling 243): a fixed cap on a line, never a stock figure. */
 const clamp = (n: number) => Math.min(LINE_MAX_UNITS, Math.max(1, Math.round(n) || 1));
 
-/** The − n + control: buttons stop at 1 and 50; a typed number is held to the range. */
+/**
+ * The − n + control: buttons stop at 1 and 50; a typed number is held to the range. With
+ * `min={0}` (a card's line already in the cart, review P1 point 9) the − at 1 and a typed 0 go to
+ * 0, which the caller takes as "remove the line"; an empty box keeps the units.
+ */
 export function UnitsStepper({
   value,
   onChange,
   label,
   disabled,
+  min = 1,
 }: {
   value: number;
   onChange: (n: number) => void;
   label: string;
   disabled?: boolean;
+  min?: 0 | 1;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
   const commit = (raw: string) => {
     setTyped(null);
-    const n = clamp(Number(raw));
+    const n =
+      min === 0 && raw.trim() === ''
+        ? value
+        : min === 0 && Number(raw) === 0
+          ? 0
+          : clamp(Number(raw));
     if (n !== value) onChange(n);
   };
   return (
@@ -33,8 +44,8 @@ export function UnitsStepper({
       <button
         type="button"
         className="units-btn"
-        aria-label="One less"
-        disabled={disabled || value <= 1}
+        aria-label={min === 0 && value <= 1 ? 'Remove from cart' : 'One less'}
+        disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
       >
         <Icon name="minus" size={18} />
@@ -68,9 +79,51 @@ export function UnitsStepper({
 }
 
 /**
+ * Review P1 point 9: a card's control once its product is in the cart: the same stepper, set to
+ * the line's units. Every change is the cart's own call (Ruling 243's 1 to 50, the server's
+ * checks), and 0 removes the line as the cart's Remove does.
+ */
+function CardStepper({ lineId, units, name }: { lineId: string; units: number; name?: string }) {
+  const firmId = useMe().firm.id;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function change(n: number) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await (n <= 0 ? removeLine(firmId, lineId) : setLineUnits(firmId, lineId, n));
+    } catch (err) {
+      setError(orderErrorText(err instanceof ApiError ? err.code : undefined));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className={cx('atc atc-compact atc-in', busy && 'busy')} aria-busy={busy || undefined}>
+      <UnitsStepper
+        min={0}
+        value={units}
+        label={name ? `Units of ${name} in your cart` : 'Units in your cart'}
+        disabled={busy}
+        onChange={(n) => void change(n)}
+      />
+      <div className="atc-msg" aria-live="polite">
+        {error && (
+          <p className="msg bad" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * "Add to cart" (plan 13, Ruling 263): only for a role that may order, only with a price
  * (never when the price is withheld, on request, or the role sees none). On the product page with
- * the units stepper; on a card, one unit. The cart is the server's; this only asks it.
+ * the units stepper; on a card, one unit, and once the product is in the cart the card shows the
+ * − n + stepper of its line (review P1 point 9). The cart is the server's; this only asks it.
  */
 export function AddToCart({
   productId,
@@ -91,7 +144,10 @@ export function AddToCart({
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { cart } = useCartState();
   if (!place || !priced) return null;
+  const inCart = compact ? cart?.lines.find((l) => l.product.id === productId) : undefined;
+  if (inCart) return <CardStepper lineId={inCart.id} units={inCart.units} name={name} />;
 
   async function add() {
     if (busy) return;
@@ -130,7 +186,7 @@ export function AddToCart({
         <span className="btn-label">Add to cart</span>
       </button>
       <div className="atc-msg" aria-live="polite">
-        {done !== null && (
+        {done !== null && !compact && (
           <p className="atc-done" role="status">
             <Icon name="check" size={16} />
             {done} in your cart · <a href="#cart">Go to cart</a>

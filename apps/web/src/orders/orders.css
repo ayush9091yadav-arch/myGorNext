@@ -130,6 +130,21 @@
 .atc-compact .atc-done {
   font-size: 12px;
 }
+/* review P1 point 9: a card's line in the cart: the stepper fills the button's place */
+.atc-in .units {
+  width: 100%;
+  height: 36px;
+  justify-content: space-between;
+  border-color: var(--line-300);
+}
+.atc-in .units-btn {
+  height: 34px;
+}
+.atc-in .units-in {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+}
 .pc:has(.atc) {
   display: flex;
   flex-direction: column;
@@ -1414,8 +1429,13 @@
   html .fbar-chip,
   html .app .plist-ctl .chip,
   html .plist-ctl .fbar-chip,
-  html .sort-pill select {
+  html .sort-pill select,
+  html .atc-in .units {
     min-height: 44px;
+  }
+  html .atc-in .units-btn,
+  html .atc-in .units-in {
+    height: 42px;
   }
   html .app .cl-links .cl-remove {
     display: inline-flex;

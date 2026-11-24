@@ -53,10 +53,11 @@ describe('haptics (Ruling 406, phone only, no new dependency)', () => {
 
   it('is wired into Add to cart, the steppers, Buy again and sending an order', () => {
     const ui = src('ordering/ui.tsx');
-    // the stepper (cart and product page): both buttons tap
-    expect(ui.match(/tap\(\);\s*onUnits\(clampUnits\(units [-+] 1\)\)/g)).toHaveLength(2);
-    // Add to cart (product page) and the one-unit add: a tap, a warning on a problem
-    expect(ui.match(/if \(problem !== null\) warning\(\);/g)).toHaveLength(2);
+    // the stepper (cart, product page and a card's line): both buttons tap
+    expect(ui.match(/tap\(\);\s*onUnits\([^;]*clampUnits\(units [-+] 1\)\)/g)).toHaveLength(2);
+    // Add to cart (product page), the one-unit add and a card's stepper (review P1 point 9): a
+    // warning on a problem
+    expect(ui.match(/if \(problem !== null\) warning\(\);/g)).toHaveLength(3);
     const review = src('ordering/ReviewScreen.tsx');
     expect(review).toMatch(/INVALIDATES\.orderPlaced\);[^;]*;?\s*success\(\);\s*onSent\(sent\)/);
     expect(review.match(/warning\(\);\s*setError\(/g)?.length).toBeGreaterThanOrEqual(3);

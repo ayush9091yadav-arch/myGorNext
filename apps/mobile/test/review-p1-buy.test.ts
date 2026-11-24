@@ -1,0 +1,126 @@
+import { createElement, type ReactElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { rnMock } from './rn-shim';
+
+vi.mock('react-native', () => ({
+  ...rnMock(),
+  ScrollView: 'ScrollView',
+  TextInput: 'TextInput',
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
+}));
+vi.mock('react-native-svg', () => ({
+  default: 'Svg',
+  Path: 'Path',
+  Rect: 'Rect',
+  Circle: 'Circle',
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
+}));
+vi.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'W',
+  getItemAsync: async () => null,
+  setItemAsync: async () => undefined,
+  deleteItemAsync: async () => undefined,
+}));
+const api = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  apiPut: vi.fn(),
+  apiPatch: vi.fn(),
+  apiDelete: vi.fn(),
+  request: vi.fn(),
+}));
+vi.mock('../src/api/client', () => {
+  class ApiError extends Error {
+    constructor(
+      readonly code: string,
+      readonly status: number,
+    ) {
+      super(code);
+    }
+  }
+  return {
+    ...api,
+    ApiError,
+    PORTAL_ORIGIN: 'https://my.gronext.in',
+    apiUrl: (p: string) => `https://my.gronext.in/v1${p}`,
+  };
+});
+
+const m = await import('../src/ordering/model');
+const ui = await import('../src/ordering/ui');
+
+// Review P1, the buying path, on the phone. Synthetic data only.
+
+interface El {
+  type: unknown;
+  props: Record<string, unknown> & { children?: unknown };
+}
+function expand(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node || typeof node !== 'object' || !('props' in node)) return node;
+  const el = node as El;
+  if (typeof el.type === 'function') return expand((el.type as (p: object) => unknown)(el.props));
+  return { ...el, props: { ...el.props, children: expand(el.props.children) } };
+}
+function all(node: unknown, out: El[] = []): El[] {
+  if (Array.isArray(node)) node.forEach((n) => all(n, out));
+  else if (node && typeof node === 'object' && 'props' in node) {
+    out.push(node as El);
+    all((node as El).props.children, out);
+  }
+  return out;
+}
+const render = (c: unknown, props: object): unknown =>
+  expand(createElement(c as never, props as never) as ReactElement);
+const buttons = (tree: unknown) =>
+  all(tree).filter((e) => e.props['accessibilityRole'] === 'button');
+const press = (e: El | undefined) => (e?.props['onPress'] as () => void)();
+
+describe('review P1 9: a card line in the cart is the − n + stepper (phone)', () => {
+  it('a typed number keeps the cart rule (1 to 50); empty keeps; 0 only on a card line', () => {
+    expect(m.typedUnits('', 4)).toBe(4);
+    expect(m.typedUnits('7', 4)).toBe(7);
+    expect(m.typedUnits('99', 4)).toBe(50);
+    expect(m.typedUnits('0', 4)).toBe(1);
+    expect(m.typedUnits('0', 4, 0)).toBe(0);
+    expect(m.typedUnits('', 4, 0)).toBe(4);
+  });
+
+  it('the card stepper: − at 1 removes (0), + stops at 50, a typed number is sent', () => {
+    const onUnits = vi.fn();
+    const at1 = render(ui.CardStepperView, {
+      units: 1,
+      name: 'Nova Book',
+      busy: false,
+      note: null,
+      onUnits,
+    });
+    const [less, more] = buttons(at1);
+    expect(less?.props['accessibilityLabel']).toBe('Remove from cart');
+    expect((less?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(false);
+    press(less);
+    expect(onUnits).toHaveBeenLastCalledWith(0);
+    press(more);
+    expect(onUnits).toHaveBeenLastCalledWith(2);
+    const input = all(at1).find((e) => e.type === 'TextInput');
+    (input?.props['onSubmitEditing'] as (e: unknown) => void)({ nativeEvent: { text: '12' } });
+    expect(onUnits).toHaveBeenLastCalledWith(12);
+    const at50 = render(ui.CardStepperView, {
+      units: 50,
+      name: 'Nova Book',
+      busy: false,
+      note: 'A cart holds at most 40 products.',
+      onUnits,
+    });
+    expect((buttons(at50)[1]?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('the product page stepper still stops at 1', () => {
+    const [less] = buttons(render(ui.Stepper, { units: 1, onUnits: vi.fn() }));
+    expect((less?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
+  });
+});
