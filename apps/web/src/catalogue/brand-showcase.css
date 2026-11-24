@@ -107,15 +107,15 @@
   color: #fff;
   text-decoration: none;
 }
-.bsc-slide-link picture,
-.bsc-slide-link img,
-.bsc-slide-link .bsc-made {
+.bsc-slide-link > picture,
+.bsc-slide-link > picture img,
+.bsc-slide-link > .bsc-made {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.bsc-slide-link img {
+.bsc-slide-link > picture img {
   object-fit: cover;
 }
 .bsc-slide-link:focus-visible {
@@ -129,6 +129,7 @@
   display: grid;
   gap: 4px;
   padding: 56px 16px 72px;
+  color: #fff;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.28) 60%, transparent);
 }
 .bsc-slide-link.is-made .bsc-slide-words {
@@ -295,6 +296,11 @@
   height: 100%;
   background: #fff;
 }
+.bsc-made-ph .ph-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .bsc-made.n-1 .bsc-made-ph {
   width: 40%;
 }
@@ -337,19 +343,19 @@
   aspect-ratio: 16 / 10;
   overflow: hidden;
 }
-.bsc-art picture,
-.bsc-art img,
-.bsc-art .bsc-made {
+.bsc-art > picture,
+.bsc-art > picture img,
+.bsc-art > .bsc-made {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.bsc-art img {
+.bsc-art > picture img {
   object-fit: cover;
   transition: transform 600ms ease;
 }
-.bsc-banner:hover .bsc-art img {
+.bsc-banner:hover .bsc-art > picture img {
   transform: scale(1.02);
 }
 .bsc-block {
@@ -595,5 +601,26 @@
   }
   .bsc-card-buy {
     align-self: end;
+  }
+}
+
+/* the app's link colour must not reach the banners' own buttons and words */
+.bs a.bsc-shop {
+  color: #fff;
+}
+.bs .bsc-sec.is-line a.bsc-shop {
+  color: #0f1111;
+}
+.bs a.bsc-slide-link,
+.bs .bsc-slide-words {
+  color: #fff;
+}
+@media (hover: hover) and (min-width: 768px) {
+  .bsc-slide-words,
+  .bsc-slide-link.is-made .bsc-slide-words {
+    padding-left: 72px;
+  }
+  .bsc-pill.is-left {
+    left: 72px;
   }
 }

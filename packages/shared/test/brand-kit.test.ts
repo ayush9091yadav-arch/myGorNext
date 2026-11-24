@@ -311,6 +311,7 @@ describe('the showcase', () => {
     const laptop = sc.sections.find((s) => s.key === 'cat-laptop')!;
     expect(laptop.tagline).toBe('6 models · 8 to 24 GB RAM');
     expect(laptop.products[0]!.specLine).toContain('Ryzen 3');
+    expect(laptop.products[0]!.specLine).toMatch(/\d+ GB RAM · \d+ GB SSD/);
     expect(laptop.products[0]!.title).toMatch(/^HP \d/);
     expect(laptop.title).toBe('Laptops');
     expect(laptop.total).toBe(6);

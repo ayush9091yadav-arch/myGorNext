@@ -230,6 +230,24 @@ export function featuredTitle(name: string, brand: string): string {
   return t === '' ? name.trim() : t;
 }
 
+/**
+ * Ruling 423: a featured card's spec line, Amazon's "Core 5 · 16GB RAM · 512GB SSD · 15.6"": a
+ * computer's processor, RAM, storage (SSD when its name says so), own graphics and screen, read
+ * from its name (Ruling 415); any other product's usual spec line.
+ */
+export function featuredSpecLine(name: string, s: ItemSpecs | null): string | null {
+  if (s?.kind !== 'computer') return specLine(s);
+  const ssd = /\bssd\b/i.test(name);
+  const parts = [
+    s.processor,
+    s.ram === null ? null : `${s.ram} RAM`,
+    s.storage === null ? null : ssd && !/ssd/i.test(s.storage) ? `${s.storage} SSD` : s.storage,
+    s.graphics !== null && s.graphics !== 'Integrated' ? s.graphics : null,
+    s.screen,
+  ].filter((x): x is string => x !== null && x !== '');
+  return parts.length === 0 ? null : parts.join(' · ');
+}
+
 // ---------------------------------------------------------------------------------------------
 // Building it (pure: the API reads the rows, this decides)
 // ---------------------------------------------------------------------------------------------
@@ -283,7 +301,7 @@ export function buildShowcase(input: {
     list.slice(0, SHOWCASE_FEATURED_MAX).map((i) => ({
       id: i.id,
       title: featuredTitle(i.name, name),
-      specLine: specLine(i.specs),
+      specLine: featuredSpecLine(i.name, i.specs),
     }));
   const groupsOf = (list: readonly ShowcaseItem[]) =>
     [...new Set(list.map((i) => i.groupSlug))].slice(0, 8);
