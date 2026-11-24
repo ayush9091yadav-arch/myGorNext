@@ -42,6 +42,7 @@ export * from './product-offers.js';
 export * from './offer-explainer.js';
 export * from './doc-refs.js';
 export * from './product-page.js';
+export * from './product-share.js';
 export * from './shop-menu.js';
 export * from './search.js';
 export * from './query-cache.js';

@@ -2273,3 +2273,22 @@ beside the name and "See all <group>"; two share the row; three or more scroll (
 in a grid (computer). Each card's photos fill a square: 1 fills it, 2 side by side, 3 one tall
 and two, 4 a 2 x 2. Phone cards are about 190 px high.
 Why: owner's word. Undo: revert the merge; the focus points are optional (50%, 50% by default).
+
+## Ruling 426 (owner 24-11-2026, decided by Fable for the owner): share a product
+
+The owner: "add option to share product!". A dealer usually shares a product with their own
+customer, so what is shared is the product only.
+(a) **Where.** A Share icon at the top right of the product's details, on the brand line
+("Visit the HP store"), as Amazon's; 44 px / pt. Not on product cards.
+(b) **How.** The phone opens its share sheet (React Native `Share`: WhatsApp and the rest). The
+web uses the browser's share sheet where there is one, else copies the text and shows "Link
+copied"; closing the sheet says nothing.
+(c) **What.** One fact per line, a line left out when it is empty or a placeholder: the product's
+name; the brand, with "Model X" when the name does not carry the model ("@" code cut); the key
+specs line; "Warranty: X"; the link `https://my.gronext.in/#product/<id>` (the web app's own
+product route: a dealer signs in and lands on it; the customer reads the text). Built by one
+shared function (`productShareText`) that reads only those fields: never a price (NLC), an
+offer, a stock word, a badge, credit or anything about the dealer's account.
+(d) **No photo.** Text and a picture in one share would need a new native module
+(`react-native-share`) and the photos sit behind sign-in; skipped. No new dependency.
+Why: owner's word. Undo: remove the Share button (web `ShareButton`, phone `ShareProductButton`).
