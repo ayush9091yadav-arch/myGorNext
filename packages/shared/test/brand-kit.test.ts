@@ -329,6 +329,15 @@ describe('the showcase', () => {
     expect(sc.slides[0]!.target).toEqual({ type: 'groups', slugs: ['laptop'] });
   });
 
+  it('a picture of the whole range opens the brand, with what the brand holds', () => {
+    const range = { ...ART[0]!, stem: 'hp-hero-range', category: null };
+    const s = buildShowcase({ kit: hp, brandName: 'HP', items, art: [ART[0]!, range] });
+    const open = s.slides.find((x) => x.id === 'art-hp-hero-range')!;
+    expect(open.headline).toBe('Shop HP');
+    expect(open.target).toEqual({ type: 'all' });
+    expect(open.sub).toMatch(/^\d+ products · Laptops, /);
+  });
+
   it('designs slides from real product photos when there is no art', () => {
     const s = buildShowcase({ kit: hp, brandName: 'HP', items, art: [] });
     expect(s.slides.length).toBeGreaterThan(0);

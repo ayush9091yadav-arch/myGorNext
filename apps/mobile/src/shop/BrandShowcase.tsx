@@ -369,6 +369,13 @@ function BannerArt({ x, tall }: { x: ShowcaseSection; tall?: boolean }) {
     <View style={[s.bannerArt, tall && s.bannerArtTall]}>
       {x.image !== null ? (
         <ArtPicture uri={x.image.narrow} label={x.image.alt} style={s.fill} />
+      ) : x.kind !== 'line' && x.photos.length > 0 ? (
+        // no art: one big real product photo on the brand's tint (no small tiles)
+        <View style={[s.fill, s.single, { backgroundColor: blockColors(x.color).band }]}>
+          <View style={s.singlePlate}>
+            <Photo id={x.photos[0]!.id} style={s.platePhoto} />
+          </View>
+        </View>
       ) : (
         <>
           <Wash id={`bw-${x.key}`} from={x.color} to={blockColors(x.color).band} />
@@ -616,6 +623,15 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   plateBig: { width: '64%' },
+  single: { alignItems: 'center', justifyContent: 'center' },
+  singlePlate: {
+    height: '84%',
+    aspectRatio: 1,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    padding: 8,
+    overflow: 'hidden',
+  },
   platePhoto: { width: '100%', height: '100%', backgroundColor: '#FFFFFF' },
   // banners
   section: { marginHorizontal: 12, marginTop: 12, gap: 8 },
@@ -671,10 +687,11 @@ const s = StyleSheet.create({
     aspectRatio: 1,
     alignSelf: 'center',
     borderRadius: 8,
-    backgroundColor: '#F7F8F8',
+    backgroundColor: '#FFFFFF',
+    padding: 4,
     overflow: 'hidden',
   },
-  featPhoto: { width: '100%', height: '100%', backgroundColor: '#F7F8F8' },
+  featPhoto: { width: '100%', height: '100%', backgroundColor: '#FFFFFF' },
   featAdd: { width: '58%' },
   seeAll: {
     minHeight: 44,

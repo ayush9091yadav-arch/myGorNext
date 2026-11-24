@@ -72,11 +72,11 @@ export function TileList({ tiles, label }: { tiles: readonly MenuTile[]; label?:
             {x.logo && 'brand' in x.open ? (
               // Ruling 423: a brand tile shows the brand's official logo
               <span className="ph-box cg-logo">
-                <BrandLogo slug={x.open.brand} box={{ w: 72, h: 48 }} fill={0.5} decorative />
+                <BrandLogo slug={x.open.brand} box={{ w: 80, h: 52 }} fill={0.55} decorative />
               </span>
             ) : x.logo && 'list' in x.open && x.open.list.brand ? (
               <span className="ph-box cg-logo">
-                <BrandLogo slug={x.open.list.brand} box={{ w: 72, h: 48 }} fill={0.5} decorative />
+                <BrandLogo slug={x.open.list.brand} box={{ w: 80, h: 52 }} fill={0.55} decorative />
               </span>
             ) : (
               <Photo id={x.photo} alt="" name={x.key.startsWith('b-') ? x.label : undefined} />

@@ -327,6 +327,28 @@
   width: 31%;
 }
 
+/* a banner without art: one big real product photo straight on the brand tint */
+.bsc-made.is-single {
+  justify-content: center;
+  padding: 6%;
+  background: var(--bsc-band);
+}
+.bsc-made.is-single .bsc-made-ph {
+  width: auto;
+  height: 88%;
+  max-width: 88%;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.bsc-made.is-single .ph-box {
+  background: transparent;
+}
+.bsc-made.is-single .ph-box img {
+  mix-blend-mode: multiply;
+}
+
 /* ---------------- the colour banners ---------------- */
 .bsc {
   display: flex;
@@ -426,7 +448,9 @@
 .bsc-sec.is-line .bsc-block {
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-end;
   gap: 12px;
+  padding-bottom: 4px;
 }
 .bsc-sec.is-line .bsc-title {
   font-size: 32px;
@@ -462,10 +486,16 @@
     align-items: flex-end;
     padding: 28px 28px 18px;
   }
+  .bsc-block {
+    container-type: inline-size;
+  }
+  /* one line, never broken inside a word: the size follows the column */
   .bsc-title {
-    font-size: min(var(--bsc-fs-wide), 7.2vw);
-    white-space: normal;
-    overflow-wrap: anywhere;
+    font-size: max(28px, min(var(--bsc-fs-wide), calc(100cqi / var(--bsc-em))));
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+    hyphens: none;
   }
   .bsc-band {
     flex-direction: column;
@@ -477,6 +507,13 @@
   }
   .bsc-sec.is-line .bsc-title {
     font-size: 44px;
+  }
+  .bsc-sec.is-line .bsc-art {
+    min-height: 260px;
+  }
+  .bsc-sec.is-line .bsc-band {
+    flex: 0 0 auto;
+    padding-top: 8px;
   }
 }
 
@@ -496,7 +533,7 @@
 .bsc-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 128px;
+  grid-template-columns: minmax(0, 1fr) 40%;
   grid-template-rows: 1fr auto;
   column-gap: 14px;
   padding: 16px;
@@ -541,12 +578,13 @@
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 8px;
-  background: var(--photo-bg);
+  background: #fff;
 }
 .bsc-card-ph .ph-box {
   width: 100%;
   height: 100%;
-  padding: 10%;
+  padding: 8px;
+  background: #fff;
 }
 .bsc-card-buy {
   grid-column: 1;
@@ -586,8 +624,16 @@
     display: grid;
   }
   .bsc-card {
-    grid-template-columns: minmax(0, 1fr) 160px;
+    grid-template-columns: minmax(0, 1fr) 200px;
     padding: 20px;
+  }
+  /* one product: one full-width card, its photo larger */
+  .bsc-cards.n-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bsc-cards.n-1 .bsc-card {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    align-items: center;
   }
 }
 @media (min-width: 1200px) {

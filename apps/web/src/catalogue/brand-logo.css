@@ -19,3 +19,10 @@
   align-items: center;
   height: 28px;
 }
+/* the photo box's own padding must not squeeze the logo: logoFit already leaves the room */
+.ph-box.cg-logo > img.blogo {
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  background: none;
+}

@@ -66,17 +66,20 @@ function MadeArt({
   photos,
   from,
   to,
+  single,
 }: {
   photos: readonly { id: string }[];
   from: string;
   to: string;
+  /** A banner: one big product photo straight on the tint, no white tiles. */
+  single?: boolean;
 }) {
   return (
     <span
-      className={cx('bsc-made', `n-${Math.min(3, photos.length)}`)}
+      className={cx('bsc-made', `n-${Math.min(3, photos.length)}`, single && 'is-single')}
       style={{ '--made-a': from, '--made-b': to } as CSSProperties}
     >
-      {photos.slice(0, 3).map((p) => (
+      {photos.slice(0, single ? 1 : 3).map((p) => (
         <span key={p.id} className="bsc-made-ph">
           <Photo id={p.id} alt="" />
         </span>
@@ -258,6 +261,8 @@ function Banner({ d, s }: { d: Store; s: ShowcaseSection }) {
     '--bsc-band': line ? '#232323' : c.band,
     '--bsc-fs': `${bannerTitleSize(s.title, 'phone')}px`,
     '--bsc-fs-wide': `${bannerTitleSize(s.title, 'wide')}px`,
+    // the name's width in em (about 0.6 a letter): the wide title fits its column on one line
+    '--bsc-em': (0.6 * Math.max(4, s.title.length)).toFixed(2),
   } as CSSProperties;
   const lineName = s.line ? (kit?.lines.find((l) => l.key === s.line)?.name ?? s.title) : s.title;
   return (
@@ -271,7 +276,12 @@ function Banner({ d, s }: { d: Store; s: ShowcaseSection }) {
           {s.image ? (
             <ArtPicture img={s.image} sizes="(min-width: 1024px) 860px, 100vw" />
           ) : (
-            <MadeArt photos={s.photos} from={s.color} to={line ? '#3A3A3A' : c.band} />
+            <MadeArt
+              photos={s.photos}
+              from={s.color}
+              to={line ? '#3A3A3A' : c.band}
+              single={!line}
+            />
           )}
         </a>
         <div className="bsc-block">

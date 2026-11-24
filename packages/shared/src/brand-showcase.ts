@@ -414,6 +414,15 @@ export function buildShowcase(input: {
     // A hero picture leads to the banner of what it shows ("HP laptops"); a second picture of
     // the same thing, or one of the whole range, opens the brand ("Shop HP", once). Never two
     // slides with one headline: real-photo slides fill in for the next banners.
+    // the brand-wide slide: "34 products · Laptops, All-in-ones, Tablets" (the banners it holds)
+    const cats = sections.filter((x) => x.kind === 'category').map((x) => x.title);
+    const rangeLine = [
+      `${items.length} ${items.length === 1 ? 'product' : 'products'}`,
+      cats.slice(0, 3).join(', ') + (cats.length > 3 ? ` +${cats.length - 3} more` : ''),
+    ]
+      .filter((x) => x !== '')
+      .join(' · ')
+      .slice(0, 90);
     const shown = new Set<string>();
     for (const a of art.filter((x) => x.kind === 'hero')) {
       if (slides.length >= SHOWCASE_SLIDES_MAX) break;
@@ -442,7 +451,7 @@ export function buildShowcase(input: {
               : sec.kind === 'gaming'
                 ? `${name} gaming`
                 : `${name} ${sec.title.toLowerCase()}`,
-        sub: sec?.tagline ?? `${items.length} ${items.length === 1 ? 'product' : 'products'}`,
+        sub: sec?.tagline ?? rangeLine,
         image: artImage(a),
         photos: [],
         target: sec?.target ?? { type: 'all' },

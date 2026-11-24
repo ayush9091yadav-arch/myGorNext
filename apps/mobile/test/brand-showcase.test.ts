@@ -382,9 +382,8 @@ describe('the store with its showcase', () => {
     expect(all(off.tree).some((e) => e.type === ord.QuickAdd)).toBe(false);
   });
 
-  it('a designed banner (no art) shows real product photos on the brand colours', () => {
+  it('a designed banner (no art) shows one big real product photo on the brand colours', () => {
     const { tree } = view({}, { group: 'aio' });
-    expect(all(tree).some((e) => e.type === 'LinearGradient')).toBe(true);
     expect(all(tree).filter((e) => e.type === ui.Photo).length).toBeGreaterThan(0);
   });
 });
