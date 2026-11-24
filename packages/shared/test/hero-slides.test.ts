@@ -240,6 +240,15 @@ describe('heroLayout: the row measured from real widths', () => {
     expect(third!.z).toBeLessThan(f!.z);
   });
 
+  it('Fable check 2: phone, a tall 3rd that would hide behind the 1st leaves a two-product row', () => {
+    const w = { width: 1600, height: 1000 };
+    const tall = { width: 700, height: 1600 };
+    const l = heroLayout([w, w, tall], 'phone');
+    expect(l.map((x) => x.index)).toEqual([0, 1]);
+    expect(l[0]!.left + l[0]!.width).toBe(382);
+    expect(l[0]!.z).toBeGreaterThan(l[1]!.z);
+  });
+
   it('phone, three tall: a row, 6 px clear between them', () => {
     const t = { width: 700, height: 1600 };
     const [f, s, th] = heroLayout([t, t, t], 'phone');

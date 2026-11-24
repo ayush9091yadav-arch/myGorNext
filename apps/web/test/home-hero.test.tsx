@@ -160,7 +160,7 @@ describe('rich Home (Ruling 419, web)', () => {
             eyebrow: 'Just added',
             stage: 'new',
             cta: 'See all 3',
-            products: [prod(1, 1600, 1200), prod(2, 1600, 1100), prod(3, 700, 1600)],
+            products: [prod(1, 1600, 1200), prod(2, 1600, 1100), prod(3, 1600, 1000)],
           }),
           banner(3, {
             id: 'type-laptop',

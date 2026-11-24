@@ -478,14 +478,21 @@ export function heroLayout(
       x += sz[i]!.w;
     }
   });
+  let shown = list.length;
   if (behind !== null) {
     const f = at.get(0)!;
-    at.set(behind, {
-      left: Math.round(f.left + sz[0]!.w / 2 - sz[behind]!.w / 2),
-      floor: Math.round(f.floor - 0.44 * sz[0]!.h),
-    });
+    const floor = Math.round(f.floor - 0.44 * sz[0]!.h);
+    // Fable check 2: a tall product standing behind would show less than half of itself above
+    // the 1st: the row is the two products alone
+    const above = f.floor - sz[0]!.h - (floor - sz[behind]!.h);
+    if (heroTall(list[behind]!) && above < 0.5 * sz[behind]!.h) shown = 2;
+    else
+      at.set(behind, {
+        left: Math.round(f.left + sz[0]!.w / 2 - sz[behind]!.w / 2),
+        floor,
+      });
   }
-  return list.map((_, i) => {
+  return list.slice(0, shown).map((_, i) => {
     const p = at.get(i)!;
     return {
       index: i,
@@ -494,7 +501,7 @@ export function heroLayout(
       width: sz[i]!.w,
       height: sz[i]!.h,
       floor: p.floor,
-      z: list.length - i,
+      z: shown - i,
     };
   });
 }

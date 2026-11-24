@@ -207,7 +207,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
         products: [
           prod(1, 1600, 1200),
           prod(2, 1600, 1100),
-          prod(3, 700, 1600),
+          prod(3, 1600, 1000),
           prod(4, 1600, 900),
         ],
       }),
