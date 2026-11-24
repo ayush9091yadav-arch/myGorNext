@@ -79,7 +79,7 @@ export function SearchHistoryPanel({
             >
               <View style={h.logo}>
                 {hasBrandLogo(b.slug) ? (
-                  <BrandLogo slug={b.slug} box={{ w: 40, h: 18 }} />
+                  <BrandLogo slug={b.slug} box={{ w: 56, h: 22 }} fill={0.5} />
                 ) : (
                   <Icon name="shop" size={18} color={t.ink600} />
                 )}
@@ -238,7 +238,7 @@ export function SearchHistoryRows({
 const h = StyleSheet.create({
   // Ruling 424: a brand store suggestion's logo box
   logo: {
-    width: 48,
+    width: 64,
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',

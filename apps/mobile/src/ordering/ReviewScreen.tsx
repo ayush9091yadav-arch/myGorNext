@@ -28,7 +28,7 @@ import { Icon } from '../account/icons';
 import { BackRow, ClampedName } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { queryCache } from '../offline/cache';
-import { DeliveryChoiceView, PickupBlockText } from './Delivery';
+import { DeliveryChoiceView, PickupBlockText, RadioMark, optStyles } from './Delivery';
 import { useOfflineStatus } from '../offline/useOffline';
 import { success, warning } from '../haptics';
 import { errorCode, errorText, orderingApi } from './api';
@@ -48,7 +48,7 @@ export function ShipToPicker({
   disabled: boolean;
 }) {
   return (
-    <View accessibilityLabel="Deliver to" style={v.picker}>
+    <View accessibilityRole="radiogroup" accessibilityLabel="Deliver to" style={v.picker}>
       {items.map((a) => {
         const on = a.id === value;
         return (
@@ -58,19 +58,17 @@ export function ShipToPicker({
             accessibilityState={{ checked: on, disabled }}
             disabled={disabled}
             onPress={() => onPick(a.id)}
-            style={[v.addr, on && v.addrOn]}
+            style={[optStyles.opt, v.addr, on && optStyles.optOn]}
           >
-            <View style={[v.radio, on && v.radioOn]}>{on && <View style={v.dot} />}</View>
-            <View style={o.grow}>
-              <Text style={v.addrName}>
-                {shipToLabel(a.name)}
-                {a.isDefault ? '  ·  Default' : ''}
-              </Text>
-              {a.lines.map((l, i) => (
-                <Text key={i} style={o.sub}>
-                  {l}
-                </Text>
-              ))}
+            <View style={v.addrMark}>
+              <RadioMark on={on} />
+            </View>
+            <View style={[o.grow, v.addrBody]}>
+              <View style={v.addrHead}>
+                <Text style={v.addrName}>{shipToLabel(a.name)}</Text>
+                {a.isDefault && <Text style={v.tag}>Default</Text>}
+              </View>
+              {a.lines.length > 0 && <Text style={v.addrLines}>{a.lines.join(', ')}</Text>}
             </View>
           </Pressable>
         );
@@ -479,28 +477,22 @@ export function ReviewScreen({
 
 const v = StyleSheet.create({
   picker: { gap: 8, marginBottom: 8 },
-  addr: {
-    flexDirection: 'row',
-    gap: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: r.tile,
+  addr: { alignItems: 'flex-start' },
+  addrMark: { paddingTop: 1 },
+  addrBody: { gap: 4 },
+  addrHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  addrName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.btnText },
+  addrLines: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  tag: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: t.amber100,
+    color: t.amber800,
+    fontFamily: fontFamily.semibold,
+    fontSize: 12,
   },
-  addrOn: { borderColor: t.amber500, backgroundColor: t.amber100 },
-  radio: {
-    width: 20,
-    height: 20,
-    marginTop: 1,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: t.ink500,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOn: { borderColor: t.ink900 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: t.ink900 },
-  addrName: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   line: {
     flexDirection: 'row',
     gap: 12,

@@ -380,18 +380,16 @@ describe('#checkout', () => {
     const user = await open('#checkout');
     const godown = await screen.findByRole('radio', { name: /Godown/ });
     expect(godown).toBeChecked();
-    // Ruling 341: every SAP address line, the name tidied ("Ship To" reads "Main address").
+    // Ruling 341: every SAP address line, the name tidied ("Ship To" reads "Main address"); the
+    // lines read as one address under the name (Amazon checkout), not a tall stack.
     const godownCard = within(godown.closest('label')!);
-    for (const l of [
-      'Godown',
-      'Plot 4, Estate Lane',
-      'Behind Test Bank',
-      'Ring Road',
-      'Ahmedabad – 380015',
-      'Gujarat',
-    ])
-      expect(godownCard.getByText(l)).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /^Main address12 Market Road/ })).not.toBeChecked();
+    expect(godownCard.getByText('Godown')).toBeInTheDocument();
+    expect(
+      godownCard.getByText(
+        'Plot 4, Estate Lane, Behind Test Bank, Ring Road, Ahmedabad – 380015, Gujarat',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^Main address\s*12 Market Road/ })).not.toBeChecked();
     expect(visible()).not.toMatch(/Ship To/);
     // Ruling 276: the summary column shows the cart before the review, the review with the
     // send button after; the reference's example is a hint, not a placeholder.

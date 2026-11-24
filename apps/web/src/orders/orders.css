@@ -306,8 +306,10 @@
   display: grid;
   gap: 8px;
 }
-/* Ruling 402: "How do you want it?" Two choices side by side (stacked on a phone), then the
-   addresses or the pickup booking under them. The day chips are the one strip that scrolls. */
+/* Ruling 402: "How do you want it?" Two option cards side by side (stacked on a phone), the same
+   height, then the addresses or the pickup booking under them. Amazon checkout: a 1px grey edge,
+   the chosen one a 2px orange-yellow edge on a light amber tint (border + inset ring, so nothing
+   moves), a real radio. The day chips are the one strip that scrolls. */
 .co-how {
   display: grid;
   gap: 12px;
@@ -316,48 +318,116 @@
   border: 0;
   min-width: 0;
 }
+.co-how > .sec-head {
+  margin-bottom: 0;
+}
 .how-pick {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 @media (min-width: 560px) {
   .how-pick {
     grid-template-columns: 1fr 1fr;
   }
 }
-.how {
+.how,
+.ship {
   display: flex;
+  align-items: flex-start;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--line-300);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--r-tile);
   background: var(--surface);
   cursor: pointer;
 }
-.how-on {
-  border-color: var(--amber-500);
-  background: var(--color-note-bg);
-  box-shadow: inset 0 0 0 1px var(--amber-500);
+.how {
+  align-items: center;
+  min-height: 72px;
+  padding: 14px 16px;
 }
-.how input {
+.how:hover,
+.ship:hover {
+  border-color: var(--color-input-edge);
+}
+.how-on,
+.ship-on,
+.how-on:hover,
+.ship-on:hover {
+  border-color: var(--color-cta);
+  background: var(--color-note-bg);
+  box-shadow: inset 0 0 0 1px var(--color-cta);
+}
+.how:has(:focus-visible),
+.ship:has(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.co-how:disabled .how,
+.co-how:disabled .ship {
+  cursor: default;
+}
+/* The radio itself: a 20px ring; chosen, a dark dot inside a dark ring. */
+.app .how-radio {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
   width: 20px;
   height: 20px;
-  margin-top: 2px;
-  accent-color: var(--ink-900);
+  margin: 0;
+  border: 1.5px solid var(--color-input-edge);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: inherit;
+}
+.app .how-radio::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transform: scale(0);
+  background: var(--color-text);
+}
+.app .how-radio:checked {
+  border-color: var(--color-text);
+}
+.app .how-radio:checked::before {
+  transform: scale(1);
+}
+.app .how-radio:focus-visible {
+  outline: none;
+}
+.ship .how-radio {
+  margin-top: 1px;
+}
+.how-ic {
+  color: var(--color-text);
+}
+.how-on .how-ic .fl {
+  fill: var(--amber-100);
 }
 .how-body {
   display: grid;
   gap: 2px;
+  min-width: 0;
+}
+.how-title {
   font-size: 15px;
+  line-height: 20px;
+  color: var(--color-text);
 }
 .how-sub {
   font-size: 13px;
-  color: var(--ink-700);
+  line-height: 18px;
+  color: var(--color-text-muted);
 }
+/* What the choice needs, under the cards: a hairline, then the addresses or the booking. */
 .how-more {
   display: grid;
   gap: 8px;
   min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
 }
 .pk-label {
   margin-top: 6px;
@@ -376,7 +446,7 @@
 }
 .pk-day,
 .pk-slot {
-  border: 1px solid var(--line-300);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--r-tile);
   background: var(--surface);
   color: var(--ink-900);
@@ -410,9 +480,9 @@
   font-weight: 600;
 }
 .pk-on {
-  border-color: var(--amber-500);
-  background: var(--color-tint);
-  box-shadow: inset 0 0 0 1px var(--amber-500);
+  border-color: var(--color-cta);
+  background: var(--color-note-bg);
+  box-shadow: inset 0 0 0 1px var(--color-cta);
 }
 .pk-day:focus-visible,
 .pk-slot:focus-visible {
@@ -449,35 +519,25 @@
   font-weight: 600;
 }
 .ship {
-  display: flex;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--line-300);
-  border-radius: var(--r-tile);
-  background: var(--surface);
-  cursor: pointer;
-}
-.ship-on {
-  border-color: var(--amber-500);
-  background: var(--color-note-bg);
-  box-shadow: inset 0 0 0 1px var(--amber-500);
-}
-.ship input {
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
-  accent-color: var(--ink-900);
+  padding: 12px 16px;
 }
 .ship-body {
   display: grid;
-  gap: 2px;
+  gap: 4px;
+  min-width: 0;
   font-size: 14px;
+  line-height: 20px;
 }
-.ship-body .tag {
-  justify-self: start;
+.ship-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--color-text);
 }
 .ship-line {
-  color: var(--ink-700);
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
 }
 .co-lines {
   display: grid;
@@ -507,6 +567,22 @@
 }
 .co-total {
   margin-top: 10px;
+}
+/* The review's total: the words left, the figure right (as each line's total above it), and the
+   note under it in the quiet grey of the other hints. */
+.checkout .co-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-weight: 700;
+}
+.checkout .co-review .sum-note {
+  margin-top: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-muted);
 }
 .co-facts {
   display: grid;

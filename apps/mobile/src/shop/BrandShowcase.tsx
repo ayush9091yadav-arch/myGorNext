@@ -29,7 +29,7 @@ import {
 } from '@mygronext/shared';
 import { QuickAdd } from '../ordering/ui';
 import { fontFamily, t } from '../theme';
-import { ArtPicture, LogoMark, logoSource } from './BrandLogo';
+import { FocalArt, LogoMark, logoSource } from './BrandLogo';
 import { CardPrice, Photo, priceView } from './ui';
 
 /**
@@ -98,7 +98,7 @@ export function WelcomeHeader({
             uri={uri}
             aspect={aspect}
             weight={kit.weight}
-            box={{ w: 72, h: 44 }}
+            box={{ w: 92, h: 44 }}
             name={kit.name}
             fill={0.55}
           />
@@ -226,7 +226,7 @@ export function SlideFace({
       style={[s.slide, { width }]}
     >
       {img !== null ? (
-        <ArtPicture uri={img.narrow} label={img.alt} style={s.fill} />
+        <FocalArt img={img} aspect={16 / 9} style={s.fill} />
       ) : (
         <>
           <Wash
@@ -368,7 +368,7 @@ function BannerArt({ x, tall }: { x: ShowcaseSection; tall?: boolean }) {
   return (
     <View style={[s.bannerArt, tall && s.bannerArtTall]}>
       {x.image !== null ? (
-        <ArtPicture uri={x.image.narrow} label={x.image.alt} style={s.fill} />
+        <FocalArt img={x.image} aspect={tall ? 4 / 3 : 16 / 10} style={s.fill} />
       ) : x.kind !== 'line' && x.photos.length > 0 ? (
         // no art: one big real product photo on the brand's tint (no small tiles)
         <View style={[s.fill, s.single, { backgroundColor: blockColors(x.color).band }]}>
@@ -553,7 +553,13 @@ const s = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     overflow: 'hidden',
   },
-  logoBox: { width: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  logoBox: {
+    width: 92,
+    minHeight: 44,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   welcomeText: { flex: 1, gap: 2 },
   welcomeTitle: {
     fontFamily: fontFamily.bold,

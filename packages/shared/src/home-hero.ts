@@ -396,13 +396,13 @@ export interface Shortcut {
   label: string;
 }
 
-/**
+/*
  * Ruling 424 (owner, 24-11-2026): the shortcut row is one look: every circle the same neutral
  * grey; a section (Brand offers, Bundles, New launches, Orders, Outstanding, Letters) shows its
  * dark icon, never a product standing in for it; Wish List and Buy again may show the person's
- * own product; Shop by brand shows real brand logos (Ruling 423), these, in this order.
+ * own product. Shop by brand is brand-neutral (owner 24-11: "don't feature any particular
+ * brand there"): its own icon, never a brand's logo or name.
  */
-export const SHORTCUT_BRAND_LOGOS = ['hp', 'asus', 'lenovo'] as const;
 
 /**
  * The shortcut row (Ruling 407), in order, for what this person may open: Brand offers, Bundles,
@@ -426,6 +426,7 @@ export function shortcutsFor(may: {
   if (may.orders) out.push({ key: 'orders', label: 'Orders' });
   if (may.outstanding) out.push({ key: 'outstanding', label: 'Outstanding' });
   if (may.letters) out.push({ key: 'letters', label: 'Letters' });
-  if (may.catalogue) out.push({ key: 'brands', label: 'Shop by brand' });
+  // owner 24-11: "Shop by brand" wrapped to two lines under its circle; "Brands" fits one
+  if (may.catalogue) out.push({ key: 'brands', label: 'Brands' });
   return out;
 }

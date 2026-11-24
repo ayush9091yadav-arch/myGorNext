@@ -85,7 +85,7 @@ describe('layout maths (Ruling 394)', () => {
 });
 
 describe('the menu rail (Ruling 394)', () => {
-  test('Top picks, the categories, Brands and Customer offers, each with a real photo', () => {
+  test('categories show a group photo; Top picks, Brands and Customer offers their own icon', () => {
     const h = home({ newLaunches: [card(1), card(2, { photo: ph(5) })] });
     const e = menuEntries(h, {
       all: [card(3, { photo: ph(6) })],
@@ -93,18 +93,19 @@ describe('the menu rail (Ruling 394)', () => {
       offered: [card(4), card(5, { photo: ph(7) })],
     });
     expect(e.map((x) => [x.id, x.label, x.photo])).toEqual([
-      ['top', 'Top picks', ph(5).id],
+      ['top', 'Top picks', null],
       ['IT', 'IT', ph(1).id],
       ['CE', 'Consumer electronics', ph(2).id],
-      ['brands', 'Brands', ph(6).id],
-      ['offers', 'Customer offers', ph(7).id],
+      // owner 24-11: one product (a geyser) never stands for every brand
+      ['brands', 'Brands', null],
+      ['offers', 'Customer offers', null],
     ]);
   });
 
-  test('no brands and no offers: no such entries; nothing new: Top picks uses a group photo', () => {
+  test('no brands and no offers: no such entries', () => {
     const e = menuEntries(home(), { brands: 0 });
     expect(e.map((x) => x.id)).toEqual(['top', 'IT', 'CE']);
-    expect(e[0]?.photo).toBe(ph(1).id);
+    expect(e[0]?.photo).toBeNull();
     const bare = menuEntries(home({ categories: [] }), { brands: 0, offered: [] });
     expect(bare).toEqual([]);
   });

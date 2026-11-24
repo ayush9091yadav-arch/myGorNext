@@ -184,7 +184,9 @@
       "what": "young man in a denim jacket smiling while typing on a silver ASUS Vivobook at a desk",
       "pageUrl": "https://www.asus.com/in/laptops/for-home/vivobook/",
       "imageUrl": "https://www.asus.com/WebsitesBanner/IN/banners/hh8tdnoyvn9v36ug/hh8tdnoyvn9v36ug-0_0_desktop_0_1X.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 45,
+      "fy": 25
     },
     {
       "name": "asus-hero-classroom",
@@ -200,7 +202,9 @@
       "what": "smiling school students working on ASUS laptops in a bright classroom",
       "pageUrl": "https://www.asus.com/in/laptops/for-home/vivobook/",
       "imageUrl": "https://dlcdnwebimgs.asus.com/gain/90752905-e588-476f-b91a-b1229f029bf5/.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 20
     },
     {
       "name": "asus-laptop-vivobook-go-15",
@@ -216,7 +220,9 @@
       "what": "ASUS Vivobook Go 15 laptops in black, green and silver on a grey and yellow stage",
       "pageUrl": "https://www.asus.com/in/laptops/for-home/vivobook/vivobook-go-15-oled-e1504f/",
       "imageUrl": "https://dlcdnwebimgs.asus.com/files/media/5e2878d7-7466-4222-9cb7-53e6c0e57781/v1/features/images/large/1x/s9/main.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 50
     },
     {
       "name": "asus-tuf-f16-container",
@@ -232,7 +238,9 @@
       "what": "ASUS TUF Gaming F16 laptop with lit keyboard inside a dark steel container",
       "pageUrl": "https://www.asus.com/in/laptops/for-gaming/tuf-gaming/asus-tuf-gaming-f16-2025/",
       "imageUrl": "https://dlcdnwebimgs.asus.com/files/media/47789293-2c75-4399-9cc0-04daeb806f68/v2/images/large/1x/performance1.webp",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 55,
+      "fy": 40
     },
     {
       "name": "bosch-hero-festive-kitchen",
@@ -248,7 +256,9 @@
       "what": "couple in festive Indian clothes in a dark modern kitchen with Bosch refrigerator, oven, dishwasher and washer-dryer",
       "pageUrl": "https://www.bosch-home.in/en",
       "imageUrl": "https://media3.bsh-group.com/Images/1600x/29767768_Festive_Web_Banners_V1-01_NEW.webp",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 40
     },
     {
       "name": "bosch-washing-machine-range",
@@ -264,7 +274,9 @@
       "what": "Bosch front-load washer with dryer stacked on top, flanked by two top-load washers in a sunlit room",
       "pageUrl": "https://www.bosch-home.in/en/category-page/washer-dryer",
       "imageUrl": "https://media3.bsh-group.com/Images/1600x/28833098_PLC-Web-Bannera.webp",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 70,
+      "fy": 60
     },
     {
       "name": "hp-hero-seaside-laptop",
@@ -280,7 +292,9 @@
       "what": "two young people sharing a dark blue HP laptop at a wooden table on a seaside deck",
       "pageUrl": "https://www.hp.com/in-en/laptops-and-2-in-1s/essential.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/worldwide/personal-computers/consumer/laptops-and-2-n-1s/essential/new-updates/quality-value-desktop@2x.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 55,
+      "fy": 25
     },
     {
       "name": "hp-hero-outdoor-movie",
@@ -296,7 +310,9 @@
       "what": "family watching a film on an HP laptop on a picnic blanket by a lake at sunset",
       "pageUrl": "https://www.hp.com/in-en/laptops-and-2-in-1s/essential.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/worldwide/personal-computers/consumer/laptops-and-2-n-1s/essential/new-updates/reliability@2x.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 55,
+      "fy": 35
     },
     {
       "name": "hp-hero-laptop-in-bed",
@@ -312,7 +328,9 @@
       "what": "woman lying on a bed working on a dark HP laptop",
       "pageUrl": "https://www.hp.com/in-en/laptops-and-2-in-1s/essential.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/worldwide/personal-computers/consumer/laptops-and-2-n-1s/essential/new-updates/lifestyle-versatility-desktop@2x.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 20
     },
     {
       "name": "hp-laptop-omnibook3",
@@ -328,7 +346,9 @@
       "what": "three silver HP OmniBook 3 laptops in a row with blue diagonal stripes behind",
       "pageUrl": "https://www.hp.com/in-en/home.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/worldwide/homepage/images/banners/omnibook-3.png",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 50
     },
     {
       "name": "hp-chromebook-desk",
@@ -344,7 +364,9 @@
       "what": "woman in a blue blazer working on a silver HP Chromebook at a wooden table",
       "pageUrl": "https://www.hp.com/in-en/laptops/home-laptops/chromebook.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/worldwide/personal-computers/consumer/laptops/home/chromebook/hero-image@2x.png",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 70,
+      "fy": 25
     },
     {
       "name": "hp-aio-home-office",
@@ -360,7 +382,9 @@
       "what": "man checking his phone beside a white HP All-in-One desktop in a bright room with plants",
       "pageUrl": "https://www.hp.com/in-en/desktops-and-all-in-ones.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/worldwide/personal-computers/consumer/desktops-and-all-in-ones/media@3x.png",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 60,
+      "fy": 20
     },
     {
       "name": "hp-tablet-omnipad-family",
@@ -376,7 +400,9 @@
       "what": "boy and woman each holding an HP OmniPad 12 tablet against a deep blue background",
       "pageUrl": "https://www.hp.com/in-en/laptops/home-laptops/omnipad.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/worldwide/laptops/home-laptops/omnistudio/omnibook/omnipad/image-hero-desktop@2x_min.png",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 55,
+      "fy": 20
     },
     {
       "name": "hp-victus-15-colours",
@@ -392,7 +418,9 @@
       "what": "two HP Victus 15 gaming laptops, mica silver and performance blue, seen from the back on white",
       "pageUrl": "https://www.hp.com/in-en/gaming-pc/laptops/2022-victus-15-intel.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/omen/worldwide/laptops/2022-victus-15-amd/update/Roku%20-%201566%20x%201484-trans.png",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 50
     },
     {
       "name": "hp-omen-15-keyboard",
@@ -408,7 +436,9 @@
       "what": "close-up of an HP OMEN 15 gaming laptop keyboard glowing with RGB lighting",
       "pageUrl": "https://www.hp.com/in-en/gaming-pc/laptops/2026-omen-15-amd.html",
       "imageUrl": "https://www.hp.com/content/dam/sites/omen/worldwide/laptops/2026-omen-15-amd/light-your-way.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 50
     },
     {
       "name": "kelvinator-ac-snowmen",
@@ -424,7 +454,9 @@
       "what": "white Kelvinator split air conditioner blowing cool air over three cartoon snowmen on a sofa",
       "pageUrl": "https://www.kelvinator.in/",
       "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/company/5/applications/6316f3d9c334522a29606e1d/theme/pictures/free/original/theme-image-1774513203552.jpeg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 30
     },
     {
       "name": "kelvinator-cooler-range",
@@ -440,7 +472,9 @@
       "what": "five Kelvinator air coolers of different sizes on a wooden floor against a lime green wall",
       "pageUrl": "https://www.kelvinator.in/",
       "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/company/5/applications/6316f3d9c334522a29606e1d/theme/pictures/free/original/theme-image-1738751668640.jpeg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 50,
+      "fy": 50
     },
     {
       "name": "midea-hero-fridge-range",
@@ -456,7 +490,9 @@
       "what": "a man and a woman leaning beside a range of Midea side-by-side, multi-door and mini refrigerators",
       "pageUrl": "https://www.midea.com/in/refrigerators",
       "imageUrl": "https://web-res.midea.com/content/dam/midea-aem/in/india-assets-new/plp-page/refrigerator/ref-banner-pc.jpg/jcr:content/renditions/ref-banner-pc.webp",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 60,
+      "fy": 40
     },
     {
       "name": "midea-hero-kitchen-double-door",
@@ -472,7 +508,9 @@
       "what": "black Midea double-door refrigerator in a bright white modular kitchen",
       "pageUrl": "https://www.midea.com/in",
       "imageUrl": "https://web-res.midea.com/content/dam/midea-aem/in/india-assets-new/homepage/category-tabs/8-12/double-door-ref-3840x1200-pc.jpg/jcr:content/renditions/double-door-ref-3840x1200-pc.webp",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 30,
+      "fy": 50
     },
     {
       "name": "midea-refrigerator-sbs",
@@ -488,7 +526,9 @@
       "what": "silver Midea side-by-side refrigerator with water dispenser in a sunlit dining room",
       "pageUrl": "https://www.midea.com/in",
       "imageUrl": "https://web-res.midea.com/content/dam/midea-aem/in/india-assets-new/homepage/category-tabs/C-ref-banner-pc.png/jcr:content/renditions/C-ref-banner-pc.webp",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 25,
+      "fy": 50
     },
     {
       "name": "midea-washing-machine-range",
@@ -504,7 +544,9 @@
       "what": "Midea top-load and front-load washing machines with laundry baskets against a white wall",
       "pageUrl": "https://www.midea.com/in/washing-machines",
       "imageUrl": "https://web-res.midea.com/content/dam/midea-aem/in/india-assets-new/plp-page/laundry/washing-machine-banner-pc.jpg/jcr:content/renditions/washing-machine-banner-pc.webp",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 75,
+      "fy": 50
     },
     {
       "name": "midea-dishwasher-kitchen",
@@ -520,23 +562,9 @@
       "what": "stainless steel Midea dishwasher under a grey kitchen counter in afternoon light",
       "pageUrl": "https://www.midea.com/in",
       "imageUrl": "https://web-res.midea.com/content/dam/midea-aem/in/india-assets-new/homepage/category-tabs/8-12/freestand-dishwasher-3840x1600-pc.jpg/jcr:content/renditions/freestand-dishwasher-3840x1600-pc.webp",
-      "date": "2026-11-24"
-    },
-    {
-      "name": "toshiba-hero-laundry-basket",
-      "brand": "toshiba",
-      "line": null,
-      "kind": "hero",
-      "category": "washing-machine",
-      "hasText": false,
-      "textSide": null,
-      "focal": "right",
-      "w": 1600,
-      "h": 708,
-      "what": "woman carrying a laundry basket beside a black Toshiba top-load washing machine",
-      "pageUrl": "https://www.toshiba-lifestyle.com/in/washing-machine",
-      "imageUrl": "https://web-res.midea.com/content/dam/toshiba-aem/in/bo-washing-machine/toshiba-washing-machine-banner-3.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 75,
+      "fy": 50
     },
     {
       "name": "toshiba-hero-sbs-kitchen",
@@ -552,7 +580,9 @@
       "what": "dark grey Toshiba side-by-side refrigerator against a white wall next to a bright kitchen",
       "pageUrl": "https://www.toshiba-lifestyle.com/in",
       "imageUrl": "https://web-res.midea.com/content/dam/toshiba-aem/in/refrigerator/side-by-side-refrigerator/toshiba-gr-rs682we-pmi/Destop-Web-Banner-16-jpg.jpeg/jcr:content/renditions/Destop-Web-Banner-16-jpg.webp",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "fx": 55,
+      "fy": 40
     },
     {
       "name": "toshiba-refrigerator-kitchen",
@@ -563,12 +593,15 @@
       "hasText": false,
       "textSide": null,
       "focal": "right",
-      "w": 1600,
+      "w": 1500,
       "h": 708,
       "what": "dark grey Toshiba double-door refrigerator in a modern wooden kitchen",
       "pageUrl": "https://www.toshiba-lifestyle.com/in/refrigerator",
       "imageUrl": "https://web-res.midea.com/content/dam/toshiba-aem/in/bo-home/toshiba-convertibleRefrigeratorBanner.jpeg/jcr:content/renditions/cq5dam.web.5000.5000.jpeg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "note": "re-cropped 24-11-2026: the corner red square (site decoration) removed",
+      "fx": 60,
+      "fy": 40
     },
     {
       "name": "toshiba-washing-machine-laundry",
@@ -579,12 +612,15 @@
       "hasText": false,
       "textSide": null,
       "focal": "right",
-      "w": 1600,
-      "h": 708,
-      "what": "woman sitting on a laundry counter next to a silver Toshiba front-load washing machine",
+      "w": 1420,
+      "h": 850,
+      "what": "silver Toshiba front-load washing machine against a white brick laundry wall",
       "pageUrl": "https://www.toshiba-lifestyle.com/in/washing-machine",
       "imageUrl": "https://web-res.midea.com/content/dam/toshiba-aem/in/bo-washing-machine/toshiba-washing-machine-banner-2.jpg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "note": "re-cropped 24-11-2026: the corner red square (site decoration) removed; cropped to the machine, the model (face cut off in the source) left out",
+      "fx": 78,
+      "fy": 60
     },
     {
       "name": "toshiba-dishwasher-open",
@@ -596,11 +632,14 @@
       "textSide": null,
       "focal": "center",
       "w": 1600,
-      "h": 686,
+      "h": 729,
       "what": "open silver Toshiba freestanding dishwasher loaded with plates on a white swirl background",
       "pageUrl": "https://www.toshiba-lifestyle.com/in/dishwasher",
       "imageUrl": "https://web-res.midea.com/content/dam/toshiba-aem/in/bo-dishwasher/toshiba-dishwasher-with-hygienic-safety.jpg/jcr:content/renditions/cq5dam.web.5000.5000.jpeg",
-      "date": "2026-11-24"
+      "date": "2026-11-24",
+      "note": "re-cropped 24-11-2026: the corner red square (site decoration) removed",
+      "fx": 55,
+      "fy": 50
     }
   ]
 }

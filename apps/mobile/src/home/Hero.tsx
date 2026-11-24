@@ -24,7 +24,6 @@ import {
   dayMonth,
   formatInr,
   nextBanner,
-  SHORTCUT_BRAND_LOGOS,
   type HeroCard,
   type HomeBanner,
   type ProductCard,
@@ -33,7 +32,6 @@ import {
 import { Icon, type IconName } from '../account/icons';
 import { dragFactor, slideAutoDelay, swipeResult } from '../login/logic';
 import { CardPrice, ClampedName, Photo } from '../shop/ui';
-import { BrandLogo } from '../shop/BrandLogo';
 import { EASE_OUT_EXPO, fontFamily, hero, lift, r, t, TARGET } from '../theme';
 
 /** Ease-out-expo, read when a motion starts (not at load, so node tests need no Easing). */
@@ -71,25 +69,12 @@ export const SHORTCUT_ICON: Readonly<Record<Shortcut['key'], IconName>> = {
   orders: 'orders',
   outstanding: 'dues',
   letters: 'documents',
-  brands: 'shop',
+  brands: 'brands',
 };
 
 export interface ShortcutTile extends Shortcut {
   /** A catalogue photo (a product of that shelf), else the glyph. */
   photo: string | null;
-}
-
-/** Ruling 424: "Shop by brand" as real brand logos (Ruling 423), stacked in the circle. */
-export function BrandsMark() {
-  const [first, ...rest] = SHORTCUT_BRAND_LOGOS;
-  return (
-    <View style={s.brands} importantForAccessibility="no-hide-descendants">
-      <BrandLogo slug={first} box={{ w: 30, h: 24 }} fill={1} />
-      {rest.map((b) => (
-        <BrandLogo key={b} slug={b} box={{ w: 46, h: 12 }} fill={1} />
-      ))}
-    </View>
-  );
 }
 
 /** The round shortcut row: 64 pt circles, the label under each, scrolling sideways. */
@@ -119,9 +104,7 @@ export function ShortcutRowView({
         >
           {/* Ruling 424: one neutral circle for every shortcut; icons dark */}
           <View style={s.circle}>
-            {x.key === 'brands' ? (
-              <BrandsMark />
-            ) : x.photo !== null ? (
+            {x.photo !== null ? (
               <Photo id={x.photo} style={s.circlePhoto} />
             ) : (
               <Icon name={SHORTCUT_ICON[x.key]} size={32} color={t.ink900} />
@@ -497,7 +480,6 @@ export const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brands: { alignItems: 'center', gap: 3 },
   circlePhoto: { width: 52, height: 52, backgroundColor: 'transparent' },
   shortcutLabel: {
     fontFamily: fontFamily.medium,

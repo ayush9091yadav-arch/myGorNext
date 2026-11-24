@@ -34,6 +34,10 @@ const FOCAL: Record<ArtImage['focal'], string> = {
   right: '80% 50%',
 };
 
+/** Where a crop is anchored: the picture's focus point (heads stay in frame), else its side. */
+export const artPosition = (img: ArtImage): string =>
+  img.fx !== undefined && img.fy !== undefined ? `${img.fx}% ${img.fy}%` : FOCAL[img.focal];
+
 /** The brand's own picture: WebP with a JPEG fallback, 800 px on a phone and 1600 px wide. */
 function ArtPicture({ img, sizes, eager }: { img: ArtImage; sizes: string; eager?: boolean }) {
   const one = img.wide === img.narrow;
@@ -55,7 +59,7 @@ function ArtPicture({ img, sizes, eager }: { img: ArtImage; sizes: string; eager
         height={img.h}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
-        style={{ objectPosition: FOCAL[img.focal] }}
+        style={{ objectPosition: artPosition(img) }}
       />
     </picture>
   );

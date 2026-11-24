@@ -11,8 +11,9 @@ import { SectionHeader } from '../account/ui';
 import { peekAccountCache, queryCache, useAccountQuery } from '../account/useAccountQuery';
 import { useMe } from '../session';
 import { usage } from '../usage';
+import { Icon } from '../account/icons';
 import { Photo, ProductCard } from './ProductCard';
-import { listHash, productHash } from './useCatalogue';
+import { listHash } from './useCatalogue';
 import './catalogue.css';
 import './recent.css';
 
@@ -39,35 +40,45 @@ function useFreshViews(): boolean {
   return ready;
 }
 
-/** One "Keep shopping for" card: the group's name and four product thumbnails (2 × 2). */
+/**
+ * One "Keep shopping for" card (owner 24-11: compact and balanced): the whole card opens the
+ * category's list; the group's name, then the products viewed in it (real photos only, one row,
+ * never a blank tile) and how many of them.
+ */
 function KeepCard({ g }: { g: KeepShoppingGroup }) {
-  const href = listHash({ group: g.group.slug });
-  const id = `ks-${g.group.slug}`;
+  const shown = g.products.filter((p) => p.photo !== null);
   return (
-    <li className="ks-card" aria-labelledby={id}>
-      <a id={id} className="ks-name" href={href}>
-        {g.group.name}
+    <li className="ks-card">
+      <a
+        className="ks-link"
+        href={listHash({ group: g.group.slug })}
+        aria-label={`Keep shopping for ${g.group.name}`}
+      >
+        <span className="ks-head">
+          <span className="ks-name">
+            {g.group.name}
+            <span className="ks-more">See all {g.group.name}</span>
+          </span>
+          <Icon name="chevron" size={16} />
+        </span>
+        <span className={`ks-thumbs n-${shown.length}`} aria-hidden="true">
+          {shown.slice(0, 4).map((p) => (
+            <Photo key={p.id} id={p.photo?.id} alt="" />
+          ))}
+        </span>
       </a>
-      <ul className="ks-thumbs">
-        {g.products.map((p) => (
-          <li key={p.id}>
-            <a href={productHash(p.id)} aria-label={p.name} title={p.name}>
-              <Photo id={p.photo?.id} alt="" />
-            </a>
-          </li>
-        ))}
-      </ul>
     </li>
   );
 }
 
 function KeepShopping({ groups }: { groups: readonly KeepShoppingGroup[] }) {
-  if (groups.length === 0) return null;
+  const shown = groups.filter((g) => g.products.some((p) => p.photo !== null));
+  if (shown.length === 0) return null;
   return (
     <section className="mod rail-mod ks-mod" aria-labelledby="h-keep">
       <SectionHeader id="h-keep" title="Keep shopping for" />
-      <ul className="ks-list">
-        {groups.map((g) => (
+      <ul className={`ks-list n-${Math.min(shown.length, 4)}`}>
+        {shown.map((g) => (
           <KeepCard key={g.group.slug} g={g} />
         ))}
       </ul>

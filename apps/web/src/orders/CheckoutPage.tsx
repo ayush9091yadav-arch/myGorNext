@@ -64,7 +64,10 @@ function SummaryLines({
         ))}
       </ul>
       <p className="sum-line co-total">
-        Total ({units} {units === 1 ? 'unit' : 'units'}): <b className="sum-fig">{rupees(total)}</b>
+        <span>
+          Total ({units} {units === 1 ? 'unit' : 'units'})
+        </span>
+        <b className="sum-fig">{rupees(total)}</b>
       </p>
       <p className="sum-note">{note}</p>
     </>
@@ -231,6 +234,7 @@ export function CheckoutPage() {
                       <label className={cx('ship', chosen === a.id && 'ship-on')}>
                         <input
                           type="radio"
+                          className="how-radio"
                           name={`${ids}-ship`}
                           value={a.id}
                           checked={chosen === a.id}
@@ -240,13 +244,13 @@ export function CheckoutPage() {
                           }}
                         />
                         <span className="ship-body">
-                          <b>{shipToLabel(a.name)}</b>
-                          {a.isDefault && <span className="tag">Default</span>}
-                          {a.lines.map((l, i) => (
-                            <span key={i} className="ship-line">
-                              {l}
-                            </span>
-                          ))}
+                          <span className="ship-name">
+                            <b>{shipToLabel(a.name)}</b>
+                            {a.isDefault && <span className="tag">Default</span>}
+                          </span>
+                          {a.lines.length > 0 && (
+                            <span className="ship-line">{a.lines.join(', ')}</span>
+                          )}
                         </span>
                       </label>
                     </li>

@@ -2236,3 +2236,40 @@ Open: the app's control row is one row but not sticky (the list screen's ScrollV
 restructuring). Ruling 422 itself was never written up in this file.
 Why: owner's word. Undo: drop `specLine` from the card and Wish List schemas and the Ruling 424
 CSS and styles.
+
+## Ruling 425 (owner 24-11-2026, decided by Fable for the owner): the Toshiba store and six quick fixes
+
+The owner, from the iPhone: no logo on the Toshiba store, a face cut off in its banner, "Shop by
+brand" showing brand logos, "only 1" offer showing, a plain "How do you want it?" at checkout,
+"Keep shopping for" not proper, and a geyser photo on the Shop page's Brands entry.
+(a) **Logos.** The logo files and their reads were fine; the cause was `logoFit`'s equal-area
+sizing, which drew very wide wordmarks (Toshiba 5.4:1, Kelvinator 7.3:1) about 6 to 13 px high in
+small boxes. A logo is now never lower than 40% of its box, and the store header (92 x 44 phone),
+the "Visit the X Store" card and the search suggestion have wider boxes. A test draws every kit
+with a logo file in its store and checks each wide wordmark's height in every box.
+(b) **Crops keep heads.** Every brand picture has a focus point (`fx`, `fy` in %, in
+`docs/brand-art/manifest.json`, listed in SOURCES.md). The web uses it as `object-position`; the
+phone draws the picture at the same crop (`coverRect`), since React Native's cover always
+centres. Toshiba's laundry-basket picture is dropped (the model's face is cut in the source
+itself) and the Toshiba fridge, washer and dishwasher pictures are re-cut from the originals
+without the red corner square (the washer picture without the cut-off model).
+(c) **"Brands" shortcut is brand-neutral.** Its own icon (four rounded squares) in the same
+neutral circle as the others, no logos; the label is "Brands" ("Shop by brand" wrapped to two
+lines). The phone Shop menu's Top picks, Brands and Customer offers entries show their icons,
+never a product photo (the Brands entry showed a geyser); categories keep their own group's
+photo. Featuring one brand in its own banner, store or tile is unchanged.
+(d) **"Only 1" offer.** Not a fault in the data or the screens: both live offers (ASUS, HP)
+come back to the Digital World owner on the Offers list, the notifications and the counts. Each
+brand's Home banner says "1 offer live" (one each) and opens that brand's offer. Brand offers
+are always shown.
+(e) **Checkout "How do you want it?"** Two equal option cards (radio, icon, title, help line; 44
+pt and more), the selected one with a #FFA41C border on a light tint; the address or pickup
+details sit under them; the heading matches the review page's other blocks. Ruling 402's
+behaviour is unchanged; no OTP.
+(f) **Keep shopping for.** One card per group; the whole card opens the group's list. The photos
+are the products the person viewed in that group, only with a real photo (else the group's
+newest with a photo); never a blank tile. One group: a compact card with the photos in a row
+beside the name and "See all <group>"; two share the row; three or more scroll (phone) or sit
+in a grid (computer). Each card's photos fill a square: 1 fills it, 2 side by side, 3 one tall
+and two, 4 a 2 x 2. Phone cards are about 190 px high.
+Why: owner's word. Undo: revert the merge; the focus points are optional (50%, 50% by default).

@@ -164,6 +164,11 @@ describe('#checkout: How do you want it? (Ruling 402)', () => {
     const user = await open('#checkout');
     expect(await screen.findByRole('radio', { name: /Delivery to my shop/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /I'll collect/ })).not.toBeChecked();
+    // the section heading is the same as the review's other blocks, and names the group
+    const heading = screen.getByRole('heading', { level: 2, name: 'How do you want it?' });
+    expect(heading).toHaveClass('sec-title');
+    const group = screen.getByRole('radiogroup', { name: 'How do you want it?' });
+    expect(screen.getByRole('group', { name: 'How do you want it?' })).toContainElement(group);
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(bodies('POST', '/orders/review')).toEqual([{ shipToId: SHIP }]);
     expect(bodies('GET', '/orders/pickup-options')).toEqual([]);
@@ -245,6 +250,45 @@ describe('#checkout: How do you want it? (Ruling 402)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/10-digit mobile number/);
     expect(bodies('POST', '/orders/review')).toEqual([]);
+  });
+});
+
+describe('#checkout: the "How do you want it?" option cards', () => {
+  it('two radio cards, each with an icon, a title and one line of help; the chosen one is marked', async () => {
+    f.api({
+      'GET /cart': [cart],
+      'GET /orders/ship-to': [shipTo],
+      'GET /orders/pickup-options': [options],
+    });
+    const user = await open('#checkout');
+    const group = within(await screen.findByRole('radiogroup', { name: 'How do you want it?' }));
+    const radios = group.getAllByRole('radio');
+    expect(radios).toHaveLength(2);
+    const card = (r: HTMLElement) => r.closest('label')!;
+    const [delivery, collect] = radios as [HTMLElement, HTMLElement];
+    expect(card(delivery)).toHaveTextContent('Delivery to my shopGroNext delivers to your address');
+    expect(card(collect)).toHaveTextContent("I'll collectPick it up at a GroNext branch");
+    for (const r of radios) {
+      expect(card(r).querySelector('svg.how-ic')).not.toBeNull();
+      expect(r).toHaveClass('how-radio');
+    }
+    expect(card(delivery)).toHaveClass('how-on');
+    expect(card(collect)).not.toHaveClass('how-on');
+    // the addresses sit under the cards while delivering
+    expect(screen.getByText('Deliver to')).toBeInTheDocument();
+
+    // the keyboard moves the choice like any radio group
+    delivery.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(collect).toBeChecked();
+    expect(card(collect)).toHaveClass('how-on');
+    expect(card(delivery)).not.toHaveClass('how-on');
+    // the branch list under it, the same radio cards
+    const branch = await screen.findByRole('radio', { name: 'Surat branch' });
+    expect(branch).toHaveClass('how-radio');
+    expect(screen.queryByText('Deliver to')).toBeNull();
+    await user.click(branch);
+    expect(branch.closest('label')).toHaveClass('ship-on');
   });
 });
 

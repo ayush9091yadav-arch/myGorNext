@@ -173,8 +173,8 @@ export interface MenuExtra {
 }
 
 const SECTION_GLYPH: Readonly<Record<'top' | 'brands' | 'offers', IconName>> = {
-  top: 'shop',
-  brands: 'box',
+  top: 'sparkle',
+  brands: 'brands',
   offers: 'percent',
 };
 
@@ -908,7 +908,7 @@ export function StoreCard({
     >
       <View style={m_.storeLogo}>
         {hasBrandLogo(store.slug) ? (
-          <BrandLogo slug={store.slug} box={{ w: 64, h: 28 }} />
+          <BrandLogo slug={store.slug} box={{ w: 68, h: 30 }} fill={0.45} />
         ) : (
           <Text style={m_.storeName}>{store.name}</Text>
         )}

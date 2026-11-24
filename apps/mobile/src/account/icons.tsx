@@ -44,7 +44,8 @@ export type IconName =
   | 'orders'
   | 'pin'
   | 'letter'
-  | 'sparkle';
+  | 'sparkle'
+  | 'brands';
 
 interface P {
   name: IconName;
@@ -122,6 +123,16 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
           <>
             <Rect {...fl} x={3.5} y={5.5} width={17} height={13} rx={1.5} />
             <Path {...st} d="m4 7 8 6 8-6" />
+          </>
+        );
+      // Every brand, no one brand featured (owner 24-11).
+      case 'brands':
+        return (
+          <>
+            <Rect {...fl} x={3.75} y={3.75} width={7} height={7} rx={2} />
+            <Rect {...st} x={13.25} y={3.75} width={7} height={7} rx={2} />
+            <Rect {...st} x={3.75} y={13.25} width={7} height={7} rx={2} />
+            <Rect {...fl} x={13.25} y={13.25} width={7} height={7} rx={2} />
           </>
         );
       // Ruling 424: New launches (a sparkle).

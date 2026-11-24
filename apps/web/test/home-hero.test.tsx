@@ -65,13 +65,12 @@ async function open(m = me(), extra: Record<string, ReturnType<typeof ok>[]> = {
 
 describe('rich Home (Ruling 419, web)', () => {
   // amended by Ruling 424: sections show their icon; Shop by brand the brand logos
-  it('shows the shortcut row, in order; icons for sections, logos for Shop by brand', async () => {
+  it('shows the shortcut row, in order; icons for sections, a neutral icon for Shop by brand', async () => {
     await open(me(), {
       'GET /catalogue/home/hero': [heroReply([banner(1)], card(7))],
     });
     const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
-    // The brand logos (Shop by brand) are the last link's pictures.
-    await until(() => nav.querySelectorAll('a')[7]?.querySelector('img'));
+    await until(() => nav.querySelectorAll('a')[7]);
     const links = within(nav).getAllByRole('link');
     expect(links.map((a) => a.textContent)).toEqual([
       'Brand offers',
@@ -81,7 +80,7 @@ describe('rich Home (Ruling 419, web)', () => {
       'Buy again',
       'Outstanding',
       'Letters',
-      'Shop by brand',
+      'Brands',
     ]);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '#offers',
@@ -97,13 +96,9 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(links[2]?.querySelector('img')).toBeNull();
     expect(links[2]?.querySelector('svg')).not.toBeNull();
     expect(links[5]?.querySelector('img')).toBeNull();
-    expect(
-      [...(links[7]?.querySelectorAll('img') ?? [])].map((i) => i.getAttribute('src')),
-    ).toEqual([
-      expect.stringContaining('hp'),
-      expect.stringContaining('asus'),
-      expect.stringContaining('lenovo'),
-    ]);
+    // owner 24-11: Shop by brand features no brand: its own icon, no logo, no picture
+    expect(links[7]?.querySelector('img')).toBeNull();
+    expect(links[7]?.querySelector('svg')).not.toBeNull();
   });
 
   it('a Viewer has no Letters; Orders only while ordering is on for an order role', async () => {

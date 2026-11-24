@@ -1,5 +1,12 @@
-import { Image, View, type ImageStyle, type StyleProp } from 'react-native';
-import { BRAND_LOGOS, brandLogo, brandLogoPath, logoFit } from '@mygronext/shared';
+import { Image, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  BRAND_LOGOS,
+  brandLogo,
+  brandLogoPath,
+  coverRect,
+  logoFit,
+  type ArtImage,
+} from '@mygronext/shared';
 import { apiUrl } from '../api/client';
 import { PhotoAuth } from './ui';
 
@@ -51,6 +58,40 @@ export function ArtPicture({
         )
       }
     </PhotoAuth.Consumer>
+  );
+}
+
+/**
+ * A brand picture filling a box of `aspect` (width / height), cropped around its focus point
+ * (fx, fy), as the web's object-position does: React Native's cover always centres, which cut
+ * people's heads off. Sized in % of the box, so it needs no measuring (and no hook).
+ */
+export function FocalArt({
+  img,
+  aspect,
+  style,
+}: {
+  img: ArtImage;
+  aspect: number;
+  style: StyleProp<ViewStyle>;
+}) {
+  const H = 100 / aspect;
+  const c = coverRect(img, { w: 100, h: H });
+  const pct = (v: number) => `${Math.round(v * 1000) / 1000}%` as const;
+  return (
+    <View style={[style, { overflow: 'hidden' }]}>
+      <ArtPicture
+        uri={img.narrow}
+        label={img.alt}
+        style={{
+          position: 'absolute',
+          width: pct(c.width),
+          height: pct((c.height / H) * 100),
+          left: pct(c.left),
+          top: pct((c.top / H) * 100),
+        }}
+      />
+    </View>
   );
 }
 

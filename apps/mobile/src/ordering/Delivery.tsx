@@ -9,8 +9,17 @@ import {
   type PickupOptions,
   type PickupView,
 } from '@mygronext/shared';
+import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { o } from './ui';
+
+/**
+ * The radio of an option card (Amazon checkout): a 20pt ring; chosen, a dark ring and dot. Shared
+ * by the "How do you want it?" cards, the branches and the delivery addresses.
+ */
+export function RadioMark({ on }: { on: boolean }) {
+  return <View style={[d.radio, on && d.radioOn]}>{on && <View style={d.dot} />}</View>;
+}
 
 /**
  * Ruling 402, hook-free: "How do you want it?" Delivery to my shop (the default; the SAP
@@ -40,28 +49,30 @@ export function DeliveryChoiceView({
   const day = options?.days.find((d) => d.date === draft.date);
   return (
     <View style={d.wrap}>
-      <Text style={o.h2} accessibilityRole="header">
+      <Text style={[o.h2, d.h2]} accessibilityRole="header">
         How do you want it?
       </Text>
-      <View accessibilityLabel="How do you want it?" style={d.how}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="How do you want it?" style={d.how}>
         {(
           [
-            ['delivery', 'Delivery to my shop', 'GroNext delivers to your address'],
-            ['pickup', "I'll collect", 'Pick it up at a GroNext branch'],
+            ['delivery', 'truck', 'Delivery to my shop', 'GroNext delivers to your address'],
+            ['pickup', 'building', "I'll collect", 'Pick it up at a GroNext branch'],
           ] as const
-        ).map(([v, title, sub]) => {
+        ).map(([v, icon, title, sub]) => {
           const on = draft.fulfilment === v;
           return (
             <Pressable
               key={v}
               accessibilityRole="radio"
               accessibilityLabel={title}
+              accessibilityHint={sub}
               accessibilityState={{ checked: on, disabled }}
               disabled={disabled}
               onPress={() => set({ fulfilment: v })}
-              style={[d.opt, on && d.optOn]}
+              style={[optStyles.opt, d.howOpt, on && optStyles.optOn]}
             >
-              <View style={[d.radio, on && d.radioOn]}>{on && <View style={d.dot} />}</View>
+              <RadioMark on={on} />
+              <Icon name={icon} size={28} color={t.btnText} filled={on} />
               <View style={o.grow}>
                 <Text style={d.optTitle}>{title}</Text>
                 <Text style={o.sub}>{sub}</Text>
@@ -70,6 +81,9 @@ export function DeliveryChoiceView({
           );
         })}
       </View>
+
+      {/* What the choice needs, under the cards: a hairline, then the addresses or the booking. */}
+      <View style={d.rule} />
 
       {!pickup && children}
 
@@ -84,7 +98,7 @@ export function DeliveryChoiceView({
       {pickup && options !== null && (
         <>
           <Text style={d.label}>Branch</Text>
-          <View accessibilityLabel="Branch" style={d.list}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Branch" style={d.list}>
             {options.branches.map((b) => {
               const on = draft.branch === b.code;
               return (
@@ -95,9 +109,9 @@ export function DeliveryChoiceView({
                   accessibilityState={{ checked: on, disabled }}
                   disabled={disabled}
                   onPress={() => set({ branch: b.code })}
-                  style={[d.opt, on && d.optOn]}
+                  style={[optStyles.opt, on && optStyles.optOn]}
                 >
-                  <View style={[d.radio, on && d.radioOn]}>{on && <View style={d.dot} />}</View>
+                  <RadioMark on={on} />
                   <Text style={d.optTitle}>{branchText(b.name)}</Text>
                 </Pressable>
               );
@@ -216,34 +230,53 @@ export function PickupBlockText({ p }: { p: PickupView }) {
   );
 }
 
-const d = StyleSheet.create({
-  wrap: { gap: 8 },
-  how: { gap: 8 },
-  list: { gap: 8 },
+/**
+ * An option card (Amazon checkout): a 1pt grey edge; chosen, a 2pt orange-yellow edge on a light
+ * amber tint. The padding gives back the extra point so nothing moves when it is chosen.
+ */
+export const optStyles = StyleSheet.create({
   opt: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     minHeight: TARGET,
-    padding: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: t.line300,
+    borderColor: t.btnSecondaryEdge,
     borderRadius: r.tile,
     backgroundColor: t.surface,
   },
-  optOn: { borderColor: t.amber500, backgroundColor: t.amber100 },
+  optOn: {
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    borderWidth: 2,
+    borderColor: t.btnBuy,
+    backgroundColor: t.noteBg,
+  },
+});
+
+const d = StyleSheet.create({
+  wrap: { gap: 10 },
+  h2: { marginBottom: 2 },
+  how: { gap: 10 },
+  /** Both "How" cards the same height whatever the words. */
+  howOpt: { minHeight: 72 },
+  rule: { height: 1, marginVertical: 4, backgroundColor: t.line200 },
+  list: { gap: 8 },
   radio: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: t.ink500,
+    backgroundColor: t.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOn: { borderColor: t.ink900 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: t.ink900 },
-  optTitle: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  radioOn: { borderColor: t.btnText },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: t.btnText },
+  optTitle: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.btnText },
   label: {
     marginTop: 8,
     fontFamily: fontFamily.semibold,
@@ -253,13 +286,13 @@ const d = StyleSheet.create({
   days: { gap: 8, paddingVertical: 2 },
   chip: {
     borderWidth: 1,
-    borderColor: t.line300,
+    borderColor: t.btnSecondaryEdge,
     borderRadius: r.tile,
     backgroundColor: t.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipOn: { borderColor: t.amber500, backgroundColor: t.amber100 },
+  chipOn: { borderWidth: 2, borderColor: t.btnBuy, backgroundColor: t.noteBg },
   day: { minWidth: 74, minHeight: 56, paddingHorizontal: 10, paddingVertical: 8 },
   dayTop: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
   dayBottom: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },

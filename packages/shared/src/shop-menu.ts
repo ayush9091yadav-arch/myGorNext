@@ -67,9 +67,6 @@ const byCount = <T extends Count>(xs: readonly T[]): T[] =>
 const categoryPhoto = (c: HomeData['categories'][number]): string | null =>
   byCount(c.groups).find((g) => g.photo)?.photo?.id ?? null;
 
-const firstPhoto = (cards: readonly ProductCard[]): string | null =>
-  cards.find((p) => p.photo)?.photo?.id ?? null;
-
 /** Every item group of the Home read by slug, with its category and photo. */
 function groupIndex(home: HomeData) {
   const out = new Map<string, { category: CategoryCode; photo: string | null }>();
@@ -81,8 +78,10 @@ function groupIndex(home: HomeData) {
 /**
  * The rail, in Amazon's order: Top picks (while the Home read has groups or products), every
  * category, Brands (while the list of all products has brands), Customer offers (while some
- * product has one, or there is a live brand offer: brand offers are always shown). Each with a real photo: the newest launch, the category's biggest group,
- * the newest product, the newest product with an offer.
+ * product has one, or there is a live brand offer: brand offers are always shown). A category
+ * shows its biggest group's photo; Top picks, Brands and Customer offers show their own icon
+ * (owner 24-11: one product never stands for every brand or every offer, e.g. a geyser for
+ * Brands).
  */
 export function menuEntries(
   home: HomeData,
@@ -94,20 +93,16 @@ export function menuEntries(
     entries.push({
       id: 'top',
       label: 'Top picks',
-      photo:
-        firstPhoto(home.newLaunches) ??
-        firstPhoto(home.boughtBefore) ??
-        (home.categories.map(categoryPhoto).find((p) => p) || null),
+      photo: null,
     });
   for (const c of home.categories)
     entries.push({ id: c.code, label: c.name, photo: categoryPhoto(c) });
-  if (extra.brands > 0)
-    entries.push({ id: 'brands', label: 'Brands', photo: firstPhoto(extra.all ?? []) });
+  if (extra.brands > 0) entries.push({ id: 'brands', label: 'Brands', photo: null });
   if ((extra.offered && extra.offered.length > 0) || home.offers.length > 0)
     entries.push({
       id: 'offers',
       label: 'Customer offers',
-      photo: firstPhoto(extra.offered ?? []),
+      photo: null,
     });
   return entries;
 }
