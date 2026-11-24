@@ -68,6 +68,12 @@ export const ProductCard = z.object({
    */
   isBestseller: z.boolean().default(false),
   isBack: z.boolean().default(false),
+  /**
+   * Amazon parity (Ruling 424): the item's key specs as one short line under the title ("Core 3 ·
+   * 8 GB · 512 GB · 15.6\"", "190 L · DC · 3★ · Single door"), from the stored specs (Ruling 415);
+   * null when none were read. An older API sends none: null.
+   */
+  specLine: z.string().max(120).nullable().default(null),
 });
 export type ProductCard = z.infer<typeof ProductCard>;
 

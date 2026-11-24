@@ -20,6 +20,7 @@ import {
   readSpecs,
   SimilarResponse,
   specChips,
+  specLine,
   specValue,
   groupLabel,
   groupLabels,
@@ -170,6 +171,8 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   photo: row.photo_id === null ? null : { id: row.photo_id },
   bundle: extras.get(row.id)?.bundle ?? null,
   offerCount: extras.get(row.id)?.offerCount ?? 0,
+  // Ruling 424: the key specs under the title (the stored specs only; null when none read)
+  specLine: specLine(readSpecs(row.card_specs)),
 });
 
 interface CatalogueRead {

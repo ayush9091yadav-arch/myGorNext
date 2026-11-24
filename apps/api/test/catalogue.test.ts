@@ -26,6 +26,7 @@ const CARD_KEYS = [
   'name',
   'offerCount',
   'photo',
+  'specLine',
 ];
 const PRICED_KEYS = [...CARD_KEYS, 'price'].sort();
 const WITHHELD_KEYS = [...CARD_KEYS, 'priceWithheld'].sort();
@@ -281,6 +282,8 @@ describe('GET /v1/catalogue/home', () => {
       isBack: false,
       bundle: null,
       offerCount: 0,
+      // Ruling 424: a name without a spec list reads no specs: no line
+      specLine: null,
     });
   });
 
@@ -763,6 +766,7 @@ describe('GET /v1/catalogue/products/:id', () => {
         photos: [{ id: photos['LB14I5-0'] }, { id: photos['LB14I5-1'] }],
         bundle: null,
         offerCount: 0,
+        specLine: null,
         offers: [],
         // no affinity pairs in this file: the section is empty
         boughtTogether: [],

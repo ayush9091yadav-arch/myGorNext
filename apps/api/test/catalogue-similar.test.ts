@@ -25,6 +25,7 @@ const CARD_KEYS = [
   'name',
   'offerCount',
   'photo',
+  'specLine',
   'why',
 ];
 
@@ -202,6 +203,30 @@ afterAll(async () => {
   await app.close();
   await cat.clear();
   await seed.close();
+});
+
+// Ruling 424: every card carries its key-spec line from the stored specs.
+describe('card specLine (Ruling 424)', () => {
+  it('list cards carry the key specs; an item with none read gets null', async () => {
+    const res = await get(await session(firmA, 'viewer'), '/v1/catalogue/products?group=laptop,refrigerator');
+    expect(res.statusCode, res.body).toBe(200);
+    const items = (res.json() as { data: { items: { id: string; specLine: string | null }[] } })
+      .data.items;
+    const line = (code: string) => items.find((c) => c.id === id(code))?.specLine;
+    expect(line('L-DELL')).toBe('Core i5 · 16 GB · 512 GB · 15.6"');
+    expect(line('G-MSI')).toBe('Core i5 · 16 GB · 1 TB · RTX 3050 · 15.6"');
+    expect(line('F-BPL')).toBe('187 L · DC · 3★ · Single door');
+    expect(line('F-VG')).toBe('190 L · 3★');
+  });
+  it('the product page card and the similar cards carry it too', async () => {
+    const cred = await session(firmA, 'owner');
+    const p = await get(cred, `/v1/catalogue/products/${id('L-ANCHOR')}`);
+    expect((p.json() as { data: { specLine: string } }).data.specLine).toBe(
+      'Core i5 · 16 GB · 512 GB · 15.6"',
+    );
+    const { body } = await similar(cred, 'L-ANCHOR');
+    for (const c of body.data.items) expect(c.specLine).toBe(c.why);
+  });
 });
 
 // Ruling 415.
