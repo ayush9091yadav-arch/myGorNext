@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { OfferCard as OfferCardSchema, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -130,6 +131,13 @@ const hpStore = (priced = true) => {
             total: 6,
             target: { type: 'groups', slugs: ['aio'] },
           }),
+          // review P1 point 33: a group of fewer than 4 models gets no band
+          section('cat-tablet', {
+            title: 'Tablets',
+            groups: ['laptop'],
+            total: 3,
+            target: { type: 'groups', slugs: ['laptop'] },
+          }),
         ],
       },
     },
@@ -149,6 +157,13 @@ async function open(m: Me) {
   });
   render(<App />);
   await screen.findByRole('heading', { level: 1, name: 'Welcome to HP' });
+  return userEvent.setup();
+}
+
+/** Review P1 point 34: the carousel and the bands are behind "About HP's range". */
+async function openRange(m: Me) {
+  const user = await open(m);
+  await user.click(await screen.findByRole('button', { name: "About HP's range" }));
 }
 
 describe('the brand store showcase (Ruling 423)', () => {
@@ -175,8 +190,32 @@ describe('the brand store showcase (Ruling 423)', () => {
     expect(bar.style.getPropertyValue('--bs-rule')).toBe('#024AD8');
   });
 
-  it('the hero carousel: the brand art, our words only on art without its own, "See products"', async () => {
+  it('review P1 point 34: the grid first; the carousel and bands only behind "About HP\'s range"', async () => {
     await open(as('owner'));
+    await screen.findByRole('heading', { name: /All products/ });
+    expect(screen.queryByRole('region', { name: 'HP highlights' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Laptops' })).toBeNull();
+    const about = screen.getByRole('button', { name: "About HP's range" });
+    expect(about).toHaveAttribute('aria-expanded', 'false');
+    // the row sits under the grid
+    const grid = screen.getByRole('heading', { name: /All products/ });
+    expect(grid.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('review P1 points 32, 33: bands on white with a 4 px brand edge, only for 4+ models', async () => {
+    await openRange(as('owner'));
+    const laptops = screen.getByRole('region', { name: 'Laptops' });
+    expect(laptops.style.getPropertyValue('--bsc-edge')).toBe('#024AD8');
+    expect(laptops.style.getPropertyValue('--bsc-block')).toBe('');
+    expect(laptops.style.getPropertyValue('--bsc-band')).toBe('');
+    // no tint behind a product photo
+    expect(document.querySelector('.bsc-made[style]')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Tablets' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'All-in-ones' })).toBeInTheDocument();
+  });
+
+  it('the hero carousel: the brand art, our words only on art without its own, "See products"', async () => {
+    await openRange(as('owner'));
     const hero = screen.getByRole('region', { name: 'HP highlights' });
     const links = within(hero).getAllByRole('link', { hidden: true });
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
@@ -194,8 +233,8 @@ describe('the brand store showcase (Ruling 423)', () => {
     );
   });
 
-  it('colour banners: the huge name, a plain tagline, a black "Shop now" and featured cards', async () => {
-    await open(as('owner'));
+  it('bands: the name, a plain tagline, the yellow "Shop now" and featured cards', async () => {
+    await openRange(as('owner'));
     const laptops = screen.getByRole('region', { name: 'Laptops' });
     expect(within(laptops).getByText('24 models · 8 to 24 GB RAM')).toBeInTheDocument();
     expect(within(laptops).getByRole('link', { name: 'Shop now: Laptops' })).toHaveAttribute(
@@ -224,7 +263,7 @@ describe('the brand store showcase (Ruling 423)', () => {
   });
 
   it('a role without prices sees no figure on the featured cards', async () => {
-    await open(as('viewer'));
+    await openRange(as('viewer'));
     const laptops = screen.getByRole('region', { name: 'Laptops' });
     expect(within(laptops).queryByText('₹54,990')).toBeNull();
     expect(within(laptops).queryByRole('button', { name: /Add .* to cart/ })).toBeNull();

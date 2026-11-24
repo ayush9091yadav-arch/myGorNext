@@ -88,8 +88,6 @@ async function open(hash: string, m: Me = me()) {
   return userEvent.setup();
 }
 
-const region = (name: string) => screen.getByRole('region', { name });
-
 describe('the brand store page (Ruling 418)', () => {
   it('#brand/<slug> shows the brand panel, the store tabs and every section in order', async () => {
     f.api({
@@ -106,50 +104,48 @@ describe('the brand store page (Ruling 418)', () => {
     expect(document.title).toBe('Nimbus | myGroNext');
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
     expect(nav.getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
-    // the store's tabs: All, the groups, Offers (live offers only); no counts
+    // the store's tabs (its one category row): All, the groups, Customer offers (live offers
+    // only; review P1 point 35: their only place in the store); no counts
     const tabs = within(screen.getByRole('tablist', { name: 'Nimbus store' }));
     expect(tabs.getAllByRole('tab').map((b) => b.textContent)).toEqual([
       'All',
       'Laptops',
       'Monitors',
+      'Customer offers',
     ]);
     expect(tabs.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('button', { name: 'Offers' })).toBeInTheDocument();
     // the brand's search: in the bar on a computer, behind a search button on a phone
     expect(
       screen.getByRole('searchbox', { name: 'Search Nimbus products', hidden: true }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open search' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: /All products/ });
+    // review P1 point 34: header, tabs, then the grid; no offers block, category tiles or
+    // Bestsellers / New launches / Bundles rails above it
     const titles = screen
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent?.replace(/\s*\d+ products?$/, ''));
-    expect(titles.slice(0, 6)).toEqual([
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole('heading', { level: 2 })
+          .map((h) => h.textContent?.replace(/\s*\d+ products?$/, '')),
+      ).toEqual(['All products', 'Letters']),
+    );
+    expect(titles[0]).toBe('All products');
+    for (const gone of [
       'Customer offers',
       'Shop by category',
       'Bestsellers',
       'New launches',
       'Bundles',
-      'All products',
-    ]);
-    // Shop by category: a tile per group with its real photo, name and count
-    const tiles = within(region('Shop by category'));
-    expect(tiles.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Laptops, 9 products',
-      'Monitors, 3 products',
-    ]);
-    // one rail per product: card 3 is a Bestseller, so New launches starts at 4
-    expect(
-      within(region('New launches')).queryByRole('link', { name: /Nimbus Book 3 / }),
-    ).toBeNull();
-    // "See all" opens the brand's list with the section's filter.
-    expect(within(region('Bestsellers')).getByRole('link', { name: /See all/ })).toHaveAttribute(
+    ])
+      expect(screen.queryByRole('region', { name: gone })).toBeNull();
+    // the grid carries the sort and the filters
+    expect(screen.getByText('Sort by')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Filters/ })).toHaveAttribute(
       'href',
-      '#products?brand=nimbus&best=1',
-    );
-    expect(within(region('New launches')).getByRole('link', { name: /See all/ })).toHaveAttribute(
-      'href',
-      '#products?brand=nimbus&new=1',
+      '#products?brand=nimbus&sort=newest',
     );
     // Letters: the brand's latest three, then See all on the brand.
     const letters = within(await screen.findByRole('region', { name: 'Letters' }));
@@ -193,8 +189,18 @@ describe('the brand store page (Ruling 418)', () => {
         ok({ data: { letters: [], unread: 0, kinds: [], brands: [] }, asOf: CAT_AS_OF }),
       ],
     });
-    await open('#brand/nimbus', as('owner'));
+    const user = await open('#brand/nimbus', as('owner'));
+    // review P1 point 35: the offers are only on the store's "Customer offers" tab
+    await screen.findByRole('heading', { name: /All products/ });
+    expect(screen.queryByRole('region', { name: 'Customer offers' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Customer offers' }));
+    expect(screen.getByRole('tab', { name: 'Customer offers' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     const offers = await screen.findByRole('region', { name: 'Customer offers' });
+    // the tab shows the offers only, not the grid
+    expect(screen.queryByRole('heading', { name: /All products/ })).toBeNull();
     expect(offers.textContent).not.toMatch(/Buy for|incl\. GST|₹\d+(?!,?\d* cashback)/);
     // Ruling 421: in its own store an offer has no brand label; a single offer is one card
     expect(within(offers).getAllByRole('listitem')).toHaveLength(1);
@@ -203,7 +209,7 @@ describe('the brand store page (Ruling 418)', () => {
     expect(within(offers).queryByRole('link', { name: /See all/ })).toBeNull();
   });
 
-  it('a tab or a category tile narrows the store and the product grid to that type', async () => {
+  it('a tab narrows the store and the product grid to that type', async () => {
     f.api({
       'GET /catalogue/brands/nimbus': [store()],
       'GET /catalogue/brands/nimbus?group=monitors': [
@@ -215,11 +221,9 @@ describe('the brand store page (Ruling 418)', () => {
     });
     const user = await open('#brand/nimbus', as('purchaser'));
     await screen.findByRole('heading', { name: /All products/ });
-    await user.click(within(region('Shop by category')).getByRole('button', { name: /Monitors/ }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Bestsellers' })).toBeNull());
+    await user.click(screen.getByRole('tab', { name: 'Monitors' }));
     expect(screen.getByRole('tab', { name: 'Monitors' })).toHaveAttribute('aria-selected', 'true');
-    // the tiles hide while a group is picked; All products takes the group's name
-    expect(screen.queryByRole('region', { name: 'Shop by category' })).toBeNull();
+    // the grid takes the group's name
     expect(await screen.findByRole('heading', { level: 2, name: /^Monitors/ })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Nimbus Book 7/ })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'All' }));

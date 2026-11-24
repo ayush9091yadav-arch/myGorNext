@@ -102,25 +102,61 @@ export const brandSearchLabel = (brand: string): string => `Search ${brand} prod
 /** The browser tab's title on a store: "HP | myGroNext". */
 export const brandPageTitle = (brand: string): string => `${brand} | ${BRAND.name}`;
 
-/** A tab of the store's nav bar: All, a group (narrows the store) or Offers (scrolls to them). */
+/** A tab of the store's nav bar: All, a group (narrows the grid) or Customer offers. */
 export type BrandTab =
   | { key: 'all'; label: string }
   | { key: string; label: string; group: string }
   | { key: 'offers'; label: string };
 
 /**
- * Ruling 421: the store's nav bar, like Amazon's store tabs in sentence case: All, the groups
- * (most products first), then Offers while the brand has a live offer. A brand of one group has
- * no tabs (the bar holds only the search).
+ * Review P1 point 33: a store with fewer than this many products shows its header and the
+ * grid, nothing else (no category tabs, no showcase).
  */
-export function brandTabs(d: Pick<BrandStore, 'groups' | 'offers'>): BrandTab[] {
-  if (d.groups.length < 2) return [];
-  return [
-    { key: 'all', label: 'All' },
-    ...d.groups.map((g) => ({ key: g.slug, label: g.name, group: g.slug })),
-    ...(d.offers.length > 0 ? [{ key: 'offers' as const, label: 'Offers' }] : []),
-  ];
+export const BRAND_STORE_SMALL = 8;
+/** Review P1 point 33: a showcase band only for a group of at least this many models. */
+export const BRAND_BAND_MIN_MODELS = 4;
+
+/**
+ * A store under BRAND_STORE_SMALL products, the whole brand's (the sum of its groups: `total`
+ * is the picked group's when the read is narrowed to one).
+ */
+export const smallStore = (d: Pick<BrandStore, 'total' | 'groups'>): boolean =>
+  (d.groups.length > 0 ? d.groups.reduce((n, g) => n + g.count, 0) : d.total) < BRAND_STORE_SMALL;
+
+/**
+ * Ruling 421, review P1 points 33-35: the store's nav bar (its one slim category row), like
+ * Amazon's store tabs in sentence case: All, the groups (most products first), then "Customer
+ * offers" while the brand has a live offer (the store's only place for them). No group tabs for
+ * a brand of one group or a small store; no bar at all when there is nothing to pick.
+ */
+export function brandTabs(d: Pick<BrandStore, 'groups' | 'offers' | 'total'>): BrandTab[] {
+  const groups: BrandTab[] =
+    d.groups.length < 2 || smallStore(d)
+      ? []
+      : d.groups.map((g) => ({ key: g.slug, label: g.name, group: g.slug }));
+  const offers: BrandTab[] =
+    d.offers.length > 0 ? [{ key: 'offers', label: BRAND_STORE_TITLE.offers }] : [];
+  if (groups.length === 0 && offers.length === 0) return [];
+  return [{ key: 'all', label: 'All' }, ...groups, ...offers];
 }
+
+/**
+ * Review P1 points 32-34: the showcase bands a view shows, behind "About <brand>'s range": the
+ * ones that hold the picked group (all with none), each of BRAND_BAND_MIN_MODELS models or more;
+ * none in a small store.
+ */
+export function storeBands(
+  d: Pick<BrandStore, 'total' | 'groups' | 'showcase'>,
+  group?: string,
+): BrandStore['showcase']['sections'] {
+  if (smallStore(d)) return [];
+  return d.showcase.sections.filter(
+    (x) => x.total >= BRAND_BAND_MIN_MODELS && sectionInGroup(x, group),
+  );
+}
+
+/** Review P1 point 34: the link that opens the carousel and the bands. */
+export const aboutRangeLabel = (brand: string): string => `About ${brand}'s range`;
 
 /**
  * Ruling 421: the product rails as shown. A product shows in one rail only (Bestsellers, then
@@ -144,8 +180,8 @@ export function brandRails(
 }
 
 /**
- * The store's sections (Ruling 421 order: offers before the category tiles). Also the
- * `brand_view` usage sections, so the list itself never loses a name.
+ * The store's sections (also the `brand_view` usage sections, so the list itself never loses a
+ * name). Review P1 points 33-35 changed what shows; the names stay for the usage contract.
  */
 export const BRAND_STORE_SECTIONS = [
   'offers',
@@ -171,28 +207,32 @@ export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
 };
 
 /**
- * The sections a store shows, in order; each hides when empty (owner 23-11-2026). `letters`:
- * how many letters the brand has for this session (null while unknown or for a role without
- * `letters.view`: hidden). `group`: the picked group, which hides the category tiles.
+ * What a store shows under its header and tabs, in order (review P1 points 33-35; was Ruling
+ * 421's offers, tiles, showcase, three rails, All products, letters). `view`:
+ * - `'offers'` (the Customer offers tab): the brand's customer offers only.
+ * - else the grid (`all`, with sort and filters; narrowed to `group` when one is picked), then
+ *   `showcase` ("About <brand>'s range": the carousel and the bands, closed until asked; never in
+ *   a small store), then `letters`.
+ * No Bestsellers / New launches / Bundles rails: the grid's sort and filters do that job, and a
+ * product showed up to three times. `letters`: how many letters the brand has (null while
+ * unknown or for a role without `letters.view`: hidden).
  */
 export function brandStoreSections(
   d: BrandStore,
   letters: number | null = null,
   group?: string,
+  view: 'grid' | 'offers' = 'grid',
 ): BrandStoreSection[] {
-  const rails = brandRails(d);
-  const has: Record<BrandStoreSection, boolean> = {
-    groups: d.groups.length > 1 && group === undefined,
-    offers: d.offers.length > 0,
-    // Ruling 423: the colour banners and line strips (the hero slides sit above the sections)
-    showcase: d.showcase.sections.some((x) => sectionInGroup(x, group)),
-    bestsellers: rails.bestsellers.length > 0,
-    new: rails.newLaunches.length > 0,
-    bundles: rails.bundles.length > 0,
+  if (view === 'offers') return d.offers.length > 0 ? ['offers'] : [];
+  const about =
+    !smallStore(d) &&
+    ((group === undefined && d.showcase.slides.length > 0) || storeBands(d, group).length > 0);
+  const has: Partial<Record<BrandStoreSection, boolean>> = {
     all: d.total > 0,
+    showcase: about,
     letters: letters !== null && letters > 0,
   };
-  return BRAND_STORE_SECTIONS.filter((s) => has[s]);
+  return (['all', 'showcase', 'letters'] as const).filter((s) => has[s]);
 }
 
 /** The list query behind a section's "See all" (one list per section; none for offers/letters). */

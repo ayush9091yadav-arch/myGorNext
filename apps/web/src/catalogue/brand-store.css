@@ -563,3 +563,47 @@
 .bs .ph-box img {
   padding: 12%;
 }
+
+/* ---------------- Review P1 point 34 (Ruling 432): "About <brand>'s range" ----------------
+   One 48 px row under the grid; it opens the carousel and the bands in place. */
+.bs .bs-about {
+  display: grid;
+  gap: 12px;
+}
+.bs .bs-about-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.bs .bs-about-open:hover span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bs .bs-about-open:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.bs .bs-about-chev {
+  transform: rotate(90deg);
+  transition: transform 150ms ease;
+}
+.bs .bs-about-open[aria-expanded='true'] .bs-about-chev {
+  transform: rotate(-90deg);
+}
+.bs .bs-range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap, 12px);
+}

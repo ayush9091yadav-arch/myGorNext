@@ -15,6 +15,9 @@ import {
   brandRails,
   brandSearchLabel,
   brandTabs,
+  smallStore,
+  storeBands,
+  aboutRangeLabel,
   wordmark,
   brandCountLineShort,
   brandSearchHint,
@@ -113,7 +116,7 @@ describe('brand store contract (Ruling 418)', () => {
     expect(brandPageTitle('HP')).toBe('HP | myGroNext');
   });
 
-  it('tabs: All, the groups by count, Offers only with live offers; none for one group', () => {
+  it('tabs (review P1 33-35): All, the groups by count, "Customer offers" with live offers', () => {
     expect(brandTabs(store())).toEqual([
       { key: 'all', label: 'All' },
       { key: 'laptops', label: 'Laptops', group: 'laptops' },
@@ -121,10 +124,33 @@ describe('brand store contract (Ruling 418)', () => {
     ]);
     expect(brandTabs(store({ offers: [offer] })).at(-1)).toEqual({
       key: 'offers',
-      label: 'Offers',
+      label: 'Customer offers',
     });
     expect(brandTabs(store({ groups: [store().groups[0]!] }))).toEqual([]);
-    expect(brandTabs(store({ groups: [store().groups[0]!], offers: [offer] }))).toEqual([]);
+    // one group with offers: the offers keep their tab (their only place in the store)
+    expect(brandTabs(store({ groups: [store().groups[0]!], offers: [offer] }))).toEqual([
+      { key: 'all', label: 'All' },
+      { key: 'offers', label: 'Customer offers' },
+    ]);
+    // a store of fewer than 8 products: no group tabs
+    const sized = (a: number, b: number) =>
+      store({
+        total: a + b,
+        groups: [
+          { slug: 'laptops', name: 'Laptops', count: a, photo: null },
+          { slug: 'monitors', name: 'Monitors', count: b, photo: null },
+        ],
+      });
+    expect(smallStore(sized(4, 3))).toBe(true);
+    expect(smallStore(sized(5, 3))).toBe(false);
+    // the whole brand counts, not a picked group's narrowed total
+    expect(smallStore({ ...sized(5, 3), total: 3 })).toBe(false);
+    expect(smallStore(store({ total: 5, groups: [] }))).toBe(true);
+    expect(brandTabs(sized(4, 3))).toEqual([]);
+    expect(brandTabs({ ...sized(2, 1), offers: [offer] }).map((t) => t.key)).toEqual([
+      'all',
+      'offers',
+    ]);
   });
 
   it('rails: a product shows in one rail only; a rail under 3 folds into All products', () => {
@@ -142,33 +168,26 @@ describe('brand store contract (Ruling 418)', () => {
     expect(brandRails(store({ bestsellers: [c(1), c(2)] })).bestsellers).toEqual([]);
   });
 
-  it('every empty section hides; tiles need two groups and no pick; letters only when known', () => {
-    expect(brandStoreSections(store())).toEqual(['groups', 'all']);
-    // a picked group hides the category tiles
-    expect(brandStoreSections(store(), null, 'laptops')).toEqual(['all']);
-    expect(brandStoreSections(store({ groups: [store().groups[0]!] }))).toEqual(['all']);
-    expect(brandStoreSections(store({ total: 0, groups: [] }))).toEqual([]);
+  it('review P1 points 33-35: the grid first, the range behind a link, offers only in their tab', () => {
     const full = store({
       offers: [offer],
       bestsellers: [1, 2, 3].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
       newLaunches: [4, 5, 6].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
       bundles: [7, 8, 9].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
     });
-    // Ruling 421: offers first, then the category tiles
-    expect(brandStoreSections(full, 2)).toEqual([
-      'offers',
-      'groups',
-      'bestsellers',
-      'new',
-      'bundles',
-      'all',
-      'letters',
-    ]);
-    // Ruling 423: the showcase's banners follow the category tiles; a picked tab keeps only
-    // the banners that hold its group
+    // no offers block, no tiles and no rails above the grid
+    expect(brandStoreSections(full, 2)).toEqual(['all', 'letters']);
+    expect(brandStoreSections(store(), null, 'laptops')).toEqual(['all']);
+    expect(brandStoreSections(store({ total: 0, groups: [] }))).toEqual([]);
+    expect(brandStoreSections(full, 0)).not.toContain('letters');
+    expect(brandStoreSections(full, null)).not.toContain('letters');
+    // the Customer offers tab: the offers only
+    expect(brandStoreSections(full, 2, undefined, 'offers')).toEqual(['offers']);
+    expect(brandStoreSections(store(), 2, undefined, 'offers')).toEqual([]);
+
     const sec = { ...EMPTY_SHOWCASE, kit: 'hp' };
-    const banner = (groups: string[]): ShowcaseSection => ({
-      key: 'cat-laptop',
+    const banner = (key: string, groups: string[], total: number): ShowcaseSection => ({
+      key,
       kind: 'category',
       title: 'Laptops',
       tagline: null,
@@ -178,19 +197,31 @@ describe('brand store contract (Ruling 418)', () => {
       photos: [],
       groups,
       products: [],
-      total: 3,
+      total,
       target: { type: 'all' },
     });
-    const shown = store({ ...full, showcase: { ...sec, sections: [banner(['laptops'])] } });
-    expect(brandStoreSections(shown, 2).slice(0, 3)).toEqual(['offers', 'groups', 'showcase']);
+    const shown = store({
+      ...full,
+      showcase: {
+        ...sec,
+        sections: [banner('cat-laptop', ['laptops'], 20), banner('cat-monitor', ['monitors'], 3)],
+      },
+    });
+    // a band only for a group of 4 models or more
+    expect(storeBands(shown).map((b) => b.key)).toEqual(['cat-laptop']);
+    expect(storeBands(shown, 'monitors')).toEqual([]);
+    expect(brandStoreSections(shown, 2)).toEqual(['all', 'showcase', 'letters']);
     expect(brandStoreSections(shown, 2, 'laptops')).toContain('showcase');
     expect(brandStoreSections(shown, 2, 'monitors')).not.toContain('showcase');
-    expect(brandStoreSections(full, 0)).not.toContain('letters');
-    expect(brandStoreSections(full, null)).not.toContain('letters');
-    // a rail of fewer than 3 folds into All products
-    expect(brandStoreSections(store({ bestsellers: full.bestsellers.slice(0, 2) }))).not.toContain(
-      'bestsellers',
-    );
+    // a store under 8 products: the grid (and its letters), nothing else
+    const small = {
+      ...shown,
+      total: 6,
+      groups: [{ slug: 'laptops', name: 'Laptops', count: 6, photo: null }],
+    };
+    expect(storeBands(small)).toEqual([]);
+    expect(brandStoreSections(small, 2)).toEqual(['all', 'letters']);
+    expect(aboutRangeLabel('HP')).toBe("About HP's range");
   });
 
   it('the wordmark tile: a wide box like Amazon’s logo slot, the name fitted, 2 lines or initials', () => {

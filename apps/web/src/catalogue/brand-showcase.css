@@ -759,3 +759,73 @@
     border-radius: 0;
   }
 }
+
+/* ---------------- Review P1 points 32-34 (Ruling 432) ----------------
+   The bands on white: the brand's colour only as a 4 px left edge (--bsc-edge); no colour block,
+   no tinted strip, no tint behind or over a product photo. A sub-brand line's band is the same
+   white band. Product photos without the brand's art sit on the light photo grey. */
+.bsc-banner {
+  border: 1px solid var(--line-300);
+  border-left: 4px solid var(--bsc-edge, var(--line-300));
+  background: var(--card-bg);
+}
+.bsc-block,
+.bsc-band,
+.bsc-sec.is-line .bsc-block {
+  background: transparent;
+}
+.bsc-block {
+  min-height: 0;
+  padding: 14px 16px 4px;
+}
+.bsc-band {
+  min-height: 0;
+  padding: 6px 16px 14px;
+}
+.bsc-title,
+.bsc-sec.is-line .bsc-title {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink-900);
+}
+.bsc-tag,
+.bsc-sec.is-line .bsc-tag {
+  color: var(--ink-700);
+}
+.bsc-made,
+.bsc-made.is-single {
+  background: var(--photo-bg, #f7f7f7);
+}
+.bsc-made.is-single .ph-box img {
+  mix-blend-mode: normal;
+}
+.bsc-made-ph {
+  box-shadow: none;
+  border: 1px solid var(--line-200);
+}
+.bsc-made.is-single .bsc-made-ph {
+  border: 0;
+}
+/* a slide without the brand's art: product photos on the light grey, the words in ink */
+.bsc-slide-link.is-made .bsc-slide-words,
+.bs a.bsc-slide-link.is-made,
+.bs .bsc-slide-link.is-made .bsc-slide-words {
+  color: var(--ink-900);
+}
+@media (min-width: 768px) {
+  .bsc-block {
+    padding: 24px 24px 6px;
+  }
+  .bsc-band {
+    padding: 8px 24px 20px;
+  }
+  .bsc-title {
+    font-size: max(28px, min(var(--bsc-fs-wide), calc(100cqi / var(--bsc-em))));
+    line-height: 1.1;
+  }
+  .bsc-sec.is-line .bsc-title {
+    font-size: 36px;
+  }
+}

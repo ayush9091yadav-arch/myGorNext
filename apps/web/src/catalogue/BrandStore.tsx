@@ -13,7 +13,6 @@ import {
 import {
   BRAND,
   BRAND_STORE_LETTERS,
-  BRAND_STORE_TILES_MAX,
   BRAND_STORE_TITLE,
   LettersResponse,
   NO_PRICE_ROLE as NO_PRICE,
@@ -23,11 +22,8 @@ import {
   brandCountLine,
   brandCountLineShort,
   brandPageTitle,
-  brandRails,
   brandSearchHint,
-  storeCardBadges,
   brandSearchLabel,
-  brandSectionQuery,
   brandStoreSections,
   brandTabs,
   can,
@@ -37,6 +33,8 @@ import {
   wordmark,
   kitByKey,
   welcomeTitle,
+  storeBands,
+  aboutRangeLabel,
   artImage,
   storeStage,
   type BrandStore as Store,
@@ -54,8 +52,7 @@ import { recordUsage, useUsageView } from '../usage';
 import { OfferCard } from './OfferCard';
 import { BrandLogo } from './BrandLogo';
 import { ArtPicture, HeroCarousel, ShowcaseBanners } from './BrandShowcase';
-import { CATEGORY_GLYPH } from './CategoryGrid';
-import { CatalogueAsOf, CatalogueNotice, Photo, ProductCard } from './ProductCard';
+import { CatalogueAsOf, CatalogueNotice, ProductCard } from './ProductCard';
 import { listHash, productsPath, useBrandStore, useCatalogueQuery } from './useCatalogue';
 import './brand-store.css';
 
@@ -70,41 +67,6 @@ function useSectionMark(slug: string): (s: BrandStoreSection) => void {
     done.add(s);
     recordUsage('brand_view', slug, s);
   };
-}
-
-/** A rail of product cards with "See all" (the brand's list with the section's filter). */
-function Rail({
-  id,
-  title,
-  items,
-  href,
-  mark,
-}: {
-  id: BrandStoreSection;
-  title: string;
-  items: readonly Card[];
-  href: string;
-  mark: () => void;
-}) {
-  return (
-    <section
-      className={`mod bs-sec bs-rail-${id}`}
-      aria-labelledby={`h-bs-${id}`}
-      onClickCapture={mark}
-    >
-      <SectionHeader id={`h-bs-${id}`} title={title} href={href} />
-      <ul className="prail" aria-label={title}>
-        {items.map((p, i) => (
-          <ProductCard
-            key={p.id}
-            p={p}
-            prefetch={i < PREFETCH_MAX}
-            badges={storeCardBadges(p, id)}
-          />
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 /**
@@ -337,33 +299,16 @@ function SearchForm({
 
 /**
  * Ruling 421: the brand panel (Amazon's store header without the lifestyle art): the wordmark
- * tile, the brand's name, the real count line and, on a wider screen, a real photo of each top
- * group (each narrows the store to its group).
+ * tile, the brand's name and the real count line. Review P1 point 34: no photo per group here
+ * (the tabs are the store's one category row).
  */
-function StoreHero({
-  d,
-  group,
-  onGroup,
-}: {
-  d: Store;
-  group: string | undefined;
-  onGroup: (g: string) => void;
-}) {
+function StoreHero({ d }: { d: Store }) {
   const priced = can(useMe().role, 'catalogue.price');
-  // the photos repeat the category tiles, so they show only where the tiles do not (more than
-  // 4 groups, or a group picked)
-  const shots =
-    d.groups.length > 4 || group !== undefined
-      ? d.groups.filter((g) => g.photo !== null).slice(0, 4)
-      : [];
   const tabs = brandTabs(d).length > 0;
   const kit = kitByKey(d.showcase.kit ?? '');
   if (kit !== null) return <WelcomeHeader d={d} tabs={tabs} priced={priced} />;
   return (
-    <header
-      className={cx('mod bs-hero', !tabs && 'has-search', shots.length > 0 && 'has-shots')}
-      aria-labelledby="t-brand"
-    >
+    <header className={cx('mod bs-hero', !tabs && 'has-search')} aria-labelledby="t-brand">
       <Wordmark name={d.brand.name} />
       <div className="bs-id">
         <h1 id="t-brand" className="bs-name" tabIndex={-1}>
@@ -377,22 +322,7 @@ function StoreHero({
         </p>
         {!priced && <p className="bs-note">{NO_PRICE}</p>}
       </div>
-      {shots.length > 0 && (
-        <ul className="bs-shots" aria-label={`${d.brand.name} by type`}>
-          {shots.map((g) => (
-            <li key={g.slug}>
-              <button
-                type="button"
-                aria-label={`${g.name}, ${productsText(g.count)}`}
-                onClick={() => onGroup(g.slug)}
-              >
-                <Photo id={g.photo?.id} alt="" eager />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* one group: no tabs, so no bar; the search sits in the panel */}
+      {/* no tabs, so no bar; the search sits in the panel */}
       {!tabs && <SearchForm d={d} />}
     </header>
   );
@@ -473,17 +403,21 @@ function WelcomeHeader({ d, tabs, priced }: { d: Store; tabs: boolean; priced: b
 }
 
 /**
- * Ruling 421: the store's bar, sticky under the app's band: the tabs (All, the groups, Offers)
+ * Ruling 421: the store's bar, sticky under the app's band: the tabs (All, the groups, Customer
+ * offers; review P1 points 34-35: the store's one slim category row, and the offers' only place)
  * and the brand's search. On a phone the tabs scroll sideways and the search opens over them.
  */
 function StoreBar({
   d,
   group,
+  offers,
   onGroup,
   onOffers,
 }: {
   d: Store;
   group: string | undefined;
+  /** The Customer offers tab is open. */
+  offers: boolean;
   onGroup: (g: string | undefined) => void;
   onOffers: () => void;
 }) {
@@ -498,7 +432,7 @@ function StoreBar({
   useEffect(() => {
     const on = list.current?.querySelector<HTMLElement>('[aria-selected="true"]');
     on?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [group]);
+  }, [group, offers]);
 
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -508,7 +442,6 @@ function StoreBar({
     e.preventDefault();
     all[(at + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]?.focus();
   };
-  const groupTabs = tabs.filter((t) => t.key !== 'offers');
   // Ruling 429: a 3 px rule in the brand's colour under the tabs (a brand with a kit)
   const rule = kitByKey(d.showcase.kit ?? '')?.color ?? null;
 
@@ -519,38 +452,32 @@ function StoreBar({
       style={rule !== null ? ({ '--bs-rule': rule } as CSSProperties) : undefined}
     >
       <div className="bs-tabs-wrap">
-        {groupTabs.length > 0 && (
-          <div
-            ref={list}
-            className="bs-tabs"
-            role="tablist"
-            aria-label={`${d.brand.name} store`}
-            onKeyDown={keys}
-          >
-            {groupTabs.map((t) => {
-              const g = 'group' in t ? t.group : undefined;
-              const on = group === g;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  role="tab"
-                  className="bs-tab"
-                  aria-selected={on}
-                  tabIndex={on ? 0 : -1}
-                  onClick={() => onGroup(g)}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {tabs.some((t) => t.key === 'offers') && (
-          <button type="button" className="bs-tab bs-tab-offers" onClick={onOffers}>
-            Offers
-          </button>
-        )}
+        <div
+          ref={list}
+          className="bs-tabs"
+          role="tablist"
+          aria-label={`${d.brand.name} store`}
+          onKeyDown={keys}
+        >
+          {tabs.map((t) => {
+            const g = 'group' in t ? t.group : undefined;
+            const isOffers = t.key === 'offers';
+            const on = isOffers ? offers : !offers && group === g;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                className={cx('bs-tab', isOffers && 'bs-tab-offers')}
+                aria-selected={on}
+                tabIndex={on ? 0 : -1}
+                onClick={() => (isOffers ? onOffers() : onGroup(g))}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <button
         type="button"
@@ -566,50 +493,19 @@ function StoreBar({
   );
 }
 
-/** Ruling 421: "Shop by category", a tile per group with a real product photo of it. */
-function CategoryTiles({ d, onGroup }: { d: Store; onGroup: (g: string) => void }) {
-  const tiles = d.groups.slice(0, BRAND_STORE_TILES_MAX);
-  const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
-  return (
-    <section className="mod bs-sec" aria-labelledby="h-bs-groups">
-      <SectionHeader
-        id="h-bs-groups"
-        title={BRAND_STORE_TITLE.groups}
-        href={d.groups.length > tiles.length ? listHash({ brand: d.brand.slug }) : undefined}
-        linkLabel="See all categories"
-      />
-      <ul className={cx('bs-tiles', tiles.length === 3 && 'is-three')}>
-        {tiles.map((g) => (
-          <li key={g.slug}>
-            <button
-              type="button"
-              aria-label={`${g.name}, ${productsText(g.count)}`}
-              onClick={() => onGroup(g.slug)}
-            >
-              <Photo id={g.photo?.id} alt="" glyph={glyph} />
-              <span className="bs-tile-name" aria-hidden="true">
-                {g.name}
-              </span>
-              <span className="bs-tile-n" aria-hidden="true">
-                {productsText(g.count)}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /**
- * Ruling 418, as Amazon's brand stores (Ruling 421; `#brand/<slug>`): the brand panel, the
- * sticky store bar (tabs and search), the brand's live offers (ending soonest first, never a
- * price), Shop by category, Bestsellers, New launches, Bundles (a product in one rail only),
- * All products and its latest letters. Each section hides when empty. Prices only for price
+ * Ruling 418, as Amazon's brand stores (Ruling 421; `#brand/<slug>`). Review P1 points 32-35:
+ * the brand panel, the sticky store bar (tabs and search), then the grid with its sort and
+ * filters ("All products", or the picked group); under it "About <brand>'s range" opens the
+ * carousel and the bands (a band only for 4+ models; none in a store under 8 products), then the
+ * brand's latest letters. The brand's customer offers are only on the "Customer offers" tab. No
+ * Bestsellers / New launches / Bundles rails (the sort and filters do it). Prices only for price
  * roles; never stock; no ratings.
  */
 export function BrandStorePage({ slug }: { slug: string }) {
   const [group, setGroup] = useState<string | undefined>(undefined);
+  const [offers, setOffers] = useState(false);
+  const [about, setAbout] = useState(false);
   const q = useBrandStore(slug, group);
   // The last store shown stays while a tab's narrower read loads.
   const [last, setLast] = useState<{ d: Store; asOf: string } | null>(null);
@@ -630,16 +526,14 @@ export function BrandStorePage({ slug }: { slug: string }) {
       </section>
     );
 
-  const sections = brandStoreSections(d, letters?.length ?? null, group);
-  const rails = brandRails(d);
-  const see = (s: BrandStoreSection) => listHash(brandSectionQuery(slug, s, group) ?? {});
+  const sections = brandStoreSections(
+    d,
+    letters?.length ?? null,
+    group,
+    offers ? 'offers' : 'grid',
+  );
+  const bands = storeBands(d, group);
   const picked = d.groups.find((g) => g.slug === group);
-  // one offer beside a few category tiles share a row on a wide screen
-  const pair =
-    sections.includes('offers') &&
-    sections.includes('groups') &&
-    d.offers.length === 1 &&
-    d.groups.length <= 4;
   // Back to the top of the store's content when the bar is stuck (no jump otherwise).
   const toContent = () => {
     const hero = page.current?.querySelector<HTMLElement>('.bs-hero');
@@ -649,12 +543,14 @@ export function BrandStorePage({ slug }: { slug: string }) {
   };
   const onGroup = (g: string | undefined) => {
     mark('groups');
+    setOffers(false);
     setGroup(g);
     toContent();
   };
   const onOffers = () => {
     mark('offers');
-    document.getElementById('bs-offers')?.scrollIntoView?.({ block: 'start' });
+    setOffers(true);
+    toContent();
   };
 
   return (
@@ -664,67 +560,31 @@ export function BrandStorePage({ slug }: { slug: string }) {
       aria-labelledby="t-brand"
       style={{ '--bs-top': `${top}px` } as CSSProperties}
     >
-      <StoreHero d={d} group={group} onGroup={onGroup} />
+      <StoreHero d={d} />
       {brandTabs(d).length > 0 && (
-        <StoreBar d={d} group={group} onGroup={onGroup} onOffers={onOffers} />
+        <StoreBar d={d} group={group} offers={offers} onGroup={onGroup} onOffers={onOffers} />
       )}
-      {group === undefined && (
-        <HeroCarousel d={d} slides={d.showcase.slides} mark={() => mark('showcase')} />
-      )}
-      <div className={cx('bs-pair', pair && 'is-pair')}>
-        {sections.includes('offers') && (
-          <section
-            id="bs-offers"
-            className="mod bs-sec"
-            aria-labelledby="h-bs-offers"
-            onClickCapture={() => mark('offers')}
+      {sections.includes('offers') && (
+        <section
+          id="bs-offers"
+          className="mod bs-sec"
+          aria-labelledby="h-bs-offers"
+          onClickCapture={() => mark('offers')}
+        >
+          <SectionHeader
+            id="h-bs-offers"
+            title={BRAND_STORE_TITLE.offers}
+            href={d.offers.length > 3 ? `#offers?brand=${slug}` : undefined}
+          />
+          <ul
+            className={d.offers.length === 1 ? 'bs-offer-one' : 'orail bs-offers'}
+            aria-label={BRAND_STORE_TITLE.offers}
           >
-            <SectionHeader
-              id="h-bs-offers"
-              title={BRAND_STORE_TITLE.offers}
-              href={d.offers.length > 3 ? `#offers?brand=${slug}` : undefined}
-            />
-            <ul
-              className={d.offers.length === 1 ? 'bs-offer-one' : 'orail bs-offers'}
-              aria-label={BRAND_STORE_TITLE.offers}
-            >
-              {d.offers.map((o) => (
-                <OfferCard key={o.id} o={o} inStore />
-              ))}
-            </ul>
-          </section>
-        )}
-        {sections.includes('groups') && <CategoryTiles d={d} onGroup={onGroup} />}
-      </div>
-      {sections.includes('showcase') && (
-        <ShowcaseBanners d={d} group={group} mark={() => mark('showcase')} />
-      )}
-      {sections.includes('bestsellers') && (
-        <Rail
-          id="bestsellers"
-          title={BRAND_STORE_TITLE.bestsellers}
-          items={rails.bestsellers}
-          href={see('bestsellers')}
-          mark={() => mark('bestsellers')}
-        />
-      )}
-      {sections.includes('new') && (
-        <Rail
-          id="new"
-          title={BRAND_STORE_TITLE.new}
-          items={rails.newLaunches}
-          href={see('new')}
-          mark={() => mark('new')}
-        />
-      )}
-      {sections.includes('bundles') && (
-        <Rail
-          id="bundles"
-          title={BRAND_STORE_TITLE.bundles}
-          items={rails.bundles}
-          href={see('bundles')}
-          mark={() => mark('bundles')}
-        />
+            {d.offers.map((o) => (
+              <OfferCard key={o.id} o={o} inStore />
+            ))}
+          </ul>
+        </section>
       )}
       {sections.includes('all') && (
         <AllProducts
@@ -734,6 +594,31 @@ export function BrandStorePage({ slug }: { slug: string }) {
           total={d.total}
           mark={() => mark('all')}
         />
+      )}
+      {sections.includes('showcase') && (
+        <section className="mod bs-sec bs-about" aria-label={aboutRangeLabel(d.brand.name)}>
+          <button
+            type="button"
+            className="bs-about-open"
+            aria-expanded={about}
+            aria-controls="bs-range"
+            onClick={() => {
+              mark('showcase');
+              setAbout((v) => !v);
+            }}
+          >
+            <span>{aboutRangeLabel(d.brand.name)}</span>
+            <Icon name="chevron" size={18} className="bs-about-chev" />
+          </button>
+          {about && (
+            <div id="bs-range" className="bs-range">
+              {group === undefined && (
+                <HeroCarousel d={d} slides={d.showcase.slides} mark={() => mark('showcase')} />
+              )}
+              <ShowcaseBanners d={d} sections={bands} mark={() => mark('showcase')} />
+            </div>
+          )}
+        </section>
       )}
       {sections.includes('letters') && letters && (
         <section
