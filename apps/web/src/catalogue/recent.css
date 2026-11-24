@@ -343,3 +343,8 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* review P1 point 18: the panel is a grid; its sections must not grow past it, so a long name
+   ends in "…" and the price stays in the row */
+.search-hist > .sh-sec {
+  min-width: 0;
+}

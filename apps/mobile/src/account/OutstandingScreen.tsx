@@ -228,7 +228,13 @@ export function OutstandingScreen({
                             style={h.card}
                           >
                             <Text style={h.cardTitle}>{c.title}</Text>
-                            <Text style={[h.cardValue, c.bad && h.red]}>
+                            {/* review P1 point 53: a full-rupee figure never clips its card */}
+                            <Text
+                              style={[h.cardValue, c.bad && h.red]}
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.7}
+                            >
                               {c.value === null
                                 ? '—'
                                 : 'money' in c.value

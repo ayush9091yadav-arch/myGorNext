@@ -280,7 +280,15 @@ describe('headline (decision 120)', () => {
     expect(offerHeadline('other', [hl({ benefitText: 'Free bag with the laptop' })])).toBe(
       'Free bag with the laptop',
     );
-    expect(offerHeadline('other', [hl({ benefitText: 'x'.repeat(80) })])).toHaveLength(60);
+    expect(offerHeadline('other', [hl({ benefitText: 'x'.repeat(80) })])).toBe('x'.repeat(80));
+    // review P1 point 43: a long text is cut only at a word
+    const long =
+      'Pay just ₹100 more on extended warranty to get accidental damage protection '.repeat(3);
+    const h = offerHeadline('other', [hl({ benefitText: long })]);
+    expect(h.length).toBeLessThanOrEqual(141);
+    expect(h.endsWith('…')).toBe(true);
+    expect(long.startsWith(h.slice(0, -1))).toBe(true);
+    expect(long.charAt(h.length - 1)).toBe(' ');
     expect(offerHeadline('upi_cashback', [hl({})])).toBe('UPI cashback');
   });
 });

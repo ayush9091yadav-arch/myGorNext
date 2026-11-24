@@ -218,6 +218,7 @@ describe("review P1 42: an offer's bill slabs as one table per bank group", () =
         title: 'Test Bank credit cards',
         banks: null,
         cap: null,
+        till: null,
         columns: ['Nimbus Laptop', 'Nimbus Aio'],
         rows: [
           { bill: '₹49,999 or more', cells: ['₹2,000 cashback', '₹1,500 cashback'] },
@@ -228,6 +229,7 @@ describe("review P1 42: an offer's bill slabs as one table per bank group", () =
         title: 'Other Bank debit cards',
         banks: null,
         cap: null,
+        till: null,
         columns: ['Nimbus Laptop'],
         rows: [
           { bill: '₹49,999 or more', cells: ['₹1,000 cashback'] },
@@ -253,6 +255,32 @@ describe("review P1 42: an offer's bill slabs as one table per bank group", () =
       ['₹4,000 cashback'],
     ]);
     expect(g.lines).toEqual([lines[4]]);
+  });
+
+  it('a brand that sends the same figure as card and slab cashback, with an end date, still tables', () => {
+    const both = (bill: string, cash: string, over: object = {}) =>
+      line({
+        minBill: bill,
+        cardCashback: cash,
+        slabCashback: cash,
+        validTo: '2026-11-30',
+        banks: 'Test Bank',
+        ...over,
+      });
+    const lines = [
+      both('39999.00', '1500.00'),
+      both('59999.00', '2500.00'),
+      both('39999.00', '1500.00', { appliesTo: aio }),
+    ];
+    const g = offerGives({ lines, brand });
+    expect(g.lines).toEqual([]);
+    expect(g.tables).toHaveLength(1);
+    expect(g.tables[0]!.till).toBe('Till 30-11-2026');
+    expect(g.tables[0]!.banks).toBe('Banks: Test Bank');
+    expect(g.tables[0]!.rows[0]!.bill).toBe('₹39,999 or more');
+    // two different figures on one line are not a slab: it stays a card
+    const odd = line({ minBill: '1000.00', cardCashback: '100.00', slabCashback: '200.00' });
+    expect(offerGives({ lines: [odd, odd], brand }).tables).toEqual([]);
   });
 
   it('Share: the offer words, dates and link; never a price after cashback', () => {

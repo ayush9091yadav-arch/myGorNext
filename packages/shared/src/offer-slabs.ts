@@ -1,4 +1,5 @@
 import { rupees, validText } from './catalogue-view.js';
+import { formatDmy } from './money.js';
 import type { Offer, OfferBenefit } from './offers.js';
 import { SHARE_ORIGIN } from './product-share.js';
 
@@ -16,6 +17,8 @@ export interface SlabTable {
   banks: string | null;
   /** "Up to ₹…" when the lines carry a cap. */
   cap: string | null;
+  /** "Till 30-11-2026" when the lines carry their own end date. */
+  till: string | null;
   /** One column per product set ("HP Laptop", "12 products"); one column when all agree. */
   columns: string[];
   /** Bill slabs, smallest first: "₹89,999 or more" and one cell per column ("—" for none). */
@@ -35,10 +38,12 @@ const positive = (m: string | null): boolean => m !== null && Number(m) > 0;
 function slabOf(l: OfferBenefit): { cash: string; bill: string } | null {
   if (!positive(l.minBill)) return null;
   if (positive(l.upiCashback) || (l.cardCashbackPct ?? 0) > 0) return null;
-  if (l.emiType !== null || l.benefitText || l.validTo) return null;
+  if (l.emiType !== null || l.benefitText) return null;
   const card = positive(l.cardCashback);
   const slab = positive(l.slabCashback);
-  if (card === slab) return null;
+  if (!card && !slab) return null;
+  // brands often send the same figure as both the card and the slab cashback: one figure
+  if (card && slab && Number(l.cardCashback) !== Number(l.slabCashback)) return null;
   return { cash: (card ? l.cardCashback : l.slabCashback)!, bill: l.minBill! };
 }
 
@@ -59,7 +64,12 @@ export function offerGives(o: Pick<Offer, 'lines' | 'brand'>): OfferGives {
   const groups = new Map<string, { lines: OfferBenefit[]; at: number }>();
   o.lines.forEach((l, at) => {
     if (!slabOf(l)) return;
-    const key = JSON.stringify([l.cardLabel ?? '', l.banks ?? '', l.maxAmount ?? '']);
+    const key = JSON.stringify([
+      l.cardLabel ?? '',
+      l.banks ?? '',
+      l.maxAmount ?? '',
+      l.validTo ?? '',
+    ]);
     const g = groups.get(key) ?? { lines: [], at };
     g.lines.push(l);
     groups.set(key, g);
@@ -94,6 +104,7 @@ export function offerGives(o: Pick<Offer, 'lines' | 'brand'>): OfferGives {
       title: first.cardLabel ?? 'Cashback',
       banks: first.banks ? `Banks: ${first.banks}` : null,
       cap: positive(first.maxAmount) ? `Up to ${rupees(first.maxAmount!)}` : null,
+      till: first.validTo ? `Till ${formatDmy(first.validTo)}` : null,
       columns,
       rows,
     });

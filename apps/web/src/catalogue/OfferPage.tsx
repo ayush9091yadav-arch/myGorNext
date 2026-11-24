@@ -57,6 +57,7 @@ function SlabTableView({ t }: { t: SlabTable }) {
           <span className="op-slabs-title">{t.title}</span>
           {t.banks && <span className="op-slabs-sub">{t.banks}</span>}
           {t.cap && <span className="op-slabs-sub">{t.cap}</span>}
+          {t.till && <span className="op-slabs-sub">{t.till}</span>}
         </caption>
         <thead>
           <tr>

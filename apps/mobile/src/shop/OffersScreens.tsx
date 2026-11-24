@@ -186,6 +186,7 @@ export function SlabTableView({ t: tb }: { t: SlabTable }) {
       <Text style={o_.slabsTitle}>{tb.title}</Text>
       {tb.banks && <Text style={o_.slabsSub}>{tb.banks}</Text>}
       {tb.cap && <Text style={o_.slabsSub}>{tb.cap}</Text>}
+      {tb.till && <Text style={o_.slabsSub}>{tb.till}</Text>}
       <View style={[o_.slabRow, o_.slabHead]}>
         <Text style={[o_.slabBill, o_.slabHeadText]}>Bill of</Text>
         {tb.columns.map((c) => (
