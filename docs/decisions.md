@@ -2553,8 +2553,10 @@ Specifications table and for screen readers. Under the price: the taxable value 
 the firm was last billed for that product (`GET /v1/catalogue/gst-rates`, from its own invoices;
 no rate, no line). No "Customer offers in <group>" rail at the foot. Product not found is the
 standard empty state with Go to Shop.
-(f) **Customer offers** (42, 43): an offer's bill slabs are one table per bank group, with a Share
-button; card headlines run to three lines and titles to two, cut only at a word. Still never a
+(f) **Customer offers** (42, 43): an offer's bill slabs are one table per bank group (its banks,
+its cap and its own end date over the table; a line with one figure as card and slab cashback is
+one slab), with a Share button; card headlines run to three lines and titles to two, cut only at
+a word (a plain-text headline keeps up to 140 characters and is cut at a word). Still never a
 price or "Buy for" on a customer offer.
 (g) **Cart and checkout** (45-48): one Total card ("Total (n units)", taxable value and GST);
 "Proceed to order"; Delivery, then Review and send, with the two-step marker on the phone too; no
@@ -2562,7 +2564,8 @@ price or "Buy for" on a customer offer.
 happens next.
 (h) **Orders** (49): "Buy all again" shows only once an order is billed.
 (i) **Money** (53, 54): one money format (exact amounts with paise on documents and totals,
-a catalogue price without ".00", tiles in full rupees, lakhs only in the ageing legend); Outstanding's tiles in full rupees. Phone Outstanding:
+a catalogue price without ".00", tiles in full rupees, lakhs only in the ageing legend); Outstanding's tiles in full rupees (on a phone-width web page Overdue takes the whole row; the
+phone app shrinks a long figure to fit). Phone Outstanding:
 an open bill is a 64 px row (chip, number, amount; dated · due and the status chip).
 (j) **The yellow rule**: Proceed and Continue are #FFD814; #FFA41C is kept for Send order request
 only.
