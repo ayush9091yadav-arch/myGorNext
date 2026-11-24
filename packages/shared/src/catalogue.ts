@@ -244,6 +244,12 @@ export const ProductsQuery = z.strictObject({
    * correction ("Search instead for ...").
    */
   exact: z.literal('1').optional(),
+  /**
+   * Review P1 point 18: `suggest=1` is the search box's products while typing ("hp lap"): the
+   * same read, but the words are not a search the person made, so no search event, no search
+   * history line and no missed-search count. Older apps never send it.
+   */
+  suggest: z.literal('1').optional(),
 });
 export type ProductsQuery = z.infer<typeof ProductsQuery>;
 

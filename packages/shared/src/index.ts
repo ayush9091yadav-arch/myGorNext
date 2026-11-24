@@ -41,6 +41,7 @@ export * from './pickup.js';
 export * from './product-offers.js';
 export * from './offer-explainer.js';
 export * from './offer-slabs.js';
+export * from './search-suggest.js';
 export * from './doc-refs.js';
 export * from './product-page.js';
 export * from './product-share.js';

@@ -497,7 +497,10 @@ export class CatalogueController {
           : null;
       return { r, page, searchFix, store, extras: await this.extras(tx, r, page.rows) };
     });
+    // Review P1 point 18: words still being typed are not a search the person made.
+    const suggest = qy.suggest === '1';
     if (
+      !suggest &&
       terms !== null &&
       page.total === 0 &&
       after === undefined &&
@@ -509,7 +512,7 @@ export class CatalogueController {
     // Ruling 398: the search as a usage event (first page only; extends the miss counter above
     // with who searched, the result count and whether the words were widened or corrected).
     const words = terms === null ? '' : normaliseSearchQuery(qy.q ?? '');
-    if (words !== '' && after === undefined) {
+    if (words !== '' && after === undefined && !suggest) {
       this.usage.record(s, String(req.id), {
         kind: 'search',
         props: { q: words, results: page.total, fix: searchFix?.kind ?? 'none', exact },

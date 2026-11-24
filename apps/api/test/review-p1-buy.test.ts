@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeApp } from './helpers.js';
 import { CatalogueSeed, type SeedItem } from './helpers/catalogue.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
+import { UsageEvents } from '../src/usage/usage-events.service.js';
 
 // Review P1, the buying path: Bought before says when and how many (point 25) and the GST rate
 // the firm was last billed (point 39). Every brand, product, figure and firm is synthetic.
@@ -207,5 +208,56 @@ describe('GET /v1/catalogue/gst-rates', () => {
       expect(res.statusCode, role).toBe(role === 'owner' || role === 'purchaser' ? 200 : 403);
     }
     expect((await app.inject({ method: 'GET', url: q })).statusCode).toBe(401);
+  });
+});
+
+// Review P1 point 18: the search box's products while typing are not searches the person made.
+describe('GET /v1/catalogue/products', () => {
+  it('suggest=1: the same products, and no search event, history line or miss count', async () => {
+    const usage = app.get(UsageEvents);
+    const p = await seed.person();
+    await seed.membership(p, firmA, 'owner');
+    const cred = await loginAs(app, { personId: p, firmId: firmA, role: 'owner', kind: 'pc' });
+    const typed = await get(cred, '/v1/catalogue/products?q=lumen%20bo&suggest=1');
+    expect(typed.statusCode, typed.body).toBe(200);
+    const plain = await get(cred, '/v1/catalogue/products?q=lumen%20bo');
+    expect(body(typed).data['items']).toEqual(body(plain).data['items']);
+    // one history line and one event: the plain search's only
+    await usage.flush();
+    const hist = await seed.sync.query<{ q: string }>(
+      'SELECT q FROM dealer.search_history WHERE person_id = $1',
+      [p],
+    );
+    expect(hist.rows.map((r) => r.q)).toEqual(['lumen bo']);
+    const ev = await seed.admin.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM analytics.event WHERE person_id = $1 AND kind = 'search'`,
+      [p],
+    );
+    expect(ev.rows[0]?.n).toBe('1');
+    // a typed word that finds nothing is not a missed search either
+    const none = await get(cred, '/v1/catalogue/products?q=zzqx&suggest=1');
+    expect(body(none).data['total']).toBe(0);
+    await usage.flush();
+    const ev2 = await seed.admin.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM analytics.event WHERE person_id = $1`,
+      [p],
+    );
+    expect(ev2.rows[0]?.n).toBe('1');
+    await seed.sync.query('DELETE FROM dealer.search_history WHERE person_id = $1', [p]);
+  });
+
+  it('role and leak: suggest=1 answers as the plain list for every role; only "1" is taken', async () => {
+    for (const role of ROLES) {
+      const cred = await session(firmB, role);
+      const res = await get(cred, '/v1/catalogue/products?q=orbit&suggest=1');
+      expect(res.statusCode, role).toBe(200);
+      const plain = await get(cred, '/v1/catalogue/products?q=orbit');
+      expect(body(res).data['items'], role).toEqual(body(plain).data['items']);
+    }
+    const s = await session(firmA);
+    expect((await get(s, '/v1/catalogue/products?q=orbit&suggest=yes')).statusCode).toBe(400);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/catalogue/products?q=x&suggest=1' })).statusCode,
+    ).toBe(401);
   });
 });

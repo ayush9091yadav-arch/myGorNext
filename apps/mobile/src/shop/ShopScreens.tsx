@@ -151,6 +151,18 @@ export function ShopSearch({
         <SearchHistoryRows
           typed={text}
           onStore={openStore}
+          onProduct={(id) => {
+            setText('');
+            setFocused(false);
+            input.current?.blur();
+            nav.open({ name: 'product', id });
+          }}
+          onList={(query) => {
+            setText('');
+            setFocused(false);
+            input.current?.blur();
+            nav.open({ name: 'products', query });
+          }}
           onPick={(q) => {
             setText(q);
             setFocused(false);

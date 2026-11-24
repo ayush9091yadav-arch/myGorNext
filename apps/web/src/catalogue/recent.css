@@ -308,3 +308,38 @@
   border-radius: 6px;
   background: var(--surface);
 }
+/* review P1 point 18: a suggested product: 48 px photo, the model in bold, the price */
+.sh-product {
+  gap: 10px;
+}
+.sh-product .sh-ph {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.sh-prod {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.sh-model {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-name {
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-price {
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

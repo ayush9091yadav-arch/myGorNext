@@ -264,3 +264,48 @@ describe('review P1 42, 43: the phone offer', () => {
     expect(src).toMatch(/Share\.share\(\{ title: s\.title, message: s\.text \}\)/);
   });
 });
+
+describe('review P1 18: the phone search box suggests products while typing', () => {
+  it('five products (photo, model, price) and the category line; each opens', async () => {
+    const sh = await import('../src/shop/SearchHistory');
+    const onProduct = vi.fn();
+    const onList = vi.fn();
+    const items = [1, 2, 3, 4, 5].map((n) =>
+      product({
+        id: `7b000000-0000-4000-8000-00000000000${n}`,
+        name: `Nova Book ${n}`,
+        model: `NB-${n}`,
+      }),
+    );
+    const tree = render(sh.SearchHistoryPanel, {
+      history: { recent: ['old'], trending: ['tv'], brands: [] },
+      typed: 'nov',
+      onPick: vi.fn(),
+      onRemove: vi.fn(),
+      onClear: vi.fn(),
+      products: items,
+      category: { label: 'Laptop in Nova', query: { group: 'lap', brand: 'nova' } },
+      onProduct,
+      onList,
+    });
+    const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
+    expect(links.map((l) => l.props['accessibilityLabel'])).toEqual([
+      'Nova Book 1',
+      'Nova Book 2',
+      'Nova Book 3',
+      'Nova Book 4',
+      'Nova Book 5',
+      'Laptop in Nova',
+    ]);
+    expect(textOf(links[0])).toBe('NB-1Nova Book 1₹64,000');
+    expect(all(links[0]).some((e) => e.type === shopUi.Photo)).toBe(true);
+    // while typing, no history rows
+    expect(textOf(tree)).not.toContain('Your recent searches');
+    (links[1]!.props['onPress'] as () => void)();
+    expect(onProduct).toHaveBeenCalledWith('7b000000-0000-4000-8000-000000000002');
+    (links[5]!.props['onPress'] as () => void)();
+    expect(onList).toHaveBeenCalledWith({ group: 'lap', brand: 'nova' });
+    const src = readFileSync(join(import.meta.dirname, '../src/shop/SearchHistory.tsx'), 'utf8');
+    expect(src).toMatch(/suggestPath\(typed\)/);
+  });
+});
