@@ -1625,7 +1625,22 @@ a.fbt-name {
 .ask-price:active {
   background: var(--btn-secondary-pressed);
 }
-.pc > .ask-price {
+/* the card makes room for the button where Add to cart sits on a priced card (as .pc:has(.atc)) */
+.pc:has(> .ask-price) {
+  display: flex;
+  flex-direction: column;
+}
+.pc:has(> .ask-price) > a:not(.ask-price) {
+  flex: 1;
+  height: auto;
+}
+/* (.pc a is the card's column link; the button keeps its own row of icon and words) */
+.pc > a.ask-price {
+  flex: none;
+  flex-direction: row;
+  gap: 6px;
+  height: auto;
+  border-radius: var(--r-pill);
   width: 100%;
   margin-top: 6px;
   position: relative;
@@ -1671,8 +1686,15 @@ a.fbt-name {
 .view-toggle button + button {
   border-left: 1px solid var(--btn-secondary-edge);
 }
+.view-toggle button[aria-pressed='false'] {
+  color: var(--ink-600);
+  font-weight: 500;
+}
+/* the side in use: dark words, bold, on a tinted fill */
 .view-toggle button[aria-pressed='true'] {
-  background: var(--line-200);
+  background: var(--amber-100);
+  color: var(--ink-900);
+  font-weight: 700;
 }
 @media (min-width: 1024px) {
   .plist-head:has(> .view-toggle) {

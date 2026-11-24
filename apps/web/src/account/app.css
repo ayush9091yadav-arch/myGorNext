@@ -4083,38 +4083,37 @@ h2[tabindex='-1']:focus {
   gap: var(--inv-gap);
   min-height: 64px;
 }
-.inv-row .inv-doc {
+.dlv-card.inv-row .inv-doc {
   grid-area: doc;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
-.inv-row .inv-amt {
+.dlv-card.inv-row .inv-amt {
   grid-area: amt;
   justify-self: end;
   font-size: 16px;
   font-weight: 700;
 }
-.dlv-card.inv-row .inv-date,
-.inv-row .inv-date {
+.dlv-card.inv-row .inv-date {
   grid-area: date;
   font-size: 12px;
   color: var(--ink-600);
 }
-.inv-row .inv-status {
+.dlv-card.inv-row .inv-status {
   grid-area: status;
 }
-.inv-row .inv-own {
+.dlv-card.inv-row .inv-own {
   grid-area: own;
   justify-self: end;
 }
-.inv-row .inv-line {
+.dlv-card.inv-row .inv-line {
   grid-area: line;
   margin: 0;
   font-size: 13px;
 }
-.inv-row .inv-of {
+.dlv-card.inv-row .inv-of {
   grid-area: line;
 }
 @media (max-width: 767px) {
@@ -4144,10 +4143,12 @@ h2[tabindex='-1']:focus {
     grid-area: amt;
     justify-self: end;
     font-size: 16px;
+    font-weight: 700;
   }
   .rows .inv-row td.inv-date {
     grid-area: date;
     font-size: 12px;
+    color: var(--ink-600);
   }
   .rows .inv-row td.inv-status {
     grid-area: status;
@@ -4159,6 +4160,10 @@ h2[tabindex='-1']:focus {
   }
   .rows .inv-row td.inv-due {
     display: none;
+  }
+  /* Outstanding's due date on a phone row says what it is (the bill's date sits left) */
+  .rows .inv-row td.c-due.inv-own:not(.c-none):not(.c-overdue)::before {
+    content: 'Due ';
   }
   .rows .inv-row td.inv-of {
     grid-area: of;
@@ -4233,12 +4238,17 @@ button.firm-line {
   }
   .band-firm-ctl {
     display: flex;
-    flex: 0 1 auto;
+    /* the label and name keep their room on every page (the name up to 280 px); the search
+       gives way */
+    flex: none;
     width: auto;
-    max-width: 280px;
+    max-width: 380px;
     min-height: 44px;
     padding: 0 8px;
     border-radius: 8px;
+  }
+  .band-firm-ctl .fl-name {
+    max-width: 280px;
   }
   button.band-firm-ctl:hover {
     background: var(--tile-50);

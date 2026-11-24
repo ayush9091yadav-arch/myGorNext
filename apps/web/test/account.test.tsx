@@ -339,7 +339,7 @@ describe('devices', () => {
     ).findAllByRole('listitem');
     expect(items).toHaveLength(2);
     const mine = within(items[0] as HTMLElement);
-    expect(mine.getByText('Chrome on Windows')).toBeInTheDocument();
+    expect(mine.getByText('Chrome on Windows, since 01-11-2026')).toBeInTheDocument();
     expect(mine.getByText('This device')).toBeInTheDocument();
     expect(items[0]).toHaveTextContent('Ahmedabad');
     expect(items[0]).toHaveTextContent('Last used 18 Nov 2026, 2:05 pm');
