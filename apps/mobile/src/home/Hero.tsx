@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -6,6 +6,7 @@ import {
   Easing,
   Image,
   PanResponder,
+  PixelRatio,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +15,7 @@ import {
   useWindowDimensions,
   type GestureResponderHandlers,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   cardBand,
   cardTitle,
@@ -24,23 +25,27 @@ import {
   BANNER_CARD_OVERLAP,
   dayMonth,
   formatInr,
-  heroKit,
-  heroStage,
+  HERO_STAGES,
+  heroArtSrc,
+  heroLayout,
+  heroLongHeadline,
   nextBanner,
-  STAGE_BASE,
   type HeroCard,
+  type HeroPlaced,
+  type HeroProduct,
+  type HeroStageKey,
   type HomeBanner,
   type ProductCard,
   type Shortcut,
 } from '@mygronext/shared';
 import { Icon, type IconName } from '../account/icons';
 import { dragFactor, slideAutoDelay, swipeResult } from '../login/logic';
-import { FocalArt, LogoMark, logoSource } from '../shop/BrandLogo';
-import { CardPrice, ClampedName, Photo } from '../shop/ui';
-import { EASE_OUT_EXPO, fontFamily, lift, r, stage, t, TARGET } from '../theme';
+import { apiUrl } from '../api/client';
+import { CardPrice, ClampedName, Photo, PhotoAuth } from '../shop/ui';
+import { fontFamily, lift, r, t, TARGET } from '../theme';
 
-/** Ease-out-expo, read when a motion starts (not at load, so node tests need no Easing). */
-const easeOutExpo = () => Easing.bezier(...EASE_OUT_EXPO);
+/** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
+const easeOut = () => Easing.out(Easing.cubic);
 
 /** Reduce Motion (iOS) / Remove animations (Android), followed live. */
 function useReducedMotion(): boolean {
@@ -70,7 +75,7 @@ export const SHORTCUT_ICON: Readonly<Record<Shortcut['key'], IconName>> = {
   bundles: 'box',
   new: 'sparkle',
   wishlist: 'heart',
-  bought: 'cart',
+  bought: 'repeat',
   orders: 'orders',
   outstanding: 'dues',
   letters: 'documents',
@@ -124,12 +129,78 @@ export function ShortcutRowView({
   );
 }
 
+/** Ruling 433: a slide's light stage, the API's, else by what it is (an older answer). */
+export function slideStage(b: HomeBanner): HeroStageKey {
+  if (b.stage) return b.stage;
+  if (b.id === 'm1') return 'scheme';
+  if (b.id === 'new') return 'new';
+  if (b.id === 'bundles') return 'it';
+  return 'offers';
+}
+
+/** A hero picture (the API's own route, at a width that covers it), with the session's headers. */
+export function HeroArtImage({ p, w, h }: { p: HeroProduct; w: number; h: number }) {
+  const headers = useContext(PhotoAuth);
+  if (!headers) return null;
+  return (
+    <Image
+      source={{
+        uri: apiUrl(heroArtSrc(p.image, w * PixelRatio.get())),
+        headers,
+        // the address carries the picture's version: a saved copy is always right
+        cache: 'force-cache',
+      }}
+      style={{ width: w, height: h }}
+      resizeMode="contain"
+      accessible={false}
+    />
+  );
+}
+
+/** One product standing on the stage: a soft floor shadow (an ellipse fading out), the cut-out. */
+function StandingProduct({ p, at, k }: { p: HeroProduct; at: HeroPlaced; k: number }) {
+  const w = at.width * k;
+  const h = at.height * k;
+  const sw = w * 0.7;
+  const sh = 14 * k;
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: at.left * k,
+        top: at.top * k,
+        width: w,
+        height: h,
+        zIndex: at.z,
+      }}
+      pointerEvents="none"
+    >
+      <Svg
+        width={sw}
+        height={sh}
+        style={{ position: 'absolute', left: (w - sw) / 2, top: h - sh / 2 }}
+      >
+        <Defs>
+          <RadialGradient id={`fl-${p.code}`} cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor={t.btnText} stopOpacity="0.22" />
+            <Stop offset="1" stopColor={t.btnText} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Ellipse cx={sw / 2} cy={sh / 2} rx={sw / 2} ry={sh / 2} fill={`url(#fl-${p.code})`} />
+      </Svg>
+      <HeroArtImage p={p} w={w} h={h} />
+    </View>
+  );
+}
+
 /**
- * Ruling 427: one banner as a campaign stage. With the brand's key visual: the picture full
- * bleed (cropped on its focus point) under a dark scrim on the words' side. Without: a
- * near-black stage, one glow in the brand's colour behind the product's photo on a white plate.
- * Over either: the brand's logo on a white chip, the eyebrow, the headline, the offer pill (real
- * counts and dates) and a yellow Shop now. A hard edge at the foot: the cards float over it.
+ * Ruling 433 (review points 69 to 75, option A): one slide on its light colour stage, the web's
+ * look scaled by width / 390. The stage is two SVG gradients (top left to bottom right, and one
+ * wide soft white highlight behind the products); the words on the left (eyebrow, headline, one
+ * fact line, the button that says where it goes, white for customer offers); two or three
+ * products standing in a row measured from their real widths; the foot fading into the page
+ * under the cards. A managed banner with its own picture shows it full bleed; an answer without
+ * products (an older API) shows its single photo on a white plate. Never a price.
  */
 export function BannerFace({
   b,
@@ -142,90 +213,107 @@ export function BannerFace({
   width: number;
   height: number;
 }) {
-  const body = height - BANNER_CARD_OVERLAP;
-  const look = heroStage(b);
-  const kit = heroKit(b.kit);
-  const logo = kit !== null && kit.logo !== null ? logoSource(kit.key) : null;
-  const art = b.art ?? null;
-  const plate = Math.min(128, Math.round(width * 0.32));
+  const k = width / 390;
+  const key = slideStage(b);
+  const st = HERO_STAGES[key];
+  const products = b.products ?? [];
+  const placed = heroLayout(products, 'phone');
+  const long = heroLongHeadline(b.headline);
+  const quiet = key === 'offers';
+  const fade = 96 * k;
   return (
-    <View style={{ width, height, backgroundColor: look.base, overflow: 'hidden' }}>
-      {art !== null ? (
-        <>
-          <FocalArt img={art} aspect={width / height} style={StyleSheet.absoluteFill} />
-          <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-            <Defs>
-              <LinearGradient id={`hs${tone}`} x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={STAGE_BASE} stopOpacity="0.9" />
-                <Stop offset="0.45" stopColor={STAGE_BASE} stopOpacity="0.75" />
-                <Stop offset="0.78" stopColor={STAGE_BASE} stopOpacity="0" />
-              </LinearGradient>
-            </Defs>
-            <Rect width={width} height={height} fill={`url(#hs${tone})`} />
-          </Svg>
-        </>
-      ) : (
-        <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-          <Defs>
-            <RadialGradient
-              id={`hg${tone}`}
-              cx={width * 0.76}
-              cy={body * 0.52}
-              r={Math.min(width, height) * 0.6}
-              gradientUnits="userSpaceOnUse"
-            >
-              <Stop offset="0" stopColor={look.glow} stopOpacity={look.glowAlpha} />
-              <Stop offset="1" stopColor={look.glow} stopOpacity="0" />
-            </RadialGradient>
-          </Defs>
-          <Rect width={width} height={height} fill={`url(#hg${tone})`} />
-        </Svg>
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: st.to }}>
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={`hs${tone}`} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={st.from} />
+            <Stop offset="1" stopColor={st.to} />
+          </LinearGradient>
+          <RadialGradient
+            id={`hl${tone}`}
+            cx={width * 0.74}
+            cy={height * 0.46}
+            rx={width * 0.46}
+            ry={height * 0.62}
+            gradientUnits="userSpaceOnUse"
+          >
+            <Stop offset="0" stopColor={t.cardBg} stopOpacity="0.75" />
+            <Stop offset="0.7" stopColor={t.cardBg} stopOpacity="0" />
+          </RadialGradient>
+          <LinearGradient id={`hf${tone}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={t.pageBg} stopOpacity="0" />
+            <Stop offset="1" stopColor={t.pageBg} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect width={width} height={height} fill={`url(#hs${tone})`} />
+        <Rect width={width} height={height} fill={`url(#hl${tone})`} />
+      </Svg>
+      {products.length === 0 && b.image !== null && (
+        <Image source={{ uri: b.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       )}
-      <View style={[s.bannerBody, { height: body }]}>
-        <View style={[s.bannerWords, art !== null && s.bannerWordsArt]}>
-          {logo !== null && kit !== null && kit.logo !== null && (
-            <View style={s.chip}>
-              <LogoMark
-                uri={logo}
-                aspect={kit.logo}
-                weight={kit.weight}
-                box={{ w: 84, h: 20 }}
-                name={kit.name}
-                fill={0.7}
-              />
-            </View>
-          )}
-          {b.eyebrow ? (
-            <View style={s.eyebrow}>
-              <Text style={[s.eyebrowText, { color: look.eyebrow }]} numberOfLines={1}>
-                {b.eyebrow.toUpperCase()}
-              </Text>
-              <View style={[s.eyebrowRule, { backgroundColor: look.eyebrow }]} />
-            </View>
-          ) : null}
-          <Text style={s.bannerHead} numberOfLines={3}>
-            {b.headline}
-          </Text>
-          {b.sub !== null && (
-            <View style={s.pill}>
-              <Text style={s.pillText} numberOfLines={2}>
-                {b.sub}
-              </Text>
-            </View>
-          )}
-          <View style={s.cta} importantForAccessibility="no-hide-descendants">
-            <Text style={s.ctaText}>Shop now</Text>
-          </View>
+      {placed.map((at) => (
+        <StandingProduct key={products[at.index]!.code} p={products[at.index]!} at={at} k={k} />
+      ))}
+      {placed.length === 0 && b.image === null && b.photo !== null && (
+        <View style={[s.plate, { right: 16 * k, top: 40 * k, width: 150 * k, height: 150 * k }]}>
+          <Photo id={b.photo.id} size="full" style={s.platePhoto} />
         </View>
-        {art === null && (
-          <View style={[s.plate, { width: plate, height: plate }]}>
-            {b.photo !== null ? (
-              <Photo id={b.photo.id} size="full" style={s.platePhoto} />
-            ) : b.image !== null ? (
-              <Image source={{ uri: b.image }} style={s.platePhoto} resizeMode="contain" />
-            ) : null}
-          </View>
+      )}
+      <Svg
+        width={width}
+        height={fade}
+        style={{ position: 'absolute', left: 0, top: height - fade }}
+        pointerEvents="none"
+      >
+        <Rect width={width} height={fade} fill={`url(#hf${tone})`} />
+      </Svg>
+      <View style={{ position: 'absolute', left: 16 * k, top: 28 * k, width: 190 * k }}>
+        {b.eyebrow ? (
+          <Text
+            style={[
+              s.eyebrow,
+              { fontSize: 11 * k, lineHeight: 16 * k, color: st.eyebrow },
+              key === 'scheme' && s.eyebrowScheme,
+            ]}
+            numberOfLines={1}
+          >
+            {b.eyebrow.toUpperCase()}
+          </Text>
+        ) : null}
+        <Text
+          style={[
+            s.head,
+            {
+              maxWidth: 176 * k,
+              marginTop: 4 * k,
+              fontSize: (long ? 20 : 24) * k,
+              lineHeight: (long ? 24 : 28) * k,
+            },
+          ]}
+          numberOfLines={2}
+        >
+          {b.headline}
+        </Text>
+        {b.sub !== null && (
+          <Text
+            style={[s.fact, { marginTop: 6 * k, fontSize: 13 * k, lineHeight: 18 * k }]}
+            numberOfLines={1}
+          >
+            {b.sub}
+          </Text>
         )}
+        <View
+          style={[
+            s.cta,
+            quiet && s.ctaQuiet,
+            { height: 36 * k, marginTop: 12 * k, paddingHorizontal: 16 * k },
+          ]}
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text style={[s.ctaText, { fontSize: 14 * k }]} numberOfLines={1}>
+            {b.cta ?? 'Shop now'}
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -236,13 +324,18 @@ interface CarouselProps {
   index: number;
   width: number;
   panHandlers?: GestureResponderHandlers;
+  /** The track's offset (all slides in a row, the first again at the end for the wrap). */
   x?: Animated.Value;
   onHold?(held: boolean): void;
   onOpen(b: HomeBanner): void;
   onDot(i: number): void;
 }
 
-/** The carousel as drawn: the current banner (swipe, tap to open) and the dots. */
+/**
+ * The slider as drawn: every slide in one row (the first again at its end, so the last moves on
+ * to the first as a forward move), each a link; the dots, which only show the place (the swipe is
+ * the control; a screen reader steps with increment / decrement).
+ */
 export function BannerView({
   banners,
   index,
@@ -253,12 +346,13 @@ export function BannerView({
   onOpen,
   onDot,
 }: CarouselProps) {
-  const b = banners[index];
-  if (!b) return null;
-  const height = Math.round(width / BANNER_ASPECT);
   const n = banners.length;
+  if (n === 0) return null;
+  const height = Math.round(width / BANNER_ASPECT);
+  const k = width / 390;
+  const row = n > 1 ? [...banners, banners[0]!] : banners;
   return (
-    <View style={{ width, height }}>
+    <View style={{ width, height, overflow: 'hidden' }}>
       <View
         {...panHandlers}
         onTouchStart={() => onHold?.(true)}
@@ -266,50 +360,67 @@ export function BannerView({
         onTouchCancel={() => onHold?.(false)}
         accessible={false}
       >
-        <Animated.View style={x ? { transform: [{ translateX: x }] } : null}>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={`${b.headline}${b.sub ? `. ${b.sub}` : ''}`}
-            accessibilityHint={n > 1 ? `Banner ${index + 1} of ${n}` : undefined}
-            accessibilityActions={
-              n > 1 ? [{ name: 'increment' }, { name: 'decrement' }] : undefined
-            }
-            onAccessibilityAction={(e) => {
-              const next = e.nativeEvent.actionName === 'increment' ? index + 1 : index - 1;
-              if (next >= 0 && next < n) onDot(next);
-            }}
-            onPress={() => onOpen(b)}
-          >
-            <BannerFace b={b} tone={index} width={width} height={height} />
-          </Pressable>
+        <Animated.View
+          style={[
+            { flexDirection: 'row', width: width * row.length },
+            x
+              ? { transform: [{ translateX: x }] }
+              : { transform: [{ translateX: -index * width }] },
+          ]}
+        >
+          {row.map((b, i) => {
+            const real = i % n;
+            const here = real === index && i < n;
+            return (
+              <Pressable
+                key={`${b.id}-${i}`}
+                accessibilityRole="link"
+                accessibilityElementsHidden={!here}
+                importantForAccessibility={here ? 'yes' : 'no-hide-descendants'}
+                accessibilityLabel={`${b.headline}.${b.sub ? ` ${b.sub}.` : ''}${
+                  n > 1 ? ` Slide ${real + 1} of ${n}.` : ''
+                }`}
+                accessibilityActions={
+                  n > 1 ? [{ name: 'increment' }, { name: 'decrement' }] : undefined
+                }
+                onAccessibilityAction={(e) => {
+                  const next = e.nativeEvent.actionName === 'increment' ? index + 1 : index - 1;
+                  if (next >= 0 && next < n) onDot(next);
+                }}
+                onPress={() => onOpen(b)}
+              >
+                <BannerFace b={b} tone={i} width={width} height={height} />
+              </Pressable>
+            );
+          })}
         </Animated.View>
       </View>
       {n > 1 && (
-        <View style={[s.dots, { bottom: BANNER_CARD_OVERLAP + 10 }]} pointerEvents="box-none">
-          <View style={s.dotsCapsule}>
-            {banners.map((x2, i) => (
-              <Pressable
-                key={x2.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Banner ${i + 1} of ${n}`}
-                accessibilityState={{ selected: i === index }}
-                onPress={() => onDot(i)}
-                style={s.dotHit}
-              >
-                <View style={[s.dot, i === index && s.dotOn]} />
-              </Pressable>
-            ))}
-          </View>
+        <View
+          style={[s.dots, { bottom: (BANNER_CARD_OVERLAP + 10) * k }]}
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+        >
+          {banners.map((b2, i) => (
+            <View key={b2.id} style={[s.dot, i === index && s.dotOn]} />
+          ))}
         </View>
       )}
     </View>
   );
 }
 
+/** Ruling 433: after a manual swipe the slider waits this long before moving on. */
+const MANUAL_HOLD_MS = 10_000;
+/** Ruling 433: one slide moves in 350 ms, ease-out. */
+const MOVE_MS = 350;
+
 /**
- * The carousel with its motion: it moves on every 5 s; a finger on it pauses it, the app in the
- * background stops it, and with Reduce Motion it never moves by itself. A swipe follows the
- * finger (less past either end); a dot jumps.
+ * The slider with its motion (Ruling 433, point 73): it moves on every 5 s in 350 ms, ease-out,
+ * the last on to the first as a forward move. It waits while a finger is on it, while the app is
+ * in the background, and for 10 s after a manual swipe; with Reduce Motion it never moves by
+ * itself and a swipe changes the slide at once. One slide a swipe, snapping; a vertical drag
+ * scrolls the page.
  */
 export function BannerCarousel({
   banners,
@@ -326,6 +437,7 @@ export function BannerCarousel({
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   const [away, setAway] = useState(AppState.currentState !== 'active');
+  const [holdUntil, setHoldUntil] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
   const live = useRef({ index: 0, count: banners.length, reduced, width });
   live.current = { index, count: banners.length, reduced, width };
@@ -343,30 +455,43 @@ export function BannerCarousel({
     // Once per banner id: the parent keeps the set of ids already recorded.
   }, [shownId]);
 
-  const go = (next: number, from: number) => {
+  const go = (next: number, from: number, manual: boolean) => {
+    const { count, reduced: still, width: w } = live.current;
+    if (manual) setHoldUntil(Date.now() + MANUAL_HOLD_MS);
     setIndex(next);
-    if (live.current.reduced) {
-      x.setValue(0);
+    // the last on to the first: forward, onto the copy of the first at the row's end
+    const to = next === 0 && from === count - 1 && !manual ? count : next;
+    if (still) {
+      x.setValue(-next * w);
       return;
     }
-    x.setValue((next > from ? 1 : -1) * 40);
     Animated.timing(x, {
-      toValue: 0,
-      duration: 450,
-      easing: easeOutExpo(),
+      toValue: -to * w,
+      duration: MOVE_MS,
+      easing: easeOut(),
       useNativeDriver: true,
-    }).start();
+    }).start(() => {
+      if (to === count) x.setValue(0);
+    });
   };
+
+  useEffect(() => {
+    x.setValue(-at * width);
+  }, [width]);
 
   const delay = slideAutoDelay({ count: banners.length, reduced, paused: held, hidden: away });
   useEffect(() => {
     if (delay === null) return;
-    const id = setTimeout(() => {
-      const { index: i, count } = live.current;
-      go(nextBanner(Math.min(i, count - 1), count), -1);
-    }, BANNER_AUTO_MS);
+    const id = setTimeout(
+      () => {
+        const { index: i, count } = live.current;
+        const from = Math.min(i, count - 1);
+        go(nextBanner(from, count), from, false);
+      },
+      Math.max(BANNER_AUTO_MS, holdUntil - Date.now()),
+    );
     return () => clearTimeout(id);
-  }, [delay, index]);
+  }, [delay, index, holdUntil]);
 
   const pan = useMemo(
     () =>
@@ -374,17 +499,22 @@ export function BannerCarousel({
         onMoveShouldSetPanResponder: (_e, g) =>
           Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
         onPanResponderMove: (_e, g) => {
-          const { index: i, count } = live.current;
-          x.setValue(g.dx * dragFactor(g.dx, i, count));
+          const { index: i, count, width: w } = live.current;
+          x.setValue(-i * w + g.dx * dragFactor(g.dx, i, count));
         },
         onPanResponderRelease: (_e, g) => {
           const { index: i, count, width: w } = live.current;
           const next = swipeResult(g.dx, w, i, count);
-          if (next !== i) go(next, i);
-          else Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+          if (next !== i) go(next, i, true);
+          else {
+            setHoldUntil(Date.now() + MANUAL_HOLD_MS);
+            Animated.spring(x, { toValue: -i * w, useNativeDriver: true, bounciness: 4 }).start();
+          }
         },
-        onPanResponderTerminate: () =>
-          Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
+        onPanResponderTerminate: () => {
+          const { index: i, width: w } = live.current;
+          Animated.spring(x, { toValue: -i * w, useNativeDriver: true }).start();
+        },
       }),
     [],
   );
@@ -398,7 +528,7 @@ export function BannerCarousel({
       x={x}
       onHold={setHeld}
       onOpen={onOpen}
-      onDot={(i) => i !== at && go(i, at)}
+      onDot={(i) => i !== at && go(i, at, true)}
     />
   );
 }
@@ -545,62 +675,34 @@ export const s = StyleSheet.create({
     color: t.ink900,
     textAlign: 'center',
   },
-  bannerBody: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 20,
-    paddingRight: 16,
-    paddingTop: 14,
-    paddingBottom: 22,
-    gap: 12,
+  // Ruling 433 (option A): the words on the light stage; sizes are scaled by width / 390 inline
+  eyebrow: { fontFamily: fontFamily.bold, letterSpacing: 0.9 },
+  // the GroNext scheme's own stage (slot 1 only): amber on black
+  eyebrowScheme: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 6,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: t.ink900,
+    color: t.amber500,
   },
-  bannerWords: { flex: 1, gap: 7, alignItems: 'flex-start' },
-  bannerWordsArt: { flex: 0, width: '66%' },
-  chip: {
-    height: 30,
-    paddingHorizontal: 10,
+  head: { fontFamily: fontFamily.bold, letterSpacing: -0.2, color: t.btnText },
+  fact: { fontFamily: fontFamily.regular, color: t.btnText },
+  cta: {
+    alignSelf: 'flex-start',
     justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: stage.chip,
-  },
-  eyebrow: { gap: 4, marginTop: 2 },
-  eyebrowText: { fontFamily: fontFamily.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1 },
-  eyebrowRule: { width: 24, height: 2, borderRadius: 1 },
-  bannerHead: {
-    fontFamily: fontFamily.bold,
-    fontSize: 26,
-    lineHeight: 30,
-    letterSpacing: -0.4,
-    color: stage.ink,
-  },
-  pill: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: stage.pillLine,
-    backgroundColor: stage.pillBg,
-  },
-  pillText: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: stage.ink },
-  cta: {
-    height: 40,
-    marginTop: 2,
-    paddingHorizontal: 20,
-    justifyContent: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: stage.ctaLine,
+    borderColor: t.btnPrimaryPressed,
     backgroundColor: t.btnPrimary,
   },
-  ctaText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  ctaQuiet: { borderColor: t.btnSecondaryEdge, backgroundColor: t.btnSecondary },
+  ctaText: { fontFamily: fontFamily.semibold, color: t.btnText },
   plate: {
+    position: 'absolute',
     borderRadius: 16,
-    backgroundColor: stage.plate,
-    padding: 10,
-    shadowOpacity: 0.5,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 20 },
-    elevation: 6,
+    backgroundColor: t.cardBg,
+    padding: 12,
   },
   platePhoto: { flex: 1, width: '100%', backgroundColor: 'transparent' },
   dots: {
@@ -609,16 +711,11 @@ export const s = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
+    gap: 6,
   },
-  dotsCapsule: {
-    flexDirection: 'row',
-    paddingHorizontal: 4,
-    borderRadius: 999,
-    backgroundColor: stage.dots,
-  },
-  dotHit: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: stage.dot },
-  dotOn: { width: 18, backgroundColor: stage.dotOn },
+  // 6 pt dots, the ink at 35%; the current one an 18 x 6 bar in the ink
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.btnText, opacity: 0.35 },
+  dotOn: { width: 18, opacity: 1 },
   cards: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   card: {
     width: CARD_W,
