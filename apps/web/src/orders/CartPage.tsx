@@ -11,7 +11,7 @@ import { ApiError } from '../api/client';
 import { Icon } from '../account/icons';
 import { HelpCard, Skeleton, cx } from '../account/ui';
 import { CATEGORY_GLYPH } from '../catalogue/CategoryGrid';
-import { Photo } from '../catalogue/ProductCard';
+import { Photo, PriceFig, WordClamp } from '../catalogue/ProductCard';
 import { productHash } from '../catalogue/useCatalogue';
 import { useMe } from '../session';
 import { UnitsStepper } from './AddToCart';
@@ -86,12 +86,21 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
         </span>
       )}
       <div className="cl-body">
+        {/* Ruling 424: the name in at most two lines, ending at a word (the whole name is read) */}
         {listed ? (
-          <a className="cl-name" href={productHash(p.id)}>
-            {p.name}
+          <a className="cl-name" href={productHash(p.id)} title={p.name}>
+            <WordClamp text={p.name} />
           </a>
         ) : (
-          <span className="cl-name">{p.name}</span>
+          <span className="cl-name" title={p.name}>
+            <WordClamp text={p.name} />
+          </span>
+        )}
+        {/* Ruling 424: on a phone the line total sits right under the name */}
+        {line.lineTotalInclGst !== null && (
+          <p className="cl-total-in">
+            <PriceFig amount={line.lineTotalInclGst} />
+          </p>
         )}
         <p className="cl-sub">
           {p.brand}
@@ -143,7 +152,9 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
           </span>
         </div>
       </div>
-      <p className="cl-total">{line.lineTotalInclGst !== null && rupees(line.lineTotalInclGst)}</p>
+      <p className="cl-total">
+        {line.lineTotalInclGst !== null && <PriceFig amount={line.lineTotalInclGst} />}
+      </p>
     </li>
   );
 }
@@ -295,6 +306,23 @@ export function CartPage() {
         </div>
       ) : (
         <div className="cart-cols">
+          {/* Ruling 424: on a phone the subtotal and Proceed come first, Amazon style */}
+          <div className="mod cart-top">
+            <p className="sum-line">
+              Subtotal ({cart.units} {cart.units === 1 ? 'unit' : 'units'}):{' '}
+              <PriceFig amount={cart.totalInclGst} className="sum-fig" />{' '}
+              <span className="cl-gst">incl. GST</span>
+            </p>
+            {cart.ready ? (
+              <a className="btn primary sum-go" href="#checkout">
+                <span className="btn-label">Proceed to review</span>
+              </a>
+            ) : (
+              <button type="button" className="btn primary sum-go" disabled>
+                <span className="btn-label">Proceed to review</span>
+              </button>
+            )}
+          </div>
           <div className="mod cart-lines">
             <div aria-live="polite">
               {error && (
@@ -312,7 +340,7 @@ export function CartPage() {
           <aside className="mod cart-sum" aria-label="Cart total">
             <p className="sum-line">
               Total ({cart.units} {cart.units === 1 ? 'unit' : 'units'}):{' '}
-              <b className="sum-fig">{rupees(cart.totalInclGst)}</b>
+              <PriceFig amount={cart.totalInclGst} className="sum-fig" />
             </p>
             <p className="sum-note">Incl. GST.</p>
             {!cart.ready && (
