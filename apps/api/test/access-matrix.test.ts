@@ -124,6 +124,11 @@ const RULING_418: Readonly<Record<string, Cell>> = {
   'GET /v1/catalogue/brands/:slug': ALL,
 };
 
+/** Ruling 423 (owner 24-11-2026): the brands' logos and art, every role (as the photos). */
+const RULING_423: Readonly<Record<string, Cell>> = {
+  'GET /v1/catalogue/brand-art/:file': ALL,
+};
+
 /**
  * Ruling 406 (owner 23-11-2026): the person's recent views and search history; every role that
  * browses the catalogue (all four), each person only their own.
@@ -199,7 +204,7 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters, Ruling 411, Ruling 406, Ruling 418 and order help routes', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters, Ruling 411, Ruling 406, Ruling 418, Ruling 423 and order help routes', () => {
     expect(listRoutes(app)).toEqual(
       Object.keys({
         ...BEFORE_PLAN_13,
@@ -209,6 +214,7 @@ describe('access matrix (Ruling 266)', () => {
         ...RULING_411,
         ...ORDER_HELP,
         ...RULING_418,
+        ...RULING_423,
         ...RULING_406,
       }).sort(),
     );
@@ -216,6 +222,11 @@ describe('access matrix (Ruling 266)', () => {
 
   it("Ruling 418: a brand store is every role's", async () => {
     for (const [route, want] of Object.entries(RULING_418))
+      expect(await observe(route), route).toEqual(want);
+  });
+
+  it("Ruling 423: brand art is every role's", async () => {
+    for (const [route, want] of Object.entries(RULING_423))
       expect(await observe(route), route).toEqual(want);
   });
 

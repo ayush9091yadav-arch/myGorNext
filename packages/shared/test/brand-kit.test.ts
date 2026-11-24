@@ -9,6 +9,7 @@ import {
   ShowcaseSection,
   artCategory,
   blockColors,
+  brandArtProblem,
   brandKit,
   brandLogoPath,
   buildShowcase,
@@ -365,5 +366,29 @@ describe('bundled art', () => {
       expect(a.alt.length, a.stem).toBeGreaterThan(5);
       expect(a.stem).toMatch(/^[a-z0-9-]+$/);
     }
+  });
+});
+
+describe("GroNext's override rules", () => {
+  const rules = { cdnOrigin: 'https://cdn.example.com', pilotReadOnly: true };
+  const ok = {
+    kit: 'hp',
+    logoUrl: 'https://cdn.example.com/hp.png',
+    slides: [{ image: 'https://cdn.example.com/hp-1.webp', headline: 'HP laptops', group: 'laptop' }],
+  };
+  it('takes a known kit, CDN pictures and plain headlines', () => {
+    expect(brandArtProblem(ok, rules)).toBeNull();
+    expect(brandArtProblem({ ...ok, logoUrl: null, slides: [] }, rules)).toBeNull();
+  });
+  it('refuses anything else', () => {
+    expect(brandArtProblem({ ...ok, kit: 'nobody' }, rules)).toMatch(/no brand kit/);
+    expect(brandArtProblem({ ...ok, logoUrl: 'https://evil.example.com/x.png' }, rules)).toMatch(/logo/);
+    expect(brandArtProblem({ ...ok, logoUrl: 'https://cdn.example.com/x.svg' }, rules)).toMatch(/logo/);
+    const s = ok.slides[0]!;
+    expect(brandArtProblem({ ...ok, slides: Array(6).fill(s) }, rules)).toMatch(/at most 5/);
+    expect(brandArtProblem({ ...ok, slides: [{ ...s, headline: 'x'.repeat(61) }] }, rules)).toMatch(/60/);
+    expect(brandArtProblem({ ...ok, slides: [{ ...s, headline: 'Order now' }] }, rules)).toMatch(/pilot/);
+    expect(brandArtProblem({ ...ok, slides: [{ ...s, group: 'Bad Group' }] }, rules)).toMatch(/slug/);
+    expect(brandArtProblem(ok, { ...rules, cdnOrigin: undefined })).toMatch(/SLIDES_CDN_ORIGIN/);
   });
 });

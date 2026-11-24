@@ -24,6 +24,7 @@ import {
   usagePropsOk,
   visitStoreLabel,
   type ClientUsageEvent as Ev,
+  EMPTY_SHOWCASE,
 } from '../src/index.js';
 
 const card = (id: string) => ({
@@ -60,6 +61,7 @@ const store = (over: Partial<BrandStore> = {}): BrandStore => ({
     { slug: 'monitors', name: 'Monitors', count: 14, photo: null },
   ],
   banner: { photo: null },
+  showcase: EMPTY_SHOWCASE,
   offers: [],
   bestsellers: [],
   newLaunches: [],

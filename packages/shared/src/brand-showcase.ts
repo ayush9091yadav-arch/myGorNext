@@ -5,9 +5,11 @@ import {
   categoryTitle,
   sectionTagline,
   type ArtCategory,
+  kitByKey,
   type BrandKit,
   type LineKit,
 } from './brand-kit.js';
+import { slideAltProblem, slideImageProblem, type SlideRules } from './slides.js';
 import { CatalogueSlug, ProductCard } from './catalogue.js';
 import { specLine, type ItemSpecs } from './specs.js';
 
@@ -366,3 +368,42 @@ export function buildShowcase(input: {
 
 /** A general hero's headline: "Everything HP on myGroNext" is a claim; this only names it. */
 const welcomeLine = (name: string) => `Shop ${name}`;
+
+// ---------------------------------------------------------------------------------------------
+// GroNext's override (content.brand_art; the admin CLI's brand-art:set)
+// ---------------------------------------------------------------------------------------------
+
+export interface BrandArtRow {
+  kit: string;
+  logoUrl: string | null;
+  slides: { image: string; headline: string; group: string | null }[];
+}
+
+/**
+ * Why an override row cannot be used, or null: a known kit, pictures as the login slides'
+ * (https on the CDN origin, PNG, WebP or JPEG), headlines of at most 60 characters in one
+ * plain line (the pilot's word rule), a group slug, at most 5 slides. The CLI checks on write
+ * and the API again on read.
+ */
+export function brandArtProblem(row: BrandArtRow, rules: SlideRules): string | null {
+  if (kitByKey(row.kit) === null) return `no brand kit "${row.kit}"`;
+  if (row.logoUrl !== null) {
+    const p = slideImageProblem(row.logoUrl, rules.cdnOrigin);
+    if (p !== null) return `logo: ${p}`;
+  }
+  if (!Array.isArray(row.slides) || row.slides.length > SHOWCASE_SLIDES_MAX)
+    return `at most ${SHOWCASE_SLIDES_MAX} slides`;
+  for (const [n, s] of row.slides.entries()) {
+    const at = `slide ${n + 1}`;
+    if (typeof s?.image !== 'string' || typeof s.headline !== 'string')
+      return `${at}: needs a picture and a headline`;
+    const p = slideImageProblem(s.image, rules.cdnOrigin);
+    if (p !== null) return `${at}: ${p}`;
+    if (s.headline.length > 60) return `${at}: the headline is longer than 60 characters`;
+    const w = slideAltProblem(s.headline, rules.pilotReadOnly);
+    if (w !== null) return `${at}: ${w.replace('the alt text', 'the headline')}`;
+    if (s.group !== null && !CatalogueSlug.safeParse(s.group).success)
+      return `${at}: the group must be an item group's slug`;
+  }
+  return null;
+}
