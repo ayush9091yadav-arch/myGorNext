@@ -9,6 +9,13 @@ html {
   /* a long page's scrollbar never narrows the centred column (columns stay put between views) */
   scrollbar-gutter: stable;
 }
+/* Phone widths have no centred column, and the fixed bottom tabs span the whole window: a
+   reserved gutter (a narrow desktop window) would sit over the last tab ("Accoun"). */
+@media (max-width: 767px) {
+  html {
+    scrollbar-gutter: auto;
+  }
+}
 
 body {
   margin: 0;
