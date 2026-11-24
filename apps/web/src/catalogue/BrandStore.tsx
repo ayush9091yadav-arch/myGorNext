@@ -35,6 +35,8 @@ import {
   productsText,
   sortAllowed,
   wordmark,
+  kitByKey,
+  welcomeTitle,
   type BrandStore as Store,
   type BrandStoreSection,
   type ProductCard as Card,
@@ -48,6 +50,8 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { useMe } from '../session';
 import { recordUsage, useUsageView } from '../usage';
 import { OfferCard } from './OfferCard';
+import { BrandLogo } from './BrandLogo';
+import { HeroCarousel, ShowcaseBanners } from './BrandShowcase';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import { CatalogueAsOf, CatalogueNotice, Photo, ProductCard } from './ProductCard';
 import { listHash, productsPath, useBrandStore, useCatalogueQuery } from './useCatalogue';
@@ -351,6 +355,8 @@ function StoreHero({
       ? d.groups.filter((g) => g.photo !== null).slice(0, 4)
       : [];
   const tabs = brandTabs(d).length > 0;
+  const kit = kitByKey(d.showcase.kit ?? '');
+  if (kit !== null) return <WelcomeHeader d={d} tabs={tabs} priced={priced} />;
   return (
     <header
       className={cx('mod bs-hero', !tabs && 'has-search', shots.length > 0 && 'has-shots')}
@@ -385,6 +391,63 @@ function StoreHero({
         </ul>
       )}
       {/* one group: no tabs, so no bar; the search sits in the panel */}
+      {!tabs && <SearchForm d={d} />}
+    </header>
+  );
+}
+
+/**
+ * Ruling 423: Amazon's "Welcome to HP": the brand's official logo on the left, the big bold title
+ * and the real count line, and the brand's colours as a slanted accent shape on the right edge.
+ * A brand without a logo keeps its wordmark tile.
+ */
+function WelcomeHeader({ d, tabs, priced }: { d: Store; tabs: boolean; priced: boolean }) {
+  const kit = kitByKey(d.showcase.kit ?? '')!;
+  // two sizes, as the wordmark tile: the phone's box and the wide screen's
+  const logo = (
+    <>
+      <BrandLogo
+        slug={d.brand.slug}
+        box={{ w: 84, h: 48 }}
+        fill={0.5}
+        src={d.showcase.logo}
+        className="blogo bsw-logo-s"
+      />
+      <BrandLogo
+        slug={d.brand.slug}
+        box={{ w: 140, h: 76 }}
+        fill={0.42}
+        src={d.showcase.logo}
+        className="blogo bsw-logo-l"
+      />
+    </>
+  );
+  return (
+    <header className={cx('mod bs-hero bsw', !tabs && 'has-search')} aria-labelledby="t-brand">
+      <span className="bsw-logo">
+        {d.showcase.logo || kit.logo !== null ? logo : <Wordmark name={kit.name} />}
+      </span>
+      <div className="bs-id">
+        <h1 id="t-brand" className="bsw-title" tabIndex={-1}>
+          {welcomeTitle(kit.name)}
+        </h1>
+        <p className="bs-line">
+          <span className="bs-line-l">{brandCountLine(d)}</span>
+          <span className="bs-line-s" aria-hidden="true">
+            {brandCountLineShort(d)}
+          </span>
+        </p>
+        {!priced && <p className="bs-note">{NO_PRICE}</p>}
+      </div>
+      <svg
+        className="bsw-shape"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <polygon points="58,0 100,0 100,100 18,100" fill={kit.color} />
+        <polygon points="44,0 51,0 11,100 4,100" fill={kit.accent} />
+      </svg>
       {!tabs && <SearchForm d={d} />}
     </header>
   );
@@ -580,6 +643,9 @@ export function BrandStorePage({ slug }: { slug: string }) {
       {brandTabs(d).length > 0 && (
         <StoreBar d={d} group={group} onGroup={onGroup} onOffers={onOffers} />
       )}
+      {group === undefined && (
+        <HeroCarousel d={d} slides={d.showcase.slides} mark={() => mark('showcase')} />
+      )}
       <div className={cx('bs-pair', pair && 'is-pair')}>
         {sections.includes('offers') && (
           <section
@@ -605,6 +671,9 @@ export function BrandStorePage({ slug }: { slug: string }) {
         )}
         {sections.includes('groups') && <CategoryTiles d={d} onGroup={onGroup} />}
       </div>
+      {sections.includes('showcase') && (
+        <ShowcaseBanners d={d} group={group} mark={() => mark('showcase')} />
+      )}
       {sections.includes('bestsellers') && (
         <Rail
           id="bestsellers"

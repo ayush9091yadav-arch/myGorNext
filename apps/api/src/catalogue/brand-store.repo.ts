@@ -1,5 +1,6 @@
 import { BRAND_STORE_GROUPS_MAX, type CategoryCode } from '@mygronext/shared';
 import type { DealerTx } from '../scope/dealer-db.service.js';
+import { bestsellerSql, cardColumns, type CardRow } from './catalogue.repo.js';
 
 /**
  * Brand store reads (Ruling 418). The catalogue is shared by every firm (no firm column), so
@@ -78,4 +79,44 @@ export async function storeNewestPhoto(
     group === undefined ? [brandId] : [brandId, group],
   );
   return r.rows[0]?.id ?? null;
+}
+
+/** Ruling 423: every listed product of the brand, for the showcase, bestsellers then newest. */
+export interface ShowcaseRow extends CardRow {
+  group_slug: string;
+  group_name: string;
+  specs: unknown;
+}
+
+/** At most this many of a brand's products are read for its showcase. */
+export const SHOWCASE_READ_MAX = 600;
+
+export async function storeShowcaseRows(
+  tx: DealerTx,
+  brandId: string,
+  today: string,
+): Promise<ShowcaseRow[]> {
+  const r = await tx.query<ShowcaseRow & { best_rank: number }>(
+    `SELECT ${cardColumns('$2::date')}, g.slug AS group_slug, g.name AS group_name, i.specs
+       FROM catalogue.item i
+       JOIN catalogue.brand b ON b.id = i.brand_id
+       JOIN catalogue.item_group g ON g.id = i.group_id
+      WHERE i.brand_id = $1
+      ORDER BY ${bestsellerSql('i', '$2::date')} DESC, i.created_on DESC, i.id
+      LIMIT $3`,
+    [brandId, today, SHOWCASE_READ_MAX],
+  );
+  return r.rows;
+}
+
+/** GroNext's override of a kit's logo and slides (content.brand_art), active only; or null. */
+export async function brandArtOverride(
+  tx: DealerTx,
+  kit: string,
+): Promise<{ logo_url: string | null; slides: unknown } | null> {
+  const r = await tx.query<{ logo_url: string | null; slides: unknown }>(
+    'SELECT logo_url, slides FROM content.brand_art WHERE kit = $1 AND active',
+    [kit],
+  );
+  return r.rows[0] ?? null;
 }

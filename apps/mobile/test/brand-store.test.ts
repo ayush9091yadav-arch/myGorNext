@@ -1,6 +1,6 @@
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { BrandStore, LetterCard, OfferCard, ProductCard } from '@mygronext/shared';
+import { EMPTY_SHOWCASE, type BrandStore, type LetterCard, type OfferCard, type ProductCard } from '@mygronext/shared';
 import { rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -122,6 +122,7 @@ const store = (over: Partial<BrandStore> = {}): BrandStore => ({
     { slug: 'monitors', name: 'Monitors', count: 3, photo: null },
   ],
   banner: { photo: null },
+  showcase: EMPTY_SHOWCASE,
   offers: [offer],
   bestsellers: [1, 2, 3].map((n) => card(n, { isBestseller: true })),
   // Ruling 421: a product shows in one rail only (card 3 stays a Bestseller)

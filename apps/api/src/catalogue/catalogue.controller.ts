@@ -23,6 +23,11 @@ import {
   specValue,
   groupLabel,
   groupLabels,
+  BRAND_ART,
+  brandArtProblem,
+  brandKit,
+  buildShowcase,
+  type ShowcaseOverride,
 } from '@mygronext/shared';
 import {
   BadRequestException,
@@ -73,7 +78,14 @@ import {
 } from './offers.repo.js';
 import { boughtTogether } from './bought-together.repo.js';
 import { PriceLog } from './price-log.js';
-import { storeBrand, storeCategories, storeGroups, storeNewestPhoto } from './brand-store.repo.js';
+import {
+  brandArtOverride,
+  storeBrand,
+  storeCategories,
+  storeGroups,
+  storeNewestPhoto,
+  storeShowcaseRows,
+} from './brand-store.repo.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
 import { keepShopping, recentlyViewed, recordSearch } from './home-polish.repo.js';
 import {
@@ -292,6 +304,26 @@ export class CatalogueController {
       const banner =
         best.find((x) => x.photo_id !== null)?.photo_id ??
         (await storeNewestPhoto(tx, brand.id, g));
+      // Ruling 423: the showcase is the brand's whole store (a picked group only filters it)
+      const kit = brandKit(brand.slug);
+      const showRows = await storeShowcaseRows(tx, brand.id, r.today);
+      const override = kit === null ? null : await this.brandOverride(tx, kit.key);
+      const showcase = buildShowcase({
+        kit,
+        brandName: brand.name,
+        items: showRows.map((x) => ({
+          id: x.id,
+          name: x.name,
+          groupSlug: x.group_slug,
+          groupName: x.group_name,
+          specs: readSpecs(x.specs),
+          photo: x.photo_id,
+        })),
+        art: BRAND_ART,
+        override,
+      });
+      const featuredIds = new Set(showcase.sections.flatMap((x) => x.products.map((p) => p.id)));
+      const featured = showRows.filter((x) => featuredIds.has(x.id));
       return {
         r,
         brand,
@@ -303,11 +335,19 @@ export class CatalogueController {
         bundles,
         offers,
         banner,
-        extras: await this.extras(tx, r, [...best, ...launches, ...bundles]),
+        showcase,
+        featured,
+        extras: await this.extras(tx, r, [...best, ...launches, ...bundles, ...featured]),
       };
     });
-    const { r, best, launches, bundles } = got;
-    const { card } = await this.pricer(s, [...best, ...launches, ...bundles], r, got.extras);
+    const { r, best, launches, bundles, featured } = got;
+    const { card } = await this.pricer(
+      s,
+      [...best, ...launches, ...bundles, ...featured],
+      r,
+      got.extras,
+    );
+    const byId = new Map(featured.map((x) => [x.id, x]));
     // Ruling 421: the chips and tiles show the groups' tidied names ("AIO", "LED TV").
     const names = groupLabels(got.groups.map((x) => x.name));
     return BrandStoreResponse.parse({
@@ -326,9 +366,37 @@ export class CatalogueController {
         bestsellers: best.map(card),
         newLaunches: launches.map(card),
         bundles: bundles.map(card),
+        showcase: {
+          ...got.showcase,
+          sections: got.showcase.sections.map((x) => ({
+            ...x,
+            products: x.products.flatMap((p) => {
+              const row = byId.get(p.id);
+              return row === undefined
+                ? []
+                : [{ ...card(row), title: p.title, specLine: p.specLine }];
+            }),
+          })),
+        },
       },
       asOf: r.asOf.toISOString(),
     });
+  }
+
+  /**
+   * Ruling 423: GroNext's override of a kit's logo and slides, checked again as it is read
+   * (the CLI checked it on write); a bad row is left out whole and logged, never shown.
+   */
+  private async brandOverride(tx: DealerTx, kit: string): Promise<ShowcaseOverride | null> {
+    const row = await brandArtOverride(tx, kit);
+    if (row === null) return null;
+    const slides = Array.isArray(row.slides) ? (row.slides as ShowcaseOverride['slides']) : [];
+    const problem = brandArtProblem({ kit, logoUrl: row.logo_url, slides }, this.cfg.slides);
+    if (problem !== null) {
+      this.log.warn({ kit, problem }, 'brand art override left out');
+      return null;
+    }
+    return { logo: row.logo_url, slides };
   }
 
   @Get('products')

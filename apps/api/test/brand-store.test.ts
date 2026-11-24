@@ -38,6 +38,15 @@ const ITEMS: SeedItem[] = [
   item('T-T1', 'TDY', 'TVS'),
   item('T-T2', 'TDY', 'TVS2'),
   item('T-T3', 'TDY', 'TVS2'),
+  // Ruling 423: a brand with a kit (its logo, colours and showcase); real SAP-style names
+  {
+    ...item('H-L1', 'HPX', 'LAP'),
+    name: 'Laptop HP 15-FD0624TU (I3-1315U/8Gb/512Gb Ssd/15.6" FHD/W11+Office 2024/Silver)',
+  },
+  {
+    ...item('H-V1', 'HPX', 'LAP'),
+    name: 'Laptop HP Gaming Victus 15-FA2100TX (I7-13620H/16Gb/512Gb Ssd/6Gb RTX4050/15.6" FHD/W11+Office/Silver)',
+  },
 ];
 
 let app: NestFastifyApplication;
@@ -80,6 +89,7 @@ beforeAll(async () => {
   await cat.group('MON', 'Monitors', 'monitors', 'IT');
   await cat.group('AC', 'Air conditioners', 'air-conditioners', 'SDA');
   await cat.brand('TDY', 'Tidy', 'tidy');
+  await cat.brand('HPX', 'HP', 'hp');
   await cat.group('AIO', 'Aio', 'aio', 'IT');
   await cat.group('TVS', 'Led-TV Smart (18%)', 'led-tv-smart-18', 'CE');
   await cat.group('TVS2', 'Led-TV-Smart', 'led-tv-smart', 'CE');
@@ -263,6 +273,45 @@ describe('GET /v1/catalogue/brands/:slug', () => {
       headers: { 'user-agent': CHROME_UA },
     });
     expect(out.statusCode).toBe(401);
+  });
+});
+
+describe('Ruling 423: the showcase', () => {
+  it("a kit brand's store carries its banners, line strip and featured cards (prices per role)", async () => {
+    const { body } = await store(await session('owner'), 'hp');
+    const sc = body.data.showcase;
+    expect(sc.kit).toBe('hp');
+    expect(sc.logo).toBeNull();
+    const keys = sc.sections.map((x) => x.key);
+    expect(keys).toEqual(expect.arrayContaining(['cat-laptop', 'gaming', 'line-hp-victus']));
+    const laptop = sc.sections.find((x) => x.key === 'cat-laptop')!;
+    expect(laptop.title).toBe('Laptops');
+    expect(laptop.products.map((p) => p.title)).toEqual(['HP 15-FD0624TU']);
+    expect(laptop.products[0]!.specLine).toBe('Core i3 · 8 GB RAM · 512 GB SSD · 15.6"');
+    expect(laptop.products[0]!.price?.amountInclGst).not.toBeUndefined();
+    const victus = sc.sections.find((x) => x.key === 'line-hp-victus')!;
+    expect(victus.products.map((p) => p.title)).toEqual(['HP Gaming Victus 15-FA2100TX']);
+    expect(sc.slides.length).toBeGreaterThan(0);
+
+    const viewer = await store(await session('viewer'), 'hp');
+    const cards = viewer.body.data.showcase.sections.flatMap((x) => x.products);
+    expect(cards.every((p) => p.price === undefined)).toBe(true);
+    // a brand without a kit has none
+    expect((await store(await session('owner'))).body.data.showcase.kit).toBeNull();
+  });
+
+  it("GroNext's override slides replace the bundled ones; a bad row is left out whole", async () => {
+    await seed.admin.query('DELETE FROM content.brand_art');
+    await seed.admin.query(`INSERT INTO content.brand_art (kit, slides) VALUES ('hp', $1::jsonb)`, [
+      JSON.stringify([
+        { image: 'https://evil.example/1.webp', headline: 'HP laptops', group: null },
+      ]),
+    ]);
+    const bad = await store(await session('owner'), 'hp');
+    expect(
+      bad.body.data.showcase.slides.every((x) => !x.image?.wide.startsWith('https://evil')),
+    ).toBe(true);
+    await seed.admin.query('DELETE FROM content.brand_art');
   });
 });
 

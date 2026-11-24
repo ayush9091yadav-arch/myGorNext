@@ -55,6 +55,7 @@ import { istParts } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { fontFamily, r, t, TARGET } from '../theme';
 import type { Group } from './model';
+import { BrandLogo, hasLogoFile } from './BrandLogo';
 
 /**
  * The Shop's building blocks (plan 8), the app's version of the web's catalogue cards: the same
@@ -381,7 +382,14 @@ export function OfferTile({
       {inStore ? (
         <Text style={u.ocBadge}>Offer</Text>
       ) : (
-        <Text style={u.ocBrand}>{o.brand.name}</Text>
+        // Ruling 423: the brand's logo where it has one (the card's label reads its name)
+        <View style={u.ocLogo}>
+          {hasLogoFile(o.brand.slug) ? (
+            <BrandLogo slug={o.brand.slug} box={{ w: 84, h: 24 }} fill={0.6} />
+          ) : (
+            <Text style={u.ocBrand}>{o.brand.name}</Text>
+          )}
+        </View>
       )}
       <Text style={[u.ocHead, inStore && u.ocHeadStore]} numberOfLines={2}>
         {o.headline}
@@ -449,12 +457,23 @@ export function TileGrid({
           onPress={() => onOpen(x)}
           style={[u.tile, { width: g.tile }]}
         >
-          <Photo
-            id={x.photo}
-            glyph={glyph}
-            name={x.key.startsWith('b-') ? x.label : undefined}
-            style={{ width: g.photo, height: g.photo }}
-          />
+          {x.logo !== undefined && 'brand' in x.open && hasLogoFile(x.open.brand) ? (
+            // Ruling 423: a brand tile shows the brand's official logo on white
+            <View style={[u.logoTile, { width: g.photo, height: g.photo }]}>
+              <BrandLogo
+                slug={x.open.brand}
+                box={{ w: g.photo * 0.8, h: g.photo * 0.5 }}
+                fill={0.5}
+              />
+            </View>
+          ) : (
+            <Photo
+              id={x.photo}
+              glyph={glyph}
+              name={x.key.startsWith('b-') ? x.label : undefined}
+              style={{ width: g.photo, height: g.photo }}
+            />
+          )}
           <Text style={u.tileName} numberOfLines={2}>
             {x.label}
           </Text>
@@ -811,6 +830,13 @@ export const u = StyleSheet.create({
   orowTitle: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 16 },
   tile: { alignItems: 'center' },
+  logoTile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  ocLogo: { minHeight: 24, justifyContent: 'center', alignItems: 'flex-start' },
   tileName: {
     marginTop: 6,
     textAlign: 'center',

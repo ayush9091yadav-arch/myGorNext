@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import {
@@ -6,6 +7,8 @@ import {
   MAX_HOME_BANNERS,
   MAX_LOGIN_SLIDES,
   bannerProblem,
+  brandArtProblem,
+  type BrandArtRow,
   normaliseMobile,
   slideProblem,
   type SlideRules,
@@ -35,6 +38,12 @@ import type { SapParam } from '../sap/sap-reader.js';
  *         offer:<id> | offers[:<brand>] | brand:<slug> | category:IT|CE|SDA |
  *         product:<item code> | bundles | new
  *   pnpm admin banners:disable <slot>                hides a Home banner (the row stays)
+ *   pnpm admin brand-art:list                        brand logo and slide overrides (Ruling 423)
+ *   pnpm admin brand-art:set <kit> [--logo <url>] [--slides <file.json>]
+ *                                                    a brand's logo and/or up to 5 store slides
+ *                                                    ([{ "image", "headline", "group" }]), in
+ *                                                    place of the bundled art
+ *   pnpm admin brand-art:clear <kit>                 back to the bundled art (the row stays)
  *   pnpm admin otp:pause [--minutes N]               kill switch 1
  *   pnpm admin otp:resume
  *   pnpm admin sessions:logout-everyone              kill switch 2
@@ -90,6 +99,9 @@ const USAGE = `usage:
   admin banners:set <slot> --headline <text> (--photo <item code> | --image <url>) --target <target>
         [--sub <text>] [--audience all|IT|CE|SDA] [--from YYYY-MM-DD] [--to YYYY-MM-DD]
   admin banners:disable <slot>
+  admin brand-art:list
+  admin brand-art:set <kit> [--logo <url>] [--slides <file.json>]
+  admin brand-art:clear <kit>
   admin otp:pause [--minutes N]
   admin otp:resume
   admin sessions:logout-everyone
@@ -205,6 +217,19 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
       case 'banners:disable':
         only(p, 1);
         return await bannersDisable(deps, bannerSlot(p.pos[0] as string));
+      case 'brand-art:list':
+        only(p, 0);
+        return await brandArtList(deps);
+      case 'brand-art:set': {
+        only(p, 1, ['logo', 'slides']);
+        const logo = p.flags.get('logo') ?? null;
+        const file = p.flags.get('slides') ?? null;
+        if (logo === null && file === null) throw new UsageError('--logo or --slides is required');
+        return await brandArtSet(deps, p.pos[0] as string, logo, file);
+      }
+      case 'brand-art:clear':
+        only(p, 1);
+        return await brandArtClear(deps, p.pos[0] as string);
       case 'otp:pause': {
         only(p, 0, ['minutes']);
         const m = p.flags.get('minutes');
@@ -652,6 +677,101 @@ async function bannersList(deps: AdminDeps): Promise<number> {
       `${x.slot}  ${x.active ? 'active  ' : 'disabled'}  ${x.headline}  -> ${x.target}  [${x.audience}, ${when}]  ${x.image_url ?? `photo of ${x.photo_item ?? ''}`}\n`,
     );
     const why = bannerProblem(row, deps.slides ?? NO_SLIDE_RULES);
+    if (x.active && why !== null) write(`   left out: ${why}\n`);
+  }
+  return 0;
+}
+
+/**
+ * Ruling 423: GroNext's own art for a brand's store (a partner-kit logo, HP's product API
+ * pictures) in place of the bundled art, without a release. `--logo` and `--slides` replace the
+ * row's logo and slides (the one not given is emptied); the API checks the row again whenever it
+ * serves it (brandArtProblem). Refusals are audited.
+ */
+async function brandArtSet(
+  deps: AdminDeps,
+  kit: string,
+  logoUrl: string | null,
+  file: string | null,
+): Promise<number> {
+  const now = deps.now();
+  let slides: unknown = [];
+  let reason: string | null = null;
+  if (file !== null) {
+    try {
+      slides = JSON.parse(await readFile(file, 'utf8'));
+    } catch {
+      reason = 'the slides file is not JSON';
+    }
+  }
+  const row = { kit, logoUrl, slides } as BrandArtRow;
+  reason ??= Array.isArray(slides)
+    ? brandArtProblem(row, deps.slides ?? NO_SLIDE_RULES)
+    : 'the slides file must hold a list';
+  if (reason !== null) {
+    await inTx(deps.db, (tx) =>
+      audit(tx, now, 'admin.brand_art_set_refused', { kit, logoUrl, file, reason }),
+    );
+    deps.log.error({ kit, reason }, 'brand-art:set refused');
+    return 1;
+  }
+  const replaced = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ replaced: boolean }>(
+      `INSERT INTO content.brand_art AS a (kit, logo_url, slides, active, updated_at)
+       VALUES ($1, $2, $3::jsonb, true, $4)
+       ON CONFLICT (kit) DO UPDATE
+         SET logo_url = EXCLUDED.logo_url, slides = EXCLUDED.slides, active = true,
+             updated_at = EXCLUDED.updated_at
+       RETURNING (xmax <> 0) AS replaced`,
+      [kit, logoUrl, JSON.stringify(slides), now],
+    );
+    const was = r.rows[0]?.replaced ?? false;
+    await audit(tx, now, 'admin.brand_art_set', { ...row, replaced: was });
+    return was;
+  });
+  deps.log.info({ kit, replaced }, 'brand art set');
+  return 0;
+}
+
+/** Back to the bundled art; the row stays as history. No row: refused (exit 1). */
+async function brandArtClear(deps: AdminDeps, kit: string): Promise<number> {
+  const now = deps.now();
+  const found = await inTx(deps.db, async (tx) => {
+    const r = await tx.query(
+      'UPDATE content.brand_art SET active = false, updated_at = $2 WHERE kit = $1',
+      [kit, now],
+    );
+    if ((r.rowCount ?? 0) === 0) return false;
+    await audit(tx, now, 'admin.brand_art_clear', { kit });
+    return true;
+  });
+  if (!found) {
+    deps.log.error({ kit }, 'brand-art:clear: no override for that brand');
+    return 1;
+  }
+  deps.log.info({ kit }, 'brand art cleared');
+  return 0;
+}
+
+/** Every override row, with why the API would leave one out. */
+async function brandArtList(deps: AdminDeps): Promise<number> {
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  const r = await deps.db.query<{
+    kit: string;
+    logo_url: string | null;
+    slides: unknown;
+    active: boolean;
+  }>('SELECT kit, logo_url, slides, active FROM content.brand_art ORDER BY kit');
+  if (r.rows.length === 0) write('no brand art overrides: every store shows its bundled art\n');
+  for (const x of r.rows) {
+    const slides = Array.isArray(x.slides) ? (x.slides as BrandArtRow['slides']) : [];
+    write(
+      `${x.kit}  ${x.active ? 'active ' : 'cleared'}  logo ${x.logo_url ?? 'bundled'}  ${slides.length} slides\n`,
+    );
+    const why = brandArtProblem(
+      { kit: x.kit, logoUrl: x.logo_url, slides },
+      deps.slides ?? NO_SLIDE_RULES,
+    );
     if (x.active && why !== null) write(`   left out: ${why}\n`);
   }
   return 0;

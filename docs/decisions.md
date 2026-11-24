@@ -2115,3 +2115,51 @@ so the last bottom tab reads "Account" in full.
 - A rail card shows one badge, never the rail's own (no "Bestseller" in Bestsellers).
 - Near-duplicate SAP groups keep their tax tag apart (d). Merging them would break the single
   group filter, so they are not merged.
+
+## Ruling 423 (owner 24-11-2026, decided by Fable for the owner): brand stores with the brands' real logos and art
+
+The owner: the brand store looks "pretty bland" next to Amazon's HP store; real brand logos and
+creatives, "super proper", on the web and the phone. Amends decision 105 (brands are no longer
+text only) and Ruling 421 (e) ("we have no real art"; "brand colours and logos").
+(a) **Logos.** Every listed brand with an official logo file has it: HP, ASUS, Dell (Dell
+Technologies wordmark), Lenovo, Acer, MSI, Midea, Toshiba, Bosch, BPL, Voltas, Intex, Kelvinator,
+Carrier, all from Wikimedia Commons, never redrawn or recoloured. SVGs are sanitised (no script,
+event handler, foreignObject, DTD or outside reference; checked by the importer and by an API test)
+and cropped to the drawing; a PNG ships for phones. SAP sub-lines take the parent's kit
+(`dell-commercial` is Dell, `bpl-sda` is BPL). WYZR has no official file and keeps its wordmark tile.
+Logos are sized optically (`logoFit`: equal area, a dense mark smaller) and show in the store
+header, the Home and Shop brand tiles and the brand offer cards (the name stays for screen readers).
+(b) **Brand kits** (`brand-kit.ts`): the logo's own colour, an accent, a gaming colour and the
+sub-brand lines (HP OMEN, HP Victus, ASUS ROG, ASUS TUF Gaming, Lenovo Legion). Brand colour is
+used only inside the store's header accent and banners; the page stays #EAEDED with yellow buttons.
+(c) **Store layout** (web and phone): "Welcome to <Brand>" header (logo left, bold title, the real
+count line, a slanted shape in the brand's colour on the right); a hero carousel (up to 3 slides,
+6 s, paused on hover, focus or reduced motion; a headline, the section's tagline and a "See
+products" pill); then, after Brand offers and Shop by category, a "Featured" showcase: a colour
+banner per category (picture, a colour block with the huge name, a tagline, a black "Shop now"),
+Gaming (by specs, Ruling 420) and a dark strip per stocked sub-brand line, each with up to 4
+featured cards (bold model name, CPU · RAM · SSD · screen or the specs line, price incl. GST for the
+price roles, a large photo, yellow Add to cart; 2 show on a phone). A product is featured once.
+Taglines are counts and ranges from stock ("27 models · 4 to 24 GB RAM"), never a claim.
+(d) **Art.** Only the brand's own banner and lifestyle art, from the brand's site or its own store
+pages on retailers (no retailer UI, badges or listing photos), and only for categories or lines we
+list. Downloaded once, re-hosted with the API (`apps/api/brand-art`, served at
+`/v1/catalogue/brand-art/:file` behind login, only registry-named files), re-encoded to WebP and
+JPEG at 1600 and 800 px (no metadata), cropped and resized only. Art that carries its own words,
+and thin strips, are not used, so our words never sit over the brand's. `docs/brand-art/SOURCES.md`
+lists page URL, image URL, date and brand for every file. Bundled now: HP 9, Midea 5, Toshiba 5,
+ASUS 4, Bosch 2, Kelvinator 2. A hero picture leads to the banner of what it shows ("HP laptops");
+a picture of the whole range opens the brand ("Shop HP").
+(e) **Fallback:** where no art fits (MSI, whose site refuses automated fetching; Dell, Voltas,
+Carrier, BPL, Intex, WYZR; and categories without art), the banner is designed from the real
+product photos on the brand colour. Nothing is invented.
+(f) **Override without a release:** `pnpm admin brand-art:set <kit> [--logo <cdn url>] [--slides
+<file.json>]`, `brand-art:clear <kit>`, `brand-art:list` (table `content.brand_art`, migration 061;
+CDN https URLs only, a bad row is left out whole; audited). The API redirects an overridden logo.
+(g) **Packaging:** `apps/api/brand-art` ships in the API image (`pnpm deploy` copies the package);
+`node apps/api/scripts/brand-art.mjs [--from <folder>]` imports files and regenerates
+`packages/shared/src/brand-art.ts` and SOURCES.md.
+(h) **Open:** the phone gradients use react-native-svg (installed); expo-linear-gradient is not
+installed and was not added. Inter 800 is not loaded on the phone, so its titles use 700. No line
+logos (OMEN, Victus, TUF) ship yet: the strips show the line's name as text.
+Why: owner's word. Undo: drop the `showcase` section and the logo props; migration 061 may stay.

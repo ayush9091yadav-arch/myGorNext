@@ -36,6 +36,8 @@ import {
   can,
   productsPath,
   productsText,
+  sectionInGroup,
+  showcaseQuery,
   wordmark,
   type BrandStore,
   type BrandStoreSection,
@@ -54,6 +56,7 @@ import { cardGap, fontFamily, t } from '../theme';
 import { recordUsage, useUsageView } from '../usage';
 import { SORT_CHIP, mayPrice, sortChips, type ShopNav } from './model';
 import { m_ } from './ShopScreens';
+import { HeroCarousel, ShowcaseBlock, WelcomeHeader, storeKit } from './BrandShowcase';
 import {
   BackRow,
   CatalogueNotice,
@@ -195,6 +198,17 @@ function Wordmark({ name }: { name: string }) {
 
 /** Ruling 421: the brand panel: the wordmark tile, the name and the real count line. */
 function Hero({ d, role }: { d: BrandStore; role: Role }) {
+  // Ruling 423: a brand with a kit gets "Welcome to HP", its logo and its colour shape
+  const kit = storeKit(d);
+  if (kit !== null)
+    return (
+      <WelcomeHeader
+        d={d}
+        kit={kit}
+        mayPrice={mayPrice(role)}
+        mark={<Wordmark name={d.brand.name} />}
+      />
+    );
   return (
     <View style={b.hero}>
       <Wordmark name={d.brand.name} />
@@ -375,6 +389,7 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
     marked.add(s);
     recordUsage('brand_view', slug, s);
   };
+  const ordering = useContext(OrderingContext);
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
@@ -420,6 +435,7 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
         at.current.y = y;
       }}
       scrollRef={scroll}
+      addable={ordering !== null}
       all={(total) => (
         <AllProducts
           slug={slug}
@@ -452,7 +468,10 @@ export function BrandStoreView({
   onBarAt,
   onScrollY,
   scrollRef,
+  addable = false,
 }: {
+  /** Ruling 423: a featured product with a price gets Add to cart (only while ordering is on). */
+  addable?: boolean;
   d: BrandStore;
   role: Role;
   nav: ShopNav;
@@ -493,6 +512,13 @@ export function BrandStoreView({
     const q = words.trim();
     if (q) nav.open({ name: 'products', query: { q, brand: slug } });
   };
+  // Ruling 423: the hero slides, banners and line strips open the brand's list as they say
+  const kit = storeKit(d);
+  const shop = (target: Parameters<typeof showcaseQuery>[1]) => {
+    mark('showcase');
+    nav.open({ name: 'products', query: showcaseQuery(slug, target) });
+  };
+  const banners = d.showcase.sections.filter((x) => sectionInGroup(x, group));
 
   return (
     <ScrollView
@@ -518,6 +544,9 @@ export function BrandStoreView({
           onSearch={onSearch}
         />
       </View>
+      {group === undefined && d.showcase.slides.length > 0 && (
+        <HeroCarousel slides={d.showcase.slides} kit={kit} onOpen={(x) => shop(x.target)} />
+      )}
       {has('offers') && (
         <View onLayout={(e) => onOffersAt(e.nativeEvent.layout.y)}>
           <Sheet label={BRAND_STORE_TITLE.offers}>
@@ -567,6 +596,16 @@ export function BrandStoreView({
           <Tiles d={d} onGroup={pick} />
         </Sheet>
       )}
+      {has('showcase') &&
+        banners.map((x) => (
+          <ShowcaseBlock
+            key={x.key}
+            x={x}
+            onShop={() => shop(x.target)}
+            onProduct={product('showcase')}
+            addable={addable}
+          />
+        ))}
       {(
         [
           ['bestsellers', rails.bestsellers],

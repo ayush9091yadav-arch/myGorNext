@@ -1,5 +1,6 @@
 import type { CatalogueHome, CategoryCode, ProductCard } from './catalogue.js';
 import type { ListQuery } from './catalogue-view.js';
+import { brandLogo } from './brand-kit.js';
 
 /**
  * Ruling 394 (owner 23-11-2026: "what about 3 in a row for items? Ours is 2 and looks big"):
@@ -36,6 +37,8 @@ export interface MenuTile {
   open: { list: ListQuery } | { product: string } | { bought: true } | { brand: string };
   /** Spoken with the label: "42 products". */
   a11y?: string;
+  /** Ruling 423: a brand tile's logo (its kit's key) in place of a product photo. */
+  logo?: string;
 }
 
 export interface MenuBlock {
@@ -205,6 +208,7 @@ export function brandTiles(
     open:
       Object.keys(within).length === 0 ? { brand: b.slug } : { list: { ...within, brand: b.slug } },
     a11y: productsText(b.count),
+    ...(brandLogo(b.slug) === null ? {} : { logo: brandLogo(b.slug)!.key }),
   }));
 }
 
