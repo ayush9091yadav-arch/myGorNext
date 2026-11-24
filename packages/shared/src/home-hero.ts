@@ -3,6 +3,13 @@ import { withAsOf } from './asof.js';
 import { ProductCard } from './catalogue.js';
 import { slideAltProblem, slideImageProblem, type SlideRules } from './slides.js';
 import { ArtImage } from './brand-showcase.js';
+import {
+  HeroProduct,
+  HeroStageKey,
+  stageForType,
+  type HeroArtRow,
+  type HeroAutoSlide,
+} from './hero-slides.js';
 
 /**
  * The rich Home (owner 23-11-2026, "add image like Amazon, our app is very bland"; Ruling 407):
@@ -58,8 +65,20 @@ export const BannerTarget = z.discriminatedUnion('type', [
 ]);
 export type BannerTarget = z.infer<typeof BannerTarget>;
 
-/** `m1`..`m8` (managed slots), `offer-<brand>`, `new`, `bundles`: also the usage subject id. */
-export const BannerId = z.string().regex(/^(m[1-8]|offer-[a-z0-9-]{1,58}|new|bundles)$/);
+/**
+ * `m1`..`m8` (managed slots), `offer-<brand>`, `new`, `bundles`, and (Ruling 433) `again` and
+ * `type-<item group slug>`: also the usage subject id.
+ */
+export const BANNER_ID_RE =
+  /^(m[1-8]|offer-[a-z0-9-]{1,58}|new|bundles|again|type-[a-z0-9-]{1,58})$/;
+export const BannerId = z.string().regex(BANNER_ID_RE);
+
+/** Ruling 433: where a newer slide opens when no older target says it (a type's list, Buy again). */
+export const BannerOpen = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('group'), slug: Slug }),
+  z.strictObject({ type: z.literal('bought') }),
+]);
+export type BannerOpen = z.infer<typeof BannerOpen>;
 
 export const HomeBanner = z.object({
   id: BannerId,
@@ -81,6 +100,16 @@ export const HomeBanner = z.object({
   line: z.string().max(40).nullable().optional(),
   art: ArtImage.nullable().optional(),
   eyebrow: z.string().max(40).nullable().optional(),
+  /**
+   * Ruling 433 (review points 69 to 75, option A; all optional: an older app drops them and draws
+   * `photo`): the products standing on the stage, 1st to 4th (the API's one shared rule,
+   * heroSlides; a managed banner's own product alone), the light stage, the button's words, and
+   * where the slide opens when `target` cannot say it. Only in the `look=a` answer.
+   */
+  products: z.array(HeroProduct).min(1).max(4).optional(),
+  stage: HeroStageKey.optional(),
+  cta: z.string().min(1).max(30).optional(),
+  open: BannerOpen.optional(),
 });
 export type HomeBanner = z.infer<typeof HomeBanner>;
 
@@ -96,7 +125,12 @@ export const HomeHero = withAsOf(
   }),
 );
 export type HomeHero = z.infer<typeof HomeHero>;
-export const HOME_HERO_PATH = '/catalogue/home/hero';
+/**
+ * Ruling 433: `look=a` asks for the option-A slider (the new slide order and kinds, a managed
+ * banner taking its slot, products on every slide). Without it the API answers as before, so an
+ * older app (whose BannerId knows no `again` or `type-...`) keeps its hero.
+ */
+export const HOME_HERO_PATH = '/catalogue/home/hero?look=a';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -327,6 +361,8 @@ export interface HeroCardInput {
   outstanding: { overdue: string; dueIn7: string } | null;
   /** Orders received and not yet approved (orders.view only). */
   ordersWaiting: number | null;
+  /** Ruling 433 (point 76): the photos of the newest of those orders' items (up to 3). */
+  ordersPhotos?: readonly { id: string }[];
   wish: {
     count: number;
     first: { id: string | null; name: string; photo: { id: string } | null };
@@ -342,9 +378,21 @@ export type HeroCard =
       /** The latest day goods left (a past fact; never a day they will come: Ruling 92). */
       lastDispatched: string | null;
     }
-  | { key: 'buyAgain'; title: 'Buy again'; product: ProductCard }
+  | {
+      key: 'buyAgain';
+      title: 'Buy again';
+      product: ProductCard;
+      /** Ruling 433 (point 76): the last four billed models with a photo, for a 2 x 2 grid. */
+      grid: ProductCard[] | null;
+    }
   | { key: 'due'; title: 'Outstanding due'; dueThisWeek: string; overdue: string }
-  | { key: 'orders'; title: 'Your orders'; waiting: number }
+  | {
+      key: 'orders';
+      title: 'Your orders';
+      waiting: number;
+      /** Ruling 433 (point 76): up to three item photos of the newest waiting order. */
+      photos: { id: string }[];
+    }
   | {
       key: 'wish';
       title: 'Wish List';
@@ -374,7 +422,16 @@ const rupees = (v: bigint): string => {
 export function heroCards(d: HeroCardInput): HeroCard[] {
   const out: HeroCard[] = [];
   const again = d.boughtBefore?.find((p) => p.photo !== null) ?? d.boughtBefore?.[0];
-  if (again) out.push({ key: 'buyAgain', title: 'Buy again', product: again });
+  // Ruling 433 (point 76): four real photos, else the one product as before
+  // Ruling 433 (point 79): never a weak photo in the grid
+  const four = (d.boughtBefore ?? []).filter((p) => p.photo !== null && !p.photo.weak).slice(0, 4);
+  if (again)
+    out.push({
+      key: 'buyAgain',
+      title: 'Buy again',
+      product: again,
+      grid: four.length === 4 ? four : null,
+    });
   if (d.outstanding) {
     const overdue = paise(d.outstanding.overdue);
     const week =
@@ -389,7 +446,12 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
       });
   }
   if (d.ordersWaiting !== null && d.ordersWaiting > 0)
-    out.push({ key: 'orders', title: 'Your orders', waiting: d.ordersWaiting });
+    out.push({
+      key: 'orders',
+      title: 'Your orders',
+      waiting: d.ordersWaiting,
+      photos: (d.ordersPhotos ?? []).slice(0, 3).map((p) => ({ id: p.id })),
+    });
   if (d.invoices) {
     let awaiting = 0;
     let n = 0;
@@ -458,4 +520,73 @@ export function shortcutsFor(may: {
       { key: 'offers', label: 'Customer offers' },
     );
   return out;
+}
+
+/** Ruling 433: one item of the art set as a product on a slide. */
+export const heroProductOf = (r: HeroArtRow): HeroProduct => ({
+  id: r.id,
+  code: r.code,
+  brand: r.brand.name.slice(0, 80),
+  name: r.name.slice(0, 200),
+  image: r.image,
+  width: r.width,
+  height: r.height,
+});
+
+/**
+ * Ruling 433: an automatic slide as a banner. `photo` stays filled (the first product with a
+ * catalogue photo) so an older app still draws its single photo; the newer fields carry the rest.
+ */
+export function slideBanner(s: HeroAutoSlide): HomeBanner {
+  const photo = s.products.find((p) => p.photoId !== null)?.photoId ?? null;
+  return {
+    id: s.id,
+    source: 'auto',
+    headline: s.headline,
+    eyebrow: s.eyebrow,
+    sub: s.sub,
+    brand: null,
+    photo: photo === null ? null : { id: photo },
+    image: null,
+    target: s.target as BannerTarget,
+    kit: null,
+    line: null,
+    art: null,
+    products: s.products.map(heroProductOf),
+    stage: s.stage,
+    cta: s.cta,
+    ...(s.open === undefined ? {} : { open: s.open }),
+  };
+}
+
+/**
+ * Ruling 433 (point 74): a managed banner in the option-A slider. Slot 1 is GroNext's (the amber
+ * scheme stage). A banner with a product photo stands on the stage as that product's single
+ * cut-out, so it needs the product in the art set (`art`); without it, it is left out (null). A
+ * banner with its own picture is drawn full-bleed and keeps it.
+ */
+export function managedSlide(
+  b: HomeBanner,
+  slot: number,
+  photoItem: string | null,
+  art: ReadonlyMap<string, HeroArtRow>,
+): HomeBanner | null {
+  const stage = slot === 1 ? 'scheme' : undefined;
+  if (photoItem === null) return { ...b, stage: stage ?? 'offers' };
+  const a = art.get(photoItem);
+  if (a === undefined) return null;
+  return {
+    ...b,
+    products: [heroProductOf(a)],
+    stage: stage ?? stageForType(a.group.name, a.category),
+  };
+}
+
+/**
+ * Ruling 433 (point 76): a Buy again grid cell's one line, in a narrow cell: the brand and the
+ * model when there is one (the name starts with the type, "Laptop ...", which says nothing here).
+ */
+export function gridLabel(p: { name: string; brand: string; model: string | null }): string {
+  const m = p.model?.trim();
+  return m ? `${p.brand} ${m}` : p.name;
 }

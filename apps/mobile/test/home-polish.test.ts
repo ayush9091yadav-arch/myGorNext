@@ -280,6 +280,26 @@ describe('Home: Keep shopping for, Your recently viewed items (Ruling 406)', () 
     }
   });
 
+  it('Ruling 433 (point 78): four products are four photos; three are one photo filling the card', () => {
+    const ph = (n: number) => `7c000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const group = (n: number) => ({
+      group: { slug: `g${n}`, name: `Group ${n}` },
+      products: Array.from({ length: n }, (_, i) => ({
+        id: ph(10 * n + i),
+        name: `Item ${i}`,
+        photo: { id: ph(10 * n + i) },
+      })),
+    });
+    const tree = render(rr.RecentRowsView, {
+      data: { keepShopping: [group(4), group(3)], recentlyViewed: [] },
+      open: vi.fn(),
+    });
+    const ids = all(tree)
+      .filter((e) => e.type === shopUi.Photo)
+      .map((e) => e.props['id']);
+    expect(ids).toEqual([ph(40), ph(41), ph(42), ph(43), ph(30)]);
+  });
+
   it('Keep shopping for is balanced: 1 spans the width, 2 share it, 3+ scroll; no holes', () => {
     expect(rr.keepLayout(1, 390)).toEqual({ card: 358, area: 72, row: true });
     const two = rr.keepLayout(2, 390);

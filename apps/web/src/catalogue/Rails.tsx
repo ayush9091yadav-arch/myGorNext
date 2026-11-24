@@ -4,15 +4,15 @@ import {
   ProductsResponse,
   allBrands,
   brandTiles,
+  categoryCards,
+  categoryTilesPhone,
   productsPath,
-  tileName,
-  uniqueGroups,
   type CatalogueHome,
 } from '@mygronext/shared';
 import { ErrorState } from '../account/EmptyState';
 import { SectionHeader, Skeleton } from '../account/ui';
-import { CategoryGrid, TileList, allGroups } from './CategoryGrid';
-import { ProductCard } from './ProductCard';
+import { CATEGORY_GLYPH, TileList } from './CategoryGrid';
+import { Photo, ProductCard } from './ProductCard';
 import { listHash, useCatalogueHome, useCatalogueQuery } from './useCatalogue';
 import './catalogue.css';
 import './landing.css';
@@ -27,23 +27,66 @@ interface Rail {
 }
 
 /**
- * Study 1.6, Ruling 428: the nine biggest item groups as tiles. Review P1 point 14: one tile, as
- * Shop's "Shop by type": the photo in a light #F7F7F7 square on the white module, the label under
- * it (no dark stage, glow or tint). A group listed under two categories is one tile.
+ * Ruling 433 (review point 77), "Shop by category" as the main way in. Computer (1024 px and
+ * up): one white card for each category the firm can see, four to a row, its title, a 2 x 2 grid
+ * of its four types with the most models (each a photo and a label), "See all" at the foot; a
+ * category with fewer than four types with a good photo shows one large photo. Phone: two tiles
+ * a row, the first six types, then "See all". Photos are good ones only (the API's rule, the
+ * brand moving on a day); a type without one shows its category's icon. One of the two layouts
+ * shows (CSS); the other is display: none, so a screen reader meets one.
  */
 function ShopByCategory({ d }: { d: HomeData }) {
-  const top = uniqueGroups(
-    allGroups(d.categories)
-      .filter((g) => g.count > 0)
-      .sort((a, b) => b.count - a.count),
-  )
-    .slice(0, 9)
-    .map((g) => ({ ...g, name: tileName(g.name) }));
-  if (top.length === 0) return null;
+  const cards = categoryCards(d.categories);
+  const tiles = categoryTilesPhone(d.categories);
+  if (cards.length === 0) return null;
   return (
     <section className="mod rail-mod ht-cats-mod" aria-labelledby="h-shopcat">
       <SectionHeader id="h-shopcat" title="Shop by category" href="#shop" />
-      <CategoryGrid variant="shop" label="Shop by category" groups={top} />
+      <ul className={`sc-cards n-${Math.min(cards.length, 4)}`} aria-label="Shop by category">
+        {cards.map((c) => (
+          <li key={c.code} className="sc-card">
+            <h3 className="sc-title">{c.name}</h3>
+            {c.grid !== null ? (
+              <ul className="sc-grid">
+                {c.grid.map((g) => (
+                  <li key={g.slug}>
+                    <a href={listHash({ category: g.category, group: g.slug })}>
+                      <Photo id={g.photo?.id} alt="" glyph={CATEGORY_GLYPH[g.category]} />
+                      <span className="sc-label">{g.name}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <a
+                className="sc-lead"
+                href={
+                  c.lead ? listHash({ category: c.code, group: c.lead.slug }) : `#shop/${c.code}`
+                }
+              >
+                <Photo id={c.lead?.photo?.id} alt="" glyph={CATEGORY_GLYPH[c.code]} />
+                {c.lead && <span className="sc-label">{c.lead.name}</span>}
+              </a>
+            )}
+            <a className="sc-all" href={`#shop/${c.code}`} aria-label={`See all ${c.name}`}>
+              See all
+            </a>
+          </li>
+        ))}
+      </ul>
+      <ul className="sc-tiles" aria-label="Shop by category">
+        {tiles.map((g) => (
+          <li key={`${g.category}-${g.slug}`}>
+            <a href={listHash({ category: g.category, group: g.slug })}>
+              <Photo id={g.photo?.id} alt="" glyph={CATEGORY_GLYPH[g.category]} />
+              <span className="sc-label">{g.name}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a className="sc-all sc-tiles-all" href="#shop">
+        See all categories
+      </a>
     </section>
   );
 }

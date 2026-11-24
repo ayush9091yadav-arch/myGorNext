@@ -17,6 +17,7 @@ vi.mock('react-native', () => ({
   },
   PanResponder: { create: () => ({ panHandlers: {} }) },
   useWindowDimensions: () => ({ width: 390, height: 844 }),
+  PixelRatio: { get: () => 3 },
 }));
 vi.mock('react-native-svg', () => ({
   default: 'Svg',
@@ -25,6 +26,7 @@ vi.mock('react-native-svg', () => ({
   RadialGradient: 'RadialGradient',
   Stop: 'Stop',
   Rect: 'Rect',
+  Ellipse: 'Ellipse',
   Path: 'Path',
   Circle: 'Circle',
 }));
@@ -60,7 +62,13 @@ interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
 }
-const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText, bl.ArtPicture]);
+const LEAVES = new Set<unknown>([
+  shopUi.Photo,
+  shopUi.ClampedName,
+  shopUi.SpecText,
+  bl.ArtPicture,
+  hero.HeroArtImage,
+]);
 function expand(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(expand);
   if (!node || typeof node !== 'object' || !('props' in node)) return node;
@@ -143,12 +151,12 @@ describe('rich Home on the phone (Ruling 419)', () => {
       t.photoBg,
       t.photoBg,
     ]);
-    expect(JSON.stringify(Object.keys(hh.shortcutPhotos(undefined, null)).sort())).toBe(
-      '["bought","wishlist"]',
-    );
+    // Ruling 433 (point 80): every shortcut is an icon, Buy again the repeat arrows
+    expect(hh.shortcutPhotos()).toEqual({ bought: null, wishlist: null });
+    expect(hero.SHORTCUT_ICON.bought).toBe('repeat');
   });
 
-  it('banner: headline, sub-line and brand name; dots; never a price', () => {
+  it('banner: every slide a link in one row, the words, dots that show the place; never a price', () => {
     const onOpen = vi.fn();
     const onDot = vi.fn();
     const tree = render(hero.BannerView, {
@@ -158,62 +166,82 @@ describe('rich Home on the phone (Ruling 419)', () => {
       onOpen,
       onDot,
     });
-    const [link] = links(tree);
-    expect(link?.props['accessibilityLabel']).toBe(
-      'Nimbus customer offers. 2 offers live · till 14 Dec',
+    // both slides and the first again at the end (the wrap moves forward)
+    const ls = links(tree);
+    expect(ls).toHaveLength(3);
+    expect(ls[0]?.props['accessibilityLabel']).toBe(
+      'Nimbus customer offers. 2 offers live · till 14 Dec. Slide 1 of 2.',
     );
+    expect(ls[2]?.props['importantForAccessibility']).toBe('no-hide-descendants');
     const text = textOf(tree);
-    expect(text).toContain('Nimbus');
     expect(text).not.toMatch(/₹|buy for/i);
-    const dots = all(tree).filter((e) =>
-      /^Banner \d of 2$/.test(String(e.props['accessibilityLabel'])),
+    const dots = all(tree).filter(
+      (e) => e.type === 'View' && flatten(e.props['style'] as never)['height'] === 6,
     );
     expect(dots).toHaveLength(2);
-    press(dots[1]);
+    // a screen reader steps with increment
+    (ls[0]?.props['onAccessibilityAction'] as (e: object) => void)({
+      nativeEvent: { actionName: 'increment' },
+    });
     expect(onDot).toHaveBeenCalledWith(1);
-    press(link);
+    press(ls[0]);
     expect(onOpen).toHaveBeenCalledWith(banner(1));
   });
 
-  it('Ruling 427: a key-visual stage (art on its focus point, logo chip, eyebrow) and a lit stage', () => {
-    const art = {
-      wide: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-1600.webp',
-      narrow: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-800.webp',
-      wideJpg: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-1600.jpg',
-      narrowJpg: '/catalogue/brand-art/asus-tuf-a16-red-tunnel-800.jpg',
-      w: 1600,
-      h: 1054,
-      focal: 'center' as const,
-      fx: 40,
-      fy: 45,
-      hasText: false,
-      textSide: null,
-      alt: 'ASUS TUF A16',
-    };
-    const kv = render(hero.BannerFace, {
-      b: banner(1, { kit: 'asus', line: 'asus-tuf', art, eyebrow: 'TUF Gaming' }),
-      tone: 0,
-      width: 390,
-      height: 320,
+  it('Ruling 433 (option A): products stand on a light stage, scaled by width; quiet offers button', () => {
+    const prod = (n: number, w: number, h: number) => ({
+      id: PID(60 + n),
+      code: `I${n}`,
+      brand: 'Nimbus',
+      name: `Synthetic product ${n}`,
+      image: `/catalogue/hero-art/I${n}?v=00ff`,
+      width: w,
+      height: h,
     });
-    const pics = all(kv).filter((e) => e.type === bl.ArtPicture);
-    // the key visual (cropped on its focus point: absolutely placed) and the logo on its chip
-    expect(pics.map((p) => p.props['label'])).toEqual(['ASUS TUF A16', 'ASUS logo']);
-    expect((pics[0]?.props['style'] as { position: string }).position).toBe('absolute');
-    expect(textOf(kv)).toContain('TUF GAMING');
-    expect(textOf(kv)).toContain('Shop now');
-    expect(all(kv).some((e) => e.type === shopUi.Photo)).toBe(false);
-    const lit = render(hero.BannerFace, {
-      b: banner(2, { eyebrow: 'Just added' }),
+    const face = render(hero.BannerFace, {
+      b: banner(2, {
+        eyebrow: 'Just added',
+        sub: '3 added in the last 60 days',
+        stage: 'new',
+        cta: 'See all 3',
+        products: [
+          prod(1, 1600, 1200),
+          prod(2, 1600, 1100),
+          prod(3, 1600, 1000),
+          prod(4, 1600, 900),
+        ],
+      }),
+      tone: 0,
+      width: 430,
+      height: 353,
+    });
+    // the stage: the shared colours, a highlight and the fade into the page
+    const stops = all(face).filter((e) => e.type === 'Stop');
+    expect(stops.map((e) => e.props['stopColor'])).toContain('#D6F1EA');
+    expect(stops.map((e) => e.props['stopColor'])).toContain(t.pageBg);
+    expect(textOf(face)).toContain('JUST ADDED');
+    expect(textOf(face)).toContain('See all 3');
+    // three products at most on a phone, as floors (ellipses) and cut-outs, scaled by 430 / 390
+    expect(all(face).filter((e) => e.type === 'Ellipse')).toHaveLength(3);
+    const imgs = all(face).filter((e) => e.type === hero.HeroArtImage);
+    expect(imgs.map((e) => (e.props['p'] as { code: string }).code)).toEqual(['I1', 'I2', 'I3']);
+    const head = all(face).find((e) => e.type === 'Text' && textOf(e) === 'New launches');
+    expect(flatten(head?.props['style'] as never)['fontSize']).toBeCloseTo(24 * (430 / 390));
+    expect(all(face).some((e) => e.type === shopUi.Photo)).toBe(false);
+    // customer offers: the white button
+    const offers = render(hero.BannerFace, {
+      b: banner(1, { stage: 'offers', products: [prod(5, 1600, 1000), prod(6, 1600, 1000)] }),
       tone: 1,
       width: 390,
       height: 320,
     });
-    expect(all(lit).some((e) => e.type === shopUi.Photo)).toBe(true);
-    expect(all(lit).some((e) => e.type === bl.ArtPicture)).toBe(false);
-    expect(all(lit).some((e) => e.type === 'RadialGradient')).toBe(true);
-    expect(textOf(lit)).toContain('JUST ADDED');
-    expect(textOf(kv) + textOf(lit)).not.toMatch(/₹|buy for|%/i);
+    const cta = all(offers).find(
+      (e) => e.type === 'View' && flatten(e.props['style'] as never)['borderRadius'] === 999,
+    );
+    expect(flatten(cta?.props['style'] as never)['backgroundColor']).toBe(t.btnSecondary);
+    // an older answer (no products): its one photo on a white plate
+    const old = render(hero.BannerFace, { b: banner(2), tone: 2, width: 390, height: 320 });
+    expect(all(old).some((e) => e.type === shopUi.Photo)).toBe(true);
   });
 
   it('cards: one per kind with data, in order; no offers card (review P0 point 4)', () => {
@@ -242,6 +270,30 @@ describe('rich Home on the phone (Ruling 419)', () => {
     press(links(tree)[2]);
     expect(onOpen).toHaveBeenCalledWith(cards[2]);
     expect(render(hero.HeroCardsView, { cards: [], onOpen })).toBeNull();
+  });
+
+  it('Ruling 433 (point 76): Buy again as four photos with labels; Your orders with its items', () => {
+    const p = (n: number) => ({
+      id: PID(20 + n),
+      name: `Nimbus Laptop ${n}`,
+      brand: 'Nimbus',
+      model: null,
+      photo: { id: PH(20 + n) },
+    });
+    const four = [1, 2, 3, 4].map(p);
+    const cards = [
+      { key: 'buyAgain', title: 'Buy again', product: four[0], grid: four },
+      { key: 'orders', title: 'Your orders', waiting: 1, photos: [{ id: PH(1) }, { id: PH(2) }] },
+    ] as unknown as HeroCard[];
+    const tree = render(hero.HeroCardsView, { cards, onOpen: vi.fn() });
+    const photos = all(tree).filter((e) => e.type === shopUi.Photo);
+    expect(photos.map((e) => e.props['id'])).toEqual([
+      ...four.map((x) => x.photo.id),
+      PH(1),
+      PH(2),
+    ]);
+    expect(textOf(tree)).toContain('Nimbus Laptop 4');
+    expect(textOf(tree)).not.toMatch(/₹/);
   });
 
   it('every banner target opens the right Shop screen', () => {

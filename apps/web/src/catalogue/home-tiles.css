@@ -19,10 +19,135 @@
   content: '';
 }
 
-/* the nine category tiles: one row of nine on a wide computer */
-@media (min-width: 1100px) {
-  .ht-cats-mod .cg-shop {
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+/* Ruling 433 (review point 77): Shop by category. Phone: two tiles a row (a 4:3 photo area on
+   white, the label 14 px under it), the first six types, then "See all". Computer (1024 px and
+   up): one white card per category, four to a row, on the page's grey: the title 20 px bold, a
+   2 x 2 grid of 130 px photos with 12 px labels, or one large photo; "See all" at the foot. */
+.sc-cards {
+  display: none;
+}
+.sc-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sc-tiles a,
+.sc-grid a,
+.sc-lead {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.sc-tiles .ph-box {
+  aspect-ratio: 4 / 3;
+  background: var(--card-bg);
+  border: 1px solid var(--line-200);
+}
+.sc-label {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sc-all {
+  color: var(--amber-800);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sc-tiles-all {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 0;
+}
+.sc-all:hover,
+.sc-tiles a:hover .sc-label,
+.sc-grid a:hover .sc-label,
+.sc-lead:hover .sc-label {
+  text-decoration: underline;
+}
+
+@media (min-width: 1024px) {
+  /* the module gives way to the cards: no white sheet or border behind them */
+  .page.home .ht-cats-mod {
+    padding-inline: 0;
+    border-color: transparent;
+    background: transparent;
+  }
+  .sc-card {
+    border: 1px solid var(--line-300);
+  }
+  .sc-tiles,
+  .sc-tiles-all {
+    display: none;
+  }
+  .sc-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Fable check 2: fewer than four categories share the whole row (no empty column) */
+  .sc-cards.n-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sc-cards.n-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-cards.n-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border-radius: var(--r-tile);
+    background: var(--card-bg);
+  }
+  .sc-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 700;
+  }
+  .sc-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sc-grid .ph-box {
+    width: 100%;
+    aspect-ratio: 1;
+    background: var(--card-bg);
+  }
+  .sc-grid .sc-label {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .sc-lead {
+    flex: 1;
+  }
+  .sc-lead .ph-box {
+    width: 100%;
+    background: var(--card-bg);
+  }
+  .sc-card .sc-all {
+    margin-top: auto;
+    color: var(--amber-800);
   }
 }
 

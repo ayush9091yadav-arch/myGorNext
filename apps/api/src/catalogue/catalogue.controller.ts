@@ -1,4 +1,9 @@
 import {
+  heroSlides,
+  managedSlide,
+  mergeSlides,
+  slideBanner,
+  type HomeBanner,
   BRAND_STORE_RAIL_MAX,
   BrandStoreResponse,
   can,
@@ -98,6 +103,8 @@ import { UsageEvents } from '../usage/usage-events.service.js';
 import { keepShopping, recentlyViewed, recordSearch } from './home-polish.repo.js';
 import {
   bundleSummary,
+  heroArt,
+  heroFacts,
   managedBanners,
   newLaunchSummary,
   offerBrands,
@@ -175,7 +182,13 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   brand: row.brand,
   // Ruling 387: SAP's "#" (and "-", "NA", "0", "") is no value.
   model: specValue(row.model),
-  photo: row.photo_id === null ? null : { id: row.photo_id },
+  // Ruling 433 (point 79): a weak photo is marked, so Home never picks it for a card's grid
+  photo:
+    row.photo_id === null
+      ? null
+      : row.photo_good === false
+        ? { id: row.photo_id, weak: true as const }
+        : { id: row.photo_id },
   bundle: extras.get(row.id)?.bundle ?? null,
   offerCount: extras.get(row.id)?.offerCount ?? 0,
   // Ruling 424: the key specs under the title (the stored specs only; null when none read)
@@ -231,7 +244,7 @@ export class CatalogueController {
         const bundles = r.offersLive ? await bundleCards(tx, r.today, cardColumns) : [];
         return {
           r,
-          categories: await categoryTiles(tx),
+          categories: await categoryTiles(tx, r.today),
           launches,
           bought,
           offers: r.offersLive ? await offersRail(tx, r.today) : [],
@@ -628,27 +641,52 @@ export class CatalogueController {
    */
   @Get('home/hero')
   @RequirePermission('catalogue.view')
-  async hero(@CurrentSession() s: SessionData): Promise<HomeHero> {
+  async hero(
+    @CurrentSession() s: SessionData,
+    @Query() raw: Record<string, unknown> | undefined,
+  ): Promise<HomeHero> {
+    // Ruling 433: `look=a` is the option-A slider; anything else answers as before (older apps)
+    const lookA = raw?.['look'] === 'a';
     const { r, banners, left, pick, extras } = await this.read(s, async (tx, r) => {
       const managed = await managedBanners(tx, s.firmId, r.today, this.cfg.slides);
-      const banners =
-        managed.banners.length > 0
-          ? managed.banners
-          : autoBanners(
-              {
-                brands: r.offersLive ? await offerBrands(tx, r.today) : [],
-                newLaunches: await newLaunchSummary(tx, r.today),
-                bundles: r.offersLive
-                  ? await bundleSummary(tx, r.today)
-                  : { count: 0, photoId: null },
-              },
-              r.today,
-            );
+      let banners: HomeBanner[];
+      const left = [...managed.left];
+      if (lookA) {
+        const art = await heroArt(tx, s.firmId, r.today, r.offersLive);
+        const facts = await heroFacts(tx, s.firmId, r.today, r.offersLive, [
+          ...new Set(art.map((a) => a.group.slug)),
+        ]);
+        const byCode = new Map(art.map((a) => [a.code, a]));
+        const kept = managed.banners.flatMap((b) => {
+          const row = managed.rows[b.id];
+          if (row === undefined) return [];
+          const m = managedSlide(b, row.slot, row.photoItem, byCode);
+          if (m === null) {
+            left.push({ slot: row.slot, problem: 'its photo item is not in the hero art set' });
+            return [];
+          }
+          return [{ slot: row.slot, banner: m }];
+        });
+        banners = mergeSlides(kept, heroSlides(art, facts, r.today).map(slideBanner));
+      } else
+        banners =
+          managed.banners.length > 0
+            ? managed.banners
+            : autoBanners(
+                {
+                  brands: r.offersLive ? await offerBrands(tx, r.today) : [],
+                  newLaunches: await newLaunchSummary(tx, r.today),
+                  bundles: r.offersLive
+                    ? await bundleSummary(tx, r.today)
+                    : { count: 0, photoId: null },
+                },
+                r.today,
+              );
       const pick = r.offersLive ? await offerPick(tx, s.firmId, r.today) : null;
       return {
         r,
         banners,
-        left: managed.left,
+        left,
         pick,
         extras: await this.extras(tx, r, pick === null ? [] : [pick]),
       };

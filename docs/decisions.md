@@ -2667,3 +2667,71 @@ the app (Ruling 136); no ledger; never a credit limit; never which approval is p
 the foot of You; no OTP to order.
 Why: the review's P2 points, and the owner's Switch firm idea (the name is the control).
 Undo: revert the Part A merge.
+
+### Part B: the Home slider and photos (points 69-80)
+(a) **The slider is option A** (69-73; Fable's CHOICE.md): each slide is a light colour stage per kind
+(new launches mint, IT blue, TV violet, home appliances aqua, small appliances peach, Buy again grey,
+customer offers near-white, the GroNext scheme white to pale amber with its eyebrow amber on a black
+chip), never a dark stage. On the left an eyebrow,
+the headline (24/28 on a phone, 44/50 on a computer, one step smaller when it is over 22 characters),
+one fact line and a button that says where it goes (yellow; white for customer offers). On the right
+two to four real products stand on one floor in a row measured from their own widths (three at most
+on a phone), with a soft floor shadow. The foot fades into the page (#EAEDED) under the white cards.
+Sizes: 390 x 320 on a phone (the phone app scales by width / 390), 340 px high from 768 px, 420 px in
+a 1,240 px column on a computer, the band running the window's width up to 1,500 px; the skeleton uses
+the same sizes.
+(b) **Motion** (73): it moves on every 5 s, one slide in 350 ms ease-out, the last on to the first as
+a forward move; it waits while touched or hovered, while the app is away, and for 10 s after a swipe,
+a dot or an arrow. With Reduce Motion it never moves by itself and changes at once. Web: swipe,
+dots ("Slide n of m") and arrows on hover or focus; phone: swipe (RN Animated, no new native
+dependency), a screen reader steps with increment and decrement.
+(c) **Which slides, in order** (74; amends Ruling 407): slot 1 is kept for a GroNext scheme (nothing is
+put there until Scheme Master has one); then any managed banners in their slots; then the automatic
+ones: New launches, Buy again (the firm's last bill), a category of the day (the firm's own types
+first, moving on one a day; never one brand's slide), Bundles, Customer offers last (never a price or
+"Buy for"). Six at most. Every count is read live. A slide with fewer than two good pictures is not
+shown. One shared rule (packages/shared `heroSlides`) picks the products for web and phone.
+(d) **The pictures** (75): only the makers' official renders of the exact model or its family
+(`hero-art/manifest.json`, each with its source page) and our own catalogue photos that were looked
+at and passed (I0005740, I0005666, I0005708, I0005634, I0005702, I0005704, I0005737, I0005706;
+I0005736 left out: soft and upscaled). Never stock, lifestyle, people or generated pictures. They live
+in `content.hero_art` (migration 062), cut to the product and stored as WebP in three widths, loaded by
+`apps/sync-worker/scripts/hero-art-load.ts` (idempotent, never deletes; the files are not in git) and
+served by `GET /v1/catalogue/hero-art/:code` (catalogue.view, ETag, cached a day).
+(e) **Cards over the slider** (76): Buy again shows the firm's last four billed models with a good
+photo as a 2 x 2 grid with brand and model under each (fewer than four: one photo as before); Your
+orders shows up to three item photos of the newest waiting order; the Wish List photo fills its box
+(the trimmed picture, (h)). Not yet: Deliveries' photos (the invoice list has no item photos).
+(f) **Shortcuts** (80): every shortcut is an icon; Buy again is the repeat arrows.
+(g) **Shop by category** (77): on a computer (1,024 px and up) one white card for each category the
+firm can see, four to a row on the page's grey: its title (20 px bold), a 2 x 2 grid of its four
+types with the most models that have a good photo (ties A to Z; 130 px photos, 12 px labels) and
+"See all" (the category's Shop page); fewer than four such types: one large photo; none: the
+category's icon. On a phone (web and app) two tiles a row, 171 x 128 photo areas on white with a
+14 px label, the first six types of all (most models first), then "See all categories". A type's
+photo is the newest item's good photo of one brand, the brand moving on one place a day through the
+type's brands A to Z, so no brand owns a tile.
+(h) **Products fill their boxes** (78): each catalogue photo on white is trimmed to the product once,
+when it is taken in (migration 063 `catalogue.photo.trim_thumb_webp`; older photos by
+`apps/sync-worker/scripts/photo-measure.ts`); every card asks for it (`photos/:id?fit=trim`, the
+thumbnail as it is when there is none) and draws it so the longer side fills 86% of the box,
+centred. "Keep shopping for" shows four photos of four products, each filling its cell; with fewer,
+one photo filling the card.
+(i) **Weak photos** (79): a photo is good with 800 px or more on its shorter side and a white edge of
+0.98 or more (point 75's test, measured by the worker; `catalogue.photo.good`, not good until
+measured). A weak photo shows only on its own product's card and page: never in the slider (the art
+set only), Buy again's grid (`photo.weak` on a card), a category tile or "Keep shopping for".
+Not yet: Deliveries' photos on its card (76); Your orders' row still takes the order's photos as
+they are; the replacement photos for the weak ones (GroNext and the brands, 79).
+API: `GET /v1/catalogue/home/hero?look=a` adds optional `products`, `stage`, `cta`, `open` and the
+ids `again` and `type-<slug>`; without `look=a` the answer is exactly as before, so older apps are
+unchanged. The old `photo` stays filled. A card's `photo` may carry `weak: true` (optional; an
+older app drops it); `photos/:id` takes `fit=trim`. Database: migration 062 `content.hero_art`
+(SELECT for portal_api; SELECT, INSERT, UPDATE for portal_sync) and migration 063 (catalogue.photo:
+`white_edge`, `trim_thumb_webp`, the computed `good`; the table's grants unchanged).
+Unchanged (Part B): every count and amount and its source; never a price on a slide; customer offers
+never favour a brand; the grey-white page, white cards, yellow buttons; no dark mode, no
+pull-to-refresh; never which approval is pending and never a day goods will come.
+Why: the owner's "Home photos are very generic, look at Amazon" (24-11-2026) and Fable's option A.
+Undo: revert the Part B merge; migrations 062 and 063 can stay (062 is read only with `look=a`;
+063's columns are only added).

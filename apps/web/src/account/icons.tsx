@@ -246,6 +246,15 @@ const PATHS = {
     </>
   ),
   // Ruling 424: New launches (a sparkle)
+  // Ruling 433 (review point 80): Buy again, the repeat arrows
+  repeat: (
+    <>
+      <path d="M16.5 3 19.5 6l-3 3" />
+      <path d="M4.5 11.5V10a4 4 0 0 1 4-4h11" />
+      <path d="M7.5 21l-3-3 3-3" />
+      <path d="M19.5 12.5V14a4 4 0 0 1-4 4h-11" />
+    </>
+  ),
   sparkle: (
     <>
       <path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z" />

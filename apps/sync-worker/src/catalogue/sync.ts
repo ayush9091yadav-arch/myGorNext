@@ -503,9 +503,20 @@ export class CatalogueSync {
         if (p.kind !== 'new') continue;
         await c.query(
           `INSERT INTO catalogue.photo (item_id, ord, sha256, source_ref, full_webp, thumb_webp,
-                                        width, height)
-           SELECT i.id, $2, $3, $4, $5, $6, $7, $8 FROM catalogue.item i WHERE i.code = $1`,
-          [code, ord, p.enc.sha256, p.ref, p.enc.full, p.enc.thumb, p.enc.width, p.enc.height],
+                                        width, height, white_edge, trim_thumb_webp)
+           SELECT i.id, $2, $3, $4, $5, $6, $7, $8, $9, $10 FROM catalogue.item i WHERE i.code = $1`,
+          [
+            code,
+            ord,
+            p.enc.sha256,
+            p.ref,
+            p.enc.full,
+            p.enc.thumb,
+            p.enc.width,
+            p.enc.height,
+            p.enc.whiteEdge,
+            p.enc.trimThumb,
+          ],
         );
       }
   }

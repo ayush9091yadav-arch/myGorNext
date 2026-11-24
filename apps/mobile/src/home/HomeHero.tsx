@@ -52,17 +52,12 @@ export function bannerRoute(t: BannerTarget): ShopRoute {
 }
 
 /**
- * Ruling 424: a photo only where it is the person's own product (the Wish List's newest, a product
- * bought before); every other shortcut shows its icon (Brands too: brand-neutral, owner 24-11).
+ * Ruling 433 (review point 80; amends Ruling 424): every shortcut is an icon, Buy again and Wish
+ * List too, so the row is one family. The firm's own products show in the slider, the cards and
+ * the rails, where they are large enough to read.
  */
-export function shortcutPhotos(
-  d: CatalogueHome['data'] | undefined,
-  wish: string | null,
-): Partial<Record<Shortcut['key'], string | null>> {
-  return {
-    bought: d?.boughtBefore?.find((x) => x.photo !== null)?.photo?.id ?? null,
-    wishlist: wish,
-  };
+export function shortcutPhotos(): Partial<Record<Shortcut['key'], string | null>> {
+  return { bought: null, wishlist: null };
 }
 
 /**
@@ -120,6 +115,14 @@ export function HomeHero({
   const d = qc.state === 'ok' ? qc.data : undefined;
   const wish = qw.state === 'ok' ? qw.data?.items : undefined;
   const firstWish = wish?.[0];
+  const waiting =
+    mayOrders && list
+      ? list.filter((x) => x.state === 'received' || x.state === 'part_approved')
+      : null;
+  const newestWaiting = waiting?.reduce<OrderSummary | undefined>(
+    (a, x) => (a === undefined || x.createdAt > a.createdAt ? x : a),
+    undefined,
+  );
   const cards = heroCards({
     invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
     boughtBefore: d?.boughtBefore ?? null,
@@ -128,10 +131,8 @@ export function HomeHero({
       qo.state === 'ok' && qo.data
         ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
         : null,
-    ordersWaiting:
-      mayOrders && list
-        ? list.filter((x) => x.state === 'received' || x.state === 'part_approved').length
-        : null,
+    ordersWaiting: waiting === null ? null : waiting.length,
+    ordersPhotos: newestWaiting?.photos ?? [],
     wish:
       firstWish === undefined
         ? null
@@ -144,7 +145,7 @@ export function HomeHero({
             },
           },
   });
-  const photos = shortcutPhotos(d, firstWish?.product.photo?.id ?? null);
+  const photos = shortcutPhotos();
   const tiles: ShortcutTile[] = shortcutsFor({
     catalogue: shop !== undefined && can(role, 'catalogue.view'),
     orders: mayOrders,
@@ -189,6 +190,10 @@ export function HomeHero({
   const openBanner = (b: HomeBanner) => {
     recordUsage('banner_click', b.id);
     if (b.target.type === 'letter') return letter?.(b.target.id);
+    // Ruling 433: a newer slide's own place (a type's list, Buy again) before its target
+    if (b.open?.type === 'group')
+      return shop?.({ name: 'products', query: { group: b.open.slug } });
+    if (b.open?.type === 'bought') return shop?.({ name: 'bought' });
     shop?.(bannerRoute(b.target));
   };
   const banners = shop ? (h?.banners ?? []) : [];
@@ -213,7 +218,12 @@ export function HomeHero({
         />
       )}
       <View
-        style={banners.length > 0 || loadingHero ? { marginTop: -BANNER_CARD_OVERLAP } : undefined}
+        style={
+          banners.length > 0 || loadingHero
+            ? // Ruling 433 (point 69): the overlap scales with the box (84 at 390)
+              { marginTop: -BANNER_CARD_OVERLAP * (width / 390) }
+            : undefined
+        }
       >
         <HeroCardsView cards={cards} onOpen={openCard} />
       </View>

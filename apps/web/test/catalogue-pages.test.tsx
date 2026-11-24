@@ -228,7 +228,7 @@ describe('catalogue: shop', () => {
     const tile = await screen.findByRole('link', { name: 'Laptops 42 items' });
     const img = tile.querySelector('img') as HTMLImageElement;
     expect(img).toHaveAttribute('alt', '');
-    expect(img).toHaveAttribute('src', `/v1/catalogue/photos/${PH(90)}?size=thumb`);
+    expect(img).toHaveAttribute('src', `/v1/catalogue/photos/${PH(90)}?size=thumb&fit=trim`);
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img).toHaveAttribute('width');
     expect(img).toHaveAttribute('height');
@@ -258,7 +258,7 @@ describe('catalogue: product list', () => {
     // the first row loads at once; the rest only as they scroll in
     const img = within(first).getByRole('img', { name: 'Nimbus Book 1 i5 16GB 512GB' });
     expect(img).toHaveAttribute('loading', 'eager');
-    expect(img).toHaveAttribute('src', `/v1/catalogue/photos/${PH(1)}?size=thumb`);
+    expect(img).toHaveAttribute('src', `/v1/catalogue/photos/${PH(1)}?size=thumb&fit=trim`);
     const later = screen.getByRole('img', { name: 'Nimbus Book 5 i5 16GB 512GB' });
     expect(later).toHaveAttribute('loading', 'lazy');
     expect(later).toHaveAttribute('width', '400');

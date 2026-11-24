@@ -106,7 +106,10 @@ export function Photo({
       {show ? (
         <Image
           source={{
-            uri: apiUrl(`/catalogue/photos/${encodeURIComponent(id)}?size=${size}`),
+            // Ruling 433 (point 78): a thumbnail is the card picture trimmed to the product
+            uri: apiUrl(
+              `/catalogue/photos/${encodeURIComponent(id)}?size=${size}${size === 'thumb' ? '&fit=trim' : ''}`,
+            ),
             headers,
             // Ruling 396: a photo's id changes when its bytes do, so a saved copy is always
             // right: iOS uses its disk copy at any age (offline too); Android's image pipeline
@@ -878,7 +881,8 @@ export const u = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  img: { width: '88%', height: '88%' },
+  // Ruling 433 (point 78): the trimmed product's longer side fills 86% of the box, centred
+  img: { width: '86%', height: '86%' },
   photoName: {
     paddingHorizontal: 6,
     textAlign: 'center',

@@ -127,6 +127,7 @@ const RULING_418: Readonly<Record<string, Cell>> = {
 /** Ruling 423 (owner 24-11-2026): the brands' logos and art, every role (as the photos). */
 const RULING_423: Readonly<Record<string, Cell>> = {
   'GET /v1/catalogue/brand-art/:file': ALL,
+  'GET /v1/catalogue/hero-art/:code': ALL,
 };
 
 /** Review P1 point 39 (Ruling 432): the GST rates the firm was billed, price roles only. */

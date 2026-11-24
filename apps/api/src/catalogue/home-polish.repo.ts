@@ -134,6 +134,7 @@ export async function keepShopping(tx: DealerTx, s: SessionData): Promise<KeepSh
     id: string;
     name: string;
     photo_id: string | null;
+    photo_sha: string | null;
   }>(
     `WITH seen AS (
        SELECT g.id, max(v.viewed_at) AS at
@@ -161,38 +162,50 @@ export async function keepShopping(tx: DealerTx, s: SessionData): Promise<KeepSh
         ORDER BY g.at DESC, g.id
         LIMIT $4
      )
-     SELECT g.slug, g.name AS gname, p.id, p.name, p.photo_id
+     SELECT g.slug, g.name AS gname, p.id, p.name, p.photo_id, p.photo_sha
        FROM open_groups og
        JOIN catalogue.item_group g ON g.id = og.id
       CROSS JOIN LATERAL (
         SELECT i.id, i.name,
                (SELECT ph.id FROM catalogue.photo ph WHERE ph.item_id = i.id
-                 ORDER BY ph.ord LIMIT 1) AS photo_id
+                 ORDER BY ph.ord LIMIT 1) AS photo_id,
+               (SELECT ph.sha256 FROM catalogue.photo ph WHERE ph.item_id = i.id
+                 ORDER BY ph.ord LIMIT 1) AS photo_sha
           FROM catalogue.item i
           LEFT JOIN dealer.recent_view rv
             ON rv.firm_id = $1 AND rv.person_id = $2 AND rv.kind = 'product' AND rv.ref = i.code
          WHERE i.group_id = og.id
-           -- owner 24-11: a thumbnail is a real photo (never a blank tile), and the products
+           -- owner 24-11: a thumbnail is a real photo (never a blank tile; Ruling 433, point 79:
+           -- a good one, never a weak photo), and the products
            -- the person viewed in the group when there are any (else its newest)
-           AND EXISTS (SELECT 1 FROM catalogue.photo ph2 WHERE ph2.item_id = i.id)
+           AND COALESCE((SELECT ph2.good FROM catalogue.photo ph2 WHERE ph2.item_id = i.id
+                          ORDER BY ph2.ord LIMIT 1), false)
            AND (rv.viewed_at IS NOT NULL OR NOT EXISTS (
                 SELECT 1 FROM dealer.recent_view v2
                   JOIN catalogue.item i2 ON i2.code = v2.ref
                  WHERE v2.firm_id = $1 AND v2.person_id = $2 AND v2.kind = 'product'
                    AND i2.group_id = og.id
-                   AND EXISTS (SELECT 1 FROM catalogue.photo ph3 WHERE ph3.item_id = i2.id)))
+                   AND COALESCE((SELECT ph3.good FROM catalogue.photo ph3 WHERE ph3.item_id = i2.id
+                                      ORDER BY ph3.ord LIMIT 1), false)))
          ORDER BY rv.viewed_at DESC NULLS LAST, i.created_on DESC, i.id
          LIMIT $5) p
       ORDER BY og.at DESC, og.id`,
-    [s.firmId, s.personId, KEEP_SHOPPING_DAYS, KEEP_SHOPPING_MAX, KEEP_SHOPPING_THUMBS],
+    // twice the thumbnails, so a repeated picture can be passed over (Fable check 2)
+    [s.firmId, s.personId, KEEP_SHOPPING_DAYS, KEEP_SHOPPING_MAX, KEEP_SHOPPING_THUMBS * 2],
   );
   const out: KeepShoppingGroup[] = [];
+  const seen = new Set<string>();
   for (const row of r.rows) {
     let g = out.at(-1);
     if (g === undefined || g.group.slug !== row.slug) {
       g = { group: { slug: row.slug, name: groupLabel(row.gname) }, products: [] };
       out.push(g);
+      seen.clear();
     }
+    // Fable check 2: one picture once (two models sold with the same photo show it once)
+    if (g.products.length >= KEEP_SHOPPING_THUMBS) continue;
+    if (row.photo_sha !== null && seen.has(row.photo_sha)) continue;
+    if (row.photo_sha !== null) seen.add(row.photo_sha);
     g.products.push({
       id: row.id,
       name: row.name,

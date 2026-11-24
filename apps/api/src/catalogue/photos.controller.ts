@@ -16,7 +16,11 @@ import { DealerDb } from '../scope/dealer-db.service.js';
 import { RateBucket, RequirePermission } from '../scope/permission.decorator.js';
 import { photoBytes } from './catalogue.repo.js';
 
-const PhotoQuery = z.strictObject({ size: z.enum(['thumb', 'full']).optional() });
+const PhotoQuery = z.strictObject({
+  size: z.enum(['thumb', 'full']).optional(),
+  // Ruling 433 (point 78): the card picture trimmed to the product's own edges
+  fit: z.literal('trim').optional(),
+});
 
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Photo not found' });
 
@@ -42,9 +46,13 @@ export class PhotosController {
     if (!q.success)
       throw new BadRequestException({ code: 'bad_query', message: 'Invalid photo size' });
     if (!z.uuid().safeParse(id).success) throw notFound();
-    const bytes = await this.db.run(s, (tx) => photoBytes(tx, id, q.data.size ?? 'thumb'), {
-      snapshot: true,
-    });
+    const bytes = await this.db.run(
+      s,
+      (tx) => photoBytes(tx, id, q.data.size ?? 'thumb', q.data.fit === 'trim'),
+      {
+        snapshot: true,
+      },
+    );
     if (bytes === null) throw notFound();
     void reply
       .header('content-type', 'image/webp')

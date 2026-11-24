@@ -11,12 +11,14 @@ import {
   numeric,
   pgSchema,
   primaryKey,
+  real,
   smallint,
   text,
   timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 // Typing only: migrations/*.sql are the source of truth (RLS, grants, checks, triggers live there).
 // The otp schema and audit.alert are not mirrored: runtime code reaches otp only through functions.
@@ -413,6 +415,14 @@ export const cataloguePhoto = catalogue.table(
     thumbWebp: bytea('thumb_webp').notNull(),
     width: integer('width').notNull(),
     height: integer('height').notNull(),
+    /** Ruling 433 (migration 063): the share of the edge that is white; null = not measured. */
+    whiteEdge: real('white_edge'),
+    /** Ruling 433 (migration 063): the card picture trimmed to the product (white-edged only). */
+    trimThumbWebp: bytea('trim_thumb_webp'),
+    /** Ruling 433 (migration 063): computed (800 px short side, white edge 0.98); never written. */
+    good: boolean('good').generatedAlwaysAs(
+      sql`COALESCE(least(width, height) >= 800 AND white_edge >= 0.98, false)`,
+    ),
   },
   // DEFERRABLE INITIALLY DEFERRED in SQL (migration 021); drizzle cannot express that.
   (t) => [unique().on(t.itemId, t.ord)],

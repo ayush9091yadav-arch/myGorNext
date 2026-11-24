@@ -46,6 +46,7 @@ export type IconName =
   | 'pin'
   | 'letter'
   | 'sparkle'
+  | 'repeat'
   | 'brands'
   | 'alert';
 
@@ -138,6 +139,16 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             <Rect {...st} x={13.25} y={3.75} width={7} height={7} rx={2} />
             <Rect {...st} x={3.75} y={13.25} width={7} height={7} rx={2} />
             <Rect {...fl} x={13.25} y={13.25} width={7} height={7} rx={2} />
+          </>
+        );
+      // Ruling 433 (review point 80): Buy again, the repeat arrows.
+      case 'repeat':
+        return (
+          <>
+            <Path {...st} d="M16.5 3 19.5 6l-3 3" />
+            <Path {...st} d="M4.5 11.5V10a4 4 0 0 1 4-4h11" />
+            <Path {...st} d="M7.5 21l-3-3 3-3" />
+            <Path {...st} d="M19.5 12.5V14a4 4 0 0 1-4 4h-11" />
           </>
         );
       // Ruling 424: New launches (a sparkle).

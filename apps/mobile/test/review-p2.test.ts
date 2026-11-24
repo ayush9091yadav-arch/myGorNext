@@ -75,7 +75,7 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
     const hero = src('home/HomeHero.tsx');
     expect(hero).toMatch(/height=\{Math\.round\(width \/ BANNER_ASPECT\)\}/);
     expect(hero).toMatch(
-      /banners\.length > 0 \|\| loadingHero \? \{ marginTop: -BANNER_CARD_OVERLAP \}/,
+      /banners\.length > 0 \|\| loadingHero[\s\S]{0,120}marginTop: -BANNER_CARD_OVERLAP \* \(width \/ 390\)/,
     );
   });
 });

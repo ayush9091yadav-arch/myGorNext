@@ -248,6 +248,26 @@ describe('GET /v1/catalogue/home/recent', () => {
     await view(w, 'product_view', items.get('LAP-3') ?? '');
     d = await recent(w);
     expect(d.keepShopping[0]?.products.map((p) => p.name)).toEqual(['Synth LAP-3', 'Synth LAP-2']);
+    // Ruling 433 (point 79): a weak photo is never picked for Keep shopping
+    await seed.sync.query(`UPDATE catalogue.photo SET white_edge = 0.5 WHERE item_id = $1`, [
+      items.get('LAP-3'),
+    ]);
+    d = await recent(w);
+    expect(d.keepShopping[0]?.products.map((p) => p.name)).toEqual(['Synth LAP-2']);
+    await seed.sync.query(`UPDATE catalogue.photo SET white_edge = 1 WHERE item_id = $1`, [
+      items.get('LAP-3'),
+    ]);
+    // Fable check 2: the same picture on two models shows once
+    await seed.sync.query(
+      `UPDATE catalogue.photo SET sha256 = (SELECT sha256 FROM catalogue.photo WHERE item_id = $2)
+        WHERE item_id = $1`,
+      [items.get('LAP-3'), items.get('LAP-2')],
+    );
+    d = await recent(w);
+    expect(d.keepShopping[0]?.products.map((p) => p.name)).toEqual(['Synth LAP-3']);
+    await seed.sync.query(`UPDATE catalogue.photo SET sha256 = md5(id::text) WHERE item_id = $1`, [
+      items.get('LAP-3'),
+    ]);
     // An order with a laptop, after the view: laptops leave the row.
     await emptyCart(w);
     await place(w, ['LAP-1']);

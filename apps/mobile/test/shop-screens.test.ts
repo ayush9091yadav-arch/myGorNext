@@ -12,8 +12,8 @@ import type {
   ProductCard,
   ProductsResponse,
 } from '@mygronext/shared';
-import { badge } from '@mygronext/ui';
-import { rnMock } from './rn-shim';
+import { badge, t } from '@mygronext/ui';
+import { flatten, rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
   ...rnMock(),
@@ -939,6 +939,33 @@ describe('home, shop first (Rulings 127, 137)', () => {
     expect(twice.map((g) => g.slug)).toEqual(['cooler']);
   });
 
+  it('Ruling 433 (point 77): Shop by category is two tiles a row, the first six types, then See all categories', () => {
+    const open = vi.fn();
+    const groups = ['fan', 'iron', 'mixer', 'kettle', 'toaster', 'heater', 'geyser'].map(
+      (slug, i) => ({ slug, name: slug, count: 20 - i, photo: null }),
+    );
+    const rails = sm.homeRails({ ...d, categories: [{ code: 'SDA', name: 'SDA', groups }] });
+    const tiles = rails.find((r) => r.id === 'shop-by-category');
+    expect(tiles?.kind === 'tiles' && tiles.groups.map((g) => g.slug)).toEqual(
+      groups.slice(0, 6).map((g) => g.slug),
+    );
+    const tree = render(hr.CategoryTiles, {
+      width: 358,
+      groups: tiles?.kind === 'tiles' ? tiles.groups : [],
+      onOpen: open,
+      onAll: open,
+    });
+    const photos = all(tree).filter((e) => e.type === ui.Photo);
+    expect(photos).toHaveLength(6);
+    // 171 x 128 at 390 (358 inside, a 16 pt gap), a 4:3 photo area on white
+    const box = flatten(photos[0]?.props['style'] as never);
+    expect([box['width'], box['height'], box['backgroundColor']]).toEqual([171, 128, t.cardBg]);
+    const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
+    (links[0]?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ slug: 'fan' }));
+    expect(textOf(links.at(-1))).toBe('See all categories');
+  });
+
   it("review P1 point 15: Shop by brand is Shop's brand tiles, A to Z, no cap; opens the store", () => {
     const open = vi.fn();
     const brands = [
@@ -1182,7 +1209,8 @@ describe('Ruling 407: product photos on a light grey box, Amazon-style', () => {
       justifyContent: 'center',
       aspectRatio: 1,
     });
-    expect(ui.u.img).toEqual({ width: '88%', height: '88%' });
+    // Ruling 433 (point 78): the trimmed product fills 86% of the box
+    expect(ui.u.img).toEqual({ width: '86%', height: '86%' });
     const src = readFileSync(join(__dirname, '../src/shop/ui.tsx'), 'utf8');
     expect(src).toMatch(/resizeMode="contain"/);
   });

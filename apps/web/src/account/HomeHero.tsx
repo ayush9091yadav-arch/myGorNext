@@ -19,22 +19,26 @@ import {
   bannerAutoAdvance,
   can,
   dayMonth,
+  gridLabel,
   heroCards,
   openSplit,
   cardBand,
-  heroKit,
-  heroStage,
+  HERO_STAGES,
+  heroArtSrc,
+  heroLayout,
+  heroLongHeadline,
   istToday,
   nextBanner,
   shortcutsFor,
   type BannerTarget,
-  type CatalogueHome,
   type HeroCard,
+  type HeroPlaced,
+  type HeroProduct,
+  type HeroStageKey,
   type HomeBanner,
   type Shortcut,
 } from '@mygronext/shared';
-import { BrandLogo } from '../catalogue/BrandLogo';
-import { ArtPicture } from '../catalogue/BrandShowcase';
+import { API_BASE } from '../api/client';
 import { CardPrice, Photo, WordClamp } from '../catalogue/ProductCard';
 import { listHash, offersHash, productHash, useCatalogueHome } from '../catalogue/useCatalogue';
 import { orderingOf } from '../orders/cart';
@@ -95,7 +99,7 @@ const SHORTCUT_ICON: Record<Shortcut['key'], IconName> = {
   bundles: 'box',
   new: 'sparkle',
   wishlist: 'heart',
-  bought: 'cart',
+  bought: 'repeat',
   orders: 'orders',
   outstanding: 'dues',
   letters: 'documents',
@@ -137,17 +141,64 @@ const reducedMotion = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Ruling 433: after a manual swipe or a dot, the slider waits this long before moving on. */
+const MANUAL_HOLD_MS = 10_000;
+
+type Fit = 'phone' | 'tablet' | 'wide';
+const FIT_QUERIES: readonly [Fit, string][] = [
+  ['wide', '(min-width: 1200px)'],
+  ['tablet', '(min-width: 768px)'],
+];
+function currentFit(): Fit {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'phone';
+  return FIT_QUERIES.find(([, q]) => window.matchMedia(q).matches)?.[0] ?? 'phone';
+}
+/** The phone layout (under 768), the phone layout scaled by 1.25 (768 to 1199), or a computer's. */
+function useFit(): Fit {
+  const [fit, setFit] = useState<Fit>(currentFit);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const on = () => setFit(currentFit());
+    const mqs = FIT_QUERIES.map(([, q]) => window.matchMedia(q));
+    for (const m of mqs) m.addEventListener?.('change', on);
+    return () => {
+      for (const m of mqs) m.removeEventListener?.('change', on);
+    };
+  }, []);
+  return fit;
+}
+
+/** Where a slide opens: a newer slide's own place (a type's list, Buy again), else its target. */
+export function slideHref(b: HomeBanner): string {
+  if (b.open?.type === 'group') return listHash({ group: b.open.slug });
+  if (b.open?.type === 'bought') return '#bought';
+  return bannerHref(b.target);
+}
+
+/** A slide's light stage: the API's, else by what it is (an older answer). */
+export function slideStage(b: HomeBanner): HeroStageKey {
+  if (b.stage) return b.stage;
+  if (b.id === 'm1') return 'scheme';
+  if (b.id === 'new') return 'new';
+  if (b.id === 'bundles') return 'it';
+  return 'offers';
+}
+
 /**
- * The banner carousel: CSS scroll-snap (swipe or trackpad), dots, Previous / Next on a computer.
- * It moves on every 5 s; never with Reduce Motion, never while the pointer or focus is on it, and
- * never while the tab is hidden. Each banner is a link; banner_view once per banner shown,
- * banner_click on open.
+ * The slider (Ruling 433, option A; review points 69 to 75): CSS scroll-snap (one slide a swipe,
+ * snapping; a vertical drag scrolls the page), dots, and on a computer two round arrows on hover
+ * or focus. It moves on every 5 s with a smooth move (instant with Reduce Motion, which also
+ * stops the automatic move); it waits while the pointer, a finger or the focus is on it, while
+ * the tab is hidden, and for 10 s after a manual swipe or a dot. One slide: no dots, no arrows,
+ * no move. banner_view once per slide shown, banner_click on open.
  */
 export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
   const track = useRef<HTMLUListElement>(null);
+  const fit = useFit();
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden');
+  const [holdUntil, setHoldUntil] = useState(0);
   const seen = useRef(new Set<string>());
 
   useEffect(() => {
@@ -163,8 +214,9 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
     recordUsage('banner_view', shown.id);
   }, [shown]);
 
-  const goTo = useCallback((i: number) => {
+  const goTo = useCallback((i: number, manual: boolean) => {
     const el = track.current;
+    if (manual) setHoldUntil(Date.now() + MANUAL_HOLD_MS);
     if (!el) return;
     el.scrollTo({ left: i * el.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, []);
@@ -177,14 +229,17 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
   });
   useEffect(() => {
     if (!auto) return;
-    const id = setTimeout(() => goTo(nextBanner(index, banners.length)), BANNER_AUTO_MS);
+    const wait = Math.max(BANNER_AUTO_MS, holdUntil - Date.now());
+    const id = setTimeout(() => goTo(nextBanner(index, banners.length), false), wait);
     return () => clearTimeout(id);
-  }, [auto, index, banners.length, goTo]);
+  }, [auto, index, banners.length, goTo, holdUntil]);
 
   if (banners.length === 0) return null;
+  const many = banners.length > 1;
+  const manual = () => setHoldUntil(Date.now() + MANUAL_HOLD_MS);
   return (
     <section
-      className="hh-carousel"
+      className={cx('hh-carousel', `fit-${fit}`)}
       aria-roledescription="carousel"
       aria-label="Highlights"
       onMouseEnter={() => setHeld(true)}
@@ -192,11 +247,17 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
       onTouchStart={() => setHeld(true)}
-      onTouchEnd={() => setHeld(false)}
+      onTouchEnd={() => {
+        setHeld(false);
+        manual();
+      }}
     >
       <ul
         ref={track}
         className="hh-track"
+        onWheel={(e) => {
+          if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) manual();
+        }}
         onScroll={(e) => {
           const el = e.currentTarget;
           const i = Math.round(el.scrollLeft / Math.max(el.clientWidth, 1));
@@ -204,111 +265,179 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
         }}
       >
         {banners.map((b, i) => (
-          <BannerSlide key={b.id} b={b} i={i} count={banners.length} current={i === index} />
+          <BannerSlide
+            key={b.id}
+            b={b}
+            i={i}
+            count={banners.length}
+            current={i === index}
+            fit={fit}
+          />
         ))}
       </ul>
-      {banners.length > 1 && (
-        <>
+      {many && (
+        // Ruling 433 (Fable check 2): the arrows sit on the dots' line, either side of the dots,
+        // never over the words or the products
+        <div className="hh-dots">
           <button
             type="button"
             className="hh-step prev"
-            aria-label="Previous banner"
-            onClick={() => goTo(index === 0 ? banners.length - 1 : index - 1)}
+            aria-label="Previous slide"
+            onClick={() => goTo(index === 0 ? banners.length - 1 : index - 1, true)}
           >
-            <Icon name="chevron" size={22} />
+            <Icon name="chevron" size={20} />
           </button>
+          {banners.map((b, i) => (
+            <button
+              key={b.id}
+              type="button"
+              aria-label={`Slide ${i + 1} of ${banners.length}`}
+              aria-current={i === index ? 'true' : undefined}
+              className={cx('hh-dot', i === index && 'is-on')}
+              onClick={() => goTo(i, true)}
+            />
+          ))}
           <button
             type="button"
             className="hh-step next"
-            aria-label="Next banner"
-            onClick={() => goTo(nextBanner(index, banners.length))}
+            aria-label="Next slide"
+            onClick={() => goTo(nextBanner(index, banners.length), true)}
           >
-            <Icon name="chevron" size={22} />
+            <Icon name="chevron" size={20} />
           </button>
-          <div className="hh-dots">
-            {banners.map((b, i) => (
-              <button
-                key={b.id}
-                type="button"
-                aria-label={`Banner ${i + 1} of ${banners.length}`}
-                aria-current={i === index ? 'true' : undefined}
-                className={cx('hh-dot', i === index && 'is-on')}
-                onClick={() => goTo(i)}
-              />
-            ))}
-          </div>
-        </>
+        </div>
       )}
     </section>
   );
 }
 
+/** One product standing on the stage: its floor shadow, then the cut-out (the 1st on top). */
+function StandingProduct({
+  p,
+  at,
+  eager,
+  scale,
+  fit,
+}: {
+  p: HeroProduct;
+  at: HeroPlaced;
+  eager: boolean;
+  scale: number;
+  fit: Fit;
+}) {
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const shadow = fit === 'wide' ? 10 : 6;
+  return (
+    <span
+      className="hh-prod"
+      style={{ left: at.left, top: at.top, width: at.width, height: at.height, zIndex: at.z }}
+    >
+      <i
+        className="hh-floor"
+        style={{
+          left: Math.round(at.width * 0.15),
+          top: at.height - shadow / 2,
+          width: Math.round(at.width * 0.7),
+          height: shadow,
+        }}
+      />
+      <img
+        className="hh-cut"
+        src={`${API_BASE}${heroArtSrc(p.image, at.width * scale * dpr)}`}
+        alt=""
+        width={at.width}
+        height={at.height}
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+      />
+    </span>
+  );
+}
+
 /**
- * Ruling 427: one banner as a campaign stage. With the brand's key visual: the picture full
- * bleed under a dark scrim on the words' side. Without: a near-black stage, one glow in the
- * brand's colour behind the product's photo on a white plate. Over either: the brand's logo on
- * a white chip, the eyebrow (the line, "Customer offers"), the headline, the offer pill (real
- * counts and dates) and a yellow Shop now.
+ * Ruling 433 (option A): one slide on its light colour stage. On the left the eyebrow, the
+ * headline (two lines at most; a phone steps down over 22 characters), one fact line and the
+ * button that says where it goes (white for customer offers); on the right two to four products
+ * standing in a row measured from their real widths. The foot fades into the page under the
+ * cards. A managed banner with its own picture shows it full bleed; an answer without products
+ * (an older API) shows its single photo on a white plate. No price, ever.
  */
 function BannerSlide({
   b,
   i,
   count,
   current,
+  fit,
 }: {
   b: HomeBanner;
   i: number;
   count: number;
   current: boolean;
+  fit: Fit;
 }) {
-  const stage = heroStage(b);
-  const kit = heroKit(b.kit);
-  const art = b.art ?? null;
+  const key = slideStage(b);
+  const stage = HERO_STAGES[key];
   const style = {
-    '--stage': stage.base,
-    '--glow': stage.glow,
-    '--glow-a': `${Math.round(stage.glowAlpha * 100)}%`,
-    '--eyebrow': stage.eyebrow,
+    '--st-from': stage.from,
+    '--st-to': stage.to,
+    '--st-eyebrow': stage.eyebrow,
   } as CSSProperties;
+  const products = b.products ?? [];
+  const placed = heroLayout(products, fit === 'wide' ? 'wide' : 'phone');
+  const scale = fit === 'tablet' ? 1.25 : 1;
+  const words = `${b.headline}.${b.sub ? ` ${b.sub}.` : ''} Slide ${i + 1} of ${count}.`;
   return (
     <li
-      className={cx('hh-slide', art !== null ? 'is-art' : 'is-lit')}
+      className={cx('hh-slide', `st-${key}`)}
       style={style}
       aria-roledescription="slide"
       aria-label={`${i + 1} of ${count}`}
     >
       <a
-        href={bannerHref(b.target)}
+        href={slideHref(b)}
+        aria-label={words}
         onClick={() => recordUsage('banner_click', b.id)}
         tabIndex={current ? 0 : -1}
       >
-        {art !== null && (
-          <span className="hh-art" aria-hidden="true">
-            <ArtPicture img={{ ...art, alt: '' }} sizes="100vw" eager={i === 0} />
+        {products.length === 0 && b.image !== null && (
+          <span className="hh-bleed" aria-hidden="true">
+            <img src={b.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} />
           </span>
         )}
-        <span className="hh-words">
-          {kit !== null && kit.logo !== null && kit.slugs[0] !== undefined && (
-            <span className="hh-chip">
-              <BrandLogo slug={kit.slugs[0]} box={{ w: 96, h: 28 }} fill={0.62} />
+        <span className="hh-col">
+          <span className="hh-words">
+            {b.eyebrow && <span className="hh-eyebrow">{b.eyebrow}</span>}
+            <span className={cx('hh-head', heroLongHeadline(b.headline) && 'is-long')}>
+              {b.headline}
             </span>
+            {b.sub !== null && <span className="hh-fact">{b.sub}</span>}
+            <span className={cx('hh-cta', key === 'offers' && 'is-quiet')} aria-hidden="true">
+              {b.cta ?? 'Shop now'}
+            </span>
+          </span>
+          {placed.length > 0 ? (
+            <span className="hh-products" aria-hidden="true">
+              {placed.map((at) => (
+                <StandingProduct
+                  key={products[at.index]!.code}
+                  p={products[at.index]!}
+                  at={at}
+                  eager={i === 0}
+                  scale={scale}
+                  fit={fit}
+                />
+              ))}
+            </span>
+          ) : (
+            b.image === null &&
+            b.photo !== null && (
+              <span className="hh-plate" aria-hidden="true">
+                <Photo id={b.photo.id} alt="" size="full" eager={i === 0} />
+              </span>
+            )
           )}
-          {b.eyebrow && <span className="hh-eyebrow">{b.eyebrow}</span>}
-          <span className="hh-head">{b.headline}</span>
-          {b.sub !== null && <span className="hh-pill">{b.sub}</span>}
-          <span className="hh-cta" aria-hidden="true">
-            Shop now
-          </span>
         </span>
-        {art === null && (
-          <span className="hh-plate">
-            {b.photo !== null ? (
-              <Photo id={b.photo.id} alt="" size="full" eager={i === 0} />
-            ) : b.image !== null ? (
-              <img src={b.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} />
-            ) : null}
-          </span>
-        )}
+        <span className="hh-fade" aria-hidden="true" />
       </a>
     </li>
   );
@@ -332,6 +461,18 @@ function cardHref(c: HeroCard): string {
 function CardBody({ c }: { c: HeroCard }): ReactNode {
   switch (c.key) {
     case 'buyAgain':
+      // Ruling 433 (point 76): the firm's last four billed models, each with a one-line label
+      if (c.grid !== null)
+        return (
+          <span className="hh-grid">
+            {c.grid.map((p) => (
+              <span key={p.id} className="hh-grid-cell">
+                <Photo id={p.photo?.id} alt="" className="hh-grid-ph" />
+                <span className="hh-grid-name">{gridLabel(p)}</span>
+              </span>
+            ))}
+          </span>
+        );
       return (
         <>
           <Photo id={c.product.photo?.id} alt="" className="hh-card-ph" />
@@ -368,10 +509,20 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
       );
     case 'orders':
       return (
-        <span className="hh-figs">
-          <span className="hh-big">{c.waiting}</span>
-          <span className="hh-note">Awaiting approval</span>
-        </span>
+        <>
+          <span className="hh-figs">
+            <span className="hh-big">{c.waiting}</span>
+            <span className="hh-note">Awaiting approval</span>
+          </span>
+          {/* Ruling 433 (point 76): the newest waiting order's items; no photo, no row */}
+          {c.photos.length > 0 && (
+            <span className="hh-row">
+              {c.photos.map((p) => (
+                <Photo key={p.id} id={p.id} alt="" className="hh-row-ph" />
+              ))}
+            </span>
+          )}
+        </>
       );
     case 'wish':
       return (
@@ -389,10 +540,30 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
 }
 
 /** The white cards over the banner's foot; nothing when none has data. */
+/** Fable check 2: the card row's shape while its reads load: four grey cards, read as busy. */
+export function HeroCardsLoading() {
+  return (
+    <ul className="hh-cards hh-cards-skel" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="hh-card">
+          <SkeletonBlock className="hh-card-skel" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
+  const row = useRef<HTMLUListElement>(null);
+  const keys = cards.map((c) => c.key).join(',');
+  // A card that arrives later (Buy again waits for the rails' read) is put in front; the browser
+  // would keep the card it had snapped to and scroll the row past the new first one. Start again.
+  useEffect(() => {
+    if (row.current) row.current.scrollLeft = 0;
+  }, [keys]);
   if (cards.length === 0) return null;
   return (
-    <ul className="hh-cards" aria-label="For you">
+    <ul ref={row} className="hh-cards" aria-label="For you">
       {cards.map((c) => (
         <li
           key={c.key}
@@ -411,20 +582,13 @@ export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
   );
 }
 
-type HomeData = CatalogueHome['data'];
-
 /**
- * Ruling 424: a photo only where it is the person's own product (the Wish List's newest, a product
- * bought before); every other shortcut shows its icon (Brands too: brand-neutral, owner 24-11).
+ * Ruling 433 (review point 80; amends Ruling 424): every shortcut is an icon, Buy again and Wish
+ * List too, so the row is one family. The firm's own products show in the slider, the cards and
+ * the rails, where they are large enough to read.
  */
-export function shortcutPhotos(
-  d: HomeData | undefined,
-  wish: string | null,
-): Partial<Record<Shortcut['key'], string | null>> {
-  return {
-    bought: d?.boughtBefore?.find((x) => x.photo !== null)?.photo?.id ?? null,
-    wishlist: wish,
-  };
+export function shortcutPhotos(): Partial<Record<Shortcut['key'], string | null>> {
+  return { bought: null, wishlist: null };
 }
 
 /**
@@ -457,6 +621,14 @@ export function HomeHero() {
   const wish = qw.state === 'ok' ? qw.data?.items : undefined;
   const firstWish = wish?.[0];
 
+  const waiting =
+    qr.state === 'ok' && qr.data
+      ? qr.data.items.filter((x) => x.state === 'received' || x.state === 'part_approved')
+      : null;
+  const newestWaiting = waiting?.reduce<(typeof waiting)[number] | undefined>(
+    (a, x) => (a === undefined || x.createdAt > a.createdAt ? x : a),
+    undefined,
+  );
   const cards = heroCards({
     invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
     boughtBefore: d?.boughtBefore ?? null,
@@ -465,10 +637,8 @@ export function HomeHero() {
       qo.state === 'ok' && qo.data
         ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
         : null,
-    ordersWaiting:
-      qr.state === 'ok' && qr.data
-        ? qr.data.items.filter((x) => x.state === 'received' || x.state === 'part_approved').length
-        : null,
+    ordersWaiting: waiting === null ? null : waiting.length,
+    ordersPhotos: newestWaiting?.photos ?? [],
     wish:
       firstWish === undefined
         ? null
@@ -481,7 +651,11 @@ export function HomeHero() {
             },
           },
   });
-  const photos = shortcutPhotos(d, firstWish?.product.photo?.id ?? null);
+  // Fable check 2: while the cards' reads load, the row holds four grey cards (never one lone
+  // card that the others then push aside)
+  const cardsLoading = [qc, qi, qo, qr, qw].some((q) => q.state === 'loading');
+  const row = cardsLoading ? <HeroCardsLoading /> : <HeroCards cards={cards} />;
+  const photos = shortcutPhotos();
   const tiles = shortcutsFor({
     catalogue: can(role, 'catalogue.view'),
     orders: ordering.view,
@@ -500,12 +674,12 @@ export function HomeHero() {
           <div className="hh-carousel">
             <SkeletonBlock className="hh-skel" />
           </div>
-          <HeroCards cards={cards} />
+          {row}
         </div>
       ) : banners.length > 0 ? (
         <div className="hh-stage">
           <BannerCarousel banners={banners} />
-          <HeroCards cards={cards} />
+          {row}
         </div>
       ) : (
         cards.length > 0 && (

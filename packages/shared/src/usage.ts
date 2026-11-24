@@ -158,8 +158,11 @@ export const SUBJECT_ID: Readonly<Record<UsageSubjectType, z.ZodType<string>>> =
   scheme: Uuid,
   letter: Uuid,
   announcement: Uuid,
-  // Ruling 419: m1..m8 (managed slots), offer-<brand>, new, bundles (home-hero BannerId).
-  banner: z.string().regex(/^(m[1-8]|offer-[a-z0-9-]{1,58}|new|bundles)$/),
+  // Ruling 419: m1..m8 (managed slots), offer-<brand>, new, bundles; Ruling 433: again,
+  // type-<item group slug> (home-hero BannerId).
+  banner: z
+    .string()
+    .regex(/^(m[1-8]|offer-[a-z0-9-]{1,58}|new|bundles|again|type-[a-z0-9-]{1,58})$/),
 };
 
 /** One event as the web or the app sends it. `queuedSec`: how long it waited on the phone. */

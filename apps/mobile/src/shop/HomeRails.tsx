@@ -1,4 +1,4 @@
-import { useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   ProductsResponse,
   allBrands,
@@ -11,15 +11,62 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { SectionHeader, Sheet } from '../account/ui';
 import { SkeletonCardRail } from '../ui/Skeleton';
 import { ErrorState } from '../ui/EmptyState';
-import { homeRails, type HomeRail, type ShopRoute } from './model';
+import { homeRails, type Group, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
-import { GroupTiles, ProductRail, TileGrid } from './ui';
+import { fontFamily, t } from '../theme';
+import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
 
 /** A brand with its product count (the list's brand facet). */
 export interface BrandCount {
   slug: string;
   name: string;
   count: number;
+}
+
+/**
+ * Ruling 433 (review point 77), Shop by category on the phone: two tiles a row (each a 4:3 photo
+ * area on white, the label 14 pt under it), the first six types, then "See all categories". A
+ * type without a good photo shows its category's icon.
+ */
+export function CategoryTiles({
+  width,
+  groups,
+  onOpen,
+  onAll,
+}: {
+  width: number;
+  groups: readonly Group[];
+  onOpen: (g: Group) => void;
+  onAll: () => void;
+}) {
+  const w = Math.floor((width - 16) / 2);
+  return (
+    <View>
+      <View style={st.tiles}>
+        {groups.map((g) => (
+          <Pressable
+            key={`${g.category}-${g.slug}`}
+            accessibilityRole="link"
+            accessibilityLabel={tileName(g.name)}
+            onPress={() => onOpen(g)}
+            style={{ width: w }}
+          >
+            <Photo
+              id={g.photo?.id}
+              glyph={CATEGORY_GLYPH[g.category]}
+              style={[st.tilePhoto, { width: w, height: Math.round((w * 3) / 4) }]}
+            />
+            <Text style={st.tileLabel} numberOfLines={1}>
+              {tileName(g.name)}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <Pressable accessibilityRole="link" onPress={onAll} style={st.all} hitSlop={8}>
+        <Text style={st.allText}>See all categories</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 /**
@@ -40,10 +87,11 @@ function Rail({
     <Sheet label={rail.title}>
       <SectionHeader title={rail.title} link="See all" onLink={() => open(rail.more)} accent />
       {rail.kind === 'tiles' && (
-        <GroupTiles
+        <CategoryTiles
           width={width - 32}
-          groups={rail.groups.map((g) => ({ ...g, name: tileName(g.name) }))}
+          groups={rail.groups}
           onOpen={(g) => open({ name: 'products', query: { category: g.category, group: g.slug } })}
+          onAll={() => open(rail.more)}
         />
       )}
       {rail.kind === 'products' && (
@@ -156,3 +204,22 @@ export function CatalogueBrands({ open }: { open: (r: ShopRoute) => void }) {
   const brands = all.state === 'ok' && all.data ? all.data.facets.brands : [];
   return <BrandSheet brands={brands} open={open} width={width} />;
 }
+
+const st = StyleSheet.create({
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  tilePhoto: {
+    aspectRatio: undefined,
+    backgroundColor: t.cardBg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.line200,
+  },
+  tileLabel: {
+    marginTop: 6,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 18,
+    color: t.btnText,
+  },
+  all: { alignSelf: 'flex-start', marginTop: 12, minHeight: 44, justifyContent: 'center' },
+  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+});
