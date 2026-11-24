@@ -533,12 +533,27 @@ export function OfferTile({
           )}
         </View>
       )}
-      <Text style={[u.ocHead, inStore && u.ocHeadStore]} numberOfLines={2}>
-        {o.headline}
-      </Text>
-      <Text style={u.ocTitle} numberOfLines={inStore ? 1 : 2}>
-        {o.title}
-      </Text>
+      {/* review P1 point 43: the headline in up to three lines and the title in two, each cut
+          only at a word; a brand store's card as before */}
+      {inStore ? (
+        <>
+          <Text style={[u.ocHead, u.ocHeadStore]} numberOfLines={2}>
+            {o.headline}
+          </Text>
+          <Text style={u.ocTitle} numberOfLines={1}>
+            {o.title}
+          </Text>
+        </>
+      ) : (
+        <>
+          <ClampedName style={u.ocHead} lines={3}>
+            {o.headline}
+          </ClampedName>
+          <ClampedName style={u.ocTitle} lines={2}>
+            {o.title}
+          </ClampedName>
+        </>
+      )}
       <OfferChips o={o} />
       <Text style={[u.sub, inStore && u.ocDate]}>Valid to {formatDmy(o.validTo)}</Text>
       {inStore && <Text style={u.link}>See offer</Text>}

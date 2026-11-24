@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import {
   CATEGORY_NAMES,
   NO_PRICE_ROLE,
@@ -19,7 +19,11 @@ import {
   type ProductsResponse as ProductsData,
   type Role,
   visitStoreLabel,
+  offerGives,
+  offerShare,
+  type SlabTable,
 } from '@mygronext/shared';
+import { Icon } from '../account/icons';
 import { CategoryTeam } from '../account/Team';
 import { Chip, HelpCard, SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -161,6 +165,49 @@ export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopN
   );
 }
 
+/** Review P1 point 42: the phone's share sheet with the offer's words, dates and link. */
+export async function shareOffer(o: Offer): Promise<void> {
+  const s = offerShare(o);
+  try {
+    await Share.share({ title: s.title, message: s.text });
+  } catch {
+    // the sheet did not open: nothing was shared
+  }
+}
+
+/**
+ * Review P1 point 42: one bank group's bill slabs: a row per slab, a column per product set, the
+ * cashback in the cell (the offer's own figures; never a price after cashback). Hook-free.
+ */
+export function SlabTableView({ t: tb }: { t: SlabTable }) {
+  const one = tb.columns.length === 1;
+  return (
+    <View style={o_.slabs} accessibilityLabel={`${tb.title}: cashback by bill`}>
+      <Text style={o_.slabsTitle}>{tb.title}</Text>
+      {tb.banks && <Text style={o_.slabsSub}>{tb.banks}</Text>}
+      {tb.cap && <Text style={o_.slabsSub}>{tb.cap}</Text>}
+      <View style={[o_.slabRow, o_.slabHead]}>
+        <Text style={[o_.slabBill, o_.slabHeadText]}>Bill of</Text>
+        {tb.columns.map((c) => (
+          <Text key={c} style={[o_.slabCell, o_.slabHeadText]}>
+            {one ? `Cashback · ${c}` : c}
+          </Text>
+        ))}
+      </View>
+      {tb.rows.map((row) => (
+        <View key={row.bill} style={o_.slabRow}>
+          <Text style={[o_.slabBill, o_.slabBillText]}>{row.bill}</Text>
+          {row.cells.map((c, i) => (
+            <Text key={i} style={o_.slabCell}>
+              {c}
+            </Text>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * The offer, hook-free (decisions 120, 124): brand, approved title, headline, type and audience,
  * the dates, what each live line gives and to which products, the note for partners, the fixed
@@ -180,6 +227,7 @@ export function OfferView({
   /** Plan 13: one-unit adds on the products (while ordering is on). */
   addable?: boolean;
 }) {
+  const gives = offerGives(o);
   return (
     <>
       <View style={o_.head}>
@@ -192,9 +240,21 @@ export function OfferView({
         >
           <Text style={o_.brand}>{o.brand.name}</Text>
         </Pressable>
-        <Text style={o_.title} accessibilityRole="header">
-          {o.title}
-        </Text>
+        <View style={o_.titleRow}>
+          <Text style={[o_.title, o_.titleText]} accessibilityRole="header">
+            {o.title}
+          </Text>
+          {/* review P1 point 42: share the offer (its words, dates and link) */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Share ${o.title}`}
+            onPress={() => void shareOffer(o)}
+            hitSlop={4}
+            style={o_.share}
+          >
+            <Icon name="share" size={22} color={t.ink900} />
+          </Pressable>
+        </View>
         <Text style={o_.headline}>{o.headline}</Text>
         <OfferChips o={o} />
         <Text style={o_.dates}>{validText(o.validFrom, o.validTo)}</Text>
@@ -204,7 +264,11 @@ export function OfferView({
       </View>
       <Sheet label="What the offer gives">
         <SectionHeader title="What the offer gives" />
-        {o.lines.map((l, i) => (
+        {/* review P1 point 42: the bill slabs as one table per bank group */}
+        {gives.tables.map((tb, i) => (
+          <SlabTableView key={i} t={tb} />
+        ))}
+        {gives.lines.map((l, i) => (
           <View key={i} style={o_.line}>
             {benefitRows(l, o.brand.name).map((row, j) => (
               <Text key={j} style={j === 0 ? o_.rowLead : o_.row}>
@@ -289,6 +353,50 @@ const o_ = StyleSheet.create({
     color: t.ink700,
   },
   title: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.ink900 },
+  // review P1 point 42: the title with Share beside it; the slab tables
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  titleText: { flex: 1 },
+  share: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  slabs: {
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.tile,
+    overflow: 'hidden',
+    backgroundColor: t.surface,
+  },
+  slabsTitle: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    fontFamily: fontFamily.bold,
+    fontSize: 15,
+    color: t.ink900,
+  },
+  slabsSub: {
+    paddingHorizontal: 12,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    color: t.ink700,
+  },
+  slabRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: t.line200,
+  },
+  slabHead: { marginTop: 8, backgroundColor: t.band },
+  slabHeadText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
+  slabBill: { flex: 1.2, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink900 },
+  slabBillText: { fontFamily: fontFamily.semibold },
+  slabCell: {
+    flex: 1,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
   headline: { fontFamily: fontFamily.bold, fontSize: 24, lineHeight: 30, color: t.ink900 },
   dates: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
   line: {

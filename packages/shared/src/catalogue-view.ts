@@ -8,7 +8,7 @@ import {
   type ProductsQuery,
   type ProductsResponse,
 } from './catalogue.js';
-import { formatDmy, formatInr, priceInr } from './money.js';
+import { formatDmy, priceInr } from './money.js';
 import {
   EMI_LABEL,
   addOnLabel,

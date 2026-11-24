@@ -4,6 +4,9 @@ import {
   chosenFilterCount,
   formatInr,
   lastBoughtText,
+  offerGives,
+  offerShare,
+  type OfferBenefit,
   productSpecs,
   productTitle,
   gstLine,
@@ -170,5 +173,96 @@ describe('review P1 20: "Filters (n)" counts only what the dealer set', () => {
     expect(
       chosenFilterCount({ offer: '7b000000-0000-4000-8000-000000000001', group: 'laptop' }),
     ).toBe(1);
+  });
+});
+
+describe("review P1 42: an offer's bill slabs as one table per bank group", () => {
+  const line = (over: Partial<OfferBenefit> = {}): OfferBenefit => ({
+    appliesTo: { kind: 'group', group: { slug: 'laptop', name: 'Laptop' } },
+    upiCashback: null,
+    upiNote: null,
+    cardCashback: '4000.00',
+    cardCashbackPct: null,
+    cardLabel: 'Test Bank credit cards',
+    emiType: null,
+    emiTenures: null,
+    banks: null,
+    minBill: '89999.00',
+    slabCashback: null,
+    maxAmount: null,
+    benefitText: null,
+    validTo: null,
+    ...over,
+  });
+  const aio = { kind: 'group' as const, group: { slug: 'aio', name: 'Aio' } };
+  const brand = { slug: 'nimbus', name: 'Nimbus' };
+
+  it('slabs by row, product sets by column, the cashback in the cell; other lines stay', () => {
+    const emi = line({ cardCashback: null, minBill: null, emiType: 'no_cost', emiTenures: '6' });
+    const lines = [
+      line({ minBill: '89999.00', cardCashback: '4000.00' }),
+      line({ minBill: '49999.00', cardCashback: '2000.00' }),
+      line({ minBill: '49999.00', cardCashback: '1500.00', appliesTo: aio }),
+      emi,
+      line({ cardLabel: 'Other Bank debit cards', minBill: '49999.00', cardCashback: '1000.00' }),
+      line({ cardLabel: 'Other Bank debit cards', minBill: '89999.00', cardCashback: '3000.00' }),
+    ];
+    const g = offerGives({ lines, brand });
+    expect(g.lines).toEqual([emi]);
+    expect(g.tables).toEqual([
+      {
+        title: 'Test Bank credit cards',
+        banks: null,
+        cap: null,
+        columns: ['Nimbus Laptop', 'Nimbus Aio'],
+        rows: [
+          { bill: '₹49,999 or more', cells: ['₹2,000 cashback', '₹1,500 cashback'] },
+          { bill: '₹89,999 or more', cells: ['₹4,000 cashback', '—'] },
+        ],
+      },
+      {
+        title: 'Other Bank debit cards',
+        banks: null,
+        cap: null,
+        columns: ['Nimbus Laptop'],
+        rows: [
+          { bill: '₹49,999 or more', cells: ['₹1,000 cashback'] },
+          { bill: '₹89,999 or more', cells: ['₹3,000 cashback'] },
+        ],
+      },
+    ]);
+  });
+
+  it('product sets that agree share one column; one line alone stays a card', () => {
+    const lines = [
+      line({ minBill: '49999.00', cardCashback: '2000.00' }),
+      line({ minBill: '49999.00', cardCashback: '2000.00', appliesTo: aio }),
+      line({ minBill: '89999.00', cardCashback: '4000.00' }),
+      line({ minBill: '89999.00', cardCashback: '4000.00', appliesTo: aio }),
+      line({ cardLabel: 'Lone Bank', banks: 'Lone', minBill: '1000.00' }),
+    ];
+    const g = offerGives({ lines, brand });
+    expect(g.tables).toHaveLength(1);
+    expect(g.tables[0]!.columns).toEqual(['Nimbus Laptop, Nimbus Aio']);
+    expect(g.tables[0]!.rows.map((r) => r.cells)).toEqual([
+      ['₹2,000 cashback'],
+      ['₹4,000 cashback'],
+    ]);
+    expect(g.lines).toEqual([lines[4]]);
+  });
+
+  it('Share: the offer words, dates and link; never a price after cashback', () => {
+    const s = offerShare({
+      id: '7b000000-0000-4000-8000-000000000009',
+      title: 'Festive cashback',
+      headline: 'Up to ₹4,000 cashback on Test Bank cards',
+      brand,
+      validFrom: '2026-11-01',
+      validTo: '2026-11-30',
+    });
+    expect(s.text).toBe(
+      'Nimbus: Festive cashback\nUp to ₹4,000 cashback on Test Bank cards\nValid 01-11-2026 to 30-11-2026\nhttps://my.gronext.in/#offer/7b000000-0000-4000-8000-000000000009',
+    );
+    expect(s.text).not.toMatch(/Buy for|net price|effective/i);
   });
 });

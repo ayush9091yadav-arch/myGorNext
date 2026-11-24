@@ -246,6 +246,9 @@ describe('brand logos outside the store (Ruling 423)', () => {
     expect(within(hp!).getByText('HP')).toHaveClass('sr-only');
     // a brand without a logo keeps its name
     expect(nimbus!.querySelector('img')).toBeNull();
-    expect(within(nimbus!).getByText('Nimbus')).toBeVisible();
+    // (review P1 point 43: the headline's words are boxes of their own, so look at the label)
+    const name = nimbus!.querySelector('.oc-brand');
+    expect(name).toHaveTextContent(/^Nimbus$/);
+    expect(name).toBeVisible();
   });
 });

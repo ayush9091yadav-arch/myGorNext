@@ -4,7 +4,7 @@
  * integer paise (bigint), never floats. Nothing here adds data the API did not send.
  */
 import type { DocumentStatus, OpenItem } from './account.js';
-import { formatInr, fromPaise, toPaise, wholeInr } from './money.js';
+import { fromPaise, toPaise, wholeInr } from './money.js';
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 86_400_000;

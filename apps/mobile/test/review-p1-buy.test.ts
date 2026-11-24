@@ -221,3 +221,46 @@ describe('review P1 40: the phone product title', () => {
     expect(textOf(tree)).toContain(`Full name${name}`);
   });
 });
+
+describe('review P1 42, 43: the phone offer', () => {
+  const offer = {
+    id: '7b000000-0000-4000-8000-000000000009',
+    brand: { slug: 'nova', name: 'Nova' },
+    category: 'IT',
+    title: 'Festive cashback',
+    type: 'card_cashback',
+    audience: 'customers',
+    headline: 'Pay just ₹100 more on extended warranty to get accidental damage cover',
+    validFrom: '2026-11-01',
+    validTo: '2026-11-30',
+  };
+  it('the card headline in three lines and the title in two, cut only at a word', () => {
+    const tree = render(shopUi.OfferTile, { o: offer, onOpen: vi.fn() });
+    const clamps = all(tree).filter((e) => e.type === shopUi.ClampedName);
+    expect(clamps.map((c) => [c.props['children'], c.props['lines']])).toEqual([
+      [offer.headline, 3],
+      [offer.title, 2],
+    ]);
+  });
+  it('the slab table: a row per bill, the cashback in the cell; Share is a button', async () => {
+    const os = await import('../src/shop/OffersScreens');
+    const tree = render(os.SlabTableView, {
+      t: {
+        title: 'Test Bank credit cards',
+        banks: 'Banks: Test Bank',
+        cap: null,
+        columns: ['Nova Laptop'],
+        rows: [
+          { bill: '₹49,999 or more', cells: ['₹2,000 cashback'] },
+          { bill: '₹89,999 or more', cells: ['₹4,000 cashback'] },
+        ],
+      },
+    });
+    expect(textOf(tree)).toBe(
+      'Test Bank credit cardsBanks: Test BankBill ofCashback · Nova Laptop₹49,999 or more₹2,000 cashback₹89,999 or more₹4,000 cashback',
+    );
+    const src = readFileSync(join(import.meta.dirname, '../src/shop/OffersScreens.tsx'), 'utf8');
+    expect(src).toMatch(/accessibilityLabel=\{`Share \$\{o\.title\}`\}/);
+    expect(src).toMatch(/Share\.share\(\{ title: s\.title, message: s\.text \}\)/);
+  });
+});

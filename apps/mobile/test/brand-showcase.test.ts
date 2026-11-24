@@ -61,6 +61,7 @@ const bl = await import('../src/shop/BrandLogo');
 
 const LEAVES = new Set<unknown>([
   ui.Photo,
+  ui.ClampedName, // review P1 point 43: the offer card's word clamps (hooks)
   ui.ProductRail,
   ui.UpdatedLine,
   ui.BackRow,
