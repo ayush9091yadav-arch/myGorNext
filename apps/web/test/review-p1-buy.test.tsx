@@ -327,3 +327,22 @@ describe('review P1 11: small grey text that survives sunlight', () => {
           expect(Number(m[1]), sel).toBeGreaterThanOrEqual(12);
   });
 });
+
+describe('review P1 40: the product title', () => {
+  it('shows brand, family and model; the whole name stays for screen readers and in the table', async () => {
+    const name = 'Laptop Nimbus NB-15X (Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Silver)';
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /catalogue/home': [catHome()],
+      [`GET /catalogue/products/${PID(1)}`]: [
+        catProduct({ name, brand: 'Nimbus', model: 'NB-15X' }),
+      ],
+    });
+    await open(`#product/${PID(1)}`);
+    const h = await screen.findByRole('heading', { level: 1, name });
+    expect(h).toHaveTextContent(/^Nimbus Laptop NB-15X$/);
+    const table = screen.getByRole('table', { name: 'Specifications' });
+    expect(within(table).getByRole('rowheader', { name: 'Full name' })).toBeInTheDocument();
+    expect(within(table).getByText(name)).toBeInTheDocument();
+  });
+});

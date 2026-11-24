@@ -3,6 +3,8 @@ import {
   byLastBought,
   formatInr,
   lastBoughtText,
+  productSpecs,
+  productTitle,
   gstLine,
   gstPctText,
   gstSplit,
@@ -99,5 +101,53 @@ describe('review P1 25: Bought before says when and how many', () => {
         (x) => x.id,
       ),
     ).toEqual(['c', 'a', 'd', 'b']);
+  });
+});
+
+describe('review P1 40: the product title is brand, family and model', () => {
+  const t = (name: string, brand: string, model: string | null) =>
+    productTitle({ name, brand, model });
+  it('from the name, brand and model only', () => {
+    expect(
+      t(
+        'Laptop HP 15-fd1652TU (Intel Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Island)',
+        'HP',
+        '15-FD1652TU',
+      ),
+    ).toBe('HP Laptop 15-FD1652TU');
+    expect(
+      t(
+        'Air Conditioner BPL SAC 19K Inverter 1.5 Ton 3 Star (BAS-V193ABFG5)',
+        'BPL',
+        'BAS-V193ABFG5',
+      ),
+    ).toBe('BPL Air Conditioner BAS-V193ABFG5');
+    expect(t('Midea Air Fryer MF-CN40D2 Digital Black 5L', 'Midea', 'MF-CN40D2')).toBe(
+      'Midea Air Fryer MF-CN40D2',
+    );
+    // the model's "@" registration code is never shown (Ruling 422)
+    expect(t('Refrigerator Toshiba GR-RS696 Grey', 'Toshiba', 'GR-RS696@Y231')).toBe(
+      'Toshiba Refrigerator GR-RS696',
+    );
+  });
+  it('the name as it is when any part is unknown', () => {
+    expect(t('Laptop HP 15-fd1652TU (Core 3)', 'HP', null)).toBe('Laptop HP 15-fd1652TU (Core 3)');
+    expect(t('Laptop 15-fd1652TU', 'HP', '15-FD1652TU')).toBe('Laptop 15-fd1652TU');
+    expect(t('Midea MF-CN40D2 Air Fryer', 'Midea', 'MF-CN40D2')).toBe('Midea MF-CN40D2 Air Fryer');
+    expect(t('Smart LED TV 43 Inch HP X1', 'HP', 'X1')).toBe('Smart LED TV 43 Inch HP X1');
+    expect(t('BPL SDA Mixer M1', 'BPL SDA', 'M1')).toBe('BPL SDA Mixer M1');
+  });
+  it('the Specifications table keeps the whole name when the title is short', () => {
+    const p = {
+      name: 'Laptop HP 15-fd1652TU (Core 3)',
+      brand: 'HP',
+      model: '15-FD1652TU',
+      partNo: null,
+      warranty: null,
+      group: { slug: 'laptop', name: 'Laptop' },
+      specs: [],
+    } as unknown as Parameters<typeof productSpecs>[0];
+    expect(productSpecs(p, 'IT').at(-1)).toEqual(['Full name', 'Laptop HP 15-fd1652TU (Core 3)']);
+    expect(productSpecs({ ...p, model: null }, 'IT').map((r) => r[0])).not.toContain('Full name');
   });
 });

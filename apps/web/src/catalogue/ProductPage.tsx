@@ -19,6 +19,7 @@ import {
   can,
   productRailItems,
   productRails,
+  productTitle,
   productSpecs,
   specValue,
   type Product,
@@ -378,8 +379,10 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
               {/* Ruling 426: share the product (top right, as Amazon's) */}
               <ShareButton product={p} />
             </div>
-            <h1 id="t-product" className="pp-name" tabIndex={-1}>
-              {p.name}
+            {/* review P1 point 40: brand, family and model; the whole name for screen readers and
+                in the Specifications table */}
+            <h1 id="t-product" className="pp-name" tabIndex={-1} aria-label={p.name}>
+              {productTitle(p)}
             </h1>
             {/* Ruling 408: every badge that applies. */}
             <PageBadges p={p} />

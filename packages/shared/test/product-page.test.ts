@@ -53,7 +53,14 @@ describe('placeholder values (Ruling 387)', () => {
   });
   test('the Specifications table hides a "#" warranty and an empty part number', () => {
     const rows = productSpecs(product({ warranty: '#', partNo: '', model: '15-AB12' }), 'IT');
-    expect(rows.map(([k]) => k)).toEqual(['Brand', 'Category', 'Product type', 'Model']);
+    // review P1 point 40: the whole name last, as the title is short
+    expect(rows.map(([k]) => k)).toEqual([
+      'Brand',
+      'Category',
+      'Product type',
+      'Model',
+      'Full name',
+    ]);
     expect(rows.some(([, v]) => v === '#')).toBe(false);
   });
   test('a real warranty shows', () => {

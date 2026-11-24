@@ -53,8 +53,45 @@ export function productSpecs(p: Product, categoryName: string): [string, string]
     ['Part number', specValue(p.partNo)],
     ...(p.specs ?? []).map((c): [string, string] => [c.label, c.value]),
     ['Warranty', specValue(p.warranty)],
+    // review P1 point 40: the title is short, so SAP's whole name stays readable here
+    ['Full name', productTitle(p) === p.name ? null : p.name],
   ];
   return rows.filter((r): r is [string, string] => r[1] !== null && r[1] !== '');
+}
+
+const bare = (w: string) => w.replace(/^[([]+|[)\],]+$/g, '').toLowerCase();
+
+/**
+ * Review P1 point 40: the product page's title is the brand, the family and the model only
+ * ("Laptop HP 15-fd1652TU (Intel Core 3 …)" → "HP Laptop 15-FD1652TU"); the chips, About this item
+ * and the Specifications table (with the whole name) carry the rest. The family is the name's
+ * words before the brand ("Laptop", "Air Conditioner"), or, for a name that starts with the brand,
+ * its words between the brand and the model ("Midea Air Fryer MF-CN40D2 …" → "Air Fryer"): one to
+ * three plain words. Derived from the name, brand and model only, never guessed: without a model,
+ * a brand in the name or such a family, the name as it is.
+ */
+export function productTitle(p: { name: string; brand: string; model: string | null }): string {
+  const model = modelText(p.model);
+  const brand = (p.brand ?? '').trim();
+  if (!model || !brand || !p.name || /\s/.test(brand)) return p.name;
+  const words = titleWords(p.name.split('(')[0] ?? '');
+  const at = words.findIndex((w) => bare(w) === brand.toLowerCase());
+  if (at < 0) return p.name;
+  let family: string[];
+  if (at > 0) family = words.slice(0, at);
+  else {
+    const key = model.toLowerCase();
+    const end = words.findIndex((w, i) => i > 0 && bare(w) === key);
+    if (end < 0) return p.name;
+    family = words.slice(1, end);
+  }
+  if (
+    family.length < 1 ||
+    family.length > 3 ||
+    family.some((w) => !/^[A-Za-z][A-Za-z&-]*$/.test(w))
+  )
+    return p.name;
+  return `${brand} ${family.join(' ')} ${model}`;
 }
 
 /**

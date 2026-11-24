@@ -27,6 +27,7 @@ import {
   productPath,
   productRailItems,
   productRails,
+  productTitle,
   productSpecs,
   productsPath,
   seeAllOffers,
@@ -331,8 +332,10 @@ export function ProductView({
         ) : (
           <Text style={p_.brand}>{p.brand}</Text>
         )}
-        <Text style={p_.name} accessibilityRole="header">
-          {p.name}
+        {/* review P1 point 40: brand, family and model; the whole name for screen readers and in
+            the Specifications table; never cut */}
+        <Text style={p_.name} accessibilityRole="header" accessibilityLabel={p.name}>
+          {productTitle(p)}
         </Text>
         {/* Ruling 408: every badge that applies. */}
         <PageBadges p={p} />
