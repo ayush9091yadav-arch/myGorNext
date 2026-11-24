@@ -46,6 +46,12 @@ export const ArtImage = z.object({
   h: z.number().int().positive(),
   /** Where the subject is: the side a crop keeps. */
   focal: z.enum(['left', 'center', 'right']),
+  /**
+   * The point a crop keeps, in % of the picture (x from the left, y from the top): people's
+   * heads stay in frame at every box shape. Optional (an older API sends only `focal`).
+   */
+  fx: z.number().min(0).max(100).optional(),
+  fy: z.number().min(0).max(100).optional(),
   /** The art carries the brand's own words: nothing of ours is ever drawn over them. */
   hasText: z.boolean(),
   textSide: z.enum(['left', 'right', 'center']).nullable(),
@@ -135,6 +141,9 @@ export interface ArtEntry {
   hasText: boolean;
   textSide: 'left' | 'right' | 'center' | null;
   focal: 'left' | 'center' | 'right';
+  /** The crop's focus point in % (x from the left, y from the top). */
+  fx: number;
+  fy: number;
   w: number;
   h: number;
   alt: string;
@@ -149,10 +158,34 @@ export const artImage = (a: ArtEntry): ArtImage => ({
   w: a.w,
   h: a.h,
   focal: a.focal,
+  fx: a.fx,
+  fy: a.fy,
   hasText: a.hasText,
   textSide: a.textSide,
   alt: a.alt,
 });
+
+/**
+ * A picture of `w` x `h` covering a `box`, anchored on its focus point (fx, fy in %), as CSS's
+ * `object-fit: cover; object-position: fx% fy%`: the phone draws it this way (React Native's
+ * cover always centres, which cut heads off). Returns the drawn size and offset in the box.
+ */
+export function coverRect(
+  img: { w: number; h: number; fx?: number; fy?: number; focal?: 'left' | 'center' | 'right' },
+  box: { w: number; h: number },
+): { width: number; height: number; left: number; top: number } {
+  const scale = Math.max(box.w / img.w, box.h / img.h);
+  const width = img.w * scale;
+  const height = img.h * scale;
+  const fx = img.fx ?? (img.focal === 'left' ? 20 : img.focal === 'right' ? 80 : 50);
+  const fy = img.fy ?? 50;
+  return {
+    width,
+    height,
+    left: (box.w - width) * (fx / 100),
+    top: (box.h - height) * (fy / 100),
+  };
+}
 
 /** An override picture (one CDN file for every size). */
 export const overrideImage = (url: string, alt: string): ArtImage => ({

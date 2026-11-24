@@ -865,6 +865,60 @@ describe('self-pickup (Ruling 402)', () => {
     expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ fulfilment: 'pickup' }));
   });
 
+  it('the "How do you want it?" cards: a radio group, equal 44pt+ cards, the chosen one marked', async () => {
+    const { emptyDeliveryDraft } = await import('@mygronext/shared');
+    const tree = render(
+      rs.ReviewView,
+      base({ how: { draft: emptyDeliveryDraft(), onDraft: vi.fn(), options: null, now: NOW } }),
+    );
+    const group = all(tree).find(
+      (e) =>
+        e.props['accessibilityRole'] === 'radiogroup' &&
+        e.props['accessibilityLabel'] === 'How do you want it?',
+    );
+    expect(group).toBeDefined();
+    const cards = all(group).filter((e) => e.props['accessibilityRole'] === 'radio');
+    expect(cards.map((c) => c.props['accessibilityLabel'])).toEqual([
+      'Delivery to my shop',
+      "I'll collect",
+    ]);
+    expect(cards.map((c) => c.props['accessibilityHint'])).toEqual([
+      'GroNext delivers to your address',
+      'Pick it up at a GroNext branch',
+    ]);
+    const flat = (e: El) =>
+      Object.assign({}, ...(e.props['style'] as object[]).flat().filter(Boolean)) as Record<
+        string,
+        unknown
+      >;
+    const [on, off] = cards.map(flat) as [Record<string, unknown>, Record<string, unknown>];
+    expect(on).toMatchObject({
+      borderWidth: 2,
+      borderColor: '#FFA41C',
+      backgroundColor: '#FFF8E3',
+    });
+    expect(off).toMatchObject({
+      borderWidth: 1,
+      borderColor: '#D5D9D9',
+      backgroundColor: '#FFFFFF',
+    });
+    expect(on['minHeight']).toBe(off['minHeight']);
+    expect(on['minHeight'] as number).toBeGreaterThanOrEqual(44);
+    // each card: the radio mark, an icon and the words
+    for (const c of cards) expect(all(c).some((e) => e.type === 'Svg')).toBe(true);
+    expect(textOf(cards[0])).toBe('Delivery to my shopGroNext delivers to your address');
+    // the delivery addresses are radio cards in a group too
+    const addr = all(tree).find(
+      (e) =>
+        e.props['accessibilityRole'] === 'radiogroup' &&
+        e.props['accessibilityLabel'] === 'Deliver to',
+    );
+    const addrCards = all(addr).filter((e) => e.props['accessibilityRole'] === 'radio');
+    expect(addrCards.length).toBe(shipTo.length);
+    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 2, borderColor: '#FFA41C' });
+    expect(textOf(addrCards[0])).toContain(shipTo[0]!.lines.join(', '));
+  });
+
   it("I'll collect: branch, day chips (Today first), time chips, who collects; the booking line once complete", async () => {
     const { emptyDeliveryDraft } = await import('@mygronext/shared');
     const onDraft = vi.fn();

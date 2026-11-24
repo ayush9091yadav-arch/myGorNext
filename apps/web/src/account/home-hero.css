@@ -490,14 +490,6 @@
 .hh-shortcuts a:active .hh-circle {
   background: var(--line-200);
 }
-.hh-brands {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-}
-.hh-brands .hh-brand-logo {
-  display: block;
-}
 
 /* Ruling 424 (Fable's review): on a phone both scrollers start on the 16px page gutter, and a
    snap keeps that gutter (the first card is never flush with the screen's edge) */

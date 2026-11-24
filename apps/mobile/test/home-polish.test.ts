@@ -260,7 +260,7 @@ describe('Home: Keep shopping for, Your recently viewed items (Ruling 406)', () 
     expect(all(empty)).toHaveLength(0);
   });
 
-  it('Keep shopping for: the group name opens its list, a thumbnail its product, 2x2 cells', () => {
+  it('Keep shopping for: the card opens its group; real photos only, never a blank tile', () => {
     const open = vi.fn();
     const tree = render(rr.RecentRowsView, { data: { ...data, recentlyViewed: [] }, open });
     const said = textOf(tree);
@@ -269,16 +269,40 @@ describe('Home: Keep shopping for, Your recently viewed items (Ruling 406)', () 
     expect(said).not.toContain('Your recently viewed items');
     press(byLabel(tree, 'Keep shopping for Laptops'));
     expect(open).toHaveBeenLastCalledWith({ name: 'products', query: { group: 'laptops' } });
-    press(byLabel(tree, 'Nova Book 16'));
-    expect(open).toHaveBeenLastCalledWith({ name: 'product', id: P2 });
-    // two photos and two empty cells: always a 2x2
-    expect(all(tree).filter((e) => e.type === shopUi.Photo)).toHaveLength(2);
+    // owner 24-11: the product without a photo is left out (no blank or placeholder tile)
+    expect(all(tree).filter((e) => e.type === shopUi.Photo)).toHaveLength(1);
     const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
     for (const l of links) {
       const st = flat(l.props['style']);
       expect(
         Math.max(Number(st['minHeight'] ?? 0), Number(st['height'] ?? 0)),
       ).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it('Keep shopping for is balanced: 1 spans the width, 2 share it, 3+ scroll; no holes', () => {
+    expect(rr.keepLayout(1, 390)).toEqual({ card: 358, area: 72, row: true });
+    const two = rr.keepLayout(2, 390);
+    expect(two.card * 2 + 10).toBe(358);
+    // phone height: padding + name row + photo square stays within 160-200
+    expect(10 + 24 + 6 + two.area + 10).toBeLessThanOrEqual(200);
+    expect(10 + 24 + 6 + two.area + 10).toBeGreaterThanOrEqual(160);
+    expect(rr.keepLayout(4, 390).card).toBeLessThan(two.card);
+    // the mosaic always fills its square: 1 fills it, 2 halves, 3 tall + two, 4 a 2 x 2
+    const area = (ts: { w: number; h: number }[]) => ts.reduce((s, t) => s + t.w * t.h, 0);
+    for (const n of [1, 2, 3, 4]) {
+      const ts = rr.mosaic(n, 140, false);
+      expect(ts).toHaveLength(n);
+      const half = 67;
+      const full =
+        n === 1
+          ? 140 * 140
+          : n === 2
+            ? 2 * half * 140
+            : n === 3
+              ? half * 140 + 2 * half * half
+              : 4 * half * half;
+      expect(area(ts)).toBeCloseTo(full, 5);
     }
   });
 

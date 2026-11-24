@@ -496,7 +496,7 @@ export function StoreCard({ store }: { store: { slug: string; name: string } }) 
     <a className="store-card" href={brandHash(store.slug)}>
       <span className="store-card-logo" aria-hidden="true">
         {hasBrandLogo(store.slug) ? (
-          <BrandLogo slug={store.slug} box={{ w: 72, h: 32 }} decorative />
+          <BrandLogo slug={store.slug} box={{ w: 76, h: 32 }} fill={0.45} decorative />
         ) : (
           <b className="store-card-name">{store.name}</b>
         )}

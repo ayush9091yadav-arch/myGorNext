@@ -172,6 +172,15 @@ export async function keepShopping(tx: DealerTx, s: SessionData): Promise<KeepSh
           LEFT JOIN dealer.recent_view rv
             ON rv.firm_id = $1 AND rv.person_id = $2 AND rv.kind = 'product' AND rv.ref = i.code
          WHERE i.group_id = og.id
+           -- owner 24-11: a thumbnail is a real photo (never a blank tile), and the products
+           -- the person viewed in the group when there are any (else its newest)
+           AND EXISTS (SELECT 1 FROM catalogue.photo ph2 WHERE ph2.item_id = i.id)
+           AND (rv.viewed_at IS NOT NULL OR NOT EXISTS (
+                SELECT 1 FROM dealer.recent_view v2
+                  JOIN catalogue.item i2 ON i2.code = v2.ref
+                 WHERE v2.firm_id = $1 AND v2.person_id = $2 AND v2.kind = 'product'
+                   AND i2.group_id = og.id
+                   AND EXISTS (SELECT 1 FROM catalogue.photo ph3 WHERE ph3.item_id = i2.id)))
          ORDER BY rv.viewed_at DESC NULLS LAST, i.created_on DESC, i.id
          LIMIT $5) p
       ORDER BY og.at DESC, og.id`,

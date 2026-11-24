@@ -141,11 +141,12 @@ describe('Ruling 424: the Home shortcut row is one look (web)', () => {
     );
     expect(photos).toEqual({ bought: card(1).photo.id, wishlist: 'wish-photo' });
   });
-  it('one neutral circle (no amber icon circle); Shop by brand draws the brand logos', () => {
+  it('one neutral circle (no amber icon circle); Shop by brand is brand-neutral (its icon)', () => {
     const css = read('account/home-hero.css');
     expect(css).not.toMatch(/\.hh-circle\.is-icon/);
     const src = read('account/HomeHero.tsx');
-    expect(src).toMatch(/x\.key === 'brands' \? \(\s*<BrandsMark \/>/);
+    expect(src).toMatch(/brands: 'brands',/);
+    expect(src).not.toMatch(/BrandsMark|BrandLogo|SHORTCUT_BRAND_LOGOS/);
     expect(src).not.toMatch(/is-icon/);
   });
 });

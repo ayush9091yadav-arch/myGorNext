@@ -235,6 +235,15 @@ const PATHS = {
       <path d="M18.5 15.5v4M16.5 17.5h4" />
     </>
   ),
+  // Every brand, no one brand featured (owner 24-11: a generic entry never shows one brand)
+  brands: (
+    <>
+      <rect className="fl" x="3.75" y="3.75" width="7" height="7" rx="2" />
+      <rect x="13.25" y="3.75" width="7" height="7" rx="2" />
+      <rect x="3.75" y="13.25" width="7" height="7" rx="2" />
+      <rect className="fl" x="13.25" y="13.25" width="7" height="7" rx="2" />
+    </>
+  ),
   percent: (
     <>
       <path d="M18 6 6 18" />

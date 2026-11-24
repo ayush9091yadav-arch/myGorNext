@@ -47,7 +47,7 @@ export function bannerRoute(t: BannerTarget): ShopRoute {
 
 /**
  * Ruling 424: a photo only where it is the person's own product (the Wish List's newest, a product
- * bought before); every other shortcut shows its icon (or, Shop by brand, the brand logos).
+ * bought before); every other shortcut shows its icon (Brands too: brand-neutral, owner 24-11).
  */
 export function shortcutPhotos(
   d: CatalogueHome['data'] | undefined,

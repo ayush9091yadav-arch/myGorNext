@@ -160,7 +160,7 @@ export function SearchHistory({
                 >
                   <span className="sh-logo" aria-hidden="true">
                     {hasBrandLogo(b.slug) ? (
-                      <BrandLogo slug={b.slug} box={{ w: 40, h: 18 }} decorative />
+                      <BrandLogo slug={b.slug} box={{ w: 56, h: 22 }} fill={0.5} decorative />
                     ) : (
                       <Icon name="shop" size={18} />
                     )}

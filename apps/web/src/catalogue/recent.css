@@ -2,8 +2,13 @@
    90's tokens only: photos on warm tile-50 squares, hairline cards, amber-800 links. */
 
 /* ---------------- Keep shopping for: group cards with a 2 x 2 photo grid ---------------- */
+/* Keep shopping for (owner 24-11: compact and balanced with 1, 2 or many groups). One card per
+   group, equal widths; the whole card opens the group; the viewed products in one row (phone:
+   a 2 x 2 when two cards share the row). 1 group spans the width, 2 share it, 3+ scroll. */
 .ks-list {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 10px) / 2.25);
   gap: 10px;
   overflow-x: auto;
   margin: 0 calc(-1 * var(--gut));
@@ -15,65 +20,183 @@
 .ks-list::-webkit-scrollbar {
   display: none;
 }
+.ks-list.n-1 {
+  grid-auto-columns: 100%;
+}
+.ks-list.n-2 {
+  grid-auto-columns: calc((100% - 10px) / 2);
+}
+.ks-list.n-1,
+.ks-list.n-2 {
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+}
 .ks-card {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.ks-link {
   display: grid;
   align-content: start;
   gap: 8px;
-  flex: none;
-  /* about 1.6 cards on a phone, so the cut-off says it scrolls */
-  width: calc((100% - var(--gut) - 10px) / 1.6);
+  height: 100%;
   padding: 10px;
-  border: 1px solid var(--line-300);
+  border: 1px solid var(--line-200);
   border-radius: var(--r-card);
   background: var(--surface);
-  scroll-snap-align: start;
+  color: var(--ink-900);
+  text-decoration: none;
+}
+.ks-link:hover {
+  box-shadow: 0 4px 12px rgb(15 17 17 / 12%);
+}
+.ks-link:hover .ks-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ks-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.ks-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 .ks-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   font-size: 15px;
   line-height: 20px;
   font-weight: 600;
-  color: var(--ink-900);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ks-name:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.ks-head .ic {
+  flex: none;
+  color: var(--ink-700);
 }
+/* the thumbnails, a mosaic that always fills its square: 1 photo fills it, 2 side by side,
+   3 = one tall + two, 4 = a 2 x 2 (owner 24-11: never a blank tile, never a hole) */
 .ks-thumbs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 6px;
+  aspect-ratio: 1 / 1;
+  max-height: 140px;
 }
-.ks-thumbs a {
-  display: block;
+.ks-thumbs .ph-box {
+  height: 100%;
   border-radius: var(--r-tile);
 }
-.ks-thumbs .ph-box .ph-glyph {
-  width: 28px;
-  height: 28px;
-  color: var(--ink-500);
+.ks-thumbs.n-1 > * {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
 }
-.ks-thumbs a:hover .ph-box {
-  background: var(--color-surface-2);
+.ks-thumbs.n-2 > * {
+  grid-row: 1 / -1;
+}
+.ks-thumbs.n-3 > :first-child {
+  grid-row: 1 / -1;
+}
+/* one group: a wide card, the photos in one row beside the name */
+.ks-list.n-1 .ks-link {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.ks-list.n-1 .ks-head {
+  order: 2;
+}
+.ks-list.n-1 .ks-more {
+  display: block;
+}
+.ks-list.n-1 .ks-thumbs {
+  order: 1;
+  aspect-ratio: auto;
+  max-height: none;
+  grid-template-rows: none;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 72px;
+  height: 72px;
+}
+.ks-list.n-1 .ks-thumbs > * {
+  grid-column: auto;
+  grid-row: auto;
+}
+.ks-more {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+  color: var(--amber-800);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 @media (min-width: 768px) {
-  .ks-list {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .ks-list,
+  .ks-list.n-1,
+  .ks-list.n-2 {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(var(--ks-cols, 4), minmax(0, 1fr));
     overflow: visible;
     margin: 0;
     padding: 0;
   }
-  .ks-card {
-    width: auto;
+  .ks-list.n-1 {
+    --ks-cols: 1;
   }
-}
-@media (min-width: 1024px) {
-  .ks-list {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+  .ks-list.n-2 {
+    --ks-cols: 2;
+  }
+  .ks-list.n-3 {
+    --ks-cols: 3;
+  }
+  /* 3+ groups: a centred square of photos under the name */
+  .ks-thumbs {
+    width: min(100%, 200px);
+    max-height: none;
+    justify-self: center;
+  }
+  .ks-list.n-1 .ks-thumbs,
+  .ks-list.n-2 .ks-thumbs {
+    width: auto;
+    justify-self: start;
+    grid-auto-columns: 96px;
+    height: 96px;
+  }
+  /* 2 groups on a wide screen: each a row like the single card */
+  .ks-list.n-2 .ks-link {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+  .ks-list.n-2 .ks-head {
+    order: 2;
+  }
+  .ks-list.n-2 .ks-more {
+    display: block;
+  }
+  .ks-list.n-2 .ks-thumbs {
+    order: 1;
+    aspect-ratio: auto;
+    grid-template-rows: none;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+  }
+  .ks-list.n-2 .ks-thumbs > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  /* one group on a wide screen: a compact card, not a stretched bar */
+  .ks-list.n-1 {
+    grid-template-columns: minmax(0, 620px);
   }
 }
 
@@ -179,7 +302,7 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 48px;
+  width: 64px;
   height: 28px;
   border: 1px solid var(--line-200);
   border-radius: 6px;

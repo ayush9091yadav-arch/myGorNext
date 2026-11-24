@@ -292,7 +292,7 @@ describe('shortcuts', () => {
       'Orders',
       'Outstanding',
       'Letters',
-      'Shop by brand',
+      'Brands',
     ]);
     const viewer = shortcutsFor({
       catalogue: true,

@@ -21,9 +21,7 @@ import {
   type HeroCard,
   type HomeBanner,
   type Shortcut,
-  SHORTCUT_BRAND_LOGOS,
 } from '@mygronext/shared';
-import { BrandLogo } from '../catalogue/BrandLogo';
 import { CardPrice, Photo, WordClamp } from '../catalogue/ProductCard';
 import { listHash, offersHash, productHash, useCatalogueHome } from '../catalogue/useCatalogue';
 import { orderingOf } from '../orders/cart';
@@ -85,7 +83,7 @@ const SHORTCUT_ICON: Record<Shortcut['key'], IconName> = {
   orders: 'orders',
   outstanding: 'dues',
   letters: 'documents',
-  brands: 'shop',
+  brands: 'brands',
 };
 
 /** The tones the banners take in turn (tokens; the face fades into the page at its foot). */
@@ -104,11 +102,9 @@ export function ShortcutRow({
         {tiles.map((x) => (
           <li key={x.key}>
             <a href={SHORTCUT_HREF[x.key]}>
-              {/* Ruling 424: one neutral circle for every shortcut */}
+              {/* Ruling 424: one neutral circle for every shortcut; Shop by brand is brand-neutral (owner 24-11) */}
               <span className="hh-circle">
-                {x.key === 'brands' ? (
-                  <BrandsMark />
-                ) : x.photo !== null ? (
+                {x.photo !== null ? (
                   <Photo id={x.photo} alt="" className="hh-circle-ph" />
                 ) : (
                   <Icon name={SHORTCUT_ICON[x.key]} size={32} />
@@ -356,35 +352,9 @@ export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
 
 type HomeData = CatalogueHome['data'];
 
-/** Ruling 424: "Shop by brand" as real brand logos (Ruling 423), stacked in the circle. */
-function BrandsMark() {
-  const [first, ...rest] = SHORTCUT_BRAND_LOGOS;
-  return (
-    <span className="hh-brands" aria-hidden="true">
-      <BrandLogo
-        slug={first}
-        box={{ w: 30, h: 24 }}
-        fill={1}
-        decorative
-        className="hh-brand-logo"
-      />
-      {rest.map((b) => (
-        <BrandLogo
-          key={b}
-          slug={b}
-          box={{ w: 46, h: 12 }}
-          fill={1}
-          decorative
-          className="hh-brand-logo"
-        />
-      ))}
-    </span>
-  );
-}
-
 /**
  * Ruling 424: a photo only where it is the person's own product (the Wish List's newest, a product
- * bought before); every other shortcut shows its icon (or, Shop by brand, the brand logos).
+ * bought before); every other shortcut shows its icon (Brands too: brand-neutral, owner 24-11).
  */
 export function shortcutPhotos(
   d: HomeData | undefined,

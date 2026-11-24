@@ -85,24 +85,22 @@ const recent = (over: Record<string, unknown> = {}) =>
   });
 
 describe('Home: Keep shopping for and Your recently viewed items', () => {
-  it('renders both rows: group cards with four thumbnails, and a card rail', async () => {
+  it('renders both rows: one card per group (opens it, real photos only), and a card rail', async () => {
     f.api({ 'GET /catalogue/home': [catHome()], [`GET ${RECENT_PATH}`]: [recent()] });
     await open('#');
     const keep = await screen.findByRole('region', { name: 'Keep shopping for' });
-    const cards = within(keep).getAllByRole('listitem', { name: /Laptops|Monitors/ });
-    expect(cards).toHaveLength(2);
-    const laptops = within(cards[0] as HTMLElement);
-    expect(laptops.getByRole('link', { name: 'Laptops' })).toHaveAttribute(
-      'href',
+    const links = within(keep).getAllByRole('link', { name: /^Keep shopping for / });
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '#products?group=laptops',
-    );
-    const thumbs = laptops.getAllByRole('link', { name: /^Thumb product/ });
-    expect(thumbs.map((a) => a.getAttribute('href'))).toEqual(
-      [11, 12, 13, 14].map((n) => `#product/${PID(n)}`),
-    );
-    // The last one has no photo: a quiet placeholder, no image.
-    expect(thumbs[3]?.querySelector('img')).toBeNull();
-    expect(thumbs[0]?.querySelector('img')?.getAttribute('src')).toContain(PH(11));
+      '#products?group=monitors',
+    ]);
+    // two groups share the row (owner 24-11: balanced)
+    expect(keep.querySelector('.ks-list')).toHaveClass('n-2');
+    // the product without a photo is left out: no blank or placeholder tile
+    const imgs = [...(links[0] as HTMLElement).querySelectorAll('img')];
+    expect(imgs).toHaveLength(3);
+    expect(imgs[0]?.getAttribute('src')).toContain(PH(11));
+    expect((links[0] as HTMLElement).querySelectorAll('.ph-box')).toHaveLength(3);
 
     const viewed = screen.getByRole('region', { name: 'Your recently viewed items' });
     expect(within(viewed).getAllByRole('listitem')).toHaveLength(2);

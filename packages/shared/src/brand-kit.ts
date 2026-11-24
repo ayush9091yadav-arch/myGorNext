@@ -307,7 +307,9 @@ export function logoFit(
   fill = 0.3,
 ): { w: number; h: number } {
   const area = box.w * box.h * fill * weight;
-  let h = Math.sqrt(area / aspect);
+  // a very wide wordmark (Toshiba 5.4:1, Kelvinator 7.3:1) at equal area is too low to read:
+  // it never drops under 40% of the box's height while the width allows
+  let h = Math.max(Math.sqrt(area / aspect), box.h * 0.4);
   let w = h * aspect;
   const shrink = Math.min(1, box.w / w, box.h / h);
   w *= shrink;

@@ -143,7 +143,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
     const tree = render(hero.ShortcutRowView, {
       tiles: [
         { key: 'offers', label: 'Brand offers', photo: null },
-        { key: 'brands', label: 'Shop by brand', photo: null },
+        { key: 'brands', label: 'Brands', photo: null },
       ],
       onOpen: vi.fn(),
     });

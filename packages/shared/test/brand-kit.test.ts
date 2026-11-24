@@ -3,6 +3,8 @@ import {
   BRAND_ART,
   BRAND_KITS,
   BRAND_LOGOS,
+  LOGO_FACTS,
+  coverRect,
   BrandStore,
   EMPTY_SHOWCASE,
   INK,
@@ -195,6 +197,8 @@ const ART: ArtEntry[] = [
     hasText: false,
     textSide: null,
     focal: 'right',
+    fx: 50,
+    fy: 50,
     w: 1600,
     h: 640,
     alt: 'A person working on an HP laptop',
@@ -208,6 +212,8 @@ const ART: ArtEntry[] = [
     hasText: false,
     textSide: null,
     focal: 'center',
+    fx: 50,
+    fy: 50,
     w: 1600,
     h: 900,
     alt: 'An HP laptop on a park bench',
@@ -221,6 +227,8 @@ const ART: ArtEntry[] = [
     hasText: true,
     textSide: 'left',
     focal: 'right',
+    fx: 50,
+    fy: 50,
     w: 1600,
     h: 640,
     alt: 'x',
@@ -234,6 +242,8 @@ const ART: ArtEntry[] = [
     hasText: false,
     textSide: null,
     focal: 'center',
+    fx: 50,
+    fy: 50,
     w: 1600,
     h: 640,
     alt: 'x',
@@ -572,5 +582,67 @@ describe('the bundled showcase', () => {
     expect(new Set(pics).size).toBe(pics.length);
     const heads = s.slides.map((x) => x.headline);
     expect(new Set(heads).size).toBe(heads.length);
+  });
+});
+
+describe('owner 24-11: every logo shows, readable, wherever its brand appears', () => {
+  it('every kit with a logo file is drawn in its store, and the two size facts agree', () => {
+    for (const key of BRAND_LOGOS) {
+      const kit = kitByKey(key);
+      if (kit === null) continue; // a line's logo
+      expect(LOGO_FACTS[key]?.aspect, key).toBeCloseTo(kit.logo ?? 0, 2);
+      for (const slug of kit.slugs) {
+        const l = brandLogo(slug);
+        expect(l?.key, slug).toBe(key);
+      }
+    }
+  });
+  it('a wide wordmark (Toshiba, Kelvinator, Dell) is never too low to read', () => {
+    // the boxes the screens use: store header (phone 92x44, web 84x48), the search's store
+    // card and suggestion
+    const boxes = [
+      { box: { w: 92, h: 44 }, fill: 0.55, min: 15 },
+      { box: { w: 84, h: 48 }, fill: 0.5, min: 14 },
+      { box: { w: 68, h: 30 }, fill: 0.45, min: 11 },
+      { box: { w: 56, h: 22 }, fill: 0.5, min: 9 },
+    ];
+    for (const key of ['toshiba', 'kelvinator', 'dell', 'voltas']) {
+      const aspect = LOGO_FACTS[key]?.aspect ?? 1;
+      for (const b of boxes) {
+        const f = logoFit(aspect, b.box, 1, b.fill);
+        expect(f.w, key).toBeLessThanOrEqual(b.box.w);
+        expect(f.h, `${key} in ${b.box.w}x${b.box.h}`).toBeGreaterThanOrEqual(b.min - 2);
+      }
+    }
+  });
+});
+
+describe("owner 24-11: crops keep people's heads (focus point)", () => {
+  it('every picture has a focus point; the people pictures keep the top', () => {
+    for (const a of BRAND_ART) {
+      expect(a.fx, a.stem).toBeGreaterThanOrEqual(0);
+      expect(a.fy, a.stem).toBeLessThanOrEqual(100);
+    }
+    const people = ['hp-hero-seaside-laptop', 'hp-tablet-omnipad-family', 'asus-hero-classroom'];
+    for (const s of people) expect(BRAND_ART.find((a) => a.stem === s)?.fy, s).toBeLessThan(40);
+    // the face-cut source is not bundled (its model's face is cut off at the top)
+    expect(BRAND_ART.map((a) => a.stem)).not.toContain('toshiba-hero-laundry-basket');
+  });
+  it('coverRect crops as object-fit: cover with object-position fx% fy%', () => {
+    // a 2:1 picture in a 3:1 box: cut top and bottom; fy 0 keeps the top edge
+    const top = coverRect({ w: 1600, h: 800, fx: 50, fy: 0 }, { w: 1500, h: 500 });
+    expect([top.width, top.height]).toEqual([1500, 750]);
+    expect(top.top).toBeCloseTo(0, 5);
+    const mid = coverRect({ w: 1600, h: 800, fx: 50, fy: 50 }, { w: 1500, h: 500 });
+    expect(mid.top).toBe(-125);
+    // a 2:1 picture in a phone box (1.6:1): cut the sides, fx 80 keeps the right
+    const right = coverRect({ w: 1600, h: 800, fx: 80, fy: 50 }, { w: 390, h: 244 });
+    expect(right.height).toBe(244);
+    expect(right.left).toBeCloseTo((390 - 488) * 0.8, 5);
+    // no focus point: the side it names, as before
+    expect(coverRect({ w: 1600, h: 800, focal: 'left' }, { w: 390, h: 244 }).left).toBeCloseTo(
+      (390 - 488) * 0.2,
+      5,
+    );
   });
 });

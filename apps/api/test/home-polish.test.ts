@@ -126,6 +126,8 @@ beforeAll(async () => {
     item('FR-1', 'G3'),
     item('GONE-1', 'G2'),
   ]);
+  // every product has a photo but LAP-4 (Keep shopping never shows a blank thumbnail)
+  for (const [code, id] of items) if (code !== 'LAP-4') await cat.photo(id, 0, code);
   await cat.syncedAt(new Date().toISOString());
   firmA = await seed.firm();
   firmB = await seed.firm();
@@ -225,7 +227,7 @@ describe('GET /v1/catalogue/home/recent', () => {
     ]);
   });
 
-  it('keep shopping: groups browsed and not ordered since, 4 thumbnails, viewed first', async () => {
+  it('keep shopping: groups browsed and not ordered since; the viewed products, with photos', async () => {
     const w = await who('owner');
     await view(w, 'group_view', 'refrigerators');
     await view(w, 'product_view', items.get('LAP-2') ?? '');
@@ -234,11 +236,18 @@ describe('GET /v1/catalogue/home/recent', () => {
       { slug: 'laptops', name: 'Laptops' },
       { slug: 'refrigerators', name: 'Refrigerators' },
     ]);
+    // owner 24-11: the products viewed in the group (never filler), each with a real photo
     const laptops = d.keepShopping[0]?.products ?? [];
-    expect(laptops).toHaveLength(4);
-    // The viewed one first, then the group's newest.
-    expect(laptops.map((p) => p.name).slice(0, 2)).toEqual(['Synth LAP-2', 'Synth LAP-5']);
+    expect(laptops.map((p) => p.name)).toEqual(['Synth LAP-2']);
+    expect(laptops.every((p) => p.photo !== null)).toBe(true);
     expect(Object.keys(laptops[0] ?? {}).sort()).toEqual(['id', 'name', 'photo']);
+    // a group browsed with no product viewed shows its newest products with a photo
+    expect(d.keepShopping[1]?.products.map((p) => p.name)).toEqual(['Synth FR-1']);
+    // LAP-4 has no photo: viewed, it still never shows as a blank tile
+    await view(w, 'product_view', items.get('LAP-4') ?? '');
+    await view(w, 'product_view', items.get('LAP-3') ?? '');
+    d = await recent(w);
+    expect(d.keepShopping[0]?.products.map((p) => p.name)).toEqual(['Synth LAP-3', 'Synth LAP-2']);
     // An order with a laptop, after the view: laptops leave the row.
     await emptyCart(w);
     await place(w, ['LAP-1']);
