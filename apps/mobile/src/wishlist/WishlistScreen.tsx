@@ -16,15 +16,7 @@ import { queryCache } from '../offline/cache';
 import { OrderingContext } from '../ordering/context';
 import { Block, o } from '../ordering/ui';
 import { BadgeList, badgeWords } from '../shop/Badges';
-import {
-  BackRow,
-  CATEGORY_GLYPH,
-  CardPrice,
-  ClampedName,
-  Photo,
-  SpecText,
-  u,
-} from '../shop/ui';
+import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } from '../shop/ui';
 import { fontFamily, t } from '../theme';
 
 /**

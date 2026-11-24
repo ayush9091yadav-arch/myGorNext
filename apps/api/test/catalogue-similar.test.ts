@@ -208,7 +208,10 @@ afterAll(async () => {
 // Ruling 424: every card carries its key-spec line from the stored specs.
 describe('card specLine (Ruling 424)', () => {
   it('list cards carry the key specs; an item with none read gets null', async () => {
-    const res = await get(await session(firmA, 'viewer'), '/v1/catalogue/products?group=laptop,refrigerator');
+    const res = await get(
+      await session(firmA, 'viewer'),
+      '/v1/catalogue/products?group=laptop,refrigerator',
+    );
     expect(res.statusCode, res.body).toBe(200);
     const items = (res.json() as { data: { items: { id: string; specLine: string | null }[] } })
       .data.items;

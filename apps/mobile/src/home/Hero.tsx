@@ -130,7 +130,6 @@ export function BannerFace({
   width: number;
   height: number;
 }) {
-  const c = hero.tones[tone % hero.tones.length] ?? hero.tones[0];
   const body = height - BANNER_CARD_OVERLAP;
   const plate = Math.min(Math.round(body * 0.78), Math.round(width * 0.42));
   return (
@@ -138,8 +137,9 @@ export function BannerFace({
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id={`hb${tone}`} x1="0" y1="0" x2="1" y2="0.6">
-            <Stop offset="0" stopColor={c.from} />
-            <Stop offset="1" stopColor={c.to} />
+            {/* Ruling 424: Amazon's flat yellow to orange, on every slide */}
+            <Stop offset="0" stopColor={t.btnPrimary} />
+            <Stop offset="1" stopColor={t.btnBuy} />
           </LinearGradient>
           <LinearGradient id={`hf${tone}`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0.55" stopColor={hero.fade} stopOpacity="0" />
@@ -159,13 +159,10 @@ export function BannerFace({
               {b.sub}
             </Text>
           )}
-          {b.brand !== null && (
-            <View style={s.wordmark}>
-              <Text style={s.wordmarkText} numberOfLines={1}>
-                {b.brand}
-              </Text>
-            </View>
-          )}
+          {/* Ruling 424: a black "Shop now" pill in place of the brand tag */}
+          <View style={s.cta} importantForAccessibility="no-hide-descendants">
+            <Text style={s.ctaText}>Shop now</Text>
+          </View>
         </View>
         <View style={[s.plate, { width: plate, height: plate }]}>
           {b.photo !== null ? (
@@ -501,12 +498,22 @@ export const s = StyleSheet.create({
   bannerWords: { flex: 1, gap: 6 },
   bannerHead: {
     fontFamily: fontFamily.bold,
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 30,
+    lineHeight: 34,
     letterSpacing: -0.4,
     color: t.ink900,
   },
-  bannerSub: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 19, color: t.ink700 },
+  bannerSub: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  cta: {
+    alignSelf: 'flex-start',
+    height: 36,
+    marginTop: 8,
+    paddingHorizontal: 18,
+    justifyContent: 'center',
+    borderRadius: 18,
+    backgroundColor: t.ink900,
+  },
+  ctaText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.surface },
   wordmark: {
     alignSelf: 'flex-start',
     marginTop: 6,

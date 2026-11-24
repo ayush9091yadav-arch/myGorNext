@@ -77,7 +77,13 @@ const ps = await import('../src/shop/ProductScreen');
 const { protectedScreenFor } = await import('../src/security/screens');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText, ui.AddToCart, ui.QuickAdd]);
+const LEAVES = new Set<unknown>([
+  shopUi.Photo,
+  shopUi.ClampedName,
+  shopUi.SpecText,
+  ui.AddToCart,
+  ui.QuickAdd,
+]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
@@ -381,9 +387,13 @@ describe('cart (Rulings 242-246)', () => {
     expect(textOf(ok)).toContain('Subtotal (2 units): ₹1,09,980 incl. GST');
     expect(textOf(ok)).toContain('₹54,990 each incl. GST');
     const pills = all(ok).filter(
-      (e) => e.props['accessibilityRole'] === 'button' && /^(Remove|Save) /.test(String(e.props['accessibilityLabel'])),
+      (e) =>
+        e.props['accessibilityRole'] === 'button' &&
+        /^(Remove|Save) /.test(String(e.props['accessibilityLabel'])),
     );
-    expect(pills.every((e) => (e.props['style'] as { minHeight?: number })?.minHeight === 32)).toBe(true);
+    expect(pills.every((e) => (e.props['style'] as { minHeight?: number })?.minHeight === 32)).toBe(
+      true,
+    );
     press(byText(ok, 'Proceed to review'));
     expect(onReview).toHaveBeenCalled();
     const bad = render(cs.CartView, {

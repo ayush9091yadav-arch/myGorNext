@@ -39,7 +39,9 @@ describe('Ruling 424: the product card (web)', () => {
   it('shows the key-spec line under the model, whole specs, and the title up to "("', async () => {
     const line = 'Core i5 · 16 GB · 512 GB · 15.6"';
     f.api({
-      [`GET ${LAPTOPS}`]: [catList([card(1, { name: LAP, model: 'NB-1', specLine: line }), ...more])],
+      [`GET ${LAPTOPS}`]: [
+        catList([card(1, { name: LAP, model: 'NB-1', specLine: line }), ...more]),
+      ],
     });
     await open('#products?category=IT&group=laptops');
     const link = await cardLink(/Laptop Nimbus NB-1/);

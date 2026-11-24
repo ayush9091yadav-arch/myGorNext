@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type CSSProperties,
+} from 'react';
 import {
   PREFETCH_MAX,
   FEW_RESULTS,
@@ -330,7 +337,12 @@ export function ProductList({
         )}
 
         {facets && (data?.total !== 0 || filtered) && (
-          <FilterBar query={query} facets={facets} onFilters={() => setSheet(true)} onChange={goTo} />
+          <FilterBar
+            query={query}
+            facets={facets}
+            onFilters={() => setSheet(true)}
+            onChange={goTo}
+          />
         )}
       </div>
 

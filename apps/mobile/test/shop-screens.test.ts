@@ -1377,9 +1377,11 @@ describe('Ruling 424: results as list rows on the phone', () => {
   });
   it('without `rows` (the brand store) the two-column cards stay', () => {
     const tree = render(ui.ProductGrid, { items: [card({ price })], onOpen: vi.fn() });
-    expect(all(tree).filter((e) => e.type === ui.ClampedName).map((e) => e.props['lines'])).toEqual([
-      2,
-    ]);
+    expect(
+      all(tree)
+        .filter((e) => e.type === ui.ClampedName)
+        .map((e) => e.props['lines']),
+    ).toEqual([2]);
   });
 });
 

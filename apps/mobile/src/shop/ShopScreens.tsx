@@ -49,7 +49,7 @@ import {
 } from '@mygronext/shared';
 import { ApiError, apiGet } from '../api/client';
 import { Icon, type IconName } from '../account/icons';
-import { Chip, HelpCard, Sheet } from '../account/ui';
+import { HelpCard, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { OrderingContext } from '../ordering/context';
 import { ORDERS_ROUTE } from '../ordering/model';
@@ -65,14 +65,7 @@ import {
   sortChips,
   type ShopNav,
 } from './model';
-import {
-  FilterBar,
-  FilterSheet,
-  SortPill,
-  draftOf,
-  draftQuery,
-  type FilterDraft,
-} from './Filters';
+import { FilterBar, FilterSheet, SortPill, draftOf, draftQuery, type FilterDraft } from './Filters';
 import { BrandAndPrice, BundleLinksRead, RailFetch, RailSheet, type Report } from './Landing';
 import {
   DetailFetch,
@@ -528,7 +521,6 @@ export function ProductListView({
   onQuery,
   onFilters,
   sort,
-  onSort,
   priceOrderOff,
   refusedNote,
   next,
@@ -551,7 +543,8 @@ export function ProductListView({
   /** Open the filter sheet. */
   onFilters: () => void;
   sort: ProductSort;
-  onSort: (s: ProductSort) => void;
+  /** Ruling 424: the sort is chosen in the filter sheet (the Sort pill opens it). */
+  onSort?: (s: ProductSort) => void;
   priceOrderOff: boolean;
   refusedNote: boolean;
   next: string | null;
