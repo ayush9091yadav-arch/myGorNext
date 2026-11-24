@@ -72,8 +72,9 @@ describe('shop landing (Ruling 373)', () => {
       'group-laptop',
       'offers',
       'group-aio',
-      'brand-hp',
+      // review P0 point 27: A to Z, never the biggest brand first
       'brand-asus',
+      'brand-hp',
       'bundles',
     ]);
     expect(rails.find((r) => r.id === 'brand-hp')?.title).toBe('HP in IT');

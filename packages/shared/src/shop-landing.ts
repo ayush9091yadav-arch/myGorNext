@@ -64,8 +64,10 @@ export function landingRails(args: {
       query: { category, group: g.slug },
       source: 'read',
     }));
+  // review P0 point 27: brand rails never rank brands by size: A to Z (owner: no favoured brand)
   const brands: LandingRail[] = big(args.brands)
     .filter((b) => b.count < total)
+    .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, Math.max(0, RAIL_FILL - groups.length))
     .map((b) => ({
       id: `brand-${b.slug}`,

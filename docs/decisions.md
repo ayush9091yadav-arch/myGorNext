@@ -2447,10 +2447,11 @@ due, Your orders, Deliveries, Wish List; cards are 140 px so two and a half show
 (d) **Badge** (5): the customer offer is the last badge (Bestseller, New, Back in stock, Bundle,
 Customer offer) and a quiet chip: white, #565959 text, a 1 px #D5D9D9 edge; it says "Customer
 offer" (spoken: "Customer offer from the brand on this product"). A card still shows two, so
-most cards no longer carry it.
-(e) **Search and Shop** (19, 21, 22, 24, 26, 27): quick chips Bestsellers, New launches, Bundles,
-Customer offers; no-results "Shop by brand" and every "Shop by brand" A to Z (no count ranking,
-no cap of 9); no-results "Popular types" use Home's tile name (no "(18%)"); Shop's Bundles and
+most cards no longer carry it. On a card it keeps one line (10 px), never wrapped over the
+photo.
+(e) **Search and Shop** (19, 21, 22, 24, 26, 27): quick chips and the filters' "Show only" read
+Bestsellers, New launches, Bundles, Customer offer(s); no-results "Shop by brand" and every "Shop by brand" A to Z (no count ranking,
+no cap of 9), and a category's brand rails are A to Z too; no-results "Popular types" use Home's tile name (no "(18%)"); Shop's Bundles and
 Customer offers links sit under the category content, Bundles first; the category band counts
 products and brands only.
 (f) **Brand stores** (31): "Shop now" and the slide pills are the yellow pill buttons

@@ -311,17 +311,10 @@ export function FilterSheetView({
           </Section>
         )}
         <Section title="Show only">
-          {!q.offer && (
-            <Choice
-              label="With customer offer"
-              on={q.has === 'offer'}
-              onPress={() => set({ ...q, has: q.has === 'offer' ? undefined : 'offer' })}
-            />
-          )}
           <Choice
-            label="Bundles"
-            on={q.has === 'bundle'}
-            onPress={() => set({ ...q, has: q.has === 'bundle' ? undefined : 'bundle' })}
+            label="Bestsellers"
+            on={q.best === '1'}
+            onPress={() => set({ ...q, best: q.best ? undefined : '1' })}
           />
           <Choice
             label="New launches"
@@ -329,10 +322,18 @@ export function FilterSheetView({
             onPress={() => set({ ...q, new: q.new ? undefined : '1' })}
           />
           <Choice
-            label="Bestsellers"
-            on={q.best === '1'}
-            onPress={() => set({ ...q, best: q.best ? undefined : '1' })}
+            label="Bundles"
+            on={q.has === 'bundle'}
+            onPress={() => set({ ...q, has: q.has === 'bundle' ? undefined : 'bundle' })}
           />
+          {/* review P0 point 19: the customer offer is last */}
+          {!q.offer && (
+            <Choice
+              label="With customer offer"
+              on={q.has === 'offer'}
+              onPress={() => set({ ...q, has: q.has === 'offer' ? undefined : 'offer' })}
+            />
+          )}
         </Section>
       </ScrollView>
       <View style={[f.foot, { paddingBottom: 12 + bottomInset }]}>

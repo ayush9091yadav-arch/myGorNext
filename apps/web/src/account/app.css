@@ -2022,8 +2022,24 @@ h2[tabindex='-1']:focus {
   text-align: center;
 }
 
-/* review P0 point 63: the busy page keeps the band and the logo */
+/* review P0 point 63: the busy page keeps the band and the logo (outside .app: its own gutter
+   and the app font on the button) */
+.busy-page {
+  --gut: 16px;
+  --sa-l: env(safe-area-inset-left, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  font-family: var(--font-sans);
+}
+.busy-page button {
+  font: inherit;
+  font-weight: 600;
+}
 .busy-band {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  box-sizing: border-box;
+  background: var(--card-bg);
   padding: 10px calc(var(--gut) + var(--sa-r)) 10px calc(var(--gut) + var(--sa-l));
   border-bottom: 1px solid var(--line-300);
 }

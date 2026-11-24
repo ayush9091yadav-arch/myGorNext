@@ -1388,7 +1388,8 @@ describe('Ruling 422: cards line up and read cleanly', () => {
       all(render(bd.BadgeList, { list: ['back', 'offer'], variant }))
         .filter((e) => e.type === 'Text')
         .map((e) => e.props['numberOfLines']);
-    expect(lines('card')).toEqual([2, 2]);
+    // review P0 point 5: the "Customer offer" chip keeps one line on a card (it shrinks to fit)
+    expect(lines('card')).toEqual([2, 1]);
     expect(lines('page')).toEqual([1, 1]);
   });
 

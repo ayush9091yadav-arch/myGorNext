@@ -215,27 +215,13 @@ export function FilterPanel({
       )}
       <fieldset className="fp-sec">
         <legend>Show only</legend>
-        {!query.offer && (
-          <label className="fp-row">
-            <input
-              type="checkbox"
-              checked={query.has === 'offer'}
-              onChange={() =>
-                onChange({ ...query, has: query.has === 'offer' ? undefined : 'offer' })
-              }
-            />
-            <span className="fp-label">With customer offer</span>
-          </label>
-        )}
         <label className="fp-row">
           <input
             type="checkbox"
-            checked={query.has === 'bundle'}
-            onChange={() =>
-              onChange({ ...query, has: query.has === 'bundle' ? undefined : 'bundle' })
-            }
+            checked={query.best === '1'}
+            onChange={() => onChange({ ...query, best: query.best ? undefined : '1' })}
           />
-          <span className="fp-label">Bundles</span>
+          <span className="fp-label">Bestsellers</span>
         </label>
         <label className="fp-row">
           <input
@@ -248,11 +234,26 @@ export function FilterPanel({
         <label className="fp-row">
           <input
             type="checkbox"
-            checked={query.best === '1'}
-            onChange={() => onChange({ ...query, best: query.best ? undefined : '1' })}
+            checked={query.has === 'bundle'}
+            onChange={() =>
+              onChange({ ...query, has: query.has === 'bundle' ? undefined : 'bundle' })
+            }
           />
-          <span className="fp-label">Bestsellers</span>
+          <span className="fp-label">Bundles</span>
         </label>
+        {/* review P0 point 19: the customer offer is last */}
+        {!query.offer && (
+          <label className="fp-row">
+            <input
+              type="checkbox"
+              checked={query.has === 'offer'}
+              onChange={() =>
+                onChange({ ...query, has: query.has === 'offer' ? undefined : 'offer' })
+              }
+            />
+            <span className="fp-label">With customer offer</span>
+          </label>
+        )}
       </fieldset>
     </div>
   );

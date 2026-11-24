@@ -81,3 +81,12 @@
   position: relative;
   display: block;
 }
+/* review P0 point 5: the quiet "Customer offer" chip keeps one line on a narrow rail card (two
+   short words; wrapped it would cover the photo) */
+.bdg-card .bdg-k-offer {
+  white-space: nowrap;
+  padding: 2px 5px;
+  font-size: 10px;
+  letter-spacing: -0.1px;
+  text-overflow: clip;
+}
