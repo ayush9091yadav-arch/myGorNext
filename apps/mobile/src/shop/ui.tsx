@@ -274,9 +274,9 @@ export function ProductTile({
       </ClampedName>
       {/* a "Similar products" card always has `why`, so its rail keeps the slot */}
       {p.why !== undefined && (
-        <Text style={u.why} numberOfLines={2}>
+        <ClampedName style={u.why} lines={2}>
           {p.why ?? ''}
-        </Text>
+        </ClampedName>
       )}
       {/* Ruling 422 (a): the model whole; a long code shrinks to fit (down to 10px), never "…" */}
       <Text style={u.sub} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={MODEL_MIN_SCALE}>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   BANNER_AUTO_MS,
+  cardTitle,
+  modelText,
   DocumentsResponse,
   HOME_HERO_PATH,
   HomeHero as HomeHeroResponse,
@@ -275,7 +277,11 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
         <>
           <Photo id={c.product.photo?.id} alt="" className="hh-card-ph" />
           <span className="hh-name" title={c.product.name}>
-            <WordClamp text={c.product.name} lines={1} />
+            <WordClamp
+              text={cardTitle(c.product.name, modelText(c.product.model))}
+              label={c.product.name}
+              lines={1}
+            />
           </span>
           <CardPrice price={c.product.price} withheld={c.product.priceWithheld} />
         </>

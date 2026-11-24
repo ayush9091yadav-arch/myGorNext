@@ -11,7 +11,8 @@ import { underItems, underRails, type LandingRail } from './shop-landing.js';
  * shown nowhere, as if the field were empty. The API maps them to null and the screens check
  * again, so an older response never shows them either.
  */
-const PLACEHOLDERS = new Set(['', '#', '-', '--', 'na', 'n/a', 'nil', '0']);
+// Ruling 422: "None" (an item master's empty model) is no value either
+const PLACEHOLDERS = new Set(['', '#', '-', '--', 'na', 'n/a', 'nil', 'none', 'null', '0']);
 
 /** A listed field's value, or null when it is empty or a placeholder ("#", "-", "NA", "0"). */
 export function specValue(v: string | null | undefined): string | null {

@@ -5,6 +5,7 @@
 
 /* ---------------- photo box: fixed square, no layout shift ---------------- */
 .ph-box {
+  position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 1;
@@ -13,7 +14,11 @@
   background: var(--photo-bg); /* Ruling 407: Amazon-style light grey photo box */
   color: var(--ink-500);
 }
+/* Ruling 422: the photo fills the box whatever its shape (a phone card's box is 5:4), so a tall
+   photo is shown whole, never cut at the bottom */
 .ph-box img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -1019,6 +1024,14 @@ a.fbt-name {
   font-weight: 600;
   color: var(--ink-700);
   overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  /* a computer's card is wide enough for the specs on one line: one line, on every card */
+  .pc-why {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    min-height: 16px;
+  }
 }
 
 /* Ruling 415: key specs read from the item name, as chips under the title. */

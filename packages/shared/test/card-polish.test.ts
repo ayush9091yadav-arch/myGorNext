@@ -23,6 +23,8 @@ describe('modelText (Ruling 422 a)', () => {
     expect(modelText(undefined)).toBeNull();
     expect(modelText('')).toBeNull();
     expect(modelText('NA')).toBeNull();
+    expect(modelText('None')).toBeNull();
+    expect(modelText('none@X1')).toBeNull();
     expect(modelText('@Y23101')).toBeNull();
   });
   test('the product page Model row uses it too', () => {

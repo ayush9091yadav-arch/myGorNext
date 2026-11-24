@@ -16,6 +16,8 @@ import {
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
+  cardTitle,
+  modelText,
   BANNER_ASPECT,
   BANNER_AUTO_MS,
   BANNER_CARD_OVERLAP,
@@ -353,8 +355,8 @@ function CardProduct({ p }: { p: ProductCard }) {
     <>
       <Photo id={p.photo?.id} style={s.cardPhoto} />
       {/* Ruling 422 (b): one line that ends at a word */}
-      <ClampedName style={s.cardName} lines={1}>
-        {p.name}
+      <ClampedName style={s.cardName} lines={1} label={p.name}>
+        {cardTitle(p.name, modelText(p.model))}
       </ClampedName>
       <CardPrice p={p} />
     </>

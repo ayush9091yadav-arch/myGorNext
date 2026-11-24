@@ -116,7 +116,7 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     expect(link.querySelector('.pc-sub')?.textContent).toBe('E1504FA-BQ2117WS');
   });
 
-  it('a hyphenated word may break only after its hyphen; the add-on line ends at a word too', async () => {
+  it('a code never breaks at its hyphen; the add-on line ends at a word too', async () => {
     const bundle = {
       addOns: [{ name: 'Laptop Bag Asus (Bag Pack) VP5700', units: 1, category: 'IT' }],
     };
@@ -128,8 +128,8 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     await open('#products?category=IT&group=laptops');
     const link = await cardLink(/Laptop HP 15-FD1652TU Silver/);
     const pieces = [...link.querySelectorAll('.pc-name .pc-w')].map((w) => w.textContent);
-    expect(pieces).toContain('15-');
-    expect(pieces).toContain('FD1652TU');
+    expect(pieces).toContain('15-FD1652TU');
+    expect(pieces).not.toContain('15-');
     expect(link.querySelector('.pc-with .pc-words')).not.toBeNull();
   });
 
@@ -147,13 +147,26 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     );
   });
 
-  it('the Home hero cards end their one-line names at a word', () => {
+  it('the Home hero cards end their one-line names at a word, without the model code', () => {
     const src = read('account/HomeHero.tsx');
-    expect(src.match(/<WordClamp text=\{c\.(product|first)\.name\} lines=\{1\} \/>/g)).toHaveLength(
-      2,
-    );
+    expect(src).toMatch(/text=\{cardTitle\(c\.product\.name, modelText\(c\.product\.model\)\)\}/);
+    expect(src.match(/lines=\{1\}/g)).toHaveLength(2);
     expect(rule(read('account/home-hero.css'), '.hh-name')).not.toMatch(
       /text-overflow:\s*ellipsis/,
+    );
+  });
+
+  it('CSS: a photo fills its box whatever the shape, so a 5:4 phone box never cuts it', () => {
+    const css = read('catalogue/catalogue.css');
+    expect(rule(css, '.ph-box')).toMatch(/position:\s*relative/);
+    expect(rule(css, '.ph-box img')).toMatch(/position:\s*absolute;\s*inset:\s*0/);
+  });
+
+  it("a Similar card's specs end at a word; one line on a computer, two on a phone", () => {
+    const src = read('catalogue/ProductCard.tsx');
+    expect(src).toMatch(/<WordClamp text=\{why\} lines=\{wide \? 1 : 2\} \/>/);
+    expect(read('catalogue/catalogue.css')).toMatch(
+      /@media \(min-width: 768px\) \{[^@]*\.pc-why \{[^}]*min-height:\s*16px/,
     );
   });
 

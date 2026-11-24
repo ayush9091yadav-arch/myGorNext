@@ -132,13 +132,10 @@ function layoutOf(el: HTMLElement, max: number): { lines: number; within: number
   return { lines: Math.round((bottom - top) / lh), within };
 }
 
-/** A piece in boxes that may break only after a hyphen ("E1504FA-" "BQ2117WS"), never inside. */
-const pieces = (w: string) => w.split(/(?<=-)(?=.)/);
-
 /**
  * Ruling 422 (b): a text in at most `lines` lines that ends at a word (or after a "/" between
- * specs), never mid-word. Each piece (titleTokens) is laid out in boxes that break only after a
- * hyphen. After layout, when the text runs over, it keeps every piece that ends in the first
+ * specs), never mid-word. Each piece (titleTokens) is its own box, so a code such as "DC-190L"
+ * or "15-FD1652TU" never breaks at its hyphen. After layout, when the text runs over, it keeps every piece that ends in the first
  * `lines` lines plus "…" and drops one piece at a time
  * until that fits, so the lines stay full ("Laptop Asus FA506NCG-HN442W…", not "Laptop Asus…"
  * over an empty line). It is laid out again when the box changes width or the font arrives. The
@@ -173,17 +170,28 @@ export function WordClamp({
         {titleTokens(n === null ? text : clampText(text, n)).map((t, i) => (
           <Fragment key={i}>
             {t.space && ' '}
-            {pieces(t.text).map((x, j) => (
-              <span key={j} className="pc-w" data-w={i}>
-                {x}
-              </span>
-            ))}
+            <span className="pc-w" data-w={i}>
+              {t.text}
+            </span>
           </Fragment>
         ))}
       </span>
       <span className="sr-only">{label}</span>
     </>
   );
+}
+
+/** True on a computer-width window (768px and up), kept current as the window changes. */
+function useWide(): boolean {
+  const q = typeof window !== 'undefined' ? window.matchMedia?.('(min-width: 768px)') : undefined;
+  const [wide, setWide] = useState(() => q?.matches ?? false);
+  useEffect(() => {
+    if (!q) return;
+    const on = () => setWide(q.matches);
+    q.addEventListener?.('change', on);
+    return () => q.removeEventListener?.('change', on);
+  }, [q]);
+  return wide;
 }
 
 /** The smallest a model code may shrink to before it is cut (Ruling 422 a). */
@@ -248,6 +256,7 @@ export function ProductCard({
 }) {
   const ahead = usePrefetchProduct();
   const model = modelText(p.model);
+  const wide = useWide();
   useEffect(() => {
     if (prefetch) ahead(p.id, true);
   }, [prefetch, ahead, p.id]);
@@ -264,7 +273,12 @@ export function ProductCard({
           <WordClamp text={cardTitle(p.name, model)} label={p.name} />
         </span>
         {/* a "Similar products" rail passes `why` for every card, so its cards keep the slot */}
-        {why !== undefined && <span className="pc-why">{why}</span>}
+        {why !== undefined && (
+          <span className="pc-why">
+            {/* one line on a computer's wider card, two on a phone; ends at a word */}
+            {why && <WordClamp text={why} lines={wide ? 1 : 2} />}
+          </span>
+        )}
         <ModelLine model={model} />
         <CardPrice price={p.price} withheld={p.priceWithheld} />
         {/* the add-on line ends at a word too ("+ Laptop Bag Asus (Bag Pack)…") */}

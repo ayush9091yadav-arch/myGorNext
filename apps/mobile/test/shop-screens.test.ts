@@ -1280,6 +1280,16 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     });
     const names = all(tree).filter((e) => e.type === ui.ClampedName);
     expect(names.map((e) => e.props['lines'])).toEqual([2, 2]);
+    // a Similar card's specs end at a word too
+    const sim = render(ui.ProductTile, {
+      p: { ...card(), why: 'Core i5 · 16 GB' },
+      onOpen: vi.fn(),
+    });
+    expect(
+      all(sim)
+        .filter((e) => e.type === ui.ClampedName)
+        .map((e) => textOf(e)),
+    ).toContain('Core i5 · 16 GB');
     expect(textOf(names[1]!)).toBe('+ Laptop bag');
   });
 
@@ -1294,7 +1304,9 @@ describe('Ruling 422: cards line up and read cleanly', () => {
 
   it('a Similar card keeps the specs slot when its specs are empty', () => {
     const tree = render(ui.ProductTile, { p: { ...card(), why: null }, onOpen: vi.fn() });
-    const why = all(tree).filter((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 32);
+    const why = all(tree).filter(
+      (e) => e.type === ui.ClampedName && styleOf(e)['minHeight'] === 32,
+    );
     expect(why).toHaveLength(1);
   });
 
