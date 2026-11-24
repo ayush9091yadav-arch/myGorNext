@@ -3,6 +3,7 @@ import { withAsOf } from './asof.js';
 import { ProductCard } from './catalogue.js';
 import { slideAltProblem, slideImageProblem, type SlideRules } from './slides.js';
 import { ArtImage } from './brand-showcase.js';
+import { HeroProduct, HeroStageKey } from './hero-slides.js';
 
 /**
  * The rich Home (owner 23-11-2026, "add image like Amazon, our app is very bland"; Ruling 407):
@@ -58,8 +59,20 @@ export const BannerTarget = z.discriminatedUnion('type', [
 ]);
 export type BannerTarget = z.infer<typeof BannerTarget>;
 
-/** `m1`..`m8` (managed slots), `offer-<brand>`, `new`, `bundles`: also the usage subject id. */
-export const BannerId = z.string().regex(/^(m[1-8]|offer-[a-z0-9-]{1,58}|new|bundles)$/);
+/**
+ * `m1`..`m8` (managed slots), `offer-<brand>`, `new`, `bundles`, and (Ruling 433) `again` and
+ * `type-<item group slug>`: also the usage subject id.
+ */
+export const BANNER_ID_RE =
+  /^(m[1-8]|offer-[a-z0-9-]{1,58}|new|bundles|again|type-[a-z0-9-]{1,58})$/;
+export const BannerId = z.string().regex(BANNER_ID_RE);
+
+/** Ruling 433: where a newer slide opens when no older target says it (a type's list, Buy again). */
+export const BannerOpen = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('group'), slug: Slug }),
+  z.strictObject({ type: z.literal('bought') }),
+]);
+export type BannerOpen = z.infer<typeof BannerOpen>;
 
 export const HomeBanner = z.object({
   id: BannerId,
@@ -81,6 +94,16 @@ export const HomeBanner = z.object({
   line: z.string().max(40).nullable().optional(),
   art: ArtImage.nullable().optional(),
   eyebrow: z.string().max(40).nullable().optional(),
+  /**
+   * Ruling 433 (review points 69 to 75, option A; all optional: an older app drops them and draws
+   * `photo`): the products standing on the stage, 1st to 4th (the API's one shared rule,
+   * heroSlides; a managed banner's own product alone), the light stage, the button's words, and
+   * where the slide opens when `target` cannot say it. Only in the `look=a` answer.
+   */
+  products: z.array(HeroProduct).min(1).max(4).optional(),
+  stage: HeroStageKey.optional(),
+  cta: z.string().min(1).max(30).optional(),
+  open: BannerOpen.optional(),
 });
 export type HomeBanner = z.infer<typeof HomeBanner>;
 
@@ -96,7 +119,12 @@ export const HomeHero = withAsOf(
   }),
 );
 export type HomeHero = z.infer<typeof HomeHero>;
-export const HOME_HERO_PATH = '/catalogue/home/hero';
+/**
+ * Ruling 433: `look=a` asks for the option-A slider (the new slide order and kinds, a managed
+ * banner taking its slot, products on every slide). Without it the API answers as before, so an
+ * older app (whose BannerId knows no `again` or `type-...`) keeps its hero.
+ */
+export const HOME_HERO_PATH = '/catalogue/home/hero?look=a';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

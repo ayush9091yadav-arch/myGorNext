@@ -52,6 +52,7 @@ export * from './busy.js';
 export * from './usage.js';
 export * from './home-hero.js';
 export * from './hero-stage.js';
+export * from './hero-slides.js';
 export * from './privacy-notice.js';
 export * from './affinity.js';
 export * from './letters.js';
