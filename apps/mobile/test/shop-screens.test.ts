@@ -52,7 +52,7 @@ const rs = await import('../src/shop/Results');
 const bd = await import('../src/shop/Badges');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName]);
+const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName, ui.SpecText]);
 
 interface El {
   type: unknown;
@@ -88,6 +88,7 @@ const render = (c: unknown, props: object): unknown =>
   expand(createElement(c as never, props as never) as ReactElement);
 
 const card = (over: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: '7b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f',
   name: 'Nova Book 14 i5 16GB 512GB',
   brand: 'Nova',
@@ -147,7 +148,8 @@ describe('prices (decision 102, Ruling 114)', () => {
       onOpen: vi.fn(),
     });
     const text = textOf(tree);
-    expect(text).toContain('₹54,990incl. GST');
+    // Ruling 424: one line, "₹" smaller (its own Text) and "incl. GST" on the same line
+    expect(text).toContain('₹54,990 incl. GST');
     // Ruling 408: two badges at most, by priority (Offer, then New; the bundle shows as its line)
     expect(text).toContain('Offer');
     expect(text).toContain('New');
@@ -582,7 +584,10 @@ describe('product list (Ruling 134)', () => {
 
   it('price orders for price roles; the quiet line and no price orders for others', () => {
     const owner = textOf(render(ss.ProductListView, props()));
-    expect(owner).toContain('Price: low to high');
+    // Ruling 424: one Sort pill in the control row; the choices are in the filter sheet
+    expect(owner).toContain('Sort: Newest');
+    expect(sm.sortChips('owner', {}, false)).toContain('price_asc');
+    expect(sm.sortChips('viewer', {}, false)).not.toContain('price_asc');
     expect(owner).toContain('Showing 1 of 30');
     expect(owner).toContain('Show more');
     const viewer = textOf(render(ss.ProductListView, props({ role: 'viewer', items: [card()] })));
@@ -1230,8 +1235,10 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     expect(at).toContain('MRD190D2CWDW');
     expect(at).not.toContain('@');
     const none = render(ui.ProductTile, { p: card({ model: null }), onOpen: vi.fn() });
-    const sub = all(none).filter((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 16);
+    // Ruling 424: 13px semibold and dark, 18px tall
+    const sub = all(none).filter((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 18);
     expect(sub).toHaveLength(1);
+    expect(styleOf(sub[0]!)['fontSize']).toBe(13);
   });
 
   it('the title always takes two lines and is clamped at a word', () => {
@@ -1241,18 +1248,25 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     expect(flat(name?.props['style'])['minHeight']).toBe(36);
   });
 
-  it('the price comes right after the model, and the add-on line under the price', () => {
+  // amended by Ruling 424: model, spec line, then the foot (add-on line, then the price)
+  it('the model, the spec line, then the add-on line and the price at the foot', () => {
     const tree = render(ui.ProductTile, {
-      p: card({ price, bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] } }),
+      p: card({
+        price,
+        specLine: 'Core i5 · 16 GB',
+        bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] },
+      }),
       onOpen: vi.fn(),
     });
     const rows = order(tree);
     const iModel = rows.indexOf('NB14-I5');
-    const iPrice = rows.findIndex((x) => x.startsWith('₹54,990'));
+    const iSpec = all(tree).findIndex((e) => e.type === ui.SpecText);
     const iWith = rows.indexOf('+ Laptop bag');
+    const iPrice = rows.findIndex((x) => x.startsWith('₹54,990'));
     expect(iModel).toBeGreaterThan(-1);
-    expect(iPrice).toBe(iModel + 1);
-    expect(iWith).toBeGreaterThan(iPrice);
+    expect(iSpec).toBeGreaterThan(-1);
+    expect(iWith).toBeGreaterThan(iModel);
+    expect(iPrice).toBeGreaterThan(iWith);
   });
 
   it('a long model code shrinks to fit (down to 10px) instead of ending in "…"', () => {
@@ -1260,37 +1274,38 @@ describe('Ruling 422: cards line up and read cleanly', () => {
       p: card({ model: 'V501MV-03100U012WS' }),
       onOpen: vi.fn(),
     });
-    const sub = all(tree).find((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 16);
+    const sub = all(tree).find((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 18);
     expect(sub?.props['adjustsFontSizeToFit']).toBe(true);
     expect(Number(sub?.props['minimumFontScale']) * 12).toBeCloseTo(10);
   });
 
-  it('"incl. GST" has its own line under the figure, so long and short prices line up', () => {
+  // amended by Ruling 424: "incl. GST" on the figure's line; the "₹" smaller than the figure
+  it('the price reads "₹54,990 incl. GST", the "₹" at 0.6 of the figure', () => {
     const tree = render(ui.ProductTile, { p: card({ price }), onOpen: vi.fn() });
-    const rows = order(tree);
-    expect(rows).toContain('₹54,990');
-    expect(rows).toContain('incl. GST');
-    expect(rows.indexOf('incl. GST')).toBe(rows.indexOf('₹54,990') + 1);
+    const line = all(tree).find((e) => e.type === 'Text' && textOf(e).startsWith('₹'));
+    expect(textOf(line!)).toBe('₹54,990 incl. GST');
+    const fig = all(line).find((e) => e.type === 'Text' && textOf(e) === '₹54,990');
+    expect(styleOf(fig!)['fontSize']).toBe(20);
+    const sign = all(fig).find((e) => e.type === 'Text' && textOf(e) === '₹');
+    expect(styleOf(sign!)['fontSize']).toBe(12);
   });
 
-  it('the add-on line is clamped at a word too', () => {
+  it('the add-on line is clamped at a word too; specs end after a whole spec', () => {
     const tree = render(ui.ProductTile, {
       p: card({ price, bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] } }),
       onOpen: vi.fn(),
     });
     const names = all(tree).filter((e) => e.type === ui.ClampedName);
     expect(names.map((e) => e.props['lines'])).toEqual([2, 2]);
-    // a Similar card's specs end at a word too
+    expect(textOf(names[1]!)).toBe('+ Laptop bag');
+    // a Similar card's `why` is its spec line, two lines, cut only between specs
     const sim = render(ui.ProductTile, {
       p: { ...card(), why: 'Core i5 · 16 GB' },
       onOpen: vi.fn(),
     });
-    expect(
-      all(sim)
-        .filter((e) => e.type === ui.ClampedName)
-        .map((e) => textOf(e)),
-    ).toContain('Core i5 · 16 GB');
-    expect(textOf(names[1]!)).toBe('+ Laptop bag');
+    const spec = all(sim).find((e) => e.type === ui.SpecText);
+    expect(spec?.props['line']).toBe('Core i5 · 16 GB');
+    expect(spec?.props['lines'] ?? 2).toBe(2);
   });
 
   it('a card badge may wrap to two lines at a word (never "Back in st…"); a page badge stays one line', () => {
@@ -1302,12 +1317,16 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     expect(lines('page')).toEqual([1, 1]);
   });
 
-  it('a Similar card keeps the specs slot when its specs are empty', () => {
-    const tree = render(ui.ProductTile, { p: { ...card(), why: null }, onOpen: vi.fn() });
-    const why = all(tree).filter(
-      (e) => e.type === ui.ClampedName && styleOf(e)['minHeight'] === 32,
-    );
-    expect(why).toHaveLength(1);
+  // amended by Ruling 424: no specs, no line and no gap (the foot keeps prices level)
+  it('a card without specs has no spec line; a Similar card shows `why`, never both', () => {
+    const none = render(ui.ProductTile, { p: { ...card(), why: null }, onOpen: vi.fn() });
+    expect(all(none).filter((e) => e.type === ui.SpecText)).toHaveLength(0);
+    const both = render(ui.ProductTile, {
+      p: { ...card({ specLine: 'Core i7 · 32 GB' }), why: 'Core i5 · 16 GB' },
+      onOpen: vi.fn(),
+    });
+    const specs = all(both).filter((e) => e.type === ui.SpecText);
+    expect(specs.map((e) => e.props['line'])).toEqual(['Core i5 · 16 GB']);
   });
 
   it('product names in the cart, Wish List, orders and order review end at a word too', () => {
@@ -1331,5 +1350,34 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     const src = readFileSync(join(import.meta.dirname, '../src/shop/ui.tsx'), 'utf8');
     expect(src).not.toContain('model numbers');
     expect(src).toMatch(/searchHint\(/);
+  });
+});
+
+describe('Ruling 424: results as list rows on the phone', () => {
+  const flat = (s: unknown): Record<string, unknown> =>
+    Array.isArray(s)
+      ? Object.assign({}, ...s.map(flat))
+      : s && typeof s === 'object'
+        ? { ...s }
+        : {};
+  it('a list shows rows: 140px photo, 3-line title, model, spec line, 22px price', () => {
+    const tree = render(ui.ProductGrid, {
+      items: [card({ price, specLine: 'Core i5 · 16 GB' }), card({ id: 'x2', price })],
+      onOpen: vi.fn(),
+      rows: true,
+    });
+    const photos = all(tree).filter((e) => e.type === ui.Photo);
+    expect(photos.map((e) => flat(e.props['style'])['width'])).toEqual([140, 140]);
+    const names = all(tree).filter((e) => e.type === ui.ClampedName);
+    expect(names.map((e) => e.props['lines'])).toEqual([3, 3]);
+    expect(all(tree).filter((e) => e.type === ui.SpecText)).toHaveLength(1);
+    const fig = all(tree).find((e) => e.type === 'Text' && textOf(e) === '₹54,990');
+    expect(flat(fig!.props['style'])['fontSize']).toBe(22);
+  });
+  it('without `rows` (the brand store) the two-column cards stay', () => {
+    const tree = render(ui.ProductGrid, { items: [card({ price })], onOpen: vi.fn() });
+    expect(all(tree).filter((e) => e.type === ui.ClampedName).map((e) => e.props['lines'])).toEqual([
+      2,
+    ]);
   });
 });

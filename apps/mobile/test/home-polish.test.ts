@@ -135,6 +135,7 @@ const src = (p: string) => readFileSync(join(import.meta.dirname, '../src', p), 
 const ID = '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b';
 const P2 = '1b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b';
 const card = (over: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: ID,
   name: 'Nova Book 14 i5 16GB 512GB',
   brand: 'Nova',

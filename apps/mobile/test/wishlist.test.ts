@@ -63,7 +63,7 @@ const { queryCache } = await import('../src/offline/cache');
 const { protectedScreenFor } = await import('../src/security/screens');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
@@ -106,6 +106,7 @@ const ROW = '2b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b';
 const item = (over: Partial<WishItem> = {}): WishItem => ({
   id: ROW,
   product: {
+    specLine: null,
     id: PID,
     name: 'Nova Book 14',
     brand: 'Nova',
@@ -124,6 +125,7 @@ const gone = item({
   listed: false,
   price: undefined,
   product: {
+    specLine: null,
     id: null,
     name: 'Nova Mouse',
     brand: 'Nova',

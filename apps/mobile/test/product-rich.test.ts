@@ -32,7 +32,7 @@ const ui = await import('../src/shop/ui');
 const ps = await import('../src/shop/ProductScreen');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName]);
+const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName, ui.SpecText]);
 
 interface El {
   type: unknown;
@@ -71,6 +71,7 @@ const render = (c: unknown, props: object): unknown =>
 const id = (n: number) => `7b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const NAME = 'Laptop Nova 15-AB12 (Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Silver)';
 const card = (n: number, over: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: id(n),
   name: `Nova Book ${n}`,
   brand: 'Nova',
@@ -157,7 +158,8 @@ describe('product page on the phone (Ruling 387)', () => {
     expect(text.indexOf('Nova Book 4')).toBeLessThan(text.indexOf('Nova Book 3'));
     expect(text.indexOf('Nova Book 3')).toBeLessThan(text.indexOf('Nova Book 2'));
     expect(text).toContain('₹65,000');
-    expect(text).toContain('Core 3 · 8 GB · 256 GB · 15.6"');
+    // Ruling 424: the spec line (SpecText, cut only between specs)
+    expect(all(tree).map((e) => e.props['line'])).toContain('Core 3 · 8 GB · 256 GB · 15.6"');
     expect(text).not.toContain('Matched by product type');
     expect(headers(tree)).toEqual(['Similar products', 'More from Nova']);
   });

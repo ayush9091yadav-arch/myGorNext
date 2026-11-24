@@ -58,7 +58,7 @@ interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
 }
-const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText]);
 function expand(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(expand);
   if (!node || typeof node !== 'object' || !('props' in node)) return node;

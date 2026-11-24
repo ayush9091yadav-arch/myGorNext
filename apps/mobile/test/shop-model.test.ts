@@ -3,6 +3,7 @@ import type { CatalogueHome, OfferCard, ProductCard } from '@mygronext/shared';
 import * as m from '../src/shop/model';
 
 const card = (id: string): ProductCard => ({
+  specLine: null,
   id,
   name: `Item ${id}`,
   brand: 'Nova',

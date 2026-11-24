@@ -73,7 +73,7 @@ const shopUi = await import('../src/shop/ui');
 const TODAY = '2026-11-20';
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
@@ -284,6 +284,7 @@ describe('documents (Ruling 213)', () => {
 });
 
 const card = (over: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: '7b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f',
   name: 'Nova Book 14',
   brand: 'Nova',

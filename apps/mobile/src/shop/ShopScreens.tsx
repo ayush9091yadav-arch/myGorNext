@@ -65,7 +65,14 @@ import {
   sortChips,
   type ShopNav,
 } from './model';
-import { FilterBar, FilterSheet, draftOf, draftQuery, type FilterDraft } from './Filters';
+import {
+  FilterBar,
+  FilterSheet,
+  SortPill,
+  draftOf,
+  draftQuery,
+  type FilterDraft,
+} from './Filters';
 import { BrandAndPrice, BundleLinksRead, RailFetch, RailSheet, type Report } from './Landing';
 import {
   DetailFetch,
@@ -583,19 +590,18 @@ export function ProductListView({
       )}
       {(data.total > 0 || filtered) && (
         <View style={m_.filters}>
-          <FilterBar query={query} facets={data.facets} onFilters={onFilters} onQuery={onQuery} />
-          {data.total > 0 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={m_.chips}
-            >
-              <Text style={m_.sortLabel}>Sort</Text>
-              {sorts.map((s) => (
-                <Chip key={s} label={SORT_CHIP[s]} on={sort === s} onPress={() => onSort(s)} />
-              ))}
-            </ScrollView>
-          )}
+          {/* Ruling 424: one row: Filters, the Sort pill, quick filters, applied filters */}
+          <FilterBar
+            query={query}
+            facets={data.facets}
+            onFilters={onFilters}
+            onQuery={onQuery}
+            lead={
+              data.total > 0 && sorts.length > 1 ? (
+                <SortPill label={SORT_CHIP[sort]} onPress={onFilters} />
+              ) : undefined
+            }
+          />
         </View>
       )}
       {items.length === 0 && empty ? (
@@ -627,7 +633,7 @@ export function ProductListView({
                   ))}
                 </View>
               ) : (
-                <ProductGrid items={items} onOpen={onOpen} addable={addable} />
+                <ProductGrid items={items} onOpen={onOpen} addable={addable} rows />
               )}
               {!rows && (
                 <Text style={m_.count}>
@@ -772,11 +778,19 @@ export function ProductListScreen({
     <>
       <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
         <BackRow label={nav.backLabel} onPress={nav.back} />
-        <View style={m_.head}>
-          <Text style={m_.title} accessibilityRole="header">
-            {title}
+        <View style={[m_.head, m_.headTight]}>
+          {/* Ruling 424: the title and the count on one line */}
+          <Text style={m_.titleLine}>
+            <Text style={m_.titleSm} accessibilityRole="header">
+              {title}
+            </Text>
+            {first && (
+              <Text style={m_.sub}>
+                {'  '}
+                {countText(first.total, 'item', 'items')}
+              </Text>
+            )}
           </Text>
-          {first && <Text style={m_.sub}>{countText(first.total, 'item', 'items')}</Text>}
           {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
           {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
           {oneBrand && (
@@ -896,6 +910,7 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
               items={items}
               onOpen={(id) => nav.open({ name: 'product', id })}
               addable={ordering !== null}
+              rows
             />
           )}
         </Sheet>
@@ -922,6 +937,10 @@ export const m_ = StyleSheet.create({
   head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
   sub: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  // Ruling 424: a results heading is one line (title 18px bold, then the count)
+  headTight: { paddingTop: 8, paddingBottom: 4 },
+  titleLine: { color: t.ink900 },
+  titleSm: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: t.ink900 },
   notice: {
     padding: 16,
     fontFamily: fontFamily.regular,

@@ -367,16 +367,36 @@ export function FilterSheet(
  * Bestsellers) and the
  * applied filters as removable chips with "Clear all". Hook-free.
  */
+/**
+ * Ruling 424: the Sort pill in the one control row ("Sort: Newest"); it opens the filter sheet,
+ * which holds the sort choices. Hook-free.
+ */
+export function SortPill({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Sort by, ${label}`}
+      onPress={onPress}
+      style={f.quick}
+    >
+      <Text style={f.quickText}>Sort: {label}</Text>
+    </Pressable>
+  );
+}
+
 export function FilterBar({
   query,
   facets,
   onFilters,
   onQuery,
+  lead,
 }: {
   query: ListQuery;
   facets: Facets;
   onFilters: () => void;
   onQuery: (q: ListQuery) => void;
+  /** Ruling 424: what sits right after "Filters" in the one row (the Sort pill). */
+  lead?: ReactNode;
 }) {
   const n = filterCount(query);
   const chips = filterChips(query, facets);
@@ -418,6 +438,7 @@ export function FilterBar({
           <Icon name="filter" size={18} color={t.ink900} />
           <Text style={f.barBtnText}>Filters{n > 0 ? ` (${n})` : ''}</Text>
         </Pressable>
+        {lead}
         {quick
           .filter((x) => !x.on)
           .map((x) => (
@@ -563,7 +584,7 @@ const f = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 38,
+    minHeight: 34, // Ruling 424: 34px pills, 13px words
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: t.ink900,
@@ -571,9 +592,9 @@ const f = StyleSheet.create({
     backgroundColor: t.surface,
   },
   barBtnOn: { backgroundColor: t.gold400 },
-  barBtnText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  barBtnText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
   quick: {
-    minHeight: 38,
+    minHeight: 34,
     paddingHorizontal: 14,
     justifyContent: 'center',
     borderWidth: 1,
@@ -581,7 +602,7 @@ const f = StyleSheet.create({
     borderRadius: r.pill,
     backgroundColor: t.surface,
   },
-  quickText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
+  quickText: { fontFamily: fontFamily.medium, fontSize: 13, color: t.ink900 },
   applied: {
     flexDirection: 'row',
     alignItems: 'center',

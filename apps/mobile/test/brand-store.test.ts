@@ -79,6 +79,7 @@ const textOf = (node: unknown): string => {
 };
 
 const card = (n: number, over: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: `7b000000-0000-4000-8000-00000000000${n}`,
   name: `Nova Book ${n}`,
   brand: 'Nova',

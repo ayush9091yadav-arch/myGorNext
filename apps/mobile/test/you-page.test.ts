@@ -69,7 +69,7 @@ const PERMS = (r: R) => can(r, 'documents.pdf');
 const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName]);
+const LEAVES = new Set<unknown>([shopUi.Photo, shopUi.ClampedName, shopUi.SpecText]);
 interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
