@@ -7,7 +7,7 @@ import {
   type TeamCard,
   type TeamCategory,
 } from '@mygronext/shared';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { fontFamily, home, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
 import { HelpCard, SectionHeader, Sheet, s as ui } from './ui';
 import { useAccountQuery } from './useAccountQuery';
@@ -26,6 +26,20 @@ const lineText = (c: TeamCard) => `${c.line.label} ${formatPhone(c.line.phone)}`
 function TeamRow({ card }: { card: TeamCard }) {
   return (
     <View style={k.row}>
+      {/* Ruling 428: a 32 px tinted circle with the category's glyph */}
+      <View style={k.ic}>
+        <Icon
+          name={
+            card.categories[0] === 'IT'
+              ? 'laptop'
+              : card.categories[0] === 'CE'
+                ? 'tv'
+                : 'appliance'
+          }
+          size={18}
+          color={home.icon}
+        />
+      </View>
       <View style={k.who}>
         <Text style={k.cat}>{teamCardLabel(card)}</Text>
         <Text style={k.name}>{card.name}</Text>
@@ -48,7 +62,7 @@ function TeamRow({ card }: { card: TeamCard }) {
 export function TeamSheetView({ team, onReport }: { team?: Team; onReport: () => void }) {
   return (
     <Sheet label="Your GroNext team">
-      <SectionHeader title="Your GroNext team" />
+      <SectionHeader accent title="Your GroNext team" />
       {team ? (
         <>
           {team.territory && <Text style={k.territory}>Territory: {team.territory}</Text>}
@@ -144,6 +158,14 @@ const k = StyleSheet.create({
     backgroundColor: t.surface,
   },
   who: { flex: 1, gap: 2 },
+  ic: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: home.iconBg,
+  },
   cat: {
     fontFamily: fontFamily.semibold,
     fontSize: 12,

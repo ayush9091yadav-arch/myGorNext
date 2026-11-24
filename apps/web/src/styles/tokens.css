@@ -118,6 +118,11 @@
   --stage-cta-hover: #f7ca00;
   --stage-step-shadow: 0 2px 8px rgb(15 17 17 / 25%);
   --shadow-float: 0 2px 8px rgb(15 17 17 / 14%);
+  --home-accent: #ffa41c; /* Ruling 428: section headers' bar on Home */
+  --status-bad: #b12704;
+  --status-ok: #067d62;
+  --status-soon: #ffa41c;
+  --ht-plate-edge: 0 1px 2px rgb(15 17 17 / 10%), 0 0 0 1px rgb(15 17 17 / 5%);
   --page-bg: #eaeded; /* the page behind the cards: Home, lists, Shop */
   --card-bg: #ffffff; /* cards and sections on the page */
   --card-gap: 8px; /* the gap between cards */

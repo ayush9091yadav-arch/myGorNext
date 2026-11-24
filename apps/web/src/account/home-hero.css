@@ -761,3 +761,9 @@
     transition: none;
   }
 }
+
+/* Ruling 428: each card over the hero has a 3 px band by what it is, and floats (no border) */
+.hh-card a {
+  border-top: 3px solid var(--band, transparent);
+  box-shadow: var(--shadow-float);
+}

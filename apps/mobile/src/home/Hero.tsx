@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
+  cardBand,
   cardTitle,
   modelText,
   BANNER_ASPECT,
@@ -438,7 +439,11 @@ export function HeroCardsView({
           accessibilityRole="link"
           accessibilityLabel={cardLabel(c)}
           onPress={() => onOpen(c)}
-          style={s.card}
+          style={[
+            s.card,
+            // Ruling 428: a 3 px band by what the card is
+            { borderTopColor: cardBand(c.key, c.key === 'due' && c.overdue !== '0.00') },
+          ]}
         >
           <Text style={s.cardTitle} numberOfLines={2}>
             {c.title}
@@ -624,6 +629,7 @@ export const s = StyleSheet.create({
     padding: 12,
     gap: 4,
     borderRadius: r.card,
+    borderTopWidth: 3,
     backgroundColor: t.cardBg,
     ...lift,
   },

@@ -145,7 +145,7 @@ export function RecentRowsView({
     <>
       {keep.length > 0 && (
         <Sheet label="Keep shopping for">
-          <SectionHeader title="Keep shopping for" />
+          <SectionHeader accent title="Keep shopping for" />
           <ScrollView
             horizontal
             scrollEnabled={keep.length > 2}
@@ -160,7 +160,7 @@ export function RecentRowsView({
       )}
       {data.recentlyViewed.length > 0 && (
         <Sheet label="Your recently viewed items">
-          <SectionHeader title="Your recently viewed items" />
+          <SectionHeader accent title="Your recently viewed items" />
           <ProductRail items={data.recentlyViewed} onOpen={(id) => open({ name: 'product', id })} />
         </Sheet>
       )}

@@ -23,7 +23,7 @@ import { CatalogueRails } from '../shop/HomeRails';
 import { RecentRows } from '../shop/RecentRows';
 import type { ShopRoute } from '../shop/model';
 import { HomeHero } from '../home/HomeHero';
-import { cardGap, fontFamily, lift, r, t } from '../theme';
+import { cardGap, fontFamily, home, lift, r, t } from '../theme';
 import { StackView } from '../nav/StackView';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { GroNextSlides } from './GroNextSlides';
@@ -57,6 +57,8 @@ export function DueCard({
   note?: string;
 }) {
   const part = item.amount !== item.open && toPaise(item.amount) > toPaise(item.open);
+  const badge = dueBadge(item.dueOn, today);
+  const edge = badge.tone === 'overdue' ? home.bad : badge.tone === 'soon' ? home.soon : t.line300;
   return (
     <Pressable
       accessibilityRole={onOpen ? 'button' : 'link'}
@@ -64,7 +66,7 @@ export function DueCard({
       accessibilityState={onOpen ? { busy: !!busy } : undefined}
       disabled={busy}
       onPress={onOpen ?? onPress}
-      style={h.due}
+      style={[h.due, { borderLeftColor: edge }]}
     >
       <View style={h.dueDoc}>
         <TypeChip code={item.code} />
@@ -85,7 +87,7 @@ export function DueCard({
           `before ${formatDmy(item.postedOn)}`
         )}
       </Text>
-      <StatusBadge badge={dueBadge(item.dueOn, today)} />
+      <StatusBadge badge={badge} soft />
       {busy && <Text style={h.sub}>Opening…</Text>}
       {note !== undefined && (
         <Text style={h.sub} accessibilityLiveRegion="polite">
@@ -108,7 +110,7 @@ export function RecentDocuments({
 }) {
   return (
     <Sheet>
-      <SectionHeader title="Recent documents" link="See all" onLink={onSeeAll} />
+      <SectionHeader accent title="Recent documents" link="See all" onLink={onSeeAll} />
       {items && items.length === 0 && <Text style={h.empty}>No documents found</Text>}
       {items?.slice(0, 5).map((d) => (
         <View key={d.id} style={h.act}>
@@ -123,7 +125,7 @@ export function RecentDocuments({
           </View>
           <View style={[h.actAmt, h.actGap]}>
             <Text style={h.actFig}>{formatInr(d.total)}</Text>
-            <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} />
+            <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} soft />
           </View>
         </View>
       ))}
@@ -218,20 +220,31 @@ export function HomeScreen({
                   <>
                     {sum && (
                       <Sheet label="Your account">
-                        <SectionHeader title="Your account" />
-                        {accountLines(sum).map((l) => (
-                          <View key={l.label} style={h.acctLine}>
-                            <Text style={[h.acctLabel, l.bad && h.red]}>
-                              {l.label}
-                              {l.label === 'Total outstanding' && (
-                                <Text style={h.figSub}> (incl. cheques in hand)</Text>
-                              )}
-                            </Text>
-                            <Text style={[h.acctFig, l.bad && h.red]}>
-                              {l.bad ? formatInr(l.money) : formatDrCr(l.money)}
-                            </Text>
-                          </View>
-                        ))}
+                        <SectionHeader accent title="Your account" />
+                        <View
+                          style={[
+                            h.acctEdge,
+                            {
+                              borderLeftColor: accountLines(sum).some((l) => l.bad)
+                                ? home.bad
+                                : home.ok,
+                            },
+                          ]}
+                        >
+                          {accountLines(sum).map((l, n) => (
+                            <View key={l.label} style={[h.acctLine, n === 0 && h.acctFirst]}>
+                              <Text style={[h.acctLabel, l.bad && h.red]}>
+                                {l.label}
+                                {l.label === 'Total outstanding' && (
+                                  <Text style={h.figSub}> (incl. cheques in hand)</Text>
+                                )}
+                              </Text>
+                              <Text style={[h.acctFig, n === 0 && h.acctBig, l.bad && h.red]}>
+                                {l.bad ? formatInr(l.money) : formatDrCr(l.money)}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
                         <Text style={h.sub}>Amounts include GST</Text>
                         <Pressable
                           accessibilityRole="link"
@@ -245,6 +258,7 @@ export function HomeScreen({
 
                     <Sheet>
                       <SectionHeader
+                        accent
                         title="Open bills"
                         link="See all"
                         onLink={() => go('outstanding')}
@@ -282,6 +296,7 @@ export function HomeScreen({
 
                     <Sheet>
                       <SectionHeader
+                        accent
                         title="Your documents this month"
                         link="See all"
                         onLink={() => go('documents')}
@@ -393,6 +408,9 @@ export const h = StyleSheet.create({
   },
   acctLabel: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   acctFig: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
+  acctEdge: { gap: 6, paddingLeft: 12, borderLeftWidth: 4, marginBottom: 6 },
+  acctFirst: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+  acctBig: { fontSize: 30, lineHeight: 36 },
   empty: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   dueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   fill: { flex: 1 },
@@ -404,7 +422,11 @@ export const h = StyleSheet.create({
     padding: 12,
     gap: 4,
     borderRadius: r.tile,
-    backgroundColor: t.tile,
+    // Ruling 428: a white card with a 4 px status edge
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderColor: t.line300,
+    backgroundColor: t.cardBg,
   },
   dueDoc: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink700 },
