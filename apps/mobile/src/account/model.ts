@@ -349,6 +349,20 @@ export const isRolled = (i: OpenItem): boolean =>
 export const openItemLabel = (i: OpenItem): string =>
   i.kind === 'cheque' && !isRolled(i) ? `Cheque ${i.cheque?.number ?? i.number}` : i.number;
 
+/** "20-08" this year, "20-08-2025" before it (review P1 point 54: short dates on a 64 px row). */
+export const shortDmy = (d: string, today: string): string =>
+  d.slice(0, 4) === today.slice(0, 4) ? formatDmy(d).slice(0, 5) : formatDmy(d);
+
+/**
+ * Review P1 point 54: an open bill's second line: "Dated 20-08 · due 20-08" (no due date: only
+ * "Dated 20-08"); a cheque its date; the rolled opening line "Overdue", as before.
+ */
+export function openItemDates(i: OpenItem, today: string): string {
+  if (isRolled(i) || i.kind === 'cheque') return openItemWhen(i);
+  const dated = `Dated ${shortDmy(i.postedOn, today)}`;
+  return i.dueOn ? `${dated} · due ${shortDmy(i.dueOn, today)}` : dated;
+}
+
 /** The date under an open item: the rolled opening line has no due date and reads "Overdue". */
 export const openItemWhen = (i: OpenItem): string =>
   i.number === OPENING_OPEN_LABEL

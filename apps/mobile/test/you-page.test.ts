@@ -385,6 +385,35 @@ describe('Outstanding rows open their document (Ruling 385)', () => {
     }) as never;
   const badge = { tone: 'neutral', text: 'Due' } as never;
 
+  it('review P1 54: a 64 px row; line 1 chip, number, amount; line 2 the dates and the chip', () => {
+    const over = { tone: 'overdue', text: 'Overdue 66 d' } as never;
+    const x = item({
+      postedOn: '2026-08-20',
+      dueOn: '2026-09-19',
+      amount: '1000.00',
+      open: '1000.00',
+    });
+    const tree = render(os.OpenItemRow, { item: x, badge: over, today: '2026-11-24' });
+    expect(textOf(tree)).toBe('IN105067₹1,000.00Dated 20-08 · due 19-09Overdue 66 d');
+    expect(flatten((tree as { props: { style: never } }).props.style)['minHeight']).toBe(64);
+    // last year's bill keeps its year; no due date, no "due"
+    expect(m.openItemDates(item({ postedOn: '2025-12-30', dueOn: null }), '2026-11-24')).toBe(
+      'Dated 30-12-2025',
+    );
+    const part = render(os.OpenItemRow, {
+      item: item({
+        postedOn: '2026-08-20',
+        dueOn: '2026-09-19',
+        amount: '1000.00',
+        open: '400.00',
+      }),
+      badge: over,
+      today: '2026-11-24',
+    });
+    expect(textOf(part)).toContain('Dated 20-08 · due 19-09 · of ₹1,000.00');
+    expect(src('account/OutstandingScreen.tsx')).toMatch(/today=\{today\}/);
+  });
+
   it('an IN row opens its invoice: found by type and number, the row a 44pt button', async () => {
     const inv = doc({ number: '105067' });
     api.apiGet.mockResolvedValue(docs([doc({ number: '1050670' }), inv]));
