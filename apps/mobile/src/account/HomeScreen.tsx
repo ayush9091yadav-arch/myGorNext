@@ -22,6 +22,7 @@ import type { ShopRoute } from '../shop/model';
 import { HomeHero } from '../home/HomeHero';
 import { cardGap, fontFamily, home, lift, r, t } from '../theme';
 import { StackView } from '../nav/StackView';
+import { SkeletonAccountCard } from '../ui/Skeleton';
 import { DocumentDetailScreen } from './DocumentDetail';
 import { GroNextSlides } from './GroNextSlides';
 import { Icon } from './icons';
@@ -194,6 +195,12 @@ export function HomeScreen({
                   <Sheet label="Your account">
                     <SectionHeader accent title="Your account" />
                     <Notice q={q} />
+                  </Sheet>
+                ) : q.state === 'loading' ? (
+                  // Ruling 433 (review point 13): the card's skeleton, not a loading line
+                  <Sheet label="Your account">
+                    <SectionHeader accent title="Your account" />
+                    <SkeletonAccountCard />
                   </Sheet>
                 ) : (
                   <Notice q={q} />

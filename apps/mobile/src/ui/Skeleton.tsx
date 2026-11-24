@@ -188,7 +188,34 @@ export function SkeletonOutstanding() {
   );
 }
 
+/**
+ * Ruling 433 (review point 13): Home's account card while it loads: three label-and-figure lines,
+ * the three bill rows and the link, in place of "Loading your account figures…".
+ */
+export function SkeletonAccountCard() {
+  return (
+    <SkeletonPulse label="Loading your account figures">
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[k.acctLine, i === 0 && k.gapSm]}>
+          <SkeletonBlock height={14} width={i === 2 ? '46%' : '38%'} />
+          <SkeletonBlock height={i === 0 ? 22 : 16} width={i === 0 ? 120 : 96} />
+        </View>
+      ))}
+      {[0, 1, 2].map((i) => (
+        <SkeletonBlock key={`b${i}`} height={64} radius={r.tile} style={k.gapTop} />
+      ))}
+      <SkeletonBlock height={14} width={140} style={k.gapTop} />
+    </SkeletonPulse>
+  );
+}
+
 const k = StyleSheet.create({
+  acctLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
   sheet: {
     paddingHorizontal: 16,
     paddingTop: 16,

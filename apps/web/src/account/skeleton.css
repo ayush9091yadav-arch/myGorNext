@@ -149,3 +149,24 @@
     animation: none;
   }
 }
+
+/* Ruling 433 (review point 13): Home's account card while it loads (as .acct-sum, the bills, the link) */
+.acct-sk-lines {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+}
+.acct-sk-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.acct-sk-bills {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+.acct-sk-link {
+  margin-top: 14px;
+}

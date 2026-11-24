@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createElement, type ReactElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { rnMock } from './rn-shim';
+
+vi.mock('react-native', () => ({
+  ...rnMock(),
+  ScrollView: 'ScrollView',
+  TextInput: 'TextInput',
+  Linking: { openURL: vi.fn(async () => undefined) },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
+}));
+vi.mock('react-native-svg', () => ({
+  default: 'Svg',
+  Path: 'Path',
+  Rect: 'Rect',
+  Circle: 'Circle',
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
+}));
+vi.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'W',
+  getItemAsync: async () => null,
+  setItemAsync: async () => undefined,
+  deleteItemAsync: async () => undefined,
+}));
+
+// Review P2 (Ruling 433) on the phone. Synthetic data only.
+
+const sk = await import('../src/ui/Skeleton');
+
+const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
+
+interface El {
+  type: unknown;
+  props: Record<string, unknown> & { children?: unknown };
+}
+const LEAVES = new Set<unknown>([sk.SkeletonPulse, sk.SkeletonBlock]);
+function expand(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node || typeof node !== 'object' || !('props' in node)) return node;
+  const el = node as El;
+  if (typeof el.type === 'function' && !LEAVES.has(el.type))
+    return expand((el.type as (p: object) => unknown)(el.props));
+  return { ...el, props: { ...el.props, children: expand(el.props.children) } };
+}
+function all(node: unknown, out: El[] = []): El[] {
+  if (Array.isArray(node)) node.forEach((n) => all(n, out));
+  else if (node && typeof node === 'object' && 'props' in node) {
+    out.push(node as El);
+    all((node as El).props.children, out);
+  }
+  return out;
+}
+const render = (c: unknown, props: object): unknown =>
+  expand(createElement(c as never, props as never) as ReactElement);
+
+describe('point 13: the Home skeleton keeps the hero and the account card', () => {
+  it('the account card loads as blocks under one "Loading your account figures"', () => {
+    const tree = all(render(sk.SkeletonAccountCard, {}));
+    const pulse = tree.find((e) => e.type === sk.SkeletonPulse);
+    expect(pulse?.props['label']).toBe('Loading your account figures');
+    expect(tree.filter((e) => e.type === sk.SkeletonBlock).length).toBe(10);
+  });
+
+  it('Home uses it, and the hero keeps a box of the banner size while it loads', () => {
+    expect(src('account/HomeScreen.tsx')).toMatch(
+      /q\.state === 'loading' \?[\s\S]{0,400}<SkeletonAccountCard \/>/,
+    );
+    const hero = src('home/HomeHero.tsx');
+    expect(hero).toMatch(/height=\{Math\.round\(width \/ BANNER_ASPECT\)\}/);
+    expect(hero).toMatch(
+      /banners\.length > 0 \|\| loadingHero \? \{ marginTop: -BANNER_CARD_OVERLAP \}/,
+    );
+  });
+});

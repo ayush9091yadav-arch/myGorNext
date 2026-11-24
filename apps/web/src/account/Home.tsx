@@ -25,6 +25,7 @@ import { Icon } from './icons';
 import { Amount } from './Amount';
 import { TotalOutstandingLabel } from './Outstanding';
 import { CountLink, SectionHeader, Skeleton, StatusBadge, TypeChip, cx } from './ui';
+import { SkeletonBlock } from './Skeleton';
 import { TeamModule } from './Team';
 import { LettersStrip } from './Letters';
 import { useDocumentOpener } from './openDocument';
@@ -184,6 +185,36 @@ function AccountCard({
 }
 
 /**
+ * Ruling 433 (review point 13): the account card while its figures load: its title, three
+ * label-and-figure lines, the three bill rows and the link, as grey blocks (one status line for
+ * screen readers), so nothing jumps when the figures come.
+ */
+export function AccountCardSkeleton() {
+  return (
+    <section className="mod acct-mod acct-skel" aria-busy="true" aria-labelledby="h-acct-sk">
+      <SectionHeader id="h-acct-sk" title="Your account" />
+      <span className="sr-only" role="status">
+        Loading your account figures…
+      </span>
+      <div className="acct-sk-lines" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="acct-sk-line">
+            <SkeletonBlock height={14} width={i === 2 ? '46%' : '38%'} />
+            <SkeletonBlock height={i === 2 ? 22 : 16} width={i === 2 ? 120 : 96} />
+          </span>
+        ))}
+      </div>
+      <div className="acct-sk-bills" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <SkeletonBlock key={i} height={52} radius="var(--r-tile)" />
+        ))}
+      </div>
+      <SkeletonBlock height={14} width={140} className="acct-sk-link" />
+    </section>
+  );
+}
+
+/**
  * Home, shop first (Ruling 127, owner 21-11-2026; review P1 points 7, 8, 15): under the hero,
  * Buy again, Shop by category, Bundles, New launches (each only when it has something), Keep
  * shopping for, Recently viewed, Shop by brand, then the account card (total, overdue, credits,
@@ -248,7 +279,10 @@ export function Home() {
         <LettersStrip />
 
         {/* review P1 point 64: a failed read keeps the account card's box, the block inside */}
-        {q.state !== 'error' && q.state !== 'not_found' && <AccountNotice q={q} />}
+        {/* Ruling 433 (review point 13): loading is the card's skeleton below, not a line */}
+        {q.state !== 'error' && q.state !== 'not_found' && q.state !== 'loading' && (
+          <AccountNotice q={q} />
+        )}
         {(q.state === 'error' || q.state === 'not_found') && (
           <div className="home-grid">
             <section className="mod acct-mod" aria-labelledby="h-acct">
@@ -267,11 +301,7 @@ export function Home() {
                 open={owed.length}
               />
             )}
-            {q.state === 'loading' && (
-              <div className="mod acct-mod" aria-busy="true">
-                <Skeleton rows={4} className="skel-cards" />
-              </div>
-            )}
+            {q.state === 'loading' && <AccountCardSkeleton />}
             <TeamModule />
           </div>
         )}
