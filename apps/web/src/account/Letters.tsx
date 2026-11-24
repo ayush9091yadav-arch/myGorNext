@@ -5,6 +5,7 @@ import {
   LetterResponse,
   LettersResponse,
   brandMark,
+  letterLogoSlug,
   can,
   letterMeta,
   type LetterCard,
@@ -17,9 +18,20 @@ import { FileViewer } from './FileViewer';
 import { Icon } from './icons';
 import { SectionHeader, Skeleton, cx } from './ui';
 import { queryCache, useAccountQuery } from './useAccountQuery';
+import { BrandLogo } from '../catalogue/BrandLogo';
 
-/** The tile at the start of a letter row: the brand's initials, or the GroNext mark. */
+/**
+ * The tile at the start of a letter row: the brand's logo when it has one (Ruling 430), else its
+ * initials, or the GroNext mark.
+ */
 function Mark({ brand }: { brand: string | null }) {
+  const slug = letterLogoSlug(brand);
+  if (slug !== null)
+    return (
+      <span className="lt-mark is-logo" aria-hidden="true">
+        <BrandLogo slug={slug} box={{ w: 36, h: 24 }} fill={0.7} decorative />
+      </span>
+    );
   return (
     <span className={cx('lt-mark', brand === null && 'is-gronext')} aria-hidden="true">
       {brandMark(brand)}

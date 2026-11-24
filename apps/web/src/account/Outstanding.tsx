@@ -28,6 +28,7 @@ import { AgeingBar, BigAmount, HelpCard, Short, Skeleton, StatusBadge, TypeChip,
 import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
 import { useUsageView } from '../usage';
+import './phase4.css';
 
 /**
  * Ruling R15: the email-identical total, named for what it holds: "Total outstanding (incl.

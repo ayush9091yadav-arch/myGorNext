@@ -19,6 +19,8 @@ import {
   type OrderDetail,
   type OrderSummary,
   type OrderTrackerStep,
+  ORDER_STATE_TONE,
+  statusEdge,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { istParts } from '../account/ui';
@@ -64,7 +66,10 @@ export function OrdersView({
         </Block>
       ) : (
         items.map((x) => (
-          <View key={x.id} style={l.cardBox}>
+          <View
+            key={x.id}
+            style={[l.cardBox, { borderLeftColor: statusEdge(ORDER_STATE_TONE[x.state]) }]}
+          >
             <Pressable
               accessibilityRole="link"
               accessibilityLabel={`Order ${x.ref}`}
@@ -618,7 +623,15 @@ export function OrderScreen({
 
 const l = StyleSheet.create({
   ready: { fontFamily: fontFamily.semibold, color: t.green700 },
-  cardBox: { backgroundColor: t.surface },
+  // Ruling 430: each order a white card with a 4 px status edge by its state's tone
+  cardBox: {
+    marginHorizontal: 12,
+    marginTop: 10,
+    overflow: 'hidden',
+    borderLeftWidth: 4,
+    borderRadius: r.card,
+    backgroundColor: t.surface,
+  },
   card: { gap: 6, padding: 16, backgroundColor: t.surface },
   rowBuy: { paddingHorizontal: 16, paddingBottom: 14 },
   lineBuy: { marginTop: 8 },

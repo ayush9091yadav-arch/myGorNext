@@ -25,7 +25,7 @@ import {
   type Me,
 } from '@mygronext/shared';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { fontFamily, home, r, t, TARGET } from '../theme';
 import { Icon, type IconName } from './icons';
 import { OrdersRail } from '../ordering/OrdersRail';
 import { MyOrderIssues } from '../ordering/OrderHelp';
@@ -209,7 +209,10 @@ export function YouLinkList({
           onPress={() => onPick(x.key)}
           style={[a.link, i > 0 && a.linkSep]}
         >
-          <Icon name={x.icon} size={20} color={t.ink700} />
+          {/* Ruling 430: a 32 px tinted icon circle */}
+          <View style={a.linkIc}>
+            <Icon name={x.icon} size={18} color={home.icon} />
+          </View>
           <Text style={a.linkText}>{x.label}</Text>
           <Icon name="chevron" size={16} color={t.ink500} />
         </Pressable>
@@ -608,7 +611,15 @@ const a = StyleSheet.create({
   dueFig: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.ink900 },
   foot: { alignItems: 'center', paddingVertical: 16 },
   logo: { height: 22, width: 124 },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
+  linkIc: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: home.iconBg,
+  },
   linkSep: { borderTopWidth: 1, borderTopColor: t.line200 },
   linkText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
   lede: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },

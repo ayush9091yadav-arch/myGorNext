@@ -97,3 +97,26 @@ export function allBrands<T extends { name: string; count: number }>(brands: rea
     .filter((b) => b.count > 0)
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 }
+
+/**
+ * Ruling 430: the 4 px status edge on a row (You, Orders, Outstanding; Home's open bills): by a
+ * badge's tone or an order's tone. Overdue / declined red, due soon / on hold amber, done green,
+ * the rest the plain line.
+ */
+export function statusEdge(tone: string): string {
+  switch (tone) {
+    case 'overdue':
+    case 'red':
+      return '#B12704';
+    case 'soon':
+    case 'amber':
+      return '#FFA41C';
+    case 'paid':
+    case 'credit':
+    case 'green':
+    case 'billed':
+      return '#067D62';
+    default:
+      return '#DDDDDD';
+  }
+}

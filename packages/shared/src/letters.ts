@@ -1,3 +1,4 @@
+import { hasBrandLogo } from './brand-kit.js';
 import { z } from 'zod';
 import { isoDate } from './account.js';
 import { withAsOf } from './asof.js';
@@ -193,6 +194,20 @@ export function letterMeta(l: Pick<LetterCard, 'kind' | 'letterDate' | 'validTil
 }
 
 /** Initials for the brand tile (no brand logos are synced): "HP", "LG", "Bosch" -> "BO". */
+/**
+ * Ruling 430: a letter's brand logo, by the brand's name as the letter carries it ("HP", "DELL
+ * COMMERCIAL"): the catalogue slug when that brand has a logo file, else null (the initials stay).
+ */
+export function letterLogoSlug(name: string | null): string | null {
+  if (name === null) return null;
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return hasBrandLogo(slug) ? slug : null;
+}
+
 export function brandMark(name: string | null): string {
   if (name === null) return 'G';
   const words = name.trim().split(/\s+/).filter(Boolean);

@@ -40,6 +40,7 @@ import { justSent } from './CheckoutPage';
 import { OrderHelp } from './OrderHelp';
 import { PickupFacts } from './DeliveryChoice';
 import './orders.css';
+import '../account/phase4.css';
 import { useUsageView } from '../usage';
 
 /** Ruling 397: grey waiting, amber part-way or on hold, green approved, green + check billed, red declined. */
