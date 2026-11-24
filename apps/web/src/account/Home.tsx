@@ -247,7 +247,16 @@ export function Home() {
 
         <LettersStrip />
 
-        <AccountNotice q={q} />
+        {/* review P1 point 64: a failed read keeps the account card's box, the block inside */}
+        {q.state !== 'error' && q.state !== 'not_found' && <AccountNotice q={q} />}
+        {(q.state === 'error' || q.state === 'not_found') && (
+          <div className="home-grid">
+            <section className="mod acct-mod" aria-labelledby="h-acct">
+              <SectionHeader id="h-acct" title="Your account" />
+              <AccountNotice q={q} level={3} />
+            </section>
+          </div>
+        )}
         {(q.state === 'ok' || q.state === 'loading') && (
           <div className="home-grid">
             {s && q.asOf && (

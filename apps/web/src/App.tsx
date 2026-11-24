@@ -10,12 +10,14 @@ function Root() {
     return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
   if (state.status === 'unreachable')
     return (
-      <main className="boot">
-        <p>myGroNext could not be reached. Check your connection.</p>
-        <button type="button" className="btn primary" onClick={() => void reload()}>
-          Try again
-        </button>
-      </main>
+      <div className="app busy-page">
+        <main className="boot busy-main">
+          <p>myGroNext could not be reached. Check your connection.</p>
+          <button type="button" className="btn primary" onClick={() => void reload()}>
+            <span className="btn-label">Try again</span>
+          </button>
+        </main>
+      </div>
     );
   // `epoch` remounts each tree after a sign-out, so nothing from the last session survives.
   if (state.status === 'signed_out') return <LoginPage key={epoch} onDone={() => void reload()} />;

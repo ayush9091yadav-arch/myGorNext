@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  BUSY_TEXT,
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   WITHHELD_TEXT,
@@ -17,6 +16,7 @@ import {
   type PriceWithheld,
 } from '@mygronext/shared';
 import { istParts } from '../account/format';
+import { ErrorState } from '../account/EmptyState';
 import { Icon, type IconName } from '../account/icons';
 import { Skeleton, cx, type SkeletonShape } from '../account/ui';
 import { AddToCart } from '../orders/AddToCart';
@@ -393,14 +393,7 @@ export function CatalogueNotice({
         </p>
       );
     case 'error':
-      return (
-        <div className="acct-notice bad" role="status">
-          {/* review P0 point 63: refused as busy, not a connection problem */}
-          <p>{q.code === 'rate_limited' ? BUSY_TEXT : 'The catalogue could not be loaded.'}</p>
-          <button type="button" className="link" onClick={q.retry}>
-            Try again
-          </button>
-        </div>
-      );
+      // review P1 point 64: the error block (busy says busy, never "check your connection")
+      return <ErrorState what="The catalogue" code={q.code} onRetry={q.retry} />;
   }
 }

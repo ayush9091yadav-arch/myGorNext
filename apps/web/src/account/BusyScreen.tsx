@@ -18,7 +18,9 @@ export function BusyScreen({ seconds, onRetry }: { seconds: number; onRetry: () 
     if (left === 0) onRetry();
   }, [left, onRetry]);
   return (
-    <div className="busy-page">
+    // `app`: the signed-in frame's look, so Try again is the standard yellow main button
+    // (`.app .btn.primary`, review P1), full width up to 320 px, not a bare link-like button.
+    <div className="app busy-page">
       <header className="band busy-band">
         <span className="busy-logo">
           <img src={logo} alt="myGroNext" width={132} height={23} />

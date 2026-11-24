@@ -1,10 +1,4 @@
-import {
-  OutstandingResponse,
-  callUrl,
-  can,
-  formatDmy,
-  OPENING_CHEQUES_LABEL,
-} from '@mygronext/shared';
+import { OutstandingResponse, can, formatDmy, OPENING_CHEQUES_LABEL } from '@mygronext/shared';
 import { useState } from 'react';
 import { useMe, useSession } from '../session';
 import { MyOrderIssues } from '../orders/OrderHelp';
@@ -32,12 +26,15 @@ function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: 
 }
 
 /**
- * Account, in the manner of a shopping app's "You" page (design 22-11-2026): who is signed in and
- * for which firm, shortcuts, cheques in hand, the device list, help, and Log out last (Ruling 417). Never a credit limit; no
- * "Pay now". Ruling 399: no ledger part (no Statements shortcut, no year's tally from the ledger,
- * no receipts list).
+ * You (was Account; review P1 point 58), in the manner of a shopping app's "You" page (design
+ * 22-11-2026): who is signed in and for which firm, the rows, cheques in hand, the device list,
+ * help, and Log out last (Ruling 417). Review P1 point 59: the rows are Orders, Wish List,
+ * Letters, Deliveries, Message settings, Devices and Report a problem, each as the role and the
+ * features allow; no Documents (a tab), Call GroNext (in the band) or Switch firm (in the strip).
+ * Never a credit limit; no "Pay now". Ruling 399: no ledger part (no Statements shortcut, no
+ * year's tally from the ledger, no receipts list).
  */
-export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
+export function Account() {
   const me = useMe();
   const { view: seesOrders } = useOrdering();
   const { logout } = useSession();
@@ -81,25 +78,16 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
       </div>
 
       <ul className="you-links" aria-label="Shortcuts">
-        <Shortcut href="#documents" icon="documents" label="Documents" />
+        {seesOrders && <Shortcut href="#orders" icon="orders" label="Orders" />}
         {/* Ruling 400: every role's own Wish List. */}
-        <Shortcut href="#wishlist" icon="heart" label="Your Wish List" />
+        <Shortcut href="#wishlist" icon="heart" label="Wish List" />
         {can(me.role, 'letters.view') && <Shortcut href="#letters" icon="letter" label="Letters" />}
         {me.features.deliveries && <Shortcut href="#deliveries" icon="box" label="Deliveries" />}
+        {me.features.messages && (
+          <Shortcut href="#message-settings" icon="bell" label="Message settings" />
+        )}
         <Shortcut href="#devices" icon="devices" label="Devices" />
         <Shortcut href="#report" icon="help" label="Report a problem" />
-        <Shortcut href={callUrl()} icon="phone" label="Call GroNext" />
-        {onSwitchFirm && (
-          <li>
-            <button type="button" className="you-link" onClick={onSwitchFirm}>
-              <span className="you-ic" aria-hidden="true">
-                <Icon name="switch" size={18} />
-              </span>
-              <span className="you-label">Switch firm</span>
-              <Icon name="chevron" size={16} className="you-go" />
-            </button>
-          </li>
-        )}
       </ul>
 
       <div className="you-grid">

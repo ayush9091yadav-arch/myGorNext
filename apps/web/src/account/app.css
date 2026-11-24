@@ -89,10 +89,44 @@
     calc(var(--gut) + var(--sa-l));
   border-bottom: 1px solid var(--line-300);
 }
-.band-logo {
+.band-id {
   grid-area: logo;
+  min-width: 0;
+}
+.band-logo {
   display: block;
   padding: 6px 0;
+}
+/* Review P1 point 12 (Ruling 432 Part C): off the firm strip's pages, the firm's name is one
+   12 px line under the logo; it hides once the page scrolls. */
+.band-firm {
+  max-width: 60vw;
+  margin-top: -6px;
+  overflow: hidden;
+  color: var(--ink-700);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.band.is-scrolled .band-firm {
+  display: none;
+}
+/* Review P1 point 64: the offline bar, one thin line at the top of the band (as on the phone),
+   in the calm note colours */
+.offline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px calc(var(--gut) + var(--sa-r)) 5px calc(var(--gut) + var(--sa-l));
+  border-bottom: 1px solid var(--color-note-edge);
+  background: var(--color-note-bg);
+  color: var(--ink-900);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
 }
 .band-logo img {
   display: block;
@@ -2032,7 +2066,7 @@ h2[tabindex='-1']:focus {
   text-align: center;
 }
 
-/* review P0 point 63: the busy page keeps the band and the logo (outside .app: its own gutter
+/* review P0 point 63: the busy page keeps the band and the logo (outside the Shell: its own gutter
    and the app font on the button) */
 .busy-page {
   --gut: 16px;
@@ -2061,10 +2095,12 @@ h2[tabindex='-1']:focus {
 .busy-main {
   min-height: calc(100svh - 54px);
 }
-.busy-main .btn {
+/* review P1: Try again is the standard yellow main button, full width up to 320 px */
+.app .busy-main .btn.primary {
   justify-self: center;
-  min-width: 160px;
-  min-height: 44px;
+  width: min(320px, calc(100vw - 48px));
+  min-height: 48px;
+  padding: 0 24px;
 }
 
 /* ---------------- the date picker (DateRange) ---------------- */
@@ -2291,6 +2327,13 @@ h2[tabindex='-1']:focus {
     background: var(--tile-50);
   }
 
+  /* review P1 point 58: on a computer You is the band's menu, never a second tab as well */
+  .tabbar li.tab-you {
+    display: none;
+  }
+  .band-firm {
+    max-width: 240px;
+  }
   /* the tab row continues the band */
   .tabbar {
     position: static;

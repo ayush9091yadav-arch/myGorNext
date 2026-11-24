@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { BUSY_TEXT } from '@mygronext/shared';
 import { istParts } from './format';
+import { ErrorState } from './EmptyState';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 
@@ -38,7 +38,16 @@ export function AsOf({ asOf, extra }: { asOf: string; extra?: string }) {
  * failed load. Renders nothing once the figures are in. `loading`: a page's own skeleton
  * (Ruling 406) in place of the loading line.
  */
-export function AccountNotice({ q, loading }: { q: AccountQuery<unknown>; loading?: ReactNode }) {
+export function AccountNotice({
+  q,
+  loading,
+  level,
+}: {
+  q: AccountQuery<unknown>;
+  loading?: ReactNode;
+  /** Review P1 point 64: 3 when the error block sits inside a module (Home). */
+  level?: 2 | 3;
+}) {
   switch (q.state) {
     case 'ok':
     case 'off':
@@ -67,16 +76,14 @@ export function AccountNotice({ q, loading }: { q: AccountQuery<unknown>; loadin
     }
     case 'not_found':
     case 'error':
+      // review P1 point 64: the error block (busy says busy, never "check your connection")
       return (
-        <div className="acct-notice bad" role="status">
-          {/* review P0 point 63: refused as busy, not a connection problem */}
-          <p>
-            {q.code === 'rate_limited' ? BUSY_TEXT : 'Your account figures could not be loaded.'}
-          </p>
-          <button type="button" className="link" onClick={q.retry}>
-            Try again
-          </button>
-        </div>
+        <ErrorState
+          what="Your account figures"
+          code={q.code}
+          onRetry={q.retry}
+          {...(level ? { level } : {})}
+        />
       );
   }
 }

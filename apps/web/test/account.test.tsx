@@ -89,13 +89,13 @@ async function signedIn(m: Me = me()) {
 /** Devices from Home: the Account tab, then its Devices shortcut (Home has no quick actions). */
 async function openYou(user: ReturnType<typeof userEvent.setup>) {
   const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-  await user.click(nav.getByRole('link', { name: 'Account' }));
+  await user.click(nav.getByRole('link', { name: 'You' }));
   await screen.findByRole('list', { name: 'Shortcuts' });
 }
 
 async function openDevices(user: ReturnType<typeof userEvent.setup>) {
   const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-  await user.click(nav.getByRole('link', { name: 'Account' }));
+  await user.click(nav.getByRole('link', { name: 'You' }));
   const shortcuts = await screen.findByRole('list', { name: 'Shortcuts' });
   await user.click(within(shortcuts).getByRole('link', { name: 'Devices' }));
 }
@@ -108,7 +108,7 @@ describe('session', () => {
     // the Account page lists the devices, so opening it makes the call that answers 401
     await user.click(
       within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
-        name: 'Account',
+        name: 'You',
       }),
     );
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();

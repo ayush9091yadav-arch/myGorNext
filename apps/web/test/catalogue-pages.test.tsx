@@ -712,9 +712,14 @@ describe('catalogue: home rails', () => {
       'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
       'GET /catalogue/home': [b.reply],
     });
-    await user.click(screen.getByRole('button', { name: 'Switch firm' }));
+    // review P1 point 12: the firm strip (Switch firm) is on Home, not on the bought list
+    expect(screen.queryByRole('button', { name: 'Switch firm' })).toBeNull();
+    window.location.hash = '#';
+    await user.click(await screen.findByRole('button', { name: 'Switch firm' }));
     await user.click(screen.getByRole('button', { name: FIRM_B.name }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
+    window.location.hash = '#bought';
+    await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('link', { name: /Nimbus Book 3/ })).toBeNull();
     b.release();
     expect(await screen.findByRole('link', { name: /Nimbus Book 8/ })).toBeInTheDocument();

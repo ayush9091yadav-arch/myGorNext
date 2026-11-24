@@ -146,6 +146,13 @@ const PATHS = {
       <circle cx="16.5" cy="17.5" r="1.6" />
     </>
   ),
+  /** Review P1 point 64: the error block's icon, a circled "!". */
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5v5.5M12 16.4v.1" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="8.5" />

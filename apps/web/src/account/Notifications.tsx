@@ -219,7 +219,7 @@ function MessageSettings() {
   };
 
   return (
-    <section className="mod note-settings" aria-labelledby={`${ids}-h`}>
+    <section id="message-settings" className="mod note-settings" aria-labelledby={`${ids}-h`}>
       <SectionHeader id={`${ids}-h`} title="WhatsApp messages" level={3} />
       {state === 'loading' ? (
         <Skeleton rows={3} />

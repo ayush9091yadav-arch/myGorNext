@@ -37,11 +37,11 @@ const tabs = () =>
 describe('catalogue: shell', () => {
   it('six phone tabs with Shop', async () => {
     await signedIn();
-    expect(tabs()).toEqual(['Home', 'Shop', 'Outstanding', 'Documents', 'Account']);
+    expect(tabs()).toEqual(['Home', 'Shop', 'Outstanding', 'Documents', 'You']);
     expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '#shop');
     cleanup();
     await signedIn(as('viewer'));
-    expect(tabs()).toEqual(['Home', 'Shop', 'Outstanding', 'Documents', 'Account']);
+    expect(tabs()).toEqual(['Home', 'Shop', 'Outstanding', 'Documents', 'You']);
   });
 
   it('band search opens product results and offers the document lookup for numbers', async () => {
