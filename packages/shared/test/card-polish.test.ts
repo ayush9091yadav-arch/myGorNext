@@ -102,6 +102,13 @@ describe('cardTitle (Ruling 422 b)', () => {
     expect(cardTitle('Air Cooler BPL (60L-BCW060CGB) Window 60L', '60L-BCW060CGB')).toBe(
       'Air Cooler BPL Window 60L',
     );
+    // a model that ends in its own bracket stays whole
+    expect(
+      cardTitle(
+        'Refrigerator Toshiba GR-RS696WE-PMI(06) SBS-563L Morandi Grey',
+        'GR-RS696WE-PMI(06)',
+      ),
+    ).toBe('Refrigerator Toshiba SBS-563L Morandi Grey');
   });
   test('the title stays whole when the model is not one word of it', () => {
     expect(cardTitle('Laptop HP Omnibook 3 Silver', '14-HT0050TU')).toBe(

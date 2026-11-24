@@ -158,6 +158,8 @@ export function cardTitle(name: string, model: string | null): string {
   const all = titleWords(name);
   const key = model.toLowerCase();
   // "(60L-BCW060CGB)" is the model in brackets: it goes with them
-  const kept = all.filter((w) => w.replace(/^[([]+|[)\],]+$/g, '').toLowerCase() !== key);
+  const kept = all.filter(
+    (w) => w.toLowerCase() !== key && w.replace(/^[([]+|[)\],]+$/g, '').toLowerCase() !== key,
+  );
   return kept.length === all.length || kept.length < 2 ? name : kept.join(' ');
 }
