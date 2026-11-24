@@ -72,7 +72,11 @@ function KeepCard({
   open: (r: ShopRoute) => void;
   size: { card: number; area: number; row: boolean };
 }) {
-  const shown = g.products.filter((p) => p.photo !== null).slice(0, KEEP_SHOPPING_THUMBS);
+  // Ruling 433 (point 78): four photos of four products, each filling its cell; with fewer, one
+  // photo filling the card (never a small picture in an empty grey slab)
+  const all = g.products.filter((p) => p.photo !== null);
+  const shown =
+    all.length >= KEEP_SHOPPING_THUMBS ? all.slice(0, KEEP_SHOPPING_THUMBS) : all.slice(0, 1);
   const tiles = mosaic(shown.length, size.area, size.row);
   const photo = (i: number) => {
     const p = shown[i];
