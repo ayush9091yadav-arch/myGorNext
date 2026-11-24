@@ -1085,18 +1085,18 @@ a.fbt-name {
 /* ---------------- Ruling 424: Amazon parity for every product card ---------------- */
 /* The rupee figure: "₹" small and raised, whole rupees bold. The size comes from where it sits. */
 .pf {
+  display: inline-block;
   font-weight: 700;
   color: var(--ink-900);
   font-variant-numeric: lining-nums;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
-.pf-sym {
-  position: relative;
-  top: -0.5em;
+.pf::first-letter {
   margin-right: 1px;
   font-size: 0.6em;
   font-weight: 500;
+  vertical-align: 0.42em;
 }
 /* the card's figure; "incl. GST" follows on the same line and wraps whole */
 .pc-price .pf {

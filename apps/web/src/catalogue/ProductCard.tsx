@@ -78,13 +78,9 @@ export function Photo({
  * whole rupees bold (never paise). The size comes from the place it sits in (CSS).
  */
 export function PriceFig({ amount, className }: { amount: string; className?: string }) {
-  const fig = rupees(amount).replace(/^₹\s*/, '');
-  return (
-    <b className={cx('pf', className)}>
-      <span className="pf-sym">₹</span>
-      {fig}
-    </b>
-  );
+  // one text node ("₹54,990"): the "₹" is sized by CSS (::first-letter), so it reads and
+  // copies as one figure
+  return <b className={cx('pf', className)}>{rupees(amount)}</b>;
 }
 
 /**
