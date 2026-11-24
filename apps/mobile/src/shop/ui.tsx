@@ -35,12 +35,13 @@ import {
   type CategoryCode,
   type MenuTile,
   type OfferCard,
+  type ProductBadge,
   type ProductCard,
   type ProductPrice,
   type PriceWithheld,
 } from '@mygronext/shared';
 import { apiUrl } from '../api/client';
-import { CardBadges, badgeWords } from './Badges';
+import { BadgeList, CardBadges, badgeWords } from './Badges';
 import { PrefetchFirst } from './prefetch';
 import { QuickAdd } from '../ordering/ui';
 import { Icon, type IconName } from '../account/icons';
@@ -157,7 +158,10 @@ export function ProductTile({
   p,
   onOpen,
   width,
+  badges,
 }: {
+  /** Ruling 421: the badges in place of the card's usual two (a brand store rail). */
+  badges?: readonly ProductBadge[];
   /** Ruling 415: a "Similar products" card carries its key specs (`why`). */
   p: ProductCard & { why?: string | null };
   onOpen: (id: string) => void;
@@ -166,14 +170,14 @@ export function ProductTile({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${p.name}${badgeWords(cardBadges(p))}`}
+      accessibilityLabel={`${p.name}${badgeWords(badges ?? cardBadges(p))}`}
       onPress={() => onOpen(p.id)}
       style={[u.card, width === -1 ? u.cardFull : width !== undefined ? { width } : u.cardHalf]}
     >
       <View>
         <Photo id={p.photo?.id} style={u.cardPhoto} />
         {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
-        <CardBadges p={p} />
+        {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
       </View>
       <Text style={u.name} numberOfLines={2}>
         {p.name}
@@ -230,16 +234,19 @@ export function ProductGrid({
 export function ProductRail({
   items,
   onOpen,
+  badges,
 }: {
   items: readonly (ProductCard & { why?: string | null })[];
   onOpen: (id: string) => void;
+  /** Ruling 421: a brand store rail's badges for each card. */
+  badges?: (p: ProductCard) => readonly ProductBadge[];
 }) {
   const width = railCardWidth(useWindowDimensions().width);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {items.map((p) => (
-        <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} />
+        <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} badges={badges?.(p)} />
       ))}
     </ScrollView>
   );
@@ -257,32 +264,43 @@ export function OfferChips({ o }: { o: Pick<OfferCard, 'type' | 'audience'> }) {
   );
 }
 
-/** The offer card (decision 120): brand, headline, title, chips, end date. Never a button. */
+/**
+ * The offer card (decision 120): brand, headline, title, chips, end date. Never a button. In the
+ * brand's own store (Ruling 421) the brand label gives way to an "Offer" badge, and the card ends
+ * with "See offer".
+ */
 export function OfferTile({
   o,
   onOpen,
   width,
+  inStore = false,
 }: {
   o: OfferCard;
   onOpen: (id: string) => void;
   width?: number;
+  inStore?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${o.brand.name}: ${o.headline}. ${o.title}`}
       onPress={() => onOpen(o.id)}
-      style={[u.oc, width !== undefined ? { width } : null]}
+      style={[u.oc, inStore && u.ocStore, width !== undefined ? { width } : null]}
     >
-      <Text style={u.ocBrand}>{o.brand.name}</Text>
-      <Text style={u.ocHead} numberOfLines={2}>
+      {inStore ? (
+        <Text style={u.ocBadge}>Offer</Text>
+      ) : (
+        <Text style={u.ocBrand}>{o.brand.name}</Text>
+      )}
+      <Text style={[u.ocHead, inStore && u.ocHeadStore]} numberOfLines={2}>
         {o.headline}
       </Text>
-      <Text style={u.ocTitle} numberOfLines={2}>
+      <Text style={u.ocTitle} numberOfLines={inStore ? 1 : 2}>
         {o.title}
       </Text>
       <OfferChips o={o} />
-      <Text style={u.sub}>Valid to {formatDmy(o.validTo)}</Text>
+      <Text style={[u.sub, inStore && u.ocDate]}>Valid to {formatDmy(o.validTo)}</Text>
+      {inStore && <Text style={u.link}>See offer</Text>}
     </Pressable>
   );
 }
@@ -655,6 +673,22 @@ export const u = StyleSheet.create({
     color: t.ink700,
   },
   ocHead: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 25, color: t.ink900 },
+  // Ruling 421: the offer in its brand's store, a white card of one height
+  ocStore: { minHeight: 200, backgroundColor: t.surface },
+  ocBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: t.btnBuy,
+    color: t.btnText,
+    fontFamily: fontFamily.bold,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  ocHeadStore: { fontSize: 18, lineHeight: 24 },
+  ocDate: { marginTop: 'auto' },
   ocTitle: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: t.ink700 },
   orow: {
     flexDirection: 'row',

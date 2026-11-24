@@ -30,16 +30,25 @@ export function OfferChips({ o }: { o: Pick<Card, 'type' | 'audience'> }) {
   );
 }
 
-/** The offer card (rails and the Offers page): brand, headline, title, chips, end date. */
-export function OfferCard({ o }: { o: Card }) {
+/**
+ * The offer card (rails and the Offers page): brand, headline, title, chips, end date. In the
+ * brand's own store (Ruling 421) the brand label gives way to an "Offer" badge, and the card
+ * ends with "See offer".
+ */
+export function OfferCard({ o, inStore = false }: { o: Card; inStore?: boolean }) {
   return (
-    <li className="oc">
+    <li className={inStore ? 'oc oc-store' : 'oc'}>
       <a href={offerHash(o.id)}>
-        <span className="oc-brand">{o.brand.name}</span>
+        {inStore ? (
+          <span className="oc-badge">Offer</span>
+        ) : (
+          <span className="oc-brand">{o.brand.name}</span>
+        )}
         <span className="oc-head">{o.headline}</span>
         <span className="oc-title">{o.title}</span>
         <OfferChips o={o} />
         <span className="oc-date">Valid to {formatDmy(o.validTo)}</span>
+        {inStore && <span className="oc-see">See offer</span>}
       </a>
     </li>
   );

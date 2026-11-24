@@ -1,18 +1,42 @@
-import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import {
   BRAND_STORE_LETTERS,
+  BRAND_STORE_TILES_MAX,
   BRAND_STORE_TITLE,
   BrandStoreResponse,
   LettersResponse,
   NO_PRICE_ROLE,
   ProductsResponse,
+  brandCountLineShort,
+  brandSearchHint,
+  storeCardBadges,
+  brandRails,
+  brandSearchLabel,
   brandSectionQuery,
   brandStorePath,
   brandStoreSections,
-  brandTagline,
+  brandTabs,
   can,
   productsPath,
+  productsText,
+  wordmark,
   type BrandStore,
   type BrandStoreSection,
   type LetterCard,
@@ -25,7 +49,8 @@ import { LetterRow } from '../account/LettersScreen';
 import { Chip, SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { OrderingContext } from '../ordering/context';
-import { cardGap, fontFamily, r, t } from '../theme';
+import { Icon } from '../account/icons';
+import { cardGap, fontFamily, t } from '../theme';
 import { recordUsage, useUsageView } from '../usage';
 import { SORT_CHIP, mayPrice, sortChips, type ShopNav } from './model';
 import { m_ } from './ShopScreens';
@@ -49,6 +74,7 @@ export const brandStoreQueryPath = (slug: string, group?: string): string =>
 function AllProducts({
   slug,
   group,
+  title,
   total,
   role,
   nav,
@@ -56,6 +82,8 @@ function AllProducts({
 }: {
   slug: string;
   group?: string;
+  /** "All products", or the picked group's name (Ruling 421). */
+  title: string;
   total: number;
   role: Role;
   nav: ShopNav;
@@ -101,9 +129,9 @@ function AllProducts({
   };
 
   return (
-    <Sheet label={BRAND_STORE_TITLE.all}>
+    <Sheet label={title}>
       <SectionHeader
-        title={`${BRAND_STORE_TITLE.all} (${total})`}
+        title={`${title} (${total})`}
         link="Filters"
         onLink={() => {
           mark();
@@ -147,33 +175,190 @@ function AllProducts({
   );
 }
 
-/** The band: the brand's name as a wordmark on a soft amber wash, its top product photo. */
-function Band({ d, role }: { d: BrandStore; role: Role }) {
+/** Ruling 421: the brand's wordmark tile (no logo until a brand confirms one, decision 105). */
+function Wordmark({ name }: { name: string }) {
+  // a wide box, like Amazon's logo slot
+  const w = wordmark(name, 96, 56);
   return (
-    <View style={b.band}>
-      <View style={b.edge} />
-      <View style={b.bandText}>
-        <Text style={b.kicker}>Brand store</Text>
-        <Text style={b.name} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit>
+    <View style={b.mark} importantForAccessibility="no-hide-descendants">
+      {w.lines.map((l) => (
+        <Text
+          key={l}
+          style={[b.markText, { fontSize: w.size, lineHeight: Math.round(w.size * 1.1) }]}
+        >
+          {l}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+/** Ruling 421: the brand panel: the wordmark tile, the name and the real count line. */
+function Hero({ d, role }: { d: BrandStore; role: Role }) {
+  return (
+    <View style={b.hero}>
+      <Wordmark name={d.brand.name} />
+      <View style={b.heroText}>
+        <Text style={b.name} accessibilityRole="header" numberOfLines={2}>
           {d.brand.name}
         </Text>
-        <Text style={b.tag}>{brandTagline(d.categories)}</Text>
+        <Text style={b.line} numberOfLines={1}>
+          {brandCountLineShort(d)}
+        </Text>
         {!mayPrice(role) && <Text style={b.note}>{NO_PRICE_ROLE}</Text>}
       </View>
-      {d.banner.photo && (
-        <View style={b.art} importantForAccessibility="no-hide-descendants">
-          <Photo id={d.banner.photo.id} label="" />
+    </View>
+  );
+}
+
+/** The store search's state, kept by the screen (the view stays hook-free). */
+export interface StoreSearch {
+  open: boolean;
+  words: string;
+  setOpen: (open: boolean) => void;
+  setWords: (words: string) => void;
+}
+
+/**
+ * Ruling 421: the store bar, pinned under the screen's top: the tabs (All, the groups, Offers),
+ * scrolling sideways, and the brand's search (an icon that opens the field over the tabs).
+ */
+function Bar({
+  d,
+  group,
+  onGroup,
+  toOffers,
+  search,
+  onSearch,
+}: {
+  d: BrandStore;
+  group: string | undefined;
+  onGroup: (g: string | undefined) => void;
+  toOffers: () => void;
+  search: StoreSearch;
+  onSearch: (q: string) => void;
+}) {
+  const label = brandSearchLabel(d.brand.name);
+  const tabs = brandTabs(d);
+  // one group: no tabs, so the bar is the search field itself
+  if (search.open || tabs.length === 0)
+    return (
+      <View style={b.bar}>
+        <View style={b.searchRow}>
+          <TextInput
+            style={b.field}
+            value={search.words}
+            onChangeText={search.setWords}
+            placeholder={brandSearchHint(d.brand.name)}
+            placeholderTextColor={t.ink600}
+            accessibilityLabel={label}
+            autoFocus={tabs.length > 0}
+            returnKeyType="search"
+            maxLength={120}
+            onSubmitEditing={() => onSearch(search.words)}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Search"
+            onPress={() => onSearch(search.words)}
+            style={b.go}
+          >
+            <Icon name="search" size={20} color={t.btnText} />
+          </Pressable>
+          {tabs.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close search"
+              onPress={() => search.setOpen(false)}
+              style={b.iconBtn}
+            >
+              <Icon name="close" size={20} color={t.ink900} />
+            </Pressable>
+          )}
         </View>
-      )}
+      </View>
+    );
+  return (
+    <View style={b.bar}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={b.tabs}
+        accessibilityRole="tablist"
+        accessibilityLabel={`${d.brand.name} store`}
+        style={b.tabsScroll}
+      >
+        {tabs.map((x) => {
+          if (x.key === 'offers')
+            return (
+              <Pressable
+                key={x.key}
+                accessibilityRole="button"
+                accessibilityLabel="Offers"
+                onPress={toOffers}
+                style={b.tab}
+              >
+                <Text style={[b.tabText, b.tabOffers]}>{x.label}</Text>
+              </Pressable>
+            );
+          const g = 'group' in x ? x.group : undefined;
+          const on = group === g;
+          return (
+            <Pressable
+              key={x.key}
+              accessibilityRole="tab"
+              accessibilityLabel={x.label}
+              accessibilityState={{ selected: on }}
+              onPress={() => onGroup(g)}
+              style={b.tab}
+            >
+              <Text style={[b.tabText, on && b.tabTextOn]}>{x.label}</Text>
+              {on && <View style={b.tabLine} />}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={() => search.setOpen(true)}
+        style={b.iconBtn}
+      >
+        <Icon name="search" size={22} color={t.ink900} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** Ruling 421: "Shop by category", a tile per group with a real product photo of it. */
+function Tiles({ d, onGroup }: { d: BrandStore; onGroup: (g: string) => void }) {
+  return (
+    <View style={b.tiles}>
+      {d.groups.slice(0, BRAND_STORE_TILES_MAX).map((g, _i, all) => (
+        <Pressable
+          key={g.slug}
+          accessibilityRole="button"
+          accessibilityLabel={`${g.name}, ${productsText(g.count)}`}
+          onPress={() => onGroup(g.slug)}
+          style={[b.tile, all.length === 3 && b.tileThree]}
+        >
+          <Photo id={g.photo?.id ?? null} style={b.tilePhoto} />
+          <Text style={b.tileName} numberOfLines={1}>
+            {g.name}
+          </Text>
+          <Text style={b.tileN}>{productsText(g.count)}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 /**
- * Ruling 418: a brand's store (the `brand` Shop route): the band, the type chips (a chip narrows
- * the store), the brand's live offers (ending soonest first, never a price), Bestsellers, New
- * launches, Bundles, All products and its latest letters. Each section hides when empty. Read
- * through the query cache, so it opens offline from the saved copy (Ruling 396). Never stock.
+ * Ruling 418 as Amazon's brand stores (Ruling 421; the `brand` Shop route): the brand panel, the
+ * store bar (pinned; tabs and search), the brand's live offers (ending soonest first, never a
+ * price), Shop by category, Bestsellers, New launches, Bundles (a product in one rail only), All
+ * products and its latest letters. Each section hides when empty. Read through the query cache,
+ * so it opens offline from the saved copy (Ruling 396). Never stock; no ratings.
  */
 export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role; nav: ShopNav }) {
   const [group, setGroup] = useState<string | undefined>(undefined);
@@ -190,6 +375,10 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
     marked.add(s);
     recordUsage('brand_view', slug, s);
   };
+  const [open, setOpen] = useState(false);
+  const [words, setWords] = useState('');
+  const scroll = useRef<ScrollViewInstance>(null);
+  const at = useRef({ y: 0, bar: 0, offers: 0 });
   const mayLetters = can(role, 'letters.view') && nav.openLetters !== undefined;
   const lq = useAccountQuery(mayLetters && d ? '/letters' : null, LettersResponse);
   const letters =
@@ -211,14 +400,31 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
       role={role}
       nav={nav}
       group={group}
-      onGroup={setGroup}
+      onGroup={(g) => {
+        setGroup(g);
+        // back to the top of the store's content when the bar is pinned (no jump otherwise)
+        if (at.current.y > at.current.bar) scroll.current?.scrollTo({ y: at.current.bar });
+      }}
       letters={letters}
       mark={mark}
       asOf={q.asOf ?? last?.asOf}
+      search={{ open, words, setOpen, setWords }}
+      toOffers={() => scroll.current?.scrollTo({ y: Math.max(0, at.current.offers - 56) })}
+      onOffersAt={(y) => {
+        at.current.offers = y;
+      }}
+      onBarAt={(y) => {
+        at.current.bar = y;
+      }}
+      onScrollY={(y) => {
+        at.current.y = y;
+      }}
+      scrollRef={scroll}
       all={(total) => (
         <AllProducts
           slug={slug}
           group={group}
+          title={d.groups.find((g) => g.slug === group)?.name ?? BRAND_STORE_TITLE.all}
           total={total}
           role={role}
           nav={nav}
@@ -240,6 +446,12 @@ export function BrandStoreView({
   mark,
   asOf,
   all,
+  search,
+  toOffers,
+  onOffersAt,
+  onBarAt,
+  onScrollY,
+  scrollRef,
 }: {
   d: BrandStore;
   role: Role;
@@ -251,10 +463,16 @@ export function BrandStoreView({
   mark: (s: BrandStoreSection) => void;
   asOf?: string;
   all: (total: number) => ReactNode;
+  search: StoreSearch;
+  toOffers: () => void;
+  onOffersAt: (y: number) => void;
+  onBarAt?: (y: number) => void;
+  onScrollY?: (y: number) => void;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const slug = d.brand.slug;
-  const setGroup = onGroup;
-  const sections = brandStoreSections(d, letters?.length ?? null);
+  const sections = brandStoreSections(d, letters?.length ?? null, group);
+  const rails = brandRails(d);
   const has = (s: BrandStoreSection) => sections.includes(s);
   const product = (s: BrandStoreSection) => (id: string) => {
     mark(s);
@@ -266,84 +484,100 @@ export function BrandStoreView({
     mark(s);
     nav.open({ name: 'products', query });
   };
+  const pick = (g: string | undefined) => {
+    mark('groups');
+    onGroup(g);
+  };
   const total = d.groups.reduce((n, g) => n + g.count, 0);
+  const onSearch = (words: string) => {
+    const q = words.trim();
+    if (q) nav.open({ name: 'products', query: { q, brand: slug } });
+  };
 
   return (
-    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+    <ScrollView
+      ref={scrollRef}
+      style={m_.scroll}
+      contentContainerStyle={m_.body}
+      stickyHeaderIndices={[2]}
+      scrollEventThrottle={64}
+      onScroll={(e) => onScrollY?.(e.nativeEvent.contentOffset.y)}
+    >
       <BackRow label={nav.backLabel} onPress={nav.back} />
-      <View style={b.head}>
-        <Band d={d} role={role} />
-        {has('groups') && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={b.chips}
-            accessibilityLabel={`Types from ${d.brand.name}`}
-          >
-            <Chip
-              label="All"
-              count={total}
-              on={group === undefined}
-              onPress={() => {
-                mark('groups');
-                setGroup(undefined);
-              }}
-            />
-            {d.groups.map((g) => (
-              <Chip
-                key={g.slug}
-                label={g.name}
-                count={g.count}
-                on={group === g.slug}
-                onPress={() => {
-                  mark('groups');
-                  setGroup(group === g.slug ? undefined : g.slug);
-                }}
-              />
-            ))}
-          </ScrollView>
-        )}
+      <Hero d={d} role={role} />
+      <View onLayout={(e) => onBarAt?.(e.nativeEvent.layout.y)}>
+        <Bar
+          d={d}
+          group={group}
+          onGroup={pick}
+          toOffers={() => {
+            mark('offers');
+            toOffers();
+          }}
+          search={search}
+          onSearch={onSearch}
+        />
       </View>
       {has('offers') && (
-        <Sheet label={BRAND_STORE_TITLE.offers}>
-          <SectionHeader
-            title={BRAND_STORE_TITLE.offers}
-            link="See all"
-            onLink={() => {
-              mark('offers');
-              nav.open({ name: 'offers', filter: { brand: slug } });
-            }}
-          />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={b.offers}
-          >
-            {d.offers.map((o) => (
+        <View onLayout={(e) => onOffersAt(e.nativeEvent.layout.y)}>
+          <Sheet label={BRAND_STORE_TITLE.offers}>
+            <SectionHeader
+              title={BRAND_STORE_TITLE.offers}
+              link={d.offers.length > 3 ? 'See all' : undefined}
+              onLink={() => {
+                mark('offers');
+                nav.open({ name: 'offers', filter: { brand: slug } });
+              }}
+            />
+            {d.offers.length === 1 && d.offers[0] ? (
               <OfferTile
-                key={o.id}
-                o={o}
-                width={260}
+                o={d.offers[0]}
+                inStore
                 onOpen={(id) => {
                   mark('offers');
                   nav.open({ name: 'offer', id });
                 }}
               />
-            ))}
-          </ScrollView>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={b.offers}
+              >
+                {d.offers.map((o) => (
+                  <OfferTile
+                    key={o.id}
+                    o={o}
+                    width={280}
+                    inStore
+                    onOpen={(id) => {
+                      mark('offers');
+                      nav.open({ name: 'offer', id });
+                    }}
+                  />
+                ))}
+              </ScrollView>
+            )}
+          </Sheet>
+        </View>
+      )}
+      {has('groups') && (
+        <Sheet label={BRAND_STORE_TITLE.groups}>
+          <SectionHeader title={BRAND_STORE_TITLE.groups} />
+          <Tiles d={d} onGroup={pick} />
         </Sheet>
       )}
       {(
         [
-          ['bestsellers', d.bestsellers],
-          ['new', d.newLaunches],
-          ['bundles', d.bundles],
+          ['bestsellers', rails.bestsellers],
+          ['new', rails.newLaunches],
+          ['bundles', rails.bundles],
         ] as const
       ).map(([s, items]) =>
         has(s) ? (
           <Sheet key={s} label={BRAND_STORE_TITLE[s]}>
             <SectionHeader title={BRAND_STORE_TITLE[s]} link="See all" onLink={seeAll(s)} />
-            <ProductRail items={items} onOpen={product(s)} />
+            <ProductRail items={items} onOpen={product(s)} badges={(p) => storeCardBadges(p, s)} />
           </Sheet>
         ) : null,
       )}
@@ -376,43 +610,91 @@ export function BrandStoreView({
 }
 
 const b = StyleSheet.create({
-  head: { backgroundColor: t.cardBg },
-  band: {
+  // Ruling 421: a white panel, no wash, no coloured edge, no kicker
+  hero: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 18,
-    paddingLeft: 22,
-    paddingRight: 16,
-    backgroundColor: t.amber100,
-    overflow: 'hidden',
+    gap: 14,
+    minHeight: 96,
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+    backgroundColor: t.cardBg,
   },
-  edge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, backgroundColor: t.amber500 },
-  bandText: { flex: 1, gap: 2 },
-  kicker: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: t.amber800 },
-  name: {
-    fontFamily: fontFamily.bold,
-    fontSize: 38,
-    lineHeight: 42,
-    letterSpacing: -1.2,
-    color: t.ink900,
+  mark: {
+    width: 96,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: t.btnSecondaryEdge,
+    borderRadius: 12,
+    backgroundColor: t.surface,
   },
-  tag: {
-    marginTop: 4,
-    fontFamily: fontFamily.regular,
-    fontSize: 13,
-    lineHeight: 18,
-    color: t.ink700,
-  },
+  markText: { fontFamily: fontFamily.bold, color: t.btnText, letterSpacing: -0.5 },
+  heroText: { flex: 1, gap: 2 },
+  name: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.btnText },
+  line: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink600 },
   note: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
-  art: {
-    width: 104,
-    height: 104,
-    borderRadius: r.card,
-    overflow: 'hidden',
-    backgroundColor: t.photoBg,
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    paddingLeft: 4,
+    borderTopWidth: 1,
+    borderTopColor: t.line200,
+    borderBottomWidth: 1,
+    borderBottomColor: t.btnSecondaryEdge,
+    backgroundColor: t.cardBg,
   },
-  chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  tabsScroll: { flex: 1 },
+  tabs: { alignItems: 'stretch' },
+  tab: {
+    minWidth: 44,
+    height: 46,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.btnText },
+  tabTextOn: { fontFamily: fontFamily.bold },
+  tabOffers: { fontFamily: fontFamily.semibold, color: t.amber800 },
+  tabLine: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 0,
+    height: 3,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    backgroundColor: t.btnBuy,
+  },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  searchRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12 },
+  field: {
+    flex: 1,
+    height: 40,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: t.ink500,
+    borderRadius: 8,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    color: t.btnText,
+  },
+  go: {
+    width: 44,
+    height: 40,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: t.btnPrimary,
+  },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
+  tile: { width: '48.5%', gap: 2 },
+  tileThree: { width: '31.5%' },
+  tilePhoto: { width: '100%', marginBottom: 6, borderRadius: 8 },
+  tileName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.btnText },
+  tileN: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   offers: { gap: cardGap + 2 },
   sorts: { gap: 8, paddingBottom: 10 },
 });

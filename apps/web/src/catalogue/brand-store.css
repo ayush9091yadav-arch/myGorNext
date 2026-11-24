@@ -1,7 +1,8 @@
-/* Ruling 418: a brand's store (`#brand/<slug>`). Ruling 410's tokens only (docs/design-tokens.md):
-   white cards on the grey-white page. The one bold element is the band: the brand's name set
-   large as a wordmark (no logo, decision 105) on a soft yellow wash, beside its top product
-   photo. Everything under it is the quiet white modules the rest of Shop uses. */
+/* Ruling 418 as Amazon's brand stores (Ruling 421; `#brand/<slug>`). Ruling 410's tokens only:
+   white sections on the grey-white page. Amazon's structure without its art: a white brand
+   panel (a wordmark tile, since logos stay text, decision 105), a sticky store bar with
+   sentence-case tabs and the brand's search, photo tiles per group, then the rails. No kicker,
+   no coloured edge, no gradient. Every box has a fixed size, so nothing moves as photos load. */
 
 .bs {
   display: flex;
@@ -13,83 +14,371 @@
   opacity: 0.6;
   transition: opacity 120ms linear;
 }
+/* a section scrolled to (Offers) lands under the band and the store bar */
+.bs .bs-sec {
+  scroll-margin-top: calc(var(--bs-top, 0px) + 56px);
+}
 
-/* ---------------- the band ---------------- */
-.bs .bs-head {
-  padding: 0;
-  overflow: hidden;
-  background: var(--card-bg);
-}
-.bs-banner {
-  position: relative;
+/* ---------------- the brand panel ---------------- */
+.bs .bs-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  padding: 18px var(--gut) 16px calc(var(--gut) + 6px);
-  background: linear-gradient(100deg, var(--amber-100) 0%, var(--card-bg) 78%);
+  gap: 14px;
+  min-height: 96px;
+  padding-top: 20px;
+  padding-bottom: 20px;
 }
-/* a thin amber edge, as Amazon's store headers carry the brand's colour */
-.bs-banner::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 6px;
-  background: var(--amber-500);
+.bs-mark {
+  display: grid;
+  place-content: center;
+  /* a wide box like Amazon's logo slot (160 x 75 there) */
+  width: 96px;
+  height: 56px;
+  padding: 4px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--color-text);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-align: center;
+  white-space: nowrap;
 }
-.bs-banner-text {
+.bs-mark > span {
+  display: grid;
+}
+.bs-mark-l {
+  display: none !important;
+}
+.bs-id {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
-.bs-kicker {
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 600;
-  color: var(--amber-800);
-}
 .bs-name {
   overflow-wrap: anywhere;
-  font-size: clamp(32px, 7vw, 56px);
-  line-height: 1.02;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  color: var(--ink-900);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
 }
-.bs-tag {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-700);
+.bs-line {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* on a phone the short line ("35 products · 4 categories") keeps the panel one height */
+.bs-line-l {
+  display: none;
+}
+/* one group: no bar; the search sits in the panel, a full row on a phone */
+.bs-hero.has-search .bs-search {
+  position: static;
+  display: flex;
+  grid-column: 1 / -1;
+  padding: 0;
+  background: none;
 }
 .bs-note {
   font-size: 12px;
   line-height: 16px;
-  color: var(--ink-600);
+  color: var(--color-text-muted);
 }
-.bs-banner-art {
-  width: 112px;
-}
-.bs-banner-art .ph-box {
-  border-radius: var(--r-tile);
-  background: var(--photo-bg);
-  box-shadow: var(--e1);
-}
-
-/* ---------------- type chips: the store's own menu ---------------- */
-.bs-chips {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 10px var(--gut) 12px;
-  border-top: 1px solid var(--line-200);
-  scrollbar-width: none;
-}
-.bs-chips::-webkit-scrollbar {
+/* the group photos: on a wider screen only (the tiles carry them on a phone) */
+.bs-shots {
   display: none;
 }
-.bs-chips .chip {
+.bs-shots button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.bs-shots .ph-box {
+  border-radius: 8px;
+}
+.bs-shots button:hover .ph-box {
+  background: #ebebeb;
+}
+.bs-shots button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---------------- the store bar ---------------- */
+.bs .bs-bar {
+  position: sticky;
+  top: var(--bs-top, 0px);
+  z-index: 15;
+  display: flex;
+  align-items: stretch;
+  /* joined to the panel above it */
+  margin-top: calc(-1 * var(--card-gap));
+  height: 48px;
+  padding: 0 calc(var(--sa-r) + 4px) 0 calc(var(--sa-l) + 4px);
+  border-top: 1px solid var(--line-200);
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--surface);
+}
+.bs-tabs-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* a soft fade on the right edge says the row scrolls */
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+.bs-tabs-wrap::-webkit-scrollbar {
+  display: none;
+}
+.bs-tabs {
+  display: flex;
   flex: none;
+}
+.bs-tab {
+  position: relative;
+  flex: none;
+  min-width: 44px;
+  height: 47px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bs-tab:hover {
+  color: var(--color-accent);
+}
+.bs-tab[aria-selected='true'] {
+  font-weight: 700;
+}
+.bs-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  left: 12px;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-cta);
+}
+.bs-tab:focus-visible,
+.bs-search-open:focus-visible,
+.bs-search button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -4px;
+}
+.bs-tab-offers {
+  font-weight: 500;
+}
+.bs-search-open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 47px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+/* on a phone the search opens over the tabs */
+.bs-search {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 calc(var(--gut) + var(--sa-l));
+  background: var(--surface);
+}
+.bs-bar.is-searching .bs-search {
+  display: flex;
+}
+.bs-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-input-edge);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+}
+.bs-search input::placeholder {
+  color: var(--color-text-muted);
+}
+.bs-search input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.bs-search button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.bs-search .bs-search-go {
+  width: 44px;
+  height: 44px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.bs-search .bs-search-go:hover {
+  background: var(--color-primary-hover);
+}
+
+/* ---------------- Brand offers ---------------- */
+.bs-offer-one {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bs-offer-one .oc {
+  max-width: 420px;
+}
+/* a single offer is as tall as its content (no rail height) */
+.bs-offer-one .oc-store a {
+  min-height: 0;
+  gap: 6px;
+}
+.bs .bs-offers .oc {
+  width: 280px;
+}
+.oc-store a {
+  min-height: 200px;
+}
+.oc-badge {
+  align-self: flex-start;
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  /* the same Offer badge as on the product cards (Ruling 408) */
+  background: var(--badge-offer-bg);
+  color: var(--badge-offer-fg);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+.oc-store .oc-head {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 18px;
+  line-height: 24px;
+}
+.oc-store .oc-title {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  min-height: 19px;
+}
+.oc-store .oc-date {
+  margin-top: auto;
+}
+.oc-see {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+/* ---------------- Shop by category ---------------- */
+.bs-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bs-tiles button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bs-tiles .ph-box {
+  width: 100%;
+  margin-bottom: 6px;
+  border-radius: 8px;
+}
+.bs-tiles .ph-box img {
+  padding: 12%;
+}
+.bs-tiles.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bs-tiles button:hover .ph-box {
+  background: #ebebeb;
+}
+.bs-tiles button:hover .bs-tile-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bs-tiles button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.bs-tile-name {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bs-tile-n {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+
+/* ---------------- rails: one card width and height per rail ---------------- */
+.bs .prail .pc {
+  width: 160px;
+}
+/* "See all": a 44px target */
+.bs .see-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -6px 0;
 }
 
 /* ---------------- All products ---------------- */
@@ -106,32 +395,149 @@
   align-items: center;
   gap: 8px;
 }
+.bs .bs-all-tools select {
+  min-height: 44px;
+}
 .bs .bs-filters {
+  height: 44px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
 @media (min-width: 768px) {
-  .bs-banner {
-    padding: 28px 32px 26px 40px;
-    gap: 24px;
+  .bs .bs-hero {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 20px;
+    min-height: 120px;
+    padding: 24px;
   }
-  .bs-banner::before {
-    width: 8px;
+  .bs-mark {
+    width: 128px;
+    height: 72px;
   }
-  .bs-banner-art {
+  .bs-mark-s {
+    display: none !important;
+  }
+  .bs-mark-l {
+    display: grid !important;
+  }
+  .bs-line {
+    white-space: normal;
+  }
+  .bs-line-l {
+    display: inline;
+  }
+  .bs-line-s {
+    display: none;
+  }
+  .bs-hero.has-search .bs-search {
+    grid-column: auto;
+    width: 320px;
+  }
+  .bs-name {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .bs .bs-hero.has-shots {
+    min-height: 144px;
+  }
+  .bs-shots {
+    display: flex;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bs-shots li {
+    width: 96px;
+  }
+  .bs-shots li:nth-child(n + 4) {
+    display: none;
+  }
+  .bs .bs-bar {
+    height: 56px;
+    /* .app .page's gap is 16px from here */
+    margin-top: -16px;
+    padding: 0 6px 0 10px;
+    border-top: 0;
+    border-radius: 0 0 var(--r-card) var(--r-card);
+  }
+  .bs .bs-hero {
+    border-radius: var(--r-card) var(--r-card) 0 0;
+  }
+  .bs-search-open,
+  .bs-search .bs-search-close {
+    display: none;
+  }
+  .bs-tab,
+  .bs-search-open {
+    height: 55px;
+  }
+  .bs-search input {
+    height: 44px;
+  }
+  .bs-search .bs-search-go {
+    width: 44px;
+    height: 44px;
+  }
+  .bs-search {
+    position: static;
+    display: flex;
+    flex: none;
+    width: 240px;
+    padding: 0;
+    background: none;
+  }
+  .bs-tiles,
+  .bs-tiles.is-three {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px 16px;
+  }
+  .bs .prail .pc {
     width: 200px;
   }
-  .bs-tag {
-    font-size: 15px;
-    line-height: 22px;
+  .bs .pgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .bs-chips {
-    padding: 12px 32px 14px;
+}
+
+@media (min-width: 1200px) {
+  .bs .bs-hero.has-shots {
+    min-height: 168px;
+  }
+  .bs-shots li {
+    width: 120px;
+  }
+  .bs-search {
+    width: 320px;
+  }
+  .bs-shots li:nth-child(n + 4) {
+    display: block;
+  }
+  .bs-tiles,
+  .bs-tiles.is-three {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .bs .pgrid {
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* the offers and the tiles: their own sections, side by side when there are few of both */
+.bs-pair {
+  display: contents;
+}
+@media (min-width: 1024px) {
+  .bs-pair.is-pair {
+    display: grid;
+    grid-template-columns: 452px minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+  .bs-pair.is-pair .bs-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -139,4 +545,18 @@
   .bs.is-busy .bs-sec {
     transition: none;
   }
+}
+
+.bs .sort span {
+  white-space: nowrap;
+}
+
+/* Ruling 421: square photo boxes with room round the product in the store (tall washing
+   machines and towers are not squeezed by the phone's 5:4 card box) */
+.bs .pc-art .ph-box,
+.bs-tiles .ph-box {
+  aspect-ratio: 1;
+}
+.bs .ph-box img {
+  padding: 12%;
 }

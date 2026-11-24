@@ -16,6 +16,7 @@ import {
   searchShowing,
   searchTokens,
   stemToken,
+  groupLabels,
 } from '@mygronext/shared';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DealerTx } from '../scope/dealer-db.service.js';
@@ -151,6 +152,12 @@ export interface SearchPlan {
   expandedTo: string | null;
   /** The expanded terms (the typo step corrects single words of terms that match nothing). */
   expanded: SearchTerm[] | null;
+}
+
+/** Ruling 421: groups shown side by side carry their tidied names (`groupLabels`). */
+function labelled<T extends { name: string }>(rows: readonly T[]): T[] {
+  const names = groupLabels(rows.map((g) => g.name));
+  return rows.map((g, i) => ({ ...g, name: names[i] ?? g.name }));
 }
 
 interface Named {
@@ -538,7 +545,7 @@ export async function productsPage(
     lastId: items.rows.length > CATALOGUE_PAGE ? (rows.at(-1)?.id ?? null) : null,
     total: counted.reduce((n, b) => n + b.count, 0),
     brands: brandCounts.rows,
-    groups: groupCounts.rows,
+    groups: labelled(groupCounts.rows),
     categories: CATEGORY_ORDER.flatMap((code) => {
       const c = categoryCounts.rows.find((r) => r.code === code);
       return c ? [{ code, count: c.count }] : [];
@@ -593,14 +600,12 @@ export async function categoryTiles(tx: DealerTx): Promise<CategoryTile[]> {
   return CATEGORY_ORDER.map((code) => ({
     code,
     name: CATEGORY_NAMES[code],
-    groups: r.rows
-      .filter((g) => g.category === code)
-      .map((g) => ({
-        slug: g.slug,
-        name: g.name,
-        count: g.count,
-        photo: g.photo_id === null ? null : { id: g.photo_id },
-      })),
+    groups: labelled(r.rows.filter((g) => g.category === code)).map((g) => ({
+      slug: g.slug,
+      name: g.name,
+      count: g.count,
+      photo: g.photo_id === null ? null : { id: g.photo_id },
+    })),
   })).filter((c) => c.groups.length > 0);
 }
 

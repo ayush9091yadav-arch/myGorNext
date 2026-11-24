@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { withAsOf } from './asof.js';
+import { BRAND } from './brand.js';
 import { CatalogueSlug, CategoryCode, ProductCard } from './catalogue.js';
 import { OFFER_LIMITS, OfferCard } from './offers.js';
+import { productBadges, type BadgeFacts, type ProductBadge } from './badges.js';
 
 /**
  * Brand stores (Ruling 418), like Amazon's "Visit the HP Store": one page per brand on the web
@@ -71,17 +73,80 @@ export function brandFromHash(hash: string): string | null {
 /** "Visit the HP store", the product page's link (Amazon's words). */
 export const visitStoreLabel = (brand: string): string => `Visit the ${brand} store`;
 
-/** The line under the brand's name: "Authorised GroNext partner brand · IT / CE". */
-export function brandTagline(categories: readonly CategoryCode[]): string {
-  const shown = categories.filter((c) => c !== 'OTHER');
-  const base = 'Authorised GroNext partner brand';
-  return shown.length === 0 ? base : `${base} · ${shown.join(' / ')}`;
+/** A product rail shows at least this many cards; a shorter one folds into All products. */
+export const BRAND_STORE_RAIL_MIN = 3;
+/** "Shop by category" shows at most this many tiles. */
+export const BRAND_STORE_TILES_MAX = 12;
+
+/** "1 product", "34 products". */
+export const productsText = (n: number): string => `${n} ${n === 1 ? 'product' : 'products'}`;
+
+/**
+ * Ruling 421: the line under the brand's name, real counts only (it replaces the tagline):
+ * "34 products · Laptop, AIO, Tablet", the top 3 groups by count, then "+2 more".
+ */
+export function brandCountLine(d: Pick<BrandStore, 'groups'>): string {
+  const total = d.groups.reduce((n, g) => n + g.count, 0);
+  const names = d.groups.slice(0, 3).map((g) => g.name);
+  const more = d.groups.length - names.length;
+  if (names.length === 0) return productsText(total);
+  return `${productsText(total)} · ${names.join(', ')}${more > 0 ? ` +${more} more` : ''}`;
 }
 
-/** The store's sections, top to bottom. */
+/** The store's search field: "Search HP products" (the brand's list with `q`). */
+export const brandSearchLabel = (brand: string): string => `Search ${brand} products`;
+
+/** The browser tab's title on a store: "HP | myGroNext". */
+export const brandPageTitle = (brand: string): string => `${brand} | ${BRAND.name}`;
+
+/** A tab of the store's nav bar: All, a group (narrows the store) or Offers (scrolls to them). */
+export type BrandTab =
+  | { key: 'all'; label: string }
+  | { key: string; label: string; group: string }
+  | { key: 'offers'; label: string };
+
+/**
+ * Ruling 421: the store's nav bar, like Amazon's store tabs in sentence case: All, the groups
+ * (most products first), then Offers while the brand has a live offer. A brand of one group has
+ * no tabs (the bar holds only the search).
+ */
+export function brandTabs(d: Pick<BrandStore, 'groups' | 'offers'>): BrandTab[] {
+  if (d.groups.length < 2) return [];
+  return [
+    { key: 'all', label: 'All' },
+    ...d.groups.map((g) => ({ key: g.slug, label: g.name, group: g.slug })),
+    ...(d.offers.length > 0 ? [{ key: 'offers' as const, label: 'Offers' }] : []),
+  ];
+}
+
+/**
+ * Ruling 421: the product rails as shown. A product shows in one rail only (Bestsellers, then
+ * New launches, then Bundles), and a rail of fewer than BRAND_STORE_RAIL_MIN folds into All
+ * products (Amazon: no nearly empty rail).
+ */
+export function brandRails(
+  d: Pick<BrandStore, 'bestsellers' | 'newLaunches' | 'bundles'>,
+): Pick<BrandStore, 'bestsellers' | 'newLaunches' | 'bundles'> {
+  const seen = new Set<string>();
+  const take = (items: readonly ProductCard[]) => {
+    const own = items.filter((p) => !seen.has(p.id));
+    if (own.length < BRAND_STORE_RAIL_MIN) return [];
+    own.forEach((p) => seen.add(p.id));
+    return own;
+  };
+  const bestsellers = take(d.bestsellers);
+  const newLaunches = take(d.newLaunches);
+  const bundles = take(d.bundles);
+  return { bestsellers, newLaunches, bundles };
+}
+
+/**
+ * The store's sections (Ruling 421 order: offers before the category tiles). Also the
+ * `brand_view` usage sections, so the list itself never loses a name.
+ */
 export const BRAND_STORE_SECTIONS = [
-  'groups',
   'offers',
+  'groups',
   'bestsellers',
   'new',
   'bundles',
@@ -91,7 +156,7 @@ export const BRAND_STORE_SECTIONS = [
 export type BrandStoreSection = (typeof BRAND_STORE_SECTIONS)[number];
 
 export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
-  groups: 'Shop by type',
+  groups: 'Shop by category',
   offers: 'Brand offers',
   bestsellers: 'Bestsellers',
   new: 'New launches',
@@ -103,18 +168,20 @@ export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
 /**
  * The sections a store shows, in order; each hides when empty (owner 23-11-2026). `letters`:
  * how many letters the brand has for this session (null while unknown or for a role without
- * `letters.view`: hidden).
+ * `letters.view`: hidden). `group`: the picked group, which hides the category tiles.
  */
 export function brandStoreSections(
   d: BrandStore,
   letters: number | null = null,
+  group?: string,
 ): BrandStoreSection[] {
+  const rails = brandRails(d);
   const has: Record<BrandStoreSection, boolean> = {
-    groups: d.groups.length > 1,
+    groups: d.groups.length > 1 && group === undefined,
     offers: d.offers.length > 0,
-    bestsellers: d.bestsellers.length > 0,
-    new: d.newLaunches.length > 0,
-    bundles: d.bundles.length > 0,
+    bestsellers: rails.bestsellers.length > 0,
+    new: rails.newLaunches.length > 0,
+    bundles: rails.bundles.length > 0,
     all: d.total > 0,
     letters: letters !== null && letters > 0,
   };
@@ -142,3 +209,52 @@ export function brandSectionQuery(
       return null;
   }
 }
+
+/**
+ * Ruling 421: the brand's wordmark tile (logos stay text until a brand confirms one, decision
+ * 105), a wide box like Amazon's logo slot (`w` x `h` px). The name on one line when it fits at
+ * 14px or more; else a two-word name on two lines; else its initials. `size` is the font size.
+ */
+export function wordmark(name: string, w: number, h: number): { lines: string[]; size: number } {
+  const clean = name.trim().replace(/\s+/g, ' ');
+  const words = clean.split(' ');
+  const inner = w * 0.84;
+  // a bold sans letter is about 0.62 em wide
+  const fit = (lines: string[], cap: number) =>
+    Math.min(Math.floor(inner / (Math.max(...lines.map((l) => l.length), 1) * 0.62)), cap);
+  const one = fit([clean], Math.floor(h * 0.42));
+  if (one >= 14 || (words.length === 1 && one >= 12)) return { lines: [clean], size: one };
+  if (words.length >= 2) {
+    const two = [words[0]!, words.slice(1).join(' ')];
+    const size = fit(two, Math.floor(h * 0.3));
+    if (size >= 12 && words.length <= 3) return { lines: two, size };
+  }
+  const initials = words
+    .slice(0, 4)
+    .map((x) => x.charAt(0).toUpperCase())
+    .join('');
+  return { lines: [initials], size: fit([initials], Math.floor(h * 0.42)) };
+}
+
+/** On a phone, the count line in one line: "35 products · 4 categories". */
+export function brandCountLineShort(d: Pick<BrandStore, 'groups'>): string {
+  if (d.groups.length < 2) return brandCountLine(d);
+  const total = d.groups.reduce((n, g) => n + g.count, 0);
+  return `${productsText(total)} · ${d.groups.length} categories`;
+}
+
+/** The store search's placeholder, short enough for the field: "Search HP", else "Search this brand". */
+export const brandSearchHint = (brand: string): string =>
+  brand.length <= 8 ? `Search ${brand}` : 'Search this brand';
+
+const RAIL_BADGE: Partial<Record<BrandStoreSection, ProductBadge>> = {
+  bestsellers: 'bestseller',
+  new: 'new',
+  bundles: 'bundle',
+};
+
+/** A store card's badge: one, the first by priority, never the rail's own (Ruling 421). */
+export const storeCardBadges = (p: BadgeFacts, section: BrandStoreSection): ProductBadge[] =>
+  productBadges(p)
+    .filter((b) => b !== RAIL_BADGE[section])
+    .slice(0, 1);

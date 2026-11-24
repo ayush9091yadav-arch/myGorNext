@@ -8,6 +8,7 @@ import {
   type OfferType,
   type ProductBundle,
   offerHeadline,
+  groupLabel,
 } from '@mygronext/shared';
 import type { DealerTx } from '../scope/dealer-db.service.js';
 import type { CardRow } from './catalogue.repo.js';
@@ -224,7 +225,10 @@ const benefit = (l: LineRow): OfferBenefit => ({
     l.applies_to === 'items'
       ? { kind: 'items', count: l.covered }
       : l.applies_to === 'group'
-        ? { kind: 'group', group: { slug: l.group_slug ?? '', name: l.group_name ?? '' } }
+        ? {
+            kind: 'group',
+            group: { slug: l.group_slug ?? '', name: groupLabel(l.group_name ?? '') },
+          }
         : { kind: 'brand' },
   upiCashback: l.upi_cashback,
   upiNote: l.upi_note,
