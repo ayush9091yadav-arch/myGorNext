@@ -9,7 +9,13 @@ import {
   brandSectionQuery,
   brandStorePath,
   brandStoreSections,
-  brandTagline,
+  BRAND_STORE_TITLE,
+  brandCountLine,
+  brandPageTitle,
+  brandRails,
+  brandSearchLabel,
+  brandTabs,
+  wordmark,
   clientSubjectOk,
   productsPath,
   usagePropsOk,
@@ -29,6 +35,18 @@ const card = (id: string) => ({
   isBestseller: false,
   isBack: false,
 });
+
+const offer = {
+  id: '00000000-0000-4000-8000-000000000009',
+  brand: { slug: 'hp', name: 'HP' },
+  category: 'IT' as const,
+  title: 'Diwali',
+  type: 'card_cashback' as const,
+  audience: 'customers' as const,
+  headline: 'Up to ₹5,000 cashback',
+  validFrom: '2026-11-01',
+  validTo: '2026-11-30',
+};
 
 const store = (over: Partial<BrandStore> = {}): BrandStore => ({
   brand: { slug: 'hp', name: 'HP', code: 'B0028' },
@@ -73,38 +91,66 @@ describe('brand store contract (Ruling 418)', () => {
     expect(visitStoreLabel('HP')).toBe('Visit the HP store');
   });
 
-  it('the tagline names the categories, never OTHER', () => {
-    expect(brandTagline(['IT', 'CE', 'SDA'])).toBe(
-      'Authorised GroNext partner brand · IT / CE / SDA',
+  it('the count line: products, then the top 3 groups, then "+N more" (Ruling 421)', () => {
+    expect(brandCountLine(store())).toBe('34 products · Laptops, Monitors');
+    const g = (n: number) => ({ slug: `g${n}`, name: `G${n}`, count: 1, photo: null });
+    expect(brandCountLine(store({ groups: [1, 2, 3, 4, 5].map(g) }))).toBe(
+      '5 products · G1, G2, G3 +2 more',
     );
-    expect(brandTagline(['OTHER'])).toBe('Authorised GroNext partner brand');
+    expect(brandCountLine(store({ groups: [{ ...g(1), count: 1 }] }))).toBe('1 product · G1');
   });
 
-  it('every empty section hides; chips need two groups; letters only when known', () => {
+  it('titles, the search label and the page title (Ruling 421)', () => {
+    expect(BRAND_STORE_TITLE.groups).toBe('Shop by category');
+    expect(brandSearchLabel('HP')).toBe('Search HP products');
+    expect(brandPageTitle('HP')).toBe('HP | myGroNext');
+  });
+
+  it('tabs: All, the groups by count, Offers only with live offers; none for one group', () => {
+    expect(brandTabs(store())).toEqual([
+      { key: 'all', label: 'All' },
+      { key: 'laptops', label: 'Laptops', group: 'laptops' },
+      { key: 'monitors', label: 'Monitors', group: 'monitors' },
+    ]);
+    expect(brandTabs(store({ offers: [offer] })).at(-1)).toEqual({
+      key: 'offers',
+      label: 'Offers',
+    });
+    expect(brandTabs(store({ groups: [store().groups[0]!] }))).toEqual([]);
+    expect(brandTabs(store({ groups: [store().groups[0]!], offers: [offer] }))).toEqual([]);
+  });
+
+  it('rails: a product shows in one rail only; a rail under 3 folds into All products', () => {
+    const c = (n: number) => card(`00000000-0000-4000-8000-00000000000${n}`);
+    const r = brandRails(
+      store({
+        bestsellers: [c(1), c(2), c(3)],
+        newLaunches: [c(1), c(4), c(5), c(6)],
+        bundles: [c(2), c(7)],
+      }),
+    );
+    expect(r.bestsellers.map((p) => p.id.at(-1))).toEqual(['1', '2', '3']);
+    expect(r.newLaunches.map((p) => p.id.at(-1))).toEqual(['4', '5', '6']);
+    expect(r.bundles).toEqual([]);
+    expect(brandRails(store({ bestsellers: [c(1), c(2)] })).bestsellers).toEqual([]);
+  });
+
+  it('every empty section hides; tiles need two groups and no pick; letters only when known', () => {
     expect(brandStoreSections(store())).toEqual(['groups', 'all']);
+    // a picked group hides the category tiles
+    expect(brandStoreSections(store(), null, 'laptops')).toEqual(['all']);
     expect(brandStoreSections(store({ groups: [store().groups[0]!] }))).toEqual(['all']);
     expect(brandStoreSections(store({ total: 0, groups: [] }))).toEqual([]);
     const full = store({
-      offers: [
-        {
-          id: '00000000-0000-4000-8000-000000000009',
-          brand: { slug: 'hp', name: 'HP' },
-          category: 'IT',
-          title: 'Diwali',
-          type: 'card_cashback',
-          audience: 'customers',
-          headline: 'Up to ₹5,000 cashback',
-          validFrom: '2026-11-01',
-          validTo: '2026-11-30',
-        },
-      ],
-      bestsellers: [card('00000000-0000-4000-8000-000000000001')],
-      newLaunches: [card('00000000-0000-4000-8000-000000000002')],
-      bundles: [card('00000000-0000-4000-8000-000000000003')],
+      offers: [offer],
+      bestsellers: [1, 2, 3].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
+      newLaunches: [4, 5, 6].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
+      bundles: [7, 8, 9].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
     });
+    // Ruling 421: offers first, then the category tiles
     expect(brandStoreSections(full, 2)).toEqual([
-      'groups',
       'offers',
+      'groups',
       'bestsellers',
       'new',
       'bundles',
@@ -113,6 +159,20 @@ describe('brand store contract (Ruling 418)', () => {
     ]);
     expect(brandStoreSections(full, 0)).not.toContain('letters');
     expect(brandStoreSections(full, null)).not.toContain('letters');
+    // a rail of fewer than 3 folds into All products
+    expect(brandStoreSections(store({ bestsellers: full.bestsellers.slice(0, 2) }))).not.toContain(
+      'bestsellers',
+    );
+  });
+
+  it('the wordmark tile: the name fitted to the square; initials past 12 letters', () => {
+    expect(wordmark('HP', 72)).toEqual({ lines: ['HP'], size: 28 });
+    expect(wordmark('Midea', 72)).toEqual({ lines: ['Midea'], size: 18 });
+    expect(wordmark('Midea', 56).size).toBe(14);
+    expect(wordmark('BPL SDA', 72).lines).toEqual(['BPL SDA']);
+    expect(wordmark('Dell Commercial', 72).lines).toEqual(['DC']);
+    expect(wordmark('Kelvinator', 56).size).toBe(9);
+    expect(wordmark('Blue Star', 72)).toEqual({ lines: ['Blue', 'Star'], size: 21 });
   });
 
   it('"See all" opens the brand list with the section filter', () => {
