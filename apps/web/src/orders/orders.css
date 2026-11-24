@@ -220,6 +220,12 @@
 .cl-remove {
   font-size: 14px;
 }
+.cl-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
 .cl-total {
   grid-column: 2;
   font-size: 17px;

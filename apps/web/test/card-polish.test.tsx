@@ -156,6 +156,14 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     );
   });
 
+  it('cart: Remove and Save for later stay side by side', () => {
+    const src = read('orders/CartPage.tsx');
+    const i = src.indexOf('<span className="cl-links">');
+    expect(i).toBeGreaterThan(-1);
+    expect(src.indexOf('Remove', i)).toBeLessThan(src.indexOf('Save for later', i));
+    expect(rule(read('orders/orders.css'), '.cl-links')).toMatch(/display:\s*flex/);
+  });
+
   it('CSS: a photo fills its box whatever the shape, so a 5:4 phone box never cuts it', () => {
     const css = read('catalogue/catalogue.css');
     expect(rule(css, '.ph-box')).toMatch(/position:\s*relative/);
