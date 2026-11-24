@@ -4,7 +4,7 @@ import { BRAND } from './brand.js';
 import { CatalogueSlug, CategoryCode, ProductCard } from './catalogue.js';
 import { OFFER_LIMITS, OfferCard } from './offers.js';
 import { productBadges, type BadgeFacts, type ProductBadge } from './badges.js';
-import { EMPTY_SHOWCASE, StoreShowcase } from './brand-showcase.js';
+import { EMPTY_SHOWCASE, StoreShowcase, sectionInGroup } from './brand-showcase.js';
 
 /**
  * Brand stores (Ruling 418), like Amazon's "Visit the HP Store": one page per brand on the web
@@ -150,6 +150,7 @@ export function brandRails(
 export const BRAND_STORE_SECTIONS = [
   'offers',
   'groups',
+  'showcase',
   'bestsellers',
   'new',
   'bundles',
@@ -161,6 +162,7 @@ export type BrandStoreSection = (typeof BRAND_STORE_SECTIONS)[number];
 export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
   groups: 'Shop by category',
   offers: 'Brand offers',
+  showcase: 'Featured',
   bestsellers: 'Bestsellers',
   new: 'New launches',
   bundles: 'Bundles',
@@ -182,6 +184,8 @@ export function brandStoreSections(
   const has: Record<BrandStoreSection, boolean> = {
     groups: d.groups.length > 1 && group === undefined,
     offers: d.offers.length > 0,
+    // Ruling 423: the colour banners and line strips (the hero slides sit above the sections)
+    showcase: d.showcase.sections.some((x) => sectionInGroup(x, group)),
     bestsellers: rails.bestsellers.length > 0,
     new: rails.newLaunches.length > 0,
     bundles: rails.bundles.length > 0,

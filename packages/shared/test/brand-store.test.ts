@@ -25,6 +25,7 @@ import {
   visitStoreLabel,
   type ClientUsageEvent as Ev,
   EMPTY_SHOWCASE,
+  type ShowcaseSection,
 } from '../src/index.js';
 
 const card = (id: string) => ({
@@ -162,6 +163,27 @@ describe('brand store contract (Ruling 418)', () => {
       'all',
       'letters',
     ]);
+    // Ruling 423: the showcase's banners follow the category tiles; a picked tab keeps only
+    // the banners that hold its group
+    const sec = { ...EMPTY_SHOWCASE, kit: 'hp' };
+    const banner = (groups: string[]): ShowcaseSection => ({
+      key: 'cat-laptop',
+      kind: 'category',
+      title: 'Laptops',
+      tagline: null,
+      line: null,
+      color: '#024AD8',
+      image: null,
+      photos: [],
+      groups,
+      products: [],
+      total: 3,
+      target: { type: 'all' },
+    });
+    const shown = store({ ...full, showcase: { ...sec, sections: [banner(['laptops'])] } });
+    expect(brandStoreSections(shown, 2).slice(0, 3)).toEqual(['offers', 'groups', 'showcase']);
+    expect(brandStoreSections(shown, 2, 'laptops')).toContain('showcase');
+    expect(brandStoreSections(shown, 2, 'monitors')).not.toContain('showcase');
     expect(brandStoreSections(full, 0)).not.toContain('letters');
     expect(brandStoreSections(full, null)).not.toContain('letters');
     // a rail of fewer than 3 folds into All products
