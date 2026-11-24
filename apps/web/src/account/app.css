@@ -3751,3 +3751,66 @@ a.ann-text:focus-visible {
 .dd-viewer {
   padding: 16px calc(var(--gut) + var(--sa-r)) 16px calc(var(--gut) + var(--sa-l));
 }
+
+/* ---------------- Ruling 428: Home's account part, calm but less flat ---------------- */
+/* Your account: a 4 px status edge (overdue red, else green) and a bigger total */
+.page.home .acct-mod {
+  border-left: 4px solid var(--status-ok);
+}
+.page.home .acct-mod.is-bad {
+  border-left-color: var(--status-bad);
+}
+.page.home .acct-sum .acct-line:first-child {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.page.home .acct-sum .acct-line:first-child .acct-fig {
+  font-size: 30px;
+  line-height: 36px;
+}
+/* Open bills: white cards with a status edge and a tinted chip, not red slabs */
+.page.home .due-card a,
+.page.home .due-card .due-open {
+  border: 1px solid var(--line-300);
+  border-left: 4px solid var(--line-300);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-card);
+}
+.page.home .due-card a:hover,
+.page.home .due-card .due-open:hover {
+  background: var(--card-bg);
+  box-shadow: var(--shadow-pop);
+}
+.page.home .due-card.is-overdue a,
+.page.home .due-card.is-overdue .due-open {
+  border-left-color: var(--status-bad);
+}
+.page.home .due-card.is-soon a,
+.page.home .due-card.is-soon .due-open {
+  border-left-color: var(--status-soon);
+}
+.page.home .due-card .badge-overdue {
+  background: var(--red-50);
+  color: var(--status-bad);
+}
+/* Your GroNext team: a 32 px tinted icon circle */
+.page.home .team-row {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'ic cat call'
+    'ic who call';
+}
+.team-ic {
+  display: none;
+}
+.page.home .team-ic {
+  display: grid;
+  grid-area: ic;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--amber-100);
+  color: var(--amber-800);
+}

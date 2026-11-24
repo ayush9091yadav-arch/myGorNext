@@ -264,6 +264,7 @@ export function LettersStrip({
   return (
     <View style={ui.sheet}>
       <SectionHeader
+        accent
         title={`New letters (${d?.unread ?? fresh.length})`}
         link="See all"
         onLink={onAll}

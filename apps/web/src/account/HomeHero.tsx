@@ -20,6 +20,7 @@ import {
   can,
   dayMonth,
   heroCards,
+  cardBand,
   heroKit,
   heroStage,
   istToday,
@@ -391,7 +392,13 @@ export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
   return (
     <ul className="hh-cards" aria-label="For you">
       {cards.map((c) => (
-        <li key={c.key} className="hh-card">
+        <li
+          key={c.key}
+          className="hh-card"
+          style={
+            { '--band': cardBand(c.key, c.key === 'due' && c.overdue !== '0.00') } as CSSProperties
+          }
+        >
           <a href={cardHref(c)}>
             <span className="hh-title">{c.title}</span>
             <CardBody c={c} />

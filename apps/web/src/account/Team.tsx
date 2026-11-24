@@ -25,6 +25,18 @@ const telOf = (c: TeamCard) => `tel:${c.line.phone}`;
 function TeamRow({ card }: { card: TeamCard }) {
   return (
     <li className="team-row">
+      <span className="team-ic" aria-hidden="true">
+        <Icon
+          name={
+            card.categories[0] === 'IT'
+              ? 'laptop'
+              : card.categories[0] === 'CE'
+                ? 'tv'
+                : 'appliance'
+          }
+          size={18}
+        />
+      </span>
       <span className="team-cat">{teamCardLabel(card)}</span>
       <span className="team-who">
         <b>{card.name}</b>

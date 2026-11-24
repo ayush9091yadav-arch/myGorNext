@@ -449,16 +449,20 @@ export function ProductRail({
   items,
   onOpen,
   badges,
+  lead,
 }: {
   items: readonly (ProductCard & { why?: string | null })[];
   onOpen: (id: string) => void;
   /** Ruling 421: a brand store rail's badges for each card. */
   badges?: (p: ProductCard) => readonly ProductBadge[];
+  /** Ruling 428: a lead tile before the cards (Home's Bundles and New launches). */
+  lead?: (cardWidth: number) => ReactNode;
 }) {
   const width = railCardWidth(useWindowDimensions().width);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
       <PrefetchFirst ids={items.map((p) => p.id)} />
+      {lead?.(width)}
       {items.map((p) => (
         <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} badges={badges?.(p)} />
       ))}

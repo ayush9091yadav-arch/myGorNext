@@ -19,6 +19,8 @@ import {
   type ProductCard,
   type ProductSort,
   type Role,
+  uniqueGroups,
+  darkFirst,
 } from '@mygronext/shared';
 
 export type ShopRoute =
@@ -91,11 +93,15 @@ export type Group = CategoryTile['groups'][number] & { category: CategoryCode };
 
 /** Study 1.6: the nine biggest item groups as tiles on Home. */
 export function topGroups(cats: readonly CategoryTile[], n = 9): Group[] {
-  return cats
-    .flatMap((c) => c.groups.map((g) => ({ ...g, category: c.code })))
-    .filter((g) => g.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, n);
+  // Ruling 428: a group under two categories (Cooler in CE and SDA) is one tile
+  return darkFirst(
+    uniqueGroups(
+      cats
+        .flatMap((c) => c.groups.map((g) => ({ ...g, category: c.code })))
+        .filter((g) => g.count > 0)
+        .sort((a, b) => b.count - a.count),
+    ).slice(0, n),
+  );
 }
 
 type HomeData = CatalogueHome['data'];

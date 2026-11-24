@@ -12,7 +12,7 @@ import {
   type AgeingKey,
   type Badge,
 } from '@mygronext/shared';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { fontFamily, home, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 
@@ -83,16 +83,22 @@ export function SectionHeader({
   title,
   link,
   onLink,
+  accent,
 }: {
   title: string;
   link?: string;
   onLink?: () => void;
+  /** Ruling 428: Home's section headers carry a 4 x 20 accent bar before the title. */
+  accent?: boolean;
 }) {
   return (
     <View style={s.secHead}>
-      <Text style={s.secTitle} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={s.secLead}>
+        {accent && <View style={s.secBar} />}
+        <Text style={s.secTitle} accessibilityRole="header">
+          {title}
+        </Text>
+      </View>
       {link && onLink && (
         <Pressable accessibilityRole="link" onPress={onLink} style={s.seeAll} hitSlop={6}>
           <Text style={s.seeAllText}>{link}</Text>
@@ -124,8 +130,10 @@ const BADGE: Record<Badge['tone'], { bg: string; fg: string }> = {
 };
 
 /** C10: the words always show (never colour alone). */
-export function StatusBadge({ badge }: { badge: Badge }) {
-  const c = BADGE[badge.tone];
+export function StatusBadge({ badge, soft }: { badge: Badge; soft?: boolean }) {
+  // Ruling 428: on Home's open bills an overdue chip is tinted, not a red slab
+  const c =
+    soft && badge.tone === 'overdue' ? { bg: home.badTint, fg: home.bad } : BADGE[badge.tone];
   return (
     <View style={[s.badge, { backgroundColor: c.bg }]}>
       <Text style={[s.badgeText, { color: c.fg }]}>{badge.text}</Text>
@@ -383,6 +391,8 @@ export const s = StyleSheet.create({
     marginBottom: 12,
   },
   secTitle: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.ink900 },
+  secLead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  secBar: { width: 4, height: 20, borderRadius: 2, backgroundColor: home.accent },
   seeAll: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
   seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   tchip: {

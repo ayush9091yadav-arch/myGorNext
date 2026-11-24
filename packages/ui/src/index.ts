@@ -226,6 +226,18 @@ export const stage = {
   dotOn: '#FFFFFF',
 } as const;
 
+/** Ruling 428: Home below the hero (the web's tokens of the same names). */
+export const home = {
+  accent: '#FFA41C',
+  bad: '#B12704',
+  ok: '#067D62',
+  soon: '#FFA41C',
+  badTint: '#FDECEA',
+  iconBg: '#FFF0C7',
+  icon: '#7A4E00',
+  plateShadow: '#000000',
+} as const;
+
 /** The gap between white cards on the grey page (Amazon's Home and lists). */
 export const cardGap = 8;
 

@@ -2324,3 +2324,40 @@ Kept: the carousel's swipe and timing (5 s, paused on touch, hover or focus; non
 motion), the slide and click events, the targets.
 Why: owner's word. Undo: drop `kit`, `line`, `art` and `eyebrow` from the banner (the app falls
 back to lit stages) or revert the merge.
+
+## Ruling 428 (owner 24-11-2026, decided by Fable for the owner): Home below the hero, "Showroom" Phase 2
+
+The owner: the Home page looks flat; brand moments should look like the brands' own campaigns,
+the rest stays Amazon light. Fable's direction (Phase 2 of "Showroom: light aisles, lit
+stages"): dark only inside a tile that carries an IT/TV category, a brand or a rail's lead.
+(a) **Section headers on Home**: a 4 x 20 amber (#FFA41C) bar before the title.
+(b) **Cards over the hero**: a 3 px top band by what the card is (Offers #CC0C39, Deliveries
+#0A6E9C, Buy again #1D4E89, Outstanding #B12704 when something is overdue else #067D62, Orders
+#FFA41C, Wish List #565959); they float (shadow, no border).
+(c) **Shop by category**: the nine biggest groups, a group listed under two categories once
+(Cooler in CE and SDA was shown twice). IT (laptop, desktop, AIO, tablet, server, monitor) and
+TV groups on a #0B0F14 stage with a glow (IT #3B82D6, TV #C0489A) behind the photo on a white
+plate; appliances on their family's tint with a white highlight (refrigerators #E3F4F6, washing
+and dish #ECEAF8, AC and coolers #E3F2FA, the rest #FBEEE3). Dark tiles first (together, not a
+checkerboard). The label drops SAP's GST-rate suffix ("LED TV Smart (18%)" read as a discount),
+and two groups that differ only by it are one tile (the bigger). Phone 3 across; computer 5,
+then 9.
+(d) **Shop by brand** (new, after Shop by category): the brands of the whole list, most products
+first, at most 12, as dark tiles (phone 140 x 88, computer 200 x 112): the brand's logo on a
+white chip (its name on the same chip when it has no logo file), the brand's glow on the right;
+a tile opens the
+brand's store. The shortcut row's "Brands" stays brand-neutral (Ruling 425).
+(e) **Lead tiles** at the start of the Bundles and New launches rails: the hero's own stage for
+them on #0B0F14 (Bundles' yellow glow at 30%: navy under yellow read olive; New launches
+#19C39A), 112 px wide on the phone, icon, eyebrow ("With
+add-ons", "Just added"), the title and See all. No count (the rail is capped; a count would
+mislead).
+(f) **Account part, calm but less flat**: Your account has a 4 px status edge (overdue red, else
+green) and the total at 30 px; Open bills are white cards with a 4 px status edge (overdue red,
+due soon amber) and a tinted overdue chip, not red slabs; the team rows carry a 32 px tinted
+circle with the category's glyph (IT laptop, CE tv, SDA appliance) next to the yellow Call;
+Recent documents' overdue chips are tinted as Open bills'. Fable reviewed the shots.
+Unchanged: what each module shows, its order (shop first, Ruling 127), the data reads (one more:
+the product list's brand counts, the same read Shop makes). Never a price on a tile, a count
+that is not real, a credit limit, or which approval is pending.
+Why: owner's word. Undo: revert the merge.

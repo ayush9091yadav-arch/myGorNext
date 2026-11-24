@@ -52,6 +52,7 @@ export function DueCard({
   note?: string;
 }) {
   const part = item.amount !== item.open && toPaise(item.amount) > toPaise(item.open);
+  const badge = dueBadge(item.dueOn, today);
   const body = (
     <>
       <span className="due-doc">
@@ -71,7 +72,7 @@ export function DueCard({
           <>before {formatDmy(item.postedOn)}</>
         )}
       </span>
-      <StatusBadge badge={dueBadge(item.dueOn, today)} />
+      <StatusBadge badge={badge} />
       {note !== undefined && (
         <span className="l-note" role="status">
           {note}
@@ -80,7 +81,7 @@ export function DueCard({
     </>
   );
   return (
-    <li className="due-card">
+    <li className={`due-card is-${badge.tone}`}>
       {onOpen ? (
         <button
           type="button"
@@ -137,7 +138,7 @@ function OfferRail() {
 function AccountCard({ s }: { s: AccountSummary }) {
   const overdue = toPaise(s.overdue) > 0n;
   return (
-    <section className="mod acct-mod" aria-labelledby="h-acct">
+    <section className={cx('mod acct-mod', overdue ? 'is-bad' : 'is-ok')} aria-labelledby="h-acct">
       <SectionHeader id="h-acct" title="Your account" />
       <dl className="acct-sum">
         <div className="acct-line">

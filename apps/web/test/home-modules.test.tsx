@@ -4,7 +4,17 @@ import type { Me, Role } from '@mygronext/shared';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { FIRM_A, catHome, fakeApi, me, offerCard, ok, type Reply } from './helpers/fake-api';
+import {
+  FIRM_A,
+  catHome,
+  catList,
+  fakeApi,
+  me,
+  offerCard,
+  ok,
+  plainCard,
+  type Reply,
+} from './helpers/fake-api';
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 
@@ -250,6 +260,55 @@ describe('home modules', () => {
     expect(screen.queryByText('Last payment')).toBeNull();
     expect(screen.queryByText('Cheques in hand')).toBeNull();
     expect(screen.queryByRole('list', { name: 'Quick actions' })).toBeNull();
+  });
+
+  it('Ruling 428: category tiles (IT dark, appliances light, one tile a group), Shop by brand, lead tiles, status edges', async () => {
+    const cooler = { slug: 'cooler', name: 'Cooler', count: 6, photo: null };
+    await openAs('owner', {
+      'GET /catalogue/home': [
+        catHome({
+          categories: [
+            {
+              code: 'IT',
+              name: 'IT',
+              groups: [{ slug: 'laptop', name: 'Laptop', count: 42, photo: null }],
+            },
+            { code: 'CE', name: 'CE', groups: [cooler] },
+            { code: 'SDA', name: 'SDA', groups: [cooler] },
+          ],
+          bundles: [plainCard(5)],
+        }),
+      ],
+      'GET /catalogue/products': [catList([plainCard(1)])],
+    });
+    const cats = await screen.findByRole('region', { name: 'Shop by category' });
+    const tiles = within(cats).getAllByRole('listitem');
+    expect(tiles.map((t) => t.textContent?.replace(/\s*\d+ items?$/, ''))).toEqual([
+      'Laptop',
+      'Cooler',
+    ]);
+    expect(tiles[0]).toHaveClass('is-dark');
+    expect(tiles[1]).toHaveClass('is-light');
+    const brands = await screen.findByRole('region', { name: 'Shop by brand' });
+    const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(order.indexOf('Shop by brand')).toBe(order.indexOf('Shop by category') + 1);
+    expect(
+      within(brands)
+        .getAllByRole('link')
+        .filter((a) => a.getAttribute('href')?.startsWith('#brand/'))
+        .map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')]),
+    ).toEqual([
+      ['#brand/nimbus', 'Nimbus, 20 products'],
+      ['#brand/orbit', 'Orbit, 5 products'],
+    ]);
+    // a rail's lead tile opens the list; no count on it
+    const bundles = region('Bundles');
+    const lead = bundles.querySelector('.ht-lead a');
+    expect(lead?.textContent?.trim()).toBe('With add-onsBundlesSee all');
+    // Your account: overdue, so a red status edge; open bills carry their status edge
+    expect(region('Your account')).toHaveClass('is-bad');
+    expect(region('Open bills').querySelector('.due-card.is-overdue')).not.toBeNull();
+    expect(document.body.textContent).not.toMatch(/buy for|%/i);
   });
 
   it('with no catalogue data the account card is the first module', async () => {
