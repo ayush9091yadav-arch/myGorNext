@@ -18,6 +18,12 @@
   align-items: flex-start;
   max-width: calc(100% - 44px); /* clear of the heart in the photo's top-right corner */
 }
+/* Ruling 422: on a narrow card a long label wraps at a word ("Back in" / "stock"), never "Back in
+   st…" */
+.bdg-card .bdg {
+  white-space: normal;
+  text-overflow: clip;
+}
 .bdg-page {
   flex-wrap: wrap;
   margin: 6px 0 2px;

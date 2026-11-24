@@ -716,6 +716,12 @@
   .prail .pc:hover {
     box-shadow: var(--e1);
   }
+  /* the heart stays on the photo's corner inside the card's 12px padding */
+  .pgrid .pc > .wish-heart,
+  .prail .pc > .wish-heart {
+    top: 18px;
+    right: 18px;
+  }
   .prail {
     gap: 16px;
     margin: 0;

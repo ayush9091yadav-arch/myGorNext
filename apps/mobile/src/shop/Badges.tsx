@@ -40,7 +40,8 @@ export function BadgeList({
         <Text
           key={k}
           accessibilityLabel={BADGE_A11Y[k]}
-          numberOfLines={1}
+          // Ruling 422: a long label on a narrow card wraps at a word, never "Back in st…"
+          numberOfLines={variant === 'card' ? 2 : 1}
           style={[
             b.badge,
             variant === 'page' && b.badgePage,

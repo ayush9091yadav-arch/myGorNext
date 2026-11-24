@@ -49,6 +49,7 @@ const sm = await import('../src/shop/model');
 const fl = await import('../src/shop/Filters');
 const ln = await import('../src/shop/Landing');
 const rs = await import('../src/shop/Results');
+const bd = await import('../src/shop/Badges');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
 const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName]);
@@ -1280,6 +1281,15 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     const names = all(tree).filter((e) => e.type === ui.ClampedName);
     expect(names.map((e) => e.props['lines'])).toEqual([2, 2]);
     expect(textOf(names[1]!)).toBe('+ Laptop bag');
+  });
+
+  it('a card badge may wrap to two lines at a word (never "Back in st…"); a page badge stays one line', () => {
+    const lines = (variant: 'card' | 'page') =>
+      all(render(bd.BadgeList, { list: ['back', 'offer'], variant }))
+        .filter((e) => e.type === 'Text')
+        .map((e) => e.props['numberOfLines']);
+    expect(lines('card')).toEqual([2, 2]);
+    expect(lines('page')).toEqual([1, 1]);
   });
 
   it('a Similar card keeps the specs slot when its specs are empty', () => {

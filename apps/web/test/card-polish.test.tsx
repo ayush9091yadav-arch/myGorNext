@@ -138,6 +138,15 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     expect(rule(css, '.pc .pc-gst')).toMatch(/display:\s*block/);
   });
 
+  it('CSS: a card badge wraps at a word; the heart sits on the photo corner of a padded card', () => {
+    const b = rule(read('catalogue/badges.css'), '.bdg-card .bdg');
+    expect(b).toMatch(/white-space:\s*normal/);
+    expect(b).not.toMatch(/ellipsis/);
+    expect(read('catalogue/catalogue.css')).toMatch(
+      /\.pgrid \.pc > \.wish-heart,\s*\.prail \.pc > \.wish-heart \{\s*top:\s*18px;\s*right:\s*18px;/,
+    );
+  });
+
   it('the Home hero cards end their one-line names at a word', () => {
     const src = read('account/HomeHero.tsx');
     expect(src.match(/<WordClamp text=\{c\.(product|first)\.name\} lines=\{1\} \/>/g)).toHaveLength(
