@@ -995,7 +995,7 @@ h2[tabindex='-1']:focus {
   color: var(--green-700);
 }
 .act-dc {
-  font-size: 12px; /* review P1 point 11 */
+  font-size: 11px;
   font-weight: 600;
   color: var(--ink-600);
 }
