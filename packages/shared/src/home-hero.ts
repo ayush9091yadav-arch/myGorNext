@@ -2,9 +2,7 @@ import { z } from 'zod';
 import { withAsOf } from './asof.js';
 import { ProductCard } from './catalogue.js';
 import { slideAltProblem, slideImageProblem, type SlideRules } from './slides.js';
-import { artCategory } from './brand-kit.js';
-import { ArtImage, artImage } from './brand-showcase.js';
-import { heroArt, kitAndLine } from './hero-stage.js';
+import { ArtImage } from './brand-showcase.js';
 
 /**
  * The rich Home (owner 23-11-2026, "add image like Amazon, our app is very bland"; Ruling 407):
@@ -53,6 +51,8 @@ export const BannerTarget = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('product'), id: z.uuid() }),
   z.strictObject({ type: z.literal('bundles') }),
   z.strictObject({ type: z.literal('new') }),
+  /** One letter (review P0 point 1): a managed slot 1 can open a GroNext letter, as a scheme's. */
+  z.strictObject({ type: z.literal('letter'), id: z.uuid() }),
 ]);
 export type BannerTarget = z.infer<typeof BannerTarget>;
 
@@ -116,7 +116,7 @@ export function parseBannerTarget(s: string): BannerTarget | null {
         ? ref === undefined
           ? { type }
           : null
-        : type === 'offer' || type === 'product'
+        : type === 'offer' || type === 'product' || type === 'letter'
           ? { type, id: ref }
           : type === 'brand'
             ? { type, slug: ref }
@@ -132,6 +132,7 @@ export function bannerTargetText(t: BannerTarget): string {
   switch (t.type) {
     case 'offer':
     case 'product':
+    case 'letter':
       return `${t.type}:${t.id}`;
     case 'offers':
       return t.brand === undefined ? 'offers' : `offers:${t.brand}`;
@@ -189,7 +190,7 @@ export function bannerProblem(b: BannerRow, rules: SlideRules): string | null {
       ? ref !== undefined && /^[A-Za-z0-9._-]{1,40}$/.test(ref)
       : parseBannerTarget(b.target) !== null;
   if (!target)
-    return 'the target must be offer:<id>, offers, offers:<brand>, brand:<slug>, category:IT|CE|SDA, product:<item code>, bundles or new';
+    return 'the target must be offer:<id>, offers, offers:<brand>, brand:<slug>, category:IT|CE|SDA, product:<item code>, letter:<id>, bundles or new';
   if (!BannerAudience.safeParse(b.audience).success)
     return 'the audience must be all, IT, CE or SDA';
   const iso = /^\d{4}-\d{2}-\d{2}$/;
@@ -230,15 +231,17 @@ export interface OfferBrand {
   item?: { name: string; group: string } | null;
 }
 
-/** Gaming laptops by their SAP name (a line's, or the series dealers know). */
-const GAMING =
-  /\bgaming\b|\b(omen|victus|tuf|rog|strix|legion|loq|nitro|predator|katana|raider|titan|cyborg|sword|crosshair|vector|pulse|stealth|thin gf|gf63)\b/i;
+/** The one customer-offer banner's id (it fits BannerId, so an older app still reads it). */
+export const CUSTOMER_OFFERS_BANNER_ID = 'offer-all';
 
 /**
- * Banners made from live data when no managed banner is live (Ruling 407): one per brand with
- * live customer offers (most offers first; its name, a product photo, "N offers live" and the
- * last day), then New launches and Bundles; only with a photo, at most MAX_HOME_BANNERS.
- * Never a price, a computed figure or a promise.
+ * Banners made from live data when no managed banner is live (Ruling 407; review P0 points 1
+ * and 2): New launches, Bundles, then at most one customer-offer banner for every brand, "Offers
+ * for your customers", with no brand in its words, no brand logo and no brand stage (Home is an
+ * "all brands" place); it opens the whole offers list. Its photo is a product one of the brands'
+ * offers covers, the brands taken A to Z one a day in turn, so no brand is favoured. Slot 1 is
+ * kept for a managed GroNext banner (`banners:set`); while one is live these are not shown.
+ * Only with a photo, at most MAX_HOME_BANNERS. Never a price, a computed figure or a promise.
  */
 export function autoBanners(
   d: {
@@ -249,39 +252,6 @@ export function autoBanners(
   today: string,
 ): HomeBanner[] {
   const out: HomeBanner[] = [];
-  const brands = [...d.brands].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  for (const b of brands) {
-    if (b.photoId === null || b.count < 1) continue;
-    const id = `offer-${b.slug}`.slice(0, 64);
-    if (!BannerId.safeParse(id).success) continue;
-    const ends = b.endsOn === today ? 'ends today' : `till ${dayMonth(b.endsOn)}`;
-    // Ruling 427: the line and the key visual of what the offer covers (from the catalogue)
-    const { kit, line } = kitAndLine(b.slug, b.item?.name ?? null);
-    const gaming = line !== null || GAMING.test(b.item?.name ?? '');
-    const category = gaming ? 'gaming' : b.item ? artCategory(b.item.group) : null;
-    const art = kit ? heroArt(kit.key, { line: line?.key ?? null, category }, today) : null;
-    const name = kit?.name ?? b.name;
-    out.push({
-      id,
-      source: 'auto',
-      headline: (line
-        ? `Customer offers on ${name} ${line.name}`
-        : `${b.name} customer offers`
-      ).slice(0, BANNER_HEADLINE_MAX),
-      sub: `${b.count} ${b.count === 1 ? 'offer' : 'offers'} live · ${ends}`,
-      brand: b.name.slice(0, 40),
-      photo: { id: b.photoId },
-      image: null,
-      target:
-        b.count === 1 && b.offerId !== null
-          ? { type: 'offer', id: b.offerId }
-          : { type: 'offers', brand: b.slug },
-      kit: kit?.key ?? null,
-      line: line?.key ?? null,
-      art: art ? artImage(art) : null,
-      eyebrow: line ? line.name : 'Brand offers',
-    });
-  }
   if (d.newLaunches.count > 0 && d.newLaunches.photoId !== null)
     out.push({
       id: 'new',
@@ -306,6 +276,31 @@ export function autoBanners(
       image: null,
       target: { type: 'bundles' },
     });
+  const live = [...d.brands]
+    .filter((b) => b.count > 0 && b.photoId !== null)
+    .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
+  if (live.length > 0) {
+    const day = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
+    const pick =
+      live[(((Number.isFinite(day) ? day : 0) % live.length) + live.length) % live.length]!;
+    const count = live.reduce((n, b) => n + b.count, 0);
+    out.push({
+      id: CUSTOMER_OFFERS_BANNER_ID,
+      source: 'auto',
+      headline: 'Offers for your customers',
+      eyebrow: 'Customer offers',
+      sub: `${count} ${count === 1 ? 'offer' : 'offers'} live from ${live.length} ${
+        live.length === 1 ? 'brand' : 'brands'
+      }`,
+      brand: null,
+      photo: { id: pick.photoId! },
+      image: null,
+      target: { type: 'offers' },
+      kit: null,
+      line: null,
+      art: null,
+    });
+  }
   return out.slice(0, MAX_HOME_BANNERS);
 }
 
@@ -314,7 +309,6 @@ export { slideAutoAdvance as bannerAutoAdvance, nextSlide as nextBanner } from '
 
 /** What the card row is built from; each part is null when the role may not read it or it has not loaded. */
 export interface HeroCardInput {
-  offerPick: ProductCard | null;
   /** IN rows of the last 30 days (with their delivery state while deliveries are on). */
   invoices:
     | readonly {
@@ -338,7 +332,6 @@ export interface HeroCardInput {
 }
 
 export type HeroCard =
-  | { key: 'offers'; title: 'Offers for you'; product: ProductCard }
   | {
       key: 'deliveries';
       title: 'Deliveries';
@@ -370,29 +363,14 @@ const rupees = (v: bigint): string => {
 };
 
 /**
- * The white cards over the banner's foot, in order, each only with data (Ruling 407): Offers for
- * you, Deliveries (invoices of the last 30 days not yet delivered), Buy it again (the latest
- * bought product), Outstanding due (overdue plus due within 7 days, from open documents only),
- * Your orders (awaiting approval; never which approval), Wish List (the first wished product).
+ * The white cards over the banner's foot, in order, each only with data (Ruling 407; review P0
+ * points 4 and 6): Buy it again (the latest bought product), Outstanding due (overdue plus due
+ * within 7 days, from open documents only), Your orders (awaiting approval; never which
+ * approval), Deliveries (invoices of the last 30 days not yet delivered), Wish List (the first
+ * wished product). "Offers for you" is gone: its place is kept for "Your schemes" later.
  */
 export function heroCards(d: HeroCardInput): HeroCard[] {
   const out: HeroCard[] = [];
-  if (d.offerPick) out.push({ key: 'offers', title: 'Offers for you', product: d.offerPick });
-  if (d.invoices) {
-    let awaiting = 0;
-    let n = 0;
-    let last: string | null = null;
-    for (const x of d.invoices) {
-      if (x.code !== 'IN' || x.cancelled || !x.delivery || x.delivery.state === 'delivered')
-        continue;
-      awaiting += 1;
-      if (x.delivery.state === 'out_for_delivery') n += 1;
-      const on = x.delivery.dispatchedOn;
-      if (on !== null && (last === null || on > last)) last = on;
-    }
-    if (awaiting > 0)
-      out.push({ key: 'deliveries', title: 'Deliveries', awaiting, out: n, lastDispatched: last });
-  }
   const again = d.boughtBefore?.find((p) => p.photo !== null) ?? d.boughtBefore?.[0];
   if (again) out.push({ key: 'buyAgain', title: 'Buy it again', product: again });
   if (d.outstanding) {
@@ -410,6 +388,21 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
   }
   if (d.ordersWaiting !== null && d.ordersWaiting > 0)
     out.push({ key: 'orders', title: 'Your orders', waiting: d.ordersWaiting });
+  if (d.invoices) {
+    let awaiting = 0;
+    let n = 0;
+    let last: string | null = null;
+    for (const x of d.invoices) {
+      if (x.code !== 'IN' || x.cancelled || !x.delivery || x.delivery.state === 'delivered')
+        continue;
+      awaiting += 1;
+      if (x.delivery.state === 'out_for_delivery') n += 1;
+      const on = x.delivery.dispatchedOn;
+      if (on !== null && (last === null || on > last)) last = on;
+    }
+    if (awaiting > 0)
+      out.push({ key: 'deliveries', title: 'Deliveries', awaiting, out: n, lastDispatched: last });
+  }
   if (d.wish && d.wish.count > 0) out.push({ key: 'wish', title: 'Wish List', ...d.wish });
   return out;
 }
@@ -438,8 +431,9 @@ export interface Shortcut {
  */
 
 /**
- * The shortcut row (Ruling 407), in order, for what this person may open: Brand offers, Bundles,
- * New launches, Wish List, Buy again, Orders, Outstanding, Letters, Shop by brand.
+ * The shortcut row (Ruling 407; review P0 point 3), in order, for what this person may open: Buy
+ * again, Orders, Outstanding, Letters, Bundles, New launches, Wish List, Brands, Customer offers
+ * (last: a brand's offer is the end customer's, never the dealer's own).
  */
 export function shortcutsFor(may: {
   catalogue: boolean;
@@ -448,18 +442,18 @@ export function shortcutsFor(may: {
   letters: boolean;
 }): Shortcut[] {
   const out: Shortcut[] = [];
-  if (may.catalogue)
-    out.push(
-      { key: 'offers', label: 'Brand offers' },
-      { key: 'bundles', label: 'Bundles' },
-      { key: 'new', label: 'New launches' },
-      { key: 'wishlist', label: 'Wish List' },
-      { key: 'bought', label: 'Buy again' },
-    );
+  if (may.catalogue) out.push({ key: 'bought', label: 'Buy again' });
   if (may.orders) out.push({ key: 'orders', label: 'Orders' });
   if (may.outstanding) out.push({ key: 'outstanding', label: 'Outstanding' });
   if (may.letters) out.push({ key: 'letters', label: 'Letters' });
-  // owner 24-11: "Shop by brand" wrapped to two lines under its circle; "Brands" fits one
-  if (may.catalogue) out.push({ key: 'brands', label: 'Brands' });
+  if (may.catalogue)
+    out.push(
+      { key: 'bundles', label: 'Bundles' },
+      { key: 'new', label: 'New launches' },
+      { key: 'wishlist', label: 'Wish List' },
+      // owner 24-11: "Shop by brand" wrapped to two lines under its circle; "Brands" fits one
+      { key: 'brands', label: 'Brands' },
+      { key: 'offers', label: 'Customer offers' },
+    );
   return out;
 }

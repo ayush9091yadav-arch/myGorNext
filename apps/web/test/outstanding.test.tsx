@@ -98,7 +98,10 @@ describe('outstanding', () => {
     const row = (name: string | RegExp) => within(buckets).getByText(name).closest('div');
     expect(row('Overdue')).toHaveTextContent('₹30,000.00');
     expect(row('Due in 7 days')).toHaveTextContent('₹8,000.00');
-    expect(row('Due later')).toHaveTextContent('₹12,000.00');
+    // review P0 point 51: every bucket is summed from its own open items (gross), and the
+    // credits to adjust are their own line (this fixture has no bill due later)
+    expect(row('Due later')).toHaveTextContent('₹0.00');
+    expect(row('Credits to adjust')).toHaveTextContent('−₹1,000.00');
     expect(row('Cheques in hand')).toHaveTextContent('₹15,000.00 Cr');
     expect(row(/^Total outstanding/)).toHaveTextContent(
       'Total outstanding (incl. cheques in hand)₹35,000.00 Dr',
@@ -110,6 +113,7 @@ describe('outstanding', () => {
     const money = screen.getByRole('region', { name: 'Total outstanding' });
     expect(money).toHaveTextContent('₹35,000.00 Dr');
     expect(money).toHaveTextContent('Amounts include GST');
+    expect(money).toHaveTextContent('less credits to adjust ₹1,000.00');
     expect(
       within(money).getByRole('region', { name: 'Ageing of what is owed' }),
     ).toBeInTheDocument();

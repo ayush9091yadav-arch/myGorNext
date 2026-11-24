@@ -232,7 +232,7 @@ function Plates({ photos }: { photos: readonly { id: string }[] }) {
 // The hero slides
 // ---------------------------------------------------------------------------------------------
 
-/** "See products": Amazon's dark pill with a white edge. */
+/** "See products": the standard yellow pill (review P0 point 31). */
 function SeeProducts({ side }: { side: 'left' | 'right' }) {
   return (
     <View style={[s.pill, side === 'right' ? s.pillRight : s.pillLeft]}>
@@ -625,15 +625,16 @@ const s = StyleSheet.create({
     height: 44,
     paddingHorizontal: 20,
     borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(15,17,17,0.72)',
+    // review P0 point 31: the standard yellow pill (was a dark pill with a white edge)
+    borderWidth: 1,
+    borderColor: t.btnPrimaryPressed,
+    backgroundColor: t.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pillLeft: { left: 16 },
   pillRight: { right: 16 },
-  pillText: { fontFamily: fontFamily.medium, fontSize: 16, color: '#FFFFFF' },
+  pillText: { fontFamily: fontFamily.medium, fontSize: 16, color: t.btnText },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -689,15 +690,18 @@ const s = StyleSheet.create({
     paddingVertical: 12,
   },
   tagline: { flex: 1, fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: INK },
+  // review P0 point 31: "Shop now" is the standard yellow pill (was a black square button)
   shopNow: {
     height: 44,
     paddingHorizontal: 18,
-    borderRadius: 2,
-    backgroundColor: '#000000',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: t.btnPrimaryPressed,
+    backgroundColor: t.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shopNowText: { fontFamily: fontFamily.semibold, fontSize: 15, color: '#FFFFFF' },
+  shopNowText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.btnText },
   strip: { paddingHorizontal: 16, paddingVertical: 16, gap: 6, alignItems: 'flex-start' },
   lineName: {
     fontFamily: fontFamily.bold,
@@ -711,12 +715,14 @@ const s = StyleSheet.create({
     marginTop: 6,
     height: 44,
     paddingHorizontal: 18,
-    borderRadius: 2,
-    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: t.btnPrimaryPressed,
+    backgroundColor: t.btnPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shopNowLightText: { fontFamily: fontFamily.semibold, fontSize: 15, color: '#000000' },
+  shopNowLightText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.btnText },
   // featured
   feat: { borderRadius: 8, backgroundColor: '#FFFFFF', padding: 16, gap: 10 },
   featLink: { flexDirection: 'row', gap: 12, minHeight: 44 },

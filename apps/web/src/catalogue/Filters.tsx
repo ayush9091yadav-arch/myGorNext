@@ -224,7 +224,7 @@ export function FilterPanel({
                 onChange({ ...query, has: query.has === 'offer' ? undefined : 'offer' })
               }
             />
-            <span className="fp-label">With brand offer</span>
+            <span className="fp-label">With customer offer</span>
           </label>
         )}
         <label className="fp-row">
@@ -347,14 +347,16 @@ export function FilterBar({
           <Icon name="filter" size={18} />
           Filters{n > 0 ? ` (${n})` : ''}
         </button>
-        {!query.offer && query.has !== 'offer' && (
+        {/* review P0 point 19: Bestsellers, New launches, Bundles, then Customer offers (a
+            scheme chip goes first later) */}
+        {!query.best && (
           <button
             type="button"
             className="chip"
             aria-pressed={false}
-            onClick={() => onChange({ ...query, has: 'offer' })}
+            onClick={() => onChange({ ...query, best: '1' })}
           >
-            With brand offer
+            Bestsellers
           </button>
         )}
         {!query.new && (
@@ -367,15 +369,24 @@ export function FilterBar({
             New launches
           </button>
         )}
-        {/* Ruling 408 */}
-        {!query.best && (
+        {query.has !== 'bundle' && (
           <button
             type="button"
             className="chip"
             aria-pressed={false}
-            onClick={() => onChange({ ...query, best: '1' })}
+            onClick={() => onChange({ ...query, has: 'bundle' })}
           >
-            Bestsellers
+            Bundles
+          </button>
+        )}
+        {!query.offer && query.has !== 'offer' && (
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={false}
+            onClick={() => onChange({ ...query, has: 'offer' })}
+          >
+            Customer offers
           </button>
         )}
       </div>

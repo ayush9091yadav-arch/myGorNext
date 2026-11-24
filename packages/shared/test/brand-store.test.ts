@@ -266,7 +266,9 @@ describe('brand store usage section (Ruling 418)', () => {
 describe('storeCardBadges (Ruling 421)', () => {
   const p = { offerCount: 1, isBestseller: true, isNew: true, isBack: false, bundle: null };
   it('one badge a card, never the rail’s own', () => {
-    expect(storeCardBadges(p, 'bestsellers')).toEqual(['offer']);
+    // review P0 point 5: the customer offer comes last
+    expect(storeCardBadges(p, 'bestsellers')).toEqual(['new']);
+    expect(storeCardBadges({ ...p, isNew: false }, 'bestsellers')).toEqual(['offer']);
     expect(storeCardBadges({ ...p, offerCount: 0 }, 'bestsellers')).toEqual(['new']);
     expect(storeCardBadges({ ...p, offerCount: 0, isNew: false }, 'bestsellers')).toEqual([]);
     expect(storeCardBadges({ ...p, offerCount: 0 }, 'all')).toEqual(['bestseller']);

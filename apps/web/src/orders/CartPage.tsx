@@ -320,11 +320,11 @@ export function CartPage() {
             </p>
             {cart.ready ? (
               <a className="btn primary sum-go" href="#checkout">
-                <span className="btn-label">Proceed to review</span>
+                <span className="btn-label">Proceed to order</span>
               </a>
             ) : (
               <button type="button" className="btn primary sum-go" disabled>
-                <span className="btn-label">Proceed to review</span>
+                <span className="btn-label">Proceed to order</span>
               </button>
             )}
           </div>
@@ -354,11 +354,11 @@ export function CartPage() {
             )}
             {cart.ready ? (
               <a className="btn primary sum-go" href="#checkout">
-                <span className="btn-label">Proceed to review</span>
+                <span className="btn-label">Proceed to order</span>
               </a>
             ) : (
               <button type="button" className="btn primary sum-go" disabled>
-                <span className="btn-label">Proceed to review</span>
+                <span className="btn-label">Proceed to order</span>
               </button>
             )}
           </aside>

@@ -6,7 +6,9 @@ import {
   dueThisWeek,
   groupByMonth,
   monthLabel,
+  bucketOpenItems,
   openGroupOf,
+  openSplit,
   owedItems,
   shortInr,
   statusBadge,
@@ -112,5 +114,28 @@ describe('view helpers', () => {
     ]);
     expect(monthLabel('2026-04')).toBe('April 2026');
     expect(sumMoney(['1.10', '-0.20'])).toBe('0.90');
+  });
+
+  test('review P0 51: openSplit sums each group gross, credits on their own, parts = the total', () => {
+    const items = [
+      item({ dueOn: '2026-08-20', open: '2445242.00', amount: '2445242.00' }), // overdue
+      item({ dueOn: '2026-11-24', open: '300.00' }), // due in 7 days
+      item({ dueOn: '2026-12-30', open: '400.00' }), // later
+      item({ code: 'RCT', dueOn: '2026-06-19', open: '-12000.00' }), // credit to adjust
+      item({ kind: 'cheque', code: null, dueOn: null, open: '500.00' }),
+    ];
+    const s = openSplit(items, TODAY);
+    expect(s).toEqual({
+      overdue: '2445242.00',
+      week: '300.00',
+      later: '400.00',
+      credits: '-12000.00',
+      cheques: '500.00',
+      total: '2434442.00',
+    });
+    // the same total the API computes from the same items (the SAP / Sales Connect figure)
+    expect(s.total).toBe(bucketOpenItems(items, TODAY).total);
+    // and the API's netted Overdue is the gross one less the credits
+    expect(bucketOpenItems(items, TODAY).overdue).toBe('2433242.00');
   });
 });

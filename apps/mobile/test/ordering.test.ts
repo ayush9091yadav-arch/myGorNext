@@ -395,7 +395,7 @@ describe('cart (Rulings 242-246)', () => {
     expect(pills.every((e) => (e.props['style'] as { minHeight?: number })?.minHeight === 44)).toBe(
       true,
     );
-    press(byText(ok, 'Proceed to review'));
+    press(byText(ok, 'Proceed to order'));
     expect(onReview).toHaveBeenCalled();
     const bad = render(cs.CartView, {
       cart: cart({
@@ -415,7 +415,7 @@ describe('cart (Rulings 242-246)', () => {
     const said = textOf(bad);
     expect(said).toContain('Price on request. Call your GroNext team for this product.');
     expect(said).toContain('The price changed from ₹52,990 since you added it.');
-    const proceed = byText(bad, 'Proceed to review');
+    const proceed = byText(bad, 'Proceed to order');
     expect((proceed?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
     expect(said).not.toMatch(BANNED_ORDER_WORDS);
     const empty = render(cs.CartView, {
@@ -498,7 +498,7 @@ describe('review and sent (Rulings 247-253)', () => {
       onOrders: vi.fn(),
     };
     const off = render(cs.CartView, { ...props, offline: true, waitingAdds: 2 });
-    const go = byText(off, 'Proceed to review');
+    const go = byText(off, 'Proceed to order');
     expect((go?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
     expect(textOf(off)).toContain('Connect to the internet to place the order');
     expect(textOf(off)).toContain('2 units added on this phone will show here once you’re online.');
@@ -509,7 +509,7 @@ describe('review and sent (Rulings 247-253)', () => {
     const saving = render(cs.CartView, { ...props, pending: 1 });
     expect(textOf(saving)).toContain('Saving your cart changes…');
     expect(
-      (byText(saving, 'Proceed to review')?.props['accessibilityState'] as { disabled: boolean })
+      (byText(saving, 'Proceed to order')?.props['accessibilityState'] as { disabled: boolean })
         .disabled,
     ).toBe(true);
   });

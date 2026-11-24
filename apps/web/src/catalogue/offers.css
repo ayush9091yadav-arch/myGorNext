@@ -489,3 +489,56 @@ a.op-store {
 a.op-store:hover {
   text-decoration: underline;
 }
+
+/* review P0 point 37: the product's customer offers, one closed row under the specifications
+   ("Offers for your customer (n)"); opening it shows the brand's cards and "Explain to customer". */
+.mod.pp-cust {
+  order: 5;
+  padding: 0;
+}
+.pp-cust-sum {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 var(--gut);
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.pp-cust-sum::-webkit-details-marker {
+  display: none;
+}
+.pp-cust-title {
+  flex: 1;
+  min-width: 0;
+}
+.pp-cust-chev {
+  transform: rotate(90deg);
+  color: var(--ink-600);
+}
+.pp-cust[open] .pp-cust-chev {
+  transform: rotate(-90deg);
+}
+.pp-cust-sum:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.pp-cust > .pp-offers {
+  margin: 0 var(--gut);
+  padding: 12px 0 16px;
+}
+@media (min-width: 768px) {
+  .mod.pp-cust {
+    padding: 0;
+  }
+  .pp-cust-sum {
+    padding: 0 16px;
+  }
+  .pp-cust > .pp-offers {
+    margin: 0 16px;
+  }
+}

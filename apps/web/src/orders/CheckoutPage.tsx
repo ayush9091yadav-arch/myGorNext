@@ -192,7 +192,7 @@ export function CheckoutPage() {
       <section className="page checkout" aria-labelledby="t-co">
         <div className="page-head">
           <h1 id="t-co" className="page-title" tabIndex={-1}>
-            Review your order
+            Delivery
           </h1>
         </div>
         <div className="mod cart-empty">
@@ -211,8 +211,17 @@ export function CheckoutPage() {
           Back to cart
         </a>
         <h1 id="t-co" className="page-title" tabIndex={-1}>
-          Review your order
+          {review ? 'Review and send' : 'Delivery'}
         </h1>
+        {/* review P0 point 46: the two steps, so the dealer knows where they are */}
+        <ol className="co-steps" aria-label="Steps">
+          <li className={cx(!review && 'on')} aria-current={!review ? 'step' : undefined}>
+            <span className="co-step-n">1</span> Delivery
+          </li>
+          <li className={cx(review && 'on')} aria-current={review ? 'step' : undefined}>
+            <span className="co-step-n">2</span> Review and send
+          </li>
+        </ol>
       </div>
 
       <div className="co-cols">

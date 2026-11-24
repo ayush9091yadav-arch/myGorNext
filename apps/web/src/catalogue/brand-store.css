@@ -279,9 +279,10 @@
   margin-bottom: 4px;
   padding: 2px 8px;
   border-radius: 4px;
-  /* the same Offer badge as on the product cards (Ruling 408) */
+  /* the same quiet Customer offer chip as on the product cards (review P0 point 5) */
   background: var(--badge-offer-bg);
   color: var(--badge-offer-fg);
+  box-shadow: inset 0 0 0 1px var(--badge-offer-edge);
   font-size: 12px;
   line-height: 16px;
   font-weight: 700;

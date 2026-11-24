@@ -196,7 +196,7 @@ describe('GET /v1/notifications', () => {
       'New launch from Lumen',
       'Payment received: RCT 77',
       'Invoice IN 5001 raised',
-      'New brand offer from Lumen',
+      'New customer offer from Lumen',
     ]);
     expect(la.items.map((i) => i.link)).toEqual([
       { page: 'product', id: itemId },

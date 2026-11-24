@@ -120,10 +120,11 @@ describe('shop landing (Ruling 373)', () => {
   });
 
   test('counts line and unique cards', () => {
-    expect(landingCounts(38, 7, 12)).toBe('38 products · 7 brands · 12 with customer offers');
-    expect(landingCounts(1, 1, 0)).toBe('1 product · 1 brand');
+    expect(landingCounts(38, 7)).toBe('38 products · 7 brands');
+    expect(landingCounts(1, 1)).toBe('1 product · 1 brand');
     expect(landingCounts(5, 2)).toBe('5 products · 2 brands');
-    expect(landingCounts(5, 2, 3)).not.toMatch(BANNED_CATALOGUE_WORDS);
+    expect(landingCounts(5, 2)).not.toMatch(BANNED_CATALOGUE_WORDS);
+    expect(landingCounts(5, 2)).not.toMatch(/offer/i);
     expect(
       uniqueCards([
         [card(1), card(2)],

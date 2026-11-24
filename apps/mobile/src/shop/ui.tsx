@@ -23,6 +23,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {
+  BUSY_TEXT,
   AUDIENCE_LABEL,
   EXPLAIN_STRINGS,
   OFFER_TYPE_LABEL,
@@ -53,7 +54,7 @@ import { QuickAdd } from '../ordering/ui';
 import { Icon, type IconName } from '../account/icons';
 import { istParts } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { badge, fontFamily, r, t, TARGET } from '../theme';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
 
@@ -506,7 +507,7 @@ export function OfferTile({
       style={[u.oc, inStore && u.ocStore, width !== undefined ? { width } : null]}
     >
       {inStore ? (
-        <Text style={u.ocBadge}>Offer</Text>
+        <Text style={u.ocBadge}>Customer offer</Text>
       ) : (
         // Ruling 423: the brand's logo where it has one (the card's label reads its name)
         <View style={u.ocLogo}>
@@ -766,7 +767,10 @@ export function CatalogueNotice({
     case 'error':
       return (
         <View style={u.noticeBox}>
-          <Text style={[u.notice, u.bad]}>The catalogue could not be loaded.</Text>
+          {/* review P0 point 63: refused as busy, not a connection problem */}
+          <Text style={[u.notice, u.bad]}>
+            {q.code === 'rate_limited' ? BUSY_TEXT : 'The catalogue could not be loaded.'}
+          </Text>
           <Pressable accessibilityRole="button" onPress={q.retry} style={u.retry}>
             <Text style={u.link}>Try again</Text>
           </Pressable>
@@ -946,9 +950,12 @@ export const u = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 4,
     overflow: 'hidden',
-    backgroundColor: t.btnBuy,
-    color: t.btnText,
-    fontFamily: fontFamily.bold,
+    // review P0 point 5: the quiet grey Customer offer chip, as on the product cards
+    backgroundColor: badge.offerBg,
+    color: badge.offerFg,
+    borderWidth: 1,
+    borderColor: badge.offerEdge,
+    fontFamily: fontFamily.semibold,
     fontSize: 12,
     lineHeight: 16,
   },

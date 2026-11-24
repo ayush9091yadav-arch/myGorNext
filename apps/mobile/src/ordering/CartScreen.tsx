@@ -8,7 +8,7 @@ import {
   type CartLine,
 } from '@mygronext/shared';
 import { BackRow, ClampedName, Photo, PriceFig, CATEGORY_GLYPH } from '../shop/ui';
-import { fontFamily, lift, t } from '../theme';
+import { fontFamily, lift, t, TARGET } from '../theme';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
 import { errorText, orderingApi } from './api';
@@ -194,7 +194,7 @@ export interface CartViewProps {
 
 /**
  * The cart, hook-free, as a list of blocks (the screen pins the subtotal while the lines scroll,
- * Ruling 429): the head, the subtotal and "Proceed to review", the lines, Saved for later.
+ * Ruling 429): the head, the subtotal and "Proceed to order", the lines, Saved for later.
  * `sticky` is the subtotal's place in the list (null when the cart is empty).
  */
 export function cartBlocks({
@@ -249,7 +249,7 @@ export function cartBlocks({
           </Text>
           <View style={c.cta}>
             <Btn
-              label="Proceed to review"
+              label="Proceed to order"
               onPress={onReview}
               disabled={!cart.ready || busy || blocked}
             />
@@ -317,7 +317,7 @@ export function cartBlocks({
   return { blocks, sticky };
 }
 
-/** The cart, hook-free: lines, the subtotal and "Proceed to review". */
+/** The cart, hook-free: lines, the subtotal and "Proceed to order". */
 export function CartView(props: CartViewProps) {
   return <>{cartBlocks(props).blocks}</>;
 }
@@ -463,10 +463,18 @@ const c = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   was: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
-  controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  // review P0 point 10: 24 px between Remove and Save for later
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    rowGap: 8,
+    columnGap: 24,
+    marginTop: 8,
+  },
   gone: { opacity: 0.55 },
   move: {
-    minHeight: 36,
+    minHeight: TARGET, // review P0 point 10 (was 36)
     paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 1,

@@ -74,7 +74,7 @@ export function listTitle(q: ListQuery, names: { group?: string; offer?: string 
   if (groups.length === 1 && groups[0]) return names.group ?? fromSlug(groups[0]);
   if (q.category) return CATEGORY_NAMES[q.category];
   if (q.has === 'bundle') return 'Bundles';
-  if (q.has === 'offer') return 'Products with brand offers';
+  if (q.has === 'offer') return 'Products with customer offers';
   if (q.new) return 'New launches';
   return q.sort === 'newest' ? 'Newest products' : 'All products';
 }
@@ -224,9 +224,9 @@ export function backLabel(prev: ShopRoute | undefined, from: 'home' | 'shop'): s
     case 'product':
       return 'Product';
     case 'offers':
-      return 'Brand offers';
+      return 'Customer offers';
     case 'offer':
-      return 'Brand offer';
+      return 'Customer offer';
     case 'brand':
       return `${prev.title ?? fromSlug(prev.slug)} store`;
     case 'bought':

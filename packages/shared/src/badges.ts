@@ -15,13 +15,17 @@ import { z } from 'zod';
 export const ProductBadge = z.enum(['offer', 'bestseller', 'new', 'back', 'bundle']);
 export type ProductBadge = z.infer<typeof ProductBadge>;
 
-/** Priority, highest first: a card shows the first CARD_BADGES_MAX of these (Ruling 408). */
+/**
+ * Priority, highest first: a card shows the first CARD_BADGES_MAX of these (Ruling 408). Review
+ * P0 point 5: a customer offer (the brand's, for the end customer) comes last; the first place is
+ * kept for GroNext's own scheme later.
+ */
 export const BADGE_ORDER: readonly ProductBadge[] = [
-  'offer',
   'bestseller',
   'new',
   'back',
   'bundle',
+  'offer',
 ];
 
 /** At most two badges on a card; the product page shows every one that applies. */
@@ -29,7 +33,7 @@ export const CARD_BADGES_MAX = 2;
 
 /** The words on the badge. */
 export const BADGE_LABEL: Readonly<Record<ProductBadge, string>> = {
-  offer: 'Offer',
+  offer: 'Customer offer',
   bestseller: 'Bestseller',
   new: 'New',
   back: 'Back in stock',
@@ -38,7 +42,7 @@ export const BADGE_LABEL: Readonly<Record<ProductBadge, string>> = {
 
 /** What a screen reader says for the badge (the badge list's accessible names). */
 export const BADGE_A11Y: Readonly<Record<ProductBadge, string>> = {
-  offer: 'Brand offer on this product',
+  offer: 'Customer offer from the brand on this product',
   bestseller: 'Bestseller in its category',
   new: 'New launch',
   back: 'Back in stock',

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
+  BUSY_TEXT,
   AGEING_KEYS,
   AGEING_LABEL,
   callUrl,
@@ -279,7 +280,10 @@ export function Notice({ q, loading }: { q: AccountQuery<unknown>; loading?: Rea
     case 'error':
       return (
         <View style={s.noticeBox}>
-          <Text style={[s.notice, s.bad]}>Your account figures could not be loaded.</Text>
+          {/* review P0 point 63: refused as busy, not a connection problem */}
+          <Text style={[s.notice, s.bad]}>
+            {q.code === 'rate_limited' ? BUSY_TEXT : 'Your account figures could not be loaded.'}
+          </Text>
           <Pressable accessibilityRole="button" onPress={q.retry} style={s.retry}>
             <Text style={s.seeAllText}>Try again</Text>
           </Pressable>
@@ -491,7 +495,7 @@ export const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 36,
+    minHeight: TARGET, // review P0 point 10 (was 36)
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: t.ink500,

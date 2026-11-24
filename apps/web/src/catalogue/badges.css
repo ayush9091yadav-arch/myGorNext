@@ -51,6 +51,8 @@
 .bdg-k-offer {
   background: var(--badge-offer-bg);
   color: var(--badge-offer-fg);
+  box-shadow: inset 0 0 0 1px var(--badge-offer-edge);
+  font-weight: 500;
 }
 .bdg-k-bestseller {
   background: var(--badge-bestseller-bg);

@@ -61,16 +61,17 @@ describe('Ruling 408: badges on product cards (web)', () => {
     const link = (n: number) =>
       screen.findByRole('link', { name: new RegExp(`Nimbus Book ${n} `) });
     const art = async (n: number) => (await link(n)).querySelector('.pc-art .bdg-card')!;
-    expect(badgesOf(await art(1))).toEqual(['Offer', 'Bestseller']);
+    // review P0 point 5: the customer offer is last, so two higher badges keep it off the card
+    expect(badgesOf(await art(1))).toEqual(['Bestseller', 'New']);
     expect(badgesOf(await art(2))).toEqual(['New', 'Back in stock']);
     expect(badgesOf(await art(3))).toEqual(['Back in stock']);
     expect(badgesOf(await art(4))).toEqual(['Bundle']);
     expect((await link(5)).querySelector('.bdg')).toBeNull();
     expect(badgesOf(await art(6))).toEqual(['Bestseller']);
-    expect((await art(1)).querySelector('.bdg-k-offer')).not.toBeNull();
+    expect((await art(1)).querySelector('.bdg-k-offer')).toBeNull();
     // accessible names: the full words
     expect(await link(1)).toHaveAccessibleName(
-      expect.stringContaining('Brand offer on this product'),
+      expect.stringContaining('Bestseller in its category'),
     );
     expect(await link(6)).toHaveAccessibleName(
       expect.stringContaining('Bestseller in its category'),
@@ -83,9 +84,9 @@ describe('Ruling 408: badges on product cards (web)', () => {
     f.api({ [`GET ${LAPTOPS}`]: [catList([card(1, ALL)], { total: 1 })] });
     await open('#products?category=IT&group=laptops');
     const row = (await screen.findByRole('heading', { name: /Nimbus Book 1 / })).closest('.rr')!;
-    expect(badgesOf(row.querySelector('.rr-art')!)).toEqual(['Offer', 'Bestseller']);
+    expect(badgesOf(row.querySelector('.rr-art')!)).toEqual(['Bestseller', 'New']);
     expect(row.querySelector('.rr-info .sr-only')).toHaveTextContent(
-      'Brand offer on this product. Bestseller in its category.',
+      'Bestseller in its category. New launch.',
     );
   });
 
@@ -95,7 +96,13 @@ describe('Ruling 408: badges on product cards (web)', () => {
     await screen.findByRole('heading', { level: 1 });
     const list = screen.getByRole('list', { name: 'Product badges' });
     expect(list).toHaveClass('bdg-page');
-    expect(badgesOf(list)).toEqual(['Offer', 'Bestseller', 'New', 'Back in stock', 'Bundle']);
+    expect(badgesOf(list)).toEqual([
+      'Bestseller',
+      'New',
+      'Back in stock',
+      'Bundle',
+      'Customer offer',
+    ]);
     expect(within(list).getAllByRole('listitem')).toHaveLength(5);
     expect(within(list).getByText('New launch')).toHaveClass('sr-only');
   });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import type { z } from 'zod';
-import { CacheClearedError, type CacheEntry, type Fetcher } from '@mygronext/shared';
+import { CacheClearedError, busyWait, type CacheEntry, type Fetcher } from '@mygronext/shared';
 import { ApiError, apiGetConditional } from '../api/client';
 import { queryCache } from '../offline/cache';
 
@@ -43,9 +43,13 @@ function heldCopy<T>(path: string, schema: z.ZodType<Body<T>>): CacheEntry<Body<
 }
 
 /** A conditional GET with the ETag held; a 304 keeps the copy (Ruling 396). */
-export function fetcherFor<T>(path: string, schema: z.ZodType<Body<T>>): Fetcher<Body<T>> {
+export function fetcherFor<T>(
+  path: string,
+  schema: z.ZodType<Body<T>>,
+  prefetch = false,
+): Fetcher<Body<T>> {
   return async (held) => {
-    const r = await apiGetConditional(path, schema, held?.etag);
+    const r = await apiGetConditional(path, schema, held?.etag, { prefetch });
     if ('notModified' in r) return { notModified: true };
     return { data: r.value, asOf: r.value.asOf, ...(r.etag ? { etag: r.etag } : {}) };
   };
@@ -53,7 +57,7 @@ export function fetcherFor<T>(path: string, schema: z.ZodType<Body<T>>): Fetcher
 
 /** Fetch a read ahead (a product page a list is likely to open); errors are ignored. */
 export function prefetchQuery<T>(path: string, schema: z.ZodType<Body<T>>): void {
-  queryCache.prefetch(path, fetcherFor(path, schema));
+  queryCache.prefetch(path, fetcherFor(path, schema, true));
 }
 
 type Failed<T> = Settled<T> & { path: string };
@@ -78,6 +82,8 @@ export function useAccountQuery<T>(
   const [failed, setFailed] = useState<Failed<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // Review P0 point 62: the one quiet retry after a 429, per read.
+  const [busyRetried, setBusyRetried] = useState<string | null>(null);
 
   useEffect(() => {
     if (stale) retry();
@@ -86,14 +92,30 @@ export function useAccountQuery<T>(
   useEffect(() => {
     if (path === null) return;
     let live = true;
+    let busyTimer: ReturnType<typeof setTimeout> | undefined;
     setFailed((f) => (f?.path === path ? f : null));
     queryCache.fetch(path, fetcherFor(path, schema)).then(
       () => {
-        if (live) setFailed(null);
+        if (!live) return;
+        setFailed(null);
+        setBusyRetried(null);
       },
       (err: unknown) => {
         if (!live || err instanceof CacheClearedError) return;
         const fail = (s: Settled<T>) => setFailed({ ...s, path });
+        // Review P0 point 62: refused as busy (429): wait the stated seconds and ask once more
+        // before showing anything.
+        if (err instanceof ApiError && err.code === 'rate_limited' && busyRetried !== path) {
+          busyTimer = setTimeout(
+            () => {
+              if (!live) return;
+              setBusyRetried(path);
+              retry();
+            },
+            busyWait(err.details?.retryAfterSeconds) * 1000,
+          );
+          return;
+        }
         if (err instanceof ApiError && err.code === 'not_synced') {
           queryCache.remove(path);
           fail({ state: 'not_synced' });
@@ -108,7 +130,9 @@ export function useAccountQuery<T>(
     );
     return () => {
       live = false;
+      if (busyTimer !== undefined) clearTimeout(busyTimer);
     };
+    // busyRetried is read, not watched: setting it goes with a retry, which re-runs this.
   }, [path, schema, attempt]);
 
   if (path === null) return { state: 'off', retry };

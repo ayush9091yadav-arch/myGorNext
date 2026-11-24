@@ -48,10 +48,10 @@ export function OfferPage({ id }: { id: string }) {
   const o = q.state === 'ok' ? q.data : undefined;
   if (!o)
     return (
-      <section className="page op" aria-label="Brand offer">
+      <section className="page op" aria-label="Customer offer">
         <a className="crumb" href={offersHash()}>
           <Icon name="chevron" size={16} className="crumb-ic" />
-          Brand offers
+          Customer offers
         </a>
         {q.state === 'not_found' ? (
           <p className="acct-notice" role="status">
@@ -67,7 +67,7 @@ export function OfferPage({ id }: { id: string }) {
     <article className="page op" aria-labelledby="t-offer">
       <a className="crumb" href={offersHash()}>
         <Icon name="chevron" size={16} className="crumb-ic" />
-        Brand offers
+        Customer offers
       </a>
       <header className="mod op-head">
         {/* Ruling 418: the offer's brand opens its store. */}

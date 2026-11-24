@@ -12,6 +12,7 @@ import {
   formatInr,
   monthStart,
   openItemOpens,
+  openSplit,
   owedItems,
   statusBadge,
   toPaise,
@@ -173,6 +174,7 @@ export function HomeScreen({
   const qr = useAccountQuery(`/documents?from=${docsFy.from}&to=${docsFy.to}`, DocumentsResponse);
   const sum = q.state === 'ok' ? q.data : undefined;
   const o = qo.state === 'ok' ? qo.data : undefined;
+  const split = o ? openSplit(o.items, today) : null;
   const ds = qd.state === 'ok' ? qd.data : undefined;
   const owed = o ? owedItems(o.items) : [];
   // Ruling 385: an open bill opens its document, as an Outstanding row does.
@@ -206,7 +208,14 @@ export function HomeScreen({
               >
                 {/* Ruling 419: shortcuts, the banner carousel and the cards over its foot (they
                     replace Ruling 350's summary cards), then the rails. */}
-                <HomeHero me={me} today={today} go={go} shop={shop} orders={orders} />
+                <HomeHero
+                  me={me}
+                  today={today}
+                  go={go}
+                  shop={shop}
+                  orders={orders}
+                  letter={letter}
+                />
                 {shop && <CatalogueRails open={shop} />}
                 <LettersStrip
                   may={letter !== undefined}
@@ -225,13 +234,13 @@ export function HomeScreen({
                           style={[
                             h.acctEdge,
                             {
-                              borderLeftColor: accountLines(sum).some((l) => l.bad)
+                              borderLeftColor: accountLines(sum, split).some((l) => l.bad)
                                 ? home.bad
                                 : home.ok,
                             },
                           ]}
                         >
-                          {accountLines(sum).map((l, n) => (
+                          {accountLines(sum, split).map((l, n) => (
                             <View key={l.label} style={[h.acctLine, n === 0 && h.acctFirst]}>
                               <Text style={[h.acctLabel, l.bad && h.red]}>
                                 {l.label}
@@ -240,7 +249,11 @@ export function HomeScreen({
                                 )}
                               </Text>
                               <Text style={[h.acctFig, n === 0 && h.acctBig, l.bad && h.red]}>
-                                {l.bad ? formatInr(l.money) : formatDrCr(l.money)}
+                                {l.credit
+                                  ? `−${formatInr(l.money)}`
+                                  : l.bad
+                                    ? formatInr(l.money)
+                                    : formatDrCr(l.money)}
                               </Text>
                             </View>
                           ))}

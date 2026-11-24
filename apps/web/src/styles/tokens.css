@@ -209,8 +209,10 @@
 
   /* product badges (Ruling 408): calm fills, never yellow (the buttons are gold and amber);
      the same values as @mygronext/ui `badge` */
-  --badge-offer-bg: #b3123b; /* white text 6.8:1 */
-  --badge-offer-fg: #ffffff;
+  /* review P0 point 5: a customer offer is a quiet grey outline chip, never red */
+  --badge-offer-bg: #ffffff; /* grey text 7.0:1 */
+  --badge-offer-fg: #565959;
+  --badge-offer-edge: #d5d9d9;
   --badge-bestseller-bg: #7a3e00; /* dark amber-brown, white text 8.3:1 */
   --badge-bestseller-fg: #ffffff;
   --badge-new-bg: #0a6b4f; /* white text 6.5:1 */

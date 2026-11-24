@@ -1,6 +1,7 @@
 import type { CategoryCode, ProductCard } from './catalogue.js';
 import { PRICE_BANDS, priceRangeLabel, type ListQuery } from './catalogue-view.js';
 import { can, type Role } from './roles.js';
+import { tileName, uniqueGroups } from './home-look.js';
 
 /**
  * A Shop category page as a landing page (Ruling 373, owner 23-11-2026: "the IT / CE / HA page
@@ -183,11 +184,11 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * The band's count line: "38 products · 7 brands · 12 with customer offers". The offers part
  * shows once its read is in and is left out at 0.
  */
-export function landingCounts(total: number, brands: number, offers?: number): string {
+export function landingCounts(total: number, brands: number): string {
+  // review P0 point 26: no customer-offer count (a scheme count may take the place later)
   return [
     plural(total, 'product', 'products'),
     ...(brands > 0 ? [plural(brands, 'brand', 'brands')] : []),
-    ...(offers ? [`${offers} with customer offers`] : []),
   ].join(' · ');
 }
 
@@ -412,6 +413,20 @@ export function popularGroups(
     .filter((g) => g.count > 0 && !seen.has(g.slug) && (seen.add(g.slug), true))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, n);
+}
+
+/**
+ * "Popular types" on a search with no results (review P0 point 22): the biggest groups as Home's
+ * tiles show them, one tile a group and no SAP GST-rate suffix ("LED TV Smart (18%)" read as a
+ * discount; Ruling 428).
+ */
+export function popularTypes(
+  categories: readonly { groups: readonly LandingCount[] }[],
+  n = 9,
+): LandingCount[] {
+  return uniqueGroups(popularGroups(categories, Number.MAX_SAFE_INTEGER))
+    .slice(0, n)
+    .map((g) => ({ ...g, name: tileName(g.name) }));
 }
 
 export function popularBrands(brands: readonly LandingCount[], n = 10): LandingCount[] {

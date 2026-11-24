@@ -185,7 +185,7 @@ describe('notification text (Rulings 185, 189)', () => {
         docDate: '2026-11-30',
       }),
     ).toEqual({
-      title: 'New brand offer from HP',
+      title: 'New customer offer from HP',
       body: 'Festive card cashback · Valid to 30-11-2026',
     });
     expect(
@@ -207,7 +207,7 @@ describe('notification text (Rulings 185, 189)', () => {
       expect(
         notificationText({ kind: 'offer', brand: 'HP', name, docDate: '2026-11-30' }),
         name,
-      ).toEqual({ title: 'New brand offer from HP', body: 'Valid to 30-11-2026' });
+      ).toEqual({ title: 'New customer offer from HP', body: 'Valid to 30-11-2026' });
     }
     expect(amountFree('Festive card cashback')).toBe(true);
     expect(
@@ -291,8 +291,8 @@ describe('message parameters: system values only (Ruling 191, B7)', () => {
         docDate: '2026-11-30',
       }),
     ).toEqual({
-      subject: 'myGroNext: New brand offer from HP',
-      text: 'New brand offer from HP.\nValid to 30-11-2026\nOpen the myGroNext app to see it.',
+      subject: 'myGroNext: New customer offer from HP',
+      text: 'New customer offer from HP.\nValid to 30-11-2026\nOpen the myGroNext app to see it.',
     });
     expect(
       emailCopy({ kind: 'launch', brand: 'Lenovo', name: 'IdeaPad Slim 3', docDate: '2026-11-22' }),

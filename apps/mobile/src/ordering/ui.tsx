@@ -323,7 +323,7 @@ export const o = StyleSheet.create({
   link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   small: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 17, color: t.ink600 },
   quick: {
-    minHeight: 36,
+    minHeight: TARGET, // review P0 point 10: Add to cart on a card (was 36)
     marginTop: 6,
     borderRadius: r.pill,
     backgroundColor: t.btnPrimary,

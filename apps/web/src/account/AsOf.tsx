@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BUSY_TEXT } from '@mygronext/shared';
 import { istParts } from './format';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
@@ -68,7 +69,10 @@ export function AccountNotice({ q, loading }: { q: AccountQuery<unknown>; loadin
     case 'error':
       return (
         <div className="acct-notice bad" role="status">
-          <p>Your account figures could not be loaded.</p>
+          {/* review P0 point 63: refused as busy, not a connection problem */}
+          <p>
+            {q.code === 'rate_limited' ? BUSY_TEXT : 'Your account figures could not be loaded.'}
+          </p>
           <button type="button" className="link" onClick={q.retry}>
             Try again
           </button>

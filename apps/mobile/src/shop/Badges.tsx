@@ -46,6 +46,8 @@ export function BadgeList({
             b.badge,
             variant === 'page' && b.badgePage,
             { backgroundColor: COLOURS[k].bg, color: COLOURS[k].fg },
+            // review P0 point 5: the customer offer is a grey outline chip
+            k === 'offer' && { borderWidth: 1, borderColor: badge.offerEdge },
           ]}
         >
           {BADGE_LABEL[k]}

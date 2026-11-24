@@ -458,7 +458,6 @@ export function HeroCardsView({
 /** The words a screen reader says for a card. */
 export function cardLabel(c: HeroCard): string {
   switch (c.key) {
-    case 'offers':
     case 'buyAgain':
       return `${c.title}: ${c.product.name}`;
     case 'deliveries':
@@ -474,7 +473,6 @@ export function cardLabel(c: HeroCard): string {
 
 function HeroCardBody({ c }: { c: HeroCard }) {
   switch (c.key) {
-    case 'offers':
     case 'buyAgain':
       return <CardProduct p={c.product} />;
     case 'deliveries':
@@ -524,7 +522,8 @@ function HeroCardBody({ c }: { c: HeroCard }) {
   }
 }
 
-const CARD_W = 148;
+// review P0 point 6: two and a half cards at 390 px
+const CARD_W = 140;
 
 export const s = StyleSheet.create({
   shortcutBand: { backgroundColor: t.cardBg },

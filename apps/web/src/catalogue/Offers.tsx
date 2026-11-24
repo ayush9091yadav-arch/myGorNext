@@ -51,7 +51,7 @@ export function Offers({ qs }: { qs: string }) {
     <section className="page offers" aria-labelledby="t-offers">
       <div className="page-head">
         <h1 id="t-offers" className="page-title" tabIndex={-1}>
-          Brand offers
+          Customer offers
         </h1>
         {d && d.offers.length > 0 && (
           <p className="sec-count">
@@ -108,13 +108,13 @@ export function Offers({ qs }: { qs: string }) {
       )}
       {d && groups.length === 0 && !f.brand && (
         <p className="acct-notice">
-          No brand offers right now. <a href="#shop">Browse Shop</a>
+          No customer offers right now. <a href="#shop">Browse Shop</a>
         </p>
       )}
       {d && groups.length === 0 && f.brand && (
         <p className="acct-notice">
           No offers for this brand now.{' '}
-          <a href={offersHash({ category: f.category })}>See all brand offers</a>
+          <a href={offersHash({ category: f.category })}>See all customer offers</a>
         </p>
       )}
       {groups.map((g) => (

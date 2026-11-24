@@ -11,6 +11,7 @@ import {
   istToday,
   monthStart,
   openItemOpens,
+  openSplit,
   owedItems,
   statusBadge,
   toPaise,
@@ -135,8 +136,17 @@ function OfferRail() {
  * overdue amount in red when there is any, and a link to Outstanding. Quiet on purpose; the
  * ageing bar and the four number cards live on Outstanding.
  */
-function AccountCard({ s }: { s: AccountSummary }) {
-  const overdue = toPaise(s.overdue) > 0n;
+function AccountCard({
+  s,
+  split,
+}: {
+  s: AccountSummary;
+  /** Review P0 point 51: with the open items read, Outstanding's own rule. */
+  split: { overdue: string; credits: string } | null;
+}) {
+  const due = split ? split.overdue : s.overdue;
+  const overdue = toPaise(due) > 0n;
+  const credits = split && toPaise(split.credits) < 0n ? split.credits : null;
   return (
     <section className={cx('mod acct-mod', overdue ? 'is-bad' : 'is-ok')} aria-labelledby="h-acct">
       <SectionHeader id="h-acct" title="Your account" />
@@ -153,8 +163,14 @@ function AccountCard({ s }: { s: AccountSummary }) {
           <div className="acct-line is-bad">
             <dt>Overdue</dt>
             <dd className="acct-fig">
-              <Amount value={s.overdue} />
+              <Amount value={due} />
             </dd>
+          </div>
+        )}
+        {credits && (
+          <div className="acct-line is-credit">
+            <dt>Credits to adjust</dt>
+            <dd className="acct-fig">−{formatInr(credits)}</dd>
           </div>
         )}
       </dl>
@@ -213,7 +229,7 @@ export function Home() {
         <AccountNotice q={q} />
         {(q.state === 'ok' || q.state === 'loading') && (
           <div className="home-grid">
-            {s && q.asOf && <AccountCard s={s} />}
+            {s && q.asOf && <AccountCard s={s} split={o ? openSplit(o.items, today) : null} />}
             <section className="mod due-mod" aria-labelledby="h-due">
               <SectionHeader id="h-due" title="Open bills" href="#outstanding" />
               {qo.state === 'loading' && <Skeleton rows={4} className="skel-cards" />}

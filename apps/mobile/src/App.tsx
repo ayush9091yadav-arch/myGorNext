@@ -12,6 +12,7 @@ import { Home } from './Home';
 import { LoginScreen } from './login/LoginScreen';
 import { Button } from './login/ui';
 import { UpgradeScreen } from './security/UpgradeScreen';
+import { BusyScreen } from './security/BusyScreen';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
 import { SessionProvider, useSession } from './session';
@@ -37,6 +38,8 @@ function Root() {
         <ActivityIndicator color={ink.ink} />
       </View>
     );
+  if (state.status === 'busy')
+    return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
   if (state.status === 'unreachable')
     return (
       <View style={s.boot}>

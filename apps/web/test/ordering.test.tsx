@@ -343,7 +343,7 @@ describe('#cart', () => {
     expect(main().getByText('Bundle + Laptop bag')).toBeInTheDocument();
     expect(main().getByText(/Price on request\. Call your GroNext team/)).toBeInTheDocument();
     expect(main().getAllByText(/No longer offered by GroNext/)[0]).toBeInTheDocument();
-    expect(main().getByRole('button', { name: 'Proceed to review' })).toBeDisabled();
+    expect(main().getByRole('button', { name: 'Proceed to order' })).toBeDisabled();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
     expect(visible()).not.toMatch(/pay now|credit limit|payment days|cash discount/i);
   });
@@ -356,7 +356,7 @@ describe('#cart', () => {
     });
     const user = await open('#cart');
     await screen.findByRole('group', { name: /Units of Nimbus Book 1/ });
-    expect(main().getByRole('link', { name: 'Proceed to review' })).toHaveAttribute(
+    expect(main().getByRole('link', { name: 'Proceed to order' })).toHaveAttribute(
       'href',
       '#checkout',
     );
@@ -380,6 +380,15 @@ describe('#checkout', () => {
     const user = await open('#checkout');
     const godown = await screen.findByRole('radio', { name: /Godown/ });
     expect(godown).toBeChecked();
+    // review P0 point 46: step 1 is "Delivery", with the two-step marker under it
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Delivery');
+    const steps = screen.getByRole('list', { name: 'Steps' });
+    expect(
+      within(steps)
+        .getAllByRole('listitem')
+        .map((x) => x.textContent),
+    ).toEqual(['1 Delivery', '2 Review and send']);
+    expect(within(steps).getAllByRole('listitem')[0]).toHaveAttribute('aria-current', 'step');
     // Ruling 341: every SAP address line, the name tidied ("Ship To" reads "Main address"); the
     // lines read as one address under the name (Amazon checkout), not a tall stack.
     const godownCard = within(godown.closest('label')!);
@@ -404,6 +413,8 @@ describe('#checkout', () => {
     await user.type(screen.getByLabelText(/Your reference/), 'PO 77');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('Your order request')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Review and send');
+    expect(within(steps).getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step');
     expect(side.getByRole('button', { name: 'Send order request' })).toBeInTheDocument();
     expect(side.queryByRole('heading', { name: 'In your cart' })).toBeNull();
     expect(bodies('POST', '/orders/review')).toEqual([{ shipToId: SHIP_2, partnerRef: 'PO 77' }]);

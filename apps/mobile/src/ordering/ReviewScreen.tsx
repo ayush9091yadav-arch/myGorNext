@@ -149,8 +149,9 @@ export function ReviewView({
   return (
     <>
       <View style={o.head}>
+        {/* review P0 point 46: the phone does both steps on one screen */}
         <Text style={o.title} accessibilityRole="header">
-          Review your order
+          Delivery and review
         </Text>
         <Text style={o.sub}>
           {unitsText(review.units)} · {review.lines.length}{' '}

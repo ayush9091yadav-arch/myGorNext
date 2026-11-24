@@ -34,7 +34,7 @@ export const OFFER_TYPE_LABEL: Readonly<Record<OfferType, string>> = {
   upi_cashback: 'UPI cashback',
   emi: 'EMI',
   exchange: 'Exchange',
-  other: 'Brand offer',
+  other: 'Customer offer',
 };
 
 export const AUDIENCE_LABEL: Readonly<Record<OfferAudience, string>> = {

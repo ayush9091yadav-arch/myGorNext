@@ -122,7 +122,6 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
     setSeen((s) => (s[id] === items ? s : { ...s, [id]: items }));
     setTotals((t) => (t[id] === total ? t : { ...t, [id]: total }));
   }, []);
-  const offers = totals['offers'];
 
   const groups = cat.groups.map((g) => ({ ...g, category }));
   const brands = fd?.facets.brands ?? [];
@@ -169,7 +168,7 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
           <h2 className="lp-band-title" id="h-shop-cat">
             {cat.name}
           </h2>
-          <p className="lp-band-counts">{landingCounts(total, brands.length, offers)}</p>
+          <p className="lp-band-counts">{landingCounts(total, brands.length)}</p>
           {!priceRole && <p className="lp-band-note">{NO_PRICE_ROLE}</p>}
           <div className="lp-band-links">
             <a className="lp-band-all" href={listHash({ category })}>

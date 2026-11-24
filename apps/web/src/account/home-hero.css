@@ -232,7 +232,8 @@
   display: none;
 }
 .hh-card {
-  flex: 0 0 148px;
+  /* review P0 point 6: two and a half cards at 390 px */
+  flex: 0 0 140px;
   /* a long product name never widens the card (min-content) */
   min-width: 0;
   scroll-snap-align: start;

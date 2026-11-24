@@ -453,6 +453,12 @@ a.ann-text:focus-visible {
   padding: 14px calc(var(--gut) + var(--sa-r)) 10px calc(var(--gut) + var(--sa-l));
   background: var(--surface);
 }
+/* review P0 point 56: a page's heading takes the focus for screen readers when the page opens;
+   it is not a control, so it draws no focus box (it read as a broken text field). */
+h1[tabindex='-1']:focus,
+h2[tabindex='-1']:focus {
+  outline: none;
+}
 .page-title {
   font-size: 22px;
   line-height: 28px;
@@ -653,6 +659,16 @@ a.ann-text:focus-visible {
   font-size: 13px;
   color: var(--ink-600);
 }
+/* review P0 point 51: "Bills ₹…, less credits to adjust ₹…" under the total */
+.money-split {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-700);
+}
+.bucket-credit dd {
+  color: var(--green-700, #067d62);
+}
 
 /* C5 ageing bar */
 .ageing-link {
@@ -814,6 +830,9 @@ a.ann-text:focus-visible {
 .acct-line.is-bad dt,
 .acct-line.is-bad .acct-fig {
   color: var(--red-700);
+}
+.acct-line.is-credit .acct-fig {
+  color: var(--green-700);
 }
 .acct-gst {
   margin-top: 6px;
@@ -2001,6 +2020,25 @@ a.ann-text:focus-visible {
   padding: 24px;
   background: var(--floor-100);
   text-align: center;
+}
+
+/* review P0 point 63: the busy page keeps the band and the logo */
+.busy-band {
+  padding: 10px calc(var(--gut) + var(--sa-r)) 10px calc(var(--gut) + var(--sa-l));
+  border-bottom: 1px solid var(--line-300);
+}
+.busy-logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+.busy-main {
+  min-height: calc(100svh - 54px);
+}
+.busy-main .btn {
+  justify-self: center;
+  min-width: 160px;
+  min-height: 44px;
 }
 
 /* ---------------- the date picker (DateRange) ---------------- */

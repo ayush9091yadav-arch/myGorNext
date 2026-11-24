@@ -127,7 +127,8 @@ export function ageingOf(items: readonly OpenItem[], today: string): Ageing {
   };
 }
 
-/** Sum of the credits waiting to be adjusted: negative open documents and cheques in hand. */
+/** Sum of the credits waiting to be adjusted: the negative open documents (a receipt or CN not
+ * yet set against a bill). Cheques in hand are not credits (their balance is positive). */
 export function creditsOf(items: readonly OpenItem[]): string {
   return fromPaise(
     items.reduce((a, i) => {
@@ -159,6 +160,44 @@ export function openGroupOf(i: OpenItem, today: string): OpenGroup {
   if (left <= 0) return 'overdue';
   if (left < 8) return 'week';
   return 'later';
+}
+
+/**
+ * Review P0 point 51: one rule for every Outstanding figure. Each group is summed from its own
+ * open items (gross: a credit is never hidden inside Overdue), and the credits waiting to be
+ * adjusted are their own line, so the parts always add up to the total the API sends (the
+ * SAP/Sales Connect figure, which nets the credits):
+ * overdue + week + later + credits + cheques = total. The computation from the source data is
+ * unchanged (bucketOpenItems); this only splits the same open items.
+ */
+export interface OpenSplit {
+  overdue: string;
+  week: string;
+  later: string;
+  /** Zero or negative: the credits to adjust. */
+  credits: string;
+  cheques: string;
+  total: string;
+}
+
+export function openSplit(items: readonly OpenItem[], today: string): OpenSplit {
+  const sum: Record<OpenGroup, bigint> = {
+    overdue: 0n,
+    week: 0n,
+    later: 0n,
+    credit: 0n,
+    cheque: 0n,
+  };
+  for (const i of items) sum[openGroupOf(i, today)] += toPaise(i.open);
+  const total = sum.overdue + sum.week + sum.later + sum.credit + sum.cheque;
+  return {
+    overdue: fromPaise(sum.overdue),
+    week: fromPaise(sum.week),
+    later: fromPaise(sum.later),
+    credits: fromPaise(sum.credit),
+    cheques: fromPaise(sum.cheque),
+    total: fromPaise(total),
+  };
 }
 
 /** The documents due within 7 days (not yet overdue), soonest first. */
