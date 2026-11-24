@@ -167,6 +167,18 @@ export function filterCount(q: ListQuery): number {
   );
 }
 
+/**
+ * Review P1 point 20: the number in "Filters (n)": only what the dealer set. The list's page is
+ * not a filter: outside a search or an offer's products, its category and its one item group
+ * (the heading: "Laptop" opened from the menu) are not counted; two groups or more were picked
+ * by the dealer, so they count. In a search every filter counts, as the search is the page.
+ */
+export function chosenFilterCount(q: ListQuery): number {
+  if (q.q || q.offer) return filterCount(q);
+  const groups = listValues(q.group).length;
+  return filterCount(q) - (q.category ? 1 : 0) - (groups === 1 ? 1 : 0);
+}
+
 /** "Clear all": the search, the offer and the order stay; every filter goes. */
 export function withoutFilters(q: ListQuery): ListQuery {
   const out: ListQuery = {};

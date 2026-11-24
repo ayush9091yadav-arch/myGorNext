@@ -5,7 +5,7 @@ import {
   CATEGORY_NAMES,
   PRICE_BANDS,
   filterChips,
-  filterCount,
+  chosenFilterCount,
   forRole,
   listValues,
   priceRange,
@@ -166,7 +166,7 @@ export function FilterSheetView({
   const extraBrands = brands.filter((b) => !facets.brands.some((x) => x.slug === b));
   const showPrice = mayPrice(role) && !priceOff;
   const band = priceRange(withPriceRange(q, rupeesOf(draft.minText), rupeesOf(draft.maxText)));
-  const n = filterCount(draftQuery(draft, role));
+  const n = chosenFilterCount(draftQuery(draft, role));
   return (
     <View style={[f.sheet, { paddingTop: topInset }]}>
       <View style={f.head}>
@@ -399,7 +399,7 @@ export function FilterBar({
   /** Ruling 424: what sits right after "Filters" in the one row (the Sort pill). */
   lead?: ReactNode;
 }) {
-  const n = filterCount(query);
+  const n = chosenFilterCount(query);
   const chips = filterChips(query, facets);
   // review P0 point 19: Bestsellers, New launches, Bundles, then Customer offers (a scheme chip
   // goes first later)

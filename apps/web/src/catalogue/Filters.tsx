@@ -4,7 +4,7 @@ import {
   PRICE_BANDS,
   can,
   filterChips,
-  filterCount,
+  chosenFilterCount,
   listValues,
   priceRange,
   priceRangeLabel,
@@ -285,7 +285,7 @@ export function FilterSheet({
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
-  const n = filterCount(draft);
+  const n = chosenFilterCount(draft);
   return (
     <div className="fsheet-back" onClick={onClose}>
       <div
@@ -339,7 +339,7 @@ export function FilterBar({
   onFilters: () => void;
   onChange: (q: ListQuery) => void;
 }) {
-  const n = filterCount(query);
+  const n = chosenFilterCount(query);
   const chips = filterChips(query, facets);
   return (
     <div className="fbar">

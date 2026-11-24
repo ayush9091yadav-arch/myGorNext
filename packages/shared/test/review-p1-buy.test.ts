@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   byLastBought,
+  chosenFilterCount,
   formatInr,
   lastBoughtText,
   productSpecs,
@@ -149,5 +150,25 @@ describe('review P1 40: the product title is brand, family and model', () => {
     } as unknown as Parameters<typeof productSpecs>[0];
     expect(productSpecs(p, 'IT').at(-1)).toEqual(['Full name', 'Laptop HP 15-fd1652TU (Core 3)']);
     expect(productSpecs({ ...p, model: null }, 'IT').map((r) => r[0])).not.toContain('Full name');
+  });
+});
+
+describe('review P1 20: "Filters (n)" counts only what the dealer set', () => {
+  it('the category and its one item group are the page, not filters', () => {
+    expect(chosenFilterCount({ category: 'IT', group: 'laptop' })).toBe(0);
+    expect(chosenFilterCount({ category: 'IT' })).toBe(0);
+    expect(chosenFilterCount({ group: 'laptop' })).toBe(0);
+    expect(chosenFilterCount({ category: 'IT', group: 'laptop', brand: 'hp,asus' })).toBe(2);
+    expect(chosenFilterCount({ category: 'IT', group: 'laptop', new: '1', minPrice: '1000' })).toBe(
+      2,
+    );
+    // two groups were picked by the dealer
+    expect(chosenFilterCount({ category: 'IT', group: 'laptop,aio' })).toBe(2);
+  });
+  it('in a search or an offer every filter counts', () => {
+    expect(chosenFilterCount({ q: 'hp', category: 'IT', group: 'laptop' })).toBe(2);
+    expect(
+      chosenFilterCount({ offer: '7b000000-0000-4000-8000-000000000001', group: 'laptop' }),
+    ).toBe(1);
   });
 });
