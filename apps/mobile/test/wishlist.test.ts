@@ -187,6 +187,13 @@ describe('Wish List screen (Ruling 400)', () => {
     expect(onRemove).toHaveBeenCalledWith(gone);
   });
 
+  it('Ruling 424: a row shows the key-spec line when one was read', () => {
+    const spec = item({ product: { ...item().product, specLine: 'Core i5 · 16 GB' } });
+    const tree = view({ list: { items: [spec, gone] } });
+    const lines = all(tree).filter((e) => e.type === shopUi.SpecText);
+    expect(lines.map((e) => e.props['line'])).toEqual(['Core i5 · 16 GB']);
+  });
+
   it('a role that cannot order: no Add to cart; without a price key no figure shows', () => {
     const tree = view({ mayAdd: false, list: { items: [item({ price: undefined })] } });
     expect(buttons(tree).some((b) => /to cart$/.test(String(b.props['accessibilityLabel'])))).toBe(
