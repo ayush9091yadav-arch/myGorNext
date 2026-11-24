@@ -19,7 +19,9 @@ import {
   readdirSync,
   writeFileSync,
 } from 'node:fs';
+import console from 'node:console';
 import { dirname, join, resolve } from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
