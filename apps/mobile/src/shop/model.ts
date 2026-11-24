@@ -5,6 +5,7 @@
  * (decisions 106-111, 120-128); the screens only lay these out.
  */
 import {
+  categoryTilesPhone,
   CATEGORY_NAMES,
   can,
   listSorts,
@@ -133,7 +134,8 @@ export function homeRails(d: HomeData): HomeRail[] {
       id: 'shop-by-category',
       kind: 'tiles',
       title: 'Shop by category',
-      groups: topGroups(d.categories),
+      // Ruling 433 (point 77): the first six types, most models first, two tiles a row
+      groups: categoryTilesPhone(d.categories),
       more: SHOP_ROOT,
     },
     {
