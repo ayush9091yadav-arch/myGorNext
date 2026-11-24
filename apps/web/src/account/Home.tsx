@@ -191,7 +191,7 @@ function AccountCard({
  */
 export function AccountCardSkeleton() {
   return (
-    <section className="mod acct-mod acct-skel" aria-busy="true" aria-labelledby="h-acct-sk">
+    <section className="mod acct-mod acct-skel" aria-busy="true" aria-label="Your account, loading">
       <SectionHeader id="h-acct-sk" title="Your account" />
       <span className="sr-only" role="status">
         Loading your account figures…

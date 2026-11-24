@@ -8,6 +8,8 @@ import {
   can,
   searchHint,
   showsFirmStrip,
+  SWITCH_FAILED,
+  switchedText,
   YOU_LABEL,
   type ListQuery,
   type Role,
@@ -41,6 +43,7 @@ import { CheckoutPage } from '../orders/CheckoutPage';
 import { WishlistPage } from '../orders/wishlist';
 import { OrderPage, OrderSentPage, OrdersPage } from '../orders/OrdersPages';
 import { clearAccountCache } from './useAccountQuery';
+import { FirmLine, FirmSheet, FirmSwitchContext, FirmToast, showFirmToast } from './FirmSwitch';
 import './app.css';
 
 /** The tabs. */
@@ -316,21 +319,32 @@ export function Shell() {
     setRoute({ page: p, arg: '' });
   };
 
-  const others = me.firms.filter((f) => f.id !== me.firm.id);
-  const switchTo = async (firmId: string) => {
+  /** Ruling 433 (Switch firm): the picked firm opens; the pages under the frame read again. */
+  const switchTo = async (firm: { id: string; name: string }) => {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      await apiPost('/me/firm', { firmId }, SwitchFirmResponse);
+      await apiPost('/me/firm', { firmId: firm.id }, SwitchFirmResponse);
       clearAccountCache();
       setPicking(false);
+      // one order, the order sent and checkout belong to the old firm: go Home
+      if (page === 'order' || page === 'ordered' || page === 'checkout') {
+        window.history.replaceState(null, '', '#');
+        setRoute({ page: 'home', arg: '' });
+      }
       await reload();
+      showFirmToast(switchedText(firm.name, orders.place), firm.id);
     } catch {
-      setError('The firm was not switched. Try again.');
+      setError(SWITCH_FAILED);
     } finally {
       setBusy(false);
     }
+  };
+  const openFirms = () => {
+    setError('');
+    setMenu(false);
+    setPicking(true);
   };
 
   const term = search.trim().replace(/\s+/g, ' ');
@@ -392,256 +406,226 @@ export function Shell() {
   };
 
   return (
-    <div className="app">
-      <header className={scrolled ? 'band is-scrolled' : 'band'}>
-        {/* Review P1 point 64: the offline bar, as the phone app has one. */}
-        <OfflineBar />
-        <div className={orders.place ? 'band-in has-cart' : 'band-in'}>
-          <div className="band-id">
-            <a className="band-logo" href="#" onClick={go('home')}>
-              <img src={logo} alt="myGroNext" width={132} height={23} />
-            </a>
-            {/* Review P1 point 12: off the strip's pages, the firm is one 12 px line here. */}
-            {!strip && <p className="band-firm">{me.firm.name}</p>}
-          </div>
-          <form
-            className="search"
-            role="search"
-            onSubmit={onSearch}
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOffer(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setOffer(false);
-            }}
-          >
-            <label className="sr-only" htmlFor="band-search">
-              Search products
-            </label>
-            <Icon name="search" size={20} className="search-ic" />
-            <input
-              ref={searchRef}
-              id="band-search"
-              type="search"
-              enterKeyHint="search"
-              placeholder={hint}
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={120}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setOffer(true);
+    <FirmSwitchContext.Provider value={{ open: openFirms }}>
+      <div className="app">
+        <header className={scrolled ? 'band is-scrolled' : 'band'}>
+          {/* Review P1 point 64: the offline bar, as the phone app has one. */}
+          <OfflineBar />
+          <div className={orders.place ? 'band-in has-cart' : 'band-in'}>
+            <div className="band-id">
+              <a className="band-logo" href="#" onClick={go('home')}>
+                <img src={logo} alt="myGroNext" width={132} height={23} />
+              </a>
+              {/* Review P1 point 12: off the strip's pages, the firm is one 12 px line here. */}
+              {!strip && <p className="band-firm">{me.firm.name}</p>}
+            </div>
+            <form
+              className="search"
+              role="search"
+              onSubmit={onSearch}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOffer(false);
               }}
-              onFocus={() => setOffer(true)}
-            />
-            <button type="submit" className="search-go">
-              Search
-            </button>
-            <SearchHistory
-              open={offer && !docLike}
-              typed={search}
-              inputRef={searchRef}
-              onPick={searchAgain}
-              onStore={openStore}
-              onProduct={openSuggested}
-              onList={openSuggestedList}
-            />
-            {offer && docLike && (
-              <div className="search-offer">
-                <button
-                  type="button"
-                  // keep the focus in the box, so a tap is not lost to the blur
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => findDocument(term)}
-                >
-                  <Icon name="documents" size={18} />
-                  Find document {term}
-                </button>
-              </div>
-            )}
-          </form>
-          <NotificationBell key={`bell-${me.firm.id}`} current={page === 'notifications'} />
-          {orders.place && <CartButton key={`cart-${me.firm.id}`} current={page === 'cart'} />}
-          <a className="band-call" href={callUrl()}>
-            <Icon name="phone" size={20} />
-            <span className="band-call-text">Call GroNext</span>
-          </a>
-          <div className="acct-menu" ref={menuRef}>
-            <button
-              type="button"
-              className="acct-btn"
-              aria-expanded={menu}
-              aria-controls="acct-menu"
-              onClick={() => setMenu((v) => !v)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setOffer(false);
+              }}
             >
-              <span className="avatar" aria-hidden="true">
-                {initials(me.displayName)}
-              </span>
-              <span className="acct-label">{YOU_LABEL}</span>
-              <Icon name="down" size={16} />
-            </button>
-            {menu && (
-              <ul className="menu" id="acct-menu" aria-label="You menu">
-                <li>
-                  <a href="#account">
-                    <Icon name="account" size={20} />
-                    {YOU_LABEL}
-                  </a>
-                </li>
-                <li>
-                  <a href="#wishlist">
-                    <Icon name="heart" size={20} />
-                    Your Wish List
-                  </a>
-                </li>
-                <li>
-                  <a href="#devices">
-                    <Icon name="devices" size={20} />
-                    Devices
-                  </a>
-                </li>
-                <li>
-                  <a href={callUrl()}>
-                    <Icon name="phone" size={20} />
-                    Call GroNext
-                  </a>
-                </li>
-              </ul>
-            )}
-          </div>
-        </div>
-        {/* Review P1 point 12: the strip only where the firm decides what is shown or sent. */}
-        {strip && (
-          <div className="firm-strip">
-            <div className="firm-strip-in">
-              <Icon name="building" size={18} />
-              <p className="firm-now">
-                <span className="firm-name">{me.firm.name}</span>
-              </p>
-              {others.length > 0 && (
-                <button
-                  type="button"
-                  className="firm-toggle"
-                  aria-expanded={picking}
-                  aria-controls="firm-pick"
-                  onClick={() => setPicking((v) => !v)}
-                >
-                  Switch firm
-                  <Icon name="down" size={16} />
-                </button>
+              <label className="sr-only" htmlFor="band-search">
+                Search products
+              </label>
+              <Icon name="search" size={20} className="search-ic" />
+              <input
+                ref={searchRef}
+                id="band-search"
+                type="search"
+                enterKeyHint="search"
+                placeholder={hint}
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={120}
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setOffer(true);
+                }}
+                onFocus={() => setOffer(true)}
+              />
+              <button type="submit" className="search-go">
+                Search
+              </button>
+              <SearchHistory
+                open={offer && !docLike}
+                typed={search}
+                inputRef={searchRef}
+                onPick={searchAgain}
+                onStore={openStore}
+                onProduct={openSuggested}
+                onList={openSuggestedList}
+              />
+              {offer && docLike && (
+                <div className="search-offer">
+                  <button
+                    type="button"
+                    // keep the focus in the box, so a tap is not lost to the blur
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => findDocument(term)}
+                  >
+                    <Icon name="documents" size={18} />
+                    Find document {term}
+                  </button>
+                </div>
+              )}
+            </form>
+            {/* Ruling 433: on a computer the firm control lives in the band, on every page */}
+            <FirmLine me={me} page={page} onOpen={openFirms} className="band-firm-ctl" />
+            <NotificationBell key={`bell-${me.firm.id}`} current={page === 'notifications'} />
+            {orders.place && <CartButton key={`cart-${me.firm.id}`} current={page === 'cart'} />}
+            <a className="band-call" href={callUrl()}>
+              <Icon name="phone" size={20} />
+              <span className="band-call-text">Call GroNext</span>
+            </a>
+            <div className="acct-menu" ref={menuRef}>
+              <button
+                type="button"
+                className="acct-btn"
+                aria-expanded={menu}
+                aria-controls="acct-menu"
+                onClick={() => setMenu((v) => !v)}
+              >
+                <span className="avatar" aria-hidden="true">
+                  {initials(me.displayName)}
+                </span>
+                <span className="acct-label">{YOU_LABEL}</span>
+                <Icon name="down" size={16} />
+              </button>
+              {menu && (
+                <ul className="menu" id="acct-menu" aria-label="You menu">
+                  <li>
+                    <a href="#account">
+                      <Icon name="account" size={20} />
+                      {YOU_LABEL}
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#wishlist">
+                      <Icon name="heart" size={20} />
+                      Your Wish List
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#devices">
+                      <Icon name="devices" size={20} />
+                      Devices
+                    </a>
+                  </li>
+                  {/* Ruling 433 (Switch firm): the same sheet, 2+ firms only */}
+                  {me.firms.length > 1 && (
+                    <li>
+                      <button type="button" className="menu-btn" onClick={openFirms}>
+                        <Icon name="switch" size={20} />
+                        Switch firm
+                      </button>
+                    </li>
+                  )}
+                  <li>
+                    <a href={callUrl()}>
+                      <Icon name="phone" size={20} />
+                      Call GroNext
+                    </a>
+                  </li>
+                </ul>
               )}
             </div>
-            {picking && (
-              <div className="firm-pick" id="firm-pick">
-                <p className="firm-pick-label" id="firm-pick-label">
-                  Your firms
-                </p>
-                <ul className="firm-list" aria-labelledby="firm-pick-label">
-                  {me.firms.map((f) => {
-                    const current = f.id === me.firm.id;
-                    return (
-                      <li key={f.id}>
-                        <button
-                          type="button"
-                          className="firm-row"
-                          aria-label={f.name}
-                          aria-describedby={current ? `firm-sub-${f.id}` : undefined}
-                          aria-current={current ? 'true' : undefined}
-                          disabled={busy || current}
-                          onClick={() => void switchTo(f.id)}
-                        >
-                          <span className="firm-row-name">{f.name}</span>
-                          {current && (
-                            <span className="firm-row-sub" id={`firm-sub-${f.id}`}>
-                              Open now
-                            </span>
-                          )}
-                          {current && <Icon name="check" size={18} className="tick" />}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {error && (
-                  <p className="msg bad" role="alert">
-                    {error}
-                  </p>
-                )}
-              </div>
+          </div>
+          {/* Review P1 point 12: the strip only where the firm decides what is shown or sent. */}
+          {/* Ruling 433 (Switch firm; amends Ruling 432(a)): on the strip's pages a phone width
+            shows one slim line under the search; the name is the control (2+ firms) */}
+          {strip && (
+            <div className="firm-strip">
+              <FirmLine me={me} page={page} onOpen={openFirms} className="firm-strip-in" />
+            </div>
+          )}
+          {/* Ruling 411: the announcement bar, under the firm row, on Home and Shop only. */}
+          {(page === 'home' || page === 'shop') && <AnnouncementBar />}
+          <nav className="tabbar" aria-label="Main">
+            <ul>
+              {NAV.filter((n) => allowed(role, n.page, features)).map((n) => (
+                // Review P1 point 58: on a computer You is the band's menu, so its tab is hidden.
+                <li key={n.page} className={n.page === 'account' ? 'tab-you' : undefined}>
+                  <a
+                    href={n.page === 'home' ? '#' : `#${n.page}`}
+                    aria-current={tabOf(page) === n.page ? 'page' : undefined}
+                    onClick={go(n.page)}
+                  >
+                    <Icon name={n.icon} />
+                    <span>{n.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </header>
+        <main className="main">
+          <NewDeviceBanner />
+          <div key={me.firm.id}>
+            {page === 'shop' ? (
+              <Shop code={route.arg || undefined} />
+            ) : page === 'products' ? (
+              <ProductList key={route.arg} qs={route.arg} onFindDocument={findDocument} />
+            ) : page === 'product' ? (
+              <ProductPage key={route.arg} id={route.arg} from={productFrom.current.from} />
+            ) : page === 'brand' ? (
+              <BrandStorePage key={route.arg} slug={route.arg} />
+            ) : page === 'bought' ? (
+              <BoughtBefore />
+            ) : page === 'offers' ? (
+              <Offers key={route.arg} qs={route.arg} />
+            ) : page === 'offer' ? (
+              <OfferPage key={route.arg} id={route.arg} />
+            ) : page === 'report' ? (
+              <Report />
+            ) : page === 'letters' ? (
+              <LettersPage key={route.arg} brand={route.arg || undefined} />
+            ) : page === 'letter' ? (
+              <LetterPage key={route.arg} id={route.arg} />
+            ) : page === 'notifications' ? (
+              <Notifications onFindDocument={findDocument} />
+            ) : page === 'deliveries' ? (
+              <Deliveries />
+            ) : page === 'wishlist' ? (
+              <WishlistPage />
+            ) : page === 'cart' ? (
+              <CartPage />
+            ) : page === 'checkout' ? (
+              <CheckoutPage />
+            ) : page === 'orders' ? (
+              <OrdersPage />
+            ) : page === 'order' ? (
+              <OrderPage key={route.arg} id={route.arg} onFindDocument={findDocument} />
+            ) : page === 'ordered' ? (
+              <OrderSentPage key={route.arg} id={route.arg} />
+            ) : page === 'account' ? (
+              <Account />
+            ) : page === 'outstanding' ? (
+              <Outstanding />
+            ) : page === 'documents' ? (
+              <Documents key={docQuery.n} initialQuery={docQuery.q} />
+            ) : (
+              <Home />
             )}
           </div>
+        </main>
+        {picking && (
+          <FirmSheet
+            me={me}
+            busy={busy}
+            error={error}
+            onPick={(f) => void switchTo(f)}
+            onClose={() => setPicking(false)}
+          />
         )}
-        {/* Ruling 411: the announcement bar, under the firm row, on Home and Shop only. */}
-        {(page === 'home' || page === 'shop') && <AnnouncementBar />}
-        <nav className="tabbar" aria-label="Main">
-          <ul>
-            {NAV.filter((n) => allowed(role, n.page, features)).map((n) => (
-              // Review P1 point 58: on a computer You is the band's menu, so its tab is hidden.
-              <li key={n.page} className={n.page === 'account' ? 'tab-you' : undefined}>
-                <a
-                  href={n.page === 'home' ? '#' : `#${n.page}`}
-                  aria-current={tabOf(page) === n.page ? 'page' : undefined}
-                  onClick={go(n.page)}
-                >
-                  <Icon name={n.icon} />
-                  <span>{n.label}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </header>
-      <main className="main">
-        <NewDeviceBanner />
-        <div key={me.firm.id}>
-          {page === 'shop' ? (
-            <Shop code={route.arg || undefined} />
-          ) : page === 'products' ? (
-            <ProductList key={route.arg} qs={route.arg} onFindDocument={findDocument} />
-          ) : page === 'product' ? (
-            <ProductPage key={route.arg} id={route.arg} from={productFrom.current.from} />
-          ) : page === 'brand' ? (
-            <BrandStorePage key={route.arg} slug={route.arg} />
-          ) : page === 'bought' ? (
-            <BoughtBefore />
-          ) : page === 'offers' ? (
-            <Offers key={route.arg} qs={route.arg} />
-          ) : page === 'offer' ? (
-            <OfferPage key={route.arg} id={route.arg} />
-          ) : page === 'report' ? (
-            <Report />
-          ) : page === 'letters' ? (
-            <LettersPage key={route.arg} brand={route.arg || undefined} />
-          ) : page === 'letter' ? (
-            <LetterPage key={route.arg} id={route.arg} />
-          ) : page === 'notifications' ? (
-            <Notifications onFindDocument={findDocument} />
-          ) : page === 'deliveries' ? (
-            <Deliveries />
-          ) : page === 'wishlist' ? (
-            <WishlistPage />
-          ) : page === 'cart' ? (
-            <CartPage />
-          ) : page === 'checkout' ? (
-            <CheckoutPage />
-          ) : page === 'orders' ? (
-            <OrdersPage />
-          ) : page === 'order' ? (
-            <OrderPage key={route.arg} id={route.arg} onFindDocument={findDocument} />
-          ) : page === 'ordered' ? (
-            <OrderSentPage key={route.arg} id={route.arg} />
-          ) : page === 'account' ? (
-            <Account />
-          ) : page === 'outstanding' ? (
-            <Outstanding />
-          ) : page === 'documents' ? (
-            <Documents key={docQuery.n} initialQuery={docQuery.q} />
-          ) : (
-            <Home />
-          )}
-        </div>
-      </main>
-    </div>
+        <FirmToast firmId={me.firm.id} />
+      </div>
+    </FirmSwitchContext.Provider>
   );
 }

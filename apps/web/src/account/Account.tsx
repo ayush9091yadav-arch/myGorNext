@@ -4,6 +4,7 @@ import { useMe, useSession } from '../session';
 import { MyOrderIssues } from '../orders/OrderHelp';
 import { useOrdering } from '../orders/cart';
 import { Devices } from './Devices';
+import { useFirmSwitch } from './FirmSwitch';
 import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader } from './ui';
@@ -38,6 +39,7 @@ export function Account() {
   const me = useMe();
   const { view: seesOrders } = useOrdering();
   const { logout } = useSession();
+  const firms = useFirmSwitch();
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
@@ -139,6 +141,19 @@ export function Account() {
       </div>
 
       <div className="you-logout">
+        {/* Ruling 433 (Switch firm; amends Ruling 432(c)): above Log out, 2+ firms only */}
+        {me.firms.length > 1 && firms && (
+          <button type="button" className="you-switch" onClick={firms.open}>
+            <span className="you-ic" aria-hidden="true">
+              <Icon name="switch" size={18} />
+            </span>
+            <span className="you-switch-text">
+              <span className="you-label">Switch firm</span>
+              <span className="you-switch-sub">{me.firm.name}</span>
+            </span>
+            <Icon name="chevron" size={16} className="you-go" />
+          </button>
+        )}
         <button
           type="button"
           className="pill-link"

@@ -3,12 +3,14 @@ import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { rnMock } from './rn-shim';
+import { flatten, rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
   ...rnMock(),
   ScrollView: 'ScrollView',
   TextInput: 'TextInput',
+  Modal: 'Modal',
+  AccessibilityInfo: { announceForAccessibility: vi.fn() },
   Linking: { openURL: vi.fn(async () => undefined) },
   useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
@@ -127,6 +129,122 @@ describe('point 50 on the phone: Outstanding and Documents share the row', () =>
     const docs = src('account/DocumentsScreen.tsx');
     expect(docs).toMatch(
       /<Text style=\{\[o_\.meta, o_\.fill\]\} numberOfLines=\{1\}>\s*\{formatDmy\(x\.date\)\}\s*<\/Text>\s*<View style=\{o_\.right\}>\s*<StatusBadge/,
+    );
+  });
+});
+
+describe('Switch firm on the phone (Ruling 433, point 81)', async () => {
+  const fs = await import('../src/home/FirmSwitch');
+  const { firmRows } = await import('@mygronext/shared');
+  const textOf = (n: unknown): string =>
+    all(n)
+      .filter((e) => e.type === 'Text')
+      .map((e) =>
+        [e.props.children]
+          .flat()
+          .filter((c) => typeof c === 'string')
+          .join(''),
+      )
+      .join('|');
+  const press = (e: El | undefined) => (e?.props['onPress'] as () => void)();
+  const FIRMS = [
+    { id: 'a', name: 'Mehta Infotech', role: 'owner' as const, code: 'C-DEV-0001' },
+    { id: 'b', name: 'Zenith Systems', role: 'owner' as const, code: 'C-DEV-0002' },
+    { id: 'c', name: 'Alpha Peripherals', role: 'owner' as const },
+  ];
+
+  it('the line: label and bold name, a button with ▾ for 2+ firms, plain for one', () => {
+    const onPress = vi.fn();
+    const tree = render(fs.OrderingForRow, {
+      label: 'Ordering for:',
+      name: 'Mehta Infotech',
+      onPress,
+    });
+    const btn = all(tree).find((e) => e.type === 'Pressable');
+    expect(btn?.props['accessibilityLabel']).toBe('Ordering for: Mehta Infotech. Choose firm');
+    expect(btn?.props['hitSlop']).toEqual({ top: 4, bottom: 4 }); // 36 + 8 = 44 pt
+    expect(textOf(tree)).toMatch(/Ordering for: \|Mehta Infotech/);
+    press(btn);
+    expect(onPress).toHaveBeenCalled();
+    const one = render(fs.OrderingForRow, { label: 'Showing:', name: 'Mehta Infotech' });
+    expect(all(one).some((e) => e.type === 'Pressable')).toBe(false);
+    expect(all(one).some((e) => e.props['name'] === 'chevron')).toBe(false);
+  });
+
+  it('the sheet: current first with Current, the rest A to Z, code under the name; no search under six', () => {
+    const v = {
+      rows: firmRows(FIRMS, 'a'),
+      search: false,
+      term: '',
+      ask: null,
+      busy: false,
+      error: '',
+    };
+    const onPick = vi.fn();
+    const tree = render(fs.FirmSheetBody, {
+      v,
+      onTerm: vi.fn(),
+      onPick,
+      onSwitch: vi.fn(),
+      onStay: vi.fn(),
+      onClose: vi.fn(),
+    });
+    const rows = all(tree).filter((e) => e.type === 'Pressable' && e.props['accessibilityState']);
+    expect(rows.map((r) => r.props['accessibilityLabel'])).toEqual([
+      'Mehta Infotech, C-DEV-0001, current',
+      'Alpha Peripherals',
+      'Zenith Systems, C-DEV-0002',
+    ]);
+    expect(rows[0]?.props['disabled']).toBe(true);
+    for (const r of rows) expect(flatten(r.props['style'] as never)['minHeight']).toBe(56);
+    expect(all(tree).some((e) => e.type === 'TextInput')).toBe(false);
+    expect(textOf(tree)).not.toMatch(/Open now/);
+    press(rows[2]);
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+  });
+
+  it('the question: Switch (yellow) and Stay; an error stays in the sheet', () => {
+    const v = {
+      rows: firmRows(FIRMS, 'a'),
+      search: true,
+      term: '',
+      ask: 'Your cart has 2 items for Mehta Infotech. They stay saved for that firm. Switch to Zenith Systems?',
+      busy: false,
+      error: 'The firm was not switched. Try again.',
+    };
+    const onSwitch = vi.fn();
+    const onStay = vi.fn();
+    const tree = render(fs.FirmSheetBody, {
+      v,
+      onTerm: vi.fn(),
+      onPick: vi.fn(),
+      onSwitch,
+      onStay,
+      onClose: vi.fn(),
+    });
+    expect(textOf(tree)).toMatch(/Your cart has 2 items for Mehta Infotech\. They stay saved/);
+    const btns = all(tree).filter((e) => e.type === 'Pressable');
+    const sw = btns.find((b) => textOf(b) === 'Switch');
+    expect(flatten(sw?.props['style'] as never)['backgroundColor']).toBe('#FFD814');
+    press(sw);
+    press(btns.find((b) => textOf(b) === 'Stay'));
+    expect(onSwitch).toHaveBeenCalled();
+    expect(onStay).toHaveBeenCalled();
+    expect(all(tree).find((e) => e.props['accessibilityRole'] === 'alert')).toBeDefined();
+  });
+
+  it('the toast, and the wiring: the sheet in a Modal, the badge count asks, the You row above Log out', () => {
+    expect(textOf(render(fs.FirmToastView, { text: 'Now ordering for Zenith Systems' }))).toBe(
+      'Now ordering for Zenith Systems',
+    );
+    const home = src('Home.tsx');
+    expect(home).toMatch(/items=\{ordering\?\.lines \?\? 0\}/);
+    expect(home).toMatch(/showFirmToast\(switchedText\(firm\.name, mayOrder\(me\)\), firm\.id\)/);
+    expect(src('home/FirmSwitch.tsx')).toMatch(
+      /<Modal visible transparent animationType="slide" onRequestClose=\{onClose\}>/,
+    );
+    expect(src('account/AccountScreen.tsx')).toMatch(
+      /\[switchFirmLink\(me\.firm\.name\), LOGOUT_LINK\]/,
     );
   });
 });

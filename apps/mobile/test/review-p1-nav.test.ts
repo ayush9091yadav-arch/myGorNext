@@ -153,7 +153,8 @@ describe('review P1 point 12: the "Deliver to" row only where the firm decides',
     expect(home).toMatch(
       /const strip = phoneShowsStrip\(\{ tab, page, orderTop, notifying, reporting \}\);/,
     );
-    expect(home).toMatch(/\{strip \? \(\s*<DeliverToRow/);
+    // Ruling 433: the strip is the "Ordering for:" line (it replaced "Deliver to")
+    expect(home).toMatch(/\{strip \? \(\s*<OrderingForRow/);
     expect(home).toMatch(/<FirmLine\s+name=\{me\.firm\.name\}/);
     // static on the phone: hiding on scroll would need every screen's scroll wired to the frame
     expect(src('home/TopBar.tsx')).toMatch(/so it is static/);

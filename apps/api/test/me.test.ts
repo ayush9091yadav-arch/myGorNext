@@ -144,7 +144,15 @@ describe('GET /v1/me', () => {
       mobileLast4: mobiles.get(a)?.slice(-4),
       firm: { id: firmA, name: 'Test Firm', code: expect.stringMatching(/^TST-/) as string },
       role: 'owner',
-      firms: [{ id: firmA, name: 'Test Firm', role: 'owner' }],
+      // Ruling 433: each firm carries its card code (for "Choose firm"); no city (no source)
+      firms: [
+        {
+          id: firmA,
+          name: 'Test Firm',
+          role: 'owner',
+          code: expect.stringMatching(/^TST-/) as string,
+        },
+      ],
       newDevice: null,
       features: { deliveries: false, messages: false, ordering: false },
     });

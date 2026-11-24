@@ -496,11 +496,14 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     }
     const s = src('account/AccountScreen.tsx');
     expect(s).toMatch(/scroll\.current\?\.scrollTo\(\{ y: devicesAt\.current/);
-    // review P1 point 59: You has no Switch firm (Home's "Deliver to" row switches)
-    expect(s).not.toMatch(/Switch firm<|onSwitchFirm/);
-    expect(src('Home.tsx')).not.toMatch(/onSwitchFirm=/);
+    // Ruling 433 (amends 432(c)): Switch firm is back on You, for 2+ firms only, right above
+    // Log out (it opens Home's "Choose firm" sheet)
+    expect(s).toMatch(
+      /onSwitchFirm \? \[switchFirmLink\(me\.firm\.name\), LOGOUT_LINK\] : \[LOGOUT_LINK\]/,
+    );
+    expect(src('Home.tsx')).toMatch(/onSwitchFirm=\{multiFirm \? /);
     // Log out is the page's last row, after the help card and before the logo only
-    const out = s.indexOf('items={[LOGOUT_LINK]}');
+    const out = s.indexOf('[switchFirmLink(me.firm.name), LOGOUT_LINK]');
     expect(out).toBeGreaterThan(s.indexOf('<HelpCard />'));
     expect(s.slice(out)).not.toMatch(/<Sheet|<YouLinkList|<TeamSheet|<Devices/);
   });

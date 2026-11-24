@@ -965,7 +965,7 @@ describe('home, shop first (Rulings 127, 137)', () => {
     const src = readFileSync(join(import.meta.dirname, '../src/account/HomeScreen.tsx'), 'utf8');
     const at = (x: string) => src.indexOf(x);
     const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
-    expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<DeliverToRow'));
+    expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<OrderingForRow'));
     // Ruling 419: shortcuts, banners and cards (they replace the summary cards), then the rails.
     expect(at('<HomeHero')).toBeGreaterThan(0);
     expect(at('<HomeHero')).toBeLessThan(at('<CatalogueRails'));
@@ -984,19 +984,18 @@ describe('home, shop first (Rulings 127, 137)', () => {
       /const searchOnTop = \(tab === 'home' \|\| tab === 'shop'\) && mayShop && !notifying && !orderTop;/,
     );
     expect(home.indexOf('{searchOnTop && (')).toBeGreaterThan(0);
-    expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<DeliverToRow'));
+    expect(home.indexOf('<ShopSearch')).toBeLessThan(home.indexOf('<OrderingForRow'));
     expect(home).toMatch(/right=\{\s*searchOnTop \? undefined : \(?\s*<BellButton/);
     const screens = readFileSync(join(import.meta.dirname, '../src/shop/ShopScreens.tsx'), 'utf8');
     expect(screens).not.toMatch(/<ShopSearch nav=\{nav\}/);
   });
 
-  it('Switch firm only when the person has another firm (Ruling 136)', () => {
+  it('Switch firm only when the person has another firm (Ruling 136; Ruling 433: the name opens it)', () => {
     const src = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
-    expect(src).toMatch(
-      /onPress=\{others\.length > 0 \? \(\) => setPicking\(\(p\) => !p\) : undefined\}/,
-    );
-    expect(src).toMatch(/Switch firm/);
-    expect(src).toMatch(/The firm was not switched\. Try again\./);
+    expect(src).toMatch(/const multiFirm = me\.firms\.length > 1;/);
+    expect(src).toMatch(/onPress=\{multiFirm \? \(\) => setPicking\(true\) : undefined\}/);
+    expect(src).toMatch(/onSwitchFirm=\{multiFirm \? \(\) => setPicking\(true\) : undefined\}/);
+    expect(src).toMatch(/setError\(SWITCH_FAILED\)/);
   });
 });
 

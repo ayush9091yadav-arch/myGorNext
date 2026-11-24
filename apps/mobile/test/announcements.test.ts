@@ -142,10 +142,10 @@ describe('announcement bar (Ruling 411, phone)', () => {
     expect(bar.ANNOUNCEMENT_POLL_MS).toBe(5 * 60_000);
   });
 
-  it('placement: search band first, then Deliver to, then the bar; on Home and Shop only', () => {
+  it('placement: search band first, then the firm line (Ruling 433), then the bar; on Home and Shop only', () => {
     const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
     const search = home.indexOf('<ShopSearch');
-    const deliver = home.indexOf('<DeliverToRow');
+    const deliver = home.indexOf('<OrderingForRow');
     const ann = home.indexOf('<AnnouncementBar');
     expect(search).toBeGreaterThan(0);
     expect(deliver).toBeGreaterThan(search);
