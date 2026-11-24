@@ -45,22 +45,17 @@ export function bannerRoute(t: BannerTarget): ShopRoute {
   }
 }
 
-/** A photo for each shortcut from what Home has read (a product of that shelf); else null. */
+/**
+ * Ruling 424: a photo only where it is the person's own product (the Wish List's newest, a product
+ * bought before); every other shortcut shows its icon (or, Shop by brand, the brand logos).
+ */
 export function shortcutPhotos(
   d: CatalogueHome['data'] | undefined,
-  pick: string | null,
   wish: string | null,
 ): Partial<Record<Shortcut['key'], string | null>> {
-  const first = (xs: readonly { photo: { id: string } | null }[] | undefined) =>
-    xs?.find((x) => x.photo !== null)?.photo?.id ?? null;
-  const groups = d?.categories.flatMap((c) => c.groups) ?? [];
   return {
-    offers: pick,
-    bundles: first(d?.bundles),
-    new: first(d?.newLaunches),
-    bought: first(d?.boughtBefore),
+    bought: d?.boughtBefore?.find((x) => x.photo !== null)?.photo?.id ?? null,
     wishlist: wish,
-    brands: [...groups].sort((a, b) => b.count - a.count).find((g) => g.photo)?.photo?.id ?? null,
   };
 }
 
@@ -137,11 +132,7 @@ export function HomeHero({
             },
           },
   });
-  const photos = shortcutPhotos(
-    d,
-    h?.offerPick?.photo?.id ?? h?.banners.find((b) => b.photo)?.photo?.id ?? null,
-    firstWish?.product.photo?.id ?? null,
-  );
+  const photos = shortcutPhotos(d, firstWish?.product.photo?.id ?? null);
   const tiles: ShortcutTile[] = shortcutsFor({
     catalogue: shop !== undefined && can(role, 'catalogue.view'),
     orders: mayOrders,

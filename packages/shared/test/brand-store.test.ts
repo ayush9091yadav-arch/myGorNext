@@ -39,6 +39,7 @@ const card = (id: string) => ({
   offerCount: 0,
   isBestseller: false,
   isBack: false,
+  specLine: null,
 });
 
 const offer = {

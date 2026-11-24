@@ -33,6 +33,8 @@ export const WishProduct = z.strictObject({
   model: z.string().nullable(),
   category: CategoryCode,
   photo: z.strictObject({ id: z.uuid() }).nullable(),
+  /** Ruling 424: the key-spec line, as on a product card; null when none was read or unlisted. */
+  specLine: z.string().max(120).nullable().default(null),
 });
 export type WishProduct = z.infer<typeof WishProduct>;
 

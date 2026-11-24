@@ -28,7 +28,7 @@ import {
   OFFER_TYPE_LABEL,
   WITHHELD_TEXT,
   cardBadges,
-  cardTitle,
+  specTitle,
   clampStart,
   clampText,
   formatDmy,
@@ -147,31 +147,83 @@ export function priceView(p: { price?: ProductPrice; priceWithheld?: PriceWithhe
 export const MODEL_MIN_SCALE = 10 / 12;
 
 /**
- * The price line on a card. `stacked` (a product card, Ruling 422 c): "incl. GST" on its own line
- * under the figure, so long and short prices take the same height and a row stays level.
+ * Ruling 424: a price as Amazon sets it: the "₹" at 0.6 of the figure's size, the figure bold,
+ * never paise (rupees()). One Text, so it reads "₹54,990".
+ */
+export function PriceFig({ fig, size = 20 }: { fig: string; size?: number }) {
+  return (
+    <Text style={[u.pf, { fontSize: size, lineHeight: Math.round(size * 1.25) }]}>
+      <Text style={[u.pfSign, { fontSize: Math.round(size * 0.6) }]}>{fig.slice(0, 1)}</Text>
+      {fig.slice(1)}
+    </Text>
+  );
+}
+
+/**
+ * The price line on a card. Ruling 424 (amends 422 c): the figure (20px on a card, 22px on a list
+ * row) with "incl. GST" on the same line, wrapping whole; nothing for a role without prices.
  */
 export function CardPrice({
   p,
-  stacked = false,
+  size = 20,
 }: {
   p: { price?: ProductPrice; priceWithheld?: PriceWithheld };
-  stacked?: boolean;
+  size?: number;
 }) {
   const v = priceView(p);
   if (!v) return null;
   if (v.kind === 'ask') return <Text style={u.ask}>Price on request</Text>;
   if (v.kind === 'held') return <Text style={u.held}>{v.text}</Text>;
-  if (stacked)
-    return (
-      <View>
-        <Text style={u.price}>{v.fig}</Text>
-        <Text style={[u.gst, u.gstLine]}>incl. GST</Text>
-      </View>
-    );
   return (
-    <Text style={u.price}>
-      {v.fig} <Text style={u.gst}>incl. GST</Text>
+    <Text style={u.priceLine}>
+      <PriceFig fig={v.fig} size={size} />
+      <Text style={u.gst}> incl. GST</Text>
     </Text>
+  );
+}
+
+/**
+ * Ruling 424: the key-spec line ("Core i5 · 16 GB · 512 GB"), in at most `lines` lines that end
+ * after a whole spec: an unseen copy is laid out and the last spec dropped until it fits; a spec
+ * never breaks inside ("16 GB" stays together). Screen readers get the whole line.
+ */
+export function SpecText({
+  line,
+  lines = 2,
+  style,
+}: {
+  line: string;
+  lines?: number;
+  style: StyleProp<TextStyle>;
+}) {
+  const parts = line.split(' · ').map((x) => x.replace(/ /g, '\u00a0'));
+  const [width, setWidth] = useState(0);
+  const [fit, setFit] = useState<{ line: string; width: number; n: number; done: boolean } | null>(
+    null,
+  );
+  const cur = fit !== null && fit.line === line && fit.width === width ? fit : null;
+  const n = cur?.n ?? parts.length;
+  const shown = parts.slice(0, n).join(' · ');
+  return (
+    <View onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}>
+      <Text style={style} numberOfLines={lines} accessibilityLabel={line}>
+        {shown}
+      </Text>
+      {width > 0 && !cur?.done && (
+        <Text
+          key={n}
+          style={[style, u.measure]}
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          onTextLayout={(e) => {
+            const over = e.nativeEvent.lines.length > lines && n > 1;
+            setFit({ line, width, n: over ? n - 1 : n, done: !over });
+          }}
+        >
+          {shown}
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -257,6 +309,7 @@ export function ProductTile({
   onOpen: (id: string) => void;
   width?: number;
 }) {
+  const spec = (p.why !== undefined ? p.why : p.specLine) || null;
   return (
     <Pressable
       accessibilityRole="link"
@@ -269,27 +322,84 @@ export function ProductTile({
         {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
         {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
       </View>
-      {/* the model code is on the line under, so the title lines carry the specs */}
+      {/* the model code is on the line under, so the title lines carry the specs; Ruling 424:
+          with a spec line the title stops before "(" */}
       <ClampedName style={u.name} lines={2} label={p.name}>
-        {cardTitle(p.name, modelText(p.model))}
+        {specTitle(p.name, modelText(p.model), spec)}
       </ClampedName>
-      {/* a "Similar products" card always has `why`, so its rail keeps the slot */}
-      {p.why !== undefined && (
-        <ClampedName style={u.why} lines={2}>
-          {p.why ?? ''}
-        </ClampedName>
+      {/* Ruling 422 (a), amended by 424: the model whole, one size; a long code wraps onto a
+          second line (never shrunk, never "…"); no line without a model, the foot is pinned */}
+      {modelText(p.model) && (
+        <Text style={u.sub} numberOfLines={2}>
+          {modelText(p.model)}
+        </Text>
       )}
-      {/* Ruling 422 (a): the model whole; a long code shrinks to fit (down to 10px), never "…" */}
-      <Text style={u.sub} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={MODEL_MIN_SCALE}>
-        {modelText(p.model) ?? ''}
-      </Text>
-      <CardPrice p={p} stacked />
-      {p.bundle && (
-        <ClampedName style={u.with} lines={2}>
-          {withText(p.bundle)}
-        </ClampedName>
-      )}
+      {/* Ruling 424: the key specs (a Similar card's `why`); no line and no gap without them */}
+      {spec && <SpecText line={spec} style={u.spec} />}
+      {/* the foot sits at the bottom, so prices line up across a rail */}
+      <View style={u.foot}>
+        {p.bundle && (
+          <ClampedName style={u.with} lines={2}>
+            {withText(p.bundle)}
+          </ClampedName>
+        )}
+        <CardPrice p={p} />
+      </View>
     </Pressable>
+  );
+}
+
+/**
+ * Ruling 424: a product as a list row on a phone (Shop, category, search): the photo on the left
+ * with its badges, then the title (3 lines), model, spec line, price, add-on and a one-unit add.
+ */
+export function ProductRow({
+  p,
+  onOpen,
+  addable = false,
+}: {
+  p: ProductCard;
+  onOpen: (id: string) => void;
+  addable?: boolean;
+}) {
+  const spec = p.specLine || null;
+  const label = `${p.name}${badgeWords(cardBadges(p))}`;
+  return (
+    <View style={u.row}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        onPress={() => onOpen(p.id)}
+        style={u.rowMain}
+      >
+        <View style={u.rowArt}>
+          <Photo id={p.photo?.id} style={u.rowPhoto} />
+          <CardBadges p={p} />
+        </View>
+        <View style={u.rowBody}>
+          <ClampedName style={u.rowName} lines={3} label={p.name}>
+            {specTitle(p.name, modelText(p.model), spec)}
+          </ClampedName>
+          {modelText(p.model) && (
+            <Text style={u.rowSub} numberOfLines={2}>
+              {modelText(p.model)}
+            </Text>
+          )}
+          {spec && <SpecText line={spec} style={u.spec} />}
+          <CardPrice p={p} size={22} />
+          {p.bundle && (
+            <ClampedName style={u.with} lines={1}>
+              {withText(p.bundle)}
+            </ClampedName>
+          )}
+        </View>
+      </Pressable>
+      {addable && priceView(p)?.kind === 'price' && (
+        <View style={u.rowAdd}>
+          <QuickAdd productId={p.id} name={p.name} />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -298,12 +408,24 @@ export function ProductGrid({
   items,
   onOpen,
   addable = false,
+  rows = false,
 }: {
   items: readonly ProductCard[];
   onOpen: (id: string) => void;
   /** Plan 13: a one-unit add under each card with a price (only while ordering is on). */
   addable?: boolean;
+  /** Ruling 424: list rows (Shop, category, search) instead of two columns of cards. */
+  rows?: boolean;
 }) {
+  if (rows)
+    return (
+      <View style={u.rows} accessibilityLabel="Products">
+        <PrefetchFirst ids={items.map((p) => p.id)} />
+        {items.map((p) => (
+          <ProductRow key={p.id} p={p} onOpen={onOpen} addable={addable} />
+        ))}
+      </View>
+    );
   return (
     <View style={u.grid} accessibilityLabel="Products">
       <PrefetchFirst ids={items.map((p) => p.id)} />
@@ -732,7 +854,6 @@ export const u = StyleSheet.create({
   cardStack: { justifyContent: 'space-between' },
   name: {
     marginTop: 5,
-    minHeight: 36, // Ruling 422: always two lines tall
     fontFamily: fontFamily.regular,
     fontSize: 13,
     lineHeight: 18,
@@ -740,32 +861,47 @@ export const u = StyleSheet.create({
   },
   // the unseen copy a clamped title is laid out in
   measure: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
+  // Ruling 424: the model, 13px semibold and dark (amends 422's 12px grey)
   sub: {
-    minHeight: 16, // Ruling 422: the model line is always there
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-    lineHeight: 16,
-    color: t.ink600,
-  },
-  // Ruling 415: a similar card's key specs.
-  why: {
-    marginTop: 2,
-    minHeight: 32, // Ruling 422: two lines, on every card of a Similar rail
     fontFamily: fontFamily.semibold,
-    fontSize: 12,
-    lineHeight: 16,
-    color: t.ink700,
-  },
-  with: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, color: t.ink700 },
-  price: {
-    marginTop: 1,
-    fontFamily: fontFamily.bold,
-    fontSize: 15,
+    fontSize: 13,
+    lineHeight: 18,
     color: t.ink900,
-    fontVariant: ['tabular-nums'],
   },
-  gst: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink600 },
-  gstLine: { lineHeight: 15 },
+  // Ruling 424: the key-spec line, Amazon's grey (#565959)
+  spec: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
+  // Ruling 424: the add-on line and the price sit at the card's foot
+  foot: { marginTop: 'auto', paddingTop: 2, gap: 2 },
+  with: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, color: t.ink700 },
+  priceLine: { marginTop: 1, color: t.ink900 },
+  pf: { fontFamily: fontFamily.bold, color: t.ink900, fontVariant: ['tabular-nums'] },
+  pfSign: { fontFamily: fontFamily.medium },
+  gst: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  // Ruling 424: a product as a list row on a phone
+  rows: { marginHorizontal: -16, backgroundColor: t.surface },
+  row: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+    backgroundColor: t.surface,
+  },
+  rowMain: { flexDirection: 'row', gap: 12 },
+  rowArt: { width: 140 },
+  rowPhoto: { width: 140, height: 140, aspectRatio: undefined },
+  rowBody: { flex: 1, minWidth: 0, gap: 2 },
+  rowName: {
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 20,
+    color: t.ink900,
+  },
+  rowSub: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: t.ink900,
+  },
+  rowAdd: { marginLeft: 152 },
   ask: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   held: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },

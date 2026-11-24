@@ -135,6 +135,27 @@ describe('#wishlist (Ruling 400)', () => {
     expect(screen.queryByText('Currently unavailable')).toBeNull();
   });
 
+  it('Ruling 424: a row shows the key-spec line (whole specs); none when none was read', async () => {
+    f.api({
+      'GET /cart': [cartOf([])],
+      'GET /wishlist': [
+        list([
+          item(1, { product: { ...product(1), specLine: 'Core i5 · 16 GB · 512 GB' } }),
+          item(3),
+        ]),
+      ],
+    });
+    await open('#wishlist');
+    const rows = await screen.findByRole('list', { name: 'Products on your Wish List' });
+    const [one, three] = [...rows.querySelectorAll(':scope > li')];
+    expect([...one!.querySelectorAll('.pc-spec .pc-w')].map((w) => w.textContent)).toEqual([
+      'Core i5',
+      '16 GB',
+      '512 GB',
+    ]);
+    expect(three!.querySelector('.pc-spec')).toBeNull();
+  });
+
   it('a role that cannot order keeps a list without Add to cart or a price', async () => {
     f.api({
       'GET /wishlist': [list([item(1, { price: undefined })])],

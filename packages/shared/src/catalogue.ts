@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BrandStoreHit } from './brand-search.js';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
 import { SIMILAR_MAX, SpecChip } from './specs.js';
@@ -68,6 +69,12 @@ export const ProductCard = z.object({
    */
   isBestseller: z.boolean().default(false),
   isBack: z.boolean().default(false),
+  /**
+   * Amazon parity (Ruling 424): the item's key specs as one short line under the title ("Core 3 ·
+   * 8 GB · 512 GB · 15.6\"", "190 L · DC · 3 Star · Single door"), from the stored specs (Ruling 415);
+   * null when none were read. An older API sends none: null.
+   */
+  specLine: z.string().max(120).nullable().default(null),
 });
 export type ProductCard = z.infer<typeof ProductCard>;
 
@@ -256,6 +263,11 @@ export const ProductsResponse = withAsOf(
       })
       .nullable()
       .optional(),
+    /**
+     * Ruling 424: the search names a brand (first page, no brand filter): its store, shown as
+     * "Visit the HP Store" over the results; `exact` when the search is the brand alone.
+     */
+    store: BrandStoreHit.nullable().optional(),
   }),
 );
 export type ProductsResponse = z.infer<typeof ProductsResponse>;

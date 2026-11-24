@@ -12,6 +12,7 @@ import {
 
 const id = (n: number) => `7b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const card = (n: number, over: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: id(n),
   name: `Nimbus Book ${n}`,
   brand: 'Nimbus',

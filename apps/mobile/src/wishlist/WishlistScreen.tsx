@@ -16,7 +16,7 @@ import { queryCache } from '../offline/cache';
 import { OrderingContext } from '../ordering/context';
 import { Block, o } from '../ordering/ui';
 import { BadgeList, badgeWords } from '../shop/Badges';
-import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo } from '../shop/ui';
+import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } from '../shop/ui';
 import { fontFamily, t } from '../theme';
 
 /**
@@ -154,8 +154,10 @@ export function WishRowView({
         <ClampedName style={w.name} lines={3}>
           {p.name}
         </ClampedName>
+        {/* Ruling 424: the key-spec line, as on a product card */}
+        {p.specLine && <SpecText line={p.specLine} style={u.spec} />}
         {item.listed ? (
-          <CardPrice p={item} />
+          <CardPrice p={item} size={22} />
         ) : (
           <Text style={w.goneText}>{WISHLIST_UNLISTED_TEXT}</Text>
         )}

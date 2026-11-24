@@ -20,6 +20,7 @@ import {
   readSpecs,
   SimilarResponse,
   specChips,
+  specLine,
   specValue,
   groupLabel,
   groupLabels,
@@ -28,6 +29,8 @@ import {
   brandKit,
   buildShowcase,
   type ShowcaseOverride,
+  matchStore,
+  storesOf,
 } from '@mygronext/shared';
 import {
   BadRequestException,
@@ -81,6 +84,7 @@ import { PriceLog } from './price-log.js';
 import {
   brandArtOverride,
   storeBrand,
+  storeBrands,
   storeCategories,
   storeGroups,
   storeNewestPhoto,
@@ -170,6 +174,8 @@ const cardHead = (row: CardRow, extras: Extras) => ({
   photo: row.photo_id === null ? null : { id: row.photo_id },
   bundle: extras.get(row.id)?.bundle ?? null,
   offerCount: extras.get(row.id)?.offerCount ?? 0,
+  // Ruling 424: the key specs under the title (the stored specs only; null when none read)
+  specLine: specLine(readSpecs(row.card_specs)),
 });
 
 interface CatalogueRead {
@@ -428,7 +434,7 @@ export class CatalogueController {
 
     const exact = qy.exact === '1';
 
-    const { r, page, extras, searchFix } = await this.read(s, async (tx, r) => {
+    const { r, page, extras, searchFix, store } = await this.read(s, async (tx, r) => {
       // A price order is price information too: with the prices withheld as stale (decision
       // 110), a price sort is refused before any item is read.
       if (priceSort && this.isStale(r)) throw priceSortUnavailable();
@@ -471,7 +477,12 @@ export class CatalogueController {
           }
         }
       }
-      return { r, page, searchFix, extras: await this.extras(tx, r, page.rows) };
+      // Ruling 424: a search naming a brand carries its store (first page, no brand filter).
+      const store =
+        terms !== null && after === undefined && qy.brand === undefined
+          ? matchStore(qy.q ?? '', storesOf(await storeBrands(tx)))
+          : null;
+      return { r, page, searchFix, store, extras: await this.extras(tx, r, page.rows) };
     });
     if (
       terms !== null &&
@@ -503,6 +514,7 @@ export class CatalogueController {
         facets: { brands: page.brands, categories: page.categories, groups: page.groups },
         // Only when the search was widened or corrected (Ruling 395): the plain body is unchanged.
         ...(searchFix === null ? {} : { searchFix }),
+        ...(store === null ? {} : { store }),
       },
       asOf: r.asOf.toISOString(),
     });

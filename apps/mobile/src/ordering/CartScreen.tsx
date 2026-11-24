@@ -7,7 +7,7 @@ import {
   type Cart,
   type CartLine,
 } from '@mygronext/shared';
-import { BackRow, ClampedName, Photo, CATEGORY_GLYPH } from '../shop/ui';
+import { BackRow, ClampedName, Photo, PriceFig, CATEGORY_GLYPH } from '../shop/ui';
 import { fontFamily, t } from '../theme';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
@@ -16,7 +16,7 @@ import { changeCart, keepCart, useCart } from './cart-store';
 import { warning } from '../haptics';
 import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
-import { Block, Btn, Row, Stepper, o } from './ui';
+import { Block, Btn, Stepper, o } from './ui';
 
 /** Why a line cannot go as it is (Rulings 110, 244); never a stock word. */
 const PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
@@ -51,16 +51,16 @@ export function CartLineView({
       </View>
       <View style={c.main}>
         <Text style={c.brand}>{l.product.brand}</Text>
-        <ClampedName style={c.name} lines={3}>
+        {/* Ruling 424: the name in two lines at a word, then the line total, then each */}
+        <ClampedName style={c.name} lines={2}>
           {l.product.name}
         </ClampedName>
+        {l.lineTotalInclGst && <PriceFig fig={rupees(l.lineTotalInclGst)} size={18} />}
         {l.bundle && (
           <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
         )}
         {l.unitPriceInclGst && (
-          <Text style={c.price}>
-            {rupees(l.unitPriceInclGst)} <Text style={o.sub}>each, incl. GST</Text>
-          </Text>
+          <Text style={c.each}>{rupees(l.unitPriceInclGst)} each incl. GST</Text>
         )}
         {l.priceWas && l.unitPriceInclGst && (
           <Text style={c.was}>The price changed from {rupees(l.priceWas)} since you added it.</Text>
@@ -77,9 +77,9 @@ export function CartLineView({
             accessibilityLabel={`Remove ${l.product.name}`}
             disabled={busy}
             onPress={onRemove}
-            hitSlop={8}
+            style={c.pill}
           >
-            <Text style={o.link}>Remove</Text>
+            <Text style={c.pillText}>Remove</Text>
           </Pressable>
           {onSave && l.problem !== 'not_listed' && (
             <Pressable
@@ -87,9 +87,9 @@ export function CartLineView({
               accessibilityLabel={`Save ${l.product.name} for later`}
               disabled={busy}
               onPress={onSave}
-              hitSlop={8}
+              style={c.pill}
             >
-              <Text style={o.link}>Save for later</Text>
+              <Text style={c.pillText}>Save for later</Text>
             </Pressable>
           )}
         </View>
@@ -224,7 +224,12 @@ export function CartView({
       ) : (
         <>
           <Block label="Subtotal">
-            <Row k="Subtotal (incl. GST)" v={rupees(cart.totalInclGst)} strong />
+            {/* Ruling 424: Amazon's "Subtotal (N items): ₹X" over a full-width Proceed */}
+            <Text style={c.subtotal}>
+              Subtotal ({unitsText(cart.units)}):{' '}
+              <PriceFig fig={rupees(cart.totalInclGst)} size={20} />
+              <Text style={o.sub}> incl. GST</Text>
+            </Text>
             <View style={c.cta}>
               <Btn
                 label="Proceed to review"
@@ -390,7 +395,20 @@ const c = StyleSheet.create({
     textTransform: 'uppercase',
     color: t.ink700,
   },
-  name: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  name: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  each: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  subtotal: { fontFamily: fontFamily.regular, fontSize: 16, color: t.ink900 },
+  // Ruling 424: Remove and Save for later as small pills
+  pill: {
+    minHeight: 32,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: 16,
+    backgroundColor: t.surface,
+  },
+  pillText: { fontFamily: fontFamily.medium, fontSize: 13, color: t.ink900 },
   price: {
     marginTop: 2,
     fontFamily: fontFamily.bold,
@@ -399,7 +417,7 @@ const c = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   was: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
-  controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginTop: 8 },
+  controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   gone: { opacity: 0.55 },
   move: {
     minHeight: 36,

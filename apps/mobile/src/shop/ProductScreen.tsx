@@ -1,4 +1,4 @@
-import { useCallback, useContext, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -37,7 +37,7 @@ import {
 } from '@mygronext/shared';
 import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
-import { AddToCart } from '../ordering/ui';
+import { AddToCart, QuickAdd } from '../ordering/ui';
 import { BoughtTogether } from '../ordering/BoughtTogether';
 import { WishButton } from '../wishlist/WishlistScreen';
 import { Sheet } from '../account/ui';
@@ -55,6 +55,7 @@ import {
   ExplainLink,
   Note,
   Photo,
+  PriceFig,
   UpdatedLine,
   priceView,
 } from './ui';
@@ -112,8 +113,9 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
     body = (
       <>
         {p.bundle && <Text style={p_.label}>Bundle price</Text>}
-        <Text style={p_.fig}>
-          {v.fig} <Text style={p_.gst}>incl. GST</Text>
+        <Text style={p_.figLine}>
+          <PriceFig fig={v.fig} size={28} />
+          <Text style={p_.gst}> incl. GST</Text>
         </Text>
         {p.price?.from && <Text style={p_.from}>Price from {formatDmy(p.price.from)}</Text>}
       </>
@@ -308,6 +310,18 @@ export function ProductView({
         <BundleBlock p={p} />
         <ProductOffers p={p} role={role} onOpen={onOpen} />
       </Sheet>
+      {/* Ruling 424: the specifications come before "About this item" */}
+      <Sheet label="Specifications">
+        <Text style={p_.blockTitle} accessibilityRole="header">
+          Specifications
+        </Text>
+        {specs.map(([k, v]) => (
+          <View key={k} style={p_.spec}>
+            <Text style={p_.specKey}>{k}</Text>
+            <Text style={p_.specVal}>{v}</Text>
+          </View>
+        ))}
+      </Sheet>
       {about.length > 0 && (
         <Sheet label="About this item">
           <Text style={p_.blockTitle} accessibilityRole="header">
@@ -321,17 +335,6 @@ export function ProductView({
           ))}
         </Sheet>
       )}
-      <Sheet label="Specifications">
-        <Text style={p_.blockTitle} accessibilityRole="header">
-          Specifications
-        </Text>
-        {specs.map(([k, v]) => (
-          <View key={k} style={p_.spec}>
-            <Text style={p_.specKey}>{k}</Text>
-            <Text style={p_.specVal}>{v}</Text>
-          </View>
-        ))}
-      </Sheet>
     </>
   );
 }
@@ -428,41 +431,85 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
   // Ruling 398: the screen shown is the view (a fetch ahead never is).
   useUsageView('product_view', id);
   const ordering = useContext(OrderingContext);
+  // Ruling 424: where the buy block ends (in the scroll content), and whether it is scrolled past
+  const top = useRef(0);
+  const inSheet = useRef(0);
+  const [past, setPast] = useState(false);
+  const v = p ? priceView(p) : null;
   return (
-    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
-      <BackRow label={nav.backLabel} onPress={nav.back} />
-      <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
-      {p && (
-        <ProductView
-          p={p}
-          role={role}
-          onOpen={nav.open}
-          gallery={<Gallery p={p} />}
-          add={
-            <>
-              {ordering && <AddToCart productId={p.id} />}
-              {/* Ruling 400: every role may keep a Wish List. */}
-              <WishButton productId={p.id} />
-            </>
-          }
-        />
-      )}
-      {p && (
-        <BoughtTogether
-          key={p.id}
-          p={p}
-          role={role}
-          onOpen={(pid) => nav.open({ name: 'product', id: pid })}
-        />
-      )}
-      {p && <ProductRails p={p} nav={nav} />}
-      {p && (
-        <View style={m_.pad}>
-          <CategoryTeam category={p.category} lead="Need details?" />
-        </View>
-      )}
-      <UpdatedLine asOf={q.asOf} what="Catalogue" />
-    </ScrollView>
+    <View style={p_.screen}>
+      <ScrollView
+        style={m_.scroll}
+        contentContainerStyle={m_.body}
+        scrollEventThrottle={64}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          const next = inSheet.current > 0 && y > top.current + inSheet.current;
+          if (next !== past) setPast(next);
+        }}
+      >
+        <BackRow label={nav.backLabel} onPress={nav.back} />
+        <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
+        {p && (
+          <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
+            <ProductView
+              p={p}
+              role={role}
+              onOpen={nav.open}
+              gallery={<Gallery p={p} />}
+              add={
+                <View
+                  onLayout={(e) =>
+                    (inSheet.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)
+                  }
+                >
+                  {ordering && <AddToCart productId={p.id} />}
+                  {/* Ruling 400: every role may keep a Wish List. */}
+                  <WishButton productId={p.id} />
+                </View>
+              }
+            />
+          </View>
+        )}
+        {p && (
+          <BoughtTogether
+            key={p.id}
+            p={p}
+            role={role}
+            onOpen={(pid) => nav.open({ name: 'product', id: pid })}
+          />
+        )}
+        {p && <ProductRails p={p} nav={nav} />}
+        {p && (
+          <View style={m_.pad}>
+            <CategoryTeam category={p.category} lead="Need details?" />
+          </View>
+        )}
+        <UpdatedLine asOf={q.asOf} what="Catalogue" />
+        {/* room for the bar */}
+        {ordering && v?.kind === 'price' && <View style={p_.barRoom} />}
+      </ScrollView>
+      {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
+    </View>
+  );
+}
+
+/**
+ * Ruling 424: once the buy block has scrolled up out of sight, a slim bar keeps the price and
+ * "Add to cart" (one unit) in reach. Only with a figure, while ordering is on; never for price on
+ * request or a withheld price. A plain absolutely placed View (no new dependency).
+ */
+export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
+  return (
+    <View style={p_.bar} accessibilityLabel="Add to cart bar">
+      <Text style={p_.barFig}>
+        <PriceFig fig={fig} size={18} />
+        <Text style={p_.barGst}> incl. GST</Text>
+      </Text>
+      <View style={p_.barAdd}>
+        <QuickAdd productId={p.id} name={p.name} big />
+      </View>
+    </View>
   );
 }
 
@@ -522,7 +569,31 @@ const p_ = StyleSheet.create({
     color: t.ink900,
     fontVariant: ['tabular-nums'],
   },
-  gst: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
+  gst: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  figLine: { color: t.ink900 },
+  screen: { flex: 1 },
+  barRoom: { height: 64 },
+  // Ruling 424: the sticky Add to cart bar (phone), above the tab bar
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: t.line300,
+    backgroundColor: t.surface,
+  },
+  barFig: { flexShrink: 1, color: t.ink900 },
+  barGst: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink600 },
+  barAdd: { width: 168 },
+  barAddFull: { flex: 1 },
   note: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   from: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   ask: { fontFamily: fontFamily.semibold, fontSize: 17, color: t.ink700 },
@@ -595,10 +666,12 @@ const p_ = StyleSheet.create({
   spec: {
     flexDirection: 'row',
     gap: 12,
+    minHeight: 40,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
-  specKey: { width: 112, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
-  specVal: { flex: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
+  // Ruling 424: label 40% wide, semibold grey; value 14px; rows at least 40 tall
+  specKey: { width: '40%', fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink600 },
+  specVal: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink900 },
 });

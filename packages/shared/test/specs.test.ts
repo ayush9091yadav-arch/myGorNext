@@ -229,7 +229,7 @@ describe('chips and the "why similar" line', () => {
       'Refrigerator',
       'Refrigerator BPL 3 Star BRD-F210ECPCBS DC-187L Begonia Blue',
     );
-    expect(specLine(f)).toBe('187 L · DC · 3★ · Single door');
+    expect(specLine(f)).toBe('187 L · DC · 3 Star · Single door');
     expect(specChips(f).map((c) => c.value)).toEqual([
       '187 L',
       'Direct cool',
@@ -502,7 +502,7 @@ describe('ranking (Ruling 415)', () => {
     // Same distance class (2 star DC-190L): the one within 20% of the price first.
     const ids = r.items.map((x) => x.id);
     expect(ids.indexOf('m190b')).toBeLessThan(ids.indexOf('m190'));
-    expect(r.items.find((x) => x.id === 'k187')?.why).toBe('201 L · DC · 3★ · Single door');
+    expect(r.items.find((x) => x.id === 'k187')?.why).toBe('201 L · DC · 3 Star · Single door');
   });
 
   it('hides the section below 2 matches', () => {

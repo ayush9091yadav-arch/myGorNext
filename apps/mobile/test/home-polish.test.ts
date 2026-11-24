@@ -135,6 +135,7 @@ const src = (p: string) => readFileSync(join(import.meta.dirname, '../src', p), 
 const ID = '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b';
 const P2 = '1b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b';
 const card = (over: Partial<ProductCard> = {}): ProductCard => ({
+  specLine: null,
   id: ID,
   name: 'Nova Book 14 i5 16GB 512GB',
   brand: 'Nova',
@@ -334,6 +335,33 @@ describe('search history (Ruling 406)', () => {
     onClear: vi.fn(),
   });
 
+  it('Ruling 424: typing a brand suggests "HP Store" (one a brand, aliases too); no history', () => {
+    const brands = [
+      { slug: 'hp', name: 'HP' },
+      { slug: 'dell', name: 'DELL' },
+      { slug: 'dell-commercial', name: 'DELL COMMERCIAL' },
+    ];
+    const onStore = vi.fn();
+    const tree = render(sh.SearchHistoryPanel, {
+      ...props(),
+      history: { ...history, brands },
+      typed: 'dell comm',
+      onStore,
+    });
+    const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
+    expect(links.map((e) => e.props['accessibilityLabel'])).toEqual(['Dell Store']);
+    expect(textOf(tree)).not.toContain('Your recent searches');
+    press(links[0]);
+    expect(onStore).toHaveBeenCalledWith({ slug: 'dell', name: 'Dell' });
+    const none = render(sh.SearchHistoryPanel, {
+      ...props(),
+      history: { ...history, brands },
+      typed: 'laptop',
+      onStore,
+    });
+    expect(none).toBeNull();
+  });
+
   it('recent first (remove one, clear all), then trending; a tap searches it', () => {
     const p = props();
     const tree = render(sh.SearchHistoryPanel, p);
@@ -398,7 +426,7 @@ describe('search history (Ruling 406)', () => {
   });
 
   const body = (recent: string[]): SearchHistoryResponse => ({
-    data: { recent, trending: ['hp laptop'] },
+    data: { recent, trending: ['hp laptop'], brands: [] },
     asOf: '2026-11-23T10:00:00.000Z',
   });
 
@@ -434,9 +462,14 @@ describe('search history (Ruling 406)', () => {
     expect(queryCache.peek<SearchHistoryResponse>(SEARCHES_PATH)?.data.data.recent).toEqual([]);
   });
 
-  it('the panel shows only while the field is focused and empty; the app never posts a search', () => {
+  // amended by Ruling 424: while typing, the panel suggests brand stores instead of the history
+  it('the panel shows only while the field is focused; the app never posts a search', () => {
     const s = src('shop/ShopScreens.tsx');
-    expect(s).toMatch(/\{focused && text === '' && \(\s*<SearchHistoryRows/);
+    expect(s).toMatch(/\{focused && \(\s*<SearchHistoryRows\s+typed=\{text\}/);
+    // the brand alone opens its store instead of a list
+    expect(s).toMatch(
+      /const store = exactStore\(q\);\s*if \(store !== null\) return openStore\(store\);/,
+    );
     expect(s).toMatch(/onBlur=\{\(\) => setFocused\(false\)\}/);
     // a pick runs exactly as a sent search
     expect(s).toMatch(/onPick=\{\(q\) => \{[\s\S]*?search\(q\);/);
@@ -636,5 +669,37 @@ describe('Buy again (Ruling 406)', () => {
     );
     expect(d).toMatch(/Buy it again/);
     expect(d).toMatch(/const mayBuy = ordering !== null && doc\.code === 'IN' && !doc\.cancelled;/);
+  });
+});
+
+describe('brand search opens the store (Ruling 424, app)', () => {
+  it('the brand alone, any case and trimmed, is an exact store; "hp laptop" is not', async () => {
+    const { queryCache } = await import('../src/offline/cache');
+    queryCache.set(SEARCHES_PATH, {
+      data: {
+        data: {
+          recent: [],
+          trending: [],
+          brands: [
+            { slug: 'hp', name: 'HP' },
+            { slug: 'dell-commercial', name: 'DELL COMMERCIAL' },
+          ],
+        },
+        asOf: '2026-11-24T05:00:00.000Z',
+      },
+      asOf: '2026-11-24T05:00:00.000Z',
+    });
+    expect(sh.exactStore('  Hp ')).toEqual({ slug: 'hp', name: 'HP', exact: true });
+    expect(sh.exactStore('dell commercial')?.slug).toBe('dell-commercial');
+    expect(sh.exactStore('hp laptop')).toBeNull();
+  });
+  it('"Visit the HP Store" over the results opens the store', async () => {
+    const ss = await import('../src/shop/ShopScreens');
+    const onOpen = vi.fn();
+    const tree = render(ss.StoreCard, { store: { slug: 'hp', name: 'HP' }, onOpen });
+    const link = all(tree).find((e) => e.props['accessibilityRole'] === 'link');
+    expect(link?.props['accessibilityLabel']).toBe('Visit the HP Store');
+    press(link);
+    expect(onOpen).toHaveBeenCalledWith({ slug: 'hp', name: 'HP' });
   });
 });

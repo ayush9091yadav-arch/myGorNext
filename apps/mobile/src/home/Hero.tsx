@@ -24,6 +24,7 @@ import {
   dayMonth,
   formatInr,
   nextBanner,
+  SHORTCUT_BRAND_LOGOS,
   type HeroCard,
   type HomeBanner,
   type ProductCard,
@@ -32,6 +33,7 @@ import {
 import { Icon, type IconName } from '../account/icons';
 import { dragFactor, slideAutoDelay, swipeResult } from '../login/logic';
 import { CardPrice, ClampedName, Photo } from '../shop/ui';
+import { BrandLogo } from '../shop/BrandLogo';
 import { EASE_OUT_EXPO, fontFamily, hero, lift, r, t, TARGET } from '../theme';
 
 /** Ease-out-expo, read when a motion starts (not at load, so node tests need no Easing). */
@@ -63,7 +65,7 @@ function useReducedMotion(): boolean {
 export const SHORTCUT_ICON: Readonly<Record<Shortcut['key'], IconName>> = {
   offers: 'percent',
   bundles: 'box',
-  new: 'shop',
+  new: 'sparkle',
   wishlist: 'heart',
   bought: 'cart',
   orders: 'orders',
@@ -75,6 +77,19 @@ export const SHORTCUT_ICON: Readonly<Record<Shortcut['key'], IconName>> = {
 export interface ShortcutTile extends Shortcut {
   /** A catalogue photo (a product of that shelf), else the glyph. */
   photo: string | null;
+}
+
+/** Ruling 424: "Shop by brand" as real brand logos (Ruling 423), stacked in the circle. */
+export function BrandsMark() {
+  const [first, ...rest] = SHORTCUT_BRAND_LOGOS;
+  return (
+    <View style={s.brands} importantForAccessibility="no-hide-descendants">
+      <BrandLogo slug={first} box={{ w: 30, h: 24 }} fill={1} />
+      {rest.map((b) => (
+        <BrandLogo key={b} slug={b} box={{ w: 46, h: 12 }} fill={1} />
+      ))}
+    </View>
+  );
 }
 
 /** The round shortcut row: 64 pt circles, the label under each, scrolling sideways. */
@@ -102,11 +117,14 @@ export function ShortcutRowView({
           onPress={() => onOpen(x.key)}
           style={s.shortcut}
         >
-          <View style={[s.circle, x.photo === null && s.circleIcon]}>
-            {x.photo !== null ? (
+          {/* Ruling 424: one neutral circle for every shortcut; icons dark */}
+          <View style={s.circle}>
+            {x.key === 'brands' ? (
+              <BrandsMark />
+            ) : x.photo !== null ? (
               <Photo id={x.photo} style={s.circlePhoto} />
             ) : (
-              <Icon name={SHORTCUT_ICON[x.key]} size={28} color={t.amber800} />
+              <Icon name={SHORTCUT_ICON[x.key]} size={32} color={t.ink900} />
             )}
           </View>
           <Text style={s.shortcutLabel} numberOfLines={2}>
@@ -130,7 +148,6 @@ export function BannerFace({
   width: number;
   height: number;
 }) {
-  const c = hero.tones[tone % hero.tones.length] ?? hero.tones[0];
   const body = height - BANNER_CARD_OVERLAP;
   const plate = Math.min(Math.round(body * 0.78), Math.round(width * 0.42));
   return (
@@ -138,8 +155,9 @@ export function BannerFace({
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id={`hb${tone}`} x1="0" y1="0" x2="1" y2="0.6">
-            <Stop offset="0" stopColor={c.from} />
-            <Stop offset="1" stopColor={c.to} />
+            {/* Ruling 424: Amazon's flat yellow to orange, on every slide */}
+            <Stop offset="0" stopColor={t.btnPrimary} />
+            <Stop offset="1" stopColor={t.btnBuy} />
           </LinearGradient>
           <LinearGradient id={`hf${tone}`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0.55" stopColor={hero.fade} stopOpacity="0" />
@@ -159,13 +177,10 @@ export function BannerFace({
               {b.sub}
             </Text>
           )}
-          {b.brand !== null && (
-            <View style={s.wordmark}>
-              <Text style={s.wordmarkText} numberOfLines={1}>
-                {b.brand}
-              </Text>
-            </View>
-          )}
+          {/* Ruling 424: a black "Shop now" pill in place of the brand tag */}
+          <View style={s.cta} importantForAccessibility="no-hide-descendants">
+            <Text style={s.ctaText}>Shop now</Text>
+          </View>
         </View>
         <View style={[s.plate, { width: plate, height: plate }]}>
           {b.photo !== null ? (
@@ -470,7 +485,8 @@ const CARD_W = 148;
 
 export const s = StyleSheet.create({
   shortcutBand: { backgroundColor: t.cardBg },
-  shortcuts: { gap: 4, paddingHorizontal: 8, paddingTop: 12, paddingBottom: 10 },
+  // Ruling 424: the shortcuts and the cards start on the 16px page gutter
+  shortcuts: { gap: 4, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
   shortcut: { width: 76, alignItems: 'center', gap: 6, minHeight: TARGET },
   circle: {
     width: 64,
@@ -481,7 +497,7 @@ export const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  circleIcon: { backgroundColor: t.amber100 },
+  brands: { alignItems: 'center', gap: 3 },
   circlePhoto: { width: 52, height: 52, backgroundColor: 'transparent' },
   shortcutLabel: {
     fontFamily: fontFamily.medium,
@@ -501,12 +517,22 @@ export const s = StyleSheet.create({
   bannerWords: { flex: 1, gap: 6 },
   bannerHead: {
     fontFamily: fontFamily.bold,
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 30,
+    lineHeight: 34,
     letterSpacing: -0.4,
     color: t.ink900,
   },
-  bannerSub: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 19, color: t.ink700 },
+  bannerSub: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  cta: {
+    alignSelf: 'flex-start',
+    height: 36,
+    marginTop: 8,
+    paddingHorizontal: 18,
+    justifyContent: 'center',
+    borderRadius: 18,
+    backgroundColor: t.ink900,
+  },
+  ctaText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.surface },
   wordmark: {
     alignSelf: 'flex-start',
     marginTop: 6,
@@ -538,7 +564,7 @@ export const s = StyleSheet.create({
   dotHit: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: hero.dot },
   dotOn: { backgroundColor: t.ink900, transform: [{ scaleX: 2.2 }] },
-  cards: { gap: 10, paddingHorizontal: 12, paddingBottom: 12 },
+  cards: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   card: {
     width: CARD_W,
     minHeight: 188,

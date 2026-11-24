@@ -4,8 +4,14 @@ import {
   SEARCHES_PATH,
   SearchHistoryResponse,
   forgetSearch,
+  hasBrandLogo,
   rememberSearch,
+  storeLabel,
+  storeSuggestions,
+  matchStore,
+  storesOf,
 } from '@mygronext/shared';
+import { BrandLogo } from './BrandLogo';
 import { apiDeleteFor, apiPost } from '../api/client';
 import { Icon } from '../account/icons';
 import { queryCache, useAccountQuery } from '../account/useAccountQuery';
@@ -62,19 +68,26 @@ async function send(
  */
 export function SearchHistory({
   open,
+  typed = '',
   inputRef,
   onPick,
+  onStore,
 }: {
   open: boolean;
+  /** Ruling 424: what is typed: brand stores to suggest ("HP Store"); empty: history. */
+  typed?: string;
   inputRef: RefObject<HTMLInputElement | null>;
   onPick: (q: string) => void;
+  onStore?: (slug: string) => void;
 }) {
   const q = useAccountQuery(open ? SEARCHES_PATH : null, SearchHistoryResponse);
   const panel = useRef<HTMLElement>(null);
   const h = q.state === 'ok' ? q.data : undefined;
-  const recent = h?.recent ?? [];
-  const trending = h?.trending ?? [];
-  const shown = open && (recent.length > 0 || trending.length > 0);
+  const empty = typed.trim() === '';
+  const recent = empty ? (h?.recent ?? []) : [];
+  const trending = empty ? (h?.trending ?? []) : [];
+  const stores = empty || !onStore ? [] : storeSuggestions(typed, storesOf(h?.brands ?? []));
+  const shown = open && (recent.length > 0 || trending.length > 0 || stores.length > 0);
 
   // Arrow down from the box goes to the first row.
   useEffect(() => {
@@ -133,6 +146,32 @@ export function SearchHistory({
       aria-label="Search suggestions"
       onKeyDown={onKeyDown}
     >
+      {stores.length > 0 && (
+        <div className="sh-sec">
+          <ul aria-label="Brand stores">
+            {stores.map((b) => (
+              <li key={b.slug} className="sh-row">
+                <button
+                  type="button"
+                  className="sh-pick sh-store"
+                  data-row=""
+                  onMouseDown={hold}
+                  onClick={() => onStore?.(b.slug)}
+                >
+                  <span className="sh-logo" aria-hidden="true">
+                    {hasBrandLogo(b.slug) ? (
+                      <BrandLogo slug={b.slug} box={{ w: 40, h: 18 }} decorative />
+                    ) : (
+                      <Icon name="shop" size={18} />
+                    )}
+                  </span>
+                  <span className="sh-text">{storeLabel(b.name)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {recent.length > 0 && (
         <div className="sh-sec">
           <div className="sh-head">
@@ -197,4 +236,12 @@ export function SearchHistory({
       )}
     </section>
   );
+}
+
+/** Ruling 424: the brand store a search names exactly ("HP", "dell commercial"), from the panel's
+ * copy held (its read lists the brands); null when none, or not read yet. */
+export function exactStore(words: string): string | null {
+  const brands = heldCopy()?.data.data.brands ?? [];
+  const hit = matchStore(words, storesOf(brands));
+  return hit?.exact ? hit.slug : null;
 }

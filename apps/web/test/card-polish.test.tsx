@@ -64,13 +64,19 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     expect(sub?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('rows run name, model, price, then the add-on line; the full name is read out', async () => {
+  // amended by Ruling 424: price and add-on sit together in the card's foot
+  it('rows run name, model, then the foot (price, add-on); the full name is read out', async () => {
     const bundle = { addOns: [{ name: 'Sleeve', units: 1, category: 'IT' }] };
     f.api({ [`GET ${LAPTOPS}`]: [catList([card(1, { bundle }), ...more])] });
     await open('#products?category=IT&group=laptops');
     const link = await cardLink(/Nimbus Book 1 i5 16GB 512GB/);
     const order = [...link.children].map((c) => c.className.split(' ')[0]);
-    expect(order).toEqual(['pc-art', 'pc-name', 'pc-sub', 'pc-price', 'pc-with']);
+    expect(order).toEqual(['pc-art', 'pc-name', 'pc-sub', 'pc-foot']);
+    const foot = link.querySelector('.pc-foot')!;
+    expect([...foot.children].map((c) => c.className.split(' ')[0])).toEqual([
+      'pc-price',
+      'pc-with',
+    ]);
     const name = link.querySelector('.pc-name')!;
     expect(name.getAttribute('title')).toBe('Nimbus Book 1 i5 16GB 512GB');
     expect(name.querySelector('.sr-only')?.textContent).toBe('Nimbus Book 1 i5 16GB 512GB');
@@ -170,12 +176,12 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     expect(rule(css, '.ph-box img')).toMatch(/position:\s*absolute;\s*inset:\s*0/);
   });
 
-  it("a Similar card's specs end at a word; one line on a computer, two on a phone", () => {
+  // amended by Ruling 424: a Similar card's `why` is its spec line (whole specs, two lines)
+  it("a Similar card's specs show as its spec line, never twice", () => {
     const src = read('catalogue/ProductCard.tsx');
-    expect(src).toMatch(/<WordClamp text=\{why\} lines=\{wide \? 1 : 2\} \/>/);
-    expect(read('catalogue/catalogue.css')).toMatch(
-      /@media \(min-width: 768px\) \{[^@]*\.pc-why \{[^}]*min-height:\s*16px/,
-    );
+    expect(src).toMatch(/const spec = \(why !== undefined \? why : p\.specLine\) \|\| null;/);
+    expect(src).toMatch(/\{spec && <SpecLine line=\{spec\} \/>\}/);
+    expect(src).not.toMatch(/pc-why/);
   });
 
   it('no app-wide tabular figures (Inter draws a digit-wide hyphen: "15 - 12 - 2026")', () => {

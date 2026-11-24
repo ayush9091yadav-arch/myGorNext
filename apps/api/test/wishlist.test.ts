@@ -171,11 +171,54 @@ beforeAll(async () => {
     nlc: 100 + i,
   }));
   items = await cat.items([
-    { code: 'LAP-1', name: 'Synth Laptop 14', brand: 'B1', group: 'G1', createdOn: '2026-01-01', nlc: 50_000 },
-    { code: 'LAP-2', name: 'Synth Laptop Pro', brand: 'B1', group: 'G1', createdOn: '2026-01-01', nlc: 0 },
-    { code: 'TV-2', name: 'Synth TV 43', brand: 'B1', group: 'G2', createdOn: '2026-01-01', nlc: 30_000 },
-    { code: 'GONE-1', name: 'Synth Mouse', brand: 'B1', group: 'G1', createdOn: '2026-01-01', nlc: 500 },
-    { code: 'BAG-1', name: 'Synth Bag', brand: 'B1', group: 'G1', createdOn: '2026-01-01', nlc: 900 },
+    {
+      code: 'LAP-1',
+      name: 'Synth Laptop 14',
+      brand: 'B1',
+      group: 'G1',
+      createdOn: '2026-01-01',
+      nlc: 50_000,
+    },
+    {
+      code: 'LAP-2',
+      name: 'Synth Laptop Pro',
+      brand: 'B1',
+      group: 'G1',
+      createdOn: '2026-01-01',
+      nlc: 0,
+    },
+    {
+      code: 'TV-2',
+      name: 'Synth TV 43',
+      brand: 'B1',
+      group: 'G2',
+      createdOn: '2026-01-01',
+      nlc: 30_000,
+    },
+    {
+      code: 'GONE-1',
+      name: 'Synth Mouse',
+      brand: 'B1',
+      group: 'G1',
+      createdOn: '2026-01-01',
+      nlc: 500,
+    },
+    {
+      code: 'BAG-1',
+      name: 'Synth Bag',
+      brand: 'B1',
+      group: 'G1',
+      createdOn: '2026-01-01',
+      nlc: 900,
+    },
+    {
+      code: 'SPEC-1',
+      name: 'Laptop Synth 3530 (I5-1334U/16Gb/512Gb Ssd/15.6" FHD/W11/Black)',
+      brand: 'B1',
+      group: 'G1',
+      createdOn: '2026-01-01',
+      nlc: 61_000,
+    },
     ...many,
   ]);
   await cat.photo(pid('LAP-1'), 0, 'lap1');
@@ -244,6 +287,16 @@ describe('GET /v1/wishlist', () => {
     }
   });
 
+  it('Ruling 424: a listed product carries its key-spec line, as on a card', async () => {
+    const w = await who('purchaser');
+    await wish(w, 'SPEC-1');
+    await wish(w, 'BAG-1');
+    const l = await list(w);
+    const by = (c: string) => l.items.find((i) => i.product.id === pid(c))?.product;
+    expect(by('SPEC-1')?.specLine).toBe('Core i5 · 16 GB · 512 GB · 15.6"');
+    expect(by('BAG-1')?.specLine).toBeNull();
+  });
+
   it('a product hidden from the catalogue stays, unlisted, with its name and no price', async () => {
     const w = await who('purchaser');
     await wish(w, 'GONE-1');
@@ -258,6 +311,7 @@ describe('GET /v1/wishlist', () => {
         model: null,
         category: 'OTHER',
         photo: null,
+        specLine: null,
       });
       expect(gone?.price).toBeUndefined();
       expect(JSON.stringify(l)).not.toMatch(/stock/i);
@@ -285,7 +339,10 @@ describe('POST /v1/wishlist', () => {
     );
     expect(rows.rows).toEqual([{ firm_id: firmA, person_id: a.id }]);
     // A body naming a firm is refused (strict body), never used.
-    const r = await call('POST', '/v1/wishlist', a.cred, { productId: pid('LAP-1'), firmId: firmB });
+    const r = await call('POST', '/v1/wishlist', a.cred, {
+      productId: pid('LAP-1'),
+      firmId: firmB,
+    });
     expect(r.statusCode).toBe(400);
   });
 
@@ -321,9 +378,9 @@ describe('POST /v1/wishlist', () => {
     const full = await call('POST', '/v1/wishlist', w.cred, { productId: pid('TV-2') });
     expect([full.statusCode, code(full)]).toEqual([422, 'wishlist_full']);
     // One already on the list is still fine.
-    expect((await call('POST', '/v1/wishlist', w.cred, { productId: pid('LAP-1') })).statusCode).toBe(
-      200,
-    );
+    expect(
+      (await call('POST', '/v1/wishlist', w.cred, { productId: pid('LAP-1') })).statusCode,
+    ).toBe(200);
   });
 
   it('events: wishlist_add and wishlist_remove name the product, never a price', async () => {
@@ -396,7 +453,10 @@ describe('POST /v1/cart/lines/:id/save', () => {
       expect(r.statusCode, role).toBe(role === 'owner' || role === 'purchaser' ? 404 : 403);
     }
     const o = await who('owner', firmA, off);
-    expect((await call('POST', `/v1/cart/lines/${randomUUID()}/save`, o.cred, undefined, off)).statusCode).toBe(404);
+    expect(
+      (await call('POST', `/v1/cart/lines/${randomUUID()}/save`, o.cred, undefined, off))
+        .statusCode,
+    ).toBe(404);
   });
 
   it('save keeps the units, leaves the cart, and comes back with Move to cart', async () => {

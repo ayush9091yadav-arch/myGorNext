@@ -258,3 +258,110 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ---------------- Ruling 424: the phone results header, Amazon style ---------------- */
+.sort-pill {
+  display: none;
+}
+@media (max-width: 767px) {
+  /* one line: the heading and its count */
+  .plist .plist-head {
+    padding-top: 10px;
+    padding-bottom: 6px;
+  }
+  .plist .plist-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+  .plist .plist-title .crumb {
+    flex-basis: 100%;
+  }
+  .plist .plist-title .page-title {
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .plist .plist-title .sec-count {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-600);
+  }
+  .plist .plist-head > .sort {
+    display: none;
+  }
+  /* one sticky row that scrolls sideways: Filters, Sort, quick filters, then the brands */
+  .plist-ctl {
+    position: sticky;
+    top: var(--pl-top, 0px);
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    overflow-x: auto;
+    padding: 7px calc(var(--gut) + var(--sa-r)) 7px calc(var(--gut) + var(--sa-l));
+    border-bottom: 1px solid var(--line-300);
+    background: var(--surface);
+    scrollbar-width: none;
+  }
+  .plist-ctl::-webkit-scrollbar {
+    display: none;
+  }
+  .plist-ctl > .chips,
+  .plist-ctl .fbar,
+  .plist-ctl .fbar-row {
+    display: contents;
+  }
+  .plist-ctl .fbar-on {
+    order: 1;
+    flex: none;
+    overflow: visible;
+    padding: 0;
+  }
+  .plist-ctl .fbar-open {
+    order: -3;
+  }
+  .plist-ctl .sort-pill {
+    order: -2;
+  }
+  .plist-ctl > .chips > .chip {
+    order: 2;
+  }
+  .app .plist-ctl .chip,
+  .plist-ctl .fbar-chip {
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .sort-pill {
+    display: inline-flex;
+    flex: none;
+  }
+  .sort-pill select {
+    min-height: 34px;
+    padding: 0 30px 0 14px;
+    border: 1px solid var(--ink-500);
+    border-radius: var(--r-pill);
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='%23171717' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6.5 9.5 5.5 5.5 5.5-5.5'/%3E%3C/svg%3E")
+        no-repeat right 9px center,
+      var(--surface);
+    color: var(--ink-900);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    appearance: none;
+  }
+}
+@media (max-width: 767px) {
+  /* Ruling 424: the heading, the control row and the first result sit together, no grey gaps */
+  .app .page.plist {
+    gap: 0;
+  }
+  .app .plist > .plist-ctl + * {
+    margin-top: 0;
+  }
+  .app .plist .plist-body {
+    padding-top: 0;
+  }
+}

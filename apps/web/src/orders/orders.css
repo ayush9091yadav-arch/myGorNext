@@ -1141,3 +1141,83 @@
   grid-column: 1 / -1;
   margin-top: 6px;
 }
+
+/* ---------------- Ruling 424: the cart, Amazon style ---------------- */
+.cl-name {
+  font-weight: 400;
+}
+.cl-name .pc-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.cl-total .pf,
+.cl-total-in .pf {
+  font-size: 18px;
+  line-height: 24px;
+}
+.sum-fig.pf {
+  font-size: 20px;
+}
+.cart-top {
+  display: none;
+}
+@media (max-width: 767px) {
+  .cart-top {
+    display: grid;
+    gap: 10px;
+    background: var(--surface);
+  }
+  .cart-top .sum-line {
+    margin: 0;
+    font-size: 16px;
+  }
+  .app .cart-top .sum-go {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 0;
+  }
+  /* the total under the name; the right-hand column is a computer's */
+  .cl > .cl-total {
+    display: none;
+  }
+  .cl-total-in {
+    margin: 2px 0;
+  }
+  /* Remove and Save for later as small pills (bigger targets than links) */
+  .cl-links {
+    gap: 8px;
+  }
+  .app .cl-links .cl-remove {
+    min-height: 32px;
+    padding: 0 14px;
+    border: 1px solid #d5d9d9;
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink-900);
+    font-size: 13px;
+    text-decoration: none;
+  }
+}
+@media (min-width: 768px) {
+  .cl-total-in {
+    display: none;
+  }
+}
+
+/* Ruling 424 (Fable's review): an empty Wish List or cart reads as one centred block, the hint
+   in Amazon's neutral grey */
+.cart-empty {
+  justify-items: center;
+  text-align: center;
+}
+.app .cart-empty .cart-go {
+  justify-self: center;
+}
+.cart-empty .sum-note {
+  font-size: 14px;
+  line-height: 20px;
+  color: #565959;
+}

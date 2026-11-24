@@ -715,7 +715,8 @@ export function specChips(s: ItemSpecs | null): SpecChip[] {
     .map(([label, value]) => ({ label, value }));
 }
 
-/** The short spec line on a similar card: "Core i5 · 16 GB · 512 GB · 15.6"", "190 L · DC · 3★ · Single door". */
+// Ruling 424: the energy rating reads "3 Star", never "★" (it would look like a review rating)
+/** The short spec line on a similar card: "Core i5 · 16 GB · 512 GB · 15.6"", "190 L · DC · 3 Star · Single door". */
 export function specLine(s: ItemSpecs | null): string | null {
   if (s === null) return null;
   let parts: (string | null)[] = [];
@@ -733,7 +734,7 @@ export function specLine(s: ItemSpecs | null): string | null {
       parts = [
         s.litres === null ? null : `${fmt(s.litres)} L`,
         s.cooling,
-        s.star === null ? null : `${s.star}★`,
+        s.star === null ? null : `${s.star} Star`,
         s.door === null ? null : DOOR[s.door],
       ];
       break;
@@ -741,7 +742,7 @@ export function specLine(s: ItemSpecs | null): string | null {
       parts = [
         s.tons === null ? null : `${fmt(s.tons)} ton`,
         s.type === null ? null : cap(s.type),
-        s.star === null ? null : `${s.star}★`,
+        s.star === null ? null : `${s.star} Star`,
         s.inverter ? 'Inverter' : null,
       ];
       break;

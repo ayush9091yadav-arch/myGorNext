@@ -397,6 +397,14 @@ export interface Shortcut {
 }
 
 /**
+ * Ruling 424 (owner, 24-11-2026): the shortcut row is one look: every circle the same neutral
+ * grey; a section (Brand offers, Bundles, New launches, Orders, Outstanding, Letters) shows its
+ * dark icon, never a product standing in for it; Wish List and Buy again may show the person's
+ * own product; Shop by brand shows real brand logos (Ruling 423), these, in this order.
+ */
+export const SHORTCUT_BRAND_LOGOS = ['hp', 'asus', 'lenovo'] as const;
+
+/**
  * The shortcut row (Ruling 407), in order, for what this person may open: Brand offers, Bundles,
  * New launches, Wish List, Buy again, Orders, Outstanding, Letters, Shop by brand.
  */

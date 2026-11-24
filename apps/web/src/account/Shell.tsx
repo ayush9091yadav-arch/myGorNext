@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   SwitchFirmResponse,
   brandFromHash,
+  brandHash,
   callUrl,
   can,
   searchHint,
@@ -16,7 +17,7 @@ import { BrandStorePage } from '../catalogue/BrandStore';
 import { ProductPage } from '../catalogue/ProductPage';
 import { OfferPage } from '../catalogue/OfferPage';
 import { Offers } from '../catalogue/Offers';
-import { SearchHistory, searchMade } from '../catalogue/SearchHistory';
+import { SearchHistory, exactStore, searchMade } from '../catalogue/SearchHistory';
 import { Shop } from '../catalogue/Shop';
 import { DOC_NUMBER_RE, listHash } from '../catalogue/useCatalogue';
 import { Account } from './Account';
@@ -315,12 +316,27 @@ export function Shell() {
   const runSearch = (words: string) => {
     setOffer(false);
     if (words === '') return;
+    // Ruling 424: the brand alone opens its store, as on Amazon.
+    const store = exactStore(words);
+    if (store !== null) {
+      openStore(store);
+      return;
+    }
     const hash = listHash({ q: words });
     if (window.location.hash !== hash) window.history.pushState(null, '', hash);
     setRoute({ page: 'products', arg: hash.slice('#products?'.length) });
     searchRef.current?.blur();
     // Ruling 406: the API records it with the list's read; the history shows it at once.
     searchMade(words);
+  };
+  /** Ruling 424: a brand's store, from a "HP Store" suggestion or a search of the brand alone. */
+  const openStore = (slug: string) => {
+    setOffer(false);
+    setSearch('');
+    const hash = brandHash(slug);
+    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    setRoute({ page: 'brand', arg: slug });
+    searchRef.current?.blur();
   };
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -381,9 +397,11 @@ export function Shell() {
               Search
             </button>
             <SearchHistory
-              open={offer && search === ''}
+              open={offer && !docLike}
+              typed={search}
               inputRef={searchRef}
               onPick={searchAgain}
+              onStore={openStore}
             />
             {offer && docLike && (
               <div className="search-offer">

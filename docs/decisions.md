@@ -2163,3 +2163,76 @@ CDN https URLs only, a bad row is left out whole; audited). The API redirects an
 installed and was not added. Inter 800 is not loaded on the phone, so its titles use 700. No line
 logos (OMEN, Victus, TUF) ship yet: the strips show the line's name as text.
 Why: owner's word. Undo: drop the `showcase` section and the logo props; migration 061 may stay.
+
+## Ruling 424 (owner 24-11-2026, decided by Fable for the owner): the shopping screens read like Amazon's
+
+The owner: "Look at Amazon and look at ours"; Home, Shop, search, the product card, the product
+page, the cart and the Wish List should look and feel as good as the Amazon India app and site, on
+the web and the phone. Research: `partner-portal/plans/2026-11-24-amazon-parity-research.md`.
+Amends Ruling 422 (the card's title, model line and price line); the brand store (Ruling 423) is
+untouched apart from sharing the card.
+(a) **Key-spec line on every card.** The API sends `specLine` on every product card and Wish
+List product (the stored specs, the same formatter as Similar's `why`; null when none was read or
+the product is not listed). It shows under the model line, grey, at most two lines, cut only
+between whole specs; no specs: no line and no gap. With a spec line the title is the name up to
+"(" when that leaves at least two words (`specTitle`). The model line is 13px semibold and dark.
+A Similar card shows `why` as its spec line, never both.
+(b) **Price.** "₹" at 0.6 of the figure, the figure bold, never paise; "incl. GST" on the same
+line, 12px, wrapping whole. 20px on a phone card, 22px on a phone row, 21px on a computer card,
+18px on cart lines and the sticky bar, 28px (phone) / 32px (computer) on the product page.
+Nothing for a role without prices; "Price on request" as before.
+(c) **Phone results.** The heading is one line (title 18px bold, then the count). One 48px row
+scrolls sideways: Filters, a Sort pill, With brand offer, New launches, Bestsellers, applied
+filters, brands; sticky under the band on the web. The app's Sort pill opens the filter sheet,
+which holds the sort choices.
+(d) **Phone results as list rows** (Shop, category, search, Bought before; the Wish List keeps
+its rows): a 140px photo with badges on the left; title (3 lines), model, spec line, price 22px,
+add-on (1 line), a 36px Add to cart. Rails, Home and the brand store keep the vertical cards; a
+computer keeps the five-column grid.
+(e) **Sticky Add to cart (phone, web and app).** Once the buy block has scrolled away, a 56px
+white bar above the tab bar shows the price "incl. GST" and a yellow Add to cart (one unit).
+Only with a figure, for a role that may order; never for price on request or a withheld price.
+The app's bar is a plain absolutely placed View (no new dependency). On the phone the buy block's
+stepper is 112px and the button fills the rest, both 48px; the Wish List button is full width.
+(f) **Specifications** list the parsed specs (the chips' labels and values) after Brand,
+Category, Product type, Model and Part number, before Warranty; the table moves above "About this
+item" (which stays the name's own list, Ruling 387).
+(g) **Phone cart.** "Subtotal (N units): ₹X incl. GST" and a full-width Proceed to review come
+first; each line's name in two lines at a word, its total (18px) under the name, "₹X each incl.
+GST" 12px; Remove and Save for later are 32px pills.
+(h) **Computer product page.** Price, Price from, units, Add to cart and the Wish List sit in one
+bordered buy box (1px #D5D9D9, radius 8); Add to cart full width.
+(i) **Home hero.** Amazon's flat yellow to orange (#FFD814 to #FFA41C) on every slide, a bigger
+headline (30px phone, 44px computer) and a black "Shop now" pill in place of the brand tag.
+(j) **Home shortcut row, one look** (owner on the iPhone, 24-11: the mix "looks odd"; Fable for
+the owner): every circle the same neutral grey (`--photo-bg` / `photoBg`), icons drawn dark and
+32px, no amber circles, no border. A section (Brand offers, Bundles, New launches, Orders,
+Outstanding, Letters) shows its icon, never a product standing in for it (New launches gets a
+sparkle icon); Wish List and Buy again keep the person's own product photo; Shop by brand shows
+the real HP, ASUS and Lenovo logos (Ruling 423 art), not a product photo.
+(k) **Brand searches open the store** (owner 24-11). A search names a brand when the brand's
+name, slug or kit name appears as whole words, any case, spaces trimmed; SAP sub-lines and
+aliases fold into the brand ("dell commercial" is Dell, "BPL SDA" is BPL; Ruling 423's kits).
+The brand alone opens its store at once (band search, web and app); with more words ("hp
+laptop") the results show "Visit the HP Store" with the real logo on top. While typing, the
+search panel suggests "HP Store" with its logo (at most two). The API sends `store` on a search's
+first page (no brand filter; a brand without items has no store) and the search panel's read
+lists the catalogue's brands with items (`brands`).
+(l) **Fable's review of the after shots (24-11).** Brand tiles centre their logo; a card keeps no
+empty lines: the title takes one or two lines and a card without a model has no model line,
+while the price and Add to cart stay pinned at the foot (amends Ruling 422's reserved lines). A
+long model keeps its size (13px) and wraps onto a second line instead of shrinking (amends 422
+(a)). The energy rating reads "3 Star", never "★", which would look like a review rating. The
+cart total says "incl. GST" on the figure's line. Frequently bought together prices are
+text-sized (14px) with an 18px total. Home's scrollers start on the 16px gutter, and an empty
+Wish List is one centred block.
+Unchanged: badges, offer wording, no stock words (Decision 104), price-role gating, the photo
+strip, the tab bar and header, Bought together and Similar logic.
+Skipped: a sentence-style "About this item" (Ruling 387), a three-column product page, an offers
+strip, list rows on a computer, lighter Home rails, paise, MRP, "% off", ratings, delivery dates,
+"In stock", Buy Now, a zoom gallery (dropped by the owner), a spec chip on cards and a
+yellow-outlined cart stepper.
+Open: the app's control row is one row but not sticky (the list screen's ScrollView would need
+restructuring). Ruling 422 itself was never written up in this file.
+Why: owner's word. Undo: drop `specLine` from the card and Wish List schemas and the Ruling 424
+CSS and styles.

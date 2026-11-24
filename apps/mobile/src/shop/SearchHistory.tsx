@@ -4,9 +4,17 @@ import {
   INVALIDATES,
   SEARCHES_PATH,
   SearchHistoryResponse,
+  hasBrandLogo,
+  matchStore,
   rememberSearch,
+  storeLabel,
+  storeSuggestions,
+  storesOf,
+  type BrandStoreHit,
+  type BrandStoreLink,
   type SearchHistory,
 } from '@mygronext/shared';
+import { BrandLogo } from './BrandLogo';
 import { apiPost, request } from '../api/client';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -26,11 +34,13 @@ import { fontFamily, t, TARGET } from '../theme';
 
 /** The panel, hook-free; nothing when both lists are empty. */
 export function SearchHistoryPanel({
-  history,
+  history: read,
   onPick,
   onRemove,
   onClear,
   offline = false,
+  typed = '',
+  onStore,
 }: {
   history: SearchHistory | undefined;
   onPick: (q: string) => void;
@@ -38,14 +48,49 @@ export function SearchHistoryPanel({
   onClear: () => void;
   /** No connection: Remove and Clear all are off. */
   offline?: boolean;
+  /** Ruling 424: what is typed: brand stores to suggest ("HP Store"); empty: the history. */
+  typed?: string;
+  onStore?: (store: BrandStoreLink) => void;
 }) {
-  if (!history || (history.recent.length === 0 && history.trending.length === 0)) return null;
+  const empty = typed.trim() === '';
+  const stores =
+    empty || !onStore || !read ? [] : storeSuggestions(typed, storesOf(read.brands ?? []));
+  const history = read && (empty ? read : { ...read, recent: [], trending: [] });
+  if (
+    !history ||
+    (history.recent.length === 0 && history.trending.length === 0 && stores.length === 0)
+  )
+    return null;
   return (
     <ScrollView
       style={h.panel}
       keyboardShouldPersistTaps="handled"
       accessibilityLabel="Search suggestions"
     >
+      {stores.length > 0 && (
+        <View style={h.section}>
+          {stores.map((b) => (
+            <Pressable
+              key={b.slug}
+              accessibilityRole="link"
+              accessibilityLabel={storeLabel(b.name)}
+              onPress={() => onStore?.(b)}
+              style={h.trend}
+            >
+              <View style={h.logo}>
+                {hasBrandLogo(b.slug) ? (
+                  <BrandLogo slug={b.slug} box={{ w: 40, h: 18 }} />
+                ) : (
+                  <Icon name="shop" size={18} color={t.ink600} />
+                )}
+              </View>
+              <Text style={[h.word, h.store]} numberOfLines={1}>
+                {storeLabel(b.name)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       {history.recent.length > 0 && (
         <View style={h.section}>
           <View style={h.head}>
@@ -136,6 +181,16 @@ export function noteSearch(q: string): void {
   queryCache.invalidate(...INVALIDATES.searched);
 }
 
+/**
+ * Ruling 424: the brand store a search names exactly ("HP", "dell commercial"), from the panel's
+ * copy held (its read lists the brands); null when none, or not read yet.
+ */
+export function exactStore(q: string): BrandStoreHit | null {
+  const held = queryCache.peek<Body>(SEARCHES_PATH)?.data;
+  const hit = matchStore(q, storesOf(held?.data?.brands ?? []));
+  return hit?.exact ? hit : null;
+}
+
 /** `POST /catalogue/searches/remove`; the answer is the copy. */
 export async function removeSearch(q: string): Promise<void> {
   keep(await apiPost(`${SEARCHES_PATH}/remove`, { q }, SearchHistoryResponse));
@@ -147,7 +202,15 @@ export async function clearSearches(): Promise<void> {
 }
 
 /** The read (only while the panel shows, so only once the field is focused) and the panel. */
-export function SearchHistoryRows({ onPick }: { onPick: (q: string) => void }) {
+export function SearchHistoryRows({
+  onPick,
+  typed,
+  onStore,
+}: {
+  onPick: (q: string) => void;
+  typed?: string;
+  onStore?: (store: BrandStoreLink) => void;
+}) {
   const q = useAccountQuery(SEARCHES_PATH, SearchHistoryResponse);
   const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
@@ -166,11 +229,25 @@ export function SearchHistoryRows({ onPick }: { onPick: (q: string) => void }) {
       onRemove={(x) => run(() => removeSearch(x))}
       onClear={() => run(clearSearches)}
       offline={offline}
+      typed={typed}
+      onStore={onStore}
     />
   );
 }
 
 const h = StyleSheet.create({
+  // Ruling 424: a brand store suggestion's logo box
+  logo: {
+    width: 48,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: t.line200,
+    borderRadius: 6,
+    backgroundColor: t.surface,
+  },
+  store: { fontFamily: fontFamily.semibold },
   panel: {
     maxHeight: 380,
     backgroundColor: t.surface,
