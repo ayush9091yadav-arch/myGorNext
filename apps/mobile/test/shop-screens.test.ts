@@ -50,9 +50,10 @@ const fl = await import('../src/shop/Filters');
 const ln = await import('../src/shop/Landing');
 const rs = await import('../src/shop/Results');
 const bd = await import('../src/shop/Badges');
+const ordUi = await import('../src/ordering/ui');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName, ui.SpecText]);
+const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName, ui.SpecText, ordUi.QuickAdd]);
 
 interface El {
   type: unknown;
@@ -1379,5 +1380,29 @@ describe('Ruling 424: results as list rows on the phone', () => {
     expect(all(tree).filter((e) => e.type === ui.ClampedName).map((e) => e.props['lines'])).toEqual([
       2,
     ]);
+  });
+});
+
+describe('Ruling 424: the product page on the phone', () => {
+  it('Specifications (with the parsed specs) come before "About this item"', () => {
+    const p = product({
+      name: 'Laptop Nova (Core i5/16Gb/512Gb Ssd)',
+      specs: [
+        { label: 'Processor', value: 'Core i5' },
+        { label: 'RAM', value: '16 GB' },
+      ],
+    });
+    const text = textOf(render(ps.ProductView, { p, role: 'owner', onOpen: vi.fn() }));
+    expect(text.indexOf('Specifications')).toBeGreaterThan(-1);
+    expect(text.indexOf('Specifications')).toBeLessThan(text.indexOf('About this item'));
+    expect(text).toContain('ProcessorCore i5');
+    expect(text).toContain('RAM16 GB');
+  });
+
+  it('the sticky bar: the price "incl. GST" and a one-unit Add to cart', () => {
+    const tree = render(ps.StickyBuy, { p: product({ price }), fig: '₹54,990' });
+    expect(textOf(tree)).toBe('₹54,990 incl. GST');
+    const add = all(tree).find((e) => e.type === ordUi.QuickAdd);
+    expect(add?.props['big']).toBe(true);
   });
 });

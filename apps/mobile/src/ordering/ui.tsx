@@ -168,7 +168,16 @@ export function AddToCart({ productId }: { productId: string }) {
 }
 
 /** One unit to the cart from a card (Bought before, an offer's or a bundle list's products). */
-export function QuickAdd({ productId, name }: { productId: string; name: string }) {
+export function QuickAdd({
+  productId,
+  name,
+  big = false,
+}: {
+  productId: string;
+  name: string;
+  /** Ruling 424: the product page's sticky bar (44 tall, 15px words). */
+  big?: boolean;
+}) {
   const ordering = useContext(OrderingContext);
   const [state, setState] = useState<'idle' | 'busy' | 'added' | 'failed'>('idle');
   if (!ordering) return null;
@@ -186,9 +195,14 @@ export function QuickAdd({ productId, name }: { productId: string; name: string 
       accessibilityLabel={`Add ${name} to cart`}
       accessibilityState={{ busy: state === 'busy' }}
       onPress={() => void onAdd()}
-      style={({ pressed }) => [o.quick, pressed && o.quickOn, state === 'added' && o.quickDone]}
+      style={({ pressed }) => [
+        o.quick,
+        big && o.quickBig,
+        pressed && o.quickOn,
+        state === 'added' && o.quickDone,
+      ]}
     >
-      <Text style={o.quickText}>
+      <Text style={[o.quickText, big && o.quickBigText]}>
         {state === 'busy'
           ? 'Adding…'
           : state === 'added'
@@ -263,16 +277,19 @@ export function Row({ k, v, strong = false }: { k: string; v: string; strong?: b
 
 export const o = StyleSheet.create({
   grow: { flex: 1 },
+  // Ruling 424: the phone buy block: stepper 112 x 48, the button fills the rest (48 tall)
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: TARGET,
+    justifyContent: 'space-between',
+    width: 112,
+    height: 48,
     borderWidth: 1,
     borderColor: t.line300,
     borderRadius: r.tile,
     backgroundColor: t.surface,
   },
-  stepBtn: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  stepBtn: { width: 40, height: 46, alignItems: 'center', justifyContent: 'center' },
   stepOff: { opacity: 0.35 },
   stepSign: { fontFamily: fontFamily.semibold, fontSize: 20, color: t.ink900 },
   stepValue: {
@@ -314,6 +331,8 @@ export const o = StyleSheet.create({
     justifyContent: 'center',
   },
   quickOn: { backgroundColor: t.btnPrimaryPressed },
+  quickBig: { minHeight: 44, marginTop: 0, paddingHorizontal: 20 },
+  quickBigText: { fontSize: 15 },
   quickDone: { backgroundColor: t.green50 },
   quickText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.btnText },
   cartBtn: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
