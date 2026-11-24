@@ -200,7 +200,12 @@ describe('review P1 point 64: one error block', () => {
       [/^GET \/account\//, fail],
       [/^GET \/catalogue\/home$/, fail],
     ]);
-    const acct = await screen.findByRole('region', { name: 'Your account' });
+    // Ruling 433 (point 13): the card's skeleton holds the name first; wait for the read
+    const acct = await waitFor(() => {
+      const r = screen.getByRole('region', { name: 'Your account' });
+      expect(r).not.toHaveAttribute('aria-busy');
+      return r;
+    });
     expect(await within(acct).findByText('We could not load this')).toBeTruthy();
     expect(within(acct).getByText('Your account figures could not be loaded.')).toBeTruthy();
     expect(within(acct).getByRole('button', { name: 'Try again' })).toHaveClass('btn', 'primary');
@@ -215,7 +220,12 @@ describe('review P1 point 64: one error block', () => {
       [/^GET \/account\/summary$/, fail],
       [/^GET \/catalogue\/home$/, ok(catHome())],
     ]);
-    const acct = await screen.findByRole('region', { name: 'Your account' });
+    // Ruling 433 (point 13): the card's skeleton holds the name first; wait for the read
+    const acct = await waitFor(() => {
+      const r = screen.getByRole('region', { name: 'Your account' });
+      expect(r).not.toHaveAttribute('aria-busy');
+      return r;
+    });
     const before = calls.filter((c) => c === 'GET /account/summary').length;
     await user.click(await within(acct).findByRole('button', { name: 'Try again' }));
     await waitFor(() =>

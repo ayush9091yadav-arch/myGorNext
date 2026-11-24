@@ -57,7 +57,14 @@ const bd = await import('../src/shop/Badges');
 const ordUi = await import('../src/ordering/ui');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName, ui.SpecText, ordUi.QuickAdd]);
+const askPrice = await import('../src/shop/AskPrice');
+const LEAVES = new Set<unknown>([
+  askPrice.AskPrice,
+  ui.Photo,
+  ui.ClampedName,
+  ui.SpecText,
+  ordUi.QuickAdd,
+]);
 
 interface El {
   type: unknown;

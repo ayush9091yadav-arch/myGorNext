@@ -77,7 +77,9 @@ const ps = await import('../src/shop/ProductScreen');
 const { protectedScreenFor } = await import('../src/security/screens');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
+const askPrice = await import('../src/shop/AskPrice');
 const LEAVES = new Set<unknown>([
+  askPrice.AskPrice,
   shopUi.Photo,
   shopUi.ClampedName,
   shopUi.SpecText,
