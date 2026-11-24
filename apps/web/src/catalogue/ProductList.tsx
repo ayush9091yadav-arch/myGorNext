@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
 import {
   PREFETCH_MAX,
   FEW_RESULTS,
@@ -45,6 +45,7 @@ import {
   type ListQuery,
 } from './useCatalogue';
 import { FilterBar, FilterPanel, FilterSheet } from './Filters';
+import { useBandHeight } from './useBandHeight';
 import { NoResults, ResultRows, SearchFix, UnderRails } from './ResultRows';
 import './catalogue.css';
 import { useListView } from '../usage';
@@ -64,12 +65,15 @@ let priceOrderRefused = false;
 /** "air-conditioners" -> "Air conditioners", when the group's own name is not at hand. */
 const fromSlug = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ');
 
-/** A 2-column grid on a phone, 4-5 columns on a computer (study 1.7). */
+/**
+ * A list of rows on a phone (Ruling 424: photo left, words right, as Amazon's results), 3-5
+ * columns of cards on a computer (study 1.7).
+ */
 export function ProductGrid({ items, label }: { items: readonly Card[]; label: string }) {
   return (
-    <ul className="pgrid" aria-label={label}>
+    <ul className="pgrid pgrid-rows" aria-label={label}>
       {items.map((p, i) => (
-        <ProductCard key={p.id} p={p} eager={i < 4} prefetch={i < PREFETCH_MAX} />
+        <ProductCard key={p.id} p={p} eager={i < 4} prefetch={i < PREFETCH_MAX} row />
       ))}
     </ul>
   );
@@ -224,6 +228,7 @@ export function ProductList({
   // Ruling 386: a few results (or none) need no side panel; the filters stay on top as chips.
   const few = (data ?? last) !== undefined && (data ?? last)!.total <= FEW_RESULTS;
   const rows = wideRows(items.length) && !next;
+  const bandTop = useBandHeight();
 
   return (
     <section className={few ? 'page plist plist-few' : 'page plist'} aria-labelledby="t-plist">
@@ -285,33 +290,49 @@ export function ProductList({
         </div>
       )}
 
-      {brands.length > 0 && (
-        <div className="chips" role="group" aria-label="Brands">
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={!query.brand}
-            onClick={() => goTo({ ...query, brand: undefined })}
-          >
-            All brands
-          </button>
-          {brands.map((b) => (
+      {/* Ruling 424: on a phone, one sticky row: Filters, Sort, the quick filters, the brands */}
+      <div className="plist-ctl" style={{ '--pl-top': `${bandTop}px` } as CSSProperties}>
+        {/* Ruling 424: on a phone the sort is a pill in this row (the head's select is hidden) */}
+        {data && data.total > 0 && (
+          <label className="sort-pill">
+            <span className="sr-only">Sort by</span>
+            <select value={sort} onChange={onSort} aria-label="Sort by">
+              {sortOptions.map((s) => (
+                <option key={s} value={s}>
+                  {SORT_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {brands.length > 0 && (
+          <div className="chips" role="group" aria-label="Brands">
             <button
-              key={b.slug}
               type="button"
               className="chip"
-              aria-pressed={listValues(query.brand).includes(b.slug)}
-              onClick={() => goTo({ ...query, brand: toggleValue(query.brand, b.slug) })}
+              aria-pressed={!query.brand}
+              onClick={() => goTo({ ...query, brand: undefined })}
             >
-              {b.name} <span className="chip-n">{b.count}</span>
+              All brands
             </button>
-          ))}
-        </div>
-      )}
+            {brands.map((b) => (
+              <button
+                key={b.slug}
+                type="button"
+                className="chip"
+                aria-pressed={listValues(query.brand).includes(b.slug)}
+                onClick={() => goTo({ ...query, brand: toggleValue(query.brand, b.slug) })}
+              >
+                {b.name} <span className="chip-n">{b.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
-      {facets && (data?.total !== 0 || filtered) && (
-        <FilterBar query={query} facets={facets} onFilters={() => setSheet(true)} onChange={goTo} />
-      )}
+        {facets && (data?.total !== 0 || filtered) && (
+          <FilterBar query={query} facets={facets} onFilters={() => setSheet(true)} onChange={goTo} />
+        )}
+      </div>
 
       {refusedNote && (
         <p className="cat-note" role="status">

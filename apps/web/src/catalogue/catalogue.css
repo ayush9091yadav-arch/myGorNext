@@ -1081,3 +1081,139 @@ a.fbt-name {
   font-weight: 600;
   color: var(--amber-800);
 }
+
+/* ---------------- Ruling 424: Amazon parity for every product card ---------------- */
+/* The rupee figure: "₹" small and raised, whole rupees bold. The size comes from where it sits. */
+.pf {
+  font-weight: 700;
+  color: var(--ink-900);
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.pf-sym {
+  position: relative;
+  top: -0.5em;
+  margin-right: 1px;
+  font-size: 0.6em;
+  font-weight: 500;
+}
+/* the card's figure; "incl. GST" follows on the same line and wraps whole */
+.pc-price .pf {
+  font-size: 20px;
+  line-height: 26px;
+}
+.pc .pc-gst {
+  display: inline;
+  line-height: 16px;
+}
+/* model: dark and firm, the way a dealer names the product */
+.pc-sub {
+  font-size: 13px;
+  line-height: 18px;
+  min-height: 18px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+/* key specs from the item name: whole specs only, at most two lines (SpecLine) */
+.pc-spec {
+  display: block;
+  overflow: hidden;
+  max-height: calc(2 * 18px);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-600);
+}
+/* the add-on and the price sit at the foot of the card, above Add to cart, so a row is level
+   whatever the title and the specs take */
+.pc-foot {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.pc-foot .pc-price,
+.pc-foot .pc-ask,
+.pc-foot .pc-held {
+  margin-top: 0;
+}
+.app .atc-compact .atc-btn {
+  min-height: 36px;
+  border-radius: 18px;
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .pc-price .pf {
+    font-size: 20px;
+  }
+  /* a list row: photo left, the words right (Amazon's phone results) */
+  .pgrid-rows {
+    display: block;
+    margin: 0 calc(-1 * var(--gut));
+    background: var(--surface);
+  }
+  .pc-row {
+    min-height: 164px;
+    padding: 12px 12px 12px 164px;
+    border-bottom: 1px solid #ebebeb;
+  }
+  .pc-row:last-child {
+    border-bottom: 0;
+  }
+  .pc-row .pc-art {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    width: 140px;
+    margin: 0;
+  }
+  .pc-row .pc-art .ph-box {
+    aspect-ratio: 1;
+  }
+  .pc-row > .wish-heart {
+    top: 18px;
+    right: auto;
+    left: 114px;
+  }
+  .pc-row .pc-name {
+    min-height: 0;
+    font-size: 15px;
+    line-height: 20px;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  .pc-row .pc-foot {
+    margin-top: 6px;
+  }
+  .pc-row .pc-price .pf {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .pc-row .pc-with {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+@media (min-width: 768px) {
+  .pc-price .pf {
+    font-size: 21px;
+    line-height: 26px;
+  }
+  .pc-spec {
+    font-size: 12px;
+    line-height: 16px;
+    max-height: calc(2 * 16px);
+  }
+  .app .atc-compact .atc-btn {
+    min-height: 32px;
+    border-radius: 16px;
+  }
+}
+.pc-spec .pc-w:not(:last-child)::after {
+  content: '\00a0·';
+}
+.pc-spec .pc-w[data-end]::after {
+  visibility: hidden;
+}

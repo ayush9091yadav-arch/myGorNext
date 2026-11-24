@@ -164,3 +164,16 @@ export function cardTitle(name: string, model: string | null): string {
   );
   return kept.length === all.length || kept.length < 2 ? name : kept.join(' ');
 }
+
+/**
+ * Ruling 424: a card that shows its key-spec line under the title shows the name only up to its
+ * "(" (the bracket repeats the specs: "Laptop HP" over "Core 3 · 8 GB · 512 GB · 15.6\""), when
+ * that leaves at least two words. Without a spec line, or when the cut would leave one word, the
+ * card title of Ruling 422 (b). Display only: screen readers and the product page keep the name.
+ */
+export function specTitle(name: string, model: string | null, specLine: string | null): string {
+  const t = cardTitle(name, model);
+  if (!specLine) return t;
+  const head = t.split('(')[0]!.trim();
+  return head !== t && titleWords(head).length >= 2 ? head : t;
+}
