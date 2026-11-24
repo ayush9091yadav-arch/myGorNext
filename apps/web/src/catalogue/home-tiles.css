@@ -96,6 +96,16 @@
     padding: 0;
     list-style: none;
   }
+  /* Fable check 2: fewer than four categories share the whole row (no empty column) */
+  .sc-cards.n-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sc-cards.n-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-cards.n-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .sc-card {
     display: flex;
     min-width: 0;
@@ -121,7 +131,6 @@
   }
   .sc-grid .ph-box {
     width: 100%;
-    max-width: 130px;
     aspect-ratio: 1;
     background: var(--card-bg);
   }

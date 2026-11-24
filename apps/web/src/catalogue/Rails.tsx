@@ -42,7 +42,7 @@ function ShopByCategory({ d }: { d: HomeData }) {
   return (
     <section className="mod rail-mod ht-cats-mod" aria-labelledby="h-shopcat">
       <SectionHeader id="h-shopcat" title="Shop by category" href="#shop" />
-      <ul className="sc-cards" aria-label="Shop by category">
+      <ul className={`sc-cards n-${Math.min(cards.length, 4)}`} aria-label="Shop by category">
         {cards.map((c) => (
           <li key={c.code} className="sc-card">
             <h3 className="sc-title">{c.name}</h3>

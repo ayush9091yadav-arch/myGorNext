@@ -348,3 +348,11 @@
 .search-hist > .sh-sec {
   min-width: 0;
 }
+
+/* Fable check 2: on a computer, three or more groups: the 2 x 2 fills the card's width */
+@media (min-width: 1024px) {
+  .ks-thumbs {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+  }
+}

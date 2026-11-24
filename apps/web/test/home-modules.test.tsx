@@ -350,6 +350,8 @@ describe('home modules', () => {
     // the computer's cards: one per category, its title, no photo: the category's icon
     const cards = [...cats.querySelectorAll('.sc-cards > li')];
     expect(cards.map((c) => c.querySelector('h3')?.textContent)).toEqual(['IT', 'CE', 'SDA']);
+    // Fable check 2: three categories share the whole row
+    expect(cats.querySelector('.sc-cards')).toHaveClass('n-3');
     expect(cards[0]?.querySelector('.sc-lead .ph-glyph')).not.toBeNull();
     expect(cards[0]?.querySelector('.sc-all')?.getAttribute('href')).toBe('#shop/IT');
     // no dark or tinted look, no inline colours
