@@ -11,6 +11,7 @@ import {
 } from './brand-kit.js';
 import { slideAltProblem, slideImageProblem, type SlideRules } from './slides.js';
 import { CatalogueSlug, ProductCard } from './catalogue.js';
+import type { ListQuery } from './catalogue-view.js';
 import { specLine, type ItemSpecs } from './specs.js';
 
 /**
@@ -166,6 +167,43 @@ export const overrideImage = (url: string, alt: string): ArtImage => ({
   textSide: null,
   alt,
 });
+
+// ---------------------------------------------------------------------------------------------
+// Reading it on the screens
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Where a slide's "See products" or a banner's "Shop now" opens: the brand's list, narrowed to
+ * its one group, its gaming products (the search's "gaming" reads the specs, Ruling 415), or its
+ * line ("victus"). Banners over several groups open the whole brand.
+ */
+export function showcaseQuery(brand: string, t: ShowcaseTarget): ListQuery {
+  switch (t.type) {
+    case 'groups':
+      return t.slugs.length === 1 ? { brand, group: t.slugs[0] } : { brand };
+    case 'gaming':
+      return { brand, q: 'gaming' };
+    case 'line':
+      return { brand, q: t.query };
+    case 'all':
+      return { brand };
+  }
+}
+
+/** A picked tab (item group) shows only the banners that hold it; no tab: all of them. */
+export const sectionInGroup = (s: Pick<ShowcaseSection, 'groups'>, group: string | undefined) =>
+  group === undefined || s.groups.includes(group);
+
+/**
+ * The banner's huge name in px, Amazon's "Laptops": 64 on a phone and 96 on a wide screen for a
+ * short name, stepping down so a long one ("Washing machines") stays on one line.
+ */
+export function bannerTitleSize(title: string, screen: 'phone' | 'wide'): number {
+  const max = screen === 'phone' ? 64 : 96;
+  const room = screen === 'phone' ? 340 : 560;
+  const fit = Math.floor(room / (0.56 * Math.max(1, title.length)));
+  return Math.max(28, Math.min(max, fit));
+}
 
 // ---------------------------------------------------------------------------------------------
 // A featured card's big name

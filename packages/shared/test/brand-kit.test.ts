@@ -16,6 +16,9 @@ import {
   brandLogo,
   brandTiles,
   featuredTitle,
+  showcaseQuery,
+  sectionInGroup,
+  bannerTitleSize,
   contrast,
   hasBrandLogo,
   kitByKey,
@@ -430,5 +433,33 @@ describe('logos on brand tiles', () => {
     expect(brandLogo('kestrel')).toBeNull();
     const hp = brandLogo('hp');
     if (hp) expect(hp).toMatchObject({ key: 'hp', aspect: brandKit('hp')!.logo });
+  });
+});
+
+describe('where a slide or banner opens', () => {
+  it('opens the brand list, narrowed as the target says', () => {
+    expect(showcaseQuery('hp', { type: 'groups', slugs: ['laptop'] })).toEqual({ brand: 'hp', group: 'laptop' });
+    expect(showcaseQuery('hp', { type: 'groups', slugs: ['led-tv', 'led-tv-smart'] })).toEqual({ brand: 'hp' });
+    expect(showcaseQuery('hp', { type: 'gaming' })).toEqual({ brand: 'hp', q: 'gaming' });
+    expect(showcaseQuery('hp', { type: 'line', query: 'victus' })).toEqual({ brand: 'hp', q: 'victus' });
+    expect(showcaseQuery('hp', { type: 'all' })).toEqual({ brand: 'hp' });
+  });
+  it('a section shows for a picked group only when it holds that group', () => {
+    const sec = { groups: ['laptop', 'aio'] };
+    expect(sectionInGroup(sec, undefined)).toBe(true);
+    expect(sectionInGroup(sec, 'aio')).toBe(true);
+    expect(sectionInGroup(sec, 'tablet')).toBe(false);
+  });
+});
+
+describe('banner title sizes', () => {
+  it('a short name is huge; a long one steps down so it fits the phone', () => {
+    expect(bannerTitleSize('Laptops', 'phone')).toBe(64);
+    expect(bannerTitleSize('Gaming', 'wide')).toBe(96);
+    expect(bannerTitleSize('Refrigerators', 'phone')).toBeLessThan(64);
+    expect(bannerTitleSize('Washing machines', 'phone')).toBeLessThanOrEqual(40);
+    // about 0.56 em a letter: the name fits 340px on a phone
+    for (const t of ['Laptops', 'All-in-ones', 'Refrigerators', 'Washing machines', 'Air conditioners'])
+      expect(bannerTitleSize(t, 'phone') * 0.56 * t.length, t).toBeLessThanOrEqual(345);
   });
 });
