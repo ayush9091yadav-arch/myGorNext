@@ -266,6 +266,64 @@ describe('home modules', () => {
     expect(screen.queryByRole('list', { name: 'Quick actions' })).toBeNull();
   });
 
+  it('Ruling 433 (point 77): a category card is a 2 x 2 grid of its four biggest types with a photo, else one large photo', async () => {
+    const ph = (n: number) => ({ id: `9c000000-0000-4000-8000-${String(n).padStart(12, '0')}` });
+    const g = (slug: string, count: number, n: number | null) => ({
+      slug,
+      name: slug[0]!.toUpperCase() + slug.slice(1),
+      count,
+      photo: n === null ? null : ph(n),
+    });
+    await openAs('owner', {
+      'GET /catalogue/home': [
+        catHome({
+          categories: [
+            {
+              code: 'IT',
+              name: 'IT',
+              groups: [
+                g('laptop', 46, 1),
+                g('printer', 30, null),
+                g('monitor', 9, 2),
+                g('desktop', 9, 3),
+                g('server', 2, 4),
+                g('mouse', 1, 5),
+              ],
+            },
+            { code: 'SDA', name: 'Home appliances', groups: [g('fan', 9, 6), g('iron', 3, null)] },
+          ],
+        }),
+      ],
+      'GET /catalogue/products': [catList([plainCard(1)])],
+    });
+    const cats = await screen.findByRole('region', { name: 'Shop by category' });
+    const [it, sda] = [...cats.querySelectorAll('.sc-cards > li')];
+    // most models first, ties A to Z; a type without a photo is passed over
+    expect([...it!.querySelectorAll('.sc-grid .sc-label')].map((l) => l.textContent)).toEqual([
+      'Laptop',
+      'Desktop',
+      'Monitor',
+      'Server',
+    ]);
+    expect(it!.querySelector('.sc-grid a')?.getAttribute('href')).toBe(
+      '#products?category=IT&group=laptop',
+    );
+    expect(it!.querySelectorAll('.sc-grid img')).toHaveLength(4);
+    // fewer than four with a photo: one large photo
+    expect(sda!.querySelector('.sc-grid')).toBeNull();
+    expect(sda!.querySelector('.sc-lead img')?.getAttribute('src')).toContain(ph(6).id);
+    // the phone: the first six types of all, then See all
+    expect([...cats.querySelectorAll('.sc-tiles .sc-label')].map((l) => l.textContent)).toEqual([
+      'Laptop',
+      'Printer',
+      'Desktop',
+      'Fan',
+      'Monitor',
+      'Iron',
+    ]);
+    expect(cats.querySelector('.sc-tiles-all')?.getAttribute('href')).toBe('#shop');
+  });
+
   it('review P1 14-16: one light category tile (one a group), white brand tiles lower down, no lead tiles, status edges', async () => {
     const cooler = { slug: 'cooler', name: 'Cooler', count: 6, photo: null };
     await openAs('owner', {
@@ -286,13 +344,15 @@ describe('home modules', () => {
       'GET /catalogue/products': [catList([plainCard(1)])],
     });
     const cats = await screen.findByRole('region', { name: 'Shop by category' });
-    const tiles = within(cats).getAllByRole('listitem');
-    expect(tiles.map((t) => t.textContent?.replace(/\s*\d+ items?$/, ''))).toEqual([
-      'Laptop',
-      'Cooler',
-    ]);
-    // Shop's own "Shop by type" tile: no dark or tinted look, no inline colours
-    expect(cats.querySelector('ul.cg-shop')).not.toBeNull();
+    // Ruling 433 (point 77): the phone's tiles, one a group (Cooler under CE and SDA is one)
+    const tiles = [...cats.querySelectorAll('.sc-tiles > li')];
+    expect(tiles.map((t) => t.textContent)).toEqual(['Laptop', 'Cooler']);
+    // the computer's cards: one per category, its title, no photo: the category's icon
+    const cards = [...cats.querySelectorAll('.sc-cards > li')];
+    expect(cards.map((c) => c.querySelector('h3')?.textContent)).toEqual(['IT', 'CE', 'SDA']);
+    expect(cards[0]?.querySelector('.sc-lead .ph-glyph')).not.toBeNull();
+    expect(cards[0]?.querySelector('.sc-all')?.getAttribute('href')).toBe('#shop/IT');
+    // no dark or tinted look, no inline colours
     expect(cats.querySelector('.is-dark, .is-light, [style]')).toBeNull();
     const brands = await screen.findByRole('region', { name: 'Shop by brand' });
     const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
@@ -487,10 +547,7 @@ describe('account page', () => {
     await openAs('owner', { 'GET /me/devices': [ok({ devices: [] })] }, '#devices');
     expect(await screen.findByRole('heading', { name: 'Your devices' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getByRole('link', { name: 'You' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(within(nav).getByRole('link', { name: 'You' })).toHaveAttribute('aria-current', 'page');
   });
 });
 
