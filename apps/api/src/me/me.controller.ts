@@ -78,7 +78,8 @@ export class MeController {
       mobileLast4: fresh.person.mobile.slice(-4),
       firm: { id: firm.id, name: firm.name, code: firm.code },
       role: firm.role,
-      firms: fresh.firms.map(({ id, name, role }) => ({ id, name, role })),
+      // Ruling 433 (Switch firm): the card code for the "Choose firm" rows (no city: no source)
+      firms: fresh.firms.map(({ id, name, role, code }) => ({ id, name, role, code })),
       newDevice:
         banner === null
           ? null

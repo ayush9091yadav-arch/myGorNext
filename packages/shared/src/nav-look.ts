@@ -49,3 +49,76 @@ export function errorReason(code: string | undefined, what: string): string {
   if (code === 'network') return 'You are offline. Connect to the internet and try again.';
   return `${what} could not be loaded.`;
 }
+
+// ---------------------------------------------------------------- Ruling 433: Switch firm
+
+/**
+ * The firm line's label on the strip's pages: "Ordering for:" where the firm decides what is
+ * ordered (Home, the cart, checkout); "Showing:" where it decides what is shown (the orders,
+ * Outstanding, Documents). With ordering off it always reads "Showing:".
+ */
+export function firmLineLabel(page: string, ordering = true): 'Ordering for:' | 'Showing:' {
+  // with ordering off (the read-only pilot, or a role that may not order) nothing is ordered
+  return !ordering || ['orders', 'order', 'ordered', 'outstanding', 'documents'].includes(page)
+    ? 'Showing:'
+    : 'Ordering for:';
+}
+
+/** "Choose firm" shows a search box from this many firms. */
+export const FIRM_SEARCH_MIN = 6;
+
+export interface FirmRowView {
+  id: string;
+  name: string;
+  /** "Bardoli · C000123": only the parts the API sent; '' when none. */
+  sub: string;
+  current: boolean;
+}
+
+/**
+ * The "Choose firm" rows: the current firm first, the others A to Z by name. The sub line has
+ * only what the API sent (city, code); nothing is made up.
+ */
+export function firmRows(
+  firms: readonly { id: string; name: string; code?: string; city?: string }[],
+  currentId: string,
+): FirmRowView[] {
+  const row = (f: (typeof firms)[number]): FirmRowView => ({
+    id: f.id,
+    name: f.name,
+    sub: [f.city, f.code].filter((x): x is string => !!x).join(' · '),
+    current: f.id === currentId,
+  });
+  const cur = firms.filter((f) => f.id === currentId).map(row);
+  const rest = firms
+    .filter((f) => f.id !== currentId)
+    .map(row)
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  return [...cur, ...rest];
+}
+
+/** The search box filters by name, city or code (case and spaces ignored). */
+export function firmMatches(r: FirmRowView, term: string): boolean {
+  const t = term.trim().toLowerCase().replace(/\s+/g, ' ');
+  return t === '' || `${r.name} ${r.sub}`.toLowerCase().includes(t);
+}
+
+/**
+ * The question before switching while the current firm's cart has units in it. A cart belongs
+ * to one person in one firm (dealer.cart, unique per firm and person), so it stays saved for
+ * that firm. `units` is the cart badge's own number.
+ */
+export function switchConfirmText(units: number, current: string, other: string): string {
+  const one = units === 1;
+  return `Your cart has ${units} ${one ? 'item' : 'items'} for ${current}. ${one ? 'It stays' : 'They stay'} saved for that firm. Switch to ${other}?`;
+}
+
+/** The toast after a switch ("Now showing <firm>" while ordering is off). */
+export const switchedText = (firm: string, ordering = true): string =>
+  ordering ? `Now ordering for ${firm}` : `Now showing ${firm}`;
+
+/** The toast's time on screen. */
+export const SWITCH_TOAST_MS = 4000;
+
+/** What the sheet says when the switch fails. */
+export const SWITCH_FAILED = 'The firm was not switched. Try again.';

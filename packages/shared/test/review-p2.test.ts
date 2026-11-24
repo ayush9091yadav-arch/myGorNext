@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEV_DESK_LINES,
+  FIRM_SEARCH_MIN,
+  Me,
+  SWITCH_FAILED,
+  SWITCH_TOAST_MS,
   UNKNOWN_DEVICE,
   askPriceLine,
   deviceName,
+  firmLineLabel,
+  firmMatches,
+  firmRows,
+  switchConfirmText,
+  switchedText,
   type Team,
   type TeamCard,
 } from '../src/index.js';
@@ -65,5 +74,70 @@ describe('deviceName (review point 61)', () => {
     expect(deviceName({ label: UNKNOWN_DEVICE, createdAt: at })).toBe(
       'Unknown device, since 24-11-2026',
     );
+  });
+});
+
+describe('Switch firm (Ruling 433, point 81)', () => {
+  const firms = [
+    { id: 'z', name: 'Zenith Systems', code: 'C-DEV-0002' },
+    { id: 'm', name: 'Mehta Infotech', code: 'C-DEV-0001', city: 'Surat' },
+    { id: 'a', name: 'alpha Peripherals' },
+  ];
+
+  it('"Ordering for:" where the firm decides the order, "Showing:" on the orders, Outstanding and Documents', () => {
+    for (const p of ['home', 'cart', 'checkout']) expect(firmLineLabel(p)).toBe('Ordering for:');
+    for (const p of ['orders', 'order', 'ordered', 'outstanding', 'documents'])
+      expect(firmLineLabel(p)).toBe('Showing:');
+    // ordering off: nothing is ordered, so it only shows
+    expect(firmLineLabel('home', false)).toBe('Showing:');
+  });
+
+  it('rows: the current firm first, the rest A to Z; the sub line only from what was sent', () => {
+    const rows = firmRows(firms, 'z');
+    expect(rows.map((r) => r.id)).toEqual(['z', 'a', 'm']);
+    expect(rows[0]).toMatchObject({ current: true, sub: 'C-DEV-0002' });
+    expect(rows[1]).toMatchObject({ current: false, sub: '' });
+    expect(rows[2]?.sub).toBe('Surat · C-DEV-0001');
+  });
+
+  it('search by name, city or code; six firms bring the box', () => {
+    const rows = firmRows(firms, 'z');
+    expect(rows.filter((r) => firmMatches(r, 'surat')).map((r) => r.id)).toEqual(['m']);
+    expect(rows.filter((r) => firmMatches(r, 'c-dev-0002')).map((r) => r.id)).toEqual(['z']);
+    expect(rows.filter((r) => firmMatches(r, '  ')).length).toBe(3);
+    expect(FIRM_SEARCH_MIN).toBe(6);
+  });
+
+  it('the question, the toast and the failure, in plain words', () => {
+    expect(switchConfirmText(3, 'Mehta Infotech', 'Zenith Systems')).toBe(
+      'Your cart has 3 items for Mehta Infotech. They stay saved for that firm. Switch to Zenith Systems?',
+    );
+    expect(switchConfirmText(1, 'A', 'B')).toBe(
+      'Your cart has 1 item for A. It stays saved for that firm. Switch to B?',
+    );
+    expect(switchedText('Zenith Systems')).toBe('Now ordering for Zenith Systems');
+    expect(switchedText('Zenith Systems', false)).toBe('Now showing Zenith Systems');
+    expect(SWITCH_FAILED).toBe('The firm was not switched. Try again.');
+    expect(SWITCH_TOAST_MS).toBe(4000);
+  });
+
+  it('/me firms may carry code and city; an older API without them still parses', () => {
+    const base = {
+      displayName: 'Test Person',
+      mobileLast4: '0001',
+      firm: {
+        id: '00000000-0000-4000-8000-000000000001',
+        name: 'Mehta Infotech',
+        code: 'C-DEV-0001',
+      },
+      role: 'owner',
+      newDevice: null,
+      features: { deliveries: false, messages: false, ordering: false },
+    };
+    const f = { id: '00000000-0000-4000-8000-000000000001', name: 'Mehta Infotech', role: 'owner' };
+    expect(Me.safeParse({ ...base, firms: [f] }).success).toBe(true);
+    expect(
+      Me.safeParse({ ...base, firms: [{ ...f, code: 'C-DEV-0001', city: 'Surat' }] }).success,
+    ).toBe(true);
   });
 });

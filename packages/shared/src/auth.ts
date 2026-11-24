@@ -118,7 +118,18 @@ export const Me = z.object({
   /** The open firm; `code` is its SAP card code, for the app's watermark (Ruling 222). */
   firm: FirmChoice.extend({ code: z.string().min(1).max(32) }),
   role: Role,
-  firms: z.array(FirmChoice.extend({ role: Role })),
+  /**
+   * Ruling 433 (Switch firm): each firm may carry its SAP card code and its city, for the "Choose
+   * firm" rows. Optional: today the API sends the code only (no source holds a firm's city); an
+   * older API sends neither.
+   */
+  firms: z.array(
+    FirmChoice.extend({
+      role: Role,
+      code: z.string().min(1).max(32).optional(),
+      city: z.string().min(1).max(40).optional(),
+    }),
+  ),
   newDevice: z.object({ id: z.uuid(), label: z.string(), at: z.iso.datetime() }).nullable(),
   /** Features the server has switched on; the client shows an entry point only when true (Ruling 92). */
   features: z.object({

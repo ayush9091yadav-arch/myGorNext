@@ -59,7 +59,7 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
   it('while loading: a hero box of the hero size and the account card as blocks, no loading line', async () => {
     await open('#home', me(), [[/^GET /, NEVER]]);
     await waitFor(() => expect(document.querySelector('.hh-skel')).not.toBeNull());
-    const card = screen.getByRole('region', { name: 'Your account' });
+    const card = screen.getByRole('region', { name: 'Your account, loading' });
     expect(card).toHaveAttribute('aria-busy', 'true');
     expect(card.querySelectorAll('.sk').length).toBeGreaterThan(4);
     // the words are for screen readers only, not a visible line
@@ -323,5 +323,123 @@ describe('point 50: one invoice row on Outstanding, Documents and Deliveries', (
     expect(read('account/Deliveries.tsx')).toContain('inv-line dlv-facts');
     const css = read('account/app.css');
     expect(css).toMatch(/'doc doc amt'\s+'date status own'/);
+  });
+});
+
+describe('Switch firm (point 81): the firm name is the control', () => {
+  const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const SIX = [
+    { id: ID(1), name: 'Mehta Infotech', role: 'owner' as const, code: 'C-DEV-0001' },
+    { id: ID(2), name: 'Zenith Systems', role: 'owner' as const, code: 'C-DEV-0002' },
+    { id: ID(3), name: 'Alpha Peripherals', role: 'owner' as const, code: 'C-DEV-0003' },
+    { id: ID(4), name: 'Kiran Traders', role: 'owner' as const },
+    { id: ID(5), name: 'Bharat Digital', role: 'owner' as const, code: 'C-DEV-0005' },
+    { id: ID(6), name: 'Omkar Agencies', role: 'owner' as const, code: 'C-DEV-0006' },
+  ];
+  const many = (over: Partial<Me> = {}) =>
+    me({
+      firm: { id: ID(1), name: 'Mehta Infotech', code: 'C-DEV-0001' },
+      firms: SIX,
+      features: { deliveries: false, messages: false, ordering: true },
+      ...over,
+    });
+  const cart = (units: number) =>
+    ok({
+      data: { lines: [], units, totalInclGst: '0.00', ready: false, saved: [] },
+      asOf: '2026-11-24T04:30:00.000Z',
+    });
+
+  it('one firm: the name only, nothing to tap, no Switch firm on You', async () => {
+    await open('#home');
+    const line = document.querySelector('.firm-strip .firm-line')!;
+    expect(line.tagName).toBe('P');
+    expect(line).toHaveTextContent('Shree Traders');
+    expect(screen.queryByRole('button', { name: /Choose firm$/ })).toBeNull();
+    cleanup();
+    await open('#account');
+    expect(screen.queryByRole('button', { name: /Switch firm/ })).toBeNull();
+  });
+
+  it('"Ordering for:" on Home, "Showing:" on Outstanding; the sheet: current first, A to Z, code under the name, search from six', async () => {
+    const user = await open('#outstanding', many(), [[/^GET \/cart$/, cart(0)]]);
+    expect(document.querySelector('.firm-strip .firm-line')).toHaveTextContent(
+      'Showing:Mehta Infotech',
+    );
+    cleanup();
+    await open('#home', many(), [[/^GET \/cart$/, cart(0)]]);
+    const line = screen.getAllByRole('button', { name: /Choose firm$/ })[0]!;
+    expect(line).toHaveAccessibleName('Ordering for: Mehta Infotech. Choose firm');
+    await user.click(line);
+    const sheet = screen.getByRole('dialog', { name: 'Choose firm' });
+    const rows = within(sheet)
+      .getAllByRole('button')
+      .filter((b) => b.classList.contains('fs-row'));
+    expect(rows.map((r) => r.querySelector('.fs-row-name')?.textContent)).toEqual([
+      'Mehta Infotech',
+      'Alpha Peripherals',
+      'Bharat Digital',
+      'Kiran Traders',
+      'Omkar Agencies',
+      'Zenith Systems',
+    ]);
+    expect(rows[0]).toBeDisabled();
+    expect(rows[0]).toHaveTextContent('Current');
+    expect(rows[0]).toHaveTextContent('C-DEV-0001');
+    // no code sent: the name alone, nothing made up
+    expect(rows[3]!.querySelector('.fs-row-sub')).toBeNull();
+    expect(sheet).not.toHaveTextContent(/Open now/);
+    const search = within(sheet).getByRole('searchbox', { name: 'Search your firms' });
+    await user.type(search, 'c-dev-0006');
+    expect(within(sheet).getAllByRole('button', { name: /Omkar/ })).toHaveLength(1);
+    expect(within(sheet).queryByRole('button', { name: /Zenith/ })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('with items in the cart it asks first; Stay keeps the firm, Switch switches and says so', async () => {
+    const m = many();
+    const user = await open('#home', m, [[/^GET \/cart$/, cart(3)]]);
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /cart')).toBe(true));
+    await user.click(screen.getAllByRole('button', { name: /Choose firm$/ })[0]!);
+    const sheet = screen.getByRole('dialog', { name: 'Choose firm' });
+    await user.click(within(sheet).getByRole('button', { name: /Zenith Systems/ }));
+    expect(sheet).toHaveTextContent(
+      'Your cart has 3 items for Mehta Infotech. They stay saved for that firm. Switch to Zenith Systems?',
+    );
+    await user.click(within(sheet).getByRole('button', { name: 'Stay' }));
+    expect(calls.some((c) => c.key === 'POST /me/firm')).toBe(false);
+    await user.click(within(sheet).getByRole('button', { name: /Zenith Systems/ }));
+    routes.unshift(
+      [/^POST \/me\/firm$/, ok({ firm: { id: ID(2), name: 'Zenith Systems' }, role: 'owner' })],
+      [/^GET \/me$/, ok({ ...m, firm: { id: ID(2), name: 'Zenith Systems', code: 'C-DEV-0002' } })],
+    );
+    await user.click(within(sheet).getByRole('button', { name: 'Switch' }));
+    const toast = (await screen.findByText('Now ordering for Zenith Systems')).closest('.fs-toast');
+    expect(toast).toHaveTextContent('Now ordering for Zenith Systems');
+    expect(toast).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls.find((c) => c.key === 'POST /me/firm')?.body).toEqual({ firmId: ID(2) });
+  });
+
+  it('a failed switch: the sheet stays and says so', async () => {
+    const user = await open('#home', many(), [
+      [/^GET \/cart$/, cart(0)],
+      [/^POST \/me\/firm$/, { status: 500, body: { code: 'internal', message: 'x' } }],
+    ]);
+    await user.click(screen.getAllByRole('button', { name: /Choose firm$/ })[0]!);
+    await user.click(screen.getByRole('button', { name: /Kiran Traders/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Choose firm' });
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      'The firm was not switched. Try again.',
+    );
+  });
+
+  it('You: "Switch firm" above Log out with the current firm under it, opening the same sheet', async () => {
+    const user = await open('#account', many(), [[/^GET \/cart$/, cart(0)]]);
+    const row = await screen.findByRole('button', { name: /Switch firm/ });
+    expect(row).toHaveTextContent('Switch firmMehta Infotech');
+    expect(row.nextElementSibling).toHaveTextContent('Log out');
+    await user.click(row);
+    expect(screen.getByRole('dialog', { name: 'Choose firm' })).toBeInTheDocument();
   });
 });

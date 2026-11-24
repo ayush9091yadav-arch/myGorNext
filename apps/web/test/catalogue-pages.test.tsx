@@ -712,10 +712,12 @@ describe('catalogue: home rails', () => {
       'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
       'GET /catalogue/home': [b.reply],
     });
-    // review P1 point 12: the firm strip (Switch firm) is on Home, not on the bought list
-    expect(screen.queryByRole('button', { name: 'Switch firm' })).toBeNull();
+    // review P1 point 12: the firm strip is on Home, not on the bought list (Ruling 433: a
+    // computer has the band's control on every page)
+    expect(document.querySelector('.firm-strip')).toBeNull();
+    expect(document.querySelectorAll('button.firm-line')).toHaveLength(1);
     window.location.hash = '#';
-    await user.click(await screen.findByRole('button', { name: 'Switch firm' }));
+    await user.click((await screen.findAllByRole('button', { name: /Choose firm$/ }))[0]!);
     await user.click(screen.getByRole('button', { name: FIRM_B.name }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
     window.location.hash = '#bought';
