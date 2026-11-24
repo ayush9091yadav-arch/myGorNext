@@ -10,7 +10,7 @@ import {
 } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { bannerHref, HeroCards } from '../src/account/HomeHero';
+import { bannerHref, HeroCards, HeroCardsLoading } from '../src/account/HomeHero';
 import { clearAccountCache, queryCache } from '../src/account/useAccountQuery';
 import { usage } from '../src/usage';
 import { card, catHome, fakeApi, me, OID, PH, PID, ok, plainCard } from './helpers/fake-api';
@@ -211,6 +211,19 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(o!.querySelector('.hh-plate')).toBeNull();
     expect(region.textContent).not.toMatch(/₹|buy for/i);
     expect(region.querySelector('.hh-art, .hh-chip, .is-lit, .is-art')).toBeNull();
+    // Fable check 2: the arrows sit on the dots' line, either side of the dots
+    const line = region.querySelector('.hh-dots');
+    const kids = [...(line?.children ?? [])].map((b) => b.getAttribute('aria-label'));
+    expect(kids[0]).toBe('Previous slide');
+    expect(kids.at(-1)).toBe('Next slide');
+    expect(kids.slice(1, -1)).toEqual(['Slide 1 of 3', 'Slide 2 of 3', 'Slide 3 of 3']);
+  });
+
+  it('Fable check 2: while the cards load, the row holds four grey cards', () => {
+    const { container } = render(<HeroCardsLoading />);
+    const row = container.querySelector('ul.hh-cards');
+    expect(row).toHaveAttribute('aria-hidden', 'true');
+    expect(row?.querySelectorAll(':scope > li .hh-card-skel')).toHaveLength(4);
   });
 
   it('an answer without products keeps its one photo on a white plate, on a light stage', async () => {
@@ -288,7 +301,7 @@ describe('rich Home (Ruling 419, web)', () => {
         }),
       ],
     });
-    const list = await until(() => document.querySelector('ul.hh-cards'));
+    const list = await until(() => document.querySelector('ul.hh-cards[aria-label="For you"]'));
     expect(list.getAttribute('aria-label')).toBe('For you');
     await until(() => list.querySelectorAll(':scope > li').length === 3 || null);
     const text = list.textContent ?? '';

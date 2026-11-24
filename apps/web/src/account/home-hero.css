@@ -324,6 +324,13 @@
 }
 
 /* ---- the cards over the slider's foot ---- */
+/* Fable check 2: while loading, four grey cards the size of the real ones */
+.hh-card-skel {
+  display: block;
+  width: 100%;
+  height: 232px;
+  border-radius: var(--r-card);
+}
 .hh-cards {
   position: relative;
   z-index: 1;
@@ -566,16 +573,20 @@
     font-size: 15px;
     line-height: 20px;
   }
+  /* Fable check 2: the group is raised so its floor (230) clears the dots' line (240) */
   .hh-products {
-    top: -24px;
+    top: -40px;
     transform: scale(1.25);
     transform-origin: right top;
   }
   .hh-fade {
     height: 110px;
   }
+  /* the dots' line (centre 240) under the products' floor (230), the 32 px arrows either side
+     clear of the cards (256) */
   .hh-dots {
-    bottom: calc(90px + 10px);
+    bottom: 88px;
+    align-items: center;
     gap: 0;
     pointer-events: auto;
   }
@@ -586,13 +597,12 @@
     height: 24px;
   }
   .hh-step {
-    position: absolute;
-    z-index: 12;
-    top: calc((100% - 90px) / 2 - 22px);
     display: grid;
+    flex: none;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 32px;
+    height: 32px;
+    margin: 0 10px;
     border: 0;
     border-radius: 50%;
     background: var(--card-bg);
@@ -602,14 +612,8 @@
     opacity: 0;
     transition: opacity 160ms;
   }
-  .hh-step.prev {
-    left: 16px;
-  }
   .hh-step.prev .ic {
     transform: rotate(180deg);
-  }
-  .hh-step.next {
-    right: 16px;
   }
   .hh-carousel:hover .hh-step,
   .hh-carousel:focus-within .hh-step {
@@ -620,7 +624,7 @@
     outline-offset: 2px;
   }
   .hh-cards {
-    margin-top: -90px;
+    margin-top: -84px;
     padding: 0 16px 4px;
     gap: 16px;
   }
@@ -720,14 +724,13 @@
   .hh-fade {
     height: 140px;
   }
+  /* Fable check 2: the dots' bar (centre 314) under the lowest floor line (304), the arrows
+     (298 to 330) clear of the cards (330) */
   .hh-dots {
-    bottom: calc(96px + 10px);
-  }
-  .hh-step {
-    top: calc((100% - 96px) / 2 - 22px);
+    bottom: 94px;
   }
   .hh-cards {
-    margin-top: -96px;
+    margin-top: -90px;
   }
   .hh-skel {
     height: var(--hero-h-wide);

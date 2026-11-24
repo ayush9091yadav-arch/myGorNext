@@ -276,36 +276,36 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
         ))}
       </ul>
       {many && (
-        <>
+        // Ruling 433 (Fable check 2): the arrows sit on the dots' line, either side of the dots,
+        // never over the words or the products
+        <div className="hh-dots">
           <button
             type="button"
             className="hh-step prev"
             aria-label="Previous slide"
             onClick={() => goTo(index === 0 ? banners.length - 1 : index - 1, true)}
           >
-            <Icon name="chevron" size={22} />
+            <Icon name="chevron" size={20} />
           </button>
+          {banners.map((b, i) => (
+            <button
+              key={b.id}
+              type="button"
+              aria-label={`Slide ${i + 1} of ${banners.length}`}
+              aria-current={i === index ? 'true' : undefined}
+              className={cx('hh-dot', i === index && 'is-on')}
+              onClick={() => goTo(i, true)}
+            />
+          ))}
           <button
             type="button"
             className="hh-step next"
             aria-label="Next slide"
             onClick={() => goTo(nextBanner(index, banners.length), true)}
           >
-            <Icon name="chevron" size={22} />
+            <Icon name="chevron" size={20} />
           </button>
-          <div className="hh-dots">
-            {banners.map((b, i) => (
-              <button
-                key={b.id}
-                type="button"
-                aria-label={`Slide ${i + 1} of ${banners.length}`}
-                aria-current={i === index ? 'true' : undefined}
-                className={cx('hh-dot', i === index && 'is-on')}
-                onClick={() => goTo(i, true)}
-              />
-            ))}
-          </div>
-        </>
+        </div>
       )}
     </section>
   );
@@ -540,6 +540,19 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
 }
 
 /** The white cards over the banner's foot; nothing when none has data. */
+/** Fable check 2: the card row's shape while its reads load: four grey cards, read as busy. */
+export function HeroCardsLoading() {
+  return (
+    <ul className="hh-cards hh-cards-skel" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="hh-card">
+          <SkeletonBlock className="hh-card-skel" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
   const row = useRef<HTMLUListElement>(null);
   const keys = cards.map((c) => c.key).join(',');
@@ -638,6 +651,10 @@ export function HomeHero() {
             },
           },
   });
+  // Fable check 2: while the cards' reads load, the row holds four grey cards (never one lone
+  // card that the others then push aside)
+  const cardsLoading = [qc, qi, qo, qr, qw].some((q) => q.state === 'loading');
+  const row = cardsLoading ? <HeroCardsLoading /> : <HeroCards cards={cards} />;
   const photos = shortcutPhotos();
   const tiles = shortcutsFor({
     catalogue: can(role, 'catalogue.view'),
@@ -657,12 +674,12 @@ export function HomeHero() {
           <div className="hh-carousel">
             <SkeletonBlock className="hh-skel" />
           </div>
-          <HeroCards cards={cards} />
+          {row}
         </div>
       ) : banners.length > 0 ? (
         <div className="hh-stage">
           <BannerCarousel banners={banners} />
-          <HeroCards cards={cards} />
+          {row}
         </div>
       ) : (
         cards.length > 0 && (
