@@ -69,6 +69,8 @@ function importFrom(src) {
   }
   for (const a of art) {
     if (!STEM.test(a.name)) fail(`bad art name ${a.name}`);
+    // a line is named with its brand: "victus" of HP is "hp-victus"
+    if (a.line && !a.line.startsWith(`${a.brand}-`)) a.line = `${a.brand}-${a.line}`;
     for (const w of ['1600', '800'])
       for (const ext of ['webp', 'jpg'])
         copyFileSync(
@@ -80,7 +82,8 @@ function importFrom(src) {
   writeFileSync(MANIFEST, `${JSON.stringify({ logos, art }, null, 1)}\n`);
 }
 
-const q = (s) => JSON.stringify(s);
+const q = (s) =>
+  typeof s === 'string' ? `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : JSON.stringify(s);
 
 function generate() {
   if (!existsSync(MANIFEST)) fail('no docs/brand-art/manifest.json');
