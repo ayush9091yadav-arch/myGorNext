@@ -1,4 +1,5 @@
 import {
+  brandLogo,
   AUDIENCE_LABEL,
   OFFER_TYPE_LABEL,
   benefitRows,
@@ -7,6 +8,7 @@ import {
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
 import { offerHash } from './useCatalogue';
+import { BrandLogo } from './BrandLogo';
 import './offers.css';
 
 /*
@@ -41,6 +43,12 @@ export function OfferCard({ o, inStore = false }: { o: Card; inStore?: boolean }
       <a href={offerHash(o.id)}>
         {inStore ? (
           <span className="oc-badge">Offer</span>
+        ) : brandLogo(o.brand.slug) ? (
+          // Ruling 423: the brand's logo in place of its name (the name is still read out)
+          <span className="oc-brand oc-logo">
+            <BrandLogo slug={o.brand.slug} box={{ w: 96, h: 28 }} fill={0.5} decorative />
+            <span className="sr-only">{o.brand.name}</span>
+          </span>
         ) : (
           <span className="oc-brand">{o.brand.name}</span>
         )}

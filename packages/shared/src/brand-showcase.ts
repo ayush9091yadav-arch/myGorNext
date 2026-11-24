@@ -285,7 +285,8 @@ export function buildShowcase(input: {
       title: featuredTitle(i.name, name),
       specLine: specLine(i.specs),
     }));
-  const groupsOf = (list: readonly ShowcaseItem[]) => [...new Set(list.map((i) => i.groupSlug))].slice(0, 8);
+  const groupsOf = (list: readonly ShowcaseItem[]) =>
+    [...new Set(list.map((i) => i.groupSlug))].slice(0, 8);
 
   // lines first (a product in a line is featured there), then gaming, then categories
   const lineOf = (i: ShowcaseItem): LineKit | null =>
@@ -330,7 +331,8 @@ export function buildShowcase(input: {
     });
   }
   if (gaming.length > 0) {
-    const a = pickArt((x) => x.category === 'gaming' && x.line === null) ??
+    const a =
+      pickArt((x) => x.category === 'gaming' && x.line === null) ??
       pickArt((x) => x.category === 'gaming' || x.kind === 'line');
     const at = Math.min(1, sections.length);
     sections.splice(at, 0, {
@@ -402,7 +404,11 @@ export function buildShowcase(input: {
             ? { type: 'groups', slugs }
             : { type: 'all' };
       const sec = sections.find((s) =>
-        line ? s.line === line.key : cat === 'gaming' ? s.kind === 'gaming' : s.key === `cat-${cat}`,
+        line
+          ? s.line === line.key
+          : cat === 'gaming'
+            ? s.kind === 'gaming'
+            : s.key === `cat-${cat}`,
       );
       slides.push({
         id: `art-${a.stem}`.slice(0, 80),

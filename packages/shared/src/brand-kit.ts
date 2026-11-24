@@ -123,7 +123,14 @@ export const BRAND_KITS: readonly BrandKit[] = [
       },
     ],
   }),
-  kit({ key: 'dell', name: 'Dell', slugs: ['dell', 'dell-commercial'], logo: 4, color: '#007DB8', accent: '#0672CB' }),
+  kit({
+    key: 'dell',
+    name: 'Dell',
+    slugs: ['dell', 'dell-commercial'],
+    logo: 4,
+    color: '#007DB8',
+    accent: '#0672CB',
+  }),
   kit({
     key: 'lenovo',
     name: 'Lenovo',
@@ -144,19 +151,105 @@ export const BRAND_KITS: readonly BrandKit[] = [
       },
     ],
   }),
-  kit({ key: 'acer', name: 'Acer', slugs: ['acer'], logo: 4, color: '#83B81A', accent: '#1F8A3B', gaming: '#D7262D' }),
-  kit({ key: 'midea', name: 'Midea', slugs: ['midea'], logo: 4, color: '#0092D8', accent: '#00A3E0' }),
-  kit({ key: 'toshiba', name: 'Toshiba', slugs: ['toshiba'], logo: 6, color: '#E60012', accent: '#333333' }),
-  kit({ key: 'bosch', name: 'Bosch', slugs: ['bosch'], logo: 4, color: '#EA0016', accent: '#007BC0' }),
-  kit({ key: 'kelvinator', name: 'Kelvinator', slugs: ['kelvinator'], logo: 5, color: '#003DA5', accent: '#E4002B' }),
-  kit({ key: 'bpl', name: 'BPL', slugs: ['bpl', 'bpl-sda'], logo: 2, color: '#0060A9', accent: '#E31E24' }),
+  kit({
+    key: 'acer',
+    name: 'Acer',
+    slugs: ['acer'],
+    logo: 4,
+    color: '#83B81A',
+    accent: '#1F8A3B',
+    gaming: '#D7262D',
+  }),
+  kit({
+    key: 'midea',
+    name: 'Midea',
+    slugs: ['midea'],
+    logo: 4,
+    color: '#0092D8',
+    accent: '#00A3E0',
+  }),
+  kit({
+    key: 'toshiba',
+    name: 'Toshiba',
+    slugs: ['toshiba'],
+    logo: 6,
+    color: '#E60012',
+    accent: '#333333',
+  }),
+  kit({
+    key: 'bosch',
+    name: 'Bosch',
+    slugs: ['bosch'],
+    logo: 4,
+    color: '#EA0016',
+    accent: '#007BC0',
+  }),
+  kit({
+    key: 'kelvinator',
+    name: 'Kelvinator',
+    slugs: ['kelvinator'],
+    logo: 5,
+    color: '#003DA5',
+    accent: '#E4002B',
+  }),
+  kit({
+    key: 'bpl',
+    name: 'BPL',
+    slugs: ['bpl', 'bpl-sda'],
+    logo: 2,
+    color: '#0060A9',
+    accent: '#E31E24',
+  }),
   kit({ key: 'lg', name: 'LG', slugs: ['lg'], logo: 2.4, color: '#A50034', accent: '#6B6B6B' }),
-  kit({ key: 'samsung', name: 'Samsung', slugs: ['samsung'], logo: 6, color: '#1428A0', accent: '#000000' }),
-  kit({ key: 'msi', name: 'MSI', slugs: ['msi'], logo: 3, color: '#E60012', accent: '#000000', gaming: '#E60012' }),
-  kit({ key: 'voltas', name: 'Voltas', slugs: ['voltas'], logo: 4, color: '#0072BC', accent: '#00A651' }),
-  kit({ key: 'intex', name: 'INTEX', slugs: ['intex'], logo: 4, color: '#E31E24', accent: '#1D1D1B' }),
-  kit({ key: 'carrier', name: 'Carrier', slugs: ['carrier'], logo: 2.5, color: '#0033A0', accent: '#1891F6' }),
-  kit({ key: 'wyzr', name: 'WYZR', slugs: ['wyzr'], logo: null, color: '#0B6E4F', accent: '#2BB673' }),
+  kit({
+    key: 'samsung',
+    name: 'Samsung',
+    slugs: ['samsung'],
+    logo: 6,
+    color: '#1428A0',
+    accent: '#000000',
+  }),
+  kit({
+    key: 'msi',
+    name: 'MSI',
+    slugs: ['msi'],
+    logo: 3,
+    color: '#E60012',
+    accent: '#000000',
+    gaming: '#E60012',
+  }),
+  kit({
+    key: 'voltas',
+    name: 'Voltas',
+    slugs: ['voltas'],
+    logo: 4,
+    color: '#0072BC',
+    accent: '#00A651',
+  }),
+  kit({
+    key: 'intex',
+    name: 'INTEX',
+    slugs: ['intex'],
+    logo: 4,
+    color: '#E31E24',
+    accent: '#1D1D1B',
+  }),
+  kit({
+    key: 'carrier',
+    name: 'Carrier',
+    slugs: ['carrier'],
+    logo: 2.5,
+    color: '#0033A0',
+    accent: '#1891F6',
+  }),
+  kit({
+    key: 'wyzr',
+    name: 'WYZR',
+    slugs: ['wyzr'],
+    logo: null,
+    color: '#0B6E4F',
+    accent: '#2BB673',
+  }),
 ];
 
 const BY_SLUG = new Map(BRAND_KITS.flatMap((k) => k.slugs.map((s) => [s, k] as const)));
@@ -183,7 +276,12 @@ export interface BrandLogo {
 export function brandLogo(slug: string): BrandLogo | null {
   const k = brandKit(slug);
   if (k === null || k.logo === null) return null;
-  return { key: k.key, name: k.name, aspect: LOGO_FACTS[k.key]?.aspect ?? k.logo, weight: k.weight };
+  return {
+    key: k.key,
+    name: k.name,
+    aspect: LOGO_FACTS[k.key]?.aspect ?? k.logo,
+    weight: k.weight,
+  };
 }
 
 /** The API path of a bundled brand-art file (logos and creatives). */
@@ -224,7 +322,14 @@ const rgb = (hex: string): [number, number, number] => {
   return [0, 2, 4].map((i) => Number.parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 };
 const hex = (c: readonly number[]): string =>
-  `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  `#${c
+    .map((v) =>
+      Math.round(Math.min(255, Math.max(0, v)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')
+    .toUpperCase()}`;
 
 /** WCAG relative luminance. */
 export function luminance(color: string): number {
@@ -324,7 +429,8 @@ export function artCategory(groupName: string): ArtCategory | null {
   if (/\bled tv\b|\btv\b|television/.test(g)) return 'tv';
   if (g === 'a c' || g === 'ac' || /\bair condition/.test(g)) return 'ac';
   if (/\bcoolers?\b/.test(g)) return 'cooler';
-  if (/\b(instant |water |storage )?(water )?heaters?\b|\bgeysers?\b/.test(g)) return 'water-heater';
+  if (/\b(instant |water |storage )?(water )?heaters?\b|\bgeysers?\b/.test(g))
+    return 'water-heater';
   if (/\bmixer|grinder/.test(g)) return 'mixer-grinder';
   return null;
 }
@@ -353,7 +459,8 @@ function cpuRange(ps: readonly string[]): string | null {
   // a range reads true only within one family (Core i3 to Core i7); across families, none
   const fam = (p: string) => p.replace(/\s*\d$/, '');
   const byFam = new Map<string, string[]>();
-  for (const p of ps.filter((x) => cpuRank(x) >= 0)) byFam.set(fam(p), [...(byFam.get(fam(p)) ?? []), p]);
+  for (const p of ps.filter((x) => cpuRank(x) >= 0))
+    byFam.set(fam(p), [...(byFam.get(fam(p)) ?? []), p]);
   if (byFam.size > 1) return null;
   const sorted = known.sort((a, b) => cpuRank(a) - cpuRank(b));
   return sorted.length === 1 ? sorted[0]! : `${sorted[0]} to ${sorted.at(-1)}`;

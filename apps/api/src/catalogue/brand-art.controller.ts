@@ -28,13 +28,17 @@ type Ext = keyof typeof TYPES;
 type FileInfo = { ext: Ext; logo: string | null };
 const FILES: ReadonlyMap<string, FileInfo> = new Map<string, FileInfo>([
   ...BRAND_LOGOS.flatMap((k) =>
-    (['svg', 'png'] as const).map((ext): [string, FileInfo] => [`logo-${k}.${ext}`, { ext, logo: k }]),
+    (['svg', 'png'] as const).map((ext): [string, FileInfo] => [
+      `logo-${k}.${ext}`,
+      { ext, logo: k },
+    ]),
   ),
   ...BRAND_ART.flatMap((a) =>
     (['1600', '800'] as const).flatMap((w) =>
-      (['webp', 'jpg'] as const).map(
-        (ext): [string, FileInfo] => [`${a.stem}-${w}.${ext}`, { ext, logo: null }],
-      ),
+      (['webp', 'jpg'] as const).map((ext): [string, FileInfo] => [
+        `${a.stem}-${w}.${ext}`,
+        { ext, logo: null },
+      ]),
     ),
   ),
 ]);
@@ -77,9 +81,7 @@ export class BrandArtController {
           this.cfg.slides,
         );
         if (problem === null) {
-          void reply
-            .header('cache-control', 'private, max-age=300')
-            .redirect(row.logo_url, 302);
+          void reply.header('cache-control', 'private, max-age=300').redirect(row.logo_url, 302);
           return undefined;
         }
         this.log.warn({ kit, problem }, 'brand logo override left out');

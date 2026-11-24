@@ -768,7 +768,10 @@ async function brandArtList(deps: AdminDeps): Promise<number> {
     write(
       `${x.kit}  ${x.active ? 'active ' : 'cleared'}  logo ${x.logo_url ?? 'bundled'}  ${slides.length} slides\n`,
     );
-    const why = brandArtProblem({ kit: x.kit, logoUrl: x.logo_url, slides }, deps.slides ?? NO_SLIDE_RULES);
+    const why = brandArtProblem(
+      { kit: x.kit, logoUrl: x.logo_url, slides },
+      deps.slides ?? NO_SLIDE_RULES,
+    );
     if (x.active && why !== null) write(`   left out: ${why}\n`);
   }
   return 0;

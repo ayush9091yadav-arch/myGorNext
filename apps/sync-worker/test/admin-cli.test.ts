@@ -747,6 +747,8 @@ describe('brand-art:set, brand-art:clear, brand-art:list (Ruling 423)', () => {
     expect(await run(['brand-art:list'])).toBe(0);
     const out = stdOut.join('');
     expect(out).toContain(`hp  cleared  logo ${CDN}/hp.png  0 slides`);
-    expect(out).toMatch(/midea {2}active {3}logo https:\/\/evil\.example\/m\.png {2}0 slides\n {3}left out: logo/);
+    expect(out).toMatch(
+      /midea {2}active {3}logo https:\/\/evil\.example\/m\.png {2}0 slides\n {3}left out: logo/,
+    );
   });
 });

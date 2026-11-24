@@ -280,14 +280,31 @@ describe('the showcase', () => {
   });
 
   it('detects gaming from the specs, not the word', () => {
-    const plain = it_('Laptop Asus FA506NCG-HN442W (AMD Ryzen 7 155/8Gb/512Gb Ssd/4Gb RTX3050/15.6" FHD/W11/Black)', 'Laptop', 'laptop');
-    const office = it_('Laptop Asus X1504VAP-BQ1321WS (Intel Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Backlit KBD/W11+Office 2024/Silver)', 'Laptop', 'laptop');
-    const s = buildShowcase({ kit: brandKit('asus'), brandName: 'ASUS', items: [plain, office], art: [] });
+    const plain = it_(
+      'Laptop Asus FA506NCG-HN442W (AMD Ryzen 7 155/8Gb/512Gb Ssd/4Gb RTX3050/15.6" FHD/W11/Black)',
+      'Laptop',
+      'laptop',
+    );
+    const office = it_(
+      'Laptop Asus X1504VAP-BQ1321WS (Intel Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Backlit KBD/W11+Office 2024/Silver)',
+      'Laptop',
+      'laptop',
+    );
+    const s = buildShowcase({
+      kit: brandKit('asus'),
+      brandName: 'ASUS',
+      items: [plain, office],
+      art: [],
+    });
     // no "gaming" in the name: its own graphics make it gaming (the stored specs), and its TUF
     // model code puts it in the TUF strip
     expect(s.sections.find((x) => x.key === 'gaming')?.total).toBe(1);
-    expect(s.sections.find((x) => x.key === 'line-asus-tuf')?.products.map((p) => p.id)).toEqual([plain.id]);
-    expect(s.sections.find((x) => x.key === 'cat-laptop')?.products.map((p) => p.id)).toEqual([office.id]);
+    expect(s.sections.find((x) => x.key === 'line-asus-tuf')?.products.map((p) => p.id)).toEqual([
+      plain.id,
+    ]);
+    expect(s.sections.find((x) => x.key === 'cat-laptop')?.products.map((p) => p.id)).toEqual([
+      office.id,
+    ]);
   });
 
   it('gives each banner the spec line and a plain tagline', () => {
@@ -327,7 +344,9 @@ describe('the showcase', () => {
       art: ART,
       override: {
         logo: 'https://cdn.example.com/hp.png',
-        slides: [{ image: 'https://cdn.example.com/hp-1.webp', headline: 'HP for work', group: 'laptop' }],
+        slides: [
+          { image: 'https://cdn.example.com/hp-1.webp', headline: 'HP for work', group: 'laptop' },
+        ],
       },
     });
     expect(s.logo).toBe('https://cdn.example.com/hp.png');
@@ -369,7 +388,11 @@ describe('bundled art', () => {
     for (const a of BRAND_ART) {
       const k = kitByKey(a.brand);
       expect(k, a.stem).not.toBeNull();
-      if (a.line !== null) expect(k?.lines.map((l) => l.key), a.stem).toContain(a.line);
+      if (a.line !== null)
+        expect(
+          k?.lines.map((l) => l.key),
+          a.stem,
+        ).toContain(a.line);
       expect(a.alt.length, a.stem).toBeGreaterThan(5);
       expect(a.stem).toMatch(/^[a-z0-9-]+$/);
     }
@@ -381,7 +404,9 @@ describe("GroNext's override rules", () => {
   const ok = {
     kit: 'hp',
     logoUrl: 'https://cdn.example.com/hp.png',
-    slides: [{ image: 'https://cdn.example.com/hp-1.webp', headline: 'HP laptops', group: 'laptop' }],
+    slides: [
+      { image: 'https://cdn.example.com/hp-1.webp', headline: 'HP laptops', group: 'laptop' },
+    ],
   };
   it('takes a known kit, CDN pictures and plain headlines', () => {
     expect(brandArtProblem(ok, rules)).toBeNull();
@@ -389,29 +414,73 @@ describe("GroNext's override rules", () => {
   });
   it('refuses anything else', () => {
     expect(brandArtProblem({ ...ok, kit: 'nobody' }, rules)).toMatch(/no brand kit/);
-    expect(brandArtProblem({ ...ok, logoUrl: 'https://evil.example.com/x.png' }, rules)).toMatch(/logo/);
-    expect(brandArtProblem({ ...ok, logoUrl: 'https://cdn.example.com/x.svg' }, rules)).toMatch(/logo/);
+    expect(brandArtProblem({ ...ok, logoUrl: 'https://evil.example.com/x.png' }, rules)).toMatch(
+      /logo/,
+    );
+    expect(brandArtProblem({ ...ok, logoUrl: 'https://cdn.example.com/x.svg' }, rules)).toMatch(
+      /logo/,
+    );
     const s = ok.slides[0]!;
     expect(brandArtProblem({ ...ok, slides: Array(6).fill(s) }, rules)).toMatch(/at most 5/);
-    expect(brandArtProblem({ ...ok, slides: [{ ...s, headline: 'x'.repeat(61) }] }, rules)).toMatch(/60/);
-    expect(brandArtProblem({ ...ok, slides: [{ ...s, headline: 'Order now' }] }, rules)).toMatch(/pilot/);
-    expect(brandArtProblem({ ...ok, slides: [{ ...s, group: 'Bad Group' }] }, rules)).toMatch(/slug/);
+    expect(brandArtProblem({ ...ok, slides: [{ ...s, headline: 'x'.repeat(61) }] }, rules)).toMatch(
+      /60/,
+    );
+    expect(brandArtProblem({ ...ok, slides: [{ ...s, headline: 'Order now' }] }, rules)).toMatch(
+      /pilot/,
+    );
+    expect(brandArtProblem({ ...ok, slides: [{ ...s, group: 'Bad Group' }] }, rules)).toMatch(
+      /slug/,
+    );
     expect(brandArtProblem(ok, { ...rules, cdnOrigin: undefined })).toMatch(/SLIDES_CDN_ORIGIN/);
   });
 });
 
 describe('featured card titles', () => {
   it('drops the group word and the bracketed specs, and spells the brand as the brand does', () => {
-    expect(featuredTitle('Laptop HP 15-FD0624TU (I3-1315U/8Gb/512Gb Ssd/15.6" FHD/W11+Office 2024/Silver)', 'HP')).toBe('HP 15-FD0624TU');
-    expect(featuredTitle('Laptop Hp Gaming Victus 15-FB3120AX (Ryzen 7 7445HS/16Gb/512Gb Ssd/6Gb RTX3050/15.6" FHD/W11+Office 2024/Blue)', 'HP')).toBe('HP Gaming Victus 15-FB3120AX');
-    expect(featuredTitle('Tablet HP Omnipad 12-M000QU (Snapdragon 6 Gen 3 SM6475Q/8Gb/128Gb UFS Storage/12.0" IPS Touch/Android 16/Meteor Silver) DN1W1PA', 'HP')).toBe('HP Omnipad 12-M000QU');
-    expect(featuredTitle('Laptop Asus E1504FA-BQ2117WS (AMD Ryzen 3 30/8Gb/512Gb Ssd/15.6" FHD/W11+Office 2024/Grey Green)', 'ASUS')).toBe('ASUS E1504FA-BQ2117WS');
-    expect(featuredTitle('HP Desktop Aio 24-CR0016IN (Ryzen 3 7320U/8Gb/512Gb Ssd/24" FHD/W11+Office 2024/White)', 'HP')).toBe('HP Desktop Aio 24-CR0016IN');
+    expect(
+      featuredTitle(
+        'Laptop HP 15-FD0624TU (I3-1315U/8Gb/512Gb Ssd/15.6" FHD/W11+Office 2024/Silver)',
+        'HP',
+      ),
+    ).toBe('HP 15-FD0624TU');
+    expect(
+      featuredTitle(
+        'Laptop Hp Gaming Victus 15-FB3120AX (Ryzen 7 7445HS/16Gb/512Gb Ssd/6Gb RTX3050/15.6" FHD/W11+Office 2024/Blue)',
+        'HP',
+      ),
+    ).toBe('HP Gaming Victus 15-FB3120AX');
+    expect(
+      featuredTitle(
+        'Tablet HP Omnipad 12-M000QU (Snapdragon 6 Gen 3 SM6475Q/8Gb/128Gb UFS Storage/12.0" IPS Touch/Android 16/Meteor Silver) DN1W1PA',
+        'HP',
+      ),
+    ).toBe('HP Omnipad 12-M000QU');
+    expect(
+      featuredTitle(
+        'Laptop Asus E1504FA-BQ2117WS (AMD Ryzen 3 30/8Gb/512Gb Ssd/15.6" FHD/W11+Office 2024/Grey Green)',
+        'ASUS',
+      ),
+    ).toBe('ASUS E1504FA-BQ2117WS');
+    expect(
+      featuredTitle(
+        'HP Desktop Aio 24-CR0016IN (Ryzen 3 7320U/8Gb/512Gb Ssd/24" FHD/W11+Office 2024/White)',
+        'HP',
+      ),
+    ).toBe('HP Desktop Aio 24-CR0016IN');
   });
   it('keeps an appliance name whole, less the group word (its model code is in brackets)', () => {
-    expect(featuredTitle('Refrigerator Midea 1 Star MDRD170D1HPCB C Flower Handle DC-170L Blue', 'Midea')).toBe('Midea 1 Star MDRD170D1HPCB C Flower Handle DC-170L Blue');
-    expect(featuredTitle('Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG5)', 'BPL')).toBe('BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG5)');
-    expect(featuredTitle('Washing Machine Bosch Top Load WOE802B7IN 8.0KG Dark Lake', 'Bosch')).toBe('Bosch Top Load WOE802B7IN 8.0KG Dark Lake');
+    expect(
+      featuredTitle(
+        'Refrigerator Midea 1 Star MDRD170D1HPCB C Flower Handle DC-170L Blue',
+        'Midea',
+      ),
+    ).toBe('Midea 1 Star MDRD170D1HPCB C Flower Handle DC-170L Blue');
+    expect(
+      featuredTitle('Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG5)', 'BPL'),
+    ).toBe('BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123ABFG5)');
+    expect(
+      featuredTitle('Washing Machine Bosch Top Load WOE802B7IN 8.0KG Dark Lake', 'Bosch'),
+    ).toBe('Bosch Top Load WOE802B7IN 8.0KG Dark Lake');
   });
   it('never returns an empty title', () => {
     expect(featuredTitle('Laptop', 'HP')).toBe('Laptop');
@@ -438,10 +507,18 @@ describe('logos on brand tiles', () => {
 
 describe('where a slide or banner opens', () => {
   it('opens the brand list, narrowed as the target says', () => {
-    expect(showcaseQuery('hp', { type: 'groups', slugs: ['laptop'] })).toEqual({ brand: 'hp', group: 'laptop' });
-    expect(showcaseQuery('hp', { type: 'groups', slugs: ['led-tv', 'led-tv-smart'] })).toEqual({ brand: 'hp' });
+    expect(showcaseQuery('hp', { type: 'groups', slugs: ['laptop'] })).toEqual({
+      brand: 'hp',
+      group: 'laptop',
+    });
+    expect(showcaseQuery('hp', { type: 'groups', slugs: ['led-tv', 'led-tv-smart'] })).toEqual({
+      brand: 'hp',
+    });
     expect(showcaseQuery('hp', { type: 'gaming' })).toEqual({ brand: 'hp', q: 'gaming' });
-    expect(showcaseQuery('hp', { type: 'line', query: 'victus' })).toEqual({ brand: 'hp', q: 'victus' });
+    expect(showcaseQuery('hp', { type: 'line', query: 'victus' })).toEqual({
+      brand: 'hp',
+      q: 'victus',
+    });
     expect(showcaseQuery('hp', { type: 'all' })).toEqual({ brand: 'hp' });
   });
   it('a section shows for a picked group only when it holds that group', () => {
@@ -459,7 +536,13 @@ describe('banner title sizes', () => {
     expect(bannerTitleSize('Refrigerators', 'phone')).toBeLessThan(64);
     expect(bannerTitleSize('Washing machines', 'phone')).toBeLessThanOrEqual(40);
     // about 0.56 em a letter: the name fits 340px on a phone
-    for (const t of ['Laptops', 'All-in-ones', 'Refrigerators', 'Washing machines', 'Air conditioners'])
+    for (const t of [
+      'Laptops',
+      'All-in-ones',
+      'Refrigerators',
+      'Washing machines',
+      'Air conditioners',
+    ])
       expect(bannerTitleSize(t, 'phone') * 0.56 * t.length, t).toBeLessThanOrEqual(345);
   });
 });
