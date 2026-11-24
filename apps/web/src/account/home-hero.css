@@ -576,6 +576,8 @@
   /* Fable check 2: the group is raised so its floor (230) clears the dots' line (240) */
   .hh-products {
     top: -40px;
+    /* Fable check 2: 8 px clear of the window's edge */
+    right: 8px;
     transform: scale(1.25);
     transform-origin: right top;
   }
@@ -711,6 +713,7 @@
   }
   .hh-products {
     top: 0;
+    right: 0;
     width: 1240px;
     height: 420px;
     transform: none;
