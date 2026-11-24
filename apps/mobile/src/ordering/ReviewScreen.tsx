@@ -34,6 +34,7 @@ import { success, warning } from '../haptics';
 import { errorCode, errorText, orderingApi } from './api';
 import { unitsText } from './model';
 import { Block, Btn, Row, o } from './ui';
+import { GstRows, useGstSplit, type GstSplit } from './gst';
 
 /** The ship-to picker: the firm's SAP addresses only (Ruling 247). */
 export function ShipToPicker({
@@ -99,6 +100,32 @@ function bookedView(dr: DeliveryDraft, opts: PickupOptions): PickupView | null {
   };
 }
 
+/** Review P1 point 48: said above "Send order request" (web and phone). */
+export const NEXT_STEP_TEXT =
+  'Your salesperson confirms the order. You will see each step in Orders.';
+
+/**
+ * Review P1 (P0 point 46's leftover): the phone's checkout marker. Its real steps are the cart
+ * (done), this one screen for delivery and review, and the order sent; it never claims a separate
+ * review step it does not have.
+ */
+export const PHONE_CHECKOUT_STEPS = ['Cart', 'Delivery and review', 'Sent'] as const;
+
+export function CheckoutSteps() {
+  return (
+    <View style={v.steps} accessibilityLabel="Step 2 of 3: Delivery and review">
+      {PHONE_CHECKOUT_STEPS.map((label, i) => (
+        <View key={label} style={v.step}>
+          <View style={[v.stepN, i === 1 && v.stepOn, i === 0 && v.stepDone]}>
+            <Text style={v.stepNText}>{i + 1}</Text>
+          </View>
+          <Text style={[v.stepText, i === 1 && v.stepTextOn]}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Review & submit, hook-free (Rulings 247-253). */
 export function ReviewView({
   review,
@@ -114,6 +141,7 @@ export function ReviewView({
   onSend,
   offline = false,
   how,
+  gst = null,
 }: {
   review: OrderReview;
   shipTos: readonly ShipTo[];
@@ -128,6 +156,8 @@ export function ReviewView({
   onSend: () => void;
   /** Ruling 396: no connection: the order cannot be sent (and is never kept to send later). */
   offline?: boolean;
+  /** Review P1 point 39: the total's taxable value and GST (null: a line's rate is unknown). */
+  gst?: GstSplit | null;
   /** Ruling 402: delivery or self-pickup; without it, delivery only (as before). */
   how?: {
     draft: DeliveryDraft;
@@ -153,6 +183,8 @@ export function ReviewView({
         <Text style={o.title} accessibilityRole="header">
           Delivery and review
         </Text>
+        {/* review P1 (P0 leftover a): the phone's real steps, this screen being the second */}
+        <CheckoutSteps />
         <Text style={o.sub}>
           {unitsText(review.units)} · {review.lines.length}{' '}
           {review.lines.length === 1 ? 'product' : 'products'}
@@ -237,14 +269,20 @@ export function ReviewView({
       </Block>
       <Block label="Order total">
         <Row k="Order total (incl. GST)" v={rupees(review.totalInclGst)} strong />
+        {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
+        {gst && <GstRows split={gst} />}
         {error !== '' && (
           <Text style={o.error} accessibilityRole="alert">
             {error}
           </Text>
         )}
+        {/* review P1 point 48: what happens next, before the dealer sends */}
+        <Text style={v.next}>{NEXT_STEP_TEXT}</Text>
         <View style={v.cta}>
+          {/* the one orange button: the final step of an order (the button rule) */}
           <Btn
             label={busy ? 'Please wait…' : 'Send order request'}
+            tone="amber"
             busy={busy}
             disabled={(!pickup && shipToId === null) || offline}
             onPress={onSend}
@@ -311,6 +349,7 @@ export function ReviewScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { offline } = useOfflineStatus();
+  const gst = useGstSplit(review?.lines ?? [], review?.totalInclGst ?? '0.00');
   // One firm at a time on the phone: a firm switch or sign-out clears the draft (session.tsx).
   const firmId = 'app';
   // Ruling 402: the delivery choice is part of the order draft (memory, per firm).
@@ -470,6 +509,7 @@ export function ReviewScreen({
           onSend={() => void onSend()}
           offline={offline}
           how={{ draft, onDraft: setDraft, options, optionsError, now: Date.now() }}
+          gst={gst}
         />
       )}
     </ScrollView>
@@ -477,6 +517,30 @@ export function ReviewScreen({
 }
 
 const v = StyleSheet.create({
+  next: {
+    marginTop: 10,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: t.ink700,
+  },
+  steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 6 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepN: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: t.line300,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: t.surface,
+  },
+  stepOn: { borderColor: t.btnBuy, backgroundColor: t.btnPrimary },
+  stepDone: { backgroundColor: t.noteBg },
+  stepNText: { fontFamily: fontFamily.semibold, fontSize: 12, color: t.ink900 },
+  stepText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  stepTextOn: { fontFamily: fontFamily.semibold, color: t.ink900 },
   picker: { gap: 8, marginBottom: 8 },
   addr: { alignItems: 'flex-start' },
   addrMark: { paddingTop: 1 },

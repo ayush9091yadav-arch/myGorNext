@@ -87,14 +87,15 @@ export function Stepper({
 }
 
 /**
- * A full-width button (Ruling 410, Amazon-style): `gold` adds to the cart (t.btnPrimary, yellow),
- * `amber` is the stronger step (t.btnBuy, orange-yellow: review, send, buy again), `plain` is the
- * white secondary button with a grey edge. The tone names are kept for the screens that use them.
+ * A full-width button (Ruling 410, Amazon-style). The button rule (review P1, Ruling 432, web and
+ * phone): `gold` (t.btnPrimary, yellow) is every main action and the default; `amber` (t.btnBuy,
+ * orange-yellow) only the final step of an order, "Send order request"; `plain` is the white
+ * secondary button with a grey edge. The tone names are kept for the screens that use them.
  */
 export function Btn({
   label,
   onPress,
-  tone = 'amber',
+  tone = 'gold',
   busy = false,
   disabled = false,
 }: {

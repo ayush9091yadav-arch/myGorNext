@@ -244,8 +244,8 @@ describe('the cart (Ruling 429)', () => {
     const { blocks, sticky } = cs.cartBlocks({ ...base, cart: cart() });
     expect(sticky).toBe(1);
     const sub = expand(blocks[1]) as El;
-    expect(textOf(sub)).toContain('Subtotal (2 units)');
-    const card = all(sub).find((e) => e.props['accessibilityLabel'] === 'Subtotal');
+    expect(textOf(sub)).toContain('Total (2 units)');
+    const card = all(sub).find((e) => e.props['accessibilityLabel'] === 'Cart total');
     expect(flat(card?.props['style'])?.['shadowOpacity']).toBeGreaterThan(0);
   });
 
