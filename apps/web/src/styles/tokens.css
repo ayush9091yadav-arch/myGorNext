@@ -130,7 +130,7 @@
   --search-band: #eaeded; /* the band behind the search field; the field is --card-bg */
   --btn-primary: #ffd814; /* Add to cart and the other main buttons */
   --btn-primary-pressed: #f7ca00;
-  --btn-buy: #ffa41c; /* the stronger step: Proceed to review, Send order request, Buy again */
+  --btn-buy: #ffa41c; /* Ruling 432: only the final "Send order request" */
   --btn-buy-pressed: #fa8900;
   --btn-text: #0f1111; /* text on btn-primary and btn-buy */
   --btn-secondary: #ffffff; /* secondary buttons: white */
