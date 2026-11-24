@@ -260,9 +260,6 @@ function Banner({ d, s }: { d: Store; s: ShowcaseSection }) {
     '--bsc-block': line ? s.color : c.block,
     '--bsc-band': line ? '#232323' : c.band,
     '--bsc-fs': `${bannerTitleSize(s.title, 'phone')}px`,
-    '--bsc-fs-wide': `${bannerTitleSize(s.title, 'wide')}px`,
-    // the name's width in em (about 0.6 a letter): the wide title fits its column on one line
-    '--bsc-em': (0.6 * Math.max(4, s.title.length)).toFixed(2),
   } as CSSProperties;
   const lineName = s.line ? (kit?.lines.find((l) => l.key === s.line)?.name ?? s.title) : s.title;
   return (
@@ -328,8 +325,18 @@ export function ShowcaseBanners({
 }) {
   const list = d.showcase.sections.filter((s) => sectionInGroup(s, group));
   if (list.length === 0) return null;
+  // one banner-name size on a page, set by the longest name (about 0.6 em a letter), so every
+  // name fits its column on one line on a wide screen
+  const longest = Math.max(4, ...list.filter((s) => s.kind !== 'line').map((s) => s.title.length));
+  const fit = Math.min(...list.map((s) => bannerTitleSize(s.title, 'wide')));
   return (
-    <div className="bsc" onClickCapture={mark}>
+    <div
+      className="bsc"
+      onClickCapture={mark}
+      style={
+        { '--bsc-em': (0.6 * longest).toFixed(2), '--bsc-fs-wide': `${fit}px` } as CSSProperties
+      }
+    >
       {list.map((s) => (
         <Banner key={s.key} d={d} s={s} />
       ))}
