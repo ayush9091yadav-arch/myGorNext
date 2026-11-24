@@ -56,6 +56,8 @@ import {
 } from './useCatalogue';
 import { FilterBar, FilterPanel, FilterSheet } from './Filters';
 import { useBandHeight } from './useBandHeight';
+import { DenseRows, ViewToggle } from './DenseRows';
+import { useListViewPref } from './viewPref';
 import { NoResults, ResultRows, SearchFix, UnderRails } from './ResultRows';
 import { BrandLogo } from './BrandLogo';
 import './catalogue.css';
@@ -256,6 +258,9 @@ export function ProductList({
   const few = (data ?? last) !== undefined && (data ?? last)!.total <= FEW_RESULTS;
   const rows = wideRows(items.length) && !next;
   const bandTop = useBandHeight();
+  // Ruling 433 (review point 23): Grid | List at 1024 px and up, remembered per viewer
+  const view = useListViewPref();
+  const dense = view.shown === 'list';
 
   return (
     <section className={few ? 'page plist plist-few' : 'page plist'} aria-labelledby="t-plist">
@@ -290,6 +295,9 @@ export function ProductList({
             </a>
           )}
         </div>
+        {data && data.total > 0 && view.toggle && (
+          <ViewToggle view={view.shown} onChange={view.set} />
+        )}
         {data && data.total > 0 && (
           <label className="sort">
             <span>Sort by</span>
@@ -412,13 +420,15 @@ export function ProductList({
                 )
               ) : (
                 <>
-                  {rows ? (
+                  {dense ? (
+                    <DenseRows items={items} label="Products" />
+                  ) : rows ? (
                     <ResultRows items={items} />
                   ) : (
                     <ProductGrid items={items} label="Products" />
                   )}
                   <div className="plist-foot">
-                    {!rows && (
+                    {(!rows || dense) && (
                       <p className="plist-count" aria-live="polite">
                         Showing {items.length} of {data.total}
                       </p>
@@ -486,12 +496,14 @@ export function BoughtBefore() {
   const me = useMe();
   const q = useCatalogueHome();
   const items = byLastBought(q.state === 'ok' && q.data ? q.data.boughtBefore : []);
+  const view = useListViewPref();
   return (
     <section className="page plist" aria-labelledby="t-bought">
       <div className="page-head">
         <h1 id="t-bought" className="page-title" tabIndex={-1}>
           Bought before
         </h1>
+        {items.length > 0 && view.toggle && <ViewToggle view={view.shown} onChange={view.set} />}
       </div>
       <CatalogueNotice q={q} />
       {q.state === 'ok' && (
@@ -499,6 +511,8 @@ export function BoughtBefore() {
           {!can(me.role, 'catalogue.price') && <p className="cat-note">{NO_PRICE_ROLE}</p>}
           {items.length === 0 ? (
             <p className="empty">None of the products on your invoices is in the catalogue now.</p>
+          ) : view.shown === 'list' ? (
+            <DenseRows items={items} label="Bought before" />
           ) : (
             <ProductGrid items={items} label="Bought before" showLastBought />
           )}

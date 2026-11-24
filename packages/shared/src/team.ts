@@ -357,3 +357,24 @@ export const IssuePushAck = z.strictObject({
   name: z.string().min(1).max(64),
 });
 export type IssuePushAck = z.infer<typeof IssuePushAck>;
+
+/**
+ * Ruling 433 (review point 30): the line "Ask the price" calls for a "Price on request" product:
+ * its category's card (IT, CE or SDA: that category's desk line, ruling 139); for any other
+ * category (or an older API without one) the firm's one GroNext line when all of its team cards
+ * share one number. Else null: no button (a number is never made up).
+ */
+export function askPriceLine(
+  team: Team | undefined,
+  category: string | undefined,
+): { name: string; label: string; phone: string } | null {
+  if (!team) return null;
+  const own = TeamCategory.safeParse(category);
+  const card = own.success ? team.byCategory[own.data] : undefined;
+  if (card) return { name: card.name, label: card.line.label, phone: card.line.phone };
+  const phones = new Set(team.home.map((c) => c.line.phone));
+  const one = team.home[0];
+  return phones.size === 1 && one
+    ? { name: one.name, label: one.line.label, phone: one.line.phone }
+    : null;
+}

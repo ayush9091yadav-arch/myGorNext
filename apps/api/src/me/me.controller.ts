@@ -78,7 +78,8 @@ export class MeController {
       mobileLast4: fresh.person.mobile.slice(-4),
       firm: { id: firm.id, name: firm.name, code: firm.code },
       role: firm.role,
-      firms: fresh.firms.map(({ id, name, role }) => ({ id, name, role })),
+      // Ruling 433 (Switch firm): the card code for the "Choose firm" rows (no city: no source)
+      firms: fresh.firms.map(({ id, name, role, code }) => ({ id, name, role, code })),
       newDevice:
         banner === null
           ? null
@@ -136,6 +137,8 @@ export class MeController {
         createdAt: d.createdAt.toISOString(),
         lastUsedAt: d.lastUsedAt.toISOString(),
         current: d.id === s.deviceId,
+        // Ruling 433 (review point 61): how it signed in, for a device the label cannot name
+        kind: d.app ? ('app' as const) : ('browser' as const),
       })),
     };
   }

@@ -26,7 +26,8 @@ export class AccountController {
   async outstanding(@CurrentSession() s: SessionData): Promise<OutstandingResponse> {
     return this.repo.read(s, async (tx, { asOf, today }) =>
       OutstandingResponse.parse({
-        data: await this.repo.outstanding(tx, s.firmId, today),
+        // Ruling 433 (review point 55): no source holds a firm's virtual account or UPI ID yet
+        data: { ...(await this.repo.outstanding(tx, s.firmId, today)), payTo: null },
         asOf: asOf.toISOString(),
       }),
     );

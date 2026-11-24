@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  SWITCH_FAILED,
   can,
+  firmLineLabel,
   istToday,
+  switchedText,
   type AnnouncementLink,
   type AppShortcutId,
   type DocumentRow,
@@ -13,7 +16,6 @@ import {
 import { AccountScreen } from './account/AccountScreen';
 import { DocumentsScreen } from './account/DocumentsScreen';
 import { HomeScreen } from './account/HomeScreen';
-import { Icon } from './account/icons';
 import { NewLoginBanner } from './account/NewLoginBanner';
 import {
   PAGE_LABEL,
@@ -53,7 +55,8 @@ import { OrderingStack } from './ordering/OrderingStack';
 import { CartScreen } from './ordering/CartScreen';
 import { WishlistScreen } from './wishlist/WishlistScreen';
 import { AnnouncementBar } from './home/AnnouncementBar';
-import { DeliverToRow, FirmLine, deliverToLabel, phoneShowsStrip, useShipTo } from './home/TopBar';
+import { FirmLine, phoneShowsStrip, phoneView } from './home/TopBar';
+import { FirmSheet, FirmToast, OrderingForRow, showFirmToast } from './home/FirmSwitch';
 import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
 import { OfflineBar } from './offline/OfflineBar';
@@ -122,7 +125,6 @@ export function Home({ me }: { me: Me }) {
   }, []);
   const ordering = useOrderingState(mayOrder(me), openOrdering);
   const orderTop = orderStack[orderStack.length - 1];
-  const shipTo = useShipTo(mayOrder(me));
   // Ruling 388: the open stacks (Shop, account pages, documents, orders) for Android Back.
   const nav = useBackRoot();
 
@@ -366,17 +368,20 @@ export function Home({ me }: { me: Me }) {
   );
   useProtectedScreen(shielded);
 
-  const others = me.firms.filter((f) => f.id !== me.firm.id);
-  const doSwitch = async (firmId: string) => {
+  // Ruling 433 (Switch firm): the firm's name opens "Choose firm" (2+ firms only)
+  const multiFirm = me.firms.length > 1;
+  const doSwitch = async (firm: { id: string; name: string }) => {
     if (switching) return;
     setSwitching(true);
     setError('');
     // On success the session drops this tree at once and remounts it on the new firm, with
-    // the PDF cache emptied (Rulings 135, 136); nothing more to do here.
-    if (!(await switchFirm(firmId))) {
-      setError('The firm was not switched. Try again.');
+    // the PDF cache emptied (Rulings 135, 136); the new tree opens on Home.
+    if (!(await switchFirm(firm.id))) {
+      setError(SWITCH_FAILED);
       setSwitching(false);
+      return;
     }
+    showFirmToast(switchedText(firm.name, mayOrder(me)), firm.id);
   };
 
   const doLogout = async () => {
@@ -393,10 +398,6 @@ export function Home({ me }: { me: Me }) {
   // Search first, then "Deliver to", on Home and on Shop (owner 23-11-2026).
   const searchOnTop = (tab === 'home' || tab === 'shop') && mayShop && !notifying && !orderTop;
   const strip = phoneShowsStrip({ tab, page, orderTop, notifying, reporting });
-  // The firm list belongs to the strip: it closes when a screen without the strip opens.
-  useEffect(() => {
-    if (!strip) setPicking(false);
-  }, [strip]);
   // Ruling 411: the announcement bar, under "Deliver to", on Home and Shop only.
   const barOn = (tab === 'home' || tab === 'shop') && !notifying && !orderTop;
 
@@ -433,10 +434,13 @@ export function Home({ me }: { me: Me }) {
         {/* Review P1 point 12: the "Deliver to" row (the firm strip, with Switch firm) only on
             Home, the cart, checkout, the orders, Outstanding and Documents; else one 12 pt line. */}
         {strip ? (
-          <DeliverToRow
-            label={deliverToLabel(me.firm.name, shipTo)}
-            onPress={others.length > 0 ? () => setPicking((p) => !p) : undefined}
-            expanded={picking}
+          <OrderingForRow
+            label={firmLineLabel(
+              phoneView({ tab, page, orderTop, notifying, reporting }),
+              mayOrder(me),
+            )}
+            name={me.firm.name}
+            onPress={multiFirm ? () => setPicking(true) : undefined}
             right={
               searchOnTop ? undefined : <BellButton count={unread} onPress={openNotifications} />
             }
@@ -452,34 +456,17 @@ export function Home({ me }: { me: Me }) {
         {barOn && <AnnouncementBar onOpen={openAnnouncement} />}
       </View>
       {picking && (
-        <View style={[s.pick, { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
-          <Text style={s.pickLabel} accessibilityRole="header">
-            Switch firm
-          </Text>
-          {me.firms.map((f) => {
-            const current = f.id === me.firm.id;
-            return (
-              <Pressable
-                key={f.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${f.name}${current ? ', open now' : ''}`}
-                accessibilityState={{ selected: current, disabled: current || switching }}
-                disabled={current || switching}
-                onPress={() => void doSwitch(f.id)}
-                style={s.pickRow}
-              >
-                <View style={s.grow}>
-                  <Text style={s.pickName} numberOfLines={2}>
-                    {f.name}
-                  </Text>
-                  {current && <Text style={s.firmRole}>Open now</Text>}
-                </View>
-                {current && <Icon name="check" size={20} color={t.green700} />}
-              </Pressable>
-            );
-          })}
-          {switching && <Text style={s.firmRole}>Opening the firm…</Text>}
-        </View>
+        <FirmSheet
+          me={me}
+          items={ordering?.lines ?? 0}
+          busy={switching}
+          error={error}
+          onPick={(f) => void doSwitch(f)}
+          onClose={() => {
+            setPicking(false);
+            setError('');
+          }}
+        />
       )}
       {error !== '' && (
         <Text style={s.error} accessibilityRole="alert">
@@ -583,6 +570,7 @@ export function Home({ me }: { me: Me }) {
                                   onDocument={openDocument}
                                   onMessages={me.features.messages ? openNotifications : undefined}
                                   onLogout={() => void doLogout()}
+                                  onSwitchFirm={multiFirm ? () => setPicking(true) : undefined}
                                 />
                               ),
                             },
@@ -699,6 +687,7 @@ export function Home({ me }: { me: Me }) {
           </OrderingContext.Provider>
         </nav.Provider>
       </PhotoAuth.Provider>
+      <FirmToast firmId={me.firm.id} />
       <TabBar tabs={tabs} current={tab} onPick={go} cartLines={ordering?.lines ?? 0} />
     </View>
   );
@@ -711,25 +700,6 @@ const s = StyleSheet.create({
   top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   grow: { flex: 1 },
   hidden: { display: 'none' },
-  firmRole: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
-  pick: {
-    paddingTop: 8,
-    paddingBottom: 12,
-    backgroundColor: t.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line300,
-  },
-  pickLabel: { paddingVertical: 6, fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
-  pickRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: t.line200,
-  },
-  pickName: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   error: {
     padding: 12,
     fontFamily: fontFamily.regular,

@@ -45,6 +45,8 @@ export interface CardRow {
   is_back: boolean;
   /** Ruling 424: the stored key specs, for the card's spec line (null: none read). */
   card_specs: unknown;
+  /** Ruling 433 (review point 30): the item's category (its own, else its group's). */
+  card_category?: CategoryCode | null;
 }
 
 export interface ProductRow extends CardRow {
@@ -79,6 +81,8 @@ export const cardColumns = (today: string) => `
   (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
   i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from,
   i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new, i.specs AS card_specs,
+  COALESCE(i.category,
+           (SELECT cg.category FROM catalogue.item_group cg WHERE cg.id = i.group_id)) AS card_category,
   ${bestsellerSql('i', today)} AS is_bestseller,
   EXISTS (SELECT 1 FROM catalogue.item_presence ip
            WHERE ip.code = i.code AND ip.back_at IS NOT NULL

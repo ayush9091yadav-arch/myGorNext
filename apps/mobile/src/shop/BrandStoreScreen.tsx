@@ -54,7 +54,7 @@ import { cardGap, fontFamily, t } from '../theme';
 import { recordUsage, useUsageView } from '../usage';
 import { SORT_CHIP, mayPrice, sortChips, type ShopNav } from './model';
 import { m_ } from './ShopScreens';
-import { HeroCarousel, ShowcaseBlock, WelcomeHeader, storeKit } from './BrandShowcase';
+import { ShowcaseBlock, WelcomeHeader, storeKit } from './BrandShowcase';
 import { BackRow, CatalogueNotice, OfferTile, ProductGrid, UpdatedLine } from './ui';
 
 /** A brand's store, narrowed to one of its item groups when given (Ruling 418). */
@@ -361,8 +361,8 @@ function Bar({
 /**
  * Ruling 418 as Amazon's brand stores (Ruling 421; the `brand` Shop route). Review P1 points
  * 32-35: the brand panel, the store bar (pinned; tabs and search), then the grid with its sort
- * chips and Filters; under it "About <brand>'s range" opens the carousel and the bands (a band
- * only for 4+ models; none in a store under 8 products), then the brand's latest letters. The
+ * chips and Filters; under it "About <brand>'s range" opens the bands (Ruling 433: no carousel; a
+ * band only for 4+ models; none in a store under 8 products), then the brand's latest letters. The
  * brand's customer offers are only on the "Customer offers" tab. No Bestsellers / New launches /
  * Bundles rails. Read through the query cache, so it opens offline from the saved copy (Ruling
  * 396). Never stock; no ratings.
@@ -520,8 +520,7 @@ export function BrandStoreView({
     const q = words.trim();
     if (q) nav.open({ name: 'products', query: { q, brand: slug } });
   };
-  // Ruling 423: the hero slides, banners and line strips open the brand's list as they say
-  const kit = storeKit(d);
+  // Ruling 423: the banners and line strips open the brand's list as they say
   const shop = (target: Parameters<typeof showcaseQuery>[1]) => {
     mark('showcase');
     nav.open({ name: 'products', query: showcaseQuery(slug, target) });
@@ -599,9 +598,6 @@ export function BrandStoreView({
             </View>
           </Pressable>
         </Sheet>
-      )}
-      {has('showcase') && about && group === undefined && d.showcase.slides.length > 0 && (
-        <HeroCarousel slides={d.showcase.slides} kit={kit} onOpen={(x) => shop(x.target)} />
       )}
       {has('showcase') &&
         about &&

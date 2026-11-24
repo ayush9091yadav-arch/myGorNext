@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { DeviceList, type Device } from '@mygronext/shared';
+import { DeviceList, deviceName, type Device } from '@mygronext/shared';
 import { z } from 'zod';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { useSession } from '../session';
@@ -116,13 +116,17 @@ export function Devices() {
             <li key={d.id} className="device">
               <span className="device-ic" aria-hidden="true">
                 <Icon
-                  name={/iphone|android|phone|mobile|app/i.test(d.label) ? 'phone' : 'devices'}
+                  name={
+                    d.kind === 'app' || /iphone|android|phone|mobile|app/i.test(d.label)
+                      ? 'phone'
+                      : 'devices'
+                  }
                   size={22}
                 />
               </span>
               <div className="device-main">
                 <p className="device-name">
-                  <span>{d.label}</span>
+                  <span>{deviceName(d)}</span>
                   {d.current && <span className="tag">This device</span>}
                 </p>
                 <p className="device-meta">

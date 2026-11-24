@@ -18,6 +18,8 @@ const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
 const CARD_KEYS = [
   'brand',
   'bundle',
+  // Ruling 433 (review point 30): the category, for "Ask the price"
+  'category',
   'id',
   'isBack',
   'isBestseller',
@@ -284,6 +286,7 @@ describe('GET /v1/catalogue/home', () => {
       offerCount: 0,
       // Ruling 424: a name without a spec list reads no specs: no line
       specLine: null,
+      category: 'IT',
     });
   });
 
@@ -318,7 +321,9 @@ describe('GET /v1/catalogue/products', () => {
       expect(list.statusCode, role).toBe(200);
       for (const c of items(list)) expect(keys(c), role).toEqual(CARD_KEYS);
       const page = await get(s, `/v1/catalogue/products/${id('LB14I5')}`);
-      expect(keys(body(page).data), role).toEqual([...CARD_KEYS, ...PRODUCT_EXTRA].sort());
+      expect(keys(body(page).data), role).toEqual(
+        [...new Set([...CARD_KEYS, ...PRODUCT_EXTRA])].sort(),
+      );
       const home = await get(s, '/v1/catalogue/home');
       for (const res of [list, page, home]) {
         expect(res.body, role).not.toContain('"price');
@@ -424,7 +429,9 @@ describe('GET /v1/catalogue/products', () => {
       await get(await session(firmA, 'owner'), `/v1/catalogue/products/${id('LB14I5')}`),
     );
     // review P1 point 39: a price role also gets the GST rate the firm was last billed (or null)
-    expect(keys(page.data)).toEqual([...PRICED_KEYS, ...PRODUCT_EXTRA, 'gstPct'].sort());
+    expect(keys(page.data)).toEqual(
+      [...new Set([...PRICED_KEYS, ...PRODUCT_EXTRA, 'gstPct'])].sort(),
+    );
     expect(stockKeysIn(page)).toEqual([]);
   });
 

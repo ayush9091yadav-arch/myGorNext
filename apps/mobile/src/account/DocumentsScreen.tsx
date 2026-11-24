@@ -81,13 +81,16 @@ export function DocRow({
           </View>
           <Text style={o_.open}>{amount(x.total)}</Text>
         </View>
-        <View style={[o_.doc, d.left]}>
-          <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} />
-          <Text style={[o_.meta, d.when]} numberOfLines={1}>
+        {/* Ruling 433 (review point 50): Outstanding's row: the date left, one status chip
+            right; Documents' own part is the PDF below */}
+        <View style={o_.line}>
+          <Text style={[o_.meta, o_.fill]} numberOfLines={1}>
             {formatDmy(x.date)}
-            {x.code === 'IN' && x.dueOn !== null ? ` · Due ${formatDmy(x.dueOn)}` : ''}
           </Text>
-          {onOpen && <Icon name="chevron" size={16} color={t.ink600} />}
+          <View style={o_.right}>
+            <StatusBadge badge={statusBadge(x.status, x.dueOn, today)} soft />
+            {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
+          </View>
         </View>
         {x.code === 'IN' && !x.cancelled && <DeliveryChip delivery={x.delivery} />}
       </Pressable>

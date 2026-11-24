@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import {
+  BANNER_ASPECT,
   BANNER_CARD_OVERLAP,
   CatalogueHome,
   WishlistResponse,
@@ -24,6 +25,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { orderingApi } from '../ordering/api';
 import type { ShopRoute } from '../shop/model';
 import { recordUsage } from '../usage';
+import { SkeletonBlock, SkeletonPulse } from '../ui/Skeleton';
 import { BannerCarousel, HeroCardsView, ShortcutRowView, type ShortcutTile } from './Hero';
 
 /** Where a banner opens on the phone (a Shop screen). */
@@ -190,10 +192,19 @@ export function HomeHero({
     shop?.(bannerRoute(b.target));
   };
   const banners = shop ? (h?.banners ?? []) : [];
+  // Ruling 433 (review point 13): while the banners load, a grey box the banner's own size
+  // (BANNER_ASPECT, shared with the web's --hero-ratio-phone), the cards over its foot.
+  const loadingHero = shop !== undefined && qh.state === 'loading';
+  const { width } = useWindowDimensions();
 
   return (
     <View>
       <ShortcutRowView tiles={tiles} onOpen={openShortcut} />
+      {loadingHero && (
+        <SkeletonPulse label="Loading the highlights">
+          <SkeletonBlock width={width} height={Math.round(width / BANNER_ASPECT)} radius={0} />
+        </SkeletonPulse>
+      )}
       {banners.length > 0 && (
         <BannerCarousel
           banners={banners}
@@ -201,7 +212,9 @@ export function HomeHero({
           onShown={(b) => recordUsage('banner_view', b.id)}
         />
       )}
-      <View style={banners.length > 0 ? { marginTop: -BANNER_CARD_OVERLAP } : undefined}>
+      <View
+        style={banners.length > 0 || loadingHero ? { marginTop: -BANNER_CARD_OVERLAP } : undefined}
+      >
         <HeroCardsView cards={cards} onOpen={openCard} />
       </View>
     </View>

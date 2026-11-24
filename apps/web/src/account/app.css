@@ -4014,3 +4014,530 @@ h2[tabindex='-1']:focus {
     grid-area: note;
   }
 }
+
+/* Ruling 433 (review point 55): "How to pay" (only with the firm's account or UPI ID) */
+.how-to-pay .htp-lead {
+  margin: 0 0 8px;
+  color: var(--ink-700);
+  font-size: 14px;
+}
+.htp-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.htp-line dt {
+  color: var(--ink-600);
+  font-size: 12px;
+}
+.htp-line dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.htp-value {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.htp-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--btn-secondary-edge);
+  border-radius: var(--r-pill);
+  background: var(--btn-secondary);
+  color: var(--btn-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.htp-copy:hover {
+  background: var(--btn-secondary-pressed);
+}
+
+/* ---------------- Ruling 433 (review point 50): one invoice row ----------------
+   Outstanding, Documents and Deliveries draw an invoice alike: the type chip and number, the
+   date, the amount on the right and one status chip; each page adds only its own part
+   (.inv-own: Outstanding's due date, Documents' PDF; .inv-line: Deliveries' step; .inv-of:
+   Outstanding's "of ₹x" for a part-paid bill). A computer keeps the tables' columns (Document,
+   Date, …, the amount, the page's own); a phone (and Deliveries everywhere) uses the grid. */
+.inv-row {
+  --inv-gap: 4px 10px;
+}
+.dlv-card.inv-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'doc doc amt'
+    'date status own'
+    'line line line';
+  align-items: center;
+  gap: var(--inv-gap);
+  min-height: 64px;
+}
+.dlv-card.inv-row .inv-doc {
+  grid-area: doc;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dlv-card.inv-row .inv-amt {
+  grid-area: amt;
+  justify-self: end;
+  font-size: 16px;
+  font-weight: 700;
+}
+.dlv-card.inv-row .inv-date {
+  grid-area: date;
+  font-size: 12px;
+  color: var(--ink-600);
+}
+.dlv-card.inv-row .inv-status {
+  grid-area: status;
+}
+.dlv-card.inv-row .inv-own {
+  grid-area: own;
+  justify-self: end;
+}
+.dlv-card.inv-row .inv-line {
+  grid-area: line;
+  margin: 0;
+  font-size: 13px;
+}
+.dlv-card.inv-row .inv-of {
+  grid-area: line;
+}
+@media (max-width: 767px) {
+  .rows tr.row.inv-row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'doc doc amt'
+      'date status own'
+      'of of of';
+    gap: var(--inv-gap);
+    min-height: 64px;
+    border-left: 0;
+  }
+  .rows .inv-row td.inv-doc,
+  .rows .inv-row td.inv-amt,
+  .rows .inv-row td.inv-date,
+  .rows .inv-row td.inv-status,
+  .rows .inv-row td.inv-own {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .rows .inv-row td.inv-doc {
+    grid-area: doc;
+  }
+  .rows .inv-row td.inv-amt {
+    grid-area: amt;
+    justify-self: end;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .rows .inv-row td.inv-date {
+    grid-area: date;
+    font-size: 12px;
+    color: var(--ink-600);
+  }
+  .rows .inv-row td.inv-status {
+    grid-area: status;
+  }
+  .rows .inv-row td.inv-own {
+    grid-area: own;
+    justify-self: end;
+    font-size: 12px;
+  }
+  .rows .inv-row td.inv-due {
+    display: none;
+  }
+  /* Outstanding's due date on a phone row says what it is (the bill's date sits left) */
+  .rows .inv-row td.c-due.inv-own:not(.c-none):not(.c-overdue)::before {
+    content: 'Due ';
+  }
+  .rows .inv-row td.inv-of {
+    grid-area: of;
+    justify-self: end;
+    font-size: 12px;
+    color: var(--ink-600);
+  }
+  .rows .inv-row td.inv-of.c-same {
+    display: none;
+  }
+}
+
+/* ---------------- Ruling 433: Switch firm (review point 81; amends Ruling 432(a)) ----------------
+   The firm's name is the control: "Ordering for: <firm> ▾" ("Showing:" on the orders,
+   Outstanding and Documents). Phone widths: one slim 36 px line under the search on the strip's
+   pages (44 px to tap). A computer: the same control in the band, on every page; no strip. */
+.firm-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+}
+button.firm-line {
+  cursor: pointer;
+}
+.firm-line > .ic:first-child {
+  flex: none;
+  color: var(--ink-700);
+}
+.fl-label {
+  flex: none;
+  color: #565959;
+}
+.fl-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  color: #0f1111;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fl-down {
+  flex: none;
+  color: var(--ink-700);
+}
+.firm-strip .firm-strip-in {
+  position: relative;
+  min-height: 36px;
+}
+/* a 44 px tap area around the 36 px line */
+.firm-strip button.firm-line::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.band-firm-ctl {
+  display: none;
+}
+@media (min-width: 768px) {
+  .firm-strip,
+  .band-firm {
+    display: none;
+  }
+  .band-firm-ctl {
+    display: flex;
+    /* the label and name keep their room on every page (the name up to 280 px); the search
+       gives way */
+    flex: none;
+    width: auto;
+    max-width: 380px;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: 8px;
+  }
+  .band-firm-ctl .fl-name {
+    max-width: 280px;
+  }
+  button.band-firm-ctl:hover {
+    background: var(--tile-50);
+  }
+}
+
+/* "Choose firm": a bottom sheet on a phone, a centred 360 px dialog on a computer */
+.fs-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(15, 17, 17, 0.45);
+}
+.fs-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 80vh;
+  padding: 4px 0 calc(12px + var(--sa-bot));
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-pop);
+}
+.fs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px var(--gut);
+}
+.fs-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.fs-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-700);
+  cursor: pointer;
+}
+.fs-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 4px var(--gut) 8px;
+}
+.fs-search .ic {
+  position: absolute;
+  left: 12px;
+  color: var(--ink-700);
+}
+.fs-search input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px 0 38px;
+  border: 1px solid var(--btn-secondary-edge);
+  border-radius: var(--r-search);
+  font: inherit;
+  font-size: 16px;
+}
+.fs-list {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.fs-list li + li {
+  border-top: 1px solid var(--line-200);
+}
+.fs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px var(--gut);
+  border: 0;
+  background: none;
+  color: var(--ink-900);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fs-row:not(:disabled):hover {
+  background: var(--tile-50);
+}
+.fs-row:disabled {
+  cursor: default;
+}
+.fs-row.is-current {
+  color: var(--ink-900);
+}
+.fs-row-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.fs-row-name {
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.fs-row-sub {
+  font-size: 13px;
+  color: #565959;
+}
+.fs-current {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--status-ok);
+}
+.fs-none {
+  padding: 16px var(--gut);
+  color: var(--ink-600);
+}
+.fs-ask {
+  padding: 8px var(--gut) 4px;
+}
+.fs-ask-text {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 21px;
+}
+.fs-ask-btns {
+  display: grid;
+  gap: 10px;
+}
+.app .fs-ask-btns .btn.primary {
+  min-height: 44px;
+  margin: 0;
+  border-radius: var(--r-pill);
+  background: var(--btn-primary);
+  color: var(--btn-text);
+  font-weight: 600;
+}
+.fs-stay {
+  min-height: 44px;
+  border: 1px solid var(--btn-secondary-edge);
+  border-radius: var(--r-pill);
+  background: var(--btn-secondary);
+  color: var(--btn-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fs-error {
+  margin: 8px var(--gut) 0;
+}
+@media (min-width: 768px) {
+  .fs-scrim {
+    align-items: center;
+  }
+  .fs-sheet {
+    width: 360px;
+    max-height: 70vh;
+    padding-bottom: 12px;
+    border-radius: var(--r-sheet);
+  }
+}
+
+/* "Now ordering for <firm>": above the tab bar, 4 seconds; a white card (dark stays in the hero) */
+.fs-toast .ic {
+  color: var(--status-ok);
+}
+.fs-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(72px + var(--sa-bot));
+  z-index: 61;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-pill);
+  background: var(--card-bg);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 600;
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-pop);
+}
+@media (min-width: 768px) {
+  .fs-toast {
+    bottom: 32px;
+  }
+}
+/* Ruling 433: You's "Switch firm" row above Log out (2+ firms), its firm as the second line */
+.you-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-200);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  color: var(--ink-900);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.you-switch-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.you-switch-sub {
+  overflow: hidden;
+  font-size: 13px;
+  color: #565959;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu .menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.menu .menu-btn:hover {
+  background: var(--tile-50);
+}
+/* Ruling 433: You's "Switch firm" row above Log out (2+ firms), its firm as the second line */
+.you-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-200);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  color: var(--ink-900);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.you-switch-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.you-switch-sub {
+  overflow: hidden;
+  font-size: 13px;
+  color: #565959;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu .menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.menu .menu-btn:hover {
+  background: var(--tile-50);
+}

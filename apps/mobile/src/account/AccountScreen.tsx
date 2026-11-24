@@ -21,6 +21,7 @@ import {
   type Device,
   type DocumentRow,
   type Me,
+  deviceName,
 } from '@mygronext/shared';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { fontFamily, home, r, t, TARGET } from '../theme';
@@ -102,7 +103,7 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
             </View>
             <View style={a.deviceMain}>
               <View style={a.deviceName}>
-                <Text style={a.name}>{d.label}</Text>
+                <Text style={a.name}>{deviceName(d)}</Text>
                 {d.current && (
                   <View style={a.tag}>
                     <Text style={a.tagText}>This device</Text>
@@ -115,7 +116,7 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={d.current ? 'Log out this device' : `Log out ${d.label}`}
+                accessibilityLabel={d.current ? 'Log out this device' : `Log out ${deviceName(d)}`}
                 disabled={busy !== null}
                 onPress={() => void logOutOne(d)}
                 style={a.act}
@@ -165,12 +166,14 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
   );
 }
 
-export type LinkKey = 'devices' | 'messages' | 'report' | 'logout';
+export type LinkKey = 'devices' | 'messages' | 'report' | 'switch' | 'logout';
 
 export interface YouLink {
   key: LinkKey;
   label: string;
   icon: IconName;
+  /** A second line (Switch firm: the firm open now). */
+  sub?: string;
 }
 
 /**
@@ -194,6 +197,17 @@ export function youLinks(messages: boolean): YouLink[] {
 /** Log out: the one place it lives, the bottom of You (Ruling 417; review P1 point 59). */
 export const LOGOUT_LINK: YouLink = { key: 'logout', label: 'Log out', icon: 'back' };
 
+/**
+ * Ruling 433 (Switch firm; amends Ruling 432(c)): for 2+ firms, "Switch firm" directly above Log
+ * out, the firm open now as its second line; it opens the same "Choose firm" sheet.
+ */
+export const switchFirmLink = (firm: string): YouLink => ({
+  key: 'switch',
+  label: 'Switch firm',
+  icon: 'switch',
+  sub: firm,
+});
+
 /** The list rows: 48pt, icon, words and a chevron. Pure, for tests. */
 export function YouLinkList({
   items,
@@ -207,7 +221,7 @@ export function YouLinkList({
       {items.map((x, i) => (
         <Pressable
           key={x.key}
-          accessibilityRole={x.key === 'logout' ? 'button' : 'link'}
+          accessibilityRole={x.key === 'logout' || x.key === 'switch' ? 'button' : 'link'}
           onPress={() => onPick(x.key)}
           style={[a.link, i > 0 && a.linkSep]}
         >
@@ -215,7 +229,16 @@ export function YouLinkList({
           <View style={a.linkIc}>
             <Icon name={x.icon} size={18} color={home.icon} />
           </View>
-          <Text style={a.linkText}>{x.label}</Text>
+          {x.sub ? (
+            <View style={a.linkTwo}>
+              <Text style={a.linkText}>{x.label}</Text>
+              <Text style={a.linkSub} numberOfLines={1}>
+                {x.sub}
+              </Text>
+            </View>
+          ) : (
+            <Text style={a.linkText}>{x.label}</Text>
+          )}
           <Icon name="chevron" size={16} color={t.ink500} />
         </Pressable>
       ))}
@@ -390,6 +413,7 @@ export function AccountScreen({
   onDocument,
   onMessages,
   onLogout,
+  onSwitchFirm,
 }: {
   me: Me;
   today: string;
@@ -406,6 +430,8 @@ export function AccountScreen({
   /** Message settings (only while messages are on). */
   onMessages?: () => void;
   onLogout?: () => void;
+  /** Ruling 433: 2+ firms only; opens "Choose firm". */
+  onSwitchFirm?: () => void;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
   const devicesAt = useRef(0);
@@ -413,6 +439,7 @@ export function AccountScreen({
     if (k === 'devices') scroll.current?.scrollTo({ y: devicesAt.current, animated: true });
     else if (k === 'messages') onMessages?.();
     else if (k === 'report') onReport();
+    else if (k === 'switch') onSwitchFirm?.();
     else onLogout?.();
   };
   const pickButton = (b: YouButton) => {
@@ -461,16 +488,13 @@ export function AccountScreen({
         <RecentInvoices today={today} onOpen={onDocument} onAll={() => go('documents')} />
       )}
 
-      <Sheet label="Your payments">
-        <SectionHeader title="Your payments" />
-        <View style={a.nest}>
-          <Text style={a.nestTitle}>Cheques in hand</Text>
-          {cheques.length === 0 ? (
-            <Text style={h.sub}>
-              {qo.state === 'ok' ? 'No cheques waiting to clear' : 'Loading…'}
-            </Text>
-          ) : (
-            cheques.slice(0, 3).map((c) => (
+      {/* Ruling 433 (review point 60): only when a cheque is waiting to clear */}
+      {cheques.length > 0 && (
+        <Sheet label="Your payments">
+          <SectionHeader title="Your payments" />
+          <View style={a.nest}>
+            <Text style={a.nestTitle}>Cheques in hand</Text>
+            {cheques.slice(0, 3).map((c) => (
               <View key={c.id} style={a.nestTile}>
                 <Icon name="cheque" size={22} color={t.ink700} />
                 <View>
@@ -481,10 +505,10 @@ export function AccountScreen({
                   </Text>
                 </View>
               </View>
-            ))
-          )}
-        </View>
-      </Sheet>
+            ))}
+          </View>
+        </Sheet>
+      )}
 
       <View
         onLayout={(e) => {
@@ -504,7 +528,10 @@ export function AccountScreen({
       {/* Ruling 417, review P1 point 59: Log out only here, the last row of You. */}
       {onLogout && (
         <Sheet label="Log out" dense>
-          <YouLinkList items={[LOGOUT_LINK]} onPick={pickLink} />
+          <YouLinkList
+            items={onSwitchFirm ? [switchFirmLink(me.firm.name), LOGOUT_LINK] : [LOGOUT_LINK]}
+            onPick={pickLink}
+          />
         </Sheet>
       )}
       {/* Ruling 350: the myGroNext logo lives here (and on the login screen) only. */}
@@ -615,6 +642,8 @@ const a = StyleSheet.create({
   },
   linkSep: { borderTopWidth: 1, borderTopColor: t.line200 },
   linkText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
+  linkTwo: { flex: 1, gap: 2 },
+  linkSub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   lede: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   stat3: { flexDirection: 'row', borderWidth: 1, borderColor: t.line300, borderRadius: r.card },
   stat: { flex: 1, gap: 6, padding: 12 },

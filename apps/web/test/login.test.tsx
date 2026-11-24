@@ -158,13 +158,12 @@ describe('phone step', () => {
       ],
     });
     render(<LoginPage onDone={() => undefined} />);
-    // Design change 1: the button is always enabled and the number is checked on tap.
+    // Ruling 433 (review point 68, amends design change 1): grey until ten digits are typed.
+    expect(getCode()).toBeDisabled();
     await user.type(mobileInput(), '982500000');
-    expect(getCode()).toBeEnabled();
-    await user.click(getCode());
+    expect(getCode()).toBeDisabled();
+    await user.keyboard('{Enter}');
     expect(posts('/auth/otp/request')).toHaveLength(0);
-    expect(screen.getByText('Enter all 10 digits of your mobile number.')).toBeInTheDocument();
-    expect(mobileInput()).toHaveAttribute('aria-invalid', 'true');
     // The 10th digit: Enter submits, the button shows the spinner and ignores repeat taps.
     await user.type(mobileInput(), '0{Enter}');
     await waitFor(() => expect(posts('/auth/otp/request')).toHaveLength(1));

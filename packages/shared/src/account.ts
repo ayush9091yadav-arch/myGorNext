@@ -44,6 +44,47 @@ export type OpenItem = z.infer<typeof OpenItem>;
  * Outstanding: the open documents and cheques in hand only. Ruling 399: no ledger balance or
  * ledger tie (pending TDS or JE entries could make a ledger figure look wrong).
  */
+/**
+ * Ruling 433 (review point 55): where the firm pays GroNext: its virtual account and/or UPI ID.
+ * No payment gateway and no "Pay now" (owner): the dealer pays from their own bank or UPI app.
+ * Today nothing in SAP, Sales Connect or the portal holds these per firm, so the API sends null
+ * and the "How to pay" card stays hidden until a source is added.
+ */
+export const PayTo = z.object({
+  virtualAccount: z
+    .object({
+      bankName: z.string().min(1).max(80),
+      accountName: z.string().min(1).max(120),
+      accountNumber: z.string().regex(/^[0-9A-Z]{6,34}$/),
+      ifsc: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/),
+    })
+    .optional(),
+  upiId: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.-]{1,63}$/)
+    .optional(),
+});
+export type PayTo = z.infer<typeof PayTo>;
+
+/** The "How to pay" lines in order (label, value); empty when there is nothing to show. */
+export function payToLines(
+  p: PayTo | null | undefined,
+): { key: string; label: string; value: string }[] {
+  if (!p) return [];
+  const v = p.virtualAccount;
+  return [
+    ...(v
+      ? [
+          { key: 'name', label: 'Account name', value: v.accountName },
+          { key: 'number', label: 'Account number', value: v.accountNumber },
+          { key: 'ifsc', label: 'IFSC', value: v.ifsc },
+          { key: 'bank', label: 'Bank', value: v.bankName },
+        ]
+      : []),
+    ...(p.upiId ? [{ key: 'upi', label: 'UPI ID', value: p.upiId }] : []),
+  ];
+}
+
 export const Outstanding = z.object({
   overdue: Money,
   dueIn7: Money,
@@ -51,6 +92,8 @@ export const Outstanding = z.object({
   chequesInHand: Money,
   total: Money,
   items: z.array(OpenItem),
+  /** Ruling 433 (review point 55): null until a source exists; an older API sends none. */
+  payTo: PayTo.nullable().optional(),
 });
 export type Outstanding = z.infer<typeof Outstanding>;
 export const OutstandingResponse = withAsOf(Outstanding);

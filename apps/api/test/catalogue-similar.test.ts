@@ -17,6 +17,7 @@ const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
 const CARD_KEYS = [
   'brand',
   'bundle',
+  'category',
   'id',
   'isBack',
   'isBestseller',

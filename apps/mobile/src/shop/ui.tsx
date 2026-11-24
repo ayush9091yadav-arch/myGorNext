@@ -51,6 +51,7 @@ import { apiUrl } from '../api/client';
 import { BadgeList, CardBadges, badgeWords } from './Badges';
 import { PrefetchFirst } from './prefetch';
 import { QuickAdd } from '../ordering/ui';
+import { AskPrice, onRequest } from './AskPrice';
 import { ErrorState } from '../ui/EmptyState';
 import { Icon, type IconName } from '../account/icons';
 import { istParts } from '../account/ui';
@@ -346,6 +347,8 @@ export function ProductTile({
           </ClampedName>
         )}
         <CardPrice p={p} />
+        {/* Ruling 433 (review point 30): "Price on request" has a next step */}
+        {onRequest(p) && <AskPrice name={p.name} category={p.category} />}
       </View>
     </Pressable>
   );
@@ -404,6 +407,12 @@ export function ProductRow({
       {addable && priceView(p)?.kind === 'price' && (
         <View style={u.rowAdd}>
           <QuickAdd productId={p.id} name={p.name} />
+        </View>
+      )}
+      {/* Ruling 433 (review point 30) */}
+      {onRequest(p) && (
+        <View style={u.rowAdd}>
+          <AskPrice name={p.name} category={p.category} />
         </View>
       )}
     </View>

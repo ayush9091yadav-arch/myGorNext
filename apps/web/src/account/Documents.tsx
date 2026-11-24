@@ -320,10 +320,10 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
                   <thead role="rowgroup">
                     <tr role="row">
                       <th scope="col" role="columnheader">
-                        Date
+                        Document
                       </th>
                       <th scope="col" role="columnheader">
-                        Document
+                        Date
                       </th>
                       <th scope="col" role="columnheader">
                         Due date
@@ -365,15 +365,12 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
                           <tr
                             role="row"
                             className={cx(
-                              'row',
+                              'row inv-row',
                               d.cancelled && 'void',
                               mayPdf && !d.pdf && 'no-file',
                             )}
                           >
-                            <td role="cell" className="c-date">
-                              {formatDmy(d.date)}
-                            </td>
-                            <td role="cell" className="c-doc">
+                            <td role="cell" className="c-doc inv-doc">
                               <TypeChip code={d.code} />
                               <button
                                 type="button"
@@ -387,17 +384,20 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
                                 <DeliveryChip delivery={d.delivery} />
                               )}
                             </td>
-                            <td role="cell" className={cx('c-due', !d.dueOn && 'c-none')}>
+                            <td role="cell" className="c-date inv-date">
+                              {formatDmy(d.date)}
+                            </td>
+                            <td role="cell" className={cx('c-due inv-due', !d.dueOn && 'c-none')}>
                               {d.dueOn ? formatDmy(d.dueOn) : '—'}
                             </td>
-                            <td role="cell" className="c-status">
+                            <td role="cell" className="c-status inv-status">
                               <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} />
                             </td>
-                            <td role="cell" className="num c-open">
+                            <td role="cell" className="num c-open inv-amt">
                               {formatAmount(d.total)}
                             </td>
                             {mayPdf && (
-                              <td role="cell" className="num c-pdf">
+                              <td role="cell" className="num c-pdf inv-own">
                                 {d.pdf ? (
                                   <button
                                     type="button"

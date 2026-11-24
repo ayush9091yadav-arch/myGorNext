@@ -535,7 +535,7 @@
 }
 .hh-slide a {
   position: relative;
-  aspect-ratio: 390 / 320;
+  aspect-ratio: var(--hero-ratio-phone);
   align-items: center;
   padding: 18px 16px calc(84px + 26px) 20px;
   color: var(--stage-ink);
@@ -687,7 +687,7 @@
   }
   .hh-slide a {
     aspect-ratio: auto;
-    height: 420px;
+    height: var(--hero-h-wide);
     padding: 40px 6% calc(96px + 36px);
     align-items: center;
   }
@@ -776,4 +776,22 @@
 .hh-card a {
   border-top: 3px solid var(--band, transparent);
   box-shadow: var(--shadow-float);
+}
+
+/* Ruling 433 (review point 13): while the banners load, a grey box the hero's own size
+   (--hero-ratio-phone / --hero-h-wide), so the page does not drop when they come. */
+.hh-skel {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--hero-ratio-phone);
+  height: auto;
+  border-radius: 0;
+}
+@media (min-width: 768px) {
+  .hh-skel {
+    max-width: 1500px;
+    margin-inline: auto;
+    aspect-ratio: auto;
+    height: var(--hero-h-wide);
+  }
 }

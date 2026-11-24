@@ -42,6 +42,7 @@ import { useMe } from '../session';
 import { recordUsage } from '../usage';
 import { formatInr } from './format';
 import { Icon, type IconName } from './icons';
+import { SkeletonBlock } from './Skeleton';
 import { cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 import './home-hero.css';
@@ -492,7 +493,16 @@ export function HomeHero() {
   return (
     <div className="hh">
       <ShortcutRow tiles={tiles} />
-      {banners.length > 0 ? (
+      {qh.state === 'loading' ? (
+        /* Ruling 433 (review point 13): the hero's box while its banners load (one size, the
+           --hero-* tokens), the cards over its foot as they will sit */
+        <div className="hh-stage" aria-busy="true">
+          <div className="hh-carousel">
+            <SkeletonBlock className="hh-skel" />
+          </div>
+          <HeroCards cards={cards} />
+        </div>
+      ) : banners.length > 0 ? (
         <div className="hh-stage">
           <BannerCarousel banners={banners} />
           <HeroCards cards={cards} />

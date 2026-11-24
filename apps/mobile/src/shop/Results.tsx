@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AskPrice, onRequest } from './AskPrice';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   cardBadges,
@@ -117,6 +118,7 @@ export function ResultRowView({
         )
       )}
       {addable && priceView(p)?.kind === 'price' && <QuickAdd productId={p.id} name={p.name} />}
+      {onRequest(p) && <AskPrice name={p.name} category={p.category} />}
     </View>
   );
 }

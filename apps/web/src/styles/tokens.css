@@ -99,6 +99,10 @@
   --hero-step-hover: #0f11110f;
   --shadow-hero-card: 0 2px 8px -2px rgba(15, 17, 17, 0.16);
   /* Ruling 427: the banners' stages (dark only inside a banner) */
+  /* Ruling 433 (review point 13): the Home hero's box, ONE place for the hero and its skeleton.
+     Phone: the width times this ratio (320 px at 390); a computer (768 px and up): this height. */
+  --hero-ratio-phone: 390 / 320;
+  --hero-h-wide: 420px;
   --stage-base: #0b0f14;
   --stage-ink: #ffffff;
   --stage-scrim-strong: rgb(11 15 20 / 94%);

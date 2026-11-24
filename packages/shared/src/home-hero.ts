@@ -25,6 +25,8 @@ export const BANNER_AUTO_MS = 5000;
 /**
  * The phone's banner box, width / height (390 x 320; Ruling 427, was 280): tall as Amazon's, so the card row can sit
  * over its foot (BANNER_CARD_OVERLAP px) and the words and the photo still have room above it.
+ * Ruling 433: the one size of the hero and of its loading skeleton; the web mirrors it as the CSS
+ * var --hero-ratio-phone (tokens.css), with --hero-h-wide (420 px) on a computer.
  */
 export const BANNER_ASPECT = 390 / 320;
 

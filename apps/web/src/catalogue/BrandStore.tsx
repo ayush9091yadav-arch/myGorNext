@@ -34,7 +34,6 @@ import {
   welcomeTitle,
   storeBands,
   aboutRangeLabel,
-  artImage,
   storeStage,
   type BrandStore as Store,
   type BrandStoreSection,
@@ -50,7 +49,7 @@ import { useMe } from '../session';
 import { recordUsage, useUsageView } from '../usage';
 import { OfferCard } from './OfferCard';
 import { BrandLogo } from './BrandLogo';
-import { ArtPicture, HeroCarousel, ShowcaseBanners } from './BrandShowcase';
+import { ShowcaseBanners } from './BrandShowcase';
 import { CatalogueAsOf, CatalogueNotice, ProductCard } from './ProductCard';
 import { listHash, productsPath, useBrandStore, useCatalogueQuery } from './useCatalogue';
 import './brand-store.css';
@@ -336,8 +335,8 @@ const today = (): string => {
  */
 function WelcomeHeader({ d, priced }: { d: Store; priced: boolean }) {
   const kit = kitByKey(d.showcase.kit ?? '')!;
-  const shown = d.showcase.slides.flatMap((s) => (s.image ? [s.image.wide, s.image.narrow] : []));
-  const stage = storeStage(kit.key, shown, today());
+  // Ruling 433 (review point 36): the stage's colours only; no lifestyle picture leads the store
+  const stage = storeStage(kit.key, [], today());
   // two sizes: the phone's chip and the wide screen's
   const logo = (
     <>
@@ -359,21 +358,11 @@ function WelcomeHeader({ d, priced }: { d: Store; priced: boolean }) {
   );
   return (
     <header
-      className={cx('mod bs-hero bsw', stage.art !== null && 'has-art')}
+      className="mod bs-hero bsw"
       aria-labelledby="t-brand"
       style={{ '--bsw-glow': stage.glow } as CSSProperties}
     >
-      {stage.art !== null ? (
-        <span className="bsw-art" aria-hidden="true">
-          <ArtPicture
-            img={{ ...artImage(stage.art), alt: '' }}
-            sizes="(min-width: 1500px) 1500px, 100vw"
-            eager
-          />
-        </span>
-      ) : (
-        <span className="bsw-glow" aria-hidden="true" />
-      )}
+      <span className="bsw-glow" aria-hidden="true" />
       <span className="bsw-logo">
         {d.showcase.logo || kit.logo !== null ? logo : <Wordmark name={kit.name} />}
       </span>
@@ -517,7 +506,7 @@ function StoreBar({
  * Ruling 418, as Amazon's brand stores (Ruling 421; `#brand/<slug>`). Review P1 points 32-35:
  * the brand panel, the sticky store bar (tabs and search), then the grid with its sort and
  * filters ("All products", or the picked group); under it "About <brand>'s range" opens the
- * carousel and the bands (a band only for 4+ models; none in a store under 8 products), then the
+ * bands (Ruling 433: no carousel) (a band only for 4+ models; none in a store under 8 products), then the
  * brand's latest letters. The brand's customer offers are only on the "Customer offers" tab. No
  * Bestsellers / New launches / Bundles rails (the sort and filters do it). Prices only for price
  * roles; never stock; no ratings.
@@ -631,9 +620,6 @@ export function BrandStorePage({ slug }: { slug: string }) {
           </button>
           {about && (
             <div id="bs-range" className="bs-range">
-              {group === undefined && (
-                <HeroCarousel d={d} slides={d.showcase.slides} mark={() => mark('showcase')} />
-              )}
               <ShowcaseBanners d={d} sections={bands} mark={() => mark('showcase')} />
             </div>
           )}
