@@ -34,6 +34,7 @@ import {
   type ProductCard,
   type Role,
   visitStoreLabel,
+  brandRule,
   modelText,
   productShare,
   type ShareableProduct,
@@ -46,7 +47,8 @@ import { WishButton } from '../wishlist/WishlistScreen';
 import { Sheet } from '../account/ui';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
-import { fontFamily, t } from '../theme';
+import { fontFamily, lift, t } from '../theme';
+import { BrandLogo, hasLogo } from './BrandLogo';
 import { PageBadges } from './Badges';
 import { mayPrice, type ShopNav, type ShopRoute } from './model';
 import { RailFetch, RailSheet } from './Landing';
@@ -270,6 +272,7 @@ export function ProductView({
   const model = modelText(p.model);
   const partNo = specValue(p.partNo);
   const about = aboutItem(p.name);
+  const rule = brandRule(p.brandSlug);
   return (
     <>
       <Sheet label="Product">
@@ -278,10 +281,21 @@ export function ProductView({
         {p.brandSlug ? (
           <Pressable
             accessibilityRole="link"
+            accessibilityLabel={visitStoreLabel(p.brand)}
             hitSlop={8}
             onPress={() => onOpen({ name: 'brand', slug: p.brandSlug ?? '', title: p.brand })}
+            style={[
+              p_.storeRow,
+              rule !== null && { borderLeftWidth: 4, borderLeftColor: rule, paddingLeft: 10 },
+            ]}
           >
-            <Text style={[p_.brand, p_.store]}>{visitStoreLabel(p.brand)}</Text>
+            {/* Ruling 429: the brand's 4 px colour block and its logo on a white chip */}
+            {hasLogo(p.brandSlug) && (
+              <View style={p_.storeChip}>
+                <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} />
+              </View>
+            )}
+            <Text style={[p_.brand, p_.store, p_.storeText]}>{visitStoreLabel(p.brand)}</Text>
           </Pressable>
         ) : (
           <Text style={p_.brand}>{p.brand}</Text>
@@ -308,8 +322,11 @@ export function ProductView({
             )}
           </View>
         )}
-        <PriceBlock p={p} priced={mayPrice(role)} />
-        {add !== undefined && priceView(p)?.kind === 'price' && add}
+        {/* Ruling 429: the price box as a floating white card */}
+        <View style={p_.buyCard}>
+          <PriceBlock p={p} priced={mayPrice(role)} />
+          {add !== undefined && priceView(p)?.kind === 'price' && add}
+        </View>
         <BundleBlock p={p} />
         <ProductOffers p={p} role={role} onOpen={onOpen} />
       </Sheet>
@@ -573,6 +590,24 @@ const p_ = StyleSheet.create({
   dotOn: { backgroundColor: t.ink900 },
   // Ruling 418: the store link reads as a link (amber ink, sentence case).
   store: { letterSpacing: 0, textTransform: 'none', fontSize: 14, color: t.amber800 },
+  storeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+  storeText: { marginTop: 0 },
+  storeChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: t.line200,
+    backgroundColor: t.cardBg,
+  },
+  buyCard: {
+    marginTop: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    borderRadius: 8,
+    backgroundColor: t.cardBg,
+    ...lift,
+  },
   brand: {
     marginTop: 14,
     fontFamily: fontFamily.semibold,
@@ -663,9 +698,9 @@ const p_ = StyleSheet.create({
     padding: 12,
     gap: 8,
     borderWidth: 1,
-    borderColor: t.line300,
+    borderColor: t.noteEdge,
     borderRadius: 8,
-    backgroundColor: t.surface,
+    backgroundColor: t.noteBg,
     justifyContent: 'space-between',
   },
   bcText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink700 },

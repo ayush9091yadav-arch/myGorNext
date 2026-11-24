@@ -107,6 +107,7 @@
   --stage-scrim-mid-wide: rgb(11 15 20 / 80%);
   --stage-plate-shadow: 0 20px 60px rgb(0 0 0 / 50%);
   --stage-scrim-clear: rgb(11 15 20 / 0%);
+  --stage-scrim-veil: rgb(11 15 20 / 35%); /* Ruling 429: the store header's whole-picture veil */
   --stage-pill-bg: rgb(255 255 255 / 18%);
   --stage-pill-line: rgb(255 255 255 / 35%);
   --stage-chip-line: rgb(15 17 17 / 8%);

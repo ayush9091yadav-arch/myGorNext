@@ -17,6 +17,12 @@ import { PhotoAuth } from './ui';
  */
 
 /** The API path or https address of a kit's or line's logo PNG, or null: no logo file. */
+/** Ruling 429: the brand has a logo file the phone can draw (its chip shows only then). */
+export function hasLogo(slug: string): boolean {
+  const l = brandLogo(slug);
+  return l !== null && logoSource(l.key) !== null;
+}
+
 export function logoSource(key: string): string | null {
   return BRAND_LOGOS.includes(key) ? brandLogoPath(key, 'png') : null;
 }

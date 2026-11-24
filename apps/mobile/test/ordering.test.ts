@@ -391,7 +391,8 @@ describe('cart (Rulings 242-246)', () => {
         e.props['accessibilityRole'] === 'button' &&
         /^(Remove|Save) /.test(String(e.props['accessibilityLabel'])),
     );
-    expect(pills.every((e) => (e.props['style'] as { minHeight?: number })?.minHeight === 32)).toBe(
+    // Ruling 429: quiet links with a full 44 px tap target
+    expect(pills.every((e) => (e.props['style'] as { minHeight?: number })?.minHeight === 44)).toBe(
       true,
     );
     press(byText(ok, 'Proceed to review'));

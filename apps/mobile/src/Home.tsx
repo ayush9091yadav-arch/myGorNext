@@ -209,6 +209,14 @@ export function Home({ me }: { me: Me }) {
     setTab('account');
   }, []);
 
+  /** Ruling 429: an empty state's "Go to Shop": the Shop tab at its root. */
+  const goShop = useCallback(() => {
+    setPage(null);
+    setStack([SHOP_ROOT]);
+    setFrom('shop');
+    setTab('shop');
+  }, []);
+
   /** Open a Shop screen from Home or from Shop itself. */
   const openShop = useCallback(
     (r: ShopRoute) => {
@@ -537,6 +545,7 @@ export function Home({ me }: { me: Me }) {
                         <CartScreen
                           onReview={() => openOrdering({ name: 'review' })}
                           onOrders={() => openOrdering(ORDERS_ROUTE)}
+                          onShop={mayShop ? goShop : undefined}
                         />
                       )}
                       {tab === 'account' && (
@@ -588,6 +597,7 @@ export function Home({ me }: { me: Me }) {
                                         {page === 'wishlist' && (
                                           <WishlistScreen
                                             onBack={backToYou}
+                                            onShop={mayShop ? goShop : undefined}
                                             openProduct={
                                               mayShop
                                                 ? (id) => openShop({ name: 'product', id })

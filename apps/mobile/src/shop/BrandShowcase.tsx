@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   LOGO_FACTS,
   NO_PRICE_ROLE,
@@ -19,6 +19,8 @@ import {
   brandCountLineShort,
   brandKit,
   kitByKey,
+  artImage,
+  storeStage,
   welcomeTitle,
   type ArtImage,
   type BrandKit,
@@ -28,7 +30,7 @@ import {
   type ShowcaseSlide,
 } from '@mygronext/shared';
 import { QuickAdd } from '../ordering/ui';
-import { fontFamily, t } from '../theme';
+import { fontFamily, stage, t } from '../theme';
 import { FocalArt, LogoMark, logoSource } from './BrandLogo';
 import { CardPrice, Photo, priceView } from './ui';
 
@@ -53,54 +55,92 @@ export function storeKit(d: Pick<BrandStore, 'brand' | 'showcase'>): BrandKit | 
 // The "Welcome to HP" header
 // ---------------------------------------------------------------------------------------------
 
-const HEADER_H = 76;
+/** Ruling 429: the header's stage is 160 high on a phone. */
+export const HEADER_H = 160;
 
-/** Amazon's slanted brand shape: a thin stripe in the accent, then the colour, off the edge. */
-function AccentShape({ kit }: { kit: BrandKit }) {
-  const w = 84;
-  const h = HEADER_H;
-  return (
-    <View style={s.accent} pointerEvents="none" importantForAccessibility="no-hide-descendants">
-      <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
-        <Path d={`M28 0 L36 0 L8 ${h} L0 ${h} Z`} fill={kit.accent} />
-        <Path d={`M42 0 L${w} 0 L${w} ${h} L14 ${h} Z`} fill={kit.color} />
-      </Svg>
-    </View>
-  );
-}
+/** Today's local date, for the header's picture of the day. */
+const today = (): string => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
 
 /**
- * Ruling 423: the store's header, as Amazon's "Welcome to HP": the official logo on the left
- * (GroNext's override first), the big title and the real count line, the brand's colour shape
- * on the right. A brand without a logo file keeps its wordmark tile (`mark`).
+ * Ruling 423: the store's header, as Amazon's "Welcome to HP": the official logo (GroNext's
+ * override first), the big title and the real count line. Ruling 429 (Showroom Phase 3): on a
+ * 160 high stage: the brand's own key visual (never one its slides show) under the dark scrim,
+ * or a lit stage (#0B0F14 and one glow in the brand's colour); the logo on a white chip. A brand
+ * without a logo file keeps its wordmark tile (`mark`) on the chip.
  */
 export function WelcomeHeader({
   d,
   kit,
   mayPrice,
   mark,
+  width = 390,
 }: {
   d: BrandStore;
   kit: BrandKit;
   mayPrice: boolean;
   mark: ReactNode;
+  width?: number;
 }) {
   const own = logoSource(kit.key);
   const facts = LOGO_FACTS[kit.key];
   const uri = d.showcase.logo ?? own;
   const aspect =
     d.showcase.logo !== null ? (facts?.aspect ?? kit.logo ?? 2) : (facts?.aspect ?? kit.logo);
+  const shown = d.showcase.slides.flatMap((x) => (x.image ? [x.image.wide, x.image.narrow] : []));
+  const stg = storeStage(kit.key, shown, today());
+  const h = HEADER_H;
   return (
-    <View style={s.welcome}>
+    <View style={[s.welcome, { backgroundColor: stg.base }]}>
+      {stg.art !== null ? (
+        <>
+          <FocalArt
+            img={{ ...artImage(stg.art), alt: '' }}
+            aspect={width / h}
+            style={StyleSheet.absoluteFill}
+          />
+          <Svg width={width} height={h} style={StyleSheet.absoluteFill}>
+            <Defs>
+              <LinearGradient id="bsw-scrim" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor={stg.base} stopOpacity="0.92" />
+                <Stop offset="0.5" stopColor={stg.base} stopOpacity="0.72" />
+                <Stop offset="0.85" stopColor={stg.base} stopOpacity="0" />
+              </LinearGradient>
+            </Defs>
+            {/* a light picture's bright side stays calm under the words (Fable's review) */}
+            <Rect width={width} height={h} fill={stg.base} opacity={0.35} />
+            <Rect width={width} height={h} fill="url(#bsw-scrim)" />
+          </Svg>
+        </>
+      ) : (
+        <Svg width={width} height={h} style={StyleSheet.absoluteFill}>
+          <Defs>
+            <RadialGradient
+              id="bsw-glow"
+              cx={width * 0.8}
+              cy={h * 0.55}
+              r={Math.min(width, h) * 0.9}
+              gradientUnits="userSpaceOnUse"
+            >
+              <Stop offset="0" stopColor={stg.glow} stopOpacity={stg.glowAlpha} />
+              <Stop offset="1" stopColor={stg.glow} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect width={width} height={h} fill="url(#bsw-glow)" />
+        </Svg>
+      )}
       <View style={s.logoBox}>
         {uri !== null && aspect !== null ? (
           <LogoMark
             uri={uri}
             aspect={aspect}
             weight={kit.weight}
-            box={{ w: 92, h: 44 }}
+            box={{ w: 84, h: 28 }}
             name={kit.name}
-            fill={0.55}
+            fill={0.8}
           />
         ) : (
           mark
@@ -115,7 +155,6 @@ export function WelcomeHeader({
         </Text>
         {!mayPrice && <Text style={s.note}>{NO_PRICE_ROLE}</Text>}
       </View>
-      <AccentShape kit={kit} />
     </View>
   );
 }
@@ -543,34 +582,30 @@ const s = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
   // header
   welcome: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: HEADER_H,
-    paddingLeft: 16,
-    paddingRight: 92,
-    paddingVertical: 10,
-    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    gap: 10,
+    height: HEADER_H,
+    paddingHorizontal: 16,
     overflow: 'hidden',
   },
   logoBox: {
-    width: 92,
-    minHeight: 44,
-    flexShrink: 0,
-    alignItems: 'center',
+    height: 40,
+    paddingHorizontal: 10,
     justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: stage.chip,
   },
-  welcomeText: { flex: 1, gap: 2 },
+  welcomeText: { gap: 2, maxWidth: '78%' },
   welcomeTitle: {
     fontFamily: fontFamily.bold,
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 26,
+    lineHeight: 30,
     letterSpacing: -0.5,
-    color: INK,
+    color: stage.ink,
   },
-  count: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: GREY },
-  note: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: GREY },
-  accent: { position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' },
+  count: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: stage.ink },
+  note: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: stage.ink },
   // hero
   hero: { backgroundColor: '#FFFFFF', paddingBottom: 10 },
   slide: { aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: '#232F3E' },

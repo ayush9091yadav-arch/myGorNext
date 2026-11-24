@@ -95,6 +95,7 @@ import { useListView, useUsageView } from '../usage';
 import { SkeletonProductGrid } from '../ui/Skeleton';
 import { SearchHistoryRows, exactStore, noteSearch } from './SearchHistory';
 import { BrandLogo } from './BrandLogo';
+import { CategoryBand } from './CategoryBand';
 
 type HomeData = CatalogueHome['data'];
 
@@ -312,21 +313,20 @@ export function ShopMenuView({
           <View style={m_.panel}>
             {cat && (
               <>
-                <View style={m_.catHead}>
-                  <Text style={m_.bandTitle} accessibilityRole="header">
-                    {cat.name}
-                  </Text>
-                  {summary && <Text style={m_.bandCounts}>{summary.counts}</Text>}
-                  {summary?.note && <Text style={m_.bandNote}>{summary.note}</Text>}
-                  <TextLink
-                    label={
-                      summary
-                        ? `See all ${summary.total} ${summary.total === 1 ? 'product' : 'products'}`
-                        : `See all in ${cat.name}`
-                    }
-                    onPress={() => nav.open({ name: 'products', query: { category: cat.code } })}
-                  />
-                </View>
+                {/* Ruling 429: the category's band in its look */}
+                <CategoryBand
+                  code={cat.code}
+                  name={cat.name}
+                  counts={summary?.counts}
+                  note={summary?.note}
+                  width={pane}
+                  seeAll={
+                    summary
+                      ? `See all ${summary.total} ${summary.total === 1 ? 'product' : 'products'}`
+                      : `See all in ${cat.name}`
+                  }
+                  onSeeAll={() => nav.open({ name: 'products', query: { category: cat.code } })}
+                />
                 <View style={m_.block}>
                   <PaneHead title="Shop by type" />
                   <GroupTiles
@@ -1062,11 +1062,7 @@ export const m_ = StyleSheet.create({
   },
   railLabelOn: { fontFamily: fontFamily.bold, color: t.ink900 },
   panel: { flex: 1, padding: 12, gap: 14 },
-  catHead: { gap: 2 },
   block: { gap: 10 },
-  bandTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 23, color: t.ink900 },
-  bandCounts: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink700 },
-  bandNote: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 15, color: t.ink600 },
   filters: { backgroundColor: t.surface },
   chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center' },
   sortLabel: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink600 },

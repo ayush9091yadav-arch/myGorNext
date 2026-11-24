@@ -161,6 +161,20 @@ describe('the brand store showcase (Ruling 423)', () => {
     expect(document.title).toBe('HP | myGroNext');
   });
 
+  it("Ruling 429: the header is a stage with one of the brand's own key visuals, the logo on a chip, a brand rule under the tabs", async () => {
+    await open(as('owner'));
+    const head = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(head.style.getPropertyValue('--bsw-glow')).toBe('#0096D6');
+    const pic = head.querySelector('.bsw-art img')!;
+    expect(pic.getAttribute('alt')).toBe('');
+    expect(pic.getAttribute('src')).toMatch(/\/catalogue\/brand-art\/hp-[a-z0-9-]+-1600\.jpg$/);
+    expect(head.querySelector('.bsw-art')).toHaveAttribute('aria-hidden', 'true');
+    expect(head.querySelector('.bsw-logo img')).not.toBeNull();
+    const bar = screen.getByRole('navigation', { name: 'HP store menu' });
+    expect(bar).toHaveClass('has-rule');
+    expect(bar.style.getPropertyValue('--bs-rule')).toBe('#024AD8');
+  });
+
   it('the hero carousel: the brand art, our words only on art without its own, "See products"', async () => {
     await open(as('owner'));
     const hero = screen.getByRole('region', { name: 'HP highlights' });

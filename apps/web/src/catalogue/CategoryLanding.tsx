@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import {
   PREFETCH_MAX,
   ProductsResponse,
   brandTiles,
   can,
+  categoryBand,
   freshFirst,
   landingBundleLinks,
   landingCounts,
@@ -150,10 +151,20 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
     .filter((g) => g.photo)
     .sort((a, b) => b.count - a.count)
     .slice(0, 3);
+  // Ruling 429: the band in the category's look (IT and TV a dark stage with a glow, the rest a tint)
+  const look = categoryBand(category);
+  const bandStyle: Record<string, string> =
+    look.tone === 'dark'
+      ? { '--lp-base': look.base, '--lp-glow': look.glow }
+      : { '--lp-tint': look.tint };
 
   return (
     <div className="lp">
-      <header className="lp-band" aria-labelledby="h-shop-cat">
+      <header
+        className={cx('lp-band', `is-${look.tone}`)}
+        style={bandStyle as CSSProperties}
+        aria-labelledby="h-shop-cat"
+      >
         <div className="lp-band-text">
           <h2 className="lp-band-title" id="h-shop-cat">
             {cat.name}
