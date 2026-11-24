@@ -46,6 +46,8 @@ import {
   type ProductSort,
   type ProductsResponse as ProductsData,
   type Role,
+  hasBrandLogo,
+  storeLabel,
 } from '@mygronext/shared';
 import { ApiError, apiGet } from '../api/client';
 import { Icon, type IconName } from '../account/icons';
@@ -91,7 +93,8 @@ import {
 } from './ui';
 import { useListView, useUsageView } from '../usage';
 import { SkeletonProductGrid } from '../ui/Skeleton';
-import { SearchHistoryRows, noteSearch } from './SearchHistory';
+import { SearchHistoryRows, exactStore, noteSearch } from './SearchHistory';
+import { BrandLogo } from './BrandLogo';
 
 type HomeData = CatalogueHome['data'];
 
@@ -115,9 +118,18 @@ export function ShopSearch({
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInputInstance>(null);
+  /** Ruling 424: a brand's store (a "HP Store" suggestion, or the brand searched alone). */
+  const openStore = (b: { slug: string; name: string }) => {
+    setText('');
+    setFocused(false);
+    input.current?.blur();
+    nav.open({ name: 'brand', slug: b.slug, title: b.name });
+  };
   const search = (raw: string) => {
     const q = cleanSearch(raw);
     if (!q) return;
+    const store = exactStore(q);
+    if (store !== null) return openStore(store);
     noteSearch(q);
     nav.open({ name: 'products', query: { q } });
   };
@@ -133,8 +145,10 @@ export function ShopSearch({
         onBlur={() => setFocused(false)}
         inputRef={input}
       />
-      {focused && text === '' && (
+      {focused && (
         <SearchHistoryRows
+          typed={text}
+          onStore={openStore}
           onPick={(q) => {
             setText(q);
             setFocused(false);
@@ -793,6 +807,13 @@ export function ProductListScreen({
             />
           )}
         </View>
+        {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
+        {first?.store && !oneBrand && (
+          <StoreCard
+            store={first.store}
+            onOpen={(b) => nav.open({ name: 'brand', slug: b.slug, title: b.name })}
+          />
+        )}
         {(q.state === 'loading' || refused) && <SkeletonProductGrid cards={6} />}
         {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
         {first && (
@@ -870,6 +891,37 @@ export function ProductListScreen({
   );
 }
 
+/** Ruling 424: "Visit the HP Store" with the brand's real logo, over a brand search's results. */
+export function StoreCard({
+  store,
+  onOpen,
+}: {
+  store: { slug: string; name: string };
+  onOpen: (b: { slug: string; name: string }) => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Visit the ${storeLabel(store.name)}`}
+      onPress={() => onOpen(store)}
+      style={m_.storeCard}
+    >
+      <View style={m_.storeLogo}>
+        {hasBrandLogo(store.slug) ? (
+          <BrandLogo slug={store.slug} box={{ w: 64, h: 28 }} />
+        ) : (
+          <Text style={m_.storeName}>{store.name}</Text>
+        )}
+      </View>
+      <View style={m_.storeWords}>
+        <Text style={m_.storeTitle}>Visit the {storeLabel(store.name)}</Text>
+        <Text style={m_.sub}>Shop all {store.name} products</Text>
+      </View>
+      <Icon name="chevron" size={20} color={t.ink600} />
+    </Pressable>
+  );
+}
+
 /** The heading names for a list: the item group's name from the Home read. */
 export function useListNames(query: ListQuery): { group?: string } {
   const q = useCatalogueHome();
@@ -930,6 +982,29 @@ export const m_ = StyleSheet.create({
   head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
   sub: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  // Ruling 424: "Visit the HP Store" over a brand search's results
+  storeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+    backgroundColor: t.surface,
+  },
+  storeLogo: {
+    width: 80,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: t.line200,
+    borderRadius: 8,
+  },
+  storeName: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
+  storeWords: { flex: 1, minWidth: 0, gap: 2 },
+  storeTitle: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 22, color: t.ink900 },
   // Ruling 424: a results heading is one line (title 18px bold, then the count)
   headTight: { paddingTop: 8, paddingBottom: 4 },
   titleLine: { color: t.ink900 },
