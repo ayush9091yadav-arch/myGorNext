@@ -1,3 +1,4 @@
+import { EmptyState } from '../account/EmptyState';
 import {
   useCallback,
   useEffect,
@@ -303,7 +304,12 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   if (!p)
     return (
       <section className="page pp" aria-label="Product">
-        <CatalogueNotice q={q} shape="page" />
+        {/* review P1 point 41: the standard empty state, not a bare line */}
+        {q.state === 'not_found' ? (
+          <EmptyState kind="productGone" />
+        ) : (
+          <CatalogueNotice q={q} shape="page" />
+        )}
       </section>
     );
 

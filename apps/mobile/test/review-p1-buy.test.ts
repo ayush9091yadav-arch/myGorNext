@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { rnMock } from './rn-shim';
@@ -187,5 +189,18 @@ describe('review P1 25: the phone Bought before row says when and how many', () 
       showLastBought: true,
     });
     expect(textOf(unknown)).not.toContain('Last bought');
+  });
+});
+
+describe('review P1 41: a product that is not there', () => {
+  it('the standard empty state: headline, line, yellow Go to Shop', async () => {
+    const { EmptyState } = await import('../src/ui/EmptyState');
+    const onGo = vi.fn();
+    const tree = render(EmptyState, { kind: 'productGone', onGo });
+    expect(textOf(tree)).toBe('Product not foundIt may have been removed.Go to Shop');
+    const src = readFileSync(join(import.meta.dirname, '../src/shop/ProductScreen.tsx'), 'utf8');
+    expect(src).toMatch(
+      /q\.state === 'not_found' \? \(\s*<EmptyState kind="productGone" onGo=\{\(\) => nav\.open\(\{ name: 'shop' \}\)\} \/>/,
+    );
   });
 });

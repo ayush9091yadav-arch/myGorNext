@@ -1,3 +1,4 @@
+import { EmptyState } from '../ui/EmptyState';
 import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -540,7 +541,12 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           {/* Ruling 426: share the product (top right, as Amazon's) */}
           {p && <ShareProductButton p={p} />}
         </View>
-        <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
+        {/* review P1 point 41: the standard empty state, not a bare line */}
+        {q.state === 'not_found' ? (
+          <EmptyState kind="productGone" onGo={() => nav.open({ name: 'shop' })} />
+        ) : (
+          <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
+        )}
         {p && (
           <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
             <ProductView

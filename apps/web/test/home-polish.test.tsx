@@ -193,7 +193,7 @@ describe('skeletons while loading (Ruling 406)', () => {
     await open(`#product/${PID(1)}`);
     await waitFor(() => expect(document.querySelector('.sk-page')).not.toBeNull());
     p.release();
-    await screen.findByText('This product is not in the catalogue.');
+    await screen.findByRole('heading', { name: 'Product not found' });
   });
 
   it('the orders list shows row skeletons while loading', async () => {
