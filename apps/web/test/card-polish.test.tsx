@@ -94,6 +94,60 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     expect(css).not.toMatch(/\.pgrid \.pc a,\s*\.prail \.pc a \{[^}]*border:/);
   });
 
+  it('the card title leaves out the model code the model line shows; screen readers get the name', async () => {
+    f.api({
+      [`GET ${LAPTOPS}`]: [
+        catList([
+          card(1, {
+            name: 'Laptop Asus E1504FA-BQ2117WS (Intel Core 3)',
+            model: 'E1504FA-BQ2117WS',
+          }),
+          ...more,
+        ]),
+      ],
+    });
+    await open('#products?category=IT&group=laptops');
+    const link = await cardLink(/Laptop Asus E1504FA-BQ2117WS/);
+    const name = link.querySelector('.pc-name')!;
+    expect(name.querySelector('.pc-words')?.textContent).toBe('Laptop Asus (Intel Core 3)');
+    expect(name.querySelector('.sr-only')?.textContent).toBe(
+      'Laptop Asus E1504FA-BQ2117WS (Intel Core 3)',
+    );
+    expect(link.querySelector('.pc-sub')?.textContent).toBe('E1504FA-BQ2117WS');
+  });
+
+  it('a hyphenated word may break only after its hyphen; the add-on line ends at a word too', async () => {
+    const bundle = {
+      addOns: [{ name: 'Laptop Bag Asus (Bag Pack) VP5700', units: 1, category: 'IT' }],
+    };
+    f.api({
+      [`GET ${LAPTOPS}`]: [
+        catList([card(1, { name: 'Laptop HP 15-FD1652TU Silver', bundle }), ...more]),
+      ],
+    });
+    await open('#products?category=IT&group=laptops');
+    const link = await cardLink(/Laptop HP 15-FD1652TU Silver/);
+    const pieces = [...link.querySelectorAll('.pc-name .pc-w')].map((w) => w.textContent);
+    expect(pieces).toContain('15-');
+    expect(pieces).toContain('FD1652TU');
+    expect(link.querySelector('.pc-with .pc-words')).not.toBeNull();
+  });
+
+  it('CSS: "incl. GST" has its own line on a card, so long and short prices line up', () => {
+    const css = read('catalogue/catalogue.css');
+    expect(rule(css, '.pc .pc-gst')).toMatch(/display:\s*block/);
+  });
+
+  it('the Home hero cards end their one-line names at a word', () => {
+    const src = read('account/HomeHero.tsx');
+    expect(src.match(/<WordClamp text=\{c\.(product|first)\.name\} lines=\{1\} \/>/g)).toHaveLength(
+      2,
+    );
+    expect(rule(read('account/home-hero.css'), '.hh-name')).not.toMatch(
+      /text-overflow:\s*ellipsis/,
+    );
+  });
+
   it('no app-wide tabular figures (Inter draws a digit-wide hyphen: "15 - 12 - 2026")', () => {
     const app = read('account/app.css');
     expect(rule(app, '.app')).not.toMatch(/tabular-nums/);

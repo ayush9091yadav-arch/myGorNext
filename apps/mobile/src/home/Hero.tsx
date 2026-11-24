@@ -29,7 +29,7 @@ import {
 } from '@mygronext/shared';
 import { Icon, type IconName } from '../account/icons';
 import { dragFactor, slideAutoDelay, swipeResult } from '../login/logic';
-import { CardPrice, Photo } from '../shop/ui';
+import { CardPrice, ClampedName, Photo } from '../shop/ui';
 import { EASE_OUT_EXPO, fontFamily, hero, lift, r, t, TARGET } from '../theme';
 
 /** Ease-out-expo, read when a motion starts (not at load, so node tests need no Easing). */
@@ -352,9 +352,10 @@ function CardProduct({ p }: { p: ProductCard }) {
   return (
     <>
       <Photo id={p.photo?.id} style={s.cardPhoto} />
-      <Text style={s.cardName} numberOfLines={1}>
+      {/* Ruling 422 (b): one line that ends at a word */}
+      <ClampedName style={s.cardName} lines={1}>
         {p.name}
-      </Text>
+      </ClampedName>
       <CardPrice p={p} />
     </>
   );
@@ -452,9 +453,9 @@ function HeroCardBody({ c }: { c: HeroCard }) {
       return (
         <>
           <Photo id={c.first.photo?.id} glyph="heart" style={s.cardPhoto} />
-          <Text style={s.cardName} numberOfLines={1}>
+          <ClampedName style={s.cardName} lines={1}>
             {c.first.name}
-          </Text>
+          </ClampedName>
           <Text style={s.figNote}>
             {c.count} {c.count === 1 ? 'product' : 'products'}
           </Text>

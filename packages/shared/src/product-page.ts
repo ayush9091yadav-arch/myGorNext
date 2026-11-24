@@ -102,17 +102,39 @@ export function modelText(m: string | null | undefined): string | null {
 
 /** What may not end a clamped title before its ellipsis: a space or an opening mark. */
 const CLAMP_TAIL = /[\s(/\-,·+&[{]+$/u;
+const titleWords = (t: string) => t.split(/\s+/).filter(Boolean);
 
 /**
- * Ruling 422 (b): a title clamped at a word boundary. Given the lines a text laid out in (the
- * app's onTextLayout), it returns the first `max` lines with the last one's last word dropped and
- * an ellipsis, so the ellipsis always fits and never cuts a word; null when the text fits.
+ * Ruling 422 (b): where to start clamping a title. Given the lines a text laid out in (the web's
+ * word boxes, the app's onTextLayout), the number of words in the first `max` lines; null when
+ * the text fits. The screen then shows clampText(text, n) and steps n down while "…" does not fit.
  */
-export function clampWords(lines: readonly string[], max: number): string | null {
+export function clampStart(lines: readonly string[], max: number): number | null {
   if (lines.length <= max) return null;
-  const head = lines.slice(0, max - 1).join('');
-  const last = lines[max - 1] ?? '';
-  const cut = last.trimEnd().lastIndexOf(' ');
-  const kept = (head + (cut > 0 ? last.slice(0, cut) : '')).replace(CLAMP_TAIL, '');
-  return `${kept}…`;
+  return titleWords(lines.slice(0, max).join(' ')).length;
+}
+
+/**
+ * Ruling 422 (b): a title cut to its first `n` words (at least one) and an ellipsis, so it always
+ * ends at a word: never part of a word, never a dangling "(", "/", "-", "," or "+".
+ */
+export function clampText(text: string, n: number): string {
+  const all = titleWords(text);
+  if (n >= all.length) return all.join(' ');
+  const kept = all.slice(0, Math.max(1, n)).join(' ').replace(CLAMP_TAIL, '');
+  return `${kept || (all[0] ?? '')}…`;
+}
+
+/**
+ * Ruling 422 (b): a product card's title. The card shows the model on its own line right under
+ * the title, so a model code that is one word of the name is left out of the card's title
+ * ("Laptop Asus (Intel Core 3…" over "E1504FA-BQ2117WS"), and the two title lines carry the
+ * specs. Display only, cards only, and never under two words; the product page keeps the name.
+ */
+export function cardTitle(name: string, model: string | null): string {
+  if (!model || /\s/.test(model)) return name;
+  const all = titleWords(name);
+  const key = model.toLowerCase();
+  const kept = all.filter((w) => w.toLowerCase() !== key);
+  return kept.length === all.length || kept.length < 2 ? name : kept.join(' ');
 }

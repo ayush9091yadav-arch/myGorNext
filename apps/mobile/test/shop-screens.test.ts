@@ -146,7 +146,7 @@ describe('prices (decision 102, Ruling 114)', () => {
       onOpen: vi.fn(),
     });
     const text = textOf(tree);
-    expect(text).toContain('₹54,990 incl. GST');
+    expect(text).toContain('₹54,990incl. GST');
     // Ruling 408: two badges at most, by priority (Offer, then New; the bundle shows as its line)
     expect(text).toContain('Offer');
     expect(text).toContain('New');
@@ -1252,6 +1252,34 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     expect(iModel).toBeGreaterThan(-1);
     expect(iPrice).toBe(iModel + 1);
     expect(iWith).toBeGreaterThan(iPrice);
+  });
+
+  it('a long model code shrinks to fit (down to 10px) instead of ending in "…"', () => {
+    const tree = render(ui.ProductTile, {
+      p: card({ model: 'V501MV-03100U012WS' }),
+      onOpen: vi.fn(),
+    });
+    const sub = all(tree).find((e) => e.type === 'Text' && styleOf(e)['minHeight'] === 16);
+    expect(sub?.props['adjustsFontSizeToFit']).toBe(true);
+    expect(Number(sub?.props['minimumFontScale']) * 12).toBeCloseTo(10);
+  });
+
+  it('"incl. GST" has its own line under the figure, so long and short prices line up', () => {
+    const tree = render(ui.ProductTile, { p: card({ price }), onOpen: vi.fn() });
+    const rows = order(tree);
+    expect(rows).toContain('₹54,990');
+    expect(rows).toContain('incl. GST');
+    expect(rows.indexOf('incl. GST')).toBe(rows.indexOf('₹54,990') + 1);
+  });
+
+  it('the add-on line is clamped at a word too', () => {
+    const tree = render(ui.ProductTile, {
+      p: card({ price, bundle: { addOns: [{ name: 'Laptop bag', units: 1 }] } }),
+      onOpen: vi.fn(),
+    });
+    const names = all(tree).filter((e) => e.type === ui.ClampedName);
+    expect(names.map((e) => e.props['lines'])).toEqual([2, 2]);
+    expect(textOf(names[1]!)).toBe('+ Laptop bag');
   });
 
   it('a Similar card keeps the specs slot when its specs are empty', () => {

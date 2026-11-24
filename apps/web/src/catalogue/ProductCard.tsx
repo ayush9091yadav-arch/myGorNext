@@ -3,7 +3,8 @@ import {
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   WITHHELD_TEXT,
-  clampWords,
+  cardTitle,
+  clampText,
   modelText,
   rupees,
   withText,
@@ -20,6 +21,7 @@ import { WishHeart } from '../orders/wish';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { photoSrc, productHash, usePrefetchProduct } from './useCatalogue';
 import { BadgeList, CardBadges } from './Badges';
+import './catalogue.css';
 import './filters.css';
 
 /** Price words are shared with the app (`@mygronext/shared` catalogue-view). */
@@ -87,16 +89,8 @@ export function CardPrice({ price, withheld }: { price?: ProductPrice; withheld?
 /** The words a clamped title is laid out in (one box each, so no word breaks inside). */
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
 
-/**
- * Ruling 422 (b): a title in at most `lines` lines that ends at a word, never mid-word. Each word
- * is its own box; after layout the lines are read and, when the title runs over, the last line
- * drops its last word and ends with "…" (clampWords, as the app does). It is laid out again when
- * the box changes width or the font arrives. The CSS line clamp stays as the fallback, and screen
- * readers get the whole title.
- */
-export function WordClamp({ text, lines = 2 }: { text: string; lines?: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [clamped, setClamped] = useState<string | null>(null);
+/** A number that changes when the box changes width or the web font arrives: lay out again. */
+function useRelayout(ref: { current: HTMLElement | null }): number {
   const [gen, setGen] = useState(0);
   useEffect(() => {
     const el = ref.current;
@@ -118,39 +112,112 @@ export function WordClamp({ text, lines = 2 }: { text: string; lines?: number })
       live = false;
       ro?.disconnect();
     };
-  }, []);
-  // a new title or width: lay the whole title out again before reading its lines
-  useLayoutEffect(() => setClamped(null), [text, gen]);
+  }, [ref]);
+  return gen;
+}
+
+/**
+ * How a laid-out text sits: its number of lines, and how many of its words end within the first
+ * `max` lines. Words are read by their pieces' boxes (`data-w` is the word's index).
+ */
+function layoutOf(el: HTMLElement, max: number): { lines: number; within: number } {
+  const boxes = [...el.querySelectorAll<HTMLElement>('.pc-w')];
+  if (boxes.length === 0) return { lines: 0, within: 0 };
+  const lh = parseFloat(getComputedStyle(el).lineHeight) || boxes[0]!.offsetHeight || 1;
+  const top = Math.min(...boxes.map((b) => b.offsetTop));
+  const bottom = Math.max(...boxes.map((b) => b.offsetTop + b.offsetHeight));
+  const lineOf = (b: HTMLElement) => Math.floor((b.offsetTop + b.offsetHeight - 1 - top) / lh);
+  const lastLine = new Map<number, number>();
+  for (const b of boxes) lastLine.set(Number(b.dataset['w']), lineOf(b));
+  let within = 0;
+  while (within < lastLine.size && (lastLine.get(within) ?? max) < max) within += 1;
+  return { lines: Math.round((bottom - top) / lh), within };
+}
+
+/** A word in boxes that may break only after a hyphen ("E1504FA-" "BQ2117WS"), never inside. */
+const pieces = (w: string) => w.split(/(?<=-)(?=.)/);
+
+/**
+ * Ruling 422 (b): a text in at most `lines` lines that ends at a word, never mid-word. Each word
+ * is laid out in boxes that break only after a hyphen. After layout, when the text runs over, it
+ * keeps every word that ends in the first `lines` lines plus "…" and drops one word at a time
+ * until that fits, so the lines stay full ("Laptop Asus FA506NCG-HN442W…", not "Laptop Asus…"
+ * over an empty line). It is laid out again when the box changes width or the font arrives. The
+ * CSS line clamp stays as the fallback, and screen readers get the whole text.
+ */
+export function WordClamp({
+  text,
+  lines = 2,
+  label = text,
+}: {
+  text: string;
+  lines?: number;
+  /** What screen readers get (default: the whole text). */
+  label?: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [n, setN] = useState<number | null>(null);
+  const gen = useRelayout(ref);
+  // a new text or width: lay the whole text out again before reading its lines
+  useLayoutEffect(() => setN(null), [text, gen]);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (clamped !== null || !el) return;
-    const rows: string[][] = [];
-    let top: number | null = null;
-    for (const w of el.querySelectorAll<HTMLElement>('.pc-w')) {
-      if (top === null || Math.abs(w.offsetTop - top) > 2) {
-        rows.push([]);
-        top = w.offsetTop;
-      }
-      rows[rows.length - 1]!.push(w.textContent ?? '');
-    }
-    const cut = clampWords(
-      rows.map((r) => `${r.join(' ')} `),
-      lines,
-    );
-    if (cut !== null) setClamped(cut);
-  }, [clamped, text, gen, lines]);
+    if (!el) return;
+    const laid = layoutOf(el, lines);
+    if (laid.lines <= lines) return;
+    if (n === null) setN(Math.max(1, laid.within));
+    else if (n > 1) setN(n - 1);
+  }, [n, text, gen, lines]);
   return (
     <>
       <span ref={ref} className="pc-words" aria-hidden="true">
-        {words(clamped ?? text).map((w, i) => (
+        {words(n === null ? text : clampText(text, n)).map((w, i) => (
           <Fragment key={i}>
             {i > 0 && ' '}
-            <span className="pc-w">{w}</span>
+            {pieces(w).map((x, j) => (
+              <span key={j} className="pc-w" data-w={i}>
+                {x}
+              </span>
+            ))}
           </Fragment>
         ))}
       </span>
-      <span className="sr-only">{text}</span>
+      <span className="sr-only">{label}</span>
     </>
+  );
+}
+
+/** The smallest a model code may shrink to before it is cut (Ruling 422 a). */
+const MODEL_MIN_PX = 10;
+
+/**
+ * Ruling 422 (a): the model line, whole. A model code is how a dealer tells two products apart,
+ * so when it is wider than the card ("V501MV-03100U012WS" on a phone rail) its letters shrink a
+ * half pixel at a time, down to 10px, instead of ending in "…". The line keeps its height, so the
+ * rows under it still line up. Empty (and hidden from screen readers) without a model.
+ */
+export function ModelLine({ model }: { model: string | null }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const gen = useRelayout(ref);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.fontSize = '';
+    let px = parseFloat(getComputedStyle(el).fontSize) || 12;
+    while (el.scrollWidth > el.clientWidth + 0.5 && px > MODEL_MIN_PX) {
+      px = Math.max(MODEL_MIN_PX, px - 0.5);
+      el.style.fontSize = `${px}px`;
+    }
+  }, [model, gen]);
+  return (
+    <span
+      ref={ref}
+      className="pc-sub"
+      title={model ?? undefined}
+      aria-hidden={model ? undefined : true}
+    >
+      {model}
+    </span>
   );
 }
 
@@ -194,15 +261,19 @@ export function ProductCard({
           {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
         </span>
         <span className="pc-name" title={p.name}>
-          <WordClamp text={p.name} />
+          {/* the model code is on the line under, so the title lines carry the specs */}
+          <WordClamp text={cardTitle(p.name, model)} label={p.name} />
         </span>
         {/* a "Similar products" rail passes `why` for every card, so its cards keep the slot */}
         {why !== undefined && <span className="pc-why">{why}</span>}
-        <span className="pc-sub" title={model ?? undefined} aria-hidden={model ? undefined : true}>
-          {model}
-        </span>
+        <ModelLine model={model} />
         <CardPrice price={p.price} withheld={p.priceWithheld} />
-        {p.bundle && <span className="pc-with">{withText(p.bundle)}</span>}
+        {/* the add-on line ends at a word too ("+ Laptop Bag Asus (Bag Pack)…") */}
+        {p.bundle && (
+          <span className="pc-with">
+            <WordClamp text={withText(p.bundle)} />
+          </span>
+        )}
       </a>
       {/* Ruling 400: the heart on the photo corner, outside the link. */}
       <WishHeart productId={p.id} name={p.name} />

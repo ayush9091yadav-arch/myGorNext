@@ -101,6 +101,13 @@
   font-size: 12px;
   color: var(--ink-600);
 }
+/* Ruling 422 (c): on a card "incl. GST" always has its own line under the figure, so a long
+   price ("₹1,04,330") and a short one ("₹9,999") take the same height and the add-on line and
+   Add to cart stay level across a rail or a grid */
+.pc .pc-gst {
+  display: block;
+  line-height: 16px;
+}
 .pc-ask {
   font-size: 14px;
   font-weight: 600;

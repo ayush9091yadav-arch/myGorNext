@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { clampWords, modelText, productSpecs, searchHint, type Product } from '../src/index.js';
+import {
+  cardTitle,
+  clampStart,
+  clampText,
+  modelText,
+  productSpecs,
+  searchHint,
+  type Product,
+} from '../src/index.js';
 
 describe('modelText (Ruling 422 a)', () => {
   test('shows only the part before "@"', () => {
@@ -28,29 +36,33 @@ describe('modelText (Ruling 422 a)', () => {
   });
 });
 
-describe('clampWords (Ruling 422 b)', () => {
-  test('fits in the lines: no change', () => {
-    expect(clampWords(['Laptop HP 15 ', 'Silver'], 2)).toBeNull();
-    expect(clampWords(['One line'], 2)).toBeNull();
-  });
-  test('more lines: the last kept line drops its last word and ends with an ellipsis', () => {
+describe('clamped titles (Ruling 422 b)', () => {
+  test('clampStart: the words of the first `max` lines; null when the text fits', () => {
+    expect(clampStart(['Laptop HP 15 ', 'Silver'], 2)).toBeNull();
+    expect(clampStart(['One line'], 2)).toBeNull();
     expect(
-      clampWords(
-        ['Refrigerator Midea 1 Star ', 'MRD190D2CWDW C Flower With ', 'Base Drawer DC-190L Wine'],
-        2,
-      ),
-    ).toBe('Refrigerator Midea 1 Star MRD190D2CWDW C Flower…');
+      clampStart(['Refrigerator Midea 1 Star ', 'MRD190D2CWDW C Flower With ', 'Base Drawer'], 2),
+    ).toBe(8);
+    // one long word on the second line is kept as a candidate, not dropped up front
+    expect(clampStart(['Laptop Asus ', 'FA506NCG-HN442W ', '(AMD Ryzen 7)'], 2)).toBe(3);
   });
-  test('never cuts inside a word, and drops a trailing "(" or "/" before the ellipsis', () => {
-    expect(clampWords(['Laptop HP 15-FD1652TU ', '(Intel Core 3 100U/8Gb/', '512Gb Ssd'], 2)).toBe(
-      'Laptop HP 15-FD1652TU (Intel Core 3…',
-    );
-    expect(clampWords(['Tablet HP Omnipad ', 'Wi-Fi (Snapdragon ', 'x'], 2)).toBe(
-      'Tablet HP Omnipad Wi-Fi…',
+  test('clampText: the first n words and an ellipsis, never part of a word', () => {
+    const t = 'Refrigerator Midea 1 Star MRD190D2CWDW C Flower With Base Drawer';
+    expect(clampText(t, 8)).toBe('Refrigerator Midea 1 Star MRD190D2CWDW C Flower With…');
+    expect(clampText(t, 3)).toBe('Refrigerator Midea 1…');
+    expect(clampText('Laptop Asus FA506NCG-HN442W (AMD Ryzen 7)', 3)).toBe(
+      'Laptop Asus FA506NCG-HN442W…',
     );
   });
-  test('a last line of one word drops it, so the ellipsis always fits', () => {
-    expect(clampWords(['Laptop HP Omnibook ', 'Ultra7', 'x'], 2)).toBe('Laptop HP Omnibook…');
+  test('clampText: no dangling "(", "/", "-", "," or "+" before the ellipsis', () => {
+    expect(clampText('Laptop HP 15-FD1652TU ( Intel Core 3 )', 4)).toBe('Laptop HP 15-FD1652TU…');
+    expect(clampText('Bag HP / Sleeve 15 inch', 3)).toBe('Bag HP…');
+    expect(clampText('Monitor Dell 24, IPS panel', 3)).toBe('Monitor Dell 24…');
+    expect(clampText('TV - 55 inch', 2)).toBe('TV…');
+  });
+  test('clampText: at least one word; the whole text when n covers it', () => {
+    expect(clampText('Laptop HP', 0)).toBe('Laptop…');
+    expect(clampText('Laptop HP', 2)).toBe('Laptop HP');
   });
 });
 
@@ -59,5 +71,29 @@ describe('searchHint (Ruling 422 f)', () => {
     expect(searchHint(390)).toBe('Search products, brands, models');
     expect(searchHint(1500)).toBe('Search products, brands, models');
     expect(searchHint(360)).toBe('Search products, models');
+  });
+});
+
+describe('cardTitle (Ruling 422 b)', () => {
+  test('a card title leaves out the model code the model line shows right under it', () => {
+    expect(
+      cardTitle('Laptop Asus E1504FA-BQ2117WS (Intel Core 3 100U/8GB/512GB)', 'E1504FA-BQ2117WS'),
+    ).toBe('Laptop Asus (Intel Core 3 100U/8GB/512GB)');
+    expect(cardTitle('Laptop HP 15-fd0962tu Silver', '15-FD0962TU')).toBe('Laptop HP Silver');
+  });
+  test('the title stays whole when the model is not one word of it', () => {
+    expect(cardTitle('Laptop HP Omnibook 3 Silver', '14-HT0050TU')).toBe(
+      'Laptop HP Omnibook 3 Silver',
+    );
+    expect(cardTitle('Voltas Water Heater Aqua Pro 15L', 'Aqua Pro 15L (4610167)')).toBe(
+      'Voltas Water Heater Aqua Pro 15L',
+    );
+    expect(cardTitle('Laptop HP 15-FD0962TU', null)).toBe('Laptop HP 15-FD0962TU');
+    // a part of a word is not the model
+    expect(cardTitle('Laptop HP 15-FD0962TUX', '15-FD0962TU')).toBe('Laptop HP 15-FD0962TUX');
+  });
+  test('never leaves fewer than two words', () => {
+    expect(cardTitle('Asus E1504FA', 'E1504FA')).toBe('Asus E1504FA');
+    expect(cardTitle('E1504FA', 'E1504FA')).toBe('E1504FA');
   });
 });

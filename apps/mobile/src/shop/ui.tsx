@@ -28,7 +28,9 @@ import {
   OFFER_TYPE_LABEL,
   WITHHELD_TEXT,
   cardBadges,
-  clampWords,
+  cardTitle,
+  clampStart,
+  clampText,
   formatDmy,
   modelText,
   railCardWidth,
@@ -140,12 +142,31 @@ export function priceView(p: { price?: ProductPrice; priceWithheld?: PriceWithhe
   return null;
 }
 
-/** The price line on a card. */
-export function CardPrice({ p }: { p: { price?: ProductPrice; priceWithheld?: PriceWithheld } }) {
+/** The smallest share of 12px a model code may shrink to (10px; Ruling 422 a). */
+export const MODEL_MIN_SCALE = 10 / 12;
+
+/**
+ * The price line on a card. `stacked` (a product card, Ruling 422 c): "incl. GST" on its own line
+ * under the figure, so long and short prices take the same height and a row stays level.
+ */
+export function CardPrice({
+  p,
+  stacked = false,
+}: {
+  p: { price?: ProductPrice; priceWithheld?: PriceWithheld };
+  stacked?: boolean;
+}) {
   const v = priceView(p);
   if (!v) return null;
   if (v.kind === 'ask') return <Text style={u.ask}>Price on request</Text>;
   if (v.kind === 'held') return <Text style={u.held}>{v.text}</Text>;
+  if (stacked)
+    return (
+      <View>
+        <Text style={u.price}>{v.fig}</Text>
+        <Text style={[u.gst, u.gstLine]}>incl. GST</Text>
+      </View>
+    );
   return (
     <Text style={u.price}>
       {v.fig} <Text style={u.gst}>incl. GST</Text>
@@ -155,45 +176,58 @@ export function CardPrice({ p }: { p: { price?: ProductPrice; priceWithheld?: Pr
 
 /**
  * Ruling 422 (b): a title in at most `lines` lines that ends at a word, never mid-word. An unseen
- * copy is laid out at the box's width; when it runs over, the last line drops its last word and
- * ends with "…" (clampWords, as the web does). `numberOfLines` stays as the fallback.
+ * copy is laid out at the box's width: when the whole title runs over, it keeps every word of the
+ * first `lines` lines plus "…" (clampStart, clampText) and drops one word at a time until that
+ * fits, so the lines stay full ("Laptop Asus FA506NCG-HN442W…", not "Laptop Asus…" over an empty
+ * line), as the web does. `numberOfLines` stays as the fallback; screen readers get the whole text.
  */
 export function ClampedName({
   children,
   lines,
   style,
+  label,
 }: {
   children: string;
   lines: number;
   style: StyleProp<TextStyle>;
+  /** What screen readers hear (default: the whole text). */
+  label?: string;
 }) {
   const [width, setWidth] = useState(0);
-  const [cut, setCut] = useState<{ text: string; width: number; shown: string | null } | null>(
-    null,
-  );
-  const fresh = cut !== null && cut.text === children && cut.width === width;
+  // n: words being tried (null: the whole title); done: the fit for this title and width
+  const [fit, setFit] = useState<{
+    text: string;
+    width: number;
+    n: number | null;
+    done: boolean;
+  } | null>(null);
+  const cur = fit !== null && fit.text === children && fit.width === width ? fit : null;
+  const trying = cur?.n ?? null;
+  const shown = trying === null ? children : clampText(children, trying);
   return (
     <View onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}>
-      <Text style={style} numberOfLines={lines}>
-        {fresh ? (cut.shown ?? children) : children}
+      <Text style={style} numberOfLines={lines} accessibilityLabel={label ?? children}>
+        {cur?.done ? shown : children}
       </Text>
-      {width > 0 && !fresh && (
+      {width > 0 && !cur?.done && (
         <Text
+          key={`${trying ?? 'all'}`}
           style={[style, u.measure]}
           aria-hidden
           importantForAccessibility="no-hide-descendants"
-          onTextLayout={(e) =>
-            setCut({
-              text: children,
-              width,
-              shown: clampWords(
-                e.nativeEvent.lines.map((l) => l.text),
-                lines,
-              ),
-            })
-          }
+          onTextLayout={(e) => {
+            const laid = e.nativeEvent.lines.map((l) => l.text);
+            if (trying === null) {
+              const start = clampStart(laid, lines);
+              setFit({ text: children, width, n: start, done: start === null });
+            } else if (laid.length > lines && trying > 1) {
+              setFit({ text: children, width, n: trying - 1, done: false });
+            } else {
+              setFit({ text: children, width, n: trying, done: true });
+            }
+          }}
         >
-          {children}
+          {shown}
         </Text>
       )}
     </View>
@@ -234,8 +268,9 @@ export function ProductTile({
         {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
         {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
       </View>
-      <ClampedName style={u.name} lines={2}>
-        {p.name}
+      {/* the model code is on the line under, so the title lines carry the specs */}
+      <ClampedName style={u.name} lines={2} label={p.name}>
+        {cardTitle(p.name, modelText(p.model))}
       </ClampedName>
       {/* a "Similar products" card always has `why`, so its rail keeps the slot */}
       {p.why !== undefined && (
@@ -243,14 +278,15 @@ export function ProductTile({
           {p.why ?? ''}
         </Text>
       )}
-      <Text style={u.sub} numberOfLines={1}>
+      {/* Ruling 422 (a): the model whole; a long code shrinks to fit (down to 10px), never "…" */}
+      <Text style={u.sub} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={MODEL_MIN_SCALE}>
         {modelText(p.model) ?? ''}
       </Text>
-      <CardPrice p={p} />
+      <CardPrice p={p} stacked />
       {p.bundle && (
-        <Text style={u.with} numberOfLines={2}>
+        <ClampedName style={u.with} lines={2}>
           {withText(p.bundle)}
-        </Text>
+        </ClampedName>
       )}
     </Pressable>
   );
@@ -710,6 +746,7 @@ export const u = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   gst: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink600 },
+  gstLine: { lineHeight: 15 },
   ask: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   held: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },

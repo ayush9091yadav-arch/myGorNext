@@ -20,7 +20,7 @@ import {
   type HomeBanner,
   type Shortcut,
 } from '@mygronext/shared';
-import { CardPrice, Photo } from '../catalogue/ProductCard';
+import { CardPrice, Photo, WordClamp } from '../catalogue/ProductCard';
 import { listHash, offersHash, productHash, useCatalogueHome } from '../catalogue/useCatalogue';
 import { orderingOf } from '../orders/cart';
 import { useMe } from '../session';
@@ -274,7 +274,9 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
       return (
         <>
           <Photo id={c.product.photo?.id} alt="" className="hh-card-ph" />
-          <span className="hh-name">{c.product.name}</span>
+          <span className="hh-name" title={c.product.name}>
+            <WordClamp text={c.product.name} lines={1} />
+          </span>
           <CardPrice price={c.product.price} withheld={c.product.priceWithheld} />
         </>
       );
@@ -310,7 +312,9 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
       return (
         <>
           <Photo id={c.first.photo?.id} alt="" glyph="heart" className="hh-card-ph" />
-          <span className="hh-name">{c.first.name}</span>
+          <span className="hh-name" title={c.first.name}>
+            <WordClamp text={c.first.name} lines={1} />
+          </span>
           <span className="hh-note">
             {c.count} {c.count === 1 ? 'product' : 'products'}
           </span>
