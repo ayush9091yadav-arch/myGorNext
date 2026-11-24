@@ -2362,6 +2362,12 @@ the product list's brand counts, the same read Shop makes). Never a price on a t
 that is not real, a credit limit, or which approval is pending.
 Why: owner's word. Undo: revert the merge.
 
+**Ruling 428, amended (owner 24-11-2026):** a generic "all brands" place never favours a brand
+("other brands won't feel good"). Home's "Shop by brand" lists every brand the dealer can buy
+(at least one product in the list), A to Z, no cap; every tile the same: one chip size (the logo,
+or the name when there is no logo file) and the brand's name under it (BPL and BPL SDA read
+apart). Phone: one row that scrolls; computer: rows that wrap, none hidden.
+
 ## Ruling 429 (owner 24-11-2026, decided by Fable for the owner): Shop, brand store, product, cart and empty states, Showroom Phase 3
 
 The owner: the shop pages should carry the same "Showroom: light aisles, lit stages" look as Home

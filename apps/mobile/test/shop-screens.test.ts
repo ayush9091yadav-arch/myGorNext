@@ -929,12 +929,12 @@ describe('home, shop first (Rulings 127, 137)', () => {
     ]);
     const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
     const label = (x: string) => links.find((e) => e.props['accessibilityLabel'] === x);
-    // most products first; a brand with none is left out; a tile opens the brand's store
+    // A to Z (owner: an all-brands place favours none); a brand with none is left out
     expect(
       links
         .filter((e) => /products?$/.test(String(e.props['accessibilityLabel'])))
         .map((e) => e.props['accessibilityLabel']),
-    ).toEqual(['Nimbus, 9 products', 'HP, 3 products']);
+    ).toEqual(['HP, 3 products', 'Nimbus, 9 products']);
     (label('HP, 3 products')?.props['onPress'] as () => void)();
     expect(open).toHaveBeenLastCalledWith({ name: 'brand', slug: 'hp' });
     // the lead tiles open the rail's list; no count on them (the rail is capped)

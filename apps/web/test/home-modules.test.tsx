@@ -301,6 +301,7 @@ describe('home modules', () => {
       ['#brand/nimbus', 'Nimbus, 20 products'],
       ['#brand/orbit', 'Orbit, 5 products'],
     ]);
+    expect(brands.querySelectorAll('.ht-brand')).toHaveLength(2);
     // a rail's lead tile opens the list; no count on it
     const bundles = region('Bundles');
     const lead = bundles.querySelector('.ht-lead a');
@@ -309,6 +310,26 @@ describe('home modules', () => {
     expect(region('Your account')).toHaveClass('is-bad');
     expect(region('Open bills').querySelector('.due-card.is-overdue')).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/buy for|%/i);
+  });
+
+  it('owner 24-11: Shop by brand lists every brand A to Z, no cap, whatever the counts', async () => {
+    const names = 'Zeta Kappa Alpha Omega Delta Beta Mu Nu Xi Pi Rho Sigma Tau Eta'.split(' ');
+    await openAs('owner', {
+      'GET /catalogue/home': [catHome()],
+      'GET /catalogue/products': [
+        catList([plainCard(1)], {
+          facets: {
+            brands: names.map((n, i) => ({ slug: n.toLowerCase(), name: n, count: 100 - i * 7 })),
+          },
+        }),
+      ],
+    });
+    const brands = await screen.findByRole('region', { name: 'Shop by brand' });
+    const shown = [...brands.querySelectorAll('.ht-brand a')].map(
+      (a) => a.getAttribute('aria-label')?.split(',')[0],
+    );
+    expect(shown).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(shown).toHaveLength(14);
   });
 
   it('with no catalogue data the account card is the first module', async () => {

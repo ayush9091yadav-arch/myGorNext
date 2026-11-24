@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  allBrands,
   brandTileLook,
   cardBand,
   darkFirst,
@@ -60,5 +61,24 @@ describe('Ruling 428: Home below the hero', () => {
     expect(cardBand('due', true)).toBe('#B12704');
     expect(cardBand('due', false)).toBe('#067D62');
     expect(cardBand('offers')).toBe('#CC0C39');
+  });
+
+  it('an "all brands" place: every brand A to Z, no cap, none favoured by size', () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      slug: `b${i}`,
+      name: `Brand ${String.fromCharCode(90 - (i % 26))}${i}`,
+      count: 100 - i,
+    }));
+    const out = allBrands([
+      ...many,
+      { slug: 'zero', name: 'Aaa', count: 0 },
+      { slug: 'lg', name: 'lg', count: 1 },
+    ]);
+    expect(out).toHaveLength(31);
+    expect(out.map((b) => b.name)).toEqual(
+      [...out.map((b) => b.name)].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })),
+    );
+    expect(out.some((b) => b.slug === 'zero')).toBe(false);
+    expect(out.at(-1)?.name).toBe('lg');
   });
 });
