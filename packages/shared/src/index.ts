@@ -48,6 +48,7 @@ export * from './search.js';
 export * from './query-cache.js';
 export * from './usage.js';
 export * from './home-hero.js';
+export * from './hero-stage.js';
 export * from './privacy-notice.js';
 export * from './affinity.js';
 export * from './letters.js';

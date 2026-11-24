@@ -39,7 +39,15 @@ export const artPosition = (img: ArtImage): string =>
   img.fx !== undefined && img.fy !== undefined ? `${img.fx}% ${img.fy}%` : FOCAL[img.focal];
 
 /** The brand's own picture: WebP with a JPEG fallback, 800 px on a phone and 1600 px wide. */
-function ArtPicture({ img, sizes, eager }: { img: ArtImage; sizes: string; eager?: boolean }) {
+export function ArtPicture({
+  img,
+  sizes,
+  eager,
+}: {
+  img: ArtImage;
+  sizes: string;
+  eager?: boolean;
+}) {
   const one = img.wide === img.narrow;
   return (
     <picture>

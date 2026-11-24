@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
   type GestureResponderHandlers,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   cardTitle,
   modelText,
@@ -23,7 +23,10 @@ import {
   BANNER_CARD_OVERLAP,
   dayMonth,
   formatInr,
+  heroKit,
+  heroStage,
   nextBanner,
+  STAGE_BASE,
   type HeroCard,
   type HomeBanner,
   type ProductCard,
@@ -31,8 +34,9 @@ import {
 } from '@mygronext/shared';
 import { Icon, type IconName } from '../account/icons';
 import { dragFactor, slideAutoDelay, swipeResult } from '../login/logic';
+import { FocalArt, LogoMark, logoSource } from '../shop/BrandLogo';
 import { CardPrice, ClampedName, Photo } from '../shop/ui';
-import { EASE_OUT_EXPO, fontFamily, hero, lift, r, t, TARGET } from '../theme';
+import { EASE_OUT_EXPO, fontFamily, lift, r, stage, t, TARGET } from '../theme';
 
 /** Ease-out-expo, read when a motion starts (not at load, so node tests need no Easing). */
 const easeOutExpo = () => Easing.bezier(...EASE_OUT_EXPO);
@@ -119,7 +123,13 @@ export function ShortcutRowView({
   );
 }
 
-/** One banner as drawn: a soft tone, the words on the left, the photo on a white plate. */
+/**
+ * Ruling 427: one banner as a campaign stage. With the brand's key visual: the picture full
+ * bleed (cropped on its focus point) under a dark scrim on the words' side. Without: a
+ * near-black stage, one glow in the brand's colour behind the product's photo on a white plate.
+ * Over either: the brand's logo on a white chip, the eyebrow, the headline, the offer pill (real
+ * counts and dates) and a yellow Shop now. A hard edge at the foot: the cards float over it.
+ */
 export function BannerFace({
   b,
   tone,
@@ -132,46 +142,89 @@ export function BannerFace({
   height: number;
 }) {
   const body = height - BANNER_CARD_OVERLAP;
-  const plate = Math.min(Math.round(body * 0.78), Math.round(width * 0.42));
+  const look = heroStage(b);
+  const kit = heroKit(b.kit);
+  const logo = kit !== null && kit.logo !== null ? logoSource(kit.key) : null;
+  const art = b.art ?? null;
+  const plate = Math.min(128, Math.round(width * 0.32));
   return (
-    <View style={{ width, height }}>
-      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id={`hb${tone}`} x1="0" y1="0" x2="1" y2="0.6">
-            {/* Ruling 424: Amazon's flat yellow to orange, on every slide */}
-            <Stop offset="0" stopColor={t.btnPrimary} />
-            <Stop offset="1" stopColor={t.btnBuy} />
-          </LinearGradient>
-          <LinearGradient id={`hf${tone}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0.55" stopColor={hero.fade} stopOpacity="0" />
-            <Stop offset="1" stopColor={hero.fade} stopOpacity="1" />
-          </LinearGradient>
-        </Defs>
-        <Rect width={width} height={height} fill={`url(#hb${tone})`} />
-        <Rect width={width} height={height} fill={`url(#hf${tone})`} />
-      </Svg>
+    <View style={{ width, height, backgroundColor: look.base, overflow: 'hidden' }}>
+      {art !== null ? (
+        <>
+          <FocalArt img={art} aspect={width / height} style={StyleSheet.absoluteFill} />
+          <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+            <Defs>
+              <LinearGradient id={`hs${tone}`} x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor={STAGE_BASE} stopOpacity="0.9" />
+                <Stop offset="0.45" stopColor={STAGE_BASE} stopOpacity="0.75" />
+                <Stop offset="0.78" stopColor={STAGE_BASE} stopOpacity="0" />
+              </LinearGradient>
+            </Defs>
+            <Rect width={width} height={height} fill={`url(#hs${tone})`} />
+          </Svg>
+        </>
+      ) : (
+        <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+          <Defs>
+            <RadialGradient
+              id={`hg${tone}`}
+              cx={width * 0.76}
+              cy={body * 0.52}
+              r={Math.min(width, height) * 0.6}
+              gradientUnits="userSpaceOnUse"
+            >
+              <Stop offset="0" stopColor={look.glow} stopOpacity={look.glowAlpha} />
+              <Stop offset="1" stopColor={look.glow} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect width={width} height={height} fill={`url(#hg${tone})`} />
+        </Svg>
+      )}
       <View style={[s.bannerBody, { height: body }]}>
-        <View style={s.bannerWords}>
-          <Text style={s.bannerHead} numberOfLines={2}>
+        <View style={[s.bannerWords, art !== null && s.bannerWordsArt]}>
+          {logo !== null && kit !== null && kit.logo !== null && (
+            <View style={s.chip}>
+              <LogoMark
+                uri={logo}
+                aspect={kit.logo}
+                weight={kit.weight}
+                box={{ w: 84, h: 20 }}
+                name={kit.name}
+                fill={0.7}
+              />
+            </View>
+          )}
+          {b.eyebrow ? (
+            <View style={s.eyebrow}>
+              <Text style={[s.eyebrowText, { color: look.eyebrow }]} numberOfLines={1}>
+                {b.eyebrow.toUpperCase()}
+              </Text>
+              <View style={[s.eyebrowRule, { backgroundColor: look.eyebrow }]} />
+            </View>
+          ) : null}
+          <Text style={s.bannerHead} numberOfLines={3}>
             {b.headline}
           </Text>
           {b.sub !== null && (
-            <Text style={s.bannerSub} numberOfLines={2}>
-              {b.sub}
-            </Text>
+            <View style={s.pill}>
+              <Text style={s.pillText} numberOfLines={2}>
+                {b.sub}
+              </Text>
+            </View>
           )}
-          {/* Ruling 424: a black "Shop now" pill in place of the brand tag */}
           <View style={s.cta} importantForAccessibility="no-hide-descendants">
             <Text style={s.ctaText}>Shop now</Text>
           </View>
         </View>
-        <View style={[s.plate, { width: plate, height: plate }]}>
-          {b.photo !== null ? (
-            <Photo id={b.photo.id} size="full" style={s.platePhoto} />
-          ) : b.image !== null ? (
-            <Image source={{ uri: b.image }} style={s.platePhoto} resizeMode="contain" />
-          ) : null}
-        </View>
+        {art === null && (
+          <View style={[s.plate, { width: plate, height: plate }]}>
+            {b.photo !== null ? (
+              <Photo id={b.photo.id} size="full" style={s.platePhoto} />
+            ) : b.image !== null ? (
+              <Image source={{ uri: b.image }} style={s.platePhoto} resizeMode="contain" />
+            ) : null}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -231,19 +284,21 @@ export function BannerView({
         </Animated.View>
       </View>
       {n > 1 && (
-        <View style={[s.dots, { bottom: BANNER_CARD_OVERLAP + 4 }]} pointerEvents="box-none">
-          {banners.map((x2, i) => (
-            <Pressable
-              key={x2.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Banner ${i + 1} of ${n}`}
-              accessibilityState={{ selected: i === index }}
-              onPress={() => onDot(i)}
-              style={s.dotHit}
-            >
-              <View style={[s.dot, i === index && s.dotOn]} />
-            </Pressable>
-          ))}
+        <View style={[s.dots, { bottom: BANNER_CARD_OVERLAP + 10 }]} pointerEvents="box-none">
+          <View style={s.dotsCapsule}>
+            {banners.map((x2, i) => (
+              <Pressable
+                key={x2.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Banner ${i + 1} of ${n}`}
+                accessibilityState={{ selected: i === index }}
+                onPress={() => onDot(i)}
+                style={s.dotHit}
+              >
+                <View style={[s.dot, i === index && s.dotOn]} />
+              </Pressable>
+            ))}
+          </View>
         </View>
       )}
     </View>
@@ -493,47 +548,57 @@ export const s = StyleSheet.create({
     alignItems: 'center',
     paddingLeft: 20,
     paddingRight: 16,
-    paddingTop: 12,
+    paddingTop: 14,
+    paddingBottom: 22,
     gap: 12,
   },
-  bannerWords: { flex: 1, gap: 6 },
+  bannerWords: { flex: 1, gap: 7, alignItems: 'flex-start' },
+  bannerWordsArt: { flex: 0, width: '66%' },
+  chip: {
+    height: 30,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: stage.chip,
+  },
+  eyebrow: { gap: 4, marginTop: 2 },
+  eyebrowText: { fontFamily: fontFamily.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1 },
+  eyebrowRule: { width: 24, height: 2, borderRadius: 1 },
   bannerHead: {
     fontFamily: fontFamily.bold,
-    fontSize: 30,
-    lineHeight: 34,
+    fontSize: 26,
+    lineHeight: 30,
     letterSpacing: -0.4,
-    color: t.ink900,
+    color: stage.ink,
   },
-  bannerSub: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 20, color: t.ink900 },
-  cta: {
-    alignSelf: 'flex-start',
-    height: 36,
-    marginTop: 8,
-    paddingHorizontal: 18,
-    justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: t.ink900,
-  },
-  ctaText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.surface },
-  wordmark: {
-    alignSelf: 'flex-start',
-    marginTop: 6,
+  pill: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: r.badge,
-    backgroundColor: t.cardBg,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: stage.pillLine,
+    backgroundColor: stage.pillBg,
   },
-  wordmarkText: {
-    fontFamily: fontFamily.bold,
-    fontSize: 13,
-    letterSpacing: 0.4,
-    color: t.ink900,
+  pillText: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: stage.ink },
+  cta: {
+    height: 40,
+    marginTop: 2,
+    paddingHorizontal: 20,
+    justifyContent: 'center',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: stage.ctaLine,
+    backgroundColor: t.btnPrimary,
   },
+  ctaText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   plate: {
-    borderRadius: r.sheet,
-    backgroundColor: t.cardBg,
+    borderRadius: 16,
+    backgroundColor: stage.plate,
     padding: 10,
-    ...lift,
+    shadowOpacity: 0.5,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: 20 },
+    elevation: 6,
   },
   platePhoto: { flex: 1, width: '100%', backgroundColor: 'transparent' },
   dots: {
@@ -543,9 +608,15 @@ export const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
   },
+  dotsCapsule: {
+    flexDirection: 'row',
+    paddingHorizontal: 4,
+    borderRadius: 999,
+    backgroundColor: stage.dots,
+  },
   dotHit: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: hero.dot },
-  dotOn: { backgroundColor: t.ink900, transform: [{ scaleX: 2.2 }] },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: stage.dot },
+  dotOn: { width: 18, backgroundColor: stage.dotOn },
   cards: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   card: {
     width: CARD_W,

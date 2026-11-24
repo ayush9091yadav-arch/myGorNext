@@ -152,8 +152,8 @@ describe('auto banners from live data', () => {
       sub: '1 offer live · till 29 Nov',
       target: { type: 'offer', id: U1 },
     });
-    expect(b[2]?.sub).toBe('21 products added in the last 60 days');
-    expect(b[3]?.sub).toBe('1 product comes with add-ons');
+    expect(b[2]?.sub).toBe('21 added in the last 60 days');
+    expect(b[3]?.sub).toBe('1 with add-ons');
     for (const x of b) expect(HomeBanner.safeParse(x).success).toBe(true);
   });
 

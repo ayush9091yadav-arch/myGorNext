@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { withAsOf } from './asof.js';
 import { ProductCard } from './catalogue.js';
 import { slideAltProblem, slideImageProblem, type SlideRules } from './slides.js';
+import { artCategory } from './brand-kit.js';
+import { ArtImage, artImage } from './brand-showcase.js';
+import { heroArt, kitAndLine } from './hero-stage.js';
 
 /**
  * The rich Home (owner 23-11-2026, "add image like Amazon, our app is very bland"; Ruling 407):
@@ -22,10 +25,10 @@ export const MAX_HOME_BANNERS = 8;
 export const BANNER_AUTO_MS = 5000;
 
 /**
- * The phone's banner box, width / height (390 x 280): tall as Amazon's, so the card row can sit
+ * The phone's banner box, width / height (390 x 320; Ruling 427, was 280): tall as Amazon's, so the card row can sit
  * over its foot (BANNER_CARD_OVERLAP px) and the words and the photo still have room above it.
  */
-export const BANNER_ASPECT = 390 / 280;
+export const BANNER_ASPECT = 390 / 320;
 
 /** How far the card row sits over the banner's foot, in px (phone). */
 export const BANNER_CARD_OVERLAP = 84;
@@ -67,6 +70,15 @@ export const HomeBanner = z.object({
   photo: z.object({ id: z.uuid() }).nullable(),
   image: z.string().max(2048).nullable(),
   target: BannerTarget,
+  /**
+   * Ruling 427 (all optional: an older API sends none, an older app drops them): the brand's kit
+   * key (its logo chip and glow), the line's key when the offer is a line's ("asus-tuf"), the
+   * brand's own key visual for what the offer covers, and the eyebrow over the headline.
+   */
+  kit: z.string().max(40).nullable().optional(),
+  line: z.string().max(40).nullable().optional(),
+  art: ArtImage.nullable().optional(),
+  eyebrow: z.string().max(40).nullable().optional(),
 });
 export type HomeBanner = z.infer<typeof HomeBanner>;
 
@@ -214,7 +226,13 @@ export interface OfferBrand {
   endsOn: string;
   /** A photo of a product the brand's offers cover. */
   photoId: string | null;
+  /** That product's SAP name and item group (Ruling 427: the banner's line and key visual). */
+  item?: { name: string; group: string } | null;
 }
+
+/** Gaming laptops by their SAP name (a line's, or the series dealers know). */
+const GAMING =
+  /\bgaming\b|\b(omen|victus|tuf|rog|strix|legion|loq|nitro|predator|katana|raider|titan|cyborg|sword|crosshair|vector|pulse|stealth|thin gf|gf63)\b/i;
 
 /**
  * Banners made from live data when no managed banner is live (Ruling 407): one per brand with
@@ -237,10 +255,19 @@ export function autoBanners(
     const id = `offer-${b.slug}`.slice(0, 64);
     if (!BannerId.safeParse(id).success) continue;
     const ends = b.endsOn === today ? 'ends today' : `till ${dayMonth(b.endsOn)}`;
+    // Ruling 427: the line and the key visual of what the offer covers (from the catalogue)
+    const { kit, line } = kitAndLine(b.slug, b.item?.name ?? null);
+    const gaming = line !== null || GAMING.test(b.item?.name ?? '');
+    const category = gaming ? 'gaming' : b.item ? artCategory(b.item.group) : null;
+    const art = kit ? heroArt(kit.key, { line: line?.key ?? null, category }, today) : null;
+    const name = kit?.name ?? b.name;
     out.push({
       id,
       source: 'auto',
-      headline: `${b.name} customer offers`.slice(0, BANNER_HEADLINE_MAX),
+      headline: (line
+        ? `Customer offers on ${name} ${line.name}`
+        : `${b.name} customer offers`
+      ).slice(0, BANNER_HEADLINE_MAX),
       sub: `${b.count} ${b.count === 1 ? 'offer' : 'offers'} live · ${ends}`,
       brand: b.name.slice(0, 40),
       photo: { id: b.photoId },
@@ -249,6 +276,10 @@ export function autoBanners(
         b.count === 1 && b.offerId !== null
           ? { type: 'offer', id: b.offerId }
           : { type: 'offers', brand: b.slug },
+      kit: kit?.key ?? null,
+      line: line?.key ?? null,
+      art: art ? artImage(art) : null,
+      eyebrow: line ? line.name : 'Brand offers',
     });
   }
   if (d.newLaunches.count > 0 && d.newLaunches.photoId !== null)
@@ -256,7 +287,8 @@ export function autoBanners(
       id: 'new',
       source: 'auto',
       headline: 'New launches',
-      sub: `${d.newLaunches.count} ${d.newLaunches.count === 1 ? 'product' : 'products'} added in the last 60 days`,
+      eyebrow: 'Just added',
+      sub: `${d.newLaunches.count} added in the last 60 days`,
       brand: null,
       photo: { id: d.newLaunches.photoId },
       image: null,
@@ -267,7 +299,8 @@ export function autoBanners(
       id: 'bundles',
       source: 'auto',
       headline: 'Bundles',
-      sub: `${d.bundles.count} ${d.bundles.count === 1 ? 'product comes' : 'products come'} with add-ons`,
+      eyebrow: 'With add-ons',
+      sub: `${d.bundles.count} with add-ons`,
       brand: null,
       photo: { id: d.bundles.photoId },
       image: null,
