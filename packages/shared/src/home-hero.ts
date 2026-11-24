@@ -423,7 +423,8 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
   const out: HeroCard[] = [];
   const again = d.boughtBefore?.find((p) => p.photo !== null) ?? d.boughtBefore?.[0];
   // Ruling 433 (point 76): four real photos, else the one product as before
-  const four = (d.boughtBefore ?? []).filter((p) => p.photo !== null).slice(0, 4);
+  // Ruling 433 (point 79): never a weak photo in the grid
+  const four = (d.boughtBefore ?? []).filter((p) => p.photo !== null && !p.photo.weak).slice(0, 4);
   if (again)
     out.push({
       key: 'buyAgain',

@@ -301,6 +301,15 @@ describe('hero cards (each only with data)', () => {
     const again = c[0] as Extract<(typeof c)[number], { key: 'buyAgain' }>;
     expect(again.grid?.map((p) => p.id)).toEqual(ids.slice(0, 4));
     expect(c[1]).toMatchObject({ key: 'orders', photos: ids.slice(0, 3).map((id) => ({ id })) });
+    // Ruling 433 (point 79): a weak photo is never in the grid
+    const weak = heroCards({
+      invoices: null,
+      boughtBefore: ids.map((id, i) => card({ id, photo: i === 0 ? { id, weak: true } : { id } })),
+      outstanding: null,
+      ordersWaiting: null,
+      wish: null,
+    });
+    expect((weak[0] as typeof again).grid?.map((p) => p.id)).toEqual(ids.slice(1, 5));
   });
 });
 

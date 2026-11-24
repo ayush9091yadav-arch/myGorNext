@@ -4,6 +4,7 @@
  * is one white card (no dark stage, no glow, no tint) and the rails have no lead tile.
  */
 
+import type { CategoryTile } from './catalogue.js';
 import { toPaise } from './money.js';
 import { sumMoney } from './view.js';
 
@@ -130,4 +131,64 @@ export function accountCardLines(
       bad: true,
     });
   return lines;
+}
+
+/** A type (item group) as the category cards and tiles show it. */
+export interface CategoryType {
+  slug: string;
+  name: string;
+  count: number;
+  photo: { id: string } | null;
+  category: CategoryTile['code'];
+}
+
+/** Most models first, ties A to Z (by the shown name, then the slug). */
+const byModels = (a: CategoryType, b: CategoryType) =>
+  b.count - a.count || a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug);
+
+/** One category's card on a computer (Ruling 433, point 77). */
+export interface CategoryCard {
+  code: CategoryTile['code'];
+  name: string;
+  /** Four types with a good photo for the 2 x 2 grid, or null: then one large `lead`. */
+  grid: CategoryType[] | null;
+  /** The type with the most models that has a good photo (null: the category's icon). */
+  lead: CategoryType | null;
+}
+
+const typesOf = (c: CategoryTile): CategoryType[] =>
+  uniqueGroups(
+    c.groups
+      .filter((g) => g.count > 0)
+      .map((g) => ({ ...g, name: tileName(g.name), category: c.code })),
+  ).sort(byModels);
+
+/**
+ * Ruling 433 (review point 77), computer: one card for each category the firm can see, in Shop's
+ * order. Inside, the four types with the most models (ties A to Z) that have a good photo (the
+ * API sends only good photos); with fewer than four such types, one large photo of the first.
+ */
+export function categoryCards(cats: readonly CategoryTile[]): CategoryCard[] {
+  return cats
+    .map((c) => {
+      const shown = typesOf(c).filter((g) => g.photo !== null);
+      return {
+        code: c.code,
+        name: c.name,
+        grid: shown.length >= 4 ? shown.slice(0, 4) : null,
+        lead: shown[0] ?? null,
+      };
+    })
+    .filter((c) => (cats.find((x) => x.code === c.code)?.groups.length ?? 0) > 0);
+}
+
+/** Ruling 433 (point 77), phone: the tiles shown before "See all". */
+export const CATEGORY_TILES_PHONE = 6;
+
+/**
+ * Ruling 433 (review point 77), phone: the first six types across every category, most models
+ * first (ties A to Z), one tile each; a type with no good photo shows its category's icon.
+ */
+export function categoryTilesPhone(cats: readonly CategoryTile[]): CategoryType[] {
+  return uniqueGroups(cats.flatMap(typesOf).sort(byModels)).slice(0, CATEGORY_TILES_PHONE);
 }

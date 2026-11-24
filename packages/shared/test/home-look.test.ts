@@ -83,3 +83,55 @@ describe('the account card lines (review P1 point 7, Ruling 431(k) wording)', ()
     ]);
   });
 });
+
+describe('Ruling 433 (point 77): Shop by category as cards and tiles', () => {
+  const ph = (n: number) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` });
+  const cats: hl.CategoryTile[] = [
+    {
+      code: 'IT',
+      name: 'IT',
+      groups: [
+        { slug: 'laptop', name: 'Laptop (18%)', count: 46, photo: ph(1) },
+        { slug: 'monitor', name: 'Monitor', count: 9, photo: ph(2) },
+        { slug: 'desktop', name: 'Desktop', count: 9, photo: ph(3) },
+        { slug: 'printer', name: 'Printer', count: 12, photo: null },
+        { slug: 'server', name: 'Server', count: 2, photo: ph(4) },
+        { slug: 'cable', name: 'Cable', count: 0, photo: ph(5) },
+      ],
+    },
+    {
+      code: 'SDA',
+      name: 'Home appliances',
+      groups: [
+        { slug: 'fan', name: 'Fan', count: 30, photo: null },
+        { slug: 'mixer', name: 'Mixer', count: 9, photo: ph(6) },
+      ],
+    },
+    {
+      code: 'CE',
+      name: 'Consumer electronics',
+      groups: [{ slug: 'tv', name: 'TV', count: 1, photo: null }],
+    },
+  ];
+
+  it('computer: four types with a photo, most models first, ties A to Z; else one large photo', () => {
+    const c = hl.categoryCards(cats);
+    expect(c.map((x) => x.code)).toEqual(['IT', 'SDA', 'CE']);
+    expect(c[0]?.grid?.map((g) => g.name)).toEqual(['Laptop', 'Desktop', 'Monitor', 'Server']);
+    // fewer than four with a photo: one large photo of the first that has one
+    expect(c[1]).toMatchObject({ grid: null, lead: { slug: 'mixer' } });
+    // none: the category's icon
+    expect(c[2]).toMatchObject({ grid: null, lead: null });
+  });
+
+  it('phone: the first six types of all, most models first; no photo keeps its place', () => {
+    expect(hl.categoryTilesPhone(cats).map((g) => g.slug)).toEqual([
+      'laptop',
+      'fan',
+      'printer',
+      'desktop',
+      'mixer',
+      'monitor',
+    ]);
+  });
+});
