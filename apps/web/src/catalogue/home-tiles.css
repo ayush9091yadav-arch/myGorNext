@@ -147,6 +147,7 @@
   }
   .sc-card .sc-all {
     margin-top: auto;
+    color: var(--amber-800);
   }
 }
 
