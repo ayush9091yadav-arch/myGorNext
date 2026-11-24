@@ -1,34 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   AccountSummaryResponse,
   type AccountSummary,
-  DocumentsResponse,
-  DocumentsSummaryResponse,
   LOGIN_SLIDES_PATH,
   LoginSlides,
+  accountCardLines,
   OutstandingResponse,
   dueBadge,
   istToday,
-  monthStart,
   openItemOpens,
   openSplit,
   owedItems,
-  statusBadge,
   toPaise,
   type LoginSlide,
   type OpenItem,
 } from '@mygronext/shared';
 import { apiGet } from '../api/client';
-import { CatalogueRails } from '../catalogue/Rails';
+import { CatalogueBrands, CatalogueRails } from '../catalogue/Rails';
 import { HomeHero } from './HomeHero';
 import { RecentRows } from '../catalogue/RecentRows';
 import { AccountNotice, AsOf } from './AsOf';
-import { thisFinancialYear } from './DateRange';
 import { formatDmy, formatInr } from './format';
 import { Icon } from './icons';
 import { Amount } from './Amount';
 import { TotalOutstandingLabel } from './Outstanding';
-import { CountLink, DOC_GLYPH, SectionHeader, Skeleton, StatusBadge, TypeChip, cx } from './ui';
+import { CountLink, SectionHeader, Skeleton, StatusBadge, TypeChip, cx } from './ui';
 import { TeamModule } from './Team';
 import { LettersStrip } from './Letters';
 import { useDocumentOpener } from './openDocument';
@@ -62,15 +58,15 @@ export function DueCard({
         {onOpen && <Icon name="chevron" size={14} className="l-chev" />}
       </span>
       <span className="due-amt">{formatInr(item.open)}</span>
+      {/* review P1 (Fable 24-11): one shape for every row, the date always; a part-paid bill adds
+          what it was */}
       <span className="due-sub">
-        {part ? (
+        {item.dueOn ? <>due {formatDmy(item.dueOn)}</> : <>before {formatDmy(item.postedOn)}</>}
+        {part && (
           <>
+            {' · '}
             still open of <b>{formatInr(item.amount)}</b>
           </>
-        ) : item.dueOn ? (
-          <>due {formatDmy(item.dueOn)}</>
-        ) : (
-          <>before {formatDmy(item.postedOn)}</>
         )}
       </span>
       <StatusBadge badge={badge} />
@@ -131,77 +127,76 @@ function OfferRail() {
   );
 }
 
+/** Review P1 point 7: the account card lists the oldest open bills, this many. */
+export const HOME_BILLS = 3;
+
 /**
- * The compact "Your account" card on Home (Ruling 127): the total outstanding (Dr/Cr), the
- * overdue amount in red when there is any, and a link to Outstanding. Quiet on purpose; the
- * ageing bar and the four number cards live on Outstanding.
+ * The account card on Home (Ruling 127; review P1 point 7 merges "Open bills" into it), in
+ * Ruling 431(k)'s wording as Outstanding reads it: with credits waiting, "Bills", "Less credits
+ * to adjust", giving "Total outstanding"; then the overdue part of the bills in red when there is
+ * any (accountCardLines: no new arithmetic). Then the three oldest open bills and a link to
+ * Outstanding. Quiet on purpose; the ageing bar and the number cards live on Outstanding.
  */
 function AccountCard({
   s,
   split,
+  bills,
+  open = 0,
 }: {
+  /** Open bills in all: more than the three shown makes the link "Show all N open items". */
+  open?: number;
   s: AccountSummary;
   /** Review P0 point 51: with the open items read, Outstanding's own rule. */
-  split: { overdue: string; credits: string } | null;
+  split: { overdue: string; credits: string; total: string } | null;
+  bills: ReactNode;
 }) {
-  const due = split ? split.overdue : s.overdue;
-  const overdue = toPaise(due) > 0n;
-  const credits = split && toPaise(split.credits) < 0n ? split.credits : null;
+  const lines = accountCardLines(s, split);
+  const overdue = lines.some((l) => l.bad);
   return (
     <section className={cx('mod acct-mod', overdue ? 'is-bad' : 'is-ok')} aria-labelledby="h-acct">
       <SectionHeader id="h-acct" title="Your account" />
       <dl className="acct-sum">
-        <div className="acct-line">
-          <dt>
-            <TotalOutstandingLabel />
-          </dt>
-          <dd className="acct-fig">
-            <Amount value={s.outstanding} drcr />
-          </dd>
-        </div>
-        {overdue && (
-          <div className="acct-line is-bad">
-            <dt>Overdue</dt>
+        {lines.map((l) => (
+          <div
+            key={l.key}
+            className={cx(
+              'acct-line',
+              l.bad && 'is-bad',
+              l.credit && 'is-credit',
+              l.total && 'is-total',
+            )}
+          >
+            <dt>{l.total ? <TotalOutstandingLabel /> : l.label}</dt>
             <dd className="acct-fig">
-              <Amount value={due} />
+              {l.credit ? `−${formatInr(l.money)}` : <Amount value={l.money} drcr={l.total} />}
             </dd>
           </div>
-        )}
-        {credits && (
-          <div className="acct-line is-credit">
-            <dt>Credits to adjust</dt>
-            <dd className="acct-fig">−{formatInr(credits)}</dd>
-          </div>
-        )}
+        ))}
       </dl>
       <p className="acct-gst">Amounts include GST</p>
-      <CountLink href="#outstanding">View outstanding</CountLink>
+      {bills}
+      {/* one link to Outstanding (Fable 24-11: was "Show all N open items" and "View outstanding") */}
+      <CountLink href="#outstanding">
+        {open > HOME_BILLS ? `Show all ${open} open items` : 'View outstanding'}
+      </CountLink>
     </section>
   );
 }
 
 /**
- * Home, shop first (Ruling 127, owner 21-11-2026): the catalogue rails come first (Brand offers,
- * Shop by category, Bundles, New launches, Bought before; each only when it has something), then
- * the account part: the compact "Your account" card, open bills, this month's documents, recent
- * documents, the GroNext team, and offers from the slide table (only when the portal has them).
- * No quick-action row (the tabs, the band search and the team card cover it). Never a credit
- * limit, stock or a delivery promise; amounts include GST. Ruling 399: no ledger part (no
- * Receipts, Journals or Statement tiles, no ledger activity); every role sees its recent
- * documents. When the catalogue has nothing, the account card is simply the first module.
+ * Home, shop first (Ruling 127, owner 21-11-2026; review P1 points 7, 8, 15): under the hero,
+ * Buy again, Shop by category, Bundles, New launches (each only when it has something), Keep
+ * shopping for, Recently viewed, Shop by brand, then the account card (total, overdue, credits,
+ * the three oldest open bills) and the GroNext team. No documents modules (Documents is a tab).
+ * Never a credit limit, stock or a delivery promise; amounts include GST. Ruling 399: no ledger
+ * part. When the catalogue has nothing, the account card is simply the first module.
  */
 export function Home() {
   const now = new Date();
   const today = istToday(now);
-  const docsFy = thisFinancialYear(now);
 
   const q = useAccountQuery('/account/summary', AccountSummaryResponse);
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
-  const qd = useAccountQuery(
-    `/documents/summary?from=${monthStart(today)}&to=${today}`,
-    DocumentsSummaryResponse,
-  );
-  const qr = useAccountQuery(`/documents?from=${docsFy.from}&to=${docsFy.to}`, DocumentsResponse);
 
   const s = q.state === 'ok' ? q.data : undefined;
   const o = qo.state === 'ok' ? qo.data : undefined;
@@ -209,7 +204,32 @@ export function Home() {
   const owed = o ? owedItems(o.items) : [];
   // Ruling 385: an open bill opens its document, as an Outstanding row does.
   const doc = useDocumentOpener('Home');
-  const ds = qd.state === 'ok' ? qd.data : undefined;
+
+  const bills = (
+    <section className="acct-bills" aria-labelledby="h-acct-bills">
+      <h3 id="h-acct-bills" className="acct-bills-title">
+        Oldest open bills
+      </h3>
+      {qo.state === 'loading' && <Skeleton rows={3} className="skel-cards" />}
+      {o && owed.length === 0 && <p className="empty">Nothing outstanding</p>}
+      {o && owed.length > 0 && (
+        <>
+          <ul className="due-grid">
+            {owed.slice(0, HOME_BILLS).map((i) => (
+              <DueCard
+                key={i.id}
+                item={i}
+                today={today}
+                onOpen={openItemOpens(i, doc.mayDetail) ? () => void doc.open(i, i.id) : undefined}
+                busy={doc.finding === i.id}
+                note={doc.note?.at === i.id ? doc.note.text : undefined}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
 
   return (
     <>
@@ -223,97 +243,26 @@ export function Home() {
         <HomeHero />
         <CatalogueRails />
         <RecentRows />
+        <CatalogueBrands />
 
         <LettersStrip />
 
         <AccountNotice q={q} />
         {(q.state === 'ok' || q.state === 'loading') && (
           <div className="home-grid">
-            {s && q.asOf && <AccountCard s={s} split={o ? openSplit(o.items, today) : null} />}
-            <section className="mod due-mod" aria-labelledby="h-due">
-              <SectionHeader id="h-due" title="Open bills" href="#outstanding" />
-              {qo.state === 'loading' && <Skeleton rows={4} className="skel-cards" />}
-              {o && owed.length === 0 && <p className="empty">Nothing outstanding</p>}
-              {o && owed.length > 0 && (
-                <>
-                  <ul className="due-grid">
-                    {owed.slice(0, 4).map((i) => (
-                      <DueCard
-                        key={i.id}
-                        item={i}
-                        today={today}
-                        onOpen={
-                          openItemOpens(i, doc.mayDetail) ? () => void doc.open(i, i.id) : undefined
-                        }
-                        busy={doc.finding === i.id}
-                        note={doc.note?.at === i.id ? doc.note.text : undefined}
-                      />
-                    ))}
-                  </ul>
-                  <CountLink href="#outstanding">
-                    Show all {owed.length} open {owed.length === 1 ? 'item' : 'items'}
-                  </CountLink>
-                </>
-              )}
-            </section>
-
-            <section className="mod tiles-mod" aria-labelledby="h-tiles">
-              <SectionHeader id="h-tiles" title="Your documents this month" href="#documents" />
-              <ul className="tile-grid">
-                {(['IN', 'CN', 'GR'] as const).map((code) => (
-                  <li key={code} className="tile">
-                    <a href="#documents">
-                      <span className="tile-art">
-                        <Icon name={DOC_GLYPH[code] ?? 'documents'} size={40} />
-                        <TypeChip code={code} />
-                      </span>
-                      <span className="tile-label">
-                        {code === 'IN'
-                          ? 'Invoices'
-                          : code === 'CN'
-                            ? 'Credit notes'
-                            : 'Goods returns'}
-                      </span>
-                      <span className="tile-count">
-                        {ds ? (
-                          <>
-                            <b>{ds.byType[code].count}</b> this month
-                          </>
-                        ) : (
-                          ' '
-                        )}
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="mod act-mod" aria-labelledby="h-act">
-              <SectionHeader id="h-act" title="Recent documents" href="#documents" />
-              {qr.state === 'loading' && <Skeleton rows={5} />}
-              {qr.state === 'ok' && qr.data && qr.data.items.length === 0 && (
-                <p className="empty">No documents found</p>
-              )}
-              {qr.state === 'ok' && qr.data && qr.data.items.length > 0 && (
-                <ul className="act-list">
-                  {qr.data.items.slice(0, 5).map((d) => (
-                    <li key={d.id} className={cx('act-row', d.cancelled && 'void')}>
-                      <TypeChip code={d.code} />
-                      <span className="act-main">
-                        <span className="act-text">{d.number}</span>
-                        <span className="act-sub">{formatDmy(d.date)}</span>
-                      </span>
-                      <span className="act-amt">
-                        {formatInr(d.total)}
-                        <StatusBadge badge={statusBadge(d.status, d.dueOn, today)} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
+            {s && q.asOf && (
+              <AccountCard
+                s={s}
+                split={o ? openSplit(o.items, today) : null}
+                bills={bills}
+                open={owed.length}
+              />
+            )}
+            {q.state === 'loading' && (
+              <div className="mod acct-mod" aria-busy="true">
+                <Skeleton rows={4} className="skel-cards" />
+              </div>
+            )}
             <TeamModule />
           </div>
         )}

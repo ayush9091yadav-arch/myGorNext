@@ -2494,3 +2494,46 @@ connection". The limits are not raised.
 Unchanged: every amount and its source, no ledger, never a credit limit, never which approval is
 pending, logout only at the foot of You, no OTP to order. Why: owner's direction on the review.
 Undo: revert the merge.
+
+## Ruling 432 (owner 24-11-2026, decided by Fable for the owner): the review's P1 points that do not wait for the Scheme Master
+
+Fable's design review of 24-11-2026 (partner-portal/design/2026-11-24-fable-review/REVIEW.md),
+P1 points other than the scheme ones (44, 57, 65 wait for the Scheme Master, designed 26-11; 67 not
+done). Web and phone alike unless said. Built in three merges by area; each part below is one merge.
+
+### Part A: Home, Shop and brand stores (points 7, 8, 14-17, 28, 29, 32-35)
+(a) **Home** (7, 8): under the hero and the cards: Buy again, Shop by category, Bundles, New
+launches, Keep shopping for, Recently viewed, Shop by brand, the account card, the team. "Your
+documents this month", "Recent documents" and the separate "Open bills" module are gone (Documents
+is a tab). "Bought before" is "Buy again" everywhere (the shortcut, the card, the rail); its See all
+still opens the bought list.
+(b) **Account card** (7): the API's own figures in Ruling 431(k)'s split: "Bills ₹A", "Less credits
+to adjust −₹C", "Total outstanding ₹T", "Overdue, of the bills ₹O" (no credits: the total and
+Overdue only); then the three oldest open bills as compact rows (number, amount; due date and
+status), and one link ("Show all N open items", or "View outstanding" for 3 or fewer). No new
+arithmetic: Bills is the Outstanding page's own sum.
+(c) **Tiles** (14-16): one category tile (white card, photo on #F7F7F7, label under it); Home's Shop
+by brand uses Shop's white brand tiles (four a row on a phone), A to Z, one size, no cap; the dark
+lead tiles of the Bundles and New launches rails are gone.
+(d) **Team** (17): the demo's Sales Connect data sets the salesperson and owners to the dealer's
+own firm name (custom_sales_person); the app never shows the firm's own name as a person: a contact
+equal to the firm (normalised) falls back to the salesperson, then the category's desk ("GroNext IT
+desk"). /team reads the firm's card name; its shape is unchanged.
+(e) **Shop** (28, 29): one light band for every category (white card, 22 px title, products and
+brands counted, yellow "See all N products"); no "With customer offers" rail (the chip stays). Rail
+titles use Home's tile-name cleaner, and groups that clean to one name are one rail
+("LED TV Smart", not also "LED TV Smart (18%)").
+(f) **Brand stores** (32-35): the dark header ("N products · N categories" at every width), the tab
+bar (All, its groups, Customer offers; a fade and a chevron when tabs run off the edge; the search
+sits in it), then the grid with sort and filters, in every store, small or big. The carousel and
+the bands sit under the grid behind "About <brand>'s range", closed. A band is white with the
+brand colour only as a 4 px left edge; a product photo is never tinted (photos without brand art
+sit on #F7F7F7); a band needs 4 or more models; a store under 8 products shows the header and the
+grid only. The Bestsellers, New launches and Bundles rails leave the store (the sort covers them;
+the API still sends them for older apps). A brand's customer offers show only on its "Customer
+offers" tab, never a price or "Buy for".
+Unchanged (Part A): the dark Home hero and brand-store header; every amount and its source; the
+usage section names; no ledger; never a credit limit.
+Why: the review asked for a shorter Home (phone 5,071 px to 4,679 px), one quiet look (white cards
+on #EAEDED) and stores that lead with the products (HP 12,200 px to 5,838 px on a phone).
+Undo: revert the Part A merge.

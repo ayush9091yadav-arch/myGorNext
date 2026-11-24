@@ -35,7 +35,7 @@ const priced = (n: number, amount: string) =>
 const g = (slug: string, count: number) => ({ slug, name: slug.toUpperCase(), count });
 
 describe('shop landing (Ruling 373)', () => {
-  test('rails: biggest group, new, offers, other groups of 3+, no bundles without any', () => {
+  test('rails: new, groups of 3+ biggest first, no offers rail (review P1 29), no bundles without any', () => {
     const rails = landingRails({
       category: 'CE',
       categoryName: 'Consumer electronics',
@@ -47,15 +47,33 @@ describe('shop landing (Ruling 373)', () => {
     expect(rails.map((r) => r.id)).toEqual([
       'new',
       'group-fridge',
-      'offers',
       'group-washer',
       'group-tv',
       'group-ac',
     ]);
     expect(rails[1]?.query).toEqual({ category: 'CE', group: 'fridge' });
     expect(rails[0]).toMatchObject({ source: 'first', query: { category: 'CE', new: '1' } });
-    expect(rails[2]).toMatchObject({ title: 'With customer offers', source: 'read' });
-    expect(productsPath(rails[2]!.query)).toBe('/catalogue/products?category=CE&has=offer');
+    expect(rails.some((r) => r.query.has === 'offer')).toBe(false);
+    expect(rails.some((r) => /offer/i.test(r.title))).toBe(false);
+  });
+
+  test('Fable 24-11: clean rail titles; two groups that differ by the GST rate are one rail', () => {
+    const rails = landingRails({
+      category: 'CE',
+      categoryName: 'Consumer electronics',
+      groups: [
+        { slug: 'led-tv-smart-18', name: 'LED TV Smart (18%)', count: 9 },
+        { slug: 'led-tv-smart', name: 'LED TV Smart', count: 4 },
+        { slug: 'soundbar', name: 'Soundbar (18%)', count: 5 },
+      ],
+      brands: [],
+      total: 18,
+      bundles: false,
+    });
+    expect(rails.slice(1).map((r) => [r.title, r.query.group])).toEqual([
+      ['LED TV Smart', 'led-tv-smart,led-tv-smart-18'],
+      ['Soundbar', 'soundbar'],
+    ]);
   });
 
   test('few big groups: brand rails fill in; a brand that is the whole category does not', () => {
@@ -70,7 +88,6 @@ describe('shop landing (Ruling 373)', () => {
     expect(rails.map((r) => r.id)).toEqual([
       'new',
       'group-laptop',
-      'offers',
       'group-aio',
       // review P0 point 27: A to Z, never the biggest brand first
       'brand-asus',
@@ -86,7 +103,7 @@ describe('shop landing (Ruling 373)', () => {
       total: 7,
       bundles: false,
     });
-    expect(one.map((r) => r.id)).toEqual(['new', 'group-heater', 'offers']);
+    expect(one.map((r) => r.id)).toEqual(['new', 'group-heater']);
   });
 
   test('new arrivals come from the first page', () => {

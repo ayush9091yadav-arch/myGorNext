@@ -258,7 +258,8 @@ describe('rich Home (Ruling 419, web)', () => {
     // review P0 point 4: "Offers for you" is gone (its slot is kept for "Your schemes")
     expect(text).not.toContain('Offers for you');
     expect(text).not.toContain('Nimbus Pad 11');
-    expect(text).toContain('Buy it again');
+    expect(text).toContain('Buy again');
+    expect(text).not.toContain('Buy it again');
     expect(text).toContain('Outstanding due');
     expect(text).toContain('₹2,000.00');
     expect(text).toContain('Due this week');
@@ -275,7 +276,7 @@ describe('rich Home (Ruling 419, web)', () => {
       'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
     });
     const list = await screen.findByRole('list', { name: 'For you' });
-    await waitFor(() => expect(list.textContent).toContain('Buy it again'));
+    await waitFor(() => expect(list.textContent).toContain('Buy again'));
     expect(list.textContent).not.toContain('Nimbus Pad 11');
     expect(list.textContent).not.toContain('Offers for you');
   });

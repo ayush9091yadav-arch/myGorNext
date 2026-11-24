@@ -87,16 +87,16 @@ describe('offers: home and shop', () => {
     expect(b).toHaveTextContent('Bundle');
     expect(b).toHaveTextContent('+ Laptop bag + 2 × Wireless mouse');
     expect(b).toHaveTextContent('Customer offer');
-    // rail order (Rulings 127, 344): shop by category, bundles, new launches, bought before
+    // rail order (Rulings 127, 344; review P1 point 8): buy again, shop by category, bundles, new launches
     const order = screen
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent)
       .filter((t) =>
-        ['Shop by category', 'Brand offers', 'New launches', 'Bundles', 'Bought before'].includes(
+        ['Shop by category', 'Brand offers', 'New launches', 'Bundles', 'Buy again'].includes(
           t ?? '',
         ),
       );
-    expect(order).toEqual(['Shop by category', 'Bundles', 'New launches', 'Bought before']);
+    expect(order).toEqual(['Buy again', 'Shop by category', 'Bundles', 'New launches']);
     expect(visible()).not.toMatch(BANNED_OFFER_WORDS);
     cleanup();
 

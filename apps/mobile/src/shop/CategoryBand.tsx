@@ -1,64 +1,41 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { categoryBand, type CategoryCode } from '@mygronext/shared';
+import type { CategoryCode } from '@mygronext/shared';
 import { Icon } from '../account/icons';
-import { fontFamily, stage, t } from '../theme';
+import { fontFamily, t } from '../theme';
 
 /** Ruling 429: the band is at least 96 high on a phone. */
 export const BAND_H = 96;
 
 /**
- * Ruling 429 (Showroom Phase 3): a Shop category's band in its look: IT and TV a dark stage
- * (#0B0F14) with one static glow on the right, appliances and the rest their family's tint; the
- * title, the real counts (the category's list read), the quiet no-price line, and a yellow
- * "See all". Hook-free.
+ * A Shop category's band. Review P1 point 28 (Ruling 432; was Ruling 429's dark stage for IT and
+ * TV and a tint for the rest): one light band for every category: a white card with a hairline,
+ * the title at 22, the real counts (the category's list read), the quiet no-price line, and the
+ * yellow "See all N products". Hook-free.
  */
 export function CategoryBand({
-  code,
   name,
   counts,
   note,
   seeAll,
   onSeeAll,
-  width,
 }: {
-  code: CategoryCode;
+  /** Kept for callers; every category has the same band now. */
+  code?: CategoryCode;
   name: string;
   counts?: string;
   note?: string;
   seeAll: string;
   onSeeAll: () => void;
-  width: number;
+  /** Kept for callers; the band no longer draws a glow to the width. */
+  width?: number;
 }) {
-  const look = categoryBand(code);
-  const dark = look.tone === 'dark';
-  const h = 150;
   return (
-    <View style={[b.band, { backgroundColor: dark ? look.base : look.tint }]}>
-      <Svg width={width} height={h} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <RadialGradient
-            id={`cb-${code}`}
-            cx={width * 0.85}
-            cy={h * 0.4}
-            r={width * 0.6}
-            gradientUnits="userSpaceOnUse"
-          >
-            <Stop
-              offset="0"
-              stopColor={dark ? look.glow : stage.ink}
-              stopOpacity={dark ? 0.55 : 0.9}
-            />
-            <Stop offset="1" stopColor={dark ? look.glow : stage.ink} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect width={width} height={h} fill={`url(#cb-${code})`} />
-      </Svg>
-      <Text style={[b.title, dark && b.onDark]} accessibilityRole="header" numberOfLines={2}>
+    <View style={b.band}>
+      <Text style={b.title} accessibilityRole="header" numberOfLines={2}>
         {name}
       </Text>
-      {counts !== undefined && <Text style={[b.counts, dark && b.onDarkSoft]}>{counts}</Text>}
-      {note !== undefined && <Text style={[b.note, dark && b.onDarkSoft]}>{note}</Text>}
+      {counts !== undefined && <Text style={b.counts}>{counts}</Text>}
+      {note !== undefined && <Text style={b.note}>{note}</Text>}
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={seeAll}
@@ -78,27 +55,27 @@ const b = StyleSheet.create({
     gap: 2,
     padding: 12,
     borderRadius: 8,
-    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.cardBg,
   },
-  title: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 25, color: t.ink900 },
-  counts: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink700 },
-  note: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 15, color: t.ink600 },
-  onDark: { color: stage.ink },
-  onDarkSoft: { color: stage.ink, opacity: 0.86 },
+  title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
+  counts: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink700 },
+  note: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
   go: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 2,
-    minHeight: 36,
+    minHeight: 44,
     marginTop: 8,
     paddingLeft: 14,
     paddingRight: 10,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: t.btnBuy,
+    borderColor: t.btnPrimaryPressed,
     backgroundColor: t.btnPrimary,
   },
   goOn: { backgroundColor: t.btnPrimaryPressed },
-  goText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.btnText },
+  goText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.btnText },
 });

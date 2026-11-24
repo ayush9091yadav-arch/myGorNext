@@ -1,9 +1,7 @@
 import { BRAND_ART } from './brand-art.js';
 import { brandKit, kitByKey } from './brand-kit.js';
 import type { ArtEntry } from './brand-showcase.js';
-import type { CategoryCode } from './catalogue.js';
 import { STAGE_BASE, heroStage, stageable } from './hero-stage.js';
-import type { GroupLook } from './home-look.js';
 
 /**
  * Ruling 429 (owner 24-11-2026, Fable's "Showroom" Phase 3): Shop, the brand store, the product
@@ -47,23 +45,6 @@ export function storeStage(
 /** The 3 px rule under the store's tabs and the product page's 4 px block: the brand's colour. */
 export const brandRule = (slug: string | null | undefined): string | null =>
   slug ? (brandKit(slug)?.color ?? null) : null;
-
-/**
- * A Shop category's band (Ruling 429): IT and consumer electronics (TV) on a dark stage with
- * their glow, as Home's tiles (Ruling 428); appliances and the rest on a light tint.
- */
-export function categoryBand(code: CategoryCode): GroupLook {
-  switch (code) {
-    case 'IT':
-      return { tone: 'dark', base: STAGE_BASE, glow: '#3B82D6' };
-    case 'CE':
-      return { tone: 'dark', base: STAGE_BASE, glow: '#C0489A' };
-    case 'SDA':
-      return { tone: 'light', tint: '#E3F4F6' };
-    default:
-      return { tone: 'light', tint: '#FBEEE3' };
-  }
-}
 
 /** Empty states (Ruling 429): what each says. One line and one button each. */
 export const EMPTY_STATE = {

@@ -116,6 +116,31 @@ export interface TeamFacts {
   buys: readonly TeamCategory[];
   salesPerson: string | null;
   owners: Partial<Record<TeamCategory, string | null>> | null;
+  /**
+   * Review P1 point 17: the firm's own name (SAP CardName), so a "person" that is the dealer's
+   * own firm is never shown as its GroNext contact. Absent: no such check.
+   */
+  firmName?: string | null;
+}
+
+/** A name compared loosely: no branch in brackets, no Pvt / Ltd, letters and digits only. */
+const nameKey = (s: string): string =>
+  s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(pvt|private|ltd|limited|llp)\b/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * Review P1 point 17: true when a team name is the firm's own name ("Digital World" for
+ * "Digital World (Bardoli)"): Sales Connect then holds the firm where the salesperson belongs,
+ * and the card falls back (to the salesperson, then the category's desk).
+ */
+export function isFirmName(person: string, firm: string | null | undefined): boolean {
+  if (!firm) return false;
+  const p = nameKey(person);
+  return p.length > 0 && p === nameKey(firm);
 }
 
 export const TeamCard = z.strictObject({
@@ -155,7 +180,8 @@ export function resolveTeam(facts: TeamFacts | null, desks: DeskLines): Team {
   });
   const person = (c: TeamCategory): string | null => {
     if (facts === null || !facts.buys.includes(c)) return null;
-    return facts.owners?.[c] ?? facts.salesPerson ?? null;
+    const real = (n: string | null | undefined) => (n && !isFirmName(n, facts.firmName) ? n : null);
+    return real(facts.owners?.[c]) ?? real(facts.salesPerson);
   };
   const card = (c: TeamCategory): TeamCard => {
     const name = person(c);

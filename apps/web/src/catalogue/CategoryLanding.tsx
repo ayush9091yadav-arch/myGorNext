@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   PREFETCH_MAX,
   ProductsResponse,
   brandTiles,
   can,
-  categoryBand,
   freshFirst,
   landingBundleLinks,
   landingCounts,
@@ -20,8 +19,8 @@ import {
 import { Icon } from '../account/icons';
 import { Skeleton, cx } from '../account/ui';
 import { useMe } from '../session';
-import { CATEGORY_GLYPH, CategoryGrid, TileList } from './CategoryGrid';
-import { NO_PRICE_ROLE, Photo, ProductCard } from './ProductCard';
+import { CategoryGrid, TileList } from './CategoryGrid';
+import { NO_PRICE_ROLE, ProductCard } from './ProductCard';
 import { listHash, productsPath, useCatalogueQuery } from './useCatalogue';
 import './landing.css';
 import { useUsageView } from '../usage';
@@ -106,7 +105,7 @@ function BundleLinks({ category, categoryName }: { category: CategoryCode; categ
  * only: a band with the category's name, counts and real product photos of its biggest groups;
  * "Shop by type" (each item group with a real product photo); "Shop by brand" (photo tiles,
  * Ruling 394; never a logo) and, for price roles, "Shop by price"; then product rails per big item group,
- * New arrivals, With customer offers, brand rails and bundles. Never stock (decision 104), no
+ * New arrivals, brand rails and bundles (review P1 point 29: no customer-offers rail). Never stock (decision 104), no
  * MRP or discount (111), no figure worked from an offer (347).
  */
 export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: boolean }) {
@@ -146,24 +145,11 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
   const ordered = freshFirst(
     rails.map((r) => ({ id: r.id, items: r.source === 'first' ? fresh : (seen[r.id] ?? []) })),
   );
-  const bandPhotos = [...cat.groups]
-    .filter((g) => g.photo)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 3);
-  // Ruling 429: the band in the category's look (IT and TV a dark stage with a glow, the rest a tint)
-  const look = categoryBand(category);
-  const bandStyle: Record<string, string> =
-    look.tone === 'dark'
-      ? { '--lp-base': look.base, '--lp-glow': look.glow }
-      : { '--lp-tint': look.tint };
-
   return (
     <div className="lp">
-      <header
-        className={cx('lp-band', `is-${look.tone}`)}
-        style={bandStyle as CSSProperties}
-        aria-labelledby="h-shop-cat"
-      >
+      {/* review P1 point 28: one light band for every category (was dark for IT and TV, a tint
+          for the rest): a white card, the title, the real counts and the yellow "See all" */}
+      <header className="lp-band is-plain" aria-labelledby="h-shop-cat">
         <div className="lp-band-text">
           <h2 className="lp-band-title" id="h-shop-cat">
             {cat.name}
@@ -178,15 +164,6 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
             {bundles && <BundleLinks category={category} categoryName={cat.name} />}
           </div>
         </div>
-        {bandPhotos.length > 0 && (
-          <ul className="lp-band-art" aria-hidden="true">
-            {bandPhotos.map((g) => (
-              <li key={g.slug}>
-                <Photo id={g.photo?.id} alt="" glyph={CATEGORY_GLYPH[category]} eager />
-              </li>
-            ))}
-          </ul>
-        )}
       </header>
 
       <section className="lp-mod lp-types" aria-labelledby="h-lp-types">

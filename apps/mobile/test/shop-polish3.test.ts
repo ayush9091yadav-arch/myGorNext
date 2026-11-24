@@ -95,7 +95,7 @@ const bg = (e: El | undefined) => flat(e?.props['style'])?.['backgroundColor'];
 
 const ID = '7b000000-0000-4000-8000-000000000001';
 
-describe('the category band (Ruling 429)', () => {
+describe('the category band (review P1 point 28)', () => {
   const band = (code: 'IT' | 'SDA') =>
     render(cb.CategoryBand, {
       code,
@@ -106,23 +106,21 @@ describe('the category band (Ruling 429)', () => {
       width: 260,
     }) as El;
 
-  it('IT: a dark stage with its glow, white words, a yellow See all', () => {
-    const t = band('IT');
-    expect(bg(t)).toBe('#0B0F14');
-    expect(textOf(t)).toContain('56 products · 4 brands');
-    const stops = all(t).filter((e) => e.type === 'Stop');
-    expect(stops[0]?.props['stopColor']).toBe('#3B82D6');
-    const go = all(t).find((e) => e.props['accessibilityLabel'] === 'See all 56 products');
-    expect(bg(go)).toBe('#FFD814');
-    const title = all(t).find((e) => e.props['accessibilityRole'] === 'header');
-    expect(flat(title?.props['style'])?.['color']).toBe('#FFFFFF');
-  });
-
-  it('appliances: their tint, ink words', () => {
-    const t = band('SDA');
-    expect(bg(t)).toBe('#E3F4F6');
-    const title = all(t).find((e) => e.props['accessibilityRole'] === 'header');
-    expect(flat(title?.props['style'])?.['color']).not.toBe('#FFFFFF');
+  it('one light band for every category: white, ink title at 22, the counts, a yellow See all', () => {
+    for (const code of ['IT', 'SDA'] as const) {
+      const t = band(code);
+      expect(bg(t), code).toBe('#FFFFFF');
+      expect(
+        all(t).filter((e) => e.type === 'Stop'),
+        code,
+      ).toHaveLength(0);
+      expect(textOf(t)).toContain('56 products · 4 brands');
+      const go = all(t).find((e) => e.props['accessibilityLabel'] === 'See all 56 products');
+      expect(bg(go)).toBe('#FFD814');
+      const title = all(t).find((e) => e.props['accessibilityRole'] === 'header');
+      expect(flat(title?.props['style'])?.['color']).not.toBe('#FFFFFF');
+      expect(flat(title?.props['style'])?.['fontSize']).toBe(22);
+    }
   });
 });
 
