@@ -7,6 +7,7 @@ import {
   RECENT_VIEWS_KEEP,
   RECENT_VIEWS_MAX,
   SEARCH_HISTORY_MAX,
+  groupLabel,
 } from '@mygronext/shared';
 import type { SessionData } from '../auth/session.store.js';
 import type { DealerTx } from '../scope/dealer-db.service.js';
@@ -180,7 +181,7 @@ export async function keepShopping(tx: DealerTx, s: SessionData): Promise<KeepSh
   for (const row of r.rows) {
     let g = out.at(-1);
     if (g === undefined || g.group.slug !== row.slug) {
-      g = { group: { slug: row.slug, name: row.gname }, products: [] };
+      g = { group: { slug: row.slug, name: groupLabel(row.gname) }, products: [] };
       out.push(g);
     }
     g.products.push({

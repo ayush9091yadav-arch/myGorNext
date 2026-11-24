@@ -33,6 +33,11 @@ const ITEMS: SeedItem[] = [
   item('K-A1', 'KES', 'AC'), // a CE product of the same brand
   item('O-L1', 'ORI', 'LAP'), // another brand: never in Kestrel's store
   item('O-L2', 'ORI', 'LAP', '2026-11-12'),
+  // Ruling 421: SAP's group names as they come ("Aio", a tax tag, hyphens).
+  item('T-A1', 'TDY', 'AIO'),
+  item('T-T1', 'TDY', 'TVS'),
+  item('T-T2', 'TDY', 'TVS2'),
+  item('T-T3', 'TDY', 'TVS2'),
 ];
 
 let app: NestFastifyApplication;
@@ -74,6 +79,10 @@ beforeAll(async () => {
   await cat.group('LAP', 'Laptops', 'laptops', 'IT');
   await cat.group('MON', 'Monitors', 'monitors', 'IT');
   await cat.group('AC', 'Air conditioners', 'air-conditioners', 'SDA');
+  await cat.brand('TDY', 'Tidy', 'tidy');
+  await cat.group('AIO', 'Aio', 'aio', 'IT');
+  await cat.group('TVS', 'Led-TV Smart (18%)', 'led-tv-smart-18', 'CE');
+  await cat.group('TVS2', 'Led-TV-Smart', 'led-tv-smart', 'CE');
   ids = await cat.items(ITEMS);
   photo = await cat.photo(id('K-L3'), 0, 'k-l3');
   await cat.syncedAt('2026-11-20T05:30:00.000Z');
@@ -139,6 +148,27 @@ describe('GET /v1/catalogue/brands/:slug', () => {
     expect(codes(d.bestsellers)).toEqual(['K-L3']);
     expect(codes(d.newLaunches)).toEqual(['K-L2']);
     expect(codes(d.bundles)).toEqual(['K-L1']);
+  });
+
+  it('Ruling 421: groups show tidied names: chips, list facets and the product page', async () => {
+    const cred = await session('owner');
+    const { body } = await store(cred, 'tidy');
+    expect(body.data.groups.map((g) => [g.slug, g.name])).toEqual([
+      ['led-tv-smart', 'LED TV Smart'],
+      ['aio', 'AIO'],
+      ['led-tv-smart-18', 'LED TV Smart (18%)'],
+    ]);
+    const list = await get(cred, '/v1/catalogue/products?brand=tidy');
+    expect(list.statusCode, list.body).toBe(200);
+    const facets = (list.json() as { data: { facets: { groups: { name: string }[] } } }).data.facets
+      .groups;
+    expect(facets.map((g) => g.name).sort()).toEqual(['AIO', 'LED TV Smart', 'LED TV Smart (18%)']);
+    const page = await get(cred, `/v1/catalogue/products/${id('T-A1')}`);
+    expect(page.statusCode, page.body).toBe(200);
+    expect((page.json() as { data: { group: { name: string } } }).data.group).toEqual({
+      slug: 'aio',
+      name: 'AIO',
+    });
   });
 
   it('a group narrows the product rails and the count; chips and offers stay the brand’s', async () => {

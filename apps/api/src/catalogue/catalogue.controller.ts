@@ -21,6 +21,8 @@ import {
   SimilarResponse,
   specChips,
   specValue,
+  groupLabel,
+  groupLabels,
 } from '@mygronext/shared';
 import {
   BadRequestException,
@@ -306,14 +308,16 @@ export class CatalogueController {
     });
     const { r, best, launches, bundles } = got;
     const { card } = await this.pricer(s, [...best, ...launches, ...bundles], r, got.extras);
+    // Ruling 421: the chips and tiles show the groups' tidied names ("AIO", "LED TV").
+    const names = groupLabels(got.groups.map((x) => x.name));
     return BrandStoreResponse.parse({
       data: {
         brand: { slug: got.brand.slug, name: got.brand.name, code: got.brand.code },
         categories: got.categories,
         total: got.total,
-        groups: got.groups.map((x) => ({
+        groups: got.groups.map((x, i) => ({
           slug: x.slug,
-          name: x.name,
+          name: names[i] ?? x.name,
           count: x.count,
           photo: x.photo_id === null ? null : { id: x.photo_id },
         })),
@@ -461,7 +465,7 @@ export class CatalogueController {
         partNo: specValue(row.part_no),
         warranty: specValue(row.warranty),
         category: row.category,
-        group: { slug: row.group_slug, name: row.group_name },
+        group: { slug: row.group_slug, name: groupLabel(row.group_name) },
         brandSlug: row.brand_slug,
         photos: row.photos.map((p) => ({ id: p })),
         offers,

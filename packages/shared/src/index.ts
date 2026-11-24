@@ -50,3 +50,4 @@ export * from './app-shortcuts.js';
 export * from './it-specs.js';
 export * from './specs.js';
 export * from './home-polish.js';
+export * from './group-label.js';
