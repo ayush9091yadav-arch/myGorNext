@@ -566,6 +566,22 @@ describe('orders (Rulings 254-258)', () => {
     );
   });
 
+  it('Ruling 430: each order is a card with a 4 pt status edge by its state (approved green, declined red)', () => {
+    const edge = (state: OrderSummary['state']) => {
+      const tree = render(os.OrdersView, { items: [{ ...summary, state }], onOpen: vi.fn() });
+      const box = all(tree).find((e) => {
+        const st = [e.props['style']].flat(3) as Record<string, unknown>[];
+        return st.some((x) => x && x['borderLeftColor'] !== undefined);
+      });
+      const st = [box?.props['style']].flat(3) as Record<string, unknown>[];
+      return st.find((x) => x && x['borderLeftColor'] !== undefined)?.['borderLeftColor'];
+    };
+    expect(edge('approved')).toBe('#067D62');
+    expect(edge('declined')).toBe('#B12704');
+    expect(edge('on_hold')).toBe('#FFA41C');
+    expect(edge('received')).toBe('#DDDDDD');
+  });
+
   it('detail: past steps once, the outcome words, invoices to Documents, requests and buy again', () => {
     const onDocument = vi.fn();
     const onRequest = vi.fn();

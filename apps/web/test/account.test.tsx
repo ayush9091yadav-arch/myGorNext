@@ -155,6 +155,16 @@ describe('session', () => {
     const out = within(you).getByRole('button', { name: 'Log out' });
     const last = you.lastElementChild as HTMLElement;
     expect(last.contains(out)).toBe(true);
+    // Ruling 430: the shortcuts are grouped rows with a tinted icon circle; Log out is not one
+    const rows = within(screen.getByRole('list', { name: 'Shortcuts' })).getAllByRole('link');
+    expect(rows.length).toBeGreaterThan(3);
+    for (const r of rows) expect(r.querySelector('.you-ic')).not.toBeNull();
+    expect(
+      within(screen.getByRole('list', { name: 'Shortcuts' })).queryByRole('button', {
+        name: 'Log out',
+      }),
+    ).toBeNull();
+    expect(you.textContent).not.toMatch(/credit limit|pending approval|ledger/i);
     api({ 'POST /auth/logout': [noContent] });
     await user.click(out);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();

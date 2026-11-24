@@ -503,6 +503,11 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     expect(onPick).toHaveBeenLastCalledWith('devices');
     press(rows[5]);
     expect(onPick).toHaveBeenLastCalledWith('logout');
+    // Ruling 430: each row starts with a 32 pt tinted icon circle; Log out is the last row
+    for (const p of rows) {
+      const ic = all(p).find((e) => flatten(e.props['style'] as never)['borderRadius'] === 16);
+      expect(flatten(ic?.props['style'] as never)['width']).toBe(32);
+    }
     const s = src('account/AccountScreen.tsx');
     expect(s).toMatch(/scroll\.current\?\.scrollTo\(\{ y: devicesAt\.current/);
     expect(src('Home.tsx')).toMatch(/onSwitchFirm=\{\(\) => setPicking\(true\)\}/);

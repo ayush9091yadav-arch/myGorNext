@@ -2404,3 +2404,23 @@ store's tabs, search, carousel and banners, the Proceed step's colour. Never a r
 invented count or discount, a stock word, a delivery promise, a credit limit or which approval
 is pending. Fable reviewed the shots.
 Why: owner's word. Undo: revert the merge.
+## Ruling 430 (owner 24-11-2026, decided by Fable for the owner): You, Orders and Outstanding, calm but less flat (Showroom Phase 4); Letters show brand logos
+
+The owner: these pages look flat; keep them calm and businesslike, in the same language as Home
+(Ruling 428). No stage, no art, no brand colour on them.
+(a) **You**: the firm header as a white card; the shortcuts as one grouped white card of rows,
+each with a 32 px tinted icon circle (#FFF0C7 / #7A4E00), the label and a chevron (computer: 2,
+then 4 across). The phone's rows the same. Log out stays the last thing on You, alone (Ruling
+417); it is never one of the shortcuts.
+(b) **Outstanding**: the total as a white summary card with a 4 px status edge (red when
+something is overdue, else green); each open item has a 4 px status edge (overdue red, due soon
+amber, a credit green) and the overdue chip is tinted (#FDECEA / #B12704), not a red slab;
+Documents' overdue chips the same.
+(c) **Orders**: each order a white card with a 4 px status edge by its state's tone (Ruling 397:
+declined red, part-way or on hold amber, approved or billed green, waiting the plain line). The
+order page's step timeline is unchanged; never which approval is pending.
+(d) **Letters**: a brand letter's tile shows the brand's logo when the brand has a logo file (by
+the name the letter carries: "HP", "DELL COMMERCIAL"), else its initials; GroNext's own letters
+keep the G mark.
+Unchanged: every figure and its source (no ledger, Ruling 399), never a credit limit, never which
+approval is pending. Why: owner's word. Undo: revert the merge.

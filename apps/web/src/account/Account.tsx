@@ -14,13 +14,18 @@ import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader } from './ui';
 import { clearAccountCache, useAccountQuery } from './useAccountQuery';
+import './phase4.css';
 
+/** Ruling 430: a grouped row, a 32 px tinted icon circle, the label and a chevron. */
 function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: string }) {
   return (
     <li>
-      <a className="pill-link" href={href}>
-        <Icon name={icon} size={18} />
-        {label}
+      <a className="you-link" href={href}>
+        <span className="you-ic" aria-hidden="true">
+          <Icon name={icon} size={18} />
+        </span>
+        <span className="you-label">{label}</span>
+        <Icon name="chevron" size={16} className="you-go" />
       </a>
     </li>
   );
@@ -75,7 +80,7 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
         </div>
       </div>
 
-      <ul className="pill-row" aria-label="Shortcuts">
+      <ul className="you-links" aria-label="Shortcuts">
         <Shortcut href="#documents" icon="documents" label="Documents" />
         {/* Ruling 400: every role's own Wish List. */}
         <Shortcut href="#wishlist" icon="heart" label="Your Wish List" />
@@ -86,9 +91,12 @@ export function Account({ onSwitchFirm }: { onSwitchFirm?: () => void }) {
         <Shortcut href={callUrl()} icon="phone" label="Call GroNext" />
         {onSwitchFirm && (
           <li>
-            <button type="button" className="pill-link" onClick={onSwitchFirm}>
-              <Icon name="switch" size={18} />
-              Switch firm
+            <button type="button" className="you-link" onClick={onSwitchFirm}>
+              <span className="you-ic" aria-hidden="true">
+                <Icon name="switch" size={18} />
+              </span>
+              <span className="you-label">Switch firm</span>
+              <Icon name="chevron" size={16} className="you-go" />
             </button>
           </li>
         )}

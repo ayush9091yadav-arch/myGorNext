@@ -123,6 +123,32 @@ describe('Letters (Ruling 401)', () => {
     expect(f.sent('GET', '/letters')).toHaveLength(1);
   });
 
+  it("Ruling 430: a brand letter's tile is the brand's logo when it has one, else its initials", async () => {
+    f.api({
+      'GET /letters': [
+        ok({
+          data: {
+            letters: [card(1, { brand: 'HP', brandCode: 'HP' }), card(2)],
+            unread: 0,
+            kinds: ['price_change'],
+            brands: [
+              { code: 'HP', name: 'HP' },
+              { code: 'SYB', name: 'Synthobrand' },
+            ],
+          },
+          asOf: AS_OF,
+        }),
+      ],
+    });
+    await open('#letters', as('purchaser'));
+    const now = await screen.findByRole('region', { name: /Current/ });
+    const marks = now.querySelectorAll('.lt-mark');
+    expect(marks[0]).toHaveClass('is-logo');
+    expect(marks[0]?.querySelector('img')?.getAttribute('src')).toMatch(/hp/);
+    expect(marks[1]).not.toHaveClass('is-logo');
+    expect(marks[1]?.textContent).toBe('SY');
+  });
+
   it('a letter: the note, the PDF on the page, Download; opening it is a letter_view', async () => {
     f.api({
       [`GET /letters/${LID(1)}`]: [

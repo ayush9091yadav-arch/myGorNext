@@ -5,7 +5,9 @@ import {
   LETTER_KIND_LABEL,
   LetterResponse,
   LettersResponse,
+  brandKit,
   brandMark,
+  letterLogoSlug,
   letterMeta,
   type Letter,
   type LetterCard,
@@ -22,6 +24,7 @@ import { o_ } from './OutstandingScreen';
 import { PdfButton } from './PdfButton';
 import { AsOf, Chip, Notice, PageHead, SectionHeader, s as ui } from './ui';
 import { useAccountQuery } from './useAccountQuery';
+import { LogoMark, logoSource } from '../shop/BrandLogo';
 
 type Filter = { kind?: LetterKind; brand?: string };
 
@@ -38,8 +41,27 @@ export function lettersShown(
   return { current: shown.filter((l) => !l.older), older: shown.filter((l) => l.older) };
 }
 
-/** The tile at the start of a row: the brand's initials, or the GroNext mark. */
+/**
+ * The tile at the start of a row: the brand's logo when it has one (Ruling 430), else its
+ * initials, or the GroNext mark.
+ */
 function Mark({ brand }: { brand: string | null }) {
+  const slug = letterLogoSlug(brand);
+  const kit = slug === null ? null : brandKit(slug);
+  const uri = kit === null ? null : logoSource(kit.key);
+  if (kit !== null && kit.logo !== null && uri !== null)
+    return (
+      <View style={[l.mark, l.markLogo]} importantForAccessibility="no">
+        <LogoMark
+          uri={uri}
+          aspect={kit.logo}
+          weight={kit.weight}
+          box={{ w: 36, h: 24 }}
+          name={kit.name}
+          fill={0.7}
+        />
+      </View>
+    );
   return (
     <View style={[l.mark, brand === null && l.markG]} importantForAccessibility="no">
       <Text style={[l.markText, brand === null && l.markTextG]}>{brandMark(brand)}</Text>
@@ -298,6 +320,7 @@ const l = StyleSheet.create({
     backgroundColor: t.tile,
   },
   markG: { borderColor: t.amber500, backgroundColor: t.amber100 },
+  markLogo: { backgroundColor: t.cardBg },
   markText: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   markTextG: { color: t.amber800 },
   main: { flex: 1, gap: 2 },

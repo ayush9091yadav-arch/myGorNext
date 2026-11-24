@@ -14,6 +14,7 @@ import {
   type DocumentRow,
   type OpenItem,
   type Role,
+  statusEdge,
 } from '@mygronext/shared';
 import { fontFamily, t, TARGET } from '../theme';
 import { StackView } from '../nav/StackView';
@@ -97,7 +98,7 @@ export function OpenItemRow({
         </View>
       </View>
       <View style={o_.line}>
-        <StatusBadge badge={badge} />
+        <StatusBadge badge={badge} soft />
         <Text style={o_.meta}>{part ? `of ${amount(i.amount)}` : openItemWhen(i)}</Text>
       </View>
       {busy && <Text style={o_.meta}>Opening…</Text>}
@@ -115,12 +116,12 @@ export function OpenItemRow({
       accessibilityState={{ busy: !!busy }}
       disabled={busy}
       onPress={onOpen}
-      style={[o_.row, o_.tap]}
+      style={[o_.row, o_.tap, { borderLeftColor: statusEdge(badge.tone) }]}
     >
       {body}
     </Pressable>
   ) : (
-    <View style={o_.row}>{body}</View>
+    <View style={[o_.row, { borderLeftColor: statusEdge(badge.tone) }]}>{body}</View>
   );
 }
 
@@ -349,6 +350,9 @@ export const o_ = StyleSheet.create({
   row: {
     gap: 3,
     paddingVertical: 8,
+    // Ruling 430: a 4 px status edge
+    paddingLeft: 10,
+    borderLeftWidth: 4,
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
