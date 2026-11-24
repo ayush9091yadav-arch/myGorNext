@@ -604,6 +604,20 @@ export function cardLabel(c: HeroCard): string {
 function HeroCardBody({ c }: { c: HeroCard }) {
   switch (c.key) {
     case 'buyAgain':
+      // Ruling 433 (point 76): the firm's last four billed models, each with a one-line label
+      if (c.grid !== null)
+        return (
+          <View style={s.grid}>
+            {c.grid.map((p) => (
+              <View key={p.id} style={s.gridCell}>
+                <Photo id={p.photo?.id} style={s.gridPhoto} />
+                <Text style={s.gridName} numberOfLines={1}>
+                  {cardTitle(p.name, modelText(p.model))}
+                </Text>
+              </View>
+            ))}
+          </View>
+        );
       return <CardProduct p={c.product} />;
     case 'deliveries':
       return (
@@ -630,10 +644,20 @@ function HeroCardBody({ c }: { c: HeroCard }) {
       );
     case 'orders':
       return (
-        <View style={s.figs}>
-          <Text style={s.big}>{c.waiting}</Text>
-          <Text style={s.figNote}>Awaiting approval</Text>
-        </View>
+        <>
+          <View style={s.figs}>
+            <Text style={s.big}>{c.waiting}</Text>
+            <Text style={s.figNote}>Awaiting approval</Text>
+          </View>
+          {/* Ruling 433 (point 76): the newest waiting order's items; no photo, no row */}
+          {c.photos.length > 0 && (
+            <View style={s.row}>
+              {c.photos.map((p) => (
+                <Photo key={p.id} id={p.id} style={s.rowPhoto} />
+              ))}
+            </View>
+          )}
+        </>
       );
     case 'wish':
       return (
@@ -735,6 +759,13 @@ export const s = StyleSheet.create({
     marginBottom: 4,
   },
   cardPhoto: { width: CARD_W - 24, height: 84, borderRadius: r.tile },
+  // Ruling 433 (point 76): Buy again's 2 x 2 grid; Your orders' row of item photos
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  gridCell: { width: (CARD_W - 24 - 6) / 2, gap: 2 },
+  gridPhoto: { width: (CARD_W - 24 - 6) / 2, height: 52, borderRadius: 4 },
+  gridName: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 14, color: t.ink900 },
+  row: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  rowPhoto: { flex: 1, height: 48, borderRadius: 4 },
   cardName: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
   figs: { gap: 0, marginTop: 2 },
   big: { fontFamily: fontFamily.semibold, fontSize: 26, lineHeight: 32, color: t.ink900 },

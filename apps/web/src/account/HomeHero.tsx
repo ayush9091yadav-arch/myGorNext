@@ -460,6 +460,18 @@ function cardHref(c: HeroCard): string {
 function CardBody({ c }: { c: HeroCard }): ReactNode {
   switch (c.key) {
     case 'buyAgain':
+      // Ruling 433 (point 76): the firm's last four billed models, each with a one-line label
+      if (c.grid !== null)
+        return (
+          <span className="hh-grid">
+            {c.grid.map((p) => (
+              <span key={p.id} className="hh-grid-cell">
+                <Photo id={p.photo?.id} alt="" className="hh-grid-ph" />
+                <span className="hh-grid-name">{cardTitle(p.name, modelText(p.model))}</span>
+              </span>
+            ))}
+          </span>
+        );
       return (
         <>
           <Photo id={c.product.photo?.id} alt="" className="hh-card-ph" />
@@ -496,10 +508,20 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
       );
     case 'orders':
       return (
-        <span className="hh-figs">
-          <span className="hh-big">{c.waiting}</span>
-          <span className="hh-note">Awaiting approval</span>
-        </span>
+        <>
+          <span className="hh-figs">
+            <span className="hh-big">{c.waiting}</span>
+            <span className="hh-note">Awaiting approval</span>
+          </span>
+          {/* Ruling 433 (point 76): the newest waiting order's items; no photo, no row */}
+          {c.photos.length > 0 && (
+            <span className="hh-row">
+              {c.photos.map((p) => (
+                <Photo key={p.id} id={p.id} alt="" className="hh-row-ph" />
+              ))}
+            </span>
+          )}
+        </>
       );
     case 'wish':
       return (
@@ -585,6 +607,14 @@ export function HomeHero() {
   const wish = qw.state === 'ok' ? qw.data?.items : undefined;
   const firstWish = wish?.[0];
 
+  const waiting =
+    qr.state === 'ok' && qr.data
+      ? qr.data.items.filter((x) => x.state === 'received' || x.state === 'part_approved')
+      : null;
+  const newestWaiting = waiting?.reduce<(typeof waiting)[number] | undefined>(
+    (a, x) => (a === undefined || x.createdAt > a.createdAt ? x : a),
+    undefined,
+  );
   const cards = heroCards({
     invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
     boughtBefore: d?.boughtBefore ?? null,
@@ -593,10 +623,8 @@ export function HomeHero() {
       qo.state === 'ok' && qo.data
         ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
         : null,
-    ordersWaiting:
-      qr.state === 'ok' && qr.data
-        ? qr.data.items.filter((x) => x.state === 'received' || x.state === 'part_approved').length
-        : null,
+    ordersWaiting: waiting === null ? null : waiting.length,
+    ordersPhotos: newestWaiting?.photos ?? [],
     wish:
       firstWish === undefined
         ? null

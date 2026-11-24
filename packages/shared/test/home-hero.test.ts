@@ -280,7 +280,26 @@ describe('hero cards (each only with data)', () => {
     });
     expect(c.map((x) => x.key)).toEqual(['buyAgain', 'due', 'orders', 'deliveries', 'wish']);
     // Buy it again prefers a product with a photo.
-    expect(c[0]).toMatchObject({ product: { id: U2 } });
+    expect(c[0]).toMatchObject({ product: { id: U2 }, grid: null });
+    expect(c[2]).toMatchObject({ key: 'orders', photos: [] });
+  });
+
+  it("Ruling 433 (point 76): Buy again as four real photos; Your orders with its items' photos", () => {
+    const ids = [1, 2, 3, 4, 5].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+    const c = heroCards({
+      invoices: null,
+      boughtBefore: [
+        card({ id: U3, photo: null }),
+        ...ids.map((id) => card({ id, photo: { id } })),
+      ],
+      outstanding: null,
+      ordersWaiting: 1,
+      ordersPhotos: ids.map((id) => ({ id })),
+      wish: null,
+    });
+    const again = c[0] as Extract<(typeof c)[number], { key: 'buyAgain' }>;
+    expect(again.grid?.map((p) => p.id)).toEqual(ids.slice(0, 4));
+    expect(c[1]).toMatchObject({ key: 'orders', photos: ids.slice(0, 3).map((id) => ({ id })) });
   });
 });
 

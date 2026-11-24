@@ -361,6 +361,8 @@ export interface HeroCardInput {
   outstanding: { overdue: string; dueIn7: string } | null;
   /** Orders received and not yet approved (orders.view only). */
   ordersWaiting: number | null;
+  /** Ruling 433 (point 76): the photos of the newest of those orders' items (up to 3). */
+  ordersPhotos?: readonly { id: string }[];
   wish: {
     count: number;
     first: { id: string | null; name: string; photo: { id: string } | null };
@@ -376,9 +378,21 @@ export type HeroCard =
       /** The latest day goods left (a past fact; never a day they will come: Ruling 92). */
       lastDispatched: string | null;
     }
-  | { key: 'buyAgain'; title: 'Buy again'; product: ProductCard }
+  | {
+      key: 'buyAgain';
+      title: 'Buy again';
+      product: ProductCard;
+      /** Ruling 433 (point 76): the last four billed models with a photo, for a 2 x 2 grid. */
+      grid: ProductCard[] | null;
+    }
   | { key: 'due'; title: 'Outstanding due'; dueThisWeek: string; overdue: string }
-  | { key: 'orders'; title: 'Your orders'; waiting: number }
+  | {
+      key: 'orders';
+      title: 'Your orders';
+      waiting: number;
+      /** Ruling 433 (point 76): up to three item photos of the newest waiting order. */
+      photos: { id: string }[];
+    }
   | {
       key: 'wish';
       title: 'Wish List';
@@ -408,7 +422,15 @@ const rupees = (v: bigint): string => {
 export function heroCards(d: HeroCardInput): HeroCard[] {
   const out: HeroCard[] = [];
   const again = d.boughtBefore?.find((p) => p.photo !== null) ?? d.boughtBefore?.[0];
-  if (again) out.push({ key: 'buyAgain', title: 'Buy again', product: again });
+  // Ruling 433 (point 76): four real photos, else the one product as before
+  const four = (d.boughtBefore ?? []).filter((p) => p.photo !== null).slice(0, 4);
+  if (again)
+    out.push({
+      key: 'buyAgain',
+      title: 'Buy again',
+      product: again,
+      grid: four.length === 4 ? four : null,
+    });
   if (d.outstanding) {
     const overdue = paise(d.outstanding.overdue);
     const week =
@@ -423,7 +445,12 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
       });
   }
   if (d.ordersWaiting !== null && d.ordersWaiting > 0)
-    out.push({ key: 'orders', title: 'Your orders', waiting: d.ordersWaiting });
+    out.push({
+      key: 'orders',
+      title: 'Your orders',
+      waiting: d.ordersWaiting,
+      photos: (d.ordersPhotos ?? []).slice(0, 3).map((p) => ({ id: p.id })),
+    });
   if (d.invoices) {
     let awaiting = 0;
     let n = 0;

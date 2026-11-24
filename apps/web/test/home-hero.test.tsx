@@ -2,10 +2,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import { HOME_HERO_PATH, type HomeBanner, type QueuedUsageEvent } from '@mygronext/shared';
+import {
+  HOME_HERO_PATH,
+  type HomeBanner,
+  type ProductCard,
+  type QueuedUsageEvent,
+} from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { bannerHref } from '../src/account/HomeHero';
+import { bannerHref, HeroCards } from '../src/account/HomeHero';
 import { clearAccountCache, queryCache } from '../src/account/useAccountQuery';
 import { usage } from '../src/usage';
 import { card, catHome, fakeApi, me, OID, PH, PID, ok, plainCard } from './helpers/fake-api';
@@ -311,6 +316,30 @@ describe('rich Home (Ruling 419, web)', () => {
     await waitFor(() => expect(list.textContent).toContain('Buy again'));
     expect(list.textContent).not.toContain('Nimbus Pad 11');
     expect(list.textContent).not.toContain('Offers for you');
+  });
+
+  it('Ruling 433 (point 76): Buy again as four photos with labels; Your orders with its items', () => {
+    const four = [1, 2, 3, 4].map(
+      (n) => ({ ...card(n), isBestseller: false, isBack: false, specLine: null }) as ProductCard,
+    );
+    render(
+      <HeroCards
+        cards={[
+          { key: 'buyAgain', title: 'Buy again', product: four[0]!, grid: four },
+          {
+            key: 'orders',
+            title: 'Your orders',
+            waiting: 1,
+            photos: [{ id: PH(1) }, { id: PH(2) }],
+          },
+        ]}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'For you' });
+    expect(list.querySelectorAll('.hh-grid-cell')).toHaveLength(4);
+    expect(list.querySelectorAll('.hh-grid-name')).toHaveLength(4);
+    expect(list.querySelectorAll('.hh-row .hh-row-ph')).toHaveLength(2);
+    expect(list.textContent).not.toMatch(/₹/);
   });
 
   it('every banner target opens the right page', () => {

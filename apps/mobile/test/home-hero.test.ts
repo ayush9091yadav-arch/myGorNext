@@ -272,6 +272,30 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(render(hero.HeroCardsView, { cards: [], onOpen })).toBeNull();
   });
 
+  it('Ruling 433 (point 76): Buy again as four photos with labels; Your orders with its items', () => {
+    const p = (n: number) => ({
+      id: PID(20 + n),
+      name: `Nimbus Laptop ${n}`,
+      brand: 'Nimbus',
+      model: null,
+      photo: { id: PH(20 + n) },
+    });
+    const four = [1, 2, 3, 4].map(p);
+    const cards = [
+      { key: 'buyAgain', title: 'Buy again', product: four[0], grid: four },
+      { key: 'orders', title: 'Your orders', waiting: 1, photos: [{ id: PH(1) }, { id: PH(2) }] },
+    ] as unknown as HeroCard[];
+    const tree = render(hero.HeroCardsView, { cards, onOpen: vi.fn() });
+    const photos = all(tree).filter((e) => e.type === shopUi.Photo);
+    expect(photos.map((e) => e.props['id'])).toEqual([
+      ...four.map((x) => x.photo.id),
+      PH(1),
+      PH(2),
+    ]);
+    expect(textOf(tree)).toContain('Nimbus Laptop 4');
+    expect(textOf(tree)).not.toMatch(/₹/);
+  });
+
   it('every banner target opens the right Shop screen', () => {
     const id = PID(5);
     expect(hh.bannerRoute({ type: 'offer', id })).toEqual({ name: 'offer', id });

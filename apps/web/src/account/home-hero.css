@@ -391,6 +391,56 @@
   height: 100%;
   object-fit: contain;
 }
+/* Ruling 433 (point 76): Buy again as a 2 x 2 grid of the last four billed models */
+.hh-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.hh-grid-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.hh-card .ph-box.hh-grid-ph {
+  display: block;
+  width: 100%;
+  height: 52px;
+  aspect-ratio: auto;
+  border-radius: var(--r-badge);
+  overflow: hidden;
+}
+.hh-card .ph-box.hh-grid-ph img,
+.hh-card .ph-box.hh-row-ph img {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hh-grid-name {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Your orders: the newest waiting order's items in a row */
+.hh-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.hh-card .ph-box.hh-row-ph {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 48px;
+  aspect-ratio: auto;
+  border-radius: var(--r-badge);
+  overflow: hidden;
+}
 /* Ruling 422 (b): one line that ends at a word ("Laptop Asus FA506NCG-HN442W…"), never mid-word */
 .hh-name {
   display: -webkit-box;
@@ -586,6 +636,12 @@
   }
   .hh-card .ph-box.hh-card-ph {
     height: 120px;
+  }
+  .hh-card .ph-box.hh-grid-ph {
+    height: 72px;
+  }
+  .hh-card .ph-box.hh-row-ph {
+    height: 64px;
   }
   .hh-title {
     font-size: 17px;

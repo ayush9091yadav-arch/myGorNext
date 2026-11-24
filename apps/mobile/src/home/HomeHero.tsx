@@ -115,6 +115,14 @@ export function HomeHero({
   const d = qc.state === 'ok' ? qc.data : undefined;
   const wish = qw.state === 'ok' ? qw.data?.items : undefined;
   const firstWish = wish?.[0];
+  const waiting =
+    mayOrders && list
+      ? list.filter((x) => x.state === 'received' || x.state === 'part_approved')
+      : null;
+  const newestWaiting = waiting?.reduce<OrderSummary | undefined>(
+    (a, x) => (a === undefined || x.createdAt > a.createdAt ? x : a),
+    undefined,
+  );
   const cards = heroCards({
     invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
     boughtBefore: d?.boughtBefore ?? null,
@@ -123,10 +131,8 @@ export function HomeHero({
       qo.state === 'ok' && qo.data
         ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
         : null,
-    ordersWaiting:
-      mayOrders && list
-        ? list.filter((x) => x.state === 'received' || x.state === 'part_approved').length
-        : null,
+    ordersWaiting: waiting === null ? null : waiting.length,
+    ordersPhotos: newestWaiting?.photos ?? [],
     wish:
       firstWish === undefined
         ? null
