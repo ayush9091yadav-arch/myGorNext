@@ -167,6 +167,20 @@ describe('tile navigation (Ruling 394)', () => {
     ]);
   });
 
+  test('review P0 21, 27: brand tiles are A to Z, never by product count', () => {
+    const t = brandTiles(
+      [
+        { slug: 'hp', name: 'HP', count: 34 },
+        { slug: 'asus', name: 'ASUS', count: 12 },
+        { slug: 'dell', name: 'Dell', count: 2 },
+        { slug: 'bpl-sda', name: 'BPL SDA', count: 1 },
+        { slug: 'bpl', name: 'BPL', count: 9 },
+      ],
+      [],
+    );
+    expect(t.map((x) => x.label)).toEqual(['ASUS', 'BPL', 'BPL SDA', 'Dell', 'HP']);
+  });
+
   test('Ruling 418: a brand tile with no filter opens the brand store', () => {
     const t = brandTiles([{ slug: 'orbit', name: 'Orbit', count: 5 }], []);
     expect(t.map((x) => x.open)).toEqual([{ brand: 'orbit' }]);

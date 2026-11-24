@@ -5,6 +5,7 @@ import {
   APP_VERSION_HEADER,
   ApiErrorBody,
   CSRF_HEADER,
+  PREFETCH_HEADER,
 } from '@mygronext/shared';
 import { tokenStore } from '../auth/token-store';
 
@@ -143,14 +144,13 @@ export const apiGetConditional = <T>(
   path: string,
   schema: z.ZodType<T>,
   etag?: string,
+  /** Review P0 point 62: a look-ahead, counted in the API's own small bucket. */
+  opts: { prefetch?: boolean } = {},
 ): Promise<Conditional<T>> =>
-  exchange(
-    'GET',
-    path,
-    schema,
-    undefined,
-    etag === undefined ? undefined : { 'if-none-match': etag },
-  );
+  exchange('GET', path, schema, undefined, {
+    ...(etag === undefined ? {} : { 'if-none-match': etag }),
+    ...(opts.prefetch === true ? { [PREFETCH_HEADER]: '1' } : {}),
+  });
 
 async function exchange<T>(
   method: Method,

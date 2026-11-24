@@ -155,10 +155,11 @@ describe('prices (decision 102, Ruling 114)', () => {
     const text = textOf(tree);
     // Ruling 424: one line, "₹" smaller (its own Text) and "incl. GST" on the same line
     expect(text).toContain('₹54,990 incl. GST');
-    // Ruling 408: two badges at most, by priority (Offer, then New; the bundle shows as its line)
-    expect(text).toContain('Offer');
+    // Ruling 408, review P0 point 5: two badges at most, by priority (New, Bundle); the
+    // customer offer is last, so it is the one left off the card
+    expect(text).not.toContain('Customer offer');
     expect(text).toContain('New');
-    expect(text).not.toContain('Bundle');
+    expect(text).toContain('Bundle');
     expect(text).toContain('+ Laptop bag');
     // a placeholder warranty in the item master is left out
     const held = textOf(
@@ -211,10 +212,11 @@ describe('prices (decision 102, Ruling 114)', () => {
         p: product({ offers: [{ ...offer(), lines: [] }] }),
         role: 'owner',
         onOpen: vi.fn(),
+        offersOpen: true,
       }),
     );
     // an offer from an older API without lines: its headline, and See all offers
-    expect(withOffer).toContain('Customer offers');
+    expect(withOffer).toContain('Offers for your customer (1)');
     expect(withOffer).toContain('Nova: ₹2,000 cashback');
     expect(withOffer).toContain('See all offers');
   });
@@ -309,7 +311,7 @@ describe('offers (decisions 120, 124, Ruling 128)', () => {
       onFilter: vi.fn(),
       nav: { open },
     });
-    expect(textOf(tree)).toContain('No brand offers right now.');
+    expect(textOf(tree)).toContain('No customer offers right now.');
     const link = all(tree).find((e) => e.props['accessibilityRole'] === 'link');
     (link?.props['onPress'] as () => void)();
     expect(open).toHaveBeenCalledWith({ name: 'shop' });
@@ -337,7 +339,7 @@ describe('shop menu (decisions 106, 124)', () => {
     ...over,
   });
 
-  it('Customer offers (with All brand offers) and Bundles only when there are any', () => {
+  it('Customer offers (with All customer offers) and Bundles only when there are any', () => {
     const none = render(ss.ShopMenuView, {
       d: d(),
       open: undefined,
@@ -358,7 +360,7 @@ describe('shop menu (decisions 106, 124)', () => {
       nav: { open },
     });
     expect(tabs(some)).toContain('Customer offers');
-    const link = all(some).find((e) => textOf(e) === 'All brand offers' && e.props['onPress']);
+    const link = all(some).find((e) => textOf(e) === 'All customer offers' && e.props['onPress']);
     (link?.props['onPress'] as () => void)();
     expect(open).toHaveBeenCalledWith({ name: 'offers', filter: {} });
     const top = render(ss.ShopMenuView, {
@@ -669,7 +671,7 @@ describe('list filters (Ruling 342)', () => {
       '₹1,00,000 and above',
       'Price: low to high',
       'Show only',
-      'With brand offer',
+      'With customer offer',
       'Bundles',
       'New launches',
       'Clear all',
@@ -736,7 +738,10 @@ describe('list filters (Ruling 342)', () => {
     const tree = render(fl.FilterBar, { query: q, facets, onQuery, onFilters });
     const text = textOf(tree);
     expect(text).toContain('Filters (4)');
-    expect(text).toContain('With brand offer');
+    // review P0 point 26: Bestsellers, New launches, Bundles, then Customer offers last
+    expect(text).toContain('Customer offers');
+    expect(text.indexOf('Bestsellers')).toBeLessThan(text.indexOf('Customer offers'));
+    expect(text.indexOf('Bundles')).toBeLessThan(text.indexOf('Customer offers'));
     for (const w of ['IT', 'Nova', 'Zeta', 'New launches', 'Clear all']) expect(text).toContain(w);
     const remove = all(tree).find((e) => e.props['accessibilityLabel'] === 'Remove Zeta');
     (remove?.props['onPress'] as () => void)();
@@ -819,10 +824,14 @@ describe('product page offers (Ruling 344)', () => {
   it('every role: the cashback details as the brand stated them, never a computed price (Ruling 347)', () => {
     for (const role of ['owner', 'viewer', 'accounts'] as const) {
       const onOpen = vi.fn();
-      const tree = render(ps.ProductOffers, { p, role, onOpen });
+      // review P0 point 37: closed, it is one row with the count
+      expect(textOf(render(ps.ProductOffers, { p, role, onOpen }))).toBe(
+        'Offers for your customer (1)',
+      );
+      const tree = render(ps.ProductOffers, { p, role, onOpen, open: true });
       const text = textOf(tree);
       for (const w of [
-        'Customer offers',
+        'Offers for your customer',
         '5% cashback',
         'ICICI Bank Credit Card',
         '₹700 cashback',
@@ -844,13 +853,14 @@ describe('product page offers (Ruling 344)', () => {
 
   it('a product card with an offer carries the badge on its photo', () => {
     const tree = render(ui.ProductTile, { p: card({ offerCount: 1 }), onOpen: vi.fn() });
-    // Ruling 408: "Offer", first in the badge stack at the photo's top-left.
-    const badge = all(tree).find((e) => textOf(e) === 'Offer' && e.type === 'Text');
+    // Ruling 408, review P0 point 5: "Customer offer", the quiet chip, in the stack at the
+    // photo's top-left.
+    const badge = all(tree).find((e) => textOf(e) === 'Customer offer' && e.type === 'Text');
     expect(badge).toBeDefined();
     const stack = all(tree).find(
       (e) =>
         e.type === 'View' &&
-        String(e.props['accessibilityLabel']) === 'Brand offer on this product',
+        String(e.props['accessibilityLabel']) === 'Customer offer from the brand on this product',
     );
     expect((stack?.props['style'] as Record<string, unknown>)['position']).toBe('absolute');
   });
@@ -1054,7 +1064,7 @@ describe('few search results (Ruling 386)', () => {
 
   it('roles without prices: no figure; before the product read, the offer count', () => {
     const text = textOf(render(rs.ResultRowView, { p: card({ offerCount: 2 }), onOpen: () => {} }));
-    expect(text).toContain('2 brand offers');
+    expect(text).toContain('2 customer offers');
     // a placeholder warranty in the item master is left out
     const held = textOf(
       render(rs.ResultRowView, {
@@ -1207,7 +1217,7 @@ describe('Ruling 408: product badges on the phone', () => {
       .filter(
         (e) =>
           e.type === 'Text' &&
-          ['Offer', 'Bestseller', 'New', 'Back in stock', 'Bundle'].includes(textOf(e)),
+          ['Customer offer', 'Bestseller', 'New', 'Back in stock', 'Bundle'].includes(textOf(e)),
       )
       .map((e) => textOf(e));
   const ALL = {
@@ -1220,10 +1230,10 @@ describe('Ruling 408: product badges on the phone', () => {
 
   it('a card: at most two by priority, top-left, theme colours, words in its spoken name', () => {
     const tree = render(ui.ProductTile, { p: card(ALL), onOpen: vi.fn() });
-    expect(badgeTexts(tree)).toEqual(['Offer', 'Bestseller']);
+    expect(badgeTexts(tree)).toEqual(['Bestseller', 'New']);
     const link = all(tree).find((e) => e.type === 'Pressable');
     expect(link?.props['accessibilityLabel']).toBe(
-      'Nova Book 14 i5 16GB 512GB, Brand offer on this product, Bestseller in its category',
+      'Nova Book 14 i5 16GB 512GB, Bestseller in its category, New launch',
     );
     const best = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Bestseller');
     expect(JSON.stringify(best?.props['style'])).toContain(badge.bestsellerBg);
@@ -1245,7 +1255,13 @@ describe('Ruling 408: product badges on the phone', () => {
 
   it('the product page shows every badge, in order', () => {
     const tree = render(ps.ProductView, { p: product(ALL), role: 'viewer', onOpen: vi.fn() });
-    expect(badgeTexts(tree)).toEqual(['Offer', 'Bestseller', 'New', 'Back in stock', 'Bundle']);
+    expect(badgeTexts(tree)).toEqual([
+      'Bestseller',
+      'New',
+      'Back in stock',
+      'Bundle',
+      'Customer offer',
+    ]);
   });
 
   it('the bar has a Bestsellers quick chip; on, it is a removable chip', () => {
@@ -1372,7 +1388,8 @@ describe('Ruling 422: cards line up and read cleanly', () => {
       all(render(bd.BadgeList, { list: ['back', 'offer'], variant }))
         .filter((e) => e.type === 'Text')
         .map((e) => e.props['numberOfLines']);
-    expect(lines('card')).toEqual([2, 2]);
+    // review P0 point 5: the "Customer offer" chip keeps one line on a card (it shrinks to fit)
+    expect(lines('card')).toEqual([2, 1]);
     expect(lines('page')).toEqual([1, 1]);
   });
 

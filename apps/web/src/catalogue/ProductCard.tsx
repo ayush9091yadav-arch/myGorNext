@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  BUSY_TEXT,
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   WITHHELD_TEXT,
@@ -387,7 +388,8 @@ export function CatalogueNotice({
     case 'error':
       return (
         <div className="acct-notice bad" role="status">
-          <p>The catalogue could not be loaded.</p>
+          {/* review P0 point 63: refused as busy, not a connection problem */}
+          <p>{q.code === 'rate_limited' ? BUSY_TEXT : 'The catalogue could not be loaded.'}</p>
           <button type="button" className="link" onClick={q.retry}>
             Try again
           </button>

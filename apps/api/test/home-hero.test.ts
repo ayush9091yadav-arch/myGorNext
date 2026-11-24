@@ -189,28 +189,26 @@ describe('GET /v1/catalogue/home/hero', () => {
     }
   });
 
-  it('with no managed banner: one per brand with live offers (most first), then New launches and Bundles', async () => {
+  it('with no managed banner: New launches, Bundles, then one brand-neutral customer-offers banner', async () => {
     const { data, body } = await hero(await who('viewer'));
-    expect(data.banners.map((b) => b.id)).toEqual([
-      'offer-synthobrand',
-      'offer-testavision',
-      'new',
-      'bundles',
-    ]);
-    const [s, t, n, b] = data.banners;
-    expect(s).toMatchObject({
+    // review P0 points 1, 19: no brand leads; the customer offers come last, as one banner
+    expect(data.banners.map((b) => b.id)).toEqual(['new', 'bundles', 'offer-all']);
+    const [n, b, o] = data.banners;
+    expect(o).toMatchObject({
       source: 'auto',
-      headline: 'Synthobrand customer offers',
-      brand: 'Synthobrand',
-      target: { type: 'offers', brand: 'synthobrand' },
+      headline: 'Offers for your customers',
+      eyebrow: 'Customer offers',
+      sub: '3 offers live from 2 brands',
+      brand: null,
+      kit: null,
+      line: null,
+      art: null,
+      target: { type: 'offers' },
     });
-    expect(s?.sub).toMatch(/^2 offers live · till /);
-    // Ruling 427: a brand with no kit (a test brand) is a lit stage: no key visual, the eyebrow
-    expect(s).toMatchObject({ kit: null, line: null, art: null, eyebrow: 'Brand offers' });
+    // the photo turns daily through the brands A to Z; never a brand name on the banner
+    expect([lapPhoto, tvPhoto]).toContain(o?.photo?.id);
+    expect(JSON.stringify(o)).not.toMatch(/Synthobrand|Testavision/);
     expect(n?.eyebrow).toBe('Just added');
-    expect(t?.sub).toBe('1 offer live · ends today');
-    expect(t?.photo?.id).toBe(tvPhoto);
-    expect(t?.target.type).toBe('offer');
     expect(n?.photo?.id).toBe(lapPhoto);
     expect(b?.sub).toBe('1 with add-ons');
     // Rulings 92, 347, 104: never a price, a computed figure, stock or a promised day.

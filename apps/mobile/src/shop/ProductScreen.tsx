@@ -193,62 +193,81 @@ export function ProductOffers({
   p,
   role,
   onOpen,
+  open = false,
+  onToggle,
 }: {
   p: Product;
   role: Role;
   onOpen: (r: ShopRoute) => void;
+  /** Review P0 point 37: the row is closed until tapped (the screen holds the state). */
+  open?: boolean;
+  onToggle?: () => void;
 }) {
+  // review P0 point 37: one closed row under the specifications, never under the price (that
+  // space is kept for GroNext's own scheme later).
   if (p.offers.length === 0) return null;
   // The price only picks the cashback slab this product reaches (Ruling 380).
   const cards = benefitCards(p.offers, mayPrice(role) ? (p.price?.amountInclGst ?? null) : null);
   const all = seeAllOffers(p.offers);
   const openOffer = (id: string) => onOpen({ name: 'offer', id });
+  const title = `Offers for your customer (${p.offers.length})`;
   return (
-    <View style={p_.block}>
-      <View style={p_.bhead}>
+    <Sheet label="Offers for your customer">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={title}
+        onPress={onToggle}
+        style={p_.custRow}
+      >
         <View style={p_.pct}>
           <Icon name="percent" size={14} color={t.ink900} />
         </View>
-        <Text style={p_.blockTitleIn} accessibilityRole="header">
-          Customer offers
-        </Text>
-      </View>
-      {cards.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={p_.brow}
-        >
-          {cards.map((c) => (
-            <BenefitTile key={c.key} c={c} onOpen={openOffer} />
-          ))}
-        </ScrollView>
-      ) : (
-        p.offers.map((o) => (
-          <Text key={o.id} style={p_.item} onPress={() => openOffer(o.id)}>
-            {o.brand.name}: {o.headline}
-          </Text>
-        ))
-      )}
-      <Pressable
-        accessibilityRole="link"
-        onPress={() =>
-          onOpen(
-            'offerId' in all
-              ? { name: 'offer', id: all.offerId }
-              : { name: 'offers', filter: all.brand ? { brand: all.brand } : {} },
-          )
-        }
-        style={p_.seeAll}
-      >
-        <Text style={p_.seeAllText}>See all offers</Text>
-        <Icon name="chevron" size={14} color={t.amber800} />
+        <Text style={[p_.blockTitleIn, p_.custTitle]}>{title}</Text>
+        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+          <Icon name="chevron" size={18} color={t.ink700} />
+        </View>
       </Pressable>
-      {/* Ruling 416: never for partner-only offers (customerOffers). */}
-      {customerOffers(p.offers).length > 0 && (
-        <ExplainLink onPress={() => onOpen({ name: 'explain', product: p.id })} />
+      {open && (
+        <View style={p_.custBody}>
+          {cards.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={p_.brow}
+            >
+              {cards.map((c) => (
+                <BenefitTile key={c.key} c={c} onOpen={openOffer} />
+              ))}
+            </ScrollView>
+          ) : (
+            p.offers.map((o) => (
+              <Text key={o.id} style={p_.item} onPress={() => openOffer(o.id)}>
+                {o.brand.name}: {o.headline}
+              </Text>
+            ))
+          )}
+          <Pressable
+            accessibilityRole="link"
+            onPress={() =>
+              onOpen(
+                'offerId' in all
+                  ? { name: 'offer', id: all.offerId }
+                  : { name: 'offers', filter: all.brand ? { brand: all.brand } : {} },
+              )
+            }
+            style={p_.seeAll}
+          >
+            <Text style={p_.seeAllText}>See all offers</Text>
+            <Icon name="chevron" size={14} color={t.amber800} />
+          </Pressable>
+          {/* Ruling 416: never for partner-only offers (customerOffers). */}
+          {customerOffers(p.offers).length > 0 && (
+            <ExplainLink onPress={() => onOpen({ name: 'explain', product: p.id })} />
+          )}
+        </View>
       )}
-    </View>
+    </Sheet>
   );
 }
 
@@ -259,10 +278,15 @@ export function ProductView({
   onOpen,
   gallery,
   add,
+  offersOpen = false,
+  onToggleOffers,
 }: {
   p: Product;
   role: Role;
   onOpen: (r: ShopRoute) => void;
+  /** Review P0 point 37: whether the customer-offers row is open. */
+  offersOpen?: boolean;
+  onToggleOffers?: () => void;
   gallery?: ReactNode;
   /** Plan 13: the add block, shown under a price only (the screen passes it while ordering is on). */
   add?: ReactNode;
@@ -328,7 +352,6 @@ export function ProductView({
           {add !== undefined && priceView(p)?.kind === 'price' && add}
         </View>
         <BundleBlock p={p} />
-        <ProductOffers p={p} role={role} onOpen={onOpen} />
       </Sheet>
       {/* Ruling 424: the specifications come before "About this item" */}
       <Sheet label="Specifications">
@@ -355,6 +378,13 @@ export function ProductView({
           ))}
         </Sheet>
       )}
+      <ProductOffers
+        p={p}
+        role={role}
+        onOpen={onOpen}
+        open={offersOpen}
+        onToggle={onToggleOffers}
+      />
     </>
   );
 }
@@ -483,6 +513,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
   const top = useRef(0);
   const inSheet = useRef(0);
   const [past, setPast] = useState(false);
+  const [offersOpen, setOffersOpen] = useState(false);
   const v = p ? priceView(p) : null;
   return (
     <View style={p_.screen}>
@@ -510,6 +541,8 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
               p={p}
               role={role}
               onOpen={nav.open}
+              offersOpen={offersOpen}
+              onToggleOffers={() => setOffersOpen((x) => !x)}
               gallery={<Gallery p={p} />}
               add={
                 <View
@@ -682,6 +715,9 @@ const p_ = StyleSheet.create({
   },
   blockTitle: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
   bhead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  custRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  custTitle: { flex: 1, fontSize: 16 },
+  custBody: { gap: 4, paddingTop: 6 },
   blockTitleIn: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
   pct: {
     width: 22,

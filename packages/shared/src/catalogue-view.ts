@@ -224,7 +224,7 @@ export function filterChips(
     delete without.has;
     chips.push({
       key: 'has',
-      label: q.has === 'offer' ? 'With brand offer' : 'Bundles',
+      label: q.has === 'offer' ? 'With customer offer' : 'Bundles',
       without,
     });
   }

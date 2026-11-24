@@ -10,6 +10,7 @@ import {
   OutstandingResponse,
   can,
   heroCards,
+  openSplit,
   shortcutsFor,
   type BannerTarget,
   type HeroCard,
@@ -42,6 +43,9 @@ export function bannerRoute(t: BannerTarget): ShopRoute {
       return { name: 'products', query: { has: 'bundle' } };
     case 'new':
       return { name: 'products', query: { new: '1' } };
+    case 'letter':
+      // opened by the Home screen's letter opener (openBanner); the Shop has no letter screen
+      return { name: 'shop' };
   }
 }
 
@@ -70,12 +74,15 @@ export function HomeHero({
   go,
   shop,
   orders,
+  letter,
 }: {
   me: Me;
   today: string;
   go: (d: Dest) => void;
   shop?: (r: ShopRoute) => void;
   orders?: () => void;
+  /** Open one letter (a managed banner's target); absent for a role without Letters. */
+  letter?: (id: string) => void;
 }) {
   const role = me.role;
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - 30 * 86_400_000)
@@ -112,10 +119,13 @@ export function HomeHero({
   const wish = qw.state === 'ok' ? qw.data?.items : undefined;
   const firstWish = wish?.[0];
   const cards = heroCards({
-    offerPick: h?.offerPick ?? null,
     invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
     boughtBefore: d?.boughtBefore ?? null,
-    outstanding: qo.state === 'ok' && qo.data ? qo.data : null,
+    // review P0 point 51: Outstanding's own rule (gross by group, credits on their own line)
+    outstanding:
+      qo.state === 'ok' && qo.data
+        ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
+        : null,
     ordersWaiting:
       mayOrders && list
         ? list.filter((x) => x.state === 'received' || x.state === 'part_approved').length
@@ -162,7 +172,6 @@ export function HomeHero({
   };
   const openCard = (c: HeroCard) => {
     switch (c.key) {
-      case 'offers':
       case 'buyAgain':
         return shop?.({ name: 'product', id: c.product.id });
       case 'deliveries':
@@ -177,6 +186,7 @@ export function HomeHero({
   };
   const openBanner = (b: HomeBanner) => {
     recordUsage('banner_click', b.id);
+    if (b.target.type === 'letter') return letter?.(b.target.id);
     shop?.(bannerRoute(b.target));
   };
   const banners = shop ? (h?.banners ?? []) : [];

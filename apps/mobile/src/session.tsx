@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
-import { Me, deliveryDraft } from '@mygronext/shared';
+import { Me, busyWait, deliveryDraft } from '@mygronext/shared';
 import { ApiError, apiGet, setOnUnauthenticated } from './api/client';
 import { clearPdfs } from './account/pdf';
 import { openFirm } from './auth/firm-switch';
@@ -21,6 +21,8 @@ import { recordUsage, startUsageFlush, usage } from './usage';
 type State =
   | { status: 'loading' }
   | { status: 'unreachable' }
+  /** Review P0 point 63: /me refused as busy (429); try again after `retryAfter` seconds. */
+  | { status: 'busy'; retryAfter: number }
   | { status: 'signed_out' }
   | { status: 'signed_in'; me: Me };
 
@@ -99,7 +101,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         fromSaved.current = saved !== null;
         if (saved && boot.current) recordUsage('session_resume');
         boot.current = false;
-        setState(saved ? { status: 'signed_in', me: saved } : { status: 'unreachable' });
+        setState(
+          saved
+            ? { status: 'signed_in', me: saved }
+            : err instanceof ApiError && err.code === 'rate_limited'
+              ? { status: 'busy', retryAfter: busyWait(err.details?.retryAfterSeconds) }
+              : { status: 'unreachable' },
+        );
       }
     }
   }, [signedOut]);

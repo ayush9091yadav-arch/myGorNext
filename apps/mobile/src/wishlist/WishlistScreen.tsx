@@ -17,7 +17,7 @@ import { OrderingContext } from '../ordering/context';
 import { Block, o } from '../ordering/ui';
 import { BadgeList, badgeWords } from '../shop/Badges';
 import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } from '../shop/ui';
-import { fontFamily, t } from '../theme';
+import { fontFamily, t, TARGET } from '../theme';
 import { EmptyState } from '../ui/EmptyState';
 
 /**
@@ -365,7 +365,7 @@ const w = StyleSheet.create({
   goneText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.red700 },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
   add: {
-    minHeight: 36,
+    minHeight: TARGET, // review P0 point 10 (was 36)
     paddingHorizontal: 16,
     borderRadius: 999,
     backgroundColor: t.btnPrimary,

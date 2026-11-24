@@ -20,6 +20,7 @@ import {
   can,
   dayMonth,
   heroCards,
+  openSplit,
   cardBand,
   heroKit,
   heroStage,
@@ -71,6 +72,8 @@ export function bannerHref(t: BannerTarget): string {
       return listHash({ has: 'bundle' });
     case 'new':
       return listHash({ new: '1' });
+    case 'letter':
+      return `#letter/${t.id}`;
   }
 }
 
@@ -243,7 +246,7 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
  * Ruling 427: one banner as a campaign stage. With the brand's key visual: the picture full
  * bleed under a dark scrim on the words' side. Without: a near-black stage, one glow in the
  * brand's colour behind the product's photo on a white plate. Over either: the brand's logo on
- * a white chip, the eyebrow (the line, "Brand offers"), the headline, the offer pill (real
+ * a white chip, the eyebrow (the line, "Customer offers"), the headline, the offer pill (real
  * counts and dates) and a yellow Shop now.
  */
 function BannerSlide({
@@ -312,7 +315,6 @@ function BannerSlide({
 
 function cardHref(c: HeroCard): string {
   switch (c.key) {
-    case 'offers':
     case 'buyAgain':
       return productHash(c.product.id);
     case 'deliveries':
@@ -328,7 +330,6 @@ function cardHref(c: HeroCard): string {
 
 function CardBody({ c }: { c: HeroCard }): ReactNode {
   switch (c.key) {
-    case 'offers':
     case 'buyAgain':
       return (
         <>
@@ -426,7 +427,7 @@ export function shortcutPhotos(
 }
 
 /**
- * The hero with its reads: the banners and "Offers for you" (one read), the Home rails' read
+ * The hero with its reads: the banners (one read; its "Offers for you" pick is no longer shown), the Home rails' read
  * (shared with the rails below), invoices of the last 30 days (deliveries), Outstanding (its
  * buckets: open documents only), Your orders, and the Wish List. Each part shows only with data.
  */
@@ -456,10 +457,13 @@ export function HomeHero() {
   const firstWish = wish?.[0];
 
   const cards = heroCards({
-    offerPick: h?.offerPick ?? null,
     invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
     boughtBefore: d?.boughtBefore ?? null,
-    outstanding: qo.state === 'ok' && qo.data ? qo.data : null,
+    // review P0 point 51: Outstanding's own rule (gross by group, credits on their own line)
+    outstanding:
+      qo.state === 'ok' && qo.data
+        ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
+        : null,
     ordersWaiting:
       qr.state === 'ok' && qr.data
         ? qr.data.items.filter((x) => x.state === 'received' || x.state === 'part_approved').length

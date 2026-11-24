@@ -113,11 +113,11 @@ describe('catalogue: shop', () => {
       ],
     });
     await open('#shop', as('owner'));
-    // the band: name, counts (the offers part once its read is in), See all
+    // the band: name, counts (review P0 point 26: no customer-offer count), See all
     expect(await screen.findByRole('heading', { name: 'IT', level: 2 })).toBeInTheDocument();
-    await waitFor(() =>
-      expect(visible()).toContain('59 products · 2 brands · 12 with customer offers'),
-    );
+    await waitFor(() => expect(visible()).toContain('59 products · 2 brands'));
+    expect(visible()).not.toContain('with customer offers ·');
+    expect(visible()).not.toMatch(/\d+ with customer offers/);
     expect(main().getByRole('link', { name: /See all 59 products/ })).toHaveAttribute(
       'href',
       '#products?category=IT',

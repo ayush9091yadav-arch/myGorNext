@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { rnMock, walk } from './rn-shim';
 
@@ -90,5 +92,19 @@ describe('protected screens (Ruling 220)', async () => {
     expect(src).toMatch(/useProtectedScreen\(shielded\)/);
     expect(src).not.toMatch(/Watermark/);
     expect(src).toMatch(/authorization: `Bearer \$\{sid\}`, \.\.\.appHeaders\(\)/);
+  });
+});
+
+describe('review P0 63: /me refused as busy', () => {
+  const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
+  it('a 429 is the busy screen (logo, countdown, Try again), never "check your connection"', () => {
+    expect(src('session.tsx')).toMatch(/rate_limited'\s*\?\s*\{ status: 'busy'/);
+    expect(src('App.tsx')).toMatch(/status === 'busy'[\s\S]{0,80}<BusyScreen/);
+    const busy = src('security/BusyScreen.tsx');
+    expect(busy).toContain('busyCountdown(left)');
+    expect(busy).toContain('Try again');
+    expect(busy).toContain('accessibilityLabel="myGroNext"');
+    expect(busy).toContain('t.btnPrimary');
+    expect(busy).not.toMatch(/connection/i);
   });
 });

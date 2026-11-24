@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import {
   CacheClearedError,
   QueryCache,
+  busyWait,
   deliveryDraft,
   type CacheEntry,
   type Fetcher,
@@ -105,12 +106,14 @@ function fetcherFor<T>(
   path: string,
   schema: z.ZodType<{ data: T; asOf: string }>,
   firmId: string,
+  prefetch = false,
 ): Fetcher<{ data: T; asOf: string }> {
   return async (held) => {
     const r = await apiGetConditional(
       path,
       schema,
       held && firmOf.get(path) === firmId ? held.etag : undefined,
+      { prefetch },
     );
     firmOf.set(path, firmId);
     if ('notModified' in r) return { notModified: true };
@@ -128,7 +131,7 @@ export function prefetchAccount<T>(
   firmId: string,
 ): void {
   if (firmOf.has(path) && firmOf.get(path) !== firmId) return;
-  queryCache.prefetch(path, fetcherFor(path, schema, firmId));
+  queryCache.prefetch(path, fetcherFor(path, schema, firmId, true));
 }
 
 type Settled<T> = Omit<AccountQuery<T>, 'retry'>;
@@ -155,6 +158,8 @@ export function useAccountQuery<T>(
   const [failed, setFailed] = useState<Failed<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // Review P0 point 62: the one quiet retry after a 429, per read (a new path may retry again).
+  const [busyRetried, setBusyRetried] = useState<string | null>(null);
 
   useEffect(() => {
     if (stale) retry();
@@ -163,15 +168,29 @@ export function useAccountQuery<T>(
   useEffect(() => {
     if (path === null) return;
     let live = true;
+    let busyTimer: ReturnType<typeof setTimeout> | undefined;
     setFailed((f) => (f?.path === path ? f : null));
     const hadCopy = usable<T>(path, firmId) !== undefined;
     queryCache.fetch(path, fetcherFor(path, schema, firmId)).then(
       () => {
-        if (live) setFailed(null);
+        if (!live) return;
+        setFailed(null);
+        setBusyRetried(null);
       },
       (err: unknown) => {
         if (!live || err instanceof CacheClearedError) return;
         const fail = (s: Settled<T>) => setFailed({ ...s, path });
+        // Review P0 point 62: refused as busy (429): wait the stated seconds and ask once more
+        // before showing anything (the page stays as it is meanwhile).
+        if (err instanceof ApiError && err.code === 'rate_limited' && busyRetried !== path) {
+          const wait = busyWait(err.details?.retryAfterSeconds) * 1000;
+          busyTimer = setTimeout(() => {
+            if (!live) return;
+            setBusyRetried(path);
+            retry();
+          }, wait);
+          return;
+        }
         if (err instanceof ApiError && (err.code === 'not_synced' || err.code === 'data_stale')) {
           queryCache.remove(path);
           if (err.code === 'not_synced') fail({ state: 'not_synced' });
@@ -191,7 +210,9 @@ export function useAccountQuery<T>(
     );
     return () => {
       live = false;
+      if (busyTimer !== undefined) clearTimeout(busyTimer);
     };
+    // busyRetried is read, not watched: setting it goes with a retry, which re-runs this.
   }, [path, schema, firmId, attempt]);
 
   if (path === null) return { state: 'off', retry };

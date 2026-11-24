@@ -72,33 +72,34 @@ describe('rich Home (Ruling 419, web)', () => {
     const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
     await until(() => nav.querySelectorAll('a')[7]);
     const links = within(nav).getAllByRole('link');
+    // review P0 point 3: the dealer's own first, Customer offers (renamed) last
     expect(links.map((a) => a.textContent)).toEqual([
-      'Brand offers',
-      'Bundles',
-      'New launches',
-      'Wish List',
       'Buy again',
       'Outstanding',
       'Letters',
+      'Bundles',
+      'New launches',
+      'Wish List',
       'Brands',
+      'Customer offers',
     ]);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '#offers',
-      '#products?has=bundle',
-      '#products?new=1',
-      '#wishlist',
       '#bought',
       '#outstanding',
       '#letters',
+      '#products?has=bundle',
+      '#products?new=1',
+      '#wishlist',
       '#shop',
+      '#offers',
     ]);
     // New launches is a section: its icon, never a product standing in for it.
-    expect(links[2]?.querySelector('img')).toBeNull();
-    expect(links[2]?.querySelector('svg')).not.toBeNull();
-    expect(links[5]?.querySelector('img')).toBeNull();
+    expect(links[4]?.querySelector('img')).toBeNull();
+    expect(links[4]?.querySelector('svg')).not.toBeNull();
+    expect(links[1]?.querySelector('img')).toBeNull();
     // owner 24-11: Shop by brand features no brand: its own icon, no logo, no picture
-    expect(links[7]?.querySelector('img')).toBeNull();
-    expect(links[7]?.querySelector('svg')).not.toBeNull();
+    expect(links[6]?.querySelector('img')).toBeNull();
+    expect(links[6]?.querySelector('svg')).not.toBeNull();
   });
 
   it('a Viewer has no Letters; Orders only while ordering is on for an order role', async () => {
@@ -185,7 +186,7 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(region.textContent).not.toMatch(/₹|buy for|%/i);
   });
 
-  it('cards over the banner: offers for you, buy it again, outstanding due, wish list; each only with data', async () => {
+  it('cards over the banner: buy it again, outstanding due, wish list; no offers card; each only with data', async () => {
     await open(me(), {
       'GET /catalogue/home/hero': [heroReply([banner(1)], card(7, { name: 'Nimbus Pad 11' }))],
       'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
@@ -197,7 +198,32 @@ describe('rich Home (Ruling 419, web)', () => {
             dueLater: '0.00',
             chequesInHand: '0.00',
             total: '2000.00',
-            items: [],
+            items: [
+              {
+                id: OID(41),
+                kind: 'document',
+                code: 'IN',
+                number: '9001',
+                postedOn: '2026-10-01',
+                dueOn: '2026-11-01',
+                overdueDays: 22,
+                amount: '1200.00',
+                open: '1200.00',
+                cheque: null,
+              },
+              {
+                id: OID(42),
+                kind: 'document',
+                code: 'IN',
+                number: '9002',
+                postedOn: '2026-11-20',
+                dueOn: '2026-11-26',
+                overdueDays: null,
+                amount: '800.00',
+                open: '800.00',
+                cheque: null,
+              },
+            ],
           },
           asOf: AS_OF,
         }),
@@ -227,10 +253,11 @@ describe('rich Home (Ruling 419, web)', () => {
     });
     const list = await until(() => document.querySelector('ul.hh-cards'));
     expect(list.getAttribute('aria-label')).toBe('For you');
-    await until(() => list.querySelectorAll(':scope > li').length === 4 || null);
+    await until(() => list.querySelectorAll(':scope > li').length === 3 || null);
     const text = list.textContent ?? '';
-    expect(text).toContain('Offers for you');
-    expect(text).toContain('Nimbus Pad 11');
+    // review P0 point 4: "Offers for you" is gone (its slot is kept for "Your schemes")
+    expect(text).not.toContain('Offers for you');
+    expect(text).not.toContain('Nimbus Pad 11');
     expect(text).toContain('Buy it again');
     expect(text).toContain('Outstanding due');
     expect(text).toContain('₹2,000.00');
@@ -242,13 +269,15 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(text).not.toContain('Your orders');
   });
 
-  it('a Viewer sees the offer pick without any price', async () => {
+  it('review P0 4: the offer pick is never shown, for a Viewer either', async () => {
     await open(me({ role: 'viewer' }), {
       'GET /catalogue/home/hero': [heroReply([banner(1)], plainCard(7, { name: 'Nimbus Pad 11' }))],
+      'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
     });
     const list = await screen.findByRole('list', { name: 'For you' });
-    await waitFor(() => expect(list.textContent).toContain('Nimbus Pad 11'));
-    expect(list.querySelector('.pc-price')).toBeNull();
+    await waitFor(() => expect(list.textContent).toContain('Buy it again'));
+    expect(list.textContent).not.toContain('Nimbus Pad 11');
+    expect(list.textContent).not.toContain('Offers for you');
   });
 
   it('every banner target opens the right page', () => {
@@ -258,6 +287,7 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(bannerHref({ type: 'brand', slug: 'nimbus' })).toBe('#products?brand=nimbus');
     expect(bannerHref({ type: 'category', code: 'CE' })).toBe('#products?category=CE');
     expect(bannerHref({ type: 'product', id })).toBe(`#product/${id}`);
+    expect(bannerHref({ type: 'letter', id })).toBe(`#letter/${id}`);
     expect(bannerHref({ type: 'bundles' })).toBe('#products?has=bundle');
   });
 

@@ -51,7 +51,7 @@ import type { SessionData } from '../auth/session.store.js';
 import type { AppConfig } from '../config.js';
 import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
-import { RequirePermission } from '../scope/permission.decorator.js';
+import { Prefetchable, RequirePermission } from '../scope/permission.decorator.js';
 import {
   boughtBefore,
   cardColumns,
@@ -522,6 +522,7 @@ export class CatalogueController {
 
   @Get('products/:id')
   @RequirePermission('catalogue.view')
+  @Prefetchable()
   async product(
     @CurrentSession() s: SessionData,
     @Param('id') id: string,

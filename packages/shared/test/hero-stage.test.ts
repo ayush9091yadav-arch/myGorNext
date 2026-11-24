@@ -75,7 +75,7 @@ describe('Ruling 427: the hero banners are campaign stages', () => {
     expect(kitAndLine('nobody', 'x').kit).toBeNull();
   });
 
-  it('auto banners carry the kit, the line, the art and the eyebrow; never a price', () => {
+  it('auto banners never carry a brand stage, a kit or a price (review P0 points 1, 2)', () => {
     const b = autoBanners(
       {
         brands: [
@@ -88,65 +88,18 @@ describe('Ruling 427: the hero banners are campaign stages', () => {
             photoId: U2,
             item: { name: 'Laptop Asus TUF Gaming FA506NCR (Ryzen 7)', group: 'Laptop' },
           },
-          {
-            slug: 'hp',
-            name: 'HP',
-            count: 2,
-            offerId: null,
-            endsOn: '2026-12-15',
-            photoId: U2,
-            item: { name: 'Laptop HP 15-FD1652TU (Core 3)', group: 'Laptop' },
-          },
-          {
-            slug: 'bpl',
-            name: 'BPL',
-            count: 1,
-            offerId: U1,
-            endsOn: '2026-12-15',
-            photoId: U2,
-            item: { name: 'BPL Something', group: 'Misc' },
-          },
         ],
         newLaunches: { count: 3, photoId: U1 },
         bundles: { count: 2, photoId: U2 },
       },
       DAY,
     );
-    const [hp, asus, bpl, n, bu] = b;
-    expect(asus).toMatchObject({
-      headline: 'Customer offers on ASUS TUF Gaming',
-      eyebrow: 'TUF Gaming',
-      kit: 'asus',
-      line: 'asus-tuf',
-      sub: '1 offer live · till 30 Nov',
-    });
-    expect(asus?.art?.wide).toMatch(/^\/catalogue\/brand-art\/asus-tuf-/);
-    expect(hp).toMatchObject({
-      headline: 'HP customer offers',
-      eyebrow: 'Brand offers',
-      kit: 'hp',
-    });
-    expect(hp?.art?.narrow).toMatch(/^\/catalogue\/brand-art\/hp-/);
-    // no picture of what it covers: a lit stage (no art), the product's photo
-    expect(bpl?.art).toBeNull();
-    expect(bpl?.photo).toEqual({ id: U2 });
-    expect(n).toMatchObject({ eyebrow: 'Just added' });
-    expect(bu).toMatchObject({ eyebrow: 'With add-ons' });
+    expect(b.map((x) => x.eyebrow)).toEqual(['Just added', 'With add-ons', 'Customer offers']);
     for (const x of b) {
+      expect(x.kit ?? null).toBeNull();
+      expect(x.art ?? null).toBeNull();
       expect(HomeBanner.safeParse(x).success).toBe(true);
-      expect(JSON.stringify(x)).not.toMatch(/₹|buy for|price|amount|%/i);
+      expect(JSON.stringify(x)).not.toMatch(/₹|buy for|price|amount|%|asus|tuf/i);
     }
-  });
-
-  it('an older API (no item) still makes banners, as lit stages', () => {
-    const [x] = autoBanners(
-      {
-        brands: [{ slug: 'hp', name: 'HP', count: 1, offerId: U1, endsOn: DAY, photoId: U2 }],
-        newLaunches: { count: 0, photoId: null },
-        bundles: { count: 0, photoId: null },
-      },
-      DAY,
-    );
-    expect(x).toMatchObject({ headline: 'HP customer offers', art: null, kit: 'hp' });
   });
 });

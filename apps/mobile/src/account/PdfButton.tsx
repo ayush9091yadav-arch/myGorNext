@@ -94,7 +94,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    minHeight: 32,
+    minHeight: TARGET, // review P0 point 10 (was 32)
     paddingHorizontal: 10,
     borderWidth: 1,
     borderColor: t.line300,

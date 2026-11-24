@@ -8,7 +8,7 @@ import {
   offerSummary,
   brandTiles,
   groupTiles,
-  popularGroups,
+  popularTypes,
   productPath,
   searchFixLine,
   similarOrder,
@@ -110,7 +110,7 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
           p.offerCount > 0 && (
             <p className="rr-offers">
               <span className="rr-offers-k">
-                {p.offerCount === 1 ? 'Brand offer' : `${p.offerCount} brand offers`}
+                {p.offerCount === 1 ? 'Customer offer' : `${p.offerCount} customer offers`}
               </span>
               <a href={href}>See offers</a>
             </p>
@@ -217,9 +217,9 @@ export function NoResults({ term }: { term: string }) {
   const all = useCatalogueQuery(productsPath({}), ProductsResponse);
   const hd = home.state === 'ok' ? home.data : undefined;
   // Ruling 394: photo tiles, nine (three rows of three on a phone).
-  const groups = hd ? groupTiles(hd, popularGroups(hd.categories, 9)) : [];
+  const groups = hd ? groupTiles(hd, popularTypes(hd.categories, 9)) : [];
   const brands =
-    all.state === 'ok' && all.data ? brandTiles(all.data.facets.brands, all.data.items, {}, 9) : [];
+    all.state === 'ok' && all.data ? brandTiles(all.data.facets.brands, all.data.items) : [];
   const fresh = hd ? hd.newLaunches.slice(0, 12) : [];
   return (
     <div className="nores">

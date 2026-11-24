@@ -34,6 +34,7 @@ const MAP: [string, string | number][] = [
   // product badges (Ruling 408)
   ['--badge-offer-bg', badge.offerBg],
   ['--badge-offer-fg', badge.offerFg],
+  ['--badge-offer-edge', badge.offerEdge],
   ['--badge-bestseller-bg', badge.bestsellerBg],
   ['--badge-bestseller-fg', badge.bestsellerFg],
   ['--badge-new-bg', badge.newBg],

@@ -59,7 +59,7 @@ export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | nul
 export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = {
   documents: 'Invoices and credit notes',
   payments: 'Payments received',
-  offers: 'Brand offers',
+  offers: 'Customer offers',
   launches: 'New launches',
   deliveries: 'Deliveries',
 };
@@ -226,7 +226,7 @@ export function notificationText(f: NotificationFields): { title: string; body: 
       const name = (f.name ?? '').trim();
       const valid = `Valid to ${dmy(f.docDate)}`;
       return {
-        title: `New brand offer from ${f.brand ?? ''}`,
+        title: `New customer offer from ${f.brand ?? ''}`,
         body: name !== '' && amountFree(name) ? `${name} · ${valid}` : valid,
       };
     }

@@ -105,33 +105,20 @@ const banner = (n: number, over: Partial<HomeBanner> = {}): HomeBanner => ({
   target: n === 1 ? { type: 'offers', brand: 'nimbus' } : { type: 'new' },
   ...over,
 });
-const product = (n: number, price = true) => ({
-  id: PID(n),
-  name: `Nimbus Pad ${n}`,
-  brand: 'Nimbus',
-  model: `NP-${n}`,
-  photo: { id: PH(n) },
-  ...(price && { price: { amountInclGst: '24990.00', from: '2026-11-01' } }),
-  isNew: false,
-  isBestseller: false,
-  isBack: false,
-  bundle: null,
-  offerCount: 1,
-});
 
 describe('rich Home on the phone (Ruling 419)', () => {
   it('shortcut row: round tiles with labels, a photo where one fits, 44 pt or more', () => {
     const onOpen = vi.fn();
     const tree = render(hero.ShortcutRowView, {
       tiles: [
-        { key: 'offers', label: 'Brand offers', photo: PH(1) },
+        { key: 'offers', label: 'Customer offers', photo: PH(1) },
         { key: 'outstanding', label: 'Outstanding', photo: null },
       ],
       onOpen,
     });
     const tiles = links(tree);
     expect(tiles.map((x) => x.props['accessibilityLabel'])).toEqual([
-      'Brand offers',
+      'Customer offers',
       'Outstanding',
     ]);
     for (const x of tiles)
@@ -144,7 +131,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
   it('Ruling 424: one neutral circle; dark icons; brand logos for Shop by brand; own photos only', () => {
     const tree = render(hero.ShortcutRowView, {
       tiles: [
-        { key: 'offers', label: 'Brand offers', photo: null },
+        { key: 'offers', label: 'Customer offers', photo: null },
         { key: 'brands', label: 'Brands', photo: null },
       ],
       onOpen: vi.fn(),
@@ -229,9 +216,8 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(textOf(kv) + textOf(lit)).not.toMatch(/₹|buy for|%/i);
   });
 
-  it('cards: one per kind with data, in order; a price only when the API sent one', () => {
+  it('cards: one per kind with data, in order; no offers card (review P0 point 4)', () => {
     const cards: HeroCard[] = [
-      { key: 'offers', title: 'Offers for you', product: product(7) },
       { key: 'deliveries', title: 'Deliveries', awaiting: 3, out: 0, lastDispatched: '2026-11-21' },
       { key: 'due', title: 'Outstanding due', dueThisWeek: '2000.00', overdue: '1200.00' },
       {
@@ -244,7 +230,6 @@ describe('rich Home on the phone (Ruling 419)', () => {
     const onOpen = vi.fn();
     const tree = render(hero.HeroCardsView, { cards, onOpen });
     expect(links(tree).map((x) => x.props['accessibilityLabel'])).toEqual([
-      'Offers for you: Nimbus Pad 7',
       'Deliveries: 3 awaiting delivery',
       'Outstanding due: ₹2,000.00 due this week',
       'Wish List: 2 products',
@@ -253,13 +238,9 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(text).toContain('21 NovLast dispatched');
     // Ruling 92: never a day goods will come.
     expect(text).not.toMatch(/expected|arriv|eta\b/i);
+    expect(text).not.toContain('Offers for you');
     press(links(tree)[2]);
     expect(onOpen).toHaveBeenCalledWith(cards[2]);
-    const plain = render(hero.HeroCardsView, {
-      cards: [{ key: 'offers', title: 'Offers for you', product: product(7, false) }],
-      onOpen,
-    });
-    expect(textOf(plain)).not.toContain('₹');
     expect(render(hero.HeroCardsView, { cards: [], onOpen })).toBeNull();
   });
 

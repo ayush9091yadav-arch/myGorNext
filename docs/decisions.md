@@ -2424,3 +2424,73 @@ the name the letter carries: "HP", "DELL COMMERCIAL"), else its initials; GroNex
 keep the G mark.
 Unchanged: every figure and its source (no ledger, Ruling 399), never a credit limit, never which
 approval is pending. Why: owner's word. Undo: revert the merge.
+
+## Ruling 431 (owner 24-11-2026, decided by Fable for the owner): the review's P0 points; brand offers are customer offers; the busy API
+
+Fable's design review of 24-11-2026 (partner-portal/design/2026-11-24-fable-review/REVIEW.md),
+the 21 P0 points (1-6, 10, 19, 21, 22, 24, 26, 27, 31, 37, 46, 51, 52, 56, 62, 63), web and
+phone alike unless said. The owner: brand offers are END-CUSTOMER offers (what the brand gives
+the dealer's customer); GroNext's own schemes will take their places later. No scheme UI and no
+placeholder scheme is built: the freed slots stay neutral. Generic places never favour a brand.
+(a) **Words**: "Brand offers" reads "Customer offers" everywhere (Home shortcut, Shop, filters,
+brand store, notifications and their e-mail copy, message settings); the filter chip "With
+customer offer". The WhatsApp templates are unchanged (their approved text is Meta's).
+(b) **Home hero** (1, 2, 19): the automatic banners are New launches, Bundles, then at most one
+brand-neutral "Offers for your customers" banner (id `offer-all`, eyebrow "Customer offers",
+"N offers live from M brands", target #offers; no brand, kit, line or key visual); its photo
+turns daily through the brands that have one, A to Z. A banner may now target a letter
+(`letter:<id>`) for a GroNext scheme letter; none is set. Managed banners are unchanged.
+(c) **Shortcuts** (3): Buy again, Orders, Outstanding, Letters, Bundles, New launches, Wish List,
+Brands, Customer offers (last). **Cards over the hero** (4, 6): no "Offers for you" card (the API
+still sends `offerPick` for older apps; it is not shown); the order is Buy it again, Outstanding
+due, Your orders, Deliveries, Wish List; cards are 140 px so two and a half show at 390.
+(d) **Badge** (5): the customer offer is the last badge (Bestseller, New, Back in stock, Bundle,
+Customer offer) and a quiet chip: white, #565959 text, a 1 px #D5D9D9 edge; it says "Customer
+offer" (spoken: "Customer offer from the brand on this product"). A card still shows two, so
+most cards no longer carry it. On a card it keeps one line (10 px), never wrapped over the
+photo.
+(e) **Search and Shop** (19, 21, 22, 24, 26, 27): quick chips and the filters' "Show only" read
+Bestsellers, New launches, Bundles, Customer offer(s); no-results "Shop by brand" and every "Shop by brand" A to Z (no count ranking,
+no cap of 9), and a category's brand rails are A to Z too; no-results "Popular types" use Home's tile name (no "(18%)"); Shop's Bundles and
+Customer offers links sit under the category content, Bundles first; the category band counts
+products and brands only.
+(f) **Brand stores** (31): "Shop now" and the slide pills are the yellow pill buttons
+(#FFD814, edge #F7CA00); no black or white-outline buttons.
+(g) **Product page** (37): the customer offers are one closed row under the specifications
+("Offers for your customer (N)", 48 px), opened by a tap; the space under the price stays free.
+Never "Buy for" or a net price (Ruling 347).
+(h) **Checkout** (46): the web's first step is headed "Delivery" with a "1 Delivery · 2 Review and
+send" marker; the review step "Review and send". The phone's one screen is "Delivery and review".
+The cart's button reads "Proceed to order".
+(i) **Tap targets** (10): 44 px or more on the phone (web under 768 px and the app): add, PDF,
+filter and chip buttons, the sort select, Remove and Save for later (24 px apart); the heart keeps
+its 32 px look with a 44 px hit area.
+(j) **Letters** (56): a heading focused by the page change shows no box (no focus outline on a
+tabindex -1 heading; real controls keep theirs).
+(k) **Outstanding** (51): no figure's source changes. The total and the summary are the API's
+(`account.repo.ts` from `account.outstanding_summary`, built by the sync worker's
+`bucketOpenItems`, `shared/src/outstanding.ts`: SAP's open items, nets credits into overdue, so
+the total equals SAP's OCRD balance and Sales Connect). The screens now split the same open items
+with `openSplit` (`shared/src/view.ts`): overdue, due in 7 days and due later each the sum of its
+bills (gross, as the list headers already were), "Credits to adjust −₹X" (receipts and credit
+notes not yet set off, e.g. RCT 300013 −₹12,000) and cheques in hand on their own lines, and under
+the big total "Bills ₹X, less credits to adjust ₹Y". So Home's card, the Outstanding tiles, the
+by-due-date box and the list headers agree, and the lines add up to the total. Rule: a total is
+always SAP's; a bucket is always the gross of its own items; credits are never hidden inside a
+bucket.
+(l) **Due dates** (52), investigated only (report 2026-11-24-due-date-finding.md): the due date
+is SAP's own (OINV DocDueDate / JDT1 DueDate, copied unchanged); in the real-data demo 291 of 355
+invoices are due on their invoice date (immediate terms in SAP), 64 carry 15-45 days. The overdue
+rule (due on or before today, IST) matches Sales Connect. Not changed, wording included: for
+GroNext to confirm each partner's credit days in SAP.
+(m) **Busy API** (62, 63): a look-ahead (a product page fetched for a hovered or first-visible
+card) sends `x-prefetch: 1`; on a route marked `@Prefetchable` (only GET /catalogue/products/:id)
+it spends its own per-session bucket of 60 a minute, never the pages' 120; the header buys
+nothing elsewhere. The web caps hover look-ahead at 8 per 5 s. A read refused as busy (429) waits
+the stated seconds (1-30, default 5) and asks once more before showing anything; still refused,
+it says "myGroNext is busy. Try again in a moment." /me refused as busy shows the band, the logo,
+"myGroNext is busy. Trying again in N seconds." and a yellow Try again, never "check your
+connection". The limits are not raised.
+Unchanged: every amount and its source, no ledger, never a credit limit, never which approval is
+pending, logout only at the foot of You, no OTP to order. Why: owner's direction on the review.
+Undo: revert the merge.

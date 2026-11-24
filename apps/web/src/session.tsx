@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Me } from '@mygronext/shared';
+import { Me, busyWait } from '@mygronext/shared';
 import { ApiError, apiGet, apiPost, setOnUnauthenticated } from './api/client';
 import { z } from 'zod';
 import { recordUsage, startUsageFlush, usage } from './usage';
@@ -16,6 +16,8 @@ import { recordUsage, startUsageFlush, usage } from './usage';
 type State =
   | { status: 'loading' }
   | { status: 'unreachable' }
+  /** Review P0 point 63: /me refused as busy (429); try again after `retryAfter` seconds. */
+  | { status: 'busy'; retryAfter: number }
   | { status: 'signed_out' }
   | { status: 'signed_in'; me: Me };
 
@@ -66,7 +68,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       boot.current = false;
       if (err instanceof ApiError && err.status === 401) signedOut();
       // Not a 401: the session may be fine, so do not send them to the login page for it.
-      else if (!signedInRef.current) setState({ status: 'unreachable' });
+      else if (!signedInRef.current)
+        setState(
+          err instanceof ApiError && err.code === 'rate_limited'
+            ? { status: 'busy', retryAfter: busyWait(err.details?.retryAfterSeconds) }
+            : { status: 'unreachable' },
+        );
     }
   }, [signedOut]);
 

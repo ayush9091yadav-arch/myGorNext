@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { ApiErrorBody, type Role } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PHOTO_RATE_LIMIT, SESSION_RATE_LIMIT } from '../src/auth/session-rate.js';
+import {
+  PHOTO_RATE_LIMIT,
+  PREFETCH_RATE_LIMIT,
+  SESSION_RATE_LIMIT,
+} from '../src/auth/session-rate.js';
 import { makeApp } from './helpers.js';
 import { CatalogueSeed, fakeWebp } from './helpers/catalogue.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
@@ -15,6 +19,7 @@ let app: NestFastifyApplication;
 let seed: Seeder;
 let cat: CatalogueSeed;
 let photoId: string;
+let productId: string;
 
 const get = (cred: string | null, url: string) =>
   app.inject({
@@ -22,6 +27,12 @@ const get = (cred: string | null, url: string) =>
     url,
     headers:
       cred === null ? { 'user-agent': CHROME_UA } : { cookie: cred, 'user-agent': CHROME_UA },
+  });
+const ahead = (cred: string, url: string) =>
+  app.inject({
+    method: 'GET',
+    url,
+    headers: { cookie: cred, 'user-agent': CHROME_UA, 'x-prefetch': '1' },
   });
 const session = async (firmId: string, role: Role = 'viewer'): Promise<string> => {
   const p = await seed.person();
@@ -47,7 +58,8 @@ beforeAll(async () => {
       nlc: 10,
     },
   ]);
-  photoId = await cat.photo(ids.get('P1') ?? '', 0, 'p1');
+  productId = ids.get('P1') ?? '';
+  photoId = await cat.photo(productId, 0, 'p1');
   await cat.syncedAt('2026-11-20T05:30:00.000Z');
 });
 afterAll(async () => {
@@ -136,5 +148,33 @@ describe('per-session rate limits (decision 113)', () => {
     expect(over.statusCode).toBe(429);
     expect(errorOf(over).code).toBe('rate_limited');
     expect((await get(s, `/v1/catalogue/photos/${photoId}`)).statusCode).toBe(200);
+  }, 30_000);
+
+  it("review P0 62: a product page fetched ahead spends its own bucket, never the pages'", async () => {
+    const s = await session(await seed.firm());
+    for (let i = 0; i < PREFETCH_RATE_LIMIT; i++) {
+      const res = await ahead(s, `/v1/catalogue/products/${productId}`);
+      if (res.statusCode !== 200) throw new Error(`ahead ${i + 1}: ${res.statusCode}`);
+    }
+    const over = await ahead(s, `/v1/catalogue/products/${productId}`);
+    expect(over.statusCode).toBe(429);
+    expect(errorOf(over).code).toBe('rate_limited');
+    // the pages the dealer opens keep their whole 120 a minute
+    for (let i = 0; i < SESSION_RATE_LIMIT; i++) {
+      const res = await get(s, `/v1/catalogue/products/${productId}`);
+      if (res.statusCode !== 200) throw new Error(`page ${i + 1}: ${res.statusCode}`);
+    }
+    expect((await get(s, '/v1/catalogue/home')).statusCode).toBe(429);
+  }, 30_000);
+
+  it('review P0 62: the header buys nothing on a route that is not a look-ahead', async () => {
+    const s = await session(await seed.firm());
+    for (let i = 0; i < SESSION_RATE_LIMIT; i++) {
+      const res = await ahead(s, '/v1/catalogue/home');
+      if (res.statusCode !== 200) throw new Error(`home ${i + 1}: ${res.statusCode}`);
+    }
+    // the header did not move /home to the look-ahead bucket: the default one is spent
+    expect((await get(s, '/v1/catalogue/home')).statusCode).toBe(429);
+    expect((await get(s, `/v1/catalogue/products/${productId}`)).statusCode).toBe(429);
   }, 30_000);
 });

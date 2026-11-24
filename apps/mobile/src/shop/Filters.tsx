@@ -311,17 +311,10 @@ export function FilterSheetView({
           </Section>
         )}
         <Section title="Show only">
-          {!q.offer && (
-            <Choice
-              label="With brand offer"
-              on={q.has === 'offer'}
-              onPress={() => set({ ...q, has: q.has === 'offer' ? undefined : 'offer' })}
-            />
-          )}
           <Choice
-            label="Bundles"
-            on={q.has === 'bundle'}
-            onPress={() => set({ ...q, has: q.has === 'bundle' ? undefined : 'bundle' })}
+            label="Bestsellers"
+            on={q.best === '1'}
+            onPress={() => set({ ...q, best: q.best ? undefined : '1' })}
           />
           <Choice
             label="New launches"
@@ -329,10 +322,18 @@ export function FilterSheetView({
             onPress={() => set({ ...q, new: q.new ? undefined : '1' })}
           />
           <Choice
-            label="Bestsellers"
-            on={q.best === '1'}
-            onPress={() => set({ ...q, best: q.best ? undefined : '1' })}
+            label="Bundles"
+            on={q.has === 'bundle'}
+            onPress={() => set({ ...q, has: q.has === 'bundle' ? undefined : 'bundle' })}
           />
+          {/* review P0 point 19: the customer offer is last */}
+          {!q.offer && (
+            <Choice
+              label="With customer offer"
+              on={q.has === 'offer'}
+              onPress={() => set({ ...q, has: q.has === 'offer' ? undefined : 'offer' })}
+            />
+          )}
         </Section>
       </ScrollView>
       <View style={[f.foot, { paddingBottom: 12 + bottomInset }]}>
@@ -400,27 +401,34 @@ export function FilterBar({
 }) {
   const n = filterCount(query);
   const chips = filterChips(query, facets);
+  // review P0 point 19: Bestsellers, New launches, Bundles, then Customer offers (a scheme chip
+  // goes first later)
   const quick: { label: string; on: boolean; next: ListQuery }[] = [
-    ...(query.offer
-      ? []
-      : [
-          {
-            label: 'With brand offer',
-            on: query.has === 'offer',
-            next: { ...query, has: query.has === 'offer' ? undefined : ('offer' as const) },
-          },
-        ]),
-    {
-      label: 'New launches',
-      on: query.new === '1',
-      next: { ...query, new: query.new ? undefined : ('1' as const) },
-    },
     // Ruling 408
     {
       label: 'Bestsellers',
       on: query.best === '1',
       next: { ...query, best: query.best ? undefined : ('1' as const) },
     },
+    {
+      label: 'New launches',
+      on: query.new === '1',
+      next: { ...query, new: query.new ? undefined : ('1' as const) },
+    },
+    {
+      label: 'Bundles',
+      on: query.has === 'bundle',
+      next: { ...query, has: query.has === 'bundle' ? undefined : ('bundle' as const) },
+    },
+    ...(query.offer
+      ? []
+      : [
+          {
+            label: 'Customer offers',
+            on: query.has === 'offer',
+            next: { ...query, has: query.has === 'offer' ? undefined : ('offer' as const) },
+          },
+        ]),
   ];
   return (
     <View style={f.bar}>
@@ -538,7 +546,7 @@ const f = StyleSheet.create({
   seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 6 },
   band: {
-    minHeight: 36,
+    minHeight: TARGET,
     paddingHorizontal: 12,
     justifyContent: 'center',
     borderWidth: 1,
@@ -584,7 +592,7 @@ const f = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 34, // Ruling 424: 34px pills, 13px words
+    minHeight: TARGET, // review P0 point 10: 44 px (Ruling 424 had 34px pills), 13px words
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: t.ink900,
@@ -594,7 +602,7 @@ const f = StyleSheet.create({
   barBtnOn: { backgroundColor: t.gold400 },
   barBtnText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
   quick: {
-    minHeight: 34,
+    minHeight: TARGET,
     paddingHorizontal: 14,
     justifyContent: 'center',
     borderWidth: 1,
@@ -607,7 +615,7 @@ const f = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 34,
+    minHeight: TARGET,
     maxWidth: 220,
     paddingLeft: 12,
     paddingRight: 10,
@@ -615,5 +623,5 @@ const f = StyleSheet.create({
     backgroundColor: t.amber100,
   },
   appliedText: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
-  clearChip: { minHeight: 34, paddingHorizontal: 6, justifyContent: 'center' },
+  clearChip: { minHeight: TARGET, paddingHorizontal: 6, justifyContent: 'center' },
 });

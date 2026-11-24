@@ -236,7 +236,7 @@
   line-height: 20px;
   opacity: 0.92;
 }
-/* Amazon's "See products": a dark glass pill with a white edge */
+/* "See products": the standard yellow pill (review P0 point 31; was a dark pill, white edge) */
 .bsc-pill {
   position: absolute;
   bottom: 16px;
@@ -244,10 +244,10 @@
   align-items: center;
   min-height: 44px;
   padding: 0 20px;
-  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--btn-primary-pressed);
   border-radius: 999px;
-  background: rgba(15, 17, 17, 0.72);
-  color: #fff;
+  background: var(--btn-primary);
+  color: var(--btn-text);
   font-size: 16px;
   line-height: 20px;
   font-weight: 500;
@@ -259,7 +259,7 @@
   right: 16px;
 }
 .bsc-slide-link:hover .bsc-pill {
-  background: rgba(15, 17, 17, 0.88);
+  background: var(--btn-primary-pressed);
 }
 .bsc-arrow {
   position: absolute;
@@ -498,7 +498,7 @@
   line-height: 22px;
   color: var(--color-text);
 }
-/* Amazon's black rectangular "Shop now" */
+/* "Shop now": the standard yellow pill (review P0 point 31; was a black square button) */
 .bsc-shop {
   flex: 0 0 auto;
   display: inline-flex;
@@ -506,15 +506,16 @@
   min-height: 44px;
   margin-left: auto;
   padding: 0 20px;
-  border-radius: 2px;
-  background: #000;
-  color: #fff;
+  border: 1px solid var(--btn-primary-pressed);
+  border-radius: 999px;
+  background: var(--btn-primary);
+  color: var(--btn-text);
   font-size: 16px;
   font-weight: 600;
   text-decoration: none;
 }
 .bsc-shop:hover {
-  background: #232323;
+  background: var(--btn-primary-pressed);
 }
 .bsc-shop:focus-visible {
   outline: 3px solid var(--color-focus);
@@ -537,13 +538,7 @@
 .bsc-sec.is-line .bsc-tag {
   color: #d5d9d9;
 }
-.bsc-sec.is-line .bsc-shop {
-  background: #fff;
-  color: #0f1111;
-}
-.bsc-sec.is-line .bsc-shop:hover {
-  background: #e3e6e6;
-}
+
 .bsc-line-logo {
   display: block;
 }
@@ -739,10 +734,7 @@
 
 /* the app's link colour must not reach the banners' own buttons and words */
 .bs a.bsc-shop {
-  color: #fff;
-}
-.bs .bsc-sec.is-line a.bsc-shop {
-  color: #0f1111;
+  color: var(--btn-text);
 }
 .bs a.bsc-slide-link,
 .bs .bsc-slide-words {

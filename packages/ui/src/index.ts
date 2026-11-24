@@ -256,12 +256,15 @@ export const lift = {
 /**
  * Product badges (Ruling 408): one calm fill per kind, text AA or better on its fill. None is
  * yellow or amber-bright, so a badge never reads as a button (the buttons are gold and amber).
- * Bestseller is a dark amber-brown, Offer a deep red, New a green, Back in stock a blue,
- * Bundle a quiet grey with ink text. The same values as the web's --badge-* tokens.
+ * Bestseller is a dark amber-brown, New a green, Back in stock a blue, Bundle a quiet grey with
+ * ink text. A customer offer (a brand's, for the end customer) is a quiet grey outline chip, last
+ * in the stack (review P0 point 5): red stays free for GroNext's own scheme. The same values as
+ * the web's --badge-* tokens.
  */
 export const badge = {
-  offerBg: '#B3123B', // white text 6.8:1
-  offerFg: '#FFFFFF',
+  offerBg: '#FFFFFF', // grey text 7.0:1
+  offerFg: '#565959',
+  offerEdge: '#D5D9D9',
   bestsellerBg: '#7A3E00', // white text 8.3:1
   bestsellerFg: '#FFFFFF',
   newBg: '#0A6B4F', // white text 6.5:1

@@ -312,7 +312,7 @@ describe('the store with its showcase', () => {
     const kids = (scroll?.props.children as unknown[]).flat().filter(Boolean) as El[];
     expect(textOf(kids[2])).toContain('Laptop'); // the pinned bar is still child 2
     const hero = kids.findIndex((k) => k.type === sc.HeroCarousel);
-    const offers = kids.findIndex((k) => textOf(k).includes('Brand offers'));
+    const offers = kids.findIndex((k) => textOf(k).includes('Customer offers'));
     const tiles = kids.findIndex((k) => textOf(k).includes('Shop by category'));
     const banner = kids.findIndex((k) => textOf(k).includes('Shop now'));
     expect(hero).toBe(3);

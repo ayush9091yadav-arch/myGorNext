@@ -25,12 +25,13 @@ const all = {
 };
 
 describe('Ruling 408: badge priority and cap', () => {
-  test('order is Offer > Bestseller > New > Back in stock > Bundle', () => {
-    expect(BADGE_ORDER).toEqual(['offer', 'bestseller', 'new', 'back', 'bundle']);
-    expect(productBadges(all)).toEqual(['offer', 'bestseller', 'new', 'back', 'bundle']);
+  test('order is Bestseller > New > Back in stock > Bundle > Customer offer (review P0 5)', () => {
+    expect(BADGE_ORDER).toEqual(['bestseller', 'new', 'back', 'bundle', 'offer']);
+    expect(productBadges(all)).toEqual(['bestseller', 'new', 'back', 'bundle', 'offer']);
   });
   test('a card shows at most two, the highest first', () => {
-    expect(cardBadges(all)).toEqual(['offer', 'bestseller']);
+    expect(cardBadges(all)).toEqual(['bestseller', 'new']);
+    expect(cardBadges({ ...none, offerCount: 1, isNew: true })).toEqual(['new', 'offer']);
     expect(cardBadges({ ...none, isNew: true, bundle: {} })).toEqual(['new', 'bundle']);
     expect(cardBadges({ ...none, isBack: true, isNew: true, bundle: {} })).toEqual(['new', 'back']);
     expect(cardBadges(none)).toEqual([]);
@@ -44,7 +45,7 @@ describe('Ruling 408: badge priority and cap', () => {
   });
   test('labels and screen-reader names; never a price or a figure', () => {
     expect(BADGE_LABEL).toEqual({
-      offer: 'Offer',
+      offer: 'Customer offer',
       bestseller: 'Bestseller',
       new: 'New',
       back: 'Back in stock',

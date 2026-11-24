@@ -75,7 +75,7 @@ describe('offers: home and shop', () => {
     await open('#');
     // Ruling 344 (owner 23-11): brand offers are not on Home, even when there are live offers
     await screen.findByRole('region', { name: 'Bundles' });
-    expect(screen.queryByRole('region', { name: 'Brand offers' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Customer offers' })).toBeNull();
     expect(visible()).not.toContain('Nimbus festive card cashback');
 
     const bundles = screen.getByRole('region', { name: 'Bundles' });
@@ -86,7 +86,7 @@ describe('offers: home and shop', () => {
     const b = within(bundles).getByRole('link', { name: /Nimbus Book 7/ });
     expect(b).toHaveTextContent('Bundle');
     expect(b).toHaveTextContent('+ Laptop bag + 2 × Wireless mouse');
-    expect(b).toHaveTextContent('Brand offer');
+    expect(b).toHaveTextContent('Customer offer');
     // rail order (Rulings 127, 344): shop by category, bundles, new launches, bought before
     const order = screen
       .getAllByRole('heading', { level: 2 })
@@ -103,7 +103,7 @@ describe('offers: home and shop', () => {
     f.api({ 'GET /catalogue/home': [catHome()] });
     await open('#');
     await screen.findByRole('region', { name: 'New launches' });
-    expect(screen.queryByRole('region', { name: 'Brand offers' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Customer offers' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Bundles' })).toBeNull();
     // Ruling 419: the Home shortcut row always offers Brand offers and Bundles as ways in; the
     // rails themselves say nothing of them when empty.
@@ -118,11 +118,21 @@ describe('offers: home and shop', () => {
       ],
     });
     await open('#shop');
-    const links = await screen.findByRole('list', { name: 'Offers and bundles' });
-    expect(within(links).getByRole('link', { name: /Brand offers/ })).toHaveAttribute(
+    const links = await screen.findByRole('list', { name: 'Bundles and customer offers' });
+    expect(within(links).getByRole('link', { name: /Customer offers/ })).toHaveAttribute(
       'href',
       '#offers',
     );
+    // review P0 point 24: Bundles first, both under the category content, never Shop's top
+    expect(
+      within(links)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['#products?has=bundle', '#offers']);
+    expect(
+      document.querySelector('.shop-menu')!.compareDocumentPosition(links) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(within(links).getByRole('link', { name: /Bundles/ })).toHaveAttribute(
       'href',
       '#products?has=bundle',
@@ -131,14 +141,14 @@ describe('offers: home and shop', () => {
 
     f.api({ 'GET /catalogue/home': [catHome({ offers: OFFERS })] });
     await open('#shop');
-    const only = await screen.findByRole('list', { name: 'Offers and bundles' });
+    const only = await screen.findByRole('list', { name: 'Bundles and customer offers' });
     expect(within(only).queryByRole('link', { name: /Bundles/ })).toBeNull();
     cleanup();
 
     f.api({ 'GET /catalogue/home': [catHome()] });
     await open('#shop');
     await screen.findByRole('navigation', { name: 'Categories' });
-    expect(screen.queryByRole('list', { name: 'Offers and bundles' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Bundles and customer offers' })).toBeNull();
     expect(visible()).not.toMatch(/brand offer|bundle/i);
   });
 });
@@ -153,7 +163,7 @@ describe('offers: pages', () => {
     });
     const user = await open('#offers');
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Brand offers' }),
+      await screen.findByRole('heading', { level: 1, name: 'Customer offers' }),
     ).toBeInTheDocument();
     expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
     // The heading can render before the offers arrive: wait for them (flaked under a full gate).
@@ -176,7 +186,7 @@ describe('offers: pages', () => {
   it('no live offers: the plain line and a Browse Shop link, no redirect', async () => {
     f.api({ 'GET /catalogue/offers': [catOffers([], { brands: [] })] });
     await open('#offers');
-    const line = await screen.findByText(/No brand offers right now\./);
+    const line = await screen.findByText(/No customer offers right now\./);
     expect(within(line).getByRole('link', { name: 'Browse Shop' })).toHaveAttribute(
       'href',
       '#shop',
@@ -231,7 +241,7 @@ describe('offers: pages', () => {
     f.api({ 'GET /catalogue/offers': [catOffers(OFFERS)] });
     await open('#offer/not-a-uuid');
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Brand offers' }),
+      await screen.findByRole('heading', { level: 1, name: 'Customer offers' }),
     ).toBeInTheDocument();
     expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
   });

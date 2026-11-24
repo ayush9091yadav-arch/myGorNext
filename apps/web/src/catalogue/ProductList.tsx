@@ -176,7 +176,7 @@ export function ProductList({
         (query.has === 'bundle'
           ? 'Bundles'
           : query.has === 'offer'
-            ? 'Products with brand offers'
+            ? 'Products with customer offers'
             : query.new
               ? 'New launches'
               : query.sort === 'newest'
@@ -247,7 +247,7 @@ export function ProductList({
           {query.offer && (
             <a className="crumb" href={offerHash(query.offer)}>
               <Icon name="chevron" size={16} className="crumb-ic" />
-              Brand offer
+              Customer offer
             </a>
           )}
           {query.category && !query.q && (

@@ -51,6 +51,8 @@
 .bdg-k-offer {
   background: var(--badge-offer-bg);
   color: var(--badge-offer-fg);
+  box-shadow: inset 0 0 0 1px var(--badge-offer-edge);
+  font-weight: 500;
 }
 .bdg-k-bestseller {
   background: var(--badge-bestseller-bg);
@@ -78,4 +80,13 @@
 .wl .cl-art {
   position: relative;
   display: block;
+}
+/* review P0 point 5: the quiet "Customer offer" chip keeps one line on a narrow rail card (two
+   short words; wrapped it would cover the photo) */
+.bdg-card .bdg-k-offer {
+  white-space: nowrap;
+  padding: 2px 5px;
+  font-size: 10px;
+  letter-spacing: -0.1px;
+  text-overflow: clip;
 }

@@ -168,7 +168,7 @@ describe('product list filters (Ruling 342)', () => {
     await user.type(p.getByRole('textbox', { name: 'Highest price in rupees' }), '5,000');
     await user.click(p.getByRole('button', { name: 'Go' }));
     await hashAfter('#products?category=IT&group=laptops&minPrice=5000&maxPrice=30000');
-    await user.click(await screen.findByRole('button', { name: 'With brand offer' }));
+    await user.click(await screen.findByRole('button', { name: 'Customer offers' }));
     await hashAfter('#products?category=IT&group=laptops&has=offer&minPrice=5000&maxPrice=30000');
     expect(await screen.findByRole('link', { name: /Nimbus Book 3 / })).toBeInTheDocument();
   });
@@ -309,9 +309,10 @@ describe('product page offers (Ruling 344)', () => {
     f.api({ 'GET /catalogue/home': [home] });
     await open('#');
     const p = await screen.findByRole('link', { name: /Nimbus Book 7 / });
-    // Ruling 408: the offer is the first badge, top-left of the photo.
-    expect(p.querySelector('.pc-art .bdg-card .bdg-k-offer')).toHaveTextContent('Offer');
-    expect(screen.queryByRole('region', { name: 'Brand offers' })).toBeNull();
+    // Ruling 408, review P0 point 5: the quiet "Customer offer" chip, last in the stack.
+    expect(p.querySelector('.pc-art .bdg-card .bdg-k-offer')).toHaveTextContent('Customer offer');
+    expect(p.querySelector('.pc-art .bdg-card .bdg:last-child')).toHaveClass('bdg-k-offer');
+    expect(screen.queryByRole('region', { name: 'Customer offers' })).toBeNull();
     expect(document.body.textContent).not.toContain('Nimbus festive card cashback 2');
   });
 });

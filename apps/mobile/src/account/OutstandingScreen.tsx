@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   OutstandingResponse,
   ageingOf,
+  openSplit,
   dueBadge,
   formatDrCr,
   formatInr,
@@ -156,6 +157,7 @@ export function OutstandingScreen({
   const o = q.state === 'ok' ? q.data : undefined;
   const [show, setShow] = useState<OpenGroup | 'all'>('all');
   const groups = o ? openGroups(o.items, today) : [];
+  const split = o ? openSplit(o.items, today) : null;
   const visible = show === 'all' ? groups : groups.filter((g) => g.key === show);
   // Ruling 385: the document a row opened, the row being looked up, and a row's note.
   const [doc, setDoc] = useState<DocumentRow | null>(null);
@@ -192,6 +194,13 @@ export function OutstandingScreen({
                           Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
                         </Text>
                         <BigAmount value={o.total} />
+                        {/* review P0 point 51: the sum once, in full, when a credit is netted */}
+                        {split && toPaise(split.credits) < 0n && (
+                          <Text style={o_.split}>
+                            Bills {formatInr(sumMoney([o.total, split.credits.slice(1)]))}, less
+                            credits to adjust {formatInr(split.credits)}
+                          </Text>
+                        )}
                         <Text style={h.sub}>Amounts include GST</Text>
                         <AgeingBar ageing={ageingOf(o.items, today)} />
                       </View>
@@ -274,18 +283,25 @@ export function OutstandingScreen({
                       </Text>
                       {(
                         [
-                          ['Overdue', o.overdue],
-                          ['Due in 7 days', o.dueIn7],
-                          ['Due later', o.dueLater],
+                          ['Overdue', split!.overdue],
+                          ['Due in 7 days', split!.week],
+                          ['Due later', split!.later],
+                          ...(toPaise(split!.credits) < 0n
+                            ? ([['Credits to adjust', split!.credits]] as const)
+                            : []),
                           ['Cheques in hand', o.chequesInHand],
                         ] as const
                       ).map(([label, v]) => (
                         <View key={label} style={o_.bucket}>
                           <Text style={o_.bucketLabel}>{label}</Text>
                           <Text
-                            style={[o_.bucketFig, label === 'Overdue' && toPaise(v) > 0n && h.red]}
+                            style={[
+                              o_.bucketFig,
+                              label === 'Overdue' && toPaise(v) > 0n && h.red,
+                              label === 'Credits to adjust' && o_.credit,
+                            ]}
                           >
-                            {amount(v)}
+                            {label === 'Credits to adjust' ? `−${formatInr(v)}` : amount(v)}
                           </Text>
                         </View>
                       ))}
@@ -378,6 +394,8 @@ export const o_ = StyleSheet.create({
   },
   bucketLabel: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   bucketFig: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  credit: { color: t.green700 },
+  split: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
   total: { borderBottomWidth: 0 },
   strong: { fontFamily: fontFamily.bold, color: t.ink900 },
   pad: { paddingHorizontal: 16 },

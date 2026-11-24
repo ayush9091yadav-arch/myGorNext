@@ -1,6 +1,12 @@
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { EMPTY_SHOWCASE, type BrandStore, type LetterCard, type OfferCard, type ProductCard } from '@mygronext/shared';
+import {
+  EMPTY_SHOWCASE,
+  type BrandStore,
+  type LetterCard,
+  type OfferCard,
+  type ProductCard,
+} from '@mygronext/shared';
 import { rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -197,7 +203,7 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(text).not.toContain('Brand store');
     expect(text).not.toContain('Authorised GroNext partner brand');
     const order = [
-      'Brand offers',
+      'Customer offers',
       'Shop by category',
       'Bestsellers',
       'New launches',
@@ -236,7 +242,13 @@ describe('the brand store on the phone (Ruling 418)', () => {
       { role: 'viewer' },
     );
     const text = textOf(tree);
-    for (const gone of ['Brand offers', 'New launches', 'Bundles', 'Letters', 'Shop by category'])
+    for (const gone of [
+      'Customer offers',
+      'New launches',
+      'Bundles',
+      'Letters',
+      'Shop by category',
+    ])
       expect(text).not.toContain(gone);
     expect(all(tree).filter((e) => e.props['accessibilityRole'] === 'tab')).toHaveLength(0);
     expect(text).toContain('Prices are not shown on this login');

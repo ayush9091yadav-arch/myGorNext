@@ -283,6 +283,26 @@ describe('home account card (Ruling 127)', () => {
     ]);
   });
 
+  it('review P0 51: with the open items, gross overdue and the credits on their own line', () => {
+    // the summary's overdue (68,000) is net of a 12,000 receipt not yet set off; the total stays
+    expect(
+      m.accountLines(
+        { outstanding: '85000.00', overdue: '68000.00' },
+        { overdue: '80000.00', credits: '-12000.00' },
+      ),
+    ).toEqual([
+      { label: 'Total outstanding', money: '85000.00' },
+      { label: 'Overdue', money: '80000.00', bad: true },
+      { label: 'Credits to adjust', money: '-12000.00', credit: true },
+    ]);
+    expect(
+      m.accountLines(
+        { outstanding: '85000.00', overdue: '80000.00' },
+        { overdue: '80000.00', credits: '0.00' },
+      ),
+    ).toHaveLength(2);
+  });
+
   it('home has no money band, ageing bar or number cards; outstanding has them', () => {
     const dir = join(import.meta.dirname, '../src/account');
     const home = readFileSync(join(dir, 'HomeScreen.tsx'), 'utf8');

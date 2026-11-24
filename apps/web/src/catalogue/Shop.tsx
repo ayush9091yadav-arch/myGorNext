@@ -35,28 +35,6 @@ export function Shop({ code }: { code?: string }) {
           The catalogue is being set up.
         </p>
       )}
-      {(offers > 0 || bundles > 0) && (
-        <ul className="shop-links" aria-label="Offers and bundles">
-          {offers > 0 && (
-            <li>
-              <a href={offersHash()}>
-                <span className="shop-link-title">Brand offers</span>
-                <span className="shop-link-sub">Cashback, EMI and exchange offers from brands</span>
-                <Icon name="chevron" size={18} />
-              </a>
-            </li>
-          )}
-          {bundles > 0 && (
-            <li>
-              <a href={listHash({ has: 'bundle' })}>
-                <span className="shop-link-title">Bundles</span>
-                <span className="shop-link-sub">Products sold together with add-ons</span>
-                <Icon name="chevron" size={18} />
-              </a>
-            </li>
-          )}
-        </ul>
-      )}
       {open && (
         <div className="shop-menu">
           <div className="shop-side">
@@ -82,6 +60,30 @@ export function Shop({ code }: { code?: string }) {
             <CategoryLanding key={open.code} cat={open} bundles={bundles > 0} />
           </div>
         </div>
+      )}
+      {/* review P0 point 24: under the category content, Bundles first; a brand's offer is the
+          end customer's, never the top of Shop */}
+      {(offers > 0 || bundles > 0) && (
+        <ul className="shop-links" aria-label="Bundles and customer offers">
+          {bundles > 0 && (
+            <li>
+              <a href={listHash({ has: 'bundle' })}>
+                <span className="shop-link-title">Bundles</span>
+                <span className="shop-link-sub">Products sold together with add-ons</span>
+                <Icon name="chevron" size={18} />
+              </a>
+            </li>
+          )}
+          {offers > 0 && (
+            <li>
+              <a href={offersHash()}>
+                <span className="shop-link-title">Customer offers</span>
+                <span className="shop-link-sub">What the brands give your customers</span>
+                <Icon name="chevron" size={18} />
+              </a>
+            </li>
+          )}
+        </ul>
       )}
       {open && <HelpCard lead="Need details?" text="Call your GroNext team" />}
       <CatalogueAsOf asOf={q.asOf} />

@@ -11,7 +11,7 @@ import {
   offerSummary,
   brandTiles,
   groupTiles,
-  popularGroups,
+  popularTypes,
   productPath,
   productsPath,
   searchFixLine,
@@ -111,7 +111,7 @@ export function ResultRowView({
         p.offerCount > 0 && (
           <View style={x.offers}>
             <Text style={x.offersK}>
-              {p.offerCount === 1 ? 'Brand offer' : `${p.offerCount} brand offers`}
+              {p.offerCount === 1 ? 'Customer offer' : `${p.offerCount} customer offers`}
             </Text>
           </View>
         )
@@ -252,7 +252,7 @@ export function NoResultsView({
 }) {
   const fresh = home ? home.newLaunches.slice(0, 12) : [];
   // Ruling 394: the popular types with their Home photos, nine (three rows of three).
-  const types = home ? groupTiles(home, popularGroups(home.categories, 9)) : [];
+  const types = home ? groupTiles(home, popularTypes(home.categories, 9)) : [];
   return (
     <>
       <Sheet label="No results">
@@ -263,7 +263,7 @@ export function NoResultsView({
         />
       </Sheet>
       <Shortcuts title="Popular types" tiles={types} nav={nav} />
-      <Shortcuts title="Shop by brand" tiles={brandTiles(brands, cards, {}, 9)} nav={nav} />
+      <Shortcuts title="Shop by brand" tiles={brandTiles(brands, cards)} nav={nav} />
       {fresh.length >= 2 && <RailSheet rail={NEW_RAIL} items={fresh} nav={nav} />}
     </>
   );

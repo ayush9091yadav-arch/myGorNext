@@ -1,4 +1,4 @@
-import { can, type Permission, SESSION_COOKIE } from '@mygronext/shared';
+import { can, type Permission, PREFETCH_HEADER, SESSION_COOKIE } from '@mygronext/shared';
 import {
   BadRequestException,
   type CanActivate,
@@ -16,7 +16,12 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type { AppConfig } from '../config.js';
 import { CONFIG, Infra, LOGGER } from '../infra.js';
-import { PERMISSION_KEY, PUBLIC_KEY, RATE_BUCKET_KEY } from '../scope/permission.decorator.js';
+import {
+  PERMISSION_KEY,
+  PREFETCH_KEY,
+  PUBLIC_KEY,
+  RATE_BUCKET_KEY,
+} from '../scope/permission.decorator.js';
 import { PersonVersionCache } from './person-version.cache.js';
 import { browserFamily, country, type Transport, type UaFamily } from './request-context.js';
 import { type RateBucketName, SessionRate } from './session-rate.js';
@@ -63,9 +68,15 @@ export class SessionGuard implements CanActivate {
     const http = ctx.switchToHttp();
     const req = http.getRequest<FastifyRequest>();
     try {
-      const bucket =
-        this.reflector.getAllAndOverride<RateBucketName | undefined>(RATE_BUCKET_KEY, targets) ??
-        'default';
+      // Review P0 point 62: a look-ahead of a prefetchable GET spends its own bucket.
+      const ahead =
+        req.method === 'GET' &&
+        req.headers[PREFETCH_HEADER] === '1' &&
+        this.reflector.getAllAndOverride<boolean>(PREFETCH_KEY, targets) === true;
+      const bucket: RateBucketName = ahead
+        ? 'prefetch'
+        : (this.reflector.getAllAndOverride<RateBucketName | undefined>(RATE_BUCKET_KEY, targets) ??
+          'default');
       req.session = await this.authenticate(req, bucket);
     } catch (err) {
       if (err instanceof UnauthorizedException)

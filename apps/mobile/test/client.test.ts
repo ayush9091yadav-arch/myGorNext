@@ -361,3 +361,16 @@ describe('conditional GET and the connection (Ruling 396)', () => {
     setOnNetwork(null);
   });
 });
+
+describe('review P0 62: look-ahead reads are marked', () => {
+  it('apiGetConditional sends x-prefetch only when asked, with the ETag kept', async () => {
+    const { apiGetConditional } = await load('https://my.gronext.in');
+    fetchMock.mockImplementation(async () => json(200, { ok: true }));
+    await apiGetConditional('/catalogue/products/x', Schema, 'W/"1"', { prefetch: true });
+    expect(headersOf(0).get('x-prefetch')).toBe('1');
+    expect(headersOf(0).get('if-none-match')).toBe('W/"1"');
+    await apiGetConditional('/catalogue/products/x', Schema);
+    expect(headersOf(1).get('x-prefetch')).toBeNull();
+    expect(headersOf(1).get('if-none-match')).toBeNull();
+  });
+});

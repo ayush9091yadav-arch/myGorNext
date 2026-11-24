@@ -183,8 +183,17 @@ export function brandPhotos(
   return out;
 }
 
+/** Brands A to Z (review P0 points 21, 27: a generic list never ranks brands). */
+const aToZ = <T extends Count>(xs: readonly T[]): T[] =>
+  [...xs]
+    .filter((x) => x.count > 0)
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.slug.localeCompare(b.slug),
+    );
+
 /**
- * Brand tiles, most products first. Ruling 418: Shop's own "Shop by brand" tile opens the brand's
+ * Brand tiles, A to Z (review P0 points 21, 27; was most products first). Ruling 418: Shop's own "Shop by brand" tile opens the brand's
  * store; inside a filter (a category landing, "Customer offers") it keeps opening that list
  * narrowed to the brand.
  */
@@ -194,7 +203,7 @@ export function brandTiles(
   within: ListQuery = {},
   n = BRAND_TILES,
 ): MenuTile[] {
-  const list = byCount(brands).slice(0, n);
+  const list = aToZ(brands).slice(0, n);
   const photos = brandPhotos(list, cards);
   return list.map((b) => ({
     key: `b-${b.slug}`,

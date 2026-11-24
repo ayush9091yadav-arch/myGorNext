@@ -59,15 +59,14 @@ import './catalogue.css';
 import { useUsageView } from '../usage';
 
 /**
- * Where modules add blocks to a product without moving the layout: plan 7's bundle block, then
- * its brand offers (decision 124). Each renders nothing when it has nothing; never a placeholder,
+ * Where modules add blocks to a product without moving the layout: plan 7's bundle block. The
+ * customer offers (decision 124) are a closed row under the specifications (review P0 point 37). Each renders nothing when it has nothing; never a placeholder,
  * teaser or disabled control for a module that is not built (decision 111).
  */
 export function ProductExtras({ product }: { product: Product }): ReactNode {
   return (
     <>
       <BundleBlock p={product} />
-      <ProductOffers p={product} />
     </>
   );
 }
@@ -347,6 +346,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           {/* Ruling 424: the specifications come before "About this item" */}
           {specsBlock}
           <AboutItem points={about} />
+          <ProductOffers p={p} />
         </div>
         <div className="pp-col pp-col-r">
           <div className="pp-info">

@@ -41,11 +41,15 @@ export function BadgeList({
           key={k}
           accessibilityLabel={BADGE_A11Y[k]}
           // Ruling 422: a long label on a narrow card wraps at a word, never "Back in st…"
-          numberOfLines={variant === 'card' ? 2 : 1}
+          // review P0 point 5: the "Customer offer" chip keeps one line (it shrinks to fit)
+          numberOfLines={variant === 'card' && k !== 'offer' ? 2 : 1}
+          adjustsFontSizeToFit={k === 'offer'}
           style={[
             b.badge,
             variant === 'page' && b.badgePage,
             { backgroundColor: COLOURS[k].bg, color: COLOURS[k].fg },
+            // review P0 point 5: the customer offer is a grey outline chip
+            k === 'offer' && { borderWidth: 1, borderColor: badge.offerEdge },
           ]}
         >
           {BADGE_LABEL[k]}

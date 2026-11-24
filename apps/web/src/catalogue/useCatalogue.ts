@@ -118,7 +118,7 @@ const PAGE_NAMES: Readonly<Record<string, string>> = {
   '': 'Home',
   shop: 'Shop',
   bought: 'Bought before',
-  offers: 'Brand offers',
+  offers: 'Customer offers',
   cart: 'Cart',
   orders: 'Orders',
   notifications: 'Notifications',
@@ -159,7 +159,7 @@ export function backLink(
         : q.has === 'bundle'
           ? 'Bundles'
           : q.has === 'offer'
-            ? 'Products with brand offers'
+            ? 'Products with customer offers'
             : listValues(q.group).length > 0
               ? q.group === group.slug
                 ? group.name
@@ -174,8 +174,8 @@ export function backLink(
   // Ruling 418: from a brand store, back to "HP store".
   if (/^brand\/[a-z0-9-]{1,60}$/.test(h))
     return { href, label: brand ? `${brand} store` : 'Store' };
-  if (/^offer\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Brand offer' };
-  if (/^offers\?/.test(h)) return { href, label: 'Brand offers' };
+  if (/^offer\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Customer offer' };
+  if (/^offers\?/.test(h)) return { href, label: 'Customer offers' };
   if (/^(order|ordered)\/[0-9a-f-]{36}$/i.test(h)) return { href, label: 'Order' };
   return null;
 }
@@ -202,6 +202,14 @@ export function mayPrefetch(): boolean {
 const AUTO_WINDOW_MS = 5_000;
 let autoTimes: number[] = [];
 
+/**
+ * Review P0 point 62: a pointer sweeping over a grid hovers many cards; at most this many
+ * hovered or focused cards are fetched ahead in the same window (each a look-ahead the API
+ * counts in its own bucket).
+ */
+export const HOVER_AHEAD_MAX = 8;
+let hoverTimes: number[] = [];
+
 /** True while the automatic budget allows one more (tests reset it with the cache). */
 function autoBudget(): boolean {
   const now = Date.now();
@@ -210,8 +218,16 @@ function autoBudget(): boolean {
   autoTimes.push(now);
   return true;
 }
+function hoverBudget(): boolean {
+  const now = Date.now();
+  hoverTimes = hoverTimes.filter((t) => now - t < AUTO_WINDOW_MS);
+  if (hoverTimes.length >= HOVER_AHEAD_MAX) return false;
+  hoverTimes.push(now);
+  return true;
+}
 onAccountCacheClear(() => {
   autoTimes = [];
+  hoverTimes = [];
 });
 
 /**
@@ -222,7 +238,7 @@ export function usePrefetchProduct(): (id: string, auto?: boolean) => void {
   const firmId = useMe().firm.id;
   return useCallback(
     (id: string, auto = false) => {
-      if (!mayPrefetch() || (auto && !autoBudget())) return;
+      if (!mayPrefetch() || !(auto ? autoBudget() : hoverBudget())) return;
       prefetchAccount(productPath(id), ProductResponse, firmId);
     },
     [firmId],

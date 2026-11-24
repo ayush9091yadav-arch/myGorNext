@@ -14,6 +14,7 @@ import {
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
   openGroupOf,
+  openSplit,
   owedItems,
   periodPresets,
   rangeProblem,
@@ -280,11 +281,13 @@ export function glanceCards(o: Outstanding, today: string): GlanceCard[] {
   );
   const week = owed.filter((i) => openGroupOf(i, today) === 'week');
   const cheques = o.items.filter((i) => i.kind === 'cheque');
+  // review P0 point 51: the same rule as the lists (gross by group, credits on their own line)
+  const split = openSplit(o.items, today);
   const cards: GlanceCard[] = [
     {
       title: 'Overdue',
-      value: { money: o.overdue },
-      bad: toPaise(o.overdue) > 0n,
+      value: { money: split.overdue },
+      bad: toPaise(split.overdue) > 0n,
       note:
         overdue.length === 0
           ? 'nothing overdue'
@@ -295,7 +298,7 @@ export function glanceCards(o: Outstanding, today: string): GlanceCard[] {
     },
     {
       title: 'Due in 7 days',
-      value: { money: o.dueIn7 },
+      value: { money: split.week },
       note:
         week.length > 0 && week[0]?.dueOn
           ? `${week.length} ${week.length === 1 ? 'bill' : 'bills'}, next ${shortDm(week[0].dueOn)}`
@@ -316,15 +319,25 @@ export interface AccountLine {
   label: string;
   money: string;
   bad?: boolean;
+  /** A credit to adjust, shown as "−₹…". */
+  credit?: boolean;
 }
 
 /**
  * Home's compact "Your account" card (Ruling 127): the total outstanding (Dr/Cr), and the overdue
  * amount, in red, only when there is any. No ageing, no number cards.
  */
-export function accountLines(sum: { outstanding: string; overdue: string }): AccountLine[] {
+export function accountLines(
+  sum: { outstanding: string; overdue: string },
+  split?: { overdue: string; credits: string } | null,
+): AccountLine[] {
+  // review P0 point 51: with the open items read, Outstanding's own rule (gross overdue, the
+  // credits on their own line); the total is the summary's (the SAP figure) either way
+  const overdue = split ? split.overdue : sum.overdue;
   const lines: AccountLine[] = [{ label: 'Total outstanding', money: sum.outstanding }];
-  if (toPaise(sum.overdue) > 0n) lines.push({ label: 'Overdue', money: sum.overdue, bad: true });
+  if (toPaise(overdue) > 0n) lines.push({ label: 'Overdue', money: overdue, bad: true });
+  if (split && toPaise(split.credits) < 0n)
+    lines.push({ label: 'Credits to adjust', money: split.credits, credit: true });
   return lines;
 }
 

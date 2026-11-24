@@ -255,7 +255,7 @@ describe('#notifications', () => {
     expect(screen.getByText(/never an amount\. Reply STOP to stop them/)).toBeVisible();
     expect(screen.queryByRole('checkbox', { name: 'Payments received' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Invoices and credit notes' })).toBeChecked();
-    await user.click(screen.getByRole('checkbox', { name: 'Brand offers' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Customer offers' }));
     await user.click(screen.getByRole('checkbox', { name: /Quiet hours/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.');

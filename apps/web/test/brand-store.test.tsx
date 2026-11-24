@@ -125,7 +125,7 @@ describe('the brand store page (Ruling 418)', () => {
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent?.replace(/\s*\d+ products?$/, ''));
     expect(titles.slice(0, 6)).toEqual([
-      'Brand offers',
+      'Customer offers',
       'Shop by category',
       'Bestsellers',
       'New launches',
@@ -171,7 +171,7 @@ describe('the brand store page (Ruling 418)', () => {
     await open('#brand/nimbus', as('viewer'));
     await screen.findByRole('heading', { level: 1, name: 'Nimbus' });
     await screen.findByRole('heading', { name: /All products/ });
-    for (const gone of ['Brand offers', 'New launches', 'Bundles', 'Letters'])
+    for (const gone of ['Customer offers', 'New launches', 'Bundles', 'Letters'])
       expect(screen.queryByRole('region', { name: gone })).toBeNull();
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Shop by category' })).toBeNull();
@@ -194,7 +194,7 @@ describe('the brand store page (Ruling 418)', () => {
       ],
     });
     await open('#brand/nimbus', as('owner'));
-    const offers = await screen.findByRole('region', { name: 'Brand offers' });
+    const offers = await screen.findByRole('region', { name: 'Customer offers' });
     expect(offers.textContent).not.toMatch(/Buy for|incl\. GST|₹\d+(?!,?\d* cashback)/);
     // Ruling 421: in its own store an offer has no brand label; a single offer is one card
     expect(within(offers).getAllByRole('listitem')).toHaveLength(1);

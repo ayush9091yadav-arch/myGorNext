@@ -157,7 +157,7 @@ describe('Ruling 342: the list filters', () => {
       'Laptop',
       'HP',
       '₹10,000 and above',
-      'With brand offer',
+      'With customer offer',
       'New launches',
     ]);
     expect(chips[3]?.without).toEqual({

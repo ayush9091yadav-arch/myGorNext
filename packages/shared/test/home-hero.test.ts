@@ -57,6 +57,7 @@ describe('banner targets (Ruling 408)', () => {
       'brand:asus',
       'category:SDA',
       `product:${U1}`,
+      `letter:${U1}`,
       'bundles',
       'new',
     ]) {
@@ -139,25 +140,37 @@ describe('auto banners from live data', () => {
     bundles: { count: 1, photoId: U2 },
   };
 
-  it('makes one banner per brand with a photo, most offers first, then New launches and Bundles', () => {
+  it('New launches, Bundles, then one brand-neutral customer-offer banner (review P0 1, 2)', () => {
     const b = autoBanners(base, '2026-11-23');
-    expect(b.map((x) => x.id)).toEqual(['offer-hp', 'offer-asus', 'new', 'bundles']);
-    expect(b[0]).toMatchObject({
-      headline: 'HP customer offers',
-      sub: '3 offers live · till 14 Dec',
-      brand: 'HP',
-      target: { type: 'offers', brand: 'hp' },
+    expect(b.map((x) => x.id)).toEqual(['new', 'bundles', 'offer-all']);
+    expect(b[0]?.sub).toBe('21 added in the last 60 days');
+    expect(b[1]?.sub).toBe('1 with add-ons');
+    expect(b[2]).toMatchObject({
+      headline: 'Offers for your customers',
+      eyebrow: 'Customer offers',
+      sub: '4 offers live from 2 brands',
+      brand: null,
+      kit: null,
+      line: null,
+      art: null,
+      target: { type: 'offers' },
     });
-    expect(b[1]).toMatchObject({
-      sub: '1 offer live · till 29 Nov',
-      target: { type: 'offer', id: U1 },
-    });
-    expect(b[2]?.sub).toBe('21 added in the last 60 days');
-    expect(b[3]?.sub).toBe('1 with add-ons');
+    // no brand's name in its words
+    expect(JSON.stringify(b[2])).not.toMatch(/asus|hp|midea/i);
     for (const x of b) expect(HomeBanner.safeParse(x).success).toBe(true);
   });
 
-  it('says "ends today" on the last day, and never more than the cap', () => {
+  it("the offer banner's photo takes the brands A to Z, one a day in turn", () => {
+    const photos = ['2026-11-23', '2026-11-24', '2026-11-25'].map(
+      (d) => autoBanners(base, d).find((x) => x.id === 'offer-all')?.photo?.id,
+    );
+    // ASUS (U2) and HP (U3) alternate; Midea has no photo and is skipped
+    expect(new Set(photos)).toEqual(new Set([U2, U3]));
+    expect(photos[0]).not.toBe(photos[1]);
+    expect(photos[0]).toBe(photos[2]);
+  });
+
+  it('at most one offer banner, however many brands', () => {
     const many = Array.from({ length: 12 }, (_, i) => ({
       slug: `b${i}`,
       name: `Brand ${i}`,
@@ -167,8 +180,8 @@ describe('auto banners from live data', () => {
       photoId: U2,
     }));
     const b = autoBanners({ ...base, brands: many }, '2026-11-23');
-    expect(b).toHaveLength(MAX_HOME_BANNERS);
-    expect(b[0]?.sub).toBe('1 offer live · ends today');
+    expect(b.filter((x) => x.id.startsWith('offer'))).toHaveLength(1);
+    expect(b.length).toBeLessThanOrEqual(MAX_HOME_BANNERS);
   });
 
   it('is empty with no live data', () => {
@@ -195,7 +208,6 @@ describe('auto banners from live data', () => {
 
 describe('hero cards (each only with data)', () => {
   const empty = {
-    offerPick: null,
     invoices: null,
     boughtBefore: null,
     outstanding: null,
@@ -256,9 +268,8 @@ describe('hero cards (each only with data)', () => {
     expect(credit[0]).toMatchObject({ dueThisWeek: '300.00', overdue: '0.00' });
   });
 
-  it('orders the cards: offers, deliveries, buy again, due, orders, wish list', () => {
+  it('orders the cards: buy again, due, orders, deliveries, wish list; no offers card (P0 4, 6)', () => {
     const c = heroCards({
-      offerPick: card(),
       invoices: [
         { code: 'IN', cancelled: false, delivery: { state: 'dispatched', dispatchedOn: null } },
       ],
@@ -267,16 +278,9 @@ describe('hero cards (each only with data)', () => {
       ordersWaiting: 2,
       wish: { count: 4, first: { id: U1, name: 'Fan', photo: { id: U2 } } },
     });
-    expect(c.map((x) => x.key)).toEqual([
-      'offers',
-      'deliveries',
-      'buyAgain',
-      'due',
-      'orders',
-      'wish',
-    ]);
+    expect(c.map((x) => x.key)).toEqual(['buyAgain', 'due', 'orders', 'deliveries', 'wish']);
     // Buy it again prefers a product with a photo.
-    expect(c[2]).toMatchObject({ product: { id: U2 } });
+    expect(c[0]).toMatchObject({ product: { id: U2 } });
   });
 });
 
@@ -284,15 +288,15 @@ describe('shortcuts', () => {
   it('lists what the person may open, in order', () => {
     const all = shortcutsFor({ catalogue: true, orders: true, outstanding: true, letters: true });
     expect(all.map((s) => s.label)).toEqual([
-      'Brand offers',
-      'Bundles',
-      'New launches',
-      'Wish List',
       'Buy again',
       'Orders',
       'Outstanding',
       'Letters',
+      'Bundles',
+      'New launches',
+      'Wish List',
       'Brands',
+      'Customer offers',
     ]);
     const viewer = shortcutsFor({
       catalogue: true,

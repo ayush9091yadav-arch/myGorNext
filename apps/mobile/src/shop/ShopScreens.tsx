@@ -346,7 +346,7 @@ export function ShopMenuView({
             )}
             {sel === 'offers' && d.offers.length > 0 && (
               <TextLink
-                label="All brand offers"
+                label="All customer offers"
                 onPress={() => nav.open({ name: 'offers', filter: {} })}
               />
             )}
@@ -384,10 +384,8 @@ function CategoryLanding({
   const first = useAccountQuery(productsPath({ category }), ProductsResponse);
   const fd = first.state === 'ok' ? first.data : undefined;
   const [seen, setSeen] = useState<Readonly<Record<string, readonly ProductCard[]>>>({});
-  const [offers, setOffers] = useState<number | undefined>();
-  const report = useCallback<Report>((id, items, total) => {
+  const report = useCallback<Report>((id, items) => {
     setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
-    if (id === 'offers') setOffers(total);
   }, []);
   const brands = fd?.facets.brands ?? [];
   const total = fd?.total;
@@ -396,12 +394,12 @@ function CategoryLanding({
       total === undefined
         ? undefined
         : {
-            counts: landingCounts(total, brands.length, offers),
+            counts: landingCounts(total, brands.length),
             total,
             ...(mayPrice(role) ? {} : { note: NO_PRICE_ROLE }),
           },
     );
-  }, [total, brands.length, offers, role, onSummary]);
+  }, [total, brands.length, role, onSummary]);
   if (!fd) return null;
   const rails = landingRails({
     category,

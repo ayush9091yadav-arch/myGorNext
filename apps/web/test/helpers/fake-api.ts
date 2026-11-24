@@ -28,6 +28,8 @@ export function held(reply: Reply): { reply: Reply; release: () => void } {
 export interface Call {
   url: string;
   method: string;
+  /** Review P0 point 62: sent as a look-ahead (`x-prefetch: 1`). */
+  prefetch?: boolean;
 }
 
 export const ok = (body: unknown, status = 200): Reply => ({ status, body });
@@ -57,7 +59,8 @@ export function fakeApi() {
     vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? 'GET';
       const path = url.replace(/^\/v1/, '');
-      calls.push({ url: path, method });
+      const prefetch = new Headers(init.headers).get('x-prefetch') === '1';
+      calls.push({ url: path, method, ...(prefetch ? { prefetch } : {}) });
       const q = routes[`${method} ${path}`];
       if (!q || q.length === 0) return new Response('', { status: 404 });
       const reply = (q.length > 1 ? q.shift() : q[0]) as Reply;

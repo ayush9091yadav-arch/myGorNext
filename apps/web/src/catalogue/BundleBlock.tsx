@@ -66,37 +66,42 @@ export function ProductOffers({ p }: { p: Product }) {
   const all = seeAllOffers(p.offers);
   const more =
     'offerId' in all ? offerHash(all.offerId) : offersHash(all.brand ? { brand: all.brand } : {});
+  // review P0 point 37: one closed row under the specifications, never under the price; the
+  // space under the price is kept for GroNext's own scheme later.
   return (
-    <section className="pp-offers" aria-labelledby="h-pp-offers">
-      <h2 id="h-pp-offers" className="pp-offers-title">
+    <details className="mod pp-cust">
+      <summary className="pp-cust-sum">
         <span className="pp-pct" aria-hidden="true">
           <Icon name="percent" size={14} />
         </span>
-        Customer offers
-      </h2>
-      {cards.length > 0 ? (
-        <ul className="bcards" aria-label="Offers on this product">
-          {cards.map((c) => (
-            <BenefitTile key={c.key} c={c} />
-          ))}
-        </ul>
-      ) : (
-        <ul className="bcards-plain">
-          {p.offers.map((o) => (
-            <li key={o.id}>
-              <a href={offerHash(o.id)}>
-                {o.brand.name}: {o.headline}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      <a className="pp-offers-all" href={more}>
-        See all offers
-        <Icon name="chevron" size={14} />
-      </a>
-      {/* Ruling 416: the product's name and photo only, never its price. */}
-      <ExplainButton offers={p.offers} product={{ name: p.name, photo: p.photo }} />
-    </section>
+        <span className="pp-cust-title">Offers for your customer ({p.offers.length})</span>
+        <Icon name="chevron" size={18} className="pp-cust-chev" />
+      </summary>
+      <section className="pp-offers" aria-label="Customer offers">
+        {cards.length > 0 ? (
+          <ul className="bcards" aria-label="Offers on this product">
+            {cards.map((c) => (
+              <BenefitTile key={c.key} c={c} />
+            ))}
+          </ul>
+        ) : (
+          <ul className="bcards-plain">
+            {p.offers.map((o) => (
+              <li key={o.id}>
+                <a href={offerHash(o.id)}>
+                  {o.brand.name}: {o.headline}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <a className="pp-offers-all" href={more}>
+          See all offers
+          <Icon name="chevron" size={14} />
+        </a>
+        {/* Ruling 416: the product's name and photo only, never its price. */}
+        <ExplainButton offers={p.offers} product={{ name: p.name, photo: p.photo }} />
+      </section>
+    </details>
   );
 }

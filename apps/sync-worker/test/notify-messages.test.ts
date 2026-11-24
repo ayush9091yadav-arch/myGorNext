@@ -224,8 +224,8 @@ describe('fan-out (Ruling 192)', () => {
     await m.runOnce();
     expect(mailer.sent.map((x) => [x.subject, x.text])).toEqual([
       [
-        'myGroNext: New brand offer from HP',
-        'New brand offer from HP.\nValid to 22-11-2026\nOpen the myGroNext app to see it.',
+        'myGroNext: New customer offer from HP',
+        'New customer offer from HP.\nValid to 22-11-2026\nOpen the myGroNext app to see it.',
       ],
     ]);
     await note(t.firm, { kind: 'offer', brand: 'www.example.test' });

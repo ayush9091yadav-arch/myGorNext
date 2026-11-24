@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ApiErrorBody, CSRF_HEADER } from '@mygronext/shared';
+import { ApiErrorBody, CSRF_HEADER, PREFETCH_HEADER } from '@mygronext/shared';
 
 const BASE = '/v1';
 
@@ -98,10 +98,13 @@ export async function apiGetConditional<T>(
   path: string,
   schema: z.ZodType<T>,
   etag?: string,
+  /** Review P0 point 62: a look-ahead, counted in the API's own small bucket. */
+  opts: { prefetch?: boolean } = {},
 ): Promise<Conditional<T>> {
   assertApiPath(path);
   const headers = new Headers({ accept: 'application/json' });
   if (etag !== undefined) headers.set('if-none-match', etag);
+  if (opts.prefetch === true) headers.set(PREFETCH_HEADER, '1');
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {

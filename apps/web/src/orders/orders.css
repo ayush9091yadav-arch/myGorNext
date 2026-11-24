@@ -1361,3 +1361,75 @@
     border: 0;
   }
 }
+
+/* review P0 point 46: "1 Delivery  2 Review and send" under the checkout's heading */
+.co-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-600);
+}
+.co-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.co-steps li.on {
+  color: var(--ink-900);
+  font-weight: 700;
+}
+.co-step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--line-300);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+.co-steps li.on .co-step-n {
+  border-color: #ffa41c;
+  background: #ffd814;
+  color: #0f1111;
+}
+
+/* review P0 point 10: on a phone every control the review measured is at least 44 px tall: Add
+   to cart on a card, PDF, the filter and sort chips, Switch firm; the Wish List heart keeps its
+   32 px circle inside a 44 px hit area; Remove and Save for later are 44 px with 24 px between.
+   (`html` lifts these over the screens' own rules, whatever order the sheets load in.) */
+@media (max-width: 767px) {
+  html .app .atc-compact .atc-btn,
+  html .app .atc-btn,
+  html .app .pdf-btn,
+  html .firm-toggle,
+  html .app .chip,
+  html .app .fbar-open,
+  html .fbar-chip,
+  html .app .plist-ctl .chip,
+  html .plist-ctl .fbar-chip,
+  html .sort-pill select {
+    min-height: 44px;
+  }
+  html .app .cl-links .cl-remove {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  html .app .cl-links {
+    gap: 4px 24px;
+  }
+  html .wish-heart {
+    width: 32px;
+    height: 32px;
+  }
+  html .wish-heart::after {
+    inset: -6px;
+  }
+}

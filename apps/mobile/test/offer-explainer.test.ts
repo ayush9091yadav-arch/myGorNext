@@ -178,7 +178,7 @@ const body = (x: { price?: string; showPrice?: boolean; showFirm?: boolean } = {
 describe('Ruling 416: the entry points', () => {
   it('the product page offers have "Explain to customer", opening the explainer for the product', () => {
     const onOpen = vi.fn();
-    const tree = render(ps.ProductOffers, { p: product, role: 'owner', onOpen });
+    const tree = render(ps.ProductOffers, { p: product, role: 'owner', onOpen, open: true });
     const b = pressable(tree, 'Explain to customer');
     expect(b).toBeDefined();
     (b?.props.onPress as () => void)();

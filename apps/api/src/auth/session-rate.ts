@@ -13,14 +13,22 @@ export const PHOTO_RATE_LIMIT = 600;
  * or so), so usage events never spend the budget of the screens.
  */
 export const EVENTS_RATE_LIMIT = 12;
+/**
+ * Review P0 point 62: a product page fetched ahead (the apps send `x-prefetch: 1`) spends its
+ * own small bucket, so look-ahead never starves the pages the dealer opens. Only routes marked
+ * @Prefetchable (the product page) honour the header; anywhere else it spends 'default'. The
+ * default limit is unchanged; a look-ahead over this limit is simply refused (the apps ignore it).
+ */
+export const PREFETCH_RATE_LIMIT = 60;
 const WINDOW_SECONDS = 60;
 
 /** Which per-session counter a route spends (set with @RateBucket; default 'default'). */
-export type RateBucketName = 'default' | 'photos' | 'events';
+export type RateBucketName = 'default' | 'photos' | 'events' | 'prefetch';
 const BUCKETS: Readonly<Record<RateBucketName, { prefix: string; limit: number }>> = {
   default: { prefix: 'rate:sess:', limit: SESSION_RATE_LIMIT },
   photos: { prefix: 'rate:sess:photo:', limit: PHOTO_RATE_LIMIT },
   events: { prefix: 'rate:sess:events:', limit: EVENTS_RATE_LIMIT },
+  prefetch: { prefix: 'rate:sess:prefetch:', limit: PREFETCH_RATE_LIMIT },
 };
 
 /**

@@ -11,6 +11,7 @@ import {
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
   openGroupOf,
+  openSplit,
   owedItems,
   shortDm,
   sumMoney,
@@ -93,11 +94,17 @@ function SummaryCard({
   );
 }
 
+/** What the open bills come to before the credits (the total less the credits to adjust). */
+const billsOf = (x: { total: string; credits: string }): string =>
+  sumMoney([x.total, x.credits.startsWith('-') ? x.credits.slice(1) : x.credits]);
+
 /**
  * The number cards (moved from Home, Ruling 127): Overdue, Due in 7 days and Cheques in hand.
  * Ruling 399: no Last payment card (it was read from the ledger).
  */
 function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
+  // review P0 point 51: the same rule as the lists (gross by group, credits on their own line)
+  const split = openSplit(o.items, today);
   const overdueItems = owedItems(o.items).filter((i) => openGroupOf(i, today) === 'overdue');
   const oldest = overdueItems.reduce(
     (a, i) => (i.dueOn === null ? Math.max(a, 91) : Math.max(a, daysBetween(i.dueOn, today))),
@@ -110,8 +117,8 @@ function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
       <ul className="sum-rail" aria-label="At a glance">
         <SummaryCard
           title="Overdue"
-          value={<Short value={o.overdue} />}
-          tone={toPaise(o.overdue) > 0n ? 'bad' : undefined}
+          value={<Short value={split.overdue} />}
+          tone={toPaise(split.overdue) > 0n ? 'bad' : undefined}
           note={
             overdueItems.length > 0
               ? oldest > 90
@@ -123,7 +130,7 @@ function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
         />
         <SummaryCard
           title="Due in 7 days"
-          value={<Short value={o.dueIn7} />}
+          value={<Short value={split.week} />}
           note={
             week.length > 0 && week[0]?.dueOn
               ? `${week.length} ${week.length === 1 ? 'bill' : 'bills'}, next ${shortDm(week[0].dueOn)}`
@@ -145,7 +152,7 @@ function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
         />
       </ul>
       <span className="sr-only">
-        Overdue {formatInr(o.overdue)}. Due in 7 days {formatInr(o.dueIn7)}.
+        Overdue {formatInr(split.overdue)}. Due in 7 days {formatInr(split.week)}.
       </span>
     </>
   );
@@ -184,6 +191,7 @@ export function Outstanding() {
       ),
   })).filter((g) => g.rows.length > 0);
   const visible = show === 'all' ? grouped : grouped.filter((g) => g.key === show);
+  const split = o ? openSplit(o.items, today) : null;
 
   return (
     <>
@@ -211,6 +219,13 @@ export function Outstanding() {
                         <p className="money-fig">
                           <BigAmount value={o.total} />
                         </p>
+                        {/* review P0 point 51: the sum once, in full, when a credit is netted */}
+                        {split && toPaise(split.credits) < 0n && (
+                          <p className="money-split">
+                            Bills {formatInr(billsOf(split))}, less credits to adjust{' '}
+                            {formatInr(split.credits)}
+                          </p>
+                        )}
                         <p className="money-sub">Amounts include GST</p>
                       </div>
                       <div className="money-age">
@@ -368,22 +383,28 @@ export function Outstanding() {
                     <dl className="buckets">
                       <div className="bucket">
                         <dt>Overdue</dt>
-                        <dd className={cx(toPaise(o.overdue) > 0n && 'is-bad')}>
-                          <Amount value={o.overdue} />
+                        <dd className={cx(toPaise(split!.overdue) > 0n && 'is-bad')}>
+                          <Amount value={split!.overdue} />
                         </dd>
                       </div>
                       <div className="bucket">
                         <dt>Due in 7 days</dt>
                         <dd>
-                          <Amount value={o.dueIn7} />
+                          <Amount value={split!.week} />
                         </dd>
                       </div>
                       <div className="bucket">
                         <dt>Due later</dt>
                         <dd>
-                          <Amount value={o.dueLater} />
+                          <Amount value={split!.later} />
                         </dd>
                       </div>
+                      {toPaise(split!.credits) < 0n && (
+                        <div className="bucket bucket-credit">
+                          <dt>Credits to adjust</dt>
+                          <dd>−{formatInr(split!.credits)}</dd>
+                        </div>
+                      )}
                       <div className="bucket">
                         <dt>Cheques in hand</dt>
                         <dd>

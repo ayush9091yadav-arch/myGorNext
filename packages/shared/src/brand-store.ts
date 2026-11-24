@@ -161,7 +161,7 @@ export type BrandStoreSection = (typeof BRAND_STORE_SECTIONS)[number];
 
 export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
   groups: 'Shop by category',
-  offers: 'Brand offers',
+  offers: 'Customer offers',
   showcase: 'Featured',
   bestsellers: 'Bestsellers',
   new: 'New launches',

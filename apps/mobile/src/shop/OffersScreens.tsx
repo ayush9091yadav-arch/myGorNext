@@ -106,7 +106,7 @@ export function OffersView({
       )}
       {groups.length === 0 && !f.brand && (
         <Sheet>
-          <Text style={o_.quiet}>No brand offers right now.</Text>
+          <Text style={o_.quiet}>No customer offers right now.</Text>
           <TextLink label="Browse Shop" onPress={() => nav.open(SHOP_ROOT)} />
         </Sheet>
       )}
@@ -114,7 +114,7 @@ export function OffersView({
         <Sheet>
           <Text style={o_.quiet}>No offers for this brand now.</Text>
           <TextLink
-            label="See all brand offers"
+            label="See all customer offers"
             onPress={() => onFilter({ category: f.category })}
           />
         </Sheet>
@@ -143,7 +143,7 @@ export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopN
       <BackRow label={nav.backLabel} onPress={nav.back} />
       <View style={m_.head}>
         <Text style={m_.title} accessibilityRole="header">
-          Brand offers
+          Customer offers
         </Text>
         {d && d.offers.length > 0 && (
           <Text style={m_.sub}>{countText(d.offers.length, 'offer', 'offers')}</Text>

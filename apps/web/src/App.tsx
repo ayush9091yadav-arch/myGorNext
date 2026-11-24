@@ -1,10 +1,13 @@
 import { LoginPage } from './login/LoginPage';
 import { Shell } from './account/Shell';
+import { BusyScreen } from './account/BusyScreen';
 import { SessionProvider, useSession } from './session';
 
 function Root() {
   const { state, epoch, reload } = useSession();
   if (state.status === 'loading') return <div className="boot" aria-busy="true" />;
+  if (state.status === 'busy')
+    return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
   if (state.status === 'unreachable')
     return (
       <main className="boot">
