@@ -52,6 +52,8 @@ const PATHS = {
   chevron: <path d="m9.5 6 6 6-6 6" />,
   down: <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />,
   arrow: <path d="M4.5 12h14.5M13.5 6.5 19 12l-5.5 5.5" />,
+  // Ruling 439: the full-screen search's way back (the arrow, mirrored)
+  back: <path d="M19.5 12H5M10.5 6.5 5 12l5.5 5.5" />,
   download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   building: (
     <>

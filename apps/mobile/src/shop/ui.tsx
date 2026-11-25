@@ -720,6 +720,7 @@ export function SearchField({
   onBlur,
   inputRef,
   focusKey = 0,
+  onOpen,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -732,6 +733,11 @@ export function SearchField({
   inputRef?: Ref<TextInputInstance>;
   /** App shortcuts (owner 23-11-2026): each new value above 0 focuses the box (the Search action). */
   focusKey?: number;
+  /**
+   * Ruling 439: a tap on the box opens the full-screen search instead of typing here (Home and
+   * Shop's band); the box then only shows what was searched.
+   */
+  onOpen?: () => void;
 }) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   // Ruling 422 (f): the hint is whole; Home's band also holds the bell, so it needs the short one
@@ -742,9 +748,17 @@ export function SearchField({
   }, [focusKey]);
   return (
     <View style={[u.searchBand, right !== undefined && u.searchBandTop]}>
-      <View style={u.search}>
+      <Pressable
+        style={u.search}
+        disabled={!onOpen}
+        onPress={onOpen}
+        accessible={!!onOpen}
+        accessibilityRole={onOpen ? 'search' : undefined}
+        accessibilityLabel={onOpen ? 'Search products' : undefined}
+      >
         <Icon name="search" size={20} color={t.ink700} />
         <TextInput
+          editable={!onOpen}
           ref={(el) => {
             input.current = el;
             if (typeof inputRef === 'function') inputRef(el);
@@ -762,9 +776,9 @@ export function SearchField({
           autoCapitalize="none"
           maxLength={120}
           accessibilityLabel="Search products"
-          style={u.searchInput}
+          style={[u.searchInput, onOpen && u.searchInputShown]}
         />
-      </View>
+      </Pressable>
       {right}
     </View>
   );
@@ -1071,6 +1085,8 @@ export const u = StyleSheet.create({
     fontSize: 16,
     color: t.ink900,
   },
+  /** Ruling 439: the band's box only shows; the tap is the band's (it opens the search). */
+  searchInputShown: { pointerEvents: 'none' },
   back: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -211,6 +211,23 @@ function useSearchHint(): string {
   return searchHint(w);
 }
 
+/** Ruling 439: the phone width (the bottom tab bar's), where the search opens full screen. */
+const PHONE = '(max-width: 767px)';
+function usePhoneWidth(): boolean {
+  const query = () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
+  const [phone, setPhone] = useState(query);
+  useEffect(() => {
+    const on = () => setPhone(query());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return phone;
+}
+/** Ruling 439: the history entry the open search screen adds (Back closes it). */
+const SEARCH_OPEN = { searchOpen: true } as const;
+const searchEntry = () =>
+  (window.history.state as { searchOpen?: boolean } | null)?.searchOpen === true;
+
 export function Shell() {
   const me = useMe();
   const { reload } = useSession();
@@ -226,6 +243,9 @@ export function Shell() {
   const hint = useSearchHint();
   const [docQuery, setDocQuery] = useState<{ q: string; n: number }>({ q: '', n: 0 });
   const [offer, setOffer] = useState(false);
+  // Ruling 439: on a phone width the open search is its own screen (back arrow, box, clear)
+  const phone = usePhoneWidth();
+  const full = offer && phone;
   const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -292,6 +312,35 @@ export function Shell() {
   useEffect(() => {
     if (route.page === 'home' && route.arg === 'search') searchRef.current?.focus();
   }, [route]);
+
+  // Ruling 439: the open search screen is one history entry (the browser's or Android's Back
+  // closes it); the page under it is held still and the tab bar hidden while it shows.
+  useEffect(() => {
+    if (!full) return;
+    if (!searchEntry()) window.history.pushState(SEARCH_OPEN, '', window.location.href);
+    const html = document.documentElement;
+    html.classList.add('search-full');
+    const back = () => {
+      if (searchEntry()) return;
+      setOffer(false);
+      searchRef.current?.blur();
+    };
+    window.addEventListener('popstate', back);
+    return () => {
+      html.classList.remove('search-full');
+      window.removeEventListener('popstate', back);
+    };
+  }, [full]);
+  /** Ruling 439: the back arrow: as the browser's Back (the entry goes), else just closed. */
+  const closeSearch = () => {
+    if (searchEntry()) window.history.back();
+    else setOffer(false);
+  };
+  /** Ruling 439: a page opened from the search screen takes the screen's entry, not one more. */
+  const toHash = (hash: string) => {
+    if (searchEntry()) window.history.replaceState(null, '', hash);
+    else if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+  };
 
   // Signed out by any route (log out, a 401 anywhere): nothing of this firm stays in memory.
   useEffect(() => () => clearAccountCache(), []);
@@ -360,7 +409,7 @@ export function Shell() {
       return;
     }
     const hash = listHash({ q: words });
-    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    toHash(hash);
     setRoute({ page: 'products', arg: hash.slice('#products?'.length) });
     searchRef.current?.blur();
     // Ruling 406: the API records it with the list's read; the history shows it at once.
@@ -371,7 +420,7 @@ export function Shell() {
     setOffer(false);
     setSearch('');
     const hash = brandHash(slug);
-    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    toHash(hash);
     setRoute({ page: 'brand', arg: slug });
     searchRef.current?.blur();
   };
@@ -381,7 +430,11 @@ export function Shell() {
     setSearch(q.q ?? '');
     searchRef.current?.blur();
     if (q.q !== undefined) searchMade(q.q);
-    window.location.hash = listHash(q);
+    if (searchEntry()) {
+      const hash = listHash(q);
+      window.history.replaceState(null, '', hash);
+      setRoute({ page: 'products', arg: hash.slice('#products?'.length) });
+    } else window.location.hash = listHash(q);
   };
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -415,16 +468,31 @@ export function Shell() {
               {!strip && <p className="band-firm">{me.firm.name}</p>}
             </div>
             <form
-              className="search"
+              className={full ? 'search is-full' : 'search'}
               role="search"
               onSubmit={onSearch}
               onBlur={(e) => {
+                // Ruling 439: the search screen stays until Back, a search or a pick
+                if (full) return;
                 if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOffer(false);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') setOffer(false);
+                if (e.key === 'Escape') {
+                  if (full) closeSearch();
+                  else setOffer(false);
+                }
               }}
             >
+              {full && (
+                <button
+                  type="button"
+                  className="search-back"
+                  aria-label="Back"
+                  onClick={closeSearch}
+                >
+                  <Icon name="back" size={22} />
+                </button>
+              )}
               <label className="sr-only" htmlFor="band-search">
                 Search products
               </label>
@@ -445,6 +513,21 @@ export function Shell() {
                 }}
                 onFocus={() => setOffer(true)}
               />
+              {full && search !== '' && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  aria-label="Clear search"
+                  // keep the focus in the box, so the keyboard stays up
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setSearch('');
+                    searchRef.current?.focus();
+                  }}
+                >
+                  <Icon name="close" size={18} />
+                </button>
+              )}
               <button type="submit" className="search-go">
                 Search
               </button>

@@ -1,13 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-  type TextInputInstance,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   CatalogueHome,
   DOC_NUMBER_RE,
@@ -28,6 +20,7 @@ import {
   offerBlocks,
   paneWidth,
   pickSection,
+  searchHint,
   topPicks,
   MENU_RAIL,
   productsPath,
@@ -50,6 +43,7 @@ import {
   hasBrandLogo,
   storeLabel,
 } from '@mygronext/shared';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, apiGet } from '../api/client';
 import { Icon, type IconName } from '../account/icons';
 import { HelpCard, Sheet } from '../account/ui';
@@ -95,6 +89,7 @@ import {
 import { useListView, useUsageView } from '../usage';
 import { SkeletonProductGrid } from '../ui/Skeleton';
 import { SearchHistoryRows, exactStore, noteSearch } from './SearchHistory';
+import { SearchScreen } from './SearchScreen';
 import { BrandLogo } from './BrandLogo';
 import { CategoryBand } from './CategoryBand';
 
@@ -114,17 +109,22 @@ export function ShopSearch({
 }: {
   nav: Pick<ShopNav, 'open'>;
   right?: ReactNode;
-  /** App shortcuts: a new value focuses the box (SearchField). */
+  /** App shortcuts: a new value opens the search (Ruling 439). */
   focusKey?: number;
 }) {
   const [text, setText] = useState('');
-  const [focused, setFocused] = useState(false);
-  const input = useRef<TextInputInstance>(null);
+  // Ruling 439: the full-screen search (Amazon's app); the band's box only opens it
+  const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  const hint = searchHint(useWindowDimensions().width - 48);
+  useEffect(() => {
+    if (focusKey && focusKey > 0) setOpen(true);
+  }, [focusKey]);
+  const close = () => setOpen(false);
   /** Ruling 424: a brand's store (a "HP Store" suggestion, or the brand searched alone). */
   const openStore = (b: { slug: string; name: string }) => {
     setText('');
-    setFocused(false);
-    input.current?.blur();
+    close();
     nav.open({ name: 'brand', slug: b.slug, title: b.name });
   };
   const search = (raw: string) => {
@@ -133,39 +133,44 @@ export function ShopSearch({
     const store = exactStore(q);
     if (store !== null) return openStore(store);
     noteSearch(q);
+    close();
     nav.open({ name: 'products', query: { q } });
   };
   return (
     <>
       <SearchField
         right={right}
-        focusKey={focusKey}
         value={text}
         onChange={setText}
         onSubmit={() => search(text)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        inputRef={input}
+        onOpen={() => setOpen(true)}
       />
-      {focused && (
-        <SearchHistoryRows
-          typed={text}
-          onStore={openStore}
-          onList={(query) => {
-            // Ruling 435: an "in <group>" line keeps its words in the box; a category does not
-            setText(query.q ?? '');
-            setFocused(false);
-            input.current?.blur();
-            if (query.q !== undefined) noteSearch(query.q);
-            nav.open({ name: 'products', query });
-          }}
-          onPick={(q) => {
-            setText(q);
-            setFocused(false);
-            input.current?.blur();
-            search(q);
-          }}
-        />
+      {open && (
+        <SearchScreen
+          value={text}
+          onChange={setText}
+          onSubmit={() => search(text)}
+          onBack={close}
+          onClear={() => setText('')}
+          insets={insets}
+          hint={hint}
+        >
+          <SearchHistoryRows
+            typed={text}
+            onStore={openStore}
+            onList={(query) => {
+              // Ruling 435: an "in <group>" line keeps its words in the box; a category does not
+              setText(query.q ?? '');
+              close();
+              if (query.q !== undefined) noteSearch(query.q);
+              nav.open({ name: 'products', query });
+            }}
+            onPick={(q) => {
+              setText(q);
+              search(q);
+            }}
+          />
+        </SearchScreen>
       )}
     </>
   );
