@@ -4,7 +4,15 @@ import { BRAND } from './brand.js';
 import { CatalogueSlug, CategoryCode, ProductCard } from './catalogue.js';
 import { OFFER_LIMITS, OfferCard } from './offers.js';
 import { productBadges, type BadgeFacts, type ProductBadge } from './badges.js';
-import { EMPTY_SHOWCASE, StoreShowcase, sectionInGroup } from './brand-showcase.js';
+import {
+  EMPTY_SHOWCASE,
+  StoreShowcase,
+  sectionInGroup,
+  showcaseQuery,
+  type FeaturedCard,
+  type ShowcaseSection,
+} from './brand-showcase.js';
+import type { ListQuery } from './catalogue-view.js';
 
 /**
  * Brand stores (Ruling 418), like Amazon's "Visit the HP Store": one page per brand on the web
@@ -155,6 +163,70 @@ export function storeBands(
   );
 }
 
+/** Ruling 441: "Shop by range" shows at most this many ranges, each with this many products. */
+export const STORE_RANGES_MAX = 3;
+export const STORE_RANGE_PRODUCTS = 4;
+
+/** A range as the store draws it: never the brand's art (`image` is left behind). */
+export interface StoreRange {
+  key: string;
+  kind: ShowcaseSection['kind'];
+  title: string;
+  /** Real counts and spec ranges only ("5 models · 12 to 24 GB RAM"). */
+  tagline: string | null;
+  /** The range's colour block: the line's or the brand's own colour. */
+  color: string;
+  products: FeaturedCard[];
+  /** Catalogue photo ids, for a range without a product of its own to show. */
+  photos: string[];
+  total: number;
+  /** The list its button opens. */
+  query: ListQuery;
+}
+
+/**
+ * Ruling 441: "Shop by range", the showcase's ranges without any art (Ruling 440 stays: no
+ * lifestyle picture). Sub-brand lines and Gaming first (Amazon's "shop by series"), then the
+ * categories; each of BRAND_BAND_MIN_MODELS models or more; a product already in a rail
+ * (`shown`) is not repeated, and a range left with no product and no photo is dropped. A picked
+ * group keeps the lines and Gaming that hold it (its own category range is the grid). None in a
+ * small store.
+ */
+export function storeRanges(
+  d: Pick<BrandStore, 'brand' | 'total' | 'groups' | 'showcase'>,
+  group?: string,
+  shown: ReadonlySet<string> = new Set(),
+): StoreRange[] {
+  if (smallStore(d)) return [];
+  const rank = (s: ShowcaseSection) => (s.kind === 'category' ? 1 : 0);
+  return d.showcase.sections
+    .filter((s) => s.total >= BRAND_BAND_MIN_MODELS && sectionInGroup(s, group))
+    .filter((s) => group === undefined || s.kind !== 'category')
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i)
+    .map(({ s }) => ({
+      key: s.key,
+      kind: s.kind,
+      title: s.title,
+      tagline: s.tagline,
+      color: s.color,
+      products: s.products.filter((p) => !shown.has(p.id)).slice(0, STORE_RANGE_PRODUCTS),
+      photos: s.photos.map((p) => p.id),
+      total: s.total,
+      query: showcaseQuery(d.brand.slug, s.target),
+    }))
+    .filter((r) => r.products.length > 0 || r.photos.length > 0)
+    .slice(0, STORE_RANGES_MAX);
+}
+
+/** The ids of the products the store's rails show (a range never repeats them). */
+export function railIds(
+  d: Pick<BrandStore, 'bestsellers' | 'newLaunches' | 'bundles'>,
+): Set<string> {
+  const r = brandRails(d);
+  return new Set([...r.bestsellers, ...r.newLaunches].map((p) => p.id));
+}
+
 /** Review P1 point 34: the link that opens the carousel and the bands. */
 export const aboutRangeLabel = (brand: string): string => `About ${brand}'s range`;
 
@@ -198,7 +270,7 @@ export type BrandStoreSection = (typeof BRAND_STORE_SECTIONS)[number];
 export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
   groups: 'Shop by category',
   offers: 'Customer offers',
-  showcase: 'Featured',
+  showcase: 'Shop by range',
   bestsellers: 'Bestsellers',
   new: 'New launches',
   bundles: 'Bundles',
@@ -207,17 +279,15 @@ export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
 };
 
 /**
- * What a store shows under its header and tabs, in order. Ruling 440 (owner 25-11-2026, "make HP
- * page like amazon"): as amazon.in/stores/HP, the store leads with real products: `groups`
- * ("Shop by category": a tile per group with its real catalogue photo; 2+ groups, no group
- * picked), `bestsellers` and `new` (rows of product cards, a product in one row only, a row under
- * BRAND_STORE_RAIL_MIN folded into the grid; `brandRails`), `all` (the grid, with sort and
- * filters; narrowed to `group` when one is picked) and `letters`. `showcase` (the brand-art bands
- * behind "About <brand>'s range") is never shown: no brand art, lifestyle scene or colour stage
- * in a store; the API still sends it for older apps. A store under BRAND_STORE_SMALL products is
- * the grid only. `view: 'offers'` (the Customer offers tab): the brand's customer offers only.
- * `letters`: how many letters the brand has (null while unknown or for a role without
- * `letters.view`: hidden).
+ * What a store shows under its header and tabs, in order. Ruling 440 (as amazon.in/stores/HP):
+ * `groups` ("Shop by category": a tile per group with its real catalogue photo; 2+ groups, no
+ * group picked), `bestsellers` (a row of product cards, a product in one row only, a row under
+ * BRAND_STORE_RAIL_MIN folded into the grid; `brandRails`), Ruling 441's `showcase` ("Shop by
+ * range": `storeRanges`, colour blocks with real products and counts, never the brand's art),
+ * `new`, `all` (the grid, with sort and filters; narrowed to `group` when one is picked) and
+ * `letters`. A store under BRAND_STORE_SMALL products is the grid only. `view: 'offers'` (the
+ * Customer offers tab): the brand's customer offers only. `letters`: how many letters the brand
+ * has (null while unknown or for a role without `letters.view`: hidden).
  */
 export function brandStoreSections(
   d: BrandStore,
@@ -231,11 +301,14 @@ export function brandStoreSections(
   const has: Partial<Record<BrandStoreSection, boolean>> = {
     groups: big && group === undefined && d.groups.length >= 2,
     bestsellers: (rails?.bestsellers.length ?? 0) > 0,
+    showcase: big && storeRanges(d, group, railIds(d)).length > 0,
     new: (rails?.newLaunches.length ?? 0) > 0,
     all: d.total > 0,
     letters: letters !== null && letters > 0,
   };
-  return (['groups', 'bestsellers', 'new', 'all', 'letters'] as const).filter((s) => has[s]);
+  return (['groups', 'bestsellers', 'showcase', 'new', 'all', 'letters'] as const).filter(
+    (s) => has[s],
+  );
 }
 
 /** The list query behind a section's "See all" (one list per section; none for offers/letters). */

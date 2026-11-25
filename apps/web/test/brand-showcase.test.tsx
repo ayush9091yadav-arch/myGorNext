@@ -128,20 +128,24 @@ async function open(m: Me) {
 }
 
 describe("the brand store header, as Amazon's (Ruling 440)", () => {
-  it("a white header: the official logo in its slot, the brand's name and the real count line", async () => {
+  it("Ruling 441: the hero: the brand's colour block, the official logo, the name, the real count, catalogue photos", async () => {
     await open(as('owner'));
     const head = screen.getByRole('heading', { level: 1 }).closest('header')!;
     const logo = within(head).getByRole('img', { name: 'HP logo' });
     expect(logo.getAttribute('src')).toMatch(/\/catalogue\/brand-art\/logo-hp\.svg$/);
     expect(within(head).getByText('30 products · 2 categories')).toBeInTheDocument();
     expect(document.title).toBe('HP | myGroNext');
-    // no "Welcome to" line, no dark stage or glow: the logo is the header's only picture
+    // no "Welcome to" line, no dark stage or glow; the colour is HP's own (its kit)
     expect(screen.queryByText('Welcome to HP')).toBeNull();
     expect(head.querySelector('.bsw-glow')).toBeNull();
     expect(head.getAttribute('style') ?? '').not.toContain('glow');
+    expect(head.style.getPropertyValue('--bs-band')).toBe('#024AD8');
+    expect(within(head).getByRole('button', { name: 'Shop all 30 products' })).toBeInTheDocument();
+    // its pictures: the official logo and real catalogue photos only
     const imgs = [...head.querySelectorAll('img')];
-    expect(imgs.length).toBeGreaterThan(0);
-    for (const i of imgs) expect(i.getAttribute('src')).toMatch(/logo-hp\.svg$/);
+    expect(imgs.length).toBeGreaterThan(1);
+    for (const i of imgs)
+      expect(i.getAttribute('src')).toMatch(/(logo-hp\.svg|\/catalogue\/photos\/[^/]+)$/);
   });
 
   it('no brand art anywhere in the store: no lifestyle scene, banner, carousel or "About" range', async () => {
@@ -157,6 +161,26 @@ describe("the brand store header, as Amazon's (Ruling 440)", () => {
     // the tabs bar is plain white: no brand-colour stripe
     const bar = screen.getByRole('navigation', { name: 'HP store menu' });
     expect(bar.style.getPropertyValue('--bs-rule')).toBe('');
+  });
+
+  it('Ruling 441: Shop by range: colour blocks with real counts, lines first, each opening its list', async () => {
+    await open(as('owner'));
+    const sec = screen
+      .getByRole('heading', { name: 'Shop by range', level: 2 })
+      .closest('section')!;
+    const names = within(sec)
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent);
+    expect(names).toEqual(['HP Victus', 'Laptops']);
+    const victus = within(sec).getByRole('article', { name: 'HP Victus' });
+    expect(victus.style.getPropertyValue('--rc')).toBe('#101010');
+    expect(within(victus).getByText('24 models · 8 to 24 GB RAM')).toBeInTheDocument();
+    expect(within(victus).getByRole('link', { name: 'Shop HP Victus' }).getAttribute('href')).toBe(
+      '#products?q=victus&brand=hp',
+    );
+    // no art in the ranges: catalogue photos only
+    for (const i of sec.querySelectorAll('img'))
+      expect(i.getAttribute('src')).toMatch(/\/catalogue\/photos\//);
   });
 
   it("the store's photos are catalogue photos only", async () => {

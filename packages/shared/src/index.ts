@@ -18,6 +18,7 @@ export * from './outstanding.js';
 export * from './view.js';
 export * from './catalogue.js';
 export * from './brand-store.js';
+export * from './brand-store-look.js';
 export * from './brand-kit.js';
 export * from './brand-search.js';
 export * from './brand-showcase.js';

@@ -47,7 +47,7 @@ const textWithoutBadges = () => {
 };
 
 describe('Ruling 408: badges on product cards (web)', () => {
-  it('a card shows at most two, by priority, at the top-left of the photo; screen readers hear them', async () => {
+  it('Ruling 441: a card shows one badge, the first by priority, at the top-left of the photo; screen readers hear them', async () => {
     const cards = [
       card(1, ALL),
       card(2, { isNew: true, isBack: true, bundle: ALL.bundle }),
@@ -61,9 +61,9 @@ describe('Ruling 408: badges on product cards (web)', () => {
     const link = (n: number) =>
       screen.findByRole('link', { name: new RegExp(`Nimbus Book ${n} `) });
     const art = async (n: number) => (await link(n)).querySelector('.pc-art .bdg-card')!;
-    // review P0 point 5: the customer offer is last, so two higher badges keep it off the card
-    expect(badgesOf(await art(1))).toEqual(['Bestseller', 'New']);
-    expect(badgesOf(await art(2))).toEqual(['New', 'Back in stock']);
+    // review P0 point 5: the customer offer is last, so a higher badge keeps it off the card
+    expect(badgesOf(await art(1))).toEqual(['Bestseller']);
+    expect(badgesOf(await art(2))).toEqual(['New']);
     expect(badgesOf(await art(3))).toEqual(['Back in stock']);
     expect(badgesOf(await art(4))).toEqual(['Bundle']);
     expect((await link(5)).querySelector('.bdg')).toBeNull();
@@ -84,10 +84,8 @@ describe('Ruling 408: badges on product cards (web)', () => {
     f.api({ [`GET ${LAPTOPS}`]: [catList([card(1, ALL)], { total: 1 })] });
     await open('#products?category=IT&group=laptops');
     const row = (await screen.findByRole('heading', { name: /Nimbus Book 1 / })).closest('.rr')!;
-    expect(badgesOf(row.querySelector('.rr-art')!)).toEqual(['Bestseller', 'New']);
-    expect(row.querySelector('.rr-info .sr-only')).toHaveTextContent(
-      'Bestseller in its category. New launch.',
-    );
+    expect(badgesOf(row.querySelector('.rr-art')!)).toEqual(['Bestseller']);
+    expect(row.querySelector('.rr-info .sr-only')).toHaveTextContent('Bestseller in its category.');
   });
 
   it('the product page shows every badge that applies, in order', async () => {
@@ -124,7 +122,7 @@ describe('Ruling 408: badges on product cards (web)', () => {
 });
 
 describe('Ruling 408: badges on the Wish List (web)', () => {
-  it('a listed line shows its first two badges; a gone line none', async () => {
+  it('a listed line shows its first badge (Ruling 441); a gone line none', async () => {
     const product = (n: number) => ({
       id: PID(n),
       name: `Nimbus Book ${n} i5`,
@@ -161,7 +159,7 @@ describe('Ruling 408: badges on the Wish List (web)', () => {
     await open('#wishlist');
     const name = await screen.findByRole('link', { name: 'Nimbus Book 1 i5' });
     const line = name.closest('.wl')!;
-    expect(badgesOf(line)).toEqual(['Bestseller', 'New']);
+    expect(badgesOf(line)).toEqual(['Bestseller']);
     expect(document.querySelectorAll('.wl-gone .bdg')).toHaveLength(0);
   });
 });

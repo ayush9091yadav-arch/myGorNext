@@ -28,8 +28,11 @@ export const BADGE_ORDER: readonly ProductBadge[] = [
   'offer',
 ];
 
-/** At most two badges on a card; the product page shows every one that applies. */
-export const CARD_BADGES_MAX = 2;
+/**
+ * Ruling 441 (owner 25-11-2026): one badge on a card (several stacked tags read as clutter); the
+ * product page shows every one that applies.
+ */
+export const CARD_BADGES_MAX = 1;
 
 /** The words on the badge. */
 export const BADGE_LABEL: Readonly<Record<ProductBadge, string>> = {
@@ -70,7 +73,7 @@ export function productBadges(p: BadgeFacts): ProductBadge[] {
   return BADGE_ORDER.filter((b) => on[b]);
 }
 
-/** The badges on a card: the first two by priority. */
+/** The badge on a card: the first by priority (Ruling 441). */
 export const cardBadges = (p: BadgeFacts): ProductBadge[] =>
   productBadges(p).slice(0, CARD_BADGES_MAX);
 

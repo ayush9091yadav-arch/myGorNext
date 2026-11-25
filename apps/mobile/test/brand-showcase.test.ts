@@ -266,11 +266,14 @@ describe("the store header, as Amazon's (Ruling 440)", () => {
     expect(all(midea.tree).some((e) => e.type === bl.ArtPicture)).toBe(false);
   });
 
-  it('no brand art in the store: no slides, bands, "Shop now" or "About" range', () => {
+  it('no brand art in the store: no slides, art bands or "About" range (Ruling 441: ranges as colour blocks)', () => {
     const { tree } = view();
     const text = textOf(tree);
-    for (const gone of ['Shop now', 'See products', "About HP's range", 'HP Victus', 'All-in-ones'])
+    for (const gone of ['See products', "About HP's range", 'Welcome to'])
       expect(text).not.toContain(gone);
+    // Ruling 441: the ranges show as colour blocks with real counts, lines first
+    expect(text).toContain('Shop by range');
+    expect(text.indexOf('Shop HP Victus')).toBeLessThan(text.indexOf('Shop Laptops'));
     const pics = all(tree).filter((e) => e.type === bl.ArtPicture || e.type === bl.FocalArt);
     expect(pics.map((e) => e.props['label'])).toEqual(['HP logo']);
     expect(text).not.toContain('Festive card offer');

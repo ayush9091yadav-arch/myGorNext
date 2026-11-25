@@ -261,8 +261,10 @@ describe('the brand store on the phone (Ruling 418)', () => {
       'Laptops, 9 products',
       'Monitors, 3 products',
     ]);
-    const photos = all(tree).filter((e) => e.type === ui.Photo);
+    const photos = tiles.flatMap((t) => all(t).filter((e) => e.type === ui.Photo));
     expect(photos[0]?.props['id']).toBe('7b000000-0000-4000-8000-0000000000aa');
+    // Ruling 441: the photo melts into the tile's soft brand-colour panel
+    expect(typeof photos[0]?.props['blend']).toBe('string');
     expect(photos[1]?.props['id']).toBeUndefined();
     // the brand's first category's outline icon (IT: a laptop), never a picture
     expect(photos[1]?.props['glyph']).toBe('laptop');
@@ -271,6 +273,75 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(mark).toHaveBeenCalledWith('groups');
     // a picked group: no tiles
     expect(textOf(view({}, { group: 'laptops' }).tree)).not.toContain('Shop by category');
+  });
+
+  it("Ruling 441: the hero is the brand's colour block with real photos; Shop all opens the list", () => {
+    const withPhotos = {
+      groups: [
+        {
+          slug: 'laptops',
+          name: 'Laptops',
+          count: 9,
+          photo: { id: '7b000000-0000-4000-8000-0000000000aa' },
+        },
+        {
+          slug: 'monitors',
+          name: 'Monitors',
+          count: 3,
+          photo: { id: '7b000000-0000-4000-8000-0000000000bb' },
+        },
+      ],
+    };
+    const { tree, nav, mark, onOffers } = view(withPhotos);
+    const text = textOf(tree);
+    expect(text).toContain('Shop all 12 products');
+    expect(text).toContain('1 customer offer');
+    expect(text).not.toMatch(/Welcome to/);
+    // the shelf: one real photo per group, hidden from screen readers
+    const shelf = all(tree).find((e) => e.props['accessibilityElementsHidden'] === true);
+    expect(
+      all(shelf)
+        .filter((e) => e.type === ui.Photo)
+        .map((e) => e.props['id']),
+    ).toEqual(['7b000000-0000-4000-8000-0000000000aa', '7b000000-0000-4000-8000-0000000000bb']);
+    press(tree, 'Shop all 12 products');
+    expect(nav.open).toHaveBeenLastCalledWith({ name: 'products', query: { brand: 'nova' } });
+    expect(mark).toHaveBeenCalledWith('all');
+    press(tree, '1 customer offer');
+    expect(onOffers).toHaveBeenCalled();
+  });
+
+  it('Ruling 441: Shop by range: a colour block with real counts, its products, its list', () => {
+    const range = {
+      key: 'nova-pro',
+      kind: 'line' as const,
+      title: 'Nova Pro',
+      tagline: '5 models · 16 to 32 GB RAM',
+      line: 'nova-pro',
+      color: '#101010',
+      image: null,
+      photos: [],
+      groups: ['laptops'],
+      products: [7, 8].map((n) => ({ ...card(n), title: `Nova Book ${n}`, specLine: null })),
+      total: 5,
+      target: { type: 'line' as const, query: 'pro' },
+    };
+    const { tree, nav } = view({ showcase: { ...EMPTY_SHOWCASE, sections: [range] } });
+    const text = textOf(tree);
+    expect(text).toContain('Shop by range');
+    expect(text).toContain('5 models · 16 to 32 GB RAM');
+    const rails = all(tree).filter((e) => e.type === ui.ProductRail);
+    expect(rails.some((r) => (r.props['items'] as ProductCard[])[0]?.name === 'Nova Book 7')).toBe(
+      true,
+    );
+    press(tree, 'Shop Nova Pro');
+    expect(nav.open).toHaveBeenLastCalledWith({
+      name: 'products',
+      query: { brand: 'nova', q: 'pro' },
+    });
+    // never with a range under 4 models
+    const few = view({ showcase: { ...EMPTY_SHOWCASE, sections: [{ ...range, total: 3 }] } });
+    expect(textOf(few.tree)).not.toContain('Shop by range');
   });
 
   it('review P1 point 35: customer offers only on their tab, never on the grid view', () => {

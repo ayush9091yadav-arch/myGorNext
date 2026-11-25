@@ -86,7 +86,8 @@ describe('offers: home and shop', () => {
     const b = within(bundles).getByRole('link', { name: /Nimbus Book 7/ });
     expect(b).toHaveTextContent('Bundle');
     expect(b).toHaveTextContent('+ Laptop bag + 2 × Wireless mouse');
-    expect(b).toHaveTextContent('Customer offer');
+    // Ruling 441: one badge a card; Bundle outranks the customer offer
+    expect(b).not.toHaveTextContent('Customer offer');
     // rail order (Rulings 127, 344; review P1 point 8): buy again, shop by category, bundles, new launches
     const order = screen
       .getAllByRole('heading', { level: 2 })

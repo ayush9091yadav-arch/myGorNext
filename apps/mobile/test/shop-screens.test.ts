@@ -162,11 +162,10 @@ describe('prices (decision 102, Ruling 114)', () => {
     const text = textOf(tree);
     // Ruling 424: one line, "₹" smaller (its own Text) and "incl. GST" on the same line
     expect(text).toContain('₹54,990 incl. GST');
-    // Ruling 408, review P0 point 5: two badges at most, by priority (New, Bundle); the
-    // customer offer is last, so it is the one left off the card
+    // Ruling 441: one badge, by priority (New); the customer offer is last, so it is left off
     expect(text).not.toContain('Customer offer');
     expect(text).toContain('New');
-    expect(text).toContain('Bundle');
+    expect(text).not.toContain('Bundle');
     expect(text).toContain('+ Laptop bag');
     // a placeholder warranty in the item master is left out
     const held = textOf(
@@ -1249,12 +1248,12 @@ describe('Ruling 408: product badges on the phone', () => {
     bundle: { addOns: [{ name: 'Sleeve', units: 1 }] },
   };
 
-  it('a card: at most two by priority, top-left, theme colours, words in its spoken name', () => {
+  it('Ruling 441: a card: one badge by priority, top-left, theme colours, words in its spoken name', () => {
     const tree = render(ui.ProductTile, { p: card(ALL), onOpen: vi.fn() });
-    expect(badgeTexts(tree)).toEqual(['Bestseller', 'New']);
+    expect(badgeTexts(tree)).toEqual(['Bestseller']);
     const link = all(tree).find((e) => e.type === 'Pressable');
     expect(link?.props['accessibilityLabel']).toBe(
-      'Nova Book 14 i5 16GB 512GB, Bestseller in its category, New launch',
+      'Nova Book 14 i5 16GB 512GB, Bestseller in its category',
     );
     const best = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Bestseller');
     expect(JSON.stringify(best?.props['style'])).toContain(badge.bestsellerBg);
@@ -1262,7 +1261,7 @@ describe('Ruling 408: product badges on the phone', () => {
       badgeTexts(
         render(ui.ProductTile, { p: card({ isBack: true, isNew: true }), onOpen: vi.fn() }),
       ),
-    ).toEqual(['New', 'Back in stock']);
+    ).toEqual(['New']);
     expect(badgeTexts(render(ui.ProductTile, { p: card(), onOpen: vi.fn() }))).toEqual([]);
   });
 
@@ -1271,7 +1270,7 @@ describe('Ruling 408: product badges on the phone', () => {
       p: card({ isBack: true, bundle: ALL.bundle }),
       onOpen: () => {},
     });
-    expect(badgeTexts(tree)).toEqual(['Back in stock', 'Bundle']);
+    expect(badgeTexts(tree)).toEqual(['Back in stock']);
   });
 
   it('the product page shows every badge, in order', () => {
