@@ -9,6 +9,8 @@
  * for now (a later plan may move it to a table).
  */
 
+import { unitSearchRegex, withUnitTokens } from './unit-search.js';
+
 /** At most this many query words are used (decision 108). */
 export const SEARCH_MAX_TOKENS = 6;
 /** A query word is cut to this many characters. */
@@ -26,10 +28,12 @@ export function normaliseSearchText(s: string): string {
     .trim();
 }
 
-/** The query's words: normalised, at most 6 of at most 40 characters each. */
+/**
+ * The query's words: normalised, at most 6 of at most 40 characters each. Ruling 436: a figure
+ * with a unit is one canonical word ("7.0 KG", "7 kilo" -> "7kg"; see unit-search.ts).
+ */
 export function searchTokens(q: string): string[] {
-  return normaliseSearchText(q)
-    .split(' ')
+  return withUnitTokens(q, normaliseSearchText)
     .filter((t) => t.length > 0)
     .slice(0, SEARCH_MAX_TOKENS)
     .map((t) => t.slice(0, SEARCH_TOKEN_MAX));
@@ -169,6 +173,11 @@ export interface SearchTerm {
   label: string | null;
   /** Ruling 415: items whose stored specs say this also match (see SearchSynonym.spec). */
   spec: 'gaming' | null;
+  /**
+   * Ruling 436: a unit word ("7kg") matches this Postgres regular expression instead of a
+   * substring (the canonical word or SAP's spellings "7 0kg", "7 kg"; never "17kg" or "7 5kg").
+   */
+  regex?: string;
 }
 
 /** A word may be searched as a substring: 3+ characters, or any word with a digit. */
@@ -194,6 +203,19 @@ export function expandSearch(tokens: readonly string[]): SearchTerm[] {
     }
     const n = hit?.n ?? 1;
     const words = tokens.slice(i, i + n);
+    const unit = n === 1 ? unitSearchRegex(words[0] ?? '') : null;
+    if (unit !== null) {
+      out.push({
+        text: words[0] ?? '',
+        contains: [],
+        means: [],
+        label: null,
+        spec: null,
+        regex: unit,
+      });
+      i += 1;
+      continue;
+    }
     const text = words.join(' ');
     const contains = new Set<string>();
     if (n === 1) {

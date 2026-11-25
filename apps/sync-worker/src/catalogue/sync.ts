@@ -33,6 +33,7 @@ import {
   normaliseSearchText,
   parseSpecs,
   stockKeysIn,
+  unitSearchWords,
 } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
@@ -389,6 +390,8 @@ export class CatalogueSync {
             AND NOT EXISTS (SELECT 1 FROM catalogue.item i WHERE i.code = p.code)`,
         [I.map((i) => i.code), now],
       );
+      // Ruling 415: key specs from the item name, by its group's name (null: none read).
+      const specsOf = I.map((i) => parseSpecs(groups.get(i.group)?.name ?? '', i.name));
       await c.query(
         `INSERT INTO catalogue.item (code, name, model, part_no, warranty, brand_id, group_id,
                                      created_on, nlc_incl_gst, nlc_from, search, synced_at,
@@ -419,8 +422,10 @@ export class CatalogueSync {
           I.map((i) => i.createdOn),
           I.map((i) => i.nlc),
           I.map((i) => i.nlcFrom),
-          I.map((i) =>
+          I.map((i, k) =>
             searchText([
+              // Ruling 436: the name's unit figures as one canonical word each ("7.0KG" = 7kg).
+              unitSearchWords(i.name, specsOf[k]),
               i.name,
               i.model,
               i.partNo,
@@ -431,11 +436,7 @@ export class CatalogueSync {
           ),
           now,
           I.map((i) => itemCategory(i)),
-          // Ruling 415: key specs from the item name, by its group's name (null: none read).
-          I.map((i) => {
-            const specs = parseSpecs(groups.get(i.group)?.name ?? '', i.name);
-            return specs === null ? null : JSON.stringify(specs);
-          }),
+          specsOf.map((specs) => (specs === null ? null : JSON.stringify(specs))),
         ],
       );
       // Gone from the feed: deleted, their photos and price views with them (ON DELETE CASCADE).

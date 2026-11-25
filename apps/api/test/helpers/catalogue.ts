@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { parseSpecs } from '@mygronext/shared';
+import { parseSpecs, unitSearchWords } from '@mygronext/shared';
 import type pg from 'pg';
 
 /*
@@ -17,6 +17,8 @@ export interface SeedItem {
   brand: string;
   group: string;
   createdOn: string;
+  /** Ruling 436: stored as before the canonical unit words (a row not yet re-synced). */
+  rawSearch?: boolean;
   /** Whole rupees, GST-inclusive; 0 = price on request. */
   nlc: number;
   nlcFrom?: string | null;
@@ -87,7 +89,16 @@ export class CatalogueSeed {
         items.map((i) => i.nlc),
         items.map((i) => i.nlcFrom ?? null),
         items.map((i) =>
-          searchText([i.name, i.model, i.partNo, brand(i).name, group(i).name, group(i).category]),
+          searchText([
+            // As the sync (Ruling 436): the name's unit figures as canonical words first.
+            i.rawSearch ? null : unitSearchWords(i.name, parseSpecs(group(i).name, i.name)),
+            i.name,
+            i.model,
+            i.partNo,
+            brand(i).name,
+            group(i).name,
+            group(i).category,
+          ]),
         ),
         // As the sync stores them (Ruling 415).
         items.map((i) => {

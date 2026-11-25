@@ -15,6 +15,7 @@ import {
   normaliseSearchText,
   searchShowing,
   searchTokens,
+  unitSearchRegex,
   stemToken,
   groupLabels,
 } from '@mygronext/shared';
@@ -134,6 +135,8 @@ export const containsPattern = (token: string): string =>
 /** One query term as SQL: any pattern in the search text, or an item of one of the groups. */
 interface TermMatch {
   patterns: string[];
+  /** Ruling 436: a unit word ("7kg") as a Postgres regular expression on the search text. */
+  regex?: string | null;
   groupIds: string[];
   /** Ruling 415: or an item whose stored specs say so ("gaming"). */
   spec?: 'gaming' | null;
@@ -197,7 +200,13 @@ export function searchPlan(
   if (exact)
     return {
       tokens,
-      terms: tokens.map((t) => ({ patterns: [containsPattern(t)], groupIds: [] })),
+      // Ruling 436: a unit word ("7kg") is the same figure however SAP wrote it, even as typed.
+      terms: tokens.map((t) => {
+        const regex = unitSearchRegex(t);
+        return regex === null
+          ? { patterns: [containsPattern(t)], groupIds: [] }
+          : { patterns: [], groupIds: [], regex };
+      }),
       rankText: text,
       intent: null,
       expandedTo: null,
@@ -208,6 +217,7 @@ export function searchPlan(
     patterns: t.contains.map(containsPattern),
     groupIds: idsNamed(names.groups, t.means),
     spec: t.spec,
+    regex: t.regex ?? null,
   }));
   // Intent: every term names a group or a brand ("hp laptop", "fridge"), or the whole query
   // does ("instant heaters", "dell commercial").
@@ -245,6 +255,7 @@ function termsSql(plan: SearchPlan | null, p: Params): string {
     .map((t) => {
       const alt = [
         ...t.patterns.map((pt) => `i.search ILIKE ${p.add(pt, 'text')}`),
+        ...(t.regex ? [`i.search ~ ${p.add(t.regex, 'text')}`] : []),
         ...(t.groupIds.length === 0 ? [] : [`i.group_id = ANY(${p.add(t.groupIds, 'uuid[]')})`]),
         // Ruling 415: the sync's own reading of the name (own graphics or a gaming series).
         ...(t.spec === 'gaming' ? [`(i.specs ->> 'gaming') = 'true'`] : []),

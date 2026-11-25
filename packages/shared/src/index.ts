@@ -47,6 +47,7 @@ export * from './product-page.js';
 export * from './product-share.js';
 export * from './shop-menu.js';
 export * from './search.js';
+export * from './unit-search.js';
 export * from './query-cache.js';
 export * from './busy.js';
 export * from './usage.js';

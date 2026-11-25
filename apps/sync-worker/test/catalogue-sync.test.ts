@@ -154,7 +154,8 @@ describe('catalogue sync', () => {
       created_on: '2026-11-01',
       nlc_incl_gst: '52000.00',
       nlc_from: '2026-11-01',
-      search: 'laptop a1 i5 16gb 512gb lx a1 p a1 brand one laptops it',
+      // Ruling 436: the name's unit figures first, as one canonical word each.
+      search: '16gb 512gb laptop a1 i5 16gb 512gb lx a1 p a1 brand one laptops it',
       synced_at: NOW,
     });
     const state = await admin.query('SELECT synced_at, items FROM catalogue.sync_state');
@@ -216,6 +217,51 @@ describe('catalogue sync', () => {
       },
       { code: 'X1', specs: null },
     ]);
+  });
+
+  it('Ruling 436: search text starts with the canonical unit words of the name and its specs', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed(
+      [
+        item('W1', {
+          group: 'WM',
+          name: 'Washing Machine Midea Semi Automatic MWMSA140GDX(KG) 14.0KG Glass Lid Black Grey',
+        }),
+        item('W2', {
+          group: 'WM',
+          name: 'Washing Machine Midea Top Load MWMTL075RP1GNMB 7.5KG Rear Panel Glass Lid',
+        }),
+        item('W3', {
+          group: 'WM',
+          name: 'Washing Machine Whirlpool WM (31432) WHITEMAGIC PREMIER 7.0 GREY',
+        }),
+        item('F1', {
+          group: 'FRIDGE',
+          name: 'Refrigerator Midea 1 Star MRD190D2HPBS Handle DC-190L Silver',
+        }),
+        item('T1', { group: 'TV', name: 'Led BPL 32HD Android Smart 32H-D4301 Tv' }),
+      ],
+      {
+        groups: [
+          { code: 'WM', name: 'Washing Machine', listed: true, category: 'CE' },
+          { code: 'FRIDGE', name: 'Refrigerator', listed: true, category: 'CE' },
+          { code: 'TV', name: 'Led-TV Smart (18%)', listed: true, category: 'CE' },
+        ],
+      },
+    );
+    await runner(src).run();
+    const r = await admin.query<{ code: string; search: string; name: string }>(
+      'SELECT code, search, name FROM catalogue.item ORDER BY code',
+    );
+    const s = Object.fromEntries(r.rows.map((x) => [x.code, x.search]));
+    expect(s.W1).toMatch(/^14kg washing machine midea semi automatic mwmsa140gdx kg 14 0kg /);
+    expect(s.W2).toMatch(/^7 5kg washing machine /);
+    // From the specs: the name says "7.0" with no unit.
+    expect(s.W3).toMatch(/^7kg washing machine whirlpool /);
+    expect(s.F1).toMatch(/^190l refrigerator /);
+    expect(s.T1).toMatch(/^32inch led bpl 32hd /);
+    // The stored name is SAP's, untouched.
+    expect(r.rows.find((x) => x.code === 'W1')?.name).toContain('14.0KG');
   });
 
   it('search text carries category names but never the code "other"', async () => {
