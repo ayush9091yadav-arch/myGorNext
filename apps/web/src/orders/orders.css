@@ -1494,3 +1494,16 @@
   font-size: 14px;
   line-height: 20px;
 }
+
+/* Owner 25-11: a cart or saved line's photo and name open the product page (Amazon). Each is a
+   44 px target; the focus ring is the global one (base.css). The stepper, Remove, Save for later,
+   Move to cart, Delete and the price are outside these links. */
+.cl-name {
+  display: block;
+  min-height: 44px;
+  border-radius: 4px;
+}
+.cl-art {
+  display: block;
+  min-height: 44px;
+}

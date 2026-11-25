@@ -68,10 +68,13 @@ export function ShopTab({
   openLetter,
   openLetters,
   firmName = '',
+  outsideLabel,
 }: {
   stack: readonly ShopRoute[];
   role: Role;
   from: 'home' | 'shop';
+  /** Opened from outside Shop: the back label of the first screen (absent: Home). */
+  outsideLabel?: string;
   open: (r: ShopRoute) => void;
   back: () => void;
   /** Ruling 214: "Find document <n>" on a results screen opens Documents searched for n. */
@@ -90,7 +93,7 @@ export function ShopTab({
           const nav: ShopNav = {
             open,
             back,
-            backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop'),
+            backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop', outsideLabel),
             openLetter,
             openLetters,
             findDocument,

@@ -91,7 +91,12 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
       <div className="cl-body">
         {/* Ruling 424: the name in at most two lines, ending at a word (the whole name is read) */}
         {listed ? (
-          <a className="cl-name" href={productHash(p.id)} title={p.name}>
+          <a
+            className="cl-name"
+            href={productHash(p.id)}
+            title={p.name}
+            aria-label={`Open ${p.name}`}
+          >
             <WordClamp text={p.name} />
           </a>
         ) : (
@@ -195,7 +200,7 @@ function SavedLine({ line, onError }: { line: CartLine; onError: (msg: string | 
       )}
       <div className="cl-body">
         {listed ? (
-          <a className="cl-name" href={productHash(p.id)}>
+          <a className="cl-name" href={productHash(p.id)} aria-label={`Open ${p.name}`}>
             {p.name}
           </a>
         ) : (
