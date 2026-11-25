@@ -80,6 +80,12 @@ export const CATEGORY_GLYPH: Readonly<Record<CategoryCode, IconName>> = {
  */
 export const PhotoAuth = createContext<Record<string, string> | null>(null);
 
+/**
+ * Ruling 440: inside a brand store, product photos sit on white (Amazon's store pages); a box
+ * without a photo stays the light grey with its category's outline icon.
+ */
+export const PhotoOnWhite = createContext(false);
+
 /** A product photo on a square tile; no photo, or one that fails, shows the glyph. */
 export function Photo({
   id,
@@ -99,10 +105,11 @@ export function Photo({
   name?: string;
 }) {
   const headers = useContext(PhotoAuth);
+  const white = useContext(PhotoOnWhite);
   const [failed, setFailed] = useState<string | null>(null);
   const show = id && headers && failed !== id;
   return (
-    <View style={[u.photo, style]}>
+    <View style={[u.photo, style, show && white && u.photoWhite]}>
       {show ? (
         <Image
           source={{
@@ -324,7 +331,12 @@ export function ProductTile({
       style={[u.card, width === -1 ? u.cardFull : width !== undefined ? { width } : u.cardHalf]}
     >
       <View>
-        <Photo id={p.photo?.id} style={u.cardPhoto} />
+        {/* Ruling 440: no photo: the grey box with the category's outline icon */}
+        <Photo
+          id={p.photo?.id}
+          style={u.cardPhoto}
+          glyph={p.category ? CATEGORY_GLYPH[p.category] : undefined}
+        />
         {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
         {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
       </View>
@@ -385,7 +397,11 @@ export function ProductRow({
         style={u.rowMain}
       >
         <View style={u.rowArt}>
-          <Photo id={p.photo?.id} style={u.rowPhoto} />
+          <Photo
+            id={p.photo?.id}
+            style={u.rowPhoto}
+            glyph={p.category ? CATEGORY_GLYPH[p.category] : undefined}
+          />
           <CardBadges p={p} />
         </View>
         <View style={u.rowBody}>
@@ -887,6 +903,7 @@ export const u = StyleSheet.create({
   },
   explainOn: { backgroundColor: t.btnSecondaryPressed },
   explainText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.btnText },
+  photoWhite: { backgroundColor: '#FFFFFF' },
   photo: {
     aspectRatio: 1,
     borderRadius: r.tile,

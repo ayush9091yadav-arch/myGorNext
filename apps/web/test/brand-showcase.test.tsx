@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { OfferCard as OfferCardSchema, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -50,11 +49,6 @@ const art = {
   textSide: null,
   alt: 'Two people sharing an HP laptop at a seaside table',
 };
-const featured = (n: number, c: (n: number) => object) => ({
-  ...c(n),
-  title: `HP 15-FD06${n}TU`,
-  specLine: 'Core i3 · 8 GB · 512 GB SSD · 15.6"',
-});
 const section = (key: string, over: Record<string, unknown> = {}) => ({
   key,
   kind: 'category',
@@ -62,7 +56,7 @@ const section = (key: string, over: Record<string, unknown> = {}) => ({
   tagline: '24 models · 8 to 24 GB RAM',
   line: null,
   color: '#024AD8',
-  image: null,
+  image: art,
   photos: [{ id: PH(1) }],
   groups: ['laptop'],
   products: [],
@@ -71,6 +65,7 @@ const section = (key: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/* The API still sends the brand art (slides and bands) for older apps; Ruling 440 shows none. */
 const hpStore = (priced = true) => {
   const c = priced ? card : plainCard;
   return ok({
@@ -84,7 +79,7 @@ const hpStore = (priced = true) => {
       ],
       banner: { photo: null },
       offers: [],
-      bestsellers: [],
+      bestsellers: [1, 2, 3].map((n) => c(n, { isBestseller: true })),
       newLaunches: [],
       bundles: [],
       showcase: {
@@ -99,24 +94,9 @@ const hpStore = (priced = true) => {
             photos: [],
             target: { type: 'groups', slugs: ['laptop'] },
           },
-          {
-            id: 'made-aio',
-            headline: 'HP all-in-ones',
-            sub: null,
-            image: null,
-            photos: [{ id: PH(2) }],
-            target: { type: 'groups', slugs: ['aio'] },
-          },
         ],
         sections: [
-          section('cat-laptop', { products: [1, 2, 3].map((n) => featured(n, c)) }),
-          section('gaming', {
-            kind: 'gaming',
-            title: 'Gaming',
-            color: '#8F3FE8',
-            target: { type: 'gaming' },
-            total: 6,
-          }),
+          section('cat-laptop'),
           section('line-hp-victus', {
             kind: 'line',
             title: 'HP Victus',
@@ -124,19 +104,6 @@ const hpStore = (priced = true) => {
             color: '#101010',
             target: { type: 'line', query: 'victus' },
             total: 5,
-          }),
-          section('cat-aio', {
-            title: 'All-in-ones',
-            groups: ['aio'],
-            total: 6,
-            target: { type: 'groups', slugs: ['aio'] },
-          }),
-          // review P1 point 33: a group of fewer than 4 models gets no band
-          section('cat-tablet', {
-            title: 'Tablets',
-            groups: ['laptop'],
-            total: 3,
-            target: { type: 'groups', slugs: ['laptop'] },
           }),
         ],
       },
@@ -156,107 +123,47 @@ async function open(m: Me) {
     ],
   });
   render(<App />);
-  await screen.findByRole('heading', { level: 1, name: 'Welcome to HP' });
-  return userEvent.setup();
+  await screen.findByRole('heading', { level: 1, name: 'HP' });
+  await screen.findByRole('heading', { name: /All products/ });
 }
 
-/** Review P1 point 34: the carousel and the bands are behind "About HP's range". */
-async function openRange(m: Me) {
-  const user = await open(m);
-  await user.click(await screen.findByRole('button', { name: "About HP's range" }));
-}
-
-describe('the brand store showcase (Ruling 423)', () => {
-  it('opens with "Welcome to HP", the official logo and the real count line', async () => {
+describe("the brand store header, as Amazon's (Ruling 440)", () => {
+  it("a white header: the official logo in its slot, the brand's name and the real count line", async () => {
     await open(as('owner'));
     const head = screen.getByRole('heading', { level: 1 }).closest('header')!;
     const logo = within(head).getByRole('img', { name: 'HP logo' });
     expect(logo.getAttribute('src')).toMatch(/\/catalogue\/brand-art\/logo-hp\.svg$/);
-    // Fable 24-11: one subtitle at every width (the tabs name the groups)
     expect(within(head).getByText('30 products · 2 categories')).toBeInTheDocument();
-    expect(within(head).queryByText(/Laptop, AIO/)).toBeNull();
     expect(document.title).toBe('HP | myGroNext');
+    // no "Welcome to" line, no dark stage or glow: the logo is the header's only picture
+    expect(screen.queryByText('Welcome to HP')).toBeNull();
+    expect(head.querySelector('.bsw-glow')).toBeNull();
+    expect(head.getAttribute('style') ?? '').not.toContain('glow');
+    const imgs = [...head.querySelectorAll('img')];
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const i of imgs) expect(i.getAttribute('src')).toMatch(/logo-hp\.svg$/);
   });
 
-  it('Ruling 433 (point 36): the header is the lit stage with the logo and the count, no lifestyle photo; a brand rule under the tabs', async () => {
+  it('no brand art anywhere in the store: no lifestyle scene, banner, carousel or "About" range', async () => {
     await open(as('owner'));
-    const head = screen.getByRole('heading', { level: 1 }).closest('header')!;
-    expect(head.style.getPropertyValue('--bsw-glow')).toBe('#0096D6');
-    expect(head.querySelector('.bsw-art')).toBeNull();
-    expect(head.querySelector('.bsw-glow')).toHaveAttribute('aria-hidden', 'true');
-    expect(head.querySelectorAll('img')).toHaveLength(
-      head.querySelectorAll('.bsw-logo img').length,
-    );
-    expect(head.querySelector('.bsw-logo img')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: "About HP's range" })).toBeNull();
+    for (const gone of ['HP highlights', 'Laptops', 'HP Victus', 'Gaming'])
+      expect(screen.queryByRole('region', { name: gone })).toBeNull();
+    const art = [...document.querySelectorAll('img')]
+      .map((i) => i.getAttribute('src') ?? '')
+      .filter((src) => src.includes('/brand-art/') && !/\/brand-art\/logo-/.test(src));
+    expect(art).toEqual([]);
+    expect(screen.queryByText(/seaside/)).toBeNull();
+    // the tabs bar is plain white: no brand-colour stripe
     const bar = screen.getByRole('navigation', { name: 'HP store menu' });
-    expect(bar).toHaveClass('has-rule');
-    expect(bar.style.getPropertyValue('--bs-rule')).toBe('#024AD8');
+    expect(bar.style.getPropertyValue('--bs-rule')).toBe('');
   });
 
-  it('review P1 point 34: the grid first; the carousel and bands only behind "About HP\'s range"', async () => {
+  it("the store's photos are catalogue photos only", async () => {
     await open(as('owner'));
-    await screen.findByRole('heading', { name: /All products/ });
-    expect(screen.queryByRole('region', { name: 'HP highlights' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Laptops' })).toBeNull();
-    const about = screen.getByRole('button', { name: "About HP's range" });
-    expect(about).toHaveAttribute('aria-expanded', 'false');
-    // the row sits under the grid
-    const grid = screen.getByRole('heading', { name: /All products/ });
-    expect(grid.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('review P1 points 32, 33: bands on white with a 4 px brand edge, only for 4+ models', async () => {
-    await openRange(as('owner'));
-    const laptops = screen.getByRole('region', { name: 'Laptops' });
-    expect(laptops.style.getPropertyValue('--bsc-edge')).toBe('#024AD8');
-    expect(laptops.style.getPropertyValue('--bsc-block')).toBe('');
-    expect(laptops.style.getPropertyValue('--bsc-band')).toBe('');
-    // no tint behind a product photo
-    expect(document.querySelector('.bsc-made[style]')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Tablets' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'All-in-ones' })).toBeInTheDocument();
-  });
-
-  it('Ruling 433 (point 36): no second picture: "About HP\'s range" opens the bands, no carousel', async () => {
-    await openRange(as('owner'));
-    expect(screen.queryByRole('region', { name: 'HP highlights' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Laptops' })).toBeInTheDocument();
-  });
-
-  it('bands: the name, a plain tagline, the yellow "Shop now" and featured cards', async () => {
-    await openRange(as('owner'));
-    const laptops = screen.getByRole('region', { name: 'Laptops' });
-    expect(within(laptops).getByText('24 models · 8 to 24 GB RAM')).toBeInTheDocument();
-    expect(within(laptops).getByRole('link', { name: 'Shop now: Laptops' })).toHaveAttribute(
-      'href',
-      '#products?group=laptop&brand=hp',
-    );
-    const cards = within(within(laptops).getByRole('list', { name: 'Laptops: featured' }));
-    // all three are sent; a phone (jsdom has no width) shows two
-    expect(cards.getAllByRole('listitem', { hidden: true })).toHaveLength(3);
-    expect(cards.getAllByRole('listitem')).toHaveLength(2);
-    expect(cards.getByText('HP 15-FD061TU')).toBeInTheDocument();
-    expect(cards.getAllByText('Core i3 · 8 GB · 512 GB SSD · 15.6"')).toHaveLength(3);
-    expect(cards.getAllByText('₹54,990')).toHaveLength(3);
-    expect(within(laptops).getByRole('link', { name: /See all 24/ })).toBeInTheDocument();
-    // Gaming opens the brand's gaming list (the specs, not the word); the line strip its line
-    expect(
-      within(screen.getByRole('region', { name: 'Gaming' })).getByRole('link', {
-        name: 'Shop now: Gaming',
-      }),
-    ).toHaveAttribute('href', '#products?q=gaming&brand=hp');
-    expect(
-      within(screen.getByRole('region', { name: 'HP Victus' })).getByRole('link', {
-        name: 'Shop now: HP Victus',
-      }),
-    ).toHaveAttribute('href', '#products?q=victus&brand=hp');
-  });
-
-  it('a role without prices sees no figure on the featured cards', async () => {
-    await openRange(as('viewer'));
-    const laptops = screen.getByRole('region', { name: 'Laptops' });
-    expect(within(laptops).queryByText('₹54,990')).toBeNull();
-    expect(within(laptops).queryByRole('button', { name: /Add .* to cart/ })).toBeNull();
+    const srcs = [...document.querySelectorAll('.bs img')].map((i) => i.getAttribute('src') ?? '');
+    expect(srcs.length).toBeGreaterThan(3);
+    for (const src of srcs) expect(src).toMatch(/\/catalogue\/(photos\/|brand-art\/logo-)/);
   });
 });
 

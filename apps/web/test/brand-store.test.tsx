@@ -121,27 +121,32 @@ describe('the brand store page (Ruling 418)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open search' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: /All products/ });
-    // review P1 point 34: header, tabs, then the grid; no offers block, category tiles or
-    // Bestsellers / New launches / Bundles rails above it
-    const titles = screen
-      .getAllByRole('heading', { level: 2 })
-      .map((h) => h.textContent?.replace(/\s*\d+ products?$/, ''));
+    // Ruling 440 (as amazon.in/stores/HP): Shop by category, Bestsellers, New launches, then the
+    // grid and the letters; no offers block, no Bundles row, no "About" range
     await waitFor(() =>
       expect(
         screen
           .getAllByRole('heading', { level: 2 })
           .map((h) => h.textContent?.replace(/\s*\d+ products?$/, '')),
-      ).toEqual(['All products', 'Letters']),
+      ).toEqual(['Shop by category', 'Bestsellers', 'New launches', 'All products', 'Letters']),
     );
-    expect(titles[0]).toBe('All products');
-    for (const gone of [
-      'Customer offers',
-      'Shop by category',
-      'Bestsellers',
-      'New launches',
-      'Bundles',
-    ])
+    for (const gone of ['Customer offers', 'Bundles'])
       expect(screen.queryByRole('region', { name: gone })).toBeNull();
+    expect(screen.queryByRole('button', { name: /About Nimbus/ })).toBeNull();
+    // a tile per group: its real catalogue photo, or the honest grey box with the category's
+    // outline icon (never a made-up picture); its name and the real count
+    const tiles = within(screen.getByRole('region', { name: 'Shop by category' }));
+    const laptops = tiles.getByRole('button', { name: /Laptops/ });
+    expect(laptops).toHaveTextContent('9 products');
+    expect(laptops.querySelector('img')?.getAttribute('src')).toContain(PH(1));
+    const monitors = tiles.getByRole('button', { name: /Monitors/ });
+    expect(monitors.querySelector('img')).toBeNull();
+    expect(monitors.querySelector('.ph-glyph')).not.toBeNull();
+    // the rows: product cards, a product in one row only (card 3 stays a Bestseller)
+    const best = within(screen.getByRole('list', { name: 'Bestsellers' }));
+    expect(best.getAllByRole('link', { name: /./ }).length).toBeGreaterThanOrEqual(3);
+    const fresh = screen.getByRole('list', { name: 'New launches' });
+    expect(within(fresh).getAllByRole('listitem')).toHaveLength(3);
     // the grid carries the sort and the filters
     expect(screen.getByText('Sort by')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Filters/ })).toHaveAttribute(
@@ -235,6 +240,28 @@ describe('the brand store page (Ruling 418)', () => {
     await user.click(screen.getByRole('tab', { name: 'All' }));
     expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
     expect(f.sent('GET', '/catalogue/brands/nimbus?group=monitors')).toHaveLength(1);
+  });
+
+  it('Ruling 440: a "Shop by category" tile opens its group, as its tab does', async () => {
+    f.api({
+      'GET /catalogue/brands/nimbus': [store()],
+      'GET /catalogue/brands/nimbus?group=laptops': [
+        store({ total: 9, bestsellers: [], newLaunches: [], bundles: [] }),
+      ],
+      'GET /catalogue/products?brand=nimbus&sort=newest': [all()],
+      'GET /catalogue/products?group=laptops&brand=nimbus&sort=newest': [catList([card(7)])],
+      'GET /letters': [LETTERS],
+    });
+    const user = await open('#brand/nimbus', as('purchaser'));
+    const tiles = within(await screen.findByRole('region', { name: 'Shop by category' }));
+    await user.click(tiles.getByRole('button', { name: /Laptops/ }));
+    expect(screen.getByRole('tab', { name: 'Laptops' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('heading', { level: 2, name: /^Laptops/ })).toBeInTheDocument();
+    // a picked group has no tiles
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Shop by category' })).toBeNull(),
+    );
+    expect(usage.pending().some((e) => e.section === 'groups')).toBe(true);
   });
 
   it('records brand_view once, and the section followed on brand_view', async () => {

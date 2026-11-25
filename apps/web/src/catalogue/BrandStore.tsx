@@ -13,6 +13,7 @@ import {
 import {
   BRAND,
   BRAND_STORE_LETTERS,
+  BRAND_STORE_TILES_MAX,
   BRAND_STORE_TITLE,
   LettersResponse,
   NO_PRICE_ROLE as NO_PRICE,
@@ -31,10 +32,9 @@ import {
   sortAllowed,
   wordmark,
   kitByKey,
-  welcomeTitle,
-  storeBands,
-  aboutRangeLabel,
-  storeStage,
+  brandRails,
+  brandSectionQuery,
+  storeCardBadges,
   type BrandStore as Store,
   type BrandStoreSection,
   type ProductCard as Card,
@@ -49,8 +49,8 @@ import { useMe } from '../session';
 import { recordUsage, useUsageView } from '../usage';
 import { OfferCard } from './OfferCard';
 import { BrandLogo } from './BrandLogo';
-import { ShowcaseBanners } from './BrandShowcase';
-import { CatalogueAsOf, CatalogueNotice, ProductCard } from './ProductCard';
+import { CATEGORY_GLYPH } from './CategoryGrid';
+import { CatalogueAsOf, CatalogueNotice, Photo, ProductCard } from './ProductCard';
 import { listHash, productsPath, useBrandStore, useCatalogueQuery } from './useCatalogue';
 import './brand-store.css';
 
@@ -296,20 +296,41 @@ function SearchForm({
 }
 
 /**
- * Ruling 421: the brand panel (Amazon's store header without the lifestyle art): the wordmark
- * tile, the brand's name and the real count line. Review P1 point 34: no photo per group here
- * (the tabs are the store's one category row).
+ * Ruling 440 (as amazon.in/stores/HP): a plain white header: the brand's official logo in a
+ * 1 px logo slot (the wordmark tile for a brand without a logo file), the brand's name and the
+ * real count line. No stage, glow, brand art or "Welcome to" line.
  */
 function StoreHero({ d }: { d: Store }) {
   const priced = can(useMe().role, 'catalogue.price');
   const kit = kitByKey(d.showcase.kit ?? '');
-  if (kit !== null) return <WelcomeHeader d={d} priced={priced} />;
+  const name = kit?.name ?? d.brand.name;
+  const hasLogo = d.showcase.logo !== null || (kit !== null && kit.logo !== null);
   return (
     <header className="mod bs-hero" aria-labelledby="t-brand">
-      <Wordmark name={d.brand.name} />
+      {hasLogo ? (
+        <span className="bs-logo">
+          {/* two sizes: the phone's slot and the wide screen's */}
+          <BrandLogo
+            slug={d.brand.slug}
+            box={{ w: 84, h: 42 }}
+            fill={0.8}
+            src={d.showcase.logo}
+            className="blogo bs-logo-s"
+          />
+          <BrandLogo
+            slug={d.brand.slug}
+            box={{ w: 112, h: 56 }}
+            fill={0.8}
+            src={d.showcase.logo}
+            className="blogo bs-logo-l"
+          />
+        </span>
+      ) : (
+        <Wordmark name={name} />
+      )}
       <div className="bs-id">
         <h1 id="t-brand" className="bs-name" tabIndex={-1}>
-          {d.brand.name}
+          {name}
         </h1>
         {/* Fable 24-11: one subtitle at every width (the tabs name the groups) */}
         <p className="bs-line">{brandCountLineShort(d)}</p>
@@ -319,62 +340,64 @@ function StoreHero({ d }: { d: Store }) {
   );
 }
 
-/** Today's date (local), for the store header's picture of the day. */
-const today = (): string => {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
-
 /**
- * Ruling 423: Amazon's "Welcome to HP": the brand's official logo, the big bold title and the
- * real count line. Ruling 429 (Showroom Phase 3): on a stage, 160 px on a phone and 240 px on a
- * computer: the brand's own key visual (never the one its carousel shows) under the dark scrim,
- * or a lit stage (#0B0F14 and the brand's glow) with none; the logo on a white chip. A brand
- * without a logo keeps its wordmark tile.
+ * Ruling 440: "Shop by category", a tile per group: its real catalogue photo on white (or the
+ * honest grey box with the category's outline icon), its name and the real count. A tile opens
+ * its group, as its tab does.
  */
-function WelcomeHeader({ d, priced }: { d: Store; priced: boolean }) {
-  const kit = kitByKey(d.showcase.kit ?? '')!;
-  // Ruling 433 (review point 36): the stage's colours only; no lifestyle picture leads the store
-  const stage = storeStage(kit.key, [], today());
-  // two sizes: the phone's chip and the wide screen's
-  const logo = (
-    <>
-      <BrandLogo
-        slug={d.brand.slug}
-        box={{ w: 84, h: 28 }}
-        fill={0.8}
-        src={d.showcase.logo}
-        className="blogo bsw-logo-s"
-      />
-      <BrandLogo
-        slug={d.brand.slug}
-        box={{ w: 120, h: 40 }}
-        fill={0.8}
-        src={d.showcase.logo}
-        className="blogo bsw-logo-l"
-      />
-    </>
-  );
+function CategoryTiles({ d, onGroup }: { d: Store; onGroup: (g: string) => void }) {
+  const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
+  const tiles = d.groups.slice(0, BRAND_STORE_TILES_MAX);
   return (
-    <header
-      className="mod bs-hero bsw"
-      aria-labelledby="t-brand"
-      style={{ '--bsw-glow': stage.glow } as CSSProperties}
-    >
-      <span className="bsw-glow" aria-hidden="true" />
-      <span className="bsw-logo">
-        {d.showcase.logo || kit.logo !== null ? logo : <Wordmark name={kit.name} />}
-      </span>
-      <div className="bs-id">
-        <h1 id="t-brand" className="bsw-title" tabIndex={-1}>
-          {welcomeTitle(kit.name)}
-        </h1>
-        {/* Fable 24-11: one subtitle at every width (the tabs name the groups) */}
-        <p className="bs-line">{brandCountLineShort(d)}</p>
-        {!priced && <p className="bs-note">{NO_PRICE}</p>}
-      </div>
-    </header>
+    <section className="mod bs-sec" aria-labelledby="h-bs-groups">
+      <SectionHeader id="h-bs-groups" title={BRAND_STORE_TITLE.groups} />
+      <ul className={cx('bs-tiles', tiles.length === 3 && 'is-three')}>
+        {tiles.map((g) => (
+          <li key={g.slug}>
+            <button type="button" onClick={() => onGroup(g.slug)}>
+              <Photo id={g.photo?.id} alt="" glyph={glyph} />
+              <span className="bs-tile-name">{g.name}</span>
+              <span className="bs-tile-n">{productsText(g.count)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Ruling 440: a row of product cards (Bestsellers, New launches), "See all" on its list. */
+function StoreRail({
+  slug,
+  section,
+  items,
+  mark,
+}: {
+  slug: string;
+  section: 'bestsellers' | 'new';
+  items: readonly Card[];
+  mark: () => void;
+}) {
+  const id = `h-bs-${section}`;
+  const q = brandSectionQuery(slug, section);
+  return (
+    <section className="mod bs-sec bs-rail" aria-labelledby={id} onClickCapture={mark}>
+      <SectionHeader
+        id={id}
+        title={BRAND_STORE_TITLE[section]}
+        href={q ? listHash(q) : undefined}
+      />
+      <ul className="prail" aria-label={BRAND_STORE_TITLE[section]}>
+        {items.map((p, i) => (
+          <ProductCard
+            key={p.id}
+            p={p}
+            badges={storeCardBadges(p, section)}
+            prefetch={i < PREFETCH_MAX}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -418,8 +441,6 @@ function StoreBar({
     e.preventDefault();
     all[(at + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]?.focus();
   };
-  // Ruling 429: a 3 px rule in the brand's colour under the tabs (a brand with a kit)
-  const rule = kitByKey(d.showcase.kit ?? '')?.color ?? null;
   // review P1 (Fable 24-11): when the row scrolls, a fade and a "more" chevron at its edge say so
   const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
@@ -437,11 +458,7 @@ function StoreBar({
   }, [tabs.length]);
 
   return (
-    <nav
-      className={cx('bs-bar', open && 'is-searching', rule !== null && 'has-rule')}
-      aria-label={`${d.brand.name} store menu`}
-      style={rule !== null ? ({ '--bs-rule': rule } as CSSProperties) : undefined}
-    >
+    <nav className={cx('bs-bar', open && 'is-searching')} aria-label={`${d.brand.name} store menu`}>
       <div className={cx('bs-tabs-box', more && 'has-more')}>
         <div ref={scroller} className="bs-tabs-wrap">
           <div
@@ -503,18 +520,16 @@ function StoreBar({
 }
 
 /**
- * Ruling 418, as Amazon's brand stores (Ruling 421; `#brand/<slug>`). Review P1 points 32-35:
- * the brand panel, the sticky store bar (tabs and search), then the grid with its sort and
- * filters ("All products", or the picked group); under it "About <brand>'s range" opens the
- * bands (Ruling 433: no carousel) (a band only for 4+ models; none in a store under 8 products), then the
- * brand's latest letters. The brand's customer offers are only on the "Customer offers" tab. No
- * Bestsellers / New launches / Bundles rails (the sort and filters do it). Prices only for price
- * roles; never stock; no ratings.
+ * Ruling 418, as Amazon's brand stores (Rulings 421, 440; `#brand/<slug>`): the white header
+ * (logo, name, count), the sticky store bar (tabs and search), then "Shop by category" (a real
+ * catalogue photo per group), the Bestsellers and New launches rows, the grid with its sort and
+ * filters ("All products", or the picked group) and the brand's latest letters. No brand art,
+ * stage or "About" range (Ruling 440). The brand's customer offers are only on the "Customer
+ * offers" tab. Prices only for price roles; never stock; no ratings.
  */
 export function BrandStorePage({ slug }: { slug: string }) {
   const [group, setGroup] = useState<string | undefined>(undefined);
   const [offers, setOffers] = useState(false);
-  const [about, setAbout] = useState(false);
   const q = useBrandStore(slug, group);
   // The last store shown stays while a tab's narrower read loads.
   const [last, setLast] = useState<{ d: Store; asOf: string } | null>(null);
@@ -541,7 +556,7 @@ export function BrandStorePage({ slug }: { slug: string }) {
     group,
     offers ? 'offers' : 'grid',
   );
-  const bands = storeBands(d, group);
+  const rails = brandRails(d);
   const picked = d.groups.find((g) => g.slug === group);
   // Back to the top of the store's content when the bar is stuck (no jump otherwise).
   const toContent = () => {
@@ -594,6 +609,18 @@ export function BrandStorePage({ slug }: { slug: string }) {
           </ul>
         </section>
       )}
+      {sections.includes('groups') && <CategoryTiles d={d} onGroup={onGroup} />}
+      {sections.includes('bestsellers') && (
+        <StoreRail
+          slug={slug}
+          section="bestsellers"
+          items={rails.bestsellers}
+          mark={() => mark('bestsellers')}
+        />
+      )}
+      {sections.includes('new') && (
+        <StoreRail slug={slug} section="new" items={rails.newLaunches} mark={() => mark('new')} />
+      )}
       {sections.includes('all') && (
         <AllProducts
           slug={slug}
@@ -602,28 +629,6 @@ export function BrandStorePage({ slug }: { slug: string }) {
           total={d.total}
           mark={() => mark('all')}
         />
-      )}
-      {sections.includes('showcase') && (
-        <section className="mod bs-sec bs-about" aria-label={aboutRangeLabel(d.brand.name)}>
-          <button
-            type="button"
-            className="bs-about-open"
-            aria-expanded={about}
-            aria-controls="bs-range"
-            onClick={() => {
-              mark('showcase');
-              setAbout((v) => !v);
-            }}
-          >
-            <span>{aboutRangeLabel(d.brand.name)}</span>
-            <Icon name="chevron" size={18} className="bs-about-chev" />
-          </button>
-          {about && (
-            <div id="bs-range" className="bs-range">
-              <ShowcaseBanners d={d} sections={bands} mark={() => mark('showcase')} />
-            </div>
-          )}
-        </section>
       )}
       {sections.includes('letters') && letters && (
         <section

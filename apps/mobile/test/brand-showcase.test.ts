@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type {
   BrandStore,
-  FeaturedCard,
   OfferCard,
   ShowcaseSection,
   ShowcaseSlide,
@@ -52,13 +49,13 @@ vi.mock('@mygronext/shared', async (orig) => {
   };
 });
 
-/* Ruling 423: the phone's rich brand store. Synthetic products and figures; HP's real kit. */
+/* Ruling 440: the phone's brand store header and its pictures (catalogue photos and the official
+   logo only). Synthetic products and figures; HP's real kit. The API still sends the brand art
+   (slides and bands) for older apps; this app shows none of it. */
 
-const shared = await import('@mygronext/shared');
 const ui = await import('../src/shop/ui');
 const ord = await import('../src/ordering/ui');
 const bs = await import('../src/shop/BrandStoreScreen');
-const sc = await import('../src/shop/BrandShowcase');
 const bl = await import('../src/shop/BrandLogo');
 
 const LEAVES = new Set<unknown>([
@@ -68,7 +65,6 @@ const LEAVES = new Set<unknown>([
   ui.UpdatedLine,
   ui.BackRow,
   ord.QuickAdd,
-  sc.HeroCarousel,
   bl.ArtPicture,
 ]);
 
@@ -105,22 +101,6 @@ const textOf = (node: unknown): string => {
 const flat = (st: unknown) => flatten(st as never);
 
 const PHOTO = { id: '7b000000-0000-4000-8000-0000000000aa' };
-const feat = (n: number, over: Partial<FeaturedCard> = {}): FeaturedCard => ({
-  id: `7b000000-0000-4000-8000-00000000001${n}`,
-  name: `Laptop HP 15-FD06${n}TU (I3-1315U/8Gb/512Gb Ssd/15.6" FHD/W11/Silver)`,
-  title: `HP 15-FD06${n}TU`,
-  specLine: 'Core i3 · 8 GB · 512 GB SSD · 15.6"',
-  brand: 'HP',
-  model: null,
-  photo: PHOTO,
-  price: { amountInclGst: '41990.00', from: null },
-  isNew: false,
-  bundle: null,
-  offerCount: 0,
-  isBestseller: false,
-  isBack: false,
-  ...over,
-});
 const art = {
   wide: '/catalogue/brand-art/hp-laptop-1-1600.webp',
   narrow: '/catalogue/brand-art/hp-laptop-1-800.webp',
@@ -143,7 +123,7 @@ const laptops: ShowcaseSection = {
   image: art,
   photos: [PHOTO],
   groups: ['laptop'],
-  products: [feat(1), feat(2), feat(3)],
+  products: [],
   total: 21,
   target: { type: 'groups', slugs: ['laptop'] },
 };
@@ -157,7 +137,7 @@ const victus: ShowcaseSection = {
   image: null,
   photos: [PHOTO],
   groups: ['laptop'],
-  products: [feat(4)],
+  products: [],
   total: 5,
   target: { type: 'line', query: 'victus' },
 };
@@ -167,7 +147,7 @@ const aio: ShowcaseSection = {
   title: 'All-in-ones',
   image: null,
   groups: ['aio'],
-  products: [feat(5)],
+  products: [],
   total: 5,
   target: { type: 'groups', slugs: ['aio'] },
 };
@@ -220,14 +200,11 @@ function view(
   opts: {
     role?: 'owner' | 'viewer';
     group?: string;
-    addable?: boolean;
-    about?: boolean;
     offers?: boolean;
   } = {},
 ) {
   const nav = { open: vi.fn(), back: vi.fn(), backLabel: 'Shop' };
   const mark = vi.fn();
-  const onAbout = vi.fn();
   const tree = expand(
     createElement(bs.BrandStoreView, {
       d: store(over),
@@ -238,50 +215,36 @@ function view(
       letters: null,
       mark,
       search: { open: false, words: '', setOpen: vi.fn(), setWords: vi.fn() },
-      about: opts.about ?? true,
       offers: opts.offers ?? false,
-      onAbout,
       onOffers: vi.fn(),
-      addable: opts.addable ?? true,
       all: (total: number) => createElement('AllProducts', { total }),
     }) as ReactElement,
   );
-  return { tree, nav, mark, onAbout };
+  return { tree, nav, mark };
 }
-const pressLabel = (tree: unknown, label: string) => {
-  const el = all(tree).find((e) => e.props['onPress'] && e.props['accessibilityLabel'] === label);
-  if (!el) throw new Error(`no ${label}`);
-  (el.props['onPress'] as () => void)();
-};
-
-const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
-
-describe('the "Welcome to HP" header (Ruling 423)', () => {
-  it('the logo, the big title, the count line and the brand-colour shape', () => {
+describe("the store header, as Amazon's (Ruling 440)", () => {
+  it('white: the official logo in its slot, the name and the count line; no stage, glow or "Welcome"', () => {
     const { tree } = view();
     const text = textOf(tree);
-    expect(text).toContain('Welcome to HP');
+    expect(text).not.toContain('Welcome to');
+    expect(text).toContain('HP');
     expect(text).toContain('32 products · 2 categories');
     const logo = all(tree).find((e) => e.type === bl.ArtPicture && e.props['label'] === 'HP logo');
     expect(logo?.props['uri']).toBe('/catalogue/brand-art/logo-hp.png');
-    // optical size: inside the 72 x 44 box
     const st = logo?.props['style'] as { width: number; height: number };
-    expect(st.width).toBeLessThanOrEqual(72);
+    expect(st.width).toBeLessThanOrEqual(84);
     expect(st.height).toBeLessThanOrEqual(44);
-    // Ruling 433 (review point 36): the header is the lit stage only: no lifestyle photo
-    const ids = all(tree)
+    // no gradient stage or glow anywhere but the tabs' scroll fade
+    const grads = all(tree)
       .filter((e) => e.type === 'LinearGradient' || e.type === 'RadialGradient')
       .map((e) => e.props['id']);
-    expect(ids).toContain('bsw-glow');
-    expect(ids).not.toContain('bsw-scrim');
-    expect(src('shop/BrandShowcase.tsx')).not.toMatch(/stg\.art/);
-    // the store bar: a 3 px rule in HP blue under the tabs
-    const rule = all(tree).find(
-      (e) => e.type === 'View' && flat(e.props['style'])?.['borderBottomColor'] === '#024AD8',
-    );
-    expect(flat(rule?.props['style'])?.['borderBottomWidth']).toBe(3);
-    // the old wordmark panel is gone
-    expect(text).not.toMatch(/^\s*HP\s+34 products/);
+    expect(grads.filter((id) => id !== 'bs-tabs-fade')).toEqual([]);
+    // no brand-colour stripe under the tabs
+    expect(
+      all(tree).some(
+        (e) => e.type === 'View' && flat(e.props['style'])?.['borderBottomColor'] === '#024AD8',
+      ),
+    ).toBe(false);
   });
 
   it("GroNext's override logo comes first; a viewer still sees the no-price line", () => {
@@ -294,223 +257,23 @@ describe('the "Welcome to HP" header (Ruling 423)', () => {
     expect(textOf(tree)).toContain('Prices are not shown on this login');
   });
 
-  it('a kit without a logo file keeps its wordmark tile; no kit keeps the old panel', () => {
+  it('a brand without a logo file keeps its wordmark tile (text, never a picture)', () => {
     const midea = view({
       brand: { slug: 'midea', name: 'Midea', code: 'B0100' },
       showcase: showcase({ kit: 'midea', slides: [], sections: [] }),
     });
-    expect(textOf(midea.tree)).toContain('Welcome to Midea');
-    // no logo file: no logo picture (the stage's key visual is not one)
-    expect(
-      all(midea.tree).some(
-        (e) => e.type === bl.ArtPicture && String(e.props['label']).includes('logo'),
-      ),
-    ).toBe(false);
-    const nova = view({
-      brand: { slug: 'nova', name: 'Nova', code: 'NOV' },
-      showcase: showcase({ kit: null, slides: [], sections: [] }),
-    });
-    expect(textOf(nova.tree)).not.toContain('Welcome to');
-    expect(textOf(nova.tree)).toContain('Nova');
-  });
-});
-
-describe('the store with its showcase', () => {
-  const kidsOf = (tree: unknown) => {
-    const scroll = all(tree).find((e) => e.type === 'ScrollView' && e.props['stickyHeaderIndices']);
-    return (scroll?.props.children as unknown[]).flat().filter(Boolean) as El[];
-  };
-
-  it('review P1 point 34: header, bar, the grid, then "About HP\'s range" (closed by default)', () => {
-    const shut = view({}, { about: false });
-    const kids = kidsOf(shut.tree);
-    expect(textOf(kids[2])).toContain('Laptop'); // the pinned bar is still child 2
-    expect(kids[3]?.type).toBe('AllProducts');
-    const about = all(shut.tree).find(
-      (e) => e.props['onPress'] && e.props['accessibilityLabel'] === "About HP's range",
-    );
-    expect(about?.props['accessibilityState']).toEqual({ expanded: false });
-    expect(all(shut.tree).some((e) => e.type === sc.HeroCarousel)).toBe(false);
-    expect(textOf(shut.tree)).not.toContain('Shop now');
-    // the offers are on their tab only (review P1 point 35)
-    expect(textOf(shut.tree)).not.toContain('Festive card offer');
-    pressLabel(shut.tree, "About HP's range");
-    expect(shut.onAbout).toHaveBeenCalled();
-    expect(shut.mark).toHaveBeenCalledWith('showcase');
-    // open: the bands under the grid; Ruling 433 (point 36): no carousel (no second picture)
-    const open = kidsOf(view().tree);
-    const grid = open.findIndex((k) => k.type === 'AllProducts');
-    const band = open.findIndex((k) => textOf(k).includes('Shop now'));
-    expect(open.some((k) => k.type === sc.HeroCarousel)).toBe(false);
-    expect(grid < band).toBe(true);
-    expect(textOf(view().tree)).not.toContain('Shop by category');
+    expect(textOf(midea.tree)).toContain('Midea');
+    expect(all(midea.tree).some((e) => e.type === bl.ArtPicture)).toBe(false);
   });
 
-  it('a picked group hides the slides and the bands of other groups', () => {
-    const { tree } = view({}, { group: 'aio' });
-    expect(all(tree).some((e) => e.type === sc.HeroCarousel)).toBe(false);
+  it('no brand art in the store: no slides, bands, "Shop now" or "About" range', () => {
+    const { tree } = view();
     const text = textOf(tree);
-    expect(text).toContain('All-in-ones');
-    expect(text).not.toContain('Laptops');
-  });
-
-  it('review P1 point 33: a band only for 4+ models; a store under 8 products has no range', () => {
-    const few = { ...aio, key: 'cat-few', title: 'Monitors', total: 3, groups: ['laptop'] };
-    const { tree } = view({ showcase: showcase({ sections: [laptops, few] }) });
-    expect(textOf(tree)).not.toContain('Monitors');
-    const small = view({
-      total: 6,
-      groups: [{ slug: 'laptop', name: 'Laptop', count: 6, photo: null }],
-    });
-    expect(all(small.tree).some((e) => e.props['accessibilityLabel'] === "About HP's range")).toBe(
-      false,
-    );
-    expect(textOf(small.tree)).not.toContain('Shop now');
-  });
-
-  it('review P1 point 32: a band on white, the brand colour only as a 4 px left edge', () => {
-    const { tree, nav, mark } = view();
-    const title = all(tree).find((e) => e.type === 'Text' && e.props.children === 'Laptops');
-    expect((flat(title?.props['style']) as { color: string }).color).toBe('#0F1111');
-    const banners = all(tree).filter(
-      (e) =>
-        e.type === 'View' &&
-        (flat(e.props['style']) as { borderLeftWidth?: number }).borderLeftWidth === 4,
-    );
-    expect(banners.length).toBe(3);
-    for (const b of banners) {
-      const st = flat(b.props['style']) as { backgroundColor?: string; borderLeftColor?: string };
-      expect(st.backgroundColor).toBe('#FFFFFF');
-    }
-    expect((flat(banners[0]?.props['style']) as { borderLeftColor: string }).borderLeftColor).toBe(
-      '#024AD8',
-    );
-    // no colour anywhere else: no view in the brand's colour, no gradient
-    const coloured = all(tree).filter((e) => {
-      const st = flat(e.props['style']) as { backgroundColor?: string } | undefined;
-      return st?.backgroundColor === '#024AD8' || st?.backgroundColor === '#101010';
-    });
-    expect(coloured).toHaveLength(0);
-    expect(textOf(tree)).toContain('21 models · 8 to 24 GB RAM');
-    pressLabel(tree, 'Shop now: Laptops');
-    expect(nav.open).toHaveBeenLastCalledWith({
-      name: 'products',
-      query: { brand: 'hp', group: 'laptop' },
-    });
-    expect(mark).toHaveBeenCalledWith('showcase');
-    // two featured cards on a phone, then See all
-    expect(textOf(tree)).toContain('HP 15-FD061TU');
-    expect(textOf(tree)).toContain('HP 15-FD062TU');
-    expect(textOf(tree)).not.toContain('HP 15-FD063TU');
-    pressLabel(tree, 'See all 21: Laptops');
-    expect(nav.open).toHaveBeenCalledTimes(2);
-  });
-
-  it('a line band (HP Victus) is the same white band and opens the line', () => {
-    const { tree, nav } = view();
-    const victusTitle = all(tree).find(
-      (e) => e.type === 'Text' && e.props.children === 'HP Victus',
-    );
-    expect((flat(victusTitle?.props['style']) as { color: string }).color).toBe('#0F1111');
-    pressLabel(tree, 'Shop now: HP Victus');
-    expect(nav.open).toHaveBeenLastCalledWith({
-      name: 'products',
-      query: { brand: 'hp', q: 'victus' },
-    });
-  });
-
-  it('a featured card: big name, spec line, price incl. GST, Add to cart; opens the product', () => {
-    const { tree, nav } = view();
-    const text = textOf(tree);
-    expect(text).toContain('Core i3 · 8 GB · 512 GB SSD · 15.6"');
-    expect(text).toContain('incl. GST');
-    expect(text).not.toMatch(/Buy for|★|rating|Follow|Share/);
-    const adds = all(tree).filter((e) => e.type === ord.QuickAdd);
-    expect(adds.length).toBe(4); // 2 laptops, 1 Victus, 1 AIO: each card with a price
-    pressLabel(tree, feat(1).name);
-    expect(nav.open).toHaveBeenLastCalledWith({ name: 'product', id: feat(1).id });
-  });
-
-  it('a viewer (no price) or ordering off: no Add to cart', () => {
-    const { tree } = view(
-      {
-        showcase: showcase({
-          sections: [{ ...laptops, products: [feat(1, { price: undefined })] }],
-        }),
-      },
-      { role: 'viewer' },
-    );
-    expect(all(tree).some((e) => e.type === ord.QuickAdd)).toBe(false);
-    const off = view({}, { addable: false });
-    expect(all(off.tree).some((e) => e.type === ord.QuickAdd)).toBe(false);
-  });
-
-  it('a designed band (no art) shows one big real product photo on the light grey, never tinted', () => {
-    const { tree } = view({}, { group: 'aio' });
-    expect(all(tree).filter((e) => e.type === ui.Photo).length).toBeGreaterThan(0);
-    const greys = all(tree).filter(
-      (e) =>
-        (flat(e.props['style']) as { backgroundColor?: string } | undefined)?.backgroundColor ===
-        '#F7F7F7',
-    );
-    expect(greys.length).toBeGreaterThan(0);
-  });
-});
-
-describe('the hero slides', () => {
-  const kit = shared.kitByKey('hp');
-  const draw = (slides: ShowcaseSlide[], index = 0) => {
-    const onOpen = vi.fn();
-    const onIndex = vi.fn();
-    const tree = expand(
-      createElement(sc.HeroCarouselView, { slides, kit, width: 390, index, onOpen, onIndex }),
-    );
-    return { tree, onOpen, onIndex };
-  };
-
-  it('art without words: our headline over a scrim and a See products pill; tap opens it', () => {
-    const { tree, onOpen } = draw([slide(), slide({ id: 'art-2', headline: 'HP gaming' })], 1);
-    const text = textOf(tree);
-    expect(text).toContain('HP laptops');
-    expect(text).toContain('See products');
-    const pic = all(tree).find((e) => e.type === bl.ArtPicture);
-    expect(pic?.props['uri']).toBe(art.narrow);
-    expect(pic?.props['label']).toBe(art.alt);
-    const dots = all(tree).filter(
-      (e) => e.type === 'View' && (flat(e.props['style']) as { width?: number }).width === 20,
-    );
-    expect(dots).toHaveLength(1);
-    pressLabel(tree, 'HP gaming. See products');
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'art-2' }));
-  });
-
-  it("art with the brand's own words: none of ours over it, the pill on the other side", () => {
-    const { tree } = draw([
-      slide({ image: { ...art, hasText: true, textSide: 'left' }, headline: 'HP laptops' }),
-    ]);
-    const texts = all(tree)
-      .filter((e) => e.type === 'Text')
-      .map((e) => textOf(e));
-    expect(texts).toEqual(['See products']);
-    const pill = all(tree).findLast((e) => e.type === 'View' && textOf(e) === 'See products');
-    expect((flat(pill?.props['style']) as { right?: number }).right).toBe(16);
-  });
-
-  it('review P1 point 32: a designed slide: real product photos on the light grey, ink words', () => {
-    const { tree } = draw([slide({ image: null, photos: [PHOTO] })]);
-    expect(all(tree).filter((e) => e.type === 'Stop')).toHaveLength(0);
-    const head = all(tree).find((e) => e.type === 'Text' && e.props.children === 'HP laptops');
-    expect((flat(head?.props['style']) as { color: string }).color).toBe('#0F1111');
-    expect(all(tree).filter((e) => e.type === ui.Photo)).toHaveLength(1);
-    expect(
-      all(tree).some(
-        (e) => e.type === 'View' && (flat(e.props['style']) as { width?: number }).width === 20,
-      ),
-    ).toBe(false);
-  });
-
-  it('no slides: nothing', () => {
-    expect(draw([]).tree).toBeNull();
+    for (const gone of ['Shop now', 'See products', "About HP's range", 'HP Victus', 'All-in-ones'])
+      expect(text).not.toContain(gone);
+    const pics = all(tree).filter((e) => e.type === bl.ArtPicture || e.type === bl.FocalArt);
+    expect(pics.map((e) => e.props['label'])).toEqual(['HP logo']);
+    expect(text).not.toContain('Festive card offer');
   });
 });
 
