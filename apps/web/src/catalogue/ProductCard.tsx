@@ -14,6 +14,7 @@ import {
   type ProductBadge,
   type ProductPrice,
   type PriceWithheld,
+  type CategoryCode,
 } from '@mygronext/shared';
 import { istParts } from '../account/format';
 import { ErrorState } from '../account/EmptyState';
@@ -27,6 +28,14 @@ import { BadgeList, CardBadges } from './Badges';
 import { AskPrice, onRequest } from './AskPrice';
 import './catalogue.css';
 import './filters.css';
+
+/** A neutral glyph per category, for groups and products that have no photo yet. */
+export const CATEGORY_GLYPH: Readonly<Record<CategoryCode, IconName>> = {
+  IT: 'laptop',
+  CE: 'tv',
+  SDA: 'appliance',
+  OTHER: 'box',
+};
 
 /** Price words are shared with the app (`@mygronext/shared` catalogue-view). */
 export { NO_PRICE_ROLE, PRICE_ORDER_OFF, WITHHELD_TEXT, rupees, withText };
@@ -314,7 +323,13 @@ export function ProductCard({
     <li className={cx('pc', row && 'pc-row')}>
       <a href={productHash(p.id)} onMouseEnter={() => ahead(p.id)} onFocus={() => ahead(p.id)}>
         <span className="pc-art">
-          <Photo id={p.photo?.id} alt={p.name} eager={eager} />
+          {/* Ruling 440: no photo: the grey box with the category's outline icon, never a picture */}
+          <Photo
+            id={p.photo?.id}
+            alt={p.name}
+            eager={eager}
+            glyph={p.category ? CATEGORY_GLYPH[p.category] : undefined}
+          />
           {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
           {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
         </span>

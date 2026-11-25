@@ -1,17 +1,10 @@
 import type { CategoryCode, CategoryTile, MenuTile } from '@mygronext/shared';
-import type { IconName } from '../account/icons';
 import { cx } from '../account/ui';
 import { BrandLogo } from './BrandLogo';
-import { Photo } from './ProductCard';
+import { CATEGORY_GLYPH, Photo } from './ProductCard';
 import { brandHash, listHash, productHash } from './useCatalogue';
 
-/** A neutral glyph per category, for groups that have no photo yet. */
-export const CATEGORY_GLYPH: Readonly<Record<CategoryCode, IconName>> = {
-  IT: 'laptop',
-  CE: 'tv',
-  SDA: 'appliance',
-  OTHER: 'box',
-};
+export { CATEGORY_GLYPH };
 
 export type Group = CategoryTile['groups'][number] & { category: CategoryCode };
 

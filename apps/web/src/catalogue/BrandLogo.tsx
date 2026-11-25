@@ -1,4 +1,4 @@
-import { LOGO_FACTS, brandLogo, brandLogoPath, logoFit } from '@mygronext/shared';
+import { brandLogo, brandLogoPath, logoFit } from '@mygronext/shared';
 import { API_BASE } from '../api/client';
 import './brand-logo.css';
 
@@ -39,25 +39,6 @@ export function BrandLogo({
       width={size.w}
       height={size.h}
       style={{ width: size.w, height: size.h }}
-      decoding="async"
-      draggable={false}
-    />
-  );
-}
-
-/** A sub-brand line's logo ("hp-victus"), white on its dark strip; null when none ships. */
-export function LineLogo({ line, height, alt }: { line: string; height: number; alt: string }) {
-  const f = LOGO_FACTS[line];
-  if (!f) return null;
-  const w = Math.round(height * f.aspect);
-  return (
-    <img
-      className="bsc-line-logo"
-      src={artSrc(brandLogoPath(line, 'svg'))}
-      alt={alt}
-      width={w}
-      height={height}
-      style={{ width: w, height }}
       decoding="async"
       draggable={false}
     />

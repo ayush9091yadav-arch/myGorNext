@@ -20,7 +20,9 @@ import {
 import {
   BRAND_STORE_LETTERS,
   BRAND_STORE_TITLE,
+  BRAND_STORE_TILES_MAX,
   BrandStoreResponse,
+  LOGO_FACTS,
   LettersResponse,
   NO_PRICE_ROLE,
   ProductsResponse,
@@ -29,13 +31,17 @@ import {
   brandSearchLabel,
   brandStorePath,
   brandStoreSections,
+  brandKit,
+  brandRails,
+  brandSectionQuery,
   brandTabs,
   can,
+  kitByKey,
   productsPath,
-  showcaseQuery,
+  productsText,
+  storeCardBadges,
   wordmark,
-  aboutRangeLabel,
-  storeBands,
+  type BrandKit,
   type BrandStore,
   type BrandStoreSection,
   type LetterCard,
@@ -54,8 +60,23 @@ import { cardGap, fontFamily, t } from '../theme';
 import { recordUsage, useUsageView } from '../usage';
 import { SORT_CHIP, mayPrice, sortChips, type ShopNav } from './model';
 import { m_ } from './ShopScreens';
-import { ShowcaseBlock, WelcomeHeader, storeKit } from './BrandShowcase';
-import { BackRow, CatalogueNotice, OfferTile, ProductGrid, UpdatedLine } from './ui';
+import { LogoMark, logoSource } from './BrandLogo';
+import {
+  BackRow,
+  CATEGORY_GLYPH,
+  CatalogueNotice,
+  OfferTile,
+  Photo,
+  PhotoOnWhite,
+  ProductGrid,
+  ProductRail,
+  UpdatedLine,
+} from './ui';
+
+/** The store's kit: the showcase's, else the brand's own (an older API sends none). */
+export function storeKit(d: Pick<BrandStore, 'brand' | 'showcase'>): BrandKit | null {
+  return (d.showcase.kit === null ? null : kitByKey(d.showcase.kit)) ?? brandKit(d.brand.slug);
+}
 
 /** A brand's store, narrowed to one of its item groups when given (Ruling 418). */
 export const brandStoreQueryPath = (slug: string, group?: string): string =>
@@ -186,26 +207,37 @@ function Wordmark({ name }: { name: string }) {
   );
 }
 
-/** Ruling 421: the brand panel: the wordmark tile, the name and the real count line. */
-function Hero({ d, role, width }: { d: BrandStore; role: Role; width?: number }) {
-  // Ruling 423: a brand with a kit gets "Welcome to HP", its logo and its colour shape
+/**
+ * Ruling 440 (as amazon.in/stores/HP): a plain white header: the brand's official logo in a 1 px
+ * logo slot (GroNext's override first; the wordmark tile for a brand without a logo file), the
+ * name and the real count line. No stage, glow, brand art or "Welcome to" line.
+ */
+function Hero({ d, role }: { d: BrandStore; role: Role }) {
   const kit = storeKit(d);
-  if (kit !== null)
-    return (
-      <WelcomeHeader
-        d={d}
-        kit={kit}
-        mayPrice={mayPrice(role)}
-        mark={<Wordmark name={d.brand.name} />}
-        width={width}
-      />
-    );
+  const name = kit?.name ?? d.brand.name;
+  const facts = kit ? LOGO_FACTS[kit.key] : undefined;
+  const uri = d.showcase.logo ?? (kit ? logoSource(kit.key) : null);
+  const aspect =
+    d.showcase.logo !== null ? (facts?.aspect ?? kit?.logo ?? 2) : (facts?.aspect ?? kit?.logo);
   return (
     <View style={b.hero}>
-      <Wordmark name={d.brand.name} />
+      {uri !== null && aspect != null && kit !== null ? (
+        <View style={b.logoSlot}>
+          <LogoMark
+            uri={uri}
+            aspect={aspect}
+            weight={kit.weight}
+            box={{ w: 84, h: 42 }}
+            name={kit.name}
+            fill={0.8}
+          />
+        </View>
+      ) : (
+        <Wordmark name={name} />
+      )}
       <View style={b.heroText}>
         <Text style={b.name} accessibilityRole="header" numberOfLines={2}>
-          {d.brand.name}
+          {name}
         </Text>
         <Text style={b.line} numberOfLines={1}>
           {brandCountLineShort(d)}
@@ -213,6 +245,37 @@ function Hero({ d, role, width }: { d: BrandStore; role: Role; width?: number })
         {!mayPrice(role) && <Text style={b.note}>{NO_PRICE_ROLE}</Text>}
       </View>
     </View>
+  );
+}
+
+/**
+ * Ruling 440: "Shop by category", a tile per group: its real catalogue photo on white (or the
+ * honest grey box with the category's outline icon), its name and the real count.
+ */
+function CategoryTiles({ d, onGroup }: { d: BrandStore; onGroup: (g: string) => void }) {
+  const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
+  const tiles = d.groups.slice(0, BRAND_STORE_TILES_MAX);
+  return (
+    <Sheet label={BRAND_STORE_TITLE.groups}>
+      <SectionHeader title={BRAND_STORE_TITLE.groups} />
+      <View style={b.tiles}>
+        {tiles.map((g) => (
+          <Pressable
+            key={g.slug}
+            accessibilityRole="button"
+            accessibilityLabel={`${g.name}, ${productsText(g.count)}`}
+            onPress={() => onGroup(g.slug)}
+            style={[b.tile, tiles.length === 3 && b.tileThree]}
+          >
+            <Photo id={g.photo?.id} glyph={glyph} style={b.tilePhoto} />
+            <Text style={b.tileName} numberOfLines={2}>
+              {g.name}
+            </Text>
+            <Text style={b.tileN}>{productsText(g.count)}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </Sheet>
   );
 }
 
@@ -256,12 +319,7 @@ function Bar({
 }) {
   const label = brandSearchLabel(d.brand.name);
   const tabs = brandTabs(d);
-  // Ruling 429: a 3 px rule in the brand's colour under the tabs (a brand with a kit)
-  const kit = storeKit(d);
-  const bar =
-    kit !== null
-      ? [b.bar, { height: 50, borderBottomWidth: 3, borderBottomColor: kit.color }]
-      : b.bar;
+  const bar = b.bar;
   // no tabs: the bar is the search field itself
   if (search.open || tabs.length === 0)
     return (
@@ -327,7 +385,7 @@ function Bar({
               style={b.tab}
             >
               <Text style={[b.tabText, on && b.tabTextOn]}>{x.label}</Text>
-              {on && <View style={[b.tabLine, kit !== null && { backgroundColor: t.ink900 }]} />}
+              {on && <View style={b.tabLine} />}
             </Pressable>
           );
         })}
@@ -359,18 +417,17 @@ function Bar({
 }
 
 /**
- * Ruling 418 as Amazon's brand stores (Ruling 421; the `brand` Shop route). Review P1 points
- * 32-35: the brand panel, the store bar (pinned; tabs and search), then the grid with its sort
- * chips and Filters; under it "About <brand>'s range" opens the bands (Ruling 433: no carousel; a
- * band only for 4+ models; none in a store under 8 products), then the brand's latest letters. The
- * brand's customer offers are only on the "Customer offers" tab. No Bestsellers / New launches /
- * Bundles rails. Read through the query cache, so it opens offline from the saved copy (Ruling
- * 396). Never stock; no ratings.
+ * Ruling 418 as Amazon's brand stores (Rulings 421, 440; the `brand` Shop route): the white
+ * header (logo, name, count), the store bar (pinned; tabs and search), "Shop by category" (a real
+ * catalogue photo per group), the Bestsellers and New launches rows, the grid with its sort chips
+ * and Filters, then the brand's latest letters. No brand art, stage or "About" range (Ruling
+ * 440). The brand's customer offers are only on the "Customer offers" tab. Product photos sit on
+ * white. Read through the query cache, so it opens offline from the saved copy (Ruling 396).
+ * Never stock; no ratings.
  */
 export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role; nav: ShopNav }) {
   const [group, setGroup] = useState<string | undefined>(undefined);
   const [offers, setOffers] = useState(false);
-  const [about, setAbout] = useState(false);
   const q = useAccountQuery(brandStoreQueryPath(slug, group), BrandStoreResponse);
   const [last, setLast] = useState<{ d: BrandStore; asOf?: string } | null>(null);
   useEffect(() => {
@@ -384,7 +441,6 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
     marked.add(s);
     recordUsage('brand_view', slug, s);
   };
-  const ordering = useContext(OrderingContext);
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState('');
@@ -412,8 +468,6 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
       nav={nav}
       group={group}
       offers={offers}
-      about={about}
-      onAbout={() => setAbout((v) => !v)}
       onGroup={(g) => {
         setOffers(false);
         setGroup(g);
@@ -436,7 +490,6 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
       }}
       scrollRef={scroll}
       width={width}
-      addable={ordering !== null}
       all={(total) => (
         <AllProducts
           slug={slug}
@@ -459,8 +512,6 @@ export function BrandStoreView({
   nav,
   group,
   offers = false,
-  about = false,
-  onAbout,
   onGroup,
   onOffers,
   letters,
@@ -471,22 +522,16 @@ export function BrandStoreView({
   onBarAt,
   onScrollY,
   scrollRef,
-  addable = false,
   width,
 }: {
-  /** The screen's width (the header's stage draws to it). */
+  /** The screen's width (the tabs' fade shows when they run past it). */
   width?: number;
-  /** Ruling 423: a featured product with a price gets Add to cart (only while ordering is on). */
-  addable?: boolean;
   d: BrandStore;
   role: Role;
   nav: ShopNav;
   group: string | undefined;
   /** Review P1 point 35: the Customer offers tab is open. */
   offers?: boolean;
-  /** Review P1 point 34: "About <brand>'s range" is open. */
-  about?: boolean;
-  onAbout?: () => void;
   onGroup: (g: string | undefined) => void;
   onOffers?: () => void;
   /** The brand's current letters; null while unknown or for a role without `letters.view`. */
@@ -520,120 +565,103 @@ export function BrandStoreView({
     const q = words.trim();
     if (q) nav.open({ name: 'products', query: { q, brand: slug } });
   };
-  // Ruling 423: the banners and line strips open the brand's list as they say
-  const shop = (target: Parameters<typeof showcaseQuery>[1]) => {
-    mark('showcase');
-    nav.open({ name: 'products', query: showcaseQuery(slug, target) });
-  };
-  const bands = storeBands(d, group);
-  const aboutLabel = aboutRangeLabel(d.brand.name);
+  const rails = brandRails(d);
+  const rail = (s: 'bestsellers' | 'new', items: readonly ProductCard[]) => (
+    <Sheet key={s} label={BRAND_STORE_TITLE[s]}>
+      <SectionHeader
+        title={BRAND_STORE_TITLE[s]}
+        link="See all"
+        onLink={() => {
+          mark(s);
+          const query = brandSectionQuery(slug, s);
+          if (query) nav.open({ name: 'products', query });
+        }}
+      />
+      <ProductRail items={items} onOpen={product(s)} badges={(p) => storeCardBadges(p, s)} />
+    </Sheet>
+  );
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={m_.scroll}
-      contentContainerStyle={m_.body}
-      stickyHeaderIndices={[2]}
-      scrollEventThrottle={64}
-      onScroll={(e) => onScrollY?.(e.nativeEvent.contentOffset.y)}
-    >
-      <BackRow label={nav.backLabel} onPress={nav.back} />
-      <Hero d={d} role={role} width={width} />
-      <View onLayout={(e) => onBarAt?.(e.nativeEvent.layout.y)}>
-        <Bar
-          d={d}
-          group={group}
-          offers={offers}
-          onGroup={pick}
-          onOffers={() => {
-            mark('offers');
-            onOffers?.();
-          }}
-          search={search}
-          onSearch={onSearch}
-          width={width}
-        />
-      </View>
-      {has('offers') && (
-        <Sheet label={BRAND_STORE_TITLE.offers}>
-          <SectionHeader
-            title={BRAND_STORE_TITLE.offers}
-            link={d.offers.length > 3 ? 'See all' : undefined}
-            onLink={() => {
+    <PhotoOnWhite.Provider value>
+      <ScrollView
+        ref={scrollRef}
+        style={m_.scroll}
+        contentContainerStyle={m_.body}
+        stickyHeaderIndices={[2]}
+        scrollEventThrottle={64}
+        onScroll={(e) => onScrollY?.(e.nativeEvent.contentOffset.y)}
+      >
+        <BackRow label={nav.backLabel} onPress={nav.back} />
+        <Hero d={d} role={role} />
+        <View onLayout={(e) => onBarAt?.(e.nativeEvent.layout.y)}>
+          <Bar
+            d={d}
+            group={group}
+            offers={offers}
+            onGroup={pick}
+            onOffers={() => {
               mark('offers');
-              nav.open({ name: 'offers', filter: { brand: slug } });
+              onOffers?.();
             }}
+            search={search}
+            onSearch={onSearch}
+            width={width}
           />
-          <View style={b.offerList}>
-            {d.offers.map((o) => (
-              <OfferTile
-                key={o.id}
-                o={o}
-                inStore
+        </View>
+        {has('offers') && (
+          <Sheet label={BRAND_STORE_TITLE.offers}>
+            <SectionHeader
+              title={BRAND_STORE_TITLE.offers}
+              link={d.offers.length > 3 ? 'See all' : undefined}
+              onLink={() => {
+                mark('offers');
+                nav.open({ name: 'offers', filter: { brand: slug } });
+              }}
+            />
+            <View style={b.offerList}>
+              {d.offers.map((o) => (
+                <OfferTile
+                  key={o.id}
+                  o={o}
+                  inStore
+                  onOpen={(id) => {
+                    mark('offers');
+                    nav.open({ name: 'offer', id });
+                  }}
+                />
+              ))}
+            </View>
+          </Sheet>
+        )}
+        {has('groups') && <CategoryTiles d={d} onGroup={pick} />}
+        {has('bestsellers') && rail('bestsellers', rails.bestsellers)}
+        {has('new') && rail('new', rails.newLaunches)}
+        {has('all') && all(group === undefined ? total : d.total)}
+        {has('letters') && letters && (
+          <Sheet label={BRAND_STORE_TITLE.letters}>
+            <SectionHeader
+              title={BRAND_STORE_TITLE.letters}
+              link="See all"
+              onLink={() => {
+                mark('letters');
+                nav.openLetters?.(d.brand.code);
+              }}
+            />
+            {letters.slice(0, BRAND_STORE_LETTERS).map((l) => (
+              <LetterRow
+                key={l.id}
+                letter={l}
                 onOpen={(id) => {
-                  mark('offers');
-                  nav.open({ name: 'offer', id });
+                  mark('letters');
+                  nav.openLetter?.(id);
                 }}
               />
             ))}
-          </View>
-        </Sheet>
-      )}
-      {has('all') && all(group === undefined ? total : d.total)}
-      {has('showcase') && (
-        <Sheet label={aboutLabel}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={aboutLabel}
-            accessibilityState={{ expanded: about }}
-            onPress={() => {
-              mark('showcase');
-              onAbout?.();
-            }}
-            style={b.about}
-          >
-            <Text style={b.aboutText}>{aboutLabel}</Text>
-            <View style={{ transform: [{ rotate: about ? '-90deg' : '90deg' }] }}>
-              <Icon name="chevron" size={18} color={t.ink700} />
-            </View>
-          </Pressable>
-        </Sheet>
-      )}
-      {has('showcase') &&
-        about &&
-        bands.map((x) => (
-          <ShowcaseBlock
-            key={x.key}
-            x={x}
-            onShop={() => shop(x.target)}
-            onProduct={product('showcase')}
-            addable={addable}
-          />
-        ))}
-      {has('letters') && letters && (
-        <Sheet label={BRAND_STORE_TITLE.letters}>
-          <SectionHeader
-            title={BRAND_STORE_TITLE.letters}
-            link="See all"
-            onLink={() => {
-              mark('letters');
-              nav.openLetters?.(d.brand.code);
-            }}
-          />
-          {letters.slice(0, BRAND_STORE_LETTERS).map((l) => (
-            <LetterRow
-              key={l.id}
-              letter={l}
-              onOpen={(id) => {
-                mark('letters');
-                nav.openLetter?.(id);
-              }}
-            />
-          ))}
-        </Sheet>
-      )}
-      <UpdatedLine asOf={asOf} what="Catalogue" />
-    </ScrollView>
+          </Sheet>
+        )}
+        <UpdatedLine asOf={asOf} what="Catalogue" />
+      </ScrollView>
+    </PhotoOnWhite.Provider>
   );
 }
 
@@ -657,6 +685,17 @@ const b = StyleSheet.create({
     borderColor: t.btnSecondaryEdge,
     borderRadius: 12,
     backgroundColor: t.surface,
+  },
+  // Ruling 440: the official logo in Amazon's logo slot (white, 1 px edge)
+  logoSlot: {
+    width: 96,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: t.btnSecondaryEdge,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
   },
   markText: { fontFamily: fontFamily.bold, color: t.btnText, letterSpacing: -0.5 },
   heroText: { flex: 1, gap: 2 },
@@ -730,17 +769,16 @@ const b = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
   tile: { width: '48.5%', gap: 2 },
   tileThree: { width: '31.5%' },
-  tilePhoto: { width: '100%', marginBottom: 6, borderRadius: 8 },
+  tilePhoto: {
+    width: '100%',
+    marginBottom: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: t.line200,
+  },
   tileName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.btnText },
   tileN: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   offers: { gap: cardGap + 2 },
   offerList: { gap: cardGap + 2 },
-  about: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 48,
-  },
-  aboutText: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 22, color: t.ink900 },
   sorts: { gap: 8, paddingBottom: 10 },
 });

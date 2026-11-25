@@ -1,14 +1,23 @@
-/* Ruling 418 as Amazon's brand stores (Ruling 421; `#brand/<slug>`). Ruling 410's tokens only:
-   white sections on the grey-white page. Amazon's structure without its art: a white brand
-   panel (a wordmark tile, since logos stay text, decision 105), a sticky store bar with
-   sentence-case tabs and the brand's search, photo tiles per group, then the rails. No kicker,
-   no coloured edge, no gradient. Every box has a fixed size, so nothing moves as photos load. */
+/* Ruling 418 as Amazon's brand stores (Rulings 421, 440; `#brand/<slug>`). Ruling 410's tokens
+   only: white sections on the grey-white page. Ruling 440 (owner 25-11-2026, "make HP page like
+   amazon"): a plain white header (the official logo in a 1 px slot, the name, the count), the
+   sticky store bar, "Shop by category" tiles and rows of product cards, every product photo on
+   white. No brand art, stage, glow, gradient or brand-colour stripe. A product without a photo
+   shows the light grey box with its category's outline icon. Every box has a fixed size, so
+   nothing moves as photos load. */
 
 .bs {
+  /* Ruling 440: product photos on white in the store, as on Amazon's store pages */
+  --photo-bg: #fff;
   display: flex;
   flex-direction: column;
   gap: var(--card-gap);
   min-width: 0;
+}
+/* no photo: an honest light grey box with the category's outline icon (never a picture) */
+.bs .ph-box:has(> .ph-glyph) {
+  background: #f3f3f3;
+  color: var(--ink-500);
 }
 .bs.is-busy .bs-sec {
   opacity: 0.6;
@@ -49,6 +58,25 @@
 }
 .bs-mark > span {
   display: grid;
+}
+/* Ruling 440: the official logo in Amazon's logo slot (white, 1 px edge) */
+.bs-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 96px;
+  height: 56px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: #fff;
+}
+.bs-logo img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.bs-logo .bs-logo-l {
+  display: none;
 }
 .bs-mark-l {
   display: none !important;
@@ -107,9 +135,7 @@
 .bs-shots .ph-box {
   border-radius: 8px;
 }
-.bs-shots button:hover .ph-box {
-  background: #ebebeb;
-}
+
 .bs-shots button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -336,6 +362,7 @@
 .bs-tiles .ph-box {
   width: 100%;
   margin-bottom: 6px;
+  border: 1px solid var(--line-200);
   border-radius: 8px;
 }
 .bs-tiles .ph-box img {
@@ -345,7 +372,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .bs-tiles button:hover .ph-box {
-  background: #ebebeb;
+  border-color: var(--color-border-strong);
 }
 .bs-tiles button:hover .bs-tile-name {
   text-decoration: underline;
@@ -423,6 +450,16 @@
   .bs-mark-s {
     display: none !important;
   }
+  .bs-logo {
+    width: 128px;
+    height: 72px;
+  }
+  .bs-logo .bs-logo-s {
+    display: none;
+  }
+  .bs-logo .bs-logo-l {
+    display: block;
+  }
   .bs-mark-l {
     display: grid !important;
   }
@@ -440,8 +477,8 @@
     width: 320px;
   }
   .bs-name {
-    font-size: 28px;
-    line-height: 34px;
+    font-size: 24px;
+    line-height: 30px;
   }
   .bs .bs-hero.has-shots {
     min-height: 144px;
@@ -562,50 +599,6 @@
 }
 .bs .ph-box img {
   padding: 12%;
-}
-
-/* ---------------- Review P1 point 34 (Ruling 432): "About <brand>'s range" ----------------
-   One 48 px row under the grid; it opens the carousel and the bands in place. */
-.bs .bs-about {
-  display: grid;
-  gap: 12px;
-}
-.bs .bs-about-open {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: 48px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-900);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-.bs .bs-about-open:hover span {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.bs .bs-about-open:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.bs .bs-about-chev {
-  transform: rotate(90deg);
-  transition: transform 150ms ease;
-}
-.bs .bs-about-open[aria-expanded='true'] .bs-about-chev {
-  transform: rotate(-90deg);
-}
-.bs .bs-range {
-  display: flex;
-  flex-direction: column;
-  gap: var(--card-gap, 12px);
 }
 
 /* Review P1 (Fable 24-11): the tab row scrolls on a phone. The fade is only there while more tabs

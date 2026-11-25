@@ -171,16 +171,26 @@ describe('brand store contract (Ruling 418)', () => {
     expect(brandRails(store({ bestsellers: [c(1), c(2)] })).bestsellers).toEqual([]);
   });
 
-  it('review P1 points 33-35: the grid first, the range behind a link, offers only in their tab', () => {
+  it("Ruling 440: Amazon's store order: Shop by category, Bestsellers, New launches, the grid; never the range", () => {
+    const ids = (a: number[]) => a.map((n) => card(`00000000-0000-4000-8000-00000000000${n}`));
     const full = store({
       offers: [offer],
-      bestsellers: [1, 2, 3].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
-      newLaunches: [4, 5, 6].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
-      bundles: [7, 8, 9].map((n) => card(`00000000-0000-4000-8000-00000000000${n}`)),
+      bestsellers: ids([1, 2, 3]),
+      newLaunches: ids([4, 5, 6]),
+      bundles: ids([7, 8, 9]),
     });
-    // no offers block, no tiles and no rails above the grid
-    expect(brandStoreSections(full, 2)).toEqual(['all', 'letters']);
-    expect(brandStoreSections(store(), null, 'laptops')).toEqual(['all']);
+    expect(brandStoreSections(full, 2)).toEqual(['groups', 'bestsellers', 'new', 'all', 'letters']);
+    // a picked group: no tiles; its own rails (the read is narrowed) and its grid
+    expect(brandStoreSections(full, null, 'laptops')).toEqual(['bestsellers', 'new', 'all']);
+    // a rail under 3 (after a product shows once only) folds into the grid
+    expect(brandStoreSections(store({ bestsellers: ids([1, 2]) }), null)).toEqual([
+      'groups',
+      'all',
+    ]);
+    // one group: no tiles
+    expect(
+      brandStoreSections(store({ groups: [store().groups[0]!], bestsellers: ids([1, 2, 3]) })),
+    ).toEqual(['bestsellers', 'all']);
     expect(brandStoreSections(store({ total: 0, groups: [] }))).toEqual([]);
     expect(brandStoreSections(full, 0)).not.toContain('letters');
     expect(brandStoreSections(full, null)).not.toContain('letters');
@@ -210,19 +220,19 @@ describe('brand store contract (Ruling 418)', () => {
         sections: [banner('cat-laptop', ['laptops'], 20), banner('cat-monitor', ['monitors'], 3)],
       },
     });
-    // a band only for a group of 4 models or more
+    // the API still sends the bands (older apps); the store never shows them (no brand art)
     expect(storeBands(shown).map((b) => b.key)).toEqual(['cat-laptop']);
-    expect(storeBands(shown, 'monitors')).toEqual([]);
-    expect(brandStoreSections(shown, 2)).toEqual(['all', 'showcase', 'letters']);
-    expect(brandStoreSections(shown, 2, 'laptops')).toContain('showcase');
-    expect(brandStoreSections(shown, 2, 'monitors')).not.toContain('showcase');
+    expect(brandStoreSections(shown, 2)).not.toContain('showcase');
+    expect(brandStoreSections(shown, 2, 'laptops')).not.toContain('showcase');
     // a store under 8 products: the grid (and its letters), nothing else
     const small = {
-      ...shown,
+      ...full,
       total: 6,
-      groups: [{ slug: 'laptops', name: 'Laptops', count: 6, photo: null }],
+      groups: [
+        { slug: 'laptops', name: 'Laptops', count: 4, photo: null },
+        { slug: 'monitors', name: 'Monitors', count: 2, photo: null },
+      ],
     };
-    expect(storeBands(small)).toEqual([]);
     expect(brandStoreSections(small, 2)).toEqual(['all', 'letters']);
     expect(aboutRangeLabel('HP')).toBe("About HP's range");
   });

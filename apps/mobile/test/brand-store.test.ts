@@ -151,7 +151,6 @@ function view(
     searching?: boolean;
     words?: string;
     offers?: boolean;
-    about?: boolean;
   } = {},
 ) {
   const nav = {
@@ -170,7 +169,6 @@ function view(
     setWords: vi.fn(),
   };
   const onOffers = vi.fn();
-  const onAbout = vi.fn();
   const tree = expand(
     createElement(bs.BrandStoreView, {
       d: store(over),
@@ -182,13 +180,11 @@ function view(
       mark,
       search,
       offers: opts.offers ?? false,
-      about: opts.about ?? false,
       onOffers,
-      onAbout,
       all: (total: number) => createElement('AllProducts', { total }),
     }) as ReactElement,
   );
-  return { tree, nav, onGroup, mark, search, onOffers, onAbout };
+  return { tree, nav, onGroup, mark, search, onOffers };
 }
 const press = (tree: unknown, label: string) => {
   const el = all(tree).find(
@@ -204,23 +200,33 @@ const press = (tree: unknown, label: string) => {
 };
 
 describe('the brand store on the phone (Ruling 418)', () => {
-  it('review P1 point 34: header, tabs, then the grid; no category tiles, no rails; letters', () => {
+  it('Ruling 440: header, tabs, Shop by category, Bestsellers, New launches, the grid; letters', () => {
     const { tree } = view({}, { letters: [letter(1), letter(2), letter(3), letter(4)] });
     const text = textOf(tree);
     expect(text).toContain('Nova');
     expect(text).toContain('12 products · 2 categories');
     expect(text).not.toContain('Brand store');
-    for (const gone of ['Shop by category', 'Bestsellers', 'New launches', 'Bundles'])
-      expect(text).not.toContain(gone);
-    expect(all(tree).filter((e) => e.type === ui.ProductRail)).toHaveLength(0);
-    // the grid comes right after the bar, letters at the foot
+    expect(text).not.toContain('Bundles');
+    expect(text).not.toMatch(/About Nova/);
+    // after the pinned bar: the tiles, the two rows, then the grid; letters at the foot
     const scroll = all(tree).find((e) => e.type === 'ScrollView' && e.props['stickyHeaderIndices']);
     const kids = (scroll?.props.children as unknown[]).flat().filter(Boolean) as El[];
     const at = (scroll?.props['stickyHeaderIndices'] as number[])[0]!;
     expect(textOf(kids[at])).toContain('Laptops');
-    expect(kids[at + 1]?.type).toBe('AllProducts');
-    expect(kids[at + 1]?.props['total']).toBe(12);
+    expect(textOf(kids[at + 1])).toContain('Shop by category');
+    expect(textOf(kids[at + 2])).toContain('Bestsellers');
+    expect(textOf(kids[at + 3])).toContain('New launches');
+    expect(kids[at + 4]?.type).toBe('AllProducts');
+    expect(kids[at + 4]?.props['total']).toBe(12);
     expect(text.indexOf('Letters')).toBeGreaterThan(-1);
+    // the rows: a product in one row only (card 3 stays a Bestseller)
+    const rails = all(tree).filter((e) => e.type === ui.ProductRail);
+    expect(rails).toHaveLength(2);
+    expect((rails[1]?.props['items'] as ProductCard[]).map((p) => p.name)).toEqual([
+      'Nova Book 4',
+      'Nova Book 5',
+      'Nova Book 6',
+    ]);
     // the tabs: All, the groups, then Customer offers (the store's one slim category row)
     const tabs = all(tree).filter((e) => e.props['accessibilityRole'] === 'tab');
     expect(tabs.map((e) => e.props['accessibilityLabel'])).toEqual([
@@ -234,6 +240,37 @@ describe('the brand store on the phone (Ruling 418)', () => {
     // the latest three letters only
     expect(text).toContain('Nova letter 3');
     expect(text).not.toContain('Nova letter 4');
+  });
+
+  it('Ruling 440: a category tile: a real photo or the honest grey box with the category icon; it opens its group', () => {
+    const { tree, onGroup, mark } = view({
+      groups: [
+        {
+          slug: 'laptops',
+          name: 'Laptops',
+          count: 9,
+          photo: { id: '7b000000-0000-4000-8000-0000000000aa' },
+        },
+        { slug: 'monitors', name: 'Monitors', count: 3, photo: null },
+      ],
+    });
+    const tiles = all(tree).filter(
+      (e) => e.props['onPress'] && String(e.props['accessibilityLabel']).match(/, \d+ products?$/),
+    );
+    expect(tiles.map((e) => e.props['accessibilityLabel'])).toEqual([
+      'Laptops, 9 products',
+      'Monitors, 3 products',
+    ]);
+    const photos = all(tree).filter((e) => e.type === ui.Photo);
+    expect(photos[0]?.props['id']).toBe('7b000000-0000-4000-8000-0000000000aa');
+    expect(photos[1]?.props['id']).toBeUndefined();
+    // the brand's first category's outline icon (IT: a laptop), never a picture
+    expect(photos[1]?.props['glyph']).toBe('laptop');
+    (tiles[1]!.props['onPress'] as () => void)();
+    expect(onGroup).toHaveBeenCalledWith('monitors');
+    expect(mark).toHaveBeenCalledWith('groups');
+    // a picked group: no tiles
+    expect(textOf(view({}, { group: 'laptops' }).tree)).not.toContain('Shop by category');
   });
 
   it('review P1 point 35: customer offers only on their tab, never on the grid view', () => {

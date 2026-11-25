@@ -207,15 +207,17 @@ export const BRAND_STORE_TITLE: Readonly<Record<BrandStoreSection, string>> = {
 };
 
 /**
- * What a store shows under its header and tabs, in order (review P1 points 33-35; was Ruling
- * 421's offers, tiles, showcase, three rails, All products, letters). `view`:
- * - `'offers'` (the Customer offers tab): the brand's customer offers only.
- * - else the grid (`all`, with sort and filters; narrowed to `group` when one is picked), then
- *   `showcase` ("About <brand>'s range": the bands, closed until asked; never in a small store;
- *   Ruling 433 drops the carousel), then `letters`.
- * No Bestsellers / New launches / Bundles rails: the grid's sort and filters do that job, and a
- * product showed up to three times. `letters`: how many letters the brand has (null while
- * unknown or for a role without `letters.view`: hidden).
+ * What a store shows under its header and tabs, in order. Ruling 440 (owner 25-11-2026, "make HP
+ * page like amazon"): as amazon.in/stores/HP, the store leads with real products: `groups`
+ * ("Shop by category": a tile per group with its real catalogue photo; 2+ groups, no group
+ * picked), `bestsellers` and `new` (rows of product cards, a product in one row only, a row under
+ * BRAND_STORE_RAIL_MIN folded into the grid; `brandRails`), `all` (the grid, with sort and
+ * filters; narrowed to `group` when one is picked) and `letters`. `showcase` (the brand-art bands
+ * behind "About <brand>'s range") is never shown: no brand art, lifestyle scene or colour stage
+ * in a store; the API still sends it for older apps. A store under BRAND_STORE_SMALL products is
+ * the grid only. `view: 'offers'` (the Customer offers tab): the brand's customer offers only.
+ * `letters`: how many letters the brand has (null while unknown or for a role without
+ * `letters.view`: hidden).
  */
 export function brandStoreSections(
   d: BrandStore,
@@ -224,14 +226,16 @@ export function brandStoreSections(
   view: 'grid' | 'offers' = 'grid',
 ): BrandStoreSection[] {
   if (view === 'offers') return d.offers.length > 0 ? ['offers'] : [];
-  // Ruling 433 (review point 36): the carousel (a second picture) is gone; About is the bands
-  const about = !smallStore(d) && storeBands(d, group).length > 0;
+  const big = !smallStore(d) && d.total > 0;
+  const rails = big ? brandRails(d) : null;
   const has: Partial<Record<BrandStoreSection, boolean>> = {
+    groups: big && group === undefined && d.groups.length >= 2,
+    bestsellers: (rails?.bestsellers.length ?? 0) > 0,
+    new: (rails?.newLaunches.length ?? 0) > 0,
     all: d.total > 0,
-    showcase: about,
     letters: letters !== null && letters > 0,
   };
-  return (['all', 'showcase', 'letters'] as const).filter((s) => has[s]);
+  return (['groups', 'bestsellers', 'new', 'all', 'letters'] as const).filter((s) => has[s]);
 }
 
 /** The list query behind a section's "See all" (one list per section; none for offers/letters). */

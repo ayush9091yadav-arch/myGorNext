@@ -2898,3 +2898,37 @@ which the page then opened replaces (Back from the results goes to the page befo
 Unchanged: the suggestion logic and the panel's rows (`packages/shared` `suggestWords` / `emptyPanel`),
 the API, the results; the computer's dropdown and its arrow keys.
 Undo: revert the merge.
+
+## Ruling 440 (owner 25-11-2026): brand stores look like Amazon's, with no made-up pictures
+The owner: "also make HP page like amazon / pictures etc are looking AI slop!!!". Amends Rulings
+421, 423 (c)-(e), 429 (a), 432 (f) and 433 (d) for the store; web and phone alike.
+What looked made up (HP, Toshiba, Midea, ASUS before; shots in partner-portal/design/2026-11-25-store-amazon):
+the dark "stage" header (#0B0F14 with a radial glow in the brand's colour) and the 44 px "Welcome to
+HP"; the brand-colour stripe under the tabs; "About HP's range" opening brand art (a lifestyle
+photo of a man with a phone at a window, a laptop cut on a blue slanted shape, a huge cropped
+Victus lid, Toshiba and Midea kitchen and laundry scenes) under 64 px words ("Laptops",
+"All-in-ones", "Gaming"); a "designed" band with a product photo in a white box on grey; mixed
+photo backgrounds; colour left edges.
+Now, as amazon.in/stores/HP:
+(a) **Header:** white. The brand's official logo (the existing re-hosted files only) in a white
+logo slot with a 1 px edge (96 x 56 on a phone, 128 x 72 from 768 px); a brand without a logo
+file keeps its wordmark tile (text). Beside it the name (20 px, 24 px from 768 px) and the real
+count line. No stage, glow, picture or "Welcome to".
+(b) **Bar:** the tabs and search as before, on white with a grey edge; no brand-colour stripe.
+(c) **Order** (`brandStoreSections`): Shop by category (a tile per group, at most 12, with its
+real catalogue photo, name and "27 products"; a tile opens its group as its tab does; 2+ groups,
+no group picked), Bestsellers and New launches (rows of the usual product cards, a product in one
+row only, a row of fewer than 3 folds into the grid; "See all" opens the brand's list with
+`best=1` / `new=1`), All products (grid, sort, filters), Letters. A store under 8 products is the
+grid only. The Bundles row, the carousel, the bands and "About <brand>'s range" are gone; the API
+still sends `showcase` for older apps.
+(d) **Photos:** only our catalogue photos and the official logos. In the store product photos sit
+on white (the rest of the app keeps Ruling 407's light grey). No photo: the light grey box with the
+category's outline icon (laptop, TV, appliance), never a picture; product cards everywhere now
+use the category's icon rather than a box.
+Unchanged: Customer offers only on their tab (never a price or "Buy for"); prices only for price
+roles; never stock words (Ruling 239), a credit limit or which approval is pending; the grey-white
+page, white cards, yellow buttons; no dark mode; the usage section names.
+Open: WYZR's catalogue photos have a lilac background; they show as they are until WYZR or
+GroNext send photos on white.
+Undo: revert the merge.
