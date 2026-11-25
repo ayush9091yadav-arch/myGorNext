@@ -352,7 +352,9 @@ describe('Ruling 438: what people search, never a model code', () => {
   it('category with what people ask of it, and families people say', () => {
     const w = suggestWords('laptop', src).words;
     expect(w).toContain('laptop i5');
-    expect(w).toContain('laptop i5 16 gb');
+    expect(suggestWords('laptop i5', src).words).toContain('laptop i5 16 gb');
+    // the pair only for an i-series figure people type as one
+    expect(cat.phrases.map((p) => p.q)).not.toContain('laptop ultra 5 16 gb');
     expect(suggestWords('vivo', src).words).toEqual(['asus vivobook']);
     expect(suggestWords('victus', src).words).toEqual(['hp victus']);
     expect(suggestWords('1.5', src).words).toContain('1.5 ton ac');
