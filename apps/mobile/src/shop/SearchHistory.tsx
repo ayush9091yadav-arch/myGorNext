@@ -1,17 +1,13 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   INVALIDATES,
-  ProductsResponse,
   SEARCHES_PATH,
-  SUGGEST_WAIT_MS,
-  rupees,
-  suggestCategory,
-  suggestModel,
-  suggestPath,
-  suggestProducts,
+  boldRest,
+  popularStores,
+  suggestWords,
+  topGroups,
   type ListQuery,
-  type ProductCard,
   SearchHistoryResponse,
   hasBrandLogo,
   matchStore,
@@ -24,7 +20,6 @@ import {
   type SearchHistory,
 } from '@mygronext/shared';
 import { BrandLogo } from './BrandLogo';
-import { Photo } from './ui';
 import { apiPost, request } from '../api/client';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -42,7 +37,13 @@ import { fontFamily, t, TARGET } from '../theme';
  * disabled (they need the server) and the saved copy still shows.
  */
 
-/** The panel, hook-free; nothing when both lists are empty. */
+/**
+ * Ruling 434 (owner 25-11-2026): words, never products. While typing: the matching recent
+ * searches (clock, ×), search completions (the typed part plain, the rest bold) with up to two
+ * "in <group>" lines under the first, then the brand's store. Empty: recent searches, Trending,
+ * Popular stores (A to Z) and the biggest categories. Nothing is read while typing: the words
+ * come with the history read (kept offline with it).
+ */
 export function SearchHistoryPanel({
   history: read,
   onPick,
@@ -51,17 +52,9 @@ export function SearchHistoryPanel({
   offline = false,
   typed = '',
   onStore,
-  products = [],
-  category = null,
-  onProduct,
   onList,
 }: {
   history: SearchHistory | undefined;
-  /** Review P1 point 18: up to five products for what is typed, and one category line. */
-  products?: readonly ProductCard[];
-  category?: { label: string; query: ListQuery } | null;
-  onProduct?: (id: string) => void;
-  onList?: (q: ListQuery) => void;
   onPick: (q: string) => void;
   onRemove: (q: string) => void;
   onClear: () => void;
@@ -70,26 +63,123 @@ export function SearchHistoryPanel({
   /** Ruling 424: what is typed: brand stores to suggest ("HP Store"); empty: the history. */
   typed?: string;
   onStore?: (store: BrandStoreLink) => void;
+  /** Ruling 434: an "in <group>" line or a category: opens that list. */
+  onList?: (q: ListQuery) => void;
 }) {
   const empty = typed.trim() === '';
+  const sug = !read || empty ? null : suggestWords(typed, read);
+  const recent = empty ? (read?.recent ?? []) : (sug?.recent ?? []);
+  const trending = empty ? (read?.trending ?? []) : [];
+  const words = sug?.words ?? [];
+  const scoped = onList ? (sug?.scoped ?? []) : [];
   const stores =
     empty || !onStore || !read ? [] : storeSuggestions(typed, storesOf(read.brands ?? []));
-  const history = read && (empty ? read : { ...read, recent: [], trending: [] });
-  const shown = empty ? [] : products;
-  const line = empty ? null : category;
+  const popular = empty && onStore && read ? popularStores(read.brands ?? []) : [];
+  const groups = empty && onList ? topGroups(read?.groups) : [];
   if (
-    (!history ||
-      (history.recent.length === 0 && history.trending.length === 0 && stores.length === 0)) &&
-    shown.length === 0 &&
-    line === null
+    recent.length === 0 &&
+    trending.length === 0 &&
+    words.length === 0 &&
+    stores.length === 0 &&
+    popular.length === 0 &&
+    groups.length === 0
   )
     return null;
+  /** The words with what is typed plain and the rest bold (typing); plain when empty. */
+  const text = (w: string) => (
+    <Text style={h.word} numberOfLines={1}>
+      {empty
+        ? w
+        : boldRest(w, typed).map((p, i) => (
+            <Text key={i} style={p.bold ? h.bold : undefined}>
+              {p.text}
+            </Text>
+          ))}
+    </Text>
+  );
   return (
     <ScrollView
       style={h.panel}
       keyboardShouldPersistTaps="handled"
       accessibilityLabel="Search suggestions"
     >
+      {recent.length > 0 && (
+        <View style={h.section}>
+          {empty && (
+            <View style={h.head}>
+              <Text style={h.title} accessibilityRole="header">
+                Your recent searches
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear all your recent searches"
+                accessibilityState={{ disabled: offline }}
+                disabled={offline}
+                onPress={onClear}
+                style={h.clear}
+                hitSlop={4}
+              >
+                <Text style={[h.link, offline && h.off]}>Clear all</Text>
+              </Pressable>
+            </View>
+          )}
+          {recent.map((q) => (
+            <View key={q} style={h.row}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Search ${q}`}
+                onPress={() => onPick(q)}
+                style={h.pick}
+              >
+                <Icon name="clock" size={18} color={t.ink600} />
+                {text(q)}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${q} from your searches`}
+                accessibilityState={{ disabled: offline }}
+                disabled={offline}
+                onPress={() => onRemove(q)}
+                style={h.remove}
+              >
+                <Icon name="close" size={16} color={offline ? t.line300 : t.ink600} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+      {/* Ruling 434: search completions; "in <group>" lines under the first */}
+      {words.length > 0 && (
+        <View style={h.section} accessibilityLabel="Search suggestions for what is typed">
+          {words.map((q, i) => (
+            <Fragment key={q}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Search ${q}`}
+                onPress={() => onPick(q)}
+                style={h.trend}
+              >
+                <Icon name="search" size={18} color={t.ink600} />
+                {text(q)}
+              </Pressable>
+              {i === 0 &&
+                scoped.map((s) => (
+                  <Pressable
+                    key={`in-${s.query.group}`}
+                    accessibilityRole="link"
+                    accessibilityLabel={`${s.q} in ${s.label}`}
+                    onPress={() => onList?.(s.query)}
+                    style={[h.trend, h.scoped]}
+                  >
+                    <Text style={h.inWord} numberOfLines={1}>
+                      in <Text style={h.inGroup}>{s.label}</Text>
+                    </Text>
+                  </Pressable>
+                ))}
+            </Fragment>
+          ))}
+        </View>
+      )}
       {stores.length > 0 && (
         <View style={h.section}>
           {stores.map((b) => (
@@ -114,101 +204,14 @@ export function SearchHistoryPanel({
           ))}
         </View>
       )}
-      {/* review P1 point 18: up to five products and one category line under the store */}
-      {shown.length > 0 && (
-        <View style={h.section} accessibilityLabel="Products">
-          {shown.map((p) => (
-            <Pressable
-              key={p.id}
-              accessibilityRole="link"
-              accessibilityLabel={p.name}
-              onPress={() => onProduct?.(p.id)}
-              style={h.product}
-            >
-              <Photo id={p.photo?.id} style={h.photo} />
-              <View style={h.prod}>
-                <Text style={h.model} numberOfLines={1}>
-                  {suggestModel(p)}
-                </Text>
-                <Text style={h.name} numberOfLines={1}>
-                  {p.name}
-                </Text>
-              </View>
-              {p.price?.amountInclGst ? (
-                <Text style={h.price}>{rupees(p.price.amountInclGst)}</Text>
-              ) : null}
-            </Pressable>
-          ))}
-        </View>
-      )}
-      {line && (
-        <View style={h.section}>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={line.label}
-            onPress={() => onList?.(line.query)}
-            style={h.trend}
-          >
-            <Icon name="search" size={18} color={t.ink600} />
-            <Text style={h.word} numberOfLines={1}>
-              {line.label}
-            </Text>
-          </Pressable>
-        </View>
-      )}
-      {history && history.recent.length > 0 && (
-        <View style={h.section}>
-          <View style={h.head}>
-            <Text style={h.title} accessibilityRole="header">
-              Your recent searches
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear all your recent searches"
-              accessibilityState={{ disabled: offline }}
-              disabled={offline}
-              onPress={onClear}
-              style={h.clear}
-              hitSlop={4}
-            >
-              <Text style={[h.link, offline && h.off]}>Clear all</Text>
-            </Pressable>
-          </View>
-          {history.recent.map((q) => (
-            <View key={q} style={h.row}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Search ${q}`}
-                onPress={() => onPick(q)}
-                style={h.pick}
-              >
-                <Icon name="clock" size={18} color={t.ink600} />
-                <Text style={h.word} numberOfLines={1}>
-                  {q}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${q} from your searches`}
-                accessibilityState={{ disabled: offline }}
-                disabled={offline}
-                onPress={() => onRemove(q)}
-                style={h.remove}
-              >
-                <Icon name="close" size={16} color={offline ? t.line300 : t.ink600} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      )}
-      {history && history.trending.length > 0 && (
+      {trending.length > 0 && (
         <View style={h.section}>
           <View style={h.head}>
             <Text style={h.title} accessibilityRole="header">
               Trending
             </Text>
           </View>
-          {history.trending.map((q) => (
+          {trending.map((q) => (
             <Pressable
               key={q}
               accessibilityRole="button"
@@ -222,6 +225,57 @@ export function SearchHistoryPanel({
               </Text>
             </Pressable>
           ))}
+        </View>
+      )}
+      {/* Ruling 434: every brand store, A to Z (no brand first) */}
+      {popular.length > 0 && (
+        <View style={h.section}>
+          <View style={h.head}>
+            <Text style={h.title} accessibilityRole="header">
+              Popular stores
+            </Text>
+          </View>
+          <View style={h.tiles}>
+            {popular.map((b) => (
+              <Pressable
+                key={b.slug}
+                accessibilityRole="link"
+                accessibilityLabel={storeLabel(b.name)}
+                onPress={() => onStore?.(b)}
+                style={h.tile}
+              >
+                {hasBrandLogo(b.slug) ? (
+                  <BrandLogo slug={b.slug} box={{ w: 72, h: 26 }} fill={0.55} />
+                ) : (
+                  <Text style={h.tileName} numberOfLines={1}>
+                    {b.name}
+                  </Text>
+                )}
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+      {groups.length > 0 && (
+        <View style={h.section}>
+          <View style={h.head}>
+            <Text style={h.title} accessibilityRole="header">
+              Shop by category
+            </Text>
+          </View>
+          <View style={h.chips}>
+            {groups.map((g) => (
+              <Pressable
+                key={g.slug}
+                accessibilityRole="link"
+                accessibilityLabel={g.label}
+                onPress={() => onList?.({ group: g.slug })}
+                style={h.chip}
+              >
+                <Text style={h.chipText}>{g.label}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       )}
     </ScrollView>
@@ -271,26 +325,14 @@ export function SearchHistoryRows({
   onPick,
   typed = '',
   onStore,
-  onProduct,
   onList,
 }: {
   onPick: (q: string) => void;
   typed?: string;
   onStore?: (store: BrandStoreLink) => void;
-  onProduct?: (id: string) => void;
   onList?: (q: ListQuery) => void;
 }) {
   const q = useAccountQuery(SEARCHES_PATH, SearchHistoryResponse);
-  // Review P1 point 18: the products for what is typed, read once typing rests (suggest=1: the
-  // words are never recorded as a search)
-  const [resting, setResting] = useState('');
-  useEffect(() => {
-    const id = setTimeout(() => setResting(typed), SUGGEST_WAIT_MS);
-    return () => clearTimeout(id);
-  }, [typed]);
-  const path = onProduct && resting === typed ? suggestPath(typed) : null;
-  const sq = useAccountQuery(path, ProductsResponse);
-  const sd = sq.state === 'ok' && path !== null ? sq.data : undefined;
   const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
   // A failed Remove or Clear all keeps the list as it was (no message: it can be tried again).
@@ -310,9 +352,6 @@ export function SearchHistoryRows({
       offline={offline}
       typed={typed}
       onStore={onStore}
-      products={sd ? suggestProducts(sd) : []}
-      category={sd && onList ? suggestCategory(sd, typed) : null}
-      onProduct={onProduct}
       onList={onList}
     />
   );
@@ -331,27 +370,38 @@ const h = StyleSheet.create({
     backgroundColor: t.surface,
   },
   store: { fontFamily: fontFamily.semibold },
-  // review P1 point 18: a suggested product: 48 px photo, the model in bold, the price
-  product: {
-    flexDirection: 'row',
+  // Ruling 434: a completion's rest in bold; "in Laptop" under the first, under its words
+  bold: { fontFamily: fontFamily.bold },
+  scoped: { minHeight: 40, paddingLeft: 46 },
+  inWord: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
+  inGroup: { fontFamily: fontFamily.semibold, color: t.ink900 },
+  // Popular stores: logo tiles, A to Z; Shop by category: chips
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
+  tile: {
+    width: '31%',
+    height: TARGET,
     alignItems: 'center',
-    gap: 12,
-    minHeight: 60,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: t.line200,
+    borderRadius: 8,
+    backgroundColor: t.surface,
   },
-  photo: { width: 48, height: 48, aspectRatio: undefined },
-  prod: { flex: 1, minWidth: 0 },
-  model: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
-  name: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
-  price: {
-    fontFamily: fontFamily.bold,
-    fontSize: 15,
-    color: t.ink900,
-    fontVariant: ['tabular-nums'],
+  tileName: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
+  chip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: 999,
+    backgroundColor: t.surface,
   },
+  chipText: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink900 },
   panel: {
-    maxHeight: 380,
+    maxHeight: 440,
     backgroundColor: t.surface,
     borderBottomWidth: 1,
     borderBottomColor: t.line300,

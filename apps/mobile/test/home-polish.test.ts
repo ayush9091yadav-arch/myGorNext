@@ -397,10 +397,11 @@ describe('search history (Ruling 406)', () => {
     expect(textOf(tree)).not.toContain('Your recent searches');
     press(links[0]);
     expect(onStore).toHaveBeenCalledWith({ slug: 'dell', name: 'Dell' });
+    // Ruling 434: no store for a word that is not a brand; nothing matches: no panel
     const none = render(sh.SearchHistoryPanel, {
       ...props(),
       history: { ...history, brands },
-      typed: 'laptop',
+      typed: 'zzq',
       onStore,
     });
     expect(none).toBeNull();
@@ -470,7 +471,7 @@ describe('search history (Ruling 406)', () => {
   });
 
   const body = (recent: string[]): SearchHistoryResponse => ({
-    data: { recent, trending: ['hp laptop'], brands: [] },
+    data: { recent, trending: ['hp laptop'], brands: [], phrases: [], groups: [] },
     asOf: '2026-11-23T10:00:00.000Z',
   });
 

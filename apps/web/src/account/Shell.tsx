@@ -24,7 +24,7 @@ import { OfferPage } from '../catalogue/OfferPage';
 import { Offers } from '../catalogue/Offers';
 import { SearchHistory, exactStore, searchMade } from '../catalogue/SearchHistory';
 import { Shop } from '../catalogue/Shop';
-import { DOC_NUMBER_RE, listHash, productHash } from '../catalogue/useCatalogue';
+import { DOC_NUMBER_RE, listHash } from '../catalogue/useCatalogue';
 import { Account } from './Account';
 import { Documents } from './Documents';
 import { Home } from './Home';
@@ -375,17 +375,12 @@ export function Shell() {
     setRoute({ page: 'brand', arg: slug });
     searchRef.current?.blur();
   };
-  /** Review P1 point 18: a product or the category line suggested while typing. */
-  const openSuggested = (id: string) => {
-    setOffer(false);
-    setSearch('');
-    searchRef.current?.blur();
-    window.location.hash = productHash(id);
-  };
+  /** Ruling 434: an "in <group>" line (the words stay in the box) or a category. */
   const openSuggestedList = (q: ListQuery) => {
     setOffer(false);
-    setSearch('');
+    setSearch(q.q ?? '');
     searchRef.current?.blur();
+    if (q.q !== undefined) searchMade(q.q);
     window.location.hash = listHash(q);
   };
   const onSearch = (e: FormEvent) => {
@@ -459,7 +454,6 @@ export function Shell() {
                 inputRef={searchRef}
                 onPick={searchAgain}
                 onStore={openStore}
-                onProduct={openSuggested}
                 onList={openSuggestedList}
               />
               {offer && docLike && (

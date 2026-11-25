@@ -6,10 +6,6 @@ import {
   lastBoughtText,
   offerGives,
   offerShare,
-  suggestCategory,
-  suggestModel,
-  suggestPath,
-  suggestProducts,
   type OfferBenefit,
   productSpecs,
   productTitle,
@@ -296,55 +292,5 @@ describe("review P1 42: an offer's bill slabs as one table per bank group", () =
       'Nimbus: Festive cashback\nUp to ₹4,000 cashback on Test Bank cards\nValid 01-11-2026 to 30-11-2026\nhttps://my.gronext.in/#offer/7b000000-0000-4000-8000-000000000009',
     );
     expect(s.text).not.toMatch(/Buy for|net price|effective/i);
-  });
-});
-
-describe('review P1 18: products while a search is typed', () => {
-  const card = (n: number, over: object = {}) =>
-    ({
-      id: `7b000000-0000-4000-8000-00000000000${n}`,
-      name: `Lumen Book ${n}`,
-      model: `LB-${n}`,
-      ...over,
-    }) as never;
-  const data = (over: object = {}) =>
-    ({
-      items: [1, 2, 3, 4, 5, 6].map((n) => card(n)),
-      nextCursor: null,
-      total: 6,
-      facets: {
-        brands: [],
-        categories: [],
-        groups: [
-          { slug: 'mon', name: 'Monitor', count: 1 },
-          { slug: 'lap', name: 'Laptop (18%)', count: 5 },
-        ],
-      },
-      ...over,
-    }) as never;
-  it('the read: the plain search with suggest=1, from two letters', () => {
-    expect(suggestPath('h')).toBeNull();
-    expect(suggestPath('  hp   lap ')).toBe('/catalogue/products?q=hp%20lap&suggest=1');
-  });
-  it('five products, the model in bold (else the name), one category line', () => {
-    expect(suggestProducts(data()).map((p) => p.id)).toHaveLength(5);
-    expect(suggestModel({ model: 'LB-1@Y231', name: 'x' })).toBe('LB-1');
-    expect(suggestModel({ model: null, name: 'Lumen Book' })).toBe('Lumen Book');
-    expect(
-      suggestCategory(data({ store: { slug: 'hp', name: 'HP', exact: false } }), 'hp lap'),
-    ).toEqual({
-      label: 'Laptop in HP',
-      query: { group: 'lap', brand: 'hp' },
-    });
-    expect(suggestCategory(data(), ' lap ')).toEqual({
-      label: '“lap” in Laptop',
-      query: { q: 'lap', group: 'lap' },
-    });
-    expect(
-      suggestCategory(
-        data({ items: [], total: 0, facets: { brands: [], categories: [], groups: [] } }),
-        'x',
-      ),
-    ).toBeNull();
   });
 });
