@@ -131,7 +131,18 @@ export const SEARCH_SYNONYMS: readonly SearchSynonym[] = [
     label: 'desktop and all-in-one',
   },
   {
-    say: ['washer', 'washing', 'washing machine', 'washingmachine', 'front load', 'top load'],
+    // Ruling 438: "wm" / "w/m" as dealers write it (never searched as a substring: "%wm%" is in
+    // Midea's model codes "MWM...").
+    say: [
+      'washer',
+      'washing',
+      'washing machine',
+      'washingmachine',
+      'front load',
+      'top load',
+      'wm',
+      'w m',
+    ],
     means: ['washing machine'],
     label: 'washing machine',
   },
@@ -143,6 +154,12 @@ export const SEARCH_SYNONYMS: readonly SearchSynonym[] = [
   { say: ['dish washer', 'dishwasher'], means: ['dishwasher'], label: 'dishwasher' },
   { say: ['airfryer', 'air fryer'], means: ['air fryer'], label: 'air fryer' },
   { say: ['tab', 'ipad'], means: ['tablet'], label: 'tablet' },
+  // Ruling 438: a monitor as dealers say it.
+  {
+    say: ['monitor', 'display', 'led monitor', 'lcd monitor', 'computer monitor'],
+    means: ['led monitor', 'monitor'],
+    label: 'monitor',
+  },
   { say: ['air cooler', 'aircooler', 'cooler'], means: ['cooler'], label: 'cooler' },
   // Owner 23-11-2026: "why is gaming only 5 SKUs?" Only 5 names say "Gaming"; a gaming laptop is
   // one with its own graphics (RTX / GTX / Radeon RX / Arc) or of a gaming series (Ruling 415).

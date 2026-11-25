@@ -156,3 +156,20 @@ describe('the "Showing results for" line', () => {
     expect(parseListParams(get({ q: 'fridge', exact: 'yes' }), 'viewer')).toEqual({ q: 'fridge' });
   });
 });
+
+describe('Ruling 438: more dealer words', () => {
+  it('"wm" and "w/m" mean washing machine, never the substring "wm" of a model code', () => {
+    for (const q of ['wm', 'w/m', 'W.M.']) {
+      const [t] = expandSearch(searchTokens(q));
+      expect(t?.means, q).toEqual(['washing machine']);
+      expect(t?.contains, q).not.toContain('wm');
+      expect(t?.contains, q).toContain('washing machine');
+    }
+  });
+
+  it('"monitor" and "display" mean the LED monitor group', () => {
+    const [t] = expandSearch(searchTokens('display'));
+    expect(t?.means).toContain('led monitor');
+    expect(nameMatches('Led-Monitor(18%)', 'led monitor')).toBe(true);
+  });
+});

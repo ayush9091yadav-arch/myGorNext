@@ -38,6 +38,7 @@ const HISTORY = {
     { q: 'nimbus laptop i5', n: 3, g: ['laptops'] },
     { q: 'nimbus gaming laptop', n: 2, g: ['laptops'] },
     { q: 'orbit laptop', n: 4, g: ['laptops'] },
+    { q: 'gaming', n: 2, g: ['laptops', 'aio'] },
   ],
   groups: [
     { slug: 'laptops', name: 'Laptops (18%)', n: 9 },
@@ -79,22 +80,29 @@ describe('Ruling 435: search suggestions, no products (web)', () => {
     expect(
       within(recent).getByRole('button', { name: 'Remove nimbus laptop 16gb from your searches' }),
     ).toBeInTheDocument();
+    // Ruling 438: the matching Trending search after the recent ones, then the store
+    const hot = within(p).getByRole('list', { name: 'Trending searches' });
+    expect(
+      within(hot).getByRole('button', { name: 'nimbus laptop, trending' }),
+    ).toBeInTheDocument();
     const words = within(p).getByRole('list', { name: 'Search suggestions for what is typed' });
     expect(
       within(words)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['nimbus laptop', 'nimbus', 'nimbus laptop i5', 'nimbus gaming laptop']);
-    // the first completion names its group already: no "in" line; a brand alone has two
+    ).toEqual(['nimbus', 'nimbus laptop i5', 'nimbus gaming laptop']);
+    // a word that is no brand: two "in" lines under the first completion
     await user.clear(box());
-    await user.type(box(), 'nimbus');
+    await user.type(box(), 'gam');
     const w2 = within(p).getByRole('list', { name: 'Search suggestions for what is typed' });
     expect(
       within(w2)
         .getAllByRole('button')
         .slice(0, 3)
         .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['nimbus', 'nimbus in Laptops', 'nimbus in AIO']);
+    ).toEqual(['gaming', 'gaming in Laptops', 'gaming in AIO']);
+    await user.clear(box());
+    await user.type(box(), 'nimbus');
     // stores still shown
     expect(within(p).getByRole('button', { name: 'NIMBUS Store' })).toBeInTheDocument();
   });
@@ -112,7 +120,7 @@ describe('Ruling 435: search suggestions, no products (web)', () => {
     const user = await open();
     f.api({
       'GET /catalogue/products?q=nimbus%20laptop%20i5': [catList([card(1)])],
-      'GET /catalogue/products?q=nimbus&group=aio': [catList([card(2)])],
+      'GET /catalogue/products?q=gaming&group=aio': [catList([card(2)])],
       'GET /catalogue/products?q=orb': [catList([card(3)])],
     });
     await user.click(box());
@@ -121,9 +129,9 @@ describe('Ruling 435: search suggestions, no products (web)', () => {
     await waitFor(() => expect(window.location.hash).toBe('#products?q=nimbus%20laptop%20i5'));
     expect(box()).toHaveValue('nimbus laptop i5');
     await user.clear(box());
-    await user.type(box(), 'nimbus');
-    await user.click(within(await panel()).getByRole('button', { name: 'nimbus in AIO' }));
-    await waitFor(() => expect(window.location.hash).toBe('#products?q=nimbus&group=aio'));
+    await user.type(box(), 'gam');
+    await user.click(within(await panel()).getByRole('button', { name: 'gaming in AIO' }));
+    await waitFor(() => expect(window.location.hash).toBe('#products?q=gaming&group=aio'));
     await user.clear(box());
     await user.type(box(), 'orb{Enter}');
     await waitFor(() => expect(window.location.hash).toBe('#products?q=orb'));
@@ -159,11 +167,12 @@ describe('Ruling 435: search suggestions, no products (web)', () => {
     await user.click(box());
     await user.type(box(), 'orbit');
     const p = await panel();
+    // Ruling 438: the brand's store comes before the completions
     fireEvent.keyDown(box(), { key: 'ArrowDown' });
-    expect(within(p).getByRole('button', { name: 'orbit laptop' })).toHaveFocus();
-    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' });
     expect(within(p).getByRole('button', { name: 'ORBIT Store' })).toHaveFocus();
-    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowUp' });
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' });
     expect(within(p).getByRole('button', { name: 'orbit laptop' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowUp' });
+    expect(within(p).getByRole('button', { name: 'ORBIT Store' })).toHaveFocus();
   });
 });

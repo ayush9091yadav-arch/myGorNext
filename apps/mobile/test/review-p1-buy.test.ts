@@ -300,19 +300,18 @@ describe('Ruling 435: the phone search box suggests words, stores and trending, 
       )
       .map((e) => e.props['accessibilityLabel'] as string);
 
-  it('typing: recent, completions with the rest bold, "in" lines, the store; no product or photo', async () => {
+  it('typing: recent, trending, the store, completions with the rest bold; no product or photo', async () => {
     const sh = await import('../src/shop/SearchHistory');
     const p = base();
     const tree = render(sh.SearchHistoryPanel, { ...p, typed: 'nova' });
+    // Ruling 438: recent, then Trending, then the brand's store near the top, then completions
     expect(labels(tree)).toEqual([
       'Search nova laptop 16gb',
       'Remove nova laptop 16gb from your searches',
-      'Search nova',
-      'nova in Laptop',
-      'nova in AIO',
-      'Search nova laptop',
-      'Search nova laptop i5',
+      'Search nova laptop, trending',
       'NOVA Store',
+      'Search nova',
+      'Search nova laptop i5',
     ]);
     expect(all(tree).some((e) => e.type === shopUi.Photo)).toBe(false);
     expect(textOf(tree)).not.toContain('₹');
@@ -322,16 +321,44 @@ describe('Ruling 435: the phone search box suggests words, stores and trending, 
       (e) => e.type === 'Text' && JSON.stringify(e.props['style'] ?? '').includes('700Bold'),
     );
     expect(bold.map(textOf)).toEqual([' laptop i5']);
-    // a completion searches; an "in" line opens its group; the store opens
+    // a completion searches; the store opens
     press(byLabel(tree, 'Search nova laptop i5'));
     expect(p.onPick).toHaveBeenCalledWith('nova laptop i5');
-    press(byLabel(tree, 'nova in AIO'));
-    expect(p.onList).toHaveBeenCalledWith({ q: 'nova', group: 'aio' });
     press(byLabel(tree, 'NOVA Store'));
     expect(p.onStore).toHaveBeenCalledWith({ slug: 'nova', name: 'NOVA' });
     // nothing is read while typing: no product read in the panel's source
     const src = readFileSync(join(import.meta.dirname, '../src/shop/SearchHistory.tsx'), 'utf8');
     expect(src).not.toMatch(/ProductsResponse|suggestPath|\/catalogue\/products/);
+  });
+
+  it('"in <group>" lines under the first completion when no brand is typed', async () => {
+    const sh = await import('../src/shop/SearchHistory');
+    const p = base();
+    const tree = render(sh.SearchHistoryPanel, {
+      ...p,
+      history: { ...read, brands: [], recent: [], trending: [] },
+      typed: 'nova',
+    });
+    expect(labels(tree).slice(0, 3)).toEqual(['Search nova', 'nova in Laptop', 'nova in AIO']);
+    press(byLabel(tree, 'nova in AIO'));
+    expect(p.onList).toHaveBeenCalledWith({ q: 'nova', group: 'aio' });
+  });
+
+  it('Ruling 438: a typed model code shows only "Search for"; no code is ever suggested', async () => {
+    const sh = await import('../src/shop/SearchHistory');
+    const p = base();
+    const codes = {
+      ...read,
+      recent: ['14-ht0050tu', 'nova laptop 16gb'],
+      trending: ['15-fd1458tu'],
+    };
+    const typedCode = render(sh.SearchHistoryPanel, { ...p, history: codes, typed: '14-ht' });
+    expect(labels(typedCode)).toEqual(['Search for 14-ht']);
+    press(byLabel(typedCode, 'Search for 14-ht'));
+    expect(p.onPick).toHaveBeenCalledWith('14-ht');
+    const empty = render(sh.SearchHistoryPanel, { ...p, history: codes });
+    expect(textOf(empty)).not.toMatch(/14-ht0050tu|15-fd1458tu/);
+    expect(textOf(empty)).toContain('nova laptop 16gb');
   });
 
   it('empty: recent, trending, popular stores A to Z and categories', async () => {

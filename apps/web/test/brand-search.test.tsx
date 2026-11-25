@@ -89,3 +89,69 @@ describe('brand search (Ruling 424, web)', () => {
     await screen.findAllByText('Nimbus Book 1 i5 16GB 512GB');
   });
 });
+
+// Ruling 438 (owner 25-11-2026, on the phone): no model codes; brand search; related like Amazon.
+describe('search panel (Ruling 438, web)', () => {
+  const words = () =>
+    ok({
+      data: {
+        recent: ['hp laptop', '14-ht0050tu'],
+        trending: ['hp victus', '15-fd1458tu', 'laptop'],
+        brands: BRANDS,
+        phrases: [
+          { q: 'hp', n: 9, g: ['laptop', 'aio'] },
+          { q: 'hp laptop', n: 7, g: ['laptop'] },
+          { q: 'hp aio', n: 2, g: ['aio'] },
+          { q: 'hp laptop i5', n: 3, g: ['laptop'] },
+          { q: 'laptop', n: 9, g: ['laptop'] },
+        ],
+        groups: [
+          { slug: 'laptop', name: 'Laptop', n: 9 },
+          { slug: 'aio', name: 'Aio', n: 2 },
+        ],
+      },
+      asOf: AS_OF,
+    });
+  const rows = (p: HTMLElement) =>
+    within(p)
+      .getAllByRole('button')
+      .filter((b) => !b.getAttribute('aria-label')?.startsWith('Remove'))
+      .map((b) => b.textContent);
+
+  it('typing "hp": recent, trending, HP Store, then the brand\'s categories; no code', async () => {
+    f.api({ [`GET ${SEARCHES_PATH}`]: [words()] });
+    const user = await open('#');
+    await user.click(box());
+    await user.type(box(), 'hp');
+    const p = await screen.findByRole('region', { name: 'Search suggestions' });
+    expect(rows(p)).toEqual(['hp laptop', 'hp victus', 'HP Store', 'hp', 'hp aio', 'hp laptop i5']);
+    expect(p.textContent).not.toMatch(/14-ht|15-fd/);
+  });
+
+  it('typing a model code shows only "Search for", which searches it', async () => {
+    f.api({
+      [`GET ${SEARCHES_PATH}`]: [words()],
+      'GET /catalogue/products?q=14-ht': [catList([card(1)])],
+    });
+    const user = await open('#');
+    await user.click(box());
+    await user.type(box(), '14-ht');
+    const p = await screen.findByRole('region', { name: 'Search suggestions' });
+    expect(rows(p)).toEqual(['Search for ‘14-ht’']);
+    await user.click(within(p).getByRole('button'));
+    await waitFor(() => expect(f.sent('GET', '/catalogue/products?q=14-ht')).toHaveLength(1));
+  });
+
+  it('the empty box: recent and trending without codes, Popular stores, categories', async () => {
+    f.api({ [`GET ${SEARCHES_PATH}`]: [words()] });
+    const user = await open('#');
+    await user.click(box());
+    const p = await screen.findByRole('region', { name: 'Search suggestions' });
+    expect(p.textContent).not.toMatch(/14-ht|15-fd/);
+    expect(within(p).getByRole('button', { name: 'hp laptop' })).toBeTruthy();
+    expect(within(p).getByRole('button', { name: 'HP Store' })).toBeTruthy();
+    expect(within(p).getByRole('button', { name: 'Laptop' })).toBeTruthy();
+    await user.click(within(p).getByRole('button', { name: 'HP Store' }));
+    await waitFor(() => expect(window.location.hash).toBe('#brand/hp'));
+  });
+});

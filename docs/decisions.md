@@ -2841,3 +2841,39 @@ role without Shop gets no links on the phone.
 Unchanged: the Review & send screen (a short text summary, read-only and focused on sending: no
 links there), the cart's data and API.
 Undo: revert the merge; nothing is stored.
+
+## Ruling 438 (owner 25-11-2026): the search box suggests what people search; brand search; search done properly
+The owner, on the phone: "why is there no brand search on search? and why is products showing like
+14-HT0050TU — it should just show previous search history etc and trending searches etc like amazon
+(related to it). And search do proper." Amends Ruling 435 (a), (b) and (d). Web and phone alike (one
+shared `suggestWords` / `emptyPanel`, `packages/shared/src/search-suggest.ts`).
+(a) **Never a model code.** A word with a dash or slash beside a digit ("14-ht0050tu"), 2+ letters
+mixed with 2+ digits ("mwmsa140gdx", "b13m") or 4+ digits ("3420") is a code (`looksLikeCode`); spec
+words people type are not ("i5", "16gb", "rtx4050", "x360", "1.5 ton", "7 kg"). Codes are left out of
+the completions, the matching recent and Trending rows and the empty panel's lists. When what is typed
+is a code, the panel's only row is "Search for '<typed>'" (Enter does the same).
+(b) **Brand search.** Typing a brand (any case, its start: "hp", "asu", "bos"; one slip forgiven in a
+brand of 4+ letters: "asis", "bosh", "tosiba") shows its store row ("HP Store") right after the
+matching recent and Trending rows, and the completions start with the brand, then its categories, only
+those it has ("hp laptop", "hp aio", "hp tablet"); no "in <group>" lines then. Popular stores on the
+empty box are unchanged (every store, A to Z, logo tiles).
+(c) **Related, as Amazon.** While typing: matching recent searches (clock, x), then matching Trending
+searches (a rising-line icon, at most 2), then the brand's store, then the completions; at most 8 word
+rows. A dealer word completes to what it means ("fridge"/"frid" -> refrigerator, "washer"/"wm" ->
+washing machine, "tv" -> led tv, "air conditioner" -> ac), after the direct matches. The catalogue
+words now also say a category with what people ask of it ("laptop i5", "laptop 16 gb", "laptop i5 16
+gb"). Empty box: recent (5), Trending, Popular stores, Shop by category, as before.
+(d) **Results.** More dealer words: "wm" / "w/m" = washing machine (never "%wm%" of Midea's MWM codes),
+"monitor" / "display" = LED monitor. Ranking: an exact model or part number (weight 10), then each
+query word naming a group or brand counts 1 ("hp laptop": an HP laptop 2, another laptop 1), then
+trigram similarity, then newest. When a search of several words finds nothing even corrected, the words
+that do find something are shown with "Showing results for" (category words first: "bosch dishwasher"
+-> dishwasher when Bosch has none; else the words that match anything: "hp printer" -> hp), sent as
+`searchFix.kind = corrected` so older apps read it. A single word that finds nothing still shows the
+no-results page (popular types and brands). Exact search ("Search instead for") never relaxes.
+Demo audit (51 queries, 25-11): unchanged counts and top 3 for brands, categories, synonyms, typos,
+models and units; "wm" 13 -> 19 (all washing machines); "bosch dishwasher" 0 -> Showing results for
+dishwasher; "printer", "vivobook", "tuf gaming", "iphone" stay 0 (not in the catalogue).
+Unchanged: the API's history read and its shape (no new field: older apps parse it), the stored
+search text and the sync; product names as SAP has them.
+Undo: revert the merge.

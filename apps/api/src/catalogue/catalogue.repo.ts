@@ -231,7 +231,15 @@ export function searchPlan(
   };
   const named = (x: { groupIds: string[]; brandIds: string[] }) =>
     x.groupIds.length + x.brandIds.length > 0;
-  const intent = parts.every(named) ? { parts } : named(whole) ? { parts: [whole] } : null;
+  // Ruling 438: each word naming a group or a brand counts ("hp i5": HP's items first), so a
+  // brand + category item ranks over a category-only one, over a text-only one.
+  const namedParts = parts.filter(named);
+  const intent =
+    namedParts.length > 0 && (namedParts.length === parts.length || !named(whole))
+      ? { parts: namedParts }
+      : named(whole)
+        ? { parts: [whole] }
+        : null;
   const showing = searchShowing(expanded);
   return {
     tokens,
@@ -265,7 +273,10 @@ function termsSql(plan: SearchPlan | null, p: Params): string {
     .join(' ');
 }
 
-/** 1 for an item of the query's group / brand intent, else 0. */
+/**
+ * Ruling 438: how many of the query's group / brand words an item is (0 when none): "hp laptop"
+ * gives an HP laptop 2, another laptop or HP item 1.
+ */
 function intentSql(intent: Intent | null, p: Params): string {
   if (intent === null) return '0';
   const parts = intent.parts.map((x) => {
@@ -273,9 +284,60 @@ function intentSql(intent: Intent | null, p: Params): string {
       ...(x.groupIds.length === 0 ? [] : [`i.group_id = ANY(${p.add(x.groupIds, 'uuid[]')})`]),
       ...(x.brandIds.length === 0 ? [] : [`i.brand_id = ANY(${p.add(x.brandIds, 'uuid[]')})`]),
     ];
-    return `(${alt.join(' OR ')})`;
+    return `(CASE WHEN ${alt.join(' OR ')} THEN 1 ELSE 0 END)`;
   });
-  return `(CASE WHEN ${parts.join(' AND ')} THEN 1 ELSE 0 END)`;
+  return `(${parts.join(' + ')})`;
+}
+
+/** Whether each term alone matches any item (the typo and the relaxed steps). */
+async function termsAlive(tx: DealerTx, plan: SearchPlan): Promise<boolean[]> {
+  const p = new Params();
+  const live = await tx.query<{ alive: boolean[] }>(
+    `SELECT ARRAY[${plan.terms
+      .map((t) => {
+        const one = termsSql({ ...plan, terms: [t] }, p).replace(/^AND /, '');
+        return `EXISTS (SELECT 1 FROM catalogue.item i WHERE ${one})`;
+      })
+      .join(', ')}]::boolean[] AS alive`,
+    p.values,
+  );
+  return live.rows[0]?.alive ?? [];
+}
+
+/**
+ * Ruling 438: when a search of several words finds nothing (even corrected), the words that
+ * still find something, as "Showing results for": first only the words naming a category
+ * ("bosch dishwasher" -> "dishwasher" when Bosch has none), else only the words that match
+ * anything at all ("hp printer" -> "hp" when there is no printer). Null when no fewer words help.
+ */
+export async function relaxedTokens(
+  tx: DealerTx,
+  plan: SearchPlan,
+  names: { groups: Named[]; brands: Named[] },
+): Promise<string[] | null> {
+  const expanded = plan.expanded;
+  if (expanded === null || expanded.length < 2) return null;
+  const alive = await termsAlive(tx, plan);
+  const category = expanded.map(
+    (t, k) =>
+      (plan.terms[k]?.groupIds.length ?? 0) > 0 || idsNamed(names.groups, [t.text]).length > 0,
+  );
+  // a word that may stand alone: a category, a brand, or a word of 4+ characters with a letter
+  // (never a bare figure or a fragment: "ZQX-9 nothing" is not a search for "9")
+  const standsAlone = expanded.map(
+    (t, k) =>
+      category[k] === true ||
+      idsNamed(names.brands, [t.text]).length > 0 ||
+      (t.text.length >= 4 && /\p{L}/u.test(t.text)),
+  );
+  const keep = (pick: (k: number) => boolean) => {
+    const kept = expanded.filter((_, k) => pick(k));
+    return kept.length > 0 && kept.length < expanded.length ? kept : null;
+  };
+  const kept =
+    keep((k) => category[k] === true && alive[k] !== false) ??
+    keep((k) => alive[k] === true && standsAlone[k] === true);
+  return kept === null ? null : kept.flatMap((t) => t.text.split(' ')).slice(0, SEARCH_MAX_TOKENS);
 }
 
 /** A corrected word is at least this similar (pg_trgm similarity) to the typed one. */
@@ -295,17 +357,7 @@ export async function correctedTokens(
 ): Promise<string[] | null> {
   const expanded = plan.expanded;
   if (expanded === null) return null;
-  const p = new Params();
-  const live = await tx.query<{ alive: boolean[] }>(
-    `SELECT ARRAY[${plan.terms
-      .map((t) => {
-        const one = termsSql({ ...plan, terms: [t] }, p).replace(/^AND /, '');
-        return `EXISTS (SELECT 1 FROM catalogue.item i WHERE ${one})`;
-      })
-      .join(', ')}]::boolean[] AS alive`,
-    p.values,
-  );
-  const alive = live.rows[0]?.alive ?? [];
+  const alive = await termsAlive(tx, plan);
   const vocab = [
     ...new Set([
       ...SEARCH_VOCABULARY,
@@ -397,7 +449,8 @@ function sortKeys(
     case 'relevance':
       if (search === null) return ['0::numeric', '0::numeric', newest, `''::text`];
       return [
-        `-(2 * (CASE WHEN ${norm('i.model')} = ANY(${search.tokens})
+        // Ruling 438: an exact model outweighs every group / brand word (at most 6)
+        `-(10 * (CASE WHEN ${norm('i.model')} = ANY(${search.tokens})
                   OR ${norm('i.part_no')} = ANY(${search.tokens})
                   OR ${norm('i.model')} = ${search.text}
                   OR ${norm('i.part_no')} = ${search.text} THEN 1 ELSE 0 END)

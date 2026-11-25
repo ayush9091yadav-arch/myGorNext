@@ -159,6 +159,8 @@ const PATHS = {
       <path d="M12 7.5V12l3 2" />
     </>
   ),
+  // Ruling 438: a Trending search (a line going up)
+  trend: <path d="m3.5 16.5 5.5-5.5 4 4 7.5-7.5M15 7.5h5.5V13" />,
   shop: (
     <>
       <path className="fl" d="M5 11.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5" />

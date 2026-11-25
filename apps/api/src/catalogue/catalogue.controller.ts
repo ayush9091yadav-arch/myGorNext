@@ -73,6 +73,7 @@ import {
   type SearchPlan,
   type SearchTerms,
   correctedTokens,
+  relaxedTokens,
   searchNames,
   searchPlan,
   searchTerms,
@@ -462,7 +463,7 @@ export class CatalogueController {
 
     const exact = qy.exact === '1';
 
-    const { r, page, extras, searchFix, store } = await this.read(s, async (tx, r) => {
+    const { r, page, extras, searchFix, store, relaxed } = await this.read(s, async (tx, r) => {
       // A price order is price information too: with the prices withheld as stale (decision
       // 110), a price sort is refused before any item is read.
       if (priceSort && this.isStale(r)) throw priceSortUnavailable();
@@ -505,19 +506,34 @@ export class CatalogueController {
           }
         }
       }
+      // Ruling 438: still nothing -> the words that find something ("bosch dishwasher" ->
+      // "dishwasher"), said as "Showing results for" (older apps read it as a correction).
+      let relaxed = false;
+      if (plan !== null && terms !== null && names !== null && page.total === 0) {
+        const fewer = await relaxedTokens(tx, plan, names);
+        if (fewer !== null) {
+          const third = await pageOf(planOf(fewer));
+          if (third.total > 0) {
+            page = third;
+            relaxed = true;
+            searchFix = { kind: 'corrected', showing: fewer.join(' '), original: terms.text };
+          }
+        }
+      }
       // Ruling 424: a search naming a brand carries its store (first page, no brand filter).
       const store =
         terms !== null && after === undefined && qy.brand === undefined
           ? matchStore(qy.q ?? '', storesOf(await storeBrands(tx)))
           : null;
-      return { r, page, searchFix, store, extras: await this.extras(tx, r, page.rows) };
+      return { r, page, searchFix, store, relaxed, extras: await this.extras(tx, r, page.rows) };
     });
     // Review P1 point 18: words still being typed are not a search the person made.
     const suggest = qy.suggest === '1';
     if (
       !suggest &&
       terms !== null &&
-      page.total === 0 &&
+      // Ruling 438: the words as typed found nothing, also when fewer words were shown
+      (page.total === 0 || relaxed) &&
       after === undefined &&
       !priceFilter &&
       !qy.new &&
