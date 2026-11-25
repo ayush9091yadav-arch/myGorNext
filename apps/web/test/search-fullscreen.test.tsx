@@ -163,5 +163,7 @@ describe('Ruling 439: full-screen search on a phone width (web)', () => {
     expect(block).toMatch(/\.search\.is-full \{[^}]*background: var\(--surface\);/);
     expect(block).toMatch(/\.search-full \.tabbar \{\s*display: none;/);
     expect(block).toMatch(/\.search\.is-full \.search-hist,?[^{]*\{[^}]*position: static;/);
+    // the rows keep their height (the panel is a grid): the white space is under them
+    expect(block).toMatch(/\.search\.is-full \.search-hist,?[^{]*\{[^}]*align-content: start;/);
   });
 });
