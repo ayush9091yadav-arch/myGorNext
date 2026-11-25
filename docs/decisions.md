@@ -2827,3 +2827,17 @@ already single: Capacity and Screen chips come from parsed numbers ("7 kg", '16"
 no capacity facet. A row synced before this is still found by SAP's spelling until the next
 catalogue sync rewrites its search text (every run does).
 Undo: revert the merge; the next sync writes the old search text.
+
+## Ruling 437 (owner 25-11-2026): a cart line's photo and name open the product
+The owner: "in cart I am unable to click the product, is it needed?" Yes (Amazon: a cart line's
+photo or name opens the product page). Phone and web alike.
+Now: on the cart and on Saved for later, a line's photo and its name (on the phone, brand and
+name) are links "Open <name>" to the product page the Shop uses (web `#product/<id>`; phone the
+Shop stack's product screen, with "‹ Cart" back to the Cart tab). Each is a 44 pt target; the
+web keeps the global focus ring (the photo link is one tab stop with the name, `tabindex=-1`).
+The stepper, Remove, Save for later, Move to cart, Delete and the price keep their own taps.
+A product no longer offered (`not_listed`) is plain text, never a link and never an error; a
+role without Shop gets no links on the phone.
+Unchanged: the Review & send screen (a short text summary, read-only and focused on sending: no
+links there), the cart's data and API.
+Undo: revert the merge; nothing is stored.

@@ -1,5 +1,13 @@
-import { useState, type ReactElement } from 'react';
-import { Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import {
   PLACE_ORDER_OFFLINE,
   addOnLabel,
@@ -27,6 +35,34 @@ const PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
   price_held: 'Prices are being updated. Try again in a while.',
 };
 
+/**
+ * Owner 25-11 (Amazon): a line's photo, and its brand and name, open the product page. Without
+ * `onOpen` (a role without Shop, or a product no longer offered) it is plain, never an error.
+ */
+function OpenProduct({
+  name,
+  onOpen,
+  style,
+  children,
+}: {
+  name: string;
+  onOpen: (() => void) | undefined;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  if (!onOpen) return <View style={style}>{children}</View>;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Open ${name}`}
+      onPress={onOpen}
+      style={[style, c.openTarget]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
 /** One cart line, hook-free. */
 export function CartLineView({
   l,
@@ -34,6 +70,7 @@ export function CartLineView({
   onUnits,
   onRemove,
   onSave,
+  onOpen,
 }: {
   l: CartLine;
   busy: boolean;
@@ -41,22 +78,27 @@ export function CartLineView({
   onRemove: () => void;
   /** Ruling 400: out of the cart into Saved for later (not for a line no longer offered). */
   onSave?: () => void;
+  /** Owner 25-11: open the product page (the photo and the name). */
+  onOpen?: () => void;
 }) {
+  const open = l.problem === 'not_listed' ? undefined : onOpen;
   return (
     <View style={c.line} accessibilityLabel={l.product.name}>
-      <View style={c.thumb}>
+      <OpenProduct name={l.product.name} onOpen={open} style={c.thumb}>
         <Photo
           id={l.product.photo?.id}
           glyph={CATEGORY_GLYPH[l.product.category]}
           label={l.product.name}
         />
-      </View>
+      </OpenProduct>
       <View style={c.main}>
-        <Text style={c.brand}>{l.product.brand}</Text>
-        {/* Ruling 424: the name in two lines at a word, then the line total, then each */}
-        <ClampedName style={c.name} lines={2}>
-          {l.product.name}
-        </ClampedName>
+        <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
+          <Text style={c.brand}>{l.product.brand}</Text>
+          {/* Ruling 424: the name in two lines at a word, then the line total, then each */}
+          <ClampedName style={c.name} lines={2}>
+            {l.product.name}
+          </ClampedName>
+        </OpenProduct>
         {l.lineTotalInclGst && <PriceFig fig={rupees(l.lineTotalInclGst)} size={18} />}
         {l.bundle && (
           <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
@@ -113,27 +155,37 @@ export function SavedLineView({
   busy,
   onMove,
   onDelete,
+  onOpen,
 }: {
   l: CartLine;
   busy: boolean;
   onMove: () => void;
   onDelete: () => void;
+  /** Owner 25-11: open the product page (the photo and the name). */
+  onOpen?: () => void;
 }) {
   const movable = l.problem !== 'not_listed' && l.problem !== 'price_on_request';
+  const open = l.problem === 'not_listed' ? undefined : onOpen;
   return (
     <View style={c.line} accessibilityLabel={l.product.name}>
-      <View style={[c.thumb, l.problem === 'not_listed' && c.gone]}>
+      <OpenProduct
+        name={l.product.name}
+        onOpen={open}
+        style={[c.thumb, l.problem === 'not_listed' && c.gone]}
+      >
         <Photo
           id={l.product.photo?.id}
           glyph={CATEGORY_GLYPH[l.product.category]}
           label={l.product.name}
         />
-      </View>
+      </OpenProduct>
       <View style={c.main}>
-        {l.product.brand !== '' && <Text style={c.brand}>{l.product.brand}</Text>}
-        <ClampedName style={c.name} lines={3}>
-          {l.product.name}
-        </ClampedName>
+        <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
+          {l.product.brand !== '' && <Text style={c.brand}>{l.product.brand}</Text>}
+          <ClampedName style={c.name} lines={3}>
+            {l.product.name}
+          </ClampedName>
+        </OpenProduct>
         {l.bundle && (
           <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
         )}
@@ -193,6 +245,8 @@ export interface CartViewProps {
   waitingAdds?: number;
   /** Review P1 point 39: the total's taxable value and GST (null: a line's rate is unknown). */
   gst?: GstSplit | null;
+  /** Owner 25-11: a line's photo and name open the product page (absent: not links). */
+  onProduct?: (productId: string) => void;
 }
 
 /**
@@ -216,6 +270,7 @@ export function cartBlocks({
   waitingAdds = 0,
   onShop,
   gst = null,
+  onProduct,
 }: CartViewProps): { blocks: ReactElement[]; sticky: number | null } {
   const empty = cart.lines.length === 0 && waitingAdds === 0;
   const blocked = offline || pending > 0;
@@ -284,6 +339,7 @@ export function cartBlocks({
             onUnits={(n) => onUnits(l.id, n)}
             onRemove={() => onRemove(l.id)}
             onSave={onSave ? () => onSave(l.id) : undefined}
+            onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
           />
         ))}
       </Block>,
@@ -302,6 +358,7 @@ export function cartBlocks({
             busy={busy}
             onMove={() => onMove?.(l.id)}
             onDelete={() => onDeleteSaved?.(l.id)}
+            onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
           />
         ))}
       </Block>,
@@ -335,6 +392,7 @@ export function CartScreen({
   onReview,
   onOrders,
   onShop,
+  onProduct,
 }: {
   /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
   backLabel?: string;
@@ -342,6 +400,8 @@ export function CartScreen({
   onReview: () => void;
   onOrders: () => void;
   onShop?: () => void;
+  /** Owner 25-11: open a line's product page (absent: a role without Shop). */
+  onProduct?: (productId: string) => void;
 }) {
   const { q, cart, waitingAdds, pending } = useCart(true);
   const gst = useGstSplit(cart?.lines ?? [], cart?.totalInclGst ?? '0.00');
@@ -417,6 +477,7 @@ export function CartScreen({
           onOrders,
           onShop,
           gst,
+          onProduct,
         })
       : { blocks: [], sticky: null };
   // Ruling 429: the subtotal card stays pinned at the top while the lines scroll
@@ -441,6 +502,9 @@ const c = StyleSheet.create({
   },
   thumb: { width: 64, height: 64, borderRadius: 8, overflow: 'hidden' },
   main: { flex: 1, gap: 3 },
+  // Owner 25-11: the brand and name (a link to the product when it can open)
+  nameBox: { gap: 3 },
+  openTarget: { minHeight: TARGET },
   brand: {
     fontFamily: fontFamily.semibold,
     fontSize: 11,

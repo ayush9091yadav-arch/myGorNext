@@ -19,6 +19,7 @@ export function OrderingStack({
   close,
   onDocument,
   onShop,
+  onProduct,
   deliveries = false,
 }: {
   stack: readonly OrderRoute[];
@@ -28,6 +29,8 @@ export function OrderingStack({
   close: () => void;
   onDocument: (n: string) => void;
   onShop: () => void;
+  /** Owner 25-11: the cart's photo and name open the product (absent: a role without Shop). */
+  onProduct?: (productId: string) => void;
   /** Deliveries on (Me features): the order tracker ends with Delivered. */
   deliveries?: boolean;
 }) {
@@ -42,6 +45,7 @@ export function OrderingStack({
           onBack={back}
           onReview={() => open({ name: 'review' })}
           onOrders={() => open({ name: 'orders' })}
+          onProduct={onProduct}
         />
       );
     case 'review':

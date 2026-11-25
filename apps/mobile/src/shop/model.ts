@@ -215,9 +215,16 @@ export interface ShopNav {
   openLetters?: (brandCode: string) => void;
 }
 
-/** The "‹ label" of the screen under the open one. */
-export function backLabel(prev: ShopRoute | undefined, from: 'home' | 'shop'): string {
-  if (!prev || (prev.name === 'shop' && from === 'home')) return from === 'home' ? 'Home' : 'Shop';
+/**
+ * The "‹ label" of the screen under the open one. `outside`: the name of the place outside Shop
+ * the stack was opened from (Home unless the opener says otherwise).
+ */
+export function backLabel(
+  prev: ShopRoute | undefined,
+  from: 'home' | 'shop',
+  outside = 'Home',
+): string {
+  if (!prev || (prev.name === 'shop' && from === 'home')) return from === 'home' ? outside : 'Shop';
   switch (prev.name) {
     case 'shop':
       return 'Shop';

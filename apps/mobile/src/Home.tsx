@@ -86,7 +86,8 @@ export function Home({ me }: { me: Me }) {
   const [error, setError] = useState('');
   const today = istToday(new Date());
   const [stack, setStack] = useState<ShopRoute[]>([SHOP_ROOT]);
-  const [from, setFrom] = useState<'home' | 'shop'>('shop');
+  // Where the Shop stack was opened from: Shop, Home (and the You pages) or the cart (owner 25-11).
+  const [from, setFrom] = useState<'home' | 'shop' | 'cart'>('shop');
   const [picking, setPicking] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -232,6 +233,20 @@ export function Home({ me }: { me: Me }) {
     [tab],
   );
 
+  /**
+   * Owner 25-11 (Amazon): a cart line's photo or name opens its product page on the Shop stack;
+   * Back ("‹ Cart") returns to the Cart tab.
+   */
+  const openFromCart = useCallback((id: string) => {
+    setOrderStack([]);
+    setNotifying(false);
+    setReporting(false);
+    setPage(null);
+    setStack(push([SHOP_ROOT], { name: 'product', id }));
+    setFrom('cart');
+    setTab('shop');
+  }, []);
+
   const openNotifications = useCallback(() => {
     setPage(null);
     setReporting(false);
@@ -308,11 +323,12 @@ export function Home({ me }: { me: Me }) {
 
   const backShop = useCallback(() => {
     const prev = pop(stack);
-    if (prev && !(prev.length === 1 && from === 'home')) setStack(prev);
+    if (prev && !(prev.length === 1 && from !== 'shop')) setStack(prev);
     else {
+      // Opened from Home (Home) or from the cart (the Cart tab, owner 25-11).
       setStack([SHOP_ROOT]);
       setFrom('shop');
-      setTab('home');
+      setTab(from === 'cart' ? 'cart' : 'home');
     }
   }, [stack, from]);
 
@@ -533,7 +549,8 @@ export function Home({ me }: { me: Me }) {
                         <ShopTab
                           stack={stack}
                           role={me.role}
-                          from={from}
+                          from={from === 'cart' ? 'home' : from}
+                          outsideLabel={from === 'cart' ? 'Cart' : undefined}
                           open={openShop}
                           back={backShop}
                           findDocument={findDocument}
@@ -547,6 +564,7 @@ export function Home({ me }: { me: Me }) {
                           onReview={() => openOrdering({ name: 'review' })}
                           onOrders={() => openOrdering(ORDERS_ROUTE)}
                           onShop={mayShop ? goShop : undefined}
+                          onProduct={mayShop ? openFromCart : undefined}
                         />
                       )}
                       {tab === 'account' && (
@@ -666,6 +684,7 @@ export function Home({ me }: { me: Me }) {
                             : TAB_LABEL[tab]
                       }
                       open={openOrdering}
+                      onProduct={mayShop ? openFromCart : undefined}
                       deliveries={me.features.deliveries}
                       back={() => setOrderStack(popOrder)}
                       close={() => setOrderStack([])}
