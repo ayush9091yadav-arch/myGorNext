@@ -296,7 +296,7 @@ describe('Saved for later (Ruling 400)', () => {
 });
 
 describe('Ruling 408: badges on the Wish List (phone)', () => {
-  it('a listed row shows its first two badges on the photo and says them; a gone row none', () => {
+  it('Ruling 441: a listed row shows its first badge on the photo and says it; a gone row none', () => {
     const tree = view({
       list: { items: [item({ badges: ['new', 'back', 'offer'] }), gone] },
     });
@@ -305,9 +305,10 @@ describe('Ruling 408: badges on the Wish List (phone)', () => {
       .map((e) => textOf(e));
     // review P0 point 5: the customer offer is last, so it is the one left off
     expect(texts).toContain('New');
-    expect(texts).toContain('Back in stock');
+    expect(texts).not.toContain('Back in stock');
     expect(texts).not.toContain('Customer offer');
     const link = all(tree).find((e) => String(e.props['accessibilityLabel']).startsWith('Open '));
-    expect(String(link?.props['accessibilityLabel'])).toContain(', New launch, Back in stock');
+    expect(String(link?.props['accessibilityLabel'])).toContain(', New launch');
+    expect(String(link?.props['accessibilityLabel'])).not.toContain('Back in stock');
   });
 });

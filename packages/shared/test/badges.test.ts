@@ -6,6 +6,7 @@ import {
   BESTSELLER,
   ProductCard,
   ProductsQuery,
+  CARD_BADGES_MAX,
   cardBadges,
   filterChips,
   filterCount,
@@ -29,11 +30,13 @@ describe('Ruling 408: badge priority and cap', () => {
     expect(BADGE_ORDER).toEqual(['bestseller', 'new', 'back', 'bundle', 'offer']);
     expect(productBadges(all)).toEqual(['bestseller', 'new', 'back', 'bundle', 'offer']);
   });
-  test('a card shows at most two, the highest first', () => {
-    expect(cardBadges(all)).toEqual(['bestseller', 'new']);
-    expect(cardBadges({ ...none, offerCount: 1, isNew: true })).toEqual(['new', 'offer']);
-    expect(cardBadges({ ...none, isNew: true, bundle: {} })).toEqual(['new', 'bundle']);
-    expect(cardBadges({ ...none, isBack: true, isNew: true, bundle: {} })).toEqual(['new', 'back']);
+  test('Ruling 441: a card shows one tag, the highest by priority', () => {
+    expect(CARD_BADGES_MAX).toBe(1);
+    expect(cardBadges(all)).toEqual(['bestseller']);
+    expect(cardBadges({ ...none, offerCount: 1, isNew: true })).toEqual(['new']);
+    expect(cardBadges({ ...none, offerCount: 1, bundle: {} })).toEqual(['bundle']);
+    expect(cardBadges({ ...none, isBack: true, bundle: {} })).toEqual(['back']);
+    expect(cardBadges({ ...none, offerCount: 2 })).toEqual(['offer']);
     expect(cardBadges(none)).toEqual([]);
   });
   test('each badge on its own', () => {

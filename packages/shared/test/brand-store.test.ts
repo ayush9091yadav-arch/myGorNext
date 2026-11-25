@@ -171,7 +171,7 @@ describe('brand store contract (Ruling 418)', () => {
     expect(brandRails(store({ bestsellers: [c(1), c(2)] })).bestsellers).toEqual([]);
   });
 
-  it("Ruling 440: Amazon's store order: Shop by category, Bestsellers, New launches, the grid; never the range", () => {
+  it("Ruling 440: Amazon's store order: Shop by category, Bestsellers, New launches, the grid", () => {
     const ids = (a: number[]) => a.map((n) => card(`00000000-0000-4000-8000-00000000000${n}`));
     const full = store({
       offers: [offer],
@@ -220,10 +220,24 @@ describe('brand store contract (Ruling 418)', () => {
         sections: [banner('cat-laptop', ['laptops'], 20), banner('cat-monitor', ['monitors'], 3)],
       },
     });
-    // the API still sends the bands (older apps); the store never shows them (no brand art)
+    // Ruling 441: a range shows as "Shop by range" only with a real product or photo (never art)
     expect(storeBands(shown).map((b) => b.key)).toEqual(['cat-laptop']);
     expect(brandStoreSections(shown, 2)).not.toContain('showcase');
-    expect(brandStoreSections(shown, 2, 'laptops')).not.toContain('showcase');
+    const withPhoto = store({
+      ...shown,
+      showcase: {
+        ...sec,
+        sections: [
+          {
+            ...banner('cat-laptop', ['laptops'], 20),
+            photos: [{ id: card('00000000-0000-4000-8000-000000000001').id }],
+          },
+        ],
+      },
+    });
+    expect(brandStoreSections(withPhoto, 2)).toContain('showcase');
+    // a picked group: its category range is the grid itself
+    expect(brandStoreSections(withPhoto, 2, 'laptops')).not.toContain('showcase');
     // a store under 8 products: the grid (and its letters), nothing else
     const small = {
       ...full,

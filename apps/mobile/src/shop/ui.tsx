@@ -94,7 +94,13 @@ export function Photo({
   label,
   style,
   name,
+  blend,
 }: {
+  /**
+   * Ruling 441: the panel colour the photo melts into (multiply, like Amazon's cut-outs): the
+   * box takes the colour and the photo's white background takes it too.
+   */
+  blend?: string;
   id: string | null | undefined;
   size?: 'thumb' | 'full';
   glyph?: IconName;
@@ -109,7 +115,14 @@ export function Photo({
   const [failed, setFailed] = useState<string | null>(null);
   const show = id && headers && failed !== id;
   return (
-    <View style={[u.photo, style, show && white && u.photoWhite]}>
+    <View
+      style={[
+        u.photo,
+        style,
+        show && white && u.photoWhite,
+        blend !== undefined && { backgroundColor: blend },
+      ]}
+    >
       {show ? (
         <Image
           source={{
@@ -124,7 +137,7 @@ export function Photo({
             cache: 'force-cache',
           }}
           onError={() => setFailed(id)}
-          style={u.img}
+          style={[u.img, blend !== undefined && u.imgBlend]}
           resizeMode="contain"
           accessible={!!label}
           accessibilityLabel={label}
@@ -914,6 +927,7 @@ export const u = StyleSheet.create({
   },
   // Ruling 433 (point 78): the trimmed product's longer side fills 86% of the box, centred
   img: { width: '86%', height: '86%' },
+  imgBlend: { width: '94%', height: '94%', mixBlendMode: 'multiply' },
   photoName: {
     paddingHorizontal: 6,
     textAlign: 'center',

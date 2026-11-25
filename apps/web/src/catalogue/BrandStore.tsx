@@ -35,6 +35,13 @@ import {
   brandRails,
   brandSectionQuery,
   storeCardBadges,
+  inkOn,
+  heroPhotos,
+  railIds,
+  storeLook,
+  storeRanges,
+  type StoreRange,
+  type StoreLook,
   type BrandStore as Store,
   type BrandStoreSection,
   type ProductCard as Card,
@@ -295,73 +302,205 @@ function SearchForm({
   );
 }
 
+/** The store's colours as CSS custom properties (Ruling 441: the brand kit's own). */
+const lookVars = (l: StoreLook): CSSProperties =>
+  ({
+    '--bs-band': l.band,
+    '--bs-band-ink': l.bandInk,
+    '--bs-soft': l.soft,
+    '--bs-soft2': l.soft2,
+  }) as CSSProperties;
+
 /**
- * Ruling 440 (as amazon.in/stores/HP): a plain white header: the brand's official logo in a
- * 1 px logo slot (the wordmark tile for a brand without a logo file), the brand's name and the
- * real count line. No stage, glow, brand art or "Welcome to" line.
+ * Ruling 441 (owner 25-11-2026, "ours is very bland"), as the hero of amazon.in/stores/HP: a
+ * full-width banner. The brand's colour block holds the official logo in its white slot, the
+ * name, the real count line and "Shop all"; beside it (below it on a phone) a soft panel in the
+ * brand's colour shows up to three real catalogue photos of its range. No lifestyle picture, no
+ * brand art, no "Welcome to" (Ruling 440 stays); a customer offer is a quiet link only.
  */
-function StoreHero({ d }: { d: Store }) {
+function StoreHero({
+  d,
+  look,
+  onAll,
+  onOffers,
+}: {
+  d: Store;
+  look: StoreLook;
+  onAll: () => void;
+  onOffers: () => void;
+}) {
   const priced = can(useMe().role, 'catalogue.price');
   const kit = kitByKey(d.showcase.kit ?? '');
   const name = kit?.name ?? d.brand.name;
   const hasLogo = d.showcase.logo !== null || (kit !== null && kit.logo !== null);
+  const photos = heroPhotos(d);
+  const total = d.groups.reduce((n, g) => n + g.count, 0) || d.total;
+  const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
   return (
-    <header className="mod bs-hero" aria-labelledby="t-brand">
-      {hasLogo ? (
-        <span className="bs-logo">
-          {/* two sizes: the phone's slot and the wide screen's */}
-          <BrandLogo
-            slug={d.brand.slug}
-            box={{ w: 84, h: 42 }}
-            fill={0.8}
-            src={d.showcase.logo}
-            className="blogo bs-logo-s"
-          />
-          <BrandLogo
-            slug={d.brand.slug}
-            box={{ w: 112, h: 56 }}
-            fill={0.8}
-            src={d.showcase.logo}
-            className="blogo bs-logo-l"
-          />
-        </span>
-      ) : (
-        <Wordmark name={name} />
-      )}
-      <div className="bs-id">
-        <h1 id="t-brand" className="bs-name" tabIndex={-1}>
-          {name}
-        </h1>
-        {/* Fable 24-11: one subtitle at every width (the tabs name the groups) */}
-        <p className="bs-line">{brandCountLineShort(d)}</p>
+    <header
+      className={cx('mod bs-hero', photos.length === 0 && 'no-shelf')}
+      aria-labelledby="t-brand"
+      style={lookVars(look)}
+    >
+      <div className="bs-hero-band">
+        <div className="bs-hero-id">
+          {hasLogo ? (
+            <span className="bs-logo">
+              {/* two sizes: the phone's slot and the wide screen's */}
+              <BrandLogo
+                slug={d.brand.slug}
+                box={{ w: 84, h: 42 }}
+                fill={0.8}
+                src={d.showcase.logo}
+                className="blogo bs-logo-s"
+              />
+              <BrandLogo
+                slug={d.brand.slug}
+                box={{ w: 112, h: 56 }}
+                fill={0.8}
+                src={d.showcase.logo}
+                className="blogo bs-logo-l"
+              />
+            </span>
+          ) : (
+            <Wordmark name={name} />
+          )}
+          <div className="bs-id">
+            <h1 id="t-brand" className="bs-name" tabIndex={-1}>
+              {name}
+            </h1>
+            <p className="bs-line">{brandCountLineShort(d)}</p>
+          </div>
+        </div>
         {!priced && <p className="bs-note">{NO_PRICE}</p>}
+        <div className="bs-hero-acts">
+          <button type="button" className="btn primary bs-hero-all" onClick={onAll}>
+            Shop all {productsText(total)}
+          </button>
+          {d.offers.length > 0 && (
+            <button type="button" className="bs-hero-offers" onClick={onOffers}>
+              {d.offers.length === 1 ? '1 customer offer' : `${d.offers.length} customer offers`}
+              <Icon name="chevron" size={16} />
+            </button>
+          )}
+        </div>
       </div>
+      {photos.length > 0 && (
+        <div className="bs-hero-shelf" aria-hidden="true">
+          <ul className={`bs-hero-shots n-${photos.length}`}>
+            {photos.map((id) => (
+              <li key={id}>
+                <Photo id={id} alt="" glyph={glyph} eager />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </header>
   );
 }
 
 /**
- * Ruling 440: "Shop by category", a tile per group: its real catalogue photo on white (or the
- * honest grey box with the category's outline icon), its name and the real count. A tile opens
- * its group, as its tab does.
+ * Ruling 441: "Shop by category" as Amazon's category banners: a big tile per group on a soft
+ * panel in the brand's colours (taking turns), its name, the real count and "Shop now", with its
+ * real catalogue photo large (or the honest grey box with the category's outline icon). A tile
+ * opens its group, as its tab does.
  */
-function CategoryTiles({ d, onGroup }: { d: Store; onGroup: (g: string) => void }) {
+function CategoryTiles({
+  d,
+  look,
+  onGroup,
+}: {
+  d: Store;
+  look: StoreLook;
+  onGroup: (g: string) => void;
+}) {
   const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
   const tiles = d.groups.slice(0, BRAND_STORE_TILES_MAX);
   return (
-    <section className="mod bs-sec" aria-labelledby="h-bs-groups">
+    <section className="mod bs-sec" aria-labelledby="h-bs-groups" style={lookVars(look)}>
       <SectionHeader id="h-bs-groups" title={BRAND_STORE_TITLE.groups} />
-      <ul className={cx('bs-tiles', tiles.length === 3 && 'is-three')}>
-        {tiles.map((g) => (
-          <li key={g.slug}>
+      <ul className={cx('bs-tiles', tiles.length <= 3 ? 'is-wide' : 'is-many')}>
+        {tiles.map((g, i) => (
+          <li key={g.slug} className={i % 2 === 1 ? 'is-alt' : undefined}>
             <button type="button" onClick={() => onGroup(g.slug)}>
+              <span className="bs-tile-text">
+                <span className="bs-tile-name">{g.name}</span>
+                <span className="bs-tile-n">{productsText(g.count)}</span>
+                <span className="bs-tile-go" aria-hidden="true">
+                  Shop now
+                  <Icon name="chevron" size={14} />
+                </span>
+              </span>
               <Photo id={g.photo?.id} alt="" glyph={glyph} />
-              <span className="bs-tile-name">{g.name}</span>
-              <span className="bs-tile-n">{productsText(g.count)}</span>
             </button>
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * Ruling 441: "Shop by range" (Amazon's "shop by series"): a colour block per sub-brand line,
+ * Gaming or big category, in the line's own colour (or the brand's), its name, the real models
+ * and spec range, a yellow "Shop <range>", and its products as the usual cards. A range without
+ * products of its own here shows its real catalogue photos on a soft panel. Never brand art.
+ */
+function StoreRanges({
+  ranges,
+  look,
+  mark,
+}: {
+  ranges: readonly StoreRange[];
+  look: StoreLook;
+  mark: () => void;
+}) {
+  return (
+    <section
+      className="mod bs-sec bs-ranges"
+      aria-labelledby="h-bs-ranges"
+      onClickCapture={mark}
+      style={lookVars(look)}
+    >
+      <SectionHeader id="h-bs-ranges" title={BRAND_STORE_TITLE.showcase} />
+      <div className="bs-range-list">
+        {ranges.map((r) => (
+          <article
+            key={r.key}
+            className={cx('bs-range', r.products.length === 0 && 'is-photos')}
+            aria-labelledby={`h-r-${r.key}`}
+            style={{ '--rc': r.color, '--rc-ink': inkOn(r.color) } as CSSProperties}
+          >
+            <div className="bs-range-band">
+              <h3 id={`h-r-${r.key}`} className="bs-range-name">
+                {r.title}
+              </h3>
+              {r.tagline && <p className="bs-range-line">{r.tagline}</p>}
+              <a className="btn primary bs-range-go" href={listHash(r.query)}>
+                Shop {r.title}
+              </a>
+            </div>
+            {r.products.length > 0 ? (
+              <ul className="prail bs-range-items" aria-label={r.title}>
+                {r.products.map((p) => (
+                  <ProductCard key={p.id} p={p} badges={storeCardBadges(p, 'showcase')} />
+                ))}
+              </ul>
+            ) : (
+              <div className="bs-range-shelf" aria-hidden="true">
+                <ul className={`bs-hero-shots n-${Math.min(r.photos.length, 3)}`}>
+                  {r.photos.slice(0, 3).map((id) => (
+                    <li key={id}>
+                      <Photo id={id} alt="" />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
     </section>
   );
 }
@@ -557,6 +696,8 @@ export function BrandStorePage({ slug }: { slug: string }) {
     offers ? 'offers' : 'grid',
   );
   const rails = brandRails(d);
+  const look = storeLook(kitByKey(d.showcase.kit ?? ''));
+  const ranges = sections.includes('showcase') ? storeRanges(d, group, railIds(d)) : [];
   const picked = d.groups.find((g) => g.slug === group);
   // Back to the top of the store's content when the bar is stuck (no jump otherwise).
   const toContent = () => {
@@ -584,7 +725,18 @@ export function BrandStorePage({ slug }: { slug: string }) {
       aria-labelledby="t-brand"
       style={{ '--bs-top': `${top}px` } as CSSProperties}
     >
-      <StoreHero d={d} />
+      <StoreHero
+        d={d}
+        look={look}
+        onAll={() => {
+          // "Shop all": the whole brand's grid (a picked group is let go first)
+          if (group !== undefined || offers) onGroup(undefined);
+          page.current
+            ?.querySelector<HTMLElement>('.bs-all')
+            ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        }}
+        onOffers={onOffers}
+      />
       {/* Fable 24-11: every store has the bar (All at least) and its search in it */}
       <StoreBar d={d} group={group} offers={offers} onGroup={onGroup} onOffers={onOffers} />
       {sections.includes('offers') && (
@@ -609,7 +761,7 @@ export function BrandStorePage({ slug }: { slug: string }) {
           </ul>
         </section>
       )}
-      {sections.includes('groups') && <CategoryTiles d={d} onGroup={onGroup} />}
+      {sections.includes('groups') && <CategoryTiles d={d} look={look} onGroup={onGroup} />}
       {sections.includes('bestsellers') && (
         <StoreRail
           slug={slug}
@@ -617,6 +769,9 @@ export function BrandStorePage({ slug }: { slug: string }) {
           items={rails.bestsellers}
           mark={() => mark('bestsellers')}
         />
+      )}
+      {ranges.length > 0 && (
+        <StoreRanges ranges={ranges} look={look} mark={() => mark('showcase')} />
       )}
       {sections.includes('new') && (
         <StoreRail slug={slug} section="new" items={rails.newLaunches} mark={() => mark('new')} />

@@ -2932,3 +2932,38 @@ page, white cards, yellow buttons; no dark mode; the usage section names.
 Open: WYZR's catalogue photos have a lilac background; they show as they are until WYZR or
 GroNext send photos on white.
 Undo: revert the merge.
+
+## Ruling 441 (owner 25-11-2026): brand stores as rich as Amazon's, built from real products only
+The owner: "look at amazon and look at ours ours is very bland!!!". Amends Ruling 440 (a), (c)
+and (d) and Ruling 408's card cap; web and phone alike. Ruling 440's bans stay: no lifestyle
+photo, brand art, dark stage, glow or "Welcome to".
+What Amazon's stores do (amazon.in HP, Samsung, Lenovo, Midea captures in
+partner-portal/design/2026-11-24-amazon-stores): a full-width hero banner with the logo; big
+category banners (the name large, products on a soft colour panel); colour blocks for a series
+with a "Buy now" and its products; deal tiles. We copy the layout and build every picture from our
+own catalogue photos. No new image is bundled or downloaded (so no new SOURCES.md entry): only the
+catalogue's product photos and the official logos already re-hosted (Ruling 423).
+(a) **Hero banner:** the brand's colour block (the kit's own colour, Ruling 423; a brand without a
+kit: neutral slate #37475A) with the official logo in its white slot, the name (30 px; 44 px from
+768 px), the real count line, a yellow "Shop all 34 products" (the web scrolls to the grid; the
+phone opens the brand's list) and, while a customer offer is live, a quiet "1 customer offer" link
+that opens its tab (the offers themselves stay on the tab). Beside it (below on a phone) a soft
+panel of the brand's colour with up to three real catalogue photos, one per group first
+(`heroPhotos`). Photos melt into their panel (multiply), like cut-outs. Words on a colour are white
+when they read at 4.5:1 or better, else dark (`inkOn`).
+(b) **Shop by category:** a big banner tile per group on a soft panel of the brand's colours (taking
+turns, `storeLook`), its name large, the real count, "Shop now" and its photo large; three groups
+or fewer: one wide banner each on a phone; more: two a row (4, then 6 on a computer).
+(c) **Shop by range** (`showcase`, after Bestsellers; `storeRanges`): a colour block per sub-brand
+line and Gaming first, then the big categories (4 models or more, at most 3): the line's own colour
+or the brand's, the name, the real tagline ("5 models · 12 to 24 GB RAM"), a yellow "Shop HP
+Victus" to its list, then its products as the usual cards (none repeated from a rail), or its real
+photos on a soft panel. The `image` (brand art) of a range is never used. A picked group keeps its
+lines; a small store has none.
+(d) **One tag a card**, everywhere (`CARD_BADGES_MAX` 1): the first of Bestseller, New, Back in
+stock, Bundle, Customer offer (Ruling 408's order; GroNext's own scheme will take the first place).
+The product page still shows every badge.
+Unchanged: grey-white page, white cards, yellow buttons; no dark mode; prices only for price roles;
+never a credit limit, the pending approval or stock words (Ruling 239); facts only.
+Shots: partner-portal/design/2026-11-25-store-rich (before/after, HP and Toshiba, 390 and 1280).
+Undo: revert the merge.
