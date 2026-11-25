@@ -197,7 +197,8 @@ export function itemPhrases(it: PhraseItem): string[] {
   const ram = typeof s['ram'] === 'string' && /^\d+ ?gb$/i.test(s['ram']) ? lower(s['ram']) : null;
   if (cpu !== null) out.push(`${b} ${g} ${cpu}`, `${g} ${cpu}`);
   if (ram !== null) out.push(`${g} ${ram}`);
-  if (cpu !== null && ram !== null) out.push(`${g} ${cpu} ${ram}`);
+  // the pair only for what people type as one ("laptop i5 16 gb"), not "laptop core 3 8 gb"
+  if (cpu !== null && ram !== null && /^i\d$/.test(cpu)) out.push(`${g} ${cpu} ${ram}`);
   if (typeof s['star'] === 'number') out.push(`${s['star']} star ${g}`);
   if (typeof s['tons'] === 'number')
     out.push(`${s['tons']} ton ${g}`, `${b} ${s['tons']} ton ${g}`);
@@ -434,9 +435,9 @@ const NONE: Suggestions = {
  * (clock), then matching Trending searches, then the brand's store, then completions from the
  * catalogue's words; never a model code (a typed code shows only "Search for ..."). Completions:
  * the words themselves, then for a typed brand its categories ("hp laptop", "hp aio": only what
- * the brand has), then starting with the words, then a later word starting with them, then what
- * a dealer word means ("fridge" -> "refrigerator"); then the most items, the shorter. Once
- * each; at most SUGGEST_MAX rows of words in all.
+ * the brand has), then by items: a phrase starting with the words counts its items, one where a
+ * later word starts with them half, one matching what a dealer word means ("fridge" ->
+ * "refrigerator") a third; then the shorter. Once each; at most SUGGEST_MAX rows of words.
  */
 export function suggestWords(typed: string, src: SuggestSource): Suggestions {
   const t = typedWords(typed);
@@ -484,11 +485,14 @@ export function suggestWords(typed: string, src: SuggestSource): Suggestions {
     const kind = rank === -1 || brandWords.includes(q) ? 0 : brandCategory(q) ? 1 : 2;
     pool.push({ q, rank, kind, n: p.n });
   }
+  // a later-word match counts half ("lap": "hp laptop" with 27 items beside "laptop 8 gb" with
+  // 12), a meaning a third
+  const weight = (c: { rank: number; n: number }) => c.n / (1 + Math.max(c.rank, 0));
   pool.sort(
     (a, b) =>
       a.kind - b.kind ||
+      weight(b) - weight(a) ||
       a.rank - b.rank ||
-      b.n - a.n ||
       a.q.length - b.q.length ||
       a.q.localeCompare(b.q),
   );
