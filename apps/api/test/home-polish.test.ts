@@ -348,7 +348,14 @@ describe('GET /v1/catalogue/searches', () => {
     const r = await call('GET', '/v1/catalogue/searches', a.cred);
     const body = r.json() as { data: Record<string, unknown> };
     // Ruling 424: plus the catalogue's brands (catalogue data, never a firm or person)
-    expect(Object.keys(body.data).sort()).toEqual(['brands', 'recent', 'trending']);
+    // Ruling 435: plus the catalogue's search words and groups (words only)
+    expect(Object.keys(body.data).sort()).toEqual([
+      'brands',
+      'groups',
+      'phrases',
+      'recent',
+      'trending',
+    ]);
     const trending = SearchHistoryResponse.parse(body).data.trending;
     expect(trending).toContain(tag);
     expect(trending).not.toContain(`${tag} nothing-matches-zz`);
@@ -356,6 +363,31 @@ describe('GET /v1/catalogue/searches', () => {
     expect(JSON.stringify(body)).not.toContain(firmA);
     expect(JSON.stringify(body)).not.toContain(firmB);
     await seed.sync.query(`DELETE FROM analytics.event WHERE props ->> 'q' LIKE $1`, [`${tag}%`]);
+  });
+
+  it('Ruling 435: the catalogue words: brand + group phrases and groups; no price, photo or product', async () => {
+    const tag = `wq${RUN}`;
+    await cat.items([
+      {
+        code: `${tag}-W`,
+        name: `${tag} widget`,
+        brand: 'B1',
+        group: 'G1',
+        createdOn: '2026-01-01',
+        nlc: 1000,
+      },
+    ]);
+    (app.get(SearchesController) as unknown as { words: null }).words = null;
+    const a = await who('viewer');
+    const r = await call('GET', '/v1/catalogue/searches', a.cred);
+    expect(r.statusCode).toBe(200);
+    const d = SearchHistoryResponse.parse(r.json()).data;
+    expect(d.phrases.length).toBeGreaterThan(0);
+    expect(d.groups.length).toBeGreaterThan(0);
+    for (const p of d.phrases) expect(Object.keys(p).sort()).toEqual(['g', 'n', 'q']);
+    const text = JSON.stringify(r.json());
+    expect(text).not.toMatch(/nlc|price|photo|"id"/i);
+    expect(text).not.toContain(`${tag}-W`);
   });
 });
 

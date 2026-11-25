@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import {
   INVALIDATES,
-  ProductsResponse,
   SEARCHES_PATH,
-  SUGGEST_WAIT_MS,
-  can,
-  suggestCategory,
-  suggestModel,
-  suggestPath,
-  suggestProducts,
+  boldRest,
+  popularStores,
+  suggestWords,
+  topGroups,
   type ListQuery,
   SearchHistoryResponse,
   forgetSearch,
@@ -20,8 +17,6 @@ import {
   storesOf,
 } from '@mygronext/shared';
 import { BrandLogo } from './BrandLogo';
-import { Photo, rupees } from './ProductCard';
-import { useMe } from '../session';
 import { apiDeleteFor, apiPost } from '../api/client';
 import { Icon } from '../account/icons';
 import { queryCache, useAccountQuery } from '../account/useAccountQuery';
@@ -75,6 +70,12 @@ async function send(
  * (each searches again; × removes it; Clear all) and what is trending. Read only while shown,
  * kept in memory only (Ruling 396); log out and a firm switch clear it with the account cache.
  * A tap keeps the focus in the box (mouse-down is not let through), as the Find document offer.
+ *
+ * Ruling 435 (owner 25-11-2026): words, never products. While typing: the matching recent
+ * searches (clock, ×), then search completions (the typed part plain, the rest bold) with up to
+ * two "in <group>" lines under the first, then the brand's store. Empty: recent searches,
+ * Trending, Popular stores (A to Z) and the biggest categories. Nothing is read while typing:
+ * the words come with the history read.
  */
 export function SearchHistory({
   open,
@@ -82,46 +83,38 @@ export function SearchHistory({
   inputRef,
   onPick,
   onStore,
-  onProduct,
   onList,
 }: {
   open: boolean;
   /** Ruling 424: what is typed: brand stores to suggest ("HP Store"); empty: history. */
   typed?: string;
   inputRef: RefObject<HTMLInputElement | null>;
+  /** A recent search, a trending one or a completion: searched as if typed and sent. */
   onPick: (q: string) => void;
   onStore?: (slug: string) => void;
-  /** Review P1 point 18: a suggested product opens; the category line opens its list. */
-  onProduct?: (id: string) => void;
+  /** Ruling 435: an "in <group>" line or a category: opens that list. */
   onList?: (q: ListQuery) => void;
 }) {
-  const me = useMe();
   const q = useAccountQuery(open ? SEARCHES_PATH : null, SearchHistoryResponse);
   const panel = useRef<HTMLElement>(null);
   const h = q.state === 'ok' ? q.data : undefined;
   const empty = typed.trim() === '';
-  // Review P1 point 18: the products for what is typed, read once typing rests
-  const [resting, setResting] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setResting(typed), SUGGEST_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [typed]);
-  const path = open && !empty && onProduct && resting === typed ? suggestPath(typed) : null;
-  const sq = useAccountQuery(path, ProductsResponse);
-  const sd = sq.state === 'ok' && path !== null ? sq.data : undefined;
-  const products = sd ? suggestProducts(sd) : [];
-  const category = sd && onList ? suggestCategory(sd, typed) : null;
-  const priced = can(me.role, 'catalogue.price');
-  const recent = empty ? (h?.recent ?? []) : [];
+  const sug = !h || empty ? null : suggestWords(typed, h);
+  const recent = empty ? (h?.recent ?? []) : (sug?.recent ?? []);
   const trending = empty ? (h?.trending ?? []) : [];
+  const words = sug?.words ?? [];
+  const scoped = onList ? (sug?.scoped ?? []) : [];
   const stores = empty || !onStore ? [] : storeSuggestions(typed, storesOf(h?.brands ?? []));
+  const popular = empty && onStore ? popularStores(h?.brands ?? []) : [];
+  const groups = empty && onList ? topGroups(h?.groups) : [];
   const shown =
     open &&
     (recent.length > 0 ||
       trending.length > 0 ||
+      words.length > 0 ||
       stores.length > 0 ||
-      products.length > 0 ||
-      category !== null);
+      popular.length > 0 ||
+      groups.length > 0);
 
   // Arrow down from the box goes to the first row.
   useEffect(() => {
@@ -172,14 +165,110 @@ export function SearchHistory({
       () => apiDeleteFor(SEARCHES_PATH, SearchHistoryResponse),
     );
   };
+  /** The words with what is typed plain and the rest bold (typing); plain when empty. */
+  const text = (w: string) =>
+    empty ? (
+      <span className="sh-text">{w}</span>
+    ) : (
+      <span className="sh-text sh-done">
+        {boldRest(w, typed).map((p, i) =>
+          p.bold ? <b key={i}>{p.text}</b> : <Fragment key={i}>{p.text}</Fragment>,
+        )}
+      </span>
+    );
 
   return (
     <section
       ref={panel}
-      className="search-hist"
+      className={empty ? 'search-hist' : 'search-hist is-typing'}
       aria-label="Search suggestions"
       onKeyDown={onKeyDown}
     >
+      {recent.length > 0 && (
+        <div className="sh-sec">
+          {empty && (
+            <div className="sh-head">
+              <p className="sh-title" id="sh-recent">
+                Your recent searches
+              </p>
+              <button type="button" className="sh-clear" onMouseDown={hold} onClick={clearAll}>
+                Clear all
+              </button>
+            </div>
+          )}
+          <ul
+            {...(empty
+              ? { 'aria-labelledby': 'sh-recent' }
+              : { 'aria-label': 'Your recent searches' })}
+          >
+            {recent.map((w) => (
+              <li key={w} className="sh-row">
+                <button
+                  type="button"
+                  className="sh-pick sh-recent"
+                  data-row=""
+                  aria-label={w}
+                  onMouseDown={hold}
+                  onClick={() => onPick(w)}
+                >
+                  <Icon name="clock" size={18} className="sh-ic" />
+                  {text(w)}
+                </button>
+                <button
+                  type="button"
+                  className="sh-x"
+                  aria-label={`Remove ${w} from your searches`}
+                  onMouseDown={hold}
+                  onClick={() => remove(w)}
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {/* Ruling 435: search completions; "in <group>" lines under the first */}
+      {words.length > 0 && (
+        <div className="sh-sec">
+          <ul aria-label="Search suggestions for what is typed">
+            {words.map((w, i) => (
+              <Fragment key={w}>
+                <li className="sh-row">
+                  <button
+                    type="button"
+                    className="sh-pick"
+                    data-row=""
+                    aria-label={w}
+                    onMouseDown={hold}
+                    onClick={() => onPick(w)}
+                  >
+                    <Icon name="search" size={18} className="sh-ic" />
+                    {text(w)}
+                  </button>
+                </li>
+                {i === 0 &&
+                  scoped.map((s) => (
+                    <li key={`in-${s.query.group}`} className="sh-row">
+                      <button
+                        type="button"
+                        className="sh-pick sh-scoped"
+                        data-row=""
+                        aria-label={`${s.q} in ${s.label}`}
+                        onMouseDown={hold}
+                        onClick={() => onList?.(s.query)}
+                      >
+                        <span className="sh-text">
+                          in <b>{s.label}</b>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+              </Fragment>
+            ))}
+          </ul>
+        </div>
+      )}
       {stores.length > 0 && (
         <div className="sh-sec">
           <ul aria-label="Brand stores">
@@ -206,89 +295,6 @@ export function SearchHistory({
           </ul>
         </div>
       )}
-      {/* review P1 point 18: up to five products and one category line under the store */}
-      {products.length > 0 && (
-        <div className="sh-sec">
-          <ul aria-label="Products">
-            {products.map((p) => (
-              <li key={p.id} className="sh-row">
-                <button
-                  type="button"
-                  className="sh-pick sh-product"
-                  data-row=""
-                  aria-label={p.name}
-                  onMouseDown={hold}
-                  onClick={() => onProduct?.(p.id)}
-                >
-                  <Photo id={p.photo?.id} alt="" className="sh-ph" />
-                  <span className="sh-prod">
-                    <b className="sh-model">{suggestModel(p)}</b>
-                    <span className="sh-name">{p.name}</span>
-                  </span>
-                  {priced && p.price?.amountInclGst && (
-                    <span className="sh-price">{rupees(p.price.amountInclGst)}</span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {category && (
-        <div className="sh-sec">
-          <ul aria-label="Category">
-            <li className="sh-row">
-              <button
-                type="button"
-                className="sh-pick"
-                data-row=""
-                onMouseDown={hold}
-                onClick={() => onList?.(category.query)}
-              >
-                <Icon name="search" size={18} className="sh-ic" />
-                <span className="sh-text">{category.label}</span>
-              </button>
-            </li>
-          </ul>
-        </div>
-      )}
-      {recent.length > 0 && (
-        <div className="sh-sec">
-          <div className="sh-head">
-            <p className="sh-title" id="sh-recent">
-              Your recent searches
-            </p>
-            <button type="button" className="sh-clear" onMouseDown={hold} onClick={clearAll}>
-              Clear all
-            </button>
-          </div>
-          <ul aria-labelledby="sh-recent">
-            {recent.map((w) => (
-              <li key={w} className="sh-row">
-                <button
-                  type="button"
-                  className="sh-pick"
-                  data-row=""
-                  onMouseDown={hold}
-                  onClick={() => onPick(w)}
-                >
-                  <Icon name="clock" size={18} className="sh-ic" />
-                  <span className="sh-text">{w}</span>
-                </button>
-                <button
-                  type="button"
-                  className="sh-x"
-                  aria-label={`Remove ${w} from your searches`}
-                  onMouseDown={hold}
-                  onClick={() => remove(w)}
-                >
-                  <Icon name="close" size={16} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {trending.length > 0 && (
         <div className="sh-sec">
           <div className="sh-head">
@@ -308,6 +314,60 @@ export function SearchHistory({
                 >
                   <Icon name="search" size={18} className="sh-ic" />
                   <span className="sh-text">{w}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {/* Ruling 435: every brand store, A to Z (no brand first) */}
+      {popular.length > 0 && (
+        <div className="sh-sec">
+          <div className="sh-head">
+            <p className="sh-title" id="sh-stores">
+              Popular stores
+            </p>
+          </div>
+          <ul className="sh-tiles" aria-labelledby="sh-stores">
+            {popular.map((b) => (
+              <li key={b.slug}>
+                <button
+                  type="button"
+                  className="sh-tile"
+                  data-row=""
+                  aria-label={storeLabel(b.name)}
+                  onMouseDown={hold}
+                  onClick={() => onStore?.(b.slug)}
+                >
+                  {hasBrandLogo(b.slug) ? (
+                    <BrandLogo slug={b.slug} box={{ w: 72, h: 26 }} fill={0.55} decorative />
+                  ) : (
+                    <span className="sh-tile-name">{b.name}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {groups.length > 0 && (
+        <div className="sh-sec">
+          <div className="sh-head">
+            <p className="sh-title" id="sh-groups">
+              Shop by category
+            </p>
+          </div>
+          <ul className="sh-chips" aria-labelledby="sh-groups">
+            {groups.map((g) => (
+              <li key={g.slug}>
+                <button
+                  type="button"
+                  className="sh-chip"
+                  data-row=""
+                  onMouseDown={hold}
+                  onClick={() => onList?.({ group: g.slug })}
+                >
+                  {g.label}
                 </button>
               </li>
             ))}

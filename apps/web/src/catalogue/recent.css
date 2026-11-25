@@ -308,43 +308,78 @@
   border-radius: 6px;
   background: var(--surface);
 }
-/* review P1 point 18: a suggested product: 48 px photo, the model in bold, the price */
-.sh-product {
-  gap: 10px;
+/* Ruling 435: a completion: the typed part plain, the rest bold (as Amazon) */
+.sh-done {
+  font-weight: 400;
 }
-.sh-product .sh-ph {
-  flex: none;
-  width: 48px;
+.sh-done b {
+  font-weight: 700;
+}
+/* "in Laptop" under the first completion, its text under the words above */
+.sh-scoped {
+  min-height: 36px;
+  padding-left: 38px;
+  color: var(--ink-600);
+  font-size: 14px;
+}
+.sh-scoped b {
+  color: var(--ink-900);
+  font-weight: 600;
+}
+/* Popular stores: logo tiles, A to Z */
+.sh-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  padding: 4px 10px 8px;
+}
+.sh-tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
   height: 48px;
+  padding: 0 8px;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-900);
 }
-.sh-prod {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.sh-model {
+.sh-tile-name {
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sh-name {
-  overflow: hidden;
-  color: var(--color-text-2);
   font-size: 13px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sh-price {
-  flex: none;
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.sh-tile:hover {
+  border-color: var(--line-300);
+  background: var(--tile-50);
 }
-/* review P1 point 18: the panel is a grid; its sections must not grow past it, so a long name
-   ends in "…" and the price stays in the row */
+/* Shop by category: chips */
+.sh-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 10px 8px;
+}
+.sh-chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+}
+.sh-chip:hover {
+  background: var(--tile-50);
+}
+.sh-tile:focus-visible,
+.sh-chip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* the panel is a grid; its sections must not grow past it, so long words end in "…" */
 .search-hist > .sh-sec {
   min-width: 0;
 }

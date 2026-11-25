@@ -4,6 +4,7 @@ import {
   TRENDING_DAYS,
   TRENDING_MAX,
   TRENDING_MIN_FIRMS,
+  catalogueWords,
   normaliseSearchQuery,
 } from '@mygronext/shared';
 import {
@@ -25,7 +26,7 @@ import { type Clock, CLOCK, Infra, LOGGER } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
-import { storeBrands } from './brand-store.repo.js';
+import { phraseItems, storeBrands } from './brand-store.repo.js';
 import { clearSearches, forgetSearch, searchHistory } from './home-polish.repo.js';
 
 /** Trending is the same for everyone: read at most once in this long per API process. */
@@ -38,10 +39,15 @@ export const TRENDING_TTL_MS = 10 * 60_000;
  * least two firms, from analytics.trending_searches() (words only: never a firm, person or
  * count). Every role that may browse. Remove one, or clear them all (recorded as the usage
  * event search_history_clear).
+ *
+ * Ruling 435: the read also carries the catalogue's search words (phrases and item groups) for
+ * the completions while typing: words only, the same for everyone, made at most once in
+ * TRENDING_TTL_MS per API process.
  */
 @Controller('catalogue/searches')
 export class SearchesController {
   private trending: { at: number; words: string[] } | null = null;
+  private words: { at: number; words: ReturnType<typeof catalogueWords> } | null = null;
 
   constructor(
     @Inject(DealerDb) private readonly db: DealerDb,
@@ -94,12 +100,17 @@ export class SearchesController {
     s: SessionData,
     fn: (tx: DealerTx) => Promise<string[]>,
   ): Promise<SearchHistoryResponse> {
-    const { recent, brands } = await this.db.run(s, async (tx) => ({
+    const now = this.clock.now();
+    const fresh = this.words !== null && now - this.words.at < TRENDING_TTL_MS;
+    const { recent, brands, items } = await this.db.run(s, async (tx) => ({
       recent: await fn(tx),
       brands: await storeBrands(tx),
+      items: fresh ? null : await phraseItems(tx),
     }));
+    if (items !== null) this.words = { at: now, words: catalogueWords(items) };
+    const { phrases, groups } = this.words?.words ?? { phrases: [], groups: [] };
     return SearchHistoryResponse.parse({
-      data: { recent, trending: await this.trendingWords(), brands },
+      data: { recent, trending: await this.trendingWords(), brands, phrases, groups },
       asOf: new Date(this.clock.now()).toISOString(),
     });
   }

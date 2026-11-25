@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { withAsOf } from './asof.js';
 import { BrandStoreLink } from './brand-search.js';
 import { ProductCard } from './catalogue.js';
+import { SUGGEST_PHRASES_MAX, SuggestGroup, SuggestPhrase } from './search-suggest.js';
 import { USAGE_QUERY_MAX, normaliseSearchQuery } from './usage.js';
 
 /*
@@ -67,6 +68,13 @@ export const SearchHistory = z.strictObject({
    * sends none.
    */
   brands: z.array(BrandStoreLink).max(500).default([]),
+  /**
+   * Ruling 435: the catalogue's search words for the completions while typing ("hp laptop i5"),
+   * and its item groups (the empty panel's categories, the "in Laptop" lines). Words only: no
+   * price, photo or product. An older API sends none.
+   */
+  phrases: z.array(SuggestPhrase).max(SUGGEST_PHRASES_MAX).default([]),
+  groups: z.array(SuggestGroup).max(500).default([]),
 });
 export type SearchHistory = z.infer<typeof SearchHistory>;
 export const SearchHistoryResponse = withAsOf(SearchHistory);

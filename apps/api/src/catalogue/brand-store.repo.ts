@@ -1,4 +1,9 @@
-import { BRAND_STORE_GROUPS_MAX, type CategoryCode } from '@mygronext/shared';
+import {
+  BRAND_STORE_GROUPS_MAX,
+  storesOf,
+  type CategoryCode,
+  type PhraseItem,
+} from '@mygronext/shared';
 import type { DealerTx } from '../scope/dealer-db.service.js';
 import { bestsellerSql, cardColumns, type CardRow } from './catalogue.repo.js';
 
@@ -37,6 +42,45 @@ export async function storeBrands(tx: DealerTx): Promise<{ slug: string; name: s
       ORDER BY b.code`,
   );
   return r.rows;
+}
+
+/**
+ * Ruling 435: every listed item's brand (as its store is named), group, category, name and specs,
+ * for the search box's catalogue words. Shared catalogue: nothing firm-scoped, no price or stock.
+ */
+export async function phraseItems(tx: DealerTx): Promise<PhraseItem[]> {
+  const r = await tx.query<{
+    brand_slug: string;
+    brand_name: string;
+    group_name: string;
+    group_slug: string;
+    category: string | null;
+    name: string;
+    specs: unknown;
+  }>(
+    `SELECT b.slug AS brand_slug, b.name AS brand_name, g.name AS group_name, g.slug AS group_slug,
+            COALESCE(i.category, g.category) AS category, i.name, i.specs
+       FROM catalogue.item i
+       JOIN catalogue.brand b ON b.id = i.brand_id
+       JOIN catalogue.item_group g ON g.id = i.group_id
+      ORDER BY i.id`,
+  );
+  const store = new Map<string, string>();
+  return r.rows.map((x) => {
+    let brand = store.get(x.brand_slug);
+    if (brand === undefined) {
+      brand = storesOf([{ slug: x.brand_slug, name: x.brand_name }])[0]?.name ?? x.brand_name;
+      store.set(x.brand_slug, brand);
+    }
+    return {
+      brand,
+      group: x.group_name,
+      groupSlug: x.group_slug,
+      category: x.category,
+      name: x.name,
+      specs: x.specs,
+    };
+  });
 }
 
 const CATEGORY_ORDER: readonly CategoryCode[] = ['IT', 'CE', 'SDA', 'OTHER'];

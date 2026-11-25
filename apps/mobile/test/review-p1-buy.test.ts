@@ -83,6 +83,8 @@ const render = (c: unknown, props: object): unknown =>
 const buttons = (tree: unknown) =>
   all(tree).filter((e) => e.props['accessibilityRole'] === 'button');
 const press = (e: El | undefined) => (e?.props['onPress'] as () => void)();
+const byLabel = (node: unknown, label: string): El | undefined =>
+  all(node).find((e) => e.props['accessibilityLabel'] === label);
 
 describe('review P1 9: a card line in the cart is the − n + stepper (phone)', () => {
   it('a typed number keeps the cart rule (1 to 50); empty keeps; 0 only on a card line', () => {
@@ -265,47 +267,88 @@ describe('review P1 42, 43: the phone offer', () => {
   });
 });
 
-describe('review P1 18: the phone search box suggests products while typing', () => {
-  it('five products (photo, model, price) and the category line; each opens', async () => {
+describe('Ruling 435: the phone search box suggests words, stores and trending, never products', () => {
+  const read = {
+    recent: ['nova laptop 16gb', 'tv 43'],
+    trending: ['nova laptop', 'air cooler'],
+    brands: [
+      { slug: 'orbit', name: 'ORBIT' },
+      { slug: 'nova', name: 'NOVA' },
+    ],
+    phrases: [
+      { q: 'nova', n: 6, g: ['laptop', 'aio'] },
+      { q: 'nova laptop', n: 5, g: ['laptop'] },
+      { q: 'nova laptop i5', n: 3, g: ['laptop'] },
+    ],
+    groups: [
+      { slug: 'laptop', name: 'Laptop (18%)', n: 9 },
+      { slug: 'aio', name: 'Aio', n: 3 },
+    ],
+  };
+  const base = () => ({
+    history: read,
+    onPick: vi.fn(),
+    onRemove: vi.fn(),
+    onClear: vi.fn(),
+    onStore: vi.fn(),
+    onList: vi.fn(),
+  });
+  const labels = (tree: unknown) =>
+    all(tree as never)
+      .filter(
+        (e) => e.props['accessibilityRole'] === 'button' || e.props['accessibilityRole'] === 'link',
+      )
+      .map((e) => e.props['accessibilityLabel'] as string);
+
+  it('typing: recent, completions with the rest bold, "in" lines, the store; no product or photo', async () => {
     const sh = await import('../src/shop/SearchHistory');
-    const onProduct = vi.fn();
-    const onList = vi.fn();
-    const items = [1, 2, 3, 4, 5].map((n) =>
-      product({
-        id: `7b000000-0000-4000-8000-00000000000${n}`,
-        name: `Nova Book ${n}`,
-        model: `NB-${n}`,
-      }),
-    );
-    const tree = render(sh.SearchHistoryPanel, {
-      history: { recent: ['old'], trending: ['tv'], brands: [] },
-      typed: 'nov',
-      onPick: vi.fn(),
-      onRemove: vi.fn(),
-      onClear: vi.fn(),
-      products: items,
-      category: { label: 'Laptop in Nova', query: { group: 'lap', brand: 'nova' } },
-      onProduct,
-      onList,
-    });
-    const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
-    expect(links.map((l) => l.props['accessibilityLabel'])).toEqual([
-      'Nova Book 1',
-      'Nova Book 2',
-      'Nova Book 3',
-      'Nova Book 4',
-      'Nova Book 5',
-      'Laptop in Nova',
+    const p = base();
+    const tree = render(sh.SearchHistoryPanel, { ...p, typed: 'nova' });
+    expect(labels(tree)).toEqual([
+      'Search nova laptop 16gb',
+      'Remove nova laptop 16gb from your searches',
+      'Search nova',
+      'nova in Laptop',
+      'nova in AIO',
+      'Search nova laptop',
+      'Search nova laptop i5',
+      'NOVA Store',
     ]);
-    expect(textOf(links[0])).toBe('NB-1Nova Book 1₹64,000');
-    expect(all(links[0]).some((e) => e.type === shopUi.Photo)).toBe(true);
-    // while typing, no history rows
-    expect(textOf(tree)).not.toContain('Your recent searches');
-    (links[1]!.props['onPress'] as () => void)();
-    expect(onProduct).toHaveBeenCalledWith('7b000000-0000-4000-8000-000000000002');
-    (links[5]!.props['onPress'] as () => void)();
-    expect(onList).toHaveBeenCalledWith({ group: 'lap', brand: 'nova' });
+    expect(all(tree).some((e) => e.type === shopUi.Photo)).toBe(false);
+    expect(textOf(tree)).not.toContain('₹');
+    // the typed part plain, the rest bold
+    const row = byLabel(tree, 'Search nova laptop i5');
+    const bold = all(row).filter(
+      (e) => e.type === 'Text' && JSON.stringify(e.props['style'] ?? '').includes('700Bold'),
+    );
+    expect(bold.map(textOf)).toEqual([' laptop i5']);
+    // a completion searches; an "in" line opens its group; the store opens
+    press(byLabel(tree, 'Search nova laptop i5'));
+    expect(p.onPick).toHaveBeenCalledWith('nova laptop i5');
+    press(byLabel(tree, 'nova in AIO'));
+    expect(p.onList).toHaveBeenCalledWith({ q: 'nova', group: 'aio' });
+    press(byLabel(tree, 'NOVA Store'));
+    expect(p.onStore).toHaveBeenCalledWith({ slug: 'nova', name: 'NOVA' });
+    // nothing is read while typing: no product read in the panel's source
     const src = readFileSync(join(import.meta.dirname, '../src/shop/SearchHistory.tsx'), 'utf8');
-    expect(src).toMatch(/suggestPath\(typed\)/);
+    expect(src).not.toMatch(/ProductsResponse|suggestPath|\/catalogue\/products/);
+  });
+
+  it('empty: recent, trending, popular stores A to Z and categories', async () => {
+    const sh = await import('../src/shop/SearchHistory');
+    const p = base();
+    const tree = render(sh.SearchHistoryPanel, p);
+    const heads = all(tree)
+      .filter((e) => e.props['accessibilityRole'] === 'header')
+      .map(textOf);
+    expect(heads).toEqual([
+      'Your recent searches',
+      'Trending',
+      'Popular stores',
+      'Shop by category',
+    ]);
+    expect(labels(tree).slice(-4)).toEqual(['NOVA Store', 'ORBIT Store', 'Laptop', 'AIO']);
+    press(byLabel(tree, 'Laptop'));
+    expect(p.onList).toHaveBeenCalledWith({ group: 'laptop' });
   });
 });

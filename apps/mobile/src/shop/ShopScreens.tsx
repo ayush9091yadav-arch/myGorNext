@@ -151,16 +151,12 @@ export function ShopSearch({
         <SearchHistoryRows
           typed={text}
           onStore={openStore}
-          onProduct={(id) => {
-            setText('');
-            setFocused(false);
-            input.current?.blur();
-            nav.open({ name: 'product', id });
-          }}
           onList={(query) => {
-            setText('');
+            // Ruling 435: an "in <group>" line keeps its words in the box; a category does not
+            setText(query.q ?? '');
             setFocused(false);
             input.current?.blur();
+            if (query.q !== undefined) noteSearch(query.q);
             nav.open({ name: 'products', query });
           }}
           onPick={(q) => {
