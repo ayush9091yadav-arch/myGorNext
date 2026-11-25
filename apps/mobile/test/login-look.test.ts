@@ -3,7 +3,6 @@ import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   codeDigitsFromPaste,
-  LOGIN_BRANDS,
   LOGIN_HEADLINE,
   LOGIN_SCENE_ALT,
   LOGIN_VALUES,
@@ -116,11 +115,10 @@ describe('Ruling 434: the still showcase (no slider)', () => {
     expect(head?.props['accessibilityRole']).toBe('header');
   });
 
-  it('three facts, then the brands A to Z as plain text', () => {
+  it('three facts only; no brands line (owner 25-11)', () => {
     const t = texts(more());
-    expect(t.slice(0, 3)).toEqual([...LOGIN_VALUES]);
-    expect(t[3]).toBe('Brands on myGroNext');
-    expect(t.slice(4)).toEqual([...LOGIN_BRANDS]);
+    expect(t).toEqual([...LOGIN_VALUES]);
+    expect(t).not.toContain('Brands on myGroNext');
     expect(more().some((e) => e.type === 'Image')).toBe(false);
   });
 

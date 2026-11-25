@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { LOGIN_BRANDS, LOGIN_HEADLINE, LOGIN_SCENE_ALT, LOGIN_VALUES } from '@mygronext/shared';
+import { LOGIN_HEADLINE, LOGIN_SCENE_ALT, LOGIN_VALUES } from '@mygronext/shared';
 import scene from '../../assets/login/scene.webp';
 import { fontFamily, ink } from '../theme';
 
@@ -42,7 +42,7 @@ const ICONS = [
   ],
 ];
 
-/** The three facts and the brands A to Z, as text, under the form. */
+/** The three facts, as text, under the form (owner 25-11: no brands line). */
 export function ShowcaseMore() {
   return (
     <View style={s.more}>
@@ -83,14 +83,6 @@ export function ShowcaseMore() {
           <Text style={s.factText}>{line}</Text>
         </View>
       ))}
-      <Text style={s.brandsTitle}>Brands on myGroNext</Text>
-      <View style={s.brands}>
-        {LOGIN_BRANDS.map((b) => (
-          <Text key={b} style={s.brand}>
-            {b}
-          </Text>
-        ))}
-      </View>
     </View>
   );
 }
@@ -120,12 +112,4 @@ const s = StyleSheet.create({
     lineHeight: 20,
     color: ink.ink2,
   },
-  brandsTitle: {
-    marginTop: 10,
-    fontFamily: fontFamily.regular,
-    fontSize: 13,
-    color: ink.mute,
-  },
-  brands: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4, marginTop: -6 },
-  brand: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: ink.mute },
 });
