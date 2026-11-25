@@ -2871,9 +2871,12 @@ that do find something are shown with "Showing results for" (category words firs
 -> dishwasher when Bosch has none; else the words that match anything: "hp printer" -> hp), sent as
 `searchFix.kind = corrected` so older apps read it. A single word that finds nothing still shows the
 no-results page (popular types and brands). Exact search ("Search instead for") never relaxes.
-Demo audit (51 queries, 25-11): unchanged counts and top 3 for brands, categories, synonyms, typos,
-models and units; "wm" 13 -> 19 (all washing machines); "bosch dishwasher" 0 -> Showing results for
-dishwasher; "printer", "vivobook", "tuf gaming", "iphone" stay 0 (not in the catalogue).
+Demo audit (51 queries, 25-11): unchanged counts and top 3 for 48 (brands, categories, synonyms,
+typos, models, partial models and units); "wm" 13 -> 19 (all washing machines); "bosch dishwasher"
+0 -> 2 (Showing results for dishwasher); "tuf gaming" 0 -> 14 (Showing results for gaming); "hp
+printer" -> HP's items (Showing results for hp); "printer", "vivobook", "iphone" stay 0 (not in the
+catalogue: the no-results page). The audit's own searches were taken out of the demo's history,
+Trending and misses afterwards.
 Unchanged: the API's history read and its shape (no new field: older apps parse it), the stored
 search text and the sync; product names as SAP has them.
 Undo: revert the merge.
