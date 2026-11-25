@@ -397,7 +397,7 @@ describe('search history (Ruling 406)', () => {
     expect(textOf(tree)).not.toContain('Your recent searches');
     press(links[0]);
     expect(onStore).toHaveBeenCalledWith({ slug: 'dell', name: 'Dell' });
-    // Ruling 434: no store for a word that is not a brand; nothing matches: no panel
+    // Ruling 435: no store for a word that is not a brand; nothing matches: no panel
     const none = render(sh.SearchHistoryPanel, {
       ...props(),
       history: { ...history, brands },

@@ -267,7 +267,7 @@ describe('review P1 42, 43: the phone offer', () => {
   });
 });
 
-describe('Ruling 434: the phone search box suggests words, stores and trending, never products', () => {
+describe('Ruling 435: the phone search box suggests words, stores and trending, never products', () => {
   const read = {
     recent: ['nova laptop 16gb', 'tv 43'],
     trending: ['nova laptop', 'air cooler'],

@@ -2736,7 +2736,7 @@ Why: the owner's "Home photos are very generic, look at Amazon" (24-11-2026) and
 Undo: revert the Part B merge; migrations 062 and 063 can stay (062 is read only with `look=a`;
 063's columns are only added).
 
-## Ruling 434 (owner 25-11-2026): the search box suggests words, never products
+## Ruling 435 (owner 25-11-2026): the search box suggests words, never products
 
 The owner: "do not show products in search as Amazon never does it; rather show searches, trending,
 stores etc!!!". Amends review P1 point 18 (Ruling 432) and Ruling 424's panel. Web and phone alike.

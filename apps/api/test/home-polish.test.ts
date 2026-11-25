@@ -348,7 +348,7 @@ describe('GET /v1/catalogue/searches', () => {
     const r = await call('GET', '/v1/catalogue/searches', a.cred);
     const body = r.json() as { data: Record<string, unknown> };
     // Ruling 424: plus the catalogue's brands (catalogue data, never a firm or person)
-    // Ruling 434: plus the catalogue's search words and groups (words only)
+    // Ruling 435: plus the catalogue's search words and groups (words only)
     expect(Object.keys(body.data).sort()).toEqual([
       'brands',
       'groups',
@@ -365,7 +365,7 @@ describe('GET /v1/catalogue/searches', () => {
     await seed.sync.query(`DELETE FROM analytics.event WHERE props ->> 'q' LIKE $1`, [`${tag}%`]);
   });
 
-  it('Ruling 434: the catalogue words: brand + group phrases and groups; no price, photo or product', async () => {
+  it('Ruling 435: the catalogue words: brand + group phrases and groups; no price, photo or product', async () => {
     const tag = `wq${RUN}`;
     await cat.items([
       {

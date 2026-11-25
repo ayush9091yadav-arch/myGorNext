@@ -375,7 +375,7 @@ export function Shell() {
     setRoute({ page: 'brand', arg: slug });
     searchRef.current?.blur();
   };
-  /** Ruling 434: an "in <group>" line (the words stay in the box) or a category. */
+  /** Ruling 435: an "in <group>" line (the words stay in the box) or a category. */
   const openSuggestedList = (q: ListQuery) => {
     setOffer(false);
     setSearch(q.q ?? '');

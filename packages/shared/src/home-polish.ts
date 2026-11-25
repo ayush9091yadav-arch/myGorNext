@@ -69,7 +69,7 @@ export const SearchHistory = z.strictObject({
    */
   brands: z.array(BrandStoreLink).max(500).default([]),
   /**
-   * Ruling 434: the catalogue's search words for the completions while typing ("hp laptop i5"),
+   * Ruling 435: the catalogue's search words for the completions while typing ("hp laptop i5"),
    * and its item groups (the empty panel's categories, the "in Laptop" lines). Words only: no
    * price, photo or product. An older API sends none.
    */

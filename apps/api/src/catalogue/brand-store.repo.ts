@@ -45,7 +45,7 @@ export async function storeBrands(tx: DealerTx): Promise<{ slug: string; name: s
 }
 
 /**
- * Ruling 434: every listed item's brand (as its store is named), group, category, name and specs,
+ * Ruling 435: every listed item's brand (as its store is named), group, category, name and specs,
  * for the search box's catalogue words. Shared catalogue: nothing firm-scoped, no price or stock.
  */
 export async function phraseItems(tx: DealerTx): Promise<PhraseItem[]> {

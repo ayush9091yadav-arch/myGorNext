@@ -71,7 +71,7 @@ async function send(
  * kept in memory only (Ruling 396); log out and a firm switch clear it with the account cache.
  * A tap keeps the focus in the box (mouse-down is not let through), as the Find document offer.
  *
- * Ruling 434 (owner 25-11-2026): words, never products. While typing: the matching recent
+ * Ruling 435 (owner 25-11-2026): words, never products. While typing: the matching recent
  * searches (clock, ×), then search completions (the typed part plain, the rest bold) with up to
  * two "in <group>" lines under the first, then the brand's store. Empty: recent searches,
  * Trending, Popular stores (A to Z) and the biggest categories. Nothing is read while typing:
@@ -92,7 +92,7 @@ export function SearchHistory({
   /** A recent search, a trending one or a completion: searched as if typed and sent. */
   onPick: (q: string) => void;
   onStore?: (slug: string) => void;
-  /** Ruling 434: an "in <group>" line or a category: opens that list. */
+  /** Ruling 435: an "in <group>" line or a category: opens that list. */
   onList?: (q: ListQuery) => void;
 }) {
   const q = useAccountQuery(open ? SEARCHES_PATH : null, SearchHistoryResponse);
@@ -228,7 +228,7 @@ export function SearchHistory({
           </ul>
         </div>
       )}
-      {/* Ruling 434: search completions; "in <group>" lines under the first */}
+      {/* Ruling 435: search completions; "in <group>" lines under the first */}
       {words.length > 0 && (
         <div className="sh-sec">
           <ul aria-label="Search suggestions for what is typed">
@@ -320,7 +320,7 @@ export function SearchHistory({
           </ul>
         </div>
       )}
-      {/* Ruling 434: every brand store, A to Z (no brand first) */}
+      {/* Ruling 435: every brand store, A to Z (no brand first) */}
       {popular.length > 0 && (
         <div className="sh-sec">
           <div className="sh-head">

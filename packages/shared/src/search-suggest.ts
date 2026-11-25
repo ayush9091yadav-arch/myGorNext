@@ -5,7 +5,7 @@ import { groupLabel } from './group-label.js';
 import { USAGE_QUERY_MAX } from './usage.js';
 
 /*
- * Ruling 434 (owner 25-11-2026: "do not show products in search as Amazon never does it; rather
+ * Ruling 435 (owner 25-11-2026: "do not show products in search as Amazon never does it; rather
  * show searches, trending, stores etc"). The search box suggests words, never products: while
  * typing, the person's matching recent searches (clock, ×), then search completions (the typed
  * part plain, the rest bold), up to two "in <group>" lines under the first, then the brand's
@@ -66,6 +66,8 @@ export interface PhraseItem {
 const UNITS: Readonly<Record<string, string>> = {
   kg: 'kg',
   kgs: 'kg',
+  kilo: 'kg',
+  kilos: 'kg',
   l: 'l',
   lt: 'l',
   ltr: 'l',

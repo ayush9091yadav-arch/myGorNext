@@ -15,7 +15,7 @@ import {
   type PhraseItem,
 } from '../src/index.js';
 
-// Ruling 434: the search box suggests words, never products. Synthetic catalogue only.
+// Ruling 435: the search box suggests words, never products. Synthetic catalogue only.
 
 const item = (over: Partial<PhraseItem>): PhraseItem => ({
   brand: 'Nova',
@@ -47,7 +47,7 @@ const CATALOGUE: PhraseItem[] = [
   }),
 ];
 
-describe('Ruling 434: the catalogue words (API side)', () => {
+describe('Ruling 435: the catalogue words (API side)', () => {
   it('brand + group, specs and families; the group as people say it', () => {
     expect(groupNoun('Led-TV Smart (18%)')).toBe('smart led tv');
     expect(groupNoun('A.C.')).toBe('ac');
@@ -79,7 +79,7 @@ describe('Ruling 434: the catalogue words (API side)', () => {
   });
 });
 
-describe('Ruling 434: completions while typing', () => {
+describe('Ruling 435: completions while typing', () => {
   const { phrases, groups } = catalogueWords(CATALOGUE);
   const src = {
     recent: ['nova laptop i5 16gb', 'tv 43'],
@@ -151,7 +151,7 @@ describe('Ruling 434: completions while typing', () => {
   });
 });
 
-describe('Ruling 434: unit figures read the same both ways (owner 25-11-2026)', () => {
+describe('Ruling 435: unit figures read the same both ways (owner 25-11-2026)', () => {
   const wm = (kg: number, load: string): PhraseItem =>
     item({
       brand: 'Midea',

@@ -38,7 +38,7 @@ import { fontFamily, t, TARGET } from '../theme';
  */
 
 /**
- * Ruling 434 (owner 25-11-2026): words, never products. While typing: the matching recent
+ * Ruling 435 (owner 25-11-2026): words, never products. While typing: the matching recent
  * searches (clock, ×), search completions (the typed part plain, the rest bold) with up to two
  * "in <group>" lines under the first, then the brand's store. Empty: recent searches, Trending,
  * Popular stores (A to Z) and the biggest categories. Nothing is read while typing: the words
@@ -63,7 +63,7 @@ export function SearchHistoryPanel({
   /** Ruling 424: what is typed: brand stores to suggest ("HP Store"); empty: the history. */
   typed?: string;
   onStore?: (store: BrandStoreLink) => void;
-  /** Ruling 434: an "in <group>" line or a category: opens that list. */
+  /** Ruling 435: an "in <group>" line or a category: opens that list. */
   onList?: (q: ListQuery) => void;
 }) {
   const empty = typed.trim() === '';
@@ -148,7 +148,7 @@ export function SearchHistoryPanel({
           ))}
         </View>
       )}
-      {/* Ruling 434: search completions; "in <group>" lines under the first */}
+      {/* Ruling 435: search completions; "in <group>" lines under the first */}
       {words.length > 0 && (
         <View style={h.section} accessibilityLabel="Search suggestions for what is typed">
           {words.map((q, i) => (
@@ -227,7 +227,7 @@ export function SearchHistoryPanel({
           ))}
         </View>
       )}
-      {/* Ruling 434: every brand store, A to Z (no brand first) */}
+      {/* Ruling 435: every brand store, A to Z (no brand first) */}
       {popular.length > 0 && (
         <View style={h.section}>
           <View style={h.head}>
@@ -370,7 +370,7 @@ const h = StyleSheet.create({
     backgroundColor: t.surface,
   },
   store: { fontFamily: fontFamily.semibold },
-  // Ruling 434: a completion's rest in bold; "in Laptop" under the first, under its words
+  // Ruling 435: a completion's rest in bold; "in Laptop" under the first, under its words
   bold: { fontFamily: fontFamily.bold },
   scoped: { minHeight: 40, paddingLeft: 46 },
   inWord: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },

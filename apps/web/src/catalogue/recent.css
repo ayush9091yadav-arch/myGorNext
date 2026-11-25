@@ -308,7 +308,7 @@
   border-radius: 6px;
   background: var(--surface);
 }
-/* Ruling 434: a completion: the typed part plain, the rest bold (as Amazon) */
+/* Ruling 435: a completion: the typed part plain, the rest bold (as Amazon) */
 .sh-done {
   font-weight: 400;
 }

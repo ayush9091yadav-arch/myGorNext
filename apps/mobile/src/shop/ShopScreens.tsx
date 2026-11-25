@@ -152,7 +152,7 @@ export function ShopSearch({
           typed={text}
           onStore={openStore}
           onList={(query) => {
-            // Ruling 434: an "in <group>" line keeps its words in the box; a category does not
+            // Ruling 435: an "in <group>" line keeps its words in the box; a category does not
             setText(query.q ?? '');
             setFocused(false);
             input.current?.blur();

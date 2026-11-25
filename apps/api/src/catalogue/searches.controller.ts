@@ -40,7 +40,7 @@ export const TRENDING_TTL_MS = 10 * 60_000;
  * count). Every role that may browse. Remove one, or clear them all (recorded as the usage
  * event search_history_clear).
  *
- * Ruling 434: the read also carries the catalogue's search words (phrases and item groups) for
+ * Ruling 435: the read also carries the catalogue's search words (phrases and item groups) for
  * the completions while typing: words only, the same for everyone, made at most once in
  * TRENDING_TTL_MS per API process.
  */

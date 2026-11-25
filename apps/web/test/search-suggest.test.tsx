@@ -7,7 +7,7 @@ import { App } from '../src/App';
 import { clearAccountCache } from '../src/account/useAccountQuery';
 import { card, catHome, catList, fakeApi, me, ok } from './helpers/fake-api';
 
-// Ruling 434 (owner 25-11-2026): the search box suggests words, stores and trending, never
+// Ruling 435 (owner 25-11-2026): the search box suggests words, stores and trending, never
 // products (web). Synthetic brands and words only.
 const AS_OF = '2026-11-25T05:45:00.000Z';
 let f: ReturnType<typeof fakeApi>;
@@ -63,7 +63,7 @@ const productReads = () =>
     /\/catalogue\/products\?(.*&)?(q|suggest)=/.test(u),
   ).length;
 
-describe('Ruling 434: search suggestions, no products (web)', () => {
+describe('Ruling 435: search suggestions, no products (web)', () => {
   it('typing: no product rows and no product read; recent, completions, "in" lines, store', async () => {
     const user = await open();
     await user.click(box());
