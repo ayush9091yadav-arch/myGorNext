@@ -1,7 +1,7 @@
-/* The myGroNext sign-in (Ruling 392, amends direction F): white, Amazon-like. Phones (< 900px):
-   the logo row, the visual (real photos and screens, headline as text, dots), then the form;
-   later steps get a white bar. Computers (>= 900px): the visual on the left, the card on the
-   right on the number step; later steps keep the simple card. */
+/* The myGroNext sign-in (Ruling 392; number step Ruling 434): white, Amazon-like. Phones
+   (< 900px): the logo row, one still scene and the headline, the form, then the facts and the
+   brands; later steps get a white bar. Computers (>= 900px): the showcase on the left, the card on
+   the grey right on the number step; later steps keep the simple card. */
 
 .login {
   --gut: 20px;
@@ -62,7 +62,7 @@
   min-height: 100svh;
 }
 .login[data-step='phone'] .page {
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr;
 }
 .sheet {
   position: relative;
@@ -102,114 +102,77 @@
   width: auto;
 }
 
-/* ---------- the visual (Ruling 392) ----------
-   A box of the pictures' ratio (1080 x 900) so nothing moves while one loads; at most 40% of a
-   phone's height with its headline and dots. The headline is real text under the picture. */
-.hero {
-  --frame-h: min(calc((100vw - 2 * var(--gut)) / 1.2), calc(40svh - 64px));
-  position: relative;
-  padding: 0 calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
-  background: var(--color-surface);
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.hero-track {
-  display: grid;
-}
-.slide {
-  grid-area: 1 / 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.35s ease,
-    visibility 0s 0.35s;
-}
-.slide.on {
-  opacity: 1;
-  visibility: visible;
-  transition:
-    opacity 0.45s ease,
-    visibility 0s;
-}
-.slide-frame {
-  height: var(--frame-h);
-  aspect-ratio: 1080 / 900;
-  max-width: 100%;
+/* ---------- the showcase (Ruling 434) ----------
+   Phones: one still scene, full width and at most 164px high (cropped at its empty sides), the
+   headline, then the form; the facts and the brands come under the form. */
+.show-pic {
+  height: min(calc(100vw / 2.258), 164px, 24svh);
   overflow: hidden;
-  border-radius: 16px;
-  background: #f5f5f5;
+  background: #eef0f0;
 }
-.slide.on .slide-frame {
-  animation-name: slide-in;
-  animation-duration: 0.5s;
-  animation-timing-function: var(--ease-out-expo);
-  animation-fill-mode: backwards;
-}
-@keyframes slide-in {
-  from {
-    transform: translate3d(calc(var(--enter, 1) * 32px), 0, 0);
-  }
-}
-.hero.dragging .slide.on .slide-frame {
-  transition: none;
-  animation: none;
-}
-.slide-frame img {
+.show-pic img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  pointer-events: none;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.slide-head {
-  min-height: 24px;
-  margin-top: 10px;
-  font-size: 17px;
+.show-head {
+  padding: 14px calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  font-size: 18px;
   line-height: 24px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  text-align: center;
   text-wrap: balance;
   color: var(--color-ink);
 }
-.dots {
+.show-more {
+  margin: 8px calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  padding: 20px 0 calc(28px + var(--sa-bot));
+  border-top: 1px solid var(--color-border);
+}
+:where(.show-more) :where(ul, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.show-facts {
+  display: grid;
+  gap: 12px;
+}
+.show-facts li {
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: 24px;
-  margin-top: 2px;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--color-ink-2);
 }
-/* 44 x 44 px hit area per dot (the row stays 24px tall; the drawn dot is 7px) */
-.dots button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -10px -8px;
-  padding: 0;
-  border: 0;
-  background: none;
+.show-ic {
+  flex: none;
+  color: var(--color-ink);
 }
-.dots button::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 4px;
-  background: #cfcfcf;
-  transition:
-    transform 0.3s var(--ease-out-expo),
-    background-color 0.3s;
+.show-brands {
+  margin-top: 22px;
 }
-.dots button[aria-current='true']::before {
-  background: #f8a90d;
-  transform: scaleX(2.6);
+.show-brands p {
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
-.login .dots button:focus-visible {
-  outline-offset: -8px;
+.show-brands ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--color-text-muted);
+}
+/* Ruling 434 must-fix 8: the number step's button is 48px (still above the 44px target). */
+.step-phone .btn.primary {
+  min-height: 48px;
 }
 
 /* ---------- white bar (phones, after the number step) ---------- */
@@ -821,7 +784,7 @@
   /* A touch phone with the number field in use: the visual gives its room to the form, so
      "Get code" stays above the keyboard (as the app does). */
   @media (pointer: coarse) {
-    .login[data-step='phone']:has(#phone:focus) .hero {
+    .login[data-step='phone']:has(#phone:focus) .show-top {
       display: none;
     }
   }
@@ -873,34 +836,71 @@
   .page {
     display: block;
   }
+  /* Ruling 434 (computers): the logo row across the top (logo left, Help right); the scene, the
+     headline, the facts and the brands in the left column, centred; the card on the grey right. */
   .login[data-step='phone'] .page {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(440px, 1fr);
-    grid-template-rows: none;
+    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-areas: '. sheet' 'pic sheet' 'more sheet' '. sheet';
+    background: var(--color-surface);
   }
   .top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    min-height: 72px;
+    padding: 0 16px 0 clamp(32px, 5vw, 80px);
+    background: none;
+  }
+  .show-top,
+  .show-more {
+    justify-self: center;
+    width: min(100% - 2 * clamp(32px, 5vw, 80px), 560px);
+  }
+  .show-top {
+    grid-area: pic;
+    padding-top: 88px;
+  }
+  .show-pic {
+    height: auto;
+    aspect-ratio: 1400 / 620;
+    border-radius: 16px;
+  }
+  .show-head {
+    padding: 28px 0 0;
+    font-size: 28px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .show-more {
+    grid-area: more;
+    margin: 0;
+    padding: 20px 0 40px;
+    border-top: 0;
+  }
+  .show-facts li {
+    font-size: 16px;
+  }
+  .login[data-step='phone'] .sheet {
+    grid-area: sheet;
+    background: var(--color-bg);
+  }
+  .login[data-step='phone'] .logo-top {
     display: none;
   }
-  .hero {
-    --frame-h: min(calc(100svh - 220px), 560px);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-height: 100svh;
-    padding: 48px clamp(32px, 5vw, 80px);
-    background: #f5f5f5;
+  .login[data-step='phone'] .card {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    border-radius: 12px;
   }
-  .slide-frame {
-    border-radius: 0;
-    max-width: min(100%, 680px);
-  }
-  .slide-head {
-    margin-top: 20px;
-    font-size: 24px;
-    line-height: 32px;
-  }
-  .dots {
-    margin-top: 10px;
+  .login[data-step='phone'] .foot {
+    border-top: 0;
+    background: none;
   }
   .sheet,
   .login[data-step='phone'] .sheet {
@@ -966,16 +966,10 @@
 .login.reduced-motion .step,
 .login.reduced-motion .otp,
 .login.reduced-motion .otp.shake,
-.login.reduced-motion .slide,
-.login.reduced-motion .slide.on,
-.login.reduced-motion .slide-frame,
 .login.reduced-motion .state-ic,
 .login.reduced-motion .tick path {
   animation-name: none !important;
   transition: none !important;
-}
-.login.reduced-motion .slide {
-  transform: none;
 }
 .login.reduced-motion .spin {
   animation: spin 0.7s linear infinite !important;
@@ -993,9 +987,6 @@
   }
   .login .spin {
     animation-name: spin !important;
-  }
-  .login .slide {
-    transform: none;
   }
   .login .tick path {
     stroke-dashoffset: 0;
