@@ -431,13 +431,15 @@ describe('search history (Ruling 406)', () => {
     }
   });
 
-  it('in flow, scrolls with a max height, keeps taps while the keyboard is up', () => {
+  // amended by Ruling 439: it fills the full-screen search (no max height)
+  it('in flow, fills the search screen, keeps taps while the keyboard is up', () => {
     const tree = render(sh.SearchHistoryPanel, props()) as El;
     expect(tree.type).toBe('ScrollView');
     expect(tree.props['keyboardShouldPersistTaps']).toBe('handled');
     const st = flat(tree.props['style']);
     expect(st['position']).toBeUndefined();
-    expect(st['maxHeight']).toBeGreaterThan(0);
+    expect(st['maxHeight']).toBeUndefined();
+    expect(st['flex']).toBe(1);
   });
 
   it('a section with nothing is hidden; nothing at all when both are empty', () => {
@@ -508,14 +510,15 @@ describe('search history (Ruling 406)', () => {
   });
 
   // amended by Ruling 424: while typing, the panel suggests brand stores instead of the history
-  it('the panel shows only while the field is focused; the app never posts a search', () => {
+  // amended by Ruling 439: the panel lives in the full-screen search, open while it shows
+  it('the panel shows only while the search screen is open; the app never posts a search', () => {
     const s = src('shop/ShopScreens.tsx');
-    expect(s).toMatch(/\{focused && \(\s*<SearchHistoryRows\s+typed=\{text\}/);
+    expect(s).toMatch(/\{open && \(\s*<SearchScreen[\s\S]*?<SearchHistoryRows\s+typed=\{text\}/);
     // the brand alone opens its store instead of a list
     expect(s).toMatch(
       /const store = exactStore\(q\);\s*if \(store !== null\) return openStore\(store\);/,
     );
-    expect(s).toMatch(/onBlur=\{\(\) => setFocused\(false\)\}/);
+    expect(s).toMatch(/onBack=\{close\}/);
     // a pick runs exactly as a sent search
     expect(s).toMatch(/onPick=\{\(q\) => \{[\s\S]*?search\(q\);/);
     expect(s).toMatch(/onSubmit=\{\(\) => search\(text\)\}/);

@@ -2880,3 +2880,21 @@ Trending and misses afterwards.
 Unchanged: the API's history read and its shape (no new field: older apps parse it), the stored
 search text and the sync; product names as SAP has them.
 Undo: revert the merge.
+
+## Ruling 439 (owner 25-11-2026): the search opens full screen on a phone, as Amazon's app
+The owner: "full screen like amazon can we do search????" Until now a tap on the search box opened
+the panel as a dropdown over Home, with Home and the tab bar around it. Phone app and the web's phone
+width (up to 767 px, the bottom tab bar's width); a computer keeps the dropdown.
+Now: a tap on the box (or the app shortcut's Search) opens the search as its own screen: on top, in
+the search band's colours, the back arrow (‹), the box (focused, keyboard up) and clear (×, only
+with text, keeps the screen open); under it, on white, the same panel (recent, Trending, Popular
+stores, Shop by category; while typing the Ruling 438 suggestions) filling the screen. Nothing of
+the page behind it and no tab bar while it is open. The back arrow, Android's (or the browser's)
+Back and Escape close it; a search sent, a suggestion, a store or a category close it and open the
+page as before. A tap on blank space no longer closes it. Phone: `SearchScreen` (React Native's own
+Modal, full screen; Android Back = `onRequestClose`); the band's box only opens it. Web: the band's
+form becomes the screen (`.search.is-full`, `html.search-full`), with one history entry while open,
+which the page then opened replaces (Back from the results goes to the page before the search).
+Unchanged: the suggestion logic and the panel's rows (`packages/shared` `suggestWords` / `emptyPanel`),
+the API, the results; the computer's dropdown and its arrow keys.
+Undo: revert the merge.

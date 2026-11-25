@@ -4541,3 +4541,87 @@ button.firm-line {
 .menu .menu-btn:hover {
   background: var(--tile-50);
 }
+
+/* ---------------- Ruling 439: the full-screen search on a phone width ---------------- */
+/* Owner 25-11-2026, "full screen like amazon": on the phone width (the bottom tab bar's) the open
+   band search is its own screen: the back arrow, the box and clear (×) on the search band's
+   colour, the panel filling the white screen under it; the page and the tab bar are not shown.
+   A computer keeps the dropdown. */
+@media (max-width: 767px) {
+  .search.is-full {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: grid;
+    grid-template-columns: calc(48px + var(--sa-l)) minmax(0, 1fr) calc(12px + var(--sa-r));
+    grid-template-rows: calc(58px + var(--sa-top)) minmax(0, 1fr);
+    align-items: end;
+    background: var(--surface);
+  }
+  .search.is-full::before {
+    content: '';
+    grid-area: 1 / 1 / 2 / -1;
+    align-self: stretch;
+    border-bottom: 1px solid var(--line-300);
+    background: var(--search-band);
+  }
+  .search.is-full input {
+    grid-area: 1 / 2;
+    margin-bottom: 8px;
+    padding: 0 44px 0 12px;
+  }
+  .search.is-full .search-ic {
+    display: none;
+  }
+  .search-back {
+    display: inline-flex;
+    grid-area: 1 / 1;
+    justify-self: end;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 4px 7px 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: none;
+    color: var(--ink-900);
+  }
+  .search-clear {
+    display: inline-flex;
+    grid-area: 1 / 2;
+    justify-self: end;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 42px;
+    margin-bottom: 8px;
+    border: 0;
+    background: none;
+    color: var(--ink-700);
+  }
+  .search.is-full .search-hist,
+  .search.is-full .search-offer {
+    position: static;
+    grid-area: 2 / 1 / 3 / -1;
+    align-self: stretch;
+    max-height: none;
+    overflow-y: auto;
+    padding: 6px 4px calc(16px + var(--sa-bot));
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .search.is-full .search-offer {
+    align-self: start;
+  }
+  html.search-full body {
+    overflow: hidden;
+  }
+  .search-full .band {
+    z-index: 70;
+  }
+  .search-full .tabbar {
+    display: none;
+  }
+}

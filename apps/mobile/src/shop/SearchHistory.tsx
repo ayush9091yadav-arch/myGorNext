@@ -28,6 +28,8 @@ import { useOfflineStatus } from '../offline/useOffline';
 import { fontFamily, t, TARGET } from '../theme';
 
 /**
+ * Ruling 439: the panel fills the full-screen search (SearchScreen), under its bar.
+ *
  * Ruling 406: the search history under the search band. While the field is focused and empty:
  * "Your recent searches" (the person's own, newest first; each removable, or all at once) and
  * "Trending" (words searched across all firms, never who). The panel sits in flow under the band
@@ -439,12 +441,8 @@ const h = StyleSheet.create({
     backgroundColor: t.surface,
   },
   chipText: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink900 },
-  panel: {
-    maxHeight: 440,
-    backgroundColor: t.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line300,
-  },
+  // Ruling 439: the panel fills the full-screen search under its bar (no dropdown any more)
+  panel: { flex: 1, backgroundColor: t.surface },
   section: { paddingBottom: 6 },
   head: {
     flexDirection: 'row',

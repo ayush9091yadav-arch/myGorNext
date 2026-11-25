@@ -1,0 +1,125 @@
+import type { ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Icon } from '../account/icons';
+import { fontFamily, r, t, TARGET } from '../theme';
+
+/**
+ * Ruling 439 (owner 25-11-2026, "full screen like amazon"): the search as its own screen, as in
+ * Amazon's app. React Native's own Modal (no new dependency) covers Home and the tab bar; Android
+ * Back closes it (`onRequestClose`). On top, in the search band's colours: the back arrow, the box
+ * (focused, so the keyboard is up) and clear (×, only with text); under it the search panel fills
+ * the white screen. Hook-free: the insets come from the caller.
+ */
+export function SearchScreen({
+  value,
+  onChange,
+  onSubmit,
+  onBack,
+  onClear,
+  insets,
+  hint = 'Search products',
+  children,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+  /** The back arrow and Android Back. */
+  onBack: () => void;
+  onClear: () => void;
+  insets: { top: number; bottom: number; left: number; right: number };
+  hint?: string;
+  /** The search panel (recent, Trending, stores, categories; the suggestions while typing). */
+  children?: ReactNode;
+}) {
+  return (
+    <Modal
+      visible
+      animationType="fade"
+      presentationStyle="fullScreen"
+      statusBarTranslucent
+      onRequestClose={onBack}
+    >
+      <View
+        style={[
+          s.screen,
+          { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right },
+        ]}
+      >
+        <View style={s.bar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={onBack}
+            style={s.back}
+            hitSlop={4}
+          >
+            <Icon name="back" size={22} color={t.ink900} />
+          </Pressable>
+          <View style={s.field}>
+            <TextInput
+              autoFocus
+              value={value}
+              onChangeText={onChange}
+              onSubmitEditing={onSubmit}
+              placeholder={hint}
+              placeholderTextColor={t.ink600}
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="none"
+              maxLength={120}
+              accessibilityLabel="Search products"
+              style={s.input}
+            />
+            {value !== '' && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                onPress={onClear}
+                style={s.clear}
+              >
+                <Icon name="close" size={18} color={t.ink700} />
+              </Pressable>
+            )}
+          </View>
+        </View>
+        <View style={[s.body, { paddingBottom: insets.bottom }]}>{children}</View>
+      </View>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.surface },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingLeft: 4,
+    paddingRight: 12,
+    paddingVertical: 8,
+    backgroundColor: t.searchBand,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
+  },
+  back: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  field: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: TARGET,
+    paddingLeft: 12,
+    borderRadius: r.search,
+    borderWidth: 1,
+    borderColor: t.btnSecondaryEdge,
+    backgroundColor: t.cardBg,
+  },
+  input: {
+    flex: 1,
+    minHeight: TARGET,
+    fontFamily: fontFamily.regular,
+    fontSize: 16,
+    color: t.ink900,
+  },
+  clear: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, backgroundColor: t.surface },
+});
