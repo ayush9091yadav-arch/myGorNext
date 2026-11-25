@@ -3,6 +3,7 @@ import {
   INVALIDATES,
   SEARCHES_PATH,
   boldRest,
+  SUGGEST_RECENT_EMPTY,
   popularStores,
   suggestWords,
   topGroups,
@@ -100,7 +101,7 @@ export function SearchHistory({
   const h = q.state === 'ok' ? q.data : undefined;
   const empty = typed.trim() === '';
   const sug = !h || empty ? null : suggestWords(typed, h);
-  const recent = empty ? (h?.recent ?? []) : (sug?.recent ?? []);
+  const recent = empty ? (h?.recent ?? []).slice(0, SUGGEST_RECENT_EMPTY) : (sug?.recent ?? []);
   const trending = empty ? (h?.trending ?? []) : [];
   const words = sug?.words ?? [];
   const scoped = onList ? (sug?.scoped ?? []) : [];
@@ -302,18 +303,19 @@ export function SearchHistory({
               Trending
             </p>
           </div>
-          <ul aria-labelledby="sh-trend">
+          {/* Ruling 435: chips, so Popular stores and the categories fit under them */}
+          <ul className="sh-chips" aria-labelledby="sh-trend">
             {trending.map((w) => (
-              <li key={w} className="sh-row">
+              <li key={w}>
                 <button
                   type="button"
-                  className="sh-pick"
+                  className="sh-chip"
                   data-row=""
                   onMouseDown={hold}
                   onClick={() => onPick(w)}
                 >
-                  <Icon name="search" size={18} className="sh-ic" />
-                  <span className="sh-text">{w}</span>
+                  <Icon name="search" size={14} className="sh-ic" />
+                  {w}
                 </button>
               </li>
             ))}
