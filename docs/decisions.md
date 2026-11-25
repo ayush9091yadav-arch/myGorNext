@@ -2735,3 +2735,29 @@ pull-to-refresh; never which approval is pending and never a day goods will come
 Why: the owner's "Home photos are very generic, look at Amazon" (24-11-2026) and Fable's option A.
 Undo: revert the Part B merge; migrations 062 and 063 can stay (062 is read only with `look=a`;
 063's columns are only added).
+
+## Ruling 434 (owner 25-11-2026): the search box suggests words, never products
+
+The owner: "do not show products in search as Amazon never does it; rather show searches, trending,
+stores etc!!!". Amends review P1 point 18 (Ruling 432) and Ruling 424's panel. Web and phone alike.
+(a) **While typing**: the matching recent searches (clock, ×), then search completions (magnifier;
+the typed part plain, the rest bold, as Amazon), at most 8 rows in all; under the first completion up
+to two "in <group>" lines when its words do not already name the group ("hp in Laptop"); then the
+brand's store ("HP Store"). No product row, photo or price, and nothing is read while typing.
+(b) **Completions** come from the person's recent searches, Trending and the catalogue's own words
+(brand + group, a spec or a family: "hp laptop", "hp laptop i5", "asus gaming laptop", "midea 7 kg
+top load", "hp victus"). Order: the words themselves, then starting with them, then a later word
+starting with them; then the most searched (Trending) or the most items; never by brand.
+(c) **Unit figures read the same both ways**: "7kg", "7 kg", "7.0kg" and "7.0 kg" are "7 kg" (also L,
+ton, inch, star, GB, TB, W). Only a figure standing as its own word changes: model codes and versions
+("usb 3.0") never do.
+(d) **Empty box**: recent searches, Trending, Popular stores (every store, A to Z, logo tiles) and Shop
+by category (the 6 groups with most items). No products.
+(e) The words ride on `GET /v1/catalogue/searches` (`phrases`: words, item count, top two group
+slugs; `groups`: slug, name, count), the same for every firm and role, made at most once in 10
+minutes per API process. An older API sends none (the panel then completes from searches only).
+(f) Enter, a completion and a recent search open the results page as before (products there);
+an "in <group>" line opens the search in that group with the words kept in the box.
+The API keeps `suggest=1` on the product list for older app builds; no app sends it now.
+Why: the owner's words above; Amazon's search box suggests searches, not products.
+Undo: revert the merge; nothing is stored.
