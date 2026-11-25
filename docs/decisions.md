@@ -2804,3 +2804,26 @@ an "in <group>" line opens the search in that group with the words kept in the b
 The API keeps `suggest=1` on the product list for older app builds; no app sends it now.
 Why: the owner's words above; Amazon's search box suggests searches, not products.
 Undo: revert the merge; nothing is stored.
+
+## Ruling 436 (owner 25-11-2026): a figure with a unit is one search word (7kg = 7.0kg)
+The owner: "7kg is 7.0kg etc!!!! so look into it specially for wm!!!", then "I want 7.0kg also
+and 7kg also". SAP writes "7.0KG", "14.0KG", "10.5/6.0KG", 16.0" and 12.0" (demo catalogue: 16 of
+19 washing machines, 1 of 46 laptops, both tablets; 23 of 293 names with the dealer documents).
+Before, "7kg" found no 7.0KG machine and "7.0kg" found 8 and 9 kg ones too.
+Now (`packages/shared/src/unit-search.ts`): in a search, a figure with a unit of the whitelist
+(kg, L, ton, inch, GB, TB, W and their spellings: KG, Kgs, kilo, Ltr, litres, TR, ", in, watt...)
+is ONE canonical word: "7kg", "7 kg", "7.0kg", "7.0 KG", "7 kilo" and "7kgs" are all `7kg`; "1.50
+Ton" is `1.5ton`; "190.0 L" is `190l`. It matches, as a whole word, the canonical words the sync
+now puts in front of `item.search` (from the name and from its parsed specs, so a TV's "32HD" is
+`32inch` and Whirlpool's "7.0" is `7kg`) and SAP's own spellings ("7 0kg", "7 kg"), never "17kg"
+and never the tail of "7.5kg". Real decimals stay (7.5 kg is not 7 kg). A figure inside a model
+code or a version number is never a unit word: MWMSA140GDX(KG), SIN1.5T3S, B13M-224IN, i5-1235U,
+15-fd1652TU, USB 3.0, Wi-Fi 6.0, Bluetooth 5.0, HDMI 2.0, Android 14.0. The same for exact search
+("Search instead for"); the search box's completions already read units one way (Ruling 435,
+`tidyUnits`: "7 kg") and open this same search.
+Unchanged: product names are shown exactly as SAP has them everywhere (owner: no display change),
+the Full name row, documents and invoices; the stored name and SAP data. The filters' values were
+already single: Capacity and Screen chips come from parsed numbers ("7 kg", '16"'); the list has
+no capacity facet. A row synced before this is still found by SAP's spelling until the next
+catalogue sync rewrites its search text (every run does).
+Undo: revert the merge; the next sync writes the old search text.
