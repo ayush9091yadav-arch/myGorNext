@@ -88,7 +88,7 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
       <h1 id="t-phone" className="title" tabIndex={-1}>
         Sign in
       </h1>
-      <p className="lede">Enter your registered mobile number to get a code.</p>
+      <p className="lede">Enter your registered mobile number.</p>
       <form className="phone-form" noValidate onSubmit={(e) => void submit(e)}>
         <label className="label" htmlFor="phone">
           Mobile number

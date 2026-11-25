@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { BUNDLED_SLIDE_ALTS, codeDigitsFromPaste, SLIDE_AUTO_MS } from '@mygronext/shared';
+import {
+  codeDigitsFromPaste,
+  LOGIN_BRANDS,
+  LOGIN_HEADLINE,
+  LOGIN_SCENE_ALT,
+  LOGIN_VALUES,
+} from '@mygronext/shared';
 import { flatten, rnMock, walk } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -12,7 +18,7 @@ vi.mock('react-native', () => ({
   AccessibilityInfo: {},
   Easing: { bezier: () => () => 0, linear: () => 0 },
 }));
-vi.mock('react-native-svg', () => ({ default: 'Svg', Path: 'Path' }));
+vi.mock('react-native-svg', () => ({ default: 'Svg', Path: 'Path', Circle: 'Circle' }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
@@ -27,32 +33,31 @@ vi.mock('expo-secure-store', () => ({
 }));
 
 const logic = await import('../src/login/logic');
-const { HeroView } = await import('../src/login/Hero');
-const { BUNDLED_SLIDES } = await import('../src/login/slides');
+const { ShowcaseMore, ShowcaseTop } = await import('../src/login/Showcase');
 
 const IPHONE = { width: 390, height: 844, top: 47, bottom: 34, gutter: 20 };
 /** iOS number pad with the QuickType bar and the home indicator: the tallest keyboard we use. */
 const KEYS = 336;
 
-describe('Ruling 392: the number step fits a 390 x 844 phone', () => {
-  it('keyboard down: logo, a visual of at most 40%, and the whole form above the fold', () => {
+describe('Ruling 434: the number step fits a 390 x 844 phone', () => {
+  it('keyboard down: logo, a still scene of at most 164 pt, the headline, and the form high up', () => {
     const l = logic.loginLayout({ ...IPHONE, keyboard: 0 });
-    expect(l.frame).toBeGreaterThan(200);
+    expect(l.frame).toBe(164);
+    expect(l.band).toBe(164 + logic.LOGIN_HEAD);
     expect(l.band).toBeLessThanOrEqual(844 * 0.4);
     expect(l.formTop).toBe(47 + logic.LOGIN_LOGO_ROW + l.band);
-    expect(l.formBottom).toBeLessThanOrEqual(844 - 34);
-    // The picture box keeps the pictures' ratio and fits the width inside the gutters.
-    expect(Math.round(l.frame * 1.2)).toBeLessThanOrEqual(390 - 2 * 20);
+    // Fable's must-fix 4: "Get code" ends by about 560-580 pt (the form height is a safe bound).
+    expect(l.formBottom).toBeLessThanOrEqual(580);
   });
 
-  it('keyboard up: the visual goes and "Get code" stays above the keys', () => {
+  it('keyboard up: the scene and headline go and "Get code" stays above the keys', () => {
     const l = logic.loginLayout({ ...IPHONE, keyboard: KEYS });
     expect(l.frame).toBe(0);
     expect(l.band).toBe(0);
     expect(l.formBottom).toBeLessThanOrEqual(844 - KEYS);
   });
 
-  it('small and large phones keep the form above the fold too', () => {
+  it('small and large phones keep the form above the fold too; the scene keeps its ratio', () => {
     for (const p of [
       { width: 375, height: 667, top: 20, bottom: 0, gutter: 16 },
       { width: 360, height: 640, top: 24, bottom: 0, gutter: 16 },
@@ -62,7 +67,8 @@ describe('Ruling 392: the number step fits a 390 x 844 phone', () => {
       const l = logic.loginLayout({ ...p, keyboard: 0 });
       expect(l.band, JSON.stringify(p)).toBeLessThanOrEqual(p.height * 0.4);
       expect(l.formBottom, JSON.stringify(p)).toBeLessThanOrEqual(p.height - p.bottom);
-      expect(Math.round(l.frame * 1.2)).toBeLessThanOrEqual(p.width - 2 * p.gutter);
+      expect(l.frame).toBeLessThanOrEqual(Math.ceil(p.width / 2.258));
+      expect(l.frame).toBeLessThanOrEqual(164);
     }
   });
 
@@ -80,68 +86,51 @@ describe('Ruling 392: the number step fits a 390 x 844 phone', () => {
   });
 });
 
-describe('Ruling 392: the carousel', () => {
-  it('moves on every 4 s, never with Reduce Motion, under a finger, in the background', () => {
-    const on = { count: 5, reduced: false, paused: false };
-    expect(logic.slideAutoDelay(on)).toBe(SLIDE_AUTO_MS);
-    expect(SLIDE_AUTO_MS).toBe(4000);
-    expect(logic.slideAutoDelay({ ...on, reduced: true })).toBeNull();
-    expect(logic.slideAutoDelay({ ...on, paused: true })).toBeNull();
-    expect(logic.slideAutoDelay({ ...on, hidden: true })).toBeNull();
-    expect(logic.slideAutoDelay({ ...on, count: 1 })).toBeNull();
-  });
-
-  it('the bundled slides carry the new headlines, in order', () => {
-    expect(BUNDLED_SLIDES.map((s) => s.alt)).toEqual([...BUNDLED_SLIDE_ALTS]);
-    expect(BUNDLED_SLIDE_ALTS[0]).toBe('All your brands in one place');
-  });
-
-  const view = (index = 2) =>
-    (HeroView as (p: object) => ReturnType<typeof createElement>)({
-      slide: BUNDLED_SLIDES[index],
-      index,
-      count: 5,
-      frame: 273,
-      onDot: vi.fn(),
-    });
-
-  it('a fixed picture box of the 1.2 ratio, so nothing jumps while a picture loads', () => {
-    const els = walk(view());
-    const box = els.find((e) => e.props['accessibilityRole'] === 'adjustable');
-    const st = flatten(box?.props['style'] as never);
-    expect(st['height']).toBe(273);
-    expect(st['width']).toBe(Math.round(273 * 1.2));
-    expect(box?.props['accessibilityLabel']).toBe('Find any product in a few taps');
-    const img = els.find((e) => e.type === 'Image');
-    expect(img?.props['resizeMode']).toBe('contain');
-  });
-
-  it('the headline is real text under the picture, hidden from screen readers (no double read)', () => {
-    const head = walk(view()).find(
-      (e) => e.type === 'Text' && e.props['children'] === 'Find any product in a few taps',
+describe('Ruling 434: the still showcase (no slider)', () => {
+  const top = () =>
+    walk(
+      (ShowcaseTop as (p: object) => ReturnType<typeof createElement>)({ height: 164, side: 20 }),
     );
+  const more = () => walk((ShowcaseMore as () => ReturnType<typeof createElement>)());
+  const texts = (els: ReturnType<typeof walk>) =>
+    els.filter((e) => e.type === 'Text').map((e) => e.props['children']);
+
+  it('one picture, full width and 164 pt high, cropped at its empty sides, saying what it shows', () => {
+    const els = top();
+    const imgs = els.filter((e) => e.type === 'Image');
+    expect(imgs).toHaveLength(1);
+    const img = imgs[0];
+    expect(img?.props['accessibilityLabel']).toBe(LOGIN_SCENE_ALT);
+    expect(img?.props['resizeMode']).toBe('cover');
+    const st = flatten(img?.props['style'] as never);
+    expect(st['height']).toBe(164);
+    expect(st['width']).toBe('100%');
+    // No slider: nothing adjustable, no dots.
+    expect(els.some((e) => e.props['accessibilityRole'] === 'adjustable')).toBe(false);
+    expect(els.some((e) => /^Slide /.test(String(e.props['accessibilityLabel'])))).toBe(false);
+  });
+
+  it('the headline sits under the picture, as a header', () => {
+    const head = top().find((e) => e.type === 'Text' && e.props['children'] === LOGIN_HEADLINE);
     expect(head).toBeDefined();
-    expect(head?.props['accessibilityElementsHidden']).toBe(true);
-    expect(flatten(head?.props['style'] as never)['fontSize']).toBe(17);
+    expect(head?.props['accessibilityRole']).toBe('header');
   });
 
-  it('five dots with 44 pt targets; the current one is selected; a tap goes there', () => {
-    const onDot = vi.fn();
-    const tree = (HeroView as (p: object) => ReturnType<typeof createElement>)({
-      slide: BUNDLED_SLIDES[0],
-      index: 0,
-      count: 5,
-      frame: 273,
-      onDot,
-    });
-    const dots = walk(tree).filter((e) =>
-      /^Slide \d of 5$/.test(String(e.props['accessibilityLabel'])),
-    );
-    expect(dots).toHaveLength(5);
-    expect(dots[0]?.props['accessibilityState']).toEqual({ selected: true });
-    for (const d of dots) expect(flatten(d.props['style'] as never)['width']).toBe(44);
-    (dots[3]?.props['onPress'] as () => void)();
-    expect(onDot).toHaveBeenCalledWith(3);
+  it('three facts, then the brands A to Z as plain text', () => {
+    const t = texts(more());
+    expect(t.slice(0, 3)).toEqual([...LOGIN_VALUES]);
+    expect(t[3]).toBe('Brands on myGroNext');
+    expect(t.slice(4)).toEqual([...LOGIN_BRANDS]);
+    expect(more().some((e) => e.type === 'Image')).toBe(false);
+  });
+
+  it('the sign-in no longer loads slides', () => {
+    const screen = readFileSync(new URL('../src/login/LoginScreen.tsx', import.meta.url), 'utf8');
+    expect(screen).not.toMatch(/Hero|slides|LOGIN_SLIDES_PATH/);
+    expect(screen).toContain('<ShowcaseTop');
+    expect(screen).toContain('<ShowcaseMore');
+    const phone = readFileSync(new URL('../src/login/PhoneStep.tsx', import.meta.url), 'utf8');
+    expect(phone).toContain('Enter your registered mobile number.');
   });
 });
 

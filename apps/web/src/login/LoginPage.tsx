@@ -13,12 +13,12 @@ import { CodeStep } from './CodeStep';
 import { callUrl } from './contact';
 import { DoneStep } from './DoneStep';
 import { FirmStep } from './FirmStep';
-import { Hero } from './Hero';
 import { BackIcon } from './icons';
 import { LockedStep } from './LockedStep';
 import { hintFor } from './messages';
 import { PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
+import { ShowcaseMore, ShowcaseTop } from './Showcase';
 import './login.css';
 
 export interface LoginDone {
@@ -182,7 +182,8 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
     <div className={`login${reduced ? ' reduced-motion' : ''}`} data-step={state.step}>
       <div className="page">
         {onPhone && (
-          // Phones: the logo row over the visual (Ruling 392); a computer shows the logo over the card.
+          // The logo row with Help (Ruling 434): over the scene on a phone; across the top of a
+          // computer's window (logo over the left column, Help at the right).
           <div className="top">
             <img className="top-logo" src={logo} alt="myGroNext" width={148} height={26} />
             <a className="help-link" href={callUrl()}>
@@ -190,7 +191,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
             </a>
           </div>
         )}
-        {onPhone && <Hero reduced={reduced} />}
+        {onPhone && <ShowcaseTop />}
         <main className="sheet">
           {!onPhone && (
             <header className="bar">
@@ -269,6 +270,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
             <p>&copy; {year} GroNext Future Private Limited</p>
           </footer>
         </main>
+        {onPhone && <ShowcaseMore />}
       </div>
     </div>
   );
