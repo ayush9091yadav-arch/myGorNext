@@ -694,17 +694,8 @@ describe('layout and motion', () => {
     expect(Array.from(facts.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
       ...LOGIN_VALUES,
     ]);
-    const brands = screen.getByRole('list', { name: 'Brands on myGroNext' });
-    expect(Array.from(brands.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
-      'ASUS',
-      'Bosch',
-      'BPL',
-      'Dell',
-      'HP',
-      'Midea',
-      'MSI',
-      'Toshiba',
-    ]);
+    // owner 25-11: no brands line on the sign-in
+    expect(screen.queryByText('Brands on myGroNext')).toBeNull();
     // The form comes before the facts in reading order (phones show it right under the scene).
     const form = document.querySelector('.sheet') as Element;
     expect(form.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

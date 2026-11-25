@@ -153,23 +153,6 @@
   flex: none;
   color: var(--color-ink);
 }
-.show-brands {
-  margin-top: 22px;
-}
-.show-brands p {
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-.show-brands ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin-top: 6px;
-  font-size: 15px;
-  line-height: 1.5;
-  letter-spacing: 0.01em;
-  color: var(--color-text-muted);
-}
 /* Ruling 434 must-fix 8: the number step's button is 48px (still above the 44px target). */
 .step-phone .btn.primary {
   min-height: 48px;

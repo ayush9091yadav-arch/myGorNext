@@ -1,5 +1,4 @@
 import {
-  LOGIN_BRANDS,
   LOGIN_HEADLINE,
   LOGIN_SCENE_ALT,
   LOGIN_SCENE_SIZE,
@@ -31,7 +30,7 @@ export function ShowcaseTop() {
   );
 }
 
-/** The three facts and the brands A to Z, as text. Phones: under the form; computers: left. */
+/** The three facts, as text (owner 25-11: no brands line). Phones: under the form; computers: left. */
 export function ShowcaseMore() {
   return (
     <div className="show-more">
@@ -43,14 +42,6 @@ export function ShowcaseMore() {
           </li>
         ))}
       </ul>
-      <div className="show-brands">
-        <p id="show-brands-t">Brands on myGroNext</p>
-        <ul aria-labelledby="show-brands-t">
-          {LOGIN_BRANDS.map((b) => (
-            <li key={b}>{b}</li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }
