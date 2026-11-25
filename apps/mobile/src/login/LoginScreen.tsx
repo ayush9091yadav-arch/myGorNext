@@ -29,12 +29,12 @@ import { Bar } from './Bar';
 import { CodeStep } from './CodeStep';
 import { DoneStep } from './DoneStep';
 import { FirmStep } from './FirmStep';
-import { Hero } from './Hero';
 import { useEntrance, useReducedMotion } from './motion';
 import { LockedStep } from './LockedStep';
 import { completeFailure, INITIAL_LOGIN, LOGIN_LOGO_ROW, loginLayout, loginReducer } from './logic';
 import { PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
+import { ShowcaseMore, ShowcaseTop } from './Showcase';
 import { TurnstileToken, type TurnstileHandle } from './TurnstileToken';
 
 /** A step's content, rising in when it appears (the screen change; native driver). */
@@ -64,7 +64,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
 
   useEffect(() => () => resetFlow(), []);
 
-  // Design C1 / Ruling 392: the visual gives its room to the form while the keyboard is up, so
+  // Design C1 / Ruling 434: the scene gives its room to the form while the keyboard is up, so
   // "Get code" stays above the number pad (iOS's number pad has no return key).
   useEffect(() => {
     const show = Keyboard.addListener(
@@ -186,8 +186,9 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
   );
 
   if (state.step === 'phone') {
-    // Ruling 392: white, Amazon-like. The logo row, the visual band (at most 40% of the screen),
-    // then the form; loginLayout() keeps "Get code" above the fold, keyboard up or down.
+    // Ruling 434: white, Amazon-like. The logo row, the still scene and its headline (at most
+    // 40% of the screen), the form, then the facts and the brands; loginLayout() keeps "Get code"
+    // above the fold, keyboard up or down.
     const layout = loginLayout({
       width: width - insets.left - insets.right,
       height,
@@ -239,7 +240,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
                 <Text style={s.helpText}>Help</Text>
               </Pressable>
             </View>
-            {layout.frame > 0 && <Hero reduced={reduced} frame={layout.frame} />}
+            {layout.frame > 0 && <ShowcaseTop height={layout.frame} side={side + insets.left} />}
             <View
               style={[
                 s.form,
@@ -251,6 +252,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
               ]}
             >
               {content}
+              <ShowcaseMore />
             </View>
           </ScrollView>
         </KeyboardAvoidingView>

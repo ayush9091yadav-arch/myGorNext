@@ -2735,3 +2735,46 @@ pull-to-refresh; never which approval is pending and never a day goods will come
 Why: the owner's "Home photos are very generic, look at Amazon" (24-11-2026) and Fable's option A.
 Undo: revert the Part B merge; migrations 062 and 063 can stay (062 is read only with `look=a`;
 063's columns are only added).
+
+## Ruling 434 (owner 25-11-2026, decided by Fable for the owner): the sign-in's number step, option A
+
+The owner (25-11): "home screen login not that great!!!" (the collage of seven small product photos
+in white tiles and the five-dot slider). Three options were mocked at 390 x 844 and 1280 x 800
+(partner-portal/design/2026-11-25-login/options/): A, one product scene of official renders with a
+headline and three facts; B, an Amazon-style form-first column with a brand strip; C, a wall of
+brand-name tiles with a rotating line. Fable, for the owner, scored them (premium/trust, speed to
+Get code, Amazon-look fit, honesty, build risk): A 35, B 44, C 31, and picked **A, rebuilt with B's
+form priority and B's brand strip**: the complaint is about the look and only A answers it; B reads
+as a bare form (a small column in an empty window on a computer); C's text tiles look like buttons
+and placeholder logos. Web and phone alike.
+
+(a) **Phone order**: the logo row with Help; one still scene, full width, at most 164 pt high (the
+web: 164 px, 24% of the screen at most), cropped at its empty sides; the headline "Your GroNext
+business, in one place" (one line); the form; then the three facts with line icons and "Brands on
+myGroNext" A to Z as grey regular text. "Get code" ends near 560 pt on a 390 x 844 iPhone (loginLayout:
+at most 580 with the safety margin). With the keyboard up the scene and the headline go, so the
+field and Get code sit above the keys (the phone app, and a touch browser with the field in use).
+(b) **The scene**: one bundled WebP (1400 x 620, 17 KB; the same file in the web and the app), made
+from official renders only (hero-art SOURCES.md: Toshiba GR-RS696 side-by-side I0005545, Dell
+Latitude 3420 I0003706, Bosch WOE802B7IN I0004844) on a light studio floor with soft contact
+shadows; the laptop in front and smaller than before; no compositing at run time. Alt: "A Toshiba
+refrigerator, a Dell laptop and a Bosch washing machine".
+(c) **Copy**: the lede is one line, "Enter your registered mobile number." The facts: "Order 24×7
+from the live GroNext catalogue", "Track deliveries, outstanding and documents", "All your firms on
+one number". Fable asked for "Order 24×7 at live stock and prices"; stock wording stays out of
+myGroNext (decisions 104 and 239, and the login test "no stock wording"), so the line names the live
+catalogue instead. Brands as plain text, never logo artwork: ASUS, Bosch, BPL, Dell, HP, Midea,
+MSI, Toshiba (neutral A to Z). No numbers of dealers, ratings or other claims
+(`packages/shared/src/login-showcase.ts`, tested).
+(d) **Button**: Get code on the number step is 48 pt / 48 px (still above the 44 target), grey until
+ten digits, then the standard yellow with dark text. Everything else on the step is unchanged:
+OTP flow, Turnstile, limits and wait screens, errors, Help (a call link), terms and Privacy notice,
+"New to myGroNext? Ask your GroNext sales contact.", labels and 44 pt targets.
+(e) **Computers**: the logo row runs across the top (logo left, Help right); the scene (capped at
+560 px wide), the headline (28 px), the facts and the brands sit centred in the white left column;
+the card and the footer on the grey (#EAEDED) right.
+(f) **No slider on the sign-in**: the number step no longer calls `GET /v1/public/login-slides` and
+the five bundled slide pictures are gone from the web and the app. The endpoint, its table
+(migration 012) and its tests stay: Home's "From GroNext" slides use it, and older installed apps
+still call it on their sign-in (they get the same answer as before).
+Why: the owner's word; Fable's pick. Undo: revert the merge (the old Hero/slides files come back).

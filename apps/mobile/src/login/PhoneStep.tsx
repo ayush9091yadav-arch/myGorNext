@@ -91,7 +91,7 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
     <View>
       <Title>Sign in</Title>
       <View style={{ marginBottom: narrow ? 8 : 12 }}>
-        <Lede>Enter your registered mobile number to get a code.</Lede>
+        <Lede>Enter your registered mobile number.</Lede>
       </View>
       <Label nativeID="phone-label">Mobile number</Label>
       <View style={[s.field, focused && s.fieldFocus, invalid !== '' && s.fieldBad]}>
@@ -137,6 +137,8 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
         // Ruling 433 (review point 68): grey until ten digits are typed
         disabled={digits.length !== 10}
         onPress={() => void submit()}
+        // Ruling 434 must-fix 8: 48 pt on the number step (still above the 44 pt target)
+        style={s.getCode}
       />
       <Text style={s.legal}>
         By continuing, you agree to GroNext&apos;s Terms of use and Privacy notice.
@@ -208,6 +210,7 @@ const s = StyleSheet.create({
     marginTop: 20,
   },
   legalAct: { alignSelf: 'flex-start' },
+  getCode: { minHeight: 48, borderRadius: 24 },
   notice: { marginTop: 12, padding: 14, gap: 10, borderRadius: 8, backgroundColor: ink.tone },
   noticeText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: ink.ink2 },
   help: {

@@ -3,6 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import {
   formatResendTimer,
+  LOGIN_HEADLINE,
+  LOGIN_SCENE_ALT,
+  LOGIN_VALUES,
   NEVER_ASK_COPY,
   OTP_TTL_SECONDS,
   wrongCodeMessage,
@@ -666,141 +669,53 @@ describe('layout and motion', () => {
     expect(getComputedStyle(otp).animationName).toBe('none');
     cleanup();
     render(<LoginPage onDone={() => undefined} />);
-    const slide = document.querySelector('.hero .slide.on') as Element;
-    expect(getComputedStyle(slide).animationName).toBe('none');
     expect(getComputedStyle(document.querySelector('.sheet') as Element).animationName).toBe(
       'none',
     );
     expect(getComputedStyle(document.querySelector('.step') as Element).animationName).toBe('none');
   });
 
-  it('hero slides (Ruling 392): every 4 s, paused on hover; swipe, dots, keys; logo-row Help', async () => {
+  it('the showcase (Ruling 434): one still scene, the headline, three facts, brands A to Z', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<LoginPage onDone={() => undefined} />);
-    const hero = screen.getByRole('region', { name: 'What you can do on myGroNext', hidden: true });
-    expect(hero).toHaveAttribute('aria-roledescription', 'carousel');
-    const current = () =>
-      screen
-        .getAllByRole('button', { name: /^Slide \d of 5$/, hidden: true })
-        .findIndex((b) => b.getAttribute('aria-current') === 'true');
-    expect(current()).toBe(0);
-    // Every dot has a 44 x 44 px hit area; the drawn dot stays small.
-    for (const dot of screen.getAllByRole('button', { name: /^Slide \d of 5$/, hidden: true })) {
-      expect(getComputedStyle(dot).width).toBe('44px');
-      expect(getComputedStyle(dot).height).toBe('44px');
-    }
-    // It moves on by itself every 4 s, and wraps round after the last.
-    expect(hero).toHaveAttribute('data-auto', 'on');
-    await act(async () => vi.advanceTimersByTime(4_100));
-    expect(current()).toBe(1);
-    await act(async () => vi.advanceTimersByTime(4_100));
-    expect(current()).toBe(2);
-    // The mouse over it pauses it; leaving lets it go on.
-    fireEvent.pointerEnter(hero, { pointerType: 'mouse' });
-    expect(hero).toHaveAttribute('data-auto', 'off');
-    await act(async () => vi.advanceTimersByTime(12_000));
-    expect(current()).toBe(2);
-    fireEvent.pointerLeave(hero, { pointerType: 'mouse' });
-    await act(async () => vi.advanceTimersByTime(4_100));
-    expect(current()).toBe(3);
-    // Swipe left: the next slide; a short drag does nothing.
-    fireEvent.pointerEnter(hero, { pointerType: 'mouse' });
-    fireEvent.pointerDown(hero, { clientX: 300, clientY: 100, pointerType: 'touch' });
-    fireEvent.pointerMove(hero, { clientX: 180, clientY: 104, pointerType: 'touch' });
-    fireEvent.pointerUp(hero, { clientX: 180, clientY: 104, pointerType: 'touch' });
-    expect(current()).toBe(4);
-    fireEvent.pointerDown(hero, { clientX: 300, clientY: 100, pointerType: 'touch' });
-    fireEvent.pointerMove(hero, { clientX: 290, clientY: 100, pointerType: 'touch' });
-    fireEvent.pointerUp(hero, { clientX: 290, clientY: 100, pointerType: 'touch' });
-    expect(current()).toBe(4);
-    fireEvent.click(screen.getByRole('button', { name: 'Slide 2 of 5', hidden: true }));
-    expect(current()).toBe(1);
-    fireEvent.keyDown(hero, { key: 'ArrowRight' });
-    expect(current()).toBe(2);
-    // The headline is real text under the picture, not read twice (the picture's alt says it).
-    const head = document.querySelector('.hero .slide.on .slide-head');
-    expect(head).toHaveTextContent('Find any product in a few taps');
-    expect(head).toHaveAttribute('aria-hidden', 'true');
-    // A box of the pictures' ratio, so nothing jumps while one loads.
-    const img = document.querySelector('.hero .slide.on img');
-    expect(img).toHaveAttribute('width', '1080');
-    expect(img).toHaveAttribute('height', '900');
-    expect(document.querySelector('.hero .slide.on source')).toHaveAttribute('type', 'image/avif');
+    // One still picture of official renders, in a box of its own ratio (nothing jumps on load).
+    const scene = screen.getByRole('img', { name: LOGIN_SCENE_ALT });
+    expect(scene).toHaveAttribute('width', '1400');
+    expect(scene).toHaveAttribute('height', '620');
+    expect(scene.closest('.show-top')).not.toBeNull();
+    // No slider: no carousel, no dots, nothing moves by itself.
+    expect(document.querySelector('[aria-roledescription="carousel"]')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /^Slide \d/, hidden: true })).toHaveLength(0);
+    await act(async () => vi.advanceTimersByTime(10_000));
+    // The sign-in no longer asks the server for slides (the endpoint stays for Home and old apps).
+    expect(calls.some((c) => c.url === '/public/login-slides')).toBe(false);
+    expect(screen.getByText(LOGIN_HEADLINE)).toBeInTheDocument();
+    const facts = screen.getByRole('list', { name: 'What you can do on myGroNext' });
+    expect(Array.from(facts.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+      ...LOGIN_VALUES,
+    ]);
+    const brands = screen.getByRole('list', { name: 'Brands on myGroNext' });
+    expect(Array.from(brands.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+      'ASUS',
+      'Bosch',
+      'BPL',
+      'Dell',
+      'HP',
+      'Midea',
+      'MSI',
+      'Toshiba',
+    ]);
+    // The form comes before the facts in reading order (phones show it right under the scene).
+    const form = document.querySelector('.sheet') as Element;
+    expect(form.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(LOGIN_HEADLINE).compareDocumentPosition(form)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    // The one-line lede (Ruling 434 must-fix 3).
+    expect(screen.getByText('Enter your registered mobile number.')).toBeInTheDocument();
     // The logo row: the myGroNext lockup and Help, a call link.
     expect(document.querySelector('.top .top-logo')).toHaveAttribute('alt', 'myGroNext');
     expect(document.querySelector('.top .help-link')).toHaveAttribute('href', 'tel:+910000000000');
-  });
-
-  it('hero slides: no auto-advance with Reduce Motion (dots still work)', async () => {
-    stubMatchMedia(true);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    render(<LoginPage onDone={() => undefined} />);
-    const hero = screen.getByRole('region', { name: 'What you can do on myGroNext', hidden: true });
-    const current = () =>
-      screen
-        .getAllByRole('button', { name: /^Slide \d of 5$/, hidden: true })
-        .findIndex((b) => b.getAttribute('aria-current') === 'true');
-    expect(hero).toHaveAttribute('data-auto', 'off');
-    await act(async () => vi.advanceTimersByTime(30_000));
-    expect(current()).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Slide 3 of 5', hidden: true }));
-    expect(current()).toBe(2);
-  });
-
-  it('the hero uses the server slides, or the bundled set when the fetch fails', async () => {
-    api({
-      '/public/login-slides': [
-        ok({
-          slides: [
-            { image: '/slides/b.webp', alt: 'Second', order: 2 },
-            { image: '/slides/a.webp', alt: 'First', order: 1 },
-            { image: 'javascript:alert(1)', alt: 'Bad', order: 3 },
-          ],
-        }),
-      ],
-    });
-    render(<LoginPage onDone={() => undefined} />);
-    // Slides off screen are visibility:hidden, so read the alts from the markup.
-    const alts = () =>
-      Array.from(document.querySelectorAll('.hero .slide img')).map((i) => i.getAttribute('alt'));
-    await waitFor(() => expect(alts()).toEqual(['First', 'Second']));
-    expect(screen.getByRole('img', { name: 'First' })).toBeInTheDocument();
-    cleanup();
-    api({});
-    render(<LoginPage onDone={() => undefined} />);
-    await waitFor(() => expect(calls.some((c) => c.url === '/public/login-slides')).toBe(true));
-    expect(alts()).toEqual([
-      'All your brands in one place',
-      'Customer offers, clear and simple',
-      'Find any product in a few taps',
-      'Your invoices and outstanding, anytime',
-      'Your GroNext team, one call away',
-    ]);
-  });
-
-  it('12c M2: a server picture that fails to load shows the bundled slide in its place', async () => {
-    api({
-      '/public/login-slides': [
-        ok({
-          slides: [
-            { image: 'https://cdn.example.test/s/1.webp', alt: 'First', order: 1 },
-            { image: 'https://cdn.example.test/s/2.webp', alt: 'Second', order: 2 },
-          ],
-        }),
-      ],
-    });
-    render(<LoginPage onDone={() => undefined} />);
-    const imgs = () => Array.from(document.querySelectorAll<HTMLImageElement>('.hero .slide img'));
-    await waitFor(() => expect(imgs().map((i) => i.alt)).toEqual(['First', 'Second']));
-    fireEvent.error(imgs()[1] as HTMLImageElement);
-    // Picture and alt come from the bundled slide 2 together, so the alt still matches.
-    await waitFor(() =>
-      expect(imgs().map((i) => i.alt)).toEqual(['First', 'Customer offers, clear and simple']),
-    );
-    expect(imgs()[1]?.getAttribute('src')).not.toContain('cdn.example.test');
-    expect(imgs()[0]?.getAttribute('src')).toBe('https://cdn.example.test/s/1.webp');
-    // Still two slides and two dots.
-    expect(document.querySelectorAll('.hero .dots button')).toHaveLength(2);
   });
 
   it('no WhatsApp buttons, links or icons; Help is a plain call link', async () => {
@@ -820,8 +735,9 @@ describe('layout and motion', () => {
     cleanup();
     await toCodeStep();
     check();
-    // Later steps: the white bar has its own Help, and no hero.
+    // Later steps: the white bar has its own Help, and no showcase.
     expect(document.querySelector('.bar a[href="tel:+910000000000"]')).toHaveTextContent('Help');
-    expect(document.querySelector('.hero')).toBeNull();
+    expect(document.querySelector('.show-top')).toBeNull();
+    expect(document.querySelector('.show-more')).toBeNull();
   });
 });

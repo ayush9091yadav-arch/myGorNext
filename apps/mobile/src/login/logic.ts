@@ -2,7 +2,6 @@ import {
   type FirmChoice,
   type LoginSlide,
   type LoginWait,
-  SLIDE_ASPECT,
   SLIDE_AUTO_MS,
   slideAutoAdvance,
   loginHint,
@@ -52,19 +51,23 @@ export function shownSlide<T>(
 }
 
 /**
- * Ruling 392: the number step's layout on a phone, in points. The logo row, then the visual
- * band (a 1080 x 900 picture box, its headline and dots), then the form. The band takes at most
- * 40% of the screen, and only what the form leaves: title, lede, label, field, message line and
- * the 56 pt button always fit above the fold. With the keyboard up the band goes, so "Get code"
- * stays above the keys.
+ * Ruling 434 (amends 392): the number step's layout on a phone, in points. The logo row, then the
+ * still scene (full width, at most 164 pt: Fable's must-fix 1) and its one-line headline, then
+ * the form. The band takes at most 40% of the screen, and only what the form leaves: title, lede,
+ * label, field, message line and the 48 pt button always fit above the fold. With the keyboard
+ * up the band goes, so "Get code" stays above the keys.
  */
 export const LOGIN_LOGO_ROW = 56;
-/** The headline (one line of 24) and the dots (24) under the picture, with their gaps. */
-export const LOGIN_SLIDE_TEXT = 64;
-/** The form down to the bottom of "Get code": 20 + 37 + 34 + 28 + 52 + 26 + 64, and 29 spare. */
-export const LOGIN_FORM_MIN = 290;
-/** A picture box shorter than this is not worth showing (very short screens, large text). */
-const MIN_FRAME = 120;
+/** The headline under the scene: 14 pt above one line of 24, and 2 spare. */
+export const LOGIN_HEAD = 40;
+/** The scene's width over its height (1400 x 620). */
+const SCENE_RATIO = 1400 / 620;
+/** The scene is never taller than this on a phone. */
+export const LOGIN_SCENE_MAX = 164;
+/** The form down to the bottom of "Get code": 20 + 37 + 36 + 28 + 52 + 26 + 56, and 15 spare. */
+export const LOGIN_FORM_MIN = 270;
+/** A scene shorter than this is not worth showing (very short screens, large text). */
+const MIN_FRAME = 110;
 
 export interface LoginLayoutInput {
   width: number;
@@ -78,9 +81,9 @@ export interface LoginLayoutInput {
   gutter: number;
 }
 export interface LoginLayout {
-  /** The picture box's height (its width is frame x 1.2); 0 = no visual. */
+  /** The scene's height (full width); 0 = no scene and no headline. */
   frame: number;
-  /** The whole band: picture box, headline and dots. */
+  /** The whole band: scene and headline. */
   band: number;
   /** Where the form starts, from the top of the screen. */
   formTop: number;
@@ -93,11 +96,9 @@ export function loginLayout(i: LoginLayoutInput): LoginLayout {
   const none = { frame: 0, band: 0, formTop: head, formBottom: head + LOGIN_FORM_MIN };
   if (i.keyboard > 0) return none;
   const room = Math.min(Math.floor(i.height * 0.4), i.height - i.bottom - head - LOGIN_FORM_MIN);
-  const frame = Math.floor(
-    Math.min((i.width - 2 * i.gutter) / SLIDE_ASPECT, room - LOGIN_SLIDE_TEXT),
-  );
+  const frame = Math.floor(Math.min(i.width / SCENE_RATIO, LOGIN_SCENE_MAX, room - LOGIN_HEAD));
   if (frame < MIN_FRAME) return none;
-  const band = frame + LOGIN_SLIDE_TEXT;
+  const band = frame + LOGIN_HEAD;
   return { frame, band, formTop: head + band, formBottom: head + band + LOGIN_FORM_MIN };
 }
 

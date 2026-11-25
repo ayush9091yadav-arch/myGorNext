@@ -64,3 +64,4 @@ export * from './group-label.js';
 export * from './home-look.js';
 export * from './shop-look.js';
 export * from './nav-look.js';
+export * from './login-showcase.js';
