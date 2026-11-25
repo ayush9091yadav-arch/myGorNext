@@ -23,6 +23,7 @@ export type IconName =
   | 'devices'
   | 'check'
   | 'clock'
+  | 'trend'
   | 'building'
   | 'shop'
   | 'search'
@@ -232,6 +233,9 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             <Path {...st} d="M12 7.5v5.5M12 16.4v.1" />
           </>
         );
+      // Ruling 438: a Trending search (a line going up).
+      case 'trend':
+        return <Path {...st} d="m3.5 16.5 5.5-5.5 4 4 7.5-7.5M15 7.5h5.5V13" />;
       case 'clock':
         return (
           <>

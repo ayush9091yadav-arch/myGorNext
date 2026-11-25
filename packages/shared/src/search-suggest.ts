@@ -1,7 +1,13 @@
 import { z } from 'zod';
-import { storesOf, type BrandStoreLink, type StoreEntry } from './brand-search.js';
+import {
+  storeSuggestions,
+  storesOf,
+  type BrandStoreLink,
+  type StoreEntry,
+} from './brand-search.js';
 import type { ListQuery } from './catalogue-view.js';
 import { groupLabel } from './group-label.js';
+import { SEARCH_SYNONYMS, normaliseSearchText } from './search.js';
 import { USAGE_QUERY_MAX } from './usage.js';
 
 /*
@@ -183,8 +189,15 @@ export function itemPhrases(it: PhraseItem): string[] {
   const s = specOf(it.specs);
   const out = [b, g, `${b} ${g}`];
   if (s['gaming'] === true) out.push(`gaming ${g}`, `${b} gaming ${g}`);
-  if (typeof s['processor'] === 'string' && s['processor'] !== '')
-    out.push(`${b} ${g} ${processorWords(s['processor'])}`);
+  // Ruling 438: a category with what people ask of it ("laptop i5", "laptop 16 gb").
+  const cpu =
+    typeof s['processor'] === 'string' && s['processor'] !== ''
+      ? processorWords(s['processor'])
+      : null;
+  const ram = typeof s['ram'] === 'string' && /^\d+ ?gb$/i.test(s['ram']) ? lower(s['ram']) : null;
+  if (cpu !== null) out.push(`${b} ${g} ${cpu}`, `${g} ${cpu}`);
+  if (ram !== null) out.push(`${g} ${ram}`);
+  if (cpu !== null && ram !== null) out.push(`${g} ${cpu} ${ram}`);
   if (typeof s['star'] === 'number') out.push(`${s['star']} star ${g}`);
   if (typeof s['tons'] === 'number')
     out.push(`${s['tons']} ton ${g}`, `${b} ${s['tons']} ton ${g}`);
@@ -204,7 +217,11 @@ export function itemPhrases(it: PhraseItem): string[] {
     const f = familyOf(it.name, it.brand);
     if (f !== null && f !== b && !g.includes(f)) out.push(`${b} ${f}`);
   }
-  return [...new Set(out.map(lower).filter((w) => w !== '' && w.length <= USAGE_QUERY_MAX))];
+  return [
+    ...new Set(
+      out.map(lower).filter((w) => w !== '' && w.length <= USAGE_QUERY_MAX && !looksLikeCode(w)),
+    ),
+  ];
 }
 
 /**
@@ -259,6 +276,35 @@ export const typedWords = (typed: string): string =>
       .slice(0, USAGE_QUERY_MAX),
   );
 
+/*
+ * Ruling 438 (owner 25-11-2026: "why is products showing like 14-HT0050TU"): the panel suggests
+ * what people search, never a model or part number. A word is a code when it has a dash or a
+ * slash beside a digit ("14-ht0050tu", "10.5/6.0kg"), mixes 2+ letters with 2+ digits
+ * ("mwmsa140gdx", "fd1458tu", "b13m") or is 4+ digits ("3420"); spec words people type are not
+ * ("i5", "16gb", "rtx4050", "x360", "ryzen 7", "7 kg", "1.5 ton", "4k").
+ */
+const SPEC_WORD =
+  /^(?:i[3579]|r[3579]|\d+(?:\.\d+)?(?:kg|l|ltr|ton|inch|in|gb|tb|mb|w|hz|mp|mah|k|p|g|v|star)|[rg]tx\d{3,4}|rx\d{3,4}|gen\d{1,2}|\d+(?:st|nd|rd|th)|ddr\d|wifi\d|usb\d|m\d)$/;
+
+const codeWord = (w: string): boolean => {
+  if (w === '' || SPEC_WORD.test(w)) return false;
+  if (/[-/]/.test(w) && /\d/.test(w)) return true;
+  const letters = (w.match(/[a-z]/g) ?? []).length;
+  const digits = (w.match(/\d/g) ?? []).length;
+  if (letters === 0) return digits >= 4 && !/\./.test(w);
+  return letters >= 2 && digits >= 2 && w.length >= 4;
+};
+
+/** Whether words are (or hold) a model or part number: "14-HT0050TU", "hp mwmsa140gdx". */
+export function looksLikeCode(words: string): boolean {
+  // a figure with its unit ("1000 w", "190 l") is one spec, not a code
+  const t = tidyUnits(words.toLowerCase().replace(/\s+/g, ' ').trim()).replace(
+    /(^| )\d+(?:\.\d+)? (?:kg|l|ton|inch|star|gb|tb|w)(?= |$)/g,
+    ' ',
+  );
+  return t.split(' ').some(codeWord);
+}
+
 /** -1: what is typed itself; 0: starts with it; 1: a later word does; null: no match. */
 function matchRank(phrase: string, t: string): -1 | 0 | 1 | null {
   const p = lower(phrase);
@@ -266,6 +312,52 @@ function matchRank(phrase: string, t: string): -1 | 0 | 1 | null {
   if (p.startsWith(t)) return 0;
   if (p.includes(` ${t}`)) return 1;
   return null;
+}
+
+/** The dealer words and what they mean, normalised ("fridge" -> "refrigerator"). */
+const SAYINGS: { say: string; mean: string[] }[] = SEARCH_SYNONYMS.flatMap((syn) => {
+  const mean = [
+    ...new Set([syn.label, ...syn.means].map((m) => lower(normaliseSearchText(m)))),
+  ].filter((m) => m !== '' && !m.includes(' and '));
+  return syn.say.map((say) => ({ say: lower(normaliseSearchText(say)), mean }));
+});
+
+/**
+ * Ruling 438: the typed words with a dealer word read as what it means ("fridge" ->
+ * "refrigerator", "washer" -> "washing machine", "tv" -> "led tv"), whole words only.
+ */
+export function typedMeanings(t: string): string[] {
+  const words = t.trim();
+  if (words === '') return [];
+  const out = new Set<string>();
+  const padded = ` ${words} `;
+  // the last word still being typed ("frid" of "fridge"), 3+ letters
+  const last = t.endsWith(' ') ? '' : (words.split(' ').at(-1) ?? '');
+  const head = words.slice(0, words.length - last.length);
+  for (const { say, mean } of SAYINGS) {
+    const whole = padded.includes(` ${say} `);
+    const part =
+      !whole && last.length >= 3 && say.startsWith(last) && !mean.some((m) => m.startsWith(last));
+    if (!whole && !part) continue;
+    for (const m of mean) {
+      if (m === say) continue;
+      const alt = whole ? padded.replace(` ${say} `, ` ${m} `).trim() : `${head}${m}`;
+      if (alt !== words) out.add(t.endsWith(' ') ? `${alt} ` : alt);
+    }
+  }
+  return [...out].slice(0, 6);
+}
+
+/** The best rank of a phrase for the words or what they mean (a meaning ranks after). */
+function rankFor(phrase: string, t: string, alts: readonly string[]): number | null {
+  const r = matchRank(phrase, t);
+  if (r !== null) return r;
+  let best: number | null = null;
+  for (const a of alts) {
+    const x = matchRank(phrase, a);
+    if (x !== null && (best === null || x + 2 < best)) best = x + 2;
+  }
+  return best;
 }
 
 /** A completion's text in pieces: the typed part plain, the rest bold (as Amazon shows them). */
@@ -296,6 +388,8 @@ export interface SuggestSource {
   trending: readonly string[];
   phrases?: readonly SuggestPhrase[];
   groups?: readonly SuggestGroup[];
+  /** Ruling 438: the catalogue's brands, for the store rows ("HP Store"). */
+  brands?: readonly BrandStoreLink[];
 }
 
 /** A scoped line under the first completion: "hp in Laptop" opens the search in that group. */
@@ -308,53 +402,124 @@ export interface ScopedLine {
 export interface Suggestions {
   /** Matching recent searches (clock, ×), at most SUGGEST_RECENT_MAX. */
   recent: string[];
+  /** Ruling 438: matching Trending searches (not already a recent one), at most SUGGEST_TRENDING_MAX. */
+  trending: string[];
   /** Search completions (magnifier), best match first. */
   words: string[];
-  /** Up to two "in <group>" lines under the first completion. */
+  /** Up to two "in <group>" lines under the first completion (none when a brand is typed). */
   scoped: ScopedLine[];
+  /** Ruling 438: the brand stores the words start ("hp" -> HP Store), shown after Trending. */
+  stores: BrandStoreLink[];
+  /**
+   * Ruling 438: what is typed is a model or part number ("14-ht"): the panel's only row,
+   * "Search for '14-ht'" (as typed, spaces tidied); null otherwise.
+   */
+  searchFor: string | null;
 }
 
-const TRENDING_WEIGHT = 1_000_000;
+/** Of the rows while typing, Trending matches at most. */
+export const SUGGEST_TRENDING_MAX = 2;
+
+const NONE: Suggestions = {
+  recent: [],
+  trending: [],
+  words: [],
+  scoped: [],
+  stores: [],
+  searchFor: null,
+};
 
 /**
- * The words suggested for what is typed: matching recent searches first, then completions from
- * Trending and the catalogue's words, best match first (starts with the words, then a later word
- * does), then the most searched or the most items, then the shorter; once each; at most
- * SUGGEST_MAX in all. Never by brand.
+ * The panel while typing (Ruling 438, amending Ruling 435 (a)): the matching recent searches
+ * (clock), then matching Trending searches, then the brand's store, then completions from the
+ * catalogue's words; never a model code (a typed code shows only "Search for ..."). Completions:
+ * the words themselves, then for a typed brand its categories ("hp laptop", "hp aio": only what
+ * the brand has), then starting with the words, then a later word starting with them, then what
+ * a dealer word means ("fridge" -> "refrigerator"); then the most items, the shorter. Once
+ * each; at most SUGGEST_MAX rows of words in all.
  */
 export function suggestWords(typed: string, src: SuggestSource): Suggestions {
   const t = typedWords(typed);
-  if (t.trim() === '') return { recent: [], words: [], scoped: [] };
+  if (t.trim() === '') return NONE;
+  if (looksLikeCode(t)) return { ...NONE, searchFor: typed.trim().replace(/\s+/g, ' ') };
+  let alts = typedMeanings(t);
+  const usable = (w: string) => !looksLikeCode(w);
   const seen = new Set<string>();
   // a search kept twice in its spellings ("7kg", "7.0 kg") shows once, the newest
   const recent: string[] = [];
   for (const w of src.recent) {
     if (recent.length === SUGGEST_RECENT_MAX) break;
-    if (matchRank(w, t) === null || seen.has(lower(w))) continue;
+    if (!usable(w) || rankFor(w, t, alts) === null || seen.has(lower(w))) continue;
     seen.add(lower(w));
     recent.push(w);
   }
-  const pool: { q: string; rank: number; score: number }[] = [];
-  src.trending.forEach((w, i) => {
-    const rank = matchRank(w, t);
-    if (rank !== null) pool.push({ q: lower(w), rank, score: TRENDING_WEIGHT - i });
-  });
+  const trending: string[] = [];
+  const hot = src.trending
+    .map((w, i) => ({ q: lower(w), rank: rankFor(w, t, alts), i }))
+    .filter((x): x is { q: string; rank: number; i: number } => x.rank !== null && usable(x.q))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i);
+  for (const { q } of hot) {
+    if (trending.length === SUGGEST_TRENDING_MAX) break;
+    if (seen.has(q)) continue;
+    seen.add(q);
+    trending.push(q);
+  }
+  const entries = storesOf(src.brands ?? []);
+  const stores = storeSuggestions(typed, entries);
+  // a brand typed (or being typed): its categories come first ("hp" -> "hp laptop", "hp aio")
+  const brandWords = entries
+    .filter((e) => stores.some((s) => s.slug === e.slug))
+    .flatMap((e) => e.aliases);
+  // a brand with one slip ("asis"): complete as the brand itself
+  if (stores.length > 0 && !brandWords.some((a) => a.startsWith(t.trim()) || t.startsWith(a)))
+    alts = [...alts, ...brandWords];
+  const nouns = new Set((src.groups ?? []).map((g) => groupNoun(g.name)));
+  const brandCategory = (q: string) =>
+    brandWords.some((a) => q.startsWith(`${a} `) && nouns.has(q.slice(a.length + 1)));
+  const pool: { q: string; rank: number; kind: number; n: number }[] = [];
   for (const p of src.phrases ?? []) {
-    const rank = matchRank(p.q, t);
-    if (rank !== null) pool.push({ q: lower(p.q), rank, score: p.n });
+    const rank = rankFor(p.q, t, alts);
+    if (rank === null || !usable(p.q)) continue;
+    const q = lower(p.q);
+    const kind = rank === -1 || brandWords.includes(q) ? 0 : brandCategory(q) ? 1 : 2;
+    pool.push({ q, rank, kind, n: p.n });
   }
   pool.sort(
     (a, b) =>
-      a.rank - b.rank || b.score - a.score || a.q.length - b.q.length || a.q.localeCompare(b.q),
+      a.kind - b.kind ||
+      a.rank - b.rank ||
+      b.n - a.n ||
+      a.q.length - b.q.length ||
+      a.q.localeCompare(b.q),
   );
   const words: string[] = [];
   for (const c of pool) {
-    if (recent.length + words.length >= SUGGEST_MAX) break;
+    if (recent.length + trending.length + words.length >= SUGGEST_MAX) break;
     if (seen.has(c.q)) continue;
     seen.add(c.q);
     words.push(c.q);
   }
-  return { recent, words, scoped: scopedLines(words[0], src) };
+  return {
+    recent,
+    trending,
+    words,
+    scoped: stores.length > 0 ? [] : scopedLines(words[0], src),
+    stores,
+    searchFor: null,
+  };
+}
+
+/** Ruling 438: the empty panel's searches (no model code): recent (newest 5) and Trending. */
+export function emptyPanel(src: SuggestSource): { recent: string[]; trending: string[] } {
+  const seen = new Set<string>();
+  const recent: string[] = [];
+  for (const w of src.recent) {
+    if (recent.length === SUGGEST_RECENT_EMPTY) break;
+    if (looksLikeCode(w) || seen.has(lower(w))) continue;
+    seen.add(lower(w));
+    recent.push(w);
+  }
+  return { recent, trending: src.trending.filter((w) => !looksLikeCode(w)) };
 }
 
 /** The first completion's top groups, when the words do not already name the group. */

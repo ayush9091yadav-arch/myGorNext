@@ -4,6 +4,9 @@ import {
   SearchHistory,
   boldRest,
   catalogueWords,
+  emptyPanel,
+  looksLikeCode,
+  typedMeanings,
   familyOf,
   groupNoun,
   itemPhrases,
@@ -61,6 +64,7 @@ describe('Ruling 435: the catalogue words (API side)', () => {
       'gaming laptop',
       'nova gaming laptop',
       'nova laptop i7',
+      'laptop i7',
       'nova strix',
     ]);
     expect(itemPhrases(CATALOGUE[3]!)).toContain('43 inch smart led tv');
@@ -91,16 +95,24 @@ describe('Ruling 435: completions while typing', () => {
   it('matching recent first, then trending and the catalogue, best match first, once each', () => {
     const s = suggestWords('nova l', src);
     expect(s.recent).toEqual(['nova laptop i5 16gb']);
-    expect(s.words).toEqual(['nova laptop', 'nova laptop i5', 'nova laptop i7']);
+    // Ruling 438: Trending has its own rows, after the recent ones
+    expect(s.trending).toEqual(['nova laptop']);
+    expect(s.words).toEqual(['nova laptop i5', 'nova laptop i7']);
     // starts with the words before a later word does
-    expect(suggestWords('lap', src).words.slice(0, 3)).toEqual([
-      'laptop bag',
-      'laptop',
-      'nova laptop',
-    ]);
+    const lap = suggestWords('lap', src);
+    expect(lap.trending).toEqual(['laptop bag', 'nova laptop']);
+    expect(lap.words.slice(0, 2)).toEqual(['laptop', 'laptop i5']);
     // never more than SUGGEST_MAX rows in all; nothing for spaces
-    expect(suggestWords('n', { ...src, recent: [] }).words.length).toBeLessThanOrEqual(SUGGEST_MAX);
-    expect(suggestWords('   ', src)).toEqual({ recent: [], words: [], scoped: [] });
+    const n = suggestWords('n', { ...src, recent: [] });
+    expect(n.trending.length + n.words.length).toBeLessThanOrEqual(SUGGEST_MAX);
+    expect(suggestWords('   ', src)).toEqual({
+      recent: [],
+      trending: [],
+      words: [],
+      scoped: [],
+      stores: [],
+      searchFor: null,
+    });
     expect(typedWords('  Nova   L')).toBe('nova l');
   });
 
@@ -110,7 +122,8 @@ describe('Ruling 435: completions while typing', () => {
       item({ brand: 'Orbit', name: 'Laptop Orbit 14 A' }),
       item({ brand: 'Orbit', name: 'Laptop Orbit 14 B' }),
     ]);
-    const w = suggestWords('laptop', { recent: [], trending: [], ...cat }).words;
+    const w = suggestWords('lapt', { recent: [], trending: [], ...cat }).words;
+    expect(w).toContain('nova laptop');
     expect(w.indexOf('orbit laptop')).toBeLessThan(w.indexOf('nova laptop'));
   });
 
@@ -189,5 +202,188 @@ describe('Ruling 435: unit figures read the same both ways (owner 25-11-2026)', 
     );
     // half typed: "7k" is on its way to "7 kg"
     expect(suggestWords('7k', src).words[0]).toBe('7 kg washing machine');
+  });
+});
+
+// Ruling 438 (owner 25-11-2026, on the phone): no model codes, brand search, related like Amazon.
+describe('Ruling 438: what people search, never a model code', () => {
+  const hpItems: PhraseItem[] = [
+    item({
+      brand: 'HP',
+      name: 'Laptop HP Omnibook 3 14-HT0050TU (Ultra 5-225U/16Gb)',
+      specs: { processor: 'Core Ultra 5', ram: '16 GB' },
+    }),
+    item({
+      brand: 'HP',
+      name: 'Laptop HP 15-FD1652TU (Core i5/16Gb)',
+      specs: { processor: 'Core i5', ram: '16 GB' },
+    }),
+    item({
+      brand: 'HP',
+      name: 'Laptop Hp Gaming Victus 15-FB3120AX',
+      specs: { processor: 'Ryzen 7', gaming: true },
+    }),
+    item({ brand: 'HP', group: 'Aio', groupSlug: 'aio', name: 'Aio HP 24-CR1234IN', specs: null }),
+    item({
+      brand: 'HP',
+      group: 'Printer',
+      groupSlug: 'printer',
+      category: 'IT',
+      name: 'Printer HP LaserJet M1136',
+      specs: null,
+    }),
+    item({
+      brand: 'ASUS',
+      name: 'Laptop Asus Vivobook 15 X1504VA-NJ521WS',
+      specs: { processor: 'Core i5', ram: '8 GB' },
+    }),
+    item({
+      brand: 'Bosch',
+      group: 'Washing Machine',
+      groupSlug: 'washing-machine',
+      category: 'CE',
+      name: 'Washing Machine Bosch Top Load WOE802B7IN 8.0KG',
+      specs: { kg: 8, load: 'top' },
+    }),
+    item({
+      brand: 'Midea',
+      group: 'Refrigerator',
+      groupSlug: 'refrigerator',
+      category: 'CE',
+      name: 'Refrigerator Midea 1 Star MRD190D2CWDW',
+      specs: { star: 1, door: 'single' },
+    }),
+    item({
+      brand: 'Midea',
+      group: 'A.C.',
+      groupSlug: 'a-c',
+      category: 'CE',
+      name: 'Air Conditioner Midea 1.5 Ton 3 Star',
+      specs: { tons: 1.5, star: 3 },
+    }),
+  ];
+  const cat = catalogueWords(hpItems);
+  const brands = [
+    { slug: 'hp', name: 'HP' },
+    { slug: 'asus', name: 'ASUS' },
+    { slug: 'bosch', name: 'Bosch' },
+    { slug: 'midea', name: 'Midea' },
+  ];
+  const src = { recent: [], trending: [], brands, ...cat };
+  const rows = (s: ReturnType<typeof suggestWords>) => [...s.recent, ...s.trending, ...s.words];
+
+  it('a model or part number is never a suggestion; spec words are', () => {
+    for (const code of [
+      '14-ht0050tu',
+      '15-fd1458tu',
+      'MWMSA140GDX',
+      'hp fd1652tu',
+      '3420',
+      'b13m',
+      '10.5/6.0kg',
+    ])
+      expect(looksLikeCode(code), code).toBe(true);
+    for (const w of [
+      'hp laptop',
+      'laptop i5 16gb',
+      '7 kg washing machine',
+      '7kg',
+      '1.5 ton ac',
+      'rtx4050',
+      'x360',
+      'ryzen 7',
+      '1000 w',
+      'omnibook 3',
+      '4k tv',
+      '14',
+    ])
+      expect(looksLikeCode(w), w).toBe(false);
+    for (const p of cat.phrases) expect(looksLikeCode(p.q), p.q).toBe(false);
+    // a code in someone's searches or Trending is left out too
+    const withCodes = {
+      ...src,
+      recent: ['14-ht0050tu', 'hp laptop'],
+      trending: ['15-fd1458tu', 'hp victus'],
+    };
+    expect(rows(suggestWords('h', withCodes)).some(looksLikeCode)).toBe(false);
+    expect(emptyPanel(withCodes)).toEqual({ recent: ['hp laptop'], trending: ['hp victus'] });
+  });
+
+  it('a typed code shows one line only: "Search for <typed>"', () => {
+    for (const typed of ['14-ht', '14-HT0050TU', 'mwmsa140']) {
+      const s = suggestWords(typed, { ...src, recent: ['14-ht0050tu'], trending: ['hp'] });
+      expect(s).toEqual({
+        recent: [],
+        trending: [],
+        words: [],
+        scoped: [],
+        stores: [],
+        searchFor: typed,
+      });
+    }
+    // a figure alone is not a code yet ("14" may be "14 kg")
+    expect(suggestWords('14', src).searchFor).toBeNull();
+  });
+
+  it('typing a brand shows its store and the categories it has, case and prefix alike', () => {
+    for (const typed of ['hp', 'HP', 'Hp']) {
+      const s = suggestWords(typed, src);
+      expect(s.stores).toEqual([{ slug: 'hp', name: 'HP' }]);
+      expect(s.words.slice(0, 4)).toEqual(['hp', 'hp laptop', 'hp aio', 'hp printer']);
+      expect(s.scoped).toEqual([]);
+    }
+    expect(suggestWords('asu', src).stores).toEqual([{ slug: 'asus', name: 'ASUS' }]);
+    expect(suggestWords('asu', src).words).toContain('asus laptop');
+    // only what the brand has: no "asus printer", no "bosch laptop"
+    expect(suggestWords('asus', src).words).not.toContain('asus printer');
+    expect(suggestWords('bos', src).stores).toEqual([{ slug: 'bosch', name: 'Bosch' }]);
+    expect(suggestWords('bos', src).words).toContain('bosch washing machine');
+    expect(suggestWords('bos', src).words).not.toContain('bosch laptop');
+    // the store stays while the words go on ("hp lap")
+    expect(suggestWords('hp lap', src).stores).toEqual([{ slug: 'hp', name: 'HP' }]);
+    // one slip in a brand is forgiven
+    expect(suggestWords('asis', src).stores).toEqual([{ slug: 'asus', name: 'ASUS' }]);
+    expect(suggestWords('bosh', src).stores).toEqual([{ slug: 'bosch', name: 'Bosch' }]);
+    // every brand of the catalogue
+    for (const b of brands)
+      expect(suggestWords(b.name.slice(0, 3), src).stores[0]?.slug).toBe(b.slug);
+  });
+
+  it('category with what people ask of it, and families people say', () => {
+    const w = suggestWords('laptop', src).words;
+    expect(w).toContain('laptop i5');
+    expect(w).toContain('laptop i5 16 gb');
+    expect(suggestWords('vivo', src).words).toEqual(['asus vivobook']);
+    expect(suggestWords('victus', src).words).toEqual(['hp victus']);
+    expect(suggestWords('1.5', src).words).toContain('1.5 ton ac');
+  });
+
+  it('recent -> trending -> completions, once each', () => {
+    const s = suggestWords('hp', {
+      ...src,
+      recent: ['hp laptop', 'ac'],
+      trending: ['hp laptop', 'hp victus', 'laptop'],
+    });
+    expect(s.recent).toEqual(['hp laptop']);
+    expect(s.trending).toEqual(['hp victus']);
+    expect(s.words[0]).toBe('hp');
+    expect(new Set(rows(s)).size).toBe(rows(s).length);
+    expect(rows(s).length).toBeLessThanOrEqual(SUGGEST_MAX);
+  });
+
+  it('dealer words complete to what they mean (fridge, washer, wm, tv, ac)', () => {
+    expect(typedMeanings('fridge')).toContain('refrigerator');
+    expect(suggestWords('fridge', src).words).toContain('midea refrigerator');
+    expect(suggestWords('washer', src).words).toContain('bosch washing machine');
+    expect(suggestWords('wm', src).words).toContain('washing machine');
+    expect(suggestWords('air conditioner', src).words).toContain('1.5 ton ac');
+    expect(suggestWords('midea fridge', src).words).toEqual(['midea refrigerator']);
+    // a dealer word still being typed ("frid")
+    expect(suggestWords('frid', src).words).toContain('midea refrigerator');
+  });
+
+  it('a brand with one slip completes as the brand ("asis" -> asus laptop)', () => {
+    expect(suggestWords('asis', src).words.slice(0, 2)).toEqual(['asus', 'asus laptop']);
+    expect(suggestWords('bosh', src).words).toContain('bosch washing machine');
   });
 });

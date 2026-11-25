@@ -4,6 +4,7 @@ import {
   INVALIDATES,
   SEARCHES_PATH,
   boldRest,
+  emptyPanel,
   popularStores,
   suggestWords,
   topGroups,
@@ -13,7 +14,6 @@ import {
   matchStore,
   rememberSearch,
   storeLabel,
-  storeSuggestions,
   storesOf,
   type BrandStoreHit,
   type BrandStoreLink,
@@ -67,18 +67,23 @@ export function SearchHistoryPanel({
   onList?: (q: ListQuery) => void;
 }) {
   const empty = typed.trim() === '';
+  // Ruling 438: what people search, never a model code; a typed code shows "Search for" only
   const sug = !read || empty ? null : suggestWords(typed, read);
-  const recent = empty ? (read?.recent ?? []) : (sug?.recent ?? []);
-  const trending = empty ? (read?.trending ?? []) : [];
+  const idle = read && empty ? emptyPanel(read) : null;
+  const searchFor = sug?.searchFor ?? null;
+  const recent = idle?.recent ?? sug?.recent ?? [];
+  const trending = idle?.trending ?? [];
+  const hot = sug?.trending ?? [];
   const words = sug?.words ?? [];
   const scoped = onList ? (sug?.scoped ?? []) : [];
-  const stores =
-    empty || !onStore || !read ? [] : storeSuggestions(typed, storesOf(read.brands ?? []));
+  const stores = onStore ? (sug?.stores ?? []) : [];
   const popular = empty && onStore && read ? popularStores(read.brands ?? []) : [];
   const groups = empty && onList ? topGroups(read?.groups) : [];
   if (
+    searchFor === null &&
     recent.length === 0 &&
     trending.length === 0 &&
+    hot.length === 0 &&
     words.length === 0 &&
     stores.length === 0 &&
     popular.length === 0 &&
@@ -148,6 +153,64 @@ export function SearchHistoryPanel({
           ))}
         </View>
       )}
+      {/* Ruling 438: a model code typed: this line only */}
+      {searchFor !== null && (
+        <View style={h.section}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Search for ${searchFor}`}
+            onPress={() => onPick(searchFor)}
+            style={h.trend}
+          >
+            <Icon name="search" size={18} color={t.ink600} />
+            <Text style={h.word} numberOfLines={1}>
+              Search for <Text style={h.bold}>‘{searchFor}’</Text>
+            </Text>
+          </Pressable>
+        </View>
+      )}
+      {/* Ruling 438: Trending searches that match, after the recent ones */}
+      {hot.length > 0 && (
+        <View style={h.section} accessibilityLabel="Trending searches">
+          {hot.map((q) => (
+            <Pressable
+              key={q}
+              accessibilityRole="button"
+              accessibilityLabel={`Search ${q}, trending`}
+              onPress={() => onPick(q)}
+              style={h.trend}
+            >
+              <Icon name="trend" size={18} color={t.ink600} />
+              {text(q)}
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {/* Ruling 438: the brand's store near the top, before the completions */}
+      {stores.length > 0 && (
+        <View style={h.section}>
+          {stores.map((b) => (
+            <Pressable
+              key={b.slug}
+              accessibilityRole="link"
+              accessibilityLabel={storeLabel(b.name)}
+              onPress={() => onStore?.(b)}
+              style={h.trend}
+            >
+              <View style={h.logo}>
+                {hasBrandLogo(b.slug) ? (
+                  <BrandLogo slug={b.slug} box={{ w: 56, h: 22 }} fill={0.5} />
+                ) : (
+                  <Icon name="shop" size={18} color={t.ink600} />
+                )}
+              </View>
+              <Text style={[h.word, h.store]} numberOfLines={1}>
+                {storeLabel(b.name)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       {/* Ruling 435: search completions; "in <group>" lines under the first */}
       {words.length > 0 && (
         <View style={h.section} accessibilityLabel="Search suggestions for what is typed">
@@ -177,30 +240,6 @@ export function SearchHistoryPanel({
                   </Pressable>
                 ))}
             </Fragment>
-          ))}
-        </View>
-      )}
-      {stores.length > 0 && (
-        <View style={h.section}>
-          {stores.map((b) => (
-            <Pressable
-              key={b.slug}
-              accessibilityRole="link"
-              accessibilityLabel={storeLabel(b.name)}
-              onPress={() => onStore?.(b)}
-              style={h.trend}
-            >
-              <View style={h.logo}>
-                {hasBrandLogo(b.slug) ? (
-                  <BrandLogo slug={b.slug} box={{ w: 56, h: 22 }} fill={0.5} />
-                ) : (
-                  <Icon name="shop" size={18} color={t.ink600} />
-                )}
-              </View>
-              <Text style={[h.word, h.store]} numberOfLines={1}>
-                {storeLabel(b.name)}
-              </Text>
-            </Pressable>
           ))}
         </View>
       )}

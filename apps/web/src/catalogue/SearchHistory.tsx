@@ -3,7 +3,7 @@ import {
   INVALIDATES,
   SEARCHES_PATH,
   boldRest,
-  SUGGEST_RECENT_EMPTY,
+  emptyPanel,
   popularStores,
   suggestWords,
   topGroups,
@@ -13,7 +13,6 @@ import {
   hasBrandLogo,
   rememberSearch,
   storeLabel,
-  storeSuggestions,
   matchStore,
   storesOf,
 } from '@mygronext/shared';
@@ -100,18 +99,24 @@ export function SearchHistory({
   const panel = useRef<HTMLElement>(null);
   const h = q.state === 'ok' ? q.data : undefined;
   const empty = typed.trim() === '';
+  // Ruling 438: what people search, never a model code; a typed code shows "Search for" only
   const sug = !h || empty ? null : suggestWords(typed, h);
-  const recent = empty ? (h?.recent ?? []).slice(0, SUGGEST_RECENT_EMPTY) : (sug?.recent ?? []);
-  const trending = empty ? (h?.trending ?? []) : [];
+  const idle = h && empty ? emptyPanel(h) : null;
+  const searchFor = sug?.searchFor ?? null;
+  const recent = idle?.recent ?? sug?.recent ?? [];
+  const trending = idle?.trending ?? [];
+  const hot = sug?.trending ?? [];
   const words = sug?.words ?? [];
   const scoped = onList ? (sug?.scoped ?? []) : [];
-  const stores = empty || !onStore ? [] : storeSuggestions(typed, storesOf(h?.brands ?? []));
+  const stores = onStore ? (sug?.stores ?? []) : [];
   const popular = empty && onStore ? popularStores(h?.brands ?? []) : [];
   const groups = empty && onList ? topGroups(h?.groups) : [];
   const shown =
     open &&
-    (recent.length > 0 ||
+    (searchFor !== null ||
+      recent.length > 0 ||
       trending.length > 0 ||
+      hot.length > 0 ||
       words.length > 0 ||
       stores.length > 0 ||
       popular.length > 0 ||
@@ -229,6 +234,76 @@ export function SearchHistory({
           </ul>
         </div>
       )}
+      {/* Ruling 438: a model code typed: this line only */}
+      {searchFor !== null && (
+        <div className="sh-sec">
+          <ul aria-label="Search for what is typed">
+            <li className="sh-row">
+              <button
+                type="button"
+                className="sh-pick"
+                data-row=""
+                onMouseDown={hold}
+                onClick={() => onPick(searchFor)}
+              >
+                <Icon name="search" size={18} className="sh-ic" />
+                <span className="sh-text">
+                  Search for <b>‘{searchFor}’</b>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      )}
+      {/* Ruling 438: Trending searches that match, after the recent ones */}
+      {hot.length > 0 && (
+        <div className="sh-sec">
+          <ul aria-label="Trending searches">
+            {hot.map((w) => (
+              <li key={w} className="sh-row">
+                <button
+                  type="button"
+                  className="sh-pick sh-hot"
+                  data-row=""
+                  aria-label={`${w}, trending`}
+                  onMouseDown={hold}
+                  onClick={() => onPick(w)}
+                >
+                  <Icon name="trend" size={18} className="sh-ic" />
+                  {text(w)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {/* Ruling 438: the brand's store near the top, before the completions */}
+      {stores.length > 0 && (
+        <div className="sh-sec">
+          <ul aria-label="Brand stores">
+            {stores.map((b) => (
+              <li key={b.slug} className="sh-row">
+                <button
+                  type="button"
+                  className="sh-pick sh-store"
+                  data-row=""
+                  onMouseDown={hold}
+                  onClick={() => onStore?.(b.slug)}
+                >
+                  <span className="sh-logo" aria-hidden="true">
+                    {hasBrandLogo(b.slug) ? (
+                      <BrandLogo slug={b.slug} box={{ w: 56, h: 22 }} fill={0.5} decorative />
+                    ) : (
+                      <Icon name="shop" size={18} />
+                    )}
+                  </span>
+                  <span className="sh-text">{storeLabel(b.name)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {/* Ruling 435: search completions; "in <group>" lines under the first */}
       {words.length > 0 && (
         <div className="sh-sec">
@@ -266,32 +341,6 @@ export function SearchHistory({
                     </li>
                   ))}
               </Fragment>
-            ))}
-          </ul>
-        </div>
-      )}
-      {stores.length > 0 && (
-        <div className="sh-sec">
-          <ul aria-label="Brand stores">
-            {stores.map((b) => (
-              <li key={b.slug} className="sh-row">
-                <button
-                  type="button"
-                  className="sh-pick sh-store"
-                  data-row=""
-                  onMouseDown={hold}
-                  onClick={() => onStore?.(b.slug)}
-                >
-                  <span className="sh-logo" aria-hidden="true">
-                    {hasBrandLogo(b.slug) ? (
-                      <BrandLogo slug={b.slug} box={{ w: 56, h: 22 }} fill={0.5} decorative />
-                    ) : (
-                      <Icon name="shop" size={18} />
-                    )}
-                  </span>
-                  <span className="sh-text">{storeLabel(b.name)}</span>
-                </button>
-              </li>
             ))}
           </ul>
         </div>

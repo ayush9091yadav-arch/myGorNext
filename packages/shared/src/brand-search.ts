@@ -70,7 +70,21 @@ export function matchStore(q: string, stores: readonly StoreEntry[]): BrandStore
   };
 }
 
-/** Stores to suggest while typing: a way of saying it starts with the words typed. */
+/** At most one letter added, dropped or changed ("asis" = "asus", "tosiba" = "toshiba"). */
+export function oneEditApart(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+/**
+ * Stores to suggest while typing: a way of saying it starts with the words typed (case does not
+ * matter: "hp", "asu", "bos"), or the words go on past it ("hp lap"). Ruling 438: one slip in a
+ * brand of 4+ letters is forgiven ("asis", "bosh", "tosiba"), checked against the whole name only.
+ */
 export function storeSuggestions(
   typed: string,
   stores: readonly StoreEntry[],
@@ -79,8 +93,8 @@ export function storeSuggestions(
   const w = searchWordsOf(typed);
   if (w === '') return [];
   const hit = (a: string) => a.startsWith(w) || (w.startsWith(`${a} `) && w.length > a.length);
-  return stores
-    .filter((s) => s.aliases.some(hit))
-    .slice(0, max)
-    .map((s) => ({ slug: s.slug, name: s.name }));
+  const slip = (a: string) => w.length >= 4 && a.length >= 4 && oneEditApart(w, a);
+  const prefixed = stores.filter((s) => s.aliases.some(hit));
+  const found = prefixed.length > 0 ? prefixed : stores.filter((s) => s.aliases.some(slip));
+  return found.slice(0, max).map((s) => ({ slug: s.slug, name: s.name }));
 }

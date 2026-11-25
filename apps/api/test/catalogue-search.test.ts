@@ -175,4 +175,41 @@ describe('Ruling 395: forgiving search', () => {
     expect((await search('laptops', '&sort=name')).total).toBe(3);
     expect((await search('fridge', '&sort=newest')).total).toBe(2);
   });
+
+  // Ruling 438 (owner 25-11-2026: "search do proper").
+  it('Ruling 438: "wm" means washing machine (never "%wm%" of a model code)', async () => {
+    expect(new Set(codes(await search('wm')))).toEqual(new Set(['WM1', 'WM2']));
+    expect(new Set(codes(await search('zeno wm')))).toEqual(new Set(['WM1']));
+  });
+
+  it('Ruling 438: exact model > brand + category > category > text', async () => {
+    // the Kiro laptop (brand and group) before the Kiro laptop bag (brand only)
+    expect(codes(await search('kiro laptop'))).toEqual(['LP2', 'LB1']);
+    expect(codes(await search('kac10'))).toEqual(['AC2']);
+    // an exact model of another group still comes first
+    expect(codes(await search('mixer'))[0]).toBe('MX2');
+  });
+
+  it('Ruling 438: nothing found -> the words that find something, as "Showing results for"', async () => {
+    // Kiro has no mixer grinder: the category is shown
+    const grinder = await search('kiro mixer grinder');
+    expect(codes(grinder)).toEqual(['MX1']);
+    expect(grinder.searchFix).toEqual({
+      kind: 'corrected',
+      showing: 'mixer grinder',
+      original: 'kiro mixer grinder',
+    });
+    // a word that finds nothing at all is left out
+    const zeno = await search('zeno qqzzx');
+    expect(zeno.total).toBeGreaterThan(0);
+    expect(zeno.searchFix).toEqual({ kind: 'corrected', showing: 'zeno', original: 'zeno qqzzx' });
+    // one word that finds nothing stays nothing; exact=1 never relaxes
+    expect((await search('qqzzx')).total).toBe(0);
+    expect((await search('kiro mixer grinder', '&exact=1')).total).toBe(0);
+    // the words as typed found nothing: still a search miss
+    const miss = await seed.sync.query(
+      `SELECT 1 FROM catalogue.search_miss WHERE query = 'kiro mixer grinder'`,
+    );
+    expect(miss.rowCount).toBe(1);
+  });
 });
