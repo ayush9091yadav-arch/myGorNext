@@ -2750,7 +2750,7 @@ top load", "hp victus"). Order: the words themselves, then starting with them, t
 starting with them; then the most searched (Trending) or the most items; never by brand.
 (c) **Unit figures read the same both ways**: "7kg", "7 kg", "7.0kg" and "7.0 kg" are "7 kg" (also L,
 ton, inch, star, GB, TB, W). Only a figure standing as its own word changes: model codes and versions
-("usb 3.0") never do.
+("usb 3.0") never do. The same rule as the product search (Ruling 436), shown spaced ("7 kg").
 (d) **Empty box**: recent searches, Trending, Popular stores (every store, A to Z, logo tiles) and Shop
 by category (the 6 groups with most items). No products.
 (e) The words ride on `GET /v1/catalogue/searches` (`phrases`: words, item count, top two group
