@@ -23,6 +23,8 @@ export const SUGGEST_RECENT_MAX = 3;
 export const SUGGEST_SCOPED_MAX = 2;
 /** Catalogue words sent with the history read (most items first). */
 export const SUGGEST_PHRASES_MAX = 400;
+/** Recent searches shown on the empty panel (room for Popular stores and categories). */
+export const SUGGEST_RECENT_EMPTY = 5;
 /** Categories shown on the empty panel. */
 export const SUGGEST_GROUPS_SHOWN = 6;
 
@@ -324,8 +326,14 @@ export function suggestWords(typed: string, src: SuggestSource): Suggestions {
   const t = typedWords(typed);
   if (t.trim() === '') return { recent: [], words: [], scoped: [] };
   const seen = new Set<string>();
-  const recent = src.recent.filter((w) => matchRank(w, t) !== null).slice(0, SUGGEST_RECENT_MAX);
-  for (const w of recent) seen.add(lower(w));
+  // a search kept twice in its spellings ("7kg", "7.0 kg") shows once, the newest
+  const recent: string[] = [];
+  for (const w of src.recent) {
+    if (recent.length === SUGGEST_RECENT_MAX) break;
+    if (matchRank(w, t) === null || seen.has(lower(w))) continue;
+    seen.add(lower(w));
+    recent.push(w);
+  }
   const pool: { q: string; rank: number; score: number }[] = [];
   src.trending.forEach((w, i) => {
     const rank = matchRank(w, t);

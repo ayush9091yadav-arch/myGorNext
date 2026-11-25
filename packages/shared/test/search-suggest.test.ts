@@ -167,7 +167,11 @@ describe('Ruling 435: unit figures read the same both ways (owner 25-11-2026)', 
   it('"7kg", "7 kg", "7.0kg" and "7.0 kg" give identical suggestions', () => {
     const base = suggestWords('7kg', src);
     expect(base.words).toContain('7 kg washing machine');
-    for (const t of ['7 kg', '7.0kg', '7.0 kg', '7KG', '7 Kgs'])
+    // recent searches in two spellings show once (the newest)
+    expect(suggestWords('7kg', { ...src, recent: ['7.0kg', '7 kg', '7kg'] }).recent).toEqual([
+      '7.0kg',
+    ]);
+    for (const t of ['7 kg', '7.0kg', '7.0 kg', '7KG', '7 Kgs', '7 kilo'])
       expect(suggestWords(t, src)).toEqual(base);
     expect(suggestWords('midea 7.0kg', src).words).toEqual(suggestWords('midea 7 kg', src).words);
     expect(suggestWords('midea 7.0kg', src).words).toContain('midea 7 kg top load');
