@@ -1507,3 +1507,285 @@
   display: block;
   min-height: 44px;
 }
+
+/* ---------------- Ruling 446: the checkout, redesigned (Amazon's checkout, Baymard's review) ----
+   Step 1 is white cards on the grey page (how it comes, then the note); step 2 replaces them with
+   the review: Delivery, Items (photos) and Your note, each with its own Change. The step's one
+   button sits with the total: under the summary on a computer, in a bar pinned above the tab bar
+   on a phone (the page leaves room for it). */
+.checkout .co-form,
+.co-main,
+.co-main-cards {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  background: none;
+}
+.checkout .co-head {
+  /* clear of the sticky band and the firm strip when a step change brings it into view */
+  scroll-margin-top: 160px;
+}
+.co-card {
+  background: var(--card-bg);
+}
+.co-card-head {
+  margin-bottom: 6px;
+}
+.co-card-head .sec-title {
+  font-size: 18px;
+  line-height: 24px;
+}
+.app .co-change {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.app .co-change:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.co-card .co-facts {
+  margin: 0;
+}
+.co-card .co-facts dd {
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.co-addr {
+  display: grid;
+  gap: 2px;
+}
+.co-addr b {
+  color: var(--ink-900);
+}
+.co-addr span {
+  color: var(--ink-700);
+}
+.co-note .sec-head {
+  margin-bottom: 4px;
+}
+
+/* the review's items: a 64 px photo plate, the name in two lines, brand · model, units × price;
+   the line total on the right (under the name on a phone) */
+.co-items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.co-item {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 2px 14px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-200);
+}
+.co-item:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+.co-item-art {
+  grid-row: span 2;
+}
+.co-item-art .ph-box,
+.co-line-art .ph-box {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: var(--photo-bg);
+}
+.co-item-art .ph-glyph,
+.co-line-art .ph-glyph {
+  width: 28px;
+  height: 28px;
+}
+.co-item-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.co-item-name {
+  color: var(--ink-900);
+  font-size: 15px;
+  line-height: 20px;
+}
+.co-item-name .pc-words,
+.co-line-name .pc-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.co-item-sub {
+  color: var(--ink-600);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.co-item-units {
+  color: var(--ink-700);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.co-item .cl-was {
+  justify-self: start;
+}
+.co-item-total.pf {
+  grid-column: 2;
+  font-size: 18px;
+  line-height: 24px;
+}
+@media (min-width: 768px) {
+  .co-item {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+  .co-item-art {
+    grid-row: auto;
+  }
+  .co-item-total.pf {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+/* step 1's summary lines: a 40 px photo beside each */
+.co-line {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+}
+.co-line-art {
+  grid-row: 1 / span 2;
+}
+.co-line-art .ph-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+}
+.co-line-art .ph-glyph {
+  width: 20px;
+  height: 20px;
+}
+.co-line-name {
+  font-weight: 400;
+  line-height: 20px;
+}
+.co-line-units {
+  grid-column: 2;
+}
+.co-line-total {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the step marker: step 1 reads as done once on step 2 */
+.co-steps li.done {
+  color: var(--ink-700);
+}
+.co-steps li.done .co-step-n {
+  border-color: var(--ink-500);
+}
+
+/* the bar: the total and the step's button */
+.co-bar-msg:empty {
+  display: none;
+}
+.co-bar-msg .msg {
+  margin: 0;
+}
+.co-bar-fig {
+  display: grid;
+  margin: 0;
+  min-width: 0;
+}
+.co-bar-k,
+.co-bar-sub {
+  color: var(--ink-600);
+  font-size: 12px;
+  line-height: 16px;
+}
+.co-bar-fig .pf {
+  font-size: 20px;
+  line-height: 24px;
+}
+.co-next {
+  margin-top: 10px;
+}
+@media (max-width: 1023px) {
+  .checkout {
+    padding-bottom: calc(var(--co-bar-h, 88px) + 8px);
+  }
+  .co-bar {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--tabbar) + var(--sa-bot));
+    left: 0;
+    z-index: 24;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 8px calc(var(--gut) + var(--sa-r)) 8px calc(var(--gut) + var(--sa-l));
+    border-top: 1px solid var(--line-300);
+    background: var(--card-bg);
+    box-shadow: 0 -2px 8px rgba(15, 17, 17, 0.08);
+  }
+  .co-bar-msg {
+    grid-column: 1 / -1;
+  }
+  .app .co-bar .co-act {
+    width: auto;
+    min-width: 168px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 20px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .co-bar {
+    bottom: 0;
+    padding-bottom: calc(8px + var(--sa-bot));
+  }
+}
+@media (min-width: 1024px) {
+  /* one white column: the summary, then its button (the bar's own total is the summary's) */
+  .co-side {
+    gap: 0;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+    background: var(--card-bg);
+  }
+  .co-side > .co-review {
+    padding-bottom: 8px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .co-bar {
+    display: grid;
+    gap: 8px;
+    padding: 0 18px 18px;
+  }
+  .co-bar-fig {
+    display: none;
+  }
+  .app .co-bar .co-act {
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+  }
+}

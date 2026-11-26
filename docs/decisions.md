@@ -3141,3 +3141,41 @@ share product details except price!" Amends Ruling 426.
   ("‹ Home"), so it read as a second Home button beside the tab bar's. It stays (it returns to the
   results or store the product came from) and now reads "‹ Back to Home" / "Back to Laptops" (web
   `backText`, app `BackRow spelled`). Undo: revert the merge.
+
+## Ruling 453 (owner 26-11-2026, decided by Fable for the owner): the delivery and review page, redesigned
+
+Owner: "The delivery and review page — do a deep research and edit it, review it and deploy it."
+Research (Baymard's checkout and order-review studies, Amazon and Indian B2B ordering apps; notes in
+the private reports folder, 2026-11-26-checkout-research) asked for: a review that only summarises
+known facts, never looks like the confirmation, an edit link beside each block, items with photos and
+quantities, the total most prominent, and the final button kept in reach (sticky on a phone).
+(a) **Web, step 1 "Delivery"** (amends 276): white cards on the grey page: "How do you want it?"
+(Ruling 402 unchanged) and "Your note (optional)" (remarks with its 0 / 300 count, your reference
+with the PO hint). The summary column ("In your cart") lists each line with a 40 px photo.
+(b) **Web, step 2 "Review and send"**: the form gives way to three cards, each with its own Change:
+"How you get it" (the address: its name bold, then its lines; or the pickup line and who collects),
+"Items (n units)" (64 px photo, name in two lines, brand · model, units × price, the line total;
+Change opens the cart) and "Your note" ("No remarks or reference." when empty). Change keeps every
+choice and brings back step 1 with the focus on what the card names (the chosen way of getting it, or
+the remarks); otherwise the page heading takes the focus at each step. A cart_changed answer keeps
+the old review on screen until the new one arrives. The summary column is
+the total, the GST split when every rate is known, "Incl. GST." and what happens next.
+(c) **The step's one button sits with the total**: Continue (yellow, still the form's submit) and
+Send order request (the one orange button) are under the summary on a computer, and in a white bar
+pinned above the tab bar on a phone ("Order total ₹X, incl. GST · n units" beside the button; the
+step's error shows in the bar). The page leaves room for the bar as tall as it is. (The web bar is not hidden while a field has
+the focus: with a hardware keyboard that would hide the step's only button.)
+(d) **App, "Delivery and review"** (one screen, as before): items with 64 pt photos, brand · model,
+units × price and the line total, with Change back to the cart; "Your note (optional)"; the total
+block (total, "Incl. GST.", GST rows, what happens next); "Send order request" with the order total
+in a bar at the foot of the screen (a plain absolutely placed View, as Ruling 424's bar; measured, so
+the last block scrolls clear of it; hidden while the keyboard is up; an error is spoken on iOS). Offline,
+the bar's button is disabled with the words (Ruling 396).
+Unchanged: every request and its body, the review hash and the cart_changed review again, validation
+and its words, the steps, no code, no payment terms, CD or Pay now, no credit limit, no stock word,
+no delivery date promise, prices and the GST split as before. No API or database change.
+Not taken from the review: keeping remarks and reference when the partner goes back to the cart (as
+before; text in memory needs the same wiping as Ruling 402 (e), a later change); a "Review again" label
+(Continue is the ruling's word); a second "what happens next" line by the phone's bar (it is in the
+summary above the bar).
+Undo: revert the merge.

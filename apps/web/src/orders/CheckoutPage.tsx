@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   OrderResponse,
   OrderReviewResponse,
@@ -9,6 +9,7 @@ import {
   cleanRemarks,
   deliveryDraft,
   draftBody,
+  modelText,
   orderErrorText,
   rupees,
   shipToLabel,
@@ -21,6 +22,8 @@ import {
 import { ApiError, apiPost } from '../api/client';
 import { HelpCard, SectionHeader, Skeleton, cx } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
+import { CATEGORY_GLYPH } from '../catalogue/CategoryGrid';
+import { Photo, PriceFig, WordClamp } from '../catalogue/ProductCard';
 import { useMe } from '../session';
 import { cartSent, useCartState } from './cart';
 import { PROBLEM_TEXT } from './CartPage';
@@ -31,62 +34,215 @@ import './orders.css';
 /** The order just sent, so the success page shows at once (memory only; the page also asks). */
 export const justSent = new Map<string, OrderDetail>();
 
-const codeOf = (err: unknown) => (err instanceof ApiError ? err.code : undefined);
+/** Review P1 point 48: said above "Send order request" (web and phone). */
+export const NEXT_STEP_TEXT =
+  'Your salesperson confirms the order. You will see each step in Orders.';
 
-/** The lines and the total of what goes: the cart before the review, the server's review after. */
-function SummaryLines({
+const codeOf = (err: unknown) => (err instanceof ApiError ? err.code : undefined);
+const unitsWord = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`;
+
+/** The total and, when every line's rate is known, its taxable value and GST (point 39). */
+function TotalRows({
   lines,
   units,
   total,
-  note,
 }: {
   lines: readonly CartLine[];
   units: number;
   total: string;
-  note: string;
 }) {
   const split = useGstSplit(lines, total);
   return (
     <>
-      <ul className="co-lines">
-        {lines.map((l) => (
-          <li key={l.id} className="co-line">
-            <span className="co-line-name">
-              {l.product.name}
-              {l.bundle && <span className="cl-with"> Bundle {withText(l.bundle)}</span>}
-              {l.problem && <span className="cl-prob"> {PROBLEM_TEXT[l.problem]}</span>}
-            </span>
-            <span className="co-line-units">
-              {l.units} × {l.unitPriceInclGst !== null ? rupees(l.unitPriceInclGst) : '–'}
-            </span>
-            <b className="co-line-total">
-              {l.lineTotalInclGst !== null ? rupees(l.lineTotalInclGst) : ''}
-            </b>
-          </li>
-        ))}
-      </ul>
       <p className="sum-line co-total">
-        <span>
-          Total ({units} {units === 1 ? 'unit' : 'units'})
-        </span>
+        <span>Total ({unitsWord(units)})</span>
         <b className="sum-fig">{rupees(total)}</b>
       </p>
-      {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
       {split && <GstRows split={split} />}
-      <p className="sum-note">{note}</p>
     </>
   );
 }
 
+/** Step 1's summary: the cart's lines, small (a 40 px photo, the name, units × price, total). */
+function CartLines({ lines }: { lines: readonly CartLine[] }) {
+  return (
+    <ul className="co-lines">
+      {lines.map((l) => (
+        <li key={l.id} className="co-line">
+          <span className="co-line-art" aria-hidden="true">
+            <Photo id={l.product.photo?.id} alt="" glyph={CATEGORY_GLYPH[l.product.category]} />
+          </span>
+          <span className="co-line-name">
+            <WordClamp text={l.product.name} />
+            {l.bundle && <span className="cl-with"> Bundle {withText(l.bundle)}</span>}
+            {l.problem && <span className="cl-prob"> {PROBLEM_TEXT[l.problem]}</span>}
+          </span>
+          <span className="co-line-units">
+            {l.units} × {l.unitPriceInclGst !== null ? rupees(l.unitPriceInclGst) : '–'}
+          </span>
+          <b className="co-line-total">
+            {l.lineTotalInclGst !== null ? rupees(l.lineTotalInclGst) : ''}
+          </b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A review card's heading with its own "Change" on the right (Baymard: an edit link per block). */
+function CardHead({
+  id,
+  title,
+  change,
+}: {
+  id: string;
+  title: string;
+  change: { label: string; onClick: () => void } | { label: string; href: string };
+}) {
+  return (
+    <div className="sec-head co-card-head">
+      <h2 id={id} className="sec-title">
+        {title}
+      </h2>
+      {'href' in change ? (
+        <a className="co-change" href={change.href} aria-label={change.label}>
+          Change
+        </a>
+      ) : (
+        <button
+          type="button"
+          className="co-change"
+          aria-label={change.label}
+          onClick={change.onClick}
+        >
+          Change
+        </button>
+      )}
+    </div>
+  );
+}
+
 /**
- * `#checkout` (plan 13, Rulings 247-253): deliver to one of the firm's SAP addresses, remarks and
- * the partner's own reference, then the server's review of exactly what goes (its prices, its
- * hash), and "Send order request" (never a code: owner 23-11-2026). No payment terms, no CD, no Pay now:
- * the salesperson completes the terms (Ruling 251). On a wide screen the order summary and the
- * send button stay in a column beside the form (Ruling 276).
+ * Step 2 (Amazon's "Review your order"): what goes, as three white cards, each with its own
+ * Change: how it comes, the items with their photos, and the partner's note. Facts only, nothing
+ * new (the server's review: its prices, its address or booking).
+ */
+function ReviewCards({
+  review,
+  onChange,
+}: {
+  review: OrderReview;
+  onChange: (target: 'how' | 'note') => void;
+}) {
+  const ids = useId();
+  const note = review.remarks !== null || review.partnerRef !== null;
+  return (
+    <div className="co-main-cards">
+      <section className="mod co-card" aria-labelledby={`${ids}-d`}>
+        <CardHead
+          id={`${ids}-d`}
+          title="How you get it"
+          change={{ label: 'Change how you get it', onClick: () => onChange('how') }}
+        />
+        <dl className="co-facts">
+          {review.pickup ? (
+            <PickupFacts p={review.pickup} />
+          ) : (
+            review.shipTo && (
+              <div>
+                <dt>Deliver to</dt>
+                <dd className="co-addr">
+                  <b>{shipToLabel(review.shipTo.name)}</b>
+                  {review.shipTo.lines.length > 0 && <span>{review.shipTo.lines.join(', ')}</span>}
+                </dd>
+              </div>
+            )
+          )}
+        </dl>
+      </section>
+
+      <section className="mod co-card" aria-labelledby={`${ids}-i`}>
+        <CardHead
+          id={`${ids}-i`}
+          title={`Items (${unitsWord(review.units)})`}
+          change={{ label: 'Change the items in your cart', href: '#cart' }}
+        />
+        <ul className="co-items">
+          {review.lines.map((l) => {
+            const p = l.product;
+            const model = modelText(p.model);
+            return (
+              <li key={l.id} className="co-item">
+                <span className="co-item-art" aria-hidden="true">
+                  <Photo id={p.photo?.id} alt="" glyph={CATEGORY_GLYPH[p.category]} />
+                </span>
+                <div className="co-item-body">
+                  <span className="co-item-name" title={p.name}>
+                    <WordClamp text={p.name} />
+                  </span>
+                  <span className="co-item-sub">
+                    {p.brand}
+                    {model ? ` · ${model}` : ''}
+                  </span>
+                  {l.bundle && <span className="cl-with">Bundle {withText(l.bundle)}</span>}
+                  {l.priceWas !== null && (
+                    <span className="cl-was" role="note">
+                      Price changed since you added it: was {rupees(l.priceWas)}
+                    </span>
+                  )}
+                  <span className="co-item-units">
+                    {l.units} × {l.unitPriceInclGst !== null ? rupees(l.unitPriceInclGst) : '–'}
+                  </span>
+                </div>
+                {l.lineTotalInclGst !== null && (
+                  <PriceFig amount={l.lineTotalInclGst} className="co-item-total" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="mod co-card" aria-labelledby={`${ids}-n`}>
+        <CardHead
+          id={`${ids}-n`}
+          title="Your note"
+          change={{ label: 'Change your remarks and reference', onClick: () => onChange('note') }}
+        />
+        {note ? (
+          <dl className="co-facts">
+            {review.remarks && (
+              <div>
+                <dt>Remarks</dt>
+                <dd className="report-text">{review.remarks}</dd>
+              </div>
+            )}
+            {review.partnerRef && (
+              <div>
+                <dt>Your reference</dt>
+                <dd>{review.partnerRef}</dd>
+              </div>
+            )}
+          </dl>
+        ) : (
+          <p className="co-text">No remarks or reference.</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * `#checkout` (plan 13, Rulings 247-253, 402; redesign Ruling 446): step 1 "Delivery" (how it
+ * comes, the firm's SAP addresses or a branch booking, remarks and the partner's reference), then
+ * step 2 "Review and send": the server's review of exactly what goes (its prices, its hash) as
+ * cards with their own Change, and "Send order request" (never a code: owner 23-11-2026). No
+ * payment terms, no CD, no Pay now (Ruling 251). The step's one button sits with the total: in
+ * the summary column on a computer (Ruling 276), in a bar pinned above the tab bar on a phone.
  */
 export function CheckoutPage() {
   const ids = useId();
+  const formId = `${ids}-form`;
   const firmId = useMe().firm.id;
   const ship = useAccountQuery('/orders/ship-to', ShipToResponse);
   const { cart } = useCartState();
@@ -110,31 +266,72 @@ export function CheckoutPage() {
   const chosen = shipToId ?? addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id ?? null;
   const remarksCount = [...cleanRemarks(remarks)].length;
 
+  // A step change takes the reader to the new step (keyboard and screen readers too): the
+  // heading, or, after a review card's Change, the field that card names (review, Ruling 446).
+  const title = useRef<HTMLHeadingElement>(null);
+  const step = review ? 2 : 1;
+  const shownStep = useRef(step);
+  const changeTo = useRef<'how' | 'note' | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    const target = changeTo.current;
+    changeTo.current = null;
+    const field =
+      target === 'note'
+        ? document.getElementById(`${ids}-rem`)
+        : target === 'how'
+          ? form.current?.querySelector<HTMLInputElement>('.co-how input:checked')
+          : null;
+    (field ?? title.current)?.focus();
+    // the step's head (back link, heading, steps) comes into view clear of the sticky band
+    title.current?.parentElement?.scrollIntoView?.({ block: 'start' });
+  }, [step, ids]);
+
+  // Room under the page for the phone's bar, however tall its message makes it.
+  const bar = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() =>
+      page.current?.style.setProperty('--co-bar-h', `${el.offsetHeight}px`),
+    );
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+
   const edit = () => {
     setReview(null);
     setSendError(null);
   };
+  const change = (target: 'how' | 'note') => {
+    changeTo.current = target;
+    setError(null);
+    edit();
+  };
 
-  async function doReview(e?: FormEvent, again = false) {
+  async function doReview(e?: FormEvent, again = false): Promise<boolean> {
     e?.preventDefault();
-    if (busy && !again) return;
+    if (busy && !again) return false;
     const how = pickup ? draftBody(draft) : null;
     if (how !== null && !how.ok) {
       setError(orderErrorText(how.code));
-      return;
+      return false;
     }
     if (!pickup && !chosen) {
       setError(orderErrorText('ship_to_unknown'));
-      return;
+      return false;
     }
     if (remarksCount > REMARKS_MAX) {
       setError(orderErrorText('remarks_too_long'));
-      return;
+      return false;
     }
     const pr = cleanPartnerRef(ref);
     if (pr !== null && !PARTNER_REF_RE.test(pr)) {
       setError(orderErrorText('partner_ref_invalid'));
-      return;
+      return false;
     }
     setBusy(true);
     setError(null);
@@ -147,9 +344,11 @@ export function CheckoutPage() {
       };
       const r = await apiPost('/orders/review', body, OrderReviewResponse);
       setReview(r.data);
+      return true;
     } catch (err) {
       setReview(null);
       setError(orderErrorText(codeOf(err)));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -179,10 +378,10 @@ export function CheckoutPage() {
     } catch (err) {
       const c = codeOf(err);
       if (c === 'cart_changed') {
-        // The cart or a price moved: review again, so the partner sees what goes now.
-        setReview(null);
-        await doReview(undefined, true);
-        setError(orderErrorText(c));
+        // The cart or a price moved: review again, so the partner sees what goes now. The old
+        // review stays on screen until the new one arrives (no flash of step 1); the words say
+        // why only when the new review came, else the review's own error stands.
+        if (await doReview(undefined, true)) setError(orderErrorText(c));
         return;
       }
       setSendError(orderErrorText(c));
@@ -208,18 +407,26 @@ export function CheckoutPage() {
       </section>
     );
 
+  // The bar's figure: the server's total once reviewed, the cart's before.
+  const barTotal = review?.totalInclGst ?? cart?.totalInclGst ?? null;
+  const barUnits = review?.units ?? cart?.units ?? 0;
+  const message = sendError ?? error;
+
   return (
-    <section className="page checkout" aria-labelledby="t-co">
+    <section ref={page} className="page checkout" aria-labelledby="t-co">
       <div className="page-head co-head">
         <a className="crumb" href="#cart">
           Back to cart
         </a>
-        <h1 id="t-co" className="page-title" tabIndex={-1}>
+        <h1 id="t-co" ref={title} className="page-title" tabIndex={-1}>
           {review ? 'Review and send' : 'Delivery'}
         </h1>
         {/* review P0 point 46: the two steps, so the dealer knows where they are */}
         <ol className="co-steps" aria-label="Steps">
-          <li className={cx(!review && 'on')} aria-current={!review ? 'step' : undefined}>
+          <li
+            className={cx(!review && 'on', review && 'done')}
+            aria-current={!review ? 'step' : undefined}
+          >
             <span className="co-step-n">1</span> Delivery
           </li>
           <li className={cx(review && 'on')} aria-current={review ? 'step' : undefined}>
@@ -229,167 +436,126 @@ export function CheckoutPage() {
       </div>
 
       <div className="co-cols">
-        <form className="mod co-form" onSubmit={(e) => void doReview(e)} noValidate>
-          <DeliveryChoice draft={draft} onDraft={setDraft} disabled={busy} now={Date.now()}>
-            <div className="co-ship">
-              <p className="pk-label">Deliver to</p>
-              {ship.state === 'loading' ? (
-                <Skeleton rows={2} />
-              ) : addresses.length === 0 ? (
-                <p className="co-text">
-                  Your firm has no delivery address with GroNext yet. Call your GroNext team to add
-                  one.
-                </p>
-              ) : (
-                <ul className="ship-list">
-                  {addresses.map((a) => (
-                    <li key={a.id}>
-                      <label className={cx('ship', chosen === a.id && 'ship-on')}>
-                        <input
-                          type="radio"
-                          className="how-radio"
-                          name={`${ids}-ship`}
-                          value={a.id}
-                          checked={chosen === a.id}
-                          onChange={() => {
-                            setShipToId(a.id);
-                            edit();
-                          }}
-                        />
-                        <span className="ship-body">
-                          <span className="ship-name">
-                            <b>{shipToLabel(a.name)}</b>
-                            {a.isDefault && <span className="tag">Default</span>}
-                          </span>
-                          {a.lines.length > 0 && (
-                            <span className="ship-line">{a.lines.join(', ')}</span>
-                          )}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="co-hint">Addresses are the ones GroNext holds for your firm.</p>
-            </div>
-          </DeliveryChoice>
-
-          <label className="report-label" htmlFor={`${ids}-rem`}>
-            Remarks for your salesperson (optional)
-          </label>
-          <textarea
-            id={`${ids}-rem`}
-            className="report-input report-area co-rem"
-            rows={3}
-            maxLength={REMARKS_MAX * 2}
-            value={remarks}
-            onChange={(e) => {
-              setRemarks(e.target.value);
-              edit();
-            }}
-          />
-          {/* review P1 point 47: only the count (no "Plain text.") */}
-          <p className="report-hint report-hint-count">
-            <span className={cx('report-count', remarksCount > REMARKS_MAX && 'bad')}>
-              {remarksCount} / {REMARKS_MAX}
-            </span>
-          </p>
-          <label className="report-label" htmlFor={`${ids}-ref`}>
-            Your reference (optional)
-          </label>
-          <input
-            id={`${ids}-ref`}
-            className="report-input"
-            maxLength={30}
-            autoComplete="off"
-            aria-describedby={`${ids}-refh`}
-            value={ref}
-            onChange={(e) => {
-              setRef(e.target.value);
-              edit();
-            }}
-          />
-          <p id={`${ids}-refh`} className="report-hint">
-            <span>For example, your PO number.</span>
-          </p>
-          <div aria-live="polite">
-            {error && (
-              <p className="msg bad" role="alert">
-                {error}
-              </p>
-            )}
-          </div>
-          {!review && (
-            <button
-              type="submit"
-              className={cx('btn primary co-act', busy && 'busy')}
-              disabled={!pickup && addresses.length === 0}
+        <div className="co-main">
+          {review ? (
+            <ReviewCards review={review} onChange={change} />
+          ) : (
+            <form
+              ref={form}
+              id={formId}
+              className="co-form"
+              onSubmit={(e) => void doReview(e)}
+              noValidate
+              aria-busy={busy || undefined}
             >
-              <span className="btn-label">Continue</span>
-            </button>
+              <div className="mod co-card">
+                <DeliveryChoice draft={draft} onDraft={setDraft} disabled={busy} now={Date.now()}>
+                  <div className="co-ship">
+                    <p className="pk-label">Deliver to</p>
+                    {ship.state === 'loading' ? (
+                      <Skeleton rows={2} />
+                    ) : ship.state === 'error' ? (
+                      <p className="co-text">
+                        Your addresses could not be read. Check your connection and open this page
+                        again.
+                      </p>
+                    ) : addresses.length === 0 ? (
+                      <p className="co-text">
+                        Your Business Partner account has no delivery address with GroNext yet. Call
+                        your GroNext team to add one, or choose I&apos;ll collect.
+                      </p>
+                    ) : (
+                      <ul className="ship-list">
+                        {addresses.map((a) => (
+                          <li key={a.id}>
+                            <label className={cx('ship', chosen === a.id && 'ship-on')}>
+                              <input
+                                type="radio"
+                                className="how-radio"
+                                name={`${ids}-ship`}
+                                value={a.id}
+                                checked={chosen === a.id}
+                                onChange={() => {
+                                  setShipToId(a.id);
+                                  edit();
+                                }}
+                              />
+                              <span className="ship-body">
+                                <span className="ship-name">
+                                  <b>{shipToLabel(a.name)}</b>
+                                  {a.isDefault && <span className="tag">Default</span>}
+                                </span>
+                                {a.lines.length > 0 && (
+                                  <span className="ship-line">{a.lines.join(', ')}</span>
+                                )}
+                              </span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p className="co-hint">
+                      Addresses are the ones GroNext holds for you. To add one, call your GroNext
+                      team.
+                    </p>
+                  </div>
+                </DeliveryChoice>
+              </div>
+
+              <div className="mod co-card co-note">
+                <SectionHeader id={`${ids}-nh`} title="Your note (optional)" />
+                <label className="report-label" htmlFor={`${ids}-rem`}>
+                  Remarks for your salesperson
+                </label>
+                <textarea
+                  id={`${ids}-rem`}
+                  className="report-input report-area co-rem"
+                  rows={3}
+                  maxLength={REMARKS_MAX * 2}
+                  aria-describedby={`${ids}-remc`}
+                  value={remarks}
+                  onChange={(e) => {
+                    setRemarks(e.target.value);
+                    edit();
+                  }}
+                />
+                {/* review P1 point 47: only the count (no "Plain text.") */}
+                <p id={`${ids}-remc`} className="report-hint report-hint-count">
+                  <span className={cx('report-count', remarksCount > REMARKS_MAX && 'bad')}>
+                    {remarksCount} / {REMARKS_MAX}
+                  </span>
+                </p>
+                <label className="report-label" htmlFor={`${ids}-ref`}>
+                  Your reference
+                </label>
+                <input
+                  id={`${ids}-ref`}
+                  className="report-input"
+                  maxLength={30}
+                  autoComplete="off"
+                  aria-describedby={`${ids}-refh`}
+                  value={ref}
+                  onChange={(e) => {
+                    setRef(e.target.value);
+                    edit();
+                  }}
+                />
+                <p id={`${ids}-refh`} className="report-hint">
+                  <span>For example, your PO number.</span>
+                </p>
+              </div>
+            </form>
           )}
-        </form>
+        </div>
 
         <aside className="co-side" aria-label="Order summary">
           {review ? (
-            <section className="mod co-review" aria-labelledby={`${ids}-rv`}>
+            <section className="mod co-review co-sum" aria-labelledby={`${ids}-rv`}>
               <SectionHeader id={`${ids}-rv`} title="Your order request" />
-              <SummaryLines
-                lines={review.lines}
-                units={review.units}
-                total={review.totalInclGst}
-                note="Incl. GST."
-              />
-              <dl className="co-facts">
-                {review.pickup ? (
-                  <PickupFacts p={review.pickup} />
-                ) : (
-                  review.shipTo && (
-                    <div>
-                      <dt>Deliver to</dt>
-                      <dd>
-                        {[shipToLabel(review.shipTo.name), ...review.shipTo.lines].join(', ')}
-                      </dd>
-                    </div>
-                  )
-                )}
-                {review.remarks && (
-                  <div>
-                    <dt>Remarks</dt>
-                    <dd className="report-text">{review.remarks}</dd>
-                  </div>
-                )}
-                {review.partnerRef && (
-                  <div>
-                    <dt>Your reference</dt>
-                    <dd>{review.partnerRef}</dd>
-                  </div>
-                )}
-              </dl>
-              <button type="button" className="link" onClick={edit}>
-                Change
-              </button>
-              <div className="co-send">
-                <div aria-live="polite">
-                  {sendError && (
-                    <p className="msg bad" role="alert">
-                      {sendError}
-                    </p>
-                  )}
-                </div>
-                {/* review P1 point 48: what happens next, before the dealer sends */}
-                <p className="co-next">
-                  Your salesperson confirms the order. You will see each step in Orders.
-                </p>
-                {/* the one orange button: the final step of an order (the button rule) */}
-                <button
-                  type="button"
-                  className={cx('btn primary buy co-act', busy && 'busy')}
-                  onClick={() => void send()}
-                >
-                  <span className="btn-label">Send order request</span>
-                </button>
-              </div>
+              <TotalRows lines={review.lines} units={review.units} total={review.totalInclGst} />
+              <p className="sum-note">Incl. GST.</p>
+              {/* review P1 point 48: what happens next, before the dealer sends */}
+              <p className="co-next">{NEXT_STEP_TEXT}</p>
             </section>
           ) : (
             <section className="mod co-review co-cart" aria-labelledby={`${ids}-cs`}>
@@ -397,19 +563,58 @@ export function CheckoutPage() {
               {cart === null ? (
                 <Skeleton rows={3} />
               ) : (
-                <SummaryLines
-                  lines={cart.lines}
-                  units={cart.units}
-                  total={cart.totalInclGst}
-                  note={
-                    pickup
-                      ? 'Incl. GST. Choose the branch, day and time, and continue to check the order before you send it.'
-                      : 'Incl. GST. Choose the address and continue to check the order before you send it.'
-                  }
-                />
+                <>
+                  <CartLines lines={cart.lines} />
+                  <TotalRows lines={cart.lines} units={cart.units} total={cart.totalInclGst} />
+                  <p className="sum-note">
+                    {pickup
+                      ? 'Incl. GST. Choose the branch, day and time, then check the order before you send it.'
+                      : 'Incl. GST. Choose the address, then check the order before you send it.'}
+                  </p>
+                </>
               )}
             </section>
           )}
+
+          {/* The step's one button with the total: pinned above the tab bar on a phone. */}
+          <div ref={bar} className="co-bar">
+            {/* the alert announces itself; no live region around it (it would be said twice) */}
+            <div className="co-bar-msg">
+              {message && (
+                <p className="msg bad" role="alert">
+                  {message}
+                </p>
+              )}
+            </div>
+            {barTotal !== null && (
+              <p className="co-bar-fig">
+                <span className="co-bar-k">Order total</span>
+                <PriceFig amount={barTotal} />
+                <span className="co-bar-sub">incl. GST · {unitsWord(barUnits)}</span>
+              </p>
+            )}
+            {review ? (
+              // the one orange button: the final step of an order (the button rule)
+              <button
+                type="button"
+                className={cx('btn primary buy co-act', busy && 'busy')}
+                aria-busy={busy || undefined}
+                onClick={() => void send()}
+              >
+                <span className="btn-label">Send order request</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                form={formId}
+                className={cx('btn primary co-act', busy && 'busy')}
+                aria-busy={busy || undefined}
+                disabled={!pickup && addresses.length === 0}
+              >
+                <span className="btn-label">Continue</span>
+              </button>
+            )}
+          </div>
         </aside>
       </div>
       <HelpCard lead="Questions about this order?" text="Call your GroNext team" />
