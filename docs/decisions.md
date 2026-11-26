@@ -3041,7 +3041,7 @@ nothing, photos not passed on, off-site backups). Undo: revert the merge.
 
 The login help line reads "New to myGroNext? Contact your GroNext sales representative to get your login." on web and app (was "Ask your GroNext sales contact."). Why: the owner found the old wording not proper. Undo: nil.
 
-## Ruling 445: skeleton loading everywhere (owner 26-11-2026)
+## Ruling 448: skeleton loading everywhere (owner 26-11-2026)
 
 Every first load shows grey placeholders shaped like the content (the Ruling 406 skeleton), never a
 spinner, a "Loading…" line or a blank screen. Web: Documents (a row table) and Devices (device rows).
