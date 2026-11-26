@@ -3,7 +3,12 @@ import {
   DEV_DESK_LINES,
   FIRM_SEARCH_MIN,
   Me,
+  ROLE_LABEL,
   SWITCH_FAILED,
+  SWITCH_NONE,
+  SWITCH_SEARCH,
+  SWITCH_TITLE,
+  SWITCHING,
   SWITCH_TOAST_MS,
   UNKNOWN_DEVICE,
   askPriceLine,
@@ -11,6 +16,7 @@ import {
   firmLineLabel,
   firmMatches,
   firmRows,
+  partnerCountText,
   switchConfirmText,
   switchedText,
   type Team,
@@ -110,15 +116,41 @@ describe('Switch firm (Ruling 433, point 81)', () => {
 
   it('the question, the toast and the failure, in plain words', () => {
     expect(switchConfirmText(3, 'Mehta Infotech', 'Zenith Systems')).toBe(
-      'Your cart has 3 items for Mehta Infotech. They stay saved for that firm. Switch to Zenith Systems?',
+      'Your cart has 3 items for Mehta Infotech. They stay saved for that Business Partner. Switch to Zenith Systems?',
     );
     expect(switchConfirmText(1, 'A', 'B')).toBe(
-      'Your cart has 1 item for A. It stays saved for that firm. Switch to B?',
+      'Your cart has 1 item for A. It stays saved for that Business Partner. Switch to B?',
     );
     expect(switchedText('Zenith Systems')).toBe('Now ordering for Zenith Systems');
     expect(switchedText('Zenith Systems', false)).toBe('Now showing Zenith Systems');
-    expect(SWITCH_FAILED).toBe('The firm was not switched. Try again.');
+    expect(SWITCH_FAILED).toBe('Could not switch the Business Partner. Try again.');
     expect(SWITCH_TOAST_MS).toBe(4000);
+  });
+
+  it('Ruling 446: "Business Partner" words, never "firm"; the role as a badge when /me sent it', () => {
+    expect(SWITCH_TITLE).toBe('Switch Business Partner');
+    expect(SWITCH_SEARCH).toBe('Search your Business Partners');
+    expect(SWITCH_NONE).toBe('No Business Partner matches.');
+    expect(SWITCHING).toBe('Switching…');
+    expect(partnerCountText(5)).toBe('You can work for 5 Business Partners.');
+    for (const x of [SWITCH_TITLE, SWITCH_SEARCH, SWITCH_NONE, SWITCH_FAILED, partnerCountText(2)])
+      expect(x).not.toMatch(/firm/i);
+    expect(switchConfirmText(2, 'A', 'B')).not.toMatch(/firm/i);
+    const rows = firmRows(
+      [
+        { id: 'o', name: 'Own Co', role: 'owner' as const },
+        { id: 'p', name: 'Purchase Co', role: 'purchaser' as const },
+        { id: 'n', name: 'No Role Co' },
+      ],
+      'o',
+    );
+    expect(rows.map((r) => r.role)).toEqual(['Owner', '', 'Purchaser']);
+    expect(ROLE_LABEL).toEqual({
+      owner: 'Owner',
+      accounts: 'Accounts',
+      purchaser: 'Purchaser',
+      viewer: 'Viewer',
+    });
   });
 
   it('/me firms may carry code and city; an older API without them still parses', () => {

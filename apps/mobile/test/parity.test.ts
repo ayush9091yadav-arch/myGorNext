@@ -474,7 +474,13 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     // no repeats of the band, the strip or Log out (it is the page's last row)
     for (const on of [true, false])
       for (const x of ac.youLinks(on))
-        expect(['Call GroNext', 'Switch firm', 'Log out', 'Documents']).not.toContain(x.label);
+        expect([
+          'Call GroNext',
+          'Switch firm',
+          'Switch Business Partner',
+          'Log out',
+          'Documents',
+        ]).not.toContain(x.label);
     expect(ac.LOGOUT_LINK.label).toBe('Log out');
   });
 
@@ -496,14 +502,13 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     }
     const s = src('account/AccountScreen.tsx');
     expect(s).toMatch(/scroll\.current\?\.scrollTo\(\{ y: devicesAt\.current/);
-    // Ruling 433 (amends 432(c)): Switch firm is back on You, for 2+ firms only, right above
-    // Log out (it opens Home's "Choose firm" sheet)
-    expect(s).toMatch(
-      /onSwitchFirm \? \[switchFirmLink\(me\.firm\.name\), LOGOUT_LINK\] : \[LOGOUT_LINK\]/,
-    );
+    // Ruling 446 (amends 433(i)): the switch is the Business Partner card under the hello
+    // (2+ only); Log out stands alone at the foot
+    expect(s).toMatch(/\{onSwitchFirm && <PartnerCard me=\{me\} onPress=\{onSwitchFirm\} \/>\}/);
+    expect(s).not.toMatch(/switchFirmLink/);
     expect(src('Home.tsx')).toMatch(/onSwitchFirm=\{multiFirm \? /);
     // Log out is the page's last row, after the help card and before the logo only
-    const out = s.indexOf('[switchFirmLink(me.firm.name), LOGOUT_LINK]');
+    const out = s.indexOf('items={[LOGOUT_LINK]}');
     expect(out).toBeGreaterThan(s.indexOf('<HelpCard />'));
     expect(s.slice(out)).not.toMatch(/<Sheet|<YouLinkList|<TeamSheet|<Devices/);
   });

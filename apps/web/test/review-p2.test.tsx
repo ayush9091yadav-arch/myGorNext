@@ -327,15 +327,17 @@ describe('point 50: one invoice row on Outstanding, Documents and Deliveries', (
   });
 });
 
-describe('Switch firm (point 81): the firm name is the control', () => {
+describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', () => {
   const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const LONG =
+    'Shree Ganesh Computer Peripherals and Networking Solutions Private Limited (Bardoli Branch)';
   const SIX = [
     { id: ID(1), name: 'Mehta Infotech', role: 'owner' as const, code: 'C-DEV-0001' },
-    { id: ID(2), name: 'Zenith Systems', role: 'owner' as const, code: 'C-DEV-0002' },
+    { id: ID(2), name: 'Zenith Systems', role: 'purchaser' as const, code: 'C-DEV-0002' },
     { id: ID(3), name: 'Alpha Peripherals', role: 'owner' as const, code: 'C-DEV-0003' },
     { id: ID(4), name: 'Kiran Traders', role: 'owner' as const },
-    { id: ID(5), name: 'Bharat Digital', role: 'owner' as const, code: 'C-DEV-0005' },
-    { id: ID(6), name: 'Omkar Agencies', role: 'owner' as const, code: 'C-DEV-0006' },
+    { id: ID(5), name: 'Bharat Digital', role: 'accounts' as const, code: 'C-DEV-0005' },
+    { id: ID(6), name: LONG, role: 'owner' as const, code: 'C-DEV-0006' },
   ];
   const many = (over: Partial<Me> = {}) =>
     me({
@@ -349,29 +351,35 @@ describe('Switch firm (point 81): the firm name is the control', () => {
       data: { lines: [], units, totalInclGst: '0.00', ready: false, saved: [] },
       asOf: '2026-11-24T04:30:00.000Z',
     });
+  const TITLE = 'Switch Business Partner';
 
-  it('one firm: the name only, nothing to tap, no Switch firm on You', async () => {
+  it('one Business Partner: the name only, nothing to tap, no switch card on You', async () => {
     await open('#home');
     const line = document.querySelector('.firm-strip .firm-line')!;
     expect(line.tagName).toBe('P');
     expect(line).toHaveTextContent('Shree Traders');
-    expect(screen.queryByRole('button', { name: /Choose firm$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Switch Business Partner$/ })).toBeNull();
     cleanup();
     await open('#account');
-    expect(screen.queryByRole('button', { name: /Switch firm/ })).toBeNull();
+    expect(document.querySelector('.you-partner')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Switch/ })).toBeNull();
+    // the hello line still names the Business Partner
+    expect(document.querySelector('.you-sub')).toHaveTextContent('Shree Traders');
   });
 
-  it('"Ordering for:" on Home, "Showing:" on Outstanding; the sheet: current first, A to Z, code under the name, search from six', async () => {
+  it('"Ordering for:" on Home, "Showing:" on Outstanding; the sheet: current first with ✓ Current, A to Z, code and role badge, search from six', async () => {
     const user = await open('#outstanding', many(), [[/^GET \/cart$/, cart(0)]]);
     expect(document.querySelector('.firm-strip .firm-line')).toHaveTextContent(
       'Showing:Mehta Infotech',
     );
     cleanup();
     await open('#home', many(), [[/^GET \/cart$/, cart(0)]]);
-    const line = screen.getAllByRole('button', { name: /Choose firm$/ })[0]!;
-    expect(line).toHaveAccessibleName('Ordering for: Mehta Infotech. Choose firm');
+    const line = screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!;
+    expect(line).toHaveAccessibleName('Ordering for: Mehta Infotech. Switch Business Partner');
     await user.click(line);
-    const sheet = screen.getByRole('dialog', { name: 'Choose firm' });
+    const sheet = screen.getByRole('dialog', { name: TITLE });
+    expect(sheet).toHaveTextContent('You can work for 6 Business Partners.');
+    expect(sheet).not.toHaveTextContent(/firm/i);
     const rows = within(sheet)
       .getAllByRole('button')
       .filter((b) => b.classList.contains('fs-row'));
@@ -380,32 +388,59 @@ describe('Switch firm (point 81): the firm name is the control', () => {
       'Alpha Peripherals',
       'Bharat Digital',
       'Kiran Traders',
-      'Omkar Agencies',
+      LONG,
       'Zenith Systems',
     ]);
+    // the current one: disabled, aria-current, a tick and the word "Current", tinted
     expect(rows[0]).toBeDisabled();
-    expect(rows[0]).toHaveTextContent('Current');
+    expect(rows[0]).toHaveAttribute('aria-current', 'true');
+    expect(rows[0]).toHaveClass('is-current');
+    expect(rows[0]!.querySelector('.fs-current')).toHaveTextContent('Current');
+    expect(rows[0]!.querySelector('.fs-current .ic')).not.toBeNull();
     expect(rows[0]).toHaveTextContent('C-DEV-0001');
-    // no code sent: the name alone, nothing made up
-    expect(rows[3]!.querySelector('.fs-row-sub')).toBeNull();
-    expect(sheet).not.toHaveTextContent(/Open now/);
-    const search = within(sheet).getByRole('searchbox', { name: 'Search your firms' });
-    await user.type(search, 'c-dev-0006');
-    expect(within(sheet).getAllByRole('button', { name: /Omkar/ })).toHaveLength(1);
-    expect(within(sheet).queryByRole('button', { name: /Zenith/ })).toBeNull();
+    // the role badge
+    expect(rows[0]!.querySelector('.fs-role')).toHaveTextContent('Owner');
+    expect(rows[2]!.querySelector('.fs-role')).toHaveTextContent('Accounts');
+    expect(rows[5]!.querySelector('.fs-role')).toHaveTextContent('Purchaser');
+    // the others show a chevron, not "Current"
+    expect(rows[1]!.querySelector('.fs-current')).toBeNull();
+    expect(rows[1]!.querySelector('.fs-go')).not.toBeNull();
+    // no code sent: no made-up code (the role still shows)
+    expect(rows[3]!.querySelector('.fs-row-code')).toBeNull();
+    // a long name keeps its full text (title) and wraps to two lines (CSS below)
+    expect(rows[4]!.querySelector('.fs-row-name')).toHaveAttribute('title', LONG);
+    expect(rows[4]).toHaveAccessibleName(new RegExp(`^${LONG.replace(/[()]/g, '\\$&')}`));
+    const search = within(sheet).getByRole('searchbox', { name: 'Search your Business Partners' });
+    await user.type(search, 'c-dev-0002');
+    expect(within(sheet).getAllByRole('button', { name: /Zenith/ })).toHaveLength(1);
+    expect(within(sheet).queryByRole('button', { name: /Kiran/ })).toBeNull();
+    await user.clear(search);
+    await user.type(search, 'nothing like it');
+    expect(within(sheet).getByText('No Business Partner matches.')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('with items in the cart it asks first; Stay keeps the firm, Switch switches and says so', async () => {
+  it('long names wrap to two lines; the sheet has a grab handle on a phone and room for the home bar', () => {
+    const css = read('account/app.css');
+    expect(css).toMatch(/\.fs-row-name \{[^}]*-webkit-line-clamp: 2;/);
+    expect(css).toMatch(/\.fs-row-name \{[^}]*overflow-wrap: anywhere;/);
+    expect(css).toMatch(/\.fs-grab \{/);
+    expect(css).toMatch(/\.fs-sheet \{[^}]*padding: [^;]*var\(--sa-bot\)/);
+    expect(css).toMatch(/\.fs-row \{[^}]*min-height: 64px;/);
+    // the old copy of the You row's rules (merged twice) is gone
+    expect(css.match(/\.you-switch \{/g)).toBeNull();
+  });
+
+  it('with items in the cart it asks first; Stay keeps the Business Partner, Switch switches and says so', async () => {
     const m = many();
     const user = await open('#home', m, [[/^GET \/cart$/, cart(3)]]);
     await waitFor(() => expect(calls.some((c) => c.key === 'GET /cart')).toBe(true));
-    await user.click(screen.getAllByRole('button', { name: /Choose firm$/ })[0]!);
-    const sheet = screen.getByRole('dialog', { name: 'Choose firm' });
+    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    const sheet = screen.getByRole('dialog', { name: TITLE });
     await user.click(within(sheet).getByRole('button', { name: /Zenith Systems/ }));
     expect(sheet).toHaveTextContent(
-      'Your cart has 3 items for Mehta Infotech. They stay saved for that firm. Switch to Zenith Systems?',
+      'Your cart has 3 items for Mehta Infotech. They stay saved for that Business Partner. Switch to Zenith Systems?',
     );
     await user.click(within(sheet).getByRole('button', { name: 'Stay' }));
     expect(calls.some((c) => c.key === 'POST /me/firm')).toBe(false);
@@ -422,25 +457,61 @@ describe('Switch firm (point 81): the firm name is the control', () => {
     expect(calls.find((c) => c.key === 'POST /me/firm')?.body).toEqual({ firmId: ID(2) });
   });
 
-  it('a failed switch: the sheet stays and says so', async () => {
+  it('an empty cart switches at once (no question), the tapped row says "Switching…" meanwhile', async () => {
+    const user = await open('#home', many(), [
+      [/^GET \/cart$/, cart(0)],
+      [/^POST \/me\/firm$/, NEVER],
+    ]);
+    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    const sheet = screen.getByRole('dialog', { name: TITLE });
+    await user.click(within(sheet).getByRole('button', { name: /Kiran Traders/ }));
+    expect(sheet).not.toHaveTextContent(/Your cart has/);
+    const row = within(sheet).getByRole('button', { name: /Kiran Traders/ });
+    await waitFor(() => expect(row).toHaveAttribute('aria-busy', 'true'));
+    expect(row).toHaveTextContent('Switching…');
+    for (const b of within(sheet)
+      .getAllByRole('button')
+      .filter((x) => x.classList.contains('fs-row')))
+      expect(b).toBeDisabled();
+    expect(calls.find((c) => c.key === 'POST /me/firm')?.body).toEqual({ firmId: ID(4) });
+  });
+
+  it('a failed switch: the sheet stays, says so, and the rows can be tapped again', async () => {
     const user = await open('#home', many(), [
       [/^GET \/cart$/, cart(0)],
       [/^POST \/me\/firm$/, { status: 500, body: { code: 'internal', message: 'x' } }],
     ]);
-    await user.click(screen.getAllByRole('button', { name: /Choose firm$/ })[0]!);
+    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
     await user.click(screen.getByRole('button', { name: /Kiran Traders/ }));
-    const sheet = screen.getByRole('dialog', { name: 'Choose firm' });
+    const sheet = screen.getByRole('dialog', { name: TITLE });
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(
-      'The firm was not switched. Try again.',
+      'Could not switch the Business Partner. Try again.',
     );
+    const row = within(sheet).getByRole('button', { name: /Kiran Traders/ });
+    expect(row).not.toBeDisabled();
+    expect(row).not.toHaveTextContent('Switching…');
   });
 
-  it('You: "Switch firm" above Log out with the current firm under it, opening the same sheet', async () => {
+  it('You: a Business Partner card under the hello (name, code, role, Switch), opening the same sheet; none above Log out', async () => {
     const user = await open('#account', many(), [[/^GET \/cart$/, cart(0)]]);
-    const row = await screen.findByRole('button', { name: /Switch firm/ });
-    expect(row).toHaveTextContent('Switch firmMehta Infotech');
-    expect(row.nextElementSibling).toHaveTextContent('Log out');
-    await user.click(row);
-    expect(screen.getByRole('dialog', { name: 'Choose firm' })).toBeInTheDocument();
+    const card = await screen.findByRole('button', { name: /Switch Business Partner/ });
+    expect(card).toHaveClass('you-partner');
+    expect(card).toHaveAccessibleName(
+      'Business Partner: Mehta Infotech, C-DEV-0001, Owner. Switch Business Partner',
+    );
+    expect(card.querySelector('.yp-name')).toHaveTextContent('Mehta Infotech');
+    expect(card.querySelector('.yp-meta')).toHaveTextContent('C-DEV-0001');
+    expect(card.querySelector('.fs-role')).toHaveTextContent('Owner');
+    expect(card.querySelector('.yp-go')).toHaveTextContent('Switch');
+    // placed right after the hello, before the shortcuts
+    expect(card.previousElementSibling).toHaveClass('you-head');
+    // the hello does not repeat the name when the card shows it
+    expect(document.querySelector('.you-sub')).toHaveTextContent(
+      'Signed in with mobile ending 0000.',
+    );
+    expect(document.querySelector('.you-sub')).not.toHaveTextContent('Mehta Infotech');
+    expect(document.querySelector('.you-logout')).not.toHaveTextContent(/Switch/);
+    await user.click(card);
+    expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
   });
 });

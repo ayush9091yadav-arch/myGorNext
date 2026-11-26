@@ -96,7 +96,7 @@ export function DeliverToRow({
       {onPress ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${label}. Switch firm`}
+          accessibilityLabel={`${label}. Switch Business Partner`}
           accessibilityState={{ expanded: !!expanded }}
           onPress={onPress}
           style={b.deliverMain}

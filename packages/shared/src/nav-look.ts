@@ -1,3 +1,4 @@
+import type { Role } from './roles.js';
 import { BUSY_TEXT } from './busy.js';
 
 /**
@@ -72,21 +73,45 @@ export interface FirmRowView {
   name: string;
   /** "Bardoli · C000123": only the parts the API sent; '' when none. */
   sub: string;
+  /** Ruling 446: the person's role there as a badge ("Owner"); '' when /me sent none. */
+  role: string;
   current: boolean;
 }
+
+/** Ruling 446: the role badge's words (the same as the web's ROLE_NAME). */
+export const ROLE_LABEL: Readonly<Record<Role, string>> = {
+  owner: 'Owner',
+  accounts: 'Accounts',
+  purchaser: 'Purchaser',
+  viewer: 'Viewer',
+};
+
+/**
+ * Ruling 446 (owner 26-11-2026: "Switch firm in You is not looking proper"): the switcher speaks
+ * of a "Business Partner", never a "firm" (owner 26-11-2026). Code names and API fields keep
+ * `firm`.
+ */
+export const SWITCH_TITLE = 'Switch Business Partner';
+export const SWITCH_SEARCH = 'Search your Business Partners';
+export const SWITCH_NONE = 'No Business Partner matches.';
+/** The tapped row's words while the switch runs. */
+export const SWITCHING = 'Switching…';
+/** The sheet's one line under the title. */
+export const partnerCountText = (n: number): string => `You can work for ${n} Business Partners.`;
 
 /**
  * The "Choose firm" rows: the current firm first, the others A to Z by name. The sub line has
  * only what the API sent (city, code); nothing is made up.
  */
 export function firmRows(
-  firms: readonly { id: string; name: string; code?: string; city?: string }[],
+  firms: readonly { id: string; name: string; code?: string; city?: string; role?: Role }[],
   currentId: string,
 ): FirmRowView[] {
   const row = (f: (typeof firms)[number]): FirmRowView => ({
     id: f.id,
     name: f.name,
     sub: [f.city, f.code].filter((x): x is string => !!x).join(' · '),
+    role: f.role ? ROLE_LABEL[f.role] : '',
     current: f.id === currentId,
   });
   const cur = firms.filter((f) => f.id === currentId).map(row);
@@ -110,7 +135,7 @@ export function firmMatches(r: FirmRowView, term: string): boolean {
  */
 export function switchConfirmText(units: number, current: string, other: string): string {
   const one = units === 1;
-  return `Your cart has ${units} ${one ? 'item' : 'items'} for ${current}. ${one ? 'It stays' : 'They stay'} saved for that firm. Switch to ${other}?`;
+  return `Your cart has ${units} ${one ? 'item' : 'items'} for ${current}. ${one ? 'It stays' : 'They stay'} saved for that Business Partner. Switch to ${other}?`;
 }
 
 /** The toast after a switch ("Now showing <firm>" while ordering is off). */
@@ -121,4 +146,4 @@ export const switchedText = (firm: string, ordering = true): string =>
 export const SWITCH_TOAST_MS = 4000;
 
 /** What the sheet says when the switch fails. */
-export const SWITCH_FAILED = 'The firm was not switched. Try again.';
+export const SWITCH_FAILED = 'Could not switch the Business Partner. Try again.';

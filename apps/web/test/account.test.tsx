@@ -283,7 +283,7 @@ describe('login steps', () => {
 describe('shell', () => {
   it('switch firm is hidden for single-firm users', async () => {
     await signedIn();
-    expect(screen.queryByRole('button', { name: /Choose firm$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Switch Business Partner$/ })).toBeNull();
   });
 
   it('switch firm lists the other firms and reloads me', async () => {
@@ -298,8 +298,8 @@ describe('shell', () => {
       'POST /me/firm': [ok({ firm: FIRM_B, role: 'viewer' })],
       'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' }, role: 'viewer' })],
     });
-    await user.click(screen.getAllByRole('button', { name: /Choose firm$/ })[0]!);
-    await user.click(screen.getByRole('button', { name: 'Shree Agencies' }));
+    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    await user.click(screen.getByRole('button', { name: /^Shree Agencies,/ }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent('Shree Agencies'));
     expect(sent('POST', '/me/firm')[0]?.body).toEqual({ firmId: FIRM_B.id });
     expect(sent('GET', '/me')).toHaveLength(2);

@@ -163,8 +163,8 @@ describe('team card on Home', () => {
       'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
       'GET /team': [b.reply],
     });
-    await user.click(screen.getAllByRole('button', { name: /Choose firm$/ })[0]!);
-    await user.click(screen.getByRole('button', { name: FIRM_B.name }));
+    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    await user.click(screen.getByRole('button', { name: (n) => n.startsWith(`${FIRM_B.name},`) }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
     expect(screen.queryByText('Ravi Sample')).toBeNull();
     b.release();
