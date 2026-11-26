@@ -66,6 +66,8 @@ const MAP: [string, string | number][] = [
   ['--btn-secondary', t.btnSecondary],
   ['--btn-secondary-edge', t.btnSecondaryEdge],
   ['--btn-secondary-pressed', t.btnSecondaryPressed],
+  ['--link', t.link], // Ruling 452
+  ['--link-hover', t.linkPressed],
   ['--surface', t.surface],
   ['--band', t.band],
   ['--amber-500', t.amber500],

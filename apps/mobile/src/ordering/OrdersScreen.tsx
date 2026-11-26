@@ -18,7 +18,9 @@ import {
   shipToLabel,
   type ChangeRequestType,
   type OrderDetail,
+  type OrderState,
   type OrderSummary,
+  type OrderTone,
   type OrderTrackerStep,
   ORDER_STATE_TONE,
   statusEdge,
@@ -32,7 +34,7 @@ import { BuyAgainButton, runBuyAgain } from './BuyAgain';
 import { OrderingContext } from './context';
 import { byName, unitsText } from './model';
 import { PickupBlockText } from './Delivery';
-import { Block, Btn, Row, StateBadge, o } from './ui';
+import { Block, Btn, Row, o } from './ui';
 import { useUsageView } from '../usage';
 import { OrderHelp } from './OrderHelp';
 import { SkeletonListRows } from '../ui/Skeleton';
@@ -43,7 +45,40 @@ const when = (iso: string): string => {
   return `${p.date}, ${p.time}`;
 };
 
-/** The orders list, hook-free: newest first, firm-wide, with who placed each (Ruling 255). */
+/** Ruling 452: the words' colour for each tone (the dot takes the status colour). */
+const TONE_TEXT: Readonly<Record<OrderTone, string>> = {
+  grey: t.ink700,
+  amber: t.amber800,
+  green: t.green700,
+  billed: t.green700,
+  red: t.red700,
+};
+
+/**
+ * An order's state, Ruling 452 (owner 26-11, "looks like AI slop"; was a filled chip): a small
+ * dot in the status colour (✓ once billed) and the words in the tone's colour. Pure.
+ */
+export function StatusText({ state }: { state: OrderState }) {
+  const tone = ORDER_STATE_TONE[state];
+  return (
+    <View style={l.status} testID={`chip-${tone}`}>
+      {tone === 'billed' ? (
+        <Icon name="check" size={14} color={TONE_TEXT[tone]} />
+      ) : (
+        <View style={[l.dot, { backgroundColor: statusEdge(tone) }]} />
+      )}
+      <Text style={[l.statusText, { color: TONE_TEXT[tone] }]}>{ORDER_STATE_LABELS[state]}</Text>
+    </View>
+  );
+}
+
+/**
+ * The orders list, hook-free: newest first, firm-wide, with who placed each (Ruling 255). Ruling
+ * 452 (after Amazon's "Your Orders"; was a card per order with a coloured edge, Ruling 430): one
+ * white list parted by hairlines. A row: the first product's photo when there is one, the
+ * reference with the total on the right (tabular figures), the state as a dot and words with the
+ * day, then who sent it, products and units; Buy again under the words.
+ */
 export function OrdersView({
   items,
   onOpen,
@@ -57,7 +92,7 @@ export function OrdersView({
   return (
     <>
       <View style={o.head}>
-        <Text style={o.title} accessibilityRole="header">
+        <Text style={[o.title, l.title]} accessibilityRole="header">
           Your orders
         </Text>
         <Text style={o.sub}>Order requests of your firm from the last 180 days</Text>
@@ -67,39 +102,50 @@ export function OrdersView({
           <Text style={o.body}>No order requests yet.</Text>
         </Block>
       ) : (
-        items.map((x) => (
-          <View
-            key={x.id}
-            style={[l.cardBox, { borderLeftColor: statusEdge(ORDER_STATE_TONE[x.state]) }]}
-          >
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={`Order ${x.ref}`}
-              onPress={() => onOpen(x.id)}
-              style={l.card}
-            >
-              <View style={l.top}>
-                <Text style={l.ref}>{x.ref}</Text>
-                <StateBadge state={x.state} />
-              </View>
-              <View style={l.photos}>
-                {x.photos.map((p) => (
-                  <View key={p.id} style={l.photo}>
-                    <Photo id={p.id} />
+        <View style={l.list} accessibilityLabel="Your order requests">
+          {items.map((x, i) => {
+            const photo = x.photos[0];
+            const by = byName(x.placedBy);
+            return (
+              <View key={x.id} style={l.item}>
+                {i > 0 && <View style={l.hair} />}
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={`Order ${x.ref}`}
+                  onPress={() => onOpen(x.id)}
+                  style={({ pressed }) => [l.card, pressed && l.pressed]}
+                >
+                  {photo && (
+                    <View style={l.photo}>
+                      <Photo id={photo.id} />
+                    </View>
+                  )}
+                  <View style={o.grow}>
+                    <View style={l.top}>
+                      <Text style={l.ref} numberOfLines={1}>
+                        {x.ref}
+                      </Text>
+                      <Text style={l.amount}>{rupees(x.totalInclGst)}</Text>
+                    </View>
+                    <View style={l.stateRow}>
+                      <StatusText state={x.state} />
+                      <Text style={o.sub}>{istParts(x.createdAt).date}</Text>
+                    </View>
+                    <Text style={o.sub}>
+                      {`${by !== '' ? `By${by.slice(3)} · ` : ''}${x.lineCount} ${
+                        x.lineCount === 1 ? 'product' : 'products'
+                      } · ${unitsText(x.units)}`}
+                    </Text>
                   </View>
-                ))}
+                  <Icon name="chevron" size={16} color={t.ink500} />
+                </Pressable>
+                {buyAgain && (
+                  <View style={[l.rowBuy, photo !== undefined && l.rowBuyIn]}>{buyAgain(x)}</View>
+                )}
               </View>
-              <Row
-                k={`${unitsText(x.units)} · placed ${when(x.createdAt)}`}
-                v={rupees(x.totalInclGst)}
-              />
-              {byName(x.placedBy) !== '' && (
-                <Text style={o.sub}>By{byName(x.placedBy).slice(3)}</Text>
-              )}
-            </Pressable>
-            {buyAgain && <View style={l.rowBuy}>{buyAgain(x)}</View>}
-          </View>
-        ))
+            );
+          })}
+        </View>
       )}
     </>
   );
@@ -198,7 +244,7 @@ export function OrderView({
   return (
     <>
       <View style={o.head}>
-        <Text style={o.title} accessibilityRole="header">
+        <Text style={[o.title, l.title]} accessibilityRole="header">
           Order {d.ref}
         </Text>
         <Text style={o.sub}>
@@ -207,7 +253,7 @@ export function OrderView({
           {d.partnerRef ? ` · Your reference ${d.partnerRef}` : ''}
         </Text>
         <View style={l.state}>
-          <StateBadge state={d.state} />
+          <StatusText state={d.state} />
         </View>
         <Text style={o.body}>{ORDER_STATE_NOTES[d.state]}</Text>
         {d.pickup ? (
@@ -311,7 +357,7 @@ export function OrderView({
             >
               <Text style={l.invText}>IN {x.number}</Text>
               <Text style={o.sub}>{formatDmy(x.date)}</Text>
-              <Text style={o.link}>Open in Documents</Text>
+              <Text style={l.link}>Open in Documents</Text>
             </Pressable>
           ))}
         </Block>
@@ -345,7 +391,7 @@ export function OrderView({
             </Text>
             {note.ok && note.cart && onCart && (
               <Pressable accessibilityRole="link" onPress={onCart} style={l.cartLink} hitSlop={6}>
-                <Text style={o.link}>Go to cart</Text>
+                <Text style={l.link}>Go to cart</Text>
               </Pressable>
             )}
           </View>
@@ -599,23 +645,52 @@ export function OrderScreen({
 
 const l = StyleSheet.create({
   ready: { fontFamily: fontFamily.semibold, color: t.green700 },
-  // Ruling 430: each order a white card with a 4 px status edge by its state's tone
-  cardBox: {
-    marginHorizontal: 12,
-    marginTop: 10,
-    overflow: 'hidden',
-    borderLeftWidth: 4,
-    borderRadius: r.card,
-    backgroundColor: t.surface,
+  // Ruling 452: one white list of orders parted by hairlines (inset to the words)
+  title: { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 26 },
+  list: { backgroundColor: t.surface },
+  item: { backgroundColor: t.surface },
+  hair: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: t.line300,
   },
-  card: { gap: 6, padding: 16, backgroundColor: t.surface },
-  rowBuy: { paddingHorizontal: 16, paddingBottom: 14 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: TARGET,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  pressed: { backgroundColor: t.btnSecondaryPressed },
+  rowBuy: { paddingHorizontal: 16, paddingBottom: 14, marginTop: -6 },
+  rowBuyIn: { paddingLeft: 16 + 64 + 12 },
+  top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  ref: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  amount: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
+  stateRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 10,
+    marginTop: 3,
+    marginBottom: 2,
+  },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18 },
+  link: { fontFamily: fontFamily.medium, fontSize: 14, color: t.link },
   noteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
   cartLink: { minHeight: TARGET, justifyContent: 'center' },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  ref: { fontFamily: fontFamily.bold, fontSize: 16, letterSpacing: 0.5, color: t.ink900 },
-  photos: { flexDirection: 'row', gap: 8 },
-  photo: { width: 56 },
+  photo: { width: 64 },
   state: { marginTop: 12, marginBottom: 6 },
   step: { flexDirection: 'row', gap: 12 },
   rail: { width: 24, alignItems: 'center' },
@@ -646,15 +721,10 @@ const l = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
-  brand: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 11,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: t.ink700,
-  },
+  // Ruling 452: the brand as plain grey words (no spaced capitals)
+  brand: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   name: { fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
-  outcome: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.amber800 },
+  outcome: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   declined: { color: t.red700 },
   total: { marginTop: 10 },
   addrName: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },

@@ -93,32 +93,39 @@ export function OrderingForRow({
 const rowLabel = (x: FirmRowView) =>
   [x.name, x.sub, x.role, x.current ? 'current' : ''].filter(Boolean).join(', ');
 
-/** The role badge (Ruling 446). */
-function RoleBadge({ role }: { role: string }) {
+/**
+ * The role as plain grey words after a small dot (Ruling 452: no badge). The dot is drawn, not
+ * typed, so a screen reader reads the code and the role, not "dot".
+ */
+function RoleText({ role }: { role: string }) {
   return (
-    <View style={f.badge}>
-      <Text style={f.badgeText}>{role}</Text>
-    </View>
+    <>
+      <View style={f.dot} />
+      <Text style={f.rowSub}>{role}</Text>
+    </>
   );
 }
 
 /**
- * One "Switch Business Partner" row (Ruling 446): 64 pt or more, a building tile, the 15 pt
- * bold name on two lines at most, "City · Code" and the role badge under it; the current one
- * tinted with a green edge and ✓ "Current", the tapped one "Switching…", the others a chevron.
- * Pure.
+ * One "Switch Business Partner" row (Ruling 446; Ruling 452, owner 26-11 "looks like AI slop":
+ * a row of one plain list, parted by a hairline, no tile, no badge, no tint): 56 pt or more, the
+ * 15 pt name on two lines at most, "code · role" in grey under it; the current one with ✓
+ * "Current", the tapped one "Switching…", the others a grey chevron. Pure.
  */
 export function FirmRow({
   row,
   busy,
   switching,
   onPick,
+  first = false,
 }: {
   row: FirmRowView;
   busy: boolean;
   /** This row is the one being switched to. */
   switching: boolean;
   onPick: (r: FirmRowView) => void;
+  /** The first row draws no hairline above it. */
+  first?: boolean;
 }) {
   return (
     <Pressable
@@ -127,12 +134,14 @@ export function FirmRow({
       accessibilityState={{ selected: row.current, disabled: row.current || busy, busy: switching }}
       disabled={row.current || busy}
       onPress={() => onPick(row)}
-      android_ripple={{ color: '#EAEDED' }}
-      style={[f.row, row.current && f.rowCurrent, busy && !row.current && !switching && f.rowWait]}
+      android_ripple={{ color: t.btnSecondaryPressed }}
+      style={({ pressed }) => [
+        f.row,
+        pressed && f.rowPressed,
+        busy && !row.current && !switching && f.rowWait,
+      ]}
     >
-      <View style={f.tile}>
-        <Icon name="building" size={20} color={t.amber800} />
-      </View>
+      {!first && <View style={f.hair} />}
       <View style={f.grow}>
         <Text style={f.rowName} numberOfLines={2}>
           {row.name}
@@ -140,7 +149,12 @@ export function FirmRow({
         {(row.sub !== '' || row.role !== '') && (
           <View style={f.meta}>
             {row.sub !== '' && <Text style={f.rowSub}>{row.sub}</Text>}
-            {row.role !== '' && <RoleBadge role={row.role} />}
+            {row.role !== '' &&
+              (row.sub !== '' ? (
+                <RoleText role={row.role} />
+              ) : (
+                <Text style={f.rowSub}>{row.role}</Text>
+              ))}
           </View>
         )}
       </View>
@@ -155,7 +169,7 @@ export function FirmRow({
           <Text style={f.busyText}>{SWITCHING}</Text>
         </View>
       ) : (
-        <Icon name="chevron" size={16} color={t.ink600} />
+        <Icon name="chevron" size={16} color={t.ink500} />
       )}
     </Pressable>
   );
@@ -245,9 +259,10 @@ export function FirmSheetBody({
             </View>
           )}
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={f.list}>
-            {shown.map((x) => (
+            {shown.map((x, i) => (
               <FirmRow
                 key={x.id}
+                first={i === 0}
                 row={x}
                 busy={v.busy}
                 switching={v.busy && v.target === x.id}
@@ -329,9 +344,10 @@ export function FirmSheet({
 }
 
 /**
- * Ruling 446: You's Business Partner card under the hello (2+ only; one sees the name in the
- * hello and nothing to tap, Ruling 433): the name on two lines at most, the code and the role
- * badge, and "Switch ›"; it opens the same sheet. Pure.
+ * Ruling 446: You's Business Partner row under the hello (2+ only; one sees the name in the
+ * hello and nothing to tap, Ruling 433). Ruling 452: a plain white row, no tile or badge: a grey
+ * "Business Partner", the name on two lines at most, "code · role" in grey, and "Switch ›" in the
+ * link colour; it opens the same sheet. Pure.
  */
 export function PartnerCard({
   me,
@@ -346,12 +362,9 @@ export function PartnerCard({
       accessibilityRole="button"
       accessibilityLabel={`Business Partner: ${me.firm.name}, ${me.firm.code}, ${role}. ${SWITCH_TITLE}`}
       onPress={onPress}
-      android_ripple={{ color: '#EAEDED' }}
-      style={f.card}
+      android_ripple={{ color: t.btnSecondaryPressed }}
+      style={({ pressed }) => [f.card, pressed && f.rowPressed]}
     >
-      <View style={f.tile}>
-        <Icon name="building" size={20} color={t.amber800} />
-      </View>
       <View style={f.grow}>
         <Text style={f.cardLabel}>Business Partner</Text>
         <Text style={f.cardName} numberOfLines={2}>
@@ -359,12 +372,12 @@ export function PartnerCard({
         </Text>
         <View style={f.meta}>
           <Text style={f.rowSub}>{me.firm.code}</Text>
-          <RoleBadge role={role} />
+          <RoleText role={role} />
         </View>
       </View>
       <View style={f.cardGo}>
         <Text style={f.cardGoText}>Switch</Text>
-        <Icon name="chevron" size={14} color={t.amber800} />
+        <Icon name="chevron" size={14} color={t.link} />
       </View>
     </Pressable>
   );
@@ -449,9 +462,17 @@ const f = StyleSheet.create({
     gap: 8,
     paddingLeft: 16,
     paddingRight: 4,
-    paddingBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.line300,
   },
-  title: { marginTop: 8, fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 22, color: INK },
+  title: {
+    marginTop: 10,
+    fontFamily: fontFamily.semibold,
+    fontSize: 17,
+    lineHeight: 22,
+    color: INK,
+  },
   lede: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: GREY },
   close: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   search: {
@@ -460,51 +481,42 @@ const f = StyleSheet.create({
     gap: 8,
     minHeight: TARGET,
     marginHorizontal: 16,
-    marginBottom: 12,
+    marginTop: 12,
+    marginBottom: 4,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: 8,
+    borderColor: t.ink500,
+    borderRadius: r.search,
   },
   searchInput: { flex: 1, fontFamily: fontFamily.regular, fontSize: 16, color: INK },
   grow: { flex: 1, minWidth: 0 },
-  list: { gap: 8, paddingHorizontal: 16, paddingBottom: 4 },
+  list: { paddingBottom: 4 },
+  // Ruling 452: one plain list; a hairline inset to the words parts the rows
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     minHeight: 56,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: r.tile,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     backgroundColor: t.surface,
   },
-  rowCurrent: { borderWidth: 2, borderColor: t.green700, backgroundColor: '#F0F8F5' },
-  rowWait: { opacity: 0.6 },
-  tile: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: t.amber100,
+  rowPressed: { backgroundColor: t.btnSecondaryPressed },
+  rowWait: { opacity: 0.5 },
+  hair: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: t.line300,
   },
-  rowName: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 19, color: INK },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 3 },
-  rowSub: { fontFamily: fontFamily.regular, fontSize: 13, color: GREY },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 1,
-    borderRadius: r.badge,
-    borderWidth: 1,
-    borderColor: t.line300,
-    backgroundColor: '#F5F5F5',
-  },
-  badgeText: { fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 18, color: INK },
+  rowName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: INK },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 },
+  rowSub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: GREY },
+  dot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: GREY },
   current: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  currentText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.green700 },
+  currentText: { fontFamily: fontFamily.medium, fontSize: 13, color: t.ink700 },
   busyText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   none: { paddingVertical: 16, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
   card: {
@@ -515,16 +527,16 @@ const f = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 4,
     marginBottom: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: t.line300,
+    paddingVertical: 12,
+    paddingLeft: 16,
+    paddingRight: 12,
     borderRadius: r.card,
     backgroundColor: t.surface,
   },
-  cardLabel: { fontFamily: fontFamily.regular, fontSize: 12, color: GREY },
+  cardLabel: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: GREY },
   cardName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: INK },
   cardGo: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: TARGET },
-  cardGoText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.amber800 },
+  cardGoText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.link },
   ask: { gap: 10, paddingHorizontal: 16, paddingTop: 0 },
   askText: {
     marginBottom: 6,
@@ -551,11 +563,8 @@ const f = StyleSheet.create({
     marginTop: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderWidth: 1,
-    borderLeftWidth: 4,
-    borderColor: t.red700,
     borderRadius: 8,
-    backgroundColor: '#FFF5F5',
+    backgroundColor: t.red50,
   },
   errorText: {
     flex: 1,

@@ -80,9 +80,10 @@ const rowLabel = (r: FirmRowView) =>
 /**
  * Ruling 446 (owner 26-11-2026, "Switch firm in You is not looking proper"; redoes the sheet of
  * Ruling 433): "Switch Business Partner", in the manner of Amazon's "Switch accounts". One line
- * under the title says how many there are. Each row: a building tile, the name (two lines at
- * most, the full name in its title), the city and code, the role badge; the current one first,
- * tinted, with ✓ "Current"; the others A to Z with a chevron. A tap switches at once, or asks
+ * under the title says how many there are. Ruling 452 (owner 26-11, "looks like AI slop"): one
+ * plain list with hairlines, no tile, no badge, no tint. Each row: the name (two lines at most,
+ * the full name in its title), then the city and code and the role as plain grey text; the
+ * current one first with ✓ "Current"; the others A to Z with a chevron. A tap switches at once, or asks
  * first while the cart has items (the cart stays saved for its Business Partner). While the
  * switch runs the tapped row says "Switching…" and every row waits; a failure says so in the
  * sheet and the rows can be tapped again. A search box from six. Closes by ✕, a tap outside or
@@ -194,9 +195,6 @@ export function FirmSheet({
                     disabled={r.current || busy}
                     onClick={() => pick({ id: r.id, name: r.name })}
                   >
-                    <span className="fs-tile" aria-hidden="true">
-                      <Icon name="building" size={20} />
-                    </span>
                     <span className="fs-row-text">
                       <span className="fs-row-name" title={r.name}>
                         {r.name}
@@ -240,9 +238,10 @@ export function FirmSheet({
 }
 
 /**
- * Ruling 446: You's Business Partner card, right under the hello (2+ Business Partners only;
- * one sees the name in the hello and nothing to tap, Ruling 433). The name (two lines at most),
- * the code and the role badge, and "Switch ›"; it opens the same sheet.
+ * Ruling 446: You's Business Partner row, right under the hello (2+ Business Partners only;
+ * one sees the name in the hello and nothing to tap, Ruling 433). Ruling 452: a plain white row,
+ * no tile or badge: "Business Partner", the name (two lines at most), "code · role" in grey, and
+ * "Switch ›" in the link colour; it opens the same sheet.
  */
 export function PartnerCard({ me, onOpen }: { me: Me; onOpen: () => void }) {
   const role = ROLE_LABEL[me.role];
@@ -254,9 +253,6 @@ export function PartnerCard({ me, onOpen }: { me: Me; onOpen: () => void }) {
       aria-label={`Business Partner: ${me.firm.name}, ${me.firm.code}, ${role}. ${SWITCH_TITLE}`}
       onClick={onOpen}
     >
-      <span className="fs-tile" aria-hidden="true">
-        <Icon name="building" size={20} />
-      </span>
       <span className="yp-text">
         <span className="yp-label">Business Partner</span>
         <span className="yp-name" title={me.firm.name}>

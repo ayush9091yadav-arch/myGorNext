@@ -1062,20 +1062,22 @@ h2[tabindex='-1']:focus {
 .help-card:hover {
   border-color: var(--ink-500);
 }
+/* Ruling 452: the phone as a plain line icon, no tinted tile (the card's words carry it) */
 .help-ic {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-tile);
-  background: var(--amber-100);
+  width: 24px;
+  height: 24px;
+  color: var(--ink-700);
 }
 .help-text {
   flex: 1;
   font-size: 15px;
+  line-height: 20px;
 }
 .help-text b {
-  font-weight: 700;
+  font-weight: 600;
 }
 .help-go {
   color: var(--ink-700);
@@ -4256,8 +4258,10 @@ button.firm-line {
 }
 
 /* Ruling 446: "Switch Business Partner", a bottom sheet on a phone (grab handle, room for the
-   home bar), a centred 420 px dialog on a computer. Amazon's "Switch accounts": tiles, the
-   current one tinted with ✓ Current, the others with a chevron. */
+   home bar), a centred 420 px dialog on a computer. Ruling 452 (owner 26-11, "looks like AI
+   slop"): one plain list parted by hairlines, the way a settings list or Amazon's "Switch
+   accounts" reads; no tile, no badge, no tinted card. The current one is first with a ✓ and
+   "Current"; the others a grey chevron. Type does the work: the name 15/600, the rest 13 grey. */
 .fs-scrim {
   position: fixed;
   inset: 0;
@@ -4272,14 +4276,14 @@ button.firm-line {
   flex-direction: column;
   width: 100%;
   max-height: 85vh;
-  padding: 8px 0 calc(16px + var(--sa-bot));
+  padding: 8px 0 calc(12px + var(--sa-bot));
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--card-bg);
   box-shadow: var(--shadow-pop);
 }
 .fs-grab {
   align-self: center;
-  width: 40px;
+  width: 36px;
   height: 4px;
   margin-bottom: 4px;
   border-radius: 2px;
@@ -4290,22 +4294,24 @@ button.firm-line {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 8px 12px var(--gut);
+  padding: 4px 4px 8px var(--gut);
+  border-bottom: 1px solid var(--line-200);
 }
 .fs-head-text {
   min-width: 0;
-  padding-top: 8px;
+  padding-top: 10px;
 }
 .fs-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
   line-height: 22px;
 }
 .fs-lede {
   margin: 2px 0 0;
   font-size: 13px;
-  color: #565959;
+  line-height: 18px;
+  color: var(--color-text-muted);
 }
 .fs-close {
   display: grid;
@@ -4320,36 +4326,47 @@ button.firm-line {
   cursor: pointer;
 }
 .fs-close:hover {
-  background: var(--tile-50);
+  background: var(--color-surface-2);
 }
 .fs-search {
   position: relative;
   display: flex;
   align-items: center;
-  margin: 0 var(--gut) 12px;
+  margin: 12px var(--gut) 4px;
 }
 .fs-search .ic {
   position: absolute;
   left: 12px;
-  color: var(--ink-700);
+  color: var(--ink-600);
 }
 .fs-search input {
   width: 100%;
   height: 44px;
   padding: 0 12px 0 38px;
-  border: 1px solid var(--btn-secondary-edge);
+  border: 1px solid var(--color-input-edge);
   border-radius: var(--r-search);
   font: inherit;
   font-size: 16px;
 }
 .fs-list {
-  display: grid;
   flex: 1;
-  gap: 8px;
   margin: 0;
-  padding: 0 var(--gut) 4px;
+  padding: 0;
   overflow-y: auto;
   list-style: none;
+}
+/* a hairline between rows, inset to the text like a settings list */
+.fs-list > li {
+  position: relative;
+}
+.fs-list > li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--gut);
+  height: 1px;
+  background: var(--line-200);
 }
 .fs-row {
   display: flex;
@@ -4357,10 +4374,9 @@ button.firm-line {
   gap: 12px;
   width: 100%;
   min-height: 56px;
-  padding: 8px 12px;
-  border: 1px solid var(--line-300);
-  border-radius: 10px;
-  background: var(--card-bg);
+  padding: 10px var(--gut);
+  border: 0;
+  background: none;
   color: var(--ink-900);
   font: inherit;
   text-align: left;
@@ -4368,65 +4384,52 @@ button.firm-line {
 }
 @media (hover: hover) {
   .fs-row:not(:disabled):hover {
-    border-color: var(--ink-500);
-    background: var(--tile-50);
+    background: var(--color-surface-2);
   }
+}
+.fs-row:not(:disabled):active {
+  background: var(--color-surface-2);
 }
 .fs-row:disabled {
   cursor: default;
 }
 .fs-row:disabled:not(.is-current):not([aria-busy]) {
-  opacity: 0.6;
-}
-.fs-row.is-current {
-  border-color: var(--status-ok);
-  background: #f0f8f5;
-  box-shadow: inset 0 0 0 1px var(--status-ok);
-}
-.fs-tile {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--amber-100);
-  color: var(--amber-800);
+  opacity: 0.5;
 }
 .fs-row-text {
   display: grid;
   flex: 1;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 .fs-row-name {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 19px;
+  line-height: 20px;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.fs-row-meta {
+.fs-row-meta,
+.yp-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
   font-size: 13px;
-  color: #565959;
-}
-.fs-role {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 4px;
-  background: var(--tile-50);
-  border: 1px solid var(--line-300);
-  color: var(--ink-900);
-  font-size: 12px;
-  font-weight: 600;
   line-height: 18px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* the role is plain grey words after a middle dot, not a badge */
+.fs-role {
+  color: var(--color-text-muted);
+}
+.fs-row-code + .fs-role::before,
+.yp-meta > span + .fs-role::before {
+  content: '·';
+  margin: 0 6px;
 }
 .fs-current,
 .fs-busy {
@@ -4435,11 +4438,11 @@ button.firm-line {
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--status-ok);
-}
-.fs-busy {
+  font-weight: 500;
   color: var(--ink-700);
+}
+.fs-current .ic {
+  color: var(--status-ok);
 }
 .fs-spin {
   width: 16px;
@@ -4461,14 +4464,14 @@ button.firm-line {
 }
 .fs-go {
   flex: none;
-  color: var(--ink-600);
+  color: var(--ink-500);
 }
 .fs-none {
-  padding: 16px 0;
+  padding: 16px var(--gut);
   color: var(--ink-600);
 }
 .fs-ask {
-  padding: 0 var(--gut) 4px;
+  padding: 12px var(--gut) 4px;
 }
 .fs-ask-text {
   margin: 0 0 16px;
@@ -4497,22 +4500,23 @@ button.firm-line {
   font-weight: 600;
   cursor: pointer;
 }
+/* the failure: red words with the alert mark on a faint red ground, no stripe */
 .fs-error {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 12px var(--gut) 0;
+  margin: 8px var(--gut) 0;
   padding: 10px 12px;
-  border: 1px solid var(--red-700);
-  border-left-width: 4px;
   border-radius: 8px;
-  background: #fff5f5;
+  background: var(--red-50);
   color: var(--red-700);
   font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
 }
 .fs-error .ic {
   flex: none;
+  margin-top: 1px;
 }
 @media (min-width: 768px) {
   .fs-scrim {
@@ -4521,7 +4525,7 @@ button.firm-line {
   .fs-sheet {
     width: 420px;
     max-height: 75vh;
-    padding-bottom: 16px;
+    padding-bottom: 8px;
     border-radius: var(--r-sheet);
   }
   .fs-grab {
@@ -4529,25 +4533,28 @@ button.firm-line {
   }
 }
 
-/* Ruling 446: You's Business Partner card under the hello (2+ only): name, code, role, Switch */
+/* Ruling 446: You's Business Partner row under the hello (2+ only). Ruling 452: a plain white
+   row like the shortcuts under it: a small grey "Business Partner", the name, "code · role" in
+   grey, and "Switch" in the link colour; no tile, no badge, no border. */
 .you-partner {
   display: flex;
   align-items: center;
   gap: 12px;
   width: calc(100% - 2 * var(--gut));
   min-height: 56px;
-  margin: 8px var(--gut) 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--line-300);
+  margin: 12px var(--gut) 0;
+  padding: 12px 8px 12px 16px;
+  border: 0;
   border-radius: var(--r-card);
   background: var(--card-bg);
+  box-shadow: var(--shadow-card);
   color: var(--ink-900);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .you-partner:hover {
-  background: var(--tile-50);
+  background: var(--color-surface-2);
 }
 .yp-text {
   display: grid;
@@ -4556,8 +4563,9 @@ button.firm-line {
   min-width: 0;
 }
 .yp-label {
-  font-size: 12px;
-  color: #565959;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-muted);
 }
 .yp-name {
   display: -webkit-box;
@@ -4569,30 +4577,27 @@ button.firm-line {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.yp-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin-top: 2px;
-  font-size: 13px;
-  color: #565959;
-}
 .yp-go {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 2px;
   min-height: 44px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--amber-800);
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--link);
+}
+.you-partner:hover .yp-go {
+  color: var(--link-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 @media (min-width: 768px) {
   .you-partner {
     width: 100%;
     max-width: 560px;
-    margin: 12px 0 4px;
+    margin: 12px 0 0;
   }
 }
 

@@ -6,19 +6,19 @@ import { useOrdering } from '../orders/cart';
 import { Devices } from './Devices';
 import { PartnerCard, useFirmSwitch } from './FirmSwitch';
 import { formatAmount } from './format';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 import { HelpCard, SectionHeader } from './ui';
 import { clearAccountCache, useAccountQuery } from './useAccountQuery';
 import './phase4.css';
 
-/** Ruling 430: a grouped row, a 32 px tinted icon circle, the label and a chevron. */
-function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: string }) {
+/**
+ * Ruling 430, amended by Ruling 452 (owner 26-11, "looks like AI slop"): a grouped row with the
+ * label and a chevron; no tinted icon circle. The words are the row.
+ */
+function Shortcut({ href, label }: { href: string; label: string }) {
   return (
     <li>
       <a className="you-link" href={href}>
-        <span className="you-ic" aria-hidden="true">
-          <Icon name={icon} size={18} />
-        </span>
         <span className="you-label">{label}</span>
         <Icon name="chevron" size={16} className="you-go" />
       </a>
@@ -84,16 +84,14 @@ export function Account() {
       {multi && firms && <PartnerCard me={me} onOpen={firms.open} />}
 
       <ul className="you-links" aria-label="Shortcuts">
-        {seesOrders && <Shortcut href="#orders" icon="orders" label="Orders" />}
+        {seesOrders && <Shortcut href="#orders" label="Orders" />}
         {/* Ruling 400: every role's own Wish List. */}
-        <Shortcut href="#wishlist" icon="heart" label="Wish List" />
-        {can(me.role, 'letters.view') && <Shortcut href="#letters" icon="letter" label="Letters" />}
-        {me.features.deliveries && <Shortcut href="#deliveries" icon="box" label="Deliveries" />}
-        {me.features.messages && (
-          <Shortcut href="#message-settings" icon="bell" label="Message settings" />
-        )}
-        <Shortcut href="#devices" icon="devices" label="Devices" />
-        <Shortcut href="#report" icon="help" label="Report a problem" />
+        <Shortcut href="#wishlist" label="Wish List" />
+        {can(me.role, 'letters.view') && <Shortcut href="#letters" label="Letters" />}
+        {me.features.deliveries && <Shortcut href="#deliveries" label="Deliveries" />}
+        {me.features.messages && <Shortcut href="#message-settings" label="Message settings" />}
+        <Shortcut href="#devices" label="Devices" />
+        <Shortcut href="#report" label="Report a problem" />
       </ul>
 
       <div className="you-grid">
@@ -145,13 +143,13 @@ export function Account() {
       </div>
 
       <div className="you-logout">
+        {/* Ruling 452: a plain white row, as the shortcuts above */}
         <button
           type="button"
-          className="pill-link"
+          className="you-out"
           aria-busy={leaving ? 'true' : undefined}
           onClick={() => void doLogout()}
         >
-          <Icon name="logout" size={18} />
           Log out
         </button>
         {logoutError && (

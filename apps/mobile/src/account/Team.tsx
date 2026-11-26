@@ -7,7 +7,7 @@ import {
   type TeamCard,
   type TeamCategory,
 } from '@mygronext/shared';
-import { fontFamily, home, r, t, TARGET } from '../theme';
+import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
 import { HelpCard, SectionHeader, Sheet, s as ui } from './ui';
 import { useAccountQuery } from './useAccountQuery';
@@ -26,7 +26,7 @@ const lineText = (c: TeamCard) => `${c.line.label} ${formatPhone(c.line.phone)}`
 function TeamRow({ card }: { card: TeamCard }) {
   return (
     <View style={k.row}>
-      {/* Ruling 428: a 32 px tinted circle with the category's glyph */}
+      {/* Ruling 428, amended by 452: the category's glyph, plain */}
       <View style={k.ic}>
         <Icon
           name={
@@ -36,8 +36,8 @@ function TeamRow({ card }: { card: TeamCard }) {
                 ? 'tv'
                 : 'appliance'
           }
-          size={18}
-          color={home.icon}
+          size={20}
+          color={t.ink700}
         />
       </View>
       <View style={k.who}>
@@ -158,13 +158,12 @@ const k = StyleSheet.create({
     backgroundColor: t.surface,
   },
   who: { flex: 1, gap: 2 },
+  // Ruling 452: the category's glyph as a plain line icon, no tinted circle
   ic: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: home.iconBg,
   },
   cat: {
     fontFamily: fontFamily.semibold,

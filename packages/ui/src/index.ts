@@ -193,6 +193,9 @@ export const t = {
   btnSecondary: '#FFFFFF',
   btnSecondaryEdge: '#D5D9D9',
   btnSecondaryPressed: '#F7FAFA',
+  /** Ruling 452: links on You, the Switch Business Partner sheet and Orders (5.2:1 on white). */
+  link: '#007185',
+  linkPressed: '#005A6A',
 } as const;
 
 /**

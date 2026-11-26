@@ -4,9 +4,22 @@
  */
 import { vi } from 'vitest';
 
-type Style = Record<string, unknown> | Style[] | null | undefined | false;
+type Style =
+  | Record<string, unknown>
+  | Style[]
+  | ((x: { pressed: boolean }) => Style)
+  | null
+  | undefined
+  | false;
+/** A Pressable's style may be a function of its state: read it at rest ({ pressed: false }). */
 const flatten = (s: Style): Record<string, unknown> =>
-  Array.isArray(s) ? Object.assign({}, ...s.map(flatten)) : s ? { ...s } : {};
+  typeof s === 'function'
+    ? flatten(s({ pressed: false }))
+    : Array.isArray(s)
+      ? Object.assign({}, ...s.map(flatten))
+      : s
+        ? { ...s }
+        : {};
 
 export const rnMock = () => ({
   View: 'View',

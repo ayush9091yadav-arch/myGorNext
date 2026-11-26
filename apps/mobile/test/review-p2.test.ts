@@ -200,7 +200,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     expect(all(one).some((e) => e.props['name'] === 'chevron')).toBe(false);
   });
 
-  it('the sheet: title, count, current first tinted with ✓ Current, the rest A to Z with code and role badge', () => {
+  it('the sheet: title, count, current first with ✓ Current, the rest A to Z with code and role as plain text', () => {
     const onPick = vi.fn();
     const tree = body(view(), { onPick });
     const text = textOf(tree);
@@ -216,11 +216,21 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     expect(rows[0]?.props['disabled']).toBe(true);
     expect(rows[0]?.props['accessibilityState']).toMatchObject({ selected: true });
     expect(textOf(rows[0])).toMatch(/Current/);
-    // the current row is tinted with a green edge; the others are plain with a chevron
-    expect(flatten(rows[0]?.props['style'] as never)['borderColor']).toBe('#0B6B3A');
+    // Ruling 452 (was a tinted card with a green edge, Ruling 446): every row is a plain list row,
+    // no border, no tint, no tile; the current one says ✓ Current, the others a chevron
+    for (const r of rows) {
+      const st = flatten(r.props['style'] as never);
+      expect(st['borderWidth']).toBeUndefined();
+      expect(st['backgroundColor']).toBe('#FFFFFF');
+    }
+    // no amber tile behind a building icon in any row
+    for (const r of rows)
+      expect(
+        all(r).some((e) => flatten(e.props['style'] as never)['backgroundColor'] === '#FFF0C7'),
+      ).toBe(false);
     expect(textOf(rows[2])).not.toMatch(/Current/);
     for (const r of rows) expect(flatten(r.props['style'] as never)['minHeight']).toBe(56);
-    // role badges
+    // the role as plain grey words (Ruling 452: no badge)
     expect(textOf(rows[0])).toMatch(/Owner/);
     expect(textOf(rows[2])).toMatch(/Purchaser/);
     expect(all(tree).some((e) => e.type === 'TextInput')).toBe(false);

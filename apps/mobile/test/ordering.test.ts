@@ -605,20 +605,31 @@ describe('orders (Rulings 254-258)', () => {
     );
   });
 
-  it('Ruling 430: each order is a card with a 4 pt status edge by its state (approved green, declined red)', () => {
-    const edge = (state: OrderSummary['state']) => {
-      const tree = render(os.OrdersView, { items: [{ ...summary, state }], onOpen: vi.fn() });
-      const box = all(tree).find((e) => {
-        const st = [e.props['style']].flat(3) as Record<string, unknown>[];
-        return st.some((x) => x && x['borderLeftColor'] !== undefined);
+  it('Ruling 452: one list of orders, no card edge; the state a dot and words in its tone', () => {
+    const row = (state: OrderSummary['state']) =>
+      render(os.OrdersView, { items: [{ ...summary, state }], onOpen: vi.fn() });
+    for (const state of ['approved', 'declined', 'on_hold', 'received'] as const) {
+      const tree = row(state);
+      // no element draws a coloured left edge (Ruling 430's card edge is gone)
+      expect(
+        all(tree).some((e) => {
+          const st = [e.props['style']].flat(3) as Record<string, unknown>[];
+          return st.some((x) => x && typeof x === 'object' && x['borderLeftWidth'] !== undefined);
+        }),
+      ).toBe(false);
+    }
+    const dotOf = (state: OrderSummary['state']) => {
+      const chip = all(row(state)).find((e) => String(e.props['testID'] ?? '').startsWith('chip-'));
+      const dot = all(chip).find((e) => {
+        const st = Object.assign({}, ...([e.props['style']].flat(3) as object[]));
+        return (st as Record<string, unknown>)['borderRadius'] === 4;
       });
-      const st = [box?.props['style']].flat(3) as Record<string, unknown>[];
-      return st.find((x) => x && x['borderLeftColor'] !== undefined)?.['borderLeftColor'];
+      return Object.assign({}, ...([dot?.props['style']].flat(3) as object[]))['backgroundColor'];
     };
-    expect(edge('approved')).toBe('#067D62');
-    expect(edge('declined')).toBe('#B12704');
-    expect(edge('on_hold')).toBe('#FFA41C');
-    expect(edge('received')).toBe('#DDDDDD');
+    expect(dotOf('approved')).toBe('#067D62');
+    expect(dotOf('declined')).toBe('#B12704');
+    expect(dotOf('on_hold')).toBe('#FFA41C');
+    expect(dotOf('received')).toBe('#DDDDDD');
   });
 
   it('detail: past steps once, the outcome words, invoices to Documents, requests and buy again', () => {

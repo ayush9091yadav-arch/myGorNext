@@ -45,7 +45,12 @@ import './orders.css';
 import '../account/phase4.css';
 import { useUsageView } from '../usage';
 
-/** Ruling 397: grey waiting, amber part-way or on hold, green approved, green + check billed, red declined. */
+/**
+ * Ruling 397: grey waiting, amber part-way or on hold, green approved, green + check billed, red
+ * declined. Ruling 452 (owner 26-11, "looks like AI slop"): the state is a small coloured dot and
+ * words, not a filled chip. The `badge-*` name stays as the tone's hook (tests and the dot's
+ * colour read it); `.or-chip` takes away the badge's fill and padding.
+ */
 const TONE: Readonly<Record<OrderTone, string>> = {
   grey: 'badge-neutral',
   amber: 'badge-soon',
@@ -71,8 +76,12 @@ export const orderHash = (id: string) => `#order/${id}`;
 export function StateChip({ state }: { state: OrderState }) {
   const tone = ORDER_STATE_TONE[state];
   return (
-    <span className={cx('badge', 'or-chip', TONE[tone])} data-tone={tone}>
-      {tone === 'billed' && <Icon name="check" size={14} className="or-chip-ic" />}
+    <span className={cx('or-chip', TONE[tone])} data-tone={tone}>
+      {tone === 'billed' ? (
+        <Icon name="check" size={14} className="or-chip-ic" />
+      ) : (
+        <span className="or-dot" aria-hidden="true" />
+      )}
       {ORDER_STATE_LABELS[state]}
     </span>
   );
@@ -150,32 +159,37 @@ function Notice({
   return <ErrorState what={what} code={q.code} onRetry={q.retry} />;
 }
 
+/**
+ * One order in the list (Ruling 452, after Amazon's "Your Orders"): a row of one white list, not a
+ * card with a coloured edge. The first product's photo when there is one (never a blank box); the
+ * reference and the total on the first line (the total right-aligned, tabular figures); the state
+ * as a dot and words with the day sent; then how many products and units and who sent it.
+ */
 function OrderRow({ o }: { o: OrderSummary }) {
+  const photo = o.photos[0];
   return (
-    <li className="or">
+    <li className={cx('or', !photo && 'no-photo')}>
       <a className="or-link" href={orderHash(o.id)}>
-        <span className="or-photos" aria-hidden="true">
-          {o.photos.length === 0 ? (
-            <Photo id={null} alt="" />
-          ) : (
-            o.photos.map((p) => <Photo key={p.id} id={p.id} alt="" />)
-          )}
-        </span>
+        {photo && (
+          <span className="or-photos" aria-hidden="true">
+            <Photo id={photo.id} alt="" />
+          </span>
+        )}
         <span className="or-body">
           <span className="or-top">
             <b className="or-ref">{o.ref}</b>
-            <StateChip state={o.state} />
+            <b className="or-total">{rupees(o.totalInclGst)}</b>
           </span>
-          <span className="or-meta">
-            Sent {day(o.createdAt)}
-            {byName(o.placedBy)}
+          <span className="or-state">
+            <StateChip state={o.state} />
+            <span className="or-meta">Sent {day(o.createdAt)}</span>
           </span>
           <span className="or-meta">
             {o.lineCount} {o.lineCount === 1 ? 'product' : 'products'} · {o.units}{' '}
             {o.units === 1 ? 'unit' : 'units'}
+            {byName(o.placedBy) && ` · ${byName(o.placedBy).trim()}`}
           </span>
         </span>
-        <b className="or-total">{rupees(o.totalInclGst)}</b>
         <Icon name="chevron" size={18} className="or-go" />
       </a>
       {/* Ruling 406: beside the row's link, never inside it */}
