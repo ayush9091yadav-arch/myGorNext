@@ -3015,6 +3015,28 @@ city of the connection (from Cloudflare) is noted, shown in login alerts and kep
 up to 90 days; the policy describes no India-only sign-in rule (owner 26-11-2026), while the code's
 `COUNTRY_HEADER` check is unchanged pending the owner. Undo: revert the merge.
 
-## Ruling (owner 26-11-2026): login help line wording
+## Ruling 446 (owner 26-11-2026): a proper, numbered privacy policy with GroNext's legal details
+
+Owner: make the privacy policy "proper", structured and worded like the published policies of
+Flipkart, Instamart (Swiggy) and JioMart / Reliance Digital, with the company facts filled in.
+`apps/web/src/privacy/content.ts` is rewritten (about 3,000 words, was about 950; replaces the short
+form of Ruling 444): a five-line "Summary" box, effective date and "Last updated", a contents list with
+anchor links, then 17 numbered sections: introduction and scope (GroNext Future Private Limited, CIN
+U72200GJ2004PTC043759, registered and corporate office in Surat; Business Partner defined, still the
+only "firm"); consent; information we collect (3.1 given by you, 3.2 from GroNext's business records,
+3.3 automatic incl. the approximate city from the IP address kept 90 days with trusted devices and
+shown in login alerts, and first-party usage records; 3.4 what we do not collect); use; cookies and
+local storage (table); messages and choices (WhatsApp STOP); sharing (GroNext, the Business Partner,
+service providers by name, legal, business transfer; no group companies, no sale); storage in India;
+security; retention (table from the code's jobs); rights under the DPDP Act incl. nomination; account
+deletion by request; children; third-party links; changes; Grievance Officer (IT Act 2000, SPDI Rules
+2011, DPDP Act 2023; acknowledge in 1 working day as the app's Privacy request already says, resolve
+in 30 days); governing law (courts at Surat). Own wording, not the references' text. Still only what
+the code does (inventory of 26-11-2026); no India-only sign-in rule is described. Owner fills
+`[[...]]`: Grievance Officer name, e-mail, phone and hours; e-mail provider; undecided retention
+periods (after access ends, login set-up records, audit log, server logs, searches that found
+nothing, photos not passed on, off-site backups). Undo: revert the merge.
+
+## Ruling 447 (owner 26-11-2026): login help line wording
 
 The login help line reads "New to myGroNext? Contact your GroNext sales representative to get your login." on web and app (was "Ask your GroNext sales contact."). Why: the owner found the old wording not proper. Undo: nil.

@@ -20,15 +20,43 @@ afterEach(() => {
 });
 
 const HEADINGS = [
-  'Who we are',
-  'What we collect',
-  'Why we use it',
-  'Who we share it with',
-  'How we protect it',
-  'How long we keep it',
-  'Your rights and deleting your account',
-  'Grievance Officer',
+  'Introduction and scope',
+  'Your consent',
+  'Information we collect',
+  'How we use your information',
+  'Cookies and local storage',
+  'Messages and your choices',
+  'Sharing and disclosure',
+  'Where we store your data',
+  'Security',
+  'Data retention',
+  'Your rights',
+  'Account deletion',
+  'Children',
+  'Third-party links and services',
   'Changes to this policy',
+  'Grievance Officer and contact',
+  'Governing law',
+];
+
+const ANCHORS = [
+  'introduction',
+  'consent',
+  'information-we-collect',
+  'how-we-use',
+  'cookies',
+  'messages',
+  'sharing',
+  'storage',
+  'security',
+  'retention',
+  'your-rights',
+  'account-deletion',
+  'children',
+  'third-party',
+  'changes',
+  'grievance-officer',
+  'governing-law',
 ];
 
 describe('privacy policy page', () => {
@@ -48,19 +76,71 @@ describe('privacy policy page', () => {
     expect(document.title).toBe('Privacy Policy | myGroNext');
   });
 
-  it('has every key section, in order, and the effective date', () => {
+  it('has every numbered section, in order, with the effective and last-updated dates', () => {
     render(<PrivacyPolicyPage />);
-    const h2 = screen
-      .getAllByRole('heading', { level: 2 })
-      .map((h) => h.textContent?.replace(/^\d+\.\s*/, ''));
-    expect(h2[0]).toBe('In short');
+    const h2 = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent ?? '');
+    expect(h2[0]).toBe('Summary');
     expect(h2[1]).toBe('On this page');
-    expect(h2.slice(2)).toEqual(HEADINGS);
-    expect(screen.getByText('26 November 2026')).toBeVisible();
-    // The contents list links to each section.
+    expect(h2.slice(2)).toEqual(HEADINGS.map((t, i) => `${i + 1}. ${t}`));
+    const date = screen.getByText(/Effective date:/).closest('p');
+    expect(date).toHaveTextContent('Effective date: 26 November 2026');
+    expect(date).toHaveTextContent('Last updated: 26 November 2026');
+    // Sub-headings inside "Information we collect".
+    const h3 = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(h3).toEqual([
+      '3.1 Information you give us',
+      '3.2 Information from GroNext’s business records',
+      '3.3 Information collected automatically',
+      '3.4 Information we do not collect',
+    ]);
+  });
+
+  it('has a table of contents whose links jump to each section', () => {
+    render(<PrivacyPolicyPage />);
+    expect(POLICY.sections.map((s) => s.id)).toEqual(ANCHORS);
     const toc = screen.getByRole('navigation', { name: 'On this page' });
-    expect(within(toc).getAllByRole('link')).toHaveLength(HEADINGS.length);
-    for (const s of POLICY.sections) expect(document.getElementById(s.id)).not.toBeNull();
+    const links = within(toc).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(ANCHORS.map((id) => `#${id}`));
+    expect(links.map((a) => a.textContent)).toEqual(HEADINGS);
+    for (const id of ANCHORS) {
+      const section = document.getElementById(id);
+      expect(section?.tagName).toBe('SECTION');
+      expect(section).toHaveAccessibleName(expect.stringContaining(HEADINGS[ANCHORS.indexOf(id)]!));
+    }
+  });
+
+  it('names the company with its CIN and registered office', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('GroNext Future Private Limited');
+    expect(text).toContain('CIN: U72200GJ2004PTC043759');
+    const address =
+      'GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India';
+    expect(document.getElementById('introduction')).toHaveTextContent(address);
+    expect(document.getElementById('grievance-officer')).toHaveTextContent(address);
+    expect(text).not.toMatch(/registered office address\]|\[CIN\]/);
+  });
+
+  it('cites the Indian laws and the rights a proper policy carries', () => {
+    const text = JSON.stringify(POLICY);
+    expect(text).toContain('Information Technology Act, 2000');
+    expect(text).toContain('Sensitive Personal Data or Information) Rules, 2011');
+    expect(text).toContain('Digital Personal Data Protection Act, 2023');
+    expect(text).toContain('Data Protection Board of India');
+    const rights = document.createElement('div');
+    render(<PrivacyPolicyPage />, { container: document.body.appendChild(rights) });
+    const section = rights.querySelector('#your-rights');
+    for (const r of [
+      'Access:',
+      'Correction and updating:',
+      'Erasure:',
+      'Withdraw consent:',
+      'Grievance redressal:',
+      'Nomination:',
+    ])
+      expect(section).toHaveTextContent(r);
+    expect(text).toMatch(/within 30 days/);
+    expect(text).toMatch(/do not sell or rent your personal data/);
   });
 
   it('carries the myGroNext logo and no dark-mode styles', () => {
@@ -74,9 +154,9 @@ describe('privacy policy page', () => {
     expect(read('apps/web/privacy.html').toLowerCase()).not.toContain('partner portal');
   });
 
-  it('opens with a five-line "In short" box', () => {
+  it('opens with a five-line "Summary" box', () => {
     render(<PrivacyPolicyPage />);
-    const box = screen.getByRole('complementary', { name: 'In short' });
+    const box = screen.getByRole('complementary', { name: 'Summary' });
     expect(within(box).getAllByRole('listitem')).toHaveLength(5);
     expect(POLICY.summary).toHaveLength(5);
   });
@@ -94,34 +174,55 @@ describe('privacy policy page', () => {
     expect(text).toMatch(/Business Partners?\b/);
   });
 
-  it('says the approximate city is noted (owner kept it, 26-11), and the plain-words rule', () => {
+  it('says the approximate city is noted (owner kept it, 26-11), and no India-only rule', () => {
     const text = JSON.stringify(POLICY);
-    expect(text).toMatch(/note the approximate city of your connection/);
+    expect(text).toMatch(/note the \*\*approximate city of your connection\*\*/);
     expect(text).toMatch(/shown in your login alerts/);
-    expect(text).toMatch(/trusted device for up to 90 days/);
+    expect(text).toMatch(/kept with a trusted device for up to 90 days/);
+    expect(text).toMatch(/we do not use GPS/i);
     // Owner 26-11: the policy does not describe an India-only sign-in rule.
-    expect(text).not.toMatch(/India only|from India|only from India/i);
+    expect(text).not.toMatch(/India only|from India|only from India|outside India.{0,40}sign/i);
     expect(text).not.toMatch(/no city|never to find your city/i);
+    // Analytics as built (Ruling 398): first-party, 24 months, no outside analytics.
+    expect(text).toMatch(/Usage records", "24 months"|\["Usage records","24 months"\]/);
+    expect(text).toMatch(
+      /do not use any outside analytics, advertising or crash-reporting service/,
+    );
+    // Security internals stay out of a public page.
     for (const jargon of [
-      /turnstile/i,
       /keyed hash/i,
-      /scrambled/i,
       /\/24/,
       /tunnel/i,
       /user agent/i,
       /network block/i,
       /consent version/i,
       /cf-ip/i,
+      /hmac/i,
     ])
       expect(text, String(jargon)).not.toMatch(jargon);
     expect(POLICY.effective).toBe('26 November 2026');
   });
 
+  it('makes no promise the code does not keep', () => {
+    const text = JSON.stringify(POLICY);
+    // Deletion is a request GroNext handles, not a self-service button.
+    expect(text).toMatch(/Our team handles every request/);
+    expect(text).not.toMatch(/we never store|we do not store any|SMS|push notification|ledger/i);
+  });
+
   it('shows the owner placeholders highlighted', () => {
     const page = render(<PrivacyPolicyPage />);
-    const marks = page.container.querySelectorAll('mark.pp-fill');
-    expect(marks.length).toBeGreaterThan(0);
-    expect([...marks].map((m) => m.textContent)).toContain('[Grievance Officer name]');
+    const marks = [...page.container.querySelectorAll('mark.pp-fill')].map((m) => m.textContent);
+    for (const hole of [
+      '[Grievance Officer name]',
+      '[Grievance Officer e-mail]',
+      '[phone number, working days and hours]',
+      '[e-mail service provider]',
+      '[period after access ends]',
+      '[audit log period]',
+      '[off-site backup period]',
+    ])
+      expect(marks).toContain(hole);
     page.unmount();
     const { container } = render(<p>{inline('Name: [[Grievance Officer name]] and **bold**')}</p>);
     expect(container.querySelector('mark.pp-fill')).toHaveTextContent('[Grievance Officer name]');
