@@ -80,6 +80,9 @@
   letter-spacing: -0.01em;
 }
 .pp-date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
   margin: 0 0 var(--space-6);
   color: var(--color-text-muted);
   font-size: var(--text-base);
@@ -91,6 +94,11 @@
   font-size: 1.25rem;
   font-weight: 700;
   scroll-margin-top: var(--space-5);
+}
+.pp-card h3 {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 .pp-n {
   color: var(--color-accent);
@@ -111,7 +119,7 @@
   color: var(--color-text-muted);
 }
 
-/* "In short" (owner 26-11-2026): the five-line summary at the top, a soft amber box. */
+/* "Summary" (owner 26-11-2026): the five-line summary at the top, a soft amber box. */
 .pp-short {
   background: var(--color-note-bg);
   border: 1px solid var(--color-note-edge);

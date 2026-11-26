@@ -39,6 +39,7 @@ export function inline(text: string): ReactNode[] {
 
 function Block({ block }: { block: PolicyBlock }) {
   if (typeof block === 'string') return <p>{inline(block)}</p>;
+  if ('sub' in block) return <h3>{block.sub}</h3>;
   if ('list' in block)
     return (
       <ul>
@@ -107,19 +108,21 @@ export function PrivacyPolicyPage() {
         <article className="pp-card" lang="en-IN">
           <h1>{POLICY.title}</h1>
           <p className="pp-date">
-            Effective date: <strong>{POLICY.effective}</strong>
+            <span>
+              Effective date: <strong>{POLICY.effective}</strong>
+            </span>
+            <span>
+              Last updated: <strong>{POLICY.lastUpdated}</strong>
+            </span>
           </p>
           <aside className="pp-short" aria-labelledby="pp-short-h">
-            <h2 id="pp-short-h">In short</h2>
+            <h2 id="pp-short-h">Summary</h2>
             <ul>
               {POLICY.summary.map((line) => (
                 <li key={line}>{inline(line)}</li>
               ))}
             </ul>
           </aside>
-          {POLICY.intro.map((b, i) => (
-            <Block key={i} block={b} />
-          ))}
           <nav className="pp-toc" aria-label="On this page">
             <h2>On this page</h2>
             <ol>
@@ -144,9 +147,9 @@ export function PrivacyPolicyPage() {
       </main>
       <footer className="pp-foot">
         <p>
-          &copy; {new Date().getFullYear()} {POLICY.company}. myGroNext is GroNext&apos;s ordering
-          app for its business partners.
+          &copy; {new Date().getFullYear()} {POLICY.company}. CIN {POLICY.cin}.
         </p>
+        <p>myGroNext is GroNext&apos;s ordering app for its Business Partners.</p>
         <p>
           <a href="/">Sign in to myGroNext</a>
         </p>
