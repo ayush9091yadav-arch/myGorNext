@@ -427,7 +427,7 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
     expect(css).toMatch(/\.fs-row-name \{[^}]*overflow-wrap: anywhere;/);
     expect(css).toMatch(/\.fs-grab \{/);
     expect(css).toMatch(/\.fs-sheet \{[^}]*padding: [^;]*var\(--sa-bot\)/);
-    expect(css).toMatch(/\.fs-row \{[^}]*min-height: 64px;/);
+    expect(css).toMatch(/\.fs-row \{[^}]*min-height: 56px;/);
     // the old copy of the You row's rules (merged twice) is gone
     expect(css.match(/\.you-switch \{/g)).toBeNull();
   });
