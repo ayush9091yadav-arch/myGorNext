@@ -77,15 +77,38 @@ export function claimOnMove(t: EdgeTouch | null, edge = EDGE): boolean {
 }
 
 /**
- * On a scroll while touched: iOS starts to scroll the screen under the finger as soon as it moves
- * a little up or down, and React Native's ScrollView then takes the touch and never gives it back
- * (owner 23-11-2026: a swipe inside a document did nothing). A drag that started in the left edge
- * and is going right at least as much as up or down is a back swipe: the stack takes it first.
+ * On a scroll while touched (Ruling 449, was Ruling 412's "going right" test): a touch that started
+ * in the left edge is held by the stack whatever its direction. iOS starts to scroll the document
+ * as soon as the thumb moves a little up or down, and React Native's ScrollView, once it holds the
+ * touch and has scrolled, never gives it back; Ruling 412 claimed only a drag already going right
+ * at that first scroll, so a thumb that curved up or down first lost the swipe (owner 26-11-2026:
+ * "back not working via gestures when I am in invoice, GR"). Holding the touch does not stop the
+ * native scroll; the screen moves only once `swipeIntent` says the drag is a back swipe.
  */
 export function claimOnScroll(t: EdgeTouch | null, edge = EDGE): boolean {
-  if (t === null || t.x0 > edge) return false;
+  return t !== null && t.x0 <= edge;
+}
+
+/** Past this many points up or down (more than sideways), an edge touch is a scroll for good. */
+export const SCROLL_LATCH = 30;
+
+/** What a touch the stack holds is: a back swipe, a scroll (never a back), or not known yet. */
+export type SwipeIntent = 'back' | 'scroll' | 'pending';
+
+/**
+ * Ruling 449: the stack holds an edge touch from its first scroll; the screen follows the finger
+ * only once the drag is clearly sideways to the right (the same rule as `claimOnMove`). A drag
+ * that went clearly up or down, or to the left, is a scroll and stays one; the ScrollView under it
+ * kept scrolling all along.
+ */
+export function swipeIntent(t: EdgeTouch | null, edge = EDGE): SwipeIntent {
+  if (t === null || t.x0 > edge) return 'scroll';
   const dx = t.x - t.x0;
-  return dx > 0 && dx >= Math.abs(t.y - t.y0);
+  const dy = t.y - t.y0;
+  if (startsBackSwipe(t.x0, dx, dy, edge)) return 'back';
+  if (dx < -SLOP) return 'scroll';
+  if (Math.abs(dy) > SCROLL_LATCH && Math.abs(dy) >= Math.abs(dx)) return 'scroll';
+  return 'pending';
 }
 
 /** Where the screen is during a swipe: 0 in place, 1 fully off to the right. */

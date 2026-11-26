@@ -444,15 +444,6 @@ function DocumentPage({
     onBack();
   };
 
-  if (reporting)
-    return (
-      <ReportScreen
-        onBack={() => setReporting(false)}
-        initialText={reportPrefill(doc)}
-        backLabel={docTitle}
-      />
-    );
-
   const open = os.state === 'ok' ? openItemOf(os.data?.items ?? [], doc) : undefined;
   const pay = paymentFacts(doc, open, today);
   const mayBuy = ordering !== null && doc.code === 'IN' && !doc.cancelled;
@@ -474,7 +465,7 @@ function DocumentPage({
     });
   };
 
-  return (
+  const page = (
     <View style={x.fill}>
       <ScrollView style={h.scroll} contentContainerStyle={[h.body, pdf && x.roomForBar]}>
         <View style={o_.head}>
@@ -601,6 +592,32 @@ function DocumentPage({
         </View>
       )}
     </View>
+  );
+
+  // Ruling 449: "Report a problem" is a screen of its own over the document (was swapped in its
+  // place), so a swipe from the left edge or Android Back returns to the document, as its back
+  // arrow does, instead of closing the document.
+  return (
+    <StackView
+      onBack={() => setReporting(false)}
+      layers={[
+        { key: 'doc', node: page },
+        ...(reporting
+          ? [
+              {
+                key: 'report',
+                node: (
+                  <ReportScreen
+                    onBack={() => setReporting(false)}
+                    initialText={reportPrefill(doc)}
+                    backLabel={docTitle}
+                  />
+                ),
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
