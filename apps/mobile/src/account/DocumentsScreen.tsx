@@ -43,6 +43,7 @@ import { amount, o_ } from './OutstandingScreen';
 import { PdfButton } from './PdfButton';
 import { StackView } from '../nav/StackView';
 import { DeliveryChip, DocumentDetailScreen } from './DocumentDetail';
+import { SkeletonListRows } from '../ui/Skeleton';
 
 /** The words under the search field when the term cannot be sent (Ruling 213). */
 export const DOC_TERM_PROBLEM = 'Use letters, numbers, / or - only.';
@@ -308,7 +309,7 @@ export function DocumentsScreen({
           </ScrollView>
         )}
       </View>
-      <Notice q={q} />
+      <Notice q={q} loading={<SkeletonListRows rows={6} thumb={false} />} />
       {first && items.length === 0 && <Text style={o_.emptyBig}>No documents found</Text>}
       {first && narrowed && items.length > 0 && (
         <Text style={[h.sub, d.count]} accessibilityLiveRegion="polite">

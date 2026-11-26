@@ -17,6 +17,7 @@ import { MessageSettings } from './MessageSettings';
 import { useAccountQuery } from './useAccountQuery';
 import { queryCache } from '../offline/cache';
 import { recordUsage } from '../usage';
+import { SkeletonListRows } from '../ui/Skeleton';
 
 /** As on the web (Ruling 195): asked on open and every 60 seconds while the app is in front. */
 export const BELL_POLL_MS = 60_000;
@@ -206,7 +207,7 @@ export function NotificationsScreen({
         {q.state === 'ok' ? (
           <NotificationList items={items} onOpen={open} firmName={firmName} />
         ) : q.state === 'loading' ? (
-          <Text style={n.meta}>Loading…</Text>
+          <SkeletonListRows rows={4} thumb={false} />
         ) : (
           <View style={n.settings}>
             <Text style={n.meta}>Notifications did not load.</Text>

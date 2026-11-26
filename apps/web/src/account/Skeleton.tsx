@@ -29,7 +29,7 @@ export function SkeletonBlock({
 }
 
 /** The shapes a page loads in: each looks like what will replace it (no jump when it comes). */
-export type SkeletonShape = 'rows' | 'rail' | 'grid' | 'page' | 'orders' | 'outstanding';
+export type SkeletonShape = 'rows' | 'rail' | 'grid' | 'page' | 'orders' | 'outstanding' | 'table';
 
 /** A product card's place: the square photo, two name lines, the price line. */
 function CardBlock() {
@@ -128,6 +128,19 @@ function Shape({
               </div>
             ))}
           </div>
+        </div>
+      );
+    case 'table':
+      // Documents: a list of rows (number and date, a figure, a status), no photo.
+      return (
+        <div className={cx('mod sk-table', className)} aria-hidden="true">
+          {times(rows, (i) => (
+            <div key={i} className="sk-trow">
+              <SkeletonBlock height={14} width="60%" />
+              <SkeletonBlock height={14} width={72} />
+              <SkeletonBlock height={14} width={88} />
+            </div>
+          ))}
         </div>
       );
     case 'rows':

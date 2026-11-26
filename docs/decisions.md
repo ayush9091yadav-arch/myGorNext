@@ -3040,3 +3040,16 @@ nothing, photos not passed on, off-site backups). Undo: revert the merge.
 ## Ruling 447 (owner 26-11-2026): login help line wording
 
 The login help line reads "New to myGroNext? Contact your GroNext sales representative to get your login." on web and app (was "Ask your GroNext sales contact."). Why: the owner found the old wording not proper. Undo: nil.
+
+## Ruling 445: skeleton loading everywhere (owner 26-11-2026)
+
+Every first load shows grey placeholders shaped like the content (the Ruling 406 skeleton), never a
+spinner, a "Loading…" line or a blank screen. Web: Documents (a row table) and Devices (device rows).
+Mobile: Documents, Notifications, Report a problem, WhatsApp message settings, Wish List (list rows)
+and the brand store's product list (a grid). The existing components are reused, one style: web
+`Skeleton` gets one small `table` shape; mobile uses `SkeletonListRows` / `SkeletonProductGrid`. The
+blocks pulse, and stay still under reduced motion (web `prefers-reduced-motion`, mobile Reduce Motion);
+a screen reader hears one "Loading". "Load more", "Show more" and refresh stay small in-place
+indicators; error and empty states are unchanged. Left for later (other work in progress): the mobile
+Cart and Account screens, web orders and the navigators. The boot and login waits (App.tsx, login) are
+splash-type waits before any screen exists, so they keep their spinner. Undo: revert the merge.

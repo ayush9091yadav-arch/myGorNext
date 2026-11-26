@@ -20,6 +20,7 @@ import { BackRow } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { useAccountQuery } from './useAccountQuery';
 import { Chip, HelpCard, Pill, SectionHeader, Sheet, istParts } from './ui';
+import { SkeletonListRows } from '../ui/Skeleton';
 
 const TONE: Readonly<Record<IssueStatus, { bg: string; fg: string }>> = {
   open: { bg: t.amber100, fg: t.amber800 },
@@ -208,7 +209,7 @@ export function ReportScreen({
         {list.state === 'ok' && list.data ? (
           <ReportList items={list.data.items} />
         ) : list.state === 'loading' ? (
-          <Text style={q.meta}>Loading…</Text>
+          <SkeletonListRows rows={3} thumb={false} />
         ) : (
           <ReportListFailed onRetry={list.retry} />
         )}

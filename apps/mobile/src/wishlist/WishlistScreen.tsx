@@ -19,6 +19,7 @@ import { BadgeList, badgeWords } from '../shop/Badges';
 import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } from '../shop/ui';
 import { fontFamily, t, TARGET } from '../theme';
 import { EmptyState } from '../ui/EmptyState';
+import { SkeletonListRows } from '../ui/Skeleton';
 
 /**
  * The Wish List on the phone (Ruling 400): the server's list, through the query cache (`/wishlist`,
@@ -315,7 +316,7 @@ export function WishlistScreen({
           }
         />
       ) : q.state === 'loading' ? (
-        <Text style={w.notice}>Loading your Wish List…</Text>
+        <SkeletonListRows rows={3} />
       ) : (
         <View style={w.noticeBox}>
           <Text style={o.error}>Your Wish List could not be loaded.</Text>
