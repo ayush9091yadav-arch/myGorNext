@@ -231,6 +231,15 @@ const PATHS = {
     </>
   ),
   share: <path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1" />,
+  // Ruling 450: Android's (and the web's) share glyph, three joined dots
+  'share-android': (
+    <>
+      <circle cx="18" cy="5.5" r="2.5" />
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="18.5" r="2.5" />
+      <path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1" />
+    </>
+  ),
   minus: <path d="M5 12h14" />,
   /* Ruling 433: the list's Grid | List views */
   grid: (

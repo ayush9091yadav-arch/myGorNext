@@ -1485,7 +1485,7 @@ a.fbt-name {
   font-weight: 700;
 }
 
-/* Ruling 426: Share, top right of the product's details (Amazon's share icon) */
+/* Ruling 426: Share (the offer page keeps it beside its title; Ruling 450 moved the product's) */
 .pp-brandrow {
   display: flex;
   align-items: flex-start;
@@ -1513,6 +1513,30 @@ a.fbt-name {
 }
 .pp-share-btn:hover {
   background: #f0f2f2;
+}
+/* Ruling 450: on the product page Share sits on the photo's top-right corner (Amazon's app and
+   Flipkart's): a white 44 px disc with a soft shadow, clear of the gallery's dots and thumbnails */
+.pp-media {
+  position: relative;
+}
+.pp-share.pp-share-photo {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  margin: 0;
+}
+.pp-share-photo .pp-share-btn {
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(15 17 17 / 0.08),
+    0 1px 4px rgb(15 17 17 / 0.16);
+}
+.pp-share-photo .pp-share-btn:hover {
+  background: #f7f8f8;
+}
+.pp-share-btn[aria-busy='true'] {
+  cursor: progress;
 }
 .pp-share-btn:focus-visible {
   outline: 2px solid var(--color-focus);

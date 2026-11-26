@@ -813,8 +813,19 @@ export function SearchField({
   );
 }
 
-/** "‹ Laptops": the way back on a Shop screen (Android Back does the same). */
-export function BackRow({ label, onPress }: { label: string; onPress: () => void }) {
+/**
+ * "‹ Laptops": the way back on a Shop screen (Android Back does the same). `spelled` (Ruling 450,
+ * the product page) shows "‹ Back to Home", so it never reads as a second Home button.
+ */
+export function BackRow({
+  label,
+  onPress,
+  spelled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  spelled?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -824,7 +835,7 @@ export function BackRow({ label, onPress }: { label: string; onPress: () => void
     >
       <Icon name="back" size={18} color={t.amber800} />
       <Text style={u.backText} numberOfLines={1}>
-        {label}
+        {spelled && !/^back\b/i.test(label) ? `Back to ${label}` : label}
       </Text>
     </Pressable>
   );

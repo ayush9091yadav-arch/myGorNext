@@ -498,7 +498,8 @@ describe('catalogue: product page', () => {
     const user = await open('#products?q=nimbus');
     await user.click(await screen.findByRole('link', { name: /Nimbus Book 1 i5/ }));
     await screen.findByRole('heading', { level: 1, name: 'Nimbus Book 1 i5 16GB 512GB' });
-    const back = main().getByRole('link', { name: 'Results for “nimbus”' });
+    // Ruling 450: the back link reads "Back to …"
+    const back = main().getByRole('link', { name: 'Back to Results for “nimbus”' });
     expect(back).toHaveAttribute('href', '#products?q=nimbus');
     expect(main().queryByRole('link', { name: 'Laptops' })).toBeNull();
     await user.click(back);
@@ -509,7 +510,7 @@ describe('catalogue: product page', () => {
     await screen.findByRole('heading', { name: 'Home' });
     window.location.hash = `#product/${PID(1)}`;
     await screen.findByRole('heading', { level: 1, name: 'Nimbus Book 1 i5 16GB 512GB' });
-    expect(main().getByRole('link', { name: 'Home' })).toHaveAttribute('href', '#');
+    expect(main().getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '#');
   });
 
   it('gallery dots jump without gliding when less motion is asked for', async () => {
