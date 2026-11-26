@@ -25,6 +25,7 @@ import { PdfButton } from './PdfButton';
 import { AsOf, Chip, Notice, PageHead, SectionHeader, s as ui } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 import { LogoMark, logoSource } from '../shop/BrandLogo';
+import { StackView } from '../nav/StackView';
 
 type Filter = { kind?: LetterKind; brand?: string };
 
@@ -123,19 +124,15 @@ export function LettersScreen({
   const [open, setOpen] = useState<string | null>(initialOpen);
   const q = useAccountQuery('/letters', LettersResponse);
   const [f, setF] = useState<Filter>(initialBrand === undefined ? {} : { brand: initialBrand });
-  if (open !== null)
-    return (
-      <LetterScreen
-        id={open}
-        onBack={() => (initialOpen !== null && open === initialOpen ? onBack() : setOpen(null))}
-      />
-    );
+  // Ruling 449: a letter opened from a notice is the page itself (its Back closes Letters).
+  const alone = open !== null && initialOpen !== null && open === initialOpen;
+  const closeLetter = () => (alone ? onBack() : setOpen(null));
   const d = q.state === 'ok' ? q.data : undefined;
   const { current, older } = lettersShown(d?.letters ?? [], f);
   const chip = (key: string, label: string, on: boolean, next: Filter) => (
     <Chip key={key} label={label} on={on} onPress={() => setF(on ? {} : next)} />
   );
-  return (
+  const list = (
     <ScrollView style={h.scroll} contentContainerStyle={h.body}>
       <PageHead title="Letters" sub="Schemes, price changes and notices" onBack={onBack} />
       <Notice q={q} />
@@ -181,6 +178,21 @@ export function LettersScreen({
       )}
       {q.asOf && <AsOf asOf={q.asOf} />}
     </ScrollView>
+  );
+
+  // Ruling 449: a letter opened from the list is a screen of its own over it (was swapped in its
+  // place), so a swipe from the left edge or Android Back returns to the list, as its back arrow
+  // does, instead of closing Letters; the list keeps its scroll and chips under it.
+  return (
+    <StackView
+      onBack={closeLetter}
+      layers={[
+        ...(alone ? [] : [{ key: 'list', node: list }]),
+        ...(open !== null
+          ? [{ key: `letter-${open}`, node: <LetterScreen id={open} onBack={closeLetter} /> }]
+          : []),
+      ]}
+    />
   );
 }
 

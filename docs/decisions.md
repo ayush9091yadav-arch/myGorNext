@@ -3053,3 +3053,32 @@ a screen reader hears one "Loading". "Load more", "Show more" and refresh stay s
 indicators; error and empty states are unchanged. Left for later (other work in progress): the mobile
 Cart and Account screens, web orders and the navigators. The boot and login waits (App.tsx, login) are
 splash-type waits before any screen exists, so they keep their spinner. Undo: revert the merge.
+
+## Ruling 449 (owner 26-11-2026): the swipe back works on every document, letter and report
+
+Owner 26-11-2026 on the iPhone: "back not working via gestures when I am in invoice, GR or something".
+Decisions taken for the owner (owner autonomy, 19-11). Amends Ruling 412 (b) and Ruling 388 (c).
+(a) **Cause.** No modal, WebView or BackHandler was involved (documents and letters are screens on
+our own StackView; no Android listener swallows Back). Ruling 412 let the stack take a document's
+scroll only if, at UIKit's first scroll, the thumb had gone right at least as much as up or down. A
+thumb from the edge usually curves up or down first; the ScrollView then took the touch and, having
+scrolled, never gives it back (`_handleResponderTerminationRequest`), so the swipe did nothing. Pages
+with a photo gallery or rail at the edge looked fine because a sideways scroll there is sideways.
+(b) **Fix.** A touch that starts in the 24 pt left edge is held by the stack from its first scroll,
+whatever its direction (`claimOnScroll`); holding it does not stop the native scroll. The screen
+follows the finger only once `swipeIntent` says back (more than 10 pt right and clearly sideways, the
+same rule as before); a drag clearly up or down (over 30 pt) or to the left is a scroll for good, and
+the screen never moves. The page under it shows only for a real back swipe. A glide still running
+when the swipe starts is taken too. Edge only, as before (full-screen swipe would fight the rails and
+the photo gallery).
+(c) **In-place screens.** Report a problem (from a document) and a letter opened from Letters were
+swapped in place, so a swipe or Android Back closed the whole document or Letters. Both are now
+screens on a stack: swipe and Back return to the document / the list (kept with its scroll). A
+letter opened from a notice has no list under it, as before.
+(d) **Audit** (tested in `nav-stack.test.ts`): every pushed screen is a StackView layer (Shop,
+documents from Documents / Outstanding / Home / You / Shop / orders, related documents, account
+pages, notifications, orders, letters, reports); only Home (the stacks) and the sign-in check (while
+it shows) listen to Android Back; every StackView keeps the swipe on except while the Business
+Partner picker is open. Search (full screen), Filters and the Business Partner picker stay React
+Native Modals with a visible Back / Close and Android Back (`onRequestClose`); no edge swipe there.
+No native change, no new dependency. Undo: revert the merge.

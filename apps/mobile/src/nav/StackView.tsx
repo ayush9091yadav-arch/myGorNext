@@ -27,11 +27,13 @@ import {
   shouldCompleteBack,
   stackChange,
   startTouch,
+  swipeIntent,
   swipeProgress,
   tabFadeFor,
   transitionFor,
   type BackEntry,
   type EdgeTouch,
+  type SwipeIntent,
 } from './stack';
 
 /** One screen on a stack. `lazy`: mounted only while it shows (on top, or revealed under it). */
@@ -185,9 +187,27 @@ export function StackView({
   }, [parent, entry]);
 
   // Ruling 412: the touch from its start (PanResponder's x0 is 0 until a grant), so the edge rule
-  // holds, and a scroll the finger started from the edge is taken before the ScrollView keeps it.
+  // holds. Ruling 449: a touch that started in the edge is held from its first scroll whatever its
+  // direction (`claimOnScroll`), and the screen moves only once it is a back swipe (`intent`).
   const touch = useRef<EdgeTouch | null>(null);
+  const intent = useRef<SwipeIntent>('pending');
   const mayClaim = () => live.current.swipe && deepestBack(children) === null;
+  // The back swipe starts: the screen follows the finger and the one under it shows.
+  const decide = () => {
+    if (intent.current !== 'pending') return;
+    intent.current = swipeIntent(touch.current);
+    if (intent.current !== 'back') return;
+    progress.stopAnimation();
+    progress.setValue(0);
+    setGesture(true);
+  };
+  const settle = (toValue: 0 | 1, ms: number, done: () => void) =>
+    Animated.timing(progress, {
+      toValue,
+      duration: ms,
+      easing: ease(),
+      useNativeDriver: true,
+    }).start(done);
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponderCapture: (e) => {
@@ -203,22 +223,25 @@ export function StackView({
         return mayClaim() && claimOnMove(touch.current);
       },
       onPanResponderGrant: () => {
-        progress.stopAnimation();
-        progress.setValue(0);
-        setGesture(true);
+        intent.current = 'pending';
+        decide();
       },
-      onPanResponderMove: (_e, g) => progress.setValue(swipeProgress(g.dx, live.current.width)),
+      onPanResponderMove: (e, g) => {
+        touch.current = moveTouch(touch.current, e.nativeEvent.pageX, e.nativeEvent.pageY);
+        decide();
+        if (intent.current === 'back') progress.setValue(swipeProgress(g.dx, live.current.width));
+      },
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_e, g) => {
+        const was = intent.current;
+        intent.current = 'pending';
+        touch.current = null;
+        // A held scroll (or a drag that never became a swipe): nothing moved, nothing to undo.
+        if (was !== 'back') return;
         const { width: w, duration } = live.current;
         const p = swipeProgress(g.dx, w);
         if (shouldCompleteBack(g.dx, g.vx, w)) {
-          Animated.timing(progress, {
-            toValue: 1,
-            duration: Math.max(120, duration * (1 - p)),
-            easing: ease(),
-            useNativeDriver: true,
-          }).start(() => {
+          settle(1, Math.max(120, duration * (1 - p)), () => {
             setSwiped(true);
             setGesture(false);
             live.current.onBack();
@@ -229,21 +252,14 @@ export function StackView({
             });
           });
         } else {
-          Animated.timing(progress, {
-            toValue: 0,
-            duration: Math.max(120, duration * p),
-            easing: ease(),
-            useNativeDriver: true,
-          }).start(() => setGesture(false));
+          settle(0, Math.max(120, duration * p), () => setGesture(false));
         }
       },
       onPanResponderTerminate: () => {
-        Animated.timing(progress, {
-          toValue: 0,
-          duration: 150,
-          easing: ease(),
-          useNativeDriver: true,
-        }).start(() => setGesture(false));
+        const was = intent.current;
+        intent.current = 'pending';
+        touch.current = null;
+        if (was === 'back') settle(0, 150, () => setGesture(false));
       },
     }),
   ).current;
