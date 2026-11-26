@@ -85,25 +85,31 @@ export function SectionHeader({
   link,
   onLink,
   accent,
+  quiet = false,
 }: {
   title: string;
   link?: string;
   onLink?: () => void;
   /** Ruling 428: Home's section headers carry a 4 x 20 accent bar before the title. */
   accent?: boolean;
+  /**
+   * Ruling 452: a list screen's quieter header (You, Orders): 17 pt semibold, the link in the
+   * link colour instead of amber.
+   */
+  quiet?: boolean;
 }) {
   return (
     <View style={s.secHead}>
       <View style={s.secLead}>
         {accent && <View style={s.secBar} />}
-        <Text style={s.secTitle} accessibilityRole="header">
+        <Text style={[s.secTitle, quiet && s.secTitleQuiet]} accessibilityRole="header">
           {title}
         </Text>
       </View>
       {link && onLink && (
         <Pressable accessibilityRole="link" onPress={onLink} style={s.seeAll} hitSlop={6}>
-          <Text style={s.seeAllText}>{link}</Text>
-          <Icon name="chevron" size={16} color={t.amber800} />
+          <Text style={[s.seeAllText, quiet && s.seeAllQuiet]}>{link}</Text>
+          <Icon name="chevron" size={16} color={quiet ? t.link : t.amber800} />
         </Pressable>
       )}
     </View>
@@ -215,7 +221,7 @@ export function HelpCard({
       style={s.help}
     >
       <View style={s.helpIc}>
-        <Icon name="phone" size={22} />
+        <Icon name="phone" size={22} color={t.ink700} />
       </View>
       <Text style={s.helpText}>
         <Text style={s.bold}>{lead}</Text> {text}
@@ -386,10 +392,12 @@ export const s = StyleSheet.create({
     marginBottom: 12,
   },
   secTitle: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.ink900 },
+  secTitleQuiet: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22 },
   secLead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   secBar: { width: 4, height: 20, borderRadius: 2, backgroundColor: home.accent },
   seeAll: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
   seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  seeAllQuiet: { fontFamily: fontFamily.medium, color: t.link },
   tchip: {
     minWidth: 30,
     height: 20,
@@ -450,16 +458,15 @@ export const s = StyleSheet.create({
     borderRadius: r.card,
     backgroundColor: t.surface,
   },
+  // Ruling 452: the phone as a plain line icon, no tinted tile
   helpIc: {
-    width: 40,
-    height: 40,
-    borderRadius: r.tile,
-    backgroundColor: t.amber100,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   helpText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink900 },
-  bold: { fontFamily: fontFamily.bold },
+  bold: { fontFamily: fontFamily.semibold },
   asof: { paddingHorizontal: 16, paddingVertical: 12 },
   asofLine: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   note: {

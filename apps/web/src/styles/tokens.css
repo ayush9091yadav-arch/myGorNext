@@ -152,6 +152,10 @@
   --btn-secondary: #ffffff; /* secondary buttons: white */
   --btn-secondary-edge: #d5d9d9; /* with a light grey edge */
   --btn-secondary-pressed: #f7fafa;
+  /* Ruling 452: links on You, the Switch Business Partner sheet and Orders: a sober teal, never
+     amber (amber is the logo, the active tab and badges). 5.2:1 on white, 4.6:1 on the page. */
+  --link: #007185;
+  --link-hover: #005a6a;
 
   --r-badge: 4px;
   --r-tile: 10px;

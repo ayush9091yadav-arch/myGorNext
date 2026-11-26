@@ -115,3 +115,13 @@ describe('Ruling 406: skeleton placeholders', () => {
       expect(contrast(skeleton.fill, c), c).toBeGreaterThan(1.1);
   });
 });
+
+describe('Ruling 452: the link colour on You, the switch sheet and Orders', () => {
+  it('a sober teal, AA on white cards and on the grey-white page, never amber or a button colour', () => {
+    expect(t.link).toBe('#007185');
+    expect(contrast(t.link, t.cardBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.link, t.pageBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.linkPressed, t.cardBg)).toBeGreaterThanOrEqual(4.5);
+    expect([t.amber500, t.amber800, t.btnPrimary, t.btnBuy]).not.toContain(t.link);
+  });
+});

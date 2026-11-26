@@ -495,10 +495,15 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     expect(onPick).toHaveBeenLastCalledWith('devices');
     press(rows[3]);
     expect(onPick).toHaveBeenLastCalledWith('logout');
-    // Ruling 430: each row starts with a 32 pt tinted icon circle
+    // Ruling 452 (amends 430, owner 26-11 "looks like AI slop"): the words and a chevron, no
+    // tinted icon circle; a hairline above every row but the first
     for (const p of rows) {
-      const ic = all(p).find((e) => flatten(e.props['style'] as never)['borderRadius'] === 16);
-      expect(flatten(ic?.props['style'] as never)['width']).toBe(32);
+      expect(all(p).some((e) => flatten(e.props['style'] as never)['borderRadius'] === 16)).toBe(
+        false,
+      );
+      expect(
+        all(p).some((e) => flatten(e.props['style'] as never)['backgroundColor'] === '#FFF0C7'),
+      ).toBe(false);
     }
     const s = src('account/AccountScreen.tsx');
     expect(s).toMatch(/scroll\.current\?\.scrollTo\(\{ y: devicesAt\.current/);

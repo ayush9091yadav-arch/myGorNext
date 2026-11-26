@@ -3141,3 +3141,45 @@ share product details except price!" Amends Ruling 426.
   ("‹ Home"), so it read as a second Home button beside the tab bar's. It stays (it returns to the
   results or store the product came from) and now reads "‹ Back to Home" / "Back to Laptops" (web
   `backText`, app `BackRow spelled`). Undo: revert the merge.
+
+## Ruling 452 (owner 26-11-2026): You, Switch Business Partner and Orders without the "AI slop" look
+
+Owner, on the Switch Business Partner sheet and the You page card: "the yellow color and these designs
+for switching partners, orders etc look like AI slop — make the design great." Amends Rulings 430 (You
+icon circles, Orders card edges) and 450 (the sheet's tiles, badges and tinted current card). Audit
+(impeccable + ui-ux-pro-max, before): the same pale-amber rounded tile with a generic icon on every row
+(sheet, You card, shortcuts, help card, devices, team), outlined pill role badges, every row a bordered
+card, a mint-tinted current card with a thick green edge, amber "Switch ›" and amber links, filled state
+chips, a 4 px coloured left edge on each order card (side-stripe), a red side-stripe on the sheet's
+error, 20 px bold section titles everywhere.
+
+- **Direction**: Amazon's "Your Account" / "Your Orders" and a settings list: white groups on the
+  grey-white page, rows parted by hairlines inset to the words, no decorative icon tiles, type does the
+  hierarchy (names 15/600, the rest 13 grey; section titles 17/600, page titles 20/600). Yellow stays
+  only on buttons (Switch in the cart question, Buy again).
+- **Link colour**: new token `--link` #007185 / `t.link` (hover/pressed #005A6A), 5.2:1 on white, 4.6:1
+  on the page; used for "Switch ›", "See all"/"Orders ›" on You, the order page's crumb and invoice
+  links, "Open in Documents" and "Go to cart" in the app. Amber stays for the logo, the active tab and
+  badges. Other screens keep their links for now.
+- **Switch Business Partner** (web and app): one list, no tile, no badge, no tint; the current one first
+  with ✓ "Current"; "code · role" as grey words (the dot drawn, not read out); a hairline under the head;
+  the failure is red words on a faint red ground (no stripe). Behaviour unchanged (cart question,
+  Switching…, search from six, Escape/✕/outside).
+- **You** (web): the hello on the page with a quiet grey initials disc; the Business Partner row a plain
+  white row (no tile, no badge, "Switch ›" in teal); shortcuts are words and a chevron; devices one
+  hairline list ("This device" in green words); cheques in hand as rows; Log out a plain white row last.
+  (app): the 2x2 buttons are words only with a light grey edge (no amber disc, no shadow); list rows
+  without icon circles; devices and cheques as hairline rows; quieter section headers (`SectionHeader
+  quiet`). The help card and the GroNext team rows carry a plain line icon, no tinted tile (all screens).
+- **Orders** (web and app): one white list; a row shows the first product's photo only when there is one
+  (never a blank box), the reference with the total right-aligned in tabular figures, the state as a
+  coloured dot and words (✓ when billed) with the day sent, then products, units and who. The order
+  page: the state as dot and words, section titles 17, the total as a row, the outcome as plain words,
+  the brand in plain grey (no spaced capitals). The You page's orders rail uses the same state words.
+- **Tests**: style-pinning tests changed on purpose — web account (shortcut rows now must NOT carry the
+  icon circle), app parity (list rows: no tinted circle), app review-p2 (current row: no border, no tint,
+  no amber tile), app ordering (Ruling 430's card-edge test replaced: no left edge; the dot carries the
+  status colour). New `apps/web/test/you-polish.test.ts`, `apps/mobile/test/you-polish.test.ts`, a link
+  contrast test in `packages/ui`. The test shim reads a Pressable's function style at rest.
+- Not changed: Outstanding's status edges and the cart/checkout files (another branch).
+  Screenshots: `partner-portal/design/2026-11-26-you-polish/`. Undo: revert the commit.

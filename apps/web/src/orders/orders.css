@@ -613,63 +613,82 @@
   margin: 0;
 }
 
-/* ---------------- orders ---------------- */
+/* ---------------- orders ----------------
+   Ruling 452 (owner 26-11, "looks like AI slop"; amends Ruling 430's card per order with a
+   coloured edge): Amazon's "Your Orders": one white list parted by hairlines. A row: the first
+   product's photo when there is one, the reference with the total right-aligned in tabular
+   figures, the state as a dot and words with the day sent, then products, units and who. */
 .or-list {
   display: grid;
 }
-.or {
-  border-bottom: 1px solid var(--line-200);
-}
-.or:last-child {
-  border-bottom: 0;
+.or + .or {
+  border-top: 1px solid var(--line-200);
 }
 .or-link {
   display: grid;
-  /* A fixed photo cell, so rows line up whatever the number of photos. */
-  grid-template-columns: 96px minmax(0, 1fr) auto auto;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 14px 0;
   color: var(--ink-900);
 }
+.or.no-photo .or-link {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (hover: hover) {
+  .or-link:hover .or-ref {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
 /* Ruling 406: Buy again under the row's text, beside (not inside) its link */
 .or-again {
   margin: -6px 0 0;
-  padding: 0 0 14px 108px;
+  padding: 0 0 14px 76px;
 }
-.or-photos {
-  display: flex;
-  overflow: hidden;
+.or.no-photo .or-again {
+  padding-left: 0;
 }
 .or-photos .ph-box {
-  width: 52px;
-  border: 2px solid var(--surface);
-}
-.or-photos .ph-box + .ph-box {
-  margin-left: -22px;
+  width: 64px;
+  border-radius: 6px;
 }
 .or-body {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 .or-top {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 .or-ref {
+  overflow: hidden;
   font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.or-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
 }
 .or-meta,
 .od-meta {
-  color: var(--ink-600);
+  color: var(--color-text-muted);
   font-size: 13px;
+  line-height: 18px;
 }
 .or-total {
+  flex: none;
   font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .or-go {
   color: var(--ink-500);
@@ -683,13 +702,54 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 12px;
 }
 .od-note {
   font-size: 15px;
+  line-height: 21px;
 }
-.or-chip {
-  gap: 4px;
+/* the state: a small dot (or the billed ✓) and words in the tone's colour; no filled chip */
+.or-chip[data-tone] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.or-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-500);
+}
+.or-chip[data-tone='grey'] {
+  color: var(--ink-700);
+}
+.or-chip[data-tone='amber'] {
+  color: var(--amber-800);
+}
+.or-chip[data-tone='amber'] .or-dot {
+  background: var(--status-soon);
+}
+.or-chip[data-tone='green'],
+.or-chip[data-tone='billed'] {
+  color: var(--green-700);
+}
+.or-chip[data-tone='green'] .or-dot {
+  background: var(--status-ok);
+}
+.or-chip[data-tone='red'] {
+  color: var(--red-700);
+}
+.or-chip[data-tone='red'] .or-dot {
+  background: var(--status-bad);
 }
 .or-chip-ic {
   stroke-width: 2.5;
@@ -697,6 +757,60 @@
 .badge-declined {
   background: var(--red-50);
   color: var(--red-700);
+}
+/* the order page: section titles a step down, links in the link colour, the total as a row */
+.page.od .sec-title,
+.page.done .sec-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.page.od .page-title,
+.page.orders .page-title {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.page.od .crumb,
+.page.od .od-ins .link {
+  color: var(--link);
+}
+.page.od .crumb:hover,
+.page.od .od-ins .link:hover,
+.page.od .co-line-name > a:hover {
+  color: var(--link-hover);
+}
+/* a product's name stays ink (a list of teal names shouts); it underlines under the pointer */
+.page.od .co-line-name > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.page.od .od-ins .link {
+  font-weight: 500;
+}
+.page.od .cl-with {
+  color: var(--ink-700);
+  font-weight: 400;
+}
+.page.od .co-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.page.od .sum-fig {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.page.od .sum-note {
+  color: var(--color-text-muted);
+}
+.page.od .co-line-total {
+  font-variant-numeric: tabular-nums;
 }
 
 /* The order tracker (Ruling 397): vertical on a phone, across from 768px. Done: green node with
@@ -812,13 +926,11 @@
   }
 }
 
+/* Ruling 452: what came of a line, as words (no grey pill) */
 .od-outcome {
   justify-self: start;
-  padding: 2px 8px;
-  border-radius: var(--r-badge);
-  background: var(--tile-50);
   color: var(--ink-700);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .od-approved {

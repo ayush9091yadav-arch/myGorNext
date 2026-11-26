@@ -24,7 +24,7 @@ import {
   deviceName,
 } from '@mygronext/shared';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
-import { fontFamily, home, r, t, TARGET } from '../theme';
+import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon, type IconName } from './icons';
 import { OrdersRail } from '../ordering/OrdersRail';
 import { MyOrderIssues } from '../ordering/OrderHelp';
@@ -92,24 +92,17 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
 
   return (
     <Sheet label="Your devices">
-      <SectionHeader title="Your devices" />
+      <SectionHeader quiet title="Your devices" />
       <Text style={a.lede}>The phones and computers where you are signed in to myGroNext.</Text>
       {devices === null && !error && <Text style={h.sub}>Loading…</Text>}
       {devices?.map((d) => {
         const at = istParts(d.lastUsedAt);
         return (
-          <View key={d.id} style={a.device}>
-            <View style={a.deviceIc}>
-              <Icon name="devices" size={22} color={t.ink700} />
-            </View>
+          <View key={d.id} style={[a.device, devices[0] !== d && a.deviceSep]}>
             <View style={a.deviceMain}>
               <View style={a.deviceName}>
                 <Text style={a.name}>{deviceName(d)}</Text>
-                {d.current && (
-                  <View style={a.tag}>
-                    <Text style={a.tagText}>This device</Text>
-                  </View>
-                )}
+                {d.current && <Text style={a.tagText}>This device</Text>}
               </View>
               <Text style={h.sub}>
                 Last used {at.date}, {at.time}
@@ -198,7 +191,10 @@ export function youLinks(messages: boolean): YouLink[] {
 /** Log out: the one place it lives, the bottom of You (Ruling 417; review P1 point 59). */
 export const LOGOUT_LINK: YouLink = { key: 'logout', label: 'Log out', icon: 'back' };
 
-/** The list rows: 48pt, icon, words and a chevron. Pure, for tests. */
+/**
+ * The list rows: 50pt, the words and a chevron, a hairline inset to the words between them
+ * (Ruling 452: no tinted icon circle; the icon stays in the data for the parity list). Pure.
+ */
 export function YouLinkList({
   items,
   onPick,
@@ -213,12 +209,9 @@ export function YouLinkList({
           key={x.key}
           accessibilityRole={x.key === 'logout' ? 'button' : 'link'}
           onPress={() => onPick(x.key)}
-          style={[a.link, i > 0 && a.linkSep]}
+          style={({ pressed }) => [a.link, pressed && a.pressed]}
         >
-          {/* Ruling 430: a 32 px tinted icon circle */}
-          <View style={a.linkIc}>
-            <Icon name={x.icon} size={18} color={home.icon} />
-          </View>
+          {i > 0 && <View style={a.hair} />}
           {x.sub ? (
             <View style={a.linkTwo}>
               <Text style={a.linkText}>{x.label}</Text>
@@ -239,14 +232,6 @@ export function YouLinkList({
 /** At most this many cards on a You page rail. */
 export const RAIL_MAX = 8;
 
-const BUTTON_ICON: Record<YouButton, IconName> = {
-  orders: 'orders',
-  outstanding: 'dues',
-  documents: 'documents',
-  wishlist: 'heart',
-  letters: 'letter',
-};
-
 /** What each tile says under its title when there is no live figure. */
 const BUTTON_SUB: Record<YouButton, string> = {
   orders: 'Status and history',
@@ -257,9 +242,10 @@ const BUTTON_SUB: Record<YouButton, string> = {
 };
 
 /**
- * The 2x2 tiles (Rulings 348, 371): an amber icon disc, the title, and one line under it (a live
- * figure when there is one: the outstanding total, red when part is overdue). A hidden tile
- * closes the grid up. Pure.
+ * The 2x2 buttons (Rulings 348, 371), like Amazon's "Your Orders / Buy Again / Your Account"
+ * buttons: Ruling 452 drops the amber icon disc and the shadow; the title, and one line under it
+ * (a live figure when there is one: the outstanding total, red when part is overdue). A hidden
+ * one closes the grid up. Pure.
  */
 export function YouGrid({
   items,
@@ -282,11 +268,8 @@ export function YouGrid({
             accessibilityRole="link"
             accessibilityLabel={`${YOU_BUTTON_LABEL[b]}, ${sub}`}
             onPress={() => onPick(b)}
-            style={({ pressed }) => [a.gridBtn, pressed && a.gridBtnOn]}
+            style={({ pressed }) => [a.gridBtn, pressed && a.pressed]}
           >
-            <View style={a.gridIcon}>
-              <Icon name={BUTTON_ICON[b]} size={20} color={t.ink900} />
-            </View>
             <Text style={a.gridText} numberOfLines={1}>
               {YOU_BUTTON_LABEL[b]}
             </Text>
@@ -344,7 +327,7 @@ export function RecentInvoicesView({
   if (rows.length === 0) return null;
   return (
     <Sheet label="Recent invoices" dense>
-      <SectionHeader title="Recent invoices" link="See all" onLink={onAll} />
+      <SectionHeader quiet title="Recent invoices" link="See all" onLink={onAll} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={a.rail}>
         {rows.map((x) => (
           <Pressable
@@ -482,12 +465,12 @@ export function AccountScreen({
       {/* Ruling 433 (review point 60): only when a cheque is waiting to clear */}
       {cheques.length > 0 && (
         <Sheet label="Your payments">
-          <SectionHeader title="Your payments" />
+          <SectionHeader quiet title="Your payments" />
           <View style={a.nest}>
             <Text style={a.nestTitle}>Cheques in hand</Text>
             {cheques.slice(0, 3).map((c) => (
               <View key={c.id} style={a.nestTile}>
-                <Icon name="cheque" size={22} color={t.ink700} />
+                <Icon name="cheque" size={22} color={t.ink600} />
                 <View>
                   <Text style={a.name}>{amount(c.open)}</Text>
                   <Text style={h.sub}>
@@ -512,7 +495,7 @@ export function AccountScreen({
       <TeamSheet onReport={onReport} />
 
       <Sheet label="Account and help" dense>
-        <SectionHeader title="Account and help" />
+        <SectionHeader quiet title="Account and help" />
         <YouLinkList items={youLinks(onMessages !== undefined)} onPick={pickLink} />
         <HelpCard />
       </Sheet>
@@ -548,7 +531,7 @@ const a = StyleSheet.create({
     backgroundColor: t.surface,
   },
   headText: { flex: 1 },
-  hello: { fontFamily: fontFamily.bold, fontSize: 19, lineHeight: 24, color: t.ink900 },
+  hello: { fontFamily: fontFamily.semibold, fontSize: 19, lineHeight: 24, color: t.ink900 },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -558,31 +541,20 @@ const a = StyleSheet.create({
     paddingBottom: 12,
     paddingTop: 4,
   },
+  // Ruling 452: words only, a light grey edge, no shadow, no icon disc
   gridBtn: {
     width: '48.5%',
-    minHeight: 96,
-    padding: 12,
+    minHeight: 64,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     gap: 2,
     borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: 14,
+    borderColor: t.btnSecondaryEdge,
+    borderRadius: r.card,
     backgroundColor: t.surface,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
   },
-  gridBtnOn: { backgroundColor: t.amber100 },
-  gridIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.amber100,
-    marginBottom: 6,
-  },
+  pressed: { backgroundColor: t.btnSecondaryPressed },
   gridText: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
   gridSub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   gridSubAlert: { color: t.red700, fontFamily: fontFamily.medium },
@@ -619,17 +591,16 @@ const a = StyleSheet.create({
   dueFig: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.ink900 },
   foot: { alignItems: 'center', paddingVertical: 16 },
   logo: { height: 22, width: 124 },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
-  linkIc: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: home.iconBg,
+  link: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50 },
+  hair: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: t.line300,
   },
-  linkSep: { borderTopWidth: 1, borderTopColor: t.line200 },
-  linkText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
+  linkText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink900 },
   linkTwo: { flex: 1, gap: 2 },
   linkSub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   lede: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
@@ -638,51 +609,24 @@ const a = StyleSheet.create({
   statSep: { borderLeftWidth: 1, borderLeftColor: t.line200 },
   statFig: { fontFamily: fontFamily.semibold, fontSize: 18, color: t.ink900 },
   note: { marginTop: 10 },
-  nest: {
-    gap: 6,
-    padding: 12,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: r.card,
-  },
-  nestTitle: { fontFamily: fontFamily.bold, fontSize: 15, marginBottom: 4, color: t.ink900 },
+  nest: { marginBottom: 10 },
+  nestTitle: { fontFamily: fontFamily.semibold, fontSize: 15, marginBottom: 4, color: t.ink900 },
   nestTile: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 56,
-    padding: 10,
-    borderRadius: r.tile,
-    backgroundColor: t.tile,
+    gap: 12,
+    minHeight: 52,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.line300,
   },
   name: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
-  device: {
-    flexDirection: 'row',
-    gap: 12,
-    padding: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: r.card,
-  },
-  deviceIc: {
-    width: 40,
-    height: 40,
-    borderRadius: r.tile,
-    backgroundColor: t.tile,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // Ruling 452: devices as one list parted by hairlines, no bordered card or icon tile
+  device: { flexDirection: 'row', gap: 12, paddingVertical: 12 },
+  deviceSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line300 },
   deviceMain: { flex: 1, gap: 4 },
   deviceName: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  tag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: r.badge,
-    backgroundColor: t.amber100,
-  },
-  tagText: { fontFamily: fontFamily.semibold, fontSize: 12, color: t.amber800 },
+  tagText: { fontFamily: fontFamily.medium, fontSize: 13, color: t.green700 },
   act: {
     alignSelf: 'flex-start',
     minHeight: TARGET,

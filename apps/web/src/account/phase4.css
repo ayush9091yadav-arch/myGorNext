@@ -1,15 +1,38 @@
 /* ---------------- Ruling 430: You, Orders and Outstanding, calm but less flat ----------------
    Same language as Home (Ruling 428): white cards, 4 px status edges (overdue red, due soon or
-   on hold amber, done green), tinted chips instead of red slabs, 32 px tinted icon circles.
-   No stage, no art, no brand colour here. */
+   on hold amber, done green), tinted chips instead of red slabs. No stage, no art, no brand
+   colour here. Ruling 452 takes You and Orders off the status edges and icon circles: You is
+   grouped rows (below), Orders is one list with a status dot (orders.css). */
 
-/* You: the firm header as a white card; the shortcuts as one grouped card of rows */
+/* You. Ruling 452 (owner 26-11, "looks like AI slop"; amends 430 for You): the hello sits on the
+   page, not in a card; under it white groups of plain rows parted by hairlines (a settings list,
+   Amazon's "Your Account"): the words and a grey chevron, no tinted icon circles. */
 .page.you .you-head {
-  margin: 12px var(--gut) 0;
-  padding: 16px;
-  border-radius: var(--r-card);
-  background: var(--card-bg);
-  box-shadow: var(--shadow-card);
+  gap: 12px;
+  margin: 0;
+  padding: 16px calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  background: none;
+}
+.page.you .you-head .page-title {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.page.you .you-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+/* the initials: a quiet grey disc, not the black-and-gold mark of the band */
+.page.you .avatar-lg {
+  width: 44px;
+  height: 44px;
+  background: var(--color-border-strong);
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 600;
 }
 .you-links {
   display: grid;
@@ -20,59 +43,159 @@
   box-shadow: var(--shadow-card);
   list-style: none;
 }
-.you-links > li + li {
-  border-top: 1px solid var(--line-200);
+.you-links > li {
+  position: relative;
+}
+/* hairlines inset to the words */
+.you-links > li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 1px;
+  background: var(--line-200);
 }
 .you-link {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 52px;
-  padding: 10px 14px;
+  min-height: 50px;
+  padding: 12px 12px 12px 16px;
   border: 0;
   background: none;
   color: var(--ink-900);
   font: inherit;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 400;
+  line-height: 20px;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
-.you-link:hover {
-  background: var(--tile-50);
-}
-.you-ic {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--amber-100);
-  color: var(--amber-800);
+.you-link:hover,
+.you-link:active {
+  background: var(--color-surface-2);
 }
 .you-label {
   flex: 1;
 }
 .you-go {
+  flex: none;
   color: var(--ink-500);
+}
+/* Log out: the last white row of the page */
+.page.you .you-logout {
+  margin-top: 12px;
+  padding: 0 var(--gut) 16px;
+}
+.you-out {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-card);
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.you-out:hover,
+.you-out:active {
+  background: var(--color-surface-2);
+}
+.you-out[aria-busy='true'] {
+  color: var(--ink-600);
+  cursor: progress;
+}
+/* section titles a step down from the page title (17, one weight step) */
+.page.you .sec-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+/* links on You read in the link colour, never amber */
+.page.you .see-all {
+  color: var(--link);
+  font-weight: 500;
+}
+.page.you .see-all:hover {
+  color: var(--link-hover);
+}
+/* devices: one list parted by hairlines, no bordered card and no grey icon tile per device */
+.page.you .devices {
+  gap: 0;
+}
+.page.you .device {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+}
+.page.you .device + .device {
+  border-top: 1px solid var(--line-200);
+}
+.page.you .device-ic {
+  display: none;
+}
+.page.you .device-name {
+  font-size: 15px;
+}
+.page.you .device .tag {
+  padding: 0;
+  background: none;
+  color: var(--status-ok);
+  font-size: 13px;
+  font-weight: 500;
+}
+/* cheques in hand: rows, not filled tiles */
+.page.you .nest-card {
+  padding: 0;
+  border: 0;
+}
+.page.you .nest-tiles {
+  gap: 0;
+}
+.page.you .nest-tile {
+  min-height: 52px;
+  padding: 8px 0;
+  border-radius: 0;
+  background: none;
+}
+.page.you .nest-tile + .nest-tile {
+  border-top: 1px solid var(--line-200);
+}
+.page.you .nest-tile .ic {
+  color: var(--ink-600);
 }
 @media (min-width: 768px) {
   /* line up with the modules under them */
   .page.you .you-head,
-  .you-links {
+  .you-links,
+  .page.you .you-logout {
     margin-right: 0;
     margin-left: 0;
+    padding-right: 0;
+    padding-left: 0;
+  }
+  .page.you .you-head {
+    padding-top: 4px;
+  }
+  .page.you .you-head .page-title {
+    font-size: 22px;
+    line-height: 28px;
   }
   /* rows as wrapping cells: a short last line stretches, so no empty cells (review P1 check) */
   .you-links {
     display: flex;
     flex-wrap: wrap;
   }
-  .you-links > li + li {
-    border-top: 0;
+  .you-links > li + li::before {
+    content: none;
   }
   .you-links > li {
     flex: 1 1 50%;
@@ -80,6 +203,10 @@
     margin: 0 -1px -1px 0;
     border-right: 1px solid var(--line-200);
     border-bottom: 1px solid var(--line-200);
+  }
+  .you-out {
+    width: auto;
+    min-width: 200px;
   }
 }
 @media (min-width: 1100px) {
@@ -138,35 +265,6 @@
 .page.docs .badge-overdue {
   background: var(--red-50);
   color: var(--status-bad);
-}
-
-/* Orders: each order a white card with a status edge by its state's tone */
-.page.orders .or-list {
-  display: grid;
-  gap: 10px;
-  padding: 12px var(--gut);
-  background: transparent;
-}
-.page.orders .or {
-  padding: 0 14px;
-  border: 0;
-  border-left: 4px solid var(--line-300);
-  border-radius: var(--r-card);
-  background: var(--card-bg);
-  box-shadow: var(--shadow-card);
-}
-.page.orders .or:has([data-tone='amber']) {
-  border-left-color: var(--status-soon);
-}
-.page.orders .or:has([data-tone='green']),
-.page.orders .or:has([data-tone='billed']) {
-  border-left-color: var(--status-ok);
-}
-.page.orders .or:has([data-tone='red']) {
-  border-left-color: var(--status-bad);
-}
-.page.orders .or:last-child {
-  border-bottom: 0;
 }
 
 /* Letters: the brand's logo on a white tile when it has one (else its initials) */

@@ -4,12 +4,15 @@ import type { OrderSummary } from '@mygronext/shared';
 import { istParts, SectionHeader, Sheet } from '../account/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { orderingApi } from './api';
-import { StateBadge } from './ui';
+import { StatusText } from './OrdersScreen';
 
 /** At most this many orders on the You page rail. */
 const RAIL_MAX = 8;
 
-/** "Your Orders": the latest orders as a rail; nothing at all when there are none. Pure. */
+/**
+ * "Your Orders": the latest orders as a rail; nothing at all when there are none. Ruling 452: the
+ * state as a dot and words (as in Orders), the header the quieter list header. Pure.
+ */
 export function OrdersRailView({
   items,
   onOpen,
@@ -22,7 +25,7 @@ export function OrdersRailView({
   if (items.length === 0) return null;
   return (
     <Sheet label="Your Orders" dense>
-      <SectionHeader title="Your Orders" link="See all" onLink={onAll} />
+      <SectionHeader quiet title="Your Orders" link="See all" onLink={onAll} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={y.rail}>
         {items.slice(0, RAIL_MAX).map((x) => (
           <Pressable
@@ -36,7 +39,7 @@ export function OrdersRailView({
               {x.ref}
             </Text>
             <Text style={y.railMeta}>{istParts(x.createdAt).date}</Text>
-            <StateBadge state={x.state} />
+            <StatusText state={x.state} />
           </Pressable>
         ))}
       </ScrollView>

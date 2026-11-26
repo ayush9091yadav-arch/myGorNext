@@ -155,10 +155,14 @@ describe('session', () => {
     const out = within(you).getByRole('button', { name: 'Log out' });
     const last = you.lastElementChild as HTMLElement;
     expect(last.contains(out)).toBe(true);
-    // Ruling 430: the shortcuts are grouped rows with a tinted icon circle; Log out is not one
+    // Ruling 430, amended by Ruling 452 (owner 26-11, "looks like AI slop"): the shortcuts are
+    // grouped rows of words and a chevron, no tinted icon circle; Log out is not one
     const rows = within(screen.getByRole('list', { name: 'Shortcuts' })).getAllByRole('link');
     expect(rows.length).toBeGreaterThan(3);
-    for (const r of rows) expect(r.querySelector('.you-ic')).not.toBeNull();
+    for (const r of rows) {
+      expect(r.querySelector('.you-ic')).toBeNull();
+      expect(r.querySelectorAll('svg')).toHaveLength(1); // the chevron only
+    }
     expect(
       within(screen.getByRole('list', { name: 'Shortcuts' })).queryByRole('button', {
         name: 'Log out',
