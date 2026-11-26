@@ -1,3 +1,4 @@
+import { PrivacyPolicyPage, isPrivacyPath } from './privacy/PrivacyPolicyPage';
 import { LoginPage } from './login/LoginPage';
 import { Shell } from './account/Shell';
 import { BusyScreen } from './account/BusyScreen';
@@ -25,6 +26,9 @@ function Root() {
 }
 
 export function App() {
+  // The public privacy policy needs no session: nginx serves privacy.html at /privacy; any other
+  // way the portal's index.html is reached on that path ("/privacy/") shows the same page.
+  if (isPrivacyPath(window.location.pathname)) return <PrivacyPolicyPage />;
   return (
     <SessionProvider>
       <Root />

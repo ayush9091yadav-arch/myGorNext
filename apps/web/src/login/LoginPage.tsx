@@ -256,15 +256,8 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
           </div>
           <footer className="foot">
             <nav aria-label="Footer">
-              <button
-                type="button"
-                className="link"
-                aria-expanded={showPrivacy}
-                aria-controls="privacy-notice"
-                onClick={togglePrivacy}
-              >
-                Privacy
-              </button>
+              {/* The public privacy policy page (owner 26-11-2026), a plain page at /privacy. */}
+              <a href="/privacy">Privacy policy</a>
               <a href={callUrl()}>Help</a>
             </nav>
             <p>&copy; {year} GroNext Future Private Limited</p>

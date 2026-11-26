@@ -25,21 +25,41 @@ function releaseGuard(mode: string, key: string | undefined): Plugin {
   };
 }
 
+/**
+ * The public privacy policy (owner 26-11-2026) is its own page, privacy.html, served at /privacy.
+ * nginx maps the clean path (infra/nginx/portal.conf.template); this does the same for `vite` and
+ * `vite preview`, so the dev server and the demo show the page, not the portal's sign-in.
+ */
+export function privacyPath(): Plugin {
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    if (req.url !== undefined && /^\/privacy\/?(\?.*)?$/.test(req.url))
+      req.url = req.url.replace(/^\/privacy\/?/, '/privacy.html');
+    next();
+  };
+  return {
+    name: 'mygronext-privacy-path',
+    configureServer: (server) => void server.middlewares.use(rewrite),
+    configurePreviewServer: (server) => void server.middlewares.use(rewrite),
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
-    plugins: [react(), releaseGuard(mode, env['VITE_TURNSTILE_SITE_KEY'])],
+    plugins: [react(), privacyPath(), releaseGuard(mode, env['VITE_TURNSTILE_SITE_KEY'])],
     server: {
       // Local sign-in needs https (dev-server.ts); plain http otherwise.
       https: devTls(process.env, (p) => readFileSync(p)),
       proxy: { '/v1': { target: apiTarget, changeOrigin: false } },
     },
-    // Two pages: the portal, and the app's Turnstile token page (/turnstile.html).
+    // Three pages: the portal, the app's Turnstile token page (/turnstile.html) and the public
+    // privacy policy (/privacy, served from privacy.html).
     build: {
       rollupOptions: {
         input: {
           main: resolve(import.meta.dirname, 'index.html'),
           turnstile: resolve(import.meta.dirname, 'turnstile.html'),
+          privacy: resolve(import.meta.dirname, 'privacy.html'),
         },
       },
     },

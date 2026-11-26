@@ -2967,3 +2967,28 @@ Unchanged: grey-white page, white cards, yellow buttons; no dark mode; prices on
 never a credit limit, the pending approval or stock words (Ruling 239); facts only.
 Shots: partner-portal/design/2026-11-25-store-rich (before/after, HP and Toshiba, 390 and 1280).
 Undo: revert the merge.
+
+## Ruling 442 (owner 26-11-2026): a public privacy policy page at my.gronext.in/privacy
+
+Owner: "create a page for privacy policy in my.gronext.in as page not on app. also what about see data
+analytics you are collecting?"
+(a) **A plain web page, no sign-in.** `apps/web/privacy.html` (its own Vite entry, `src/privacy/`) is
+served by nginx at `/privacy` (`location = /privacy`); `vite` and `vite preview` map the same path
+(`privacyPath`). It has no session, no API call, no tab bar and no app shell; the portal's index.html
+shows the same page on `/privacy/` (`isPrivacyPath` in App). Static SEO title, description and
+canonical `https://my.gronext.in/privacy`, for the App Store and Play listings. Grey-white page, one
+white card, logo option A, light only; a Print button and print styles.
+(b) **The sign-in footer's "Privacy" became "Privacy policy", a link to `/privacy`.** The inline short
+notice under "By continuing ..." and the consent step (Ruling 398) are unchanged. The app gets no new
+screen: no place in the app links to a privacy URL today, so nothing opens the browser yet.
+(c) **The text is grounded in the code** (`src/privacy/content.ts`; inventory
+`reports/2026-11-26-mygronext-data-inventory.md`): what is collected and from where, purposes, consent
+and legitimate uses, processors (Meta WhatsApp, Cloudflare incl. Turnstile, AWS S3 Mumbai for the PDF
+store, the e-mail provider, Expo EAS Update), storage in India, retention as the jobs enforce it,
+rights and how to ask (You > Report a problem > Privacy request, or the Grievance Officer), account
+deletion, 18+, cookies and storage, and analytics as Ruling 398 records it: first-party usage events,
+no third-party analytics, advertising or crash SDK, no opt-out, 24 months. Effective 26 November 2026.
+The owner fills `[[...]]`: registered office, CIN, Grievance Officer name, e-mail and phone, the e-mail
+provider and its region, the period after access ends, the audit log period and the off-site backup
+period. Change the code's data handling, change this text.
+Undo: revert the merge.
