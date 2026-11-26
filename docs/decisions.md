@@ -3014,3 +3014,7 @@ database and other screens keep their words for now. The device and login group 
 city of the connection (from Cloudflare) is noted, shown in login alerts and kept with a trusted device
 up to 90 days; the policy describes no India-only sign-in rule (owner 26-11-2026), while the code's
 `COUNTRY_HEADER` check is unchanged pending the owner. Undo: revert the merge.
+
+## Ruling (owner 26-11-2026): login help line wording
+
+The login help line reads "New to myGroNext? Contact your GroNext sales representative to get your login." on web and app (was "Ask your GroNext sales contact."). Why: the owner found the old wording not proper. Undo: nil.

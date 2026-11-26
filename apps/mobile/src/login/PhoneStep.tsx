@@ -163,7 +163,7 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
         </View>
       )}
       <Text style={[s.help, narrow && s.helpNarrow]}>
-        <Text style={s.helpStrong}>New to myGroNext?</Text> Ask your GroNext sales contact.
+        <Text style={s.helpStrong}>New to myGroNext?</Text> Contact your GroNext sales representative to get your login.
       </Text>
     </View>
   );

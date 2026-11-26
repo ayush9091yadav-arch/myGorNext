@@ -233,7 +233,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
                     .
                   </p>
                   <p className="help">
-                    <strong>New to myGroNext?</strong> Ask your GroNext sales contact.
+                    <strong>New to myGroNext?</strong> Contact your GroNext sales representative to get your login.
                   </p>
                 </>
               )}
