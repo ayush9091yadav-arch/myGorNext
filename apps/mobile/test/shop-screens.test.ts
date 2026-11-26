@@ -662,7 +662,7 @@ describe('list filters (Ruling 342)', () => {
   });
 
   it('the sheet: sort, category, item group, brand, price for price roles, show only', () => {
-    const owner = textOf(render(fl.FilterSheetView, sheet('owner')));
+    const owner = textOf(render(fl.FilterSheetView, sheet('owner', { bundles: true })));
     // review P1 point 20: the category is the page, not a filter
     expect(owner).not.toContain('Filters (');
     for (const w of [
@@ -695,6 +695,10 @@ describe('list filters (Ruling 342)', () => {
     expect(textOf(render(fl.FilterSheetView, sheet('owner', { priceOff: true })))).not.toContain(
       'Price (incl. GST)',
     );
+    // Ruling 445: no Bundles choice while the server shows no bundles (the default)
+    const off = textOf(render(fl.FilterSheetView, sheet('owner')));
+    expect(off).not.toMatch(/bundle/i);
+    expect(off).toContain('With customer offer');
   });
 
   it('a tick adds a brand; a category clears the item groups; a band fills the price boxes', () => {
@@ -742,14 +746,19 @@ describe('list filters (Ruling 342)', () => {
     const onQuery = vi.fn();
     const onFilters = vi.fn();
     const q = { category: 'IT' as const, brand: 'nova,zeta', new: '1' as const };
-    const tree = render(fl.FilterBar, { query: q, facets, onQuery, onFilters });
+    const tree = render(fl.FilterBar, { query: q, facets, onQuery, onFilters, bundles: true });
     const text = textOf(tree);
     // review P1 point 20: the category is the page; two brands and New launches
     expect(text).toContain('Filters (3)');
     // review P0 point 26: Bestsellers, New launches, Bundles, then Customer offers last
     expect(text).toContain('Customer offers');
     expect(text.indexOf('Bestsellers')).toBeLessThan(text.indexOf('Customer offers'));
+    expect(text.indexOf('Bundles')).toBeGreaterThan(-1);
     expect(text.indexOf('Bundles')).toBeLessThan(text.indexOf('Customer offers'));
+    // Ruling 445: off (the default), no Bundles chip
+    const off = textOf(render(fl.FilterBar, { query: q, facets, onQuery, onFilters }));
+    expect(off).not.toMatch(/bundle/i);
+    expect(off).toContain('Customer offers');
     for (const w of ['IT', 'Nova', 'Zeta', 'New launches', 'Clear all']) expect(text).toContain(w);
     const remove = all(tree).find((e) => e.props['accessibilityLabel'] === 'Remove Zeta');
     (remove?.props['onPress'] as () => void)();
@@ -1501,5 +1510,40 @@ describe('Ruling 424: the product page on the phone', () => {
     expect(textOf(tree)).toBe('₹54,990 incl. GST');
     const add = all(tree).find((e) => e.type === ordUi.QuickAdd);
     expect(add?.props['big']).toBe(true);
+  });
+});
+
+describe('Ruling 445: bundles off (the API sends no bundle data)', () => {
+  /** A card as the API sends it while bundles are off: no `bundle` key at all. */
+  const offCard = (over: Partial<ProductCard> = {}): ProductCard => {
+    const { bundle: _b, ...rest } = card(over);
+    void _b;
+    return rest;
+  };
+
+  it('Home has no Bundles rail and no empty section', () => {
+    const d: CatalogueHome['data'] = {
+      categories: [
+        {
+          code: 'IT',
+          name: 'IT',
+          groups: [{ slug: 'laptops', name: 'Laptops', count: 4, photo: null }],
+        },
+      ],
+      newLaunches: [offCard()],
+      boughtBefore: [offCard({ id: '8b0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f', name: 'Old buy' })],
+      offers: [],
+    };
+    const rails = sm.homeRails(d);
+    expect(rails.map((r) => r.id)).toEqual(['buy-again', 'shop-by-category', 'new-launches']);
+    const text = textOf(render(hr.HomeRailsView, { rails, open: vi.fn() }));
+    expect(text).not.toMatch(/bundle/i);
+  });
+
+  it('a card shows no Bundle badge and no add-on line', () => {
+    const p = offCard({ offerCount: 1 });
+    const tile = textOf(render(ui.ProductTile, { p, onOpen: vi.fn() }));
+    expect(tile).not.toMatch(/bundle|\+ /i);
+    expect(tile).toContain('Customer offer');
   });
 });

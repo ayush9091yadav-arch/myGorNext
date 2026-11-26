@@ -152,7 +152,9 @@ async function hidden<T>(c: string, fn: () => Promise<T>): Promise<T> {
 beforeAll(async () => {
   await useIsolatedDatabase('wishlist_api');
   seed = await Seeder.open();
-  app = await makeApp({ ORDERING_ENABLED: 'true' }, undefined, { clock: { now: () => clock } });
+  app = await makeApp({ ORDERING_ENABLED: 'true', BUNDLES_ENABLED: 'true' }, undefined, {
+    clock: { now: () => clock },
+  });
   off = await makeApp({ ORDERING_ENABLED: 'false' }, undefined, { clock: { now: () => clock } });
   usage = app.get(UsageEvents);
   cat = new CatalogueSeed(seed.sync);

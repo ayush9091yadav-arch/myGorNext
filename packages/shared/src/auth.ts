@@ -138,6 +138,13 @@ export const Me = z.object({
     messages: z.boolean().default(false),
     /** Plan 13 (Ruling 260): the cart and orders are shown only when true (and for order roles). */
     ordering: z.boolean().default(false),
+    /**
+     * Ruling 445: bundles are shown (BUNDLES_ENABLED). Absent = off (the default, and production
+     * per the owner, 26-11-2026): the Bundles shortcut and filter are not shown; everything else
+     * bundle-related simply has no data. Optional, not defaulted, so an answer while off names
+     * no bundle at all; read it as `=== true`.
+     */
+    bundles: z.boolean().optional(),
   }),
 });
 export type Me = z.infer<typeof Me>;

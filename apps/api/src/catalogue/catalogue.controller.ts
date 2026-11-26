@@ -177,7 +177,8 @@ const tail = (row: CardRow) => ({
   isBack: row.is_back,
 });
 
-const cardHead = (row: CardRow, extras: Extras) => ({
+/** Ruling 445: `bundles` false (BUNDLES_ENABLED off) leaves the card's `bundle` key out. */
+const cardHead = (row: CardRow, extras: Extras, bundles: boolean) => ({
   id: row.id,
   name: row.name,
   brand: row.brand,
@@ -190,7 +191,7 @@ const cardHead = (row: CardRow, extras: Extras) => ({
       : row.photo_good === false
         ? { id: row.photo_id, weak: true as const }
         : { id: row.photo_id },
-  bundle: extras.get(row.id)?.bundle ?? null,
+  ...(bundles ? { bundle: extras.get(row.id)?.bundle ?? null } : {}),
   offerCount: extras.get(row.id)?.offerCount ?? 0,
   // Ruling 424: the key specs under the title (the stored specs only; null when none read)
   specLine: specLine(readSpecs(row.card_specs)),
@@ -212,6 +213,10 @@ interface CatalogueRead {
   today: string;
   /** Offers and bundles may be shown: an offers run within 24 hours (decision 123). */
   offersLive: boolean;
+  /** Ruling 445: BUNDLES_ENABLED. Off: no bundle key, rail, filter or banner in any answer. */
+  bundles: boolean;
+  /** Bundles are on AND the offers run is fresh: a live bundle may be shown. */
+  bundlesLive: boolean;
 }
 
 /**
@@ -242,7 +247,7 @@ export class CatalogueController {
       async (tx, r) => {
         const launches = await newLaunches(tx, r.today);
         const bought = await boughtBefore(tx, s.firmId, r.today);
-        const bundles = r.offersLive ? await bundleCards(tx, r.today, cardColumns) : [];
+        const bundles = r.bundlesLive ? await bundleCards(tx, r.today, cardColumns) : [];
         return {
           r,
           categories: await categoryTiles(tx, r.today),
@@ -261,7 +266,7 @@ export class CatalogueController {
         newLaunches: launches.map(card),
         boughtBefore: bought.map((b) => ({ ...card(b), lastBought: lastBoughtOf(b) })),
         offers,
-        bundles: bundles.map(card),
+        ...(r.bundles ? { bundles: bundles.map(card) } : {}),
       },
       asOf: r.asOf.toISOString(),
     });
@@ -314,7 +319,11 @@ export class CatalogueController {
               bestOnly: f.bestOnly,
               newOnly: f.newOnly,
               sort: f.sort,
-              offers: { live: r.offersLive, has: f.bundle ? 'bundle' : undefined },
+              offers: {
+                live: r.offersLive,
+                has: f.bundle ? 'bundle' : undefined,
+                bundles: r.bundles,
+              },
             },
             r.today,
           )
@@ -332,7 +341,7 @@ export class CatalogueController {
       );
       const best = await rail({ bestOnly: true, sort: 'bestseller' });
       const launches = await rail({ newOnly: true, sort: 'newest' });
-      const bundles = r.offersLive ? await rail({ bundle: true, sort: 'newest' }) : [];
+      const bundles = r.bundlesLive ? await rail({ bundle: true, sort: 'newest' }) : [];
       const offers = r.offersLive
         ? (await offersList(tx, r.today, { brand: slug })).offers.slice(0, OFFER_LIMITS.rail)
         : [];
@@ -400,7 +409,7 @@ export class CatalogueController {
         offers: got.offers,
         bestsellers: best.map(card),
         newLaunches: launches.map(card),
-        bundles: bundles.map(card),
+        ...(r.bundles ? { bundles: bundles.map(card) } : {}),
         showcase: {
           ...got.showcase,
           sections: got.showcase.sections.map((x) => ({
@@ -484,7 +493,7 @@ export class CatalogueController {
             bestOnly: qy.best === '1',
             sort,
             after,
-            offers: { live: r.offersLive, offer: qy.offer, has: qy.has },
+            offers: { live: r.offersLive, offer: qy.offer, has: qy.has, bundles: r.bundles },
           },
           r.today,
         );
@@ -577,7 +586,7 @@ export class CatalogueController {
     if (!z.uuid().safeParse(id).success) throw notFound();
     const { r, row, offers, together, extras, gst } = await this.read(s, async (tx, r) => {
       const row = await product(tx, id, r.today);
-      const together = await boughtTogether(tx, row.id, r.today);
+      const together = await boughtTogether(tx, row.id, r.today, r.bundles);
       return {
         r,
         row,
@@ -664,12 +673,18 @@ export class CatalogueController {
     // Ruling 433: `look=a` is the option-A slider; anything else answers as before (older apps)
     const lookA = raw?.['look'] === 'a';
     const { r, banners, left, pick, extras } = await this.read(s, async (tx, r) => {
-      const managed = await managedBanners(tx, s.firmId, r.today, this.cfg.slides);
+      const managed = await managedBanners(
+        tx,
+        s.firmId,
+        r.today,
+        this.cfg.slides,
+        this.cfg.features.bundles,
+      );
       let banners: HomeBanner[];
       const left = [...managed.left];
       if (lookA) {
-        const art = await heroArt(tx, s.firmId, r.today, r.offersLive);
-        const facts = await heroFacts(tx, s.firmId, r.today, r.offersLive, [
+        const art = await heroArt(tx, s.firmId, r.today, r.offersLive, r.bundlesLive);
+        const facts = await heroFacts(tx, s.firmId, r.today, r.offersLive, r.bundlesLive, [
           ...new Set(art.map((a) => a.group.slug)),
         ]);
         const byCode = new Map(art.map((a) => [a.code, a]));
@@ -692,7 +707,7 @@ export class CatalogueController {
                 {
                   brands: r.offersLive ? await offerBrands(tx, r.today) : [],
                   newLaunches: await newLaunchSummary(tx, r.today),
-                  bundles: r.offersLive
+                  bundles: r.bundlesLive
                     ? await bundleSummary(tx, r.today)
                     : { count: 0, photoId: null },
                 },
@@ -817,10 +832,14 @@ export class CatalogueController {
         const asOf = await catalogueAsOf(tx);
         const offersAt = await offersAsOf(tx);
         const now = this.clock.now();
+        const offersLive = offersAt !== null && now - offersAt.getTime() <= OFFERS_STALE_AFTER_MS;
+        const bundles = this.cfg.features.bundles;
         return fn(tx, {
           asOf,
           today: istToday(new Date(now)),
-          offersLive: offersAt !== null && now - offersAt.getTime() <= OFFERS_STALE_AFTER_MS,
+          offersLive,
+          bundles,
+          bundlesLive: bundles && offersLive,
         });
       },
       { snapshot: true },
@@ -834,6 +853,7 @@ export class CatalogueController {
       tx,
       rows.map((row) => row.id),
       r.today,
+      r.bundlesLive,
     );
   }
 
@@ -853,7 +873,7 @@ export class CatalogueController {
     r: CatalogueRead,
     extras: Extras,
   ): Promise<{ card: (row: CardRow) => ProductCard }> {
-    const head = (row: CardRow) => cardHead(row, extras);
+    const head = (row: CardRow) => cardHead(row, extras, r.bundles);
     // A card without any price key (roles without `catalogue.price`).
     if (!can(s.role, 'catalogue.price')) return { card: (row) => ({ ...head(row), ...tail(row) }) };
     if (this.isStale(r))

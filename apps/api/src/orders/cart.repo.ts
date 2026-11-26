@@ -89,28 +89,52 @@ const lineSql = (from: string, where: string, order: string, extra = '') => `
    WHERE ${where}
    ORDER BY ${order}`;
 
-/** The catalogue state of this read: as-of time, stale prices, live bundles (110, 123). */
+/**
+ * The catalogue state of this read: as-of time, stale prices, live offers and bundles (110,
+ * 123). Ruling 445: `bundles` is BUNDLES_ENABLED; `bundlesLive` needs it on and the offers run
+ * fresh.
+ */
 export async function catalogueState(
   tx: DealerTx,
   now: number,
-): Promise<{ asOf: Date; pricesStale: boolean; offersLive: boolean; today: string }> {
+  bundles: boolean,
+): Promise<{
+  asOf: Date;
+  pricesStale: boolean;
+  offersLive: boolean;
+  bundles: boolean;
+  bundlesLive: boolean;
+  today: string;
+}> {
   const r = await tx.query<{ cat: Date | null; off: Date | null }>(
     `SELECT (SELECT synced_at FROM catalogue.sync_state WHERE id) AS cat,
             (SELECT synced_at FROM catalogue.offer_sync_state WHERE id) AS off`,
   );
   const cat = r.rows[0]?.cat ?? null;
   const off = r.rows[0]?.off ?? null;
+  const offersLive = off !== null && now - off.getTime() <= OFFERS_STALE_AFTER_MS;
   return {
     asOf: cat ?? new Date(now),
     pricesStale: cat === null || now - cat.getTime() > STALE_AFTER_MS,
-    offersLive: off !== null && now - off.getTime() <= OFFERS_STALE_AFTER_MS,
+    offersLive,
+    bundles,
+    bundlesLive: bundles && offersLive,
     today: istToday(new Date(now)),
   };
 }
 
-/** The session person's cart in the session firm, priced now. */
-export async function pricedCart(tx: DealerTx, personId: string, now: number): Promise<PricedCart> {
-  const st = await catalogueState(tx, now);
+/**
+ * The session person's cart in the session firm, priced now. Ruling 445: with `bundles` off
+ * (BUNDLES_ENABLED) no line carries a bundle, in the answer or in what is sent: a line whose
+ * product has a bundle in the catalogue goes as its plain item (as when the offers run is stale).
+ */
+export async function pricedCart(
+  tx: DealerTx,
+  personId: string,
+  now: number,
+  bundles: boolean,
+): Promise<PricedCart> {
+  const st = await catalogueState(tx, now, bundles);
   const c = await tx.query<{ id: string; version: number }>(
     'SELECT id, version FROM dealer.cart WHERE person_id = $1',
     [personId],
@@ -127,7 +151,7 @@ export async function pricedCart(tx: DealerTx, personId: string, now: number): P
               'l.added_at, l.id',
               'l.price_at_add::text AS price_at_add,',
             ),
-            [head.id, st.today, st.offersLive],
+            [head.id, st.today, st.bundlesLive],
           )
         ).rows;
   // Ruling 400: Saved for later, the session person's, newest first; never part of the order.
@@ -139,10 +163,10 @@ export async function pricedCart(tx: DealerTx, personId: string, now: number): P
         `l.saved_at DESC, l.id LIMIT ${SAVED_MAX}`,
         'NULL::text AS price_at_add, l.item_name,',
       ),
-      [personId, st.today, st.offersLive],
+      [personId, st.today, st.bundlesLive],
     )
   ).rows;
-  const lines = rows.map((r) => priceLine(r, st.pricesStale));
+  const lines = rows.map((r) => priceLine(r, st.pricesStale, bundles));
   let total = 0n;
   let units = 0;
   for (const l of lines) {
@@ -159,12 +183,12 @@ export async function pricedCart(tx: DealerTx, personId: string, now: number): P
       units,
       totalInclGst: fromPaise(total),
       ready: lines.length > 0 && lines.every((l) => l.view.problem === null),
-      saved: savedRows.map((r) => priceLine(r, st.pricesStale).view),
+      saved: savedRows.map((r) => priceLine(r, st.pricesStale, bundles).view),
     },
   };
 }
 
-function priceLine(r: LineRow, pricesStale: boolean): PricedLine {
+function priceLine(r: LineRow, pricesStale: boolean, bundles: boolean): PricedLine {
   const listed = r.item_id !== null;
   const problem: CartLineProblem | null = !listed
     ? 'not_listed'
@@ -176,7 +200,9 @@ function priceLine(r: LineRow, pricesStale: boolean): PricedLine {
   const unit = problem === null ? r.nlc : null;
   const addOns = (r.add_ons ?? []).slice(0, OFFER_LIMITS.addOns);
   const wireBundle =
-    listed && r.bundle_code !== null && addOns.length > 0 ? { code: r.bundle_code, addOns } : null;
+    bundles && listed && r.bundle_code !== null && addOns.length > 0
+      ? { code: r.bundle_code, addOns }
+      : null;
   return {
     itemCode: r.item_code,
     category: r.category ?? 'OTHER',
@@ -210,10 +236,15 @@ function priceLine(r: LineRow, pricesStale: boolean): PricedLine {
         unit !== null && r.price_at_add !== null && toPaise(r.price_at_add) !== toPaise(unit)
           ? fromPaise(toPaise(r.price_at_add))
           : null,
-      bundle:
-        wireBundle === null
-          ? null
-          : { addOns: wireBundle.addOns.map((a) => ({ name: a.name, units: a.units })) },
+      // Ruling 445: no `bundle` key at all while bundles are off.
+      ...(bundles
+        ? {
+            bundle:
+              wireBundle === null
+                ? null
+                : { addOns: wireBundle.addOns.map((a) => ({ name: a.name, units: a.units })) },
+          }
+        : {}),
       problem,
     },
   };

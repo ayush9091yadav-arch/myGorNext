@@ -153,7 +153,12 @@ export const HOME_RAILS: readonly Rail[] = [
   {
     id: 'bundles',
     render: (d) => (
-      <CardRail id="bundles" title="Bundles" href={listHash({ has: 'bundle' })} items={d.bundles} />
+      <CardRail
+        id="bundles"
+        title="Bundles"
+        href={listHash({ has: 'bundle' })}
+        items={d.bundles ?? []}
+      />
     ),
   },
   {

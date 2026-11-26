@@ -661,6 +661,7 @@ export function HomeHero() {
     orders: ordering.view,
     outstanding: mayCredit,
     letters: can(role, 'letters.view'),
+    bundles: me.features.bundles === true,
   }).map((s) => ({ ...s, photo: photos[s.key] ?? null }));
   const banners = h?.banners ?? [];
 

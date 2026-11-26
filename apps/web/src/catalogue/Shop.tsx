@@ -20,7 +20,7 @@ export function Shop({ code }: { code?: string }) {
   const cats = q.state === 'ok' && q.data ? q.data.categories : [];
   const open = cats.find((c) => c.code === code) ?? cats[0];
   const offers = q.state === 'ok' && q.data ? q.data.offers.length : 0;
-  const bundles = q.state === 'ok' && q.data ? q.data.bundles.length : 0;
+  const bundles = q.state === 'ok' && q.data ? (q.data.bundles?.length ?? 0) : 0;
 
   return (
     <section className="page shop" aria-labelledby="t-shop">

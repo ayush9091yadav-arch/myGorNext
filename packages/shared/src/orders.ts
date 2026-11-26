@@ -94,8 +94,11 @@ export const CartLine = z.strictObject({
   lineTotalInclGst: Money.nullable(),
   /** The unit price when it was added, when it differs from today's (Ruling 245). */
   priceWas: Money.nullable(),
-  /** The product's live bundle: the line goes as the bundle (Ruling 246). */
-  bundle: ProductBundle.nullable(),
+  /**
+   * The product's live bundle: the line goes as the bundle (Ruling 246). Ruling 445: absent
+   * while bundles are off; the line then goes as its plain item.
+   */
+  bundle: ProductBundle.nullable().optional(),
   problem: CartLineProblem.nullable(),
 });
 export type CartLine = z.infer<typeof CartLine>;

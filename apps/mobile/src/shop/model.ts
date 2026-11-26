@@ -142,7 +142,8 @@ export function homeRails(d: HomeData): HomeRail[] {
       id: 'bundles',
       kind: 'products',
       title: 'Bundles',
-      items: d.bundles,
+      // Ruling 445: absent while bundles are off; an empty rail is left out
+      items: d.bundles ?? [],
       more: { name: 'products', query: { has: 'bundle' } },
     },
     {

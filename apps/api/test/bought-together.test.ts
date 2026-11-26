@@ -72,7 +72,7 @@ beforeAll(async () => {
   await useIsolatedDatabase('bought_together_api');
   seed = await Seeder.open();
   await clearPairs();
-  app = await makeApp({}, undefined, { clock: { now: () => NOW } });
+  app = await makeApp({ BUNDLES_ENABLED: 'true' }, undefined, { clock: { now: () => NOW } });
   cat = new CatalogueSeed(seed.sync);
   offers = new OfferSeed(seed.sync);
   await cat.clear();

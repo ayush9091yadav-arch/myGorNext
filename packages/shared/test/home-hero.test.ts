@@ -326,7 +326,13 @@ describe('gridLabel (Ruling 433, point 76)', () => {
 
 describe('shortcuts', () => {
   it('lists what the person may open, in order', () => {
-    const all = shortcutsFor({ catalogue: true, orders: true, outstanding: true, letters: true });
+    const all = shortcutsFor({
+      catalogue: true,
+      orders: true,
+      outstanding: true,
+      letters: true,
+      bundles: true,
+    });
     expect(all.map((s) => s.label)).toEqual([
       'Buy again',
       'Orders',
@@ -346,5 +352,20 @@ describe('shortcuts', () => {
     });
     expect(viewer.map((s) => s.key)).not.toContain('outstanding');
     expect(viewer.map((s) => s.key)).not.toContain('orders');
+  });
+
+  it('has no Bundles while the server shows none (Ruling 445: off by default)', () => {
+    const may = { catalogue: true, orders: true, outstanding: true, letters: true };
+    for (const off of [shortcutsFor(may), shortcutsFor({ ...may, bundles: false })])
+      expect(off.map((s) => s.label)).toEqual([
+        'Buy again',
+        'Orders',
+        'Outstanding',
+        'Letters',
+        'New launches',
+        'Wish List',
+        'Brands',
+        'Customer offers',
+      ]);
   });
 });

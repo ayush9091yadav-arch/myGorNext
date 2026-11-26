@@ -160,7 +160,7 @@ export function topPicks(home: HomeData): MenuBlock[] {
     {
       id: 'bundles',
       title: 'Bundles',
-      tiles: home.bundles.slice(0, TOP_PRODUCTS).map(productTile),
+      tiles: (home.bundles ?? []).slice(0, TOP_PRODUCTS).map(productTile),
       more: { list: { has: 'bundle' } },
     },
   ];

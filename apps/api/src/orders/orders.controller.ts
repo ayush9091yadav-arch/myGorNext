@@ -211,7 +211,7 @@ export class OrdersController {
     } else {
       pickup = await this.pickupOf(tx, body.pickup);
     }
-    const priced = await pricedCart(tx, s.personId, this.clock.now());
+    const priced = await pricedCart(tx, s.personId, this.clock.now(), this.cfg.features.bundles);
     if (priced.lines.length === 0) throw new OrderError('cart_empty');
     if (!priced.cart.ready) throw new OrderError('cart_not_ready');
     const total = toPaise(priced.cart.totalInclGst);

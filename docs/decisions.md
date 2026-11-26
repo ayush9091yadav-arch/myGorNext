@@ -3014,3 +3014,34 @@ database and other screens keep their words for now. The device and login group 
 city of the connection (from Cloudflare) is noted, shown in login alerts and kept with a trusted device
 up to 90 days; the policy describes no India-only sign-in rule (owner 26-11-2026), while the code's
 `COUNTRY_HEADER` check is unchanged pending the owner. Undo: revert the merge.
+
+## Ruling 445 (owner 26-11-2026): bundles are not shown to Business Partners in production
+
+Owner: "no need to show bundle in app / web for prod". A server switch, **`BUNDLES_ENABLED`**
+(API, default `false`; `false` in `infra/env/dmz.env.example`, `infra/compose/dmz.yml`,
+`infra/dev/.env.example`, the rehearsal env and the go-live checklist).
+(a) **Off, nothing bundle-related leaves the API.** Product cards (Home, lists, search, product
+page, similar, Bought together, brand store, recently viewed, wish list badges) carry no `bundle`
+key; `GET /v1/catalogue/home` and the brand store have no `bundles` key; `has=bundle` lists
+nothing (no error, so an old link opens an empty list); the Home hero makes no Bundles banner and
+leaves out a managed banner whose target is `bundles` (logged as left out); the bundle add-ons are
+no longer held back from "Frequently bought together"; `/v1/me` sends no `features.bundles`.
+(b) **Cart and orders.** A cart line was always the item code, with its bundle worked out at read
+time (Ruling 246), so there is nothing to convert: off, every line (also Saved for later) has no
+`bundle` key and goes, in the review hash and the order sent to Sales Connect, as its plain item
+at the same price (a bundle's price is the main item's NLC, decision 122): the same path as when
+the offers run is stale (decision 123). A review made while bundles were on no longer matches
+once they are off, so its submit answers 409 `cart_changed` and the partner reviews again. Orders
+already placed keep their stored bundle lines and still show "Bundle + add-on" in the order
+detail; the order history never breaks (no such order exists in production, where bundles were
+never on). Buy again re-adds plain items.
+(c) **Web and app.** Everything is drawn from the data, so nothing shows and no gap is left when
+the API sends none (the Bundles rail, the category "Laptop bundles" links, the Shop link, badges,
+"+ add-on" lines, the product page block and "Bundle price" label, cart and review lines). The two
+entry points the clients draw on their own, the Home "Bundles" shortcut and the list's "Bundles"
+filter (chip and Show only), show only when `/v1/me` says `features.bundles: true`.
+(d) **On** (`BUNDLES_ENABLED=true`): everything exactly as before (Rulings 122-127, 246, 279-280,
+403, 408). The offers sync keeps storing bundles either way, so switching on needs no backfill.
+Clients built before this change expect the `bundle` / `bundles` keys: release the web and the app
+together with the API. Number taken in branch `feat/bundles-off` from `demo/deliveries`; renumber
+on merge if another branch took 445. Undo: `BUNDLES_ENABLED=true` and recreate the API.

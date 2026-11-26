@@ -119,7 +119,9 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 beforeAll(async () => {
   await useIsolatedDatabase('orders_api');
   seed = await Seeder.open();
-  app = await makeApp({ ORDERING_ENABLED: 'true' }, undefined, { clock: { now: () => clock } });
+  app = await makeApp({ ORDERING_ENABLED: 'true', BUNDLES_ENABLED: 'true' }, undefined, {
+    clock: { now: () => clock },
+  });
   cat = new CatalogueSeed(seed.sync);
   offers = new OfferSeed(seed.sync);
   await offers.clear();

@@ -138,12 +138,15 @@ export function FilterPanel({
   query,
   facets,
   priceOff,
+  bundles = false,
   onChange,
 }: {
   role: Role;
   query: ListQuery;
   facets: Facets;
   priceOff: boolean;
+  /** Ruling 445: the server's `features.bundles`; off, no Bundles choice. */
+  bundles?: boolean;
   onChange: (q: ListQuery) => void;
 }) {
   const range = priceRange(query);
@@ -231,16 +234,18 @@ export function FilterPanel({
           />
           <span className="fp-label">New launches</span>
         </label>
-        <label className="fp-row">
-          <input
-            type="checkbox"
-            checked={query.has === 'bundle'}
-            onChange={() =>
-              onChange({ ...query, has: query.has === 'bundle' ? undefined : 'bundle' })
-            }
-          />
-          <span className="fp-label">Bundles</span>
-        </label>
+        {bundles && (
+          <label className="fp-row">
+            <input
+              type="checkbox"
+              checked={query.has === 'bundle'}
+              onChange={() =>
+                onChange({ ...query, has: query.has === 'bundle' ? undefined : 'bundle' })
+              }
+            />
+            <span className="fp-label">Bundles</span>
+          </label>
+        )}
         {/* review P0 point 19: the customer offer is last */}
         {!query.offer && (
           <label className="fp-row">
@@ -265,6 +270,7 @@ export function FilterSheet({
   query,
   facets,
   priceOff,
+  bundles = false,
   onShow,
   onClose,
 }: {
@@ -272,6 +278,8 @@ export function FilterSheet({
   query: ListQuery;
   facets: Facets;
   priceOff: boolean;
+  /** Ruling 445: the server's `features.bundles`. */
+  bundles?: boolean;
   onShow: (q: ListQuery) => void;
   onClose: () => void;
 }) {
@@ -308,6 +316,7 @@ export function FilterSheet({
             query={draft}
             facets={facets}
             priceOff={priceOff}
+            bundles={bundles}
             onChange={setDraft}
           />
         </div>
@@ -331,11 +340,14 @@ export function FilterSheet({
 export function FilterBar({
   query,
   facets,
+  bundles = false,
   onFilters,
   onChange,
 }: {
   query: ListQuery;
   facets: Facets;
+  /** Ruling 445: the server's `features.bundles`; off, no Bundles chip. */
+  bundles?: boolean;
   onFilters: () => void;
   onChange: (q: ListQuery) => void;
 }) {
@@ -370,7 +382,7 @@ export function FilterBar({
             New launches
           </button>
         )}
-        {query.has !== 'bundle' && (
+        {bundles && query.has !== 'bundle' && (
           <button
             type="button"
             className="chip"

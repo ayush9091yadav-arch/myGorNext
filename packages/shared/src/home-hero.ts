@@ -497,22 +497,24 @@ export interface Shortcut {
 /**
  * The shortcut row (Ruling 407; review P0 point 3), in order, for what this person may open: Buy
  * again, Orders, Outstanding, Letters, Bundles, New launches, Wish List, Brands, Customer offers
- * (last: a brand's offer is the end customer's, never the dealer's own).
+ * (last: a brand's offer is the end customer's, never the dealer's own). Ruling 445: Bundles only
+ * while the server shows bundles (`features.bundles`; off in production).
  */
 export function shortcutsFor(may: {
   catalogue: boolean;
   orders: boolean;
   outstanding: boolean;
   letters: boolean;
+  bundles?: boolean;
 }): Shortcut[] {
   const out: Shortcut[] = [];
   if (may.catalogue) out.push({ key: 'bought', label: 'Buy again' });
   if (may.orders) out.push({ key: 'orders', label: 'Orders' });
   if (may.outstanding) out.push({ key: 'outstanding', label: 'Outstanding' });
   if (may.letters) out.push({ key: 'letters', label: 'Letters' });
+  if (may.catalogue && may.bundles === true) out.push({ key: 'bundles', label: 'Bundles' });
   if (may.catalogue)
     out.push(
-      { key: 'bundles', label: 'Bundles' },
       { key: 'new', label: 'New launches' },
       { key: 'wishlist', label: 'Wish List' },
       // owner 24-11: "Shop by brand" wrapped to two lines under its circle; "Brands" fits one

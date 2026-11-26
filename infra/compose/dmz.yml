@@ -83,6 +83,9 @@ services:
       ORDERING_ENABLED: ${ORDERING_ENABLED:-false}
       ORDER_MAX_VALUE_INR: ${ORDER_MAX_VALUE_INR:-1000000}
       ORDER_DAY_MAX_VALUE_INR: ${ORDER_DAY_MAX_VALUE_INR:-2000000}
+      # Ruling 445 (owner 26-11-2026): bundles on partner surfaces. false in production; the
+      # worker keeps syncing bundles either way.
+      BUNDLES_ENABLED: ${BUNDLES_ENABLED:-false}
       # Plan 11 (Ruling 225): the oldest app build served (x.y.z); older apps get 426. 0.0.0 = off.
       MIN_APP_VERSION: ${MIN_APP_VERSION:-0.1.0}
     depends_on:

@@ -180,7 +180,7 @@ beforeAll(async () => {
   // Own database: catalogue.* is global (one sync_state row).
   await useIsolatedDatabase('catalogue_api');
   seed = await Seeder.open();
-  app = await makeApp({}, undefined, { clock: { now: () => NOW } });
+  app = await makeApp({ BUNDLES_ENABLED: 'true' }, undefined, { clock: { now: () => NOW } });
   cat = new CatalogueSeed(seed.sync);
   await cat.clear();
   await cat.brand('LUM', 'Lumen', 'lumen');

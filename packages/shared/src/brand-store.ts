@@ -61,7 +61,8 @@ export const BrandStore = z.object({
   offers: z.array(OfferCard).max(OFFER_LIMITS.rail),
   bestsellers: z.array(ProductCard).max(BRAND_STORE_RAIL_MAX),
   newLaunches: z.array(ProductCard).max(BRAND_STORE_RAIL_MAX),
-  bundles: z.array(ProductCard).max(BRAND_STORE_RAIL_MAX),
+  /** Ruling 445: absent while bundles are off. */
+  bundles: z.array(ProductCard).max(BRAND_STORE_RAIL_MAX).optional(),
   /** Ruling 423: the logo, hero slides, colour banners and line strips (an older API: none). */
   showcase: StoreShowcase.default(EMPTY_SHOWCASE),
 });
@@ -247,7 +248,7 @@ export function brandRails(
   };
   const bestsellers = take(d.bestsellers);
   const newLaunches = take(d.newLaunches);
-  const bundles = take(d.bundles);
+  const bundles = take(d.bundles ?? []);
   return { bestsellers, newLaunches, bundles };
 }
 

@@ -557,6 +557,7 @@ export function Home({ me }: { me: Me }) {
                           openLetter={openLetter}
                           openLetters={openLetters}
                           firmName={me.firm.name}
+                          bundles={me.features.bundles === true}
                         />
                       )}
                       {tab === 'cart' && ordering && (

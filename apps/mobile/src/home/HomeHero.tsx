@@ -151,6 +151,7 @@ export function HomeHero({
     orders: mayOrders,
     outstanding: mayCredit,
     letters: can(role, 'letters.view'),
+    bundles: me.features.bundles === true,
   }).map((s) => ({ ...s, photo: photos[s.key] ?? null }));
 
   const openShortcut = (k: Shortcut['key']) => {
