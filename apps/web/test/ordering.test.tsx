@@ -410,6 +410,12 @@ describe('#checkout', () => {
     expect(screen.getByLabelText(/Your reference/)).toHaveAccessibleDescription(
       'For example, your PO number.',
     );
+    // Ruling 446: the step's button sits with the total (a bar pinned on a phone) and still
+    // submits the form, so Enter in a field continues too
+    const go = screen.getByRole('button', { name: 'Continue' });
+    expect(go).toHaveAttribute('type', 'submit');
+    expect(document.getElementById(go.getAttribute('form')!)?.tagName).toBe('FORM');
+    expect(go.closest('.co-bar')).toHaveTextContent(/Order total.*incl\. GST · 2 units/);
     await user.type(screen.getByLabelText(/Your reference/), 'PO 77');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('Your order request')).toBeInTheDocument();
@@ -418,11 +424,41 @@ describe('#checkout', () => {
     expect(side.getByRole('button', { name: 'Send order request' })).toBeInTheDocument();
     expect(side.queryByRole('heading', { name: 'In your cart' })).toBeNull();
     expect(bodies('POST', '/orders/review')).toEqual([{ shipToId: SHIP_2, partnerRef: 'PO 77' }]);
+    // Ruling 446: step 2 is the review only: the form gives way to three cards, each with its own
+    // Change; the address reads as its name, then its lines
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByLabelText(/Your reference/)).toBeNull();
+    const addr = screen.getByText('Godown').closest('dd')!;
+    expect(addr).toHaveTextContent(
+      'GodownPlot 4, Estate Lane, Behind Test Bank, Ring Road, Ahmedabad – 380015, Gujarat',
+    );
+    const items = screen.getByRole('region', { name: /^Items \(/ });
+    expect(within(items).getAllByRole('listitem')).toHaveLength(1);
+    expect(items.querySelector('.ph-box')).not.toBeNull();
     expect(
-      screen.getByText(
-        'Godown, Plot 4, Estate Lane, Behind Test Bank, Ring Road, Ahmedabad – 380015, Gujarat',
+      within(items).getByRole('link', { name: 'Change the items in your cart' }),
+    ).toHaveAttribute('href', '#cart');
+    // the note card says what the server's review holds (this fixture's review has none)
+    expect(
+      within(screen.getByRole('region', { name: 'Your note' })).getByText(
+        'No remarks or reference.',
       ),
     ).toBeInTheDocument();
+    // Change goes back to step 1 with everything kept, and the heading takes the focus
+    await user.click(screen.getByRole('button', { name: 'Change how you get it' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Delivery');
+    // the focus goes to what the card names: the chosen way of getting it
+    expect(screen.getByRole('radio', { name: /Delivery to my shop/ })).toHaveFocus();
+    expect(screen.getByLabelText(/Your reference/)).toHaveValue('PO 77');
+    expect(await screen.findByRole('radio', { name: /Godown/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Your order request')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    // the note's Change goes to the remarks
+    await user.click(screen.getByRole('button', { name: 'Change your remarks and reference' }));
+    expect(screen.getByLabelText('Remarks for your salesperson')).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Your order request')).toBeInTheDocument();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
     expect(visible()).not.toMatch(/pay now|payment days|cash discount/i);
     await user.click(screen.getByRole('button', { name: 'Send order request' }));

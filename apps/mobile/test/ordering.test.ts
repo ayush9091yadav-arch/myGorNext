@@ -544,6 +544,43 @@ describe('review and sent (Rulings 247-253)', () => {
     expect(said).not.toMatch(/pay now|payment terms|cash discount|\bCD\b|credit limit/i);
   });
 
+  it('Ruling 446: items with photos and their own Change; the total and Send in a bar at the foot', () => {
+    const onEditCart = vi.fn();
+    const tree = render(rs.ReviewView, reviewProps({ onEditCart }));
+    // each item: its photo, brand · model, units × price
+    const photos = all(tree).filter((e) => e.type === shopUi.Photo);
+    expect(photos.length).toBe(review().lines.length);
+    expect(textOf(tree)).toContain('Nova · NB14-I5');
+    const change = all(tree).find(
+      (e) => e.props['accessibilityLabel'] === 'Change the items in your cart',
+    );
+    press(change);
+    expect(onEditCart).toHaveBeenCalledTimes(1);
+    // without a way back to the cart there is no Change
+    expect(
+      all(render(rs.ReviewView, reviewProps())).find(
+        (e) => e.props['accessibilityLabel'] === 'Change the items in your cart',
+      ),
+    ).toBeUndefined();
+    // the bar: the order total beside the one orange button, after the scrolled content
+    const bar = all(tree).find((e) =>
+      /^Order total ₹/.test(String(e.props['accessibilityLabel'] ?? '')),
+    );
+    expect(bar?.props['accessibilityLabel']).toMatch(/^Order total ₹.* incl\. GST$/);
+    const said = textOf(tree);
+    expect(said.lastIndexOf('Order total')).toBeLessThan(said.indexOf('Send order request'));
+    expect(said.indexOf(rs.NEXT_STEP_TEXT)).toBeLessThan(said.lastIndexOf('Order total'));
+    // the photo has no label of its own (the name is read once)
+    expect(photos.every((p) => p.props['label'] === undefined)).toBe(true);
+    // while the keyboard is up the bar steps aside and leaves no room behind
+    const typing = render(rs.ReviewView, reviewProps({ keyboardOpen: true, barHeight: 120 }));
+    const barOf = (t: unknown) => all(t).find((e) => typeof e.props['onLayout'] === 'function');
+    const flat = (e: El | undefined) =>
+      Object.assign({}, ...[e?.props['style']].flat(3).filter(Boolean)) as Record<string, unknown>;
+    expect(flat(barOf(typing))['display']).toBe('none');
+    expect(flat(barOf(tree))['display']).toBeUndefined();
+  });
+
   it('sent: the MG reference and the way to the order', () => {
     const onOrder = vi.fn();
     const tree = render(rs.SentView, { orderRef: 'MG-0B8F2A9E', onOrder, onShop: vi.fn() });
