@@ -61,13 +61,15 @@ export interface ManagedRead {
  * The managed banners live today for this firm, in slot order. Each row is checked again
  * (bannerProblem with today's configuration) and its references resolved now: the photo's item
  * and a product target must be in the catalogue, an offer target live, a brand known. A row that
- * fails is left out.
+ * fails is left out. Ruling 445: while bundles are off (`bundles` false) a banner that opens the
+ * Bundles list is left out too.
  */
 export async function managedBanners(
   tx: DealerTx,
   firmId: string,
   today: string,
   rules: SlideRules,
+  bundles: boolean,
 ): Promise<ManagedRead> {
   const r = await tx.query<StoredBanner>(
     `SELECT slot, headline, sub, image_url, photo_item, target, audience,
@@ -97,6 +99,10 @@ export async function managedBanners(
       continue;
     }
     if (!bannerLive(row, today, cats)) continue;
+    if (!bundles && x.target === 'bundles') {
+      out.left.push({ slot: x.slot, problem: 'bundles are off (BUNDLES_ENABLED)' });
+      continue;
+    }
     const resolved = await resolve(tx, row, today);
     if (typeof resolved === 'string') out.left.push({ slot: x.slot, problem: resolved });
     else {
@@ -290,6 +296,8 @@ export async function heroArt(
   firmId: string,
   today: string,
   offersLive: boolean,
+  /** Ruling 445: bundles on and the offers run fresh; otherwise no item has a bundle. */
+  bundlesLive: boolean,
 ): Promise<HeroArtRow[]> {
   const r = await tx.query<{
     id: string;
@@ -311,7 +319,8 @@ export async function heroArt(
     bundle_from: string | null;
     offer: boolean;
   }>(
-    `WITH ${offersLive ? `cover AS (${coverSql('$1::date')}), lb AS (${liveBundleSql('$1::date')}),` : ''}
+    `WITH ${offersLive ? `cover AS (${coverSql('$1::date')}),` : ''}
+          ${bundlesLive ? `lb AS (${liveBundleSql('$1::date')}),` : ''}
           art AS (SELECT item_code, kind, width, height, sha256 FROM content.hero_art WHERE approved)
      SELECT i.id, i.code, i.name, a.kind, b.slug AS brand_slug, b.name AS brand_name,
             g.slug AS group_slug, g.name AS group_name,
@@ -324,12 +333,12 @@ export async function heroArt(
             (SELECT to_char(bi.last_on, 'YYYY-MM-DD') FROM dealer.bought_item bi
               WHERE bi.firm_id = $2 AND bi.item_code = i.code) AS bought_on,
             ${
-              offersLive
+              bundlesLive
                 ? `(SELECT to_char(lb.valid_from, 'YYYY-MM-DD') FROM lb WHERE lb.main_item_code = i.code)
-                     AS bundle_from,
-                   EXISTS (SELECT 1 FROM cover c WHERE c.item_id = i.id) AS offer`
-                : 'NULL::text AS bundle_from, false AS offer'
+                     AS bundle_from,`
+                : 'NULL::text AS bundle_from,'
             }
+            ${offersLive ? 'EXISTS (SELECT 1 FROM cover c WHERE c.item_id = i.id) AS offer' : 'false AS offer'}
        FROM art a
        JOIN catalogue.item i ON i.code = a.item_code
        JOIN catalogue.brand b ON b.id = i.brand_id
@@ -363,10 +372,12 @@ export async function heroFacts(
   firmId: string,
   today: string,
   offersLive: boolean,
+  /** Ruling 445: bundles on and the offers run fresh; otherwise the bundle count is 0. */
+  bundlesLive: boolean,
   groupSlugs: readonly string[],
 ): Promise<HeroFacts> {
   const launches = await newLaunchSummary(tx, today);
-  const bundles = offersLive ? await bundleSummary(tx, today) : { count: 0 };
+  const bundles = bundlesLive ? await bundleSummary(tx, today) : { count: 0 };
   const offers = offersLive
     ? (
         await tx.query<{ count: number; brands: number }>(

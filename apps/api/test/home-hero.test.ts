@@ -87,7 +87,9 @@ async function banner(slot: number, x: Record<string, string | null> = {}) {
 beforeAll(async () => {
   await useIsolatedDatabase('home_hero_api');
   seed = await Seeder.open();
-  app = await makeApp({ SLIDES_CDN_ORIGIN: CDN }, undefined, { clock: { now: () => clock } });
+  app = await makeApp({ SLIDES_CDN_ORIGIN: CDN, BUNDLES_ENABLED: 'true' }, undefined, {
+    clock: { now: () => clock },
+  });
   usage = app.get(UsageEvents);
   cat = new CatalogueSeed(seed.sync);
   offers = new OfferSeed(seed.sync);

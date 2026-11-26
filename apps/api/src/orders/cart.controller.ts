@@ -114,7 +114,11 @@ export class CartController {
   @RequirePermission('orders.place')
   async get(@CurrentSession() s: SessionData): Promise<CartResponse> {
     requireOrdering(this.cfg);
-    return this.answer(await this.db.run(s, (tx) => pricedCart(tx, s.personId, this.clock.now())));
+    return this.answer(
+      await this.db.run(s, (tx) =>
+        pricedCart(tx, s.personId, this.clock.now(), this.cfg.features.bundles),
+      ),
+    );
   }
 
   @Post('lines')
@@ -130,7 +134,7 @@ export class CartController {
     if (!body.success) throw badRequest();
     const now = this.clock.now();
     const out = await this.db.run(s, async (tx) => {
-      const st = await catalogueState(tx, now);
+      const st = await catalogueState(tx, now, this.cfg.features.bundles);
       const item = await tx.query<{ code: string; nlc: string }>(
         'SELECT code, nlc_incl_gst::text AS nlc FROM catalogue.item WHERE id = $1',
         [body.data.productId],
@@ -149,7 +153,7 @@ export class CartController {
         st.pricesStale ? null : it.nlc,
       );
       if (r === 'full') throw new OrderError('cart_full');
-      return pricedCart(tx, s.personId, now);
+      return pricedCart(tx, s.personId, now, this.cfg.features.bundles);
     });
     await audit(
       this.infra,
@@ -189,7 +193,10 @@ export class CartController {
         [id, body.data.units, s.personId],
       );
       if (r.rowCount === 0) throw notFound();
-      return { cart: await pricedCart(tx, s.personId, this.clock.now()), item: r.rows[0]?.item_id };
+      return {
+        cart: await pricedCart(tx, s.personId, this.clock.now(), this.cfg.features.bundles),
+        item: r.rows[0]?.item_id,
+      };
     });
     await audit(this.infra, s, 'cart.update', { lineId: id, units: body.data.units }, req);
     if (out.item)
@@ -219,7 +226,10 @@ export class CartController {
         [id, s.personId],
       );
       if (r.rowCount === 0) throw notFound();
-      return { cart: await pricedCart(tx, s.personId, this.clock.now()), item: r.rows[0]?.item_id };
+      return {
+        cart: await pricedCart(tx, s.personId, this.clock.now(), this.cfg.features.bundles),
+        item: r.rows[0]?.item_id,
+      };
     });
     await audit(this.infra, s, 'cart.remove', { lineId: id }, req);
     if (out.item)
@@ -287,7 +297,7 @@ export class CartController {
       );
       await tx.query('DELETE FROM dealer.cart_line WHERE id = $1', [id]);
       return {
-        cart: await pricedCart(tx, s.personId, this.clock.now()),
+        cart: await pricedCart(tx, s.personId, this.clock.now(), this.cfg.features.bundles),
         item: line.item_id,
         units: line.units,
       };
@@ -334,7 +344,7 @@ export class CartController {
       if (line === undefined) throw notFound();
       if (line.item_id === null || line.nlc === null) throw new OrderError('not_listed');
       if (toPaise(line.nlc) === 0n) throw new OrderError('price_on_request');
-      const st = await catalogueState(tx, now);
+      const st = await catalogueState(tx, now, this.cfg.features.bundles);
       const added = await addLine(
         tx,
         s,
@@ -345,7 +355,11 @@ export class CartController {
       );
       if (added === 'full') throw new OrderError('cart_full');
       await tx.query('DELETE FROM dealer.saved_line WHERE id = $1', [id]);
-      return { cart: await pricedCart(tx, s.personId, now), item: line.item_id, units: line.units };
+      return {
+        cart: await pricedCart(tx, s.personId, now, this.cfg.features.bundles),
+        item: line.item_id,
+        units: line.units,
+      };
     });
     await audit(this.infra, s, 'cart.move_to_cart', { savedId: id, units: out.units }, req);
     this.usage.record(s, String(req.id), {
@@ -368,12 +382,12 @@ export class CartController {
     if (!Id.safeParse(id).success) throw notFound();
     const out = await this.db.run(s, async (tx) => {
       await touchCart(tx, s);
-      const r = await tx.query(
-        'DELETE FROM dealer.saved_line WHERE id = $1 AND person_id = $2',
-        [id, s.personId],
-      );
+      const r = await tx.query('DELETE FROM dealer.saved_line WHERE id = $1 AND person_id = $2', [
+        id,
+        s.personId,
+      ]);
       if (r.rowCount === 0) throw notFound();
-      return pricedCart(tx, s.personId, this.clock.now());
+      return pricedCart(tx, s.personId, this.clock.now(), this.cfg.features.bundles);
     });
     await audit(this.infra, s, 'cart.saved_delete', { savedId: id }, req);
     return this.answer(out);
@@ -426,7 +440,7 @@ export class CartController {
               [body.orderId, body.lineNo ?? null],
             );
       if (lines.rowCount === 0) throw notFound();
-      const st = await catalogueState(tx, now);
+      const st = await catalogueState(tx, now, this.cfg.features.bundles);
       const cartId = await touchCart(tx, s);
       let added = 0;
       let skipped = 0;
@@ -439,7 +453,11 @@ export class CartController {
         if (r === 'added') added += 1;
         else skipped += 1;
       }
-      return { cart: await pricedCart(tx, s.personId, now), added, skipped };
+      return {
+        cart: await pricedCart(tx, s.personId, now, this.cfg.features.bundles),
+        added,
+        skipped,
+      };
     });
     const from: Record<string, string | number> =
       'documentId' in body ? { documentId: body.documentId } : { orderId: body.orderId };

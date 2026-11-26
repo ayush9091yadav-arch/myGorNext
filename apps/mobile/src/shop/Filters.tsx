@@ -134,6 +134,7 @@ export function FilterSheetView({
   onClose,
   onShow,
   onClear,
+  bundles = false,
   topInset = 0,
   bottomInset = 0,
 }: {
@@ -152,6 +153,8 @@ export function FilterSheetView({
   onClose: () => void;
   onShow: () => void;
   onClear: () => void;
+  /** Ruling 445: the server's `features.bundles`; off, no Bundles choice. */
+  bundles?: boolean;
   topInset?: number;
   bottomInset?: number;
 }) {
@@ -321,11 +324,13 @@ export function FilterSheetView({
             on={q.new === '1'}
             onPress={() => set({ ...q, new: q.new ? undefined : '1' })}
           />
-          <Choice
-            label="Bundles"
-            on={q.has === 'bundle'}
-            onPress={() => set({ ...q, has: q.has === 'bundle' ? undefined : 'bundle' })}
-          />
+          {bundles && (
+            <Choice
+              label="Bundles"
+              on={q.has === 'bundle'}
+              onPress={() => set({ ...q, has: q.has === 'bundle' ? undefined : 'bundle' })}
+            />
+          )}
           {/* review P0 point 19: the customer offer is last */}
           {!q.offer && (
             <Choice
@@ -388,12 +393,15 @@ export function SortPill({ label, onPress }: { label: string; onPress: () => voi
 export function FilterBar({
   query,
   facets,
+  bundles = false,
   onFilters,
   onQuery,
   lead,
 }: {
   query: ListQuery;
   facets: Facets;
+  /** Ruling 445: the server's `features.bundles`; off, no Bundles chip. */
+  bundles?: boolean;
   onFilters: () => void;
   onQuery: (q: ListQuery) => void;
   /** Ruling 424: what sits right after "Filters" in the one row (the Sort pill). */
@@ -415,11 +423,15 @@ export function FilterBar({
       on: query.new === '1',
       next: { ...query, new: query.new ? undefined : ('1' as const) },
     },
-    {
-      label: 'Bundles',
-      on: query.has === 'bundle',
-      next: { ...query, has: query.has === 'bundle' ? undefined : ('bundle' as const) },
-    },
+    ...(bundles
+      ? [
+          {
+            label: 'Bundles',
+            on: query.has === 'bundle',
+            next: { ...query, has: query.has === 'bundle' ? undefined : ('bundle' as const) },
+          },
+        ]
+      : []),
     ...(query.offer
       ? []
       : [

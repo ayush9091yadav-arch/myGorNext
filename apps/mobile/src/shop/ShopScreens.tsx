@@ -92,6 +92,7 @@ import { SearchHistoryRows, exactStore, noteSearch } from './SearchHistory';
 import { SearchScreen } from './SearchScreen';
 import { BrandLogo } from './BrandLogo';
 import { CategoryBand } from './CategoryBand';
+import { BundlesContext } from './bundles';
 
 type HomeData = CatalogueHome['data'];
 
@@ -520,7 +521,7 @@ export function ShopMenuScreen({
           key={cat.code}
           cat={cat}
           role={role}
-          bundles={d.bundles.length > 0}
+          bundles={(d.bundles?.length ?? 0) > 0}
           nav={nav}
           onSummary={onSummary}
         />
@@ -558,6 +559,7 @@ export function ProductListView({
   addable = false,
   details = {},
   rowsAddable = false,
+  bundles = false,
   empty,
 }: {
   role: Role;
@@ -588,6 +590,8 @@ export function ProductListView({
   rowsAddable?: boolean;
   /** Ruling 386: what a search with no results shows instead of the empty line. */
   empty?: ReactNode;
+  /** Ruling 445: the server's `features.bundles`; off, no Bundles filter. */
+  bundles?: boolean;
 }) {
   const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
   const docTerm = query.q !== undefined && DOC_NUMBER_RE.test(query.q) ? query.q : null;
@@ -613,6 +617,7 @@ export function ProductListView({
           <FilterBar
             query={query}
             facets={data.facets}
+            bundles={bundles}
             onFilters={onFilters}
             onQuery={onQuery}
             lead={
@@ -707,6 +712,7 @@ export function ProductListScreen({
   // Ruling 398: the category, groups and brands shown (a search is the API's to record).
   useListView(query);
   const ordering = useContext(OrderingContext);
+  const bundles = useContext(BundlesContext);
   const addable = ordering !== null && (query.has === 'bundle' || query.offer !== undefined);
   const [more, setMore] = useState<{ items: ProductCard[]; next: string | null } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
@@ -849,6 +855,7 @@ export function ProductListScreen({
             onFindDocument={nav.findDocument}
             details={details}
             rowsAddable={ordering !== null}
+            bundles={bundles}
             empty={
               query.q && filterCount(query) === 0 ? (
                 <NoResults term={query.q} nav={nav} />
@@ -882,6 +889,7 @@ export function ProductListScreen({
           role={role}
           draft={sheet ?? draftOf(query)}
           facets={shownData.facets}
+          bundles={bundles}
           sorts={sortChips(role, { ...(sheet?.query ?? query) }, priceOrderOff)}
           sort={sheet?.query.sort ?? defaultSort(sheet?.query ?? query)}
           priceOff={priceOrderOff}

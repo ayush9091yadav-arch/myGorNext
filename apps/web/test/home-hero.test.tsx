@@ -71,7 +71,9 @@ async function open(m = me(), extra: Record<string, ReturnType<typeof ok>[]> = {
 describe('rich Home (Ruling 419, web)', () => {
   // amended by Ruling 424: sections show their icon; Shop by brand the brand logos
   it('shows the shortcut row, in order; icons for sections, a neutral icon for Shop by brand', async () => {
-    await open(me(), {
+    // Ruling 445: Bundles only while the server shows bundles
+    const on = me();
+    await open(me({ features: { ...on.features, bundles: true } }), {
       [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], card(7))],
     });
     const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
@@ -105,6 +107,23 @@ describe('rich Home (Ruling 419, web)', () => {
     // owner 24-11: Shop by brand features no brand: its own icon, no logo, no picture
     expect(links[6]?.querySelector('img')).toBeNull();
     expect(links[6]?.querySelector('svg')).not.toBeNull();
+  });
+
+  it('no Bundles shortcut while the server shows no bundles (Ruling 445: off by default)', async () => {
+    await open(me(), { [`GET ${HOME_HERO_PATH}`]: [heroReply([])] });
+    const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
+    await until(() => nav.querySelectorAll('a')[6]);
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((a) => a.textContent)).toEqual([
+      'Buy again',
+      'Outstanding',
+      'Letters',
+      'New launches',
+      'Wish List',
+      'Brands',
+      'Customer offers',
+    ]);
+    expect(nav.innerHTML).not.toMatch(/bundle/i);
   });
 
   it('a Viewer has no Letters; Orders only while ordering is on for an order role', async () => {

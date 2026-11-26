@@ -130,6 +130,16 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['true', 'false']).default('false'),
   ),
+  /**
+   * Ruling 445 (owner 26-11-2026, "no need to show bundle in app / web for prod"): bundles on
+   * partner surfaces. Off by default: no bundle field, rail, filter, badge or banner leaves the
+   * API, and a cart line goes as its plain item. The sync keeps storing bundles, so switching
+   * it on later needs no backfill.
+   */
+  BUNDLES_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
   /** Ruling 252: one order may be worth at most this many rupees. */
   ORDER_MAX_VALUE_INR: rupees(1_000_000),
   /** Ruling 252: a firm's orders of one IST day may be worth at most this together. */
@@ -171,7 +181,7 @@ export interface AppConfig {
    * Ruling 92: deliveries are shown only when true (allowed in the read-only pilot since Ruling
    * 345). Ruling 190: the message alert settings likewise (still refused in the pilot).
    */
-  features: { deliveries: boolean; messages: boolean; ordering: boolean };
+  features: { deliveries: boolean; messages: boolean; ordering: boolean; bundles: boolean };
   /** Plan 13: the order value limits and the confirmation threshold (Rulings 250, 252). */
   orders: OrderLimits;
   /** Ruling 225: the oldest app version served; '0.0.0' = no check. */
@@ -337,6 +347,7 @@ export function loadConfig(
       deliveries: e.DELIVERIES_ENABLED === 'true',
       messages: e.NOTIFY_MESSAGES_ENABLED === 'true',
       ordering: e.ORDERING_ENABLED === 'true',
+      bundles: e.BUNDLES_ENABLED === 'true',
     },
     orders: {
       maxOrderInr: e.ORDER_MAX_VALUE_INR,

@@ -6,6 +6,7 @@ import { ProductScreen } from './ProductScreen';
 import { BoughtScreen, ProductListScreen, ShopMenuScreen, useListNames } from './ShopScreens';
 import { StackView } from '../nav/StackView';
 import { BrandStoreScreen } from './BrandStoreScreen';
+import { BundlesContext } from './bundles';
 import { t } from '../theme';
 import { backLabel, type ShopNav, type ShopRoute } from './model';
 
@@ -69,6 +70,7 @@ export function ShopTab({
   openLetters,
   firmName = '',
   outsideLabel,
+  bundles = false,
 }: {
   stack: readonly ShopRoute[];
   role: Role;
@@ -84,32 +86,36 @@ export function ShopTab({
   /** Ruling 418: a brand store's letters (a letter, or the list on the brand). */
   openLetter?: (id: string) => void;
   openLetters?: (brandCode: string) => void;
+  /** Ruling 445: the server's `features.bundles` (the Bundles filter shows only when true). */
+  bundles?: boolean;
 }) {
   return (
-    <View style={s.fill}>
-      <StackView
-        onBack={back}
-        layers={stack.map((route, i) => {
-          const nav: ShopNav = {
-            open,
-            back,
-            backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop', outsideLabel),
-            openLetter,
-            openLetters,
-            findDocument,
-          };
-          // Ruling 388: opened from Home, Back from the first screen goes to Home, never to the
-          // Shop menu, so a swipe reveals a plain page there instead of a menu it will not open.
-          const node =
-            i === 0 && from === 'home' && stack.length > 1 ? (
-              <View style={s.floor} />
-            ) : (
-              <Screen route={route} role={role} nav={nav} firmName={firmName} />
-            );
-          return { key: `${i}-${JSON.stringify(route)}`, node };
-        })}
-      />
-    </View>
+    <BundlesContext.Provider value={bundles}>
+      <View style={s.fill}>
+        <StackView
+          onBack={back}
+          layers={stack.map((route, i) => {
+            const nav: ShopNav = {
+              open,
+              back,
+              backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop', outsideLabel),
+              openLetter,
+              openLetters,
+              findDocument,
+            };
+            // Ruling 388: opened from Home, Back from the first screen goes to Home, never to the
+            // Shop menu, so a swipe reveals a plain page there instead of a menu it will not open.
+            const node =
+              i === 0 && from === 'home' && stack.length > 1 ? (
+                <View style={s.floor} />
+              ) : (
+                <Screen route={route} role={role} nav={nav} firmName={firmName} />
+              );
+            return { key: `${i}-${JSON.stringify(route)}`, node };
+          })}
+        />
+      </View>
+    </BundlesContext.Provider>
   );
 }
 

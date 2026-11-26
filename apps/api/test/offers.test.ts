@@ -69,7 +69,7 @@ async function at(iso: string, offersSyncedAgoMs = 30 * 60_000): Promise<void> {
 beforeAll(async () => {
   await useIsolatedDatabase('offers_api');
   seed = await Seeder.open();
-  app = await makeApp({}, undefined, { clock: { now: () => clockNow } });
+  app = await makeApp({ BUNDLES_ENABLED: 'true' }, undefined, { clock: { now: () => clockNow } });
   cat = new CatalogueSeed(seed.sync);
   off = new OfferSeed(seed.sync);
   await off.clear();

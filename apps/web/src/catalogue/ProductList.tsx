@@ -133,6 +133,8 @@ export function ProductList({
 }) {
   const me = useMe();
   const role = me.role;
+  // Ruling 445: the Bundles filter only while the server shows bundles
+  const bundles = me.features.bundles === true;
   const priced = can(role, 'catalogue.price');
   const query = useMemo(() => parseListQuery(qs, role), [qs, role]);
   // Ruling 398: the category, groups and brands this list is opened on (a search: the API).
@@ -371,6 +373,7 @@ export function ProductList({
           <FilterBar
             query={query}
             facets={facets}
+            bundles={bundles}
             onFilters={() => setSheet(true)}
             onChange={goTo}
           />
@@ -392,6 +395,7 @@ export function ProductList({
               query={query}
               facets={facets}
               priceOff={priceOrderHidden}
+              bundles={bundles}
               onChange={goTo}
             />
           </section>
@@ -472,6 +476,7 @@ export function ProductList({
           query={query}
           facets={facets}
           priceOff={priceOrderHidden}
+          bundles={bundles}
           onClose={() => setSheet(false)}
           onShow={(next) => {
             setSheet(false);

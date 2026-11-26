@@ -526,7 +526,7 @@ export async function productsPage(
     const offers =
       o === undefined || (o.offer === undefined && o.has === undefined)
         ? ''
-        : offerFilterSql(o, o.live ? p.add(today, 'date') : '', (v, t) => p.add(v, t));
+        : offerFilterSql(o, () => p.add(today, 'date'), (v, t) => p.add(v, t));
     const min = f.price?.min;
     const max = f.price?.max;
     const priced = min !== undefined || max !== undefined;

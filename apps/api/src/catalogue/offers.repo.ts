@@ -81,17 +81,24 @@ export interface CardExtra {
   offerCount: number;
 }
 
-/** The bundle and the live offer count of each card (decisions 121, 122). */
+/**
+ * The bundle and the live offer count of each card (decisions 121, 122). `bundles` false
+ * (Ruling 445: BUNDLES_ENABLED off) reads no bundle at all: every card's `bundle` is null.
+ */
 export async function cardExtras(
   tx: DealerTx,
   itemIds: readonly string[],
   today: string,
+  bundles: boolean,
 ): Promise<Map<string, CardExtra>> {
   const out = new Map<string, CardExtra>();
   if (itemIds.length === 0) return out;
   const ids = [...new Set(itemIds)];
-  const bundles = await tx.query<{ item_id: string; add_ons: { name: string; units: number }[] }>(
-    `WITH lb AS (${liveBundleSql('$1::date')})
+  const withBundles = !bundles
+    ? []
+    : (
+        await tx.query<{ item_id: string; add_ons: { name: string; units: number }[] }>(
+          `WITH lb AS (${liveBundleSql('$1::date')})
      SELECT i.id AS item_id,
             json_agg(json_build_object('name', a.name, 'units', a.units) ORDER BY a.ord)
               AS add_ons
@@ -100,8 +107,9 @@ export async function cardExtras(
        JOIN catalogue.bundle_add_on a ON a.bundle_id = lb.id
       WHERE i.id = ANY($2::uuid[])
       GROUP BY i.id`,
-    [today, ids],
-  );
+          [today, ids],
+        )
+      ).rows;
   const counts = await tx.query<{ item_id: string; n: number }>(
     `SELECT c.item_id, count(DISTINCT c.offer_id)::int AS n
        FROM (${coverSql('$1::date')}) c
@@ -109,7 +117,7 @@ export async function cardExtras(
       GROUP BY c.item_id`,
     [today, ids],
   );
-  for (const r of bundles.rows)
+  for (const r of withBundles)
     out.set(r.item_id, {
       bundle: { addOns: r.add_ons.slice(0, OFFER_LIMITS.addOns) },
       offerCount: 0,
@@ -395,16 +403,23 @@ export interface OfferFilter {
   live: boolean;
   offer?: string | undefined;
   has?: 'bundle' | 'offer' | undefined;
+  /** Ruling 445: bundles are on (BUNDLES_ENABLED); otherwise `has: 'bundle'` matches nothing. */
+  bundles?: boolean | undefined;
 }
 
-/** The WHERE fragment for `productsPage` (`today` and `add` from its Params). */
+/**
+ * The WHERE fragment for `productsPage` (`todayParam` and `add` from its Params; today is bound
+ * only when a fragment reads it, as an unused parameter would be refused).
+ */
 export function offerFilterSql(
   f: OfferFilter,
-  today: string,
+  todayParam: () => string,
   add: (value: unknown, type: string) => string,
 ): string {
   if (f.offer === undefined && f.has === undefined) return '';
   if (!f.live) return 'AND false';
+  if (f.has === 'bundle' && f.bundles !== true) return 'AND false';
+  const today = todayParam();
   const parts: string[] = [];
   if (f.offer !== undefined)
     parts.push(

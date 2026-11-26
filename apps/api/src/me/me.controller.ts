@@ -91,6 +91,8 @@ export class MeController {
         messages: this.cfg.features.messages,
         // Plan 13 (Ruling 260): ORDERING_ENABLED, shown only to the roles that may order.
         ordering: this.cfg.features.ordering && can(s.role, 'orders.place'),
+        // Ruling 445: BUNDLES_ENABLED; sent only when on (off: no bundle word in any answer).
+        ...(this.cfg.features.bundles ? { bundles: true } : {}),
       },
     });
   }

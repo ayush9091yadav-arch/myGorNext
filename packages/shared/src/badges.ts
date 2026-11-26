@@ -58,7 +58,8 @@ export interface BadgeFacts {
   isBestseller?: boolean | undefined;
   isNew: boolean;
   isBack?: boolean | undefined;
-  bundle: unknown;
+  /** Absent while bundles are off (Ruling 445): no Bundle badge. */
+  bundle?: unknown;
 }
 
 /** Every badge that applies, in priority order (the product page shows them all). */

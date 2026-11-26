@@ -14,9 +14,9 @@ const NOW = Date.parse('2026-11-20T06:00:00.000Z');
 const SYNCED = '2026-11-20T05:30:00.000Z';
 const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const PRICE_ROLES: Role[] = ['owner', 'purchaser'];
+/** BUNDLES_ENABLED is off here (the default, Ruling 445): a card has no `bundle` key. */
 const CARD_KEYS = [
   'brand',
-  'bundle',
   'category',
   'id',
   'isBack',

@@ -77,7 +77,7 @@ const codes = (cards: { id: string }[]) =>
 beforeAll(async () => {
   await useIsolatedDatabase('brand_store_bs2411');
   seed = await Seeder.open();
-  app = await makeApp({}, undefined, { clock: { now: () => NOW } });
+  app = await makeApp({ BUNDLES_ENABLED: 'true' }, undefined, { clock: { now: () => NOW } });
   cat = new CatalogueSeed(seed.sync);
   offers = new OfferSeed(seed.sync);
   await offers.clear();
@@ -157,7 +157,7 @@ describe('GET /v1/catalogue/brands/:slug', () => {
     expect(d.offers.map((o) => o.title)).toEqual(['Kestrel week', 'Kestrel year end']);
     expect(codes(d.bestsellers)).toEqual(['K-L3']);
     expect(codes(d.newLaunches)).toEqual(['K-L2']);
-    expect(codes(d.bundles)).toEqual(['K-L1']);
+    expect(codes(d.bundles ?? [])).toEqual(['K-L1']);
   });
 
   it('Ruling 421: groups show tidied names: chips, list facets and the product page', async () => {
@@ -198,7 +198,11 @@ describe('GET /v1/catalogue/brands/:slug', () => {
   it('only price roles get a price; offers never carry one; no stock, rank or units', async () => {
     for (const role of ROLES) {
       const { res, body } = await store(await session(role));
-      const cards = [...body.data.bestsellers, ...body.data.newLaunches, ...body.data.bundles];
+      const cards = [
+        ...body.data.bestsellers,
+        ...body.data.newLaunches,
+        ...(body.data.bundles ?? []),
+      ];
       for (const c of cards) {
         expect('price' in c, role).toBe(PRICE_ROLES.includes(role));
         expect('priceWithheld' in c, role).toBe(false);

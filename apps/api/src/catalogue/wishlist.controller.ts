@@ -31,7 +31,8 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
-import { type Clock, CLOCK, Infra } from '../infra.js';
+import type { AppConfig } from '../config.js';
+import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
 import { audit } from '../orders/ordering.js';
 import { catalogueState } from '../orders/cart.repo.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
@@ -128,11 +129,12 @@ export class WishlistController {
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(UsageEvents) private readonly usage: UsageEvents,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   /** The whole list, priced now for this role; logs the prices shown (Ruling 114). */
   private async list(tx: DealerTx, s: SessionData): Promise<WishlistResponse> {
-    const st = await catalogueState(tx, this.clock.now());
+    const st = await catalogueState(tx, this.clock.now(), this.cfg.features.bundles);
     const rows = await rowsOf(tx, s.personId, st.today);
     // Ruling 408: offers and bundles only while the offers feed is fresh (decision 123).
     const extras = st.offersLive
@@ -140,6 +142,7 @@ export class WishlistController {
           tx,
           rows.flatMap((r) => (r.item_id === null ? [] : [r.item_id])),
           st.today,
+          st.bundlesLive,
         )
       : new Map<string, { bundle: unknown; offerCount: number }>();
     const priced = can(s.role, 'catalogue.price');

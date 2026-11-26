@@ -81,6 +81,7 @@ describe('loadConfig login settings', () => {
       deliveries: false,
       messages: false,
       ordering: false,
+      bundles: false,
     });
     expect(loadConfig({ ...prod, DELIVERIES_ENABLED: '' }).features.deliveries).toBe(false);
     // Ruling 345 (owner 23-11-2026): allowed while the pilot is read-only, as ordering is.
@@ -88,6 +89,7 @@ describe('loadConfig login settings', () => {
       deliveries: true,
       messages: false,
       ordering: false,
+      bundles: false,
     });
     expect(
       loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'true' }).features
@@ -95,8 +97,16 @@ describe('loadConfig login settings', () => {
     ).toBe(true);
     expect(
       loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'false' }).features,
-    ).toEqual({ deliveries: true, messages: false, ordering: false });
+    ).toEqual({ deliveries: true, messages: false, ordering: false, bundles: false });
     expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'yes' })).toThrow(/DELIVERIES_ENABLED/);
+  });
+
+  it('bundles are off by default and only an exact true turns them on (Ruling 445)', () => {
+    expect(loadConfig(prod).features.bundles).toBe(false);
+    expect(loadConfig({ ...prod, BUNDLES_ENABLED: '' }).features.bundles).toBe(false);
+    expect(loadConfig({ ...prod, BUNDLES_ENABLED: 'false' }).features.bundles).toBe(false);
+    expect(loadConfig({ ...prod, BUNDLES_ENABLED: 'true' }).features.bundles).toBe(true);
+    expect(() => loadConfig({ ...prod, BUNDLES_ENABLED: 'yes' })).toThrow(/BUNDLES_ENABLED/);
   });
 
   it('ordering is off by default, allowed in the read-only pilot, with checked limits (Ruling 260)', () => {
@@ -105,7 +115,12 @@ describe('loadConfig login settings', () => {
       maxDayInr: 2_000_000,
     });
     const on = loadConfig({ ...prod, ORDERING_ENABLED: 'true', PILOT_READ_ONLY: 'true' });
-    expect(on.features).toEqual({ deliveries: false, messages: false, ordering: true });
+    expect(on.features).toEqual({
+      deliveries: false,
+      messages: false,
+      ordering: true,
+      bundles: false,
+    });
     expect(
       loadConfig({ ...prod, ORDERING_ENABLED: '', ORDER_MAX_VALUE_INR: '' }).orders.maxOrderInr,
     ).toBe(1_000_000);

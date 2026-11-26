@@ -13,7 +13,13 @@ import { type CardRow, cardColumns } from './catalogue.repo.js';
  */
 
 /** The cards to show with the product `id`: 2 or 3, best first, or none. */
-export async function boughtTogether(tx: DealerTx, id: string, today: string): Promise<CardRow[]> {
+export async function boughtTogether(
+  tx: DealerTx,
+  id: string,
+  today: string,
+  /** Ruling 445: bundles on (BUNDLES_ENABLED); off, no add-on is held back as "already with it". */
+  bundles: boolean,
+): Promise<CardRow[]> {
   const head = await tx.query<{ code: string; group_code: string }>(
     `SELECT i.code, g.code AS group_code
        FROM catalogue.item i JOIN catalogue.item_group g ON g.id = i.group_id
@@ -46,15 +52,17 @@ export async function boughtTogether(tx: DealerTx, id: string, today: string): P
     groupTop.set(r.group_code, [...(groupTop.get(r.group_code) ?? []), r.item_code]);
   // The add-ons of the product's bundle live today: they come with it already.
   const addOns = new Set(
-    (
-      await tx.query<{ item_code: string }>(
-        `SELECT a.item_code FROM catalogue.bundle b
+    !bundles
+      ? []
+      : (
+          await tx.query<{ item_code: string }>(
+            `SELECT a.item_code FROM catalogue.bundle b
            JOIN catalogue.bundle_add_on a ON a.bundle_id = b.id
           WHERE b.main_item_code = $1 AND b.valid_from <= $2::date
             AND (b.valid_to IS NULL OR b.valid_to >= $2::date)`,
-        [product.code, today],
-      )
-    ).rows.map((r) => r.item_code),
+            [product.code, today],
+          )
+        ).rows.map((r) => r.item_code),
   );
   const candidates = [...new Set([...itemPairs, ...[...groupTop.values()].flat()])];
   const catalogue = new Map(

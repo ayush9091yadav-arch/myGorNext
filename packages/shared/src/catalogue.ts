@@ -59,6 +59,7 @@ const PhotoRef = z.object({
  * `price` and `priceWithheld` are absent (not null) for roles without `catalogue.price`.
  * `bundle` is the item's live bundle (decision 122: shown as the bundle; its price IS `price`,
  * the main item's NLC); `offerCount` counts the live brand offers covering it (decision 121).
+ * Ruling 445: `bundle` is absent while bundles are off (BUNDLES_ENABLED, off in production).
  */
 export const ProductCard = z.object({
   id: z.uuid(),
@@ -69,7 +70,7 @@ export const ProductCard = z.object({
   price: ProductPrice.optional(),
   priceWithheld: PriceWithheld.optional(),
   isNew: z.boolean(),
-  bundle: ProductBundle.nullable(),
+  bundle: ProductBundle.nullable().optional(),
   offerCount: z.number().int().nonnegative(),
   /**
    * Ruling 408: a bestseller in its item group, and back in the catalogue in the last 7 days
@@ -200,8 +201,11 @@ export const CatalogueHome = withAsOf(
     boughtBefore: z.array(ProductCard).max(20),
     /** Live brand offers, ending soonest first (decision 124); empty = no rail. */
     offers: z.array(OfferCard).max(OFFER_LIMITS.rail),
-    /** Products with a live bundle (decision 122); empty = no rail. */
-    bundles: z.array(ProductCard).max(20),
+    /**
+     * Products with a live bundle (decision 122); empty = no rail. Ruling 445: absent while
+     * bundles are off.
+     */
+    bundles: z.array(ProductCard).max(20).optional(),
   }),
 );
 export type CatalogueHome = z.infer<typeof CatalogueHome>;
