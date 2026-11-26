@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
+  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -11,21 +12,29 @@ import {
 } from 'react-native';
 import {
   FIRM_SEARCH_MIN,
+  ROLE_LABEL,
+  SWITCH_NONE,
+  SWITCH_SEARCH,
+  SWITCH_TITLE,
   SWITCH_TOAST_MS,
+  SWITCHING,
   firmMatches,
   firmRows,
+  partnerCountText,
   switchConfirmText,
   type FirmRowView,
   type Me,
 } from '@mygronext/shared';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 
 /**
  * Ruling 433 (Switch firm, review point 81; amends Ruling 432(a) and (c)): the firm's name is the
  * control. On the strip's screens one slim line, "Ordering for: <firm> ▾" ("Showing:" on the
- * orders, Outstanding and Documents), replaces the "Deliver to" row. With two or more firms it
- * opens the "Choose firm" bottom sheet; with one it is the name only, nothing to tap.
+ * orders, Outstanding and Documents), replaces the "Deliver to" row. With two or more Business
+ * Partners it opens the "Switch Business Partner" sheet (Ruling 446); with one it is the name
+ * only, nothing to tap.
  */
 
 const GREY = '#565959';
@@ -63,7 +72,7 @@ export function OrderingForRow({
       {onPress ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${label} ${name}. Choose firm`}
+          accessibilityLabel={`${label} ${name}. ${SWITCH_TITLE}`}
           hitSlop={{ top: 4, bottom: 4 }}
           onPress={onPress}
           style={f.lineMain}
@@ -80,34 +89,73 @@ export function OrderingForRow({
   );
 }
 
-/** One "Choose firm" row: 56 pt or more, the 15 pt bold name, "City · Code" under it. Pure. */
+/** The words a row is read out as: the name, the city and code, the role, and "current". */
+const rowLabel = (x: FirmRowView) =>
+  [x.name, x.sub, x.role, x.current ? 'current' : ''].filter(Boolean).join(', ');
+
+/** The role badge (Ruling 446). */
+function RoleBadge({ role }: { role: string }) {
+  return (
+    <View style={f.badge}>
+      <Text style={f.badgeText}>{role}</Text>
+    </View>
+  );
+}
+
+/**
+ * One "Switch Business Partner" row (Ruling 446): 64 pt or more, a building tile, the 15 pt
+ * bold name on two lines at most, "City · Code" and the role badge under it; the current one
+ * tinted with a green edge and ✓ "Current", the tapped one "Switching…", the others a chevron.
+ * Pure.
+ */
 export function FirmRow({
   row,
   busy,
+  switching,
   onPick,
 }: {
   row: FirmRowView;
   busy: boolean;
+  /** This row is the one being switched to. */
+  switching: boolean;
   onPick: (r: FirmRowView) => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${row.name}${row.sub ? `, ${row.sub}` : ''}${row.current ? ', current' : ''}`}
-      accessibilityState={{ selected: row.current, disabled: row.current || busy }}
+      accessibilityLabel={rowLabel(row)}
+      accessibilityState={{ selected: row.current, disabled: row.current || busy, busy: switching }}
       disabled={row.current || busy}
       onPress={() => onPick(row)}
-      style={f.row}
+      android_ripple={{ color: '#EAEDED' }}
+      style={[f.row, row.current && f.rowCurrent, busy && !row.current && !switching && f.rowWait]}
     >
-      <View style={f.grow}>
-        <Text style={f.rowName}>{row.name}</Text>
-        {row.sub !== '' && <Text style={f.rowSub}>{row.sub}</Text>}
+      <View style={f.tile}>
+        <Icon name="building" size={20} color={t.amber800} />
       </View>
-      {row.current && (
+      <View style={f.grow}>
+        <Text style={f.rowName} numberOfLines={2}>
+          {row.name}
+        </Text>
+        {(row.sub !== '' || row.role !== '') && (
+          <View style={f.meta}>
+            {row.sub !== '' && <Text style={f.rowSub}>{row.sub}</Text>}
+            {row.role !== '' && <RoleBadge role={row.role} />}
+          </View>
+        )}
+      </View>
+      {row.current ? (
         <View style={f.current}>
           <Icon name="check" size={18} color={t.green700} />
           <Text style={f.currentText}>Current</Text>
         </View>
+      ) : switching ? (
+        <View style={f.current}>
+          <ActivityIndicator size="small" color={t.ink700} />
+          <Text style={f.busyText}>{SWITCHING}</Text>
+        </View>
+      ) : (
+        <Icon name="chevron" size={16} color={t.ink600} />
       )}
     </Pressable>
   );
@@ -115,15 +163,21 @@ export function FirmRow({
 
 export interface FirmSheetView {
   rows: FirmRowView[];
+  /** How many Business Partners the person has (the line under the title). */
+  count: number;
   search: boolean;
   term: string;
   /** The question while the cart has items; null shows the list. */
   ask: string | null;
   busy: boolean;
+  /** The row being switched to while busy. */
+  target: string | null;
   error: string;
+  /** The home bar's height (safe area), kept clear under the last row. */
+  bottom: number;
 }
 
-/** The sheet's inside, hook-free (for tests): the head, the search, the rows or the question. */
+/** The sheet's inside, hook-free (for tests): the grab, the head, the search, the rows or the question. */
 export function FirmSheetBody({
   v,
   onTerm,
@@ -141,11 +195,15 @@ export function FirmSheetBody({
 }) {
   const shown = v.rows.filter((x) => firmMatches(x, v.term));
   return (
-    <View style={f.sheet} accessibilityViewIsModal>
+    <View style={[f.sheet, { paddingBottom: v.bottom + 16 }]} accessibilityViewIsModal>
+      <View style={f.grab} testID="fs-grab" />
       <View style={f.head}>
-        <Text style={f.title} accessibilityRole="header">
-          Choose firm
-        </Text>
+        <View style={f.grow}>
+          <Text style={f.title} accessibilityRole="header">
+            {SWITCH_TITLE}
+          </Text>
+          <Text style={f.lede}>{partnerCountText(v.count)}</Text>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close"
@@ -165,7 +223,7 @@ export function FirmSheetBody({
             onPress={onSwitch}
             style={[f.btn, f.btnYellow]}
           >
-            <Text style={f.btnText}>Switch</Text>
+            <Text style={f.btnText}>{v.busy ? SWITCHING : 'Switch'}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onStay} style={[f.btn, f.btnWhite]}>
             <Text style={f.btnText}>Stay</Text>
@@ -179,34 +237,44 @@ export function FirmSheetBody({
               <TextInput
                 value={v.term}
                 onChangeText={onTerm}
-                placeholder="Search your firms"
-                accessibilityLabel="Search your firms"
+                placeholder={SWITCH_SEARCH}
+                accessibilityLabel={SWITCH_SEARCH}
                 autoCorrect={false}
                 style={f.searchInput}
               />
             </View>
           )}
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={f.list}>
             {shown.map((x) => (
-              <FirmRow key={x.id} row={x} busy={v.busy} onPick={onPick} />
+              <FirmRow
+                key={x.id}
+                row={x}
+                busy={v.busy}
+                switching={v.busy && v.target === x.id}
+                onPick={onPick}
+              />
             ))}
-            {shown.length === 0 && <Text style={f.none}>No firm matches.</Text>}
+            {shown.length === 0 && <Text style={f.none}>{SWITCH_NONE}</Text>}
           </ScrollView>
         </>
       )}
       {v.error !== '' && (
-        <Text style={f.error} accessibilityRole="alert">
-          {v.error}
-        </Text>
+        <View style={f.error} accessibilityRole="alert">
+          <Icon name="alert" size={18} color={t.red700} />
+          <Text style={f.errorText}>{v.error}</Text>
+        </View>
       )}
     </View>
   );
 }
 
 /**
- * "Choose firm" as a bottom sheet (React Native's own Modal: no new dependency). Closes by ✕, a
- * tap outside or Back; scrolls inside at 80% of the screen. With `items` in the cart it asks
- * first (the badge's number); the cart stays saved for its firm.
+ * Ruling 446 (owner 26-11-2026: "Switch firm in You is not looking proper"; redoes Ruling 433's
+ * sheet): "Switch Business Partner" as a bottom sheet (React Native's own Modal: no new
+ * dependency), in the manner of Amazon's "Switch accounts". Closes by ✕, a tap outside or Back;
+ * scrolls inside at 85% of the screen and keeps clear of the home bar. A tap switches at once, or
+ * with `items` in the cart asks first (the badge's number); the cart stays saved for its
+ * Business Partner.
  */
 export function FirmSheet({
   me,
@@ -225,14 +293,23 @@ export function FirmSheet({
 }) {
   const [term, setTerm] = useState('');
   const [asking, setAsking] = useState<FirmRowView | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
   const rows = firmRows(me.firms, me.firm.id);
+  const go = (x: FirmRowView) => {
+    setTarget(x.id);
+    onPick(x);
+  };
   const v: FirmSheetView = {
     rows,
+    count: rows.length,
     search: rows.length >= FIRM_SEARCH_MIN,
     term,
     ask: asking ? switchConfirmText(items, me.firm.name, asking.name) : null,
     busy,
+    target,
     error,
+    bottom: insets.bottom,
   };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -241,13 +318,55 @@ export function FirmSheet({
         <FirmSheetBody
           v={v}
           onTerm={setTerm}
-          onPick={(x) => (items > 0 ? setAsking(x) : onPick(x))}
-          onSwitch={() => asking && onPick(asking)}
+          onPick={(x) => (items > 0 ? setAsking(x) : go(x))}
+          onSwitch={() => asking && go(asking)}
           onStay={() => setAsking(null)}
           onClose={onClose}
         />
       </View>
     </Modal>
+  );
+}
+
+/**
+ * Ruling 446: You's Business Partner card under the hello (2+ only; one sees the name in the
+ * hello and nothing to tap, Ruling 433): the name on two lines at most, the code and the role
+ * badge, and "Switch ›"; it opens the same sheet. Pure.
+ */
+export function PartnerCard({
+  me,
+  onPress,
+}: {
+  me: Pick<Me, 'firm' | 'role'>;
+  onPress: () => void;
+}) {
+  const role = ROLE_LABEL[me.role];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Business Partner: ${me.firm.name}, ${me.firm.code}, ${role}. ${SWITCH_TITLE}`}
+      onPress={onPress}
+      android_ripple={{ color: '#EAEDED' }}
+      style={f.card}
+    >
+      <View style={f.tile}>
+        <Icon name="building" size={20} color={t.amber800} />
+      </View>
+      <View style={f.grow}>
+        <Text style={f.cardLabel}>Business Partner</Text>
+        <Text style={f.cardName} numberOfLines={2}>
+          {me.firm.name}
+        </Text>
+        <View style={f.meta}>
+          <Text style={f.rowSub}>{me.firm.code}</Text>
+          <RoleBadge role={role} />
+        </View>
+      </View>
+      <View style={f.cardGo}>
+        <Text style={f.cardGoText}>Switch</Text>
+        <Icon name="chevron" size={14} color={t.amber800} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -310,21 +429,30 @@ const f = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },
   outside: { flex: 1 },
   sheet: {
-    maxHeight: '80%',
-    paddingBottom: 24,
+    maxHeight: '85%',
+    paddingTop: 8,
     borderTopLeftRadius: r.sheet,
     borderTopRightRadius: r.sheet,
     backgroundColor: t.surface,
   },
+  grab: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    marginBottom: 4,
+    borderRadius: 2,
+    backgroundColor: t.line300,
+  },
   head: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
     paddingLeft: 16,
     paddingRight: 4,
-    paddingTop: 4,
+    paddingBottom: 12,
   },
-  title: { fontFamily: fontFamily.bold, fontSize: 17, color: INK },
+  title: { marginTop: 8, fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: INK },
+  lede: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: GREY },
   close: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   search: {
     flexDirection: 'row',
@@ -332,30 +460,72 @@ const f = StyleSheet.create({
     gap: 8,
     minHeight: TARGET,
     marginHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: 12,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: t.line300,
     borderRadius: 8,
   },
   searchInput: { flex: 1, fontFamily: fontFamily.regular, fontSize: 16, color: INK },
-  grow: { flex: 1 },
+  grow: { flex: 1, minWidth: 0 },
+  list: { gap: 8, paddingHorizontal: 16, paddingBottom: 4 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: t.line200,
+    minHeight: 64,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.tile,
+    backgroundColor: t.surface,
   },
-  rowName: { fontFamily: fontFamily.bold, fontSize: 15, color: INK },
-  rowSub: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: GREY },
+  rowCurrent: { borderWidth: 2, borderColor: t.green700, backgroundColor: '#F0F8F5' },
+  rowWait: { opacity: 0.6 },
+  tile: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: t.amber100,
+  },
+  rowName: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: INK },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 3 },
+  rowSub: { fontFamily: fontFamily.regular, fontSize: 13, color: GREY },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+    borderRadius: r.badge,
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: '#F5F5F5',
+  },
+  badgeText: { fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 18, color: INK },
   current: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   currentText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.green700 },
-  none: { padding: 16, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
-  ask: { gap: 10, paddingHorizontal: 16, paddingTop: 8 },
+  busyText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
+  none: { paddingVertical: 16, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.card,
+    backgroundColor: t.surface,
+  },
+  cardLabel: { fontFamily: fontFamily.regular, fontSize: 12, color: GREY },
+  cardName: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 21, color: INK },
+  cardGo: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: TARGET },
+  cardGoText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  ask: { gap: 10, paddingHorizontal: 16, paddingTop: 0 },
   askText: {
     marginBottom: 6,
     fontFamily: fontFamily.regular,
@@ -374,10 +544,24 @@ const f = StyleSheet.create({
   btnWhite: { backgroundColor: t.btnSecondary, borderColor: t.btnSecondaryEdge },
   btnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: INK },
   error: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    fontFamily: fontFamily.regular,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderColor: t.red700,
+    borderRadius: 8,
+    backgroundColor: '#FFF5F5',
+  },
+  errorText: {
+    flex: 1,
+    fontFamily: fontFamily.medium,
     fontSize: 14,
+    lineHeight: 20,
     color: t.red700,
   },
   toast: {

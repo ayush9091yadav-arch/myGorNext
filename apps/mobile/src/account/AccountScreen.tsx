@@ -43,6 +43,7 @@ import { HelpCard, SectionHeader, Sheet, TypeChip } from './ui';
 import { h } from './HomeScreen';
 import { amount } from './OutstandingScreen';
 import { istParts } from './ui';
+import { PartnerCard } from '../home/FirmSwitch';
 
 function Devices({ onAllOut }: { onAllOut: () => void }) {
   const [devices, setDevices] = useState<Device[] | null>(null);
@@ -166,13 +167,13 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
   );
 }
 
-export type LinkKey = 'devices' | 'messages' | 'report' | 'switch' | 'logout';
+export type LinkKey = 'devices' | 'messages' | 'report' | 'logout';
 
 export interface YouLink {
   key: LinkKey;
   label: string;
   icon: IconName;
-  /** A second line (Switch firm: the firm open now). */
+  /** An optional second line. */
   sub?: string;
 }
 
@@ -197,17 +198,6 @@ export function youLinks(messages: boolean): YouLink[] {
 /** Log out: the one place it lives, the bottom of You (Ruling 417; review P1 point 59). */
 export const LOGOUT_LINK: YouLink = { key: 'logout', label: 'Log out', icon: 'back' };
 
-/**
- * Ruling 433 (Switch firm; amends Ruling 432(c)): for 2+ firms, "Switch firm" directly above Log
- * out, the firm open now as its second line; it opens the same "Choose firm" sheet.
- */
-export const switchFirmLink = (firm: string): YouLink => ({
-  key: 'switch',
-  label: 'Switch firm',
-  icon: 'switch',
-  sub: firm,
-});
-
 /** The list rows: 48pt, icon, words and a chevron. Pure, for tests. */
 export function YouLinkList({
   items,
@@ -221,7 +211,7 @@ export function YouLinkList({
       {items.map((x, i) => (
         <Pressable
           key={x.key}
-          accessibilityRole={x.key === 'logout' || x.key === 'switch' ? 'button' : 'link'}
+          accessibilityRole={x.key === 'logout' ? 'button' : 'link'}
           onPress={() => onPick(x.key)}
           style={[a.link, i > 0 && a.linkSep]}
         >
@@ -430,7 +420,7 @@ export function AccountScreen({
   /** Message settings (only while messages are on). */
   onMessages?: () => void;
   onLogout?: () => void;
-  /** Ruling 433: 2+ firms only; opens "Choose firm". */
+  /** Ruling 446: 2+ Business Partners only; the card under the hello opens the sheet. */
   onSwitchFirm?: () => void;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
@@ -439,7 +429,6 @@ export function AccountScreen({
     if (k === 'devices') scroll.current?.scrollTo({ y: devicesAt.current, animated: true });
     else if (k === 'messages') onMessages?.();
     else if (k === 'report') onReport();
-    else if (k === 'switch') onSwitchFirm?.();
     else onLogout?.();
   };
   const pickButton = (b: YouButton) => {
@@ -463,6 +452,8 @@ export function AccountScreen({
           </Text>
         </View>
       </View>
+      {/* Ruling 446 (amends 433(i)): the Business Partner card under the hello, 2+ only */}
+      {onSwitchFirm && <PartnerCard me={me} onPress={onSwitchFirm} />}
       <YouGrid
         items={youButtons(me.role, orders)}
         onPick={pickButton}
@@ -528,10 +519,7 @@ export function AccountScreen({
       {/* Ruling 417, review P1 point 59: Log out only here, the last row of You. */}
       {onLogout && (
         <Sheet label="Log out" dense>
-          <YouLinkList
-            items={onSwitchFirm ? [switchFirmLink(me.firm.name), LOGOUT_LINK] : [LOGOUT_LINK]}
-            onPick={pickLink}
-          />
+          <YouLinkList items={[LOGOUT_LINK]} onPick={pickLink} />
         </Sheet>
       )}
       {/* Ruling 350: the myGroNext logo lives here (and on the login screen) only. */}

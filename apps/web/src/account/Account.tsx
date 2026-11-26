@@ -4,7 +4,7 @@ import { useMe, useSession } from '../session';
 import { MyOrderIssues } from '../orders/OrderHelp';
 import { useOrdering } from '../orders/cart';
 import { Devices } from './Devices';
-import { useFirmSwitch } from './FirmSwitch';
+import { PartnerCard, useFirmSwitch } from './FirmSwitch';
 import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader } from './ui';
@@ -31,7 +31,8 @@ function Shortcut({ href, icon, label }: { href: string; icon: IconName; label: 
  * 22-11-2026): who is signed in and for which firm, the rows, cheques in hand, the device list,
  * help, and Log out last (Ruling 417). Review P1 point 59: the rows are Orders, Wish List,
  * Letters, Deliveries, Message settings, Devices and Report a problem, each as the role and the
- * features allow; no Documents (a tab), Call GroNext (in the band) or Switch firm (in the strip).
+ * features allow; no Documents (a tab) or Call GroNext (in the band); Switch Business Partner is the card under
+ * the hello (Ruling 446).
  * Never a credit limit; no "Pay now". Ruling 399: no ledger part (no Statements shortcut, no
  * year's tally from the ledger, no receipts list).
  */
@@ -40,6 +41,7 @@ export function Account() {
   const { view: seesOrders } = useOrdering();
   const { logout } = useSession();
   const firms = useFirmSwitch();
+  const multi = me.firms.length > 1;
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
@@ -74,10 +76,12 @@ export function Account() {
             Hello, {me.displayName}
           </h1>
           <p className="you-sub">
-            {me.firm.name}. Signed in with mobile ending {me.mobileLast4}.
+            {!multi && `${me.firm.name}. `}Signed in with mobile ending {me.mobileLast4}.
           </p>
         </div>
       </div>
+      {/* Ruling 446 (amends 433(i)): the Business Partner card under the hello, 2+ only */}
+      {multi && firms && <PartnerCard me={me} onOpen={firms.open} />}
 
       <ul className="you-links" aria-label="Shortcuts">
         {seesOrders && <Shortcut href="#orders" icon="orders" label="Orders" />}
@@ -141,19 +145,6 @@ export function Account() {
       </div>
 
       <div className="you-logout">
-        {/* Ruling 433 (Switch firm; amends Ruling 432(c)): above Log out, 2+ firms only */}
-        {me.firms.length > 1 && firms && (
-          <button type="button" className="you-switch" onClick={firms.open}>
-            <span className="you-ic" aria-hidden="true">
-              <Icon name="switch" size={18} />
-            </span>
-            <span className="you-switch-text">
-              <span className="you-label">Switch firm</span>
-              <span className="you-switch-sub">{me.firm.name}</span>
-            </span>
-            <Icon name="chevron" size={16} className="you-go" />
-          </button>
-        )}
         <button
           type="button"
           className="pill-link"

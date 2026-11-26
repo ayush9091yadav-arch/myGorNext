@@ -9,6 +9,7 @@ vi.mock('react-native', () => ({
   ...rnMock(),
   ScrollView: 'ScrollView',
   TextInput: 'TextInput',
+  ActivityIndicator: 'ActivityIndicator',
   Modal: 'Modal',
   AccessibilityInfo: { announceForAccessibility: vi.fn() },
   Linking: { openURL: vi.fn(async () => undefined) },
@@ -133,7 +134,7 @@ describe('point 50 on the phone: Outstanding and Documents share the row', () =>
   });
 });
 
-describe('Switch firm on the phone (Ruling 433, point 81)', async () => {
+describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by Ruling 446)', async () => {
   const fs = await import('../src/home/FirmSwitch');
   const { firmRows } = await import('@mygronext/shared');
   const textOf = (n: unknown): string =>
@@ -147,13 +148,39 @@ describe('Switch firm on the phone (Ruling 433, point 81)', async () => {
       )
       .join('|');
   const press = (e: El | undefined) => (e?.props['onPress'] as () => void)();
+  const LONG =
+    'Shree Ganesh Computer Peripherals and Networking Solutions Private Limited (Bardoli Branch)';
   const FIRMS = [
     { id: 'a', name: 'Mehta Infotech', role: 'owner' as const, code: 'C-DEV-0001' },
-    { id: 'b', name: 'Zenith Systems', role: 'owner' as const, code: 'C-DEV-0002' },
-    { id: 'c', name: 'Alpha Peripherals', role: 'owner' as const },
+    { id: 'b', name: 'Zenith Systems', role: 'purchaser' as const, code: 'C-DEV-0002' },
+    { id: 'c', name: LONG, role: 'accounts' as const },
   ];
+  const view = (over: object = {}) => ({
+    rows: firmRows(FIRMS, 'a'),
+    count: 3,
+    search: false,
+    term: '',
+    ask: null,
+    busy: false,
+    target: null,
+    error: '',
+    bottom: 34,
+    ...over,
+  });
+  const body = (v: object, more: object = {}) =>
+    render(fs.FirmSheetBody, {
+      v,
+      onTerm: vi.fn(),
+      onPick: vi.fn(),
+      onSwitch: vi.fn(),
+      onStay: vi.fn(),
+      onClose: vi.fn(),
+      ...more,
+    });
+  const rowsOf = (tree: unknown) =>
+    all(tree).filter((e) => e.type === 'Pressable' && e.props['accessibilityState']);
 
-  it('the line: label and bold name, a button with ▾ for 2+ firms, plain for one', () => {
+  it('the line: label and bold name, a button with ▾ for 2+, plain for one', () => {
     const onPress = vi.fn();
     const tree = render(fs.OrderingForRow, {
       label: 'Ordering for:',
@@ -161,7 +188,9 @@ describe('Switch firm on the phone (Ruling 433, point 81)', async () => {
       onPress,
     });
     const btn = all(tree).find((e) => e.type === 'Pressable');
-    expect(btn?.props['accessibilityLabel']).toBe('Ordering for: Mehta Infotech. Choose firm');
+    expect(btn?.props['accessibilityLabel']).toBe(
+      'Ordering for: Mehta Infotech. Switch Business Partner',
+    );
     expect(btn?.props['hitSlop']).toEqual({ top: 4, bottom: 4 }); // 36 + 8 = 44 pt
     expect(textOf(tree)).toMatch(/Ordering for: \|Mehta Infotech/);
     press(btn);
@@ -171,57 +200,63 @@ describe('Switch firm on the phone (Ruling 433, point 81)', async () => {
     expect(all(one).some((e) => e.props['name'] === 'chevron')).toBe(false);
   });
 
-  it('the sheet: current first with Current, the rest A to Z, code under the name; no search under six', () => {
-    const v = {
-      rows: firmRows(FIRMS, 'a'),
-      search: false,
-      term: '',
-      ask: null,
-      busy: false,
-      error: '',
-    };
+  it('the sheet: title, count, current first tinted with ✓ Current, the rest A to Z with code and role badge', () => {
     const onPick = vi.fn();
-    const tree = render(fs.FirmSheetBody, {
-      v,
-      onTerm: vi.fn(),
-      onPick,
-      onSwitch: vi.fn(),
-      onStay: vi.fn(),
-      onClose: vi.fn(),
-    });
-    const rows = all(tree).filter((e) => e.type === 'Pressable' && e.props['accessibilityState']);
+    const tree = body(view(), { onPick });
+    const text = textOf(tree);
+    expect(text).toMatch(/Switch Business Partner/);
+    expect(text).toMatch(/You can work for 3 Business Partners\./);
+    expect(text).not.toMatch(/firm/i);
+    const rows = rowsOf(tree);
     expect(rows.map((r) => r.props['accessibilityLabel'])).toEqual([
-      'Mehta Infotech, C-DEV-0001, current',
-      'Alpha Peripherals',
-      'Zenith Systems, C-DEV-0002',
+      'Mehta Infotech, C-DEV-0001, Owner, current',
+      `${LONG}, Accounts`,
+      'Zenith Systems, C-DEV-0002, Purchaser',
     ]);
     expect(rows[0]?.props['disabled']).toBe(true);
-    for (const r of rows) expect(flatten(r.props['style'] as never)['minHeight']).toBe(56);
+    expect(rows[0]?.props['accessibilityState']).toMatchObject({ selected: true });
+    expect(textOf(rows[0])).toMatch(/Current/);
+    // the current row is tinted with a green edge; the others are plain with a chevron
+    expect(flatten(rows[0]?.props['style'] as never)['borderColor']).toBe('#0B6B3A');
+    expect(textOf(rows[2])).not.toMatch(/Current/);
+    for (const r of rows) expect(flatten(r.props['style'] as never)['minHeight']).toBe(64);
+    // role badges
+    expect(textOf(rows[0])).toMatch(/Owner/);
+    expect(textOf(rows[2])).toMatch(/Purchaser/);
     expect(all(tree).some((e) => e.type === 'TextInput')).toBe(false);
-    expect(textOf(tree)).not.toMatch(/Open now/);
     press(rows[2]);
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
   });
 
-  it('the question: Switch (yellow) and Stay; an error stays in the sheet', () => {
-    const v = {
-      rows: firmRows(FIRMS, 'a'),
+  it('a long name wraps to two lines (never cut to one); the sheet leaves room for the home bar', () => {
+    const tree = body(view());
+    const name = all(tree).find((e) => e.type === 'Text' && e.props.children === LONG);
+    expect(name?.props['numberOfLines']).toBe(2);
+    const sheet = all(tree).find((e) => e.props['accessibilityViewIsModal']);
+    expect(flatten(sheet?.props['style'] as never)['paddingBottom']).toBe(34 + 16);
+    // a grab handle on top
+    expect(all(tree).some((e) => e.props['testID'] === 'fs-grab')).toBe(true);
+  });
+
+  it('while switching: the tapped row says "Switching…", every row waits', () => {
+    const tree = body(view({ busy: true, target: 'b' }));
+    const rows = rowsOf(tree);
+    for (const r of rows) expect(r.props['disabled']).toBe(true);
+    expect(textOf(rows[2])).toMatch(/Switching…/);
+    expect(rows[2]?.props['accessibilityState']).toMatchObject({ busy: true });
+    expect(all(rows[2]).some((e) => e.type === 'ActivityIndicator')).toBe(true);
+    expect(textOf(rows[1])).not.toMatch(/Switching/);
+  });
+
+  it('the question: Switch (yellow) and Stay; an error stays in the sheet as an alert', () => {
+    const v = view({
       search: true,
-      term: '',
-      ask: 'Your cart has 2 items for Mehta Infotech. They stay saved for that firm. Switch to Zenith Systems?',
-      busy: false,
-      error: 'The firm was not switched. Try again.',
-    };
+      ask: 'Your cart has 2 items for Mehta Infotech. They stay saved for that Business Partner. Switch to Zenith Systems?',
+      error: 'Could not switch the Business Partner. Try again.',
+    });
     const onSwitch = vi.fn();
     const onStay = vi.fn();
-    const tree = render(fs.FirmSheetBody, {
-      v,
-      onTerm: vi.fn(),
-      onPick: vi.fn(),
-      onSwitch,
-      onStay,
-      onClose: vi.fn(),
-    });
+    const tree = body(v, { onSwitch, onStay });
     expect(textOf(tree)).toMatch(/Your cart has 2 items for Mehta Infotech\. They stay saved/);
     const btns = all(tree).filter((e) => e.type === 'Pressable');
     const sw = btns.find((b) => textOf(b) === 'Switch');
@@ -230,10 +265,39 @@ describe('Switch firm on the phone (Ruling 433, point 81)', async () => {
     press(btns.find((b) => textOf(b) === 'Stay'));
     expect(onSwitch).toHaveBeenCalled();
     expect(onStay).toHaveBeenCalled();
-    expect(all(tree).find((e) => e.props['accessibilityRole'] === 'alert')).toBeDefined();
+    const alert = all(tree).find((e) => e.props['accessibilityRole'] === 'alert');
+    expect(textOf(alert)).toMatch(/Could not switch the Business Partner\. Try again\./);
   });
 
-  it('the toast, and the wiring: the sheet in a Modal, the badge count asks, the You row above Log out', () => {
+  it('search: "Search your Business Partners" and "No Business Partner matches."', () => {
+    const tree = body(view({ search: true, term: 'nothing like it' }));
+    const input = all(tree).find((e) => e.type === 'TextInput');
+    expect(input?.props['accessibilityLabel']).toBe('Search your Business Partners');
+    expect(textOf(tree)).toMatch(/No Business Partner matches\./);
+  });
+
+  it("You's Business Partner card: name (two lines), code, role, Switch; opens the sheet", () => {
+    const onPress = vi.fn();
+    const me = {
+      firm: { id: 'a', name: LONG, code: 'C-DEV-0001' },
+      role: 'owner' as const,
+      firms: FIRMS,
+    };
+    const tree = render(fs.PartnerCard, { me, onPress });
+    const btn = all(tree).find((e) => e.type === 'Pressable');
+    expect(btn?.props['accessibilityLabel']).toBe(
+      `Business Partner: ${LONG}, C-DEV-0001, Owner. Switch Business Partner`,
+    );
+    expect(flatten(btn?.props['style'] as never)['minHeight']).toBeGreaterThanOrEqual(44);
+    const name = all(tree).find((e) => e.type === 'Text' && e.props.children === LONG);
+    expect(name?.props['numberOfLines']).toBe(2);
+    expect(textOf(tree)).toMatch(/Business Partner\|/);
+    expect(textOf(tree)).toMatch(/C-DEV-0001\|Owner\|Switch/);
+    press(btn);
+    expect(onPress).toHaveBeenCalled();
+  });
+
+  it('the toast, and the wiring: the sheet in a Modal, the badge count asks, the card under the hello', () => {
     expect(textOf(render(fs.FirmToastView, { text: 'Now ordering for Zenith Systems' }))).toBe(
       'Now ordering for Zenith Systems',
     );
@@ -243,8 +307,8 @@ describe('Switch firm on the phone (Ruling 433, point 81)', async () => {
     expect(src('home/FirmSwitch.tsx')).toMatch(
       /<Modal visible transparent animationType="slide" onRequestClose=\{onClose\}>/,
     );
-    expect(src('account/AccountScreen.tsx')).toMatch(
-      /\[switchFirmLink\(me\.firm\.name\), LOGOUT_LINK\]/,
-    );
+    const you = src('account/AccountScreen.tsx');
+    expect(you.indexOf('<PartnerCard')).toBeGreaterThan(you.indexOf('Hello, {me.firm.name}'));
+    expect(you.indexOf('<PartnerCard')).toBeLessThan(you.indexOf('<YouGrid'));
   });
 });

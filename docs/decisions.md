@@ -3082,3 +3082,31 @@ it shows) listen to Android Back; every StackView keeps the swipe on except whil
 Partner picker is open. Search (full screen), Filters and the Business Partner picker stay React
 Native Modals with a visible Back / Close and Android Back (`onRequestClose`); no edge swipe there.
 No native change, no new dependency. Undo: revert the merge.
+
+## Ruling 450 (owner 26-11-2026): "Switch Business Partner", redone like Amazon's "Switch accounts"
+
+Owner: "Switch firm in You is not looking proper!! review that". Review (screenshots in
+partner-portal/design/2026-11-26-switch-partner/, before-*): You's "Switch firm" row sat alone at the
+foot of the page above Log out, in a lighter style than the list, and stretched across the whole width
+on a computer; the sheet "Choose firm" was a bare list (no role, no tap hint, the current row untinted,
+rows edge to edge, a touch-hover grey stuck on a phone row), no sign of progress while switching, a
+plain red line on failure, and "firm" everywhere. Amends 433(i); web and phone alike:
+(a) **Words**: "Switch Business Partner" (title, You card, band menu, screen-reader labels), "You can
+work for N Business Partners.", "Search your Business Partners", "No Business Partner matches.", "Your
+cart has N items for X. They stay saved for that Business Partner. Switch to Y?", "Could not switch the
+Business Partner. Try again." Code names and API fields keep `firm`. The sign-in "pick a firm" step is
+unchanged (not in scope).
+(b) **You**: a Business Partner card right under the hello: building tile, "Business Partner", the name
+(two lines at most), the code and the role badge, "Switch ›"; it opens the sheet. It is no longer
+above Log out. The web hello drops the name when the card shows it. One Business Partner: no card and
+nothing to tap (433 unchanged).
+(c) **Sheet**: a grab handle on a phone and room for the home bar; each row a card (64 pt / px or
+more): tile, name on two lines at most (full name in its title), city and code as /me sends them, the
+role badge (/me `firms[].role`, already sent); the current one first, tinted with a green edge, ✓
+"Current", not tappable; the others A to Z with a chevron. A tap switches at once unless the cart has
+items (then the question, as 433). While switching the tapped row says "Switching…" with a spinner and
+every row waits; a failure shows a red alert box in the sheet and the rows can be tapped again. Search
+from six (as 433). Computer: a 420 px dialog.
+Unchanged: `POST /me/firm` and the reload/rebuild after it, the toast, the cart per Business Partner,
+no credit limit, no approval status. No API or database change.
+Undo: revert the merge of fix/switch-business-partner.
