@@ -177,6 +177,26 @@ describe('PDFs in the app (Ruling 135)', () => {
     expect(fsState.files.size).toBe(0); // nothing left behind
   });
 
+  it('cachePhoto (Ruling 450): the catalogue photo with the bearer, into the emptied folder', async () => {
+    fsState.dirs.add('file:///cache/pdf');
+    fsState.files.set('file:///cache/pdf/old.pdf', new Uint8Array([1]));
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+      }),
+    );
+    const uri = await pdf.cachePhoto('/catalogue/photos/ph-1?size=full', 'HP-Laptop-14.jpg');
+    expect(uri).toBe('file:///cache/pdf/HP-Laptop-14.jpg');
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://my.gronext.in/v1/catalogue/photos/ph-1?size=full');
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer sid-1');
+    expect([...fsState.files.keys()]).toEqual(['file:///cache/pdf/HP-Laptop-14.jpg']);
+    expect(shared.calls).toEqual([]); // React Native's Share opens the sheet, not expo-sharing
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }));
+    expect(await pdf.cachePhoto('/catalogue/photos/gone?size=full', 'x.jpg')).toBeNull();
+  });
+
   it('429 says too many downloads; other failures say it could not be opened', async () => {
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: 429 }));
     const r = await pdf.openPdf('/documents/in/pdf', 'in.pdf');

@@ -81,6 +81,10 @@ const reducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Photos: swipe with dots on a phone, thumbnails on a computer. */
+/** Ruling 450: the back link's words; a label that already says "Back" is kept as it is. */
+export const backText = (label: string): string =>
+  /^back\b/i.test(label) ? label : `Back to ${label}`;
+
 function Gallery({ p }: { p: Product }) {
   const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
   const [at, setAt] = useState(0);
@@ -352,14 +356,18 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
 
   return (
     <article className="page pp" aria-labelledby="t-product">
+      {/* Ruling 450: a back link that reads as one ("Back to Home"), never a second Home button
+          beside the tab bar's */}
       <a className="crumb" href={back.href}>
         <Icon name="chevron" size={16} className="crumb-ic" />
-        {back.label}
+        {backText(back.label)}
       </a>
       <div className={cx('pp-top', about.length > 0 && 'pp-top-about')}>
         <div className="pp-col pp-col-l">
           <div className="pp-media">
             <Gallery p={p} />
+            {/* Ruling 450: Share on the photo's top-right corner, as Amazon's */}
+            <ShareButton product={p} />
           </div>
           {/* Ruling 424: the specifications come before "About this item" */}
           {specsBlock}
@@ -383,8 +391,6 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
               ) : (
                 <p className="pp-brand">{p.brand}</p>
               )}
-              {/* Ruling 426: share the product (top right, as Amazon's) */}
-              <ShareButton product={p} />
             </div>
             {/* review P1 point 40: brand, family and model; the whole name for screen readers and
                 in the Specifications table */}

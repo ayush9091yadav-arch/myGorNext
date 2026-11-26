@@ -3014,3 +3014,34 @@ database and other screens keep their words for now. The device and login group 
 city of the connection (from Cloudflare) is noted, shown in login alerts and kept with a trusted device
 up to 90 days; the policy describes no India-only sign-in rule (owner 26-11-2026), while the code's
 `COUNTRY_HEADER` check is unchanged pending the owner. Undo: revert the merge.
+
+## Ruling 450 (owner 26-11-2026): Share sends the product's details and photo, never a link or a price; Share on the photo, Back reads "Back to …"
+
+Owner: "product page home and share button not proper! Also share shares the link — what I want is to
+share product details except price!" Amends Ruling 426.
+
+- **What is shared** (`productShare` / `productShareText` in `packages/shared/src/product-share.ts`):
+  WhatsApp-ready plain text and the catalogue photo, no URL:
+  `*HP Laptop 14-HT0050TU*` / `Brand: HP` / `Model: 14-HT0050TU` / `Part number: …` / up to 6
+  `• Label: value` specs (the catalogue's spec chips, else the name's bracketed list, else the spec
+  line) / `Warranty: …` / blank line / `Shared from myGroNext`. The builder reads only name, brand,
+  model, part number, specs, warranty and photo ids; any line that still carries ₹, Rs + figure, INR,
+  MRP, NLC, price, offer, cashback, discount, scheme, stock, availability, credit or a URL is dropped
+  (a title with money falls back to brand + model). Tested with priced, offered and stock fields.
+- **Photo**: the gallery's first photo, else the card photo (catalogue photos only).
+- **Web**: `navigator.canShare({ files })` → one share sheet with the photo file and the text; no
+  file sharing (most desktop browsers) → the text is copied and the photo downloaded, toast "Details
+  copied, photo saved". The photo is fetched as the page opens so the tap shares at once (Safari).
+  The offer page's Share is unchanged (Ruling 432).
+- **Phone app**: iOS → React Native `Share.share({ url: <cached photo file>, message, title })`, one
+  sheet with photo + text (WhatsApp: photo with the text as caption); the photo goes through
+  `pdf.ts`'s cache folder (`cachePhoto`), loaded on the tap. Android → the text alone: React Native's
+  Share takes no file there and `expo-sharing` takes no text; photo + text on Android needs
+  `react-native-share` (a native module), not added.
+- **Placement**: Share is a white 44 px disc on the photo's top-right corner (Amazon's and
+  Flipkart's apps), the platform glyph (iOS box-and-arrow on Apple, Android's three dots elsewhere),
+  labelled "Share <title>". It left the brand row (web) and the Back row (app).
+- **"Home"**: the product page's top link was the way back, labelled only with where it goes
+  ("‹ Home"), so it read as a second Home button beside the tab bar's. It stays (it returns to the
+  results or store the product came from) and now reads "‹ Back to Home" / "Back to Laptops" (web
+  `backText`, app `BackRow spelled`). Undo: revert the merge.

@@ -40,6 +40,7 @@ export type IconName =
   | 'cart'
   | 'heart'
   | 'share'
+  | 'share-android'
   | 'filter'
   | 'percent'
   | 'truck'
@@ -82,6 +83,16 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
       // Ruling 426: share (a box with an arrow up), as the web's
       case 'share':
         return <Path {...st} d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1" />;
+      // Ruling 450: Android's share glyph (three joined dots), as the web's
+      case 'share-android':
+        return (
+          <>
+            <Circle {...st} cx={18} cy={5.5} r={2.5} />
+            <Circle {...st} cx={6} cy={12} r={2.5} />
+            <Circle {...st} cx={18} cy={18.5} r={2.5} />
+            <Path {...st} d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1" />
+          </>
+        );
       case 'home':
         return (
           <Path {...fl} d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />

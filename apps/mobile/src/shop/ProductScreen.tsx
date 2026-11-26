@@ -2,6 +2,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { AskPrice } from './AskPrice';
 import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -494,29 +495,57 @@ export function SpecChips({ chips }: { chips: readonly { label: string; value: s
 
 /** `product`: gallery, the product's facts, the rails, help (as the web's `#product/<id>`). */
 /**
- * Ruling 426: share a product through the phone's share sheet (WhatsApp and the rest). The text is
- * the product only (name, brand, specs, warranty, link): never a price, an offer or stock. Text
- * only: a photo with the text would need a new native module (react-native-share).
+ * Ruling 450 (owner 26-11-2026): Share sends the product's DETAILS and its catalogue photo, never
+ * a link and never a price, offer or stock (`productShare` in shared). On iOS one share sheet gets
+ * the photo file (cached through pdf.ts) and the text together (WhatsApp sends the photo with the
+ * text as its caption). React Native's Share takes no file on Android, so there the text goes
+ * alone; the photo too would need a new native module (react-native-share), left out on purpose.
  */
 export async function shareProduct(p: ShareableProduct): Promise<void> {
   const s = productShare(p);
   try {
-    await Share.share({ title: s.title, message: s.text });
+    const uri = Platform.OS === 'ios' ? await photoUri(s.photoId, s.fileName) : null;
+    await Share.share(
+      uri === null
+        ? { message: s.text, title: s.title }
+        : { url: uri, message: s.text, title: s.title },
+      Platform.OS === 'ios' ? { subject: s.title } : undefined,
+    );
   } catch {
     // the sheet did not open: nothing was shared
   }
 }
 
+/**
+ * The photo cached for the share sheet (pdf.ts, the one file that writes to the cache folder,
+ * loaded on the tap so the shop screens do not pull in the file system); null on any failure.
+ */
+async function photoUri(id: string | null, name: string): Promise<string | null> {
+  if (id === null) return null;
+  try {
+    const { cachePhoto } = await import('../account/pdf');
+    return await cachePhoto(`/catalogue/photos/${encodeURIComponent(id)}?size=full`, name);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ruling 450: Share on the photo's top-right corner (Amazon's app), a white 44 pt disc with the
+ * platform's own glyph (iOS's box-and-arrow, Android's three joined dots).
+ */
 export function ShareProductButton({ p }: { p: ShareableProduct }) {
+  const s = productShare(p);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Share ${p.name}`}
+      accessibilityLabel={`Share ${s.title}`}
+      accessibilityHint="Shares the product details and photo, no price"
       onPress={() => void shareProduct(p)}
       hitSlop={4}
       style={p_.share}
     >
-      <Icon name="share" size={22} color={t.ink900} />
+      <Icon name={Platform.OS === 'ios' ? 'share' : 'share-android'} size={22} color={t.ink900} />
     </Pressable>
   );
 }
@@ -545,13 +574,8 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
           if (next !== past) setPast(next);
         }}
       >
-        <View style={p_.topRow}>
-          <View style={p_.topBack}>
-            <BackRow label={nav.backLabel} onPress={nav.back} />
-          </View>
-          {/* Ruling 426: share the product (top right, as Amazon's) */}
-          {p && <ShareProductButton p={p} />}
-        </View>
+        {/* Ruling 450: Back reads "Back to Home" (never a second Home button); Share is on the photo */}
+        <BackRow label={nav.backLabel} onPress={nav.back} spelled />
         {/* review P1 point 41: the standard empty state, not a bare line */}
         {q.state === 'not_found' ? (
           <EmptyState kind="productGone" onGo={() => nav.open({ name: 'shop' })} />
@@ -566,7 +590,14 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
               onOpen={nav.open}
               offersOpen={offersOpen}
               onToggleOffers={() => setOffersOpen((x) => !x)}
-              gallery={<Gallery p={p} />}
+              gallery={
+                <View>
+                  <Gallery p={p} />
+                  <View style={p_.shareOn}>
+                    <ShareProductButton p={p} />
+                  </View>
+                </View>
+              }
               add={
                 <View
                   onLayout={(e) =>
@@ -632,10 +663,19 @@ const p_ = StyleSheet.create({
     color: t.ink700,
     fontVariant: ['tabular-nums'],
   },
-  // Ruling 426: Back on the left, Share on the right
-  topRow: { flexDirection: 'row', alignItems: 'center' },
-  topBack: { flex: 1, minWidth: 0 },
-  share: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
+  // Ruling 450: Share on the photo's top-right corner, a white disc over the photo
+  shareOn: { position: 'absolute', top: 8, right: 8, zIndex: 2 },
+  share: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(15,17,17,0.12)',
+    ...lift,
+  },
   // Ruling 415: key spec chips under the title.
   specChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   specChip: {

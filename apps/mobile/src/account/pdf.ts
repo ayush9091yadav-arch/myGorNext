@@ -150,3 +150,31 @@ export async function shareImage(png: Uint8Array, name: string): Promise<'ok' | 
     return 'failed';
   }
 }
+
+/**
+ * Ruling 450: a product's share attaches its catalogue photo. The photo (GET with the bearer, as
+ * every photo) is written to the same cache folder, emptied first, and its file URI handed back
+ * for React Native's share sheet; null when it could not be fetched or written (the text is then
+ * shared alone).
+ */
+export async function cachePhoto(path: string, name: string): Promise<string | null> {
+  const asked = cleared;
+  const r = await requestBytes(path, 'image/jpeg');
+  if (asked !== cleared || !r.ok) return null;
+  try {
+    wipe();
+    const d = folder();
+    d.create({ idempotent: true, intermediates: true });
+    const f = new File(d, safePdfName(name, 'jpeg'));
+    f.create({ overwrite: true });
+    await f.write(r.bytes);
+    if (asked !== cleared) {
+      wipe();
+      return null;
+    }
+    return f.uri;
+  } catch {
+    wipe();
+    return null;
+  }
+}
