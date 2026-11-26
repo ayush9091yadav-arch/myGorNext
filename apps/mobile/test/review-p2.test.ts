@@ -219,7 +219,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     // the current row is tinted with a green edge; the others are plain with a chevron
     expect(flatten(rows[0]?.props['style'] as never)['borderColor']).toBe('#0B6B3A');
     expect(textOf(rows[2])).not.toMatch(/Current/);
-    for (const r of rows) expect(flatten(r.props['style'] as never)['minHeight']).toBe(64);
+    for (const r of rows) expect(flatten(r.props['style'] as never)['minHeight']).toBe(56);
     // role badges
     expect(textOf(rows[0])).toMatch(/Owner/);
     expect(textOf(rows[2])).toMatch(/Purchaser/);
