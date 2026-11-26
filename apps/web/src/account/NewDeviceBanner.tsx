@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { NEW_LOGIN_ABROAD } from '@mygronext/shared';
 import { z } from 'zod';
 import { ApiError, apiDelete, apiPost } from '../api/client';
 import { useMe, useSession } from '../session';
@@ -29,7 +30,10 @@ export function NewDeviceBanner() {
       if (err instanceof ApiError && err.status === 404) {
         setGone(nd.id);
         await reload();
-      } else setError('That did not go through. Try again.');
+        // Ruling 514: abroad, "It was me" waits for India; logging the device out still works.
+      } else if (err instanceof ApiError && err.code === 'region_blocked')
+        setError(NEW_LOGIN_ABROAD);
+      else setError('That did not go through. Try again.');
     } finally {
       setBusy(false);
     }

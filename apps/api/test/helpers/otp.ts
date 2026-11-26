@@ -152,11 +152,14 @@ export class LoginDriver {
       ip?: string;
       /** Extra Cookie pairs sent with every step (e.g. an old `__Host-sid`). */
       extraCookie?: string;
+      /** Extra headers sent with every step (e.g. the edge's country header). */
+      headers?: Record<string, string>;
     } = {},
   ): Promise<{ sid: string; tdid: string; cookie: string; code: string; flow: string }> {
     const base: LoginOpts = {
       ...(o.userAgent !== undefined && { userAgent: o.userAgent }),
       ip: o.ip ?? freshIp(),
+      ...(o.headers !== undefined && { headers: o.headers }),
     };
     const tdidPair = [o.tdid !== undefined && `${DEVICE_COOKIE}=${o.tdid}`, o.extraCookie]
       .filter(Boolean)

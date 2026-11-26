@@ -3758,3 +3758,29 @@ Owner decision: myGroNext never uses an Expo account or EAS (no EAS Build, Submi
 - **Why.** No third-party account to lose or be locked out of, no build or update traffic through a US cloud, no per-build cost, and the signing key never leaves the owner's offline machine. Cost: the owner builds iOS on a Mac and copies the upload folder to the server by hand. Undo: none planned; a hosted updater would be a new ruling.
 - **Owner's one-time actions** are in `docs/deploy/app-release.md` (OTA key pair offline, Android upload keystore and Play App Signing, Apple certificates via Xcode, the first copy of the upload folder to the server).
 - **Note 02-12-2026 (security review L2).** The channel is now bound in the signed bytes: the publisher writes `metadata.channel` into each manifest and `extra.channel` into each directive, and the server serves an update only when that signed channel equals the `expo-channel-name` asked for (otherwise "no update", 204, and a warning). A signed staging update copied under production is never served there; an update signed before the binding must be published again. A separate staging key pair is documented as an option in `docs/deploy/app-release.md`.
+
+## Ruling 514 (owner 26-11-2026): a trusted device keeps working outside India; new sign-in stays India-only
+
+Owner ("middle path"): "keep it block for login but trusted device can access from outside". New
+sign-in stays India-only as today: OTP request, OTP verify and the privacy/firm step are refused with
+`region_blocked` when `cf-ipcountry` (`COUNTRY_HEADER`) is not IN, and a missing or unknown country
+counts as not India. Trusting a new device happens only at sign-in, so it is India-only too. A session
+started in India on a device that is still trusted (its `auth.trusted_device` row exists, was used
+within 90 days, and the person and the firm membership are still active) keeps working abroad, for
+web and app alike, and goes on in India when the partner is back. Any other session seen abroad (no
+India record, device removed or unused for 90 days), and any session with no country, is killed with
+a `session_binding_killed` alert as before. Each use abroad writes `audit.event` `session.abroad`
+(device id and country code only; once per device and country per hour, so a busy hour is one row)
+and queues "Your account was used from outside India (<code>) on <device>" to the person and the
+firm's Owners once per device per 24 hours, through the login-alert outbox (new
+`auth.queue_abroad_alert`, migration 078: stored device label, the same 10-per-person and
+500-overall daily caps; the WhatsApp `login_alert` template is reused with `Outside India (<code>)`
+in its place slot). Abroad, a trusted device may read, order, log out, log out everywhere and remove
+a device, but routes marked `@IndiaOnly` answer 403 `region_blocked` and keep the session: today
+only "It was me" on the new-login banner (`POST /me/devices/:id/ack`, which silences a security
+warning); the apps then say "You can confirm this from India. Not you? Log it out now." The account
+has no in-app mobile, e-mail or contact-person change (those come from Sales Connect provisioning),
+so there is nothing more to close; any such route added later, and passkey registration, must carry
+`@IndiaOnly`. Cloudflare must not block other countries for the whole site, only for the sign-in
+routes if at all. The privacy policy needs no change (it names no India-only rule, Ruling 444).
+Undo: revert the merge (migration 078 only adds a function).

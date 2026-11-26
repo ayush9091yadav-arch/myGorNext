@@ -138,7 +138,7 @@ Document terms follow Sales Connect standard: IN / CN / GR / RCT / JE / PS / DT.
 - Salespeople never see or relay OTPs.
 - Audit log table (append-only) for logins, document downloads, provisioning events.
 - Secrets in env files on the VMs (root-only), never in git. SAP read login used only by sync-worker.
-- Cloudflare: WAF, bot protection, rate limits; India-only geo rule optional.
+- Cloudflare: WAF, bot protection, rate limits; India-only geo rule optional, on the sign-in routes only (Ruling 514: a trusted device keeps working abroad).
 - Backups: nightly Postgres dump + weekly VM backup **off the R440** (the R440 has a single disk). The portal can be rebuilt from SAP + Xcelerate if lost, but sessions/audit would be lost.
 - No PII of consumers is stored. Dealer PII limited to what's needed.
 

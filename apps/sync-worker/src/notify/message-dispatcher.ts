@@ -79,7 +79,10 @@ export interface MessageDispatcherDeps {
  * and an email still goes while WhatsApp is down. A row with a failure is retried; after 5
  * runs with a failure it is left unsent and raises one alert.
  */
-/** The label is one deviceLabel() can make, the city plain text (≤ 40) or empty, `at` a time. */
+/**
+ * The label is one deviceLabel() can make, the city plain text (≤ 40) or empty, `at` a time,
+ * and `abroad`, when present, a country code other than IN.
+ */
 export function loginAlertParamsOk(params: unknown): boolean {
   if (typeof params !== 'object' || params === null) return false;
   const p = params as Record<string, unknown>;
@@ -91,8 +94,15 @@ export function loginAlertParamsOk(params: unknown): boolean {
     (typeof city === 'string' && plainCity(city) === city)
   ))
     return false;
+  // Ruling 514: an abroad notice names a two-letter country other than India, nothing else.
+  const abroad = p['abroad'];
+  if (abroad !== undefined && !(typeof abroad === 'string' && isAbroadCountry(abroad)))
+    return false;
   return typeof p['at'] === 'string' && !Number.isNaN(Date.parse(p['at']));
 }
+
+/** A two-letter country code (as the edge sends it) other than India. */
+const isAbroadCountry = (c: string): boolean => /^[A-Z]{2}$/.test(c) && c !== 'IN';
 
 export class MessageDispatcher {
   constructor(private readonly deps: MessageDispatcherDeps) {}
@@ -269,12 +279,34 @@ export class MessageDispatcher {
   }
 
   private async loginAlert(row: OutboxRow, person: Recipient & { name: string }) {
-    const p = row.params as { deviceLabel?: string; city?: string | null; at?: string };
+    const p = row.params as {
+      deviceLabel?: string;
+      city?: string | null;
+      at?: string;
+      abroad?: string;
+    };
     const device = String(p.deviceLabel ?? '');
     const city = p.city ?? '';
     const at = formatIst(new Date(String(p.at)));
     const phone = this.deps.backofficePhone;
     const recipients = this.merge(person, await this.owners(await this.activeFirms(person.id)));
+    if (p.abroad !== undefined) {
+      // Ruling 514: a trusted device used outside India. The approved login_alert template is
+      // reused; its place slot says where, by country code only.
+      const where = `outside India (${p.abroad})`;
+      return {
+        recipients,
+        params: [device, `Outside India (${p.abroad})`, at, phone],
+        mail: (r: Recipient) => ({
+          subject: `${BRAND.name}: used from outside India`,
+          text: r.self
+            ? `Your ${BRAND.name} account was used from ${where} on ${device}, ${at} IST.\n` +
+              `Not you? Log out that device under You > Devices, or call ${phone}.`
+            : `${person.name}'s ${BRAND.name} login was used from ${where} on ${device}, ${at} IST.\n` +
+              `Not expected? Call ${phone}.`,
+        }),
+      };
+    }
     const where = city === '' ? '' : `, ${city}`;
     return {
       recipients,

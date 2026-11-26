@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
-import { UNKNOWN_DEVICE, type Me } from '@mygronext/shared';
+import { NEW_LOGIN_ABROAD, UNKNOWN_DEVICE, type Me } from '@mygronext/shared';
 import { ApiError, apiDelete, apiPost } from '../api/client';
 import { fontFamily, r, t } from '../theme';
 
@@ -22,6 +22,8 @@ export async function answerNewLogin(
     if (answer === 'out') await apiDelete(`/me/devices/${id}`);
     else await apiPost(`/me/devices/${id}/ack`, {}, z.unknown());
   } catch (err) {
+    // Ruling 514: abroad, "It was me" waits for India; logging the device out still works.
+    if (err instanceof ApiError && err.code === 'region_blocked') return NEW_LOGIN_ABROAD;
     if (!(err instanceof ApiError && err.status === 404)) return NEW_LOGIN_FAILED;
   }
   await reload();

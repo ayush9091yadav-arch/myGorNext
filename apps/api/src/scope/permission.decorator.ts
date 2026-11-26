@@ -23,3 +23,12 @@ export const RateBucket = (b: RateBucketName): MethodDecorator & ClassDecorator 
  * 'prefetch' bucket instead of its own; without the header it is an ordinary request.
  */
 export const Prefetchable = (): MethodDecorator => SetMetadata(PREFETCH_KEY, true);
+
+export const INDIA_ONLY_KEY = 'mygronext:india-only';
+
+/**
+ * Ruling 514: a route a trusted device may not use while abroad (403 region_blocked, the session
+ * stays). For changes to the account's security: never for reading, logging out or removing a
+ * device. Login itself is India-only in LoginService.
+ */
+export const IndiaOnly = (): MethodDecorator & ClassDecorator => SetMetadata(INDIA_ONLY_KEY, true);
