@@ -5,6 +5,7 @@ import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { useSession } from '../session';
 import { formatWhen } from './format';
 import { Icon } from './icons';
+import { Skeleton } from './Skeleton';
 
 /** Where the partner is signed in: each trusted device, this one marked, any one logged out. */
 export function Devices() {
@@ -107,7 +108,7 @@ export function Devices() {
           {error}
         </p>
       )}
-      {devices === null && !error && <p className="msg">Loading…</p>}
+      {devices === null && !error && <Skeleton shape="orders" rows={3} />}
       {devices && devices.length === 0 && <p className="msg">No devices yet.</p>}
       {devices && devices.length > 0 && (
         // role="list": Safari drops list semantics from a list-style:none list.

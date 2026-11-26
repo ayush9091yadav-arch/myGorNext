@@ -19,7 +19,7 @@ import { DateRange, thisFinancialYear, type Range } from './DateRange';
 import { DOWNLOAD_FAILED, TOO_MANY_DOWNLOADS, downloadPdf } from './download';
 import { formatAmount, formatDmy } from './format';
 import { Icon } from './icons';
-import { DOC_GLYPH, HelpCard, StatusBadge, TypeChip, cx } from './ui';
+import { DOC_GLYPH, HelpCard, StatusBadge, TypeChip, Skeleton, cx } from './ui';
 import { DeliveryChip, DocumentDetail } from './DocumentDetail';
 import { useAccountQuery } from './useAccountQuery';
 
@@ -304,7 +304,7 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
               {dlError}
             </p>
           )}
-          <AccountNotice q={q} />
+          <AccountNotice q={q} loading={<Skeleton shape="table" rows={8} />} />
           {first && q.asOf && (
             <>
               {narrowed && items.length > 0 && (

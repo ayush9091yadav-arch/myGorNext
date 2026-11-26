@@ -58,6 +58,7 @@ import {
 } from '@mygronext/shared';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ApiError, apiGet } from '../api/client';
+import { SkeletonProductGrid } from '../ui/Skeleton';
 import { LetterRow } from '../account/LettersScreen';
 import { Chip, SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -164,7 +165,7 @@ function AllProducts({
           <Chip key={x} label={SORT_CHIP[x]} on={x === sort} onPress={() => setSort(x)} />
         ))}
       </ScrollView>
-      <CatalogueNotice q={q} />
+      <CatalogueNotice q={q} loading={<SkeletonProductGrid cards={6} />} />
       {data && (
         <ProductGrid
           items={items}

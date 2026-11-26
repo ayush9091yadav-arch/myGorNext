@@ -9,6 +9,7 @@ import {
 import { apiGet, apiPut } from '../api/client';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Chip, Pill, SectionHeader, Sheet } from './ui';
+import { SkeletonListRows } from '../ui/Skeleton';
 
 /*
  * Ruling 197: the one account file that names WhatsApp. It is rendered only when the API reports
@@ -93,7 +94,7 @@ export function MessageSettings() {
     <Sheet label="WhatsApp messages">
       <SectionHeader title="WhatsApp messages" />
       {state === 'loading' ? (
-        <Text style={n.meta}>Loading…</Text>
+        <SkeletonListRows rows={3} thumb={false} />
       ) : state === 'error' ? (
         <Text style={n.meta}>Your message settings did not load. Try again later.</Text>
       ) : (

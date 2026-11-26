@@ -3014,3 +3014,16 @@ database and other screens keep their words for now. The device and login group 
 city of the connection (from Cloudflare) is noted, shown in login alerts and kept with a trusted device
 up to 90 days; the policy describes no India-only sign-in rule (owner 26-11-2026), while the code's
 `COUNTRY_HEADER` check is unchanged pending the owner. Undo: revert the merge.
+
+## Ruling 445: skeleton loading everywhere (owner 26-11-2026)
+
+Every first load shows grey placeholders shaped like the content (the Ruling 406 skeleton), never a
+spinner, a "Loading…" line or a blank screen. Web: Documents (a row table) and Devices (device rows).
+Mobile: Documents, Notifications, Report a problem, WhatsApp message settings, Wish List (list rows)
+and the brand store's product list (a grid). The existing components are reused, one style: web
+`Skeleton` gets one small `table` shape; mobile uses `SkeletonListRows` / `SkeletonProductGrid`. The
+blocks pulse, and stay still under reduced motion (web `prefers-reduced-motion`, mobile Reduce Motion);
+a screen reader hears one "Loading". "Load more", "Show more" and refresh stay small in-place
+indicators; error and empty states are unchanged. Left for later (other work in progress): the mobile
+Cart and Account screens, web orders and the navigators. The boot and login waits (App.tsx, login) are
+splash-type waits before any screen exists, so they keep their spinner. Undo: revert the merge.
