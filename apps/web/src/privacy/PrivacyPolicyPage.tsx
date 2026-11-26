@@ -109,6 +109,14 @@ export function PrivacyPolicyPage() {
           <p className="pp-date">
             Effective date: <strong>{POLICY.effective}</strong>
           </p>
+          <aside className="pp-short" aria-labelledby="pp-short-h">
+            <h2 id="pp-short-h">In short</h2>
+            <ul>
+              {POLICY.summary.map((line) => (
+                <li key={line}>{inline(line)}</li>
+              ))}
+            </ul>
+          </aside>
           {POLICY.intro.map((b, i) => (
             <Block key={i} block={b} />
           ))}

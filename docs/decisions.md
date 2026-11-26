@@ -2992,3 +2992,25 @@ The owner fills `[[...]]`: registered office, CIN, Grievance Officer name, e-mai
 provider and its region, the period after access ends, the audit log period and the off-site backup
 period. Change the code's data handling, change this text.
 Undo: revert the merge.
+
+## Ruling 443 (owner 26-11-2026): withdrawn
+
+The owner withdrew "drop the city from the IP address" the same day ("keep it, do not drop city of
+ip"). The city stays as it was (Ruling 442's policy and the code); branch `fix/drop-ip-city` is not
+merged.
+
+## Ruling 444 (owner 26-11-2026): a short, plain privacy policy that says "Business Partner"
+
+Owner: "can we make this privacy policy more simple" (like Amazon's), and do not use the word "firm".
+`apps/web/src/privacy/content.ts` is rewritten short (about 950 words, was about 2,760): an "In short"
+box of five lines at the top, then nine sections (who we are; what we collect in four groups; why, one
+list; who we share it with, by category; how we protect it, one paragraph; how long, one table with
+the owner's `[[...]]`; rights and deleting your account; Grievance Officer; changes). No security
+internals (hashes, IP blocks, tunnels, Turnstile, user-agent text, consent versions). Still only what
+the code does (inventory of 26-11-2026); simpler words, no new promises. "Business Partner" is defined
+once in the intro ("the dealer business (company, firm or proprietorship) that GroNext supplies and
+that holds a myGroNext account"); that is the only "firm" on the page (tested). Code identifiers, the
+database and other screens keep their words for now. The device and login group says the approximate
+city of the connection (from Cloudflare) is noted, shown in login alerts and kept with a trusted device
+up to 90 days; the policy describes no India-only sign-in rule (owner 26-11-2026), while the code's
+`COUNTRY_HEADER` check is unchanged pending the owner. Undo: revert the merge.

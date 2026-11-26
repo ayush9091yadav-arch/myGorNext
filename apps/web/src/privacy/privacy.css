@@ -111,6 +111,25 @@
   color: var(--color-text-muted);
 }
 
+/* "In short" (owner 26-11-2026): the five-line summary at the top, a soft amber box. */
+.pp-short {
+  background: var(--color-note-bg);
+  border: 1px solid var(--color-note-edge);
+  border-left: 4px solid var(--color-tab-active);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  margin: 0 0 var(--space-6);
+}
+.pp-card .pp-short h2 {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  font-size: var(--text-lg);
+}
+.pp-card .pp-short ul {
+  margin: 0;
+}
+
 .pp-toc {
   background: var(--color-surface-2);
   border-radius: var(--radius-lg);

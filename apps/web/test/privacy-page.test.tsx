@@ -5,7 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { LoginPage } from '../src/login/LoginPage';
-import { POLICY } from '../src/privacy/content';
+import { BUSINESS_PARTNER_DEFINITION, POLICY } from '../src/privacy/content';
 import { PrivacyPolicyPage, inline, isPrivacyPath } from '../src/privacy/PrivacyPolicyPage';
 import { fakeApi } from './helpers/fake-api';
 
@@ -23,17 +23,12 @@ const HEADINGS = [
   'Who we are',
   'What we collect',
   'Why we use it',
-  'Your consent and the legal basis',
   'Who we share it with',
-  'Where it is stored and how we protect it',
+  'How we protect it',
   'How long we keep it',
-  'Your rights',
-  'Deleting your account and data',
-  'Children',
-  'Cookies and storage on your device',
-  'Analytics: what we record about use',
+  'Your rights and deleting your account',
+  'Grievance Officer',
   'Changes to this policy',
-  'Grievance Officer and contact',
 ];
 
 describe('privacy policy page', () => {
@@ -58,8 +53,9 @@ describe('privacy policy page', () => {
     const h2 = screen
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent?.replace(/^\d+\.\s*/, ''));
-    expect(h2[0]).toBe('On this page');
-    expect(h2.slice(1)).toEqual(HEADINGS);
+    expect(h2[0]).toBe('In short');
+    expect(h2[1]).toBe('On this page');
+    expect(h2.slice(2)).toEqual(HEADINGS);
     expect(screen.getByText('26 November 2026')).toBeVisible();
     // The contents list links to each section.
     const toc = screen.getByRole('navigation', { name: 'On this page' });
@@ -78,7 +74,55 @@ describe('privacy policy page', () => {
     expect(read('apps/web/privacy.html').toLowerCase()).not.toContain('partner portal');
   });
 
+  it('opens with a five-line "In short" box', () => {
+    render(<PrivacyPolicyPage />);
+    const box = screen.getByRole('complementary', { name: 'In short' });
+    expect(within(box).getAllByRole('listitem')).toHaveLength(5);
+    expect(POLICY.summary).toHaveLength(5);
+  });
+
+  it('owner 26-11: says "Business Partner"; "firm" only in its one definition', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    const text = container.textContent ?? '';
+    expect(text.match(/\bfirms?\b/gi)).toEqual(['firm']);
+    const def = BUSINESS_PARTNER_DEFINITION.replace(/\*\*/g, '');
+    expect(def).toBe(
+      'Business Partner: the dealer business (company, firm or proprietorship) that GroNext supplies and that holds a myGroNext account.',
+    );
+    expect(text).toContain(def);
+    expect(text.replace(def, '')).not.toMatch(/\bfirm|company, |proprietorship/i);
+    expect(text).toMatch(/Business Partners?\b/);
+  });
+
+  it('says the approximate city is noted (owner kept it, 26-11), and the plain-words rule', () => {
+    const text = JSON.stringify(POLICY);
+    expect(text).toMatch(/note the approximate city of your connection/);
+    expect(text).toMatch(/shown in your login alerts/);
+    expect(text).toMatch(/trusted device for up to 90 days/);
+    // Owner 26-11: the policy does not describe an India-only sign-in rule.
+    expect(text).not.toMatch(/India only|from India|only from India/i);
+    expect(text).not.toMatch(/no city|never to find your city/i);
+    for (const jargon of [
+      /turnstile/i,
+      /keyed hash/i,
+      /scrambled/i,
+      /\/24/,
+      /tunnel/i,
+      /user agent/i,
+      /network block/i,
+      /consent version/i,
+      /cf-ip/i,
+    ])
+      expect(text, String(jargon)).not.toMatch(jargon);
+    expect(POLICY.effective).toBe('26 November 2026');
+  });
+
   it('shows the owner placeholders highlighted', () => {
+    const page = render(<PrivacyPolicyPage />);
+    const marks = page.container.querySelectorAll('mark.pp-fill');
+    expect(marks.length).toBeGreaterThan(0);
+    expect([...marks].map((m) => m.textContent)).toContain('[Grievance Officer name]');
+    page.unmount();
     const { container } = render(<p>{inline('Name: [[Grievance Officer name]] and **bold**')}</p>);
     expect(container.querySelector('mark.pp-fill')).toHaveTextContent('[Grievance Officer name]');
     expect(container.querySelector('strong')).toHaveTextContent('bold');
