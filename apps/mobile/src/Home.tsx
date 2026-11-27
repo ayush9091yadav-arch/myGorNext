@@ -438,11 +438,14 @@ export function Home({ me }: { me: Me }) {
         <OfflineBar />
         {searchOnTop && (
           <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
-            <ShopSearch
-              nav={{ open: openShop }}
-              right={<BellButton count={unread} onPress={openNotifications} />}
-              focusKey={searchFocus}
-            />
+            {/* owner 27-11: the search's Popular stores logos need the login too (they drew blank) */}
+            <PhotoAuth.Provider value={photoAuth}>
+              <ShopSearch
+                nav={{ open: openShop }}
+                right={<BellButton count={unread} onPress={openNotifications} />}
+                focusKey={searchFocus}
+              />
+            </PhotoAuth.Provider>
           </View>
         )}
       </View>
