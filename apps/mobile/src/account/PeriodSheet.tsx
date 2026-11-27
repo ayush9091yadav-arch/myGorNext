@@ -195,7 +195,7 @@ const ps = StyleSheet.create({
     backgroundColor: t.surface,
   },
   btnText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
-  btnLink: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  btnLink: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   sheet: {
     gap: 12,
     marginTop: 8,
@@ -225,7 +225,7 @@ const ps = StyleSheet.create({
   bad: { fontFamily: fontFamily.medium, fontSize: 14, color: t.red700 },
   acts: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   cancel: { minHeight: TARGET, paddingHorizontal: 14, justifyContent: 'center' },
-  cancelText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.amber800 },
+  cancelText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.link },
   apply: {
     minHeight: TARGET,
     paddingHorizontal: 22,

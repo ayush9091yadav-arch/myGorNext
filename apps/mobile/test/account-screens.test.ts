@@ -89,7 +89,7 @@ describe('tab bar', () => {
     expect(walk(none).filter((e) => e.props['testID'] === 'tab-badge')).toHaveLength(0);
   });
 
-  it('marks the open tab with a 4 x 43 amber bar on its top edge; every label black (Ruling 211)', () => {
+  it('marks the open tab with a 3 x 48 teal bar on its top edge and a teal label (owner 27-11, Amazon)', () => {
     const tree = (TabBar as (p: object) => ReturnType<typeof createElement>)({
       tabs: m.tabsFor('owner', true),
       current: 'account',
@@ -107,18 +107,18 @@ describe('tab bar', () => {
     const st = flatten(markers[0]?.props['style'] as never);
     expect(st).toMatchObject({
       top: -1,
-      width: 43,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: '#F8A90D',
+      width: 48,
+      height: 3,
+      backgroundColor: '#007185',
     });
-    // icons and labels black (#171717) on every tab; the open label semibold
+    // the other labels black (#171717); the open one teal and semibold
     const labels = els
       .filter((e) => e.type === 'Text')
       .map((e) => flatten(e.props['style'] as never));
-    expect(labels.every((x) => x['color'] === '#171717')).toBe(true);
+    expect(labels.filter((x) => x['color'] === '#171717')).toHaveLength(3);
+    expect(labels.filter((x) => x['color'] === '#007185')).toHaveLength(1);
     expect(labels.filter((x) => x['fontFamily'] === 'Inter_600SemiBold')).toHaveLength(1);
-    // bottom inset added below the 56pt tabs
+    // bottom inset added below the tabs
     expect(
       flatten((tree.props as Record<string, unknown>)['style'] as never)['paddingBottom'],
     ).toBe(34);

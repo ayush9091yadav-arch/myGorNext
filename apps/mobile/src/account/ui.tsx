@@ -101,7 +101,8 @@ export function SectionHeader({
   return (
     <View style={s.secHead}>
       <View style={s.secLead}>
-        {accent && <View style={s.secBar} />}
+        {/* owner 27-11 (Amazon): no accent bar; `accent` is kept for the callers */}
+        {accent && null}
         <Text style={[s.secTitle, quiet && s.secTitleQuiet]} accessibilityRole="header">
           {title}
         </Text>
@@ -109,7 +110,7 @@ export function SectionHeader({
       {link && onLink && (
         <Pressable accessibilityRole="link" onPress={onLink} style={s.seeAll} hitSlop={6}>
           <Text style={[s.seeAllText, quiet && s.seeAllQuiet]}>{link}</Text>
-          <Icon name="chevron" size={16} color={quiet ? t.link : t.amber800} />
+          <Icon name="chevron" size={16} color={quiet ? t.link : t.link} />
         </Pressable>
       )}
     </View>
@@ -372,7 +373,7 @@ export const s = StyleSheet.create({
   pageTitle: {
     flexShrink: 1,
     fontFamily: fontFamily.bold,
-    fontSize: 19,
+    fontSize: 18,
     lineHeight: 24,
     color: t.ink900,
   },
@@ -389,14 +390,13 @@ export const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 32,
-    marginBottom: 12,
+    marginBottom: 8,
   },
-  secTitle: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26, color: t.ink900 },
-  secTitleQuiet: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22 },
+  secTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 23, color: t.btnText },
+  secTitleQuiet: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 21 },
   secLead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  secBar: { width: 4, height: 20, borderRadius: 2, backgroundColor: home.accent },
   seeAll: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
-  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   seeAllQuiet: { fontFamily: fontFamily.medium, color: t.link },
   tchip: {
     minWidth: 30,

@@ -17,7 +17,6 @@ import {
 } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
-  cardBand,
   cardTitle,
   modelText,
   BANNER_ASPECT,
@@ -25,7 +24,6 @@ import {
   BANNER_CARD_OVERLAP,
   dayMonth,
   formatInr,
-  gridLabel,
   HERO_STAGES,
   heroArtSrc,
   heroLayout,
@@ -43,7 +41,9 @@ import { Icon, type IconName } from '../account/icons';
 import { dragFactor, slideAutoDelay, swipeResult } from '../login/logic';
 import { apiUrl } from '../api/client';
 import { CardPrice, ClampedName, Photo, PhotoAuth } from '../shop/ui';
-import { fontFamily, lift, r, t, TARGET } from '../theme';
+import { fontFamily, lift, t, TARGET } from '../theme';
+import { az, compactInr, SHORTCUT_TINT } from '../amazon';
+import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
 
 /** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
 const easeOut = () => Easing.out(Easing.cubic);
@@ -88,15 +88,31 @@ export interface ShortcutTile extends Shortcut {
   photo: string | null;
 }
 
-/** The round shortcut row: 64 pt circles, the label under each, scrolling sideways. */
+/** A brand circle after the shortcuts: a brand the catalogue has (the API's brand facet). */
+export interface BrandCircle {
+  slug: string;
+  name: string;
+}
+
+/**
+ * The round shortcut row (owner 27-11-2026, Amazon's logo circles): 58 pt circles in 72 pt
+ * columns 12 pt apart (5.5 show at 390, the cut one says "scroll"), a 12 pt label on one line
+ * under each. Each utility shortcut is its own solid colour with a white 26 pt icon; then the
+ * catalogue's brands, each its logo on white in a hairline ring (the name when no logo file).
+ */
 export function ShortcutRowView({
   tiles,
   onOpen,
+  brands = [],
+  onBrand,
 }: {
   tiles: readonly ShortcutTile[];
   onOpen: (k: Shortcut['key']) => void;
+  brands?: readonly BrandCircle[];
+  onBrand?: (b: BrandCircle) => void;
 }) {
-  if (tiles.length === 0) return null;
+  const shownBrands = onBrand ? brands : [];
+  if (tiles.length === 0 && shownBrands.length === 0) return null;
   return (
     <ScrollView
       horizontal
@@ -113,16 +129,37 @@ export function ShortcutRowView({
           onPress={() => onOpen(x.key)}
           style={s.shortcut}
         >
-          {/* Ruling 424: one neutral circle for every shortcut; icons dark */}
-          <View style={s.circle}>
+          <View style={[s.circle, { backgroundColor: SHORTCUT_TINT[x.key] }]}>
             {x.photo !== null ? (
               <Photo id={x.photo} style={s.circlePhoto} />
             ) : (
-              <Icon name={SHORTCUT_ICON[x.key]} size={32} color={t.ink900} />
+              <Icon name={SHORTCUT_ICON[x.key]} size={az.circleIcon} color={t.cardBg} />
             )}
           </View>
-          <Text style={s.shortcutLabel} numberOfLines={2}>
+          <Text style={s.shortcutLabel} numberOfLines={1}>
             {x.label}
+          </Text>
+        </Pressable>
+      ))}
+      {shownBrands.map((b) => (
+        <Pressable
+          key={`brand-${b.slug}`}
+          accessibilityRole="link"
+          accessibilityLabel={`${b.name} store`}
+          onPress={() => onBrand?.(b)}
+          style={s.shortcut}
+        >
+          <View style={[s.circle, s.brandCircle]}>
+            {hasLogoFile(b.slug) ? (
+              <BrandLogo slug={b.slug} box={{ w: 42, h: 22 }} />
+            ) : (
+              <Text style={s.brandInitial} numberOfLines={2} adjustsFontSizeToFit>
+                {b.name}
+              </Text>
+            )}
+          </View>
+          <Text style={s.shortcutLabel} numberOfLines={1}>
+            {b.name}
           </Text>
         </Pressable>
       ))}
@@ -534,16 +571,18 @@ export function BannerCarousel({
   );
 }
 
-/** A product card's photo, name and (price roles) price, inside a hero card. */
+/**
+ * A product inside a Home card (owner 27-11, Amazon's "Buy it again"): one large square photo,
+ * the name in link teal on two lines, the plain price.
+ */
 function CardProduct({ p }: { p: ProductCard }) {
   return (
     <>
       <Photo id={p.photo?.id} style={s.cardPhoto} />
-      {/* Ruling 422 (b): one line that ends at a word */}
-      <ClampedName style={s.cardName} lines={1} label={p.name}>
+      <ClampedName style={s.cardName} lines={2} label={p.name}>
         {cardTitle(p.name, modelText(p.model))}
       </ClampedName>
-      <CardPrice p={p} />
+      <CardPrice p={p} size={17} plain />
     </>
   );
 }
@@ -570,11 +609,7 @@ export function HeroCardsView({
           accessibilityRole="link"
           accessibilityLabel={cardLabel(c)}
           onPress={() => onOpen(c)}
-          style={[
-            s.card,
-            // Ruling 428: a 3 px band by what the card is
-            { borderTopColor: cardBand(c.key, c.key === 'due' && c.overdue !== '0.00') },
-          ]}
+          style={s.card}
         >
           <Text style={s.cardTitle} numberOfLines={2}>
             {c.title}
@@ -602,53 +637,57 @@ export function cardLabel(c: HeroCard): string {
   }
 }
 
+/** A big figure (28 pt) with its teal caption under it, as Amazon's Delivery Summary. */
+function Fig({ big, note, second }: { big: string; note: string; second?: boolean }) {
+  return (
+    <View style={second ? s.figSecond : undefined}>
+      <Text style={s.big} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+        {big}
+      </Text>
+      <Text style={s.figNote} numberOfLines={2}>
+        {note}
+      </Text>
+    </View>
+  );
+}
+
 function HeroCardBody({ c }: { c: HeroCard }) {
   switch (c.key) {
     case 'buyAgain':
-      // Ruling 433 (point 76): the firm's last four billed models, each with a one-line label
-      if (c.grid !== null)
-        return (
-          <View style={s.grid}>
-            {c.grid.map((p) => (
-              <View key={p.id} style={s.gridCell}>
-                <Photo id={p.photo?.id} style={s.gridPhoto} />
-                <Text style={s.gridName} numberOfLines={1}>
-                  {gridLabel(p)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        );
+      // owner 27-11 (Amazon): one large photo, not the 2 x 2 grid
       return <CardProduct p={c.product} />;
     case 'deliveries':
       return (
         <View style={s.figs}>
-          <Text style={s.big}>{c.awaiting}</Text>
-          <Text style={s.figNote}>Awaiting delivery</Text>
-          <Text style={s.big2} numberOfLines={1}>
-            {c.out > 0 ? c.out : c.lastDispatched ? dayMonth(c.lastDispatched) : '–'}
-          </Text>
-          <Text style={s.figNote}>{c.out > 0 ? 'Out for delivery' : 'Last dispatched'}</Text>
+          <Fig big={String(c.awaiting)} note="Awaiting delivery" />
+          <Fig
+            second
+            big={c.out > 0 ? String(c.out) : c.lastDispatched ? dayMonth(c.lastDispatched) : '–'}
+            note={c.out > 0 ? 'Out for delivery' : 'Last dispatched'}
+          />
         </View>
       );
-    case 'due':
+    case 'due': {
+      // the overdue part, then what falls due within 7 days on top of it (each only when any)
+      const soon = Number(c.dueThisWeek) - Number(c.overdue);
       return (
         <View style={s.figs}>
-          <Text style={s.money} numberOfLines={1} adjustsFontSizeToFit>
-            {formatInr(c.dueThisWeek)}
-          </Text>
-          <Text style={s.figNote}>Due this week, with overdue</Text>
-          {c.overdue !== '0.00' && (
-            <Text style={[s.figNote, s.red]}>{formatInr(c.overdue)} overdue</Text>
+          {c.overdue !== '0.00' && <Fig big={compactInr(c.overdue)} note="Overdue" />}
+          {soon > 0.004 && (
+            <Fig
+              second={c.overdue !== '0.00'}
+              big={compactInr(soon.toFixed(2))}
+              note="Due in 7 days"
+            />
           )}
         </View>
       );
+    }
     case 'orders':
       return (
         <>
           <View style={s.figs}>
-            <Text style={s.big}>{c.waiting}</Text>
-            <Text style={s.figNote}>Awaiting approval</Text>
+            <Fig big={String(c.waiting)} note="Awaiting approval" />
           </View>
           {/* Ruling 433 (point 76): the newest waiting order's items; no photo, no row */}
           {c.photos.length > 0 && (
@@ -664,10 +703,10 @@ function HeroCardBody({ c }: { c: HeroCard }) {
       return (
         <>
           <Photo id={c.first.photo?.id} glyph="heart" style={s.cardPhoto} />
-          <ClampedName style={s.cardName} lines={1}>
+          <ClampedName style={s.cardName} lines={2}>
             {c.first.name}
           </ClampedName>
-          <Text style={s.figNote}>
+          <Text style={s.figNoteSmall}>
             {c.count} {c.count === 1 ? 'product' : 'products'}
           </Text>
         </>
@@ -676,27 +715,36 @@ function HeroCardBody({ c }: { c: HeroCard }) {
 }
 
 // review P0 point 6: two and a half cards at 390 px
-const CARD_W = 140;
+// owner 27-11 (Amazon): 150 pt cards, two and a half at 390
+const CARD_W = 150;
 
 export const s = StyleSheet.create({
   shortcutBand: { backgroundColor: t.cardBg },
   // Ruling 424: the shortcuts and the cards start on the 16px page gutter
-  shortcuts: { gap: 4, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
-  shortcut: { width: 76, alignItems: 'center', gap: 6, minHeight: TARGET },
+  shortcuts: { gap: az.circleGap, paddingHorizontal: 10, paddingTop: 10, paddingBottom: 8 },
+  shortcut: { width: az.circleColumn, alignItems: 'center', gap: 5, minHeight: TARGET },
   circle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: az.circle,
+    height: az.circle,
+    borderRadius: az.circle / 2,
     overflow: 'hidden',
     backgroundColor: t.photoBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  circlePhoto: { width: 52, height: 52, backgroundColor: 'transparent' },
+  brandCircle: { backgroundColor: t.cardBg, borderWidth: 1, borderColor: az.hair },
+  brandInitial: {
+    paddingHorizontal: 6,
+    fontFamily: fontFamily.bold,
+    fontSize: 11,
+    color: t.ink900,
+    textAlign: 'center',
+  },
+  circlePhoto: { width: 46, height: 46, backgroundColor: 'transparent' },
   shortcutLabel: {
-    fontFamily: fontFamily.medium,
+    fontFamily: fontFamily.regular,
     fontSize: 12,
-    lineHeight: 15,
+    lineHeight: 16,
     color: t.ink900,
     textAlign: 'center',
   },
@@ -741,43 +789,38 @@ export const s = StyleSheet.create({
   // 6 pt dots, the ink at 35%; the current one an 18 x 6 bar in the ink
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.btnText, opacity: 0.35 },
   dotOn: { width: 18, opacity: 1 },
-  cards: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
+  cards: { gap: 10, paddingHorizontal: 12, paddingBottom: 12 },
   card: {
     width: CARD_W,
-    minHeight: 188,
-    padding: 12,
+    minHeight: 206,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 12,
     gap: 4,
-    borderRadius: r.card,
-    borderTopWidth: 3,
+    borderRadius: 12,
     backgroundColor: t.cardBg,
     ...lift,
   },
   cardTitle: {
     fontFamily: fontFamily.bold,
-    fontSize: 15,
-    lineHeight: 19,
-    color: t.ink900,
+    fontSize: 17,
+    lineHeight: 21,
+    color: t.btnText,
     marginBottom: 4,
   },
-  cardPhoto: { width: CARD_W - 24, height: 84, borderRadius: r.tile },
-  // Ruling 433 (point 76): Buy again's 2 x 2 grid; Your orders' row of item photos
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  gridCell: { width: (CARD_W - 24 - 6) / 2, gap: 2 },
-  gridPhoto: { width: (CARD_W - 24 - 6) / 2, height: 52, borderRadius: 4 },
-  gridName: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 14, color: t.ink900 },
-  row: { flexDirection: 'row', gap: 6, marginTop: 8 },
-  rowPhoto: { flex: 1, height: 48, borderRadius: 4 },
-  cardName: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
-  figs: { gap: 0, marginTop: 2 },
-  big: { fontFamily: fontFamily.semibold, fontSize: 26, lineHeight: 32, color: t.ink900 },
-  big2: {
-    marginTop: 6,
-    fontFamily: fontFamily.semibold,
-    fontSize: 20,
-    lineHeight: 26,
-    color: t.ink900,
+  cardPhoto: {
+    width: CARD_W - 20,
+    height: CARD_W - 40,
+    borderRadius: 4,
+    backgroundColor: 'transparent',
   },
-  money: { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 28, color: t.ink900 },
-  figNote: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.amber800 },
+  row: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  rowPhoto: { flex: 1, height: 48, borderRadius: 4 },
+  cardName: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 18, color: az.link },
+  figs: { marginTop: 2 },
+  figSecond: { marginTop: 10 },
+  big: { fontFamily: fontFamily.regular, fontSize: 28, lineHeight: 34, color: t.btnText },
+  figNote: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 18, color: az.link },
+  figNoteSmall: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
   red: { color: t.red700 },
 });

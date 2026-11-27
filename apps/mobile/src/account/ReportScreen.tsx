@@ -226,7 +226,7 @@ const q = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: t.floor },
   failed: { gap: 4 },
   retry: { alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' },
-  retryText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  retryText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   body: { gap: 8, paddingBottom: 24 },
   head: { gap: 8, padding: 16, backgroundColor: t.surface },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },

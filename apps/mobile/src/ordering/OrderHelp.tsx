@@ -317,7 +317,7 @@ const s = StyleSheet.create({
   badgeOpen: { backgroundColor: t.amber100 },
   badgeDone: { backgroundColor: t.green50 },
   badgeText: { fontFamily: fontFamily.semibold, fontSize: 12 },
-  openText: { color: t.amber800 },
+  openText: { color: t.link },
   doneText: { color: t.green700 },
   orderLink: { minHeight: TARGET, justifyContent: 'center' },
   reply: {

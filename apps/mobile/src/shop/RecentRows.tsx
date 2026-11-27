@@ -208,7 +208,7 @@ const k = StyleSheet.create({
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   cardHeadRow: { flex: 1 },
   headText: { flex: 1, minWidth: 0 },
-  more: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800, marginTop: 2 },
+  more: { fontFamily: fontFamily.regular, fontSize: 13, color: t.link, marginTop: 2 },
   cardTitle: { flex: 1, fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   thumbs: { flexDirection: 'row', flexWrap: 'wrap' },
 });

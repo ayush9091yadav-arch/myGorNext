@@ -132,6 +132,6 @@ const b = StyleSheet.create({
   },
   outText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   me: { minHeight: TARGET, paddingHorizontal: 12, justifyContent: 'center' },
-  meText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.amber800 },
+  meText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.link },
   bad: { fontFamily: fontFamily.medium, fontSize: 14, color: t.red700 },
 });

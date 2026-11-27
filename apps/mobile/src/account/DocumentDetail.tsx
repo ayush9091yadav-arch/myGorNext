@@ -324,7 +324,7 @@ export function HelpBox({
       </Text>
       {onReport && (
         <Pressable accessibilityRole="button" onPress={onReport} style={x.helpRow}>
-          <Icon name="help" size={20} color={t.amber800} />
+          <Icon name="help" size={20} color={t.link} />
           <Text style={x.helpText}>{`Report a problem with this ${title.toLowerCase()}`}</Text>
           <Icon name="chevron" size={16} color={t.ink500} />
         </Pressable>
@@ -337,7 +337,7 @@ export function HelpBox({
           onPress={() => void Linking.openURL(`tel:${c.line.phone}`)}
           style={x.helpRow}
         >
-          <Icon name="phone" size={20} color={t.amber800} />
+          <Icon name="phone" size={20} color={t.link} />
           <View style={x.relMain}>
             <Text style={x.helpText}>{`Call ${c.name}`}</Text>
             <Text style={x.sub}>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</Text>
@@ -476,7 +476,7 @@ function DocumentPage({
             style={x.back}
             hitSlop={6}
           >
-            <Icon name="back" size={18} color={t.amber800} />
+            <Icon name="back" size={18} color={t.link} />
             <Text style={x.backText}>
               {prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel}
             </Text>
@@ -630,7 +630,7 @@ const x = StyleSheet.create({
   green: { color: t.green700 },
   bad: { color: t.red700 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, marginTop: -8 },
-  backText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  backText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   sub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   sumRow: {
     flexDirection: 'row',
@@ -706,7 +706,7 @@ const x = StyleSheet.create({
   thumb: { width: 60, height: 60, borderRadius: r.tile, overflow: 'hidden' },
   lineMain: { flex: 1, gap: 2 },
   lineName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
-  link: { color: t.amber800, textDecorationLine: 'underline' },
+  link: { color: t.link, textDecorationLine: 'underline' },
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   lineFact: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
   lineTotal: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
@@ -723,7 +723,7 @@ const x = StyleSheet.create({
   buyText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   buyMsg: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.green700 },
   cartLink: { minHeight: TARGET, justifyContent: 'center' },
-  cartLinkText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  cartLinkText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   rel: {
     flexDirection: 'row',
     alignItems: 'center',

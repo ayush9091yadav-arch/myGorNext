@@ -9,7 +9,9 @@ import {
   HOME_HERO_PATH,
   HomeHero as HomeHeroResponse,
   OutstandingResponse,
+  ProductsResponse,
   can,
+  productsPath,
   heroCards,
   openSplit,
   shortcutsFor,
@@ -97,6 +99,12 @@ export function HomeHero({
   );
   const qo = useAccountQuery(mayCredit ? '/account/outstanding' : null, OutstandingResponse);
   const qw = useAccountQuery('/wishlist', WishlistResponse);
+  // Owner 27-11 (Amazon's logo circles): the brands the catalogue has, as Shop by brand reads them
+  const qb = useAccountQuery(shop ? productsPath({}) : null, ProductsResponse);
+  const brands =
+    qb.state === 'ok' && qb.data
+      ? qb.data.facets.brands.filter((x) => x.count > 0).map(({ slug, name }) => ({ slug, name }))
+      : [];
   const [list, setList] = useState<OrderSummary[] | null>(null);
   const mayOrders = orders !== undefined;
   useEffect(() => {
@@ -205,7 +213,12 @@ export function HomeHero({
 
   return (
     <View>
-      <ShortcutRowView tiles={tiles} onOpen={openShortcut} />
+      <ShortcutRowView
+        tiles={tiles}
+        onOpen={openShortcut}
+        brands={brands}
+        onBrand={shop ? (b) => shop({ name: 'brand', slug: b.slug, title: b.name }) : undefined}
+      />
       {loadingHero && (
         <SkeletonPulse label="Loading the highlights">
           <SkeletonBlock width={width} height={Math.round(width / BANNER_ASPECT)} radius={0} />

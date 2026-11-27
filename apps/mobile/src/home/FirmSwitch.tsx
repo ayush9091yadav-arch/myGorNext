@@ -55,14 +55,14 @@ export function OrderingForRow({
 }) {
   const body = (
     <>
-      <Icon name="building" size={16} color={t.ink700} />
+      <Icon name="building" size={18} color={t.ink700} />
       <Text style={f.lineText} numberOfLines={1}>
         <Text style={f.lineLabel}>{label} </Text>
         <Text style={f.lineName}>{name}</Text>
       </Text>
       {onPress && (
         <View style={f.caret}>
-          <Icon name="chevron" size={14} color={t.ink700} />
+          <Icon name="chevron" size={12} color={t.ink700} />
         </View>
       )}
     </>
@@ -427,17 +427,18 @@ const f = StyleSheet.create({
   line: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 36,
-    paddingLeft: 12,
+    // Owner 27-11 (Amazon's "Deliver to" line): 40 pt, white, an 18 pt icon and 14 pt words
+    minHeight: 40,
+    paddingLeft: 14,
     paddingRight: 4,
     backgroundColor: t.surface,
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
-  lineMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
-  lineText: { flexShrink: 1, fontSize: 13 },
-  lineLabel: { fontFamily: fontFamily.regular, fontSize: 13, color: GREY },
-  lineName: { fontFamily: fontFamily.bold, fontSize: 13, color: INK },
+  lineMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
+  lineText: { flexShrink: 1, fontSize: 14 },
+  lineLabel: { fontFamily: fontFamily.regular, fontSize: 14, color: GREY },
+  lineName: { fontFamily: fontFamily.semibold, fontSize: 14, color: INK },
   caret: { transform: [{ rotate: '90deg' }] },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },
   outside: { flex: 1 },

@@ -323,7 +323,7 @@ const x = StyleSheet.create({
   fixText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   fixShowing: { fontFamily: fontFamily.bold, color: t.ink900 },
   fixInstead: { minHeight: 32, justifyContent: 'center' },
-  fixInsteadText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  fixInsteadText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   row: {
     gap: 10,
     paddingVertical: 12,

@@ -555,7 +555,7 @@ const f = StyleSheet.create({
   rowTextOn: { fontFamily: fontFamily.semibold },
   rowN: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   seeAll: { minHeight: TARGET, justifyContent: 'center' },
-  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 6 },
   band: {
     minHeight: TARGET,
@@ -596,7 +596,7 @@ const f = StyleSheet.create({
     backgroundColor: t.surface,
   },
   clear: { minHeight: TARGET, paddingHorizontal: 8, justifyContent: 'center' },
-  clearText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.amber800 },
+  clearText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.link },
   grow: { flex: 1 },
   bar: { backgroundColor: t.surface, paddingVertical: 4 },
   barRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 6, alignItems: 'center' },

@@ -109,7 +109,13 @@ const list = (items: ProductCard[]): ProductsResponse['data'] => ({
 });
 const headers = (tree: unknown) =>
   all(tree)
-    .filter((e) => e.props['accessibilityLabel'] && e.type === 'View' && 'children' in e.props)
+    .filter(
+      (e) =>
+        e.props['accessibilityLabel'] &&
+        e.type === 'View' &&
+        'children' in e.props &&
+        e.props['testID'] !== 'price',
+    )
     .map((e) => e.props['accessibilityLabel']);
 
 describe('product page on the phone (Ruling 387)', () => {

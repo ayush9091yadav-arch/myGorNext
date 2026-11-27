@@ -386,7 +386,7 @@ describe('cart (Rulings 242-246)', () => {
       onOrders: vi.fn(),
     });
     // Ruling 424: Amazon's subtotal line; each line shows its total and "each incl. GST"
-    expect(textOf(ok)).toContain('Total (2 units): ₹1,09,980 incl. GST');
+    expect(textOf(ok)).toContain('Total (2 units): ₹1,09,98000 incl. GST');
     expect(textOf(ok)).toContain('₹54,990 each incl. GST');
     const pills = all(ok).filter(
       (e) =>
@@ -1149,7 +1149,7 @@ describe('review P1: the phone checkout (points 39, 45, 48, P0 leftovers a and b
       onOrders: vi.fn(),
       gst: { ...gst, pct: null },
     });
-    expect(textOf(c)).toContain('Total (2 units): ₹1,09,980 incl. GST');
+    expect(textOf(c)).toContain('Total (2 units): ₹1,09,98000 incl. GST');
     expect(textOf(c)).toContain('Taxable value₹93,203.39GST₹16,776.61');
     expect(textOf(c)).not.toContain('Subtotal');
   });

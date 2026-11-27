@@ -221,7 +221,7 @@ const st = StyleSheet.create({
     color: t.btnText,
   },
   all: { alignSelf: 'flex-start', marginTop: 12, minHeight: 44, justifyContent: 'center' },
-  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
 });
 
 /**

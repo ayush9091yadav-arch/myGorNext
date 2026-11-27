@@ -136,21 +136,42 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(render(hero.ShortcutRowView, { tiles: [], onOpen })).toBeNull();
   });
 
-  it('Ruling 424: one neutral circle; dark icons; brand logos for Shop by brand; own photos only', () => {
+  it('owner 27-11: 58 pt circles, each shortcut its own colour; then the brands on white', () => {
+    const onBrand = vi.fn();
     const tree = render(hero.ShortcutRowView, {
       tiles: [
         { key: 'offers', label: 'Customer offers', photo: null },
-        { key: 'brands', label: 'Brands', photo: null },
+        { key: 'orders', label: 'Orders', photo: null },
       ],
       onOpen: vi.fn(),
+      brands: [{ slug: 'nimbus', name: 'Nimbus' }],
+      onBrand,
     });
     const circles = all(tree).filter(
-      (e) => e.type === 'View' && flatten(e.props['style'] as never)['borderRadius'] === 32,
+      (e) => e.type === 'View' && flatten(e.props['style'] as never)['borderRadius'] === 29,
     );
     expect(circles.map((c) => flatten(c.props['style'] as never)['backgroundColor'])).toEqual([
-      t.photoBg,
-      t.photoBg,
+      '#F26B1D',
+      '#232F3E',
+      t.cardBg,
     ]);
+    expect(flatten(circles[0]!.props['style'] as never)['width']).toBe(58);
+    const labels = all(tree).filter(
+      (e) => e.type === 'Text' && flatten(e.props['style'] as never)['fontSize'] === 12,
+    );
+    expect(labels.map((e) => e.props['numberOfLines'])).toEqual([1, 1, 1]);
+    press(links(tree).find((e) => e.props['accessibilityLabel'] === 'Nimbus store'));
+    expect(onBrand).toHaveBeenCalledWith({ slug: 'nimbus', name: 'Nimbus' });
+    // no brand circles without a way to open them
+    expect(
+      links(
+        render(hero.ShortcutRowView, {
+          tiles: [],
+          onOpen: vi.fn(),
+          brands: [{ slug: 'x', name: 'X' }],
+        }),
+      ),
+    ).toHaveLength(0);
     // Ruling 433 (point 80): every shortcut is an icon, Buy again the repeat arrows
     expect(hh.shortcutPhotos()).toEqual({ bought: null, wishlist: null });
     expect(hero.SHORTCUT_ICON.bought).toBe('repeat');
@@ -272,7 +293,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(render(hero.HeroCardsView, { cards: [], onOpen })).toBeNull();
   });
 
-  it('Ruling 433 (point 76): Buy again as four photos with labels; Your orders with its items', () => {
+  it('owner 27-11: Buy again as one large photo and a teal name; Your orders with its items', () => {
     const p = (n: number) => ({
       id: PID(20 + n),
       name: `Nimbus Laptop ${n}`,
@@ -287,13 +308,12 @@ describe('rich Home on the phone (Ruling 419)', () => {
     ] as unknown as HeroCard[];
     const tree = render(hero.HeroCardsView, { cards, onOpen: vi.fn() });
     const photos = all(tree).filter((e) => e.type === shopUi.Photo);
-    expect(photos.map((e) => e.props['id'])).toEqual([
-      ...four.map((x) => x.photo.id),
-      PH(1),
-      PH(2),
-    ]);
-    expect(textOf(tree)).toContain('Nimbus Laptop 4');
+    expect(photos.map((e) => e.props['id'])).toEqual([four[0]!.photo.id, PH(1), PH(2)]);
+    expect(textOf(tree)).toContain('Nimbus Laptop 1');
     expect(textOf(tree)).not.toMatch(/₹/);
+    const name = all(tree).find((e) => e.type === shopUi.ClampedName);
+    expect(name?.props['lines']).toBe(2);
+    expect(flatten(name?.props['style'] as never)['color']).toBe('#007185');
   });
 
   it('every banner target opens the right Shop screen', () => {

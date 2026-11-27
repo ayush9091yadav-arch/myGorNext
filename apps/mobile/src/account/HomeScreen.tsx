@@ -334,7 +334,7 @@ export const h = StyleSheet.create({
     fontSize: 20,
     color: t.ink900,
   },
-  cardNote: { fontFamily: fontFamily.regular, fontSize: 12, color: t.amber800 },
+  cardNote: { fontFamily: fontFamily.regular, fontSize: 12, color: t.link },
   red: { color: t.red700 },
   acctLine: {
     flexDirection: 'row',
@@ -377,7 +377,7 @@ export const h = StyleSheet.create({
   dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink700 },
   dueAmt: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
   count: { minHeight: 44, justifyContent: 'center', marginTop: 4 },
-  countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { width: '31.5%', gap: 2 },
   tileArt: {

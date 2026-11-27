@@ -390,7 +390,7 @@ const d = StyleSheet.create({
   statusRow: { paddingTop: 0 },
   left: { justifyContent: 'flex-start', gap: 10 },
   more: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  moreText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  moreText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   none: { flexShrink: 1, textAlign: 'right' },
   count: { paddingHorizontal: 16 },
   searchWrap: { gap: 6, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: t.surface },

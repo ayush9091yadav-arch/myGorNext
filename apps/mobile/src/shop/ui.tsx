@@ -57,6 +57,7 @@ import { Icon, type IconName } from '../account/icons';
 import { istParts } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { badge, fontFamily, light, r, t, TARGET } from '../theme';
+import { az, priceParts } from '../amazon';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
 
@@ -173,38 +174,48 @@ export function priceView(p: { price?: ProductPrice; priceWithheld?: PriceWithhe
 export const MODEL_MIN_SCALE = 10 / 12;
 
 /**
- * Ruling 424: a price as Amazon sets it: the "₹" at 0.6 of the figure's size, the figure bold,
- * never paise (rupees()). One Text, so it reads "₹54,990".
+ * Owner 27-11-2026 (Amazon's own): a small raised "₹", the whole rupees large, the paise small
+ * and raised ("₹1,07,799⁰⁰"; "00" when the figure has none). One row the screen reader reads as
+ * the figure; a figure that is not rupees shows as it is.
  */
 export function PriceFig({ fig, size = 20 }: { fig: string; size?: number }) {
+  const parts = priceParts(fig);
+  const line = Math.round(size * 1.2);
+  if (parts === null)
+    return <Text style={[u.pf, { fontSize: size, lineHeight: line }]}>{fig}</Text>;
+  const sup = Math.max(10, Math.round(size * 0.5));
+  const supStyle = { fontSize: sup, lineHeight: sup + 2, marginTop: Math.round(size * 0.1) };
   return (
-    <Text style={[u.pf, { fontSize: size, lineHeight: Math.round(size * 1.25) }]}>
-      <Text style={[u.pfSign, { fontSize: Math.round(size * 0.6) }]}>{fig.slice(0, 1)}</Text>
-      {fig.slice(1)}
-    </Text>
+    <View style={u.pfRow} accessible accessibilityLabel={fig} testID="price">
+      <Text style={[u.pfSup, supStyle]}>{parts.sign}</Text>
+      <Text style={[u.pf, { fontSize: size, lineHeight: line }]}>{parts.whole}</Text>
+      <Text style={[u.pfSup, supStyle]}>{parts.paise}</Text>
+    </View>
   );
 }
 
 /**
- * The price line on a card. Ruling 424 (amends 422 c): the figure (20px on a card, 22px on a list
- * row) with "incl. GST" on the same line, wrapping whole; nothing for a role without prices.
+ * The price line on a card. Ruling 424 (amends 422 c): the figure with "incl. GST" after it,
+ * on its foot; nothing for a role without prices. `plain` (Home's cards): the figure alone.
  */
 export function CardPrice({
   p,
   size = 20,
+  plain = false,
 }: {
   p: { price?: ProductPrice; priceWithheld?: PriceWithheld };
   size?: number;
+  plain?: boolean;
 }) {
   const v = priceView(p);
   if (!v) return null;
   if (v.kind === 'ask') return <Text style={u.ask}>Price on request</Text>;
   if (v.kind === 'held') return <Text style={u.held}>{v.text}</Text>;
   return (
-    <Text style={u.priceLine}>
+    <View style={u.priceLine}>
       <PriceFig fig={v.fig} size={size} />
-      <Text style={u.gst}> incl. GST</Text>
-    </Text>
+      {!plain && <Text style={u.gst}> incl. GST</Text>}
+    </View>
   );
 }
 
@@ -833,7 +844,7 @@ export function BackRow({
       onPress={onPress}
       style={u.back}
     >
-      <Icon name="back" size={18} color={t.amber800} />
+      <Icon name="back" size={18} color={t.link} />
       <Text style={u.backText} numberOfLines={1}>
         {spelled && !/^back\b/i.test(label) ? `Back to ${label}` : label}
       </Text>
@@ -892,7 +903,7 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
   return (
     <Pressable accessibilityRole="link" onPress={onPress} style={u.linkBox} hitSlop={6}>
       <Text style={u.link}>{label}</Text>
-      <Icon name="chevron" size={16} color={t.amber800} />
+      <Icon name="chevron" size={16} color={t.link} />
     </Pressable>
   );
 }
@@ -977,10 +988,11 @@ export const u = StyleSheet.create({
   // Ruling 424: the add-on line and the price sit at the card's foot
   foot: { marginTop: 'auto', paddingTop: 2, gap: 2 },
   with: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, color: t.ink700 },
-  priceLine: { marginTop: 1, color: t.ink900 },
-  pf: { fontFamily: fontFamily.bold, color: t.ink900, fontVariant: ['tabular-nums'] },
-  pfSign: { fontFamily: fontFamily.medium },
-  gst: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  priceLine: { marginTop: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
+  pfRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  pf: { fontFamily: fontFamily.medium, color: t.btnText, fontVariant: ['tabular-nums'] },
+  pfSup: { fontFamily: fontFamily.medium, color: t.btnText },
+  gst: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18, color: t.ink600 },
   // Ruling 424: a product as a list row on a phone
   rows: { marginHorizontal: -16, backgroundColor: t.surface },
   row: {
@@ -1099,30 +1111,31 @@ export const u = StyleSheet.create({
   searchBand: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    gap: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     backgroundColor: t.searchBand,
     borderBottomWidth: 1,
     borderBottomColor: t.line300,
   },
   /** On Home the band is the top bar itself, which already draws the hairline. */
-  searchBandTop: { paddingRight: 4, borderBottomWidth: 0 },
+  searchBandTop: { paddingRight: 2, borderBottomWidth: 0 },
+  // Owner 27-11 (Amazon): a 44 pt field, 8 radius, a 1 px grey edge
   search: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: TARGET,
-    paddingHorizontal: 12,
-    borderRadius: r.search,
+    height: az.searchHeight,
+    paddingHorizontal: 10,
+    borderRadius: az.searchRadius,
     borderWidth: 1,
-    borderColor: t.btnSecondaryEdge,
+    borderColor: az.searchEdge,
     backgroundColor: t.cardBg,
   },
   searchInput: {
     flex: 1,
-    minHeight: TARGET,
+    height: az.searchHeight - 2,
     fontFamily: fontFamily.regular,
     fontSize: 16,
     color: t.ink900,
@@ -1139,7 +1152,7 @@ export const u = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
-  backText: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  backText: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   notice: {
     padding: 16,
     fontFamily: fontFamily.regular,
@@ -1147,7 +1160,7 @@ export const u = StyleSheet.create({
     color: t.ink700,
     backgroundColor: t.surface,
   },
-  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   linkBox: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
   asof: {
     paddingHorizontal: 16,

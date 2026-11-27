@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { az } from '../amazon';
 import { fontFamily, t } from '../theme';
 import { Icon, type IconName } from './icons';
 import { TAB_LABEL, type Tab } from './model';
@@ -18,10 +19,9 @@ export const tabBadge = (n: number): string | null => (n <= 0 ? null : n > 99 ? 
  * Ruling 348: Home · Shop · Cart · You (the Amazon India pattern); the Cart tab carries a small
  * amber count of its lines.
  *
- * The bottom tab bar per the kit (study 1.19, Ruling 211; amends C23): white, 56pt plus the
- * bottom inset, a 1pt hairline on top. Every icon and label is black (#171717); the open tab has
- * a filled icon, a semibold label (still black: amber text on white is 2.1:1) and a 4 x 43 amber
- * bar with rounded ends on the top edge. Labels always show.
+ * The bottom tab bar (owner 27-11-2026, Amazon's own): white, 54 pt plus the bottom inset, a
+ * hairline on top, 24 pt outline icons and 11 pt labels in black; the open tab in Amazon's teal
+ * (#007185, 5.2:1 on white) with a 3 x 48 teal bar on its top edge. Labels always show.
  */
 export function TabBar({
   tabs,
@@ -62,7 +62,7 @@ export function TabBar({
           >
             {on && <View style={s.marker} testID="tab-marker" />}
             <View>
-              <Icon name={TAB_ICON[tab]} size={24} color={t.ink900} filled={on} />
+              <Icon name={TAB_ICON[tab]} size={24} color={on ? az.link : t.ink900} />
               {badge && (
                 <View
                   style={s.badge}
@@ -97,7 +97,7 @@ const s = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    height: 56,
+    height: 54,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
@@ -105,12 +105,13 @@ const s = StyleSheet.create({
   marker: {
     position: 'absolute',
     top: -1,
-    width: 43,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: t.amber500,
+    width: 48,
+    height: 3,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+    backgroundColor: az.link,
   },
-  label: { fontFamily: fontFamily.medium, fontSize: 11, color: t.ink900 },
+  label: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink900 },
   /** Six tabs (Ruling 130): "Outstanding" fits 65 pt at 390 without being cut. */
   labelSix: { fontSize: 10.5, letterSpacing: -0.2 },
   badge: {
@@ -126,5 +127,5 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.ink900 },
-  labelOn: { fontFamily: fontFamily.semibold, color: t.ink900 },
+  labelOn: { fontFamily: fontFamily.semibold, color: az.link },
 });

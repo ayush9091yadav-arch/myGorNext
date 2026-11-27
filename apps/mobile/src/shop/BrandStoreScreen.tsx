@@ -927,7 +927,7 @@ const b = StyleSheet.create({
   },
   tabText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.btnText },
   tabTextOn: { fontFamily: fontFamily.bold },
-  tabOffers: { fontFamily: fontFamily.semibold, color: t.amber800 },
+  tabOffers: { fontFamily: fontFamily.semibold, color: t.link },
   tabLine: {
     position: 'absolute',
     left: 12,

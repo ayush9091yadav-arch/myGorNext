@@ -454,7 +454,7 @@ const h = StyleSheet.create({
   },
   title: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   clear: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', paddingHorizontal: 12 },
-  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   off: { color: t.ink500 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
   pick: {

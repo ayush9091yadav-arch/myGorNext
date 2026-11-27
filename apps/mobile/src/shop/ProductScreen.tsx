@@ -123,10 +123,10 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
     body = (
       <>
         {p.bundle && <Text style={p_.label}>Bundle price</Text>}
-        <Text style={p_.figLine}>
-          <PriceFig fig={v.fig} size={28} />
+        <View style={p_.figLine}>
+          <PriceFig fig={v.fig} size={30} />
           <Text style={p_.gst}> incl. GST</Text>
-        </Text>
+        </View>
         {/* review P1 point 39: the taxable value and the rate the firm was last billed; with no
             known rate only "incl. GST" */}
         {p.gstPct && p.price?.amountInclGst ? (
@@ -276,7 +276,7 @@ export function ProductOffers({
             style={p_.seeAll}
           >
             <Text style={p_.seeAllText}>See all offers</Text>
-            <Icon name="chevron" size={14} color={t.amber800} />
+            <Icon name="chevron" size={14} color={t.link} />
           </Pressable>
           {/* Ruling 416: never for partner-only offers (customerOffers). */}
           {customerOffers(p.offers).length > 0 && (
@@ -643,10 +643,10 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
 export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
   return (
     <View style={p_.bar} accessibilityLabel="Add to cart bar">
-      <Text style={p_.barFig}>
+      <View style={p_.barFig}>
         <PriceFig fig={fig} size={18} />
         <Text style={p_.barGst}> incl. GST</Text>
-      </Text>
+      </View>
       <View style={p_.barAdd}>
         <QuickAdd productId={p.id} name={p.name} big />
       </View>
@@ -693,7 +693,7 @@ const p_ = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: t.line300 },
   dotOn: { backgroundColor: t.ink900 },
   // Ruling 418: the store link reads as a link (amber ink, sentence case).
-  store: { letterSpacing: 0, textTransform: 'none', fontSize: 14, color: t.amber800 },
+  store: { letterSpacing: 0, textTransform: 'none', fontSize: 14, color: t.link },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
   storeText: { marginTop: 0 },
   storeChip: {
@@ -750,7 +750,7 @@ const p_ = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   gst: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
-  figLine: { color: t.ink900 },
+  figLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   screen: { flex: 1 },
   barRoom: { height: 64 },
   // Ruling 424: the sticky Add to cart bar (phone), above the tab bar
@@ -770,7 +770,7 @@ const p_ = StyleSheet.create({
     borderTopColor: t.line300,
     backgroundColor: t.surface,
   },
-  barFig: { flexShrink: 1, color: t.ink900 },
+  barFig: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   barGst: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 }, // review P1 point 11
   barAdd: { width: 168 },
   barAddFull: { flex: 1 },
@@ -829,7 +829,7 @@ const p_ = StyleSheet.create({
   },
   bcAmount: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 10, minHeight: 32 },
-  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   item: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: t.ink900 },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 3 },
   pointDot: {

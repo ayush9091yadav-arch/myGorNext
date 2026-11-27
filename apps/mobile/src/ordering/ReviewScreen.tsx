@@ -668,7 +668,7 @@ const v = StyleSheet.create({
   },
   blockTitle: { flexShrink: 1, marginBottom: 0 },
   change: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: 4 },
-  changeText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.amber800 },
+  changeText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.link },
   lineFirst: { borderTopWidth: 0 },
   thumb: { width: 64, height: 64, borderRadius: 8, overflow: 'hidden' },
   lineBody: { gap: 3 },

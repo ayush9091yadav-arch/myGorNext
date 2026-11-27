@@ -302,10 +302,15 @@ export function cartBlocks({
         <View style={c.sumCard} accessibilityLabel="Cart total">
           {/* Ruling 424: Amazon's "(N items): ₹X" over a full-width Proceed; review P1 point 45:
               the cart's one total, named "Total (N units)" */}
-          <Text style={c.subtotal}>
-            Total ({unitsText(cart.units)}): <PriceFig fig={rupees(cart.totalInclGst)} size={20} />
+          <View
+            style={c.subtotalRow}
+            accessible
+            accessibilityLabel={`Total (${unitsText(cart.units)}): ${rupees(cart.totalInclGst)} incl. GST`}
+          >
+            <Text style={c.subtotal}>Total ({unitsText(cart.units)}): </Text>
+            <PriceFig fig={rupees(cart.totalInclGst)} size={22} />
             <Text style={o.sub}> incl. GST</Text>
-          </Text>
+          </View>
           {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
           {gst && <GstRows split={gst} />}
           <View style={c.cta}>
@@ -514,10 +519,11 @@ const c = StyleSheet.create({
   },
   name: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink900 },
   each: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  subtotalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   subtotal: { fontFamily: fontFamily.regular, fontSize: 16, color: t.ink900 },
   // Ruling 429: Remove and Save for later as quiet links (link colour, 13 px)
   pill: { minHeight: 44, paddingHorizontal: 6, justifyContent: 'center' },
-  pillText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
+  pillText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.link },
   // Ruling 429: the subtotal as a floating white card
   sumWrap: { paddingHorizontal: 8, paddingVertical: 4, backgroundColor: t.floor },
   sumCard: {

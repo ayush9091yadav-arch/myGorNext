@@ -154,5 +154,5 @@ const b = StyleSheet.create({
   noteText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.green700 },
   bad: { color: t.red700 },
   cart: { minHeight: TARGET, justifyContent: 'center' },
-  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
 });

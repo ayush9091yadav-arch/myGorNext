@@ -226,15 +226,16 @@ export function NotificationsScreen({
 }
 
 const n = StyleSheet.create({
-  bell: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
+  // Owner 27-11 ("the top icons are big"): a 22 pt bell in a 40 pt target
+  bell: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
-    top: 4,
-    right: 2,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 5,
-    borderRadius: 10,
+    top: 2,
+    right: 0,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
     borderWidth: 2,
     borderColor: t.surface,
     backgroundColor: t.amber500,
@@ -254,7 +255,7 @@ const n = StyleSheet.create({
   },
   h1: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
   all: { minHeight: TARGET, justifyContent: 'center' },
-  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
   rowSep: { borderTopWidth: 1, borderTopColor: t.line200 },
   ic: {

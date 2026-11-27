@@ -82,7 +82,7 @@ export function TeamSheetView({ team, onReport }: { team?: Team; onReport: () =>
       )}
       <Pressable accessibilityRole="link" onPress={onReport} style={k.report}>
         <Text style={k.reportText}>Report a problem</Text>
-        <Icon name="chevron" size={16} color={t.amber800} />
+        <Icon name="chevron" size={16} color={t.link} />
       </Pressable>
     </Sheet>
   );
@@ -196,5 +196,5 @@ const k = StyleSheet.create({
     minHeight: 48,
     marginTop: 10,
   },
-  reportText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.amber800 },
+  reportText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.link },
 });

@@ -161,7 +161,7 @@ describe('prices (decision 102, Ruling 114)', () => {
     });
     const text = textOf(tree);
     // Ruling 424: one line, "₹" smaller (its own Text) and "incl. GST" on the same line
-    expect(text).toContain('₹54,990 incl. GST');
+    expect(text).toContain('₹54,99000 incl. GST');
     // Ruling 441: one badge, by priority (New); the customer offer is last, so it is left off
     expect(text).not.toContain('Customer offer');
     expect(text).toContain('New');
@@ -184,7 +184,7 @@ describe('prices (decision 102, Ruling 114)', () => {
     const bundled = product({ price, bundle: { addOns: [{ name: 'Mouse', units: 2 }] } });
     const owner = textOf(render(ps.ProductView, { p: bundled, role: 'owner', onOffer: vi.fn() }));
     expect(owner).toContain('Bundle price');
-    expect(owner).toContain('₹54,990 incl. GST');
+    expect(owner).toContain('₹54,99000 incl. GST');
     expect(owner).not.toContain('Indicative');
     expect(owner).toContain('Price from 01-11-2026');
     expect(owner).toContain('Sold as a bundle');
@@ -870,7 +870,9 @@ describe('product page offers (Ruling 344)', () => {
 
   it('a product card with an offer shows no Customer offer badge (owner 27-11-2026)', () => {
     const tree = render(ui.ProductTile, { p: card({ offerCount: 1 }), onOpen: vi.fn() });
-    expect(all(tree).find((e) => textOf(e) === 'Customer offer' && e.type === 'Text')).toBeUndefined();
+    expect(
+      all(tree).find((e) => textOf(e) === 'Customer offer' && e.type === 'Text'),
+    ).toBeUndefined();
   });
 });
 
@@ -1072,7 +1074,7 @@ describe('few search results (Ruling 386)', () => {
     expect(text).toContain('Part no. PN-883TU');
     expect(text).toContain('Warranty 1 year onsite');
     expect(text).toContain('Customer offers ₹4,000 card cashback · No-cost EMI');
-    expect(text).toContain('₹54,990 incl. GST');
+    expect(text).toContain('₹54,99000 incl. GST');
     expect(text).not.toMatch(/Buy for|MRP|% off|stock|warehouse/i);
     // the name is never cut to 2 lines in a row
     const name = all(
@@ -1351,7 +1353,7 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     const iModel = rows.indexOf('NB14-I5');
     const iSpec = all(tree).findIndex((e) => e.type === ui.SpecText);
     const iWith = rows.indexOf('+ Laptop bag');
-    const iPrice = rows.findIndex((x) => x.startsWith('₹54,990'));
+    const iPrice = rows.findIndex((x) => x === '54,990');
     expect(iModel).toBeGreaterThan(-1);
     expect(iSpec).toBeGreaterThan(-1);
     expect(iWith).toBeGreaterThan(iModel);
@@ -1374,15 +1376,15 @@ describe('Ruling 422: cards line up and read cleanly', () => {
     ).toBe(false);
   });
 
-  // amended by Ruling 424: "incl. GST" on the figure's line; the "₹" smaller than the figure
-  it('the price reads "₹54,990 incl. GST", the "₹" at 0.6 of the figure', () => {
+  // owner 27-11 (Amazon): a raised small "₹" and paise round the whole rupees, "incl. GST" after
+  it('the price reads "₹54,990⁰⁰ incl. GST": the "₹" and the paise at half the figure', () => {
     const tree = render(ui.ProductTile, { p: card({ price }), onOpen: vi.fn() });
-    const line = all(tree).find((e) => e.type === 'Text' && textOf(e).startsWith('₹'));
-    expect(textOf(line!)).toBe('₹54,990 incl. GST');
-    const fig = all(line).find((e) => e.type === 'Text' && textOf(e) === '₹54,990');
-    expect(styleOf(fig!)['fontSize']).toBe(20);
-    const sign = all(fig).find((e) => e.type === 'Text' && textOf(e) === '₹');
-    expect(styleOf(sign!)['fontSize']).toBe(12);
+    const fig = all(tree).find((e) => e.props['testID'] === 'price');
+    expect(fig?.props['accessibilityLabel']).toBe('₹54,990');
+    const parts = all(fig).filter((e) => e.type === 'Text');
+    expect(parts.map((e) => textOf(e))).toEqual(['₹', '54,990', '00']);
+    expect(parts.map((e) => styleOf(e)['fontSize'])).toEqual([10, 20, 10]);
+    expect(textOf(tree)).toContain('₹54,99000 incl. GST');
   });
 
   it('the add-on line is clamped at a word too; specs end after a whole spec', () => {
@@ -1467,7 +1469,7 @@ describe('Ruling 424: results as list rows on the phone', () => {
     const names = all(tree).filter((e) => e.type === ui.ClampedName);
     expect(names.map((e) => e.props['lines'])).toEqual([3, 3]);
     expect(all(tree).filter((e) => e.type === ui.SpecText)).toHaveLength(1);
-    const fig = all(tree).find((e) => e.type === 'Text' && textOf(e) === '₹54,990');
+    const fig = all(tree).find((e) => e.type === 'Text' && textOf(e) === '54,990');
     expect(flat(fig!.props['style'])['fontSize']).toBe(22);
   });
   it('without `rows` (the brand store) the two-column cards stay', () => {
@@ -1498,7 +1500,7 @@ describe('Ruling 424: the product page on the phone', () => {
 
   it('the sticky bar: the price "incl. GST" and a one-unit Add to cart', () => {
     const tree = render(ps.StickyBuy, { p: product({ price }), fig: '₹54,990' });
-    expect(textOf(tree)).toBe('₹54,990 incl. GST');
+    expect(textOf(tree)).toBe('₹54,99000 incl. GST');
     const add = all(tree).find((e) => e.type === ordUi.QuickAdd);
     expect(add?.props['big']).toBe(true);
   });

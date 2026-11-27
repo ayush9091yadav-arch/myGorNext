@@ -409,7 +409,7 @@ export const o = StyleSheet.create({
   addNote: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   noteText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.green700 },
   bad: { color: t.red700 },
-  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
+  link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   small: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 17, color: t.ink600 },
   quick: {
     minHeight: TARGET, // review P0 point 10: Add to cart on a card (was 36)
