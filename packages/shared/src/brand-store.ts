@@ -380,5 +380,5 @@ const RAIL_BADGE: Partial<Record<BrandStoreSection, ProductBadge>> = {
 /** A store card's badge: one, the first by priority, never the rail's own (Ruling 421). */
 export const storeCardBadges = (p: BadgeFacts, section: BrandStoreSection): ProductBadge[] =>
   productBadges(p)
-    .filter((b) => b !== RAIL_BADGE[section])
+    .filter((b) => b !== RAIL_BADGE[section] && b !== 'offer')
     .slice(0, 1);

@@ -326,7 +326,7 @@ describe('storeCardBadges (Ruling 421)', () => {
   it('one badge a card, never the rail’s own', () => {
     // review P0 point 5: the customer offer comes last
     expect(storeCardBadges(p, 'bestsellers')).toEqual(['new']);
-    expect(storeCardBadges({ ...p, isNew: false }, 'bestsellers')).toEqual(['offer']);
+    expect(storeCardBadges({ ...p, isNew: false }, 'bestsellers')).toEqual([]); // owner 27-11: no Customer offer badge on cards
     expect(storeCardBadges({ ...p, offerCount: 0 }, 'bestsellers')).toEqual(['new']);
     expect(storeCardBadges({ ...p, offerCount: 0, isNew: false }, 'bestsellers')).toEqual([]);
     expect(storeCardBadges({ ...p, offerCount: 0 }, 'all')).toEqual(['bestseller']);

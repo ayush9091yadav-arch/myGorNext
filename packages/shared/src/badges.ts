@@ -74,9 +74,14 @@ export function productBadges(p: BadgeFacts): ProductBadge[] {
   return BADGE_ORDER.filter((b) => on[b]);
 }
 
-/** The badge on a card: the first by priority (Ruling 441). */
-export const cardBadges = (p: BadgeFacts): ProductBadge[] =>
-  productBadges(p).slice(0, CARD_BADGES_MAX);
+/**
+ * Owner 27-11-2026: no "Customer offer" badge on product cards (the product page still shows it).
+ */
+export const cardList = (list: readonly ProductBadge[]): ProductBadge[] =>
+  list.filter((b) => b !== 'offer').slice(0, CARD_BADGES_MAX);
+
+/** The badge on a card: the first by priority (Ruling 441), never the customer offer. */
+export const cardBadges = (p: BadgeFacts): ProductBadge[] => cardList(productBadges(p));
 
 /**
  * The bestseller rule (Ruling 408). Units invoiced over the last BESTSELLER.days days (SAP

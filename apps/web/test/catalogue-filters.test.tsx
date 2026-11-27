@@ -310,9 +310,8 @@ describe('product page offers (Ruling 344)', () => {
     f.api({ 'GET /catalogue/home': [home] });
     await open('#');
     const p = await screen.findByRole('link', { name: /Nimbus Book 7 / });
-    // Ruling 408, review P0 point 5: the quiet "Customer offer" chip, last in the stack.
-    expect(p.querySelector('.pc-art .bdg-card .bdg-k-offer')).toHaveTextContent('Customer offer');
-    expect(p.querySelector('.pc-art .bdg-card .bdg:last-child')).toHaveClass('bdg-k-offer');
+    // Owner 27-11-2026: no "Customer offer" badge on product cards.
+    expect(p.querySelector('.pc-art .bdg-k-offer')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Customer offers' })).toBeNull();
     expect(document.body.textContent).not.toContain('Nimbus festive card cashback 2');
   });

@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  CARD_BADGES_MAX,
+  cardList,
   WISHLIST_UNLISTED_TEXT,
   WishlistResponse,
   wishRowOf,
@@ -140,7 +140,7 @@ export function WishRowView({
         accessibilityRole={id !== null ? 'link' : undefined}
         accessibilityLabel={
           id !== null
-            ? `Open ${p.name}${badgeWords(item.badges.slice(0, CARD_BADGES_MAX))}`
+            ? `Open ${p.name}${badgeWords(cardList(item.badges))}`
             : undefined
         }
         disabled={id === null}
@@ -149,7 +149,7 @@ export function WishRowView({
       >
         <Photo id={p.photo?.id} glyph={CATEGORY_GLYPH[p.category]} label={p.name} />
         {/* Ruling 408: the product's first two badges. */}
-        <BadgeList list={item.badges.slice(0, CARD_BADGES_MAX)} variant="card" />
+        <BadgeList list={cardList(item.badges)} variant="card" />
       </Pressable>
       <View style={w.main}>
         {p.brand !== '' && <Text style={w.brand}>{p.brand}</Text>}

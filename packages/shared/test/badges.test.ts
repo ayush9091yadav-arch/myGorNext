@@ -36,7 +36,7 @@ describe('Ruling 408: badge priority and cap', () => {
     expect(cardBadges({ ...none, offerCount: 1, isNew: true })).toEqual(['new']);
     expect(cardBadges({ ...none, offerCount: 1, bundle: {} })).toEqual(['bundle']);
     expect(cardBadges({ ...none, isBack: true, bundle: {} })).toEqual(['back']);
-    expect(cardBadges({ ...none, offerCount: 2 })).toEqual(['offer']);
+    expect(cardBadges({ ...none, offerCount: 2 })).toEqual([]); // owner 27-11: no Customer offer badge on cards
     expect(cardBadges(none)).toEqual([]);
   });
   test('each badge on its own', () => {

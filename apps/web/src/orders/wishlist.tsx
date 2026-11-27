@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  CARD_BADGES_MAX,
+  cardList,
   WISHLIST_UNLISTED_TEXT,
   orderErrorText,
   type WishItem,
@@ -53,7 +53,7 @@ export function WishRow({
         <a className="cl-art" href={productHash(p.id)} tabIndex={-1} aria-hidden="true">
           {art}
           {/* Ruling 408: the product's badges, two at most. */}
-          <BadgeList list={item.badges.slice(0, CARD_BADGES_MAX)} variant="card" />
+          <BadgeList list={cardList(item.badges)} variant="card" />
         </a>
       ) : (
         <span className="cl-art" aria-hidden="true">
@@ -71,7 +71,7 @@ export function WishRow({
             <WordClamp text={p.name} />
           </span>
         )}
-        <BadgeWords list={item.badges.slice(0, CARD_BADGES_MAX)} />
+        <BadgeWords list={cardList(item.badges)} />
         {(p.brand || modelText(p.model)) && (
           <p className="cl-sub">
             {p.brand}
