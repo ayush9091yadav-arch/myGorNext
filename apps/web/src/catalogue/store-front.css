@@ -1223,3 +1223,7 @@
     line-height: 16px;
   }
 }
+/* a phone: two product rows under each section's picture, as the Amazon app */
+.sf-range .sf-row:nth-child(n + 3) {
+  display: none;
+}

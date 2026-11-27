@@ -602,7 +602,7 @@ export function CategoryBanner({
           </View>
         </View>
       </Pressable>
-      {r.products.slice(0, 3).map((p) => (
+      {r.products.slice(0, 2).map((p) => (
         <StoreRow key={p.id} p={p} onOpen={onProduct} />
       ))}
     </View>
@@ -798,6 +798,34 @@ function Bar({
         <Icon name="search" size={22} color={t.btnText} />
       </Pressable>
       <View style={b.barMid}>
+        {/* owner 27-11 ("hp page in mobile is very bland"): the store's tabs in the pinned bar,
+            sideways, as the laptop's */}
+        {on === undefined && tabs.length > 1 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityRole="tablist"
+            accessibilityLabel={`${d.brand.name} store`}
+          >
+            {tabs.map((x) => {
+              const g = 'group' in x ? x.group : undefined;
+              const isOffers = x.key === 'offers';
+              const sel = isOffers ? offers : !offers && g === undefined;
+              return (
+                <Pressable
+                  key={x.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: sel }}
+                  onPress={() => (isOffers ? onOffers() : onGroup(g))}
+                  style={b.tab}
+                >
+                  <Text style={[b.tabText, b.tabUpper, sel && b.tabTextOn]}>{x.label}</Text>
+                  {sel && <View style={[b.tabLine, { backgroundColor: az.link }]} />}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
         {on !== undefined && (
           <Pressable
             accessibilityRole="button"
@@ -1137,29 +1165,12 @@ export function BrandStoreView({
             </View>
           </Sheet>
         )}
-        {has('bestsellers') &&
-          (root ? (
-            <Sheet label={BRAND_STORE_TITLE.bestsellers}>
-              <SectionHeader
-                title={BRAND_STORE_TITLE.bestsellers}
-                link="See all"
-                onLink={() => {
-                  mark('bestsellers');
-                  const query = brandSectionQuery(slug, 'bestsellers');
-                  if (query) nav.open({ name: 'products', query });
-                }}
-              />
-              {/* owner 27-11 (Amazon's store): 2-up tiles on light grey photo boxes */}
-              <PhotoOnWhite.Provider value={false}>
-                <ProductGrid
-                  items={rails.bestsellers.slice(0, 4)}
-                  onOpen={product('bestsellers')}
-                />
-              </PhotoOnWhite.Provider>
-            </Sheet>
-          ) : (
-            rail('bestsellers', rails.bestsellers)
-          ))}
+        {/* owner 27-11 (phone as rich as the laptop): Bestsellers scroll sideways, as Amazon's */}
+        {has('bestsellers') && rail('bestsellers', rails.bestsellers)}
+        {/* owner 27-11 ("hp page in mobile is very bland"): the photo tiles high up, 2-up */}
+        {has('groups') && (
+          <CategoryTiles d={d} name={kitName} look={look} picture={picture} onGroup={pick} />
+        )}
         {banners.map((r) => (
           <CategoryBanner
             key={r.key}
@@ -1182,9 +1193,6 @@ export function BrandStoreView({
             onOpen={openMosaic}
             part="feature"
           />
-        )}
-        {has('groups') && (
-          <CategoryTiles d={d} name={kitName} look={look} picture={picture} onGroup={pick} />
         )}
         {mosaic.length > 1 && (
           <MosaicTiles tiles={mosaic} width={width} look={look} onOpen={openMosaic} part="rest" />
@@ -1534,7 +1542,8 @@ const b = StyleSheet.create({
     justifyContent: 'center',
   },
   tabText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.btnText },
-  tabTextOn: { fontFamily: fontFamily.bold },
+  tabTextOn: { fontFamily: fontFamily.bold, color: az.link },
+  tabUpper: { fontSize: 13, letterSpacing: 0.5, textTransform: 'uppercase' },
   tabOffers: { fontFamily: fontFamily.semibold, color: t.link },
   tabLine: {
     position: 'absolute',

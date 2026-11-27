@@ -805,24 +805,16 @@ export function BrandStorePage({ slug }: { slug: string }) {
           mark={() => mark('bestsellers')}
         />
       )}
+      {/* owner 27-11 (phone as rich as the laptop): the category tiles high up, 2-up on a phone */}
+      {sections.includes('groups') && (
+        <CategoryTiles d={d} name={name} art={art} onGroup={onGroup} />
+      )}
       {ranges.length > 0 && (
         <RangeBanners ranges={ranges} look={look} art={art} mark={() => mark('showcase')} />
       )}
-      {/* Amazon's mosaic: a split feature picture, the category tiles, then mixed pictures */}
-      {group === undefined && !offers ? (
-        <StoreMosaic
-          tiles={storeMosaic(d, heroSlideId(d, art))}
-          mark={() => mark('showcase')}
-          between={
-            sections.includes('groups') ? (
-              <CategoryTiles d={d} name={name} art={art} onGroup={onGroup} />
-            ) : undefined
-          }
-        />
-      ) : (
-        sections.includes('groups') && (
-          <CategoryTiles d={d} name={name} art={art} onGroup={onGroup} />
-        )
+      {/* Amazon's picture mosaic: a split feature picture, then mixed pictures */}
+      {group === undefined && !offers && (
+        <StoreMosaic tiles={storeMosaic(d, heroSlideId(d, art))} mark={() => mark('showcase')} />
       )}
       {sections.includes('new') && (
         <StoreRail slug={slug} section="new" items={rails.newLaunches} mark={() => mark('new')} />

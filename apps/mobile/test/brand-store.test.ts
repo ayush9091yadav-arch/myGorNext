@@ -229,7 +229,8 @@ describe('the brand store on the phone (Ruling 418)', () => {
     ).toBe(true);
     expect(textOf(kids[at + 1])).toContain('See products');
     expect(textOf(kids[at + 2])).toContain('Bestsellers');
-    expect(all(kids[at + 2]).find((e) => e.type === ui.ProductGrid)?.props['items']).toHaveLength(
+    // owner 27-11: Bestsellers scroll sideways on the phone too
+    expect(all(kids[at + 2]).find((e) => e.type === ui.ProductRail)?.props['items']).toHaveLength(
       3,
     );
     // v3 (owner 27-11, "like amazon"): Amazon's category tiles, then New launches
@@ -238,10 +239,10 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(kids[at + 5]?.type).toBe('AllProducts');
     expect(kids[at + 5]?.props['total']).toBe(12);
     expect(text.indexOf('Letters')).toBeGreaterThan(-1);
-    // the one row left is New launches (a product in one place only)
+    // Bestsellers, then New launches (a product in one place only)
     const rails = all(tree).filter((e) => e.type === ui.ProductRail);
-    expect(rails).toHaveLength(1);
-    expect((rails[0]?.props['items'] as ProductCard[]).map((p) => p.name)).toEqual([
+    expect(rails).toHaveLength(2);
+    expect((rails[1]?.props['items'] as ProductCard[]).map((p) => p.name)).toEqual([
       'Nova Book 4',
       'Nova Book 5',
       'Nova Book 6',
@@ -316,12 +317,12 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(text).toContain('Nova Pro');
     expect(text).toContain('3 models · 16 to 32 GB RAM');
     const banner = all(tree).find((e) => e.props['accessibilityLabel'] === 'Nova Pro');
-    // three rows under it, words left and photo right
+    // two rows under it (as the Amazon app), words left and photo right
     expect(
       all(banner)
         .filter((e) => e.props['accessibilityRole'] === 'link')
         .map((e) => e.props['accessibilityLabel']),
-    ).toEqual(['Nova Book 7', 'Nova Book 8', 'Nova Book 9']);
+    ).toEqual(['Nova Book 7', 'Nova Book 8']);
     // no demo art in a test: the real photo of its first product
     const btn = all(banner).find(
       (e) => e.props['accessibilityLabel'] === 'Nova Pro, 3 models · 16 to 32 GB RAM. Shop now',
