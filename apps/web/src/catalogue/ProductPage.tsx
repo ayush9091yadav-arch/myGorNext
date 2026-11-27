@@ -60,6 +60,7 @@ import {
   useCatalogueQuery,
 } from './useCatalogue';
 import './catalogue.css';
+import './product-v2.css';
 import { useUsageView } from '../usage';
 
 /**

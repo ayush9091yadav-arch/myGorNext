@@ -317,7 +317,7 @@ describe('#order/<id>: the pickup and Ready for pickup (Ruling 402)', () => {
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
   });
 
-  it('a delivery order reads Delivery to: its address', async () => {
+  it('a delivery order shows its address in the summary (Amazon-v2: "Delivery address")', async () => {
     const d = detail({
       fulfilment: 'delivery',
       pickup: null,
@@ -325,6 +325,9 @@ describe('#order/<id>: the pickup and Ready for pickup (Ruling 402)', () => {
     });
     f.api({ 'GET /cart': [cart], [`GET /orders/${OID}`]: [ok({ data: d, asOf: AS_OF })] });
     await open(`#order/${OID}`);
-    expect(await screen.findByText('Delivery to: Godown, Plot 4, Estate Lane')).toBeInTheDocument();
+    const sum = await screen.findByRole('region', { name: 'Order summary' });
+    expect(within(sum).getByRole('heading', { name: 'Delivery address' })).toBeInTheDocument();
+    expect(within(sum).getByText('Godown')).toBeInTheDocument();
+    expect(within(sum).getByText('Plot 4, Estate Lane')).toBeInTheDocument();
   });
 });

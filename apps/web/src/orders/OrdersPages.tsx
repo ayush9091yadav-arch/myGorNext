@@ -45,6 +45,7 @@ import { justSent } from './CheckoutPage';
 import { OrderHelp } from './OrderHelp';
 import { PickupFacts } from './DeliveryChoice';
 import './orders.css';
+import './orders-v2.css';
 import '../account/phase4.css';
 import { useUsageView } from '../usage';
 
@@ -490,6 +491,16 @@ function RequestForm({ order, onDone }: { order: OrderDetail; onDone: (o: OrderD
 }
 
 /** `#order/<id>`: the past steps, the lines and what came of them, invoices and requests. */
+/** Product id -> photo id for an order's first lines, from the cached orders list (else none). */
+function useLinePhotos(id: string): ReadonlyMap<string, string> {
+  const list = useAccountQuery('/orders', OrdersResponse);
+  const o = list.state === 'ok' ? list.data?.items.find((x) => x.id === id) : undefined;
+  const lines = o ? previewOf(o) : [];
+  return new Map(
+    lines.flatMap((l) => (l.productId && l.photoId ? [[l.productId, l.photoId] as const] : [])),
+  );
+}
+
 export function OrderPage({
   id,
   onFindDocument,
@@ -503,6 +514,8 @@ export function OrderPage({
   const { place } = useOrdering();
   const deliveries = useMe().features.deliveries;
   const o = fresh ?? (q.state === 'ok' ? q.data : undefined);
+  // the line photos: the orders list (one cached read) names each order's lines with a photo
+  const photos = useLinePhotos(id);
 
   if (!o)
     return (
@@ -522,33 +535,77 @@ export function OrderPage({
           Order {o.ref}
         </h1>
       </div>
-      <section className="mod od-state" aria-label="Status">
-        <p className="od-state-top">
-          <StateChip state={o.state} />
-          <span className="od-meta">
-            Sent {when(o.createdAt)}
-            {byName(o.placedBy)}
-          </span>
-        </p>
-        <p className="od-note">{ORDER_STATE_NOTES[o.state]}</p>
-        <p className={cx('od-how', o.state === 'ready_for_pickup' && 'od-how-ready')}>
-          {o.pickup
-            ? pickupLine(o.pickup)
-            : o.shipTo
-              ? `Delivery to: ${[shipToLabel(o.shipTo.name), ...o.shipTo.lines].join(', ')}`
-              : ''}
-        </p>
-        {orderStillMoving(o.state) && <p className="od-meta">{ORDER_STATUS_DELAY_NOTE}</p>}
-        <OrderTracker steps={orderTracker(o, deliveries)} />
+      {/* Amazon-v2 (owner 27-11, "not restyled last time"): Amazon's Order Details: one summary
+          card (where it goes, where it stands, what it comes to), then the shipment card with the
+          tracker and each product with its photo */}
+      <p className="od-sub">
+        Sent {when(o.createdAt)}
+        {byName(o.placedBy)} <span className="od-sep" aria-hidden="true" /> Order # {o.ref}
+      </p>
+      <section className="mod od-sum" aria-label="Order summary">
+        <div className="od-sum-col">
+          <h2 className="od-sum-h">{o.pickup ? 'Self-pickup' : 'Delivery address'}</h2>
+          {o.pickup ? (
+            <p className="od-sum-text">{pickupLine(o.pickup)}</p>
+          ) : o.shipTo ? (
+            <p className="od-sum-text">
+              <b>{shipToLabel(o.shipTo.name)}</b>
+              {o.shipTo.lines.map((ln) => (
+                <span key={ln}>{ln}</span>
+              ))}
+            </p>
+          ) : null}
+        </div>
+        <div className="od-sum-col">
+          <h2 className="od-sum-h">Status</h2>
+          <p className="od-state-top">
+            <StateChip state={o.state} />
+          </p>
+          <p className="od-note">{ORDER_STATE_NOTES[o.state]}</p>
+          {orderStillMoving(o.state) && <p className="od-meta">{ORDER_STATUS_DELAY_NOTE}</p>}
+        </div>
+        <div className="od-sum-col od-sum-money">
+          <h2 className="od-sum-h">Order summary</h2>
+          <dl className="od-sum-dl">
+            <div>
+              <dt>Products</dt>
+              <dd>{o.lines.length}</dd>
+            </div>
+            <div>
+              <dt>Units</dt>
+              <dd>{o.units}</dd>
+            </div>
+            <div className="od-sum-total">
+              <dt>Total (incl. GST)</dt>
+              <dd>{rupees(o.totalInclGst)}</dd>
+            </div>
+          </dl>
+        </div>
       </section>
 
-      <section className="mod" aria-labelledby="h-od-lines">
+      <section className="mod od-ship" aria-labelledby="h-od-lines">
+        <div className="od-ship-head">
+          {/* the address is in the summary card; a pickup's day and branch stay here */}
+          {o.pickup && (
+            <p className={cx('od-how', o.state === 'ready_for_pickup' && 'od-how-ready')}>
+              {pickupLine(o.pickup)}
+            </p>
+          )}
+          <OrderTracker steps={orderTracker(o, deliveries)} />
+        </div>
         <SectionHeader id="h-od-lines" title="Products" />
-        <ul className="co-lines">
+        <ul className="co-lines od-lines">
           {o.lines.map((l) => {
             const label = LINE_OUTCOME_LABELS[l.outcome];
+            const photo = l.productId ? photos.get(l.productId) : undefined;
             return (
-              <li key={l.lineNo} className={cx('co-line', l.outcome === 'declined' && 'od-off')}>
+              <li
+                key={l.lineNo}
+                className={cx('co-line od-line', l.outcome === 'declined' && 'od-off')}
+              >
+                <span className="od-line-art" aria-hidden="true">
+                  <Photo id={photo} alt="" />
+                </span>
                 <span className="co-line-name">
                   {l.productId ? <a href={productHash(l.productId)}>{l.itemName}</a> : l.itemName}
                   <span className="cl-sub"> {l.brand}</span>
@@ -562,9 +619,9 @@ export function OrderPage({
                         {rupees(l.approvedUnitPriceInclGst ?? l.unitPriceInclGst)}
                       </span>
                     )}
-                </span>
-                <span className="co-line-units">
-                  {l.units} × {rupees(l.unitPriceInclGst)}
+                  <span className="co-line-units">
+                    {l.units} × {rupees(l.unitPriceInclGst)}
+                  </span>
                 </span>
                 <b className="co-line-total">{rupees(l.lineTotalInclGst)}</b>
               </li>

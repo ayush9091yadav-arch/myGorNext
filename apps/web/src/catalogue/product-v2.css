@@ -1,0 +1,63 @@
+/* Amazon-v2 (owner 27-11): the product page as amazon.in's on a computer: three columns on one
+   white sheet: the photos (thumbnails down the side) at the left; the name, the store link, the
+   specs and "About this item" in the middle; the buy box (price, Add to cart, Wish List) at the
+   right, held in view while the page scrolls. A phone keeps its single column. */
+@media (min-width: 1180px) {
+  .pp-top,
+  .pp-top.pp-top-about {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 300px;
+    grid-auto-flow: row dense;
+    gap: 0 28px;
+    align-items: start;
+    padding: 20px;
+    border-radius: 0;
+    background: var(--card-bg);
+  }
+  .pp-top > .pp-col,
+  .pp-top .pp-col-r > .pp-info {
+    display: contents;
+  }
+  .pp-top .pp-media {
+    grid-column: 1;
+    grid-row: 1 / span 12;
+    position: sticky;
+    top: 120px;
+    padding: 0;
+    border: 0;
+  }
+  /* the middle column: the info first, then About this item and the offers */
+  .pp-top .pp-info > * {
+    grid-column: 2;
+    order: 1;
+  }
+  .pp-top .pp-col-l > :not(.pp-media) {
+    grid-column: 2;
+    order: 2;
+    margin-top: 16px;
+  }
+  .pp-top .pp-info > .pp-buy {
+    grid-column: 3;
+    grid-row: 1 / span 12;
+    order: 0;
+    position: sticky;
+    top: 120px;
+    margin: 0;
+    padding: 18px;
+    border: 1px solid #d5d9d9;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+  .pp-top .pp-name {
+    margin-top: 6px;
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 32px;
+  }
+  .pp-top .pp-info > * + * {
+    margin-top: 10px;
+  }
+  .pp-top .pp-buy .pf {
+    font-size: 28px;
+  }
+}
