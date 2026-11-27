@@ -136,7 +136,7 @@ export function ShortcutRowView({
               <Icon name={SHORTCUT_ICON[x.key]} size={az.circleIcon} color={t.ink900} />
             )}
           </View>
-          <Text style={s.shortcutLabel} numberOfLines={2}>
+          <Text style={s.shortcutLabel} numberOfLines={1}>
             {x.label}
           </Text>
         </Pressable>
@@ -722,7 +722,8 @@ export const s = StyleSheet.create({
   shortcutBand: { backgroundColor: t.cardBg },
   // Ruling 424: the shortcuts and the cards start on the 16px page gutter
   shortcuts: { gap: az.circleGap, paddingHorizontal: 10, paddingTop: 10, paddingBottom: 8 },
-  shortcut: { width: az.circleColumn, alignItems: 'center', gap: 5, minHeight: TARGET },
+  // owner 27-11: every label on one line, whole words: the column is as wide as its word
+  shortcut: { minWidth: az.circleColumn, paddingHorizontal: 2, alignItems: 'center', gap: 5, minHeight: TARGET },
   circle: {
     width: az.circle,
     height: az.circle,

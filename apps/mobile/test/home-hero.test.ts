@@ -136,7 +136,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(render(hero.ShortcutRowView, { tiles: [], onOpen })).toBeNull();
   });
 
-  it('owner 27-11 (second look): 48 pt circles, all one calm grey; labels wrap to 2 lines; then the brands on white', () => {
+  it('owner 27-11 (second look): 48 pt circles, all one calm grey; labels on one line; then the brands on white', () => {
     const onBrand = vi.fn();
     const tree = render(hero.ShortcutRowView, {
       tiles: [
@@ -159,7 +159,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
     const labels = all(tree).filter(
       (e) => e.type === 'Text' && flatten(e.props['style'] as never)['fontSize'] === 12,
     );
-    expect(labels.map((e) => e.props['numberOfLines'])).toEqual([2, 2, 1]);
+    expect(labels.map((e) => e.props['numberOfLines'])).toEqual([1, 1, 1]);
     press(links(tree).find((e) => e.props['accessibilityLabel'] === 'Nimbus store'));
     expect(onBrand).toHaveBeenCalledWith({ slug: 'nimbus', name: 'Nimbus' });
     // no brand circles without a way to open them
