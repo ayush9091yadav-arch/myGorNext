@@ -167,6 +167,18 @@
       "license": "Public domain (trademarked)",
       "date": "2026-11-24",
       "note": "Nice-to-have."
+    },
+    {
+      "key": "wyzr",
+      "aspect": 3.18,
+      "onDark": false,
+      "color": "#804DA1",
+      "source": "brand",
+      "pageUrl": "https://www.wyzrindia.com",
+      "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/company/5/applications/650ac35b5601aad4abbc3f23/application/pictures/free-logo/original/lS9uPz1Fd-Ic_UT_Aj_-WYZR.png",
+      "license": "Brand's own logo (trademarked)",
+      "date": "2026-11-27",
+      "note": "Site header logo is a white wordmark on a purple box; traced to a purple wordmark on transparent for light backgrounds."
     }
   ],
   "art": [

@@ -7,7 +7,8 @@ describe('Ruling 430: You, Orders, Outstanding and Letters', () => {
     expect(letterLogoSlug('DELL COMMERCIAL')).toBe('dell-commercial');
     expect(letterLogoSlug('Toshiba')).toBe('toshiba');
     // a brand without a logo file, an unknown brand, GroNext's own letter
-    expect(letterLogoSlug('WYZR')).toBeNull();
+    expect(letterLogoSlug('WYZR')).toBe('wyzr');
+    expect(letterLogoSlug('LG')).toBeNull();
     expect(letterLogoSlug('Synthobrand')).toBeNull();
     expect(letterLogoSlug(null)).toBeNull();
   });

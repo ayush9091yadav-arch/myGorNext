@@ -248,9 +248,9 @@ export const BRAND_KITS: readonly BrandKit[] = [
     key: 'wyzr',
     name: 'WYZR',
     slugs: ['wyzr'],
-    logo: null,
-    color: '#0B6E4F',
-    accent: '#2BB673',
+    logo: 3.18,
+    color: '#804DA1',
+    accent: '#C3B1E1',
   }),
 ];
 
