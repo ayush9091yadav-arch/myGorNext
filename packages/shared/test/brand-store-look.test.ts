@@ -125,9 +125,9 @@ describe('Ruling 441: "Shop by range", the showcase without any brand art', () =
     expect(r[1]?.query).toEqual({ brand: 'hp' });
   });
 
-  it('drops products already in a rail, and a range left with no product and no photo', () => {
+  it('puts products not in a rail first, topping up to 2 from the rail ones (owner 27-11); drops a range with no product and no photo', () => {
     const r = storeRanges(d, undefined, new Set([id(103)]));
-    expect(r.find((x) => x.key === 'hp-victus')?.products.map((p) => p.id)).toEqual([id(104)]);
+    expect(r.find((x) => x.key === 'hp-victus')?.products.map((p) => p.id)).toEqual([id(104), id(103)]);
     const bare = store({
       showcase: {
         ...EMPTY_SHOWCASE,

@@ -335,3 +335,14 @@ describe('storeCardBadges (Ruling 421)', () => {
     expect(storeCardBadges({ ...p, offerCount: 0 }, 'all')).toEqual(['bestseller']);
   });
 });
+
+describe('rangeProducts (owner 27-11: at least 2 beside each banner)', () => {
+  it('tops up from rail products when fewer than 2 are new', async () => {
+    const { rangeProducts } = await import('../src/index.js');
+    const ids = (xs: readonly { id: string }[]) => xs.map((p) => p.id);
+    const ps = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(ids(rangeProducts(ps, new Set(['a', 'b'])))).toEqual(['c', 'a']);
+    expect(ids(rangeProducts(ps, new Set(['a'])))).toEqual(['b', 'c']);
+    expect(ids(rangeProducts([{ id: 'x' }], new Set(['x'])))).toEqual(['x']);
+  });
+});

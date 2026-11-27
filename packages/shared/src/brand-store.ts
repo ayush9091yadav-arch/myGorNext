@@ -212,13 +212,29 @@ export function storeRanges(
       title: s.title,
       tagline: s.tagline,
       color: s.color,
-      products: s.products.filter((p) => !shown.has(p.id)).slice(0, STORE_RANGE_PRODUCTS),
+      products: rangeProducts(s.products, shown),
       photos: s.photos.map((p) => p.id),
       total: s.total,
       query: showcaseQuery(d.brand.slug, s.target),
     }))
     .filter((r) => r.products.length > 0 || r.photos.length > 0)
     .slice(0, STORE_RANGES_MAX);
+}
+
+/** Owner 27-11-2026 ("right side lets add 2"): a range shows at least STORE_RANGE_MIN products
+ * beside its picture; the ones not already in a rail first, topped up from the rail ones when
+ * that leaves fewer (as Amazon's banners repeat a product). */
+export const STORE_RANGE_MIN = 2;
+export function rangeProducts<T extends { id: string }>(
+  products: readonly T[],
+  shown: ReadonlySet<string>,
+): T[] {
+  const fresh = products.filter((p) => !shown.has(p.id));
+  const out =
+    fresh.length >= STORE_RANGE_MIN
+      ? fresh
+      : [...fresh, ...products.filter((p) => shown.has(p.id)).slice(0, STORE_RANGE_MIN - fresh.length)];
+  return out.slice(0, STORE_RANGE_PRODUCTS);
 }
 
 /** Amazon-v2: how many category banners a store shows, and product rows under each. */
