@@ -466,7 +466,7 @@ describe('#checkout', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     // the note's Change goes to the remarks
     await user.click(screen.getByRole('button', { name: 'Change your remarks and reference' }));
-    expect(screen.getByLabelText('Remarks for your salesperson')).toHaveFocus();
+    expect(screen.getByLabelText('Remarks (if any)')).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('Your order request')).toBeInTheDocument();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);

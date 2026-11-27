@@ -367,10 +367,10 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
     expect(document.querySelector('.you-sub')).toHaveTextContent('Shree Traders');
   });
 
-  it('"Ordering for:" on Home, "Showing:" on Outstanding; the sheet: current first with ✓ Current, A to Z, code and role badge, search from six', async () => {
+  it('"Ordering for:" on Home and on Outstanding (owner 27-11); the sheet: current first with ✓ Current, A to Z, code and role badge, search from six', async () => {
     const user = await open('#outstanding', many(), [[/^GET \/cart$/, cart(0)]]);
     expect(document.querySelector('.firm-strip .firm-line')).toHaveTextContent(
-      'Showing:Mehta Infotech',
+      'Ordering for:Mehta Infotech',
     );
     cleanup();
     await open('#home', many(), [[/^GET \/cart$/, cart(0)]]);

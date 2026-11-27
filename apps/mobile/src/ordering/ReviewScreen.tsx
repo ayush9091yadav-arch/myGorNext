@@ -330,14 +330,14 @@ export function ReviewView({
           <Text style={o.h2} accessibilityRole="header">
             Your note (optional)
           </Text>
-          <Text style={v.label}>Remarks for your salesperson</Text>
+          <Text style={v.label}>Remarks (if any)</Text>
           <TextInput
             value={remarks}
             onChangeText={onRemarks}
             multiline
             maxLength={REMARKS_MAX}
             editable={!busy}
-            accessibilityLabel="Remarks for your salesperson"
+            accessibilityLabel="Remarks (if any)"
             style={[v.input, v.area]}
           />
           <Text style={v.count}>

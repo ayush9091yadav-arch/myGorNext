@@ -505,7 +505,7 @@ export function CheckoutPage() {
               <div className="mod co-card co-note">
                 <SectionHeader id={`${ids}-nh`} title="Your note (optional)" />
                 <label className="report-label" htmlFor={`${ids}-rem`}>
-                  Remarks for your salesperson
+                  Remarks (if any)
                 </label>
                 <textarea
                   id={`${ids}-rem`}

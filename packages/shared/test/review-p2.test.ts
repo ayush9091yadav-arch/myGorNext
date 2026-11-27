@@ -90,10 +90,9 @@ describe('Switch firm (Ruling 433, point 81)', () => {
     { id: 'a', name: 'alpha Peripherals' },
   ];
 
-  it('"Ordering for:" where the firm decides the order, "Showing:" on the orders, Outstanding and Documents', () => {
-    for (const p of ['home', 'cart', 'checkout']) expect(firmLineLabel(p)).toBe('Ordering for:');
-    for (const p of ['orders', 'order', 'ordered', 'outstanding', 'documents'])
-      expect(firmLineLabel(p)).toBe('Showing:');
+  it('"Ordering for:" on every page (owner 27-11), "Showing:" only with ordering off', () => {
+    for (const p of ['home', 'cart', 'checkout', 'orders', 'order', 'ordered', 'outstanding', 'documents'])
+      expect(firmLineLabel(p)).toBe('Ordering for:');
     // ordering off: nothing is ordered, so it only shows
     expect(firmLineLabel('home', false)).toBe('Showing:');
   });

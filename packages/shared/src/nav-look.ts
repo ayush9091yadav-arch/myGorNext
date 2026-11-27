@@ -54,15 +54,12 @@ export function errorReason(code: string | undefined, what: string): string {
 // ---------------------------------------------------------------- Ruling 433: Switch firm
 
 /**
- * The firm line's label on the strip's pages: "Ordering for:" where the firm decides what is
- * ordered (Home, the cart, checkout); "Showing:" where it decides what is shown (the orders,
- * Outstanding, Documents). With ordering off it always reads "Showing:".
+ * The firm line's label: "Ordering for:" on every page (owner 27-11, "text is different": one
+ * label across Home, the shop, Orders, Outstanding and Documents). With ordering off (the
+ * read-only pilot, or a role that may not order) nothing is ordered, so it reads "Showing:".
  */
-export function firmLineLabel(page: string, ordering = true): 'Ordering for:' | 'Showing:' {
-  // with ordering off (the read-only pilot, or a role that may not order) nothing is ordered
-  return !ordering || ['orders', 'order', 'ordered', 'outstanding', 'documents'].includes(page)
-    ? 'Showing:'
-    : 'Ordering for:';
+export function firmLineLabel(_page: string, ordering = true): 'Ordering for:' | 'Showing:' {
+  return ordering ? 'Ordering for:' : 'Showing:';
 }
 
 /** "Choose firm" shows a search box from this many firms. */
