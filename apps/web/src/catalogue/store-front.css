@@ -1261,3 +1261,26 @@
     line-height: 24px;
   }
 }
+
+/* owner 27-11 ("alignment!!"): one content edge for every block of the store, as Amazon's:
+   the welcome panel, the bar (on the page with a thin rule, not a floating card), the hero, the
+   scheme card, the rails and tiles all share the page's gutter */
+.page.bs > .sf-welcome,
+.page.bs > .sf-hero {
+  margin-left: 0;
+  margin-right: 0;
+}
+@media (min-width: 768px) {
+  .page.bs > .sf-welcome {
+    margin-top: 0;
+  }
+  .page.bs > .bs-bar {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 16px;
+    padding-right: 8px;
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 1px solid var(--line-200);
+  }
+}
