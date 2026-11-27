@@ -133,6 +133,20 @@ export const DocumentRow = z.object({
    * so an answer from an API built before 345 still parses.
    */
   delivery: InvoiceDelivery.nullable().optional(),
+  /**
+   * Owner 27-11 ("looks empty"): what the document is for, its first line's name (and photo when
+   * the role may shop) and how many lines it has. Only for a role that may read the lines
+   * (documents.pdf); null when there are none; optional so an older API still parses.
+   */
+  preview: z
+    .object({
+      name: z.string(),
+      photoId: z.uuid().nullable(),
+      productId: z.uuid().nullable(),
+      lines: z.number().int().min(1),
+    })
+    .nullable()
+    .optional(),
 });
 export type DocumentRow = z.infer<typeof DocumentRow>;
 

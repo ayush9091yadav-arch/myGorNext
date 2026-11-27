@@ -481,6 +481,28 @@ describe('GET /v1/orders', () => {
     expect(la.find((o) => o.id === mine)?.photos).toHaveLength(1);
   });
 
+  it('owner 27-11: a row names its first lines with photo, never a price', async () => {
+    const a = await who('owner');
+    const id = await place(a, [
+      ['LAP-1', 2],
+      ['TV-2', 1],
+    ]);
+    const raw = (await call('GET', '/v1/orders', a.cred)).json() as {
+      data: { items: { id: string; preview: Record<string, unknown>[] }[] };
+    };
+    const row = raw.data.items.find((o) => o.id === id);
+    expect(row?.preview).toHaveLength(2);
+    expect(row?.preview[0]).toEqual({
+      name: 'Synth Laptop 14',
+      brand: expect.any(String),
+      productId: items.get('LAP-1'),
+      photoId: expect.any(String),
+      units: 2,
+    });
+    expect(row?.preview[1]).toMatchObject({ name: 'Synth TV 43', photoId: null, units: 1 });
+    expect(OrdersResponse.safeParse(raw).success).toBe(true);
+  });
+
   it('role: only owner and purchaser see orders', async () => {
     for (const role of ROLES) {
       const w = await who(role);

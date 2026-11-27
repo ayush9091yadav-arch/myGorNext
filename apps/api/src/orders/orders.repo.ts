@@ -4,6 +4,8 @@ import {
   type LineOutcome,
   type OrderDetail,
   type OrderState,
+  ORDER_PREVIEW_LINES,
+  type OrderPreviewLine,
   type OrderSummary,
   type PickupState,
   type ScOrderState,
@@ -130,11 +132,51 @@ async function photosOf(tx: DealerTx, ids: readonly string[]): Promise<Map<strin
   return out;
 }
 
+/** Owner 27-11: each order's first lines by name, with the product's first photo. */
+async function previewOf(
+  tx: DealerTx,
+  ids: readonly string[],
+): Promise<Map<string, OrderPreviewLine[]>> {
+  const out = new Map<string, OrderPreviewLine[]>();
+  if (ids.length === 0) return out;
+  const r = await tx.query<{
+    order_id: string;
+    item_name: string;
+    brand: string;
+    item_id: string | null;
+    photo_id: string | null;
+    units: number;
+  }>(
+    `SELECT l.order_id, l.item_name, l.brand, i.id AS item_id, p.id AS photo_id, l.units
+       FROM dealer.order_line l
+       LEFT JOIN catalogue.item i ON i.code = l.item_code
+       LEFT JOIN LATERAL (SELECT ph.id FROM catalogue.photo ph WHERE ph.item_id = i.id
+                           ORDER BY ph.ord LIMIT 1) p ON true
+      WHERE l.order_id = ANY($1::uuid[]) AND l.line_no <= $2
+      ORDER BY l.order_id, l.line_no`,
+    [ids, ORDER_PREVIEW_LINES],
+  );
+  for (const x of r.rows) {
+    const list = out.get(x.order_id) ?? [];
+    if (list.length < ORDER_PREVIEW_LINES)
+      list.push({
+        name: x.item_name,
+        brand: x.brand,
+        productId: x.item_id,
+        photoId: x.photo_id,
+        units: x.units,
+      });
+    out.set(x.order_id, list);
+  }
+  return out;
+}
+
 function summary(
   o: OrderRow,
   state: OrderState,
   names: Map<string, string>,
   photos: Map<string, string[]>,
+  preview?: Map<string, OrderPreviewLine[]>,
 ): OrderSummary {
   return {
     id: o.id,
@@ -148,6 +190,7 @@ function summary(
     placedBy: names.get(o.person_id) ?? 'Partner',
     fulfilment: o.fulfilment,
     photos: (photos.get(o.id) ?? []).map((id) => ({ id })),
+    ...(preview && { preview: preview.get(o.id) ?? [] }),
   };
 }
 
@@ -160,13 +203,14 @@ export async function listOrders(tx: DealerTx, opt: ReadOptions): Promise<OrderS
     [ORDER_LIST_DAYS, ORDER_LIST_MAX],
   );
   const ids = r.rows.map((o) => o.id);
-  const [steps, photos, names] = await Promise.all([
+  const [steps, photos, names, preview] = await Promise.all([
     deliverySteps(tx, ids, opt.today),
     photosOf(tx, ids),
     opt.names([...new Set(r.rows.map((o) => o.person_id))]),
+    previewOf(tx, ids),
   ]);
   return r.rows.map((o) =>
-    summary(o, shownState(o, steps.get(o.id), opt.deliveries), names, photos),
+    summary(o, shownState(o, steps.get(o.id), opt.deliveries), names, photos, preview),
   );
 }
 

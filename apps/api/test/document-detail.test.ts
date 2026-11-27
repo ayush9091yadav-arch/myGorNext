@@ -353,6 +353,26 @@ describe('document detail and delivery on the invoice', () => {
     });
   });
 
+  it('owner 27-11: a list row names its first line and photo; the viewer gets none', async () => {
+    const row = async (role: Role, k: string) => {
+      const res = await get(on, await session(on, firmA, role), '/v1/documents?type=IN');
+      expect(res.statusCode).toBe(200);
+      const raw = res.json() as { data: { items: Record<string, unknown>[] } };
+      expect(DocumentsResponse.safeParse(raw).success).toBe(true);
+      return raw.data.items.find((i) => i['number'] === k);
+    };
+    expect((await row('purchaser', 'IN-1'))?.['preview']).toEqual({
+      name: 'Synth TV 43',
+      photoId: photo,
+      productId: items.get('TV-43'),
+      lines: 2,
+    });
+    // No lines stored: null, never a made-up name.
+    expect((await row('owner', 'IN-2'))?.['preview']).toBeNull();
+    // The viewer may not read the lines: no key at all.
+    expect(await row('viewer', 'IN-1')).not.toHaveProperty('preview');
+  });
+
   it('a document without stored totals or lines answers with none', async () => {
     const res = await get(on, await session(on, firmA), `/v1/documents/${ids.get('IN-4')}`);
     const d = DocumentDetailResponse.parse(res.json()).data;

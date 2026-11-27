@@ -301,6 +301,8 @@ export class AccountRepo {
     today: string,
     withDelivery = false,
     onlyId: string | null = null,
+    /** Owner 27-11: the first line's name (`lines`, documents.pdf) and photo (`shop`). */
+    preview: { lines: boolean; shop: boolean } | null = null,
   ): Promise<{ items: DocumentRow[]; last: { d: string; n: string; id: string } | null }> {
     const r = await tx.query<
       DispatchCols & {
@@ -313,6 +315,10 @@ export class AccountRepo {
         cancelled: boolean;
         pdf: boolean;
         status: DocumentRow['status'];
+        pv_name: string | null;
+        pv_product: string | null;
+        pv_photo: string | null;
+        pv_lines: number | null;
       }
     >(
       `WITH d AS (${DOCS_WITH_STATUS})
@@ -320,9 +326,21 @@ export class AccountRepo {
               d.total::text AS total, d.cancelled, d.status,
               EXISTS (SELECT 1 FROM dealer.document_pdf p
                        WHERE p.document_id = d.id AND p.firm_id = d.firm_id) AS pdf,
-              ${dispatchCols('$2')}
+              ${dispatchCols('$2')},
+              pv.name AS pv_name, pv.product_id AS pv_product, pv.photo_id AS pv_photo,
+              pv.lines AS pv_lines
          FROM d
          LEFT JOIN dealer.delivery_state s ON s.document_id = d.id AND s.firm_id = d.firm_id
+         LEFT JOIN LATERAL (
+           SELECT f.item_name AS name, i.id AS product_id,
+                  (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id
+                    ORDER BY p.ord LIMIT 1) AS photo_id,
+                  (SELECT count(*)::int FROM dealer.document_line c
+                    WHERE c.document_id = d.id AND c.firm_id = d.firm_id) AS lines
+             FROM dealer.document_line f
+             LEFT JOIN catalogue.item i ON i.code = f.item_code
+            WHERE $14::boolean AND f.document_id = d.id AND f.firm_id = d.firm_id
+            ORDER BY f.line_no LIMIT 1) pv ON true
         WHERE d.doc_date >= $11::date
           AND ($3::text IS NULL OR d.code = $3)
           AND ($4::date IS NULL OR d.doc_date >= $4::date)
@@ -348,6 +366,7 @@ export class AccountRepo {
         DATA_START,
         f.status ?? null,
         onlyId,
+        preview?.lines === true,
       ],
     );
     const rows = r.rows.slice(0, DOCUMENTS_PAGE);
@@ -366,6 +385,17 @@ export class AccountRepo {
         // Ruling 345: only while deliveries are on, and only on a live invoice.
         ...(withDelivery && {
           delivery: d.code === 'IN' && !d.cancelled ? deliveryOf(d) : null,
+        }),
+        ...(preview?.lines === true && {
+          preview:
+            d.pv_name === null
+              ? null
+              : {
+                  name: d.pv_name,
+                  photoId: preview.shop ? d.pv_photo : null,
+                  productId: preview.shop ? d.pv_product : null,
+                  lines: Math.max(1, d.pv_lines ?? 1),
+                },
         }),
       })),
       last:

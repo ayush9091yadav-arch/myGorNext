@@ -128,6 +128,7 @@ describe('documents', () => {
               cancelled: false,
               pdf: false,
               status: 'paid',
+              preview: null,
             },
             {
               id: idsA.get('IN-2001'),
@@ -139,6 +140,7 @@ describe('documents', () => {
               cancelled: false,
               pdf: true,
               status: 'paid',
+              preview: null,
             },
             {
               id: idsA.get('CN-301'),
@@ -150,6 +152,7 @@ describe('documents', () => {
               cancelled: false,
               pdf: true,
               status: 'credit',
+              preview: null,
             },
             {
               id: idsA.get('GR-41'),
@@ -161,6 +164,7 @@ describe('documents', () => {
               cancelled: true,
               pdf: false,
               status: 'cancelled',
+              preview: null,
             },
             {
               id: idsA.get('IN-1999'),
@@ -172,6 +176,7 @@ describe('documents', () => {
               cancelled: false,
               pdf: true,
               status: 'paid',
+              preview: null,
             },
           ],
           nextCursor: null,
@@ -301,7 +306,18 @@ describe('documents', () => {
       const items = (rawBody(res)['data'] as { items: Record<string, unknown>[] }).items;
       for (const i of items)
         expect(Object.keys(i).sort()).toEqual(
-          ['cancelled', 'code', 'date', 'dueOn', 'id', 'number', 'pdf', 'status', 'total'].sort(),
+          [
+            'cancelled',
+            'code',
+            'date',
+            'dueOn',
+            'id',
+            'number',
+            'pdf',
+            'preview',
+            'status',
+            'total',
+          ].sort(),
         );
     });
 

@@ -496,6 +496,17 @@ export const CHANGE_REQUEST_LABELS: Readonly<Record<ChangeRequestType, string>> 
   change: 'Change requested',
 };
 
+/** Owner 27-11: how many lines an order row in the list shows by name. */
+export const ORDER_PREVIEW_LINES = 3;
+export const OrderPreviewLine = z.strictObject({
+  name: z.string(),
+  brand: z.string(),
+  productId: z.uuid().nullable(),
+  photoId: z.uuid().nullable(),
+  units: z.number().int().nonnegative(),
+});
+export type OrderPreviewLine = z.infer<typeof OrderPreviewLine>;
+
 export const OrderSummary = z.strictObject({
   id: z.uuid(),
   ref: z.string().regex(/^MG-[0-9A-F]{8}$/),
@@ -510,6 +521,12 @@ export const OrderSummary = z.strictObject({
   fulfilment: Fulfilment.default('delivery'),
   /** Up to 4 photos for the list row. */
   photos: z.array(z.strictObject({ id: z.uuid() })).max(4),
+  /**
+   * Owner 27-11 ("looks empty"): the first lines as the list shows them, Amazon's "Your Orders"
+   * (photo and name per item). Names and photos only, never a price. Optional: an older API
+   * sends none and the row keeps its first photo.
+   */
+  preview: z.array(OrderPreviewLine).max(ORDER_PREVIEW_LINES).optional(),
 });
 export type OrderSummary = z.infer<typeof OrderSummary>;
 

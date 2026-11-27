@@ -121,7 +121,19 @@ export class DocumentsController {
       // Ruling 345: each invoice carries its dispatch details and delivery state while
       // deliveries are on (DELIVERIES_ENABLED), for the roles that may see deliveries.
       const withDelivery = this.cfg.features.deliveries && can(s.role, 'deliveries.view');
-      const page = await this.repo.documents(tx, s.firmId, filter, today, withDelivery);
+      // Owner 27-11: each row names what it is for, for the roles that may read the lines.
+      const preview = can(s.role, 'documents.pdf')
+        ? { lines: true, shop: can(s.role, 'catalogue.view') }
+        : null;
+      const page = await this.repo.documents(
+        tx,
+        s.firmId,
+        filter,
+        today,
+        withDelivery,
+        null,
+        preview,
+      );
       return DocumentsResponse.parse({
         data: {
           items: page.items,
