@@ -1482,7 +1482,7 @@ describe('Ruling 422: cards line up and read cleanly', () => {
       ['ordering/ReviewScreen.tsx', 1],
     ] as const) {
       expect(
-        src(f).match(/<ClampedName style=\{\w+\.(name|lineName)\} lines=\{\d\}>/g),
+        src(f).match(/<ClampedName style=\{\w+\.(name|lineName|savedName)\} lines=\{\d\}>/g),
         f,
       ).toHaveLength(n);
     }

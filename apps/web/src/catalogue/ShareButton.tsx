@@ -111,10 +111,16 @@ async function shareOffer(
 
 export function ShareButton(
   props:
-    | { product: ShareableProduct; offer?: undefined }
+    | {
+        product: ShareableProduct;
+        offer?: undefined;
+        /** Owner 27-11 (Amazon cart): a small "Share" text link instead of the glyph. */
+        link?: boolean;
+      }
     | {
         offer: Pick<Offer, 'id' | 'title' | 'headline' | 'brand' | 'validFrom' | 'validTo'>;
         product?: undefined;
+        link?: undefined;
       },
 ) {
   const name = props.product ? productShare(props.product).title : props.offer.title;
@@ -145,6 +151,23 @@ export function ShareButton(
     }
   };
   const glyph = shareGlyph(userAgent());
+  if (props.link)
+    return (
+      <span className="cl-share">
+        <button
+          type="button"
+          className="link ct-act"
+          aria-label={`Share ${name}`}
+          aria-busy={busy || undefined}
+          onClick={() => void share()}
+        >
+          Share
+        </button>
+        <span className="pp-share-said" role="status">
+          {said}
+        </span>
+      </span>
+    );
   return (
     <span className={props.product ? 'pp-share pp-share-photo' : 'pp-share'}>
       <button

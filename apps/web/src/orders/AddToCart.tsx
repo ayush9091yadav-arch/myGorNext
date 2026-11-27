@@ -5,6 +5,7 @@ import { Icon } from '../account/icons';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { addToCart, removeLine, setLineUnits, useCartState, useOrdering } from './cart';
+import { showAdded } from './added';
 import './orders.css';
 
 /** 1..50 (Ruling 243): a fixed cap on a line, never a stock figure. */
@@ -21,13 +22,19 @@ export function UnitsStepper({
   label,
   disabled,
   min = 1,
+  onDelete,
+  deleteLabel = 'Delete',
 }: {
   value: number;
   onChange: (n: number) => void;
   label: string;
   disabled?: boolean;
   min?: 0 | 1;
+  /** Owner 27-11 (Amazon cart): at 1 the − is a bin that deletes the line. */
+  onDelete?: () => void;
+  deleteLabel?: string;
 }) {
+  const bin = onDelete !== undefined && value <= 1;
   const [typed, setTyped] = useState<string | null>(null);
   const commit = (raw: string) => {
     setTyped(null);
@@ -41,15 +48,27 @@ export function UnitsStepper({
   };
   return (
     <span className="units" role="group" aria-label={label}>
-      <button
-        type="button"
-        className="units-btn"
-        aria-label={min === 0 && value <= 1 ? 'Remove from cart' : 'One less'}
-        disabled={disabled || value <= min}
-        onClick={() => onChange(value - 1)}
-      >
-        <Icon name="minus" size={18} />
-      </button>
+      {bin ? (
+        <button
+          type="button"
+          className="units-btn units-bin"
+          aria-label={deleteLabel}
+          disabled={disabled}
+          onClick={onDelete}
+        >
+          <Icon name="trash" size={18} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="units-btn"
+          aria-label={min === 0 && value <= 1 ? 'Remove from cart' : 'One less'}
+          disabled={disabled || value <= min}
+          onClick={() => onChange(value - 1)}
+        >
+          <Icon name="minus" size={18} />
+        </button>
+      )}
       <input
         className="units-in"
         type="text"
@@ -163,6 +182,8 @@ export function AddToCart({
     try {
       const cart = await addToCart(firmId, productId, compact ? 1 : n);
       setDone(cart.lines.find((l) => l.product.id === productId)?.units ?? n);
+      // owner 27-11: Amazon's "Added to cart" sheet (or toast) for every Add to cart
+      showAdded(productId);
     } catch (err) {
       setDone(null);
       setError(orderErrorText(err instanceof ApiError ? err.code : undefined));

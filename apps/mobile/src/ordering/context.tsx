@@ -3,6 +3,7 @@ import type { Cart } from '@mygronext/shared';
 import { queryCache } from '../offline/cache';
 import { errorText } from './api';
 import { changeCart, useCart } from './cart-store';
+import { showAdded } from './added-store';
 import type { OrderRoute } from './model';
 
 /**
@@ -38,7 +39,9 @@ export function useOrderingState(on: boolean, open: (r: OrderRoute) => void): Or
   const { cart, waitingAdds, q } = useCart(on);
   const add = useCallback(async (productId: string, units: number) => {
     try {
-      await changeCart({ kind: 'add', productId, units });
+      const r = await changeCart({ kind: 'add', productId, units });
+      // owner 27-11: Amazon's "Added to cart" sheet (or toast), once the server has the line
+      if (r.cart !== null) showAdded(productId);
       return null;
     } catch (err) {
       return errorText(err);

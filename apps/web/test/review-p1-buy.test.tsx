@@ -207,7 +207,8 @@ describe('review P1 39: the price with its taxable value and GST', () => {
     expect(within(plain).getByText('incl. GST')).toBeInTheDocument();
   });
 
-  it('cart: one "Total (N units)" card with the taxable value and GST as two rows (point 45)', async () => {
+  // amended by the owner 27-11 (Amazon cart): "Subtotal (N items)", incl. GST on its own line
+  it('cart: one total card, "Subtotal (N items)", the taxable value and GST as two rows (point 45)', async () => {
     f.api({
       'GET /cart': [cartOf(two, { totalInclGst: '75800.00' })],
       [`GET ${BOTH}`]: [
@@ -220,8 +221,7 @@ describe('review P1 39: the price with its taxable value and GST', () => {
     await open('#cart');
     const total = await screen.findByRole('complementary', { name: 'Cart total' });
     expect(screen.getAllByRole('complementary', { name: 'Cart total' })).toHaveLength(1);
-    expect(total.textContent).toMatch(/^Total \(2 units\): ₹75,800\.00 incl\. GST/);
-    expect(screen.queryByText(/Subtotal/)).toBeNull();
+    expect(total.textContent).toMatch(/^Subtotal \(2 items\): ₹75,800\.00incl\. GST/);
     await waitFor(() => expect(total.textContent).toContain('Taxable value₹64,237.29'));
     expect(total.textContent).toContain('GST (18%)₹11,562.71');
     // one Proceed to order only

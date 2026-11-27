@@ -241,6 +241,8 @@ const PATHS = {
     </>
   ),
   minus: <path d="M5 12h14" />,
+  /* owner 27-11 (Amazon cart): the stepper's − at 1 is a bin */
+  trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.5 10.5v6M13.5 10.5v6" />,
   /* Ruling 433: the list's Grid | List views */
   grid: (
     <>
@@ -304,10 +306,7 @@ const PATHS = {
   ),
   pin: (
     <>
-      <path
-        className="fl"
-        d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"
-      />
+      <path className="fl" d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
       <circle cx="12" cy="10" r="2.3" />
     </>
   ),

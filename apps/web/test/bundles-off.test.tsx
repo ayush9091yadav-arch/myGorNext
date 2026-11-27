@@ -140,7 +140,7 @@ describe('bundles off (Ruling 445)', () => {
 
   it('the cart line has no Bundle line', async () => {
     await open('#cart', off(), cartOf([cartLine()]));
-    await screen.findByRole('heading', { level: 1, name: 'Cart' });
+    await screen.findByRole('heading', { level: 1, name: 'Shopping Cart' });
     await screen.findByText(/Nimbus Book 1/);
     expect(visible()).not.toMatch(/bundle/i);
   });

@@ -64,6 +64,8 @@ export * from './it-specs.js';
 export * from './specs.js';
 export * from './home-polish.js';
 export * from './orders-list.js';
+export * from './cart-look.js';
+export * from './scheme-progress.js';
 export * from './group-label.js';
 export * from './home-look.js';
 export * from './shop-look.js';

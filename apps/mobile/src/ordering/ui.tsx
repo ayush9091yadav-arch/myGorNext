@@ -26,6 +26,8 @@ export function Stepper({
   label = 'Units',
   min = 1,
   wide = false,
+  onDelete,
+  deleteLabel = 'Remove from cart',
 }: {
   units: number;
   onUnits: (n: number) => void;
@@ -33,8 +35,12 @@ export function Stepper({
   label?: string;
   min?: 0 | 1;
   wide?: boolean;
+  /** Owner 27-11 (Amazon cart): at 1 the − is a bin that deletes the line. */
+  onDelete?: () => void;
+  deleteLabel?: string;
 }) {
-  const less = disabled || units <= min;
+  const bin = onDelete !== undefined && units <= 1;
+  const less = disabled || (units <= min && !bin);
   const more = disabled || units >= LINE_MAX_UNITS;
   const commit = (raw: string) => {
     const n = typedUnits(raw, units, min);
@@ -44,16 +50,25 @@ export function Stepper({
     <View style={[o.stepper, wide && o.stepWide]} accessibilityLabel={`${label}: ${units}`}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={min === 0 && units <= 1 ? 'Remove from cart' : 'One unit less'}
+        accessibilityLabel={
+          bin ? deleteLabel : min === 0 && units <= 1 ? 'Remove from cart' : 'One unit less'
+        }
         accessibilityState={{ disabled: less }}
         disabled={less}
-        onPress={() => {
-          tap();
-          onUnits(min === 0 && units <= 1 ? 0 : clampUnits(units - 1));
-        }}
+        onPress={
+          bin
+            ? () => {
+                tap();
+                onDelete?.();
+              }
+            : () => {
+                tap();
+                onUnits(min === 0 && units <= 1 ? 0 : clampUnits(units - 1));
+              }
+        }
         style={[o.stepBtn, less && o.stepOff]}
       >
-        <Text style={o.stepSign}>−</Text>
+        {bin ? <Icon name="trash" size={20} /> : <Text style={o.stepSign}>−</Text>}
       </Pressable>
       {/* uncontrolled: a new figure from the cart remounts it (key) */}
       <TextInput

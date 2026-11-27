@@ -10,11 +10,21 @@ import {
 } from 'react-native';
 import {
   PLACE_ORDER_OFFLINE,
+  ProductResponse,
   addOnLabel,
+  itemsText,
+  modelText,
+  productPath,
   rupees,
+  subtotalLabel,
   type Cart,
   type CartLine,
+  type ListQuery,
 } from '@mygronext/shared';
+import { apiGet } from '../api/client';
+import { Icon } from '../account/icons';
+import { shareProduct } from '../shop/ProductScreen';
+import { CartExtras } from './CartExtras';
 import { BackRow, ClampedName, Photo, PriceFig, CATEGORY_GLYPH } from '../shop/ui';
 import { fontFamily, lift, t, TARGET } from '../theme';
 import { useOfflineStatus } from '../offline/useOffline';
@@ -26,7 +36,6 @@ import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
 import { Block, Btn, Stepper, o } from './ui';
 import { GstRows, useGstSplit, type GstSplit } from './gst';
-import { EmptyState } from '../ui/EmptyState';
 
 /** Why a line cannot go as it is (Rulings 110, 244); never a stock word. */
 const PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
@@ -71,6 +80,8 @@ export function CartLineView({
   onRemove,
   onSave,
   onOpen,
+  onSeeMore,
+  onShare,
 }: {
   l: CartLine;
   busy: boolean;
@@ -80,8 +91,27 @@ export function CartLineView({
   onSave?: () => void;
   /** Owner 25-11: open the product page (the photo and the name). */
   onOpen?: () => void;
+  /** Owner 27-11 (Amazon cart): the product's item group as a list. */
+  onSeeMore?: () => void;
+  /** Owner 27-11: share the product's details (never a price). */
+  onShare?: () => void;
 }) {
-  const open = l.problem === 'not_listed' ? undefined : onOpen;
+  const listed = l.problem !== 'not_listed';
+  const open = listed ? onOpen : undefined;
+  const bm = [l.product.brand, modelText(l.product.model)].filter(Boolean).join(' · ');
+  const pill = (label: string, a11y: string, onPress: () => void) => (
+    <Pressable
+      key={label}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      disabled={busy}
+      onPress={onPress}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={({ pressed }) => [c.pill, pressed && c.pillOn]}
+    >
+      <Text style={c.pillText}>{label}</Text>
+    </Pressable>
+  );
   return (
     <View style={c.line} accessibilityLabel={l.product.name}>
       <OpenProduct name={l.product.name} onOpen={open} style={c.thumb}>
@@ -93,18 +123,18 @@ export function CartLineView({
       </OpenProduct>
       <View style={c.main}>
         <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
-          <Text style={c.brand}>{l.product.brand}</Text>
-          {/* Ruling 424: the name in two lines at a word, then the line total, then each */}
+          {/* Ruling 424: the name in two lines at a word, then the line total */}
           <ClampedName style={c.name} lines={2}>
             {l.product.name}
           </ClampedName>
         </OpenProduct>
         {l.lineTotalInclGst && <PriceFig fig={rupees(l.lineTotalInclGst)} size={18} />}
-        {l.bundle && (
-          <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
-        )}
+        {bm !== '' && <Text style={c.each}>{bm}</Text>}
         {l.unitPriceInclGst && (
           <Text style={c.each}>{rupees(l.unitPriceInclGst)} each incl. GST</Text>
+        )}
+        {l.bundle && (
+          <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
         )}
         {l.priceWas && l.unitPriceInclGst && (
           <Text style={c.was}>The price changed from {rupees(l.priceWas)} since you added it.</Text>
@@ -114,28 +144,19 @@ export function CartLineView({
           <Stepper
             units={l.units}
             onUnits={onUnits}
-            disabled={busy || l.problem === 'not_listed'}
+            disabled={busy || !listed}
+            onDelete={onRemove}
+            deleteLabel={`Remove ${l.product.name} from cart`}
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${l.product.name}`}
-            disabled={busy}
-            onPress={onRemove}
-            style={c.pill}
-          >
-            <Text style={c.pillText}>Remove</Text>
-          </Pressable>
-          {onSave && l.problem !== 'not_listed' && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Save ${l.product.name} for later`}
-              disabled={busy}
-              onPress={onSave}
-              style={c.pill}
-            >
-              <Text style={c.pillText}>Save for later</Text>
-            </Pressable>
-          )}
+        </View>
+        {/* owner 27-11 (Amazon app): Delete, Save for later, See more like this, Share */}
+        <View style={c.pills}>
+          {pill('Delete', `Delete ${l.product.name}`, onRemove)}
+          {onSave && listed && pill('Save for later', `Save ${l.product.name} for later`, onSave)}
+          {onSeeMore &&
+            listed &&
+            pill('See more like this', `See more like ${l.product.name}`, onSeeMore)}
+          {onShare && listed && pill('Share', `Share ${l.product.name}`, onShare)}
         </View>
       </View>
     </View>
@@ -166,12 +187,13 @@ export function SavedLineView({
 }) {
   const movable = l.problem !== 'not_listed' && l.problem !== 'price_on_request';
   const open = l.problem === 'not_listed' ? undefined : onOpen;
+  // owner 27-11 (Amazon): a card in a two-column grid
   return (
-    <View style={c.line} accessibilityLabel={l.product.name}>
+    <View style={c.savedCard} accessibilityLabel={l.product.name}>
       <OpenProduct
         name={l.product.name}
         onOpen={open}
-        style={[c.thumb, l.problem === 'not_listed' && c.gone]}
+        style={[c.savedArt, l.problem === 'not_listed' && c.gone]}
       >
         <Photo
           id={l.product.photo?.id}
@@ -179,45 +201,38 @@ export function SavedLineView({
           label={l.product.name}
         />
       </OpenProduct>
-      <View style={c.main}>
-        <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
-          {l.product.brand !== '' && <Text style={c.brand}>{l.product.brand}</Text>}
-          <ClampedName style={c.name} lines={3}>
-            {l.product.name}
-          </ClampedName>
-        </OpenProduct>
-        {l.bundle && (
-          <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
-        )}
-        {l.unitPriceInclGst && (
-          <Text style={c.price}>
-            {rupees(l.unitPriceInclGst)} <Text style={o.sub}>each, incl. GST</Text>
-          </Text>
-        )}
-        <Text style={o.sub}>{unitsText(l.units)}</Text>
-        {l.problem && <Text style={o.error}>{SAVED_PROBLEM[l.problem]}</Text>}
-        <View style={c.controls}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Move ${l.product.name} to cart`}
-            accessibilityState={{ disabled: busy || !movable }}
-            disabled={busy || !movable}
-            onPress={onMove}
-            style={[c.move, (busy || !movable) && o.off]}
-          >
-            <Text style={c.moveText}>Move to cart</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Delete ${l.product.name}`}
-            disabled={busy}
-            onPress={onDelete}
-            hitSlop={8}
-          >
-            <Text style={o.link}>Delete</Text>
-          </Pressable>
-        </View>
-      </View>
+      <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
+        <ClampedName style={c.savedName} lines={2}>
+          {l.product.name}
+        </ClampedName>
+      </OpenProduct>
+      {l.unitPriceInclGst && <PriceFig fig={rupees(l.unitPriceInclGst)} size={16} />}
+      {l.unitPriceInclGst && <Text style={o.sub}>each, incl. GST</Text>}
+      {l.bundle && (
+        <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
+      )}
+      <Text style={o.sub}>{unitsText(l.units)}</Text>
+      {l.problem && <Text style={o.error}>{SAVED_PROBLEM[l.problem]}</Text>}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Move ${l.product.name} to cart`}
+        accessibilityState={{ disabled: busy || !movable }}
+        disabled={busy || !movable}
+        onPress={onMove}
+        style={[c.move, (busy || !movable) && o.off]}
+      >
+        <Text style={c.moveText}>Move to cart</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Delete ${l.product.name}`}
+        disabled={busy}
+        onPress={onDelete}
+        hitSlop={8}
+        style={c.savedDel}
+      >
+        <Text style={c.pillLink}>Delete</Text>
+      </Pressable>
     </View>
   );
 }
@@ -247,6 +262,9 @@ export interface CartViewProps {
   gst?: GstSplit | null;
   /** Owner 25-11: a line's photo and name open the product page (absent: not links). */
   onProduct?: (productId: string) => void;
+  /** Owner 27-11 (Amazon cart): a line's "See more like this" and "Share" (absent: none). */
+  onSeeMore?: (productId: string) => void;
+  onShare?: (line: CartLine) => void;
 }
 
 /**
@@ -271,27 +289,43 @@ export function cartBlocks({
   onShop,
   gst = null,
   onProduct,
+  onSeeMore,
+  onShare,
 }: CartViewProps): { blocks: ReactElement[]; sticky: number | null } {
   const empty = cart.lines.length === 0 && waitingAdds === 0;
   const blocked = offline || pending > 0;
   const blocks: ReactElement[] = [
     <View key="head" style={o.head}>
       <Text style={o.title} accessibilityRole="header">
-        Cart
+        Shopping Cart
       </Text>
-      {!empty && (
-        <Text style={o.sub}>
-          {unitsText(cart.units)} · {cart.lines.length}{' '}
-          {cart.lines.length === 1 ? 'product' : 'products'}
-        </Text>
-      )}
     </View>,
   ];
   let sticky: number | null = null;
   if (empty)
     blocks.push(
+      // owner 27-11: Amazon's empty cart (the rails follow on the screen)
       <Block key="empty">
-        <EmptyState kind="cart" onGo={onShop} />
+        <View style={c.empty}>
+          <View style={c.emptyArt}>
+            <Icon name="cart" size={44} color={t.ink600} />
+          </View>
+          <View style={c.emptyText}>
+            <Text style={c.emptyTitle} accessibilityRole="header">
+              Your myGroNext Cart is empty
+            </Text>
+            <Text style={o.sub}>Add products from Shop and they show here.</Text>
+            {onShop && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onShop}
+                style={[o.btn, o.gold, c.emptyGo]}
+              >
+                <Text style={o.btnText}>Go to Shop</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
       </Block>,
     );
   else {
@@ -300,17 +334,17 @@ export function cartBlocks({
       // Ruling 429: the subtotal as a floating card, pinned while the lines scroll
       <View key="subtotal" style={c.sumWrap}>
         <View style={c.sumCard} accessibilityLabel="Cart total">
-          {/* Ruling 424: Amazon's "(N items): ₹X" over a full-width Proceed; review P1 point 45:
-              the cart's one total, named "Total (N units)" */}
+          {/* owner 27-11 (Amazon): "Subtotal (N items): ₹X" on one line, "incl. GST" under it;
+              review P1 point 45: the cart's one total card */}
           <View
             style={c.subtotalRow}
             accessible
-            accessibilityLabel={`Total (${unitsText(cart.units)}): ${rupees(cart.totalInclGst)} incl. GST`}
+            accessibilityLabel={`${subtotalLabel(cart.units)} ${rupees(cart.totalInclGst)} incl. GST`}
           >
-            <Text style={c.subtotal}>Total ({unitsText(cart.units)}): </Text>
+            <Text style={c.subtotal}>{subtotalLabel(cart.units)} </Text>
             <PriceFig fig={rupees(cart.totalInclGst)} size={22} />
-            <Text style={o.sub}> incl. GST</Text>
           </View>
+          <Text style={c.inclGst}>incl. GST</Text>
           {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
           {gst && <GstRows split={gst} />}
           <View style={c.cta}>
@@ -345,8 +379,14 @@ export function cartBlocks({
             onRemove={() => onRemove(l.id)}
             onSave={onSave ? () => onSave(l.id) : undefined}
             onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
+            onSeeMore={onSeeMore ? () => onSeeMore(l.product.id) : undefined}
+            onShare={onShare ? () => onShare(l) : undefined}
           />
         ))}
+        <Text style={c.listSubtotal}>
+          {subtotalLabel(cart.units)}{' '}
+          <Text style={c.listSubtotalFig}>{rupees(cart.totalInclGst)}</Text>
+        </Text>
       </Block>,
     );
   }
@@ -354,18 +394,20 @@ export function cartBlocks({
     blocks.push(
       <Block key="saved" label="Saved for later">
         <Text style={o.h2} accessibilityRole="header">
-          Saved for later ({cart.saved.length} {cart.saved.length === 1 ? 'product' : 'products'})
+          Saved for later ({itemsText(cart.saved.length)})
         </Text>
-        {cart.saved.map((l) => (
-          <SavedLineView
-            key={l.id}
-            l={l}
-            busy={busy}
-            onMove={() => onMove?.(l.id)}
-            onDelete={() => onDeleteSaved?.(l.id)}
-            onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
-          />
-        ))}
+        <View style={c.savedGrid}>
+          {cart.saved.map((l) => (
+            <SavedLineView
+              key={l.id}
+              l={l}
+              busy={busy}
+              onMove={() => onMove?.(l.id)}
+              onDelete={() => onDeleteSaved?.(l.id)}
+              onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
+            />
+          ))}
+        </View>
       </Block>,
     );
   if (error !== '')
@@ -398,6 +440,7 @@ export function CartScreen({
   onOrders,
   onShop,
   onProduct,
+  onList,
 }: {
   /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
   backLabel?: string;
@@ -407,8 +450,20 @@ export function CartScreen({
   onShop?: () => void;
   /** Owner 25-11: open a line's product page (absent: a role without Shop). */
   onProduct?: (productId: string) => void;
+  /** Owner 27-11: "See more like this" opens the product's item group (absent: none). */
+  onList?: (q: ListQuery) => void;
 }) {
   const { q, cart, waitingAdds, pending } = useCart(true);
+  // owner 27-11: the line's item group, read from its product page (cached by the API)
+  const seeMore = async (productId: string) => {
+    if (!onList) return;
+    try {
+      const r = await apiGet(productPath(productId), ProductResponse);
+      onList({ group: r.data.group.slug });
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
   const gst = useGstSplit(cart?.lines ?? [], cart?.totalInclGst ?? '0.00');
   const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
@@ -483,6 +538,15 @@ export function CartScreen({
           onShop,
           gst,
           onProduct,
+          onSeeMore: onList ? (id) => void seeMore(id) : undefined,
+          onShare: (l) =>
+            void shareProduct({
+              id: l.product.id,
+              name: l.product.name,
+              brand: l.product.brand,
+              model: l.product.model,
+              photo: l.product.photo,
+            }),
         })
       : { blocks: [], sticky: null };
   // Ruling 429: the subtotal card stays pinned at the top while the lines scroll
@@ -492,7 +556,14 @@ export function CartScreen({
       contentContainerStyle={o.gap}
       stickyHeaderIndices={view.sticky === null ? undefined : [before.length + view.sticky]}
     >
-      {[...before, ...view.blocks]}
+      {[
+        ...before,
+        ...view.blocks,
+        // owner 27-11 (Amazon): also bought, related, buy again, recently viewed, new launches
+        state === 'ok' ? (
+          <CartExtras key="extras" cart={cart} onProduct={onProduct} onShop={onShop} />
+        ) : null,
+      ]}
     </ScrollView>
   );
 }
@@ -505,7 +576,8 @@ const c = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
-  thumb: { width: 64, height: 64, borderRadius: 8, overflow: 'hidden' },
+  // owner 27-11 (Amazon cart): a bigger photo
+  thumb: { width: 96, height: 96, borderRadius: 8, overflow: 'hidden' },
   main: { flex: 1, gap: 3 },
   // Owner 25-11: the brand and name (a link to the product when it can open)
   nameBox: { gap: 3 },
@@ -521,9 +593,56 @@ const c = StyleSheet.create({
   each: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   subtotalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   subtotal: { fontFamily: fontFamily.regular, fontSize: 16, color: t.ink900 },
-  // Ruling 429: Remove and Save for later as quiet links (link colour, 13 px)
-  pill: { minHeight: 44, paddingHorizontal: 6, justifyContent: 'center' },
-  pillText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.link },
+  // owner 27-11 (Amazon app): Delete, Save for later, See more like this, Share as small
+  // outlined pills (36 tall, 44 with the hit slop)
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  pill: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: 8,
+    backgroundColor: t.surface,
+  },
+  pillOn: { backgroundColor: t.floor },
+  pillText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink900 },
+  pillLink: { fontFamily: fontFamily.regular, fontSize: 13, color: t.link },
+  inclGst: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  listSubtotal: {
+    paddingTop: 12,
+    textAlign: 'right',
+    fontFamily: fontFamily.regular,
+    fontSize: 16,
+    color: t.ink900,
+  },
+  listSubtotalFig: { fontFamily: fontFamily.bold },
+  savedGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  savedCard: {
+    width: '48%',
+    flexGrow: 1,
+    gap: 4,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: t.line200,
+    borderRadius: 8,
+    backgroundColor: t.surface,
+  },
+  savedArt: { width: '100%', aspectRatio: 1, borderRadius: 6, overflow: 'hidden' },
+  savedName: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: t.link },
+  savedDel: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
+  empty: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 },
+  emptyArt: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: t.floor,
+  },
+  emptyText: { flex: 1, gap: 4 },
+  emptyTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: t.ink900 },
+  emptyGo: { marginTop: 8 },
   // Ruling 429: the subtotal as a floating white card
   sumWrap: { paddingHorizontal: 8, paddingVertical: 4, backgroundColor: t.floor },
   sumCard: {
@@ -542,7 +661,6 @@ const c = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   was: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
-  // review P0 point 10: 24 px between Remove and Save for later
   controls: {
     flexDirection: 'row',
     alignItems: 'center',

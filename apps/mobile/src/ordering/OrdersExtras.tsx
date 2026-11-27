@@ -164,7 +164,7 @@ export function OrderPager({
 }
 
 /** One rail as a white sheet; nothing when empty. */
-function RailSheet({
+export function RailSheet({
   title,
   items,
   onProduct,

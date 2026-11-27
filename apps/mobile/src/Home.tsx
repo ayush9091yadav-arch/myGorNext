@@ -40,6 +40,7 @@ import { LettersScreen } from './account/LettersScreen';
 import { BellButton, NotificationsScreen, useUnreadCount } from './account/NotificationsScreen';
 import { PhotoAuth } from './shop/ui';
 import { OrderingContext, useOrderingState } from './ordering/context';
+import { AddedSheet } from './ordering/AddedSheet';
 import {
   mayOrder,
   ORDERS_ROUTE,
@@ -569,6 +570,9 @@ export function Home({ me }: { me: Me }) {
                           onOrders={() => openOrdering(ORDERS_ROUTE)}
                           onShop={mayShop ? goShop : undefined}
                           onProduct={mayShop ? openFromCart : undefined}
+                          onList={
+                            mayShop ? (query) => openShop({ name: 'products', query }) : undefined
+                          }
                         />
                       )}
                       {tab === 'account' && (
@@ -708,6 +712,14 @@ export function Home({ me }: { me: Me }) {
                 })),
               ]}
             />
+            {ordering && (
+              <AddedSheet
+                onCart={() => openOrdering({ name: 'cart' })}
+                onReview={() => openOrdering({ name: 'review' })}
+                onProduct={mayShop ? (id) => openShop({ name: 'product', id }) : undefined}
+                onList={mayShop ? (query) => openShop({ name: 'products', query }) : undefined}
+              />
+            )}
           </OrderingContext.Provider>
         </nav.Provider>
       </PhotoAuth.Provider>

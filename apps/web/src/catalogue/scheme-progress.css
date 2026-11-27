@@ -1,0 +1,42 @@
+/* The scheme slot (owner 27-11-2026): a white row, the title, a green progress bar, a sub-line
+   and a ›, as Amazon's "Shop for ₹X more" bar. Rendered only with real scheme data. */
+.sp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border, #e3e6e6);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--color-text, #0f1111);
+}
+a.sp:hover .sp-title {
+  text-decoration: underline;
+}
+.sp-text {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.sp-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.sp-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #e3e6e6;
+}
+.sp-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #067d62;
+}
+.sp-sub {
+  color: var(--color-text-muted, #565959);
+  font-size: 13px;
+}

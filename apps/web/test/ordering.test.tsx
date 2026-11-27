@@ -338,7 +338,9 @@ describe('#cart', () => {
       ],
     });
     await open('#cart');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Cart' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Shopping Cart' }),
+    ).toBeInTheDocument();
     expect(main().getByText('Price changed since you added it: was ₹52,990')).toBeInTheDocument();
     expect(main().getByText('Bundle + Laptop bag')).toBeInTheDocument();
     expect(main().getByText(/Price on request\. Call your GroNext team/)).toBeInTheDocument();
@@ -363,8 +365,8 @@ describe('#cart', () => {
     await user.click(main().getByRole('button', { name: 'One more' }));
     await waitFor(() => expect(main().getByRole('textbox', { name: 'Units' })).toHaveValue('3'));
     expect(bodies('PATCH', `/cart/lines/${LINE(1)}`)).toEqual([{ units: 3 }]);
-    await user.click(main().getByRole('button', { name: /Remove Nimbus Book 1/ }));
-    expect(await screen.findByText('Your cart is empty.')).toBeInTheDocument();
+    await user.click(main().getByRole('button', { name: /Delete Nimbus Book 1/ }));
+    expect(await screen.findByText('Your myGroNext Cart is empty')).toBeInTheDocument();
   });
 });
 

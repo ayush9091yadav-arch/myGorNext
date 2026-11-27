@@ -256,9 +256,7 @@ describe('#cart Saved for later (Ruling 400)', () => {
       await screen.findByRole('button', { name: /Save Nimbus Book 2 .* for later/ }),
     );
     const saved = within(await screen.findByRole('list', { name: 'Saved for later' }));
-    expect(
-      screen.getByRole('heading', { name: 'Saved for later (1 product)' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Saved for later (1 item)' })).toBeInTheDocument();
     expect(saved.getByText('3 units')).toBeInTheDocument();
     expect(
       within(screen.getByRole('list', { name: 'Products in your cart' })).queryByText(

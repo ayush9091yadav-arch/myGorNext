@@ -162,12 +162,16 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     );
   });
 
-  it('cart: Remove and Save for later stay side by side', () => {
+  // amended by the owner 27-11 (Amazon cart): Delete | Save for later | See more like this | Share
+  it('cart: Delete, Save for later, See more like this and Share side by side', () => {
     const src = read('orders/CartPage.tsx');
-    const i = src.indexOf('<span className="cl-links">');
+    const i = src.indexOf('<span className="ct-links">');
     expect(i).toBeGreaterThan(-1);
-    expect(src.indexOf('Remove', i)).toBeLessThan(src.indexOf('Save for later', i));
-    expect(rule(read('orders/orders.css'), '.cl-links')).toMatch(/display:\s*flex/);
+    const at = (w: string) => src.indexOf(w, i);
+    expect(at('Delete')).toBeLessThan(at('Save for later'));
+    expect(at('Save for later')).toBeLessThan(at('See more like this'));
+    expect(at('See more like this')).toBeLessThan(at('<ShareButton link'));
+    expect(rule(read('orders/cart-v2.css'), '.ct-links')).toMatch(/display:\s*flex/);
   });
 
   it('CSS: a photo fills its box whatever the shape, so a 5:4 phone box never cuts it', () => {

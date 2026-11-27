@@ -385,18 +385,18 @@ describe('cart (Rulings 242-246)', () => {
       onReview,
       onOrders: vi.fn(),
     });
-    // Ruling 424: Amazon's subtotal line; each line shows its total and "each incl. GST"
-    expect(textOf(ok)).toContain('Total (2 units): ₹1,09,98000 incl. GST');
+    // owner 27-11 (Amazon cart): "Subtotal (N items)", "incl. GST" on its own line; each line
+    // shows its total and "each incl. GST"
+    expect(textOf(ok)).toContain('Subtotal (2 items): ₹1,09,98000incl. GST');
     expect(textOf(ok)).toContain('₹54,990 each incl. GST');
     const pills = all(ok).filter(
       (e) =>
         e.props['accessibilityRole'] === 'button' &&
-        /^(Remove|Save) /.test(String(e.props['accessibilityLabel'])),
+        /^(Delete|Save) /.test(String(e.props['accessibilityLabel'])),
     );
-    // Ruling 429: quiet links with a full 44 px tap target
-    expect(pills.every((e) => (e.props['style'] as { minHeight?: number })?.minHeight === 44)).toBe(
-      true,
-    );
+    // owner 27-11 (Amazon app): small pills, 36 tall with a 4 pt hit slop above and below (44)
+    expect(pills.length).toBeGreaterThanOrEqual(1);
+    expect(pills.every((e) => (e.props['hitSlop'] as { top?: number })?.top === 4)).toBe(true);
     press(byText(ok, 'Proceed to order'));
     expect(onReview).toHaveBeenCalled();
     const bad = render(cs.CartView, {
@@ -429,7 +429,7 @@ describe('cart (Rulings 242-246)', () => {
       onReview: vi.fn(),
       onOrders: vi.fn(),
     });
-    expect(textOf(empty)).toContain('Your cart is empty.');
+    expect(textOf(empty)).toContain('Your myGroNext Cart is empty');
   });
 
   it('a cart change reads the cart again when the answer is not a cart', async () => {
@@ -505,7 +505,7 @@ describe('review and sent (Rulings 247-253)', () => {
     expect(textOf(off)).toContain('Connect to the internet to place the order');
     expect(textOf(off)).toContain('2 units added on this phone will show here once you’re online.');
     // The steppers and Remove still work offline.
-    const remove = all(off).find((e) => String(e.props['accessibilityLabel']).startsWith('Remove'));
+    const remove = all(off).find((e) => String(e.props['accessibilityLabel']).startsWith('Delete'));
     expect(remove?.props['disabled']).toBe(false);
     // Online with changes still being sent: wait for them.
     const saving = render(cs.CartView, { ...props, pending: 1 });
@@ -1150,8 +1150,7 @@ describe('review P1: the phone checkout (points 39, 45, 48, P0 leftovers a and b
       onOrders: vi.fn(),
       gst: { ...gst, pct: null },
     });
-    expect(textOf(c)).toContain('Total (2 units): ₹1,09,98000 incl. GST');
+    expect(textOf(c)).toContain('Subtotal (2 items): ₹1,09,98000incl. GST');
     expect(textOf(c)).toContain('Taxable value₹93,203.39GST₹16,776.61');
-    expect(textOf(c)).not.toContain('Subtotal');
   });
 });

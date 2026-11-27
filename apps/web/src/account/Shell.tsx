@@ -40,6 +40,7 @@ import { Report } from './Report';
 import { Deliveries } from './Deliveries';
 import { orderingOf } from '../orders/cart';
 import { CartButton, CartPage } from '../orders/CartPage';
+import { AddedSheet } from '../orders/AddedSheet';
 import { CheckoutPage } from '../orders/CheckoutPage';
 import { WishlistPage } from '../orders/wishlist';
 import { OrderPage, OrderSentPage } from '../orders/OrdersPages';
@@ -756,6 +757,7 @@ export function Shell() {
             )}
           </div>
         </main>
+        {orders.place && <AddedSheet />}
         <SiteFooter />
         {picking && (
           <FirmSheet

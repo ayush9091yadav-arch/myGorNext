@@ -79,18 +79,18 @@ describe('#cart: the photo and the name open the product (owner 25-11)', () => {
     const name = lines.getByRole('link', { name: 'Open Nimbus Book 1 i5 16GB 512GB' });
     expect(name).toHaveAttribute('href', `#product/${PID(1)}`);
     // The photo is the same link for a finger or a mouse, one stop for the keyboard
-    const art = document.querySelector('.cl-art');
+    const art = document.querySelector('.ct-art');
     expect(art?.tagName).toBe('A');
     expect(art).toHaveAttribute('href', `#product/${PID(1)}`);
     expect(art).toHaveAttribute('tabindex', '-1');
-    // The stepper, Remove, Save for later and the price are never inside the link
+    // The stepper, Delete, Save for later and the price are never inside the link
     for (const b of [
-      lines.getByRole('button', { name: /Remove Nimbus Book 1/ }),
+      lines.getByRole('button', { name: /Delete Nimbus Book 1/ }),
       lines.getByRole('button', { name: /Save Nimbus Book 1 .* for later/ }),
       lines.getByRole('group', { name: /Units of Nimbus Book 1/ }),
     ])
       expect(b.closest('a')).toBeNull();
-    for (const p of document.querySelectorAll('.cl-total, .cl-total-in, .cl-unit'))
+    for (const p of document.querySelectorAll('.ct-price, .ct-price-in, .ct-each'))
       expect(p.closest('a')).toBeNull();
     await user.click(name);
     expect(window.location.hash).toBe(`#product/${PID(1)}`);
@@ -115,7 +115,9 @@ describe('#cart: the photo and the name open the product (owner 25-11)', () => {
     await open('#cart');
     await screen.findByRole('list', { name: 'Saved for later' });
     expect(screen.queryByRole('link', { name: /Open Nimbus Book [34]/ })).toBeNull();
-    expect(document.querySelector('a.cl-art, a.cl-name')).toBeNull();
+    expect(
+      document.querySelector('a.ct-art, a.ct-name, a.ct-saved-art, a.ct-saved-name'),
+    ).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -124,5 +126,10 @@ describe('#cart: the photo and the name open the product (owner 25-11)', () => {
     expect(css).toMatch(/\.cl-name\s*\{[^}]*min-height:\s*44px/);
     expect(css).toMatch(/\.cl-art\s*\{[^}]*min-height:\s*44px/);
     expect(css).not.toMatch(/\.cl-(name|art)[^{]*\{[^}]*outline:\s*(none|0)/);
+    // owner 27-11: the Amazon cart's own classes keep the same 44 px targets
+    const v2 = readFileSync(join(import.meta.dirname, '../src/orders/cart-v2.css'), 'utf8');
+    expect(v2).toMatch(/\.ct-name\s*\{[^}]*min-height:\s*44px/);
+    expect(v2).toMatch(/\.ct-art\s*\{[^}]*min-height:\s*44px/);
+    expect(v2).not.toMatch(/\.ct-(name|art)[^{]*\{[^}]*outline:\s*(none|0)/);
   });
 });

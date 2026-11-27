@@ -242,19 +242,21 @@ describe('the cart (Ruling 429)', () => {
     const { blocks, sticky } = cs.cartBlocks({ ...base, cart: cart() });
     expect(sticky).toBe(1);
     const sub = expand(blocks[1]) as El;
-    expect(textOf(sub)).toContain('Total (2 units)');
+    expect(textOf(sub)).toContain('Subtotal (2 items)');
     const card = all(sub).find((e) => e.props['accessibilityLabel'] === 'Cart total');
     expect(flat(card?.props['style'])?.['shadowOpacity']).toBeGreaterThan(0);
   });
 
-  it('Remove and Save for later are quiet 13 px links; the photo plate is 64', () => {
+  // amended by the owner 27-11 (Amazon app cart): small outlined 13 px pills; a 96 photo plate
+  it('Delete and Save for later are small 13 px outlined pills; the photo plate is 96', () => {
     const t = render(cs.CartView, { ...base, cart: cart() });
-    const remove = all(t).find((e) => e.props['accessibilityLabel'] === 'Remove Nova Book 14')!;
-    const label = all(remove).find((e) => e.type === 'Text')!;
+    const del = all(t).find((e) => e.props['accessibilityLabel'] === 'Delete Nova Book 14')!;
+    const label = all(del).find((e) => e.type === 'Text')!;
     expect(flat(label.props['style'])?.['fontSize']).toBe(13);
-    expect(flat(remove.props['style'])?.['borderWidth']).toBeUndefined();
-    const plate = all(t).find((e) => flat(e.props['style'])?.['width'] === 64);
-    expect(flat(plate?.props['style'])?.['height']).toBe(64);
+    const style = del.props['style'] as (s: { pressed: boolean }) => unknown;
+    expect(flat(style({ pressed: false }))?.['borderWidth']).toBe(1);
+    const plate = all(t).find((e) => flat(e.props['style'])?.['width'] === 96);
+    expect(flat(plate?.props['style'])?.['height']).toBe(96);
   });
 
   it('an empty cart: the empty state, its Go to Shop, nothing pinned', () => {
@@ -266,7 +268,7 @@ describe('the cart (Ruling 429)', () => {
     });
     expect(sticky).toBeNull();
     const t = expand(blocks);
-    expect(textOf(t)).toContain('Your cart is empty.');
+    expect(textOf(t)).toContain('Your myGroNext Cart is empty');
     const btn = all(t).find((e) => textOf(e) === 'Go to Shop' && e.props['onPress']);
     (btn?.props['onPress'] as () => void)();
     expect(go).toHaveBeenCalled();

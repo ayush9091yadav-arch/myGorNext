@@ -266,7 +266,7 @@ describe('Saved for later (Ruling 400)', () => {
     });
     const tree = render(cs.CartView, p);
     const said = textOf(tree);
-    expect(said).toContain('Saved for later (1 product)');
+    expect(said).toContain('Saved for later (1 item)');
     expect(said).toContain('3 units');
     press(
       buttons(tree).find((b) => b.props['accessibilityLabel'] === 'Save Nova Book 14 for later'),
@@ -274,7 +274,12 @@ describe('Saved for later (Ruling 400)', () => {
     expect(p.onSave).toHaveBeenCalledWith(line().id);
     press(buttons(tree).find((b) => b.props['accessibilityLabel'] === 'Move Nova Book 14 to cart'));
     expect(p.onMove).toHaveBeenCalledWith(saved.id);
-    press(buttons(tree).find((b) => b.props['accessibilityLabel'] === 'Delete Nova Book 14'));
+    // the saved card's Delete (the cart line's own Delete pill comes first)
+    press(
+      buttons(tree)
+        .filter((b) => b.props['accessibilityLabel'] === 'Delete Nova Book 14')
+        .at(-1),
+    );
     expect(p.onDeleteSaved).toHaveBeenCalledWith(saved.id);
     expect(said).not.toMatch(BANNED_ORDER_WORDS);
   });
@@ -285,7 +290,7 @@ describe('Saved for later (Ruling 400)', () => {
       cs.CartView,
       props({ lines: [], units: 0, totalInclGst: '0.00', ready: false, saved: [saved] }),
     );
-    expect(textOf(tree)).toContain('Your cart is empty.');
+    expect(textOf(tree)).toContain('Your myGroNext Cart is empty');
     expect(textOf(tree)).toContain('No longer offered by GroNext.');
     const move = buttons(tree).find(
       (b) => b.props['accessibilityLabel'] === 'Move Nova Book 14 to cart',

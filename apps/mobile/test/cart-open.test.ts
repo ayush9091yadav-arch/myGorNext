@@ -152,7 +152,7 @@ describe('Cart: the photo and the name open the product (owner 25-11)', () => {
     expect(textOf(open[1])).toContain('Nova Book 14');
   });
 
-  it('the stepper, Remove, Save for later and the price are outside the links', () => {
+  it('the stepper, Delete, Save for later and the price are outside the links', () => {
     const tree = render(cs.CartView, props({ lines: [line()] }, vi.fn()));
     for (const l of links(tree).filter((x) =>
       String(x.props['accessibilityLabel']).startsWith('Open'),
@@ -164,7 +164,7 @@ describe('Cart: the photo and the name open the product (owner 25-11)', () => {
     }
     const labels = buttons(tree).map((b) => b.props['accessibilityLabel']);
     expect(labels).toEqual(
-      expect.arrayContaining(['Remove Nova Book 14', 'Save Nova Book 14 for later']),
+      expect.arrayContaining(['Delete Nova Book 14', 'Save Nova Book 14 for later']),
     );
   });
 

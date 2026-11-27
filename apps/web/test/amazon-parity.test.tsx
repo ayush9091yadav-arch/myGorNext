@@ -178,11 +178,13 @@ describe("Ruling 424: Fable's review fixes (web)", () => {
     expect(c).toMatch(/\.fbt-text \.pc-price \.pf \{\s*font-size: 14px;/);
     expect(c).toMatch(/\.fbt-total b \{\s*font-size: 18px;/);
   });
-  it('the cart total says "incl. GST" on the figure\'s line (no "Incl. GST." note)', () => {
+  // amended by the owner 27-11 (Amazon cart): "Subtotal (N items): ₹X" on one clean line, never
+  // a broken wrap; "incl. GST" a small second line
+  it('the cart total: the subtotal on one line, "incl. GST" a small line under it', () => {
     const src = css('orders/CartPage.tsx');
     expect(src).not.toMatch(/Incl\. GST\./);
-    expect(src).toMatch(
-      /className="sum-fig" \/>\{' '\}[\s\S]{0,120}<span className="cl-gst">incl\. GST<\/span>\s*<\/p>/,
-    );
+    expect(src).toMatch(/<p className="ct-sum-gst">incl\. GST<\/p>/);
+    const v2 = css('orders/cart-v2.css');
+    expect(v2).toMatch(/\.ct-sum-label,\s*\.ct-sum-fig \{\s*white-space: nowrap;/);
   });
 });

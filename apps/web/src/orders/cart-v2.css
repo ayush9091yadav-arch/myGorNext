@@ -1,0 +1,594 @@
+/* The cart as Amazon's "Shopping Cart" (owner 27-11-2026, after Orders and Shop: the cart stood
+   out as empty). Lines in one white card with "Shopping Cart" and "Price" over them and the
+   subtotal under them; the total card and "Customers who bought these also bought" beside them
+   on a computer; Saved for later as a grid; full-width carousels under it all. Phone: the total
+   card first, the lines, then the rest; a slim Proceed bar stays at the bottom once the total
+   card scrolls away (the sticky Proceed of Ruling 429, without a tall card over the lines). Grey-white page, white cards, yellow
+   buttons; final prices incl. GST only. */
+.ct {
+  min-width: 0;
+}
+.ct-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ct-box {
+  background: var(--card-bg, #fff);
+}
+.ct-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'sum' 'main' 'also';
+  gap: 8px;
+  min-width: 0;
+}
+.ct-main {
+  grid-area: main;
+  min-width: 0;
+  padding: 14px var(--gut) 12px;
+}
+.ct-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+.ct-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+}
+.ct-price-label {
+  display: none;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.ct-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ct-line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 4px 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.ct-art {
+  display: block;
+  width: 96px;
+  min-height: 44px;
+}
+.ct-art .ph-box {
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  background: var(--photo-bg);
+}
+.ct-body {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+}
+.ct-name {
+  display: block;
+  min-height: 44px;
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 22px;
+}
+a.ct-name:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ct-name .pc-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.ct-sub,
+.ct-each,
+.ct-gst {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ct-each {
+  color: var(--ink-700, #333);
+}
+.ct-with {
+  margin: 0;
+  color: var(--amber-800);
+  font-size: 13px;
+}
+.ct-offer {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.ct-offer-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #cc0c39;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ct-offer a,
+.app .ct-offer a {
+  color: var(--link);
+}
+.ct-offer a:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.ct-note,
+.ct-prob {
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--color-note-bg);
+  color: var(--ink-700);
+  font-size: 13px;
+}
+.ct-prob {
+  background: var(--red-50);
+  color: var(--red-700);
+}
+.ct-price-in {
+  margin: 2px 0;
+}
+.ct-price-in .pf,
+.ct-price .pf {
+  font-size: 18px;
+  line-height: 24px;
+}
+.ct-price {
+  display: none;
+  margin: 0;
+}
+.ct-problem .ct-price {
+  color: var(--color-text-muted);
+}
+.ct-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 8px;
+}
+/* Amazon's stepper: a yellow-edged pill; at 1 the − is a bin */
+.ct .units {
+  border: 3px solid #ffd814;
+  border-radius: 999px;
+}
+.ct .units-bin {
+  color: var(--color-text);
+}
+/* Delete | Save for later | See more like this | Share: small links with thin separators */
+.ct-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 4px;
+}
+.ct-links > * {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+/* phone: Amazon app's small outlined pills (a separator would start a wrapped row) */
+@media (max-width: 767px) {
+  .ct-links {
+    gap: 8px;
+  }
+  .app .ct .ct-links .ct-act {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid #d5d9d9;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--color-text);
+    box-shadow: 0 1px 2px rgb(15 17 17 / 8%);
+  }
+}
+/* computer: small links with thin separators, on one row */
+@media (min-width: 768px) {
+  .ct-links > * + *::before {
+    content: '';
+    width: 1px;
+    height: 14px;
+    margin: 0 10px;
+    background: var(--color-border-strong, #d5d9d9);
+  }
+}
+.app .ct .ct-act,
+.ct .ct-act {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 400;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ct .ct-act:not(:disabled):hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.ct-share {
+  position: relative;
+}
+.ct-subtotal {
+  margin: 0;
+  padding-top: 12px;
+  color: var(--color-text);
+  font-size: 17px;
+  text-align: right;
+}
+.ct-subtotal-fig.pf {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* the total card: one clean line, "incl. GST" under it, never a broken wrap */
+.ct-sum {
+  grid-area: sum;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 14px var(--gut);
+  background: var(--card-bg, #fff);
+  box-shadow: var(--shadow-float);
+}
+.ct-sum-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 17px;
+  line-height: 24px;
+}
+.ct-sum-label,
+.ct-sum-fig {
+  white-space: nowrap;
+}
+.ct-sum-fig.pf {
+  font-size: 20px;
+  font-weight: 700;
+}
+.ct-sum-gst {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 16px;
+}
+.ct-sum .sum-gst {
+  margin-top: 6px;
+}
+.app .ct-go {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+}
+
+/* Customers who bought these also bought */
+.ct-also {
+  grid-area: also;
+  padding: 14px var(--gut);
+  background: var(--card-bg, #fff);
+}
+.ct-also-title {
+  margin: 0 0 10px;
+  color: var(--color-text);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.ct-also-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ct-also-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.ct-also-art .ph-box {
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  background: var(--photo-bg);
+}
+.ct-also-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+.ct-also-name,
+.app .ct-also-name {
+  color: var(--link);
+  line-height: 18px;
+}
+.ct-also-name:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.ct-also-name .pc-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.ct-also .pc-price .pf {
+  font-size: 15px;
+}
+
+/* Saved for later (N items): a grid of cards */
+.ct-saved-box {
+  padding: 14px var(--gut) 16px;
+}
+.ct-h2 {
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+}
+.ct-saved-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ct-saved {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.ct-saved-art .ph-box {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: var(--photo-bg);
+}
+.ct-saved-name,
+.app .ct-saved-name {
+  color: var(--link);
+  font-size: 14px;
+  line-height: 19px;
+}
+.ct-saved-name .pc-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.ct-saved-price {
+  margin: 0;
+}
+.ct-saved-price .pf {
+  font-size: 16px;
+}
+.app .ct-move {
+  min-height: 36px;
+  margin-top: 4px;
+  border: 1px solid #d5d9d9;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-text);
+  font-size: 13px;
+  box-shadow: 0 2px 5px rgb(213 217 217 / 50%);
+}
+.app .ct-move:not(:disabled):hover {
+  background: #f7fafa;
+}
+.ct-saved .ct-act {
+  justify-self: start;
+}
+
+/* the carousels under the cart */
+.ct-rails {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+/* the empty cart */
+.ct-empty {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 20px var(--gut);
+}
+.ct-empty-art {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #f0f2f2;
+  color: var(--color-text-muted);
+}
+.ct-empty-title {
+  margin: 0 0 4px;
+  color: var(--color-text);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+}
+.ct-empty-text {
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.app .ct-empty-go {
+  display: inline-flex;
+  width: auto;
+  padding: 0 24px;
+}
+
+/* the phone's slim Proceed bar, once the total card has scrolled away */
+.ct-bar {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--tabbar) + var(--sa-bot));
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px calc(var(--gut) + var(--sa-r, 0px)) 8px calc(var(--gut) + var(--sa-l, 0px));
+  background: var(--card-bg, #fff);
+  box-shadow: 0 -2px 8px rgb(15 17 17 / 14%);
+}
+.ct-bar-sum {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--color-text-muted);
+}
+.ct-bar-sum .pf {
+  color: var(--color-text);
+  font-size: 18px;
+  line-height: 22px;
+}
+.app .ct-bar .btn {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 20px;
+}
+
+@media (min-width: 768px) {
+  .ct-cols {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: auto 1fr;
+    grid-template-areas: 'main sum' 'main also';
+    align-items: start;
+    gap: 16px 20px;
+  }
+  .ct-main,
+  .ct-saved-box,
+  .ct-empty {
+    padding: 18px 20px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+  }
+  .ct-title {
+    font-size: 28px;
+    line-height: 36px;
+    font-weight: 400;
+  }
+  .ct-price-label {
+    display: inline;
+  }
+  .ct-line {
+    grid-template-columns: 180px minmax(0, 1fr) auto;
+    gap: 4px 20px;
+    padding: 18px 0;
+  }
+  .ct-art,
+  .ct-art .ph-box {
+    width: 180px;
+  }
+  .ct-art .ph-box {
+    height: 180px;
+  }
+  .ct-name {
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .ct-price-in {
+    display: none;
+  }
+  .ct-price {
+    display: block;
+    text-align: right;
+  }
+  .ct-subtotal {
+    font-size: 18px;
+  }
+  .ct-sum,
+  .ct-also {
+    padding: 18px 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+    box-shadow: none;
+  }
+  .ct-sum {
+    position: sticky;
+    top: calc(var(--cart-top, 0px) + 16px);
+  }
+  .ct-sum-line {
+    font-size: 18px;
+  }
+  .ct-saved-grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+  }
+  .ct-rails {
+    gap: 16px;
+    margin-top: 8px;
+  }
+  .ct-empty {
+    gap: 24px;
+  }
+  .ct-empty-art {
+    width: 140px;
+    height: 140px;
+  }
+  .ct-empty-title {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .ct-bar {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .ct:has(.ct-bar) {
+    padding-bottom: 64px;
+  }
+}
