@@ -44,6 +44,7 @@ import { PdfButton } from './PdfButton';
 import { StackView } from '../nav/StackView';
 import { DeliveryChip, DocumentDetailScreen } from './DocumentDetail';
 import { SkeletonListRows } from '../ui/Skeleton';
+import { Photo } from '../shop/ui';
 
 /** The words under the search field when the term cannot be sent (Ruling 213). */
 export const DOC_TERM_PROBLEM = 'Use letters, numbers, / or - only.';
@@ -93,6 +94,16 @@ export function DocRow({
             {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
           </View>
         </View>
+        {/* owner 27-11 ("looks empty"): what was on it, the first line with its photo */}
+        {x.preview && (
+          <View style={d.pv}>
+            <Photo id={x.preview.photoId} style={d.pvPhoto} glyph="box" />
+            <Text style={[h.sub, d.pvName]} numberOfLines={1}>
+              {x.preview.name}
+              {x.preview.lines > 1 ? ` +${x.preview.lines - 1} more` : ''}
+            </Text>
+          </View>
+        )}
         {x.code === 'IN' && !x.cancelled && <DeliveryChip delivery={x.delivery} />}
       </Pressable>
       {mayPdf && x.pdf && (
@@ -369,6 +380,9 @@ export function DocumentsScreen({
 }
 
 const d = StyleSheet.create({
+  pv: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  pvPhoto: { width: 40, height: 40, borderRadius: 6 },
+  pvName: { flex: 1, color: t.ink700 },
   when: { flexShrink: 1 },
   open: { gap: 4 },
   acts: { alignItems: 'flex-end', marginTop: 6 },

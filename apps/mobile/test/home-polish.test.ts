@@ -678,6 +678,28 @@ describe('Buy again (Ruling 406)', () => {
     expect(all(plain).some((e) => e.type === 'Marker')).toBe(false);
   });
 
+  it('owner 27-11: a row names its first product with its photo and how many more', () => {
+    const PH = '7b7b7b7b-0000-4000-8000-0000000000aa';
+    const x: OrderSummary = {
+      ...summary,
+      lineCount: 3,
+      preview: [
+        { name: 'Nova Book 14', brand: 'NOVA', productId: ID, photoId: PH, units: 2 },
+        { name: 'Nova Bag', brand: 'NOVA', productId: null, photoId: null, units: 1 },
+      ],
+    };
+    const tree = render(os.OrdersView, { items: [x], onOpen: vi.fn() });
+    const t = textOf(tree);
+    expect(t).toContain('Nova Book 14');
+    expect(t).toContain('+2 more');
+    expect(t).toContain('MG-0B8F2A9E');
+    expect(all(tree).some((e) => e.props['id'] === PH)).toBe(true);
+    // an older API (no preview): the counts and who sent it, as before
+    const old = textOf(render(os.OrdersView, { items: [summary], onOpen: vi.fn() }));
+    expect(old).toContain('By ');
+    expect(old).toMatch(/\d+ products?/);
+  });
+
   it('the order: no Buy again per line (review P1 point 49); the summary', () => {
     const base = {
       d: detail,

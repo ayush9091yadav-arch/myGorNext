@@ -27,6 +27,9 @@ import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon, type IconName } from './icons';
 import { OrdersRail } from '../ordering/OrdersRail';
+import { YouBuyAgain } from '../shop/HomeRails';
+import { RecentRows } from '../shop/RecentRows';
+import type { ShopRoute } from '../shop/model';
 import { MyOrderIssues } from '../ordering/OrderHelp';
 import { DeliveryChip } from './DocumentDetail';
 import {
@@ -387,7 +390,10 @@ export function AccountScreen({
   onMessages,
   onLogout,
   onSwitchFirm,
+  shop,
 }: {
+  /** Owner 27-11: opens the shop (Buy again and the recent rows under You); absent: none. */
+  shop?: (r: ShopRoute) => void;
   me: Me;
   today: string;
   onAllOut: () => void;
@@ -483,6 +489,9 @@ export function AccountScreen({
           </View>
         </Sheet>
       )}
+
+      {shop && <YouBuyAgain open={shop} />}
+      {shop && <RecentRows open={shop} />}
 
       <View
         onLayout={(e) => {

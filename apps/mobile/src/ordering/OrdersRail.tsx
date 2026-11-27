@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Photo } from '../shop/ui';
 import type { OrderSummary } from '@mygronext/shared';
 import { istParts, SectionHeader, Sheet } from '../account/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
@@ -35,6 +36,12 @@ export function OrdersRailView({
             onPress={() => onOpen(x.id)}
             style={y.railCard}
           >
+            {/* owner 27-11 ("looks empty"; Amazon's Your Orders tiles): the first product's photo */}
+            <Photo
+              id={x.preview?.find((p) => p.photoId)?.photoId ?? x.photos[0]?.id}
+              glyph="orders"
+              style={y.photo}
+            />
             <Text style={y.railNo} numberOfLines={1}>
               {x.ref}
             </Text>
@@ -74,6 +81,7 @@ const y = StyleSheet.create({
     borderRadius: r.card,
     backgroundColor: t.surface,
   },
+  photo: { width: '100%', aspectRatio: 1, borderRadius: 6 },
   railNo: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   railMeta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
 });

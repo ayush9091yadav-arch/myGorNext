@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { HowToPay } from './HowToPay';
+import { HowToPay, HowToPayGeneral } from './HowToPay';
+import { RecentInvoices } from './RecentInvoices';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   OutstandingResponse,
@@ -332,6 +333,12 @@ export function OutstandingScreen({
                     </Sheet>
                     {/* Ruling 433 (review point 55): only with the firm's account or UPI ID */}
                     <HowToPay payTo={o.payTo} />
+                    <HowToPayGeneral payTo={o.payTo} />
+                    <RecentInvoices
+                      today={today}
+                      onOpen={mayDetail ? setDoc : undefined}
+                      onAll={() => go('documents')}
+                    />
                     <View style={o_.pad}>
                       <HelpCard />
                     </View>

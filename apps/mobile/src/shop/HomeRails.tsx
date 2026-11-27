@@ -223,3 +223,15 @@ const st = StyleSheet.create({
   all: { alignSelf: 'flex-start', marginTop: 12, minHeight: 44, justifyContent: 'center' },
   allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.amber800 },
 });
+
+/**
+ * Owner 27-11 ("looks empty"; the Amazon app's "You" page, as on the web): under You, the Buy
+ * again rail from the catalogue's home data. Nothing while it loads, fails or is empty.
+ */
+export function YouBuyAgain({ open }: { open: (r: ShopRoute) => void }) {
+  const q = useCatalogueHome();
+  const width = useWindowDimensions().width;
+  if (q.state !== 'ok' || !q.data) return null;
+  const rails = homeRails(q.data).filter((r) => r.id === 'buy-again');
+  return <HomeRailsView rails={rails} open={open} width={width} />;
+}

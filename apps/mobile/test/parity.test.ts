@@ -69,6 +69,8 @@ const ui = await import('../src/account/ui');
 const uq = await import('../src/account/useAccountQuery');
 const ss = await import('../src/shop/ShopScreens');
 const shopUi = await import('../src/shop/ui');
+const ri = await import('../src/account/RecentInvoices');
+const hp = await import('../src/account/HowToPay');
 
 const TODAY = '2026-11-20';
 
@@ -235,6 +237,43 @@ describe('documents (Ruling 213)', () => {
       mayPdf: false,
     });
     expect(textOf(cn)).not.toContain('Due ');
+  });
+
+  it('owner 27-11: a row names its first line with its photo; none without a preview', () => {
+    const PH = '7b7b7b7b-0000-4000-8000-0000000000aa';
+    const x = doc({
+      preview: { name: 'Nova Book 14', photoId: PH, productId: null, lines: 3 },
+    });
+    const tree = render(ds.DocRow, { x, today: TODAY, mayPdf: false });
+    expect(textOf(tree)).toContain('Nova Book 14 +2 more');
+    expect(all(tree).some((e) => e.type === shopUi.Photo && e.props['id'] === PH)).toBe(true);
+    const plain = render(ds.DocRow, { x: doc(), today: TODAY, mayPdf: false });
+    expect(all(plain).some((e) => e.type === shopUi.Photo)).toBe(false);
+  });
+
+  it('owner 27-11: Recent invoices on Outstanding: live invoices only, what they were for', () => {
+    const tree = render(ri.RecentInvoicesView, {
+      items: [
+        doc({ preview: { name: 'Nova Book 14', photoId: null, productId: null, lines: 1 } }),
+        doc({ id: '3a0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e70', number: '250013', cancelled: true }),
+      ],
+      onAll: vi.fn(),
+    });
+    const t = textOf(tree);
+    expect(t).toContain('IN 250012');
+    expect(t).toContain('Nova Book 14');
+    expect(t).not.toContain('250013');
+    expect(render(ri.RecentInvoicesView, { items: [], onAll: vi.fn() })).toBeNull();
+  });
+
+  it("owner 27-11: How to pay in words only without the firm's account; no made-up number", () => {
+    const t = textOf(render(hp.HowToPayGeneral, { payTo: null }));
+    expect(t).toContain('Bank transfer');
+    expect(t).toContain('UPI');
+    expect(t).toContain('Call GroNext');
+    expect(t).not.toMatch(/\d{6,}/);
+    expect(t).not.toMatch(/Pay now/i);
+    expect(render(hp.HowToPayGeneral, { payTo: { upiId: 'gronext@bank' } })).toBeNull();
   });
 
   it('PDF roles: the control on a row with a PDF, plain text on one without; others nothing', () => {

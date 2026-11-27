@@ -104,7 +104,12 @@ export function OrdersView({
       ) : (
         <View style={l.list} accessibilityLabel="Your order requests">
           {items.map((x, i) => {
-            const photo = x.photos[0];
+            // owner 27-11 ("looks empty"; Amazon's phone orders): the first product by name
+            // with its photo, and how many more; an older API: the first photo and counts
+            const first = x.preview?.[0];
+            const shot = x.preview?.find((p) => p.photoId)?.photoId ?? x.photos[0]?.id;
+            const photo = shot ? { id: shot } : undefined;
+            const more = x.lineCount - 1;
             const by = byName(x.placedBy);
             return (
               <View key={x.id} style={l.item}>
@@ -121,21 +126,28 @@ export function OrdersView({
                     </View>
                   )}
                   <View style={o.grow}>
-                    <View style={l.top}>
-                      <Text style={l.ref} numberOfLines={1}>
-                        {x.ref}
-                      </Text>
-                      <Text style={l.amount}>{rupees(x.totalInclGst)}</Text>
-                    </View>
                     <View style={l.stateRow}>
                       <StatusText state={x.state} />
                       <Text style={o.sub}>{istParts(x.createdAt).date}</Text>
                     </View>
-                    <Text style={o.sub}>
-                      {`${by !== '' ? `By${by.slice(3)} · ` : ''}${x.lineCount} ${
-                        x.lineCount === 1 ? 'product' : 'products'
-                      } · ${unitsText(x.units)}`}
-                    </Text>
+                    {first ? (
+                      <Text style={l.first} numberOfLines={2}>
+                        {first.name}
+                        {more > 0 && <Text style={o.sub}>{` +${more} more`}</Text>}
+                      </Text>
+                    ) : (
+                      <Text style={o.sub}>
+                        {`${by !== '' ? `By${by.slice(3)} · ` : ''}${x.lineCount} ${
+                          x.lineCount === 1 ? 'product' : 'products'
+                        } · ${unitsText(x.units)}`}
+                      </Text>
+                    )}
+                    <View style={l.top}>
+                      <Text style={[o.sub, l.refQuiet]} numberOfLines={1}>
+                        {x.ref}
+                      </Text>
+                      <Text style={l.amount}>{rupees(x.totalInclGst)}</Text>
+                    </View>
                   </View>
                   <Icon name="chevron" size={16} color={t.ink500} />
                 </Pressable>
@@ -670,6 +682,14 @@ const l = StyleSheet.create({
   rowBuyIn: { paddingLeft: 16 + 64 + 12 },
   top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   ref: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  refQuiet: { flexShrink: 1 },
+  first: {
+    marginTop: 2,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 19,
+    color: t.ink900,
+  },
   amount: {
     fontFamily: fontFamily.semibold,
     fontSize: 15,
@@ -690,7 +710,7 @@ const l = StyleSheet.create({
   link: { fontFamily: fontFamily.medium, fontSize: 14, color: t.link },
   noteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
   cartLink: { minHeight: TARGET, justifyContent: 'center' },
-  photo: { width: 64 },
+  photo: { width: 72 },
   state: { marginTop: 12, marginBottom: 6 },
   step: { flexDirection: 'row', gap: 12 },
   rail: { width: 24, alignItems: 'center' },

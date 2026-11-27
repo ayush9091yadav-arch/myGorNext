@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { payToLines, type PayTo } from '@mygronext/shared';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { callUrl, payToLines, type PayTo } from '@mygronext/shared';
+import { Icon } from './icons';
 import { fontFamily, t } from '../theme';
 import { SectionHeader, Sheet } from './ui';
 
@@ -29,7 +30,60 @@ export function HowToPay({ payTo }: { payTo: PayTo | null | undefined }) {
   );
 }
 
+/**
+ * Owner 27-11 ("looks empty"; as on the web): without the firm's account or UPI ID from the API,
+ * the ways to pay in plain words and a call to the team for the details. No account number is
+ * made up, no gateway, no "Pay now".
+ */
+export function HowToPayGeneral({ payTo }: { payTo: PayTo | null | undefined }) {
+  if (payToLines(payTo).length > 0) return null;
+  return (
+    <Sheet label="How to pay">
+      <SectionHeader title="How to pay" />
+      <View style={k.way}>
+        <Icon name="building" size={22} color={t.ink700} />
+        <Text style={k.wayText}>
+          <Text style={k.wayBold}>Bank transfer</Text> — NEFT, RTGS or IMPS from your bank
+        </Text>
+      </View>
+      <View style={k.way}>
+        <Icon name="devices" size={22} color={t.ink700} />
+        <Text style={k.wayText}>
+          <Text style={k.wayBold}>UPI</Text> — from your UPI app
+        </Text>
+      </View>
+      <Text style={k.hint}>For GroNext&apos;s account or UPI details, call your GroNext team.</Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Call GroNext"
+        onPress={() => void Linking.openURL(callUrl())}
+        style={({ pressed }) => [k.call, pressed && k.pressed]}
+      >
+        <Icon name="phone" size={18} color={t.ink900} />
+        <Text style={k.callText}>Call GroNext</Text>
+      </Pressable>
+    </Sheet>
+  );
+}
+
 const k = StyleSheet.create({
+  way: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  wayText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
+  wayBold: { fontFamily: fontFamily.semibold, color: t.ink900 },
+  call: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 44,
+    marginTop: 12,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.surface,
+  },
+  pressed: { opacity: 0.7 },
+  callText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   lead: { marginBottom: 8, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
   line: { paddingVertical: 6 },
   label: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },

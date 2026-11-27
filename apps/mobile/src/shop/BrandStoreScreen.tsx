@@ -454,9 +454,15 @@ function Bar({
   search,
   onSearch,
   width = 390,
+  look,
 }: {
   /** The screen's width: the tabs' cue shows when they run past it. */
   width?: number;
+  /**
+   * Owner 27-11 ("all stores look generic"; as on the web): the tab row in the brand's colour,
+   * its words and the open tab's line in the ink that reads on it. Absent: the white bar.
+   */
+  look?: StoreLook;
   d: BrandStore;
   group: string | undefined;
   /** The Customer offers tab is open. */
@@ -510,8 +516,10 @@ function Bar({
   // Fable 24-11: when the tabs run past the screen, a fade and a chevron at the row's edge say
   // the row scrolls (the last tab no longer looks cut by mistake)
   const more = tabsWidth(tabs.map((x) => x.label)) > width - 48;
+  const ink = look ? { color: look.bandInk } : undefined;
+  const fade = look ? look.band : t.cardBg;
   return (
-    <View style={bar}>
+    <View style={[bar, look && { backgroundColor: look.band }]}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -533,8 +541,8 @@ function Bar({
               onPress={() => (isOffers ? onOffers() : onGroup(g))}
               style={b.tab}
             >
-              <Text style={[b.tabText, on && b.tabTextOn]}>{x.label}</Text>
-              {on && <View style={b.tabLine} />}
+              <Text style={[b.tabText, ink, on && b.tabTextOn]}>{x.label}</Text>
+              {on && <View style={[b.tabLine, look && { backgroundColor: look.bandInk }]} />}
             </Pressable>
           );
         })}
@@ -544,13 +552,13 @@ function Bar({
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
             <Defs>
               <LinearGradient id="bs-tabs-fade" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={t.cardBg} stopOpacity="0" />
-                <Stop offset="0.55" stopColor={t.cardBg} stopOpacity="1" />
+                <Stop offset="0" stopColor={fade} stopOpacity="0" />
+                <Stop offset="0.55" stopColor={fade} stopOpacity="1" />
               </LinearGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#bs-tabs-fade)" />
           </Svg>
-          <Icon name="chevron" size={18} color={t.ink700} />
+          <Icon name="chevron" size={18} color={look ? look.bandInk : t.ink700} />
         </View>
       )}
       <Pressable
@@ -559,7 +567,7 @@ function Bar({
         onPress={() => search.setOpen(true)}
         style={b.iconBtn}
       >
-        <Icon name="search" size={22} color={t.ink900} />
+        <Icon name="search" size={22} color={look ? look.bandInk : t.ink900} />
       </Pressable>
     </View>
   );
@@ -728,7 +736,10 @@ export function BrandStoreView({
           if (query) nav.open({ name: 'products', query });
         }}
       />
-      <ProductRail items={items} onOpen={product(s)} badges={(p) => storeCardBadges(p, s)} />
+      {/* owner 27-11: the brand's soft colour behind its rows, white cards on it (as the web) */}
+      <View style={[b.railPanel, { backgroundColor: look.soft }]}>
+        <ProductRail items={items} onOpen={product(s)} badges={(p) => storeCardBadges(p, s)} />
+      </View>
     </Sheet>
   );
 
@@ -769,6 +780,7 @@ export function BrandStoreView({
             search={search}
             onSearch={onSearch}
             width={width}
+            look={look}
           />
         </View>
         {has('offers') && (
@@ -927,6 +939,7 @@ const b = StyleSheet.create({
     backgroundColor: t.btnBuy,
   },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  railPanel: { marginHorizontal: -8, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10 },
   more: {
     position: 'absolute',
     top: 0,

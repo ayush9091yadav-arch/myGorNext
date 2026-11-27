@@ -590,6 +590,7 @@ export function Home({ me }: { me: Me }) {
                                   onMessages={me.features.messages ? openNotifications : undefined}
                                   onLogout={() => void doLogout()}
                                   onSwitchFirm={multiFirm ? () => setPicking(true) : undefined}
+                                  shop={mayShop ? openShop : undefined}
                                 />
                               ),
                             },
