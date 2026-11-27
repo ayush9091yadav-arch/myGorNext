@@ -300,6 +300,8 @@ interface Group {
   slabs: { bill: number; value: number }[];
   offerId: string;
   end: string;
+  /** The brand's name for the cashback ("Bank cashback", "Full Swipe Cashback"), or null. */
+  label: string | null;
 }
 
 const flatOf = (l: OfferBenefit) => paiseOf(l.cardCashback) || paiseOf(l.slabCashback);
@@ -319,10 +321,14 @@ function groups(
     if (v <= 0) continue;
     const banks = kind === 'card' ? banksOf([x.l.banks ?? x.l.cardLabel]) : [];
     const note = kind === 'upi' ? (x.l.upiNote?.trim() ?? '') || null : null;
-    const key = kind === 'card' ? bankKey(banks) : (note ?? '').toLowerCase();
+    const label = kind === 'card' ? x.l.cardLabel?.trim() || null : null;
+    const key =
+      kind === 'card'
+        ? `${bankKey(banks)}|${(label ?? '').toLowerCase()}`
+        : (note ?? '').toLowerCase();
     let g = byBanks.get(key);
     if (!g) {
-      g = { kind, pct, banks, note, slabs: [], offerId: x.offerId, end: x.end };
+      g = { kind, pct, banks, note, slabs: [], offerId: x.offerId, end: x.end, label };
       byBanks.set(key, g);
     }
     if (x.end > g.end) g.end = x.end;
@@ -336,7 +342,11 @@ function groups(
     g.slabs.sort((a, b) => a.bill - b.bill);
     const sig = JSON.stringify(g.slabs);
     const same = merged.find(
-      (m) => m.kind === 'card' && JSON.stringify(m.slabs) === sig && m.end === g.end,
+      (m) =>
+        m.kind === 'card' &&
+        JSON.stringify(m.slabs) === sig &&
+        m.end === g.end &&
+        (m.label ?? '').toLowerCase() === (g.label ?? '').toLowerCase(),
     );
     if (same && kind === 'card') same.banks = banksOf([[...same.banks, ...g.banks].join(',')]);
     else merged.push(g);
@@ -373,6 +383,11 @@ export function explainOffers(input: ExplainInput): ExplainView {
   const benefits: ExplainBenefit[] = [];
   const dealerNote: string[] = [];
   const qualify = cash.length > 1;
+  // owner 27-11 ("Sbi 2 different prices??"): when the card cashbacks are different offers (HP's
+  // "Bank cashback" and SBI's "Full Swipe Cashback"), each block carries its own name
+  const named =
+    new Set(cash.filter((g) => g.kind === 'card').map((g) => (g.label ?? '').toLowerCase())).size >
+    1;
   for (const g of cash) {
     const [first, ...rest] = g.slabs;
     if (!first) continue;
@@ -384,7 +399,8 @@ export function explainOffers(input: ExplainInput): ExplainView {
           : s.payByCard;
     const leadShort =
       g.kind === 'upi' ? s.payByUpi : g.banks.length > 0 ? s.payWithLead : s.payByCard;
-    let text = `${lead}: ${s.getCashback(what(g, first.value))}`;
+    const name = named && g.kind === 'card' && g.label ? g.label : null;
+    let text = `${name ? `${name}: ` : ''}${lead}: ${s.getCashback(what(g, first.value))}`;
     if (first.bill > 0) text += ` ${s.onBillsFrom(money(first.bill))}`;
     if (rest.length > 0)
       text += ` (${rest.map((r) => s.slabMore(what(g, r.value), money(r.bill))).join(', ')})`;
@@ -418,7 +434,7 @@ export function explainOffers(input: ExplainInput): ExplainView {
       text,
       applies,
       parts: {
-        lead: leadShort,
+        lead: name ? `${name} · ${leadShort.toLowerCase()}` : leadShort,
         banks: g.kind === 'card' ? g.banks : [],
         upi: g.kind === 'upi',
         slabs: g.slabs.map((x) => ({

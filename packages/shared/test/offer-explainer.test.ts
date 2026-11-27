@@ -507,3 +507,35 @@ describe('Ruling 416: usage events (Ruling 398)', () => {
     }
   });
 });
+
+describe('owner 27-11: two different card cashbacks carry their names', () => {
+  it('"Bank cashback" and SBI "Full Swipe Cashback" are told apart', () => {
+    const o = offer(ID1, [
+      line({
+        banks: 'Axis Bank, SBI Card',
+        cardLabel: 'Bank cashback',
+        cardCashback: '7000.00',
+        minBill: '109999.00',
+      }),
+      line({
+        banks: 'SBI Card',
+        cardLabel: 'Full Swipe Cashback',
+        cardCashback: '5000.00',
+        minBill: '109999.00',
+      }),
+    ]);
+    const v = explainOffers({ offers: [o] });
+    const leads = v.benefits.filter((b) => b.kind === 'card').map((b) => b.parts?.lead);
+    expect(leads).toEqual(['Bank cashback · pay with', 'Full Swipe Cashback · pay with']);
+    expect(v.benefits.map((b) => b.text).join('\n')).toMatch(
+      /^Full Swipe Cashback: Pay with SBI Card/m,
+    );
+  });
+
+  it('one kind of card cashback keeps the plain "Pay with"', () => {
+    const o = offer(ID1, [
+      line({ banks: 'Axis Bank', cardLabel: 'Bank cashback', cardCashback: '1500.00' }),
+    ]);
+    expect(explainOffers({ offers: [o] }).benefits[0]?.parts?.lead).toBe('Pay with');
+  });
+});
