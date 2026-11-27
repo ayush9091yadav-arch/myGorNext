@@ -49,7 +49,15 @@ import {
   heroPhotos,
   storeLook,
   storeBanners,
+  storeHeroSlide,
+  storeHeroText,
+  storeMosaic,
+  storeSchemes as gronextLetters,
+  letterMeta,
+  SCHEME_TAG,
   wordmark,
+  type MosaicTile,
+  type ArtImage,
   type StoreLook,
   type StoreRange,
   type BrandKit,
@@ -71,7 +79,7 @@ import { cardGap, fontFamily, t } from '../theme';
 import { recordUsage, useUsageView } from '../usage';
 import { SORT_CHIP, mayPrice, sortChips, type ShopNav } from './model';
 import { m_ } from './ShopScreens';
-import { LogoMark, logoSource } from './BrandLogo';
+import { FocalArt, LogoMark, logoSource } from './BrandLogo';
 import {
   BackRow,
   CATEGORY_GLYPH,
@@ -268,9 +276,10 @@ function Welcome({ d, role, look }: { d: BrandStore; role: Role; look: StoreLook
 }
 
 /**
- * The store's hero (owner 27-11): a lifestyle picture when the demo art has one for the brand,
- * else the brand's real product photos on its soft colour; a dark "See products" pill at its
- * bottom left opens the brand's list.
+ * The store's hero (owner 27-11; v3 "like amazon"): a lifestyle picture when the demo art has one
+ * for the brand, else the brand's bundled art slide (Ruling 423), else its real product photos on
+ * its soft colour. Big words at its foot (Amazon's "Collaborate without limits": the slide's own
+ * headline and real count line) and a dark "See products" pill at its bottom left.
  */
 function StoreHero({
   d,
@@ -287,23 +296,223 @@ function StoreHero({
 }) {
   const photos = heroPhotos(d);
   const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
-  const h = Math.round(width * 0.56);
+  const h = Math.round(width * 0.62);
   const total = d.groups.reduce((n, g) => n + g.count, 0) || d.total;
-  if (art === null && photos.length === 0)
+  const slide = art === null ? storeHeroSlide(d) : null;
+  const text = storeHeroText(d);
+  if (art === null && slide === null && photos.length === 0)
     return (
       <View style={b.heroPlain}>
         <SeeProducts total={total} onPress={onAll} />
       </View>
     );
+  const pictured = art !== null || slide?.image != null;
   return (
     <View style={[b.heroBox, { height: h }]}>
       <ArtOr art={art}>
-        <Shelf ids={photos} look={look} glyph={glyph} height={h} />
+        {slide?.image ? (
+          <FocalArt img={slide.image} aspect={width / h} style={StyleSheet.absoluteFill} />
+        ) : (
+          <Shelf ids={photos} look={look} glyph={glyph} height={h} />
+        )}
       </ArtOr>
+      {pictured && <View style={b.heroShade} importantForAccessibility="no" />}
+      <View style={[b.heroWords, !pictured && b.heroWordsShelf]}>
+        <Text
+          style={[b.heroHead, !pictured && b.heroInk]}
+          numberOfLines={2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {text.headline}
+        </Text>
+        <Text style={[b.heroSub, !pictured && b.heroInk]} numberOfLines={2}>
+          {text.sub}
+        </Text>
+      </View>
       <View style={b.seeWrap}>
         <SeeProducts total={total} onPress={onAll} />
       </View>
     </View>
+  );
+}
+
+/** The slide the hero shows (none when the demo's own picture is used). */
+const heroSlideId = (d: BrandStore, art: { uri: string } | null): string | null =>
+  art !== null ? null : (storeHeroSlide(d)?.id ?? null);
+
+/**
+ * v3: the GroNext scheme spot under the hero (owner: GroNext own scheme letters, never a brand
+ * consumer offer, take the prominent places): the newest current one and its dates.
+ */
+export function SchemeSpot({
+  items,
+  onOpen,
+}: {
+  items: readonly LetterCard[];
+  onOpen: (id: string) => void;
+}) {
+  const top = items[0];
+  if (!top) return null;
+  const m = letterMeta(top);
+  const tag = SCHEME_TAG;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${tag}: ${top.title}. Read the letter`}
+      onPress={() => onOpen(top.id)}
+      style={b.scheme}
+    >
+      <View style={b.schemeTag}>
+        <Text style={b.schemeTagText}>{tag.toUpperCase()}</Text>
+      </View>
+      <Text style={b.schemeTitle} numberOfLines={2}>
+        {top.title}
+      </Text>
+      <View style={b.schemeFoot}>
+        <Text style={b.schemeValid}>
+          {[m.valid, items.length > 1 ? `+${items.length - 1} more` : null]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+        <Text style={b.schemeGo}>Read the letter ›</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * v3: "Shop by category" as Amazon's store tiles (HyperX "Microphones"…): two a row, the brand
+ * small, the group's name large over a hairline, then its picture (the demo's lifestyle picture
+ * for it, else its real catalogue photo on the brand's soft colour) and its real count.
+ */
+export function CategoryTiles({
+  d,
+  name,
+  look,
+  picture,
+  onGroup,
+}: {
+  d: BrandStore;
+  name: string;
+  look: StoreLook;
+  picture: (topics: readonly string[]) => { uri: string } | null;
+  onGroup: (g: string) => void;
+}) {
+  const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
+  const title = (g: BrandStore['groups'][number]) =>
+    d.showcase.sections.find(
+      (x) => x.kind === 'category' && x.groups.length === 1 && x.groups[0] === g.slug,
+    )?.title ?? g.name;
+  return (
+    <Sheet label={BRAND_STORE_TITLE.groups}>
+      <SectionHeader title={BRAND_STORE_TITLE.groups} />
+      <View style={b.ctTiles}>
+        {d.groups.slice(0, 12).map((g, i) => (
+          <Pressable
+            key={g.slug}
+            accessibilityRole="button"
+            accessibilityLabel={`${title(g)}, ${productsText(g.count)}`}
+            onPress={() => onGroup(g.slug)}
+            style={[b.ctTile, { backgroundColor: i % 2 === 1 ? look.soft2 : look.soft }]}
+          >
+            <View style={b.ctTileHead}>
+              <Text style={b.ctTileBrand} numberOfLines={1}>
+                {name}
+              </Text>
+              <Text
+                style={b.ctTileName}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {title(g)}
+              </Text>
+            </View>
+            <View style={b.ctTileArt}>
+              <ArtOr art={picture(artTopics(g.name))}>
+                <Photo id={g.photo?.id} glyph={glyph} blend={look.soft} style={b.ctTilePhoto} />
+              </ArtOr>
+            </View>
+            <View style={b.ctTileFoot}>
+              <Text style={b.ctTileN}>{productsText(g.count)}</Text>
+              <Text style={b.ctTileGoText}>Shop now ›</Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+    </Sheet>
+  );
+}
+
+/**
+ * v3: Amazon's picture mosaic from the brand's bundled art slides: the first as a feature (the
+ * picture, then its big words and a black "Shop Now" on white), the rest as pictures with their
+ * words on them. Each opens its own list.
+ */
+export function MosaicTiles({
+  tiles,
+  width,
+  look,
+  onOpen,
+  part,
+}: {
+  tiles: readonly MosaicTile[];
+  width: number;
+  look: StoreLook;
+  onOpen: (t: MosaicTile) => void;
+  /** The feature (first) or the other pictures. */
+  part: 'feature' | 'rest';
+}) {
+  const list = part === 'feature' ? tiles.slice(0, 1) : tiles.slice(1);
+  return (
+    <>
+      {list.map((t) => {
+        const feature = part === 'feature';
+        const h = Math.round(width * (feature ? 0.62 : 0.56));
+        return (
+          <Pressable
+            key={t.key}
+            accessibilityRole="link"
+            accessibilityLabel={`${t.headline}${t.sub ? `, ${t.sub}` : ''}. Shop now`}
+            onPress={() => onOpen(t)}
+            style={b.mosaic}
+          >
+            <View style={{ height: h }}>
+              <FocalArt
+                img={t.image as ArtImage}
+                aspect={width / h}
+                style={StyleSheet.absoluteFill}
+              />
+              {feature ? (
+                <View style={[b.mosaicSlash, { backgroundColor: look.band }]} />
+              ) : (
+                <>
+                  <View style={b.heroShade} />
+                  <View style={b.mosaicWords}>
+                    <Text style={b.mosaicHead} numberOfLines={2}>
+                      {t.headline}
+                    </Text>
+                    {t.sub && <Text style={b.heroSub}>{t.sub}</Text>}
+                  </View>
+                </>
+              )}
+            </View>
+            {feature && (
+              <View style={b.featureText}>
+                <Text style={b.featureHead} numberOfLines={2}>
+                  {t.headline}
+                </Text>
+                {t.sub && <Text style={b.catSub}>{t.sub}</Text>}
+                <View style={[b.shopNow, b.featureGo]}>
+                  <Text style={b.shopNowText}>Shop Now</Text>
+                </View>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </>
   );
 }
 
@@ -686,6 +895,8 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
     lq.state === 'ok' && lq.data && d
       ? lq.data.letters.filter((l) => l.brandCode === d.brand.code && !l.older)
       : null;
+  const spotLetters =
+    lq.state === 'ok' && lq.data && d ? gronextLetters(lq.data.letters, d.brand.code) : [];
 
   if (!d)
     return (
@@ -713,6 +924,7 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
         if (at.current.y > at.current.bar) scroll.current?.scrollTo({ y: at.current.bar });
       }}
       letters={letters}
+      spotLetters={spotLetters}
       mark={mark}
       asOf={q.asOf ?? last?.asOf}
       search={{ open, words, setOpen, setWords }}
@@ -742,6 +954,10 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
   );
 }
 
+/** A role and a navigator that can open a letter (the scheme spot shows only then). */
+const mayLetters = (role: Role, nav: ShopNav): boolean =>
+  can(role, 'letters.view') && nav.openLetter !== undefined;
+
 /** The store, hook-free (tests render it in node): every section, each hidden when empty. */
 export function BrandStoreView({
   d,
@@ -763,7 +979,10 @@ export function BrandStoreView({
   menu = false,
   setMenu = () => undefined,
   art = { base: null, m: null },
+  spotLetters = [],
 }: {
+  /** v3: GroNext's current scheme letters for the store (the spot under the hero). */
+  spotLetters?: readonly LetterCard[];
   /** The screen's width (the hero's height follows it). */
   width?: number;
   /** The sections sheet (☰) is open. */
@@ -816,6 +1035,13 @@ export function BrandStoreView({
   const banners = offers ? [] : storeBanners(d, group);
   const picture = (topics: readonly string[]) => artUrl(art.base, art.m, slug, topics);
   const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
+  const heroArt = picture(['hero']);
+  const mosaic = group === undefined && !offers ? storeMosaic(d, heroSlideId(d, heroArt)) : [];
+  const openMosaic = (t: MosaicTile) => {
+    mark('showcase');
+    nav.open({ name: 'products', query: t.query });
+  };
+  const kitName = storeKit(d)?.name ?? d.brand.name;
   // owner 27-11: the whole store (no section picked) opens with the hero and 2-up bestsellers
   const root = group === undefined && !offers;
   const rail = (s: 'bestsellers' | 'new', items: readonly ProductCard[]) => (
@@ -869,11 +1095,20 @@ export function BrandStoreView({
           <StoreHero
             d={d}
             look={look}
-            art={picture(['hero'])}
+            art={heroArt}
             width={width}
             onAll={() => {
               mark('all');
               nav.open({ name: 'products', query: { brand: slug } });
+            }}
+          />
+        )}
+        {!offers && spotLetters.length > 0 && mayLetters(role, nav) && (
+          <SchemeSpot
+            items={spotLetters}
+            onOpen={(id) => {
+              mark('letters');
+              nav.openLetter?.(id);
             }}
           />
         )}
@@ -939,6 +1174,21 @@ export function BrandStoreView({
             onProduct={product('showcase')}
           />
         ))}
+        {mosaic.length > 0 && (
+          <MosaicTiles
+            tiles={mosaic}
+            width={width}
+            look={look}
+            onOpen={openMosaic}
+            part="feature"
+          />
+        )}
+        {has('groups') && (
+          <CategoryTiles d={d} name={kitName} look={look} picture={picture} onGroup={pick} />
+        )}
+        {mosaic.length > 1 && (
+          <MosaicTiles tiles={mosaic} width={width} look={look} onOpen={openMosaic} part="rest" />
+        )}
         {has('new') && rail('new', rails.newLaunches)}
         {has('all') && all(group === undefined ? total : d.total)}
         {has('letters') && letters && (
@@ -1004,6 +1254,116 @@ const b = StyleSheet.create({
   joined: { marginTop: -cardGap },
   heroBox: { marginTop: -cardGap, overflow: 'hidden', backgroundColor: az.photo },
   heroPlain: { padding: 12, backgroundColor: t.cardBg },
+  heroShade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '55%',
+    backgroundColor: 'rgba(0,0,0,0.28)',
+  },
+  heroWords: { position: 'absolute', right: 14, left: 14, bottom: 58, alignItems: 'flex-end' },
+  heroWordsShelf: { top: 12, bottom: undefined, alignItems: 'flex-start' },
+  heroHead: {
+    fontFamily: fontFamily.regular,
+    fontSize: 40,
+    lineHeight: 44,
+    letterSpacing: -1,
+    color: '#FFFFFF',
+    textAlign: 'right',
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowRadius: 10,
+  },
+  heroSub: {
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    lineHeight: 19,
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowRadius: 8,
+  },
+  heroInk: { color: '#0F1111', textAlign: 'left', textShadowRadius: 0 },
+  scheme: {
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderLeftWidth: 6,
+    borderLeftColor: '#FFD814',
+    backgroundColor: '#232F3E',
+  },
+  schemeTag: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 3,
+    backgroundColor: '#FFD814',
+  },
+  schemeTagText: { fontFamily: fontFamily.bold, fontSize: 11, color: '#0F1111' },
+  schemeTitle: { fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 22, color: '#FFFFFF' },
+  schemeFoot: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  schemeValid: { flex: 1, fontFamily: fontFamily.regular, fontSize: 13, color: '#D5DBDB' },
+  schemeGo: { fontFamily: fontFamily.bold, fontSize: 14, color: '#FFD814' },
+  ctTiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 12 },
+  ctTile: { width: '48%', flexGrow: 1 },
+  ctTileHead: {
+    marginHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(15,17,17,0.35)',
+  },
+  ctTileBrand: { fontFamily: fontFamily.regular, fontSize: 11, color: '#0F1111' },
+  ctTileName: {
+    fontFamily: fontFamily.regular,
+    fontSize: 22,
+    lineHeight: 27,
+    letterSpacing: -0.5,
+    color: '#0F1111',
+  },
+  ctTileArt: {
+    height: 116,
+    marginTop: 8,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctTilePhoto: { width: '80%', height: '90%', aspectRatio: undefined, borderRadius: 0 },
+  ctTileFoot: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  ctTileN: { fontFamily: fontFamily.regular, fontSize: 12, color: '#0F1111' },
+  ctTileGoText: { fontFamily: fontFamily.bold, fontSize: 12, color: '#0F1111' },
+  mosaic: { backgroundColor: t.cardBg, overflow: 'hidden' },
+  mosaicSlash: {
+    position: 'absolute',
+    left: -18,
+    bottom: -10,
+    width: 34,
+    height: '40%',
+    transform: [{ skewX: '-16deg' }],
+  },
+  mosaicWords: { position: 'absolute', left: 14, right: 14, bottom: 14 },
+  mosaicHead: {
+    fontFamily: fontFamily.regular,
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: -0.8,
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowRadius: 10,
+  },
+  featureText: { gap: 6, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16 },
+  featureHead: {
+    fontFamily: fontFamily.regular,
+    fontSize: 34,
+    lineHeight: 39,
+    letterSpacing: -1,
+    color: '#0F1111',
+  },
+  featureGo: { alignSelf: 'flex-start', marginTop: 6 },
   seeWrap: { position: 'absolute', left: 12, bottom: 12 },
   see: {
     minHeight: 36,

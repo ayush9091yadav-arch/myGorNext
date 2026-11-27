@@ -1,6 +1,13 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
+  SCHEME_TAG,
   heroPhotos,
+  letterMeta,
+  storeHeroSlide,
+  storeHeroText,
+  type ArtImage,
+  type LetterCard,
+  type MosaicTile,
   productsText,
   wordmark,
   type BrandStore as Store,
@@ -9,7 +16,8 @@ import {
   type StoreRange,
 } from '@mygronext/shared';
 import { cx } from '../account/ui';
-import { BrandLogo } from './BrandLogo';
+import { Icon } from '../account/icons';
+import { BrandLogo, artSrc } from './BrandLogo';
 import { artTopic, type ArtEntry } from './brandArt';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import { PriceFig, Photo } from './ProductCard';
@@ -50,26 +58,21 @@ export function StoreWelcome({ d, name, hasLogo }: { d: Store; name: string; has
 }
 
 /**
- * The store's big picture: the brand's lifestyle picture where the demo has one (local only,
- * see brandArt.ts), else its real catalogue photos standing on a soft panel of its colour; the
- * real count line and a dark "See products" pill at the foot, as Amazon's.
+ * The store's big picture, full width as amazon.in/stores/HP: the brand's lifestyle picture
+ * where the demo has one (local only, see brandArt.ts), else the brand's bundled art slide
+ * (Ruling 423), else its real catalogue photos on a soft panel of its colour. Big words at the
+ * foot (Amazon's "Collaborate without limits"): the slide's own headline and real count line;
+ * a dark "See products" pill at the left.
  */
-export function StoreLifestyle({
-  d,
-  art,
-  line,
-  onAll,
-}: {
-  d: Store;
-  art: Art;
-  line: string;
-  onAll: () => void;
-}) {
+export function StoreLifestyle({ d, art, onAll }: { d: Store; art: Art; onAll: () => void }) {
   const hero = art.get('hero');
+  const slide = hero ? null : storeHeroSlide(d);
+  const text = storeHeroText(d);
   const photos = heroPhotos(d);
   const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
+  const pictured = hero !== undefined || slide !== null;
   return (
-    <div className={cx('mod bs-hero sf-hero', hero ? 'has-art' : 'is-shelf')}>
+    <div className={cx('mod bs-hero sf-hero', pictured ? 'has-art' : 'is-shelf')}>
       {hero ? (
         <img
           className={cx('sf-hero-img', `at-${hero.focus ?? 'center'}`)}
@@ -77,6 +80,22 @@ export function StoreLifestyle({
           alt=""
           loading="eager"
         />
+      ) : slide?.image ? (
+        <picture>
+          <source
+            media="(max-width: 767px)"
+            srcSet={artSrc(slide.image.narrow)}
+            type="image/webp"
+          />
+          <source srcSet={artSrc(slide.image.wide)} type="image/webp" />
+          <img
+            className="sf-hero-img"
+            src={artSrc(slide.image.wideJpg)}
+            alt=""
+            loading="eager"
+            style={{ objectPosition: `${slide.image.fx}% ${slide.image.fy}%` }}
+          />
+        </picture>
       ) : (
         <ul className={`bs-hero-shots sf-hero-shots n-${photos.length}`} aria-hidden="true">
           {photos.map((id) => (
@@ -86,13 +105,116 @@ export function StoreLifestyle({
           ))}
         </ul>
       )}
-      <p className={cx('sf-hero-line', hero && `on-${hero.focus === 'left' ? 'right' : 'left'}`)}>
-        {line}
+      <p className={cx('sf-hero-words', !pictured && 'on-shelf')}>
+        <span className="sf-hero-head">{text.headline}</span>
+        <span className="sf-hero-sub">{text.sub}</span>
       </p>
       <button type="button" className="sf-see" onClick={onAll}>
         See products
       </button>
     </div>
+  );
+}
+
+/** The slide the hero shows (none when the demo's own picture is used). */
+export const heroSlideId = (d: Store, art: Art): string | null =>
+  art.get('hero') ? null : (storeHeroSlide(d)?.id ?? null);
+
+/**
+ * The GroNext scheme spot, right under the hero (owner: GroNext schemes, not the brands'
+ * consumer offers, take the prominent places): GroNext's own current scheme letter, its dates
+ * and a link to read it. Only for a role that may read letters.
+ */
+export function SchemeSpot({ schemes }: { schemes: readonly LetterCard[] }) {
+  const top = schemes[0];
+  if (!top) return null;
+  const m = letterMeta(top);
+  return (
+    <a
+      className="mod sf-scheme"
+      href={`#letter/${top.id}`}
+      aria-label={`${SCHEME_TAG}: ${top.title}`}
+    >
+      <span className="sf-scheme-tag">{SCHEME_TAG}</span>
+      <span className="sf-scheme-title">{top.title}</span>
+      {m.valid && <span className="sf-scheme-valid">{m.valid}</span>}
+      {schemes.length > 1 && <span className="sf-scheme-more">+{schemes.length - 1} more</span>}
+      <span className="sf-scheme-go">
+        Read the letter
+        <Icon name="chevron" size={16} />
+      </span>
+    </a>
+  );
+}
+
+/** A mosaic picture: the bundled art, the phone's smaller file on a narrow screen. */
+function ArtPicture({ image, wide }: { image: ArtImage; wide: boolean }) {
+  return (
+    <picture>
+      <source media="(max-width: 767px)" srcSet={artSrc(image.narrow)} type="image/webp" />
+      <source srcSet={artSrc(wide ? image.wide : image.narrow)} type="image/webp" />
+      <img
+        src={artSrc(wide ? image.wideJpg : image.narrowJpg)}
+        alt={image.alt}
+        loading="lazy"
+        decoding="async"
+        style={{ objectPosition: `${image.fx}% ${image.fy}%` }}
+      />
+    </picture>
+  );
+}
+
+/**
+ * Amazon's picture mosaic ("Enhance your gaming life" with its tiles under it, "Go Beyond"): the
+ * first picture as a split feature (big words and "Shop Now" on white at the left, the picture
+ * at the right), `between` (the category tiles) under it, then the other pictures side by side
+ * in mixed sizes, each with its words on it. Every tile opens its own list.
+ */
+export function StoreMosaic({
+  tiles,
+  between,
+  mark,
+}: {
+  tiles: readonly MosaicTile[];
+  between?: ReactNode;
+  mark: () => void;
+}) {
+  const [first, ...rest] = tiles;
+  if (!first) return <>{between}</>;
+  return (
+    <section className="sf-mosaic" aria-labelledby="h-bs-mosaic" onClickCapture={mark}>
+      <h2 id="h-bs-mosaic" className="sr-only">
+        Explore the range
+      </h2>
+      <a className="mod sf-feature" href={listHash(first.query)}>
+        <span className="sf-feature-text">
+          <span className="sf-feature-head">{first.headline}</span>
+          {first.sub && <span className="sf-feature-sub">{first.sub}</span>}
+          <span className="sf-feature-go">Shop Now</span>
+        </span>
+        <span className="sf-feature-pic">
+          <ArtPicture image={first.image} wide />
+          <i className="sf-feature-slash" aria-hidden="true" />
+        </span>
+      </a>
+      {between}
+      {rest.length > 0 && (
+        <ul className={`sf-mosaic-grid n-${rest.length}`}>
+          {rest.map((t) => (
+            <li key={t.key}>
+              <a className="sf-mtile" href={listHash(t.query)}>
+                <ArtPicture image={t.image} wide={rest.length === 1} />
+                <span className="sf-mtile-words">
+                  <span className="sf-mtile-head">{t.headline}</span>
+                  {t.sub && <span className="sf-mtile-sub">{t.sub}</span>}
+                </span>
+                <span className="sf-mtile-go">Shop Now</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -204,6 +326,8 @@ export function RangeBanners({
                     ))}
                   </span>
                 )}
+                {/* amazon.in/stores/HP: the brand's slanted bar at the picture's top left */}
+                <i className="sf-banner-slash" aria-hidden="true" />
               </span>
               <span className="sf-banner-word">
                 <span id={`h-r-${r.key}`} className="sf-banner-name">

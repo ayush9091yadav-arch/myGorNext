@@ -270,7 +270,7 @@ describe("the store header, as Amazon's (Ruling 440)", () => {
     expect(all(midea.tree).some((e) => e.type === bl.ArtPicture)).toBe(false);
   });
 
-  it('no brand art without the demo pictures: no slides or "About" range; ranges as colour blocks', () => {
+  it('without the demo pictures: the art slide as the hero, no "About" range; ranges as colour blocks', () => {
     const { tree } = view();
     const text = textOf(tree);
     for (const gone of ["About HP's range", 'Follow']) expect(text).not.toContain(gone);
@@ -283,8 +283,13 @@ describe("the store header, as Amazon's (Ruling 440)", () => {
     expect(banners.findIndex((x) => x.startsWith('HP Victus'))).toBeLessThan(
       banners.findIndex((x) => x.startsWith('Laptops')),
     );
+    // v3 (owner 27-11, "like amazon"): the brand's bundled art slide (Ruling 423) is the hero's
+    // picture when the demo has none of its own; nothing else is art
     const pics = all(tree).filter((e) => e.type === bl.ArtPicture || e.type === bl.FocalArt);
-    expect(pics.map((e) => e.props['label'])).toEqual(['HP logo']);
+    expect(pics.map((e) => e.props['label'])).toEqual([
+      'HP logo',
+      'A woman working on a silver HP laptop on a bench',
+    ]);
     expect(text).not.toContain('Festive card offer');
   });
 });

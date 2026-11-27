@@ -140,13 +140,14 @@ export const smallStore = (d: Pick<BrandStore, 'total' | 'groups'>): boolean =>
  * has the big store's header, its "All" tab and the search in the bar).
  */
 export function brandTabs(d: Pick<BrandStore, 'groups' | 'offers' | 'total'>): BrandTab[] {
+  // v3 (owner 27-11, "like amazon"): every store with 2+ groups has its group tabs
   const groups: BrandTab[] =
-    d.groups.length < 2 || smallStore(d)
+    d.groups.length < 2
       ? []
       : d.groups.map((g) => ({ key: g.slug, label: g.name, group: g.slug }));
   const offers: BrandTab[] =
     d.offers.length > 0 ? [{ key: 'offers', label: BRAND_STORE_TITLE.offers }] : [];
-  return [{ key: 'all', label: 'All' }, ...groups, ...offers];
+  return [{ key: 'all', label: 'Home' }, ...groups, ...offers];
 }
 
 /**
@@ -336,7 +337,8 @@ export function brandStoreSections(
   const big = !smallStore(d) && d.total > 0;
   const rails = big ? brandRails(d) : null;
   const has: Partial<Record<BrandStoreSection, boolean>> = {
-    groups: big && group === undefined && d.groups.length >= 2,
+    // v3 (owner 27-11): Amazon's category tiles in every store with 2+ groups, small or large
+    groups: d.total > 0 && group === undefined && d.groups.length >= 2,
     bestsellers: (rails?.bestsellers.length ?? 0) > 0,
     showcase: big && storeRanges(d, group, railIds(d)).length > 0,
     new: (rails?.newLaunches.length ?? 0) > 0,

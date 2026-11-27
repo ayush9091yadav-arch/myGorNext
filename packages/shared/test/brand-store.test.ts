@@ -118,7 +118,7 @@ describe('brand store contract (Ruling 418)', () => {
 
   it('tabs (review P1 33-35): All, the groups by count, "Customer offers" with live offers', () => {
     expect(brandTabs(store())).toEqual([
-      { key: 'all', label: 'All' },
+      { key: 'all', label: 'Home' },
       { key: 'laptops', label: 'Laptops', group: 'laptops' },
       { key: 'monitors', label: 'Monitors', group: 'monitors' },
     ]);
@@ -128,11 +128,11 @@ describe('brand store contract (Ruling 418)', () => {
     });
     // Fable 24-11: the bar is always there, with "All" at least (one header for every store)
     expect(brandTabs(store({ groups: [store().groups[0]!] }))).toEqual([
-      { key: 'all', label: 'All' },
+      { key: 'all', label: 'Home' },
     ]);
     // one group with offers: the offers keep their tab (their only place in the store)
     expect(brandTabs(store({ groups: [store().groups[0]!], offers: [offer] }))).toEqual([
-      { key: 'all', label: 'All' },
+      { key: 'all', label: 'Home' },
       { key: 'offers', label: 'Customer offers' },
     ]);
     // a store of fewer than 8 products: no group tabs
@@ -149,9 +149,12 @@ describe('brand store contract (Ruling 418)', () => {
     // the whole brand counts, not a picked group's narrowed total
     expect(smallStore({ ...sized(5, 3), total: 3 })).toBe(false);
     expect(smallStore(store({ total: 5, groups: [] }))).toBe(true);
-    expect(brandTabs(sized(4, 3))).toEqual([{ key: 'all', label: 'All' }]);
+    // v3 (owner 27-11, "like amazon"): a small store keeps its group tabs too
+    expect(brandTabs(sized(4, 3)).map((t) => t.key)).toEqual(['all', 'laptops', 'monitors']);
     expect(brandTabs({ ...sized(2, 1), offers: [offer] }).map((t) => t.key)).toEqual([
       'all',
+      'laptops',
+      'monitors',
       'offers',
     ]);
   });
@@ -238,7 +241,7 @@ describe('brand store contract (Ruling 418)', () => {
     expect(brandStoreSections(withPhoto, 2)).toContain('showcase');
     // a picked group: its category range is the grid itself
     expect(brandStoreSections(withPhoto, 2, 'laptops')).not.toContain('showcase');
-    // a store under 8 products: the grid (and its letters), nothing else
+    // a store under 8 products: its category tiles (v3, owner 27-11), the grid and its letters
     const small = {
       ...full,
       total: 6,
@@ -247,7 +250,7 @@ describe('brand store contract (Ruling 418)', () => {
         { slug: 'monitors', name: 'Monitors', count: 2, photo: null },
       ],
     };
-    expect(brandStoreSections(small, 2)).toEqual(['all', 'letters']);
+    expect(brandStoreSections(small, 2)).toEqual(['groups', 'all', 'letters']);
     expect(aboutRangeLabel('HP')).toBe("About HP's range");
   });
 

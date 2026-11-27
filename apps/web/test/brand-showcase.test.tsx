@@ -138,13 +138,15 @@ describe("the brand store header, as Amazon's (Ruling 440, amended by Amazon-v2 
     // the colour is HP's own (its kit), on the whole store
     const store = head.closest('section')!;
     expect(store.style.getPropertyValue('--bs-band')).toBe('#024AD8');
-    // the big picture: no demo pictures in a test run, so the real catalogue photos, the real
-    // count line and "See products"
+    // the big picture: no demo pictures in a test run, so the brand's bundled art slide (v3,
+    // Ruling 423) or the real catalogue photos, the real count line and "See products"
     const hero = store.querySelector('.sf-hero')!;
     expect(within(hero as HTMLElement).getByText('30 products · 2 categories')).toBeInTheDocument();
-    expect(within(hero as HTMLElement).getByRole('button', { name: 'See products' })).toBeInTheDocument();
+    expect(
+      within(hero as HTMLElement).getByRole('button', { name: 'See products' }),
+    ).toBeInTheDocument();
     for (const i of hero.querySelectorAll('img'))
-      expect(i.getAttribute('src')).toMatch(/\/catalogue\/photos\/[^/]+$/);
+      expect(i.getAttribute('src')).toMatch(/\/catalogue\/(photos|brand-art)\/[^/]+$/);
   });
 
   it('no made-up words: no slogan, no "About" range, no stock or rating', async () => {
@@ -159,7 +161,9 @@ describe("the brand store header, as Amazon's (Ruling 440, amended by Amazon-v2 
 
   it("Amazon-v2: Shop by range as Amazon's category banners: the range's colour, its real line, Shop Now, its products as rows", async () => {
     await open(as('owner'));
-    const sec = screen.getByRole('heading', { name: 'Shop by range', level: 2 }).closest('section')!;
+    const sec = screen
+      .getByRole('heading', { name: 'Shop by range', level: 2 })
+      .closest('section')!;
     const victus = within(sec).getByRole('article', { name: 'HP Victus' });
     expect(victus.style.getPropertyValue('--rc')).toBe('#101010');
     // a black range gets white words (black on black would not read)
@@ -174,11 +178,11 @@ describe("the brand store header, as Amazon's (Ruling 440, amended by Amazon-v2 
       expect(i.getAttribute('src')).toMatch(/\/catalogue\/photos\//);
   });
 
-  it("without the demo's pictures, the store's photos are catalogue photos only", async () => {
+  it("without the demo's pictures, the store's photos are catalogue photos and bundled art only", async () => {
     await open(as('owner'));
     const srcs = [...document.querySelectorAll('.bs img')].map((i) => i.getAttribute('src') ?? '');
     expect(srcs.length).toBeGreaterThan(3);
-    for (const src of srcs) expect(src).toMatch(/\/catalogue\/(photos\/|brand-art\/logo-)/);
+    for (const src of srcs) expect(src).toMatch(/\/catalogue\/(photos\/|brand-art\/)/);
   });
 });
 

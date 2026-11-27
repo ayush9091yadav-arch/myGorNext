@@ -232,9 +232,11 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(all(kids[at + 2]).find((e) => e.type === ui.ProductGrid)?.props['items']).toHaveLength(
       3,
     );
-    expect(textOf(kids[at + 3])).toContain('New launches');
-    expect(kids[at + 4]?.type).toBe('AllProducts');
-    expect(kids[at + 4]?.props['total']).toBe(12);
+    // v3 (owner 27-11, "like amazon"): Amazon's category tiles, then New launches
+    expect(textOf(kids[at + 3])).toContain('Shop by category');
+    expect(textOf(kids[at + 4])).toContain('New launches');
+    expect(kids[at + 5]?.type).toBe('AllProducts');
+    expect(kids[at + 5]?.props['total']).toBe(12);
     expect(text.indexOf('Letters')).toBeGreaterThan(-1);
     // the one row left is New launches (a product in one place only)
     const rails = all(tree).filter((e) => e.type === ui.ProductRail);
@@ -244,10 +246,10 @@ describe('the brand store on the phone (Ruling 418)', () => {
       'Nova Book 5',
       'Nova Book 6',
     ]);
-    // ☰: All, the groups, then Customer offers
+    // ☰: Home (Amazon's word), the groups, then Customer offers
     const tabs = all(tree).filter((e) => e.props['accessibilityRole'] === 'menuitem');
     expect(tabs.map((e) => e.props['accessibilityLabel'])).toEqual([
-      'All',
+      'Home',
       'Laptops',
       'Monitors',
       'Customer offers',
@@ -356,14 +358,15 @@ describe('the brand store on the phone (Ruling 418)', () => {
     );
     expect(on?.props['accessibilityState']).toEqual({ selected: true });
     const allTab = all(tree).find(
-      (e) => e.props['accessibilityRole'] === 'menuitem' && e.props['accessibilityLabel'] === 'All',
+      (e) =>
+        e.props['accessibilityRole'] === 'menuitem' && e.props['accessibilityLabel'] === 'Home',
     );
     expect(allTab?.props['accessibilityState']).toEqual({ selected: false });
     press(tree, 'Nova: ₹2,000 cashback. Festive card offer');
     expect(nav.open).toHaveBeenLastCalledWith({ name: 'offer', id: offer.id });
   });
 
-  it('review P1 point 33: a store under 8 products: the header and the grid only', () => {
+  it('a store under 8 products: the header, its group tabs (v3), the tiles and the grid', () => {
     const { tree } = view(
       {
         total: 5,
@@ -376,12 +379,13 @@ describe('the brand store on the phone (Ruling 418)', () => {
       { role: 'viewer', menu: true },
     );
     const text = textOf(tree);
-    // Fable 24-11: the big store's bar, with "All" only
+    // v3 (owner 27-11, "like amazon"): a small store keeps its group tabs and tiles
     expect(
       all(tree)
         .filter((e) => e.props['accessibilityRole'] === 'menuitem')
         .map((e) => e.props['accessibilityLabel']),
-    ).toEqual(['All']);
+    ).toEqual(['Home', 'Laptops', 'Monitors']);
+    expect(text).toContain('Shop by category');
     expect(text).not.toMatch(/About Nova's range/);
     expect(text).toContain('Prices are not shown on this login');
     expect(all(tree).filter((e) => e.type === 'AllProducts')).toHaveLength(1);
@@ -414,7 +418,7 @@ describe('the brand store on the phone (Ruling 418)', () => {
     press(tree, 'Monitors');
     expect(onGroup).toHaveBeenCalledWith('monitors');
     expect(mark).toHaveBeenCalledWith('groups');
-    press(tree, 'All');
+    press(tree, 'Home');
     expect(onGroup).toHaveBeenLastCalledWith(undefined);
   });
 

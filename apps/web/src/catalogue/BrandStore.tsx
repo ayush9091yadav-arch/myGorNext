@@ -20,7 +20,6 @@ import {
   PREFETCH_MAX,
   ProductsResponse,
   SORT_LABEL,
-  brandCountLineShort,
   brandPageTitle,
   brandSearchHint,
   brandSearchLabel,
@@ -36,6 +35,9 @@ import {
   storeCardBadges,
   storeLook,
   storeBanners,
+  storeMosaic,
+  storeSchemes,
+  storeTabMenu,
   type StoreLook,
   type BrandStore as Store,
   type BrandStoreSection,
@@ -59,8 +61,17 @@ import {
   useBrandStore,
   useCatalogueQuery,
 } from './useCatalogue';
-import { useBrandArt } from './brandArt';
-import { RangeBanners, StoreLifestyle, StoreWelcome } from './StoreFront';
+import { artTopic, useBrandArt } from './brandArt';
+import {
+  RangeBanners,
+  SchemeSpot,
+  StoreLifestyle,
+  StoreMosaic,
+  StoreWelcome,
+  Wordmark,
+  heroSlideId,
+} from './StoreFront';
+import { BrandLogo } from './BrandLogo';
 import './brand-store.css';
 import './brand-identity.css';
 import './store-front.css';
@@ -205,12 +216,18 @@ function AllProducts({
   );
 }
 
-/** The latest letters of the brand, for a role that may read letters (Ruling 401). */
+/**
+ * The latest letters of the brand, and GroNext's current scheme letters for it (v3: the spot
+ * under the hero), for a role that may read letters (Ruling 401).
+ */
 function useBrandLetters(code: string | undefined) {
   const may = can(useMe().role, 'letters.view');
   const q = useAccountQuery(may && code ? '/letters' : null, LettersResponse);
   const d = q.state === 'ok' ? q.data : undefined;
-  return d ? d.letters.filter((l) => l.brandCode === code && !l.older) : null;
+  return {
+    letters: d && code ? d.letters.filter((l) => l.brandCode === code && !l.older) : null,
+    schemes: d && code ? storeSchemes(d.letters, code) : [],
+  };
 }
 
 /** The app's sticky band's height, so the store's bar sticks right under it. */
@@ -296,45 +313,70 @@ const lookVars = (l: StoreLook): CSSProperties =>
   }) as CSSProperties;
 
 /**
- * Ruling 441: "Shop by category" as Amazon's category banners: a big tile per group on a soft
- * panel in the brand's colours (taking turns), its name, the real count and "Shop now", with its
- * real catalogue photo large (or the honest grey box with the category's outline icon). A tile
- * opens its group, as its tab does.
+ * v3 (owner 27-11, "like amazon"): "Shop by category" as amazon.in/stores/HP's category tiles
+ * (HyperX "Microphones", "Headsets"…): the brand's name small, the group's name large, a hairline,
+ * then its picture (the demo's lifestyle picture for the group, else its real catalogue photo on
+ * the brand's soft colour) and its real count. A tile opens its group, as its tab does.
  */
 function CategoryTiles({
   d,
-  look,
+  name,
+  art,
   onGroup,
 }: {
   d: Store;
-  look: StoreLook;
+  name: string;
+  art: ReadonlyMap<string, { src: string; focus?: string }>;
   onGroup: (g: string) => void;
 }) {
   const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
   const tiles = d.groups.slice(0, BRAND_STORE_TILES_MAX);
   return (
-    <section className="mod bs-sec" aria-labelledby="h-bs-groups" style={lookVars(look)}>
+    <section className="mod bs-sec sf-cats" aria-labelledby="h-bs-groups">
       <SectionHeader id="h-bs-groups" title={BRAND_STORE_TITLE.groups} />
-      <ul className={cx('bs-tiles', tiles.length <= 3 ? 'is-wide' : 'is-many')}>
-        {tiles.map((g, i) => (
-          <li key={g.slug} className={i % 2 === 1 ? 'is-alt' : undefined}>
-            <button type="button" onClick={() => onGroup(g.slug)}>
-              <span className="bs-tile-text">
-                <span className="bs-tile-name">{g.name}</span>
-                <span className="bs-tile-n">{productsText(g.count)}</span>
-                <span className="bs-tile-go" aria-hidden="true">
-                  Shop now
-                  <Icon name="chevron" size={14} />
+      <ul className={cx('sf-cat-tiles', `n-${Math.min(tiles.length, 4)}`)}>
+        {tiles.map((g, i) => {
+          const pic = art.get(artTopic(g.name));
+          return (
+            <li key={g.slug} className={i % 2 === 1 ? 'is-alt' : undefined}>
+              <button type="button" onClick={() => onGroup(g.slug)}>
+                <span className="sf-cat-text">
+                  <span className="sf-cat-brand">{name}</span>
+                  <span className="sf-cat-name">{groupTitle(d, g)}</span>
                 </span>
-              </span>
-              <Photo id={g.photo?.id} alt="" glyph={glyph} />
-            </button>
-          </li>
-        ))}
+                <span className={cx('sf-cat-pic', pic && 'has-art')}>
+                  {pic ? (
+                    <img
+                      src={pic.src}
+                      alt=""
+                      loading="lazy"
+                      className={`at-${pic.focus ?? 'center'}`}
+                    />
+                  ) : (
+                    <Photo id={g.photo?.id} alt="" glyph={glyph} />
+                  )}
+                </span>
+                <span className="sf-cat-foot">
+                  <span>{productsText(g.count)}</span>
+                  <span className="sf-cat-go" aria-hidden="true">
+                    Shop now
+                    <Icon name="chevron" size={14} />
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
 }
+
+/** A group's plural title from its category range ("Laptops"), else its own name. */
+const groupTitle = (d: Store, g: Store['groups'][number]): string =>
+  d.showcase.sections.find(
+    (s) => s.kind === 'category' && s.groups.length === 1 && s.groups[0] === g.slug,
+  )?.title ?? g.name;
 
 /** Ruling 440: a row of product cards (Bestsellers, New launches), "See all" on its list. */
 function StoreRail({
@@ -414,12 +456,17 @@ function StoreShare({ slug, name }: { slug: string; name: string }) {
  */
 function StoreBar({
   d,
+  name,
+  hasLogo,
   group,
   offers,
   onGroup,
   onOffers,
 }: {
   d: Store;
+  /** The brand's display name (the kit's). */
+  name: string;
+  hasLogo: boolean;
   group: string | undefined;
   /** The Customer offers tab is open. */
   offers: boolean;
@@ -428,6 +475,18 @@ function StoreBar({
 }) {
   const tabs = brandTabs(d);
   const [open, setOpen] = useState(false);
+  // v3: a group tab's drop-down on a computer (Amazon's "Laptops ▾"): its lines and Gaming
+  const [drop, setDrop] = useState<{ group: string; left: number } | null>(null);
+  const bar = useRef<HTMLElement>(null);
+  const menus = useMemo(
+    () => new Map(d.groups.map((g) => [g.slug, storeTabMenu(d, g.slug)] as const)),
+    [d],
+  );
+  const showDrop = (g: string | undefined, el: HTMLElement) => {
+    if (g === undefined || (menus.get(g)?.length ?? 0) === 0) return setDrop(null);
+    const box = bar.current?.getBoundingClientRect();
+    setDrop({ group: g, left: el.getBoundingClientRect().left - (box?.left ?? 0) });
+  };
   const [menu, setMenu] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -465,7 +524,15 @@ function StoreBar({
   }, [tabs.length]);
 
   return (
-    <nav className={cx('bs-bar', open && 'is-searching')} aria-label={`${d.brand.name} store menu`}>
+    <nav
+      ref={bar}
+      className={cx('bs-bar', open && 'is-searching')}
+      aria-label={`${d.brand.name} store menu`}
+      onMouseLeave={() => setDrop(null)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setDrop(null);
+      }}
+    >
       {/* Amazon-v2 (owner photo 5): the store's ☰, its categories in a list (a phone) */}
       <div className="sf-menu">
         <button
@@ -500,6 +567,28 @@ function StoreBar({
           </ul>
         )}
       </div>
+      {/* amazon.in/stores/HP: the brand's mark and name at the bar's left (a computer) */}
+      <button
+        type="button"
+        className="sf-barbrand"
+        aria-label={`${name} store home`}
+        onClick={() => onGroup(undefined)}
+      >
+        <span className="sf-barbrand-mark" aria-hidden="true">
+          {hasLogo ? (
+            <BrandLogo
+              slug={d.brand.slug}
+              box={{ w: 44, h: 44 }}
+              fill={0.8}
+              src={d.showcase.logo}
+              className="blogo"
+            />
+          ) : (
+            <Wordmark name={name} />
+          )}
+        </span>
+        <span className="sf-barbrand-name">{name}</span>
+      </button>
       <div className={cx('bs-tabs-box', more && 'has-more')}>
         <div ref={scroller} className="bs-tabs-wrap">
           <div
@@ -521,9 +610,19 @@ function StoreBar({
                   className={cx('bs-tab', isOffers && 'bs-tab-offers')}
                   aria-selected={on}
                   tabIndex={on ? 0 : -1}
-                  onClick={() => (isOffers ? onOffers() : onGroup(g))}
+                  onClick={() => {
+                    setDrop(null);
+                    if (isOffers) onOffers();
+                    else onGroup(g);
+                  }}
+                  onMouseEnter={(e) => showDrop(g, e.currentTarget)}
+                  onFocus={(e) => showDrop(g, e.currentTarget)}
+                  aria-haspopup={g && menus.get(g)?.length ? 'true' : undefined}
                 >
                   {t.label}
+                  {g && (menus.get(g)?.length ?? 0) > 0 && (
+                    <Icon name="chevron" size={12} className="sf-tab-caret" />
+                  )}
                 </button>
               );
             })}
@@ -546,6 +645,22 @@ function StoreBar({
           </button>
         )}
       </div>
+      {drop && (
+        <ul
+          className="sf-drop"
+          style={{ left: drop.left }}
+          aria-label={`${tabs.find((t) => 'group' in t && t.group === drop.group)?.label ?? ''} ranges`}
+        >
+          {(menus.get(drop.group) ?? []).map((m) => (
+            <li key={m.key}>
+              <a href={listHash(m.query)} onClick={() => setDrop(null)}>
+                <span>{m.label}</span>
+                <span className="sf-drop-n">{m.count}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       <button
         type="button"
         className="bs-search-open"
@@ -582,7 +697,7 @@ export function BrandStorePage({ slug }: { slug: string }) {
   useUsageView('brand_view', d ? slug : null);
   usePageTitle(d?.brand.name);
   const mark = useSectionMark(slug);
-  const letters = useBrandLetters(d?.brand.code);
+  const { letters, schemes } = useBrandLetters(d?.brand.code);
   const top = useBandHeight();
   const page = useRef<HTMLElement>(null);
   const art = useBrandArt(slug);
@@ -647,11 +762,19 @@ export function BrandStorePage({ slug }: { slug: string }) {
           then the big picture with "See products" */}
       <StoreWelcome d={d} name={name} hasLogo={hasLogo} />
       {/* Fable 24-11: every store has the bar (All at least) and its search in it */}
-      <StoreBar d={d} group={group} offers={offers} onGroup={onGroup} onOffers={onOffers} />
+      <StoreBar
+        d={d}
+        name={name}
+        hasLogo={hasLogo}
+        group={group}
+        offers={offers}
+        onGroup={onGroup}
+        onOffers={onOffers}
+      />
       {!priced && <p className="bs-note sf-note">{NO_PRICE}</p>}
-      {group === undefined && !offers && (
-        <StoreLifestyle d={d} art={art} line={brandCountLineShort(d)} onAll={shopAll} />
-      )}
+      {group === undefined && !offers && <StoreLifestyle d={d} art={art} onAll={shopAll} />}
+      {/* owner: GroNext's own schemes take the prominent spot, never a brand's consumer offer */}
+      {!offers && <SchemeSpot schemes={schemes} />}
       {sections.includes('offers') && (
         <section
           id="bs-offers"
@@ -685,7 +808,22 @@ export function BrandStorePage({ slug }: { slug: string }) {
       {ranges.length > 0 && (
         <RangeBanners ranges={ranges} look={look} art={art} mark={() => mark('showcase')} />
       )}
-      {sections.includes('groups') && <CategoryTiles d={d} look={look} onGroup={onGroup} />}
+      {/* Amazon's mosaic: a split feature picture, the category tiles, then mixed pictures */}
+      {group === undefined && !offers ? (
+        <StoreMosaic
+          tiles={storeMosaic(d, heroSlideId(d, art))}
+          mark={() => mark('showcase')}
+          between={
+            sections.includes('groups') ? (
+              <CategoryTiles d={d} name={name} art={art} onGroup={onGroup} />
+            ) : undefined
+          }
+        />
+      ) : (
+        sections.includes('groups') && (
+          <CategoryTiles d={d} name={name} art={art} onGroup={onGroup} />
+        )
+      )}
       {sections.includes('new') && (
         <StoreRail slug={slug} section="new" items={rails.newLaunches} mark={() => mark('new')} />
       )}
