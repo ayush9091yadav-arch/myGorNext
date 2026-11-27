@@ -177,7 +177,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(hero.SHORTCUT_ICON.bought).toBe('repeat');
   });
 
-  it('banner: every slide a link in one row, the words, dots that show the place; never a price', () => {
+  it('banner: every slide a link in one row, the words, no dots; never a price', () => {
     const onOpen = vi.fn();
     const onDot = vi.fn();
     const tree = render(hero.BannerView, {
@@ -199,7 +199,8 @@ describe('rich Home on the phone (Ruling 419)', () => {
     const dots = all(tree).filter(
       (e) => e.type === 'View' && flatten(e.props['style'] as never)['height'] === 6,
     );
-    expect(dots).toHaveLength(2);
+    // owner 27-11-2026: no dots on the banner
+    expect(dots).toHaveLength(0);
     // a screen reader steps with increment
     (ls[0]?.props['onAccessibilityAction'] as (e: object) => void)({
       nativeEvent: { actionName: 'increment' },

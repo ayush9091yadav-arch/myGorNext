@@ -136,7 +136,7 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(words).not.toContain('Orders');
   });
 
-  it('banners: a carousel of links with dots; never a price; views and clicks recorded', async () => {
+  it('banners: a carousel of links, no dots; never a price; views and clicks recorded', async () => {
     const sent = vi.spyOn(usage, 'record');
     await open(me(), {
       [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1), banner(2), banner(3)])],
@@ -151,7 +151,8 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(region.textContent).toContain('Nimbus customer offers');
     expect(region.textContent).toContain('2 offers live · till 14 Dec');
     expect(region.textContent).not.toMatch(/₹|buy for/i);
-    expect(within(region).getAllByRole('button', { name: /^Slide \d of 3$/ })).toHaveLength(3);
+    // owner 27-11-2026: no dots and no arrows (swipe and auto-advance only)
+    expect(within(region).queryAllByRole('button', { name: /^Slide \d of 3$/ })).toHaveLength(0);
     const called = (kind: string, id: string) =>
       sent.mock.calls.some((c) => c[0] === kind && c[1] === id);
     await waitFor(() => expect(called('banner_view', 'offer-nimbus')).toBe(true));
@@ -230,12 +231,9 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(o!.querySelector('.hh-plate')).toBeNull();
     expect(region.textContent).not.toMatch(/₹|buy for/i);
     expect(region.querySelector('.hh-art, .hh-chip, .is-lit, .is-art')).toBeNull();
-    // Fable check 2: the arrows sit on the dots' line, either side of the dots
-    const line = region.querySelector('.hh-dots');
-    const kids = [...(line?.children ?? [])].map((b) => b.getAttribute('aria-label'));
-    expect(kids[0]).toBe('Previous slide');
-    expect(kids.at(-1)).toBe('Next slide');
-    expect(kids.slice(1, -1)).toEqual(['Slide 1 of 3', 'Slide 2 of 3', 'Slide 3 of 3']);
+    // owner 27-11-2026: no dots and no arrows
+    expect(region.querySelector('.hh-dots')).toBeNull();
+    expect(within(region).queryByRole('button', { name: /slide/i })).toBeNull();
   });
 
   it('Fable check 2: while the cards load, the row holds four grey cards', () => {

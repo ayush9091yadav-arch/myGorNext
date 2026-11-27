@@ -21,7 +21,6 @@ import {
   modelText,
   BANNER_ASPECT,
   BANNER_AUTO_MS,
-  BANNER_CARD_OVERLAP,
   dayMonth,
   formatInr,
   HERO_STAGES,
@@ -387,7 +386,6 @@ export function BannerView({
   const n = banners.length;
   if (n === 0) return null;
   const height = Math.round(width / BANNER_ASPECT);
-  const k = width / 390;
   const row = n > 1 ? [...banners, banners[0]!] : banners;
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
@@ -433,17 +431,7 @@ export function BannerView({
           })}
         </Animated.View>
       </View>
-      {n > 1 && (
-        <View
-          style={[s.dots, { bottom: (BANNER_CARD_OVERLAP + 10) * k }]}
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-        >
-          {banners.map((b2, i) => (
-            <View key={b2.id} style={[s.dot, i === index && s.dotOn]} />
-          ))}
-        </View>
-      )}
+      {/* owner 27-11-2026: no dots on the banner (swipe and auto-advance only) */}
     </View>
   );
 }

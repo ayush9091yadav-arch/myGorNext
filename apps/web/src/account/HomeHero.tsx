@@ -236,7 +236,6 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
   }, [auto, index, banners.length, goTo, holdUntil]);
 
   if (banners.length === 0) return null;
-  const many = banners.length > 1;
   const manual = () => setHoldUntil(Date.now() + MANUAL_HOLD_MS);
   return (
     <section
@@ -276,38 +275,7 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
           />
         ))}
       </ul>
-      {many && (
-        // Ruling 433 (Fable check 2): the arrows sit on the dots' line, either side of the dots,
-        // never over the words or the products
-        <div className="hh-dots">
-          <button
-            type="button"
-            className="hh-step prev"
-            aria-label="Previous slide"
-            onClick={() => goTo(index === 0 ? banners.length - 1 : index - 1, true)}
-          >
-            <Icon name="chevron" size={20} />
-          </button>
-          {banners.map((b, i) => (
-            <button
-              key={b.id}
-              type="button"
-              aria-label={`Slide ${i + 1} of ${banners.length}`}
-              aria-current={i === index ? 'true' : undefined}
-              className={cx('hh-dot', i === index && 'is-on')}
-              onClick={() => goTo(i, true)}
-            />
-          ))}
-          <button
-            type="button"
-            className="hh-step next"
-            aria-label="Next slide"
-            onClick={() => goTo(nextBanner(index, banners.length), true)}
-          >
-            <Icon name="chevron" size={20} />
-          </button>
-        </div>
-      )}
+      {/* owner 27-11-2026: no arrows or dots on the banner (swipe and auto-advance only) */}
     </section>
   );
 }
