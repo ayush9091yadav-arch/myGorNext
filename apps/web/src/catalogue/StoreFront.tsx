@@ -129,16 +129,23 @@ export function SchemeSpot({ schemes }: { schemes: readonly LetterCard[] }) {
   const top = schemes[0];
   if (!top) return null;
   const m = letterMeta(top);
+  const line = [m.valid, schemes.length > 1 ? `+${schemes.length - 1} more` : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <a
       className="mod sf-scheme"
       href={`#letter/${top.id}`}
-      aria-label={`${SCHEME_TAG}: ${top.title}`}
+      aria-label={`${SCHEME_TAG}: ${top.title}. Read the letter`}
     >
-      <span className="sf-scheme-tag">{SCHEME_TAG}</span>
-      <span className="sf-scheme-title">{top.title}</span>
-      {m.valid && <span className="sf-scheme-valid">{m.valid}</span>}
-      {schemes.length > 1 && <span className="sf-scheme-more">+{schemes.length - 1} more</span>}
+      <span className="sf-scheme-ic" aria-hidden="true">
+        <Icon name="percent" size={26} />
+      </span>
+      <span className="sf-scheme-text">
+        <span className="sf-scheme-label">{SCHEME_TAG}</span>
+        <span className="sf-scheme-title">{top.title}</span>
+        {line && <span className="sf-scheme-valid">{line}</span>}
+      </span>
       <span className="sf-scheme-go">
         Read the letter
         <Icon name="chevron" size={16} />
@@ -302,8 +309,10 @@ export function RangeBanners({
       </h2>
       {ranges.map((r) => {
         const topic = artTopic(r.kind === 'category' ? r.title : `${r.key} ${r.title}`);
-        const pic = !used.has(topic) ? art.get(topic) : undefined;
-        if (pic) used.add(topic);
+        // a plural range name ("TVs", "Desktops") finds the singular topic's picture
+        const key = art.has(topic) ? topic : topic.replace(/s$/, '');
+        const pic = !used.has(key) ? art.get(key) : undefined;
+        if (pic) used.add(key);
         const color = r.color || look.band;
         const dark = isDark(color);
         return (

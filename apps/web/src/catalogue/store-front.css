@@ -724,64 +724,6 @@
   }
 }
 
-/* ---------- the GroNext scheme spot ---------- */
-.sf-scheme {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding: 14px 16px;
-  border-left: 6px solid #ffd814;
-  border-radius: 0;
-  background: #232f3e;
-  color: #fff;
-  text-decoration: none;
-}
-.sf-scheme-tag {
-  padding: 3px 8px;
-  border-radius: 3px;
-  background: #ffd814;
-  color: #0f1111;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.sf-scheme-title {
-  flex: 1 1 260px;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 22px;
-}
-.sf-scheme-valid,
-.sf-scheme-more {
-  color: #d5dbdb;
-  font-size: 13px;
-}
-.sf-scheme-go {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: #ffd814;
-  font-size: 14px;
-  font-weight: 700;
-}
-.sf-scheme:hover .sf-scheme-go {
-  text-decoration: underline;
-}
-.sf-scheme:focus-visible {
-  outline: 3px solid #ffd814;
-  outline-offset: 2px;
-}
-@media (min-width: 768px) {
-  .sf-scheme {
-    padding: 18px 28px;
-  }
-  .sf-scheme-title {
-    font-size: 20px;
-  }
-}
-
 /* ---------- Shop by category: Amazon's tiles (brand small, name large, hairline, picture) ---------- */
 .sf-cat-tiles {
   display: grid;
@@ -1163,23 +1105,12 @@
   }
 }
 
-/* the app's card rules (.mod) must not pad or whiten these */
-.page.bs .sf-scheme {
-  padding: 14px 16px;
-  border: 0;
-  border-left: 6px solid #ffd814;
-  border-radius: 0;
-  background: #232f3e;
-}
 .page.bs .sf-feature,
 .page.bs .sf-hero {
   padding: 0;
   border-radius: 0;
 }
 @media (min-width: 768px) {
-  .page.bs .sf-scheme {
-    padding: 18px 28px;
-  }
   /* a range with no product rows (Gaming): a wide picture with its words at the right */
   .page.bs .sf-range.no-rows .sf-banner {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -1194,25 +1125,7 @@
     align-self: end;
   }
 }
-/* the scheme bar's words: white and light grey on navy (16:1 and 11:1), yellow 11:1 */
-.page.bs .sf-scheme,
-.page.bs .sf-scheme:hover,
-.page.bs .sf-scheme .sf-scheme-title {
-  color: #fff;
-}
-.page.bs .sf-scheme .sf-scheme-title {
-  font-weight: 700;
-}
-.page.bs .sf-scheme .sf-scheme-valid,
-.page.bs .sf-scheme .sf-scheme-more {
-  color: #e3e6e6;
-}
-.page.bs .sf-scheme .sf-scheme-go {
-  color: #ffd814;
-}
-.page.bs .sf-scheme .sf-scheme-tag {
-  color: #0f1111;
-}
+
 @media (max-width: 767px) {
   .page.bs .sf-hero-words {
     bottom: 66px;
@@ -1226,4 +1139,125 @@
 /* a phone: two product rows under each section's picture, as the Amazon app */
 .sf-range .sf-row:nth-child(n + 3) {
   display: none;
+}
+/* a phone: a long group name ("Air conditioners") wraps to two lines, never cut */
+@media (max-width: 767px) {
+  .sf-cat-name {
+    display: -webkit-box;
+    font-size: 18px;
+    line-height: 22px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .sf-cat-foot {
+    padding: 8px 10px 10px;
+    font-size: 12px;
+  }
+  .sf-cat-go {
+    white-space: nowrap;
+  }
+}
+/* the mosaic's words: white over a dark fade (the app's link colour must not reach them) */
+.page.bs .sf-mtile,
+.page.bs .sf-mtile .sf-mtile-words,
+.page.bs .sf-mtile .sf-mtile-head,
+.page.bs .sf-mtile .sf-mtile-sub {
+  color: #fff;
+}
+.page.bs .sf-mtile::after {
+  z-index: 1;
+  inset: 35% 0 0;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.68));
+}
+.page.bs .sf-mtile .sf-mtile-words,
+.page.bs .sf-mtile .sf-mtile-go {
+  z-index: 2;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+.page.bs .sf-mtile .sf-mtile-go {
+  color: #0f1111;
+  text-shadow: none;
+}
+
+/* ---------- the GroNext scheme card (owner 27-11: a calm Amazon promo card, not a band) ---------- */
+.page.bs .sf-scheme {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  color: #0f1111;
+  text-decoration: none;
+}
+.sf-scheme-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  background: #f0f2f2;
+  color: #0f1111;
+}
+.sf-scheme-text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.page.bs .sf-scheme-label,
+.page.bs .sf-scheme-valid {
+  color: #565959;
+  font-size: 13px;
+  line-height: 18px;
+}
+.page.bs .sf-scheme-title {
+  color: #0f1111;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 21px;
+}
+.page.bs .sf-scheme-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: #007185;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.page.bs .sf-scheme:hover .sf-scheme-go {
+  color: #c7511f;
+  text-decoration: underline;
+}
+.page.bs .sf-scheme:focus-visible {
+  outline: 2px solid #007185;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .page.bs .sf-scheme {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+  }
+  .sf-scheme-ic {
+    width: 48px;
+    height: 48px;
+  }
+  .sf-scheme-text {
+    flex-basis: calc(100% - 60px);
+  }
+  .page.bs .sf-scheme-go {
+    margin-left: 60px;
+  }
+}
+@media (min-width: 768px) {
+  .page.bs .sf-scheme {
+    padding: 16px 24px;
+  }
+  .page.bs .sf-scheme-title {
+    font-size: 18px;
+    line-height: 24px;
+  }
 }

@@ -356,6 +356,9 @@ export function SchemeSpot({
   if (!top) return null;
   const m = letterMeta(top);
   const tag = SCHEME_TAG;
+  const line = [m.valid, items.length > 1 ? `+${items.length - 1} more` : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <Pressable
       accessibilityRole="link"
@@ -363,18 +366,15 @@ export function SchemeSpot({
       onPress={() => onOpen(top.id)}
       style={b.scheme}
     >
-      <View style={b.schemeTag}>
-        <Text style={b.schemeTagText}>{tag.toUpperCase()}</Text>
+      <View style={b.schemeIc}>
+        <Icon name="percent" size={24} color="#0F1111" />
       </View>
-      <Text style={b.schemeTitle} numberOfLines={2}>
-        {top.title}
-      </Text>
-      <View style={b.schemeFoot}>
-        <Text style={b.schemeValid}>
-          {[m.valid, items.length > 1 ? `+${items.length - 1} more` : null]
-            .filter(Boolean)
-            .join(' · ')}
+      <View style={b.schemeText}>
+        <Text style={b.schemeLabel}>{tag}</Text>
+        <Text style={b.schemeTitle} numberOfLines={2}>
+          {top.title}
         </Text>
+        {line !== '' && <Text style={b.schemeLabel}>{line}</Text>}
         <Text style={b.schemeGo}>Read the letter ›</Text>
       </View>
     </Pressable>
@@ -422,7 +422,7 @@ export function CategoryTiles({
               </Text>
               <Text
                 style={b.ctTileName}
-                numberOfLines={1}
+                numberOfLines={2}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
               >
@@ -1291,26 +1291,33 @@ const b = StyleSheet.create({
     textShadowRadius: 8,
   },
   heroInk: { color: '#0F1111', textAlign: 'left', textShadowRadius: 0 },
+  // owner 27-11: a calm white promo card (Amazon's), never a dark band
   scheme: {
-    gap: 6,
-    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
     paddingHorizontal: 14,
-    borderLeftWidth: 6,
-    borderLeftColor: '#FFD814',
-    backgroundColor: '#232F3E',
+    backgroundColor: t.cardBg,
   },
-  schemeTag: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 3,
-    backgroundColor: '#FFD814',
+  schemeIc: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F0F2F2',
   },
-  schemeTagText: { fontFamily: fontFamily.bold, fontSize: 11, color: '#0F1111' },
-  schemeTitle: { fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 22, color: '#FFFFFF' },
-  schemeFoot: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  schemeValid: { flex: 1, fontFamily: fontFamily.regular, fontSize: 13, color: '#D5DBDB' },
-  schemeGo: { fontFamily: fontFamily.bold, fontSize: 14, color: '#FFD814' },
+  schemeText: { flex: 1, minWidth: 0, gap: 2 },
+  schemeLabel: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: '#565959' },
+  schemeTitle: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 21, color: '#0F1111' },
+  schemeGo: {
+    marginTop: 4,
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    lineHeight: 19,
+    color: az.link,
+  },
   ctTiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 12 },
   ctTile: { width: '48%', flexGrow: 1 },
   ctTileHead: {
@@ -1323,8 +1330,8 @@ const b = StyleSheet.create({
   ctTileBrand: { fontFamily: fontFamily.regular, fontSize: 11, color: '#0F1111' },
   ctTileName: {
     fontFamily: fontFamily.regular,
-    fontSize: 22,
-    lineHeight: 27,
+    fontSize: 19,
+    lineHeight: 23,
     letterSpacing: -0.5,
     color: '#0F1111',
   },
