@@ -36,6 +36,15 @@ export interface ExplainStrings {
   customerView: string;
   copyText: string;
   copied: string;
+  share: string;
+  /** No share sheet for files or text here: the text was copied instead. */
+  sharedByCopy: string;
+  payWithLead: string;
+  billFrom: string;
+  cashbackHead: string;
+  appliesAtPrice: string;
+  ourPriceLabel: string;
+  upiName: string;
   downloadImage: string;
   shareImage: string;
   shareText: string;
@@ -90,6 +99,14 @@ const en: ExplainStrings = {
   customerView: 'What your customer sees',
   copyText: 'Copy text',
   copied: 'Copied',
+  share: 'Share',
+  sharedByCopy: 'Copied. Paste it into WhatsApp or a message.',
+  payWithLead: 'Pay with',
+  billFrom: 'Bill from',
+  cashbackHead: 'Cashback',
+  appliesAtPrice: 'Applies at your price',
+  ourPriceLabel: 'Our price',
+  upiName: 'UPI',
   downloadImage: 'Download image',
   shareImage: 'Share image',
   shareText: 'Share text',
@@ -133,7 +150,7 @@ export const EXPLAIN_STRINGS: Readonly<Record<ExplainLang, ExplainStrings>> = { 
 /** What the explainer needs of an offer (a product page offer or the offer page's offer). */
 export interface ExplainOffer {
   id: string;
-  brand: { name: string };
+  brand: { name: string; slug?: string };
   title: string;
   validTo: string;
   /** A partner-only offer (a dealer incentive) is never explained to a customer. */
@@ -169,11 +186,41 @@ export interface ExplainBenefit {
   text: string;
   /** With a typed price: the slab that bill reaches ("For this bill: ₹2,500 cashback"). */
   applies: string | null;
+  /** The card's parts (the sentence in `text` says the same): who to pay with, the slabs, the end. */
+  parts: ExplainParts | null;
+}
+
+export interface ExplainSlab {
+  /** "₹39,999", or null when any bill gets it. */
+  bill: string | null;
+  /** "₹1,500" or "12%". */
+  cashback: string;
+  /** The dealer's typed price reaches this slab. */
+  applies: boolean;
+}
+
+export interface ExplainParts {
+  /** "Pay with", "Pay by card", "Pay by UPI", "Low-cost EMI". */
+  lead: string;
+  /** The banks as the offer names them (card cashback and EMI); empty for UPI. */
+  banks: string[];
+  upi: boolean;
+  /** Cashback slabs; empty for an EMI. */
+  slabs: ExplainSlab[];
+  /** "(12% cashback up to ₹5,000)": the brand's UPI note. */
+  note: string | null;
+  /** "till 30 Nov" when this ends before the others. */
+  till: string | null;
+  /** EMI only: "3, 6 or 9 months" and "on the same bank cards". */
+  months: string | null;
+  on: string | null;
 }
 
 export interface ExplainView {
   lang: ExplainLang;
   brand: string;
+  /** The catalogue slug of the brand when one brand is explained (for its logo). */
+  brandSlug: string | null;
   product: { name: string; photoId: string | null } | null;
   /** "Offers from HP" with a product; the offer's title without one. */
   heading: string;
@@ -182,6 +229,8 @@ export interface ExplainView {
   terms: string;
   /** The dealer's price, only when "Show my price" is on. */
   price: string | null;
+  /** The same price alone ("₹65,000") with its label, for the price block. */
+  priceBlock: { label: string; amount: string } | null;
   askAt: string | null;
   /** For the dealer only (never in the customer view, the text or the image). */
   dealerNote: string[];
@@ -317,8 +366,9 @@ export function explainOffers(input: ExplainInput): ExplainView {
   ];
   const ends = lines.map((x) => x.end);
   const last = ends.length > 0 ? ends.reduce((a, b) => (b > a ? b : a)) : null;
-  const tillOf = (end: string) =>
-    last !== null && end < last ? ` (${s.till(day(s, end, false))})` : '';
+  const tillPlain = (end: string): string | null =>
+    last !== null && end < last ? s.till(day(s, end, false)) : null;
+  const tillOf = (end: string) => (tillPlain(end) !== null ? ` (${tillPlain(end)})` : '');
 
   const benefits: ExplainBenefit[] = [];
   const dealerNote: string[] = [];
@@ -332,6 +382,8 @@ export function explainOffers(input: ExplainInput): ExplainView {
         : g.banks.length > 0
           ? s.payWith(s.cards(s.orList(g.banks)))
           : s.payByCard;
+    const leadShort =
+      g.kind === 'upi' ? s.payByUpi : g.banks.length > 0 ? s.payWithLead : s.payByCard;
     let text = `${lead}: ${s.getCashback(what(g, first.value))}`;
     if (first.bill > 0) text += ` ${s.onBillsFrom(money(first.bill))}`;
     if (rest.length > 0)
@@ -340,6 +392,7 @@ export function explainOffers(input: ExplainInput): ExplainView {
     text += tillOf(g.end);
 
     let applies: string | null = null;
+    let reachedBill = -1;
     if (price !== null) {
       const reached = g.slabs.filter((x) => x.bill <= price).at(-1);
       const how = !qualify
@@ -350,6 +403,7 @@ export function explainOffers(input: ExplainInput): ExplainView {
             ? s.withCards(s.cards(s.orList(g.banks)))
             : '';
       if (reached) {
+        reachedBill = reached.bill;
         applies = s.forThisBill(what(g, reached.value));
         dealerNote.push(s.atYourPrice(what(g, reached.value), how));
       } else
@@ -363,6 +417,20 @@ export function explainOffers(input: ExplainInput): ExplainView {
       offerId: g.offerId,
       text,
       applies,
+      parts: {
+        lead: leadShort,
+        banks: g.kind === 'card' ? g.banks : [],
+        upi: g.kind === 'upi',
+        slabs: g.slabs.map((x) => ({
+          bill: x.bill > 0 ? money(x.bill) : null,
+          cashback: what(g, x.value),
+          applies: x.bill === reachedBill,
+        })),
+        note: g.note,
+        till: tillPlain(g.end),
+        months: null,
+        on: null,
+      },
     });
   }
 
@@ -387,12 +455,23 @@ export function explainOffers(input: ExplainInput): ExplainView {
         months.length > 0 ? s.months(s.orList(months.map(String))) : null,
         on,
       ) + tillOf(end);
+    const specific = banks.length > 0 && !cardBankKeys.has(bankKey(banks));
     benefits.push({
       key: `emi|${text}`,
       kind: 'emi',
       offerId: emi[0]!.offerId,
       text,
       applies: null,
+      parts: {
+        lead: s.emiLabel[type],
+        banks: specific ? banks : [],
+        upi: false,
+        slabs: [],
+        note: null,
+        till: tillPlain(end),
+        months: months.length > 0 ? s.months(s.orList(months.map(String))) : null,
+        on,
+      },
     });
   }
 
@@ -405,7 +484,14 @@ export function explainOffers(input: ExplainInput): ExplainView {
     if (counted || t === '' || NO_PRICE_WORDS.test(t) || seen.has(t.toLowerCase())) continue;
     seen.add(t.toLowerCase());
     const text = t + tillOf(x.end);
-    benefits.push({ key: `other|${text}`, kind: 'other', offerId: x.offerId, text, applies: null });
+    benefits.push({
+      key: `other|${text}`,
+      kind: 'other',
+      offerId: x.offerId,
+      text,
+      applies: null,
+      parts: null,
+    });
   }
 
   const firm = (input.firmName ?? '').trim();
@@ -413,6 +499,7 @@ export function explainOffers(input: ExplainInput): ExplainView {
   return {
     lang,
     brand: brandText,
+    brandSlug: brands.length === 1 ? (offers[0]?.brand.slug ?? null) : null,
     product: input.product
       ? { name: input.product.name, photoId: input.product.photo?.id ?? null }
       : null,
@@ -424,29 +511,14 @@ export function explainOffers(input: ExplainInput): ExplainView {
     valid: last !== null ? s.validTill(day(s, last, true)) : null,
     terms: s.terms(brandText),
     price: input.showPrice === true && price !== null ? s.ourPrice(money(price)) : null,
+    priceBlock:
+      input.showPrice === true && price !== null
+        ? { label: s.ourPriceLabel, amount: money(price) }
+        : null,
     askAt: input.showFirm !== false && firm !== '' ? s.askAt(firm) : null,
     dealerNote,
     offerIds: [...new Set(offers.map((o) => o.id))],
   };
-}
-
-export type ExplainBlockRole =
-  'brand' | 'title' | 'heading' | 'benefit' | 'applies' | 'price' | 'valid' | 'terms' | 'shop';
-
-/** The customer view as lines in order: the image card (web canvas, phone SVG) draws these. */
-export function explainImageBlocks(v: ExplainView): { role: ExplainBlockRole; text: string }[] {
-  const out: { role: ExplainBlockRole; text: string }[] = [{ role: 'brand', text: v.brand }];
-  out.push({ role: 'title', text: v.product?.name ?? v.heading });
-  if (v.product) out.push({ role: 'heading', text: v.heading });
-  for (const b of v.benefits) {
-    out.push({ role: 'benefit', text: b.text });
-    if (b.applies) out.push({ role: 'applies', text: b.applies });
-  }
-  if (v.price) out.push({ role: 'price', text: v.price });
-  if (v.valid) out.push({ role: 'valid', text: v.valid });
-  out.push({ role: 'terms', text: v.terms });
-  if (v.askAt) out.push({ role: 'shop', text: v.askAt });
-  return out;
 }
 
 /** The text version for WhatsApp (*bold*, bullets). Never the dealer's note. */
@@ -455,7 +527,8 @@ export function explainShareText(v: ExplainView): string {
   if (v.product) out.push(`${v.heading}:`);
   for (const b of v.benefits) {
     out.push(`• ${b.text}`);
-    if (b.applies) out.push(`   ${b.applies}`);
+    // one slab: the line above already says it; several: say which one this bill reaches
+    if (b.applies && (b.parts?.slabs.length ?? 0) > 1) out.push(`   ${b.applies}`);
   }
   if (v.price) out.push(v.price);
   if (v.valid) out.push(v.valid);

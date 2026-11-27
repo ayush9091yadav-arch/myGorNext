@@ -1,18 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
-import Svg, { Circle, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import Svg, { Circle, Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
 import {
   EXPLAIN_STRINGS,
   OfferResponse,
   ProductResponse,
+  CARD_W,
+  bankLogo,
+  brandLogo,
+  brandLogoPath,
   customerOffers,
-  explainImageBlocks,
   explainOffers,
   explainShareText,
+  layoutExplainCard,
   offerPath,
   productPath,
-  wrapWords,
-  type ExplainBlockRole,
+  upiLogo,
+  type CardOp,
+  type ExplainBenefit,
   type ExplainOffer,
   type ExplainView,
 } from '@mygronext/shared';
@@ -24,6 +38,7 @@ import { fontFamily, r, t } from '../theme';
 import { recordUsage } from '../usage';
 import { base64ToBytes, bytesToBase64 } from './base64';
 import { m_ } from './ShopScreens';
+import { BrandLogo } from './BrandLogo';
 import { BackRow, CatalogueNotice, Photo } from './ui';
 import type { ShopNav, ShopRoute } from './model';
 
@@ -101,7 +116,7 @@ function Explainer({
   const [showPrice, setShowPrice] = useState(false);
   const [showFirm, setShowFirm] = useState(true);
   const [msg, setMsg] = useState('');
-  const [card, setCard] = useState<{ photo: string | null } | null>(null);
+  const [card, setCard] = useState<{ photo: string | null; logo: string | null } | null>(null);
   const svg = useRef<SvgShot | null>(null);
   const v = useMemo(
     () =>
@@ -132,14 +147,20 @@ function Explainer({
   const shareImg = useCallback(async () => {
     setMsg('');
     let photo: string | null = null;
+    let logo: string | null = null;
     if (v.product?.photoId) {
       const b = await requestBytes(
-        `/catalogue/photos/${encodeURIComponent(v.product.photoId)}?size=thumb`,
+        `/catalogue/photos/${encodeURIComponent(v.product.photoId)}?size=full`,
         'image/*',
       );
       if (b.ok) photo = `data:image/jpeg;base64,${bytesToBase64(b.bytes)}`;
     }
-    setCard({ photo }); // mounts the SVG; onLayout below takes the picture
+    const kit = v.brandSlug ? brandLogo(v.brandSlug) : null;
+    if (kit) {
+      const b = await requestBytes(brandLogoPath(kit.key, 'png'), 'image/png');
+      if (b.ok) logo = `data:image/png;base64,${bytesToBase64(b.bytes)}`;
+    }
+    setCard({ photo, logo }); // mounts the SVG; onLayout below takes the picture
   }, [v]);
 
   const snap = useCallback(() => {
@@ -169,7 +190,7 @@ function Explainer({
       card={
         card && (
           <View style={x_.offscreen} pointerEvents="none" onLayout={snap}>
-            <ExplainCardSvg v={v} photo={card.photo} innerRef={svg} />
+            <ExplainCardSvg v={v} photo={card.photo} logo={card.logo} innerRef={svg} />
           </View>
         )
       }
@@ -245,7 +266,7 @@ export function ExplainBody({
           onPress={onShareImage}
           style={({ pressed }) => [x_.btn, x_.btnMain, pressed && x_.btnMainOn]}
         >
-          <Text style={x_.btnText}>{S.shareImage}</Text>
+          <Text style={x_.btnText}>{S.share}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -277,30 +298,133 @@ function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   );
 }
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** One bank (or UPI) as a logo chip (the name is its label); no logo: the name as text. */
+function Chip({ name, upi }: { name: string; upi?: boolean }) {
+  const logo = upi ? upiLogo() : bankLogo(name);
+  if (!logo)
+    return (
+      <View style={x_.chip}>
+        <Text style={x_.chipText}>{name}</Text>
+      </View>
+    );
+  return (
+    <View style={x_.chip}>
+      <Image
+        source={{ uri: logo.uri }}
+        accessibilityLabel={name}
+        style={{ height: 24, width: Math.round(24 * logo.aspect), maxWidth: 110 }}
+        resizeMode="contain"
+      />
+    </View>
+  );
+}
+
+function BenefitRow({ b }: { b: ExplainBenefit }) {
+  const pt = b.parts;
+  if (pt === null)
+    return (
+      <View style={[x_.row, x_.rowPlain]}>
+        <View style={x_.dot}>
+          <Icon name="check" size={12} color={t.btnText} />
+        </View>
+        <Text style={x_.benefitText}>{b.text}</Text>
+      </View>
+    );
+  const chips =
+    pt.upi || pt.banks.length > 0 ? (
+      <View style={x_.chips} accessibilityLabel={pt.lead}>
+        {pt.upi ? <Chip name={S.upiName} upi /> : pt.banks.map((n) => <Chip key={n} name={n} />)}
+      </View>
+    ) : null;
+  if (b.kind === 'emi')
+    return (
+      <View style={[x_.row, x_.rowEmi]}>
+        <View style={x_.emiBadge}>
+          <Text style={x_.emiBadgeText}>EMI</Text>
+        </View>
+        <View style={x_.emiBody}>
+          <Text style={x_.emiTitle}>{pt.lead}</Text>
+          {pt.months && <Text style={x_.emiMonths}>{pt.months}</Text>}
+          {chips ?? (pt.on && <Text style={x_.sub}>{pt.on}</Text>)}
+          {pt.till && <Text style={x_.till}>{cap(pt.till)}</Text>}
+        </View>
+      </View>
+    );
+  const tag = (
+    <View style={x_.tag}>
+      <Icon name="check" size={11} color={t.btnText} />
+      <Text style={x_.tagText}>{S.appliesAtPrice}</Text>
+    </View>
+  );
+  const multi = pt.slabs.length > 1;
+  return (
+    <View style={x_.row}>
+      <Text style={x_.lead}>{pt.lead}</Text>
+      {chips}
+      {multi ? (
+        <View>
+          <View style={x_.slabHead}>
+            <Text style={x_.slabHeadText}>{S.billFrom.toUpperCase()}</Text>
+            <Text style={x_.slabHeadText}>{S.cashbackHead.toUpperCase()}</Text>
+          </View>
+          {pt.slabs.map((sl) => (
+            <View key={`${sl.bill}|${sl.cashback}`} style={[x_.slab, sl.applies && x_.slabOn]}>
+              <Text style={x_.slabBill}>{sl.bill}</Text>
+              {sl.applies && tag}
+              <Text style={x_.slabAmount}>{sl.cashback}</Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        pt.slabs[0] && (
+          <View style={x_.one}>
+            <Text style={x_.amount}>
+              {pt.slabs[0].cashback}{' '}
+              <Text style={x_.amountSub}>{S.cashbackHead.toLowerCase()}</Text>
+            </Text>
+            {pt.slabs[0].bill && <Text style={x_.sub}>{S.onBillsFrom(pt.slabs[0].bill)}</Text>}
+            {pt.slabs[0].applies && tag}
+          </View>
+        )
+      )}
+      {pt.note && <Text style={x_.sub}>{pt.note}</Text>}
+      {pt.till && <Text style={x_.till}>{cap(pt.till)}</Text>}
+    </View>
+  );
+}
+
 /** What the customer sees (the image and the text carry the same). */
 export function CustomerCard({ v }: { v: ExplainView }) {
+  const kit = v.brandSlug ? brandLogo(v.brandSlug) : null;
   return (
     <View style={x_.card} accessibilityLabel="Customer view">
-      <Text style={x_.brand}>{v.brand}</Text>
-      {v.product && (
+      <View style={x_.brandRow}>
+        {kit ? (
+          <BrandLogo slug={v.brandSlug!} box={{ w: 150, h: 40 }} fill={0.6} />
+        ) : (
+          <Text style={x_.brand}>{v.brand}</Text>
+        )}
+      </View>
+      {v.product ? (
         <View style={x_.top}>
-          <Photo id={v.product.photoId} style={x_.photo} />
+          <Photo id={v.product.photoId} size="full" style={x_.photo} />
           <Text style={x_.name}>{v.product.name}</Text>
         </View>
+      ) : (
+        <Text style={x_.name}>{v.heading}</Text>
       )}
-      <Text style={x_.heading}>{v.heading}</Text>
+      {v.product && <Text style={x_.heading}>{v.heading}</Text>}
       {v.benefits.map((b) => (
-        <View key={b.key} style={x_.benefit}>
-          <View style={x_.dot}>
-            <Icon name="check" size={12} color={t.btnText} />
-          </View>
-          <View style={x_.benefitBody}>
-            <Text style={x_.benefitText}>{b.text}</Text>
-            {b.applies && <Text style={x_.applies}>{b.applies}</Text>}
-          </View>
-        </View>
+        <BenefitRow key={b.key} b={b} />
       ))}
-      {v.price && <Text style={x_.ourPrice}>{v.price}</Text>}
+      {v.priceBlock && (
+        <View style={x_.priceBlock}>
+          <Text style={x_.priceLabel2}>{v.priceBlock.label}</Text>
+          <Text style={x_.priceAmount}>{v.priceBlock.amount}</Text>
+        </View>
+      )}
       {v.valid && <Text style={x_.valid}>{v.valid}</Text>}
       <Text style={x_.terms}>{v.terms}</Text>
       {v.askAt && <Text style={x_.shop}>{v.askAt}</Text>}
@@ -308,95 +432,55 @@ export function CustomerCard({ v }: { v: ExplainView }) {
   );
 }
 
-// ---- the image card: an SVG, turned into a PNG on the phone ----
+// ---- the image card: an SVG (the layout is shared with the web), turned into a PNG ----
 
-export const CARD_W = 1080;
-const PAD = 64;
-const PHOTO = 360;
-const ROLE: Record<ExplainBlockRole, { size: number; weight: string; color: string; gap: number }> =
-  {
-    brand: { size: 40, weight: '800', color: t.btnText, gap: 20 },
-    title: { size: 44, weight: '700', color: t.btnText, gap: 16 },
-    heading: { size: 30, weight: '600', color: t.ink600, gap: 28 },
-    benefit: { size: 34, weight: '500', color: t.btnText, gap: 10 },
-    applies: { size: 32, weight: '700', color: t.btnText, gap: 22 },
-    price: { size: 34, weight: '700', color: t.btnText, gap: 18 },
-    valid: { size: 30, weight: '600', color: t.ink700, gap: 12 },
-    terms: { size: 26, weight: '400', color: t.ink600, gap: 22 },
-    shop: { size: 34, weight: '700', color: t.btnText, gap: 0 },
-  };
+export { CARD_W };
 
-export interface CardLine {
-  role: ExplainBlockRole;
-  text: string;
-  x: number;
-  y: number;
-  size: number;
-  weight: string;
-  color: string;
-}
+/** The phone has no text measure: an average glyph width by weight. */
+const measure = (text: string, size: number, weight: number): number =>
+  text.length * size * (weight >= 700 ? 0.58 : 0.54);
 
-/**
- * Where every line of the card goes (pure, for the SVG and the tests): wrapped by an average
- * glyph width (an SVG has no text measure), the photo under the brand when there is one.
- */
+const PALETTE = {
+  bg: t.cardBg,
+  band: t.btnPrimary,
+  text: t.btnText,
+  muted: t.ink600,
+  border: t.line200,
+  rowBg: t.cardBg,
+  gold: t.btnPrimary,
+  goldSoft: t.noteBg,
+  goldText: t.btnText,
+  green: t.btnBuy,
+  onGreen: t.btnText,
+};
+
+/** The card's steps (pure, for the SVG and the tests). */
 export function explainCardLayout(
   v: ExplainView,
   hasPhoto: boolean,
-): {
-  lines: CardLine[];
-  marks: { kind: 'dot' | 'band'; y: number; h: number }[];
-  photoY: number | null;
-  height: number;
-} {
-  const inner = CARD_W - PAD * 2;
-  const lines: CardLine[] = [];
-  const marks: { kind: 'dot' | 'band'; y: number; h: number }[] = [];
-  let y = PAD + 12;
-  let photoY: number | null = null;
-  for (const b of explainImageBlocks(v)) {
-    const st = ROLE[b.role];
-    const indent = b.role === 'benefit' || b.role === 'applies' ? 48 : 0;
-    const width = inner - indent - (b.role === 'applies' ? 24 : 0);
-    const wrapped = wrapWords(b.text, Math.max(10, Math.floor(width / (st.size * 0.53))));
-    const lh = Math.round(st.size * 1.35);
-    if (b.role === 'benefit') marks.push({ kind: 'dot', y: y + st.size / 2 + 2, h: 10 });
-    if (b.role === 'applies') {
-      marks.push({ kind: 'band', y, h: wrapped.length * lh + 16 });
-      y += 8;
-    }
-    for (const text of wrapped) {
-      lines.push({
-        role: b.role,
-        text,
-        x: PAD + indent + (b.role === 'applies' ? 12 : 0),
-        y: y + st.size, // SVG text sits on its baseline
-        size: st.size,
-        weight: st.weight,
-        color: st.color,
-      });
-      y += lh;
-    }
-    y += st.gap + (b.role === 'applies' ? 8 : 0);
-    if (b.role === 'brand' && hasPhoto) {
-      photoY = y;
-      y += PHOTO + 24;
-    }
-  }
-  return { lines, marks, photoY, height: y + PAD };
+  hasLogo = false,
+): { ops: CardOp[]; height: number } {
+  const kit = v.brandSlug ? brandLogo(v.brandSlug) : null;
+  return layoutExplainCard(v, {
+    measure,
+    palette: PALETTE,
+    photoAspect: hasPhoto ? 1 : null,
+    brandAspect: hasLogo && kit ? kit.aspect : null,
+  });
 }
 
 export function ExplainCardSvg({
   v,
   photo,
+  logo = null,
   innerRef,
 }: {
   v: ExplainView;
   photo: string | null;
+  logo?: string | null;
   innerRef?: React.Ref<SvgShot>;
 }) {
-  const L = explainCardLayout(v, photo !== null);
-  const inner = CARD_W - PAD * 2;
+  const L = explainCardLayout(v, photo !== null, logo !== null);
   return (
     <Svg
       ref={innerRef as never}
@@ -405,40 +489,64 @@ export function ExplainCardSvg({
       viewBox={`0 0 ${CARD_W} ${L.height}`}
     >
       <Rect x={0} y={0} width={CARD_W} height={L.height} fill={t.cardBg} />
-      <Rect x={0} y={0} width={CARD_W} height={12} fill={t.btnPrimary} />
-      {L.photoY !== null && photo && (
-        <>
-          <Rect x={PAD} y={L.photoY} width={inner} height={PHOTO} fill={t.photoBg} />
-          <SvgImage
-            href={photo}
-            x={PAD + 20}
-            y={L.photoY + 20}
-            width={inner - 40}
-            height={PHOTO - 40}
-            preserveAspectRatio="xMidYMid meet"
-          />
-        </>
-      )}
-      {L.marks.map((m, i) =>
-        m.kind === 'dot' ? (
-          <Circle key={i} cx={PAD + 14} cy={m.y} r={m.h} fill={t.btnBuy} />
-        ) : (
-          <Rect key={i} x={PAD + 48} y={m.y} width={inner - 48} height={m.h} fill={t.gold400} />
-        ),
-      )}
-      {L.lines.map((l, i) => (
-        <SvgText
-          key={i}
-          x={l.x}
-          y={l.y}
-          fontSize={l.size}
-          fontWeight={l.weight}
-          fontFamily={fontFamily.regular}
-          fill={l.color}
-        >
-          {l.text}
-        </SvgText>
-      ))}
+      {L.ops.map((o, i) => {
+        if (o.t === 'rect')
+          return (
+            <Rect
+              key={i}
+              x={o.x}
+              y={o.y}
+              width={o.w}
+              height={o.h}
+              rx={o.r}
+              fill={o.fill ?? 'none'}
+              stroke={o.stroke ?? 'none'}
+              strokeWidth={o.stroke ? 2 : 0}
+            />
+          );
+        if (o.t === 'text')
+          return (
+            <SvgText
+              key={i}
+              x={o.x}
+              y={o.y}
+              fontSize={o.size}
+              fontWeight={String(o.weight)}
+              fontFamily={fontFamily.regular}
+              fill={o.fill}
+              textAnchor={o.anchor}
+            >
+              {o.text}
+            </SvgText>
+          );
+        if (o.t === 'image') {
+          const href = o.slot === 'photo' ? photo : o.slot === 'brand' ? logo : o.href;
+          return href ? (
+            <SvgImage
+              key={i}
+              href={href}
+              x={o.x}
+              y={o.y}
+              width={o.w}
+              height={o.h}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          ) : null;
+        }
+        return (
+          <Fragment key={i}>
+            <Circle cx={o.cx} cy={o.cy} r={o.r} fill={o.fill} />
+            <Path
+              d={`M ${o.cx - o.r * 0.42} ${o.cy + o.r * 0.02} L ${o.cx - o.r * 0.1} ${o.cy + o.r * 0.36} L ${o.cx + o.r * 0.46} ${o.cy - o.r * 0.3}`}
+              stroke={o.stroke}
+              strokeWidth={Math.max(2, o.r / 4)}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </Fragment>
+        );
+      })}
     </Svg>
   );
 }
@@ -499,7 +607,7 @@ const x_ = StyleSheet.create({
   boxOn: { borderColor: t.btnPrimaryPressed, backgroundColor: t.btnPrimary },
   tickText: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink900 },
   card: {
-    gap: 10,
+    gap: 12,
     padding: 16,
     paddingTop: 18,
     borderTopWidth: 6,
@@ -507,47 +615,109 @@ const x_ = StyleSheet.create({
     borderRadius: r.card,
     backgroundColor: t.cardBg,
   },
-  brand: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    borderWidth: 2,
-    borderColor: t.ink900,
-    borderRadius: 6,
-    fontFamily: fontFamily.bold,
-    fontSize: 18,
-    letterSpacing: 0.6,
-    color: t.ink900,
+  brandRow: { minHeight: 40, justifyContent: 'center' },
+  brand: { fontFamily: fontFamily.bold, fontSize: 22, letterSpacing: 0.4, color: t.ink900 },
+  top: { gap: 8 },
+  photo: { width: '100%', height: 220, backgroundColor: t.cardBg },
+  name: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: t.ink900 },
+  heading: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink600 },
+  row: {
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: t.line200,
+    backgroundColor: t.cardBg,
   },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  photo: { width: 88, height: 88, borderRadius: 8 },
-  name: { flex: 1, fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 23, color: t.ink900 },
-  heading: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink700 },
-  benefit: { flexDirection: 'row', gap: 8 },
+  rowPlain: { flexDirection: 'row', alignItems: 'flex-start' },
+  rowEmi: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  lead: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink600 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    height: 40,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: t.line200,
+    backgroundColor: '#ffffff',
+  },
+  chipText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
+  one: { alignItems: 'flex-start', gap: 2 },
+  amount: { fontFamily: fontFamily.bold, fontSize: 26, lineHeight: 32, color: t.ink900 },
+  amountSub: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink600 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  till: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink600 },
+  slabHead: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 4 },
+  slabHeadText: { fontFamily: fontFamily.bold, fontSize: 11, letterSpacing: 0.4, color: t.ink600 },
+  slab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 9,
+    borderTopWidth: 1,
+    borderTopColor: t.line200,
+  },
+  slabOn: {
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    borderTopColor: 'transparent',
+    backgroundColor: t.noteBg,
+  },
+  slabBill: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  slabAmount: { fontFamily: fontFamily.bold, fontSize: 20, color: t.ink900 },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: t.btnPrimary,
+  },
+  tagText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.btnText },
+  emiBadge: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    backgroundColor: t.btnPrimary,
+  },
+  emiBadgeText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.btnText },
+  emiBody: { flex: 1, gap: 6 },
+  emiTitle: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  emiMonths: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink600 },
   dot: {
     width: 22,
     height: 22,
     marginTop: 1,
+    marginRight: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 11,
     backgroundColor: t.btnBuy,
   },
-  benefitBody: { flex: 1, gap: 6 },
-  benefitText: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: t.ink900 },
-  applies: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    overflow: 'hidden',
-    backgroundColor: t.gold400,
-    fontFamily: fontFamily.bold,
-    fontSize: 14,
+  benefitText: {
+    flex: 1,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 22,
     color: t.ink900,
   },
-  ourPrice: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
-  valid: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink700 },
+  priceBlock: {
+    gap: 2,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: t.btnPrimaryPressed,
+    backgroundColor: t.noteBg,
+  },
+  priceLabel2: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
+  priceAmount: { fontFamily: fontFamily.bold, fontSize: 28, lineHeight: 34, color: t.ink900 },
+  valid: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   terms: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   shop: {
     paddingTop: 10,

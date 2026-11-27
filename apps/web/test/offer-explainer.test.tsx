@@ -111,10 +111,16 @@ describe('Ruling 416: Explain to customer (web)', () => {
     const { dialog } = await openProduct('owner');
     const card = within(dialog.getByRole('article', { name: 'Customer view' }));
     expect(card.getByRole('heading', { name: 'HP Victus 15 Gaming Laptop' })).toBeTruthy();
-    expect(customerText()).toContain(
-      'Pay with Axis Bank, HDFC Bank or SBI Card: get ₹1,500 cashback on bills from ₹39,999 (₹2,500 from ₹59,999, ₹4,000 from ₹89,999)',
-    );
-    expect(customerText()).toContain('No-cost EMI for 3, 6 or 9 months on listed bank cards');
+    // the offer as a row: "Pay with", the banks as logo chips (alt = name), a slab table
+    expect(customerText()).toContain('Pay with');
+    const chips = card.getAllByRole('img').map((i) => i.getAttribute('alt'));
+    expect(chips.filter((a) => a !== 'HP logo')).toEqual(['Axis Bank', 'HDFC Bank', 'SBI Card']);
+    expect(card.getByRole('table')).toBeTruthy();
+    for (const x of ['Bill from', '₹39,999', '₹1,500', '₹59,999', '₹2,500', '₹89,999', '₹4,000'])
+      expect(customerText()).toContain(x);
+    expect(customerText()).toContain('No-cost EMI');
+    expect(customerText()).toContain('3, 6 or 9 months');
+    expect(customerText()).toContain('on listed bank cards');
     expect(customerText()).toContain('Valid till 30 Nov 2026');
     expect(customerText()).toContain('Offer by HP. Terms by the brand and bank apply.');
     expect(customerText()).toContain('Ask at Shree Traders');
@@ -128,10 +134,13 @@ describe('Ruling 416: Explain to customer (web)', () => {
     const { user, dialog } = await openProduct('owner');
     await user.type(dialog.getByLabelText('Your selling price ₹'), '65,000');
     expect(dialog.getByText('At your price, the customer gets ₹2,500 cashback.')).toBeTruthy();
-    expect(customerText()).toContain('For this bill: ₹2,500 cashback');
+    // the slab is tagged once; no bar repeating the line above
+    expect(customerText().match(/Applies at your price/g)).toHaveLength(1);
+    expect(customerText()).not.toContain('For this bill');
     expect(customerText()).not.toContain('65,000');
     await user.click(dialog.getByLabelText('Show my price'));
-    expect(customerText()).toContain('Our price: ₹65,000');
+    expect(customerText()).toContain('Our price');
+    expect(customerText()).toContain('₹65,000');
     await user.click(dialog.getByLabelText('Add my shop name'));
     expect(customerText()).not.toContain('Shree Traders');
     // Never sent anywhere: no request carried it.
@@ -148,7 +157,7 @@ describe('Ruling 416: Explain to customer (web)', () => {
       await user.click(dialog.getByLabelText('Show my price'));
       const text = screen.getByRole('dialog').textContent ?? '';
       expect(text, role).not.toMatch(/58,123|58123|buy for|net price|effective|you pay/i);
-      expect(text, role).toContain('For this bill: ₹4,000 cashback');
+      expect(text, role).toContain('Applies at your price');
       cleanup();
       clearAccountCache();
     }
@@ -207,10 +216,104 @@ describe('Ruling 416: Explain to customer (web)', () => {
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
     const all = drawn.join(' ');
     expect(all).toContain('HP Victus 15 Gaming Laptop');
-    expect(all).toContain('₹1,500 cashback');
+    expect(all).toContain('₹1,500');
+    expect(all).toContain('Pay with');
+    expect(all).not.toContain('For this bill');
     expect(all).toContain('Ask at Shree Traders');
     expect(all).not.toMatch(/58,123|buy for/i);
     expect(kinds()).toContain(`offer_explain_share:${OID(1)}`);
+  });
+
+  it('buttons in order: Share (yellow), Download image, Copy text', async () => {
+    const { dialog } = await openProduct('owner');
+    const names = dialog
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter((t) => ['Share', 'Download image', 'Copy text'].includes(t ?? ''));
+    expect(names).toEqual(['Share', 'Download image', 'Copy text']);
+  });
+
+  const canvasStubs = () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      new Proxy(
+        { measureText: (t: string) => ({ width: t.length * 18 }) },
+        { get: (o, k) => (k in o ? o[k as keyof typeof o] : () => {}) },
+      ) as unknown as CanvasRenderingContext2D,
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb) {
+      cb(new Blob(['png'], { type: 'image/png' }));
+    });
+    vi.stubGlobal(
+      'Image',
+      class {
+        onerror: (() => void) | null = null;
+        set src(_: string) {
+          setTimeout(() => this.onerror?.(), 0);
+        }
+      },
+    );
+  };
+
+  it('Share hands the picture and the text to the share sheet (Web Share with files)', async () => {
+    canvasStubs();
+    const share = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    const { user, dialog } = await openProduct('owner');
+    await user.click(dialog.getByRole('button', { name: 'Share' }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    const data = (share.mock.calls[0] as unknown[])[0] as { files: File[]; text: string };
+    expect(data.files).toHaveLength(1);
+    expect(data.files[0]!.type).toBe('image/png');
+    expect(data.files[0]!.name).toMatch(/offer\.png$/);
+    expect(data.text).toContain('*HP Victus 15 Gaming Laptop*');
+    expect(data.text).not.toMatch(/58,123|At your price/);
+    await waitFor(() => expect(kinds()).toContain(`offer_explain_share:${OID(1)}`));
+  });
+
+  it('Share without file support shares the text; without sharing at all it copies it and says so', async () => {
+    canvasStubs();
+    const share = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true });
+    const { user, dialog } = await openProduct('owner');
+    await user.click(dialog.getByRole('button', { name: 'Share' }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(Object.keys((share.mock.calls[0] as unknown[])[0] as object).sort()).toEqual([
+      'text',
+      'title',
+    ]);
+  });
+
+  it('Share where the browser cannot share copies the text and says so', async () => {
+    canvasStubs();
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    const write = vi.fn(async () => {});
+    const { user, dialog } = await openProduct('owner');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: write },
+      configurable: true,
+    });
+    await user.click(dialog.getByRole('button', { name: 'Share' }));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    expect(document.querySelector('.xp-msg')?.textContent).toBe(
+      'Copied. Paste it into WhatsApp or a message.',
+    );
+    expect(kinds()).toContain(`offer_explain_share:${OID(1)}`);
+  });
+
+  it('closing the share sheet is not an error and records nothing', async () => {
+    canvasStubs();
+    const share = vi.fn(async () => {
+      throw new DOMException('closed', 'AbortError');
+    });
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    const { user, dialog } = await openProduct('owner');
+    await user.click(dialog.getByRole('button', { name: 'Share' }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(document.querySelector('.xp-msg')?.textContent).toBe('');
+    expect(kinds().filter((k) => k.startsWith('offer_explain_share'))).toEqual([]);
   });
 
   it('a browser without a canvas says so and offers the text', async () => {
@@ -232,7 +335,10 @@ describe('Ruling 416: Explain to customer (web)', () => {
     await user.click(await screen.findByRole('button', { name: 'Explain to customer' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Explain to customer' }));
     expect(customerText()).toContain('Nimbus festive card cashback 1');
-    expect(customerText()).toContain('Pay with Bank One or Bank Two cards: get ₹3,000 cashback');
+    expect(customerText()).toContain('Pay with');
+    expect(customerText()).toContain('Bank One');
+    expect(customerText()).toContain('Bank Two');
+    expect(customerText()).toContain('₹3,000');
     expect(dialog.queryByRole('img')).toBeNull();
     await user.click(dialog.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();

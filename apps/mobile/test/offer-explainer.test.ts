@@ -223,9 +223,14 @@ describe('Ruling 416: the screen', () => {
     const t = textOf(tree);
     expect(t).toContain('Only you see this part');
     expect(t).toContain('HP Victus 15 Gaming Laptop');
-    expect(t).toContain(
-      'Pay with Axis Bank, HDFC Bank or SBI Card: get ₹1,500 cashback on bills from ₹39,999 (₹2,500 from ₹59,999, ₹4,000 from ₹89,999)',
+    // the offer as a row: "Pay with", bank chips (named for the screen reader), the slab table
+    expect(t).toContain('Pay with');
+    for (const x of ['Bill from', '₹39,999', '₹1,500', '₹59,999', '₹2,500', '₹89,999', '₹4,000'])
+      expect(t.replace(/BILL FROM/, 'Bill from')).toContain(x);
+    const labels = all(tree).flatMap((e) =>
+      e.type === 'Image' && e.props.accessibilityLabel ? [String(e.props.accessibilityLabel)] : [],
     );
+    expect(labels).toEqual(['Axis Bank', 'HDFC Bank', 'SBI Card']);
     expect(t).toContain('Valid till 30 Nov 2026');
     expect(t).toContain('Offer by HP. Terms by the brand and bank apply.');
     expect(t).toContain('Ask at Shree Traders');
@@ -238,10 +243,13 @@ describe('Ruling 416: the screen', () => {
   it('a typed price: the dealer note and the slab for this bill; the price only with the tick', () => {
     const t = textOf(body({ price: '65000' }));
     expect(t).toContain('At your price, the customer gets ₹2,500 cashback.');
-    expect(t).toContain('For this bill: ₹2,500 cashback');
+    // the slab for this bill is tagged, not repeated as a bar
+    expect(t.match(/Applies at your price/g)).toHaveLength(1);
+    expect(t).not.toContain('For this bill');
     expect(t).not.toContain('65,000');
     const shown = body({ price: '65000', showPrice: true });
-    expect(textOf(shown)).toContain('Our price: ₹65,000');
+    expect(textOf(shown)).toContain('Our price');
+    expect(textOf(shown)).toContain('₹65,000');
     const tick = pressable(shown, 'Show my price');
     expect(tick?.props.accessibilityState).toEqual({ checked: true });
     expect(textOf(body({ showFirm: false }))).not.toContain('Shree Traders');
@@ -254,11 +262,11 @@ describe('Ruling 416: the screen', () => {
     }
   });
 
-  it('Share image and Share text call their actions', () => {
+  it('Share and Share text call their actions', () => {
     const img = vi.fn();
     const txt = vi.fn();
     const tree = body({}, { onShareImage: img, onShareText: txt });
-    (pressable(tree, 'Share image')?.props.onPress as () => void)();
+    (pressable(tree, 'Share')?.props.onPress as () => void)();
     (pressable(tree, 'Share text')?.props.onPress as () => void)();
     expect([img.mock.calls.length, txt.mock.calls.length]).toEqual([1, 1]);
   });
@@ -276,33 +284,36 @@ describe('Ruling 416: the screen', () => {
 });
 
 describe('Ruling 416: the image card', () => {
-  it('lays out the customer lines (never the dealer note), wrapped to the card', () => {
+  it('lays out the customer card (never the dealer note), logos and slabs in order', () => {
     const v = view({ price: '65000' });
-    const L = xs.explainCardLayout(v, true);
-    const text = L.lines.map((l) => l.text).join(' ');
+    const L = xs.explainCardLayout(v, true, true);
+    const text = L.ops.flatMap((o) => (o.t === 'text' ? [o.text] : [])).join(' ');
     expect(text).toContain('HP Victus 15 Gaming Laptop');
-    expect(text).toContain('For this bill: ₹2,500 cashback');
+    expect(text).toContain('Applies at your price');
+    expect(text).toContain('₹2,500');
     expect(text).toContain('Ask at Shree Traders');
-    expect(text).not.toMatch(/At your price|65,000|58,123/);
-    expect(L.photoY).not.toBeNull();
-    expect(L.height).toBeGreaterThan(600);
-    for (const l of L.lines) expect(l.text.length * l.size * 0.53).toBeLessThanOrEqual(xs.CARD_W);
-    // y only grows
-    const ys = L.lines.map((l) => l.y);
-    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
-    expect(xs.explainCardLayout(v, false).photoY).toBeNull();
+    expect(text).not.toMatch(/At your price|65,000|58,123|For this bill/);
+    const slots = L.ops.flatMap((o) => (o.t === 'image' ? [o.slot] : []));
+    expect(slots).toEqual(expect.arrayContaining(['photo', 'bank']));
+    expect(L.height).toBeGreaterThan(700);
+    // y only grows for the text lines of the card, left to right within the card
+    for (const o of L.ops) if (o.t === 'text') expect(o.x).toBeLessThanOrEqual(xs.CARD_W);
+    expect(
+      xs.explainCardLayout(v, false).ops.some((o) => o.t === 'image' && o.slot === 'photo'),
+    ).toBe(false);
   });
 
-  it('the SVG draws those lines and the photo when there is one', () => {
+  it('the SVG draws those lines, the bank logos and the photo when there is one', () => {
     const v = view();
     const tree = render(xs.ExplainCardSvg, { v, photo: 'data:image/jpeg;base64,AAAA' });
     const texts = all(tree).filter((e) => e.type === 'SvgText');
     expect(texts.map((e) => textOf(e.props.children)).join(' ')).toContain(
       'Valid till 30 Nov 2026',
     );
-    expect(all(tree).some((e) => e.type === 'SvgImage')).toBe(true);
+    const imgs = all(tree).filter((e) => e.type === 'SvgImage');
+    expect(imgs.length).toBe(4); // the photo and three bank logos
     const none = render(xs.ExplainCardSvg, { v, photo: null });
-    expect(all(none).some((e) => e.type === 'SvgImage')).toBe(false);
+    expect(all(none).filter((e) => e.type === 'SvgImage').length).toBe(3);
   });
 
   it('base64 both ways (the photo in, the PNG out), no library', () => {

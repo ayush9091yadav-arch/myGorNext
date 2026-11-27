@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CARD_W,
   EXPLAIN_STRINGS,
+  bankLogo,
+  brandLogo,
+  brandLogoPath,
   customerOffers,
-  explainImageBlocks,
   explainOffers,
   explainShareText,
-  type ExplainBlockRole,
+  layoutExplainCard,
+  upiLogo,
   type ExplainOffer,
   type ExplainView,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
+import { BrandLogo, artSrc } from './BrandLogo';
 import { useMe } from '../session';
 import { recordUsage } from '../usage';
 import { photoSrc } from './useCatalogue';
@@ -93,6 +98,11 @@ export function OfferExplainer({
     setMsg(ok ? S.copied : '');
     if (ok) record('offer_explain_share', v.offerIds);
   };
+  const shareIt = async () => {
+    const r = await shareOffer(v);
+    setMsg(r === 'copied' ? S.sharedByCopy : r === 'failed' ? S.imageFailed : '');
+    if (r === 'shared' || r === 'copied') record('offer_explain_share', v.offerIds);
+  };
   const download = async () => {
     const ok = await downloadImage(v);
     setMsg(ok ? '' : S.imageFailed);
@@ -164,12 +174,16 @@ export function OfferExplainer({
           <p className="xp-msg" role="status">
             {msg}
           </p>
-          <button type="button" className="btn act" onClick={() => void copy()}>
-            {S.copyText}
+          <button type="button" className="btn act xp-img" onClick={() => void shareIt()}>
+            <Icon name="share" size={16} />
+            {S.share}
           </button>
-          <button type="button" className="btn act xp-img" onClick={() => void download()}>
+          <button type="button" className="btn act" onClick={() => void download()}>
             <Icon name="download" size={16} />
             {S.downloadImage}
+          </button>
+          <button type="button" className="btn act" onClick={() => void copy()}>
+            {S.copyText}
           </button>
         </div>
       </div>
@@ -177,34 +191,148 @@ export function OfferExplainer({
   );
 }
 
+/** One bank (or UPI) as a small logo chip: the name is its alt text; no logo, the name as text. */
+function Chip({ name, upi }: { name: string; upi?: boolean }) {
+  const logo = upi ? upiLogo() : bankLogo(name);
+  if (!logo) return <li className="xp-chip xp-chip-t">{name}</li>;
+  return (
+    <li className="xp-chip">
+      <img
+        src={logo.uri}
+        alt={name}
+        height={24}
+        width={Math.round(24 * logo.aspect)}
+        draggable={false}
+      />
+    </li>
+  );
+}
+
+/** One benefit as a row: bank chips, the cashback (a small table with several slabs), the end. */
+function BenefitRow({ b }: { b: ExplainView['benefits'][number] }) {
+  const pt = b.parts;
+  if (pt === null)
+    return (
+      <li className="xp-row xp-row-plain">
+        <span className="xp-tickmark" aria-hidden="true">
+          <Icon name="check" size={14} />
+        </span>
+        <span>{b.text}</span>
+      </li>
+    );
+  const chips = pt.upi ? (
+    <ul className="xp-chips" aria-label={pt.lead}>
+      <Chip name={S.upiName} upi />
+    </ul>
+  ) : pt.banks.length > 0 ? (
+    <ul className="xp-chips" aria-label={pt.lead}>
+      {pt.banks.map((n) => (
+        <Chip key={n} name={n} />
+      ))}
+    </ul>
+  ) : null;
+  if (b.kind === 'emi')
+    return (
+      <li className="xp-row xp-row-emi">
+        <span className="xp-emi-badge" aria-hidden="true">
+          EMI
+        </span>
+        <div>
+          <p className="xp-emi-title">{pt.lead}</p>
+          {pt.months && <p className="xp-emi-months">{pt.months}</p>}
+          {chips ?? (pt.on && <p className="xp-sub">{pt.on}</p>)}
+          {pt.till && <p className="xp-till">{cap(pt.till)}</p>}
+        </div>
+      </li>
+    );
+  const multi = pt.slabs.length > 1;
+  return (
+    <li className="xp-row">
+      <p className="xp-lead">{pt.lead}</p>
+      {chips}
+      {multi ? (
+        <table className="xp-slabs">
+          <thead>
+            <tr>
+              <th scope="col">{S.billFrom}</th>
+              <th scope="col" />
+              <th scope="col">{S.cashbackHead}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pt.slabs.map((sl) => (
+              <tr key={`${sl.bill}|${sl.cashback}`} className={sl.applies ? 'on' : undefined}>
+                <td>{sl.bill}</td>
+                <td>
+                  {sl.applies && (
+                    <span className="xp-tag">
+                      <Icon name="check" size={12} />
+                      {S.appliesAtPrice}
+                    </span>
+                  )}
+                </td>
+                <td>{sl.cashback}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        pt.slabs[0] && (
+          <div className={pt.slabs[0].applies ? 'xp-one on' : 'xp-one'}>
+            <p className="xp-amount">
+              {pt.slabs[0].cashback} <span>{S.cashbackHead.toLowerCase()}</span>
+            </p>
+            {pt.slabs[0].bill && <p className="xp-sub">{S.onBillsFrom(pt.slabs[0].bill)}</p>}
+            {pt.slabs[0].applies && (
+              <span className="xp-tag">
+                <Icon name="check" size={12} />
+                {S.appliesAtPrice}
+              </span>
+            )}
+          </div>
+        )
+      )}
+      {pt.note && <p className="xp-sub">{pt.note}</p>}
+      {pt.till && <p className="xp-till">{cap(pt.till)}</p>}
+    </li>
+  );
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 /** What the customer sees (and what the image and the text carry). */
 export function CustomerCard({ v }: { v: ExplainView }) {
   return (
     <article className="xp-card" aria-label="Customer view">
-      <p className="xp-brand">{v.brand}</p>
-      {v.product && (
+      <div className="xp-brandrow">
+        {v.brandSlug && brandLogo(v.brandSlug) ? (
+          <BrandLogo slug={v.brandSlug} box={{ w: 160, h: 44 }} fill={0.6} className="xp-logo" />
+        ) : (
+          <p className="xp-brand">{v.brand}</p>
+        )}
+      </div>
+      {v.product ? (
         <div className="xp-top">
           {v.product.photoId && (
-            <img className="xp-photo" src={photoSrc(v.product.photoId, 'thumb')} alt="" />
+            <img className="xp-photo" src={photoSrc(v.product.photoId, 'full')} alt="" />
           )}
           <h3 className="xp-name">{v.product.name}</h3>
         </div>
+      ) : (
+        <h3 className="xp-name">{v.heading}</h3>
       )}
-      <p className="xp-heading">{v.heading}</p>
+      {v.product && <p className="xp-heading">{v.heading}</p>}
       <ul className="xp-list">
         {v.benefits.map((b) => (
-          <li key={b.key} className={b.applies ? 'xp-b on' : 'xp-b'}>
-            <span className="xp-tickmark" aria-hidden="true">
-              <Icon name="check" size={14} />
-            </span>
-            <span>
-              {b.text}
-              {b.applies && <mark className="xp-applies">{b.applies}</mark>}
-            </span>
-          </li>
+          <BenefitRow key={b.key} b={b} />
         ))}
       </ul>
-      {v.price && <p className="xp-ourprice">{v.price}</p>}
+      {v.priceBlock && (
+        <div className="xp-ourprice">
+          <p>{v.priceBlock.label}</p>
+          <strong>{v.priceBlock.amount}</strong>
+        </div>
+      )}
       {v.valid && <p className="xp-valid">{v.valid}</p>}
       <p className="xp-terms">{v.terms}</p>
       {v.askAt && <p className="xp-shop">{v.askAt}</p>}
@@ -237,51 +365,19 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-// ---- the image card (canvas; no library) ----
+// ---- the image card (canvas; no library; the layout is shared with the phone) ----
 
-const W = 1080;
-const PAD = 64;
 const FONT = 'Inter, "Segoe UI", Roboto, Arial, sans-serif';
-const STYLE: Record<
-  ExplainBlockRole,
-  { size: number; weight: number; color: string; gap: number }
-> = {
-  brand: { size: 40, weight: 800, color: '--color-text', gap: 20 },
-  title: { size: 44, weight: 700, color: '--color-text', gap: 16 },
-  heading: { size: 30, weight: 600, color: '--color-text-muted', gap: 28 },
-  benefit: { size: 34, weight: 500, color: '--color-text', gap: 10 },
-  applies: { size: 32, weight: 700, color: '--color-text', gap: 22 },
-  price: { size: 34, weight: 700, color: '--color-text', gap: 18 },
-  valid: { size: 30, weight: 600, color: '--color-text-2', gap: 12 },
-  terms: { size: 26, weight: 400, color: '--color-text-muted', gap: 22 },
-  shop: { size: 34, weight: 700, color: '--color-text', gap: 0 },
-};
-const PHOTO = 360;
 
 /** A colour token from styles/tokens.css (the canvas cannot read var()); black if missing. */
 const tok = (name: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'black';
 
-/** Lines that fit `max` pixels, by the canvas's own measure. */
-function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
-  const out: string[] = [];
-  let cur = '';
-  for (const w of text.split(/\s+/)) {
-    const next = cur === '' ? w : `${cur} ${w}`;
-    if (cur !== '' && ctx.measureText(next).width > max) {
-      out.push(cur);
-      cur = w;
-    } else cur = next;
-  }
-  if (cur !== '') out.push(cur);
-  return out;
-}
-
-const loadPhoto = (id: string | null): Promise<HTMLImageElement | null> =>
+const loadImage = (src: string | null, ms = 4000): Promise<HTMLImageElement | null> =>
   new Promise((done) => {
-    if (!id || typeof Image === 'undefined') return done(null);
+    if (!src || typeof Image === 'undefined') return done(null);
     const img = new Image();
-    const t = setTimeout(() => done(null), 4000);
+    const t = setTimeout(() => done(null), ms);
     img.onload = () => {
       clearTimeout(t);
       done(img);
@@ -290,75 +386,122 @@ const loadPhoto = (id: string | null): Promise<HTMLImageElement | null> =>
       clearTimeout(t);
       done(null);
     };
-    img.src = photoSrc(id, 'full');
+    img.src = src;
   });
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const k = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + k, y);
+  ctx.arcTo(x + w, y, x + w, y + h, k);
+  ctx.arcTo(x + w, y + h, x, y + h, k);
+  ctx.arcTo(x, y + h, x, y, k);
+  ctx.arcTo(x, y, x + w, y, k);
+  ctx.closePath();
+}
 
 /** Draw the customer card on a canvas; null when the browser cannot. */
 export async function drawExplainImage(v: ExplainView): Promise<HTMLCanvasElement | null> {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
-  const photo = await loadPhoto(v.product?.photoId ?? null);
-  const blocks = explainImageBlocks(v);
-  const inner = W - PAD * 2;
-  const laid = blocks.map((b) => {
-    const st = STYLE[b.role];
-    ctx.font = `${st.weight} ${st.size}px ${FONT}`;
-    const indent = b.role === 'benefit' || b.role === 'applies' ? 48 : 0;
-    return {
-      ...b,
-      st,
-      indent,
-      lines: wrap(ctx, b.text, inner - indent - (b.role === 'applies' ? 24 : 0)),
-    };
-  });
-  const lh = (size: number) => Math.round(size * 1.35);
-  let h = PAD + 12; // the yellow band
-  for (const b of laid) {
-    h += b.lines.length * lh(b.st.size) + b.st.gap + (b.role === 'applies' ? 16 : 0);
-    if (b.role === 'brand' && photo) h += PHOTO + 24;
+  const logo = v.brandSlug ? brandLogo(v.brandSlug) : null;
+  const [photo, brand] = await Promise.all([
+    loadImage(v.product?.photoId ? photoSrc(v.product.photoId, 'full') : null),
+    loadImage(logo ? artSrc(brandLogoPath(logo.key, 'png')) : null),
+  ]);
+  const banks = new Map<string, HTMLImageElement | null>();
+  const hrefs = new Set<string>();
+  for (const b of v.benefits)
+    for (const n of b.parts?.banks ?? []) {
+      const l = bankLogo(n);
+      if (l) hrefs.add(l.uri);
+    }
+  if (v.benefits.some((b) => b.parts?.upi)) {
+    const u = upiLogo();
+    if (u) hrefs.add(u.uri);
   }
-  h += PAD;
-  canvas.width = W;
-  canvas.height = h;
-  ctx.fillStyle = tok('--card-bg');
-  ctx.fillRect(0, 0, W, h);
-  ctx.fillStyle = tok('--btn-primary');
-  ctx.fillRect(0, 0, W, 12);
-  ctx.textBaseline = 'top';
-  let y = PAD + 12;
-  for (const b of laid) {
-    ctx.font = `${b.st.weight} ${b.st.size}px ${FONT}`;
-    const x = PAD + b.indent;
-    if (b.role === 'benefit') {
-      ctx.fillStyle = tok('--btn-buy');
-      ctx.beginPath();
-      ctx.arc(PAD + 14, y + b.st.size / 2 + 2, 10, 0, Math.PI * 2);
-      ctx.fill();
+  await Promise.all([...hrefs].map(async (h) => banks.set(h, await loadImage(h))));
+  const P = {
+    bg: tok('--card-bg'),
+    band: tok('--btn-primary'),
+    text: tok('--color-text'),
+    muted: tok('--color-text-muted'),
+    border: tok('--line-200'),
+    rowBg: tok('--card-bg'),
+    gold: tok('--btn-primary'),
+    goldSoft: tok('--color-note-bg'),
+    goldText: tok('--color-text'),
+    green: tok('--btn-buy'),
+    onGreen: tok('--btn-text'),
+  };
+  const measure = (t: string, size: number, weight: number) => {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    return ctx.measureText(t).width;
+  };
+  const L = layoutExplainCard(v, {
+    measure,
+    palette: P,
+    photoAspect: photo ? photo.naturalWidth / photo.naturalHeight : null,
+    brandAspect: brand ? brand.naturalWidth / brand.naturalHeight : null,
+  });
+  canvas.width = CARD_W;
+  canvas.height = L.height;
+  ctx.fillStyle = P.bg;
+  ctx.fillRect(0, 0, CARD_W, L.height);
+  const fit = (img: HTMLImageElement, x: number, y: number, w: number, h: number) => {
+    const r = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+    const pw = img.naturalWidth * r;
+    const ph = img.naturalHeight * r;
+    try {
+      ctx.drawImage(img, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph);
+    } catch {
+      // a picture the browser will not draw: the card goes without it
     }
-    if (b.role === 'applies') {
-      ctx.fillStyle = tok('--gold-400');
-      ctx.fillRect(x, y, inner - b.indent, b.lines.length * lh(b.st.size) + 16);
-      y += 8;
-    }
-    ctx.fillStyle = tok(b.st.color);
-    for (const l of b.lines) {
-      ctx.fillText(l, b.role === 'applies' ? x + 12 : x, y);
-      y += lh(b.st.size);
-    }
-    y += b.st.gap + (b.role === 'applies' ? 8 : 0);
-    if (b.role === 'brand' && photo) {
-      ctx.fillStyle = tok('--photo-bg');
-      ctx.fillRect(PAD, y, inner, PHOTO);
-      const r = Math.min((inner - 40) / photo.naturalWidth, (PHOTO - 40) / photo.naturalHeight, 4);
-      const pw = photo.naturalWidth * r;
-      const ph = photo.naturalHeight * r;
-      try {
-        ctx.drawImage(photo, PAD + (inner - pw) / 2, y + (PHOTO - ph) / 2, pw, ph);
-      } catch {
-        // a photo the browser will not draw: the card goes without it
+  };
+  for (const o of L.ops) {
+    if (o.t === 'rect') {
+      if (o.fill === null && o.stroke === null) continue;
+      roundRect(ctx, o.x, o.y, o.w, o.h, o.r);
+      if (o.fill !== null) {
+        ctx.fillStyle = o.fill;
+        ctx.fill();
       }
-      y += PHOTO + 24;
+      if (o.stroke !== null) {
+        ctx.strokeStyle = o.stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } else if (o.t === 'text') {
+      ctx.font = `${o.weight} ${o.size}px ${FONT}`;
+      ctx.fillStyle = o.fill;
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = o.anchor === 'start' ? 'left' : o.anchor === 'end' ? 'right' : 'center';
+      ctx.fillText(o.text, o.x, o.y);
+    } else if (o.t === 'image') {
+      const img = o.slot === 'photo' ? photo : o.slot === 'brand' ? brand : banks.get(o.href ?? '');
+      if (img) fit(img, o.x, o.y, o.w, o.h);
+    } else {
+      ctx.fillStyle = o.fill;
+      ctx.beginPath();
+      ctx.arc(o.cx, o.cy, o.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = o.stroke;
+      ctx.lineWidth = Math.max(2, o.r / 4);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(o.cx - o.r * 0.42, o.cy + o.r * 0.02);
+      ctx.lineTo(o.cx - o.r * 0.1, o.cy + o.r * 0.36);
+      ctx.lineTo(o.cx + o.r * 0.46, o.cy - o.r * 0.3);
+      ctx.stroke();
     }
   }
   return canvas;
@@ -372,12 +515,20 @@ const fileName = (v: ExplainView) =>
       .slice(0, 60) || 'offer'
   }-offer.png`;
 
-async function downloadImage(v: ExplainView): Promise<boolean> {
+async function cardBlob(v: ExplainView): Promise<Blob | null> {
   try {
     const canvas = await drawExplainImage(v);
-    if (!canvas) return false;
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
-    if (!blob) return false;
+    if (!canvas) return null;
+    return await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+  } catch {
+    return null;
+  }
+}
+
+async function downloadImage(v: ExplainView): Promise<boolean> {
+  const blob = await cardBlob(v);
+  if (!blob) return false;
+  try {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -390,4 +541,40 @@ async function downloadImage(v: ExplainView): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * Share: the card's picture and the text through the device's share sheet (WhatsApp and the
+ * rest) where files can be shared; the text alone where only text can; otherwise the text is
+ * copied. 'cancelled' when the person closed the sheet.
+ */
+export async function shareOffer(
+  v: ExplainView,
+): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
+  const text = explainShareText(v);
+  const title = v.product?.name ?? v.heading;
+  const nav = typeof navigator === 'undefined' ? undefined : navigator;
+  const attempt = async (data: ShareData): Promise<'shared' | 'cancelled' | 'failed'> => {
+    try {
+      await nav!.share(data);
+      return 'shared';
+    } catch (e) {
+      return e instanceof DOMException && e.name === 'AbortError' ? 'cancelled' : 'failed';
+    }
+  };
+  if (nav?.share) {
+    if (nav.canShare) {
+      const blob = await cardBlob(v);
+      if (blob) {
+        const file = new File([blob], fileName(v), { type: 'image/png' });
+        if (nav.canShare({ files: [file] })) {
+          const r = await attempt({ files: [file], text, title });
+          if (r !== 'failed') return r;
+        }
+      }
+    }
+    const r = await attempt({ text, title });
+    if (r !== 'failed') return r;
+  }
+  return (await copyText(text)) ? 'copied' : 'failed';
 }

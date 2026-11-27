@@ -4,7 +4,10 @@ import {
   CLIENT_EVENT_SUBJECT,
   EXPLAIN_STRINGS,
   USAGE_PROPS,
-  explainImageBlocks,
+  BANK_ART,
+  bankLogoKey,
+  layoutExplainCard,
+  upiLogo,
   explainOffers,
   explainShareText,
   customerOffers,
@@ -99,16 +102,35 @@ const product = { name: 'HP Victus 15 Gaming Laptop', photo: { id: ID2 } };
 const explain = (x: Partial<ExplainInput> = {}) =>
   explainOffers({ offers: [hp], product, firmName: 'Shree Ram Computers', ...x });
 
+const palette = {
+  bg: '#fff',
+  band: '#fd0',
+  text: '#111',
+  muted: '#666',
+  border: '#ddd',
+  rowBg: '#fff',
+  gold: '#fc0',
+  goldSoft: '#fff7d6',
+  goldText: '#222',
+  green: '#0a0',
+  onGreen: '#fff',
+};
+const layout = (v: ReturnType<typeof explain>, brandAspect: number | null = 1) =>
+  layoutExplainCard(v, {
+    measure: (t, size) => t.length * size * 0.5,
+    palette,
+    photoAspect: 1,
+    brandAspect,
+  });
+const cardTexts = (v: ReturnType<typeof explain>) =>
+  layout(v)
+    .ops.flatMap((o) => (o.t === 'text' ? [o.text] : o.t === 'image' ? [o.alt] : []))
+    .join('\n');
+
 /** Every string the customer could see or receive: the view, the share text, the image. */
 const everything = (x: Partial<ExplainInput> = {}) => {
   const v = explain(x);
-  return [
-    JSON.stringify(v),
-    explainShareText(v),
-    explainImageBlocks(v)
-      .map((b) => b.text)
-      .join('\n'),
-  ].join('\n');
+  return [JSON.stringify(v), explainShareText(v), cardTexts(v)].join('\n');
 };
 
 describe('Ruling 416: "Explain to customer", plain words from the brand offer', () => {
@@ -353,20 +375,110 @@ describe('Ruling 416: the share text and the image card', () => {
     expect(explainShareText(v)).not.toContain('At your price');
   });
 
-  it('the image card: the same lines in order, for the canvas and the phone', () => {
-    const v = explain({ sellingPrice: '65000' });
-    const b = explainImageBlocks(v);
-    expect(b.map((x) => x.role)).toEqual([
-      'brand',
-      'title',
-      'heading',
-      'benefit',
-      'applies',
-      'valid',
-      'terms',
-      'shop',
+  it('the image card: logos, bank chips, a slab table, the price block, then the facts', () => {
+    const v = explain({ sellingPrice: '65000', showPrice: true });
+    const L = layout(v);
+    const imgs = L.ops.filter((o) => o.t === 'image');
+    expect(imgs.map((i) => i.slot)).toContain('brand');
+    expect(imgs.map((i) => i.slot)).toContain('photo');
+    // every bank of the HP offer has a logo chip (alt = its name), none is left as a long list
+    const banks = imgs.filter((i) => i.slot === 'bank').map((i) => i.alt);
+    expect(banks).toEqual([
+      'Axis Bank',
+      'HDFC Bank',
+      'SBI Card',
+      'Kotak Mahindra Bank',
+      'BOBCARD',
+      'RBL Bank',
     ]);
-    expect(b.map((x) => x.text).join('\n')).not.toContain('At your price');
+    const t = cardTexts(v);
+    // the slab table: bill and cashback, the slab for this bill tagged (no duplicate bar)
+    for (const x of ['₹39,999', '₹1,500', '₹59,999', '₹2,500', '₹89,999', '₹4,000'])
+      expect(t).toContain(x);
+    expect(t.match(/Applies at your price/g)).toHaveLength(1);
+    expect(t).not.toContain('For this bill');
+    expect(t).not.toContain('At your price,');
+    expect(t).toContain('Our price');
+    expect(t).toContain('₹65,000');
+    expect(t).toContain('Valid till 30 Nov 2026');
+    expect(t).toContain('Offer by HP. Terms by the brand and bank apply.');
+    expect(t).toContain('Ask at Shree Ram Computers');
+    expect(layout(v).height).toBeGreaterThan(900);
+    // no brand logo: the brand's name is text
+    expect(cardTexts(v)).toContain('HP');
+  });
+
+  it('a bank with no logo is a text chip; the parts carry slabs, UPI and EMI', () => {
+    const v = explain({
+      offers: [
+        {
+          ...hp,
+          lines: [
+            line({
+              cardCashback: '1500.00',
+              banks: 'Axis Bank, Scapia',
+              emiType: 'low_cost',
+              emiTenures: '3,6',
+              upiCashback: '500.00',
+            }),
+          ],
+        },
+      ],
+    });
+    const texts = layout(v)
+      .ops.filter((o) => o.t === 'text')
+      .map((o) => (o.t === 'text' ? o.text : ''));
+    expect(texts).toContain('Scapia');
+    const kinds = v.benefits.map((b) => b.kind);
+    expect(kinds).toEqual(expect.arrayContaining(['card', 'upi', 'emi']));
+    const upi = v.benefits.find((b) => b.kind === 'upi')!;
+    expect(upi.parts?.upi).toBe(true);
+    expect(upiLogo()).not.toBeNull();
+    expect(v.benefits.find((b) => b.kind === 'card')!.parts?.slabs).toEqual([
+      { bill: null, cashback: '₹1,500', applies: false },
+    ]);
+  });
+
+  it('the dealer price marks the slab it reaches, once, and says nothing twice', () => {
+    const v = explain({ sellingPrice: '95,000' });
+    const slabs = v.benefits[0]!.parts!.slabs;
+    expect(slabs.map((x) => x.applies)).toEqual([false, false, true]);
+    expect(explain({ sellingPrice: '1000' }).benefits[0]!.parts!.slabs.some((x) => x.applies)).toBe(
+      false,
+    );
+  });
+
+  it('a bank as an offer names it finds its logo (tolerant), and every logo is a PNG', () => {
+    const cases: Record<string, string> = {
+      'Axis Bank': 'axis',
+      'HDFC Bank': 'hdfc',
+      'SBI Card': 'sbicard',
+      SBI: 'sbicard',
+      'State Bank of India': 'sbicard',
+      'Kotak Mahindra Bank': 'kotak',
+      BOBCARD: 'bobcard',
+      BOB: 'bobcard',
+      'Bank of Baroda': 'bobcard',
+      'IndusInd Bank': 'indusind',
+      'YES Bank': 'yes',
+      'IDFC FIRST Bank': 'idfc',
+      IDFC: 'idfc',
+      OneCard: 'onecard',
+      'RBL Bank': 'rbl',
+      'DBS Bank': 'dbs',
+      'ICICI Bank': 'icici',
+      'AU Small Finance Bank': 'au',
+      'Federal Bank': 'federal',
+      HSBC: 'hsbc',
+      'hdfc bank credit cards': 'hdfc',
+    };
+    for (const [name, key] of Object.entries(cases)) expect(bankLogoKey(name), name).toBe(key);
+    for (const none of ['Bank One', 'Scapia', 'South Indian Bank', '', 'Bank', 'Cards'])
+      expect(bankLogoKey(none), none).toBeNull();
+    for (const [k, a] of Object.entries(BANK_ART)) {
+      expect(a.uri, k).toMatch(/^data:image\/png;base64,/);
+      expect(a.aspect).toBeGreaterThan(0.5);
+    }
   });
 
   it('wraps words to a width, never splitting a word unless it is longer than the line', () => {
