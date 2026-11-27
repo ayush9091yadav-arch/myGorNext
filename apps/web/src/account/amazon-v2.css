@@ -659,3 +659,11 @@
   color: var(--az-ink, #0f1111);
   font-weight: 700;
 }
+
+/* owner 27-11 (Outstanding on a laptop: "alignment!!"): the sign-in screen's .card rule (max-width
+   400px) narrowed the side column's cards, so the team card stood wider than the ones above it.
+   Every card in a side column fills the column. */
+.split-side > .card {
+  width: auto;
+  max-width: none;
+}
