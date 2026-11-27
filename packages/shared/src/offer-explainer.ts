@@ -60,6 +60,8 @@ export interface ExplainStrings {
   payWith: (cards: string) => string;
   payByCard: string;
   payByUpi: string;
+  /** Owner 27-11: what a "full swipe" cashback means, under its block. */
+  fullSwipeHint: string;
   cashback: (what: string) => string;
   getCashback: (what: string) => string;
   onBillsFrom: (bill: string) => string;
@@ -119,6 +121,7 @@ const en: ExplainStrings = {
   payWith: (c) => `Pay with ${c}`,
   payByCard: 'Pay by card',
   payByUpi: 'Pay by UPI',
+  fullSwipeHint: 'Pay the whole bill in one go on the card, without EMI',
   cashback: (w) => `${w} cashback`,
   getCashback: (w) => `get ${w} cashback`,
   onBillsFrom: (b) => `on bills from ${b}`,
@@ -383,6 +386,10 @@ export function explainOffers(input: ExplainInput): ExplainView {
   const benefits: ExplainBenefit[] = [];
   const dealerNote: string[] = [];
   const qualify = cash.length > 1;
+  // owner 27-11 ("show that properly"): a "full swipe" cashback says what full swipe means
+  for (const g of cash)
+    if (g.kind === 'card' && g.note === null && /full\s*swipe/i.test(g.label ?? ''))
+      g.note = s.fullSwipeHint;
   // owner 27-11 ("Sbi 2 different prices??"): when the card cashbacks are different offers (HP's
   // "Bank cashback" and SBI's "Full Swipe Cashback"), each block carries its own name
   const named =

@@ -527,6 +527,10 @@ describe('owner 27-11: two different card cashbacks carry their names', () => {
     const v = explainOffers({ offers: [o] });
     const leads = v.benefits.filter((b) => b.kind === 'card').map((b) => b.parts?.lead);
     expect(leads).toEqual(['Bank cashback · pay with', 'Full Swipe Cashback · pay with']);
+    const swipe = v.benefits.find((b) => b.parts?.lead.startsWith('Full Swipe'));
+    expect(swipe?.parts?.note).toBe('Pay the whole bill in one go on the card, without EMI');
+    expect(swipe?.text).toMatch(/\(Pay the whole bill in one go on the card, without EMI\)/);
+    expect(v.benefits.find((b) => b.parts?.lead.startsWith('Bank'))?.parts?.note).toBeNull();
     expect(v.benefits.map((b) => b.text).join('\n')).toMatch(
       /^Full Swipe Cashback: Pay with SBI Card/m,
     );
