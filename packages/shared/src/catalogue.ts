@@ -20,7 +20,7 @@ export type CategoryCode = z.infer<typeof CategoryCode>;
 export const CATEGORY_NAMES: Readonly<Record<CategoryCode, string>> = {
   IT: 'IT',
   CE: 'Consumer electronics',
-  SDA: 'Home appliances',
+  SDA: 'Small domestic appliances',
   OTHER: 'Other',
 };
 
