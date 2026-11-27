@@ -1275,6 +1275,8 @@
     margin-top: 0;
   }
   .page.bs > .bs-bar {
+    /* joined to the welcome panel, as Amazon's (the page's gap is 16px here) */
+    margin-top: -16px;
     margin-left: 0;
     margin-right: 0;
     padding-left: 16px;
