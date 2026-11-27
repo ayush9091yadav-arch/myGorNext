@@ -512,63 +512,48 @@
 .hh-eyebrow {
   display: none;
 }
-/* the shortcut circles: 58 px, a 12 px label, each a solid colour with a white icon */
+/* the shortcut circles (owner 27-11, second look): one calm grey circle with a dark icon for every
+   shortcut (colour per shortcut made Outstanding look like a warning), 48 px with a 12 px label */
 .hh-shortcuts ul {
-  gap: 10px;
-  padding: 12px 12px 10px;
+  gap: 8px;
+  padding: 10px 12px 8px;
 }
 .hh-shortcuts a {
-  width: 66px;
+  width: 68px;
   gap: 5px;
 }
 .hh-circle {
-  width: 58px;
-  height: 58px;
-  color: #fff;
+  width: 48px;
+  height: 48px;
+  background: #f0f2f2;
+  color: var(--az-ink);
+}
+.hh-circle svg {
+  width: 22px;
+  height: 22px;
 }
 .hh-circle.has-photo {
   border: 1px solid var(--line-200);
   background: #fff;
 }
 .hh-circle .ph-box.hh-circle-ph {
-  width: 48px;
-  height: 48px;
-}
-.hh-k-bought {
-  background: #f08804;
-}
-.hh-k-orders {
-  background: #232f3e;
-}
-.hh-k-outstanding {
-  background: #b12704;
-}
-.hh-k-letters {
-  background: #007185;
-}
-.hh-k-new {
-  background: #067d62;
-}
-.hh-k-wishlist {
-  background: #c7356e;
-}
-.hh-k-brands {
-  background: #1a5eb8;
-}
-.hh-k-offers {
-  background: #cc0c39;
-}
-.hh-k-bundles {
-  background: #6b3fa0;
+  width: 40px;
+  height: 40px;
 }
 .hh-label {
-  max-width: 66px;
+  /* whole words: "Outstanding", "New launches" wrap to a second line instead of being cut */
+  display: -webkit-box;
+  max-width: 68px;
   overflow: hidden;
   color: var(--az-ink);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 14px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 /* the cards over the banner's foot: Amazon's (17 px title, the name in link teal) */
 .hh-title {

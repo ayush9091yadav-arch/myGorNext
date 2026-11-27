@@ -133,10 +133,10 @@ export function ShortcutRowView({
             {x.photo !== null ? (
               <Photo id={x.photo} style={s.circlePhoto} />
             ) : (
-              <Icon name={SHORTCUT_ICON[x.key]} size={az.circleIcon} color={t.cardBg} />
+              <Icon name={SHORTCUT_ICON[x.key]} size={az.circleIcon} color={t.ink900} />
             )}
           </View>
-          <Text style={s.shortcutLabel} numberOfLines={1}>
+          <Text style={s.shortcutLabel} numberOfLines={2}>
             {x.label}
           </Text>
         </Pressable>
@@ -740,7 +740,7 @@ export const s = StyleSheet.create({
     color: t.ink900,
     textAlign: 'center',
   },
-  circlePhoto: { width: 46, height: 46, backgroundColor: 'transparent' },
+  circlePhoto: { width: 40, height: 40, backgroundColor: 'transparent' },
   shortcutLabel: {
     fontFamily: fontFamily.regular,
     fontSize: 12,

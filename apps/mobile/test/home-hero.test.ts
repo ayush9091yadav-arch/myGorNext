@@ -136,7 +136,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(render(hero.ShortcutRowView, { tiles: [], onOpen })).toBeNull();
   });
 
-  it('owner 27-11: 58 pt circles, each shortcut its own colour; then the brands on white', () => {
+  it('owner 27-11 (second look): 48 pt circles, all one calm grey; labels wrap to 2 lines; then the brands on white', () => {
     const onBrand = vi.fn();
     const tree = render(hero.ShortcutRowView, {
       tiles: [
@@ -148,18 +148,18 @@ describe('rich Home on the phone (Ruling 419)', () => {
       onBrand,
     });
     const circles = all(tree).filter(
-      (e) => e.type === 'View' && flatten(e.props['style'] as never)['borderRadius'] === 29,
+      (e) => e.type === 'View' && flatten(e.props['style'] as never)['borderRadius'] === 24,
     );
     expect(circles.map((c) => flatten(c.props['style'] as never)['backgroundColor'])).toEqual([
-      '#F26B1D',
-      '#232F3E',
+      '#F0F2F2',
+      '#F0F2F2',
       t.cardBg,
     ]);
-    expect(flatten(circles[0]!.props['style'] as never)['width']).toBe(58);
+    expect(flatten(circles[0]!.props['style'] as never)['width']).toBe(48);
     const labels = all(tree).filter(
       (e) => e.type === 'Text' && flatten(e.props['style'] as never)['fontSize'] === 12,
     );
-    expect(labels.map((e) => e.props['numberOfLines'])).toEqual([1, 1, 1]);
+    expect(labels.map((e) => e.props['numberOfLines'])).toEqual([2, 2, 1]);
     press(links(tree).find((e) => e.props['accessibilityLabel'] === 'Nimbus store'));
     expect(onBrand).toHaveBeenCalledWith({ slug: 'nimbus', name: 'Nimbus' });
     // no brand circles without a way to open them

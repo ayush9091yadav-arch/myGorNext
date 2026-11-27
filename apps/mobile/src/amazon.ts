@@ -23,23 +23,24 @@ export const az = {
   headerIcon: 22,
   headerTarget: 40,
   /** The shortcut circles. */
-  circle: 58,
-  circleIcon: 26,
-  circleColumn: 72,
-  circleGap: 12,
+  circle: 48,
+  circleIcon: 22,
+  circleColumn: 64,
+  circleGap: 8,
 } as const;
 
-/** Each utility shortcut's own solid circle (a white icon on it), as Amazon's logo circles. */
+/** Owner 27-11 (second look): every shortcut circle the same calm grey with a dark icon; a colour per
+ * shortcut made Outstanding look like a warning. */
 export const SHORTCUT_TINT: Readonly<Record<Shortcut['key'], string>> = {
-  bought: '#E88A00',
-  orders: '#232F3E',
-  outstanding: '#B12704',
-  letters: '#00796B',
-  new: '#067D62',
-  wishlist: '#D6336C',
-  offers: '#F26B1D',
-  bundles: '#5B4BB7',
-  brands: '#007185',
+  bought: '#F0F2F2',
+  orders: '#F0F2F2',
+  outstanding: '#F0F2F2',
+  letters: '#F0F2F2',
+  new: '#F0F2F2',
+  wishlist: '#F0F2F2',
+  offers: '#F0F2F2',
+  bundles: '#F0F2F2',
+  brands: '#F0F2F2',
 };
 
 export interface PriceParts {
