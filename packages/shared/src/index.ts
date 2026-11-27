@@ -63,6 +63,7 @@ export * from './app-shortcuts.js';
 export * from './it-specs.js';
 export * from './specs.js';
 export * from './home-polish.js';
+export * from './orders-list.js';
 export * from './group-label.js';
 export * from './home-look.js';
 export * from './shop-look.js';

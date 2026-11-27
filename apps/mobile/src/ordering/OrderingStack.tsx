@@ -73,6 +73,8 @@ export function OrderingStack({
           backLabel={label}
           onBack={back}
           onOpen={(id) => open({ name: 'order', id })}
+          onProduct={onProduct}
+          onShop={onShop}
         />
       );
     case 'order':

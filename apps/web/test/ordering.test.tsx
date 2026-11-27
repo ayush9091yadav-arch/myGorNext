@@ -619,6 +619,68 @@ describe('#orders and #order/<id>', () => {
     expect(items).not.toHaveTextContent('₹');
   });
 
+  it("owner 27-11 (Amazon's Your Orders): tabs, search, Deliver to, Invoice only once billed, the action stack, pages", async () => {
+    const strip = (d: Record<string, unknown>) =>
+      Object.fromEntries(
+        Object.entries(d).filter(
+          ([k]) =>
+            ![
+              'lines',
+              'shipTo',
+              'remarks',
+              'partnerRef',
+              'invoices',
+              'requests',
+              'canRequest',
+              'history',
+              'pickup',
+            ].includes(k),
+        ),
+      );
+    const billed = detail({
+      state: 'billed',
+      invoices: [{ number: '2610041', date: '2026-11-22', documentId: null }],
+    });
+    const OID2 = '3d000000-0000-4000-8000-000000000002';
+    const open2 = detail({ id: OID2, ref: 'MG-3D000002', state: 'received', placedBy: 'Ravi' });
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /orders': [ok({ data: { items: [strip(billed), strip(open2)] }, asOf: AS_OF })],
+      [`GET /orders/${OID}`]: [ok({ data: billed, asOf: AS_OF })],
+      [`GET /orders/${OID2}`]: [ok({ data: { ...open2, shipTo: null }, asOf: AS_OF })],
+    });
+    const user = await open('#orders');
+    await screen.findByRole('link', { name: /MG-3D000000/ });
+    const tabs = screen.getByRole('tablist', { name: 'Your orders' });
+    expect(
+      within(tabs)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Orders', 'Buy again', 'Not yet confirmed', 'Cancelled orders']);
+    expect(screen.getByText(/placed in/)).toBeInTheDocument();
+    // the strip: Deliver to (the ship-to's name), Placed by; Invoice ▾ only on the billed order
+    expect(await screen.findByText('Godown')).toBeInTheDocument();
+    expect(screen.getAllByText('Placed by').length).toBe(2);
+    expect(screen.getAllByText('Invoice')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'View invoice', hidden: true })).toHaveLength(1);
+    expect(
+      screen.getAllByRole('link', { name: 'Call your GroNext team', hidden: true }),
+    ).toHaveLength(2);
+    // Not yet confirmed: only the received order
+    await user.click(within(tabs).getByRole('tab', { name: 'Not yet confirmed' }));
+    expect(screen.queryByRole('link', { name: /MG-3D000000/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /MG-3D000002/ })).toBeInTheDocument();
+    // search: by who sent it
+    await user.click(within(tabs).getByRole('tab', { name: 'Orders' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search all orders' }), 'ravi');
+    await user.click(screen.getByRole('button', { name: 'Search orders' }));
+    expect(screen.queryByRole('link', { name: /MG-3D000000/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /MG-3D000002/ })).toBeInTheDocument();
+    // two orders: one page, no pager
+    expect(screen.queryByRole('navigation', { name: 'Pages of orders' })).toBeNull();
+    expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
+  });
+
   it('detail: past steps, outcomes without a reason, invoices, cancel request, buy again', async () => {
     const changed = detail({
       state: 'part_billed',

@@ -16,8 +16,13 @@ import {
   rupees,
   pickupLine,
   shipToLabel,
+  DEFAULT_ORDER_PERIOD,
+  filterOrders,
+  pageOf,
   type ChangeRequestType,
   type OrderDetail,
+  type OrderPeriod,
+  type OrderTab,
   type OrderState,
   type OrderSummary,
   type OrderTone,
@@ -37,6 +42,7 @@ import { PickupBlockText } from './Delivery';
 import { Block, Btn, Row, o } from './ui';
 import { useUsageView } from '../usage';
 import { OrderHelp } from './OrderHelp';
+import { BuyAgainTab, OrderControls, OrderPager, OrderRails } from './OrdersExtras';
 import { SkeletonListRows } from '../ui/Skeleton';
 import { ErrorState } from '../ui/EmptyState';
 
@@ -83,11 +89,20 @@ export function OrdersView({
   items,
   onOpen,
   buyAgain,
+  controls,
+  emptyText = 'No order requests yet.',
+  hideList = false,
 }: {
   items: readonly OrderSummary[];
   onOpen: (id: string) => void;
   /** Ruling 406: each row's Buy again (only while ordering is on). */
   buyAgain?: (x: OrderSummary) => ReactNode;
+  /** Owner 27-11 (Amazon's Your Orders): the tabs, search and period under the title. */
+  controls?: ReactNode;
+  /** What an empty list says (a search or a tab that matches nothing says so). */
+  emptyText?: string;
+  /** The Buy again tab shows products, not orders. */
+  hideList?: boolean;
 }) {
   return (
     <>
@@ -97,9 +112,10 @@ export function OrdersView({
         </Text>
         <Text style={o.sub}>Order requests of your firm from the last 180 days</Text>
       </View>
-      {items.length === 0 ? (
+      {controls}
+      {hideList ? null : items.length === 0 ? (
         <Block>
-          <Text style={o.body}>No order requests yet.</Text>
+          <Text style={o.body}>{emptyText}</Text>
         </Block>
       ) : (
         <View style={l.list} accessibilityLabel="Your order requests">
@@ -492,16 +508,25 @@ export function OrdersScreen({
   backLabel,
   onBack,
   onOpen,
+  onProduct,
+  onShop,
 }: {
   /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
   backLabel?: string;
   onBack?: () => void;
   onOpen: (id: string) => void;
+  /** Owner 27-11: the rails' products open their page (absent: no rails). */
+  onProduct?: (productId: string) => void;
+  onShop?: () => void;
 }) {
   const ordering = useContext(OrderingContext);
   const [items, setItems] = useState<OrderSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [n, setN] = useState(0);
+  const [tab, setTab] = useState<OrderTab>('orders');
+  const [search, setSearch] = useState('');
+  const [period, setPeriod] = useState<OrderPeriod>(DEFAULT_ORDER_PERIOD);
+  const [page, setPage] = useState(1);
   useEffect(() => {
     let live = true;
     setFailed(false);
@@ -513,6 +538,18 @@ export function OrdersScreen({
       live = false;
     };
   }, [n]);
+  const shown = items ? filterOrders(items, { tab, q: search, period }) : [];
+  const paged = pageOf(shown, page);
+  const empty =
+    items && items.length === 0
+      ? 'No order requests yet.'
+      : search
+        ? 'No orders match your search in this period.'
+        : tab === 'not_confirmed'
+          ? 'Every order in this period is confirmed.'
+          : tab === 'cancelled'
+            ? 'No cancelled orders in this period.'
+            : 'No orders in this period.';
   return (
     <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
       {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
@@ -521,8 +558,31 @@ export function OrdersScreen({
       {failed && <ErrorState what="Your orders" onRetry={() => setN((x) => x + 1)} />}
       {items && (
         <OrdersView
-          items={items}
+          items={paged.items}
           onOpen={onOpen}
+          emptyText={empty}
+          hideList={tab === 'buy_again'}
+          controls={
+            <OrderControls
+              tab={tab}
+              onTab={(k) => {
+                setTab(k);
+                setPage(1);
+              }}
+              search={search}
+              onSearch={(q) => {
+                setSearch(q);
+                setPage(1);
+                if (tab === 'buy_again') setTab('orders');
+              }}
+              period={period}
+              onPeriod={(p) => {
+                setPeriod(p);
+                setPage(1);
+              }}
+              count={tab === 'buy_again' ? undefined : shown.length}
+            />
+          }
           buyAgain={
             ordering
               ? (x) => (
@@ -536,6 +596,11 @@ export function OrdersScreen({
           }
         />
       )}
+      {items && tab !== 'buy_again' && (
+        <OrderPager page={paged.page} pages={paged.pages} onPage={setPage} />
+      )}
+      {items && tab === 'buy_again' && onProduct && <BuyAgainTab onProduct={onProduct} />}
+      {items && onProduct && <OrderRails orders={items} onProduct={onProduct} onShop={onShop} />}
     </ScrollView>
   );
 }

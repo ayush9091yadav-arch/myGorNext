@@ -42,7 +42,8 @@ import { orderingOf } from '../orders/cart';
 import { CartButton, CartPage } from '../orders/CartPage';
 import { CheckoutPage } from '../orders/CheckoutPage';
 import { WishlistPage } from '../orders/wishlist';
-import { OrderPage, OrderSentPage, OrdersPage } from '../orders/OrdersPages';
+import { OrderPage, OrderSentPage } from '../orders/OrdersPages';
+import { OrdersPage } from '../orders/OrdersList';
 import { clearAccountCache } from './useAccountQuery';
 import { FirmLine, FirmSheet, FirmSwitchContext, FirmToast, showFirmToast } from './FirmSwitch';
 import { SiteFooter, StripLinks } from './SiteChrome';
@@ -739,7 +740,7 @@ export function Shell() {
             ) : page === 'checkout' ? (
               <CheckoutPage />
             ) : page === 'orders' ? (
-              <OrdersPage />
+              <OrdersPage onFindDocument={findDocument} />
             ) : page === 'order' ? (
               <OrderPage key={route.arg} id={route.arg} onFindDocument={findDocument} />
             ) : page === 'ordered' ? (

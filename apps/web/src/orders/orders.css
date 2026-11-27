@@ -1937,9 +1937,6 @@
 .ocard {
   display: none;
 }
-.or-rail {
-  margin-top: 8px;
-}
 
 @media (min-width: 768px) {
   .or-phone,
@@ -2106,22 +2103,5 @@
   }
   .ocard-acts .btn {
     justify-content: center;
-  }
-}
-/* the side column ("Buy again" rows, help) only beside the list on a computer; the rail under
-   the list carries Buy again on smaller screens */
-.or-split > .split-side .mini {
-  display: none;
-}
-@media (min-width: 1024px) {
-  .or-split > .split-side .mini {
-    display: block;
-  }
-  .orders .or-rail {
-    display: none;
-  }
-  /* taller than a screen: it scrolls with the page */
-  .orders .split > .split-side {
-    position: static;
   }
 }

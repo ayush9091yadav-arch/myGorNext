@@ -66,7 +66,8 @@ describe('Ruling 452: You', () => {
 describe('Ruling 452: Orders', () => {
   const css = read('orders/orders.css');
   const p4 = read('account/phase4.css');
-  const tsx = read('orders/OrdersPages.tsx');
+  // owner 27-11: the list moved to OrdersList.tsx (the order page stays in OrdersPages.tsx)
+  const tsx = read('orders/OrdersPages.tsx') + read('orders/OrdersList.tsx');
   it('no card per order with a coloured edge; rows parted by a hairline', () => {
     expect(p4).not.toMatch(/\.page\.orders \.or[ :{]/);
     expect(rule(css, '.or + .or')).toMatch(/border-top: 1px solid var\(--line-200\);/);
