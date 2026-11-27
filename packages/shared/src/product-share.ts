@@ -14,8 +14,6 @@ import { aboutItem, modelText, productTitle, specValue } from './product-page.js
 /** Kept for the offer share's link (offer-slabs.ts); a product share carries no link. */
 export const SHARE_ORIGIN = 'https://my.gronext.in';
 
-/** The last line of every product share (no URL: the owner wants the details only). */
-export const SHARE_FOOTER = 'Shared from myGroNext';
 
 /** The most spec bullets a share carries. */
 export const SHARE_MAX_SPECS = 6;
@@ -76,8 +74,7 @@ function shareSpecs(p: ShareableProduct): string[] {
  *   • Processor: Core 3
  *   • RAM: 8 GB
  *   Warranty: 1 Year
- *
- *   Shared from myGroNext
+ * No footer line (owner 27-11-2026: details only, no "Shared from myGroNext").
  */
 export function productShareText(p: ShareableProduct): string {
   const brand = specValue(p.brand);
@@ -92,7 +89,7 @@ export function productShareText(p: ShareableProduct): string {
     ...shareSpecs(p),
     warranty && `Warranty: ${warranty}`,
   ].filter((l): l is string => typeof l === 'string' && shareable(l));
-  return [...lines, '', SHARE_FOOTER].join('\n');
+  return lines.join('\n');
 }
 
 /** The photo the share attaches: the gallery's first, else the card photo; null when none. */

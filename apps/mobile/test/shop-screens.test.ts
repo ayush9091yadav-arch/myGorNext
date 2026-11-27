@@ -868,18 +868,9 @@ describe('product page offers (Ruling 344)', () => {
     }
   });
 
-  it('a product card with an offer carries the badge on its photo', () => {
+  it('a product card with an offer shows no Customer offer badge (owner 27-11-2026)', () => {
     const tree = render(ui.ProductTile, { p: card({ offerCount: 1 }), onOpen: vi.fn() });
-    // Ruling 408, review P0 point 5: "Customer offer", the quiet chip, in the stack at the
-    // photo's top-left.
-    const badge = all(tree).find((e) => textOf(e) === 'Customer offer' && e.type === 'Text');
-    expect(badge).toBeDefined();
-    const stack = all(tree).find(
-      (e) =>
-        e.type === 'View' &&
-        String(e.props['accessibilityLabel']) === 'Customer offer from the brand on this product',
-    );
-    expect((stack?.props['style'] as Record<string, unknown>)['position']).toBe('absolute');
+    expect(all(tree).find((e) => textOf(e) === 'Customer offer' && e.type === 'Text')).toBeUndefined();
   });
 });
 
@@ -1544,6 +1535,6 @@ describe('Ruling 445: bundles off (the API sends no bundle data)', () => {
     const p = offCard({ offerCount: 1 });
     const tile = textOf(render(ui.ProductTile, { p, onOpen: vi.fn() }));
     expect(tile).not.toMatch(/bundle|\+ /i);
-    expect(tile).toContain('Customer offer');
+    expect(tile).not.toContain('Customer offer'); // owner 27-11-2026
   });
 });

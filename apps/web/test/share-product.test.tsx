@@ -66,8 +66,6 @@ const EXPECTED = [
   '• Processor: Core 3',
   '• RAM: 8 GB',
   'Warranty: 1 Year',
-  '',
-  'Shared from myGroNext',
 ];
 const NO_PRICE = /₹|64,?000|price|offer|stock|credit|https?:|#product/i;
 

@@ -83,8 +83,6 @@ const TEXT = [
   '• Processor: Core 3',
   '• RAM: 8 GB',
   'Warranty: 1 Year',
-  '',
-  'Shared from myGroNext',
 ].join('\n');
 const NO_PRICE = /₹|64,?000|price|offer|cashback|stock|credit|https?:|#product/i;
 

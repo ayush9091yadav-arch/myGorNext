@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHARE_FOOTER, productShare, productSharePhotoId, productShareText } from '../src/index.js';
+import { productShare, productSharePhotoId, productShareText } from '../src/index.js';
 
 const ID = '7c0a3b9e-1d2f-4a5b-8c6d-0e1f2a3b4c5d';
 const laptop = {
@@ -24,7 +24,7 @@ const FORBIDDEN =
   /₹|\bRs\.?\s?\d|\bINR\b|\bMRP\b|price|nlc|offer|cashback|discount|scheme|stock|available|credit|https?:|my\.gronext\.in\/|#product/i;
 
 describe('share a product: the details, never a price (owner 26-11-2026, Ruling 450)', () => {
-  it('WhatsApp-ready text: bold title, brand, model, part, spec bullets, warranty, footer', () => {
+  it('WhatsApp-ready text: bold title, brand, model, part, spec bullets, warranty, no footer', () => {
     expect(productShareText(laptop)).toBe(
       [
         '*HP Laptop 15-FD1652TU*',
@@ -36,11 +36,9 @@ describe('share a product: the details, never a price (owner 26-11-2026, Ruling 
         '• Storage: 512 GB',
         '• Screen: 15.6"',
         'Warranty: 1 Year',
-        '',
-        SHARE_FOOTER,
       ].join('\n'),
     );
-    expect(SHARE_FOOTER).toBe('Shared from myGroNext');
+    expect(productShareText(laptop)).not.toContain('myGroNext');
   });
 
   it('no link at all: the text carries no URL and no product id', () => {
@@ -93,7 +91,7 @@ describe('share a product: the details, never a price (owner 26-11-2026, Ruling 
         warranty: blank,
         specLine: blank,
       });
-      expect(t).toBe(`*Toshiba DW-14F1IN(S)-1*\nBrand: Toshiba\n\n${SHARE_FOOTER}`);
+      expect(t).toBe(`*Toshiba DW-14F1IN(S)-1*\nBrand: Toshiba`);
     }
   });
 
