@@ -125,7 +125,7 @@ describe('few search results (Ruling 386)', () => {
       '#products?group=laptops',
     );
     expect(row).toHaveTextContent('Customer offers₹4,000 card cashback · No-cost EMI');
-    expect(row).toHaveTextContent('₹54,990 incl. GST');
+    expect(row).toHaveTextContent('₹54,990.00 incl. GST');
     // no "Buy for" figure from the dealer price (Ruling 347), no MRP or discount, no stock
     expect(row.textContent).not.toMatch(/Buy for|MRP|% off|stock|warehouse/i);
     expect(screen.queryByRole('region', { name: 'Filters' })).toBeNull();

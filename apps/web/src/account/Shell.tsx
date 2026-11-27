@@ -16,6 +16,7 @@ import {
 } from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
+import logoDark from '../assets/brand/mygronext-lockup-dark.svg';
 import { useMe, useSession } from '../session';
 import { BoughtBefore, ProductList } from '../catalogue/ProductList';
 import { BrandStorePage } from '../catalogue/BrandStore';
@@ -44,7 +45,9 @@ import { WishlistPage } from '../orders/wishlist';
 import { OrderPage, OrderSentPage, OrdersPage } from '../orders/OrdersPages';
 import { clearAccountCache } from './useAccountQuery';
 import { FirmLine, FirmSheet, FirmSwitchContext, FirmToast, showFirmToast } from './FirmSwitch';
+import { SiteFooter, StripLinks } from './SiteChrome';
 import './app.css';
+import './amazon-v2.css';
 
 /** The tabs. */
 export type Page = 'home' | 'shop' | 'orders' | 'outstanding' | 'documents' | 'account';
@@ -183,6 +186,22 @@ const tabOf = (p: Route['page']): Page =>
           ? 'home'
           : p;
 
+/** "Hello, Partner": the first word of the name (Amazon's "Hello, <name>"). */
+const firstName = (name: string) => name.split(/\s+/).filter(Boolean)[0] ?? '';
+
+type Recognition = {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  start: () => void;
+};
+/** The browser's speech recognition where it has one (Chrome, Edge, Safari 14.1+), else null. */
+function speechCtor(): (new () => Recognition) | null {
+  const w = window as unknown as Record<string, unknown>;
+  const c = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  return typeof c === 'function' ? (c as new () => Recognition) : null;
+}
+
 /** Initials for the account avatar: "Partner One" -> "PO". */
 const initials = (name: string) =>
   name
@@ -247,6 +266,8 @@ export function Shell() {
   const phone = usePhoneWidth();
   const full = offer && phone;
   const menuRef = useRef<HTMLDivElement>(null);
+  // Amazon-v2 (owner 27-11): the mic in the search, only where the browser can listen
+  const [voice] = useState(speechCtor);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const role = me.role;
@@ -436,6 +457,24 @@ export function Shell() {
       setRoute({ page: 'products', arg: hash.slice('#products?'.length) });
     } else window.location.hash = listHash(q);
   };
+  /** Voice search: what was said goes in the box and is searched, as if typed. */
+  const listen = () => {
+    if (voice === null) return;
+    const r = new voice();
+    r.lang = 'en-IN';
+    r.interimResults = false;
+    r.onresult = (e) => {
+      const said = e.results[0]?.[0]?.transcript?.trim() ?? '';
+      if (said === '') return;
+      setSearch(said);
+      runSearch(said.replace(/\s+/g, ' '));
+    };
+    try {
+      r.start();
+    } catch {
+      /* already listening, or the microphone is blocked: nothing to do */
+    }
+  };
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
     runSearch(term);
@@ -462,7 +501,9 @@ export function Shell() {
           <div className={orders.place ? 'band-in has-cart' : 'band-in'}>
             <div className="band-id">
               <a className="band-logo" href="#" onClick={go('home')}>
-                <img src={logo} alt="myGroNext" width={132} height={23} />
+                {/* Amazon-v2: the dark lockup on the computer's navy band */}
+                <img className="logo-light" src={logo} alt="myGroNext" width={132} height={23} />
+                <img className="logo-dark" src={logoDark} alt="" width={132} height={23} />
               </a>
               {/* Review P1 point 12: off the strip's pages, the firm is one 12 px line here. */}
               {!strip && <p className="band-firm">{me.firm.name}</p>}
@@ -528,8 +569,19 @@ export function Shell() {
                   <Icon name="close" size={18} />
                 </button>
               )}
+              {!full && voice !== null && (
+                <button
+                  type="button"
+                  className="search-mic"
+                  aria-label="Search by voice"
+                  onClick={() => listen()}
+                >
+                  <Icon name="mic" size={20} />
+                </button>
+              )}
               <button type="submit" className="search-go">
-                Search
+                <Icon name="search" size={22} className="search-go-ic" />
+                <span className="search-go-text">Search</span>
               </button>
               <SearchHistory
                 open={offer && !docLike}
@@ -556,15 +608,22 @@ export function Shell() {
             {/* Ruling 433: on a computer the firm control lives in the band, on every page */}
             <FirmLine me={me} page={page} onOpen={openFirms} className="band-firm-ctl" />
             <NotificationBell key={`bell-${me.firm.id}`} current={page === 'notifications'} />
+            {view && (
+              <a className="band-orders" href="#orders">
+                <span className="bo-1">Your</span>
+                <span className="bo-2">Orders</span>
+              </a>
+            )}
             {orders.place && <CartButton key={`cart-${me.firm.id}`} current={page === 'cart'} />}
             <a className="band-call" href={callUrl()}>
-              <Icon name="phone" size={20} />
+              <Icon name="phone" size={22} />
               <span className="band-call-text">Call GroNext</span>
             </a>
             <div className="acct-menu" ref={menuRef}>
               <button
                 type="button"
                 className="acct-btn"
+                aria-label={YOU_LABEL}
                 aria-expanded={menu}
                 aria-controls="acct-menu"
                 onClick={() => setMenu((v) => !v)}
@@ -572,7 +631,10 @@ export function Shell() {
                 <span className="avatar" aria-hidden="true">
                   {initials(me.displayName)}
                 </span>
-                <span className="acct-label">{YOU_LABEL}</span>
+                <span className="acct-text">
+                  <span className="acct-hello">Hello, {firstName(me.displayName)}</span>
+                  <span className="acct-label">{YOU_LABEL} &amp; Account</span>
+                </span>
                 <Icon name="down" size={16} />
               </button>
               {menu && (
@@ -640,6 +702,7 @@ export function Shell() {
                 </li>
               ))}
             </ul>
+            <StripLinks />
           </nav>
         </header>
         <main className="main">
@@ -692,6 +755,7 @@ export function Shell() {
             )}
           </div>
         </main>
+        <SiteFooter />
         {picking && (
           <FirmSheet
             me={me}

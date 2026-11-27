@@ -220,7 +220,7 @@ describe('review P1 39: the price with its taxable value and GST', () => {
     await open('#cart');
     const total = await screen.findByRole('complementary', { name: 'Cart total' });
     expect(screen.getAllByRole('complementary', { name: 'Cart total' })).toHaveLength(1);
-    expect(total.textContent).toMatch(/^Total \(2 units\): ₹75,800 incl\. GST/);
+    expect(total.textContent).toMatch(/^Total \(2 units\): ₹75,800\.00 incl\. GST/);
     expect(screen.queryByText(/Subtotal/)).toBeNull();
     await waitFor(() => expect(total.textContent).toContain('Taxable value₹64,237.29'));
     expect(total.textContent).toContain('GST (18%)₹11,562.71');

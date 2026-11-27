@@ -86,13 +86,22 @@ export function Photo({
 }
 
 /**
- * Ruling 424: a rupee figure as Amazon sets it: the "₹" small and raised to the cap top, the
- * whole rupees bold (never paise). The size comes from the place it sits in (CSS).
+ * Ruling 424, amended by Amazon-v2 (owner 27-11: "big price with small superscript paise"): a
+ * rupee figure as Amazon sets it: the "₹" small and raised to the cap top, the whole rupees
+ * bold, the paise small and raised ("₹1,07,799⁰⁰"). The size comes from the place it sits in
+ * (CSS). It reads and copies as one figure ("₹1,07,799.00": the point is there, only unseen).
  */
 export function PriceFig({ amount, className }: { amount: string; className?: string }) {
-  // one text node ("₹54,990"): the "₹" is sized by CSS (::first-letter), so it reads and
-  // copies as one figure
-  return <b className={cx('pf', className)}>{rupees(amount)}</b>;
+  const paise = (/\.(\d{1,2})/.exec(amount)?.[1] ?? '').padEnd(2, '0');
+  return (
+    <b className={cx('pf', className)}>
+      {rupees(amount)}
+      <sup className="pf-p">
+        <span className="pf-dot">.</span>
+        {paise}
+      </sup>
+    </b>
+  );
 }
 
 /**

@@ -120,11 +120,12 @@ export function ShortcutRow({
           <li key={x.key}>
             <a href={SHORTCUT_HREF[x.key]}>
               {/* Ruling 424: one neutral circle for every shortcut; Shop by brand is brand-neutral (owner 24-11) */}
-              <span className="hh-circle">
+              {/* Amazon-v2 (owner 27-11): each shortcut its own solid colour, as Amazon's circles */}
+              <span className={cx('hh-circle', `hh-k-${x.key}`, x.photo !== null && 'has-photo')}>
                 {x.photo !== null ? (
                   <Photo id={x.photo} alt="" className="hh-circle-ph" />
                 ) : (
-                  <Icon name={SHORTCUT_ICON[x.key]} size={32} />
+                  <Icon name={SHORTCUT_ICON[x.key]} size={26} />
                 )}
               </span>
               <span className="hh-label">{x.label}</span>

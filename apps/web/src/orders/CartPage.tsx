@@ -49,12 +49,15 @@ export function CartButton({ current }: { current: boolean }) {
       aria-current={current ? 'page' : undefined}
       aria-label={n > 0 ? `Cart, ${n} ${n === 1 ? 'unit' : 'units'}` : 'Cart'}
     >
-      <Icon name="cart" size={24} />
+      <Icon name="cart" size={22} />
       {n > 0 && (
         <span className="bell-badge cart-badge" aria-hidden="true">
           {n > 99 ? '99+' : n}
         </span>
       )}
+      <span className="band-cart-text" aria-hidden="true">
+        Cart
+      </span>
     </a>
   );
 }

@@ -71,13 +71,16 @@ describe('Ruling 424: the product card (web)', () => {
     );
   });
 
-  it('the price: one figure "₹54,990" with "incl. GST" on the same line, in the foot', async () => {
+  it('the price: one figure "₹54,990⁰⁰" with "incl. GST" on the same line, in the foot', async () => {
     f.api({ [`GET ${LAPTOPS}`]: [catList([card(1), ...more])] });
     await open('#products?category=IT&group=laptops');
     const link = await cardLink(/Nimbus Book 1 /);
     const price = link.querySelector('.pc-foot .pc-price')!;
-    expect(within(price as HTMLElement).getByText('₹54,990').className).toBe('pf');
-    expect(price.textContent).toBe('₹54,990 incl. GST');
+    // Amazon-v2 (owner 27-11): the paise small and raised; it copies as "₹54,990.00"
+    const fig = price.querySelector('.pf')!;
+    expect(fig.textContent).toBe('₹54,990.00');
+    expect(fig.querySelector('sup.pf-p')?.textContent).toBe('.00');
+    expect(price.textContent).toBe('₹54,990.00 incl. GST');
     const css = read('catalogue/catalogue.css');
     expect(css).toMatch(/\.pf::first-letter \{[^}]*font-size:\s*0\.6em/);
     expect(css).toMatch(/\.pc \.pc-gst \{[^}]*display:\s*inline/);

@@ -290,6 +290,27 @@ const PATHS = {
       <circle cx="16.5" cy="16.5" r="2.2" />
     </>
   ),
+  // Amazon-v2 (owner 27-11): the voice search, the store menu and the place line
+  mic: (
+    <>
+      <rect className="fl" x="9" y="3.5" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" />
+    </>
+  ),
+  menu: (
+    <>
+      <path d="M4 6.5h16M4 12h16M4 17.5h16" />
+    </>
+  ),
+  pin: (
+    <>
+      <path
+        className="fl"
+        d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"
+      />
+      <circle cx="12" cy="10" r="2.3" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;
