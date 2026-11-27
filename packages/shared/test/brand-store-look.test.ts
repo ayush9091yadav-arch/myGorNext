@@ -9,6 +9,7 @@ import {
   inkOn,
   kitByKey,
   storeLook,
+  storeBanners,
   storeRanges,
   tint,
   type BrandStore,
@@ -141,6 +142,18 @@ describe('Ruling 441: "Shop by range", the showcase without any brand art', () =
     expect(storeRanges(d, 'aio')).toEqual([]);
     const small = { ...d, groups: [{ slug: 'laptop', name: 'Laptop', count: 6, photo: null }] };
     expect(storeRanges(small)).toEqual([]);
+  });
+
+  it('Amazon-v2: every store gets its banners, small or large; a rail product may repeat', () => {
+    const b = storeBanners(d);
+    // a one-model line (HP OMEN) gets its banner too
+    expect(b.map((x) => x.key)).toEqual(['gaming', 'hp-omen', 'hp-victus', 'cat-laptop', 'cat-aio']);
+    expect(storeBanners(d, undefined).find((x) => x.key === 'hp-victus')?.products).toHaveLength(
+      Math.min(3, d.showcase.sections.find((s) => s.key === 'hp-victus')!.products.length),
+    );
+    const small = { ...d, groups: [{ slug: 'laptop', name: 'Laptop', count: 6, photo: null }] };
+    expect(storeBanners(small).length).toBeGreaterThan(0);
+    expect(storeBanners(d, 'laptop').map((x) => x.key)).toEqual(['gaming', 'hp-omen', 'hp-victus']);
   });
 
   it('puts the ranges after Bestsellers in the store', () => {

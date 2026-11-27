@@ -35,7 +35,7 @@ import {
   brandSectionQuery,
   storeCardBadges,
   storeLook,
-  storeRanges,
+  storeBanners,
   type StoreLook,
   type BrandStore as Store,
   type BrandStoreSection,
@@ -52,7 +52,13 @@ import { recordUsage, useUsageView } from '../usage';
 import { OfferCard } from './OfferCard';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import { CatalogueAsOf, CatalogueNotice, Photo, ProductCard } from './ProductCard';
-import { listHash, productsPath, useBrandStore, useCatalogueQuery } from './useCatalogue';
+import {
+  brandHash,
+  listHash,
+  productsPath,
+  useBrandStore,
+  useCatalogueQuery,
+} from './useCatalogue';
 import { useBrandArt } from './brandArt';
 import { RangeBanners, StoreLifestyle, StoreWelcome } from './StoreFront';
 import './brand-store.css';
@@ -234,7 +240,6 @@ function usePageTitle(name: string | undefined) {
   }, [name]);
 }
 
-
 /** The brand's search: the field (in the bar, or in the panel when there are no tabs). */
 function SearchForm({
   d,
@@ -367,6 +372,42 @@ function StoreRail({
 }
 
 /**
+ * Amazon-v2: share the store (the system sheet where there is one, else the link is copied).
+ * The words are the store's name and its link only.
+ */
+function StoreShare({ slug, name }: { slug: string; name: string }) {
+  const [said, setSaid] = useState('');
+  const share = async () => {
+    const url = `${window.location.origin}${window.location.pathname}${brandHash(slug)}`;
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ title: `${name} store`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setSaid('Link copied');
+    } catch {
+      /* closed, or no clipboard: nothing to say */
+    }
+  };
+  return (
+    <span className="sf-share">
+      <button
+        type="button"
+        className="sf-share-btn"
+        aria-label={`Share the ${name} store`}
+        onClick={() => void share()}
+      >
+        <Icon name="share" size={20} />
+      </button>
+      <span className="sf-share-said" role="status">
+        {said}
+      </span>
+    </span>
+  );
+}
+
+/**
  * Ruling 421: the store's bar, sticky under the app's band: the tabs (All, the groups, Customer
  * offers; review P1 points 34-35: the store's one slim category row, and the offers' only place)
  * and the brand's search. On a phone the tabs scroll sideways and the search opens over them.
@@ -387,6 +428,7 @@ function StoreBar({
 }) {
   const tabs = brandTabs(d);
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -424,6 +466,40 @@ function StoreBar({
 
   return (
     <nav className={cx('bs-bar', open && 'is-searching')} aria-label={`${d.brand.name} store menu`}>
+      {/* Amazon-v2 (owner photo 5): the store's ☰, its categories in a list (a phone) */}
+      <div className="sf-menu">
+        <button
+          type="button"
+          className="sf-menu-btn"
+          aria-label={`${d.brand.name} store sections`}
+          aria-expanded={menu}
+          onClick={() => setMenu((v) => !v)}
+        >
+          <Icon name="menu" size={22} />
+        </button>
+        {menu && (
+          <ul className="sf-menu-list">
+            {tabs.map((t) => {
+              const g = 'group' in t ? t.group : undefined;
+              const isOffers = t.key === 'offers';
+              return (
+                <li key={t.key}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenu(false);
+                      if (isOffers) onOffers();
+                      else onGroup(g);
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
       <div className={cx('bs-tabs-box', more && 'has-more')}>
         <div ref={scroller} className="bs-tabs-wrap">
           <div
@@ -480,6 +556,7 @@ function StoreBar({
         <Icon name="search" size={22} />
       </button>
       <SearchForm d={d} field={field} onClose={() => setOpen(false)} />
+      <StoreShare slug={d.brand.slug} name={d.brand.name} />
     </nav>
   );
 }
@@ -525,7 +602,8 @@ export function BrandStorePage({ slug }: { slug: string }) {
   );
   const rails = brandRails(d);
   const look = storeLook(kitByKey(d.showcase.kit ?? ''));
-  const ranges = sections.includes('showcase') ? storeRanges(d, group) : [];
+  // Amazon-v2 (owner 27-11, "for other brand???"): every store, small or large, has its banners
+  const ranges = offers ? [] : storeBanners(d, group);
   const picked = d.groups.find((g) => g.slug === group);
   const kit = kitByKey(d.showcase.kit ?? '');
   const name = kit?.name ?? d.brand.name;

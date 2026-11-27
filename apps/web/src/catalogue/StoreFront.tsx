@@ -196,7 +196,9 @@ export function RangeBanners({
                 {pic ? (
                   <img src={pic.src} alt="" loading="lazy" />
                 ) : (
-                  <span className={`bs-hero-shots sf-banner-shots n-${Math.min(r.photos.length, 3)}`}>
+                  <span
+                    className={`bs-hero-shots sf-banner-shots n-${Math.min(r.photos.length, 3)}`}
+                  >
                     {r.photos.slice(0, 3).map((id) => (
                       <Photo key={id} id={id} alt="" />
                     ))}

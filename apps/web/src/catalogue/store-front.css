@@ -35,8 +35,8 @@
   box-shadow: 0 0 0 1px var(--line-200);
 }
 .sf-mark .blogo {
-  width: 56px;
-  height: 56px;
+  width: 50px;
+  height: 50px;
 }
 .sf-mark .bs-mark {
   transform: scale(0.55);
@@ -50,7 +50,7 @@
   min-width: 0;
   margin-right: 64px;
   color: #0f1111;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   line-height: 32px;
   letter-spacing: -0.02em;
@@ -254,11 +254,11 @@
 }
 .sf-banner-name {
   display: block;
-  font-size: 56px;
+  font-size: 42px;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.05;
   letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .sf-banner-foot {
   display: flex;
@@ -487,4 +487,66 @@
 }
 .sf-banner-shots .ph-box:nth-child(3) {
   display: none;
+}
+
+/* the store bar's ☰ (a phone) and share */
+.sf-menu {
+  position: relative;
+  flex: none;
+}
+.sf-menu-btn,
+.sf-share-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #0f1111;
+}
+.sf-menu-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: var(--card-bg);
+  box-shadow: 0 6px 20px rgba(15, 17, 17, 0.16);
+}
+.sf-menu-list button {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: #0f1111;
+  font-size: 15px;
+  text-align: left;
+}
+.sf-menu-list button:hover {
+  background: #f7f7f7;
+}
+.sf-share {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.sf-share-said {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  white-space: nowrap;
+  color: #067d62;
+  font-size: 12px;
+}
+@media (min-width: 768px) {
+  .sf-menu {
+    display: none;
+  }
 }

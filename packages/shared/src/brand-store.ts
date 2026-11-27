@@ -220,6 +220,42 @@ export function storeRanges(
     .slice(0, STORE_RANGES_MAX);
 }
 
+/** Amazon-v2: how many category banners a store shows, and product rows under each. */
+export const STORE_BANNERS_MAX = 8;
+export const STORE_BANNER_ROWS = 3;
+
+/**
+ * Amazon-v2 (owner 27-11, "for other brand???": every brand store as amazon.in/stores/HP): the
+ * store's category banners, for every brand whatever its size: each showcase range that has a
+ * product or a photo, lines and Gaming first, then the categories, a product may repeat a rail
+ * (as Amazon's do). A picked group keeps the ranges that hold it. Real names, lines and counts
+ * only.
+ */
+export function storeBanners(
+  d: Pick<BrandStore, 'brand' | 'total' | 'groups' | 'showcase'>,
+  group?: string,
+): StoreRange[] {
+  const rank = (s: ShowcaseSection) => (s.kind === 'category' ? 1 : 0);
+  return d.showcase.sections
+    .filter((s) => s.total > 0 && sectionInGroup(s, group))
+    .filter((s) => group === undefined || s.kind !== 'category')
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i)
+    .map(({ s }) => ({
+      key: s.key,
+      kind: s.kind,
+      title: s.title,
+      tagline: s.tagline,
+      color: s.color,
+      products: s.products.slice(0, STORE_BANNER_ROWS),
+      photos: s.photos.map((p) => p.id),
+      total: s.total,
+      query: showcaseQuery(d.brand.slug, s.target),
+    }))
+    .filter((r) => r.products.length > 0 || r.photos.length > 0)
+    .slice(0, STORE_BANNERS_MAX);
+}
+
 /** The ids of the products the store's rails show (a range never repeats them). */
 export function railIds(
   d: Pick<BrandStore, 'bestsellers' | 'newLaunches' | 'bundles'>,
