@@ -15,7 +15,9 @@ import {
 } from 'react-native';
 import {
   CATEGORY_NAMES,
+  HomeRecentResponse,
   NO_PRICE_ROLE,
+  RECENT_PATH,
   ProductResponse,
   ProductsResponse,
   SimilarResponse,
@@ -51,7 +53,10 @@ import { OrderingContext } from '../ordering/context';
 import { AddToCart, QuickAdd } from '../ordering/ui';
 import { BoughtTogether } from '../ordering/BoughtTogether';
 import { WishButton } from '../wishlist/WishlistScreen';
-import { Sheet } from '../account/ui';
+import { SectionHeader, Sheet } from '../account/ui';
+import { StackView } from '../nav/StackView';
+import { ReportScreen } from '../account/ReportScreen';
+import { AboutView, DeskLine, FamilyPicker, Highlights } from './ProductParts';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, lift, t } from '../theme';
@@ -68,6 +73,7 @@ import {
   Note,
   Photo,
   PriceFig,
+  ProductRail,
   UpdatedLine,
   priceView,
 } from './ui';
@@ -299,6 +305,12 @@ export function ProductView({
   add,
   offersOpen = false,
   onToggleOffers,
+  family,
+  deskLine,
+  aboutOpen = false,
+  onToggleAbout,
+  together,
+  onReport,
 }: {
   p: Product;
   role: Role;
@@ -309,6 +321,17 @@ export function ProductView({
   gallery?: ReactNode;
   /** Plan 13: the add block, shown under a price only (the screen passes it while ordering is on). */
   add?: ReactNode;
+  /** Owner 27-11 (Amazon): "Other models in this family" (the screen's read), under the price. */
+  family?: ReactNode;
+  /** Owner 27-11: the buy box's "Call GroNext IT desk" line. */
+  deskLine?: ReactNode;
+  /** Owner 27-11: About this item folds after ABOUT_SHOWN points (the screen holds the state). */
+  aboutOpen?: boolean;
+  onToggleAbout?: () => void;
+  /** Frequently bought together, before the Specifications (owner 27-11: specs below). */
+  together?: ReactNode;
+  /** Owner 27-11: "Report an issue with this product" (opens the report screen). */
+  onReport?: () => void;
 }) {
   // Ruling 387: placeholders ("#", "-", "NA", "0") are no value, so their rows are left out.
   const specs = productSpecs(p, CATEGORY_NAMES[p.category]);
@@ -350,7 +373,6 @@ export function ProductView({
         </Text>
         {/* Ruling 408: every badge that applies. */}
         <PageBadges p={p} />
-        <SpecChips chips={p.specs ?? []} />
         {(model || partNo) && (
           <View style={p_.chips}>
             {model && (
@@ -371,32 +393,16 @@ export function ProductView({
         <View style={p_.buyCard}>
           <PriceBlock p={p} priced={mayPrice(role)} />
           {add !== undefined && priceView(p)?.kind === 'price' && add}
+          {deskLine}
         </View>
+        {/* owner 27-11 (Amazon, phone order): the family's buttons, then Top highlights */}
+        {family}
+        <Highlights p={p} />
         <BundleBlock p={p} />
-      </Sheet>
-      {/* Ruling 424: the specifications come before "About this item" */}
-      <Sheet label="Specifications">
-        <Text style={p_.blockTitle} accessibilityRole="header">
-          Specifications
-        </Text>
-        {specs.map(([k, v]) => (
-          <View key={k} style={p_.spec}>
-            <Text style={p_.specKey}>{k}</Text>
-            <Text style={p_.specVal}>{v}</Text>
-          </View>
-        ))}
       </Sheet>
       {about.length > 0 && (
         <Sheet label="About this item">
-          <Text style={p_.blockTitle} accessibilityRole="header">
-            About this item
-          </Text>
-          {about.map((x) => (
-            <View key={x} style={p_.point}>
-              <View style={p_.pointDot} />
-              <Text style={p_.pointText}>{x}</Text>
-            </View>
-          ))}
+          <AboutView points={about} open={aboutOpen} onToggle={onToggleAbout} />
         </Sheet>
       )}
       <ProductOffers
@@ -406,12 +412,59 @@ export function ProductView({
         open={offersOpen}
         onToggle={onToggleOffers}
       />
+      {onReport && (
+        <Pressable accessibilityRole="button" onPress={onReport} hitSlop={6} style={p_.report}>
+          <Icon name="help" size={16} color={t.ink700} />
+          <Text style={p_.reportText}>Report an issue with this product</Text>
+        </Pressable>
+      )}
+      {together}
+      {/* owner 27-11: the specifications in their own section, below the fold */}
+      <Sheet label="Specifications">
+        <Text style={p_.blockTitle} accessibilityRole="header">
+          Specifications
+        </Text>
+        {specs.map(([k, v], i) => (
+          <View key={k} style={[p_.spec, i % 2 === 0 && p_.specOdd]}>
+            <Text style={p_.specKey}>{k}</Text>
+            <Text style={p_.specVal}>{v}</Text>
+          </View>
+        ))}
+      </Sheet>
     </>
   );
 }
 
 /** Ruling 415: what a lower-confidence "Similar products" row says (no specs could be read). */
 export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
+/** Owner 27-11: Amazon's "Products related to this item" (the API's spec match). */
+export const RELATED_TITLE = 'Products related to this item';
+
+/** Owner 27-11: "Your recently viewed items" under the product (never the product itself). */
+export function RecentlyViewedView({
+  p,
+  items,
+  nav,
+}: {
+  p: Product;
+  items: readonly ProductCard[];
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  const shown = items.filter((c) => c.id !== p.id);
+  if (shown.length < 2) return null;
+  return (
+    <Sheet label="Your recently viewed items">
+      <SectionHeader title="Your recently viewed items" />
+      <ProductRail items={shown} onOpen={(id) => nav.open({ name: 'product', id })} />
+    </Sheet>
+  );
+}
+
+function RecentlyViewed({ p, nav }: { p: Product; nav: ShopNav }) {
+  const q = useAccountQuery(RECENT_PATH, HomeRecentResponse);
+  const items = q.state === 'ok' ? (q.data?.recentlyViewed ?? []) : [];
+  return <RecentlyViewedView p={p} items={items} nav={nav} />;
+}
 
 /**
  * Ruling 387, hook-free: the rails under a product, stacked: "Similar products", "More from
@@ -445,7 +498,7 @@ export function ProductRailsView({
       {rails.map((r) => (
         <RailSheet
           key={r.id}
-          rail={r}
+          rail={r.id === 'similar' ? { ...r, title: RELATED_TITLE } : r}
           items={items[r.id] ?? []}
           nav={nav}
           note={r.id === 'similar' && like.basis === 'group' ? SIMILAR_BY_TYPE : undefined}
@@ -476,6 +529,7 @@ function ProductRails({ p, nav }: { p: Product; nav: ShopNav }) {
         r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
       )}
       <ProductRailsView p={p} group={group} like={like} seen={seen} nav={nav} />
+      <RecentlyViewed p={p} nav={nav} />
     </>
   );
 }
@@ -563,8 +617,11 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
   const inSheet = useRef(0);
   const [past, setPast] = useState(false);
   const [offersOpen, setOffersOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const v = p ? priceView(p) : null;
-  return (
+  const model = p ? modelText(p.model) : null;
+  const page = (
     <View style={p_.screen}>
       <ScrollView
         style={m_.scroll}
@@ -592,6 +649,21 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
               onOpen={nav.open}
               offersOpen={offersOpen}
               onToggleOffers={() => setOffersOpen((x) => !x)}
+              aboutOpen={aboutOpen}
+              onToggleAbout={() => setAboutOpen((x) => !x)}
+              family={
+                <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
+              }
+              deskLine={<DeskLine category={p.category} />}
+              onReport={() => setReporting(true)}
+              together={
+                <BoughtTogether
+                  key={p.id}
+                  p={p}
+                  role={role}
+                  onOpen={(pid) => nav.open({ name: 'product', id: pid })}
+                />
+              }
               gallery={
                 <View>
                   <Gallery p={p} />
@@ -614,14 +686,6 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
             />
           </View>
         )}
-        {p && (
-          <BoughtTogether
-            key={p.id}
-            p={p}
-            role={role}
-            onOpen={(pid) => nav.open({ name: 'product', id: pid })}
-          />
-        )}
         {p && <ProductRails p={p} nav={nav} />}
         {p && (
           <View style={m_.pad}>
@@ -634,6 +698,30 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
       </ScrollView>
       {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
     </View>
+  );
+  // Owner 27-11: "Report an issue with this product" opens the report screen over the product
+  // (as a document's, Ruling 449), its text started with the product.
+  return (
+    <StackView
+      onBack={() => setReporting(false)}
+      layers={[
+        { key: 'product', node: page },
+        ...(reporting && p
+          ? [
+              {
+                key: 'report',
+                node: (
+                  <ReportScreen
+                    onBack={() => setReporting(false)}
+                    initialText={`Product: ${p.name}${model ? ` (model ${model})` : ''}\n`}
+                    backLabel="Product"
+                  />
+                ),
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
@@ -826,9 +914,19 @@ const p_ = StyleSheet.create({
     lineHeight: 21,
     color: t.ink900,
   },
+  report: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 16,
+  },
+  reportText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
+  specOdd: { backgroundColor: t.tile },
   spec: {
     flexDirection: 'row',
     gap: 12,
+    paddingHorizontal: 8,
     minHeight: 40,
     paddingVertical: 10,
     borderBottomWidth: 1,

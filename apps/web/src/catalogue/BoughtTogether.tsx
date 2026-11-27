@@ -12,6 +12,7 @@ import { Icon } from '../account/icons';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { addToCart, useOrdering } from '../orders/cart';
+import { showAdded } from '../orders/added';
 import { CardPrice, Photo, rupees } from './ProductCard';
 import { productHash } from './useCatalogue';
 
@@ -27,11 +28,23 @@ const figure = (c: Card): string | null =>
  * for products with a figure; Accounts and Viewer see the products and names only. Nothing at all
  * with fewer than 2 suggestions (or from an older API that sends none).
  */
-export function BoughtTogether({ p }: { p: Product }) {
+export function BoughtTogether({
+  p,
+  others: given,
+  title = 'Frequently bought together',
+}: {
+  p: Product;
+  /**
+   * Owner 27-11: when the API has no co-purchase cards, the product page passes the accessories
+   * of related item groups instead (under their own title, never "Frequently bought together").
+   */
+  others?: readonly Card[];
+  title?: string;
+}) {
   const me = useMe();
   const firmId = me.firm.id;
   const { place } = useOrdering();
-  const others = p.boughtTogether ?? [];
+  const others = given ?? p.boughtTogether ?? [];
   const all: Card[] = [p, ...others];
   const buy = place && can(me.role, 'catalogue.price');
   const entries = all.map((c) => ({ id: c.id, amount: buy ? figure(c) : null }));
@@ -67,6 +80,8 @@ export function BoughtTogether({ p }: { p: Product }) {
         added++;
       }
       setDone(added);
+      // owner 27-11: the same "Added to cart" sheet as every Add to cart
+      showAdded(sel.ids.includes(p.id) ? p.id : sel.ids[0]!);
     } catch (err) {
       if (added > 0) setDone(added);
       setError(orderErrorText(err instanceof ApiError ? err.code : undefined));
@@ -78,7 +93,7 @@ export function BoughtTogether({ p }: { p: Product }) {
   return (
     <section className="mod fbt" aria-labelledby="h-fbt">
       <h2 id="h-fbt" className="sec-title">
-        Frequently bought together
+        {title}
       </h2>
       <div className="fbt-body">
         <ol className="fbt-pics" aria-hidden="true">

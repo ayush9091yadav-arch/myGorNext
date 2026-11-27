@@ -150,6 +150,7 @@ export function AddToCart({
   compact,
   dense,
   name,
+  select,
 }: {
   productId: string;
   /** True only when a GST-inclusive figure is shown for this product. */
@@ -162,6 +163,8 @@ export function AddToCart({
   dense?: boolean;
   /** The product's name, for the button's accessible name on a card. */
   name?: string;
+  /** Owner 27-11 (Amazon's buy box): "Quantity: 1" as a drop-down instead of the − n + stepper. */
+  select?: boolean;
 }) {
   const firmId = useMe().firm.id;
   const { place } = useOrdering();
@@ -234,7 +237,26 @@ export function AddToCart({
 
   return (
     <div className={cx('atc', compact && 'atc-compact')}>
-      {!compact && (
+      {!compact && select && (
+        <label className="atc-qty">
+          <span>Quantity:</span>
+          <select
+            value={units}
+            disabled={busy}
+            onChange={(e) => {
+              setUnits(clamp(Number(e.target.value)));
+              setDone(null);
+            }}
+          >
+            {Array.from({ length: LINE_MAX_UNITS }, (_, i) => (
+              <option key={i + 1} value={i + 1}>
+                {i + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!compact && !select && (
         <UnitsStepper
           value={units}
           onChange={(n) => {

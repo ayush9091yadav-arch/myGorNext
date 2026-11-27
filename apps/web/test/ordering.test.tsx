@@ -264,13 +264,12 @@ describe('add to cart (Ruling 263)', () => {
     const user = await open(`#product/${PID(1)}`);
     await screen.findByRole('heading', { level: 1, name: /Nimbus Book 1/ });
     expect(screen.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '#cart');
-    const units = screen.getByRole('textbox', { name: 'Units' });
-    expect(screen.getByRole('button', { name: 'One less' })).toBeDisabled();
-    await user.clear(units);
-    await user.type(units, '99');
-    await user.tab();
+    // owner 27-11 (Amazon's buy box): "Quantity:" is a drop-down of 1 to 50
+    const units = screen.getByRole('combobox', { name: /Quantity/ });
+    expect(within(units).getAllByRole('option')).toHaveLength(50);
+    expect(units).toHaveValue('1');
+    await user.selectOptions(units, '50');
     expect(units).toHaveValue('50');
-    expect(screen.getByRole('button', { name: 'One more' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Add to cart' }));
     expect(await screen.findByText(/50 in your cart/)).toBeInTheDocument();
     expect(bodies('POST', '/cart/lines')).toEqual([{ productId: PID(1), units: 50 }]);

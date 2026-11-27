@@ -18,13 +18,17 @@ export function ProductCarousel({
   href,
   linkLabel = 'See all',
   showLastBought,
+  note,
 }: {
   id: string;
   title: string;
-  items: readonly Card[];
+  /** A related card may carry its own "why related" spec line (Ruling 415). */
+  items: readonly (Card & { why?: string | null })[];
   href?: string;
   linkLabel?: string;
   showLastBought?: boolean;
+  /** A quiet line beside the title (a lower-confidence related row says how it was matched). */
+  note?: string;
 }) {
   const track = useRef<HTMLUListElement>(null);
   const [page, setPage] = useState({ at: 1, of: 1 });
@@ -62,6 +66,7 @@ export function ProductCarousel({
         <h2 id={`h-${id}`} className="crs-title">
           {title}
         </h2>
+        {note && <span className="crs-note">{note}</span>}
         {href && (
           <a className="crs-link" href={href}>
             {linkLabel}
@@ -90,6 +95,7 @@ export function ProductCarousel({
             <ProductCard
               key={p.id}
               p={p}
+              why={p.why}
               prefetch={i < PREFETCH_MAX}
               showLastBought={showLastBought}
             />

@@ -157,7 +157,7 @@ describe('product page on the phone (Ruling 387)', () => {
       },
     });
     const text = textOf(tree);
-    expect(text).toContain('Similar products');
+    expect(text).toContain('Products related to this item');
     expect(text).toContain('More from Nova');
     expect(text).not.toContain('Customer offers in Laptops');
     expect(text).not.toContain('Nova Book 1');
@@ -167,7 +167,7 @@ describe('product page on the phone (Ruling 387)', () => {
     // Ruling 424: the spec line (SpecText, cut only between specs)
     expect(all(tree).map((e) => e.props['line'])).toContain('Core 3 · 8 GB · 256 GB · 15.6"');
     expect(text).not.toContain('Matched by product type');
-    expect(headers(tree)).toEqual(['Similar products', 'More from Nova']);
+    expect(headers(tree)).toEqual(['Products related to this item', 'More from Nova']);
   });
 
   it('a role without prices: the same rails, no figure', () => {
@@ -182,7 +182,7 @@ describe('product page on the phone (Ruling 387)', () => {
     });
     const text = textOf(tree);
     // review P1 point 38: no "Customer offers in <group>" rail at the foot
-    expect(headers(tree)).toEqual(['Similar products']);
+    expect(headers(tree)).toEqual(['Products related to this item']);
     expect(text).not.toMatch(/₹|Buy for/);
     const view = textOf(
       render(ps.ProductView, { p: product({ price: undefined }), role: 'viewer', onOpen: vi.fn() }),
@@ -193,7 +193,7 @@ describe('product page on the phone (Ruling 387)', () => {
 });
 
 describe('similar products and spec chips on the phone (Ruling 415)', () => {
-  it('spec chips under the title; none when nothing was read', () => {
+  it('owner 27-11: the key specs as Top highlights (no chips); none when nothing was read', () => {
     const chips = [
       { label: 'Capacity', value: '187 L' },
       { label: 'Cooling', value: 'Direct cool' },
@@ -205,10 +205,13 @@ describe('similar products and spec chips on the phone (Ruling 415)', () => {
       role: 'owner',
       onOpen: vi.fn(),
     });
-    const box = all(tree).find((e) => e.props['accessibilityLabel'] === 'Key specs');
-    expect(textOf(box)).toBe('Capacity 187 LCooling Direct coolDoor Single doorEnergy 3 star');
+    expect(all(tree).some((e) => e.props['accessibilityLabel'] === 'Key specs')).toBe(false);
+    const box = all(tree).find((e) => e.props['accessibilityLabel'] === 'Top highlights');
+    expect(textOf(box)).toBe(
+      'Top highlights187 L capacityDirect coolSingle door3 Star energy rating',
+    );
     const none = render(ps.ProductView, { p: product(), role: 'owner', onOpen: vi.fn() });
-    expect(all(none).some((e) => e.props['accessibilityLabel'] === 'Key specs')).toBe(false);
+    expect(all(none).some((e) => e.props['accessibilityLabel'] === 'Top highlights')).toBe(false);
   });
 
   it('a lower-confidence match says so; fewer than 2 cards: no row', () => {
@@ -230,6 +233,6 @@ describe('similar products and spec chips on the phone (Ruling 415)', () => {
       like: like([{ ...card(2), why: 'x' }]),
       seen: {},
     });
-    expect(headers(none)).not.toContain('Similar products');
+    expect(headers(none)).not.toContain('Products related to this item');
   });
 });

@@ -94,10 +94,10 @@ describe('product page (Ruling 387)', () => {
     expect(screen.getByRole('table', { name: 'Specifications' })).not.toHaveTextContent('#');
 
     // Similar (Ruling 415): the API's spec match in its order, each with its spec line.
-    await screen.findByRole('region', { name: 'Similar products' });
-    expect(cardNames('Similar products')).toEqual([4, 2, 3].map((n) => `#product/${PID(n)}`));
-    expect(rail('Similar products')).toHaveTextContent('Core 3 · 8 GB · 256 GB · 15.6"');
-    expect(within(rail('Similar products')).getByRole('link', { name: /See all/ })).toHaveAttribute(
+    await screen.findByRole('region', { name: 'Products related to this item' });
+    expect(cardNames('Products related to this item')).toEqual([4, 2, 3].map((n) => `#product/${PID(n)}`));
+    expect(rail('Products related to this item')).toHaveTextContent('Core 3 · 8 GB · 256 GB · 15.6"');
+    expect(within(rail('Products related to this item')).getByRole('link', { name: /See all/ })).toHaveAttribute(
       'href',
       '#products?group=laptops',
     );
@@ -132,8 +132,8 @@ describe('product page (Ruling 387)', () => {
         name: 'Warranty',
       }),
     ).toBeInTheDocument();
-    await screen.findByRole('region', { name: 'Similar products' });
-    expect(cardNames('Similar products')).toEqual([2, 3].map((n) => `#product/${PID(n)}`));
+    await screen.findByRole('region', { name: 'Products related to this item' });
+    expect(cardNames('Products related to this item')).toEqual([2, 3].map((n) => `#product/${PID(n)}`));
     // review P1 point 38: no "Customer offers in <group>" rail at the foot
     expect(screen.queryByRole('region', { name: 'Customer offers in Laptops' })).toBeNull();
     // One card besides the product itself: the brand rail is left out.

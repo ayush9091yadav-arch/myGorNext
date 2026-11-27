@@ -105,7 +105,7 @@ describe('review P0 62: a page refused as busy waits and asks once more', () => 
 });
 
 describe('review P0 37: customer offers on the product page', () => {
-  it('one closed row under the specifications, never under the price', async () => {
+  it('one closed row in the middle column, never in the buy box (owner 27-11: specifications below)', async () => {
     f.api({
       [`GET /catalogue/products/${PID(1)}`]: [catProduct({ offers: [offerCard(1)] })],
       'GET /catalogue/home': [catHome()],
@@ -115,9 +115,11 @@ describe('review P0 37: customer offers on the product page', () => {
     const row = await screen.findByText('Offers for your customer (1)');
     const details = row.closest('details')!;
     expect(details.open).toBe(false);
-    // after the specifications and outside the buy box
+    // in the middle column (with About this item), outside the buy box; the specifications are
+    // their own full-width section under the sheet
+    expect(document.querySelector('.pp-mid')!.contains(details)).toBe(true);
     const specs = screen.getByRole('heading', { name: 'Specifications' });
-    expect(specs.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.pdp-below')!.contains(specs)).toBe(true);
     expect(document.querySelector('.pp-buy')!.contains(details)).toBe(false);
     expect(document.querySelector('.pp-info')!.contains(details)).toBe(false);
     await user.click(row);

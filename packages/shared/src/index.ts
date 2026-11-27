@@ -47,6 +47,7 @@ export * from './offer-slabs.js';
 export * from './search-suggest.js';
 export * from './doc-refs.js';
 export * from './product-page.js';
+export * from './product-detail.js';
 export * from './product-share.js';
 export * from './shop-menu.js';
 export * from './search.js';

@@ -5,32 +5,43 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
 import {
+  ABOUT_SHOWN,
+  HomeRecentResponse,
   ProductResponse,
   ProductsResponse,
+  RECENT_PATH,
   SimilarResponse,
   aboutItem,
+  accessoryGroups,
   brandRule,
   brandSlugOf,
-  visitStoreLabel,
+  callDeskText,
   can,
+  familyOptions,
+  familyQuery,
+  formatPhone,
+  gstLine,
+  modelText,
   productRailItems,
   productRails,
-  productTitle,
   productSpecs,
+  productTitle,
   specValue,
+  topHighlights,
+  visitStoreLabel,
   type Product,
   type ProductCard as Card,
   type SimilarProduct,
-  gstLine,
-  modelText,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
 import { Icon } from '../account/icons';
-import { CategoryTeamCard } from '../account/Team';
+import { Report } from '../account/Report';
+import { CategoryTeamCard, useTeam } from '../account/Team';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
@@ -40,9 +51,11 @@ import { WishButton } from '../orders/wish';
 import { ShareButton } from './ShareButton';
 import { PageBadges } from './Badges';
 import { BundleBlock, ProductOffers } from './BundleBlock';
-import { RailFetch, RailView } from './CategoryLanding';
+import { RailFetch } from './CategoryLanding';
+import { ProductCarousel } from './Carousel';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import { AskPrice } from './AskPrice';
+import { SchemeProgress } from './SchemeProgress';
 import {
   CatalogueAsOf,
   CatalogueNotice,
@@ -50,12 +63,14 @@ import {
   Photo,
   PriceFig,
   WITHHELD_TEXT,
+  rupees,
 } from './ProductCard';
 import {
   CATEGORY_NAME,
   backLink,
   brandHash,
   listHash,
+  productHash,
   productsPath,
   useCatalogueQuery,
 } from './useCatalogue';
@@ -81,14 +96,114 @@ const reducedMotion = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Photos: swipe with dots on a phone, thumbnails on a computer. */
 /** Ruling 450: the back link's words; a label that already says "Back" is kept as it is. */
 export const backText = (label: string): string =>
   /^back\b/i.test(label) ? label : `Back to ${label}`;
 
+const photoIds = (p: Product): string[] =>
+  p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
+
+/**
+ * Owner 27-11 (Amazon): every photo the item has in a full-view layer: the photo large on white,
+ * ‹ › and the thumbnails to move between them, Esc or × to close. A native <dialog>, so focus
+ * stays inside and returns to the photo on close.
+ */
+function FullView({
+  ids,
+  start,
+  name,
+  onClose,
+}: {
+  ids: readonly string[];
+  start: number;
+  name: string;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [at, setAt] = useState(start);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (typeof d.showModal === 'function') d.showModal();
+    else d.setAttribute('open', '');
+    return () => {
+      if (typeof d.close === 'function' && d.open) d.close();
+    };
+  }, []);
+  const go = (n: number) => setAt((n + ids.length) % ids.length);
+  return (
+    <dialog
+      ref={ref}
+      className="gal-full"
+      aria-label={`Photos of ${name}`}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        if (ids.length < 2) return;
+        if (e.key === 'ArrowRight') go(at + 1);
+        if (e.key === 'ArrowLeft') go(at - 1);
+      }}
+    >
+      <div className="gal-full-head">
+        <p className="gal-full-name">{name}</p>
+        <button type="button" className="gal-full-x" aria-label="Close" onClick={onClose}>
+          <Icon name="close" size={24} />
+        </button>
+      </div>
+      <div className="gal-full-body">
+        {ids.length > 1 && (
+          <button
+            type="button"
+            className="gal-full-arrow gal-full-prev"
+            aria-label="Previous photo"
+            onClick={() => go(at - 1)}
+          >
+            <Icon name="chevron" size={28} />
+          </button>
+        )}
+        <Photo id={ids[at]} alt={`${name}, photo ${at + 1} of ${ids.length}`} size="full" eager />
+        {ids.length > 1 && (
+          <button
+            type="button"
+            className="gal-full-arrow gal-full-next"
+            aria-label="Next photo"
+            onClick={() => go(at + 1)}
+          >
+            <Icon name="chevron" size={28} />
+          </button>
+        )}
+      </div>
+      {ids.length > 1 && (
+        <ul className="gal-full-thumbs">
+          {ids.map((id, i) => (
+            <li key={id}>
+              <button
+                type="button"
+                aria-label={`Photo ${i + 1} of ${ids.length}`}
+                aria-current={i === at ? 'true' : undefined}
+                onClick={() => setAt(i)}
+              >
+                <Photo id={id} alt="" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </dialog>
+  );
+}
+
+/**
+ * Owner 27-11 (Amazon): the photos. A computer: the thumbnails down the left (hover or click
+ * shows one), the photo large on white with a zoom under the pointer, "Click to see full view".
+ * A phone: swipe with dots. Any photo opens the full view. One photo: no thumbnails, no dots.
+ */
 function Gallery({ p }: { p: Product }) {
-  const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
+  const ids = photoIds(p);
   const [at, setAt] = useState(0);
+  const [full, setFull] = useState<number | null>(null);
   const track = useRef<HTMLUListElement>(null);
   const glyph = CATEGORY_GLYPH[p.category];
 
@@ -108,35 +223,71 @@ function Gallery({ p }: { p: Product }) {
     const el = track.current;
     if (el && el.clientWidth > 0) setAt(Math.round(el.scrollLeft / el.clientWidth));
   };
-  const pick = (variant: 'dots' | 'thumbs') =>
-    ids.length > 1 && (
-      <ul className={`gal-${variant}`}>
-        {ids.map((id, i) => (
-          <li key={id}>
-            <button
-              type="button"
-              aria-label={`Photo ${i + 1} of ${ids.length}`}
-              aria-current={i === at ? 'true' : undefined}
-              onClick={() => show(i)}
-            >
-              {variant === 'thumbs' && <Photo id={id} alt="" />}
-            </button>
-          </li>
-        ))}
-      </ul>
-    );
+  // the zoom follows the pointer (CSS scales the photo about this point on a computer only)
+  const aim = (e: MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    e.currentTarget.style.setProperty('--zx', `${((e.clientX - r.left) / r.width) * 100}%`);
+    e.currentTarget.style.setProperty('--zy', `${((e.clientY - r.top) / r.height) * 100}%`);
+  };
+  const many = ids.length > 1;
 
   return (
-    <div className={cx('gal', ids.length > 1 && 'gal-many')}>
-      {pick('thumbs')}
-      <ul className="gal-track" ref={track} onScroll={onScroll} aria-label="Photos">
-        {ids.map((id, i) => (
-          <li key={id} className="gal-slide">
-            <Photo id={id} alt={p.name} size="full" eager={i === 0} />
-          </li>
-        ))}
-      </ul>
-      {pick('dots')}
+    <div className={cx('gal', many && 'gal-many')}>
+      {many && (
+        <ul className="gal-thumbs">
+          {ids.map((id, i) => (
+            <li key={id}>
+              <button
+                type="button"
+                aria-label={`Photo ${i + 1} of ${ids.length}`}
+                aria-current={i === at ? 'true' : undefined}
+                onMouseEnter={() => show(i)}
+                onClick={() => show(i)}
+              >
+                <Photo id={id} alt="" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="gal-main">
+        <ul className="gal-track" ref={track} onScroll={onScroll} aria-label="Photos">
+          {ids.map((id, i) => (
+            <li key={id} className="gal-slide">
+              <button
+                type="button"
+                className="gal-zoom"
+                aria-label={`See full view of photo ${i + 1} of ${ids.length}`}
+                onMouseMove={aim}
+                onClick={() => setFull(i)}
+              >
+                <Photo id={id} alt={p.name} size="full" eager={i === 0} />
+              </button>
+            </li>
+          ))}
+        </ul>
+        {many && (
+          <ul className="gal-dots">
+            {ids.map((id, i) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  aria-label={`Photo ${i + 1} of ${ids.length}`}
+                  aria-current={i === at ? 'true' : undefined}
+                  onClick={() => show(i)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        <button type="button" className="gal-fullview" onClick={() => setFull(at)}>
+          Click to see full view
+        </button>
+      </div>
+      {full !== null && (
+        <FullView ids={ids} start={full} name={p.name} onClose={() => setFull(null)} />
+      )}
     </div>
   );
 }
@@ -206,104 +357,224 @@ function StickyBuy({ p, box }: { p: Product; box: RefObject<HTMLElement | null> 
   );
 }
 
-/** Ruling 415: what a lower-confidence "Similar products" row says (no specs could be read). */
+/** Ruling 415: what a lower-confidence related row says (no specs could be read). */
 export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
 
+/** Owner 27-11: Amazon's "Products related to this item" (the API's spec match). */
+export const RELATED_TITLE = 'Products related to this item';
+
 /**
- * Ruling 387: under the product, full-width rails: "Similar products" and "More from <brand>"
- * (review P1 point 38: no "Customer offers in <group>"). Never the product itself; a rail of fewer than 2 cards is left
- * out; each rail opens on cards not shown higher up (shop-landing's underItems). Ruling 415:
- * "Similar products" is the API's spec match (up to 8, each card with its spec line); the item
- * group's list read still gives the brand's slug for "More from <brand>".
+ * Under the product, full-width carousels (owner 27-11, Amazon; `ProductCarousel`): "Products
+ * related to this item" (Ruling 415's spec match, up to 8), "More from <brand>" and "Your
+ * recently viewed items". Never the product itself; a row of fewer than 2 cards is left out;
+ * each row opens on cards not shown higher up (shop-landing's underItems).
  */
 export function ProductRails({ p }: { p: Product }) {
   const group = useCatalogueQuery(productsPath({ group: p.group.slug }), ProductsResponse);
   const sd = group.state === 'ok' ? group.data : undefined;
   const sim = useCatalogueQuery(`/catalogue/products/${p.id}/similar`, SimilarResponse);
-  // A failed similar read only leaves that row out; the other rails still show.
+  const recent = useCatalogueQuery(RECENT_PATH, HomeRecentResponse);
+  // A failed similar read only leaves that row out; the other rows still show.
   const like = (sim.state === 'ok' ? sim.data : undefined) ?? {
     basis: 'specs' as const,
     items: [],
   };
   const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
-  const [totals, setTotals] = useState<Readonly<Record<string, number>>>({});
-  const report = useCallback((id: string, items: readonly Card[], total: number) => {
+  const report = useCallback((id: string, items: readonly Card[]) => {
     setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
-    setTotals((x) => (x[id] === total ? x : { ...x, [id]: total }));
   }, []);
   if (!sd || sim.state === 'loading') return null;
   const rails = productRails(p, brandSlugOf(sd.facets.brands, p.brand));
-  const items = productRailItems<Card & { why?: string | null }>(
-    p,
-    rails.map((r) => ({
+  const viewed = (recent.state === 'ok' ? (recent.data?.recentlyViewed ?? []) : []).filter(
+    (c) => c.id !== p.id,
+  );
+  const items = productRailItems<Card & { why?: string | null }>(p, [
+    ...rails.map((r) => ({
       id: r.id,
       items: r.id === 'similar' ? (like.items as SimilarProduct[]) : (seen[r.id] ?? []),
     })),
-  );
-  const shown = rails.filter((r) => (items[r.id] ?? []).length > 0);
+  ]);
   return (
     <>
       {rails.map((r) =>
         r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
       )}
-      {shown.length > 0 && (
-        <div className="lp pp-rails">
-          <div className="lp-rails">
-            {shown.map((r) => (
-              <RailView
-                key={r.id}
-                rail={r}
-                items={items[r.id] ?? []}
-                total={r.id === 'similar' ? undefined : totals[r.id]}
-                note={r.id === 'similar' && like.basis === 'group' ? SIMILAR_BY_TYPE : undefined}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="pdp-rows">
+        {rails.map((r) => (
+          <ProductCarousel
+            key={r.id}
+            id={`pp-${r.id}`}
+            title={r.id === 'similar' ? RELATED_TITLE : r.title}
+            items={items[r.id] ?? []}
+            href={listHash(r.query)}
+            note={r.id === 'similar' && like.basis === 'group' ? SIMILAR_BY_TYPE : undefined}
+          />
+        ))}
+        {viewed.length >= 2 && (
+          <ProductCarousel id="pp-viewed" title="Your recently viewed items" items={viewed} />
+        )}
+      </div>
     </>
   );
 }
 
 /**
- * Ruling 415: the key specs read from the item name, as chips under the title ("Core i5",
- * "16 GB", "Dedicated · RTX 3050", "190 L", "Direct cool"); nothing when none was read.
+ * Owner 27-11 (Amazon's Size / Style buttons): "Other models in this family": the catalogue's
+ * real items of the same brand and series (familyOptions), each button saying what sets it apart
+ * and its price incl. GST (price roles only) under it; this product outlined, the others links.
+ * Nothing when the model has no family or no sibling.
  */
-function SpecChips({ chips }: { chips: readonly { label: string; value: string }[] }) {
-  if (chips.length === 0) return null;
+function FamilyPicker({ p }: { p: Product }) {
+  const q = familyQuery(p);
+  const r = useCatalogueQuery(
+    q ? productsPath({ group: p.group.slug, q }) : null,
+    ProductsResponse,
+  );
+  const opts = r.state === 'ok' ? familyOptions(p, r.data?.items ?? []) : [];
+  if (opts.length < 2) return null;
+  const current = opts.find((o) => o.current);
   return (
-    <ul className="pp-specchips" aria-label="Key specs">
-      {chips.map((c) => (
-        <li key={c.label} className="pp-specchip">
-          <span>{c.label}</span> {c.value}
-        </li>
-      ))}
-    </ul>
+    <section className="pp-fam" aria-labelledby="h-fam">
+      <h2 id="h-fam" className="pp-fam-title">
+        Other models in this family{current ? ': ' : ''}
+        {current && <b>{current.label}</b>}
+      </h2>
+      <ul className="pp-fam-list">
+        {opts.map((o) => {
+          const body = (
+            <>
+              <span className="pp-fam-label">{o.label}</span>
+              {o.price !== null && (
+                <span className="pp-fam-price">
+                  {rupees(o.price)}
+                  <span className="sr-only"> incl. GST</span>
+                </span>
+              )}
+            </>
+          );
+          return (
+            <li key={o.id}>
+              {o.current ? (
+                <span className="pp-fam-opt on" aria-current="true" title={o.model ?? undefined}>
+                  {body}
+                </span>
+              ) : (
+                <a className="pp-fam-opt" href={productHash(o.id)} title={o.model ?? undefined}>
+                  {body}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
-/** Ruling 387: the item name's own bracketed list, verbatim; nothing when it has none. */
-function AboutItem({ points }: { points: readonly string[] }) {
-  if (points.length === 0) return null;
+/** Owner 27-11: Amazon's "Top highlights", ✓ lines from the real specs only. */
+function TopHighlights({ p }: { p: Product }) {
+  const lines = topHighlights(p);
+  if (lines.length === 0) return null;
   return (
-    <section className="mod pp-about" aria-labelledby="h-about">
-      <h2 id="h-about" className="sec-title">
-        About this item
+    <section className="pp-hl" aria-labelledby="h-hl">
+      <h2 id="h-hl" className="pp-sub">
+        Top highlights
       </h2>
-      <ul className="pp-points">
-        {points.map((x) => (
-          <li key={x}>{x}</li>
+      <ul className="pp-hl-list">
+        {lines.map((x) => (
+          <li key={x}>
+            <Icon name="check" size={16} className="pp-hl-ic" />
+            {x}
+          </li>
         ))}
       </ul>
     </section>
   );
 }
 
+/** Ruling 387: the item name's own bracketed list, verbatim; "See more" past ABOUT_SHOWN. */
+function AboutItem({ points }: { points: readonly string[] }) {
+  const [all, setAll] = useState(false);
+  if (points.length === 0) return null;
+  const more = points.length > ABOUT_SHOWN;
+  const shown = more && !all ? points.slice(0, ABOUT_SHOWN) : points;
+  return (
+    <section className="pp-about" aria-labelledby="h-about">
+      <h2 id="h-about" className="pp-sub">
+        About this item
+      </h2>
+      <ul className="pp-points" id="pp-about-list">
+        {shown.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+      {more && (
+        <button
+          type="button"
+          className="pp-more"
+          aria-expanded={all}
+          aria-controls="pp-about-list"
+          onClick={() => setAll((x) => !x)}
+        >
+          <Icon name="chevron" size={14} className={cx('pp-more-ic', all && 'up')} />
+          {all ? 'See less' : 'See more'}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Owner 27-11: the buy box's small "Call GroNext IT desk" line (the category's desk phone). */
+function CallDesk({ category }: { category: Product['category'] }) {
+  const q = useTeam();
+  const card =
+    q.state === 'ok' && (category === 'IT' || category === 'CE' || category === 'SDA')
+      ? q.data?.byCategory[category]
+      : undefined;
+  if (!card) return null;
+  return (
+    <a className="pp-call" href={`tel:${card.line.phone}`}>
+      <Icon name="phone" size={16} />
+      <span>
+        {callDeskText(category)} <span className="pp-call-no">{formatPhone(card.line.phone)}</span>
+      </span>
+    </a>
+  );
+}
+
 /**
- * `#product/<id>`. Ruling 387: on a computer two balanced columns (the photos and "About this
- * item" on the left; name, price, cart, offers and the specifications on the right; the
- * specifications go left when there is no "About this item"), then the rails across the page.
- * On a phone the same sections stacked: photos, name and price, About, Specifications.
+ * Owner 27-11: "Frequently bought together" from real co-purchase cards (the API's); when the
+ * API has none, the accessories of related item groups (the Added sheet's rule, bestsellers
+ * first, one per group) under their own title. Nothing with fewer than 2.
+ */
+function Together({ p }: { p: Product }) {
+  const own = p.boughtTogether ?? [];
+  const need = own.length < 2;
+  const all = useCatalogueQuery(need ? productsPath({}) : null, ProductsResponse);
+  const facets = all.state === 'ok' ? (all.data?.facets.groups ?? []) : [];
+  const groups = need ? accessoryGroups(p.group, facets, 3) : [];
+  const path = (i: number) => {
+    const g = groups[i];
+    return g ? productsPath({ group: g.slug, sort: 'bestseller' }) : null;
+  };
+  const g0 = useCatalogueQuery(path(0), ProductsResponse);
+  const g1 = useCatalogueQuery(path(1), ProductsResponse);
+  const g2 = useCatalogueQuery(path(2), ProductsResponse);
+  if (!need) return <BoughtTogether key={p.id} p={p} />;
+  const picks = [g0, g1, g2]
+    .map((g) => (g.state === 'ok' ? g.data?.items.find((c) => c.id !== p.id) : undefined))
+    .filter((c): c is Card => c !== undefined);
+  if (picks.length < 2) return null;
+  return <BoughtTogether key={p.id} p={p} others={picks} title="Accessories for this item" />;
+}
+
+/**
+ * `#product/<id>` as amazon.in's (owner 27-11-2026). A computer: three columns on one white
+ * sheet: the photos; the store link, title, family buttons, Top highlights and About this item;
+ * the buy box (price, scheme, quantity, Add to cart, Wish List, the desk's line) held in view.
+ * Then, full width and split by hairlines: Frequently bought together, the Specifications, the
+ * carousels. A phone: photos, title, buy box, family, highlights, About, then the same sections,
+ * with the slim Add to cart bar once the buy box has scrolled away.
  */
 export function ProductPage({ id, from = null }: { id: string; from?: string | null }) {
   const me = useMe();
@@ -311,6 +582,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   const q = useCatalogueQuery(`/catalogue/products/${id}`, ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
   const buyBox = useRef<HTMLDivElement>(null);
+  const [reporting, setReporting] = useState(false);
   // Ruling 398: the page shown is the view (a fetch ahead never is).
   useUsageView('product_view', id);
 
@@ -326,6 +598,18 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
       </section>
     );
 
+  const model = modelText(p.model);
+  // Owner 27-11: Amazon's "Report an issue with this product" opens the existing report form,
+  // its text started with the product (as a document's Report a problem, Ruling 351).
+  if (reporting)
+    return (
+      <Report
+        initialText={`Product: ${p.name}${model ? ` (model ${model})` : ''}\n`}
+        onBack={() => setReporting(false)}
+        backLabel="Back to the product"
+      />
+    );
+
   // Ruling 299: back to where the product was opened from; the type crumb when opened directly.
   const back = backLink(from, me.role, p.group, p.brand) ?? {
     href: listHash({ category: p.category, group: p.group.slug }),
@@ -333,105 +617,113 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   };
   // Ruling 387: placeholders ("#", "-", "NA", "0") are no value, so the row is left out.
   const specs = productSpecs(p, CATEGORY_NAME[p.category]);
-  const model = modelText(p.model);
   const partNo = specValue(p.partNo);
   const about = aboutItem(p.name);
   const rule = brandRule(p.brandSlug);
-  const specsBlock = (
-    <section className="mod pp-specs" aria-labelledby="h-specs">
-      <h2 id="h-specs" className="sec-title">
-        Specifications
-      </h2>
-      <table className="spec-table" aria-labelledby="h-specs">
-        <tbody>
-          {specs.map(([k, v]) => (
-            <tr key={k}>
-              <th scope="row">{k}</th>
-              <td>{v}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-
   return (
-    <article className="page pp" aria-labelledby="t-product">
+    <article className="page pp pdp" aria-labelledby="t-product">
       {/* Ruling 450: a back link that reads as one ("Back to Home"), never a second Home button
           beside the tab bar's */}
       <a className="crumb" href={back.href}>
         <Icon name="chevron" size={16} className="crumb-ic" />
         {backText(back.label)}
       </a>
-      <div className={cx('pp-top', about.length > 0 && 'pp-top-about')}>
-        <div className="pp-col pp-col-l">
-          <div className="pp-media">
-            <Gallery p={p} />
-            {/* Ruling 450: Share on the photo's top-right corner, as Amazon's */}
-            <ShareButton product={p} />
+      <div className="pp-top pdp-top">
+        <div className="pp-media">
+          <Gallery p={p} />
+          {/* Ruling 450: Share on the photo's top-right corner, as Amazon's */}
+          <ShareButton product={p} />
+        </div>
+        <div className="pp-info">
+          <div className="pp-brandrow">
+            {/* Ruling 418: Amazon's "Visit the HP store" under the brand's name. */}
+            {p.brandSlug ? (
+              <a
+                className={cx('pp-brand pp-store', rule !== null && 'has-rule')}
+                href={brandHash(p.brandSlug)}
+                style={rule !== null ? ({ '--pp-rule': rule } as CSSProperties) : undefined}
+              >
+                {/* Ruling 429: the brand's 4 px colour block and its logo on a chip */}
+                <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} decorative />
+                <span className="pp-store-label">{visitStoreLabel(p.brand)}</span>
+              </a>
+            ) : (
+              <p className="pp-brand">{p.brand}</p>
+            )}
           </div>
-          {/* Ruling 424: the specifications come before "About this item" */}
-          {specsBlock}
+          {/* review P1 point 40: brand, family and model; the whole name for screen readers and
+              in the Specifications table */}
+          <h1 id="t-product" className="pp-name" tabIndex={-1} aria-label={p.name}>
+            {productTitle(p)}
+          </h1>
+          {/* Ruling 408: every badge that applies. */}
+          <PageBadges p={p} />
+          {(model || partNo) && (
+            <ul className="pp-chips" aria-label="Identifiers">
+              {model && (
+                <li className="pp-chip">
+                  <span>Model</span> {model}
+                </li>
+              )}
+              {partNo && (
+                <li className="pp-chip">
+                  <span>Part</span> {partNo}
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+        {/* Ruling 424 / owner 27-11: the buy box, Amazon style */}
+        <div className="pp-buy" ref={buyBox}>
+          <PriceBlock p={p} priced={priced} />
+          {/* GroNext's scheme line: renders only with real scheme data (none is fed yet) */}
+          <SchemeProgress scheme={null} />
+          {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
+          <AddToCart
+            select
+            productId={p.id}
+            priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+          />
+          {/* Ruling 400: every role may keep a Wish List. */}
+          <WishButton productId={p.id} name={p.name} />
+          <CallDesk category={p.category} />
+        </div>
+        <div className="pp-mid">
+          <FamilyPicker p={p} />
+          <TopHighlights p={p} />
           <AboutItem points={about} />
           <ProductOffers p={p} />
-        </div>
-        <div className="pp-col pp-col-r">
-          <div className="pp-info">
-            <div className="pp-brandrow">
-              {/* Ruling 418: Amazon's "Visit the HP store" under the brand's name. */}
-              {p.brandSlug ? (
-                <a
-                  className={cx('pp-brand pp-store', rule !== null && 'has-rule')}
-                  href={brandHash(p.brandSlug)}
-                  style={rule !== null ? ({ '--pp-rule': rule } as CSSProperties) : undefined}
-                >
-                  {/* Ruling 429: the brand's 4 px colour block and its logo on a chip */}
-                  <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} decorative />
-                  <span className="pp-store-label">{visitStoreLabel(p.brand)}</span>
-                </a>
-              ) : (
-                <p className="pp-brand">{p.brand}</p>
-              )}
-            </div>
-            {/* review P1 point 40: brand, family and model; the whole name for screen readers and
-                in the Specifications table */}
-            <h1 id="t-product" className="pp-name" tabIndex={-1} aria-label={p.name}>
-              {productTitle(p)}
-            </h1>
-            {/* Ruling 408: every badge that applies. */}
-            <PageBadges p={p} />
-            <SpecChips chips={p.specs ?? []} />
-            {(model || partNo) && (
-              <ul className="pp-chips" aria-label="Identifiers">
-                {model && (
-                  <li className="pp-chip">
-                    <span>Model</span> {model}
-                  </li>
-                )}
-                {partNo && (
-                  <li className="pp-chip">
-                    <span>Part</span> {partNo}
-                  </li>
-                )}
-              </ul>
-            )}
-            {/* Ruling 424: the buy box (price, units, Add to cart, Wish List), Amazon style */}
-            <div className="pp-buy" ref={buyBox}>
-              <PriceBlock p={p} priced={priced} />
-              {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
-              <AddToCart
-                productId={p.id}
-                priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
-              />
-              {/* Ruling 400: every role may keep a Wish List. */}
-              <WishButton productId={p.id} name={p.name} />
-            </div>
-            <ProductExtras product={p} />
-          </div>
+          <ProductExtras product={p} />
+          <button type="button" className="pp-report" onClick={() => setReporting(true)}>
+            <Icon name="help" size={16} />
+            Report an issue with this product
+          </button>
         </div>
       </div>
-      <BoughtTogether key={p.id} p={p} />
-      <ProductRails p={p} />
+      <div className="pdp-below">
+        <Together p={p} />
+        <section className="pp-specs pdp-sec" aria-labelledby="h-specs">
+          <h2 id="h-specs" className="pdp-sec-title">
+            Specifications
+          </h2>
+          {/* one table; a computer lays its rows out in two columns (CSS), top to bottom */}
+          <table
+            className="spec-table pp-spec-cols"
+            aria-labelledby="h-specs"
+            style={{ '--spec-half': Math.ceil(specs.length / 2) } as CSSProperties}
+          >
+            <tbody>
+              {specs.map(([k, v], i) => (
+                <tr key={k} className={i === Math.ceil(specs.length / 2) ? 'col-top' : undefined}>
+                  <th scope="row">{k}</th>
+                  <td>{v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        <ProductRails p={p} />
+      </div>
       <CategoryTeamCard category={p.category} lead="Need details?" />
       <CatalogueAsOf asOf={q.asOf} />
       {priced && <StickyBuy p={p} box={buyBox} />}

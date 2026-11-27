@@ -1529,7 +1529,7 @@ describe('Ruling 424: results as list rows on the phone', () => {
 });
 
 describe('Ruling 424: the product page on the phone', () => {
-  it('Specifications (with the parsed specs) come before "About this item"', () => {
+  it('owner 27-11: Specifications (with the parsed specs) come after "About this item"', () => {
     const p = product({
       name: 'Laptop Nova (Core i5/16Gb/512Gb Ssd)',
       specs: [
@@ -1539,7 +1539,7 @@ describe('Ruling 424: the product page on the phone', () => {
     });
     const text = textOf(render(ps.ProductView, { p, role: 'owner', onOpen: vi.fn() }));
     expect(text.indexOf('Specifications')).toBeGreaterThan(-1);
-    expect(text.indexOf('Specifications')).toBeLessThan(text.indexOf('About this item'));
+    expect(text.indexOf('Specifications')).toBeGreaterThan(text.indexOf('About this item'));
     expect(text).toContain('ProcessorCore i5');
     expect(text).toContain('RAM16 GB');
   });
