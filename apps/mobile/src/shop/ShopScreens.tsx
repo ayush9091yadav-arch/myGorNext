@@ -6,6 +6,7 @@ import {
   HomeRecentResponse,
   RECENT_PATH,
   bestPhoto,
+  QUAD_MAX,
   landingQuads,
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
@@ -457,8 +458,11 @@ function CategoryLanding({
   }, []);
   const recentQ = useAccountQuery(RECENT_PATH, HomeRecentResponse);
   const recent = recentQ.state === 'ok' && recentQ.data ? recentQ.data.recentlyViewed : [];
+  // a type is read only for a tile with no photo or one of the biggest (their 2 x 2 cards;
+  // the biggest are mostly the rails' own reads, so no new request)
   const reads = [...cat.groups.filter((g) => g.count > 0)]
     .sort((a, b) => b.count - a.count)
+    .filter((g, i) => !g.photo || i < QUAD_MAX)
     .slice(0, GROUP_READS);
   // owner 27-11: a type tile the Home read has no photo for takes the best one its list holds
   const photoKey = cat.groups

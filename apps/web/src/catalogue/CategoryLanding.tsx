@@ -12,6 +12,7 @@ import {
   joinValues,
   landingCounts,
   landingPriceBands,
+  QUAD_MAX,
   landingQuads,
   landingRails,
   newArrivals,
@@ -228,7 +229,12 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
   const recent = recentQ.state === 'ok' && recentQ.data ? recentQ.data.recentlyViewed : [];
 
   const live = cat.groups.filter((g) => g.count > 0);
-  const reads = [...live].sort((a, b) => b.count - a.count).slice(0, GROUP_READS);
+  // a type is read only for a tile with no photo or one of the biggest (their 2 x 2 cards;
+  // the biggest are mostly the rails' own reads, so no new request)
+  const reads = [...live]
+    .sort((a, b) => b.count - a.count)
+    .filter((g, i) => !g.photo || i < QUAD_MAX)
+    .slice(0, GROUP_READS);
   const art = typeArt(live, manifest, false);
   const bannerArt = typeArt(live, manifest, true);
   // every type tile a real product photo: the Home read's, else the best one its list holds,
