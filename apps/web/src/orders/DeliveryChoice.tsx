@@ -9,7 +9,6 @@ import {
   type OrderDetail,
   type PickupView,
 } from '@mygronext/shared';
-import { Icon } from '../account/icons';
 import { SectionHeader, Skeleton, cx } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 
@@ -46,10 +45,10 @@ export function DeliveryChoice({
       <div className="how-pick" role="radiogroup" aria-labelledby={`${ids}-h`}>
         {(
           [
-            ['delivery', 'truck', 'Delivery to my shop', 'GroNext delivers to your address'],
-            ['pickup', 'building', "I'll collect", 'Pick it up at a GroNext branch'],
+            ['delivery', 'Delivery to my shop', 'GroNext delivers to your address'],
+            ['pickup', "I'll collect", 'Pick it up at a GroNext branch'],
           ] as const
-        ).map(([v, icon, title, sub]) => (
+        ).map(([v, title, sub]) => (
           <label key={v} className={cx('how', draft.fulfilment === v && 'how-on')}>
             <input
               type="radio"
@@ -59,7 +58,6 @@ export function DeliveryChoice({
               checked={draft.fulfilment === v}
               onChange={() => set({ fulfilment: v })}
             />
-            <Icon name={icon} size={28} className="how-ic" />
             <span className="how-body">
               <b className="how-title">{title}</b>
               <span className="how-sub">{sub}</span>

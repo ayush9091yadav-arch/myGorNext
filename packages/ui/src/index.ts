@@ -196,6 +196,14 @@ export const t = {
   /** Ruling 452: links on You, the Switch Business Partner sheet and Orders (5.2:1 on white). */
   link: '#007185',
   linkPressed: '#005A6A',
+  /**
+   * Owner 27-11 (checkout "looks like AI"): Amazon's chosen radio row, a light tint and a thin
+   * peach edge; the filled radio is the sign, the tint only marks the row. A chosen day or time
+   * chip takes the edge a step darker (`selectChipEdge`) so a lone chip still reads as chosen.
+   */
+  selectBg: '#FCF5EE',
+  selectEdge: '#FBD8B4',
+  selectChipEdge: '#E3A35F',
 } as const;
 
 /**

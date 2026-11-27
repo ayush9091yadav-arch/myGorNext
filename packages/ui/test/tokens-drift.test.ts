@@ -68,6 +68,9 @@ const MAP: [string, string | number][] = [
   ['--btn-secondary-pressed', t.btnSecondaryPressed],
   ['--link', t.link], // Ruling 452
   ['--link-hover', t.linkPressed],
+  ['--color-select-bg', t.selectBg], // owner 27-11 checkout
+  ['--color-select-edge', t.selectEdge],
+  ['--color-select-chip-edge', t.selectChipEdge],
   ['--surface', t.surface],
   ['--band', t.band],
   ['--amber-500', t.amber500],

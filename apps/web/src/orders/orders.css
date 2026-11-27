@@ -317,14 +317,11 @@
   padding: 0;
   border: 0;
 }
-.ship-list {
-  display: grid;
-  gap: 8px;
-}
-/* Ruling 402: "How do you want it?" Two option cards side by side (stacked on a phone), the same
-   height, then the addresses or the pickup booking under them. Amazon checkout: a 1px grey edge,
-   the chosen one a 2px orange-yellow edge on a light amber tint (border + inset ring, so nothing
-   moves), a real radio. The day chips are the one strip that scrolls. */
+/* Ruling 402, owner 27-11 ("looks like AI, especially the colours and the selection"): Amazon
+   checkout's radio rows. "How do you want it?" and the addresses are plain rows, one under the
+   other: a real radio, the words in ink, no icon. The chosen row alone gets the light tint and a
+   thin peach edge (the same for every option: colour only says "chosen"); the others have no box
+   at all, just a light grey on hover. The day chips are the one strip that scrolls. */
 .co-how {
   display: grid;
   gap: 12px;
@@ -336,41 +333,33 @@
 .co-how > .sec-head {
   margin-bottom: 0;
 }
-.how-pick {
+.how-pick,
+.ship-list {
   display: grid;
-  gap: 10px;
-}
-@media (min-width: 560px) {
-  .how-pick {
-    grid-template-columns: 1fr 1fr;
-  }
+  gap: 4px;
 }
 .how,
 .ship {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--r-tile);
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: var(--surface);
   cursor: pointer;
 }
-.how {
-  align-items: center;
-  min-height: 72px;
-  padding: 14px 16px;
-}
 .how:hover,
 .ship:hover {
-  border-color: var(--color-input-edge);
+  background: var(--btn-secondary-pressed);
 }
 .how-on,
 .ship-on,
 .how-on:hover,
 .ship-on:hover {
-  border-color: var(--color-cta);
-  background: var(--color-note-bg);
-  box-shadow: inset 0 0 0 1px var(--color-cta);
+  border-color: var(--color-select-edge);
+  background: var(--color-select-bg);
 }
 .how:has(:focus-visible),
 .ship:has(:focus-visible) {
@@ -381,30 +370,30 @@
 .co-how:disabled .ship {
   cursor: default;
 }
-/* The radio itself: a 20px ring; chosen, a dark dot inside a dark ring. */
+/* The radio itself: an 18px grey ring; chosen, a dark ring and a dark dot (the one sign). */
 .app .how-radio {
   appearance: none;
   flex: none;
   display: grid;
   place-content: center;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  border: 1.5px solid var(--color-input-edge);
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  border: 1px solid var(--color-input-edge);
   border-radius: 50%;
   background: var(--surface);
   cursor: inherit;
 }
 .app .how-radio::before {
   content: '';
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   transform: scale(0);
   background: var(--color-text);
 }
 .app .how-radio:checked {
-  border-color: var(--color-text);
+  border: 1.5px solid var(--color-text);
 }
 .app .how-radio:checked::before {
   transform: scale(1);
@@ -412,29 +401,20 @@
 .app .how-radio:focus-visible {
   outline: none;
 }
-.ship .how-radio {
-  margin-top: 1px;
-}
-.how-ic {
-  color: var(--color-text);
-}
-.how-on .how-ic .fl {
-  fill: var(--amber-100);
-}
 .how-body {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
 .how-title {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--color-text);
 }
 .how-sub {
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-2);
 }
 /* What the choice needs, under the cards: a hairline, then the addresses or the booking. */
 .how-more {
@@ -494,10 +474,12 @@
   font-size: 14px;
   font-weight: 600;
 }
+/* a chosen day or time: the same tint and edge as a chosen row, the edge a step darker so a
+   lone chip still reads as chosen, and bold words */
 .pk-on {
-  border-color: var(--color-cta);
-  background: var(--color-note-bg);
-  box-shadow: inset 0 0 0 1px var(--color-cta);
+  border-color: var(--color-select-chip-edge);
+  background: var(--color-select-bg);
+  font-weight: 700;
 }
 .pk-day:focus-visible,
 .pk-slot:focus-visible {
@@ -533,9 +515,6 @@
   color: var(--ink-900);
   font-weight: 600;
 }
-.ship {
-  padding: 12px 16px;
-}
 .ship-body {
   display: grid;
   gap: 4px;
@@ -546,9 +525,18 @@
 .ship-name {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 4px 8px;
   color: var(--color-text);
+}
+/* "Default": quiet grey words, as Amazon's "Default address" (never a coloured badge) */
+.ship-name .tag {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 400;
 }
 .ship-line {
   color: var(--color-text-2);
@@ -1520,9 +1508,9 @@
   font-weight: 700;
 }
 .co-steps li.on .co-step-n {
-  border-color: #ffa41c;
-  background: #ffd814;
-  color: #0f1111;
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: #fff;
 }
 
 /* review P0 point 10: on a phone every control the review measured is at least 44 px tall: Add

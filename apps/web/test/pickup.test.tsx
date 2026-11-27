@@ -254,7 +254,7 @@ describe('#checkout: How do you want it? (Ruling 402)', () => {
 });
 
 describe('#checkout: the "How do you want it?" option cards', () => {
-  it('two radio cards, each with an icon, a title and one line of help; the chosen one is marked', async () => {
+  it('two plain radio rows, each a title and one line of help, no icon (owner 27-11); the chosen one is marked', async () => {
     f.api({
       'GET /cart': [cart],
       'GET /orders/ship-to': [shipTo],
@@ -269,7 +269,7 @@ describe('#checkout: the "How do you want it?" option cards', () => {
     expect(card(delivery)).toHaveTextContent('Delivery to my shopGroNext delivers to your address');
     expect(card(collect)).toHaveTextContent("I'll collectPick it up at a GroNext branch");
     for (const r of radios) {
-      expect(card(r).querySelector('svg.how-ic')).not.toBeNull();
+      expect(card(r).querySelector('svg')).toBeNull();
       expect(r).toHaveClass('how-radio');
     }
     expect(card(delivery)).toHaveClass('how-on');

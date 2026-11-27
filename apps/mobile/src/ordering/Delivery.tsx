@@ -9,13 +9,12 @@ import {
   type PickupOptions,
   type PickupView,
 } from '@mygronext/shared';
-import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { o } from './ui';
 
 /**
- * The radio of an option card (Amazon checkout): a 20pt ring; chosen, a dark ring and dot. Shared
- * by the "How do you want it?" cards, the branches and the delivery addresses.
+ * The radio of an option row (Amazon checkout): a 20pt grey ring; chosen, a dark ring and dot (the
+ * one sign). Shared by "How do you want it?", the branches and the delivery addresses.
  */
 export function RadioMark({ on }: { on: boolean }) {
   return <View style={[d.radio, on && d.radioOn]}>{on && <View style={d.dot} />}</View>;
@@ -55,10 +54,10 @@ export function DeliveryChoiceView({
       <View accessibilityRole="radiogroup" accessibilityLabel="How do you want it?" style={d.how}>
         {(
           [
-            ['delivery', 'truck', 'Delivery to my shop', 'GroNext delivers to your address'],
-            ['pickup', 'building', "I'll collect", 'Pick it up at a GroNext branch'],
+            ['delivery', 'Delivery to my shop', 'GroNext delivers to your address'],
+            ['pickup', "I'll collect", 'Pick it up at a GroNext branch'],
           ] as const
-        ).map(([v, icon, title, sub]) => {
+        ).map(([v, title, sub]) => {
           const on = draft.fulfilment === v;
           return (
             <Pressable
@@ -69,13 +68,14 @@ export function DeliveryChoiceView({
               accessibilityState={{ checked: on, disabled }}
               disabled={disabled}
               onPress={() => set({ fulfilment: v })}
-              style={[optStyles.opt, d.howOpt, on && optStyles.optOn]}
+              style={[optStyles.opt, on && optStyles.optOn]}
             >
-              <RadioMark on={on} />
-              <Icon name={icon} size={28} color={t.btnText} filled={on} />
+              <View style={d.mark}>
+                <RadioMark on={on} />
+              </View>
               <View style={o.grow}>
                 <Text style={d.optTitle}>{title}</Text>
-                <Text style={o.sub}>{sub}</Text>
+                <Text style={d.optSub}>{sub}</Text>
               </View>
             </Pressable>
           );
@@ -85,7 +85,13 @@ export function DeliveryChoiceView({
       {/* What the choice needs, under the cards: a hairline, then the addresses or the booking. */}
       <View style={d.rule} />
 
-      {!pickup && children}
+      {!pickup && (
+        <>
+          {/* as the web's: the addresses under their own label */}
+          <Text style={[d.label, d.labelFirst]}>Deliver to</Text>
+          {children}
+        </>
+      )}
 
       {pickup && options === null && (
         <Text style={o.sub}>
@@ -231,52 +237,52 @@ export function PickupBlockText({ p }: { p: PickupView }) {
 }
 
 /**
- * An option card (Amazon checkout): a 1pt grey edge; chosen, a 2pt orange-yellow edge on a light
- * amber tint. The padding gives back the extra point so nothing moves when it is chosen.
+ * An option row (Amazon checkout; owner 27-11 "looks like AI, especially the colours and the
+ * selection"): no box until chosen; chosen, a light tint and a thin peach edge, the same for every
+ * option (colour only says "chosen"). The edge is always there (clear), so nothing moves.
  */
 export const optStyles = StyleSheet.create({
   opt: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 12,
     minHeight: TARGET,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: t.btnSecondaryEdge,
-    borderRadius: r.tile,
+    borderColor: 'transparent',
+    borderRadius: 8,
     backgroundColor: t.surface,
   },
   optOn: {
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    borderWidth: 2,
-    borderColor: t.btnBuy,
-    backgroundColor: t.noteBg,
+    borderColor: t.selectEdge,
+    backgroundColor: t.selectBg,
   },
 });
 
 const d = StyleSheet.create({
   wrap: { gap: 10 },
   h2: { marginBottom: 2 },
-  how: { gap: 10 },
-  /** Both "How" cards the same height whatever the words. */
-  howOpt: { minHeight: 72 },
+  how: { gap: 4 },
+  /** The radio sits on the title's line. */
+  mark: { paddingTop: 0 },
   rule: { height: 1, marginVertical: 4, backgroundColor: t.line200 },
-  list: { gap: 8 },
+  list: { gap: 4 },
   radio: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: t.ink500,
+    borderWidth: 1,
+    borderColor: t.ink600,
     backgroundColor: t.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOn: { borderColor: t.btnText },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: t.btnText },
-  optTitle: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.btnText },
+  radioOn: { borderWidth: 1.5, borderColor: t.btnText },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: t.btnText },
+  optTitle: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.btnText },
+  optSub: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  labelFirst: { marginTop: 0 },
   label: {
     marginTop: 8,
     fontFamily: fontFamily.semibold,
@@ -292,7 +298,7 @@ const d = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipOn: { borderWidth: 2, borderColor: t.btnBuy, backgroundColor: t.noteBg },
+  chipOn: { borderColor: t.selectChipEdge, backgroundColor: t.selectBg },
   day: { minWidth: 74, minHeight: 56, paddingHorizontal: 10, paddingVertical: 8 },
   dayTop: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
   dayBottom: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },

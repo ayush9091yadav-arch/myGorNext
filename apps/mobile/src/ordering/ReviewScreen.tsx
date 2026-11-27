@@ -128,7 +128,7 @@ export function CheckoutSteps() {
       {PHONE_CHECKOUT_STEPS.map((label, i) => (
         <View key={label} style={v.step}>
           <View style={[v.stepN, i === 1 && v.stepOn, i === 0 && v.stepDone]}>
-            <Text style={v.stepNText}>{i + 1}</Text>
+            <Text style={[v.stepNText, i === 1 && v.stepNTextOn]}>{i + 1}</Text>
           </View>
           <Text style={[v.stepText, i === 1 && v.stepTextOn]}>{label}</Text>
         </View>
@@ -736,27 +736,25 @@ const v = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: t.surface,
   },
-  stepOn: { borderColor: t.btnBuy, backgroundColor: t.btnPrimary },
-  stepDone: { backgroundColor: t.noteBg },
+  /* owner 27-11: the step marker in ink, never yellow (colour is for buttons and meaning) */
+  stepOn: { borderColor: t.btnText, backgroundColor: t.btnText },
+  stepDone: { borderColor: t.ink500 },
   stepNText: { fontFamily: fontFamily.semibold, fontSize: 12, color: t.ink900 },
+  stepNTextOn: { color: t.surface },
   stepText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   stepTextOn: { fontFamily: fontFamily.semibold, color: t.ink900 },
-  picker: { gap: 8, marginBottom: 8 },
+  picker: { gap: 4, marginBottom: 8 },
   addr: { alignItems: 'flex-start' },
   addrMark: { paddingTop: 1 },
   addrBody: { gap: 4 },
   addrHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  addrName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.btnText },
+  addrName: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.btnText },
   addrLines: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  /* "Default": quiet grey words, as Amazon's "Default address" (never a coloured badge) */
   tag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-    overflow: 'hidden',
-    backgroundColor: t.amber100,
-    color: t.amber800,
-    fontFamily: fontFamily.semibold,
-    fontSize: 12,
+    color: t.ink600,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
   },
   line: {
     flexDirection: 'row',
@@ -797,7 +795,7 @@ const v = StyleSheet.create({
     padding: 12,
     gap: 2,
     borderRadius: r.tile,
-    backgroundColor: t.noteBg,
+    backgroundColor: t.tile,
   },
   sentHead: { alignItems: 'center', gap: 8, paddingVertical: 28 },
   tick: {

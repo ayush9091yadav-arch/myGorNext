@@ -934,7 +934,7 @@ describe('self-pickup (Ruling 402)', () => {
     expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ fulfilment: 'pickup' }));
   });
 
-  it('the "How do you want it?" cards: a radio group, equal 44pt+ cards, the chosen one marked', async () => {
+  it('the "How do you want it?" rows: a radio group, equal 44pt+ plain rows, the chosen one tinted (owner 27-11)', async () => {
     const { emptyDeliveryDraft } = await import('@mygronext/shared');
     const tree = render(
       rs.ReviewView,
@@ -961,20 +961,21 @@ describe('self-pickup (Ruling 402)', () => {
         unknown
       >;
     const [on, off] = cards.map(flat) as [Record<string, unknown>, Record<string, unknown>];
+    // Amazon's chosen row: a light tint and a thin peach edge; the others no box at all
     expect(on).toMatchObject({
-      borderWidth: 2,
-      borderColor: '#FFA41C',
-      backgroundColor: '#FFF8E3',
+      borderWidth: 1,
+      borderColor: '#FBD8B4',
+      backgroundColor: '#FCF5EE',
     });
     expect(off).toMatchObject({
       borderWidth: 1,
-      borderColor: '#D5D9D9',
+      borderColor: 'transparent',
       backgroundColor: '#FFFFFF',
     });
     expect(on['minHeight']).toBe(off['minHeight']);
     expect(on['minHeight'] as number).toBeGreaterThanOrEqual(44);
-    // each card: the radio mark, an icon and the words
-    for (const c of cards) expect(all(c).some((e) => e.type === 'Svg')).toBe(true);
+    // each row: the radio mark and the words, no icon (owner 27-11)
+    for (const c of cards) expect(all(c).some((e) => e.type === 'Svg')).toBe(false);
     expect(textOf(cards[0])).toBe('Delivery to my shopGroNext delivers to your address');
     // the delivery addresses are radio cards in a group too
     const addr = all(tree).find(
@@ -984,7 +985,7 @@ describe('self-pickup (Ruling 402)', () => {
     );
     const addrCards = all(addr).filter((e) => e.props['accessibilityRole'] === 'radio');
     expect(addrCards.length).toBe(shipTo.length);
-    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 2, borderColor: '#FFA41C' });
+    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 1, borderColor: '#FBD8B4' });
     expect(textOf(addrCards[0])).toContain(shipTo[0]!.lines.join(', '));
   });
 

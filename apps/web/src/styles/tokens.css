@@ -40,6 +40,11 @@
   --color-tint-edge: #8a5a00;
   --color-note-bg: #fff8e1; /* the "updated at" and new-login notes */
   --color-note-edge: #f3dc9b;
+  /* owner 27-11 (checkout "looks like AI"): Amazon's chosen row, a light tint and a thin peach
+     edge; the filled radio says it is chosen, the tint only marks the row. Nothing else uses it. */
+  --color-select-bg: #fcf5ee;
+  --color-select-edge: #fbd8b4;
+  --color-select-chip-edge: #e3a35f; /* a chosen day or time chip */
   --color-tab-active: #b87400; /* the open tab's bar, 3.8:1 on the white bar */
 
   /* the top bar: the light search band with a hairline under it (Ruling 410) */
