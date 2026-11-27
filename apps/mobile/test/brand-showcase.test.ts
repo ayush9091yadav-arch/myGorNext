@@ -69,7 +69,6 @@ const LEAVES = new Set<unknown>([
   ord.QuickAdd,
   bl.ArtPicture,
   bs.ArtOr,
-  bs.GroupBanner,
   ui.ProductGrid,
 ]);
 
@@ -277,9 +276,13 @@ describe("the store header, as Amazon's (Ruling 440)", () => {
     for (const gone of ["About HP's range", 'Follow']) expect(text).not.toContain(gone);
     // the hero is the real product photos, with "See products"
     expect(text).toContain('See products');
-    // Ruling 441: the ranges show as colour blocks with real counts, lines first
-    expect(text).toContain('Shop by range');
-    expect(text.indexOf('Shop HP Victus')).toBeLessThan(text.indexOf('Shop Laptops'));
+    // owner 27-11: the ranges show as banners with real counts, lines first, each "Shop Now"
+    const banners = all(tree)
+      .filter((e) => String(e.props['accessibilityLabel'] ?? '').endsWith('. Shop now'))
+      .map((e) => String(e.props['accessibilityLabel']));
+    expect(banners.findIndex((x) => x.startsWith('HP Victus'))).toBeLessThan(
+      banners.findIndex((x) => x.startsWith('Laptops')),
+    );
     const pics = all(tree).filter((e) => e.type === bl.ArtPicture || e.type === bl.FocalArt);
     expect(pics.map((e) => e.props['label'])).toEqual(['HP logo']);
     expect(text).not.toContain('Festive card offer');

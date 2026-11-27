@@ -24,7 +24,6 @@ import {
 import {
   BRAND_STORE_LETTERS,
   BRAND_STORE_TITLE,
-  BRAND_STORE_TILES_MAX,
   BrandStoreResponse,
   LOGO_FACTS,
   LettersResponse,
@@ -48,10 +47,8 @@ import {
   productsText,
   storeCardBadges,
   heroPhotos,
-  inkOn,
-  railIds,
   storeLook,
-  storeRanges,
+  storeBanners,
   wordmark,
   type StoreLook,
   type StoreRange,
@@ -343,59 +340,67 @@ function SeeProducts({ total, onPress }: { total: number; onPress: () => void })
 }
 
 /**
- * One category of the store (owner 27-11, Amazon's "Laptops" banner): the picture on top (the
- * demo art for the brand and group, else the group's real photo on the brand's soft colour), a
- * block of the brand's colour with the group's name huge in black, the real count and a black
- * "Shop Now"; then up to three of its products as rows, words left and photo right.
+ * One banner of the store (owner 27-11, Amazon's "Laptops" and "Gaming"; shared storeBanners for
+ * every brand): the picture on top (the demo art for the brand and topic, else a real catalogue
+ * photo on the brand's soft colour), a block of the range's colour lightened for black words with
+ * its name huge, its real count line and a black "Shop Now"; then up to three of its products as
+ * rows, words left and photo right.
  */
 export function CategoryBanner({
-  g,
+  r,
   look,
   art,
   glyph,
-  items,
   onShop,
   onProduct,
 }: {
-  g: BrandStore['groups'][number];
+  r: StoreRange;
   look: StoreLook;
   art: { uri: string } | null;
   glyph?: (typeof CATEGORY_GLYPH)[keyof typeof CATEGORY_GLYPH];
-  /** Its products (bestsellers first); none while they load. */
-  items: readonly ProductCard[];
   onShop: () => void;
   onProduct: (id: string) => void;
 }) {
-  const tone = bannerTone(look.band);
+  const tone = bannerTone(r.color);
+  const sub = r.tagline ?? productsText(r.total);
+  const photo = r.photos[0] ?? r.products.find((p) => p.photo !== null)?.photo?.id;
   return (
-    <View style={b.cat} accessibilityLabel={g.name}>
+    <View style={b.cat} accessibilityLabel={r.title}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${g.name}, ${productsText(g.count)}. Shop now`}
+        accessibilityLabel={`${r.title}, ${sub}. Shop now`}
         onPress={onShop}
       >
         <View style={[b.catArt, { backgroundColor: look.soft }]}>
           <ArtOr art={art}>
-            <Photo id={g.photo?.id} glyph={glyph} blend={look.soft} style={b.catPhoto} />
+            <Photo id={photo} glyph={glyph} blend={look.soft} style={b.catPhoto} />
           </ArtOr>
         </View>
         <View style={[b.catBlock, { backgroundColor: tone }]}>
           <Text style={b.catWord} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
-            {g.name}
+            {r.title}
           </Text>
         </View>
         <View style={[b.catFoot, { backgroundColor: tint(tone, 0.25) }]}>
-          <Text style={b.catSub}>{productsText(g.count)}</Text>
+          <Text style={b.catSub}>{sub}</Text>
           <View style={b.shopNow}>
             <Text style={b.shopNowText}>Shop Now</Text>
           </View>
         </View>
       </Pressable>
-      {items.slice(0, 3).map((p) => (
+      {r.products.slice(0, 3).map((p) => (
         <StoreRow key={p.id} p={p} onOpen={onProduct} />
       ))}
     </View>
   );
+}
+
+/** A banner's art topics: the range's own name, its singular, and Gaming for a gaming range. */
+export function bannerTopics(r: Pick<StoreRange, 'title' | 'kind'>): string[] {
+  const own = artTopics(r.title);
+  const one = own.map((x) => x.replace(/s$/, '')).filter((x) => !own.includes(x));
+  const all = [...own, ...one, ...(r.kind === 'gaming' ? ['gaming'] : [])];
+  return all.filter((x, i) => all.indexOf(x) === i);
 }
 
 /** A product row in a store (Amazon's): bold name, the spec line and the price left, photo right. */
@@ -426,18 +431,6 @@ export function StoreRow({ p, onOpen }: { p: ProductCard; onOpen: (id: string) =
   );
 }
 
-/** A category's products for its banner rows: the brand's bestsellers in that group. */
-export function GroupBanner(
-  props: Omit<Parameters<typeof CategoryBanner>[0], 'items'> & { slug: string },
-) {
-  const q = useAccountQuery(
-    productsPath({ brand: props.slug, group: props.g.slug, sort: 'bestseller' }),
-    ProductsResponse,
-  );
-  const items = q.state === 'ok' && q.data ? q.data.items : [];
-  return <CategoryBanner {...props} items={items} />;
-}
-
 /** Ruling 441: real catalogue photos standing on a soft panel of the brand's colour. */
 function Shelf({
   ids,
@@ -466,62 +459,6 @@ function Shelf({
         />
       ))}
     </View>
-  );
-}
-
-/**
- * Ruling 441: "Shop by range": a colour block per sub-brand line, Gaming or big category (the
- * line's own colour or the brand's), the real models and spec range, a yellow "Shop <range>",
- * then its products as the usual cards, or its real photos on a soft panel. Never brand art.
- */
-function Ranges({
-  ranges,
-  look,
-  onProduct,
-  onRange,
-}: {
-  ranges: readonly StoreRange[];
-  look: StoreLook;
-  onProduct: (id: string) => void;
-  onRange: (r: StoreRange) => void;
-}) {
-  return (
-    <Sheet label={BRAND_STORE_TITLE.showcase}>
-      <SectionHeader title={BRAND_STORE_TITLE.showcase} />
-      <View style={b.ranges}>
-        {ranges.map((r) => {
-          const ink = { color: inkOn(r.color) };
-          return (
-            <View key={r.key} style={b.range}>
-              <View style={[b.rangeBand, { backgroundColor: r.color }]}>
-                <Text style={[b.rangeName, ink]} accessibilityRole="header">
-                  {r.title}
-                </Text>
-                {r.tagline !== null && <Text style={[b.rangeLine, ink]}>{r.tagline}</Text>}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => onRange(r)}
-                  style={[b.allBtn, b.rangeBtn]}
-                >
-                  <Text style={b.allText}>{`Shop ${r.title}`}</Text>
-                </Pressable>
-              </View>
-              {r.products.length > 0 ? (
-                <View style={b.rangeItems}>
-                  <ProductRail
-                    items={r.products}
-                    onOpen={onProduct}
-                    badges={(p) => storeCardBadges(p, 'showcase')}
-                  />
-                </View>
-              ) : (
-                <Shelf ids={r.photos} look={look} />
-              )}
-            </View>
-          );
-        })}
-      </View>
-    </Sheet>
   );
 }
 
@@ -864,7 +801,8 @@ export function BrandStoreView({
   };
   const rails = brandRails(d);
   const look = storeLook(storeKit(d));
-  const ranges = has('showcase') ? storeRanges(d, group, railIds(d)) : [];
+  // owner 27-11 ("for other brand???"): every brand's ranges as banners, whatever its size
+  const banners = offers ? [] : storeBanners(d, group);
   const picture = (topics: readonly string[]) => artUrl(art.base, art.m, slug, topics);
   const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
   // owner 27-11: the whole store (no section picked) opens with the hero and 2-up bestsellers
@@ -976,32 +914,20 @@ export function BrandStoreView({
           ) : (
             rail('bestsellers', rails.bestsellers)
           ))}
-        {has('groups') &&
-          d.groups
-            .slice(0, BRAND_STORE_TILES_MAX)
-            .map((g) => (
-              <GroupBanner
-                key={g.slug}
-                slug={slug}
-                g={g}
-                look={look}
-                glyph={glyph}
-                art={picture(artTopics(g.name))}
-                onShop={() => pick(g.slug)}
-                onProduct={product('groups')}
-              />
-            ))}
-        {ranges.length > 0 && (
-          <Ranges
-            ranges={ranges}
+        {banners.map((r) => (
+          <CategoryBanner
+            key={r.key}
+            r={r}
             look={look}
-            onProduct={product('showcase')}
-            onRange={(r) => {
+            glyph={glyph}
+            art={picture(bannerTopics(r))}
+            onShop={() => {
               mark('showcase');
               nav.open({ name: 'products', query: r.query });
             }}
+            onProduct={product('showcase')}
           />
-        )}
+        ))}
         {has('new') && rail('new', rails.newLaunches)}
         {has('all') && all(group === undefined ? total : d.total)}
         {has('letters') && letters && (

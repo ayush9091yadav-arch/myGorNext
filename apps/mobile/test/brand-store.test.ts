@@ -58,7 +58,6 @@ const LEAVES = new Set<unknown>([
   ui.UpdatedLine,
   ui.BackRow,
   bs.ArtOr,
-  bs.GroupBanner,
   ui.ProductGrid,
 ]);
 
@@ -210,7 +209,7 @@ const press = (tree: unknown, label: string) => {
 };
 
 describe('the brand store on the phone (Ruling 418)', () => {
-  it('owner 27-11: Welcome, the bar, the hero, 2-up Bestsellers, a banner per category, New launches, the grid', () => {
+  it('owner 27-11: Welcome, the bar, the hero, 2-up Bestsellers, New launches, the grid', () => {
     const { tree } = view(
       {},
       { letters: [letter(1), letter(2), letter(3), letter(4)], menu: true },
@@ -233,11 +232,9 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(all(kids[at + 2]).find((e) => e.type === ui.ProductGrid)?.props['items']).toHaveLength(
       3,
     );
-    expect(kids[at + 3]?.type).toBe(bs.GroupBanner);
-    expect((kids[at + 4]?.props['g'] as { name: string }).name).toBe('Monitors');
-    expect(textOf(kids[at + 5])).toContain('New launches');
-    expect(kids[at + 6]?.type).toBe('AllProducts');
-    expect(kids[at + 6]?.props['total']).toBe(12);
+    expect(textOf(kids[at + 3])).toContain('New launches');
+    expect(kids[at + 4]?.type).toBe('AllProducts');
+    expect(kids[at + 4]?.props['total']).toBe(12);
     expect(text.indexOf('Letters')).toBeGreaterThan(-1);
     // the one row left is New launches (a product in one place only)
     const rails = all(tree).filter((e) => e.type === ui.ProductRail);
@@ -262,62 +259,6 @@ describe('the brand store on the phone (Ruling 418)', () => {
     // the latest three letters only
     expect(text).toContain('Nova letter 3');
     expect(text).not.toContain('Nova letter 4');
-  });
-
-  it('owner 27-11: a category banner: its picture or real photo, the huge name, the count, Shop Now, its rows', () => {
-    const { tree, onGroup, mark } = view({
-      groups: [
-        {
-          slug: 'laptops',
-          name: 'Laptops',
-          count: 9,
-          photo: { id: '7b000000-0000-4000-8000-0000000000aa' },
-        },
-        { slug: 'monitors', name: 'Monitors', count: 3, photo: null },
-      ],
-    });
-    const banners = all(tree).filter((e) => e.type === bs.GroupBanner);
-    expect(banners.map((e) => (e.props['g'] as { name: string }).name)).toEqual([
-      'Laptops',
-      'Monitors',
-    ]);
-    // no demo art in a test: no picture
-    expect(banners.map((e) => e.props['art'])).toEqual([null, null]);
-    expect(banners[0]?.props['glyph']).toBe('laptop');
-    (banners[1]!.props['onShop'] as () => void)();
-    expect(onGroup).toHaveBeenCalledWith('monitors');
-    expect(mark).toHaveBeenCalledWith('groups');
-    // the banner itself (hook-free)
-    const look = { band: '#024AD8', bandInk: '#FFFFFF', soft: '#E6EDFB', soft2: '#E6EDFB' };
-    const one = expand(
-      createElement(bs.CategoryBanner, {
-        g: banners[0]!.props['g'] as never,
-        look,
-        art: null,
-        glyph: 'laptop',
-        items: [card(1), card(2), card(3), card(4)],
-        onShop: vi.fn(),
-        onProduct: vi.fn(),
-      }) as ReactElement,
-    );
-    const btn = all(one).find(
-      (e) => e.props['accessibilityLabel'] === 'Laptops, 9 products. Shop now',
-    );
-    expect(btn).toBeDefined();
-    expect(textOf(btn)).toContain('Laptops 9 products Shop Now');
-    expect(all(btn).find((e) => e.type === ui.Photo)?.props['id']).toBe(
-      '7b000000-0000-4000-8000-0000000000aa',
-    );
-    // three rows, the name and the price at left
-    expect(
-      all(one)
-        .filter((e) => e.props['accessibilityRole'] === 'link')
-        .map((e) => e.props['accessibilityLabel']),
-    ).toEqual(['Nova Book 1', 'Nova Book 2', 'Nova Book 3']);
-    // a picked group: no banners
-    expect(all(view({}, { group: 'laptops' }).tree).some((e) => e.type === bs.GroupBanner)).toBe(
-      false,
-    );
   });
 
   it('owner 27-11: the hero is the real photos without demo art; See products opens the list', () => {
@@ -352,37 +293,49 @@ describe('the brand store on the phone (Ruling 418)', () => {
     expect(textOf(view(withPhotos, { group: 'laptops' }).tree)).not.toContain('See products');
   });
 
-  it('Ruling 441: Shop by range: a colour block with real counts, its products, its list', () => {
+  it('owner 27-11: every range a banner (any size): picture or real photo, huge name, count, Shop Now, rows', () => {
     const range = {
       key: 'nova-pro',
       kind: 'line' as const,
       title: 'Nova Pro',
-      tagline: '5 models · 16 to 32 GB RAM',
+      tagline: '3 models · 16 to 32 GB RAM',
       line: 'nova-pro',
       color: '#101010',
       image: null,
       photos: [],
       groups: ['laptops'],
-      products: [7, 8].map((n) => ({ ...card(n), title: `Nova Book ${n}`, specLine: null })),
-      total: 5,
+      products: [7, 8, 9, 10].map((n) => ({ ...card(n), title: `Nova Book ${n}`, specLine: null })),
+      total: 3,
       target: { type: 'line' as const, query: 'pro' },
     };
-    const { tree, nav } = view({ showcase: { ...EMPTY_SHOWCASE, sections: [range] } });
+    const { tree, nav, mark } = view({ showcase: { ...EMPTY_SHOWCASE, sections: [range] } });
     const text = textOf(tree);
-    expect(text).toContain('Shop by range');
-    expect(text).toContain('5 models · 16 to 32 GB RAM');
-    const rails = all(tree).filter((e) => e.type === ui.ProductRail);
-    expect(rails.some((r) => (r.props['items'] as ProductCard[])[0]?.name === 'Nova Book 7')).toBe(
-      true,
+    expect(text).not.toContain('Shop by range');
+    expect(text).toContain('Nova Pro');
+    expect(text).toContain('3 models · 16 to 32 GB RAM');
+    const banner = all(tree).find((e) => e.props['accessibilityLabel'] === 'Nova Pro');
+    // three rows under it, words left and photo right
+    expect(
+      all(banner)
+        .filter((e) => e.props['accessibilityRole'] === 'link')
+        .map((e) => e.props['accessibilityLabel']),
+    ).toEqual(['Nova Book 7', 'Nova Book 8', 'Nova Book 9']);
+    // no demo art in a test: the real photo of its first product
+    const btn = all(banner).find(
+      (e) => e.props['accessibilityLabel'] === 'Nova Pro, 3 models · 16 to 32 GB RAM. Shop now',
     );
-    press(tree, 'Shop Nova Pro');
+    expect(textOf(btn)).toContain('Shop Now');
+    expect(all(btn).find((e) => e.type === ui.Photo)?.props['id']).toBe(card(7).photo?.id);
+    expect(all(btn).some((e) => e.type === 'Image')).toBe(false);
+    press(tree, 'Nova Pro, 3 models · 16 to 32 GB RAM. Shop now');
     expect(nav.open).toHaveBeenLastCalledWith({
       name: 'products',
       query: { brand: 'nova', q: 'pro' },
     });
-    // never with a range under 4 models
-    const few = view({ showcase: { ...EMPTY_SHOWCASE, sections: [{ ...range, total: 3 }] } });
-    expect(textOf(few.tree)).not.toContain('Shop by range');
+    expect(mark).toHaveBeenCalledWith('showcase');
+    // the art topics: its name, its singular, gaming for Gaming
+    expect(bs.bannerTopics({ title: 'Laptops', kind: 'category' })).toEqual(['laptops', 'laptop']);
+    expect(bs.bannerTopics({ title: 'Gaming', kind: 'gaming' })).toEqual(['gaming']);
   });
 
   it('review P1 point 35: customer offers only on their tab, never on the grid view', () => {
