@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   buyAgainUnits,
@@ -9,32 +9,44 @@ import {
   dispatchNote,
   DOCUMENT_TITLES,
   DocumentDetailResponse,
+  documentHeading,
+  documentMeta,
   formatDmy,
   formatPhone,
+  helpCards,
   lineFacts,
+  mergePicks,
   openItemOf,
   OutstandingResponse,
   paymentFacts,
+  paymentStatus,
+  productPath,
+  ProductResponse,
   reportPrefill,
+  shipmentHead,
   shipToTitle,
-  statusBadge,
+  SimilarResponse,
+  summaryRows,
   TeamResponse,
   teamCardLabel,
-  totalsRows,
   type DocumentLine,
   type DocumentRow,
   type DocumentShipTo,
+  type DocumentTotals,
   type InvoiceDelivery,
   type PaymentFacts,
   type RelatedDocument,
   type Role,
+  type ShipmentHead,
   type TeamCard,
   modelText,
 } from '@mygronext/shared';
 import { OrderingContext } from '../ordering/context';
 import { BuyAgainButton } from '../ordering/BuyAgain';
+import { RailSheet } from '../ordering/OrdersExtras';
 import { tap, warning } from '../haptics';
 import { Photo } from '../shop/ui';
+import { useCatalogueHome } from '../shop/ShopScreens';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
 import { h } from './HomeScreen';
@@ -42,7 +54,7 @@ import { amount, o_ } from './OutstandingScreen';
 import { PdfButton } from './PdfButton';
 import { ReportScreen } from './ReportScreen';
 import { useAccountQuery } from './useAccountQuery';
-import { AsOf, Notice, Sheet, StatusBadge, TypeChip } from './ui';
+import { AsOf, Notice, Sheet, TypeChip } from './ui';
 import { useUsageView } from '../usage';
 import { StackView } from '../nav/StackView';
 
@@ -65,28 +77,17 @@ export function DeliveryChip({ delivery }: { delivery: InvoiceDelivery | null | 
 }
 
 /**
- * The status of an invoice (Ruling 351, Amazon order-details style): a big headline
- * ("Delivered 05-11-2026"), a compact horizontal stepper Invoiced → Dispatched → Out for
- * delivery → Delivered (stages not reached in grey, never with a date), and every dispatch fact
- * SAP and Xcelerate hold. A delivered day alone is said by the headline. Pure, for tests.
+ * "Track delivery" (owner 27-11, Amazon's Track package): a compact horizontal stepper
+ * Invoiced → Dispatched → Out for delivery → Delivered (stages not reached in grey, never with a
+ * date, Ruling 351) and every dispatch fact SAP and Xcelerate hold. The heading above it says
+ * the stage reached. Pure, for tests.
  */
-export function DeliveryBlock({ date, delivery }: { date: string; delivery: InvoiceDelivery }) {
+export function DeliveryTrack({ date, delivery }: { date: string; delivery: InvoiceDelivery }) {
   const p = deliveryProgress(date, delivery);
   const facts = dispatchFacts(delivery);
   const note = dispatchNote(delivery);
-  const tone = p.tone === 'done' ? t.green700 : t.ink900;
   return (
-    <Sheet label="Delivery" dense>
-      <View style={x.headRow}>
-        <Icon
-          name={p.tone === 'done' ? 'check' : 'truck'}
-          size={22}
-          color={p.tone === 'done' ? t.green700 : t.amber800}
-        />
-        <Text style={[x.headline, { color: tone }]} accessibilityRole="header">
-          {p.headline}
-        </Text>
-      </View>
+    <View style={x.track}>
       <View style={x.bar} accessibilityLabel="Delivery progress">
         {p.stages.map((s, i) => (
           <View
@@ -94,7 +95,7 @@ export function DeliveryBlock({ date, delivery }: { date: string; delivery: Invo
             style={x.stage}
             accessibilityLabel={`${s.label}${s.on ? ` ${s.on}` : ''}${s.reached ? '' : ', not yet'}`}
           >
-            <View style={x.track}>
+            <View style={x.trackLine}>
               <View style={[x.seg, i === 0 && x.segHidden, s.reached && x.segOn]} />
               <View style={[x.dot, s.reached && x.dotOn, i === p.at && x.dotNow]} />
               <View
@@ -112,9 +113,6 @@ export function DeliveryBlock({ date, delivery }: { date: string; delivery: Invo
         ))}
       </View>
       {note && <Text style={x.note}>{note}</Text>}
-      {p.at === 0 && (
-        <Text style={x.note}>Dispatch details show here once the goods leave our warehouse.</Text>
-      )}
       {facts.length > 0 && (
         <View style={x.facts} accessibilityLabel="Dispatch details">
           <Text style={x.factsTitle} accessibilityRole="header">
@@ -130,14 +128,27 @@ export function DeliveryBlock({ date, delivery }: { date: string; delivery: Invo
           ))}
         </View>
       )}
-    </Sheet>
+    </View>
+  );
+}
+
+/** The items box's heading: "Delivered 21 November" and its one line. Pure, for tests. */
+export function ShipmentHeader({ head }: { head: ShipmentHead }) {
+  return (
+    <View style={x.shipHead}>
+      <Text style={[x.shipTitle, head.tone === 'done' && x.green]} accessibilityRole="header">
+        {head.title}
+      </Text>
+      <Text style={x.shipNote}>{head.note}</Text>
+    </View>
   );
 }
 
 /**
- * One product line, Amazon shipment-row style: the catalogue photo (a neutral box when the item
- * has none), the name (a link to the product), its facts and total, and "Buy it again" when
- * `onBuy` is given (a role that may order, the item still in the catalogue). Pure, for tests.
+ * One product line, Amazon's item row: the catalogue photo (a neutral box when the item has
+ * none), the name as a teal link to the product, the model, units × rate, the line's total and
+ * the GST line, and "Buy it again" when `onBuy` is given (a role that may buy, the item still in
+ * the catalogue). Pure, for tests.
  */
 export function LineRow({
   line,
@@ -218,25 +229,78 @@ export function LineRow({
 }
 
 /**
- * The address box (Ruling 351): "Delivered to" an invoice's own ship-to, else "Your delivery
+ * One section of the first box as Amazon's phone list row: the title, one line of what is in it
+ * and a chevron; a tap opens it. Without `onToggle` it is always open (Payment). Pure, for tests.
+ */
+export function FoldRow({
+  title,
+  glance,
+  open = true,
+  onToggle,
+  children,
+}: {
+  title: string;
+  glance?: string;
+  open?: boolean;
+  onToggle?: () => void;
+  children: ReactNode;
+}) {
+  const shown = onToggle === undefined || open;
+  return (
+    <View style={x.sec} accessibilityLabel={title}>
+      {onToggle ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={title}
+          onPress={onToggle}
+          style={x.secRow}
+        >
+          <View style={x.secLead}>
+            <Text style={x.secTitle} accessibilityRole="header">
+              {title}
+            </Text>
+            {glance && !open ? (
+              <Text style={x.glance} numberOfLines={1}>
+                {glance}
+              </Text>
+            ) : null}
+          </View>
+          <View style={open ? x.chevOpen : undefined}>
+            <Icon name="chevron" size={18} color={t.ink600} />
+          </View>
+        </Pressable>
+      ) : (
+        <Text style={[x.secTitle, x.secTitlePad]} accessibilityRole="header">
+          {title}
+        </Text>
+      )}
+      {shown && <View style={x.secBody}>{children}</View>}
+    </View>
+  );
+}
+
+/**
+ * The address (Ruling 351): "Delivered to" an invoice's own ship-to, else "Your delivery
  * address"; "Pickup address" on a goods return and "Your address" on a credit note (Ruling 412).
- * Pure, for tests.
+ * A row that opens when `onToggle` is given. Pure, for tests.
  */
 export function ShipToBox({
   shipTo,
   firmName,
   code,
+  open,
+  onToggle,
 }: {
   shipTo: DocumentShipTo;
   firmName: string;
   code: DocumentRow['code'];
+  open?: boolean;
+  onToggle?: () => void;
 }) {
   const title = shipToTitle(code, shipTo.source);
   return (
-    <Sheet label={title} dense>
-      <Text style={x.boxTitle} accessibilityRole="header">
-        {title}
-      </Text>
+    <FoldRow title={title} glance={firmName} open={open} onToggle={onToggle}>
       <Text style={x.firm}>{firmName}</Text>
       {shipTo.lines.map((l, i) => (
         <Text key={i} style={x.addr} selectable>
@@ -244,27 +308,84 @@ export function ShipToBox({
         </Text>
       ))}
       {shipTo.source === 'default' && <Text style={x.note}>Your default address in SAP.</Text>}
-    </Sheet>
+    </FoldRow>
   );
 }
 
-/** Payment (an invoice) or Credit (a CN or GR), Ruling 351. Pure, for tests. */
-export function PaymentBox({ pay }: { pay: PaymentFacts }) {
+/**
+ * Payment (an invoice) or Credit (a CN or GR), Ruling 351: what is due, and the status as one
+ * line of small text ("Overdue by 6 days" in red; no chip). Pure, for tests.
+ */
+export function PaymentBox({
+  pay,
+  hideAmount = false,
+  onOutstanding,
+  cancelled = false,
+}: {
+  pay: PaymentFacts;
+  /** The amount is the summary's Grand total when the summary shows. */
+  hideAmount?: boolean;
+  onOutstanding?: () => void;
+  cancelled?: boolean;
+}) {
+  const status = paymentStatus(pay.badge);
+  const rows = pay.rows.filter((row) => !(hideAmount && row.label === 'Invoice amount'));
   return (
-    <Sheet label={pay.title} dense>
-      <View style={x.boxHead}>
-        <Text style={x.boxTitle} accessibilityRole="header">
-          {pay.title}
-        </Text>
-        <StatusBadge badge={pay.badge} />
-      </View>
-      {pay.rows.map((row) => (
+    <FoldRow title={pay.title}>
+      {rows.map((row) => (
         <View key={row.label} style={[o_.bucket, row.strong && o_.total]}>
           <Text style={[o_.bucketLabel, row.strong && o_.strong]}>{row.label}</Text>
           <Text style={[o_.bucketFig, row.strong && o_.strong]}>{row.value}</Text>
         </View>
       ))}
-    </Sheet>
+      {!cancelled && (
+        <Text
+          style={[
+            x.status,
+            status.tone === 'overdue' && x.bad,
+            (status.tone === 'paid' || status.tone === 'credit') && x.green,
+          ]}
+        >
+          {status.text}
+        </Text>
+      )}
+      {onOutstanding && (
+        <Pressable accessibilityRole="link" onPress={onOutstanding} style={x.linkRow} hitSlop={4}>
+          <Text style={x.linkText}>See Outstanding</Text>
+        </Pressable>
+      )}
+    </FoldRow>
+  );
+}
+
+/** "Invoice summary": the totals as SAP holds them, ending in Grand total. Pure, for tests. */
+export function SummaryBox({
+  title,
+  totals,
+  open,
+  onToggle,
+}: {
+  title: string;
+  totals: DocumentTotals;
+  open?: boolean;
+  onToggle?: () => void;
+}) {
+  const rows = summaryRows(totals);
+  const grand = rows.at(-1);
+  return (
+    <FoldRow
+      title={`${title} summary`}
+      glance={grand ? `${grand.label} ${grand.value}` : undefined}
+      open={open}
+      onToggle={onToggle}
+    >
+      {rows.map((tr) => (
+        <View key={tr.label} style={[o_.bucket, tr.strong && o_.total]}>
+          <Text style={[o_.bucketLabel, tr.strong && o_.strong]}>{tr.label}</Text>
+          <Text style={[o_.bucketFig, tr.strong && o_.strong]}>{tr.value}</Text>
+        </View>
+      ))}
+    </FoldRow>
   );
 }
 
@@ -306,27 +427,47 @@ export function RelatedList({
   );
 }
 
-/** Help: report a problem with this document, and call the GroNext team. Pure, for tests. */
-export function HelpBox({
+/**
+ * The actions under the items, full width (Amazon's phone order details): Track delivery, the
+ * PDF (with Share), Report a problem with this document, and a call to the GroNext desk that
+ * matches the items. Nothing when there is none. Pure, for tests.
+ */
+export function DocActions({
   title,
+  tracking,
+  onTrack,
+  track,
+  pdf,
   onReport,
   cards,
 }: {
   title: string;
+  tracking?: boolean;
+  onTrack?: () => void;
+  /** The tracker, shown right under its button while open. */
+  track?: ReactNode;
+  pdf?: ReactNode;
   onReport?: () => void;
   cards: readonly TeamCard[];
 }) {
-  if (!onReport && cards.length === 0) return null;
+  if (!onTrack && !pdf && !onReport && cards.length === 0) return null;
   return (
-    <Sheet label="Need help?" dense>
-      <Text style={x.boxTitle} accessibilityRole="header">
-        Need help?
-      </Text>
+    <View style={x.actions} accessibilityLabel="Actions">
+      {onTrack && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: tracking === true }}
+          onPress={onTrack}
+          style={[x.act, tracking === true && x.actOn]}
+        >
+          <Text style={x.actText}>{tracking ? 'Hide tracking' : 'Track delivery'}</Text>
+        </Pressable>
+      )}
+      {tracking ? track : null}
+      {pdf}
       {onReport && (
-        <Pressable accessibilityRole="button" onPress={onReport} style={x.helpRow}>
-          <Icon name="help" size={20} color={t.link} />
-          <Text style={x.helpText}>{`Report a problem with this ${title.toLowerCase()}`}</Text>
-          <Icon name="chevron" size={16} color={t.ink500} />
+        <Pressable accessibilityRole="button" onPress={onReport} style={x.act}>
+          <Text style={x.actText}>{`Report a problem with this ${title.toLowerCase()}`}</Text>
         </Pressable>
       )}
       {cards.map((c) => (
@@ -335,16 +476,13 @@ export function HelpBox({
           accessibilityRole="link"
           accessibilityLabel={`Call ${c.name}, ${c.line.label}`}
           onPress={() => void Linking.openURL(`tel:${c.line.phone}`)}
-          style={x.helpRow}
+          style={x.act}
         >
-          <Icon name="phone" size={20} color={t.link} />
-          <View style={x.relMain}>
-            <Text style={x.helpText}>{`Call ${c.name}`}</Text>
-            <Text style={x.sub}>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</Text>
-          </View>
+          <Text style={x.actText}>{`Call ${c.name}`}</Text>
+          <Text style={x.actSub}>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</Text>
         </Pressable>
       ))}
-    </Sheet>
+    </View>
   );
 }
 
@@ -373,14 +511,18 @@ interface DetailProps {
   role?: Role;
   /** Ruling 351: the firm's name over the delivery address. */
   firmName?: string;
+  /** Opens Outstanding ("See Outstanding" under Payment), when the screen offers it. */
+  openOutstanding?: () => void;
 }
 
 /**
- * A document's detail (Rulings 345, 346, 351), Amazon "Order details" style, stacked for the
- * phone: the status with a horizontal stepper and dispatch facts, the items with photos and
- * "Buy it again", Delivered to, Payment, Summary, related documents, help, and a bottom bar with
- * Download PDF and Share. The lines, totals, address and related documents are read for the
- * roles that may open the PDF; a viewer sees the summary, the payment and the delivery.
+ * A document's detail (Rulings 345, 346, 351; owner 27-11-2026 "look at amazon"), as Amazon's
+ * phone order details, stacked: "Invoice details" with the date and number; one box of
+ * Delivered to, Payment and the summary as list rows; a box headed by the stage reached
+ * ("Delivered 21 November") with the items, "Buy it again" and the full-width actions (Track
+ * delivery opens the stepper); related documents; then catalogue rails. The lines, totals,
+ * address and related documents are read for the roles that may open the PDF; a viewer sees
+ * the payment and the delivery.
  *
  * Ruling 412: a related document opens as a screen of its own on a stack (Ruling 388), so a swipe
  * from the left edge or Android Back returns to the previous document, as its back arrow does;
@@ -408,6 +550,43 @@ export function DocumentDetailScreen(props: DetailProps) {
   );
 }
 
+/**
+ * The rails under the document (owner 27-11, "no empty grey screen"): Buy it again, Related to
+ * items in this document and New launches, from the catalogue the partner already sees.
+ */
+function DocRails({
+  lines,
+  title,
+  onProduct,
+}: {
+  lines: readonly DocumentLine[];
+  title: string;
+  onProduct: (id: string) => void;
+}) {
+  const home = useCatalogueHome();
+  const hd = home.state === 'ok' ? home.data : undefined;
+  const ids = [...new Set(lines.map((l) => l.productId).filter((v): v is string => !!v))];
+  const sim = (id: string | undefined) => (id ? `/catalogue/products/${id}/similar` : null);
+  const s1 = useAccountQuery(sim(ids[0]), SimilarResponse);
+  const s2 = useAccountQuery(sim(ids[1]), SimilarResponse);
+  const s3 = useAccountQuery(sim(ids[2]), SimilarResponse);
+  const related = mergePicks(
+    [s1, s2, s3].map((q) => (q.state === 'ok' ? (q.data?.items ?? []) : [])),
+    ids,
+  );
+  return (
+    <>
+      <RailSheet title="Buy it again" items={hd?.boughtBefore ?? []} onProduct={onProduct} />
+      <RailSheet
+        title={`Related to items in this ${title.toLowerCase()}`}
+        items={related}
+        onProduct={onProduct}
+      />
+      <RailSheet title="New launches" items={hd?.newLaunches ?? []} onProduct={onProduct} />
+    </>
+  );
+}
+
 /** One document on the stack; `prev` is the document under it, when one is. */
 function DocumentPage({
   row,
@@ -417,12 +596,16 @@ function DocumentPage({
   onBack,
   onRelated,
   openProduct,
+  openOutstanding,
   backLabel = 'Documents',
   role = 'viewer',
   firmName = '',
 }: DetailProps & { prev?: DocumentRow; onRelated: (rel: RelatedDocument) => void }) {
   const ordering = useContext(OrderingContext);
   const [reporting, setReporting] = useState(false);
+  const [tracking, setTracking] = useState(false);
+  const [openTo, setOpenTo] = useState(false);
+  const [openSum, setOpenSum] = useState(false);
   const [buy, setBuy] = useState<{ i: number; busy: boolean; ok: boolean; text: string } | null>(
     null,
   );
@@ -436,6 +619,13 @@ function DocumentPage({
   const team = useAccountQuery(can(role, 'team.view') ? '/team' : null, TeamResponse);
   const d = q.state === 'ok' ? q.data : undefined;
   const doc = d?.document ?? current;
+  const lines = d?.lines ?? [];
+  // the items' categories pick the desk to call (the first three products)
+  const pids = [...new Set(lines.map((l) => l.productId).filter((v): v is string => !!v))];
+  const cat = (i: number) => (openProduct && pids[i] ? productPath(pids[i]) : null);
+  const c1 = useAccountQuery(cat(0), ProductResponse);
+  const c2 = useAccountQuery(cat(1), ProductResponse);
+  const c3 = useAccountQuery(cat(2), ProductResponse);
   const delivery = doc.code === 'IN' && !doc.cancelled ? doc.delivery : null;
   const title = TITLE[doc.code];
   const docTitle = `${title} ${doc.number}`;
@@ -447,8 +637,12 @@ function DocumentPage({
   const open = os.state === 'ok' ? openItemOf(os.data?.items ?? [], doc) : undefined;
   const pay = paymentFacts(doc, open, today);
   const mayBuy = ordering !== null && doc.code === 'IN' && !doc.cancelled;
-  const cards = team.state === 'ok' ? (team.data?.home ?? []) : [];
+  const cards = helpCards(
+    team.state === 'ok' ? (team.data?.home ?? []) : [],
+    [c1, c2, c3].map((c) => (c.state === 'ok' ? c.data?.category : undefined)),
+  );
   const pdf = mayPdf && doc.pdf;
+  const head = delivery ? shipmentHead(doc.date, delivery) : null;
 
   const buyLine = async (i: number, line: DocumentLine) => {
     const units = buyAgainUnits(line.units);
@@ -467,8 +661,8 @@ function DocumentPage({
 
   const page = (
     <View style={x.fill}>
-      <ScrollView style={h.scroll} contentContainerStyle={[h.body, pdf && x.roomForBar]}>
-        <View style={o_.head}>
+      <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+        <View style={x.head}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Back to ${(prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel).toLowerCase()}`}
@@ -481,89 +675,113 @@ function DocumentPage({
               {prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel}
             </Text>
           </Pressable>
-          <View style={o_.doc}>
-            <TypeChip code={doc.code} />
-            <Text style={o_.title} accessibilityRole="header">
-              {docTitle}
+          <Text style={x.h1} accessibilityRole="header">
+            {documentHeading(doc.code)}
+          </Text>
+          {documentMeta(doc).map((m) => (
+            <Text key={m} style={x.meta}>
+              {m}
             </Text>
-          </View>
-          <View style={x.sumRow}>
-            <View style={x.sumLeft}>
-              <Text style={x.sub}>
-                {`Dated ${formatDmy(doc.date)}`}
-                {doc.code === 'IN' && doc.dueOn !== null ? ` · Due ${formatDmy(doc.dueOn)}` : ''}
-              </Text>
-              <StatusBadge badge={statusBadge(doc.status, doc.dueOn, today)} />
-            </View>
-            <Text style={x.sumTotal}>{amount(doc.total)}</Text>
-          </View>
+          ))}
         </View>
-        {delivery && <DeliveryBlock date={doc.date} delivery={delivery} />}
-        {doc.cancelled && (
-          <Sheet label="Cancelled" dense>
-            <Text style={x.headline} accessibilityRole="header">
-              Cancelled
-            </Text>
-            <Text style={x.note}>This document was cancelled in SAP. It is not due.</Text>
-          </Sheet>
-        )}
         {mayPdf && <Notice q={q} />}
-        {d && d.lines.length > 0 && (
-          <Sheet label="Items" dense>
-            <Text style={x.boxTitle} accessibilityRole="header">
-              {d.lines.length === 1 ? '1 item' : `${d.lines.length} items`}
-            </Text>
-            {mayBuy && d.lines.some((l) => l.productId !== null) && (
-              // Ruling 406: every line of the invoice still in the catalogue, in one go.
-              <View style={x.buyAll}>
-                <BuyAgainButton
-                  body={{ documentId: doc.id }}
-                  a11y={`Buy the items of ${docTitle} again`}
+        <Sheet label={`${title} facts`} dense>
+          <View style={x.box}>
+            {d?.shipTo && (
+              <ShipToBox
+                shipTo={d.shipTo}
+                firmName={firmName}
+                code={doc.code}
+                open={openTo}
+                onToggle={() => setOpenTo((v) => !v)}
+              />
+            )}
+            <View style={d?.shipTo ? x.divider : undefined}>
+              <PaymentBox
+                pay={pay}
+                hideAmount={doc.code === 'IN' && !!d?.totals}
+                cancelled={doc.cancelled}
+                onOutstanding={
+                  os.state === 'ok' && doc.code === 'IN' && open ? openOutstanding : undefined
+                }
+              />
+            </View>
+            {d?.totals && (
+              <View style={x.divider}>
+                <SummaryBox
+                  title={title}
+                  totals={d.totals}
+                  open={openSum}
+                  onToggle={() => setOpenSum((v) => !v)}
                 />
               </View>
             )}
-            {d.lines.map((l, i) => (
-              <LineRow
-                key={`${i}-${l.itemCode ?? ''}`}
-                line={l}
-                openProduct={openProduct}
-                onBuy={mayBuy ? (line) => void buyLine(i, line) : undefined}
-                buying={buy?.i === i && buy.busy}
-                buyMsg={buy?.i === i && !buy.busy ? { ok: buy.ok, text: buy.text } : null}
-              />
-            ))}
-            {mayBuy && buy && !buy.busy && buy.ok && ordering && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => ordering.open({ name: 'cart' })}
-                style={x.cartLink}
-              >
-                <Text style={x.cartLinkText}>Go to cart</Text>
-              </Pressable>
-            )}
-          </Sheet>
-        )}
-        {d && d.lines.length === 0 && (
-          <Text style={[x.sub, x.pad]}>
-            Item details for this document will show after the next update.
-          </Text>
-        )}
-        {d?.shipTo && <ShipToBox shipTo={d.shipTo} firmName={firmName} code={doc.code} />}
-        <PaymentBox pay={pay} />
-        {d?.totals && (
-          <Sheet label="Summary" dense>
+          </View>
+        </Sheet>
+        <Sheet label="Items" dense>
+          {doc.cancelled ? (
+            <ShipmentHeader
+              head={{
+                title: 'Cancelled',
+                note: 'This document was cancelled in SAP. It is not due.',
+                tone: 'waiting',
+              }}
+            />
+          ) : head ? (
+            <ShipmentHeader head={head} />
+          ) : lines.length > 0 ? (
             <Text style={x.boxTitle} accessibilityRole="header">
-              Summary
+              {lines.length === 1 ? '1 item' : `${lines.length} items`}
             </Text>
-            {totalsRows(d.totals).map((tr) => (
-              <View key={tr.label} style={[o_.bucket, tr.strong && o_.total]}>
-                <Text style={[o_.bucketLabel, tr.strong && o_.strong]}>{tr.label}</Text>
-                <Text style={[o_.bucketFig, tr.strong && o_.strong]}>{tr.value}</Text>
-              </View>
-            ))}
-            <Text style={x.sub}>Amounts as on the document in SAP.</Text>
-          </Sheet>
-        )}
+          ) : null}
+          {d && d.lines.length > 0 && (
+            <>
+              {d.lines.map((l, i) => (
+                <LineRow
+                  key={`${i}-${l.itemCode ?? ''}`}
+                  line={l}
+                  openProduct={openProduct}
+                  onBuy={mayBuy ? (line) => void buyLine(i, line) : undefined}
+                  buying={buy?.i === i && buy.busy}
+                  buyMsg={buy?.i === i && !buy.busy ? { ok: buy.ok, text: buy.text } : null}
+                />
+              ))}
+              {mayBuy && d.lines.some((l) => l.productId !== null) && (
+                // Ruling 406: every line of the invoice still in the catalogue, in one go.
+                <View style={x.buyAll}>
+                  <BuyAgainButton
+                    body={{ documentId: doc.id }}
+                    a11y={`Buy the items of ${docTitle} again`}
+                  />
+                </View>
+              )}
+            </>
+          )}
+          {d && d.lines.length === 0 && (
+            <Text style={x.sub}>
+              Item details for this document will show after the next update.
+            </Text>
+          )}
+          <DocActions
+            title={title}
+            tracking={tracking}
+            onTrack={delivery ? () => setTracking((v) => !v) : undefined}
+            track={delivery ? <DeliveryTrack date={doc.date} delivery={delivery} /> : undefined}
+            pdf={
+              pdf ? (
+                <PdfButton
+                  path={`/documents/${doc.id}/pdf`}
+                  name={`${doc.code}-${doc.number}.pdf`}
+                  label="View PDF"
+                  a11y={`${doc.code} ${doc.number} PDF`}
+                  full
+                />
+              ) : undefined
+            }
+            onReport={can(role, 'issues.report') ? () => setReporting(true) : undefined}
+            cards={cards}
+          />
+        </Sheet>
         {d?.related && (
           <RelatedList
             related={d.related}
@@ -573,24 +791,9 @@ function DocumentPage({
             }}
           />
         )}
-        <HelpBox
-          title={title}
-          onReport={can(role, 'issues.report') ? () => setReporting(true) : undefined}
-          cards={cards}
-        />
+        {openProduct && <DocRails lines={lines} title={title} onProduct={openProduct} />}
         {q.asOf && <AsOf asOf={q.asOf} />}
       </ScrollView>
-      {pdf && (
-        <View style={x.bottomBar}>
-          <PdfButton
-            path={`/documents/${doc.id}/pdf`}
-            name={`${doc.code}-${doc.number}.pdf`}
-            label="Download PDF"
-            a11y={`Download ${doc.code} ${doc.number} PDF`}
-            compact
-          />
-        </View>
-      )}
     </View>
   );
 
@@ -622,36 +825,57 @@ function DocumentPage({
 }
 
 const x = StyleSheet.create({
-  buyAll: { marginBottom: 8 },
+  buyAll: { marginTop: 10 },
   fill: { flex: 1, backgroundColor: t.floor },
-  roomForBar: { paddingBottom: 76 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   chipText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.amber800 },
   green: { color: t.green700 },
   bad: { color: t.red700 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, marginTop: -8 },
-  backText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  head: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 2 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, marginTop: -4 },
+  backText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.link },
+  h1: {
+    fontFamily: fontFamily.regular,
+    fontSize: 24,
+    lineHeight: 30,
+    color: t.ink900,
+    marginBottom: 4,
+  },
+  meta: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   sub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
-  sumRow: {
+  box: { borderWidth: 1, borderColor: t.line300, borderRadius: r.tile, overflow: 'hidden' },
+  divider: { borderTopWidth: 1, borderTopColor: t.line200 },
+  sec: {},
+  secRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    marginTop: 6,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  sumLeft: { flexShrink: 1, gap: 6, alignItems: 'flex-start' },
-  sumTotal: { fontFamily: fontFamily.bold, fontSize: 22, color: t.ink900 },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  headline: {
-    flexShrink: 1,
-    fontFamily: fontFamily.bold,
-    fontSize: 20,
-    lineHeight: 26,
-    color: t.ink900,
+  secLead: { flex: 1, gap: 2 },
+  secTitle: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
+  secTitlePad: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
+  glance: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
+  chevOpen: { transform: [{ rotate: '90deg' }] },
+  secBody: { paddingHorizontal: 14, paddingBottom: 12 },
+  status: { marginTop: 6, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
+  linkRow: { minHeight: TARGET, justifyContent: 'center' },
+  linkText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.link },
+  shipHead: { gap: 2, marginBottom: 4 },
+  shipTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: t.ink900 },
+  shipNote: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  track: {
+    marginBottom: 4,
+    padding: 12,
+    borderRadius: r.tile,
+    backgroundColor: t.floor,
   },
   bar: { flexDirection: 'row' },
   stage: { flex: 1, alignItems: 'center', gap: 4 },
-  track: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', height: 18 },
+  trackLine: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', height: 18 },
   seg: { flex: 1, height: 4, backgroundColor: t.line200 },
   segOn: { backgroundColor: t.green700 },
   segHidden: { opacity: 0 },
@@ -688,12 +912,6 @@ const x = StyleSheet.create({
     color: t.ink900,
   },
   boxTitle: { fontFamily: fontFamily.bold, fontSize: 16, color: t.ink900, marginBottom: 6 },
-  boxHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
   firm: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   addr: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   line: {
@@ -703,10 +921,10 @@ const x = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
-  thumb: { width: 60, height: 60, borderRadius: r.tile, overflow: 'hidden' },
+  thumb: { width: 64, height: 64, borderRadius: r.tile, overflow: 'hidden' },
   lineMain: { flex: 1, gap: 2 },
-  lineName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
-  link: { color: t.link, textDecorationLine: 'underline' },
+  lineName: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  link: { color: t.link },
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   lineFact: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
   lineTotal: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
@@ -722,8 +940,21 @@ const x = StyleSheet.create({
   },
   buyText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   buyMsg: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.green700 },
-  cartLink: { minHeight: TARGET, justifyContent: 'center' },
-  cartLinkText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  actions: { gap: 8, marginTop: 14 },
+  act: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: TARGET,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.tile,
+    backgroundColor: t.surface,
+  },
+  actOn: { backgroundColor: t.floor },
+  actText: { fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900, textAlign: 'center' },
+  actSub: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   rel: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -735,19 +966,4 @@ const x = StyleSheet.create({
   relMain: { flex: 1, gap: 1 },
   relName: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   relAmt: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
-  helpRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
-  helpText: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
-  pad: { paddingHorizontal: 16 },
-  bottomBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: t.surface,
-    borderTopWidth: 1,
-    borderTopColor: t.line200,
-  },
 });

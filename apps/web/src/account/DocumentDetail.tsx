@@ -1,26 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   buyAgainUnits,
   can,
+  CatalogueHome,
   deliveryChip,
   deliveryProgress,
   dispatchFacts,
   dispatchNote,
   DOCUMENT_TITLES,
   DocumentDetailResponse,
+  documentHeading,
+  documentMeta,
   formatPhone,
+  helpCards,
   istToday,
   lineFacts,
+  mergePicks,
   openItemOf,
   orderErrorText,
   OutstandingResponse,
   paymentFacts,
+  paymentStatus,
+  productPath,
+  ProductResponse,
   reportPrefill,
+  shipmentHead,
   shipToTitle,
-  statusBadge,
+  SimilarResponse,
+  summaryRows,
   TeamResponse,
   teamCardLabel,
-  totalsRows,
   type DocumentLine,
   type DocumentRow,
   type InvoiceDelivery,
@@ -28,15 +37,18 @@ import {
   modelText,
 } from '@mygronext/shared';
 import { ApiError } from '../api/client';
-import { photoSrc } from '../catalogue/useCatalogue';
+import { ProductCarousel } from '../catalogue/Carousel';
+import { listHash, photoSrc, useCatalogueQuery } from '../catalogue/useCatalogue';
 import { BuyAgainButton } from '../orders/BuyAgain';
 import { addToCart, useOrdering } from '../orders/cart';
 import { useMe } from '../session';
 import { AccountNotice, AsOf } from './AsOf';
+import { DOWNLOAD_FAILED, TOO_MANY_DOWNLOADS, canShareFiles, shareFile } from './download';
 import { formatAmount, formatDmy } from './format';
 import { Icon } from './icons';
 import { Report } from './Report';
-import { StatusBadge, TypeChip, cx } from './ui';
+import { useWide } from './SiteChrome';
+import { TypeChip, cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 import { FileViewer } from './FileViewer';
 import { useUsageView } from '../usage';
@@ -56,25 +68,26 @@ export function DeliveryChip({ delivery }: { delivery: InvoiceDelivery | null | 
 }
 
 /**
- * The status band of an invoice (Ruling 351, Amazon order-details style): a big headline
- * ("Delivered 05-11-2026"), a horizontal bar Invoiced → Dispatched → Out for delivery →
- * Delivered (stages not reached in grey, never with a date), and beside it every dispatch fact
- * SAP and Xcelerate hold. With only a delivered day there is no facts block: the headline says it.
+ * "Track delivery" (owner 27-11, Amazon's Track package): the four-stage bar Invoiced →
+ * Dispatched → Out for delivery → Delivered (stages not reached in grey, never with a date,
+ * Ruling 351) and every dispatch fact SAP and Xcelerate hold. The heading above it already says
+ * the stage reached, so this block has none.
  */
-export function DeliveryBlock({ date, delivery }: { date: string; delivery: InvoiceDelivery }) {
+export function DeliveryTrack({
+  id,
+  date,
+  delivery,
+}: {
+  id?: string;
+  date: string;
+  delivery: InvoiceDelivery;
+}) {
   const p = deliveryProgress(date, delivery);
   const facts = dispatchFacts(delivery);
   const note = dispatchNote(delivery);
   return (
-    <section
-      className={cx('card dd-status', facts.length > 0 && 'has-facts')}
-      aria-labelledby="dd-delivery"
-    >
-      <div className="dd-status-main">
-        <h2 id="dd-delivery" className={cx('dd-headline', `is-${p.tone}`)}>
-          <Icon name={p.tone === 'done' ? 'check' : 'truck'} size={22} />
-          {p.headline}
-        </h2>
+    <div id={id} className={cx('dd-track', facts.length > 0 && 'has-facts')}>
+      <div>
         <ol className="dd-bar" aria-label="Delivery progress">
           {p.stages.map((s, i) => (
             <li
@@ -92,15 +105,10 @@ export function DeliveryBlock({ date, delivery }: { date: string; delivery: Invo
           ))}
         </ol>
         {note && <p className="dd-note">{note}</p>}
-        {p.at === 0 && (
-          <p className="dd-note">Dispatch details show here once the goods leave our warehouse.</p>
-        )}
       </div>
       {facts.length > 0 && (
-        <div className="dd-facts" aria-labelledby="dd-dispatch">
-          <h3 id="dd-dispatch" className="dd-sub">
-            Dispatch details
-          </h3>
+        <div className="dd-facts">
+          <h3 className="dd-sub">Dispatch details</h3>
           <dl>
             {facts.map((f) => (
               <div key={f.label} className="dd-fact">
@@ -111,7 +119,7 @@ export function DeliveryBlock({ date, delivery }: { date: string; delivery: Invo
           </dl>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -120,7 +128,7 @@ function Thumb({ photoId }: { photoId: string | null | undefined }) {
   return (
     <span className="dd-thumb">
       {photoId ? (
-        <img src={photoSrc(photoId, 'thumb')} alt="" loading="lazy" width={72} height={72} />
+        <img src={photoSrc(photoId, 'thumb')} alt="" loading="lazy" width={96} height={96} />
       ) : (
         <Icon name="box" size={28} />
       )}
@@ -160,7 +168,7 @@ function BuyAgain({ line }: { line: DocumentLine }) {
         aria-label={`Buy ${line.name} again`}
         onClick={() => void add()}
       >
-        <Icon name="cart" size={18} />
+        <Icon name="repeat" size={16} />
         Buy it again
       </button>
       <span aria-live="polite">
@@ -197,7 +205,11 @@ function BuyAll({ documentId, lines }: { documentId: string; lines: readonly Doc
   );
 }
 
-/** One product line as an Amazon shipment row: photo, name (a link), facts and its total. */
+/**
+ * One product line as Amazon's item row: the photo, the name as a teal link, the model and item
+ * code, units × rate and the GST line, the line's total on the right, and the yellow "Buy it
+ * again" under it. The amounts are as on the invoice (GST included in the total).
+ */
 export function LineItem({
   line,
   mayShop,
@@ -232,10 +244,188 @@ export function LineItem({
         {code && <span className="dd-line-code">{code}</span>}
         <span className="dd-line-price">{f.price}</span>
         <span className="dd-line-gst">{f.gst}</span>
+        {/* a phone: the total under the facts, so the name keeps the row's width */}
+        <span className="dd-line-total is-phone">{formatAmount(line.lineTotal)}</span>
         {mayBuy && <BuyAgain line={line} />}
       </div>
-      <span className="dd-line-total">{formatAmount(line.lineTotal)}</span>
+      <span className="dd-line-total is-wide">{formatAmount(line.lineTotal)}</span>
     </li>
+  );
+}
+
+/**
+ * One section of the first box (Delivered to, Payment, the summary). On a computer it is a
+ * column, always open. On a phone it is Amazon's list row: the title, one line of what is in it
+ * and a chevron; a tap opens it. `open` sections (Payment) stay open on a phone too.
+ */
+export function BoxSection({
+  title,
+  glance,
+  open: always = false,
+  className,
+  children,
+}: {
+  title: string;
+  /** What the closed row says on a phone ("Digital World (Bardoli)", "Grand total ₹1,23,522"). */
+  glance?: string;
+  open?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const wide = useWide();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const fold = !wide && !always;
+  const shown = !fold || open;
+  return (
+    <section className={cx('dd-sec', className, fold && 'is-fold')} aria-labelledby={`${id}-t`}>
+      <h2 className="dd-sec-title">
+        {fold ? (
+          <button
+            type="button"
+            className="dd-sec-row"
+            aria-expanded={open}
+            aria-controls={`${id}-b`}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span className="dd-sec-lead">
+              <span id={`${id}-t`}>{title}</span>
+              {glance && !open && <span className="dd-sec-glance">{glance}</span>}
+            </span>
+            <Icon name="chevron" size={18} className={cx('dd-sec-chev', open && 'is-open')} />
+          </button>
+        ) : (
+          <span id={`${id}-t`}>{title}</span>
+        )}
+      </h2>
+      <div id={`${id}-b`} className="dd-sec-body" hidden={!shown}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** Amazon's teal "Invoice ▾": View PDF, Download PDF and, where the browser can, Share. */
+function DocMenu({
+  label,
+  onView,
+  onDownload,
+  shareable,
+  onShare,
+  busy,
+}: {
+  label: string;
+  onView: () => void;
+  onDownload: () => void;
+  shareable: boolean;
+  onShare: () => void;
+  busy: boolean;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && ref.current?.open) {
+        ref.current.open = false;
+        ref.current.querySelector('summary')?.focus();
+      }
+    };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, []);
+  const pick = (fn: () => void) => () => {
+    if (ref.current) ref.current.open = false;
+    fn();
+  };
+  return (
+    <details ref={ref} className="dd-inv">
+      <summary className="dd-inv-sum">
+        {label}
+        <Icon name="down" size={14} />
+      </summary>
+      <ul className="dd-inv-menu">
+        <li>
+          <button type="button" onClick={pick(onView)}>
+            View PDF
+          </button>
+        </li>
+        <li>
+          <button type="button" disabled={busy} onClick={pick(onDownload)}>
+            Download PDF
+          </button>
+        </li>
+        {shareable && (
+          <li>
+            <button type="button" disabled={busy} onClick={pick(onShare)}>
+              Share
+            </button>
+          </li>
+        )}
+      </ul>
+    </details>
+  );
+}
+
+/**
+ * The categories of the document's items, from the catalogue (the first three products): which
+ * GroNext desk to call. Empty while loading, for items not in the catalogue, or when `on` is off.
+ */
+function useLineCategories(lines: readonly DocumentLine[], on: boolean) {
+  const ids = [...new Set(lines.map((l) => l.productId).filter((x): x is string => !!x))];
+  const path = (i: number) => (on && ids[i] ? productPath(ids[i]) : null);
+  const a = useCatalogueQuery(path(0), ProductResponse);
+  const b = useCatalogueQuery(path(1), ProductResponse);
+  const c = useCatalogueQuery(path(2), ProductResponse);
+  return [a, b, c].map((q) => (q.state === 'ok' ? q.data?.category : undefined));
+}
+
+/**
+ * The bands under the page (owner 27-11: "no empty grey screen"): Buy it again (the firm's past
+ * purchases), Related to items in this document (the catalogue's similar products to its lines)
+ * and New launches. Catalogue cards only: the final price incl. GST for price roles, nothing more.
+ */
+function DocCarousels({ lines, title }: { lines: readonly DocumentLine[]; title: string }) {
+  const home = useCatalogueQuery('/catalogue/home', CatalogueHome);
+  const h = home.state === 'ok' ? home.data : undefined;
+  const ids = [...new Set(lines.map((l) => l.productId).filter((x): x is string => !!x))];
+  const sim = (id: string | undefined) => (id ? `/catalogue/products/${id}/similar` : null);
+  const s1 = useCatalogueQuery(sim(ids[0]), SimilarResponse);
+  const s2 = useCatalogueQuery(sim(ids[1]), SimilarResponse);
+  const s3 = useCatalogueQuery(sim(ids[2]), SimilarResponse);
+  const again = h?.boughtBefore ?? [];
+  const related = mergePicks(
+    [s1, s2, s3].map((q) => (q.state === 'ok' ? (q.data?.items ?? []) : [])),
+    ids,
+  );
+  const fresh = h?.newLaunches ?? [];
+  return (
+    <div className="dd-rails">
+      <ProductCarousel
+        id="dd-again"
+        title="Buy it again"
+        items={again}
+        href="#bought"
+        linkLabel="View all and manage"
+        showLastBought
+      />
+      <ProductCarousel
+        id="dd-related"
+        title={`Related to items in this ${title.toLowerCase()}`}
+        items={related}
+      />
+      <ProductCarousel
+        id="dd-new"
+        title="New launches"
+        items={fresh}
+        href={listHash({ sort: 'newest' })}
+      />
+    </div>
   );
 }
 
@@ -253,11 +443,13 @@ const rowOf = (r: RelatedDocument): DocumentRow => ({
 });
 
 /**
- * A document's detail (Rulings 345, 346, 351), Amazon "Order details" style: the status band
- * with the delivery bar and dispatch facts; a row of Delivered to, Payment and Summary; the items
- * with photos and "Buy it again"; the actions (PDF, report a problem, call); related documents.
- * The lines, totals, address and related documents are read for the roles that may open the PDF;
- * a viewer sees the summary, the payment and the delivery.
+ * A document's detail (Rulings 345, 346, 351; owner 27-11-2026 "look at amazon"), laid out as
+ * Amazon's Order Details on one white page: the breadcrumb, "Invoice details" with the date and
+ * number and a teal "Invoice ▾"; one box of Delivered to | Payment | the summary; a second box
+ * headed by the stage reached ("Delivered 21 November"), the items with photos and "Buy it
+ * again", and a column of equal pills (Track delivery, the PDF, Report a problem, the desk);
+ * related documents; then catalogue bands. The lines, totals, address and related documents are
+ * read for the roles that may open the PDF; a viewer sees the payment and the delivery.
  */
 export function DocumentDetail({
   row,
@@ -274,14 +466,18 @@ export function DocumentDetail({
   onBack: () => void;
   onDownload: (d: DocumentRow) => void;
   busy: boolean;
-  /** The page the back button returns to (Documents, Outstanding or Home). */
+  /** The page the first crumb returns to (Documents, Outstanding or Home). */
   backLabel?: string;
 }) {
-  // A related document opens over this one; Back returns to it.
+  // A related document opens over this one; its crumb returns to it.
   const [stack, setStack] = useState<DocumentRow[]>([row]);
   const [reporting, setReporting] = useState(false);
+  const [tracking, setTracking] = useState(false);
   // Ruling 401: the PDF shown on this page, in the shared file viewer.
   const [viewing, setViewing] = useState<string | null>(null);
+  const [shareMsg, setShareMsg] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [shareable] = useState(canShareFiles);
   const current = stack.at(-1) ?? row;
   useUsageView('document_view', current.id);
   const me = useMe();
@@ -294,17 +490,19 @@ export function DocumentDetail({
   const team = useAccountQuery(can(me.role, 'team.view') ? '/team' : null, TeamResponse);
   const d = q.state === 'ok' ? q.data : undefined;
   const doc = d?.document ?? current;
+  const lines = d?.lines ?? [];
+  const cats = useLineCategories(lines, mayShop);
   const delivery = doc.code === 'IN' && !doc.cancelled ? doc.delivery : null;
   const today = istToday(new Date());
   const title = useRef<HTMLHeadingElement>(null);
+  const viewerRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!reporting) title.current?.focus();
   }, [current.id, reporting]);
+  useEffect(() => setTracking(false), [current.id]);
 
-  const docTitle = `${TITLE[doc.code]} ${doc.number}`;
-  const back = () => (stack.length > 1 ? setStack((s) => s.slice(0, -1)) : onBack());
-  const prev = stack.at(-2);
-  const backText = prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel;
+  const kind = TITLE[doc.code];
+  const docTitle = `${kind} ${doc.number}`;
 
   if (reporting)
     return (
@@ -317,73 +515,122 @@ export function DocumentDetail({
 
   const open = os.state === 'ok' ? openItemOf(os.data?.items ?? [], doc) : undefined;
   const pay = paymentFacts(doc, open, today);
-  const mayBuy = ordering.place && doc.code === 'IN' && !doc.cancelled;
-  const buyable = mayBuy && (d?.lines.some((l) => l.productId !== null) ?? false);
+  const status = paymentStatus(pay.badge);
+  const invoice = doc.code === 'IN';
+  // the box shows what is due; the amount itself is the summary's Grand total
+  const payRows = pay.rows.filter((r) => !(invoice && d?.totals && r.label === 'Invoice amount'));
+  const mayBuy = ordering.place && invoice && !doc.cancelled;
+  const buyable = mayBuy && lines.some((l) => l.productId !== null);
   const mayReport = can(me.role, 'issues.report');
-  const cards = team.state === 'ok' ? (team.data?.home ?? []) : [];
+  const cards = helpCards(team.state === 'ok' ? (team.data?.home ?? []) : [], cats);
+  const pdf = mayPdf && doc.pdf;
+  const head = delivery ? shipmentHead(doc.date, delivery) : null;
+  const totals = d?.totals ? summaryRows(d.totals) : [];
+  const grand = totals.at(-1);
 
   const showing = viewing === doc.id;
-  const viewButton = mayPdf && doc.pdf && (
-    <button
-      type="button"
-      className="dd-btn primary"
-      aria-expanded={showing}
-      aria-controls="dd-viewer"
-      onClick={() => setViewing(showing ? null : doc.id)}
-    >
-      <Icon name="documents" size={18} />
-      {showing ? 'Hide PDF' : 'View PDF'}
-    </button>
-  );
-  const viewer = showing && (
-    <section className="card dd-viewer" id="dd-viewer" aria-label={`${docTitle} PDF`}>
-      <FileViewer
-        title={`${docTitle} PDF`}
-        type="pdf"
-        viewPath={`/documents/${doc.id}/pdf?as=view`}
-        downloadPath={`/documents/${doc.id}/pdf`}
-        fileName={`${doc.code}-${doc.number}.pdf`}
-      />
-    </section>
-  );
-  const pdfButton = mayPdf && doc.pdf && (
-    <button
-      type="button"
-      className="dd-btn"
-      aria-busy={busy ? 'true' : undefined}
-      disabled={busy}
-      onClick={() => onDownload(doc)}
-    >
-      <Icon name="download" size={18} />
-      Download PDF
-    </button>
+  const view = () => {
+    setViewing(showing ? null : doc.id);
+    if (!showing)
+      requestAnimationFrame(() => viewerRef.current?.scrollIntoView?.({ block: 'start' }));
+  };
+  const share = async () => {
+    if (sharing) return;
+    setSharing(true);
+    setShareMsg('');
+    const r = await shareFile(
+      `/documents/${doc.id}/pdf`,
+      `${doc.code}-${doc.number}.pdf`,
+      'application/pdf',
+      `${docTitle} PDF`,
+    ).catch(() => 'failed' as const);
+    if (r === 'rate_limited') setShareMsg(TOO_MANY_DOWNLOADS);
+    else if (r === 'failed') setShareMsg(DOWNLOAD_FAILED);
+    setSharing(false);
+  };
+
+  // the trail: the page it came from, any document it was opened from, this one
+  const crumbs = (
+    <nav className="dd-crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li>
+          <button type="button" onClick={onBack}>
+            {backLabel}
+          </button>
+        </li>
+        {stack.slice(0, -1).map((s, i) => (
+          <li key={`${i}-${s.id}`}>
+            <Icon name="chevron" size={14} className="dd-crumb-sep" />
+            <button type="button" onClick={() => setStack((all) => all.slice(0, i + 1))}>
+              {`${TITLE[s.code]} ${s.number}`}
+            </button>
+          </li>
+        ))}
+        <li aria-current="page">
+          <Icon name="chevron" size={14} className="dd-crumb-sep" />
+          <span>{docTitle}</span>
+        </li>
+      </ol>
+    </nav>
   );
 
-  const hasItems = d !== undefined && d.lines.length > 0;
-  const actions = (
-    <aside className={cx('card dd-actions', !hasItems && 'dd-box')} aria-label="Actions">
-      {viewButton}
-      {pdfButton}
-      {buyable && d && <BuyAll documentId={doc.id} lines={d.lines} />}
-      {buyable && (
-        <a className="dd-btn" href="#cart">
-          <Icon name="cart" size={18} />
-          Go to cart
-        </a>
+  const pills = (
+    <aside className="dd-pills" aria-label="Actions">
+      {delivery && (
+        <button
+          type="button"
+          className="dd-pill"
+          aria-expanded={tracking}
+          aria-controls="dd-track"
+          onClick={() => {
+            setTracking((t) => !t);
+            if (!tracking)
+              requestAnimationFrame(() =>
+                document
+                  .getElementById('dd-track')
+                  ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }),
+              );
+          }}
+        >
+          {tracking ? 'Hide tracking' : 'Track delivery'}
+        </button>
+      )}
+      {pdf && (
+        <button
+          type="button"
+          className="dd-pill"
+          aria-expanded={showing}
+          aria-controls="dd-viewer"
+          onClick={view}
+        >
+          {showing ? 'Hide PDF' : 'View PDF'}
+        </button>
+      )}
+      {pdf && (
+        <button
+          type="button"
+          className="dd-pill"
+          aria-busy={busy ? 'true' : undefined}
+          disabled={busy}
+          onClick={() => onDownload(doc)}
+        >
+          Download PDF
+        </button>
       )}
       {mayReport && (
-        <button type="button" className="dd-btn" onClick={() => setReporting(true)}>
-          <Icon name="help" size={18} />
-          {`Report a problem with this ${TITLE[doc.code].toLowerCase()}`}
+        <button type="button" className="dd-pill" onClick={() => setReporting(true)}>
+          {`Report a problem with this ${kind.toLowerCase()}`}
         </button>
       )}
       {cards.map((c) => (
-        <a key={c.name + c.line.phone} className="dd-btn call" href={`tel:${c.line.phone}`}>
-          <Icon name="phone" size={18} />
-          <span>
-            {`Call ${c.name}`}
-            <small>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</small>
-          </span>
+        <a
+          key={c.name + c.line.phone}
+          className="dd-pill call"
+          href={`tel:${c.line.phone}`}
+          aria-label={`Call ${c.name}, ${teamCardLabel(c)}, ${formatPhone(c.line.phone)}`}
+        >
+          <span>{`Call ${c.name}`}</span>
+          <small>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</small>
         </a>
       ))}
     </aside>
@@ -391,150 +638,189 @@ export function DocumentDetail({
 
   return (
     <section className="page doc-detail" aria-labelledby="t-doc">
-      <div className="page-head dd-head">
-        <button type="button" className="dd-back" onClick={back}>
-          <Icon name="chevron" size={16} className="flip" />
-          {backText}
-        </button>
-        <div className="dd-head-row">
-          <div>
-            <h1 id="t-doc" className="page-title" tabIndex={-1} ref={title}>
-              <TypeChip code={doc.code} /> {docTitle}
-            </h1>
-            <p className="dd-sum">
-              <span>Dated {formatDmy(doc.date)}</span>
-              {doc.code === 'IN' && doc.dueOn && <span>Due {formatDmy(doc.dueOn)}</span>}
-              <StatusBadge badge={statusBadge(doc.status, doc.dueOn, today)} />
-            </p>
-          </div>
-          <div className="dd-head-end">
-            <strong className="dd-total">{formatAmount(doc.total)}</strong>
-            {viewButton && <span className="dd-head-pdf">{viewButton}</span>}
+      <div className="dd-page">
+        {crumbs}
+        <h1 id="t-doc" className="dd-h1" tabIndex={-1} ref={title}>
+          {documentHeading(doc.code)}
+        </h1>
+        <div className="dd-meta">
+          <p className="dd-meta-line">
+            {documentMeta(doc).map((m, i) => (
+              <span key={m} className="dd-meta-part">
+                {i > 0 && (
+                  <span className="dd-meta-bar" aria-hidden="true">
+                    |
+                  </span>
+                )}
+                {m}
+              </span>
+            ))}
+          </p>
+          {pdf && (
+            <DocMenu
+              label={kind}
+              onView={view}
+              onDownload={() => onDownload(doc)}
+              shareable={shareable}
+              onShare={() => void share()}
+              busy={busy || sharing}
+            />
+          )}
+        </div>
+        {shareMsg && (
+          <p className="msg bad" role="alert">
+            {shareMsg}
+          </p>
+        )}
+
+        {showing && (
+          <section
+            className="dd-viewer"
+            id="dd-viewer"
+            ref={viewerRef}
+            aria-label={`${docTitle} PDF`}
+          >
+            <FileViewer
+              title={`${docTitle} PDF`}
+              type="pdf"
+              viewPath={`/documents/${doc.id}/pdf?as=view`}
+              downloadPath={`/documents/${doc.id}/pdf`}
+              fileName={`${doc.code}-${doc.number}.pdf`}
+            />
+          </section>
+        )}
+        {mayPdf && <AccountNotice q={q} />}
+
+        <div className="dd-box dd-box-top">
+          <div className="dd-cols">
+            {d?.shipTo && (
+              <BoxSection
+                title={shipToTitle(doc.code, d.shipTo.source)}
+                glance={me.firm.name}
+                className="dd-to"
+              >
+                <p className="dd-firm">{me.firm.name}</p>
+                <address className="dd-address">
+                  {d.shipTo.lines.map((l, i) => (
+                    <span key={i}>{l}</span>
+                  ))}
+                </address>
+                {d.shipTo.source === 'default' && (
+                  <p className="dd-note">Your default address in SAP.</p>
+                )}
+              </BoxSection>
+            )}
+            <BoxSection title={pay.title} open className="dd-pay">
+              <dl className="dd-rows">
+                {payRows.map((r) => (
+                  <div key={r.label} className={cx('dd-row', r.strong && 'strong')}>
+                    <dt>{r.label}</dt>
+                    <dd>{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {!doc.cancelled && (
+                <p className={cx('dd-pay-status', `is-${status.tone}`)}>{status.text}</p>
+              )}
+              {os.state === 'ok' && invoice && open && (
+                <a className="dd-link" href="#outstanding">
+                  See Outstanding
+                </a>
+              )}
+            </BoxSection>
+            {grand && (
+              <BoxSection
+                title={`${kind} summary`}
+                glance={`${grand.label} ${grand.value}`}
+                className="dd-sumsec"
+              >
+                <dl className="dd-rows">
+                  {totals.map((r) => (
+                    <div key={r.label} className={cx('dd-row', r.strong && 'strong')}>
+                      <dt>{r.label}</dt>
+                      <dd>{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </BoxSection>
+            )}
           </div>
         </div>
-      </div>
 
-      {viewer}
-      {delivery && <DeliveryBlock date={doc.date} delivery={delivery} />}
-      {doc.cancelled && (
-        <section className="card dd-status" aria-labelledby="dd-cancelled">
-          <h2 id="dd-cancelled" className="dd-headline is-waiting">
-            Cancelled
-          </h2>
-          <p className="dd-note">This document was cancelled in SAP. It is not due.</p>
-        </section>
-      )}
-      {mayPdf && <AccountNotice q={q} />}
-
-      <div className="dd-boxes">
-        {d?.shipTo && (
-          <section className="card dd-box" aria-labelledby="dd-to">
-            <h2 id="dd-to" className="dd-box-title">
-              {shipToTitle(doc.code, d.shipTo.source)}
-            </h2>
-            <p className="dd-firm">{me.firm.name}</p>
-            <address className="dd-address">
-              {d.shipTo.lines.map((l, i) => (
-                <span key={i}>{l}</span>
-              ))}
-            </address>
-            {d.shipTo.source === 'default' && (
-              <p className="dd-note">Your default address in SAP.</p>
+        <section className="dd-box dd-ship" aria-labelledby="dd-ship-h">
+          <div className="dd-ship-main">
+            {doc.cancelled ? (
+              <>
+                <h2 id="dd-ship-h" className="dd-ship-h is-waiting">
+                  Cancelled
+                </h2>
+                <p className="dd-ship-note">This document was cancelled in SAP. It is not due.</p>
+              </>
+            ) : head ? (
+              <>
+                <h2 id="dd-ship-h" className={cx('dd-ship-h', `is-${head.tone}`)}>
+                  {head.title}
+                </h2>
+                <p className="dd-ship-note">{head.note}</p>
+              </>
+            ) : (
+              <h2 id="dd-ship-h" className="dd-ship-h">
+                {lines.length === 1 ? '1 item' : lines.length > 1 ? `${lines.length} items` : kind}
+              </h2>
             )}
-          </section>
-        )}
-        <section className="card dd-box" aria-labelledby="dd-pay">
-          <div className="dd-box-head">
-            <h2 id="dd-pay" className="dd-box-title">
-              {pay.title}
-            </h2>
-            <StatusBadge badge={pay.badge} />
+            {delivery && tracking && (
+              <DeliveryTrack id="dd-track" date={doc.date} delivery={delivery} />
+            )}
+            {lines.length > 0 ? (
+              <ul className="dd-lines" aria-label="Items">
+                {lines.map((l, i) => (
+                  <LineItem
+                    key={`${i}-${l.itemCode ?? ''}`}
+                    line={l}
+                    mayShop={mayShop}
+                    mayBuy={mayBuy}
+                  />
+                ))}
+              </ul>
+            ) : d ? (
+              <p className="dd-note">
+                Item details for this document will show after the next update.
+              </p>
+            ) : null}
+            {buyable && <BuyAll documentId={doc.id} lines={lines} />}
           </div>
-          <dl className="dd-totals">
-            {pay.rows.map((r) => (
-              <div key={r.label} className={cx('bucket', r.strong && 'strong')}>
-                <dt>{r.label}</dt>
-                <dd>{r.value}</dd>
-              </div>
-            ))}
-          </dl>
-          {os.state === 'ok' && doc.code === 'IN' && open && (
-            <a className="dd-more" href="#outstanding">
-              See Outstanding
-            </a>
-          )}
+          {pills}
         </section>
-        {d?.totals && (
-          <section className="card dd-box" aria-labelledby="dd-totals">
-            <h2 id="dd-totals" className="dd-box-title">
-              Summary
-            </h2>
-            <dl className="dd-totals">
-              {totalsRows(d.totals).map((r) => (
-                <div key={r.label} className={cx('bucket', r.strong && 'strong')}>
-                  <dt>{r.label}</dt>
-                  <dd>{r.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-        {!hasItems && actions}
-      </div>
 
-      <div className={cx('dd-main', !hasItems && 'no-items')}>
-        {hasItems ? (
-          <section className="card dd-items" aria-labelledby="dd-items">
-            <h2 id="dd-items" className="card-title">
-              {d.lines.length === 1 ? '1 item' : `${d.lines.length} items`}
+        {d?.related && d.related.length > 0 && (
+          <section className="dd-box dd-related" aria-labelledby="dd-rel">
+            <h2 id="dd-rel" className="dd-sec-title">
+              Related documents
             </h2>
-            <ul className="dd-lines">
-              {d.lines.map((l, i) => (
-                <LineItem
-                  key={`${i}-${l.itemCode ?? ''}`}
-                  line={l}
-                  mayShop={mayShop}
-                  mayBuy={mayBuy}
-                />
+            <ul>
+              {d.related.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    className="dd-rel-row"
+                    onClick={() => setStack((s) => [...s, rowOf(r)])}
+                  >
+                    <span className="dd-rel-name">
+                      <TypeChip code={r.code} /> {`${TITLE[r.code]} ${r.number}`}
+                      {r.cancelled && <span className="badge badge-neutral">Cancelled</span>}
+                    </span>
+                    <span className="dd-rel-date">{formatDmy(r.date)}</span>
+                    <span className="dd-rel-amt">{formatAmount(r.total)}</span>
+                    <Icon name="chevron" size={16} />
+                  </button>
+                </li>
               ))}
             </ul>
           </section>
-        ) : d ? (
-          <p className="dd-note dd-pad">
-            Item details for this document will show after the next update.
-          </p>
-        ) : null}
-
-        {hasItems && actions}
+        )}
+        {q.asOf && <AsOf asOf={q.asOf} />}
       </div>
-
-      {d?.related && d.related.length > 0 && (
-        <section className="card dd-related" aria-labelledby="dd-rel">
-          <h2 id="dd-rel" className="card-title">
-            Related documents
-          </h2>
-          <ul>
-            {d.related.map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  className="dd-rel-row"
-                  onClick={() => setStack((s) => [...s, rowOf(r)])}
-                >
-                  <span className="dd-rel-name">
-                    <TypeChip code={r.code} /> {`${TITLE[r.code]} ${r.number}`}
-                    {r.cancelled && <span className="badge badge-neutral">Cancelled</span>}
-                  </span>
-                  <span className="dd-rel-date">{formatDmy(r.date)}</span>
-                  <span className="dd-rel-amt">{formatAmount(r.total)}</span>
-                  <Icon name="chevron" size={16} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {q.asOf && <AsOf asOf={q.asOf} />}
+      {mayShop && <DocCarousels lines={lines} title={kind} />}
     </section>
   );
 }

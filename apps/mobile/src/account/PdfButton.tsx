@@ -15,8 +15,11 @@ export function PdfButton({
   label,
   a11y,
   compact,
+  full,
   type = 'pdf',
 }: {
+  /** Owner 27-11 (Amazon's phone order details): the two buttons share the full width. */
+  full?: boolean;
   /** Ruling 401: a letter's picture opens and shares the same way. */
   type?: FileType;
   path: string;
@@ -36,7 +39,7 @@ export function PdfButton({
   };
   const what = a11y ?? label;
   return (
-    <View style={compact ? s.wrapC : s.wrap}>
+    <View style={full ? s.wrapF : compact ? s.wrapC : s.wrap}>
       <View style={s.row}>
         <Pressable
           accessibilityRole="button"
@@ -44,7 +47,7 @@ export function PdfButton({
           accessibilityState={{ busy: busy === 'open', disabled: busy !== null }}
           disabled={busy !== null}
           onPress={() => void run('open')}
-          style={compact ? s.btnC : s.btn}
+          style={full ? [s.btn, s.btnF] : compact ? s.btnC : s.btn}
           hitSlop={compact ? 6 : 0}
         >
           <Icon name="download" size={compact ? 16 : 18} color={t.ink900} />
@@ -57,7 +60,7 @@ export function PdfButton({
           accessibilityState={{ busy: busy === 'share', disabled: busy !== null }}
           disabled={busy !== null}
           onPress={() => void run('share')}
-          style={compact ? s.btnC : s.btn}
+          style={full ? [s.btn, s.btnF] : compact ? s.btnC : s.btn}
           hitSlop={compact ? 6 : 0}
         >
           <Text style={compact ? s.textC : s.text}>
@@ -77,6 +80,8 @@ export function PdfButton({
 const s = StyleSheet.create({
   wrap: { marginTop: 12, alignItems: 'flex-start', gap: 6 },
   wrapC: { alignItems: 'flex-end', gap: 4 },
+  wrapF: { alignSelf: 'stretch', gap: 6 },
+  btnF: { flex: 1, justifyContent: 'center', borderColor: t.line300, borderRadius: r.tile },
   row: { flexDirection: 'row', gap: 8 },
   btn: {
     flexDirection: 'row',

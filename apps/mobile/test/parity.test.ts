@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentRow, OpenItem, ProductCard, ProductsResponse } from '@mygronext/shared';
+import { shipmentHead } from '@mygronext/shared';
 import { flatten, rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -654,8 +655,8 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
     );
   });
 
-  it('the delivery block: past steps only, and every dispatch detail Xcelerate holds', () => {
-    const text = textOf(render(dd.DeliveryBlock, { date: '2026-11-17', delivery: delivered }));
+  it('the tracker: past steps only, and every dispatch detail Xcelerate holds', () => {
+    const text = textOf(render(dd.DeliveryTrack, { date: '2026-11-17', delivery: delivered }));
     for (const w of [
       'Invoiced',
       'Dispatched',
@@ -680,12 +681,12 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
       lrNumber: null,
       lrDate: null,
     };
-    const t2 = textOf(render(dd.DeliveryBlock, { date: '2026-11-17', delivery: own }));
+    const t2 = textOf(render(dd.DeliveryTrack, { date: '2026-11-17', delivery: own }));
     expect(t2).toContain('GroNext vehicle');
     expect(t2).toContain('GJ 05 CU 1767');
     // Ruling 351: the bar names every stage; one not reached is grey, says "not yet" to a
     // screen reader and never carries a date (no expected day, Ruling 92).
-    const tree = render(dd.DeliveryBlock, { date: '2026-11-17', delivery: own });
+    const tree = render(dd.DeliveryTrack, { date: '2026-11-17', delivery: own });
     const stages = all(tree)
       .map((e) => e.props['accessibilityLabel'])
       .filter(
@@ -698,7 +699,10 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
       'Out for delivery, not yet',
       'Delivered, not yet',
     ]);
-    expect(t2).toMatch(/^Dispatched 18-11-2026/);
+    // the stage reached is the items box's heading (owner 27-11), not the tracker's
+    expect(textOf(render(dd.ShipmentHeader, { head: shipmentHead('2026-11-17', own) }))).toBe(
+      'Dispatched 18 NovemberSent with GroNext vehicle',
+    );
     // Only a delivered day: no dispatch facts block, the headline says it.
     const bare = {
       ...delivered,
@@ -709,8 +713,8 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
       ewayBillNumber: null,
       ewayBillDate: null,
     };
-    const t3 = textOf(render(dd.DeliveryBlock, { date: '2026-11-17', delivery: bare }));
-    expect(t3).toMatch(/^Delivered 19-11-2026/);
+    const t3 = textOf(render(dd.DeliveryTrack, { date: '2026-11-17', delivery: bare }));
+    expect(t3).toMatch(/^Invoiced17-11-2026/);
     expect(t3).not.toContain('Dispatch details');
   });
 
@@ -788,7 +792,7 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
       }),
     );
     expect(pay).toContain('Still due₹5,000.00');
-    expect(pay).toContain('Overdue 18 days');
+    expect(pay).toContain('Overdue by 18 days');
     const to = textOf(
       render(dd.ShipToBox, {
         shipTo: { lines: ['Plot 9, GIDC', 'SURAT – 394221'], source: 'document' },
@@ -837,9 +841,9 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
     expect(onOpen).toHaveBeenCalledWith(rel);
     expect(render(dd.RelatedList, { related: [], onOpen })).toBeNull();
     const onReport = vi.fn();
-    const help = render(dd.HelpBox, { title: 'Invoice', onReport, cards: [] });
+    const help = render(dd.DocActions, { title: 'Invoice', onReport, cards: [] });
     press(byText(help, 'Report a problem with this invoice'));
     expect(onReport).toHaveBeenCalled();
-    expect(render(dd.HelpBox, { title: 'Invoice', cards: [] })).toBeNull();
+    expect(render(dd.DocActions, { title: 'Invoice', cards: [] })).toBeNull();
   });
 });

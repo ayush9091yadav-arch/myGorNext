@@ -580,7 +580,7 @@ describe('home open bills open their document (Ruling 385)', () => {
     const user = userEvent.setup();
     await openAs('owner', { 'GET /documents?type=IN&q=1234': [found()] });
     await user.click(await screen.findByRole('button', { name: 'Open IN 1234' }));
-    expect(await screen.findByRole('heading', { name: /Invoice 1234/ })).toBeInTheDocument();
+    expect(await screen.findByText('Invoice no. 1234')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Oldest open bills' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Home$/ }));
     expect(await screen.findByRole('region', { name: 'Oldest open bills' })).toBeInTheDocument();

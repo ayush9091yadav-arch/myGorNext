@@ -31,6 +31,7 @@ export * from './shop-landing.js';
 export * from './team.js';
 export * from './dispatch.js';
 export * from './document-detail.js';
+export * from './document-look.js';
 export * from './deliveries.js';
 export * from './notifications.js';
 export * from './period.js';

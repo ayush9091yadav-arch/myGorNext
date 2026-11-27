@@ -180,6 +180,7 @@ export function DocumentsScreen({
   onBack,
   role,
   firmName,
+  openOutstanding,
 }: {
   today: string;
   mayPdf: boolean;
@@ -195,6 +196,8 @@ export function DocumentsScreen({
   /** Ruling 351: passed to the document detail. */
   role?: Role;
   firmName?: string;
+  /** Owner 27-11: "See Outstanding" under the document's Payment. */
+  openOutstanding?: () => void;
 }) {
   const [opened, setOpened] = useState<DocumentRow | null>(initialOpen);
   const [outside, setOutside] = useState(initialOpen !== null);
@@ -278,6 +281,7 @@ export function DocumentsScreen({
       openProduct={openProduct}
       role={role}
       firmName={firmName}
+      openOutstanding={openOutstanding}
     />
   );
 

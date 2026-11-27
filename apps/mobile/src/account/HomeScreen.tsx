@@ -300,6 +300,7 @@ export function HomeScreen({
                     openProduct={shop ? (id) => shop({ name: 'product', id }) : undefined}
                     role={me.role}
                     firmName={me.firm.name}
+                    openOutstanding={() => go('outstanding')}
                   />
                 ),
               },

@@ -657,6 +657,7 @@ export function Home({ me }: { me: Me }) {
                                             }
                                             role={me.role}
                                             firmName={me.firm.name}
+                                            openOutstanding={() => go('outstanding')}
                                           />
                                         )}
                                       </View>

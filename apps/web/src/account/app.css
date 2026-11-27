@@ -3174,73 +3174,363 @@ h2[tabindex='-1']:focus {
   align-items: center;
   gap: 8px;
 }
-/* ---------- Rich document detail, Amazon "Order details" style (Ruling 351) ---------- */
-.doc-detail {
+/* ---------- A document's detail as Amazon's Order Details (owner 27-11-2026) ----------
+   One white page (1120 px on a computer) on the grey floor: the breadcrumb, the title, the
+   line with the date, number and the teal "Invoice ▾"; a bordered box of three columns
+   (Delivered to | Payment | summary); a bordered box headed by the stage reached, with the
+   items and a column of equal outline pills; related documents. Catalogue bands below.
+   Phone: the same order stacked; the first box's sections are list rows with a chevron and
+   the pills run full width. */
+
+.app .doc-detail {
+  gap: 8px;
+}
+.dd-page {
   display: grid;
   gap: 12px;
-}
-.dd-head-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px 24px;
-}
-.dd-sum {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  margin: 6px 0 0;
-  font-size: 14px;
-  color: var(--ink-700);
-}
-.dd-head-end {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.dd-total {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--ink-900);
-  font-variant-numeric: tabular-nums;
-}
-/* the sign-in screen's .card rule (max-width 400px) must not narrow these */
-.doc-detail .card {
-  width: auto;
-  max-width: none;
-}
-.dd-card,
-.dd-status,
-.dd-box,
-.dd-items,
-.dd-actions,
-.dd-related {
+  min-width: 0;
+  padding: 12px calc(var(--gut) + var(--sa-r)) 20px calc(var(--gut) + var(--sa-l));
   background: var(--surface);
 }
 
-/* status band: headline, the four-stage bar, dispatch facts beside it */
-.app .dd-status {
-  display: grid;
-  gap: 16px 40px;
-  padding: 20px var(--gut);
-}
-.dd-headline {
+/* breadcrumb: Documents › Invoice 105529 */
+.dd-crumbs ol {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 14px;
-  font-size: 22px;
-  font-weight: 700;
+  gap: 0 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.dd-crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.dd-crumbs button {
+  min-height: 32px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.dd-crumbs button:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.dd-crumbs [aria-current='page'] span {
+  color: var(--ink-700);
+}
+.dd-crumb-sep {
+  color: var(--ink-500);
+}
+
+.dd-h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--ink-900);
 }
-.dd-headline.is-done {
+
+/* Invoice dated 21-11-2026 | Invoice no. 105529              Invoice ▾ */
+.dd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: -6px;
+}
+.dd-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-700);
+}
+.dd-meta-part {
+  display: inline-flex;
+  align-items: center;
+}
+.dd-meta-bar {
+  margin: 0 10px;
+  color: var(--color-border-strong);
+}
+.dd-inv {
+  position: relative;
+}
+.dd-inv-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  color: var(--link);
+  font-size: 14px;
+  list-style: none;
+  cursor: pointer;
+}
+.dd-inv-sum::-webkit-details-marker {
+  display: none;
+}
+.dd-inv-sum:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.dd-inv[open] .dd-inv-sum .ic {
+  transform: rotate(180deg);
+}
+.dd-inv-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  min-width: 180px;
+  margin: 0;
+  padding: 6px 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  list-style: none;
+}
+.dd-inv-menu button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.dd-inv-menu button:hover:not(:disabled) {
+  background: var(--color-surface-2);
+  color: var(--link);
+}
+.dd-inv-menu button:disabled {
+  color: var(--ink-600);
+  cursor: progress;
+}
+
+.dd-viewer {
+  min-width: 0;
+  scroll-margin-top: 120px;
+}
+
+/* the two bordered boxes */
+.dd-box {
+  min-width: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+/* box 1: on a phone, rows; on a computer, three columns */
+.dd-cols {
+  display: grid;
+}
+.dd-sec {
+  min-width: 0;
+  padding: 12px 14px;
+}
+.dd-sec + .dd-sec {
+  border-top: 1px solid var(--color-border);
+}
+.dd-sec-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.dd-sec.is-fold {
+  padding: 0;
+}
+.dd-sec.is-fold .dd-sec-title {
+  margin: 0;
+}
+.dd-sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.dd-sec-lead {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.dd-sec-glance {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink-700);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd-sec-chev {
+  flex: none;
+  color: var(--ink-600);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dd-sec-chev.is-open {
+  transform: rotate(90deg);
+}
+.dd-sec.is-fold .dd-sec-body {
+  padding: 0 14px 14px;
+}
+.dd-firm {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.dd-address {
+  display: grid;
+  font-size: 14px;
+  font-style: normal;
+  line-height: 1.5;
+  color: var(--ink-700);
+}
+
+/* label | value rows, right aligned (Payment, the summary) */
+.dd-rows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 14px;
+}
+.dd-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+.dd-row dt {
+  color: var(--ink-700);
+}
+.dd-row dd {
+  margin: 0;
+  color: var(--ink-900);
+  text-align: right;
+}
+.dd-row.strong {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+}
+.dd-row.strong dt,
+.dd-row.strong dd {
+  color: var(--ink-900);
+  font-weight: 700;
+}
+.dd-pay-status {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-700);
+}
+.dd-pay-status.is-overdue {
+  color: var(--red-700);
+}
+.dd-pay-status.is-paid,
+.dd-pay-status.is-credit {
   color: var(--green-700);
 }
-.dd-headline.is-moving .ic {
-  color: var(--amber-800);
+.dd-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--link);
+}
+.dd-link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+/* box 2: Delivered 21 November, the items, the pills */
+.dd-ship {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+}
+.dd-ship-main {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.dd-ship-h {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.dd-ship-h.is-done {
+  color: var(--green-700);
+}
+.dd-ship-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-700);
+}
+.dd-note,
+.dd-line-code,
+.dd-line-gst {
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.dd-note {
+  margin: 6px 0 0;
+}
+
+/* the tracker, opened from "Track delivery" */
+.dd-track {
+  scroll-margin: 140px 0 96px;
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 4px;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--color-surface-2);
+  animation: dd-open 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes dd-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dd-track,
+  .dd-sec-chev {
+    animation: none;
+    transition: none;
+  }
 }
 .dd-bar {
   display: grid;
@@ -3258,7 +3548,6 @@ h2[tabindex='-1']:focus {
   padding-right: 8px;
   font-size: 13px;
 }
-/* the track: a grey line through every stage, green up to where the invoice has got */
 .dd-stage::before {
   content: '';
   position: absolute;
@@ -3273,7 +3562,6 @@ h2[tabindex='-1']:focus {
   border-radius: 2px 0 0 2px;
 }
 .dd-stage:last-child::before {
-  right: 0;
   border-radius: 0 2px 2px 0;
 }
 .dd-stage.reached::before {
@@ -3316,25 +3604,9 @@ h2[tabindex='-1']:focus {
 .dd-stage-on {
   color: var(--ink-600);
 }
-.dd-note,
-.dd-line-code,
-.dd-line-gst {
-  font-size: 13px;
-  color: var(--ink-600);
-}
-.dd-note {
-  margin: 10px 0 0;
-}
-.dd-pad {
-  padding: 0 var(--gut);
-}
-.dd-facts {
-  padding-top: 14px;
-  border-top: 1px solid var(--line-200);
-}
 .dd-sub {
-  margin: 0 0 6px;
-  font-size: 15px;
+  margin: 0 0 4px;
+  font-size: 14px;
   font-weight: 700;
 }
 .dd-facts dl {
@@ -3343,110 +3615,46 @@ h2[tabindex='-1']:focus {
   gap: 0 24px;
   margin: 0;
 }
-.dd-fact,
-.dd-totals .bucket {
+.dd-fact {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line-200);
+  padding: 5px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
 }
-.dd-fact dt,
-.dd-totals dt {
+.dd-fact dt {
   color: var(--ink-600);
 }
-.dd-fact dd,
-.dd-totals dd {
+.dd-fact dd {
   margin: 0;
   font-weight: 500;
   text-align: right;
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-.dd-totals {
-  margin: 0;
-}
-.dd-totals .bucket.strong {
-  border-bottom: 0;
-}
-.dd-totals .bucket.strong dt,
-.dd-totals .bucket.strong dd {
-  color: var(--ink-900);
-  font-weight: 700;
 }
 
-/* the row of boxes: Delivered to | Payment | Summary */
-.dd-boxes {
-  display: grid;
-  gap: 12px;
-}
-.app .dd-box {
-  display: flex;
-  flex-direction: column;
-  padding: 16px var(--gut);
-}
-.dd-box-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-.dd-box-title {
-  margin: 0 0 6px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--ink-900);
-}
-.dd-box-head .dd-box-title {
-  margin: 0;
-}
-.dd-firm {
-  margin: 0 0 2px;
-  font-weight: 600;
-}
-.dd-address {
-  display: grid;
-  font-style: normal;
-  line-height: 1.5;
-  color: var(--ink-700);
-}
-.dd-more {
-  margin-top: 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--amber-800);
-}
-
-/* items and the action column */
-.dd-main {
-  display: grid;
-  gap: 12px;
-  align-items: start;
-}
+/* the item rows */
 .dd-lines {
   list-style: none;
-  margin: 0;
+  margin: 4px 0 0;
   padding: 0;
 }
 .dd-line {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
   gap: 12px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line-200);
+  padding: 12px 0;
 }
-.dd-line:last-child {
-  border-bottom: 0;
+.dd-line + .dd-line {
+  border-top: 1px solid var(--color-border);
 }
 .dd-thumb {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 72px;
+  height: 72px;
   overflow: hidden;
-  border: 1px solid var(--line-200);
-  border-radius: var(--r-tile);
+  border-radius: 6px;
   background: var(--photo-bg); /* Ruling 407: the same grey photo box as the Shop */
   color: var(--ink-500);
 }
@@ -3462,30 +3670,29 @@ h2[tabindex='-1']:focus {
   align-content: start;
   gap: 2px;
   min-width: 0;
+  font-size: 14px;
 }
 .dd-line-name {
-  font-weight: 600;
-  line-height: 1.35;
+  font-weight: 400;
+  line-height: 1.4;
   overflow-wrap: anywhere;
-}
-.dd-line-name.link {
-  color: var(--amber-800);
-  text-decoration: underline;
-  text-decoration-color: var(--line-300);
-  text-underline-offset: 3px;
+  color: var(--ink-900);
 }
 .dd-line-body .dd-line-name.link {
   justify-self: start;
   min-height: 0;
+  color: var(--link);
+  text-decoration: none;
 }
-.dd-line-name.link:hover {
-  text-decoration-color: currentColor;
+.dd-line-body .dd-line-name.link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
 }
 .dd-line-price {
-  font-size: 14px;
   color: var(--ink-700);
 }
 .dd-line-total {
+  font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -3495,7 +3702,7 @@ h2[tabindex='-1']:focus {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 .dd-buy-msg {
   font-size: 13px;
@@ -3505,39 +3712,38 @@ h2[tabindex='-1']:focus {
   color: var(--red-700);
 }
 .dd-buy-msg a {
-  color: var(--amber-800);
-  font-weight: 600;
+  color: var(--link);
 }
-.app .dd-actions {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  padding: 16px var(--gut);
+.dd-buy .dd-btn {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
 }
+.dd-ship-main .again {
+  margin-top: 4px;
+}
+
+/* the yellow buttons (Buy it again, Buy all again) */
 .dd-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 6px;
+  min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--btn-secondary-edge);
   border-radius: var(--r-pill);
   background: var(--btn-secondary);
   color: var(--btn-text);
   font-size: 14px;
-  font-weight: 600;
-  text-align: center;
+  font-weight: 500;
   text-decoration: none;
-  box-shadow: var(--shadow-btn);
   transition:
     background-color 0.15s,
     border-color 0.15s;
-}
-.dd-btn:not(:disabled):hover,
-.dd-btn:not(:disabled):active {
-  border-color: var(--ink-500);
-  background: var(--btn-secondary-pressed);
 }
 .dd-btn:disabled {
   color: var(--ink-600);
@@ -3548,46 +3754,71 @@ h2[tabindex='-1']:focus {
   background: var(--btn-primary);
   color: var(--btn-text);
 }
-.dd-btn.primary:not(:disabled):hover,
-.dd-btn.primary:not(:disabled):active {
-  border-color: var(--btn-primary-pressed);
-  background: var(--btn-primary-pressed);
-}
 /* "Buy it again": the stronger step (Ruling 410) */
 .dd-btn.gold {
   border-color: var(--btn-primary);
   background: var(--btn-primary);
   color: var(--btn-text);
 }
+.dd-btn.primary:not(:disabled):hover,
+.dd-btn.primary:not(:disabled):active,
 .dd-btn.gold:not(:disabled):hover,
 .dd-btn.gold:not(:disabled):active {
   border-color: var(--btn-primary-pressed);
   background: var(--btn-primary-pressed);
 }
-.dd-buy .dd-btn {
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 13px;
-}
-.dd-btn.call {
-  justify-content: flex-start;
-  padding: 6px 16px;
-  border-radius: var(--r-tile);
-  text-align: left;
-}
-.dd-btn.call span {
+
+/* the action column: outline pills of one width */
+.dd-pills {
   display: grid;
+  align-content: start;
+  gap: 8px;
 }
-.dd-btn.call small {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-600);
-}
-.dd-actions .dd-buy-msg {
+.dd-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 14px;
+  line-height: 18px;
   text-align: center;
+  text-decoration: none;
+  box-shadow: 0 2px 5px 0 rgba(213, 217, 217, 0.5);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.dd-pill:hover,
+.dd-pill:active {
+  border-color: var(--ink-500);
+  background: var(--btn-secondary-pressed);
+}
+.dd-pill:disabled {
+  color: var(--ink-600);
+  cursor: progress;
+}
+.dd-pill[aria-expanded='true'] {
+  border-color: var(--ink-500);
+  background: var(--color-surface-2);
+}
+.dd-pill.call small {
+  font-size: 12px;
+  color: var(--ink-600);
 }
 
 /* related documents */
+.dd-related {
+  padding: 12px 14px 4px;
+}
 .dd-related ul {
   list-style: none;
   margin: 0;
@@ -3602,16 +3833,14 @@ h2[tabindex='-1']:focus {
   min-height: 48px;
   padding: 8px 0;
   border: 0;
-  border-bottom: 1px solid var(--line-200);
+  border-top: 1px solid var(--color-border);
   background: none;
   text-align: left;
   color: var(--ink-900);
-}
-.dd-related li:last-child .dd-rel-row {
-  border-bottom: 0;
+  cursor: pointer;
 }
 .dd-rel-row:hover .dd-rel-name {
-  color: var(--amber-800);
+  color: var(--link);
 }
 .dd-rel-name {
   display: flex;
@@ -3629,12 +3858,34 @@ h2[tabindex='-1']:focus {
   font-variant-numeric: tabular-nums;
 }
 
+/* the catalogue bands under the page */
+.dd-rails {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.dd-line-total.is-phone {
+  display: none;
+}
 @media (max-width: 599px) {
+  .dd-line-total.is-wide {
+    display: none;
+  }
+  .dd-line-total.is-phone {
+    display: block;
+    margin-top: 2px;
+  }
+  .dd-meta-line {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dd-meta-bar {
+    display: none;
+  }
   .dd-stage {
     font-size: 12px;
-  }
-  .dd-headline {
-    font-size: 20px;
   }
   .dd-rel-row {
     grid-template-columns: minmax(0, 1fr) auto 16px;
@@ -3642,52 +3893,56 @@ h2[tabindex='-1']:focus {
   .dd-rel-date {
     display: none;
   }
-}
-@media (min-width: 768px) {
-  .dd-boxes {
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    align-items: stretch;
-  }
   .dd-line {
-    grid-template-columns: 72px minmax(0, 1fr) auto;
-    gap: 16px;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 12px;
   }
   .dd-thumb {
-    width: 72px;
-    height: 72px;
+    width: 64px;
+    height: 64px;
+  }
+}
+
+@media (min-width: 768px) {
+  .app .doc-detail {
+    gap: 16px;
+  }
+  .dd-page {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 18px 24px 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+  }
+  .dd-h1 {
+    font-size: 28px;
+    line-height: 36px;
+  }
+  .dd-cols {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+  .dd-sec {
+    padding: 16px 20px;
+  }
+  .dd-sec + .dd-sec {
+    border-top: 0;
+  }
+  .dd-ship {
+    grid-template-columns: minmax(0, 1fr) 264px;
+    gap: 24px;
+    padding: 18px 20px;
+  }
+  .dd-related {
+    padding: 14px 20px 6px;
+  }
+  .dd-rails {
+    gap: 16px;
   }
 }
 @media (min-width: 1024px) {
-  .doc-detail {
-    gap: 16px;
-  }
-  .page-head.dd-head {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .app .dd-status.has-facts {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    align-items: start;
-  }
-  .dd-status .dd-facts {
-    padding: 0 0 0 32px;
-    border-top: 0;
-    border-left: 1px solid var(--line-200);
-  }
-  .dd-boxes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .dd-main {
-    grid-template-columns: minmax(0, 1fr) 300px;
-  }
-  .dd-main.no-items {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dd-main > .dd-actions {
-    position: sticky;
-    top: 16px;
-  }
-  .dd-head-pdf {
-    display: none;
+  .dd-cols {
+    grid-template-columns: 1fr 1fr 1.1fr;
   }
 }
 

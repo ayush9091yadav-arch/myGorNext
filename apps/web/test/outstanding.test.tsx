@@ -295,7 +295,7 @@ describe('outstanding rows open their document (Ruling 385)', () => {
     expect(btn.closest('tr')).toHaveClass('is-link');
     Object.defineProperty(window, 'scrollY', { value: 640, configurable: true });
     await user.click(btn);
-    expect(await screen.findByRole('heading', { name: /Invoice 1234/ })).toBeInTheDocument();
+    expect(await screen.findByText('Invoice no. 1234')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Outstanding' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Outstanding$/ }));
     expect(await screen.findByRole('heading', { name: 'Outstanding' })).toBeInTheDocument();
@@ -311,7 +311,7 @@ describe('outstanding rows open their document (Ruling 385)', () => {
     const user = userEvent.setup();
     const btn = await screen.findByRole('button', { name: 'Open CN 77' });
     await user.click(btn.closest('tr')?.querySelector('.c-open') as HTMLElement);
-    expect(await screen.findByRole('heading', { name: /Credit note 77/ })).toBeInTheDocument();
+    expect(await screen.findByText('Credit note no. 77')).toBeInTheDocument();
     expect(f.sent('GET', '/documents?type=CN&q=77')).toHaveLength(1);
   });
 

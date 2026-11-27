@@ -362,11 +362,14 @@ describe('document detail and delivery on the invoice (Rulings 345, 346)', () =>
     const table = await screen.findByRole('table', { name: /Documents/ });
     expect(within(table).getByText('Delivered 06-10')).toBeInTheDocument();
     await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
-    await screen.findByRole('heading', { name: /Invoice 1234/ });
+    await screen.findByText('Invoice no. 1234');
     expect(await screen.findByText('Synth TV 43')).toHaveAttribute(
       'href',
       '#product/00000000-0000-4000-8000-000000000001',
     );
+    // the tracker opens from "Track delivery" (owner 27-11, Amazon's Track package)
+    expect(screen.queryByText('Dispatch details')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Track delivery' }));
     const body = document.body.textContent ?? '';
     for (const w of [
       'Invoiced',
@@ -396,7 +399,9 @@ describe('document detail and delivery on the invoice (Rulings 345, 346)', () =>
     const user = await open('viewer', { [`GET ${BASE}`]: [page([r])] });
     const table = await screen.findByRole('table', { name: /Documents/ });
     await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
-    expect(await screen.findByText('Mark Express Pvt Ltd')).toBeInTheDocument();
+    expect(await screen.findByText(/Handed over by Mark Express Pvt Ltd/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Track delivery' }));
+    expect(screen.getByText('Mark Express Pvt Ltd')).toBeInTheDocument();
     expect(f.sent('GET', `/documents/${r.id}`)).toHaveLength(0);
   });
 });
@@ -500,9 +505,8 @@ describe('rich document detail (Ruling 351)', () => {
     });
     const table = await screen.findByRole('table', { name: /Documents/ });
     await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
-    expect(
-      await screen.findByRole('heading', { name: /Delivered 06-10-2026/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Delivered 6 October' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Track delivery' }));
     const bar = screen.getByRole('list', { name: 'Delivery progress' });
     expect(
       within(bar)
@@ -521,7 +525,8 @@ describe('rich document detail (Ruling 351)', () => {
     expect(to).toHaveTextContent('Plot 9, GIDC');
     const pay = await screen.findByRole('region', { name: 'Payment' });
     await waitFor(() => expect(pay).toHaveTextContent('Still due₹5,000.00'));
-    expect(pay).toHaveTextContent('Overdue 18 days');
+    expect(pay).toHaveTextContent('Overdue by 18 days');
+    expect(pay.querySelector('.badge')).toBeNull();
     // Photo thumbnail from the catalogue; a placeholder for an item not in it.
     const imgs = document.querySelectorAll('.dd-thumb img');
     expect(imgs).toHaveLength(1);
@@ -552,9 +557,9 @@ describe('rich document detail (Ruling 351)', () => {
       ],
     });
     await user.click(screen.getByRole('button', { name: /Credit note 9001/ }));
-    await screen.findByRole('heading', { name: /Credit note 9001/ });
+    await screen.findByText('Credit note no. 9001');
     await user.click(screen.getByRole('button', { name: 'Invoice 1234' }));
-    await screen.findByRole('heading', { name: /Invoice 1234/ });
+    await screen.findByText('Invoice no. 1234');
   });
 
   it('Ruling 401: View PDF opens the PDF on the page in the file viewer; Download stays', async () => {
@@ -567,7 +572,7 @@ describe('rich document detail (Ruling 351)', () => {
     });
     const table = await screen.findByRole('table', { name: /Documents/ });
     await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
-    await screen.findByRole('heading', { name: /Invoice 1234/ });
+    await screen.findByText('Invoice no. 1234');
     expect(document.querySelector('iframe')).toBeNull();
     const views = screen.getAllByRole('button', { name: 'View PDF' });
     expect(views.length).toBeGreaterThan(0);
@@ -599,7 +604,7 @@ describe('rich document detail (Ruling 351)', () => {
       'Invoice 1234 dated 03-10-2026: ',
     );
     await user.click(screen.getByRole('button', { name: 'Invoice 1234' }));
-    await screen.findByRole('heading', { name: /Invoice 1234/ });
+    await screen.findByText('Invoice no. 1234');
   });
 
   it('buy it again: only for a role that may order, only items in the catalogue', async () => {
@@ -742,9 +747,7 @@ describe('rich document detail (Ruling 351)', () => {
     });
     const table = await screen.findByRole('table', { name: /Documents/ });
     await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
-    expect(
-      await screen.findByRole('heading', { name: /Delivered 06-10-2026/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Delivered 6 October' })).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Payment' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Delivered to' })).toBeNull();
     expect(screen.queryByText('Related documents')).toBeNull();
