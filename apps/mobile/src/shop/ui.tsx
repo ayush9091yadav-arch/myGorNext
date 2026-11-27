@@ -648,6 +648,7 @@ export function TileGrid({
   glyph = 'box',
   label,
   columns,
+  wordmarks,
 }: {
   tiles: readonly MenuTile[];
   onOpen: (tile: MenuTile) => void;
@@ -656,9 +657,16 @@ export function TileGrid({
   label?: string;
   /** Tiles a row (three when not given). */
   columns?: number;
+  /**
+   * Owner 27-11: brand tiles show the brand's logo (a store's or a filtered list's), else the
+   * name as a clean wordmark on white, never a product photo.
+   */
+  wordmarks?: boolean;
 }) {
   const screen = useWindowDimensions().width;
   const g = tileGrid(width ?? screen - 32, columns);
+  const brandOf = (x: MenuTile): string | undefined =>
+    'brand' in x.open ? x.open.brand : 'list' in x.open ? x.open.list.brand : undefined;
   return (
     <View style={u.tiles} accessibilityLabel={label}>
       {tiles.map((x) => (
@@ -677,6 +685,20 @@ export function TileGrid({
                 box={{ w: g.photo * 0.8, h: g.photo * 0.5 }}
                 fill={0.5}
               />
+            </View>
+          ) : wordmarks && x.key.startsWith('b-') ? (
+            <View style={[u.logoTile, u.wordTile, { width: g.photo, height: g.photo }]}>
+              {brandOf(x) !== undefined && hasLogoFile(brandOf(x)!) ? (
+                <BrandLogo
+                  slug={brandOf(x)!}
+                  box={{ w: g.photo * 0.8, h: g.photo * 0.5 }}
+                  fill={0.5}
+                />
+              ) : (
+                <Text style={u.wordmark} numberOfLines={1} adjustsFontSizeToFit>
+                  {x.label.toUpperCase()}
+                </Text>
+              )}
             </View>
           ) : (
             <Photo
@@ -1099,6 +1121,14 @@ export const u = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
+  },
+  wordTile: { borderWidth: 1, borderColor: t.line300, paddingHorizontal: 6 },
+  wordmark: {
+    fontFamily: fontFamily.bold,
+    fontSize: 15,
+    letterSpacing: 0.9,
+    color: t.ink900,
+    textAlign: 'center',
   },
   ocLogo: { minHeight: 24, justifyContent: 'center', alignItems: 'flex-start' },
   tileName: {

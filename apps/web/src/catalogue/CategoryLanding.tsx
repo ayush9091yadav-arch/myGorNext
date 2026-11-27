@@ -1,27 +1,36 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  HomeRecentResponse,
   PREFETCH_MAX,
   ProductsResponse,
+  RECENT_PATH,
+  bestPhoto,
   brandTiles,
   can,
   freshFirst,
   landingBundleLinks,
+  joinValues,
   landingCounts,
   landingPriceBands,
+  landingQuads,
   landingRails,
   newArrivals,
+  tileName,
   uniqueCards,
   type CategoryCode,
   type CategoryTile,
+  type LandingQuad,
   type LandingRail,
   type ProductCard as Card,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { Skeleton, cx } from '../account/ui';
 import { useMe } from '../session';
+import { useAccountQuery } from '../account/useAccountQuery';
+import { artTopic, useArtManifest, type ArtEntry } from './brandArt';
 import { CategoryGrid, TileList } from './CategoryGrid';
-import { NO_PRICE_ROLE, ProductCard } from './ProductCard';
-import { listHash, productsPath, useCatalogueQuery } from './useCatalogue';
+import { NO_PRICE_ROLE, Photo, ProductCard } from './ProductCard';
+import { listHash, productHash, productsPath, useCatalogueQuery } from './useCatalogue';
 import './landing.css';
 import { useUsageView } from '../usage';
 
@@ -38,6 +47,7 @@ export function RailView({
   items,
   total,
   note,
+  wide,
 }: {
   rail: LandingRail;
   /** Ruling 415: a similar card carries its "why similar" spec line. */
@@ -45,11 +55,13 @@ export function RailView({
   total?: number;
   /** A quiet line under the title (Ruling 415: a lower-confidence "Similar products"). */
   note?: string;
+  /** Owner 27-11: a short rail with no partner takes the whole row. */
+  wide?: boolean;
 }) {
   const id = `h-lp-${rail.id}`;
   return (
     <section
-      className={cx('lp-mod lp-rail', items.length <= SHORT_RAIL && 'lp-rail-short')}
+      className={cx('lp-mod lp-rail', items.length <= SHORT_RAIL && !wide && 'lp-rail-short')}
       aria-labelledby={id}
     >
       <div className="lp-mod-head">
@@ -100,13 +112,99 @@ function BundleLinks({ category, categoryName }: { category: CategoryCode; categ
   ));
 }
 
+/** A type's own list read for its tile photo and its 2 x 2 card: reports; renders nothing. */
+function GroupFetch({
+  category,
+  slug,
+  report,
+}: {
+  category: CategoryCode;
+  slug: string;
+  report: (slug: string, items: readonly Card[]) => void;
+}) {
+  const q = useCatalogueQuery(productsPath({ category, group: slug }), ProductsResponse);
+  const d = q.state === 'ok' ? q.data : undefined;
+  useEffect(() => {
+    if (d) report(slug, d.items);
+  }, [d, slug, report]);
+  return null;
+}
+
+/** Types read for photos and cards, biggest first (each read is one cached list). */
+const GROUP_READS = 10;
+/** Pictures in the category's banner strip. */
+const BANNER_MAX = 3;
+/** A picture wider than this (width / height) is a strip, not a banner tile. */
+const BANNER_WIDEST = 3;
+
+type Art = ArtEntry & { src: string };
+
+/**
+ * Owner 27-11 (local demo only): one brand picture per type, biggest types first, a different
+ * brand each where it can. `banner`: lifestyle pictures only (no cut-out, no thin strip);
+ * otherwise a cut-out may fill a type tile. Empty without the demo's pictures (a real build):
+ * the page then has no banner and the tiles keep their product photos.
+ */
+function typeArt(
+  groups: readonly { slug: string; name: string; count: number }[],
+  manifest: Readonly<Record<string, readonly Art[]>>,
+  banner: boolean,
+): Map<string, Art & { brand: string }> {
+  const out = new Map<string, Art & { brand: string }>();
+  const used = new Set<string>();
+  const keys = Object.keys(manifest).sort();
+  const fits = (e: Art) => !banner || (!e.cutout && !(e.w && e.h && e.w / e.h > BANNER_WIDEST));
+  for (const g of [...groups].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))) {
+    const topic = artTopic(g.name);
+    const offers = keys.flatMap((b) =>
+      (manifest[b] ?? [])
+        .filter((e) => e.topic === topic && fits(e))
+        .map((e) => ({ ...e, brand: b })),
+    );
+    const pick = offers.find((e) => !used.has(e.brand)) ?? offers[0];
+    if (pick) {
+      out.set(g.slug, pick);
+      used.add(pick.brand);
+    }
+  }
+  return out;
+}
+
+/** One 2 x 2 card (Amazon's department card): the title, 4, 2 or 1 photos, "See all". */
+function QuadCard({ q }: { q: LandingQuad }) {
+  const id = `h-lq-${q.id}`;
+  return (
+    <li className="lq" aria-labelledby={id}>
+      <h3 id={id} className="lq-title">
+        {q.title}
+      </h3>
+      <ul className={`lq-grid n-${q.items.length}`}>
+        {q.items.map((p) => (
+          <li key={p.id}>
+            <a href={productHash(p.id)}>
+              <Photo id={p.photo?.id} alt="" />
+              <span className="lq-name">{p.model ?? p.name}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a className="lq-more" href={listHash(q.query)}>
+        See all
+        <span className="sr-only"> {q.title}</span>
+      </a>
+    </li>
+  );
+}
+
 /**
  * A Shop category as a landing page (Ruling 373; amends 300), from the catalogue's own reads
- * only: a band with the category's name, counts and real product photos of its biggest groups;
- * "Shop by type" (each item group with a real product photo); "Shop by brand" (photo tiles,
- * Ruling 394; never a logo) and, for price roles, "Shop by price"; then product rails per big item group,
- * New arrivals, brand rails and bundles (review P1 point 29: no customer-offers rail). Never stock (decision 104), no
- * MRP or discount (111), no figure worked from an offer (347).
+ * only. Owner 27-11 ("looks empty"): full at every catalogue size, Amazon's department page:
+ * the demo's banner strip (when it has pictures), the band with "Shop by type" (every tile a
+ * real product photo of the type, the best one the reads hold), a row of 2 x 2 cards (New
+ * arrivals, Bestsellers, Under ₹X, Recently viewed, the types), "Top brands" (logos, else a clean
+ * wordmark) with "Shop by price" in one compact card, then the product rails. Never stock
+ * (decision 104), no MRP or discount (111), no figure worked from an offer (347); prices only
+ * GST-inclusive and only for price roles.
  */
 export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: boolean }) {
   const me = useMe();
@@ -117,12 +215,50 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
   const fd = first.state === 'ok' ? first.data : undefined;
   const [seen, setSeen] = useState<Readonly<Record<string, readonly Card[]>>>({});
   const [totals, setTotals] = useState<Readonly<Record<string, number>>>({});
+  const [byGroup, setByGroup] = useState<Readonly<Record<string, readonly Card[]>>>({});
   const report = useCallback<Report>((id, items, total) => {
     setSeen((s) => (s[id] === items ? s : { ...s, [id]: items }));
     setTotals((t) => (t[id] === total ? t : { ...t, [id]: total }));
   }, []);
+  const reportGroup = useCallback((slug: string, items: readonly Card[]) => {
+    setByGroup((s) => (s[slug] === items ? s : { ...s, [slug]: items }));
+  }, []);
+  const manifest = useArtManifest();
+  const recentQ = useAccountQuery(RECENT_PATH, HomeRecentResponse);
+  const recent = recentQ.state === 'ok' && recentQ.data ? recentQ.data.recentlyViewed : [];
 
-  const groups = cat.groups.map((g) => ({ ...g, category }));
+  const live = cat.groups.filter((g) => g.count > 0);
+  const reads = [...live].sort((a, b) => b.count - a.count).slice(0, GROUP_READS);
+  const art = typeArt(live, manifest, false);
+  const bannerArt = typeArt(live, manifest, true);
+  // every type tile a real product photo: the Home read's, else the best one its list holds,
+  // else (demo only) a brand picture of the type; the glyph only when there is none at all
+  // Ruling 428: two SAP groups that differ only by the GST rate ("LED TV Smart (18%)") are one
+  // tile under the clean name, opening both
+  const merged = new Map<string, { slugs: string[]; g: (typeof cat.groups)[number] }>();
+  for (const g of cat.groups) {
+    const key = tileName(g.name).toLowerCase();
+    const at = merged.get(key);
+    if (at) {
+      at.slugs.push(g.slug);
+      at.g = { ...at.g, count: at.g.count + g.count, photo: at.g.photo ?? g.photo };
+    } else merged.set(key, { slugs: [g.slug], g: { ...g, name: tileName(g.name) } });
+  }
+  const groups = [...merged.values()].map(({ slugs, g }) => {
+    const best = g.photo ? null : bestPhoto(slugs.flatMap((x) => byGroup[x] ?? []));
+    const a = slugs.map((x) => art.get(x)).find(Boolean);
+    return {
+      ...g,
+      slug: joinValues(slugs) ?? g.slug,
+      category,
+      photo: g.photo ?? (best ? { id: best } : null),
+      ...(a ? { art: a.src, artCutout: a.cutout === true } : {}),
+    };
+  });
+  const banner = live
+    .filter((g) => bannerArt.has(g.slug))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, BANNER_MAX);
   const brands = fd?.facets.brands ?? [];
   const total = fd?.total ?? groups.reduce((n, g) => n + g.count, 0);
   const rails = fd
@@ -135,21 +271,77 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
         bundles,
       })
     : [];
-  const bands = landingPriceBands(
-    category,
-    uniqueCards([fd?.items ?? [], ...Object.values(seen)]),
-    me.role,
-  );
+  const all = uniqueCards([fd?.items ?? [], ...Object.values(seen), ...Object.values(byGroup)]);
+  const bands = landingPriceBands(category, all, me.role);
   const fresh = fd ? newArrivals(fd.items) : [];
+  // a short New arrivals list sits in its 2 x 2 card, not a half-empty rail
+  const freshRail = fresh.length > SHORT_RAIL;
+  const shownRails = rails.filter((r) => r.id !== 'new' || freshRail);
   // Each rail opens on products not shown higher up (the same order on every visit).
   const ordered = freshFirst(
-    rails.map((r) => ({ id: r.id, items: r.source === 'first' ? fresh : (seen[r.id] ?? []) })),
+    shownRails.map((r) => ({
+      id: r.id,
+      items: r.source === 'first' ? fresh : (seen[r.id] ?? []),
+    })),
   );
+  const visible = shownRails.filter((r) => (ordered[r.id] ?? []).length > 0);
+  // two short rails share a row; an odd one out takes the row (no half-empty row)
+  const shorts = visible.filter((r) => (ordered[r.id] ?? []).length <= SHORT_RAIL);
+  const lone = shorts.length % 2 === 1 ? shorts[shorts.length - 1]?.id : undefined;
+  const quads = fd
+    ? landingQuads({
+        category,
+        categoryName: cat.name,
+        role: me.role,
+        fresh: freshRail ? [] : fresh,
+        seen: all,
+        recent,
+        groups: reads.map((g) => ({ ...g, items: byGroup[g.slug] ?? [] })),
+      })
+    : [];
+  const tiles = brandTiles(brands, all, { category });
   return (
     <div className="lp">
-      {/* review P1 point 28: one light band for every category (was dark for IT and TV, a tint
-          for the rest): a white card, the title, the real counts and the yellow "See all" */}
-      <header className="lp-band is-plain lp-hero" aria-labelledby="h-shop-cat">
+      {banner.length > 0 && (
+        <ul className={`lp-banner n-${banner.length}`} aria-label={`${cat.name} by type`}>
+          {banner.map((g) => {
+            const a = bannerArt.get(g.slug)!;
+            return (
+              <li key={g.slug}>
+                {/* the size is fixed inline too, so a picture never shows at full size while
+                    the page's styles load */}
+                <a
+                  href={listHash({ category, group: g.slug })}
+                  style={{ display: 'block', overflow: 'hidden', aspectRatio: '2 / 1' }}
+                >
+                  <img
+                    src={a.src}
+                    alt=""
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      objectPosition: a.focus ?? 'center',
+                    }}
+                    decoding="async"
+                  />
+                  <span className="lp-banner-label">
+                    {g.name}
+                    <Icon name="chevron" size={16} />
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {/* review P1 point 28: one light band for every category: a white card, the title, the
+          real counts and the yellow "See all" */}
+      <header
+        className={cx('lp-band is-plain lp-hero', live.length <= 4 && 'lp-hero-few')}
+        aria-labelledby="h-shop-cat"
+      >
         <div className="lp-band-text">
           <h2 className="lp-band-title" id="h-shop-cat">
             {cat.name}
@@ -164,8 +356,7 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
             {bundles && <BundleLinks category={category} categoryName={cat.name} />}
           </div>
         </div>
-        {/* owner 27-11 ("looks empty"): "Shop by type" fills the band beside the title (Amazon's
-            category header with its department tiles), not a near-empty card under it */}
+        {/* owner 27-11 ("looks empty"): "Shop by type" fills the band beside the title */}
         <section className="lp-types" aria-labelledby="h-lp-types">
           <h2 id="h-lp-types" className="lp-types-title">
             Shop by type
@@ -173,26 +364,24 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
           <CategoryGrid variant="shop" label={`Types in ${cat.name}`} groups={groups} />
         </section>
       </header>
+      {reads.map((g) => (
+        <GroupFetch key={g.slug} category={category} slug={g.slug} report={reportGroup} />
+      ))}
 
-      {(brands.length > 0 || bands.length > 0) && (
-        <div className={cx('lp-pair', (brands.length === 0 || bands.length === 0) && 'lp-solo')}>
-          {brands.length > 0 && (
-            <section className="lp-mod" aria-labelledby="h-lp-brands">
+      {(tiles.length > 0 || bands.length > 0) && (
+        <section className="lp-mod lp-bp" aria-label={`Brands and prices in ${cat.name}`}>
+          {tiles.length > 0 && (
+            <div className="lp-bp-part lp-bp-brands">
               <div className="lp-mod-head">
                 <h2 id="h-lp-brands" className="lp-mod-title">
-                  Shop by brand
+                  Top brands
                 </h2>
               </div>
-              <TileList
-                label="Shop by brand"
-                tiles={brandTiles(brands, uniqueCards([fd?.items ?? [], ...Object.values(seen)]), {
-                  category,
-                })}
-              />
-            </section>
+              <TileList label="Top brands" tiles={tiles} wordmarks className="cg-brands" />
+            </div>
           )}
           {bands.length > 0 && (
-            <section className="lp-mod" aria-labelledby="h-lp-price">
+            <div className="lp-bp-part lp-bp-price">
               <div className="lp-mod-head">
                 <h2 id="h-lp-price" className="lp-mod-title">
                   Shop by price
@@ -209,9 +398,17 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
                   </li>
                 ))}
               </ul>
-            </section>
+            </div>
           )}
-        </div>
+        </section>
+      )}
+
+      {quads.length > 0 && (
+        <ul className={`lq-row n-${quads.length}`} aria-label={`More in ${cat.name}`}>
+          {quads.map((q) => (
+            <QuadCard key={q.id} q={q} />
+          ))}
+        </ul>
       )}
 
       {/* Ruling 406: the rails' place while the category's first read comes */}
@@ -219,14 +416,17 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
       {rails.map((r) =>
         r.source === 'read' ? <RailFetch key={r.id} rail={r} report={report} /> : null,
       )}
-      {rails.length > 0 && (
+      {visible.length > 0 && (
         <div className="lp-rails">
-          {rails.map((r) => {
-            const items = ordered[r.id] ?? [];
-            return items.length > 0 ? (
-              <RailView key={r.id} rail={r} items={items} total={totals[r.id]} />
-            ) : null;
-          })}
+          {visible.map((r) => (
+            <RailView
+              key={r.id}
+              rail={r}
+              items={ordered[r.id] ?? []}
+              total={totals[r.id]}
+              wide={r.id === lone}
+            />
+          ))}
         </div>
       )}
     </div>

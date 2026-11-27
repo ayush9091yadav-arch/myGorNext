@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import {
   BANNED_CATALOGUE_WORDS,
+  bestPhoto,
+  budgetPick,
+  landingQuads,
   Role,
   can,
   landingBundleLinks,
@@ -261,5 +264,82 @@ describe('category bundle links (Ruling 403)', () => {
       expect(x.title).not.toMatch(/₹|save|saving|stock|free/i);
       expect(x.title).not.toMatch(BANNED_CATALOGUE_WORDS);
     }
+  });
+});
+
+describe('a full category page at every size (owner 27-11 "looks empty")', () => {
+  const ph = (n: number) => ({ id: `7c000000-0000-4000-8000-${String(n).padStart(12, '0')}` });
+  test('bestPhoto: a bestseller first, else the first with a photo, else null', () => {
+    expect(
+      bestPhoto([
+        card(1),
+        card(2, { photo: ph(2) }),
+        card(3, { photo: ph(3), isBestseller: true }),
+      ]),
+    ).toBe(ph(3).id);
+    expect(bestPhoto([card(1), card(2, { photo: ph(2) })])).toBe(ph(2).id);
+    expect(bestPhoto([card(1)])).toBeNull();
+    expect(
+      bestPhoto([
+        card(2, { photo: { ...ph(2), weak: true }, isBestseller: true }),
+        card(3, { photo: ph(3) }),
+      ]),
+    ).toBe(ph(3).id);
+  });
+  test('budgetPick: smallest step with 2+ products, never every product; price roles only', () => {
+    const seen = [priced(1, '3000'), priced(2, '8000'), priced(3, '9000'), priced(4, '40000')];
+    const b = budgetPick('SDA', seen, 'owner');
+    expect(b?.title).toBe('Under ₹10,000');
+    expect(b?.query).toEqual({ category: 'SDA', maxPrice: '10000' });
+    expect(b?.items.map((p) => p.price?.amountInclGst)).toEqual(['3000', '8000', '9000']);
+    expect(budgetPick('SDA', seen.slice(0, 3), 'owner')).toBeNull();
+    expect(budgetPick('SDA', [priced(1, '3000'), priced(2, '4000')], 'owner')).toBeNull();
+    const noPrice = Role.options.find((r) => !can(r, 'catalogue.price'));
+    if (noPrice) expect(budgetPick('SDA', seen, noPrice)).toBeNull();
+  });
+  test('landingQuads: real photos only, 4/2/1 cells, fresh products first, at most 4 cards', () => {
+    const p = (n: number, over: Partial<ProductCard> = {}) => card(n, { photo: ph(n), ...over });
+    const quads = landingQuads({
+      category: 'SDA',
+      categoryName: 'Small domestic appliances',
+      role: 'owner',
+      fresh: [p(1, { isNew: true })],
+      seen: [
+        p(1),
+        p(2, { isBestseller: true }),
+        p(3, { isBestseller: true }),
+        card(4, { isBestseller: true }),
+      ],
+      recent: [],
+      groups: [
+        { slug: 'cooler', name: 'Cooler', count: 6, items: [p(5), p(6), p(7), p(8), p(9)] },
+        { slug: 'mixer', name: 'Mixer Grinder', count: 2, items: [card(10), card(11)] },
+        { slug: 'heater', name: 'Instant Heater', count: 7, items: [p(12), p(13), p(14)] },
+        { slug: 'heater-18', name: 'Instant Heater (18%)', count: 1, items: [p(15)] },
+      ],
+    });
+    expect(quads.map((q) => q.title)).toEqual([
+      'New arrivals',
+      'Bestsellers in Small domestic appliances',
+      'Instant Heater',
+      'Cooler',
+    ]);
+    expect(quads.map((q) => q.items.length)).toEqual([1, 2, 4, 4]);
+    expect(quads[2]!.query).toEqual({ category: 'SDA', group: 'heater,heater-18' });
+    expect(quads.flatMap((q) => q.items).every((x) => x.photo)).toBe(true);
+    for (const q of quads) expect(q.title).not.toMatch(BANNED_CATALOGUE_WORDS);
+  });
+  test('landingQuads: a card that would only repeat products shown before is left out', () => {
+    const p = (n: number) => card(n, { photo: ph(n), isNew: true, isBestseller: true });
+    const quads = landingQuads({
+      category: 'IT',
+      categoryName: 'IT',
+      role: 'owner',
+      fresh: [p(1), p(2)],
+      seen: [p(1), p(2)],
+      recent: [p(1)],
+      groups: [],
+    });
+    expect(quads.map((q) => q.id)).toEqual(['new']);
   });
 });

@@ -448,3 +448,140 @@ export function popularBrands(brands: readonly LandingCount[], n = 10): LandingC
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, n);
 }
+
+// ---- owner 27-11-2026 ("looks empty"): a category page full at every catalogue size ----
+
+/** The photo a type tile shows: a bestseller's photo first, else the first product with one. */
+export function bestPhoto(items: readonly ProductCard[]): string | null {
+  // Ruling 433: a photo that fails the size and white-edge test only when no other has one
+  const withPhoto = items.filter((p) => p.photo);
+  const good = withPhoto.filter((p) => !p.photo?.weak);
+  const pool = good.length > 0 ? good : withPhoto;
+  return (pool.find((p) => p.isBestseller) ?? pool[0])?.photo?.id ?? null;
+}
+
+/** The "Under ₹X" steps, smallest first (GST-inclusive whole rupees, both ends count). */
+export const BUDGET_STEPS: readonly number[] = [5000, 10000, 15000, 25000, 50000, 100000];
+/** An "Under ₹X" card needs this many products read under the step. */
+export const BUDGET_MIN = 2;
+
+/**
+ * "Under ₹X" for price roles: the smallest step that holds at least BUDGET_MIN of the products
+ * the page has read and is not every one of them (it would repeat "See all"). Cheapest first.
+ * Nothing for other roles or while prices are withheld.
+ */
+export function budgetPick(
+  category: CategoryCode,
+  seen: readonly ProductCard[],
+  role: Role,
+): { max: number; title: string; query: ListQuery; items: ProductCard[] } | null {
+  if (!can(role, 'catalogue.price')) return null;
+  const priced = seen
+    .map((p) => ({ p, n: p.price?.amountInclGst ? Number(p.price.amountInclGst) : 0 }))
+    .filter((x) => x.n > 0);
+  for (const max of BUDGET_STEPS) {
+    const under = priced.filter((x) => x.n <= max);
+    if (under.length >= BUDGET_MIN && under.length < priced.length)
+      return {
+        max,
+        title: priceRangeLabel(undefined, max),
+        query: { category, maxPrice: String(max) },
+        items: under.sort((a, b) => a.n - b.n).map((x) => x.p),
+      };
+  }
+  return null;
+}
+
+/** A 2 x 2 card on a category page (Amazon's department cards): a title, photos, "See all". */
+export interface LandingQuad {
+  id: string;
+  title: string;
+  query: ListQuery;
+  /** 4, 2 or 1 products, each with a photo (never a blank cell). */
+  items: ProductCard[];
+}
+
+/** At most this many 2 x 2 cards in the row. */
+export const QUAD_MAX = 4;
+
+/**
+ * The row of 2 x 2 cards that keeps a small category full: New arrivals (when its own rail is
+ * not shown), "Bestsellers in <category>", "Under ₹X" (price roles), "Recently viewed" (the
+ * person's own, in this category), then the types biggest first, up to QUAD_MAX. A card shows
+ * 4 photos, else 2, else 1; each prefers products no card before it showed. Real data only.
+ */
+export function landingQuads(args: {
+  category: CategoryCode;
+  categoryName: string;
+  role: Role;
+  /** New arrivals for a card; empty when the page shows them as a rail. */
+  fresh: readonly ProductCard[];
+  /** Every card the page has read. */
+  seen: readonly ProductCard[];
+  /** The person's recently viewed products (any category; filtered here). */
+  recent: readonly ProductCard[];
+  /** Each type's read products. */
+  groups: readonly { slug: string; name: string; count: number; items: readonly ProductCard[] }[];
+}): LandingQuad[] {
+  const { category } = args;
+  const used = new Set<string>();
+  const out: LandingQuad[] = [];
+  const add = (id: string, title: string, query: ListQuery, pool: readonly ProductCard[]) => {
+    if (out.length >= QUAD_MAX) return;
+    const photos = uniqueCards([pool]).filter((p) => p.photo);
+    const ordered = [
+      ...photos.filter((p) => !used.has(p.id)),
+      ...photos.filter((p) => used.has(p.id)),
+    ];
+    if (ordered.length === 0 || photos.every((p) => used.has(p.id))) return;
+    const n = ordered.length >= 4 ? 4 : ordered.length >= 2 ? 2 : 1;
+    const items = ordered.slice(0, n);
+    for (const p of items) used.add(p.id);
+    out.push({ id, title, query, items });
+  };
+  add('new', 'New arrivals', { category, new: '1' }, args.fresh);
+  add(
+    'best',
+    `Bestsellers in ${args.categoryName}`,
+    { category },
+    args.seen.filter((p) => p.isBestseller),
+  );
+  const budget = budgetPick(category, args.seen, args.role);
+  if (budget) add('budget', budget.title, budget.query, budget.items);
+  const ids = new Set(args.seen.map((p) => p.id));
+  add(
+    'recent',
+    'Recently viewed',
+    { category },
+    args.recent.filter((p) => (p.category ? p.category === category : ids.has(p.id))),
+  );
+  const merged = new Map<
+    string,
+    { name: string; count: number; slugs: string[]; items: ProductCard[] }
+  >();
+  for (const g of args.groups) {
+    const name = tileName(g.name);
+    const at = merged.get(name.toLowerCase());
+    if (at) {
+      at.count += g.count;
+      at.slugs.push(g.slug);
+      at.items.push(...g.items);
+    } else
+      merged.set(name.toLowerCase(), {
+        name,
+        count: g.count,
+        slugs: [g.slug],
+        items: [...g.items],
+      });
+  }
+  for (const g of [...merged.values()].sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+  ))
+    add(
+      `type-${g.slugs.join(',')}`,
+      g.name,
+      { category, group: joinValues(g.slugs) ?? g.slugs[0]! },
+      g.items,
+    );
+  return out;
+}

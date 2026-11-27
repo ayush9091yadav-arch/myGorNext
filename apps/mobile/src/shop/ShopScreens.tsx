@@ -3,6 +3,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import {
   CatalogueHome,
   DOC_NUMBER_RE,
+  HomeRecentResponse,
+  RECENT_PATH,
+  bestPhoto,
+  landingQuads,
   NO_PRICE_ROLE,
   PRICE_ORDER_OFF,
   ProductsResponse,
@@ -63,7 +67,14 @@ import {
   type ShopNav,
 } from './model';
 import { FilterBar, FilterSheet, SortPill, draftOf, draftQuery, type FilterDraft } from './Filters';
-import { BrandAndPrice, BundleLinksRead, RailFetch, RailSheet, type Report } from './Landing';
+import {
+  BrandAndPrice,
+  BundleLinksRead,
+  QuadRow,
+  RailFetch,
+  RailSheet,
+  type Report,
+} from './Landing';
 import {
   DetailFetch,
   NoResults,
@@ -259,7 +270,13 @@ export function ShopMenuView({
    * Ruling 373: the open category's band (counts from its list read, the quiet no-price line)
    * and "See all N products"; without it the plain head and "See all in …".
    */
-  summary?: { counts: string; total: number; note?: string };
+  summary?: {
+    counts: string;
+    total: number;
+    note?: string;
+    /** Owner 27-11: a type's best product photo, for a tile the Home read has none for. */
+    photos?: Readonly<Record<string, string>>;
+  };
   extra?: MenuExtra;
 }) {
   const entries = menuEntries(d, {
@@ -348,7 +365,14 @@ export function ShopMenuView({
                     width={pane}
                     groups={cat.groups
                       .filter((g) => g.count > 0)
-                      .map((g) => ({ ...g, category: cat.code }))}
+                      .map((g) => {
+                        const best = g.photo ? undefined : summary?.photos?.[g.slug];
+                        return {
+                          ...g,
+                          category: cat.code,
+                          photo: g.photo ?? (best ? { id: best } : null),
+                        };
+                      })}
                     onOpen={(g) =>
                       nav.open({
                         name: 'products',
@@ -376,6 +400,27 @@ export function ShopMenuView({
   );
 }
 
+/** Types read for their tile photo and 2 x 2 card (each one cached list read). */
+const GROUP_READS = 10;
+
+/** A type's own list read: reports what came back; renders nothing. */
+function GroupFetch({
+  category,
+  slug,
+  report,
+}: {
+  category: CategoryCode;
+  slug: string;
+  report: (slug: string, items: readonly ProductCard[]) => void;
+}) {
+  const q = useAccountQuery(productsPath({ category, group: slug }), ProductsResponse);
+  const d = q.state === 'ok' ? q.data : undefined;
+  useEffect(() => {
+    if (d) report(slug, d.items);
+  }, [d, slug, report]);
+  return null;
+}
+
 /**
  * Ruling 373: the open category's landing modules under the menu, from its own reads: the
  * category's first page (counts, brands, new arrivals), one read per rail, and price ranges
@@ -392,7 +437,11 @@ function CategoryLanding({
   role: Role;
   bundles: boolean;
   nav: Pick<ShopNav, 'open'>;
-  onSummary: (s: { counts: string; total: number; note?: string } | undefined) => void;
+  onSummary: (
+    s:
+      | { counts: string; total: number; note?: string; photos?: Readonly<Record<string, string>> }
+      | undefined,
+  ) => void;
 }) {
   const category = cat.code;
   useUsageView('category_view', category);
@@ -402,20 +451,43 @@ function CategoryLanding({
   const report = useCallback<Report>((id, items) => {
     setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
   }, []);
+  const [byGroup, setByGroup] = useState<Readonly<Record<string, readonly ProductCard[]>>>({});
+  const reportGroup = useCallback((slug: string, items: readonly ProductCard[]) => {
+    setByGroup((x) => (x[slug] === items ? x : { ...x, [slug]: items }));
+  }, []);
+  const recentQ = useAccountQuery(RECENT_PATH, HomeRecentResponse);
+  const recent = recentQ.state === 'ok' && recentQ.data ? recentQ.data.recentlyViewed : [];
+  const reads = [...cat.groups.filter((g) => g.count > 0)]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, GROUP_READS);
+  // owner 27-11: a type tile the Home read has no photo for takes the best one its list holds
+  const photoKey = cat.groups
+    .filter((g) => !g.photo)
+    .map((g) => `${g.slug}:${bestPhoto(byGroup[g.slug] ?? []) ?? ''}`)
+    .join('|');
   const brands = fd?.facets.brands ?? [];
   const total = fd?.total;
   useEffect(() => {
+    const photos: Record<string, string> = {};
+    for (const pair of photoKey.split('|')) {
+      const [slug, id] = pair.split(':');
+      if (slug && id) photos[slug] = id;
+    }
     onSummary(
       total === undefined
         ? undefined
         : {
             counts: landingCounts(total, brands.length),
             total,
+            photos,
             ...(mayPrice(role) ? {} : { note: NO_PRICE_ROLE }),
           },
     );
-  }, [total, brands.length, role, onSummary]);
-  if (!fd) return null;
+  }, [total, brands.length, role, onSummary, photoKey]);
+  const groupReads = reads.map((g) => (
+    <GroupFetch key={`g-${g.slug}`} category={category} slug={g.slug} report={reportGroup} />
+  ));
+  if (!fd) return <>{groupReads}</>;
   const rails = landingRails({
     category,
     categoryName: cat.name,
@@ -424,27 +496,39 @@ function CategoryLanding({
     total: fd.total,
     bundles,
   });
-  const bands = landingPriceBands(category, uniqueCards([fd.items, ...Object.values(seen)]), role);
+  const all = uniqueCards([fd.items, ...Object.values(seen), ...Object.values(byGroup)]);
+  const bands = landingPriceBands(category, all, role);
   const fresh = newArrivals(fd.items);
+  // owner 27-11: a short New arrivals list sits in its 2 x 2 card, not a near-empty rail
+  const freshRail = fresh.length > 3;
+  const shownRails = rails.filter((r) => r.id !== 'new' || freshRail);
   // Each rail opens on products not shown higher up; a rail that would only repeat is left out.
   const ordered = freshFirst(
-    rails.map((r) => ({ id: r.id, items: r.source === 'first' ? fresh : (seen[r.id] ?? []) })),
+    shownRails.map((r) => ({
+      id: r.id,
+      items: r.source === 'first' ? fresh : (seen[r.id] ?? []),
+    })),
     2,
   );
+  const quads = landingQuads({
+    category,
+    categoryName: cat.name,
+    role,
+    fresh: freshRail ? [] : fresh,
+    seen: all,
+    recent,
+    groups: reads.map((g) => ({ ...g, items: byGroup[g.slug] ?? [] })),
+  });
   return (
     <>
       {bundles && <BundleLinksRead category={category} categoryName={cat.name} nav={nav} />}
-      <BrandAndPrice
-        brands={brands}
-        bands={bands}
-        category={category}
-        nav={nav}
-        cards={uniqueCards([fd.items, ...Object.values(seen)])}
-      />
+      <BrandAndPrice brands={brands} bands={bands} category={category} nav={nav} cards={all} />
+      <QuadRow quads={quads} nav={nav} />
+      {groupReads}
       {rails.map((r) =>
         r.source === 'read' ? <RailFetch key={`f-${r.id}`} rail={r} report={report} /> : null,
       )}
-      {rails.map((r) => (
+      {shownRails.map((r) => (
         <RailSheet key={r.id} rail={r} items={ordered[r.id] ?? []} nav={nav} />
       ))}
     </>
@@ -466,7 +550,14 @@ export function ShopMenuScreen({
   const offered = useAccountQuery(productsPath({ has: 'offer' }), ProductsResponse);
   const [open, setOpen] = useState<MenuSection | undefined>(code);
   const [summary, setSummary] = useState<
-    { code: CategoryCode; counts: string; total: number; note?: string } | undefined
+    | {
+        code: CategoryCode;
+        counts: string;
+        total: number;
+        note?: string;
+        photos?: Readonly<Record<string, string>>;
+      }
+    | undefined
   >();
   const ordering = useContext(OrderingContext);
   const d = q.state === 'ok' ? q.data : undefined;
@@ -489,8 +580,16 @@ export function ShopMenuScreen({
   const cat = d ? d.categories.find((c) => c.code === sel) : undefined;
   const catCode = cat?.code;
   const onSummary = useCallback(
-    (s: { counts: string; total: number; note?: string } | undefined) =>
-      setSummary(s && catCode ? { ...s, code: catCode } : undefined),
+    (
+      s:
+        | {
+            counts: string;
+            total: number;
+            note?: string;
+            photos?: Readonly<Record<string, string>>;
+          }
+        | undefined,
+    ) => setSummary(s && catCode ? { ...s, code: catCode } : undefined),
     [catCode],
   );
   return (

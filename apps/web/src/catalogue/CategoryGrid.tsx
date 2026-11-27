@@ -6,7 +6,13 @@ import { brandHash, listHash, productHash } from './useCatalogue';
 
 export { CATEGORY_GLYPH };
 
-export type Group = CategoryTile['groups'][number] & { category: CategoryCode };
+export type Group = CategoryTile['groups'][number] & {
+  category: CategoryCode;
+  /** Owner 27-11: a demo picture of the type when no product of it has a photo. */
+  art?: string;
+  /** The picture is a product cut-out (shown whole), not a lifestyle photo (fills the square). */
+  artCutout?: boolean;
+};
 
 const countText = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
@@ -30,7 +36,13 @@ export function CategoryGrid({
       {groups.map((g) => (
         <li key={`${g.category}-${g.slug}`}>
           <a href={listHash({ category: g.category, group: g.slug })}>
-            <Photo id={g.photo?.id} alt="" glyph={CATEGORY_GLYPH[g.category]} />
+            {!g.photo && g.art ? (
+              <span className={cx('ph-box', g.artCutout ? 'cg-cutout' : 'cg-art')}>
+                <img src={g.art} alt="" loading="lazy" decoding="async" />
+              </span>
+            ) : (
+              <Photo id={g.photo?.id} alt="" glyph={CATEGORY_GLYPH[g.category]} />
+            )}
             <span className="cg-name">{g.name}</span>
             {/* Ruling 394: a lighter tile, the count is read out, not shown */}
             <span className="cg-count sr-only">{countText(g.count)}</span>
@@ -46,9 +58,20 @@ export function CategoryGrid({
  * by type": a real product photo (a brand's name in the square when none; never a logo) and a
  * 2-line label; the count is read out.
  */
-export function TileList({ tiles, label }: { tiles: readonly MenuTile[]; label?: string }) {
+export function TileList({
+  tiles,
+  label,
+  wordmarks,
+  className,
+}: {
+  tiles: readonly MenuTile[];
+  label?: string;
+  /** Owner 27-11: a brand without a logo file shows its name as a clean wordmark, not a photo. */
+  wordmarks?: boolean;
+  className?: string;
+}) {
   return (
-    <ul className="cg cg-shop" aria-label={label}>
+    <ul className={cx('cg cg-shop', className)} aria-label={label}>
       {tiles.map((x) => (
         <li key={x.key}>
           <a
@@ -70,6 +93,10 @@ export function TileList({ tiles, label }: { tiles: readonly MenuTile[]; label?:
             ) : x.logo && 'list' in x.open && x.open.list.brand ? (
               <span className="ph-box cg-logo">
                 <BrandLogo slug={x.open.list.brand} box={{ w: 64, h: 44 }} fill={0.6} decorative />
+              </span>
+            ) : wordmarks && x.key.startsWith('b-') ? (
+              <span className="ph-box cg-logo cg-wordmark" aria-hidden="true">
+                <span>{x.label}</span>
               </span>
             ) : (
               <Photo id={x.photo} alt="" name={x.key.startsWith('b-') ? x.label : undefined} />

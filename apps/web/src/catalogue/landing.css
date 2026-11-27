@@ -522,3 +522,355 @@
     width: min(100%, 120px);
   }
 }
+
+/* ---------------- owner 27-11 ("looks empty"), second pass ----------------
+   Amazon's department page at every catalogue size: a banner strip (the demo's brand pictures
+   by type; none in a real build), type tiles of a fixed size (never three stretched across the
+   band), "Top brands" and "Shop by price" in one compact card, a row of 2 x 2 cards from real
+   reads, then the rails (a short rail with no partner takes the row). */
+
+/* the banner strip: one picture per type, its name on a white tag */
+.lp-banner {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-banner.n-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lp-banner li:nth-child(n + 3) {
+  display: none;
+}
+.lp-banner a {
+  position: relative;
+  display: block;
+  height: 120px;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--photo-bg);
+  color: var(--ink-900);
+}
+.lp-banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+.lp-banner a:hover img {
+  transform: scale(1.03);
+}
+.lp-banner-label {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 20px);
+  padding: 5px 8px 5px 12px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* a type tile with only the demo's lifestyle picture: the picture fills the square */
+.ph-box.cg-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  padding: 0;
+  mix-blend-mode: normal;
+}
+
+/* a brand without a logo file: its name as a clean wordmark on white (never a photo) */
+.ph-box.cg-wordmark {
+  padding: 0 6px;
+}
+.ph-box.cg-wordmark span {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 18px;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Top brands + Shop by price: one card; on a phone one under the other */
+.lp-bp {
+  gap: 14px;
+}
+.lp-bp-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.lp-bp-part + .lp-bp-part {
+  padding-top: 12px;
+  border-top: 1px solid var(--line-200);
+}
+.cg-shop.cg-brands {
+  grid-template-columns: repeat(auto-fill, 84px);
+  gap: 12px 10px;
+}
+.cg-brands .ph-box {
+  width: 84px;
+}
+
+/* the 2 x 2 cards */
+.lq-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lq-row.n-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lq {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.lq-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 40px;
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.lq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lq-grid.n-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lq-grid a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-900);
+}
+.lq-grid a:hover .lq-name {
+  text-decoration: underline;
+}
+.lq-name {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp .lq-more {
+  margin-top: auto;
+  padding-top: 2px;
+  color: var(--color-link, #007185);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lp .lq-more:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .lp-banner,
+  .lp-banner.n-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lp-banner.n-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lp-banner.n-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lp-banner li:nth-child(n + 3) {
+    display: block;
+  }
+  .lp-banner a {
+    height: 190px;
+  }
+  .lp-banner-label {
+    left: 14px;
+    bottom: 14px;
+    font-size: 15px;
+  }
+  /* type tiles keep their size: a few sit together, never stretched across the band */
+  .lp-hero .cg-shop,
+  .cg-shop.cg-brands {
+    grid-template-columns: repeat(auto-fill, 112px);
+    justify-content: start;
+    gap: 16px 14px;
+  }
+  .lp-hero .cg-shop .ph-box {
+    width: 112px;
+  }
+  .lp-hero-few .cg-shop {
+    grid-template-columns: repeat(auto-fill, 150px);
+    gap: 16px 20px;
+  }
+  .lp-hero-few .cg-shop .ph-box {
+    width: 150px;
+  }
+  .lp-hero-few .cg-shop .cg-name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .cg-shop.cg-brands {
+    grid-template-columns: repeat(auto-fill, 100px);
+    gap: 14px 12px;
+  }
+  .cg-brands .ph-box {
+    width: 100px;
+    height: 72px;
+    aspect-ratio: auto;
+  }
+  .lp-bp {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px 28px;
+    padding-top: 14px;
+    padding-bottom: 16px;
+  }
+  .lp-bp-brands {
+    flex: 1 1 340px;
+  }
+  .lp-bp-price {
+    flex: 0 1 360px;
+  }
+  .lp-bp-part + .lp-bp-part {
+    align-self: stretch;
+    padding: 0 0 0 28px;
+    border-top: 0;
+    border-left: 1px solid var(--line-200);
+  }
+  .lq-row,
+  .lq-row.n-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .lq-row.n-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lq-row.n-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lq-row.n-1 {
+    grid-template-columns: minmax(0, 320px);
+  }
+  .lq {
+    padding: 16px 16px 14px;
+  }
+  .lq-title {
+    font-size: 17px;
+    line-height: 22px;
+    min-height: 44px;
+  }
+  .lq-grid {
+    gap: 12px 10px;
+  }
+}
+/* a type tile with the demo's product cut-out: shown whole on white, like a catalogue photo */
+.ph-box.cg-cutout img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 7%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+/* the banner strip never runs past the page's content */
+.lp-banner,
+.lp-banner li {
+  min-width: 0;
+  max-width: 100%;
+}
+.lp-banner a {
+  aspect-ratio: auto !important;
+}
+.lp-banner img {
+  max-width: 100%;
+}
+/* two photos in a 2 x 2 card: one above the other, as tall as four */
+.lq-grid.n-2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lq-grid.n-2 .ph-box {
+  aspect-ratio: 2 / 1;
+}
+@media (min-width: 768px) {
+  .lp-hero-few .cg-shop {
+    justify-content: center;
+  }
+}
+/* few brands: the price ranges sit right after them, not across an empty gap */
+@media (min-width: 768px) {
+  .lp-bp-brands {
+    flex: 0 1 auto;
+  }
+  .lp-bp-price {
+    flex: 1 1 280px;
+  }
+}
+/* brand tiles wrap as a row of fixed tiles (the part is only as wide as its tiles) */
+.cg-shop.cg-brands {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cg-shop.cg-brands > li {
+  flex: none;
+  width: 84px;
+}
+@media (min-width: 768px) {
+  .cg-shop.cg-brands > li {
+    width: 100px;
+  }
+}
+/* a phone's narrow panel: three brand tiles to a row */
+@media (max-width: 767px) {
+  .cg-shop.cg-brands {
+    gap: 12px 8px;
+  }
+  .cg-shop.cg-brands > li,
+  .cg-brands .ph-box {
+    width: 72px;
+  }
+  .cg-brands .ph-box.cg-wordmark span {
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+}

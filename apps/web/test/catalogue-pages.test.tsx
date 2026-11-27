@@ -128,20 +128,20 @@ describe('catalogue: shop', () => {
       'href',
       '#products?category=IT&group=laptops',
     );
-    // Shop by brand: names as text with counts, each a filtered list
-    const brands = within(screen.getByRole('list', { name: 'Shop by brand' }));
+    // Top brands (owner 27-11): a logo, else a clean wordmark; each a filtered list
+    const brands = within(screen.getByRole('list', { name: 'Top brands' }));
     expect(brands.getByRole('link', { name: /Nimbus 40 products/ })).toHaveAttribute(
       'href',
       '#products?category=IT&brand=nimbus',
     );
-    // rails in page order: new arrivals, then the groups (review P1 point 29: no offers rail)
+    // rails in page order: the groups (review P1 point 29: no offers rail); two new arrivals
+    // are too few for a rail (owner 27-11: they go in a 2 x 2 card when they have photos)
     await waitFor(() =>
       expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
         'IT',
         'Shop by type',
-        'Shop by brand',
+        'Top brands',
         'Shop by price',
-        'New arrivals',
         'Laptops',
         'Monitors',
       ]),
@@ -151,11 +151,7 @@ describe('catalogue: shop', () => {
         name: /Nimbus Book/,
       }),
     ).toHaveLength(6);
-    expect(
-      within(screen.getByRole('list', { name: 'New arrivals' })).getAllByRole('link', {
-        name: /Nimbus Book/,
-      }),
-    ).toHaveLength(2);
+    expect(screen.queryByRole('list', { name: 'New arrivals' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'With customer offers' })).toBeNull();
     // Shop by price: only ranges that hold a product seen (54,990 and 8,999), GST-inclusive
     const price = within(screen.getByRole('list', { name: 'Shop by price' }));
@@ -215,7 +211,7 @@ describe('catalogue: shop', () => {
       'GET /catalogue/products?category=IT': [catList([plainCard(1), plainCard(2)])],
     });
     await open('#shop', as('viewer'));
-    await screen.findByRole('list', { name: 'Shop by brand' });
+    await screen.findByRole('list', { name: 'Top brands' });
     expect(screen.queryByRole('heading', { name: 'Shop by price' })).toBeNull();
     expect(visible()).toContain('Prices are not shown on this login');
     expect(visible()).not.toMatch(/₹|viewer|dealer/i);

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   ProductsResponse,
   RAIL_ITEMS,
@@ -9,6 +9,7 @@ import {
   type CategoryCode,
   type LandingBundleLink,
   type LandingPriceBand,
+  type LandingQuad,
   type LandingRail,
   type ListQuery,
   type ProductCard,
@@ -18,7 +19,7 @@ import { SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, r, t } from '../theme';
 import type { ShopNav } from './model';
-import { ProductRail, TileGrid } from './ui';
+import { Photo, ProductRail, TileGrid } from './ui';
 
 /*
  * Ruling 373: a Shop category as a landing page on the phone, Amazon-app density, from the
@@ -146,8 +147,8 @@ export function BundleLinksRead({
 }
 
 /**
- * Shop by brand (Ruling 394: tiles three to a row, each a real product photo of the brand from
- * the products the page has read, the name when none; never a logo) and Shop by price.
+ * Owner 27-11 ("looks empty"): "Top brands" (each brand's logo, else its name as a clean
+ * wordmark; never a product photo) and, for price roles, "Shop by price" in one compact sheet.
  */
 export function BrandAndPrice({
   brands,
@@ -162,23 +163,26 @@ export function BrandAndPrice({
   nav: Pick<ShopNav, 'open'>;
   cards?: readonly ProductCard[];
 }) {
+  if (brands.length === 0 && bands.length === 0) return null;
   return (
-    <>
+    <Sheet label="Top brands and prices">
       {brands.length > 0 && (
-        <Sheet label="Shop by brand">
-          <SectionHeader title="Shop by brand" />
+        <>
+          <SectionHeader title="Top brands" />
           <TileGrid
-            label="Shop by brand"
+            label="Top brands"
+            wordmarks
+            columns={4}
             tiles={brandTiles(brands, cards, category ? { category } : {})}
             onOpen={(x) => {
               if ('list' in x.open) nav.open({ name: 'products', query: x.open.list });
               else if ('brand' in x.open) nav.open({ name: 'brand', slug: x.open.brand });
             }}
           />
-        </Sheet>
+        </>
       )}
       {bands.length > 0 && (
-        <Sheet label="Shop by price">
+        <View style={brands.length > 0 ? l.priceUnder : undefined}>
           <SectionHeader title="Shop by price" />
           <Text style={l.gst}>Prices include GST</Text>
           <View style={l.bands}>
@@ -195,9 +199,67 @@ export function BrandAndPrice({
               </Pressable>
             ))}
           </View>
-        </Sheet>
+        </View>
       )}
-    </>
+    </Sheet>
+  );
+}
+
+/**
+ * Owner 27-11 ("looks empty"): Amazon's 2 x 2 cards, two to a row: a title, 4, 2 or 1 real
+ * product photos, "See all". From the page's own reads (shared `landingQuads`).
+ */
+export function QuadRow({
+  quads,
+  nav,
+}: {
+  quads: readonly LandingQuad[];
+  nav: Pick<ShopNav, 'open'>;
+}) {
+  const screen = useWindowDimensions().width;
+  if (quads.length === 0) return null;
+  const card = quads.length === 1 ? screen - 24 : (screen - 24 - 8) / 2;
+  const inner = card - 20;
+  return (
+    <View style={l.quads} accessibilityLabel="More to explore">
+      {quads.map((q) => {
+        const cell = q.items.length === 4 ? (inner - 8) / 2 : inner;
+        return (
+          <View key={q.id} style={[l.quad, { width: card }]}>
+            <Text style={l.quadTitle} numberOfLines={2} accessibilityRole="header">
+              {q.title}
+            </Text>
+            <View style={l.quadGrid}>
+              {q.items.map((p) => (
+                <Pressable
+                  key={p.id}
+                  accessibilityRole="link"
+                  accessibilityLabel={p.name}
+                  onPress={() => nav.open({ name: 'product', id: p.id })}
+                  style={{ width: cell }}
+                >
+                  <Photo
+                    id={p.photo?.id}
+                    style={{ width: cell, height: q.items.length === 2 ? cell / 2 : cell }}
+                  />
+                  <Text style={l.quadName} numberOfLines={1}>
+                    {p.model ?? p.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`See all ${q.title}`}
+              onPress={() => nav.open({ name: 'products', query: q.query })}
+              style={l.quadMore}
+            >
+              <Text style={l.quadMoreText}>See all</Text>
+            </Pressable>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -232,4 +294,35 @@ const l = StyleSheet.create({
     backgroundColor: t.surface,
   },
   bandText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  priceUnder: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.line300 },
+  quads: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 12,
+    marginVertical: 8,
+  },
+  quad: {
+    padding: 10,
+    borderRadius: r.card,
+    backgroundColor: t.surface,
+  },
+  quadTitle: {
+    minHeight: 40,
+    marginBottom: 6,
+    fontFamily: fontFamily.bold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: t.ink900,
+  },
+  quadGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  quadName: {
+    marginTop: 3,
+    fontFamily: fontFamily.regular,
+    fontSize: 11,
+    lineHeight: 14,
+    color: t.ink900,
+  },
+  quadMore: { marginTop: 'auto', paddingTop: 8, minHeight: 32, justifyContent: 'center' },
+  quadMoreText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.link },
 });

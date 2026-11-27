@@ -499,9 +499,12 @@ describe('shop category landing (Ruling 373)', () => {
       category: 'IT',
       nav: { open },
     });
-    expect(textOf(tree)).toContain('Shop by brand');
+    // owner 27-11: "Top brands" and "Shop by price" in one sheet; a brand with no logo file is
+    // a clean wordmark of its name (never a product photo)
+    expect(textOf(tree)).toContain('Top brands');
+    expect(textOf(tree)).toContain('NOVA');
     expect(textOf(tree)).toContain('Prices include GST');
-    // Ruling 394: a brand is a photo tile with its name only (the count is spoken)
+    // Ruling 394: the count is spoken, not shown
     expect(textOf(tree)).not.toContain('40 products');
     const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
     expect(links.map((e) => e.props['accessibilityLabel'])).toEqual([
@@ -516,6 +519,47 @@ describe('shop category landing (Ruling 373)', () => {
     // no brands and no price role: nothing at all
     const none = render(ln.BrandAndPrice, { brands: [], bands: [], category: 'IT', nav: { open } });
     expect(textOf(none)).toBe('');
+  });
+
+  it('2 x 2 cards: real photos, their titles, and See all opens the list (owner 27-11)', () => {
+    const open = vi.fn();
+    const p = (n: number) => ({
+      id: `7b000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+      name: `Cooler ${n}`,
+      brand: 'Nova',
+      model: `C-${n}`,
+      photo: { id: `7c000000-0000-4000-8000-${String(n).padStart(12, '0')}` },
+      isNew: false,
+      bundle: null,
+      offerCount: 0,
+      isBestseller: false,
+      isBack: false,
+      specLine: null,
+    });
+    const tree = render(ln.QuadRow, {
+      quads: [
+        {
+          id: 'type-cooler',
+          title: 'Cooler',
+          query: { category: 'SDA', group: 'cooler' },
+          items: [p(1), p(2), p(3), p(4)],
+        },
+        { id: 'new', title: 'New arrivals', query: { category: 'SDA', new: '1' }, items: [p(5)] },
+      ],
+      nav: { open },
+    });
+    const text = textOf(tree);
+    expect(text).toContain('Cooler');
+    expect(text).toContain('New arrivals');
+    expect(text).toContain('C-1');
+    expect(text).not.toMatch(/stock|mrp|% off|scheme/i);
+    const more = all(tree).filter((e) => e.props['accessibilityLabel'] === 'See all Cooler');
+    (more[0]!.props['onPress'] as () => void)();
+    expect(open).toHaveBeenCalledWith({
+      name: 'products',
+      query: { category: 'SDA', group: 'cooler' },
+    });
+    expect(textOf(render(ln.QuadRow, { quads: [], nav: { open } }))).toBe('');
   });
 
   it('the category bundles as chips: "Laptop bundles" opens that list (Ruling 403)', () => {

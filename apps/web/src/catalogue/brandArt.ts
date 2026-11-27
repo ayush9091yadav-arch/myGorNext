@@ -13,6 +13,11 @@ export interface ArtEntry {
   file: string;
   topic: string;
   focus?: 'left' | 'right' | 'center';
+  /** The picture's size (a very wide strip is no banner tile). */
+  w?: number;
+  h?: number;
+  /** Owner 27-11: a product cut-out on white (a type tile only, shown whole; never a banner). */
+  cutout?: boolean;
 }
 type Manifest = Readonly<Record<string, readonly ArtEntry[]>>;
 
@@ -21,9 +26,7 @@ function loadManifest(): Promise<Manifest> {
   // the unit tests run without the demo's pictures (and without a network)
   if (import.meta.env.MODE === 'test') return Promise.resolve({});
   cached ??= fetch(`${ART_BASE}manifest.json`, { credentials: 'omit' })
-    .then((r) =>
-      r.ok && (r.headers.get('content-type') ?? '').includes('json') ? r.json() : {},
-    )
+    .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? r.json() : {}))
     .then((m: unknown) => (m && typeof m === 'object' ? (m as Manifest) : {}))
     .catch(() => ({}));
   return cached;
@@ -67,4 +70,33 @@ export function useBrandArt(slug: string): ReadonlyMap<string, ArtEntry & { src:
     };
   }, [slug]);
   return art;
+}
+
+/**
+ * Owner 27-11 ("looks empty"): every brand's pictures (a category page picks one per type, a
+ * different brand for each where it can). Empty when the demo has none.
+ */
+export function useArtManifest(): Readonly<
+  Record<string, readonly (ArtEntry & { src: string })[]>
+> {
+  const [all, setAll] = useState<Readonly<Record<string, readonly (ArtEntry & { src: string })[]>>>(
+    {},
+  );
+  useEffect(() => {
+    let live = true;
+    void loadManifest().then((m) => {
+      if (!live) return;
+      const out: Record<string, (ArtEntry & { src: string })[]> = {};
+      for (const [slug, list] of Object.entries(m))
+        if (Array.isArray(list))
+          out[slug] = list
+            .filter((e) => typeof e.file === 'string' && /^[a-z0-9-]+\.jpg$/.test(e.file))
+            .map((e) => ({ ...e, src: `${ART_BASE}${e.file}` }));
+      setAll(out);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return all;
 }
