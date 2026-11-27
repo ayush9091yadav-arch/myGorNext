@@ -1,6 +1,6 @@
 /* Ruling 386: a few results as wide rows (Amazon's few-results look), and a search with no
    results. Decision 90's tokens only: the photo on its warm tile, the full name, the listed
-   facts, one customer-offers line on a pale amber wash, the price and Add to cart. No stock,
+   facts, one plain customer-offers line (owner 27-11: no amber wash), the price and Add to cart. No stock,
    no MRP or discount marks. */
 
 .rrows {
@@ -92,9 +92,6 @@
   align-items: baseline;
   gap: 2px 8px;
   margin-top: 2px;
-  padding: 8px 10px;
-  border-radius: var(--r-tile);
-  background: var(--amber-100);
   font-size: 13px;
   line-height: 18px;
   color: var(--ink-900);
@@ -106,10 +103,11 @@
   min-width: 0;
 }
 .rr-offers a {
-  margin-left: auto;
-  font-weight: 600;
-  color: var(--amber-800);
+  color: var(--link);
   white-space: nowrap;
+}
+.rr-offers a:hover {
+  color: var(--link-hover);
 }
 .rr-buy {
   grid-column: 2;

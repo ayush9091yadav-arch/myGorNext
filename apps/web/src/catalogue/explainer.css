@@ -169,9 +169,8 @@
 .xp-applies {
   display: block;
   margin-top: 6px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--gold-400);
+  padding: 0;
+  background: none;
   color: var(--color-text);
   font-weight: 700;
 }

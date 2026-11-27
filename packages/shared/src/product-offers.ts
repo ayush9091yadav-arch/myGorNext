@@ -30,6 +30,24 @@ export interface BenefitCard {
   amount: string | null;
 }
 
+/**
+ * Owner 27-11-2026 ("the light yellow again looks like AI"): Amazon's "Offers" cards. Each card's
+ * bold title says what kind of offer it is (as Amazon's "Bank Offer", "Cashback", "No Cost EMI"),
+ * and its two lines say the brand's benefit and how the customer gets it. Words only from the
+ * card's own facts: nothing new is claimed.
+ */
+export function benefitTitle(c: Pick<BenefitCard, 'kind' | 'lead'>): string {
+  if (c.kind === 'cashback') return 'Bank offer';
+  if (c.kind === 'upi') return 'UPI offer';
+  if (c.kind === 'emi') return c.lead ?? 'EMI';
+  return 'Brand offer';
+}
+
+/** The card's two lines: the benefit then how ("₹2,500 cashback to your customer on card payment · …"). */
+export function benefitBody(c: Pick<BenefitCard, 'kind' | 'lead' | 'text'>): string {
+  return c.kind === 'emi' || c.lead === null ? c.text : `${c.lead} ${c.text}`;
+}
+
 /** At most this many cards in the row; "See all offers" opens the rest. */
 export const BENEFIT_CARDS_MAX = 12;
 

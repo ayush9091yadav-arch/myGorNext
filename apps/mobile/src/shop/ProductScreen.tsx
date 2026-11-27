@@ -21,7 +21,9 @@ import {
   SimilarResponse,
   aboutItem,
   addOnLabel,
+  benefitBody,
   benefitCards,
+  benefitTitle,
   customerOffers,
   brandSlugOf,
   formatDmy,
@@ -171,31 +173,34 @@ export function BundleBlock({ p }: { p: Product }) {
   );
 }
 
-/** One benefit card: the figure on a yellow mark, the words, the bank, the amount (Ruling 344). */
+/**
+ * One benefit card (Ruling 344; owner 27-11 Amazon "Offers"): a small white card with a thin grey
+ * edge, the kind in bold, the benefit and how in two lines, the banks, and a teal "See offer".
+ */
 function BenefitTile({ c, onOpen }: { c: BenefitCard; onOpen: (id: string) => void }) {
-  const said = [c.lead, c.text].filter(Boolean).join(' ');
+  const title = benefitTitle(c);
+  const body = benefitBody(c);
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={[said, c.bank, c.amount].filter(Boolean).join('. ')}
+      accessibilityLabel={[title, body, c.bank].filter(Boolean).join('. ')}
       onPress={() => onOpen(c.offerId)}
       style={p_.bc}
     >
-      {c.lead !== null && (
-        <View style={p_.bcBadge}>
-          <Text style={p_.bcLead} numberOfLines={1}>
-            {c.lead}
-          </Text>
-        </View>
-      )}
-      <Text style={p_.bcText} numberOfLines={3}>
-        {c.text}
+      <Text style={p_.bcTitle} numberOfLines={1}>
+        {title}
       </Text>
-      <View style={p_.bcFoot}>
-        <Text style={p_.bcBank} numberOfLines={2}>
-          {c.bank ?? ''}
+      <Text style={p_.bcText} numberOfLines={2}>
+        {body}
+      </Text>
+      {c.bank !== null && (
+        <Text style={p_.bcBank} numberOfLines={1}>
+          {c.bank}
         </Text>
-        {c.amount !== null && <Text style={p_.bcAmount}>{c.amount}</Text>}
+      )}
+      <View style={p_.bcMore}>
+        <Text style={p_.bcMoreText}>See offer</Text>
+        <Icon name="chevron" size={12} color={t.link} />
       </View>
     </Pressable>
   );
@@ -237,9 +242,6 @@ export function ProductOffers({
         onPress={onToggle}
         style={p_.custRow}
       >
-        <View style={p_.pct}>
-          <Icon name="percent" size={14} color={t.ink900} />
-        </View>
         <Text style={[p_.blockTitleIn, p_.custTitle]}>{title}</Text>
         <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
           <Icon name="chevron" size={18} color={t.ink700} />
@@ -790,46 +792,24 @@ const p_ = StyleSheet.create({
   custTitle: { flex: 1, fontSize: 16 },
   custBody: { gap: 4, paddingTop: 6 },
   blockTitleIn: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
-  pct: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.amber500,
-  },
-  brow: { gap: 10, paddingRight: 16 },
+  brow: { gap: 10, paddingRight: 16, paddingVertical: 2 },
   bc: {
-    width: 208,
-    minHeight: 120,
-    padding: 12,
-    gap: 8,
+    width: 220,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 4,
     borderWidth: 1,
-    borderColor: t.noteEdge,
+    borderColor: t.btnSecondaryEdge,
     borderRadius: 8,
-    backgroundColor: t.noteBg,
-    justifyContent: 'space-between',
+    backgroundColor: t.surface,
   },
-  bcText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink700 },
-  bcBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: t.gold400,
-  },
-  bcLead: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.ink900 },
-  bcFoot: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
-  bcBank: {
-    flex: 1,
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-    lineHeight: 16,
-    color: t.ink600,
-  },
-  bcAmount: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
+  bcTitle: { fontFamily: fontFamily.bold, fontSize: 14, lineHeight: 20, color: t.ink900 },
+  bcText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink900 },
+  bcBank: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
+  bcMore: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 'auto', paddingTop: 2 },
+  bcMoreText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.link },
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 10, minHeight: 32 },
-  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  seeAllText: { fontFamily: fontFamily.regular, fontSize: 14, color: t.link },
   item: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: t.ink900 },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 3 },
   pointDot: {

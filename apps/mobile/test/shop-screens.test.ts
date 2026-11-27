@@ -858,11 +858,13 @@ describe('product page offers (Ruling 344)', () => {
       ])
         expect(text, role).toContain(w);
       expect(text, role).not.toMatch(/Buy for|EMI ₹|× \dm|98,000|93,100|4,900/);
-      const lead = all(tree).find((e) => e.type === 'View' && textOf(e) === '₹700 cashback');
-      expect(JSON.stringify(lead?.props['style'])).toContain('#FFCC00');
+      // owner 27-11: Amazon "Offers" cards, white with a grey edge, the kind in bold; no yellow
+      expect(text, role).toContain('Bank offer');
+      expect(JSON.stringify(tree)).not.toMatch(/#FFCC00|#FFF8E3|#F0D58A/);
       const cardLink = all(tree).find((e) =>
-        String(e.props['accessibilityLabel']).startsWith('₹700 cashback'),
+        /^Bank offer\. ₹700 cashback/.test(String(e.props['accessibilityLabel'])),
       );
+      expect(cardLink).toBeDefined();
       (cardLink?.props['onPress'] as () => void)();
       expect(onOpen).toHaveBeenLastCalledWith({ name: 'offer', id: offer().id });
     }

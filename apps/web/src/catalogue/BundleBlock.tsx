@@ -1,6 +1,8 @@
 import {
   addOnLabel,
+  benefitBody,
   benefitCards,
+  benefitTitle,
   can,
   seeAllOffers,
   type BenefitCard,
@@ -34,16 +36,20 @@ export function BundleBlock({ p }: { p: Product }) {
   );
 }
 
-/** One benefit card: the figure on a yellow mark, the words, the bank, the amount (Ruling 344). */
+/**
+ * One benefit card (Ruling 344; owner 27-11 Amazon "Offers"): a small white card with a thin grey
+ * edge, the kind in bold, the benefit and how in two lines, the banks, and a teal "See offer".
+ */
 function BenefitTile({ c }: { c: BenefitCard }) {
   return (
     <li className="bcard">
       <a href={offerHash(c.offerId)}>
-        {c.lead !== null && <mark className="bcard-lead">{c.lead}</mark>}
-        <span className="bcard-text">{c.text}</span>
-        <span className="bcard-foot">
-          <span className="bcard-bank">{c.bank ?? ''}</span>
-          {c.amount !== null && <span className="bcard-amount">{c.amount}</span>}
+        <b className="bcard-title">{benefitTitle(c)}</b>
+        <span className="bcard-text">{benefitBody(c)}</span>
+        {c.bank !== null && <span className="bcard-bank">{c.bank}</span>}
+        <span className="bcard-more" aria-hidden="true">
+          See offer
+          <Icon name="chevron" size={12} />
         </span>
       </a>
     </li>
@@ -71,9 +77,6 @@ export function ProductOffers({ p }: { p: Product }) {
   return (
     <details className="mod pp-cust">
       <summary className="pp-cust-sum">
-        <span className="pp-pct" aria-hidden="true">
-          <Icon name="percent" size={14} />
-        </span>
         <span className="pp-cust-title">Offers for your customer ({p.offers.length})</span>
         <Icon name="chevron" size={18} className="pp-cust-chev" />
       </summary>

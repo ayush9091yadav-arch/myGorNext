@@ -1559,7 +1559,7 @@ a.fbt-name {
 }
 
 /* Ruling 429 (Showroom Phase 3): "Visit the HP Store" with the brand's 4 px colour block and its
-   logo on a white chip; the price box a floating white card; offers as cards on the note tint */
+   logo on a white chip; the price box a floating white card (the offers: offers.css) */
 .pp .pp-store {
   display: inline-flex;
   align-items: center;
@@ -1597,22 +1597,6 @@ a.fbt-name {
     border: 1px solid var(--color-border-strong);
   }
 }
-.pp-offers .bcard a,
-.pp-offers .bcards-plain a {
-  border: 1px solid var(--color-note-edge);
-  background: var(--color-note-bg);
-}
-.pp-offers .bcards-plain a {
-  display: block;
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: var(--ink-900);
-}
-.pp-offers .bcard a:hover,
-.pp-offers .bcards-plain a:hover {
-  border-color: var(--color-cta);
-}
-
 /* review P1 point 39: "₹54,237.29 + 18% GST" under the product's price */
 .pp-taxable {
   margin: 2px 0 0;

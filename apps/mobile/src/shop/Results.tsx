@@ -343,12 +343,8 @@ const x = StyleSheet.create({
   fact: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, color: t.ink900 },
   factK: { fontFamily: fontFamily.regular, color: t.ink600 },
   with: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, color: t.ink700 },
-  offers: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: r.tile,
-    backgroundColor: t.amber100,
-  },
+  /* owner 27-11: a plain line, no amber wash (as the web's search rows) */
+  offers: {},
   offersText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink900 },
   offersK: { fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 18, color: t.ink900 },
 });
