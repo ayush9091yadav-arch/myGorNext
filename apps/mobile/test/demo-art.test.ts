@@ -44,6 +44,10 @@ describe('owner 27-11: the demo brand pictures fall back quietly', () => {
     expect(da.artTopics('Instant Heater')).toEqual(['water-heater', 'instant-heater']);
     expect(da.artTopics('Smart LED TV')).toEqual(['tv', 'smart-led-tv']);
     expect(da.artTopics('Washing Machine')).toEqual(['washing-machine']);
+    expect(da.artTopics('Air conditioners')).toEqual(['ac', 'air-conditioners']);
+    expect(da.artTopics('Air coolers')).toEqual(['cooler', 'air-coolers']);
+    expect(da.artTopics('TVs')).toEqual(['tv', 'tvs']);
+    expect(da.artTopics('LED Monitor')).toEqual(['monitor', 'led-monitor']);
     expect(da.artUrl(base, m, 'bosch', da.artTopics('Instant Heater'))?.uri).toMatch(
       /bosch-wh\.jpg$/,
     );

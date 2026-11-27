@@ -377,7 +377,12 @@ export function CategoryBanner({
           </ArtOr>
         </View>
         <View style={[b.catBlock, { backgroundColor: tone }]}>
-          <Text style={b.catWord} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+          <Text
+            style={[b.catWord, catWordSize(r.title)]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+          >
             {r.title}
           </Text>
         </View>
@@ -393,6 +398,12 @@ export function CategoryBanner({
       ))}
     </View>
   );
+}
+
+/** The huge word's size: 56 pt, smaller for a long name so it stays whole on one line. */
+export function catWordSize(title: string): { fontSize: number; lineHeight: number } {
+  const size = Math.max(28, Math.min(56, Math.floor(600 / Math.max(title.length, 1))));
+  return { fontSize: size, lineHeight: Math.round(size * 1.18) };
 }
 
 /** A banner's art topics: the range's own name, its singular, and Gaming for a gaming range. */

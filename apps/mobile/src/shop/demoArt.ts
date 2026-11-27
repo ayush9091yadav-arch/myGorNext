@@ -46,13 +46,17 @@ export function parseManifest(raw: unknown): DemoArtManifest | null {
 /** The art topics a group name may use: its own alias first (as the web's), then its name. */
 export function artTopics(group: string): string[] {
   const g = group.trim().toLowerCase();
-  const alias = /\bled tv\b/.test(g)
+  const alias = /\b(led )?tvs?\b/.test(g)
     ? 'tv'
-    : g === 'instant heater' || g === 'storage heater'
+    : /\b(instant|storage|water) heaters?\b/.test(g)
       ? 'water-heater'
-      : g === 'led monitor'
+      : /\bmonitors?\b/.test(g)
         ? 'monitor'
-        : null;
+        : /\bair conditioners?\b|^acs?$/.test(g)
+          ? 'ac'
+          : /\b(air )?coolers?\b/.test(g)
+            ? 'cooler'
+            : null;
   const own = artTopic(group);
   return alias !== null && alias !== own ? [alias, own] : [own];
 }
