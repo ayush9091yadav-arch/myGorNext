@@ -16,6 +16,9 @@ const clamp = (n: number) => Math.min(LINE_MAX_UNITS, Math.max(1, Math.round(n) 
  * `min={0}` (a card's line already in the cart, review P1 point 9) the − at 1 and a typed 0 go to
  * 0, which the caller takes as "remove the line"; an empty box keeps the units.
  */
+/** Amazon's quantity list: 1 to 9, then "10+" opens a box to type a bigger number. */
+const QTY_LIST = 9;
+
 export function UnitsStepper({
   value,
   onChange,
@@ -170,6 +173,7 @@ export function AddToCart({
   const { place } = useOrdering();
   const [units, setUnits] = useState(1);
   const [typed, setTyped] = useState<string | null>(null);
+  const [many, setMany] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -238,22 +242,56 @@ export function AddToCart({
   return (
     <div className={cx('atc', compact && 'atc-compact')}>
       {!compact && select && (
+        // Amazon's buy box: 1 to 9 in a short list, then "10+" turns it into a box to type in
         <label className="atc-qty">
           <span>Quantity:</span>
-          <select
-            value={units}
-            disabled={busy}
-            onChange={(e) => {
-              setUnits(clamp(Number(e.target.value)));
-              setDone(null);
-            }}
-          >
-            {Array.from({ length: LINE_MAX_UNITS }, (_, i) => (
-              <option key={i + 1} value={i + 1}>
-                {i + 1}
-              </option>
-            ))}
-          </select>
+          {many ? (
+            <input
+              className="atc-qty-box"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={String(LINE_MAX_UNITS).length}
+              autoFocus={typed !== null}
+              aria-label="Quantity"
+              value={typed ?? String(units)}
+              disabled={busy}
+              onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
+              onBlur={() => {
+                if (typed !== null) setUnits(clamp(Number(typed)));
+                setTyped(null);
+                setDone(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const n = typed === null ? units : clamp(Number(typed));
+                  setUnits(n);
+                  setTyped(null);
+                  void add(n);
+                }
+              }}
+            />
+          ) : (
+            <select
+              value={units}
+              disabled={busy}
+              onChange={(e) => {
+                if (e.target.value === 'more') {
+                  setMany(true);
+                  setUnits(QTY_LIST + 1);
+                  setTyped(String(QTY_LIST + 1));
+                } else setUnits(clamp(Number(e.target.value)));
+                setDone(null);
+              }}
+            >
+              {Array.from({ length: QTY_LIST }, (_, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {i + 1}
+                </option>
+              ))}
+              <option value="more">{QTY_LIST + 1}+</option>
+            </select>
+          )}
         </label>
       )}
       {!compact && !select && (

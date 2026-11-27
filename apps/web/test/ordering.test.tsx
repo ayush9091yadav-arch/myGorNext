@@ -264,12 +264,21 @@ describe('add to cart (Ruling 263)', () => {
     const user = await open(`#product/${PID(1)}`);
     await screen.findByRole('heading', { level: 1, name: /Nimbus Book 1/ });
     expect(screen.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '#cart');
-    // owner 27-11 (Amazon's buy box): "Quantity:" is a drop-down of 1 to 50
+    // owner 27-11 (Amazon's buy box): "Quantity:" lists 1 to 9, then "10+" opens a box to type in
     const units = screen.getByRole('combobox', { name: /Quantity/ });
-    expect(within(units).getAllByRole('option')).toHaveLength(50);
+    expect(within(units).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      ...Array.from({ length: 9 }, (_, i) => String(i + 1)),
+      '10+',
+    ]);
     expect(units).toHaveValue('1');
-    await user.selectOptions(units, '50');
-    expect(units).toHaveValue('50');
+    await user.selectOptions(units, 'more');
+    const box = screen.getByRole('textbox', { name: 'Quantity' });
+    expect(box).toHaveValue('10');
+    await user.clear(box);
+    await user.type(box, '75');
+    await user.tab();
+    // more than a line takes settles to the most (50)
+    expect(box).toHaveValue('50');
     await user.click(screen.getByRole('button', { name: 'Add to cart' }));
     expect(await screen.findByText(/50 in your cart/)).toBeInTheDocument();
     expect(bodies('POST', '/cart/lines')).toEqual([{ productId: PID(1), units: 50 }]);
