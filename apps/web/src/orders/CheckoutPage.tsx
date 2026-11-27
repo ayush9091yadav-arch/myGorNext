@@ -258,6 +258,9 @@ export function CheckoutPage() {
   const setDraft = (d: DeliveryDraft) => {
     deliveryDraft.set(firmId, d);
     setDraftState(d);
+    // owner 27-11: a message about the old choice (e.g. "Choose a branch…" after switching back
+    // to delivery) goes as soon as the choice changes
+    setError(null);
     edit();
   };
   const pickup = draft.fulfilment === 'pickup';

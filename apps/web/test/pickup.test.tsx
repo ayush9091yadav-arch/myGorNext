@@ -174,6 +174,24 @@ describe('#checkout: How do you want it? (Ruling 402)', () => {
     expect(bodies('GET', '/orders/pickup-options')).toEqual([]);
   });
 
+  it('owner 27-11: back to delivery, the collect message goes and Continue goes on', async () => {
+    f.api({
+      'GET /cart': [cart],
+      'GET /orders/ship-to': [shipTo],
+      'GET /orders/pickup-options': [options],
+      'POST /orders/review': [review],
+    });
+    const user = await open('#checkout');
+    await user.click(await screen.findByRole('radio', { name: /I'll collect/ }));
+    await user.click(await screen.findByRole('radio', { name: 'Surat branch' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a branch, a day and a time');
+    await user.click(screen.getByRole('radio', { name: /Delivery to my shop/ }));
+    expect(screen.queryByText(/Choose a branch, a day and a time/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(bodies('POST', '/orders/review')).toEqual([{ shipToId: SHIP }]);
+  });
+
   it("I'll collect: branch, day chip, slot, who collects; review shows it; send carries it", async () => {
     f.api({
       'GET /cart': [cart],
